@@ -17,7 +17,7 @@ export default async function OrganisationLayout({ children }: { children: React
   }
   const canManage = decision.me.permissions.includes('org.manage');
   return (
-    <OrgScreen title={entry.label} first={await loadTop()} canManage={canManage}>
+    <OrgScreen title={entry.label} first={await loadTop(decision.me)} canManage={canManage}>
       {children}
     </OrgScreen>
   );

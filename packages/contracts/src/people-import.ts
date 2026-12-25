@@ -5,7 +5,7 @@ export const IMPORT_LIMITS = {
   bytes: 5 * 1024 * 1024,
   /** People one file may hold; the line that names the columns is not counted. */
   lines: 20_000,
-  /** Lines a check answers with, besides those it refuses: they are all there. */
+  /** Lines a check answers with, besides those it refuses or changes: they are all there. */
   rowsShown: 500,
   /** People named as having a step left on the sign-in server. */
   codesShown: 50,
@@ -13,6 +13,9 @@ export const IMPORT_LIMITS = {
 
 /** The file is sent as it is, as the request's body. */
 export const IMPORT_MEDIA_TYPE = 'text/csv';
+
+// Not said by an API that is still older than the web that asks it, and that changes nobody.
+const changedCount = z.number().int().min(0).default(0);
 
 /** Why a file cannot be read at all: the `path` of the error's detail. */
 export const IMPORT_FILE_PROBLEMS = [
@@ -24,8 +27,14 @@ export const IMPORT_FILE_PROBLEMS = [
 ] as const;
 export type ImportFileProblem = (typeof IMPORT_FILE_PROBLEMS)[number];
 
-/** `existing`: someone with this email is here already. An import never changes them. */
-export const IMPORT_OUTCOMES = ['new', 'existing', 'refused'] as const;
+/** The detail of a 409 when the changes are no longer those the check showed. */
+export const IMPORT_CHANGED_SINCE = 'file.changed_since';
+
+/**
+ * `changed`: someone with this email is here already, and the file says something new about them.
+ * `existing`: they are here, and it does not.
+ */
+export const IMPORT_OUTCOMES = ['new', 'changed', 'existing', 'refused'] as const;
 export const ImportOutcome = z.enum(IMPORT_OUTCOMES);
 export type ImportOutcome = z.infer<typeof ImportOutcome>;
 
@@ -34,7 +43,7 @@ export const IMPORT_REASONS = [
   'extra_cells',
   'no_email',
   'invalid_email',
-  /** The same email is on an earlier line. */
+  /** The same person is on an earlier line: by the same email, or by their name in a sync. */
   'duplicate',
   'invalid_name',
   'unknown_role',
@@ -44,9 +53,30 @@ export const IMPORT_REASONS = [
   /** Several teams have the name. Written with the one above, "Sales > North", it can be told. */
   'ambiguous_team',
   'people_limit',
+  /** These are about someone who is here already, and whom a file does not change. */
+  'deactivated',
+  /** A directory keeps the name or the team the file would change, and would put it back. */
+  'from_directory',
+  /** They are in several teams, so a file cannot say which one to take them out of. */
+  'several_teams',
+  /** They may do more than the caller. */
+  'above_you',
+  /** They are not an admin, and a file does not make anyone here one. */
+  'admin_role',
 ] as const;
 export const ImportReason = z.enum(IMPORT_REASONS);
 export type ImportReason = z.infer<typeof ImportReason>;
+
+/**
+ * What an import would make of one thing about a person. A name is replaced, and a team takes the
+ * place of the one they have. A role is added, so `to` holds all of `from`. An empty list: none.
+ */
+export const ImportChange = z.object({
+  what: z.enum(['name', 'team', 'role']),
+  from: z.array(z.string()),
+  to: z.array(z.string()),
+});
+export type ImportChange = z.infer<typeof ImportChange>;
 
 /** One person of the file. Every cell is text as it was typed, whatever character it starts with. */
 export const ImportRow = z.object({
@@ -59,6 +89,8 @@ export const ImportRow = z.object({
   outcome: ImportOutcome,
   /** Set for `refused` only. */
   reason: ImportReason.optional(),
+  /** Set for `changed` only. */
+  changes: z.array(ImportChange).optional(),
 });
 export type ImportRow = z.infer<typeof ImportRow>;
 
@@ -72,6 +104,7 @@ export const ImportCheckResponse = z.object({
   ...capacityRefusals,
   counts: z.object({
     new: z.number().int().min(0),
+    changed: changedCount,
     existing: z.number().int().min(0),
     refused: z.number().int().min(0),
   }),
@@ -79,19 +112,37 @@ export const ImportCheckResponse = z.object({
   encoding: z.enum(['utf-8', 'utf-16', 'windows-1252']),
   /** Columns of the file that are not used, as it names them. */
   ignoredColumns: z.array(z.string()),
-  /** Every refused line first, then the first of the others, each in the order of the file. */
+  /** Every refused line, every changed one, then the first of the others, each in file order. */
   rows: z.array(ImportRow),
   /** Lines that are new or existing and not in `rows`. */
   rowsLeftOut: z.number().int().min(0),
+  /** Stands for exactly the changes shown. Set with `updateExisting` only. */
+  changesKey: z.string().optional(),
 });
 export type ImportCheckResponse = z.infer<typeof ImportCheckResponse>;
 
-export const ImportQuery = z.object({
+const flag = z
+  .enum(['true', 'false'])
+  .default('false')
+  .transform((value) => value === 'true');
+
+export const ImportCheckQuery = z.object({
+  /** Also changes people who are here already. Without it they are counted and left as they are. */
+  updateExisting: flag,
+});
+export type ImportCheckQuery = z.infer<typeof ImportCheckQuery>;
+
+export const ImportQuery = ImportCheckQuery.extend({
   /** Leaves out the refused lines. Without it, one of them means nobody is imported. */
-  skipRefused: z
-    .enum(['true', 'false'])
-    .default('false')
-    .transform((value) => value === 'true'),
+  skipRefused: flag,
+  /**
+   * The `changesKey` of the check. With it, people who are here are changed as the check showed, or
+   * nothing at all is done when that is no longer the same. Used with `updateExisting` only.
+   */
+  changes: z
+    .string()
+    .regex(/^[\da-f]{64}$/)
+    .optional(),
 });
 export type ImportQuery = z.infer<typeof ImportQuery>;
 
@@ -123,6 +174,7 @@ export type ImportSignInCode = z.infer<typeof ImportSignInCode>;
 export const ImportResponse = z.object({
   ...capacityRefusals,
   added: z.number().int().min(0),
+  changed: changedCount,
   existing: z.number().int().min(0),
   /** Refused lines that were left out. */
   skipped: z.number().int().min(0),
