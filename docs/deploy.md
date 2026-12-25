@@ -1466,6 +1466,7 @@ stop once the old one is gone.
 
 Learners can ask Claude or ChatGPT about their own courses. The assistant can only read, and only
 what the learner who signed in and agreed can see: their profile, skills, courses and progress.
+People who make courses can also have it read the courses of your company, drafts too.
 That data goes to the assistant's provider, so this is off until you turn it on. Leave it off
 where data must not leave your network. [How it works](architecture/mcp-server.md).
 
