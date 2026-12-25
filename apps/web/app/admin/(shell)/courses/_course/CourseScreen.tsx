@@ -84,6 +84,8 @@ export interface CourseScreenProps {
   laterLearners?: boolean;
   abilities: Abilities;
   mark: Mark;
+  /** The company's own address, for the link that is copied. */
+  address?: string | null;
 }
 
 /** What was just done. */
@@ -153,7 +155,7 @@ function OneCourse(props: OneCourseProps): JSX.Element {
   const { course, content = WHOLE, counts, abilities, mark } = props;
   useMarkOnce(mark);
   const publishing = usePublish(course.id);
-  const { copying, refused } = useCopyLink(course.id);
+  const { copying, refused } = useCopyLink(course.id, props.address);
   const hasModules = course.moduleCounts !== undefined;
   const state = stateOf(course, hasModules ? contentsOf(content) : undefined);
   const shared = { course, state, content, publishing };

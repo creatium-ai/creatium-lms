@@ -8,6 +8,7 @@ import {
   cancelArrival,
   claimArrival,
   countMovedRows,
+  openWithoutOldLms,
   readArrival,
   saveArrival,
   schema,
@@ -284,6 +285,27 @@ describe('a whole move from one LMS to another', () => {
     expect(await lmses.isClosed()).toBe(true);
     const last = { step: 'opening', trouble: 'broken', sealedKey: 'of another install' } as const;
     await lmses.to.db.update(schema.companyArrivals).set(last);
+    await look();
+    expect(await isOpenHere()).toBe(true);
+  });
+
+  it('waits for an old LMS that is gone, until the operator opens the company', async () => {
+    const { to, id, server } = lmses;
+    const slug = 'oak-here';
+    server.prependListener('request', (req, res) => {
+      if (req.url === '/move/finish') {
+        res.end = () => res.destroy() as never;
+      }
+    });
+    const silent = { ...deps, sayAfterMs: 1 };
+    await lookForArrival(silent, signal);
+    expect(await arrival()).toMatchObject({ step: 'finishing', trouble: 'later' });
+    expect(await isOpenHere()).toBe(false);
+    // It goes on by itself, so an old LMS that comes back is enough.
+    await lookForArrival(silent, signal);
+    expect(lines.map(({ msg }) => msg)).toContain('a move waits');
+    await to.db.update(organisations).set({ slug }).where(eq(organisations.id, id));
+    expect(await openWithoutOldLms(to.db, slug)).toBe(true);
     await look();
     expect(await isOpenHere()).toBe(true);
   });

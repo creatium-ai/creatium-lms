@@ -18,7 +18,7 @@ async function editing(page: Page) {
   return { library, dialog, save, link: dialog.getByRole('textbox', { name: 'Link' }) };
 }
 
-test('a form opened before someone else saved does not put the old link back', async ({
+test('a refused save keeps what was typed beside what someone else saved', async ({
   page,
   context,
   signInAs,
@@ -32,12 +32,18 @@ test('a form opened before someone else saved does not put the old link back', a
   await other.save();
   await expect(other.dialog).toHaveCount(0);
 
-  await stale.dialog.getByRole('textbox', { name: /minutes/i }).fill('5');
+  const minutes = stale.dialog.getByRole('textbox', { name: /minutes/i });
+  await minutes.fill('9');
   await stale.save();
 
   await expect(stale.dialog.getByRole('alert')).toContainText('changed since you opened it');
-  await stale.dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(stale.link).toHaveValue(NEW_LINK);
+  await expect(minutes).toHaveValue('9');
+
+  await stale.save();
+  await expect(stale.dialog).toHaveCount(0);
   await stale.library.chooseAction(VIDEO, 'Edit');
   await expect(stale.link).toHaveValue(NEW_LINK);
+  await expect(minutes).toHaveValue('9');
   expect(problems).toEqual([]);
 });
