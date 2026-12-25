@@ -22,9 +22,11 @@ const rightOf = (box: Box): number => (box === null ? Number.NaN : box.x + box.w
 
 const EMPTY = ['Details', '2Content', '3Review and publish'];
 
-/** The buttons end where the page's own column does. */
+/** The buttons end where the page's own column does; on a phone held sideways, in the window. */
 async function expectInColumn(page: Page, courses: CoursesPage): Promise<void> {
-  const column = await page.locator('[data-step-buttons]').boundingBox();
+  // Sideways the bar is laid out as part of the page and has no box of its own.
+  const bar = await page.locator('[data-step-buttons]').boundingBox();
+  const column = bar ?? { x: 0, y: 0, height: 0, width: page.viewportSize()?.width ?? 0 };
   const button = await courses.button('Add content').boundingBox();
   expect(rightOf(button)).toBeLessThanOrEqual(rightOf(column) + WHOLE_PIXEL);
 }
