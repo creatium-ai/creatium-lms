@@ -1,7 +1,11 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setService } from '@open-lms/db';
 import { openTestDb, seedOrganisation, seedPerson, type OpenTestDb } from '@open-lms/db/testing';
-import { type InvitedPerson, type SignInAccounts } from '../../invites/accounts.js';
+import {
+  type InvitedPerson,
+  type JoinByInvite,
+  type SignInAccounts,
+} from '../../invites/accounts.js';
 import { accountsOfOneCompany } from '../shared-accounts.js';
 
 let t: OpenTestDb;
@@ -35,18 +39,20 @@ afterAll(() => t.close());
 
 const ensureFor = vi.fn<SignInAccounts['ensureFor']>();
 const choose = vi.fn(() => Promise.resolve({ ok: true as const }));
+const join = vi.fn<JoinByInvite>(() => Promise.resolve({ ok: true as const }));
 const open = vi.fn(() => Promise.resolve({ ok: true as const }));
 const turnOn = vi.fn(() => Promise.resolve('asked' as const));
 const accounts = () =>
   accountsOfOneCompany(() => t.db, {
     ensureFor,
     firstPassword: { stateOf: () => Promise.resolve('none'), choose },
+    join,
     byCode: { offered: () => Promise.resolve(true), open },
     codeLater: { serverRole: 'code', turnOn },
   });
 
 beforeEach(() => {
-  for (const spy of [ensureFor, choose, open, turnOn]) {
+  for (const spy of [ensureFor, choose, join, open, turnOn]) {
     spy.mockClear();
   }
 });
@@ -56,11 +62,17 @@ describe('an account that is, or will be, used in another company too', () => {
     const { firstPassword, byCode } = accounts();
     await accounts().ensureFor(shared);
     await firstPassword?.choose(shared, 'a passphrase');
+    await accounts().join?.(shared, 'a passphrase');
+    await accounts().join?.(shared);
     await byCode?.open(shared);
 
     const plain = { ...shared, secondStep: false };
     expect(ensureFor).toHaveBeenCalledWith({ ...plain, codeBeforeJoin: true });
     expect(choose).toHaveBeenCalledWith(plain, 'a passphrase');
+    expect(join.mock.calls).toEqual([
+      [plain, 'a passphrase'],
+      [plain, undefined],
+    ]);
     expect(open).toHaveBeenCalledWith(plain);
   });
 
@@ -76,6 +88,8 @@ describe('an account that is, or will be, used in another company too', () => {
 it('changes nothing for an account of this company alone, whoever typed its email in elsewhere', async () => {
   await accounts().ensureFor(own);
   expect(ensureFor).toHaveBeenCalledWith({ ...own, codeBeforeJoin: true });
+  await accounts().join?.(own, 'a passphrase');
+  expect(join).toHaveBeenCalledWith(own, 'a passphrase');
   const { personId, email } = own;
   await accounts().codeLater?.turnOn({ personId, email, signInId: null });
   expect(turnOn).toHaveBeenCalledWith({ personId, email, signInId: null, leaveAsIs: false });

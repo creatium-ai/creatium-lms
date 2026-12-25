@@ -4,6 +4,7 @@ import {
   type CodeLater,
   type FirstPassword,
   type InvitedPerson,
+  type JoinByInvite,
   type SignInAccounts,
 } from '../invites/accounts.js';
 import { inviteSetup, type InviteSetup } from '../invites/setup.js';
@@ -25,6 +26,10 @@ export function accountsOfOneCompany(db: () => Database, accounts: SignInAccount
     stateOf: (person) => given.stateOf(person),
     choose: async (person, password) => given.choose(await own(person), password),
   });
+  const joinAs =
+    (given: JoinByInvite): JoinByInvite =>
+    async (person, password) =>
+      given(await own(person), password);
   const code = (given: ByCode): ByCode => ({
     offered: (webOrigin) => given.offered(webOrigin),
     open: async (person) => given.open(await own(person)),
@@ -35,7 +40,7 @@ export function accountsOfOneCompany(db: () => Database, accounts: SignInAccount
     turnOn: async (person) =>
       given.turnOn({ ...person, leaveAsIs: await hasSharedSignIn(db(), person.personId) }),
   });
-  const { firstPassword, byCode, codeLater } = accounts;
+  const { firstPassword, join, byCode, codeLater } = accounts;
   return {
     ...accounts,
     ensureFor: async (person) =>
@@ -44,6 +49,7 @@ export function accountsOfOneCompany(db: () => Database, accounts: SignInAccount
         codeBeforeJoin: !(await hasSignInService(db(), person.organisationId)),
       }),
     ...(firstPassword && { firstPassword: first(firstPassword) }),
+    ...(join && { join: joinAs(join) }),
     ...(byCode && { byCode: code(byCode) }),
     ...(codeLater && { codeLater: later(codeLater) }),
   };
