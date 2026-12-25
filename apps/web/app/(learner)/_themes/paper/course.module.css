@@ -96,6 +96,12 @@
   color: var(--ink-soft);
 }
 
+/* Dark, as the line can run into the picture. */
+.facts strong {
+  font-weight: 600;
+  color: var(--ink);
+}
+
 .finished {
   max-width: 44ch;
   margin-top: 8px;

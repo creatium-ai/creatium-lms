@@ -1,11 +1,13 @@
 // What the caller's own courses add up to, from the same courses the mock lists for them.
 import type { MyLearningSummary } from '@open-lms/contracts';
+import { daysFromNow } from './course-due.ts';
 import type { MockEnrolment } from './courses.ts';
 import { attemptOf, ok, seenBy, stateOf, type Answer } from './learning.ts';
 import type { Session } from './sessions.ts';
 
 const MONTHS = 6;
 const RECENT = 4;
+const DUE_SOON_DAYS = 14;
 const MONTH_LENGTH = 7;
 
 function monthsOf(mine: readonly MockEnrolment[], now: Date): MyLearningSummary['months'] {
@@ -15,6 +17,16 @@ function monthsOf(mine: readonly MockEnrolment[], now: Date): MyLearningSummary[
     const month = start.toISOString().slice(0, MONTH_LENGTH);
     return { month, completed: mine.filter((one) => one.completedAt?.startsWith(month)).length };
   });
+}
+
+function isDueSoon(enrolment: MockEnrolment, now: Date): boolean {
+  const { dueAt } = enrolment;
+  return (
+    dueAt !== null &&
+    stateOf(enrolment) !== 'completed' &&
+    dueAt >= now.toISOString() &&
+    dueAt <= daysFromNow(DUE_SOON_DAYS)
+  );
 }
 
 function recentlyIn(enrolment: MockEnrolment): MyLearningSummary['recent'] {
@@ -41,6 +53,7 @@ export function readSummary(session: Session): Answer {
       inProgress: countOf('in_progress'),
       completed: countOf('completed'),
     },
+    dueSoon: mine.filter((one) => isDueSoon(one, now)).length,
     timeSpentSeconds: mine.reduce((sum, one) => sum + (attemptOf(one)?.timeSpentSeconds ?? 0), 0),
     months: monthsOf(mine, now),
     recent: mine

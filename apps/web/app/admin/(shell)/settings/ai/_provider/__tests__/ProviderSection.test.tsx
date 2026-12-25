@@ -12,7 +12,7 @@ const action = vi.mocked(aiProviderAction);
 const KEY = 'test-key-0001';
 const saved = {
   lastFour: '0001',
-  changedAt: '2026-12-20T10:00:00.000Z',
+  changedAt: '2026-12-19T20:00:00.000Z',
   changedBy: 'Asha Rao',
   unreadable: false,
 };
@@ -87,9 +87,15 @@ describe('adding a key', () => {
 });
 
 describe('a saved key', () => {
+  it('says who changed it, and on which day of the reader’s own', () => {
+    vi.stubEnv('TZ', 'Asia/Kolkata');
+    show(withKey());
+    expect(screen.getByText(/^Changed/).textContent).toBe('Changed 20 Dec 2026 by Asha Rao');
+    vi.unstubAllEnvs();
+  });
+
   it('is replaced only when asked', async () => {
     show(withKey());
-    expect(screen.getByText('Changed Dec 20, 2026 by Asha Rao')).toBeTruthy();
     expect(screen.queryByLabelText(/API key/)).toBeNull();
     await press('Replace');
     expect(screen.getByLabelText('New API key')).toBeTruthy();
@@ -151,10 +157,10 @@ describe('a saved key', () => {
 
 describe('when it cannot be set up', () => {
   it.each([
-    ['no_install_key', /set CONNECTOR_SECRETS_KEY/],
-    ['bad_install_key', /cannot be used/],
-    ['internal_only', /CONTEXT_INSTALL_MODE to connected/],
-  ] as const)('says what IT has to do for %s, and offers no form', (status, text) => {
+    ['no_install_key', /Whoever runs your server can set that up/],
+    ['bad_install_key', /Whoever runs your server can find the reason/],
+    ['internal_only', /Whoever runs your server can change that/],
+  ] as const)('says whom to ask for %s, and offers no form', (status, text) => {
     show(settings({ status }));
     expect(screen.getByText(text)).toBeTruthy();
     expect(screen.queryByRole('radio')).toBeNull();

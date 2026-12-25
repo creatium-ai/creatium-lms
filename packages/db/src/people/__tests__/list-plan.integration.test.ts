@@ -64,6 +64,13 @@ describe(`the people list with ${PEOPLE} people in one organisation`, () => {
       sql`insert into org_unit_members (organisation_id, org_unit_id, user_id)
           select ${org}::uuid, ${small}::uuid, id from users where email in ('p1@big.test', 'p2@big.test')`,
     );
+    // One person in five hundred manages the team they are in.
+    await t.db.execute(
+      sql`insert into role_assignments (organisation_id, user_id, role, org_unit_id)
+          select organisation_id, user_id, 'manager', org_unit_id from org_unit_members
+          where user_id in (
+            select id from users where split_part(substr(email, 2), '@', 1)::int % 500 = 0)`,
+    );
     const over = (...ids: string[]): UnitScope => ({ organisationId: org, units: ids });
     everyTeam = over(company);
     oneDivision = over(divisions[0]);
@@ -113,6 +120,16 @@ describe(`the people list with ${PEOPLE} people in one organisation`, () => {
   it('finds the holders of a rare role from the role rows, not by reading everyone', async () => {
     const plan = await planOf({ role: 'it_admin' });
     expect(plan).toContain('Index Scan using users_id_organisation_id_unique');
+    expect(plan).not.toContain('Seq Scan on users');
+    expect(plan).not.toContain('users_org_sort_name');
+  });
+
+  it.each([
+    ['everything', () => wholeOrganisation(org)],
+    ['one division', () => oneDivision],
+  ])('finds managers of units from the role rows for who sees %s', async (_what, scope) => {
+    const plan = await planOf({ role: 'manager', overUnits: true }, scope());
+    expect(plan).toContain('role_assignments');
     expect(plan).not.toContain('Seq Scan on users');
     expect(plan).not.toContain('users_org_sort_name');
   });

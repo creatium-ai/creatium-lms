@@ -18,6 +18,11 @@ const TRIES = {
     { edge: 1000, quality: 0.75 },
     { edge: 800, quality: 0.6 },
   ],
+  page: [
+    { edge: 1600, quality: 0.85 },
+    { edge: 1200, quality: 0.75 },
+    { edge: 900, quality: 0.6 },
+  ],
   logo: [
     { edge: 640, quality: 0.95 },
     { edge: 320, quality: 0.9 },
@@ -56,7 +61,7 @@ async function encode(
   quality: number,
 ): Promise<Blob | null> {
   const webp = await toBlob(canvas, 'image/webp', quality);
-  const isPhoto = kind === 'background' || kind === 'cover';
+  const isPhoto = kind === 'background' || kind === 'cover' || kind === 'page';
   const keep = !isPhoto || webp?.type === 'image/webp';
   return keep ? webp : toBlob(canvas, 'image/jpeg', quality);
 }

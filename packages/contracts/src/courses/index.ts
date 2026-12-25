@@ -8,6 +8,7 @@ export * from './enrolment.js';
 export * from './modules.js';
 export * from './my-outline.js';
 export * from './my-summary.js';
+export * from './page.js';
 export * from './paging.js';
 export * from './scorm.js';
 export * from './video.js';

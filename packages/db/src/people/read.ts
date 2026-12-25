@@ -1,8 +1,9 @@
-import { and, asc, eq, exists, inArray, isNull, notExists, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, exists, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { hasText } from '../search-text.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { unitInScope, type UnitScope } from '../unit-scope.js';
+import { holdsNoRole, holdsRole } from './role-filter.js';
 import { type PeopleFilter, type PeoplePage, type PersonRecord, type RoleHeld } from './types.js';
 
 const { orgUnitMembers, personSortName, roleAssignments, users } = schema;
@@ -111,37 +112,6 @@ export async function signInIdOf(
   return row?.signInId ?? null;
 }
 
-function holdsRole(db: Database, organisationId: string, role: string | readonly string[]): SQL {
-  return exists(
-    db
-      .select({ id: roleAssignments.id })
-      .from(roleAssignments)
-      .where(
-        and(
-          eq(roleAssignments.organisationId, organisationId),
-          eq(roleAssignments.userId, users.id),
-          inArray(roleAssignments.role, [role].flat()),
-          isNull(roleAssignments.orgUnitId),
-        ),
-      ),
-  );
-}
-
-// A role over one unit counts: its holder is not only a learner.
-function holdsNoRole(db: Database, organisationId: string): SQL {
-  return notExists(
-    db
-      .select({ id: roleAssignments.id })
-      .from(roleAssignments)
-      .where(
-        and(
-          eq(roleAssignments.organisationId, organisationId),
-          eq(roleAssignments.userId, users.id),
-        ),
-      ),
-  );
-}
-
 // The scope always comes from the caller. A position only says where in it to start.
 function matching(db: Database, scope: UnitScope, filter: PeopleFilter): SQL[] {
   const { organisationId } = scope;
@@ -154,10 +124,10 @@ function matching(db: Database, scope: UnitScope, filter: PeopleFilter): SQL[] {
     conditions.push(eq(users.status, filter.status));
   }
   if (filter.role) {
-    conditions.push(holdsRole(db, organisationId, filter.role));
+    conditions.push(holdsRole(db, scope, filter));
   }
   if (filter.noRole) {
-    conditions.push(holdsNoRole(db, organisationId));
+    conditions.push(holdsNoRole(db, scope));
   }
   if (filter.search) {
     const { search } = filter;
