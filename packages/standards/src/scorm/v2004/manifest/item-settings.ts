@@ -4,7 +4,7 @@ import { isDuration } from '../duration.js';
 import { isLongerThan } from '../runtime/values.js';
 import { HIDE_LMS_UI, type HideLmsUi, isOneOf, TIME_LIMIT_ACTIONS } from '../vocabulary.js';
 import { objectiveIds, primaryObjective } from './item-objectives.js';
-import { flagOf, type ItemSource, type NumberRule, numberOf } from './item-source.js';
+import { flagOf, type ItemSource, type NumberRule, numberOf, TRUE } from './item-source.js';
 import { ADLCP, ADLNAV, childIn, childrenIn, IMSSS, isIn } from './namespaces.js';
 import { type Scorm2004CompletionThreshold, type Scorm2004ItemSettings } from './types.js';
 
@@ -94,6 +94,11 @@ function maxTimeAllowed(source: ItemSource, sequencing: readonly XmlElement[]): 
   return null;
 }
 
+function completionSetByContent(sequencing: readonly XmlElement[]): boolean {
+  const controls = sequencing.find((element) => isIn(element, IMSSS, 'deliveryControls'));
+  return TRUE.has((controls && attribute(controls, 'completionSetByContent'))?.trim() ?? '');
+}
+
 function hideLmsUi(source: ItemSource): HideLmsUi[] {
   const presentation = childIn(source, source.element, ADLNAV, 'presentation');
   const navigation = presentation && childIn(source, presentation, ADLNAV, 'navigationInterface');
@@ -125,6 +130,7 @@ export function readItemSettings(
     primaryObjective: primaryObjective(source, objectives),
     objectiveIds: objectiveIds(source, objectives),
     maxTimeAllowed: maxTimeAllowed(source, sequencing),
+    completionSetByContent: completionSetByContent(sequencing),
     hideLmsUi: hideLmsUi(source),
   };
 }
