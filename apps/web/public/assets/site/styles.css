@@ -287,6 +287,16 @@ body {
   height: 36px;
   object-fit: contain;
 }
+#site .hosts .few {
+  display: grid;
+  grid-template-columns: repeat(2, 16px);
+  gap: 4px;
+  width: auto;
+}
+#site .hosts .few img {
+  width: 16px !important;
+  height: 16px !important;
+}
 .hand {
   display: flex;
   flex-wrap: wrap;
