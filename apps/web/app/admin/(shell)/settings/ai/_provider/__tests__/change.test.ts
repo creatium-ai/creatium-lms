@@ -1,4 +1,4 @@
-import type { AiProviderSettings } from '@open-lms/contracts';
+import type { AiCheckResult, AiProviderSettings } from '@open-lms/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '../../../../../../_api/ai-provider';
 import { runAiProvider } from '../change';
@@ -13,12 +13,16 @@ const settings: AiProviderSettings = { status: 'ready', inUse: null, providers: 
 const ok = { ok: true, data: settings } as const;
 const body = { model: 'm1', key: 'test-key-0001' };
 
+const checkSays = (result: AiCheckResult['result']) =>
+  vi.mocked(api.checkAiProvider).mockResolvedValue({ ok: true, data: { result } });
+
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(api.saveAiProvider).mockResolvedValue(ok);
   vi.mocked(api.chooseAiProvider).mockResolvedValue(ok);
   vi.mocked(api.removeAiProvider).mockResolvedValue(ok);
   vi.mocked(api.fetchAiProviders).mockResolvedValue(ok);
+  checkSays('ok');
 });
 
 describe('an action of the section', () => {
@@ -39,6 +43,38 @@ describe('an action of the section', () => {
     const answer = await runAiProvider({ do: 'check', provider: 'openai', body });
     expect(answer).toEqual({ kind: 'checked', result: 'key_refused' });
     expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it('does not save a new key that the provider refuses', async () => {
+    checkSays('key_refused');
+    const save = { do: 'save', provider: 'openai', body };
+    expect(await runAiProvider(save)).toEqual({ kind: 'key_refused' });
+    expect(api.checkAiProvider).toHaveBeenCalledWith('openai', body);
+    expect(api.saveAiProvider).not.toHaveBeenCalled();
+    expect(revalidatePath).not.toHaveBeenCalled();
+    // Another model for the key that is saved already asks nobody.
+    const saved = await runAiProvider({ ...save, body: { model: 'm2' } });
+    expect(saved).toEqual({ kind: 'saved', settings });
+    expect(api.checkAiProvider).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['unreachable', 'limit_reached', 'no_model_access', 'not_accepted'] as const)(
+    'saves a key when the check says %s, which may pass',
+    async (result) => {
+      checkSays(result);
+      const saved = await runAiProvider({ do: 'save', provider: 'openai', body });
+      expect(saved).toEqual({ kind: 'saved', settings });
+    },
+  );
+
+  it('saves a key when it could not be checked', async () => {
+    vi.mocked(api.checkAiProvider).mockResolvedValue({
+      ok: false,
+      kind: 'unavailable',
+      reason: 'network',
+    });
+    const saved = await runAiProvider({ do: 'save', provider: 'openai', body });
+    expect(saved).toEqual({ kind: 'saved', settings });
   });
 
   it('names the fields that are wrong, before and after asking the API', async () => {
