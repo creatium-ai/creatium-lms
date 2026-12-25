@@ -7,6 +7,7 @@ export type LearnerAction = 'sign_in' | 'sign_out' | 'retry' | 'reload' | 'my_co
 /** Why one course cannot be shown, found when the page is drawn or while the learner is in it. */
 export type CourseStateKind =
   | 'page_not_found'
+  | 'address_not_found'
   | 'course_not_found'
   | 'item_not_found'
   | 'not_enrolled'
@@ -30,6 +31,7 @@ export interface LearnerCopy {
 
 const NOT_AVAILABLE = 'This course is not available right now';
 const SIGNED_OUT = 'You are signed out';
+const NO_PAGE = 'This page does not exist';
 const TO_COURSES: readonly LearnerAction[] = ['my_courses'];
 
 export const LEARNER_COPY: Readonly<Record<MessageKind, LearnerCopy>> = {
@@ -84,9 +86,16 @@ export const LEARNER_COPY: Readonly<Record<MessageKind, LearnerCopy>> = {
   },
   page_not_found: {
     icon: 'search',
-    title: 'This page does not exist',
+    title: NO_PAGE,
     body: 'The link may be old or mistyped. My courses lists every course you can open.',
     actions: TO_COURSES,
+  },
+  // For someone who is not signed in: the LMS does not know which company they are looking for.
+  address_not_found: {
+    icon: 'search',
+    title: NO_PAGE,
+    body: 'The address may be old or mistyped. Check it, or ask the person who gave it to you.',
+    actions: [],
   },
   course_not_found: {
     icon: 'search',
