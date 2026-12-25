@@ -7,14 +7,14 @@ export const layouts = [
 ] as const satisfies readonly [string, LearnerThemeId][];
 export const palettes = [
   ['Default', '#10515A'],
-  ['Accenture', '#A100FF'],
-  ['BCG', '#008F5D'],
-  ['Deloitte', '#86BC25'],
-  ['IBM', '#0F62FE'],
-  ['McKinsey', '#051C2C'],
-  ['PwC', '#D04A02'],
-  ['EY', '#FFE600'],
-  ['Bain', '#CC0000'],
-  ['Tiffany', '#81D8D0'],
+  ['Violet', '#A100FF'],
+  ['Green', '#008F5D'],
+  ['Lime', '#86BC25'],
+  ['Blue', '#0F62FE'],
+  ['Navy', '#051C2C'],
+  ['Orange', '#D04A02'],
+  ['Yellow', '#FFE600'],
+  ['Red', '#CC0000'],
+  ['Aqua', '#81D8D0'],
   ['Slate', '#343A46'],
 ] as const;
