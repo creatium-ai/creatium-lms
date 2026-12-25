@@ -8,7 +8,9 @@ const ONE_ROW = 72;
 const TWO_ROWS = 100;
 /** Where the words and the buttons no longer fit beside each other. */
 const NARROW = '@container live (max-width: 480px)';
-/** Where the name of the one change would break to a second line. */
+/** Where the name of the one change fits only in slightly smaller letters. */
+const SMALL = '@container live (max-width: 339.95px)';
+/** Where it would break to a second line even so. */
 const TINY = '@container live (max-width: 299.95px)';
 /** As high as the mark beside a title. */
 const MARK = 26;
@@ -60,6 +62,7 @@ export const Words = styled('span')({
   '& > b': { fontWeight: 600 },
   // A phone has no room for all the names. Each part is marked too, and a screen reader still says them.
   [NARROW]: { '&[data-many] > span': { display: 'none' } },
+  [SMALL]: { fontSize: 15 },
   [TINY]: { '& > span': { display: 'none' } },
 });
 
@@ -80,4 +83,6 @@ export const Titled = styled('span')(({ theme }) => ({
   alignItems: 'center',
   gap: `${theme.maker.space.xxs}px ${theme.maker.space.sm}px`,
   minHeight: MARK,
+  // A size smaller, so a title and its mark still share a line and nothing moves.
+  '@media (max-width: 359.95px)': { fontSize: 20 },
 }));

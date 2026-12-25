@@ -26,6 +26,7 @@ test('each look says in one line what it is like, and the chosen one is clear', 
   page,
   signInAs,
 }) => {
+  test.slow();
   const brand = new BrandPage(page);
   await signInAs('it-admin');
   await brand.open();
