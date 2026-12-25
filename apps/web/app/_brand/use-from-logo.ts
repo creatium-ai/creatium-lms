@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 const EDGE = 64;
 
 /** Read in the browser: the logo goes nowhere for this. */
-async function pixelsOf(address: string): Promise<ArrayLike<number>> {
+async function pixelsOf(address: string): Promise<[ArrayLike<number>, number]> {
   const image = new Image();
   image.src = address;
   await image.decode();
@@ -13,10 +13,10 @@ async function pixelsOf(address: string): Promise<ArrayLike<number>> {
   canvas.height = Math.max(1, Math.round(image.height * scale));
   const pen = canvas.getContext('2d', { willReadFrequently: true });
   if (pen === null) {
-    return [];
+    return [[], 0];
   }
   pen.drawImage(image, 0, 0, canvas.width, canvas.height);
-  return pen.getImageData(0, 0, canvas.width, canvas.height).data;
+  return [pen.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width];
 }
 
 /**
@@ -25,7 +25,7 @@ async function pixelsOf(address: string): Promise<ArrayLike<number>> {
  */
 export function useFromLogo<Found>(
   logo: string | null,
-  from: (pixels: ArrayLike<number>) => Found,
+  from: (pixels: ArrayLike<number>, width: number) => Found,
   none: Found,
 ): Found {
   const [found, setFound] = useState<{ logo: string; value: Found } | null>(null);
@@ -35,7 +35,7 @@ export function useFromLogo<Found>(
     }
     let current = true;
     void pixelsOf(logo)
-      .then(from)
+      .then(([pixels, width]) => from(pixels, width))
       .catch(() => none)
       .then((value) => (current ? setFound({ logo, value }) : undefined));
     return () => {

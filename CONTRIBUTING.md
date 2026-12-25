@@ -18,8 +18,12 @@
      request that changes nothing they load skips them (`browserSmoke` in `scripts/turbo-scope.mjs`).
      New browser tests go in `e2e/specs/journeys/<feature>/` unless they belong in the smoke
      suite.
+   - The slow suites (a clean install, every way to sign in, upgrade, backup, Helm) do not start on a
+     push. A change to sign-in, the database or an install gets the label `ready-to-merge` once it is
+     approved: that starts the suites it needs, once. Main runs six of them every four hours, and all
+     of them once a day.
 4. Never commit customer names, keys, internal URLs, or assets under a paid licence.
-5. New dependencies must have a AGPL-compatible licence on the allow-list in `scripts/allowed-licenses.mjs`.
+5. New dependencies must have an AGPL-compatible licence on the allow-list in `scripts/allowed-licenses.mjs`.
 6. A database change edits `packages/db/src/schema.ts` and adds a migration with
    `pnpm --filter @open-lms/db db:generate`; never edit a migration that has already shipped.
 
