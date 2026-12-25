@@ -108,6 +108,16 @@
   min-height: 0;
 }
 
+/* Between the words of a page, a package has a height of its own. */
+.player [data-framed] [data-package] {
+  height: auto;
+}
+
+.player [data-framed] [data-package] iframe {
+  height: calc(var(--tall) - 160px);
+  min-height: 240px;
+}
+
 .leave {
   position: absolute;
   top: 4px;
@@ -206,6 +216,10 @@
   /* Leave the corner for the cross, even when the buttons wrap. */
   .player [data-package] > :first-child {
     padding-right: 40px;
+  }
+
+  .player [data-framed] [data-package] > :first-child {
+    padding-right: 0;
   }
 }
 
