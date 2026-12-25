@@ -442,6 +442,13 @@
       "when": 1798177476402,
       "tag": "0062_coaches_may_use",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1798179412274,
+      "tag": "0063_ready_made_apps",
+      "breakpoints": true
     }
   ]
 }

@@ -26,11 +26,18 @@ const drive: ConnectorAppState = {
   name: 'Google Drive',
   returnUrl: RETURN_URL,
   clientId: null,
+  readyMade: false,
+  uses: null,
   savedAt: null,
   people: 0,
   lastSyncedAt: null,
 };
-const added = { clientId: 'client', savedAt: '2026-12-01T09:00:00.000Z', people: 3 };
+const added = {
+  uses: 'own',
+  clientId: 'client',
+  savedAt: '2026-12-01T09:00:00.000Z',
+  people: 3,
+} as const;
 const jira: ConnectorAppState = { ...drive, provider: 'jira', name: 'Jira' };
 
 const answer = (first: Partial<ConnectorAppState> = {}, second: typeof first = {}) =>

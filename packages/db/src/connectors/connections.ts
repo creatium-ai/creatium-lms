@@ -57,7 +57,7 @@ export async function listConnections(
     .orderBy(asc(connectorConnections.provider));
 }
 
-type NewConnection = SealedKey & { provider: string };
+type NewConnection = SealedKey & { provider: string; readyMadeClientId?: string | null };
 type OwnConnection = NewConnection & {
   /** What the person said yes to by connecting. Left out when they were not asked. */
   agreed?: readonly CoachSource[];
@@ -68,12 +68,13 @@ type OwnConnection = NewConnection & {
 async function putConnection(
   tx: Transaction,
   { organisationId, userId }: ConnectionOwner,
-  { provider, sealedKey, sealedWith }: NewConnection,
+  { provider, sealedKey, sealedWith, readyMadeClientId = null }: NewConnection,
   agreed = false,
 ): Promise<{ id: string; coachesMayUse: boolean | null }> {
   const fresh = {
     sealedKey,
     sealedWith,
+    readyMadeClientId,
     problem: null,
     connectedAt: sql`now()`,
     lastSyncedAt: null,
@@ -128,12 +129,13 @@ export function saveOwnConnection(
     }
     const { organisationId, id: userId } = actor;
     // Held until this is saved, so an admin removing the app also finds this connection.
-    const app = await tx
-      .select({ id: connectorApps.id })
+    const [app] = await tx
+      .select({ clientId: connectorApps.clientId })
       .from(connectorApps)
       .where(appOf(organisationId, connection.provider))
       .for('share');
-    if (app.length === 0) {
+    // The admin may have changed to the other kind of app while this person was at the provider.
+    if (!app || (app.clientId === null) !== Boolean(connection.readyMadeClientId)) {
       return 'no_app';
     }
     const person = { organisationId, userId };
@@ -152,7 +154,10 @@ export function saveOwnConnection(
   });
 }
 
-export type Removal = { removed: SealedKey } | { refused: 'not_allowed' | 'not_found' };
+export interface RemovedKey extends SealedKey {
+  readyMadeClientId: string | null;
+}
+export type Removal = { removed: RemovedKey } | { refused: 'not_allowed' | 'not_found' };
 
 export interface Leaving {
   provider: string;
@@ -180,6 +185,7 @@ export function removeConnection(
         id: connectorConnections.id,
         sealedKey: connectorConnections.sealedKey,
         sealedWith: connectorConnections.sealedWith,
+        readyMadeClientId: connectorConnections.readyMadeClientId,
       });
     if (!gone) {
       return { refused: 'not_found' };
@@ -193,7 +199,8 @@ export function removeConnection(
       targetId: gone.id,
       details: { provider },
     });
-    return { removed: { sealedKey: gone.sealedKey, sealedWith: gone.sealedWith } };
+    const { id: _, ...removed } = gone;
+    return { removed };
   });
 }
 

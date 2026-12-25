@@ -31,7 +31,7 @@ const readerOf = (key: string) => READERS[key] as Mock;
 const answers = (key: string, answer: unknown) => readerOf(key).mockResolvedValue(answer);
 const stateOf = (key: string) => rowStatesOf([key])[key];
 const SENDER = 'hello@example.org';
-const app = (clientId: string | null) => ({ clientId });
+const app = (uses: 'own' | 'ready_made' | null) => ({ uses });
 
 beforeEach(() => vi.resetAllMocks());
 

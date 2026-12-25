@@ -539,6 +539,7 @@ const requests: Record<string, With | With[]> = {
     () => APP,
     () => ({ clientId: 'new', clientSecret: 'made-up' }),
   ),
+  'PUT /admin/connector-apps/:provider/ready-made': at(() => `${APP}/ready-made`),
   'DELETE /admin/connector-apps/:provider': at(() => APP),
   'GET /me/connectors': at(() => '/me/connectors'),
   'DELETE /me/connectors/:provider': at(() => '/me/connectors/google_drive'),
