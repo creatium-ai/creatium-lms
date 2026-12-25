@@ -230,16 +230,20 @@ body {
 }
 .way .price small {
   padding-left: 12px;
-  font-size: 19px;
+  font-size: 18px;
   letter-spacing: -0.01em;
+  opacity: 0.88;
 }
+/* in the corner, so the words of both cards stand on the same lines */
 .way .note {
-  margin-bottom: 14px;
-  padding: 5px 12px;
+  position: absolute;
+  top: clamp(24px, 2.5vw, 43px);
+  right: clamp(28px, 2.8vw, 48px);
+  padding: 4px 12px;
   border-radius: 10px;
   background: #e0a63a;
   color: var(--deep);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 500;
 }
 .what {
@@ -324,10 +328,10 @@ body {
   z-index: 1;
   inset: 0;
   background: linear-gradient(
-    rgba(11, 47, 53, 0.94),
-    rgba(11, 47, 53, 0.84) 40%,
-    rgba(11, 47, 53, 0.12) 70%,
-    rgba(11, 47, 53, 0.5)
+    90deg,
+    rgba(11, 47, 53, 0.95),
+    rgba(11, 47, 53, 0.82) 42%,
+    rgba(11, 47, 53, 0.1) 78%
   );
 }
 .ours > :not(.photo) {
@@ -348,7 +352,13 @@ body {
 }
 @media (max-width: 640px) {
   .ours {
-    --words: 200px;
+    --words: 150px;
+  }
+  /* next to the button */
+  .way .note {
+    top: auto;
+    right: 24px;
+    bottom: 32px;
   }
   /* the words stand above the photo, not on it */
   .ours .photo {
@@ -365,10 +375,18 @@ body {
     );
   }
 }
+/* above the button, where both do not fit side by side */
+@media (max-width: 380px) {
+  .way .note {
+    right: auto;
+    bottom: 86px;
+    left: 24px;
+  }
+}
 /* here the price takes two lines */
 @media (max-width: 339px) {
   .ours {
-    --words: 256px;
+    --words: 206px;
   }
 }
 .b {
@@ -2110,7 +2128,7 @@ h2 {
     gap: 10px !important;
   }
   #site .ours {
-    min-height: 480px !important;
+    min-height: 430px !important;
   }
   #site .way .price {
     font-size: 56px !important;
@@ -2189,6 +2207,11 @@ h2 {
   #site footer {
     padding: 28px 0 !important;
     font-size: 14px !important;
+  }
+}
+@media (max-width: 380px) {
+  #site .ours {
+    min-height: 540px !important;
   }
 }
 @media (max-width: 560px) {
