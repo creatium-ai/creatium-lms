@@ -12,6 +12,11 @@ export const PAGE_HEADING_LEVELS = [2, 3] as const;
 export const PICTURE_SIZES = ['small', 'medium', 'full'] as const;
 export type PictureSize = (typeof PICTURE_SIZES)[number];
 
+export const MAX_EMBED_TITLE_LENGTH = 200;
+/** How high another site stands in a page. One without a height is of the middle one. */
+export const EMBED_HEIGHTS = ['small', 'medium', 'tall'] as const;
+export type EmbedHeight = (typeof EMBED_HEIGHTS)[number];
+
 export type PageMark =
   { type: 'bold' | 'italic' | 'underline' } | { type: 'link'; attrs: { href: string } };
 export type PageInline = { type: 'text'; text: string; marks?: PageMark[] } | { type: 'hardBreak' };
@@ -34,6 +39,11 @@ export interface PagePicture {
 export interface PageButton {
   type: 'button';
   attrs: { label: string; url: string };
+}
+/** Another site in a frame, by its address alone: no code of an author is ever kept. */
+export interface PageEmbed {
+  type: 'embed';
+  attrs: { url: string; title: string; height?: EmbedHeight };
 }
 /** Something to stand out from the words around it. */
 export interface PageNote {
@@ -71,6 +81,7 @@ export type PageBlock =
   | PageNote
   | PageTable
   | PageFold
+  | PageEmbed
   | { type: 'video'; attrs: { url: string } };
 /** Neither a NUL nor half a character: the database keeps neither. */
 const PageText = z
@@ -129,6 +140,17 @@ const buttonTo = (url: z.ZodType<string, string>) =>
     attrs: z.strictObject({ label: PageText.max(MAX_BUTTON_LENGTH).regex(/\S/), url }),
   });
 
+/** It says nothing of what the frame may use: that is not for a page to decide. */
+const embedOf = (url: z.ZodType<string, string>) =>
+  z.strictObject({
+    type: z.literal('embed'),
+    attrs: z.strictObject({
+      url,
+      title: PageText.max(MAX_EMBED_TITLE_LENGTH).regex(/\S/),
+      height: z.enum(EMBED_HEIGHTS).optional(),
+    }),
+  });
+
 function tableOf(paragraph: Paragraph) {
   const cell = z.strictObject({
     type: z.enum(['tableHeader', 'tableCell']),
@@ -165,8 +187,8 @@ function boxesOf(paragraph: Paragraph, list: ReturnType<typeof listOf>) {
   ] as const;
 }
 
-/** What a page can hold, with its links and its videos held to these addresses. */
-export function blockWith(href: z.ZodType<string, string>, video: z.ZodType<string, string>) {
+/** What a page can hold, with its links and what it frames held to these addresses. */
+export function blockWith(href: z.ZodType<string, string>, framed: z.ZodType<string, string>) {
   const { inline, paragraph } = paragraphWith(href);
   const plain = z.discriminatedUnion('type', [
     paragraph,
@@ -179,7 +201,8 @@ export function blockWith(href: z.ZodType<string, string>, video: z.ZodType<stri
     z.strictObject({ type: z.literal('horizontalRule') }),
     picture,
     buttonTo(href),
-    z.strictObject({ type: z.literal('video'), attrs: z.strictObject({ url: video }) }),
+    z.strictObject({ type: z.literal('video'), attrs: z.strictObject({ url: framed }) }),
+    embedOf(framed),
   ]);
   const list = listOf(paragraph, MAX_LIST_DEPTH);
   return z.union([plain, list, tableOf(paragraph), ...boxesOf(paragraph, list)]);

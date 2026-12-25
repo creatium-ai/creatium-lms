@@ -9,7 +9,7 @@ import { WRITE_COPY as C } from './write-copy';
 import * as S from './tool-styles';
 
 /** What a tool asks for under the toolbar. */
-export type Panel = 'link' | 'video' | 'button';
+export type Panel = 'link' | 'video' | 'embed' | 'button';
 
 const STYLES = [
   { value: 'text', label: C.text },

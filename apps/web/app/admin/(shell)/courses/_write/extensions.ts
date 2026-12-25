@@ -5,6 +5,7 @@ import { Placeholder } from '@tiptap/extensions';
 import { StarterKit } from '@tiptap/starter-kit';
 import { linkOf } from './addresses';
 import { BOXES } from './boxes';
+import { PageEmbedNode } from './embed-node';
 import { LineMark } from './line-here';
 import { PageButtonNode, PageNoteNode, PagePicture, PageVideoNode } from './nodes';
 import { WRITE_COPY } from './write-copy';
@@ -37,6 +38,7 @@ export const EXTENSIONS = [
   ListItem.extend({ content: 'paragraph (paragraph | bulletList | orderedList)*' }),
   PagePicture,
   PageVideoNode,
+  PageEmbedNode,
   PageButtonNode,
   PageNoteNode,
   ...BOXES,

@@ -32,6 +32,7 @@ export const WRITE_COPY = {
   link: 'Link',
   picture: 'Picture',
   video: 'Video',
+  embed: 'Embed',
   line: 'Divider',
   note: 'Note',
   button: 'Button',
@@ -53,6 +54,12 @@ export const WRITE_COPY = {
   videoAddress: 'Video link',
   videoHint: 'YouTube, Vimeo or any video link',
   videoBad: 'Give a link that starts with https://.',
+  embedAddress: 'Link or embed code',
+  embedHint: 'Paste a link or embed code',
+  embedBad: 'Give the https:// link of another site.',
+  embedName: 'Name',
+  height: 'Height',
+  tall: 'Tall',
   add: 'Add',
   cancel: 'Cancel',
   removeLink: 'Remove link',
@@ -83,7 +90,7 @@ export const STATE_TEXT: Readonly<Record<SaveState, string>> = {
   failed: 'Not saved yet. Trying again.',
   changed: 'Someone else changed this page.',
   too_long: 'This page is too long to save.',
-  refused: 'Not saved. Check the pictures, videos, buttons and tables.',
+  refused: 'Not saved. Check the pictures, videos, embeds, buttons and tables.',
 };
 
 export const CHANGED_COPY = { theirs: 'Show theirs', mine: 'Keep mine' } as const;

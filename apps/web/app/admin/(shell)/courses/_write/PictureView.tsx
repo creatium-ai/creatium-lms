@@ -5,8 +5,8 @@ import { MAX_PICTURE_TEXT_LENGTH, PICTURE_SIZES, type PictureSize } from '@open-
 import type { JSX } from 'react';
 import { Caption, Picture } from '../../../../_page/page-styles';
 import { Frame } from './NodeFrame';
-import { Sizes as SizeRow } from './node-styles';
 import { pictureAt } from './pages-client';
+import { SizeChoice } from './SizeChoice';
 import { WRITE_COPY as C } from './write-copy';
 import { Field } from './write-styles';
 
@@ -16,16 +16,6 @@ interface Attrs {
   caption: string;
   size: PictureSize;
 }
-
-const Sizes = ({ size, onSize }: { size: PictureSize; onSize: (size: PictureSize) => void }) => (
-  <SizeRow role="group" aria-label={C.size}>
-    {PICTURE_SIZES.map((name) => (
-      <button key={name} type="button" aria-pressed={name === size} onClick={() => onSize(name)}>
-        {C[name]}
-      </button>
-    ))}
-  </SizeRow>
-);
 
 /** A picture on the page. Chosen, it asks for the words under it, for its size and what it shows. */
 export function PictureView(view: ReactNodeViewProps): JSX.Element {
@@ -43,7 +33,12 @@ export function PictureView(view: ReactNodeViewProps): JSX.Element {
     <>
       {text('caption', caption, 'caption')}
       {text('describe', alt, 'alt')}
-      <Sizes size={size} onSize={(next) => view.updateAttributes({ size: next })} />
+      <SizeChoice
+        label={C.size}
+        names={PICTURE_SIZES}
+        chosen={size}
+        onChoose={(next) => view.updateAttributes({ size: next })}
+      />
     </>
   );
   return (

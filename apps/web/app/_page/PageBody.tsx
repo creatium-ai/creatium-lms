@@ -2,6 +2,7 @@
 
 import type { PageBlock, PageButton, PageDoc, PagePicture } from '@open-lms/contracts';
 import type { JSX } from 'react';
+import { EmbedHere } from './EmbedHere';
 import { FoldOut, Note, TableHere } from './PageBoxes';
 import * as S from './page-styles';
 import { PageVideo } from './PageVideo';
@@ -41,6 +42,12 @@ function Media({ block, pictureAt }: PartProps): JSX.Element | null {
       return (
         <S.Figure>
           <PageVideo url={block.attrs.url} />
+        </S.Figure>
+      );
+    case 'embed':
+      return (
+        <S.Figure>
+          <EmbedHere {...block.attrs} />
         </S.Figure>
       );
     case 'image':
