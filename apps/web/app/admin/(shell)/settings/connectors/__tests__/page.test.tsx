@@ -220,7 +220,9 @@ describe('a source with a ready-made app', () => {
     vi.mocked(turnOnReadyMadeAction).mockResolvedValue({ kind: 'changed' });
     await open();
     click('Connect Google Drive');
-    expect((await screen.findByRole('alert')).textContent).toMatch(/Someone else changed/);
+    // In the card itself: on a phone, the end of the page is out of sight.
+    expect(await card('Google Drive').findByText(/Someone else changed/)).toBeTruthy();
+    expect(card('Jira').queryByRole('alert')).toBeNull();
     expect(screen.getByRole('status').textContent).toBe('');
   });
 
@@ -256,7 +258,9 @@ describe('a source with a ready-made app', () => {
     await open();
     expect(card('Google Drive').getByText('Not working')).toBeTruthy();
     expect(card('Google Drive').queryByText('Open to learners')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Turn off Google Drive' })).toBeTruthy();
+    click('Turn off Google Drive');
+    expect(screen.getByText(/needs an app of your own/)).toBeTruthy();
+    expect(screen.queryByText(/at any time/)).toBeNull();
   });
 
   it('has no such link on a server without ready-made apps', async () => {

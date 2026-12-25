@@ -1,6 +1,6 @@
 import { UNREACHABLE } from '../../../people/_copy/reasons';
 import type { ConnectorChange } from '../_actions/change';
-import type { Source } from './sources';
+import { isLost, type Source } from './sources';
 
 const PROBLEMS: Readonly<Record<Exclude<ConnectorChange['kind'], 'done'>, string>> = {
   invalid: 'Enter the client ID and the client secret, without spaces.',
@@ -37,15 +37,21 @@ export const usedBy = ({ people: count }: Source): string =>
 
 export const addedText = ({ name }: Source): string => `${name} is added. Learners can connect it.`;
 
+function againText(source: Source): string {
+  if (source.uses !== 'ready_made') {
+    return 'The client ID and secret are deleted too, so adding it again needs both, and people have to connect again.';
+  }
+  return isLost(source)
+    ? 'This server has no app for it now, so turning it on again needs an app of your own.'
+    : 'You can turn it on again at any time, but people then have to connect again.';
+}
+
 /** What removing it takes away, said before it is done. */
-export function removeText({ name, people: count, uses }: Source): string {
+export function removeText(source: Source): string {
+  const { name, people: count } = source;
   const accounts =
     count === 0
       ? 'Nobody has connected an account yet.'
       : `${people(count)} will be disconnected, and what was read from their accounts is deleted here.`;
-  const again =
-    uses === 'ready_made'
-      ? 'You can turn it on again at any time, but people then have to connect again.'
-      : 'The client ID and secret are deleted too, so adding it again needs both, and people have to connect again.';
-  return `Learners will no longer see ${name}. ${accounts} ${again}`;
+  return `Learners will no longer see ${name}. ${accounts} ${againText(source)}`;
 }

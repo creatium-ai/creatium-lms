@@ -5,6 +5,7 @@ import { useEffect, useState, type JSX } from 'react';
 import { timeAgo } from '../../../../_ui/time-ago';
 import { readsText, usedBy } from './copy';
 import { Logo } from './logos';
+import { Problem } from './Problem';
 import * as S from './styles';
 import { isLost, type Source } from './sources';
 
@@ -21,6 +22,8 @@ interface CardActions {
 }
 
 interface SourceListProps extends CardActions {
+  /** The source that could not be turned on, and why, or null. */
+  notTurnedOn: { id: string; problem: string } | null;
   sources: readonly Source[];
 }
 
@@ -93,7 +96,11 @@ function Action(props: ActionProps): JSX.Element {
 }
 
 /** Every app this install has, a card each: one to connect, or how the connected one is doing. */
-export const SourceList = ({ sources, ...actions }: SourceListProps): JSX.Element => (
+export const SourceList = ({
+  sources,
+  notTurnedOn: notOn,
+  ...actions
+}: SourceListProps): JSX.Element => (
   <S.Frame>
     <S.Grid aria-label="Connectors">
       {sources.map((source) => (
@@ -109,6 +116,7 @@ export const SourceList = ({ sources, ...actions }: SourceListProps): JSX.Elemen
             </S.Text>
             <Action source={source} {...actions} />
           </S.AppCard>
+          <Problem text={notOn?.id === source.id ? notOn.problem : null} />
         </S.Item>
       ))}
     </S.Grid>

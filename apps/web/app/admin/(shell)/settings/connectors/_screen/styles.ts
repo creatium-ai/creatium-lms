@@ -20,7 +20,7 @@ export const Grid = styled('ul')({
   [TWO_COLUMNS]: { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
 });
 
-export const Item = styled('li')({ display: 'grid', minWidth: 0 });
+export const Item = styled('li')({ display: 'grid', gap: 8, minWidth: 0 });
 
 export const AppCard = styled(Card)({
   display: 'flex',
