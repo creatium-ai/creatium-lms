@@ -190,8 +190,12 @@ export const enrolments = pgTable(
     organisationId: uuid('organisation_id')
       .notNull()
       .references(() => organisations.id, { onDelete: 'cascade' }),
-    /** Set at the first completed attempt and kept from then on. */
+    /** Set at the first completed attempt, or by hand, and kept from then on. */
     completedAt: timestamp('completed_at', { withTimezone: true }),
+    /** Why somebody marked it as completed by hand. Null when nobody did. */
+    completedReason: text('completed_reason'),
+    /** Who marked it. Goes when that person does, so it does not tell whether it was marked. */
+    completedBy: uuid('completed_by').references(() => users.id, { onDelete: 'set null' }),
     /** Set when the enrolment is taken away. The row and its attempts stay for reports. */
     removedAt: timestamp('removed_at', { withTimezone: true }),
     /** Enrolled by a person, not only by a rule. Unknown writers count as by hand, so the row stays. */
@@ -215,6 +219,19 @@ export const enrolments = pgTable(
     index('enrolments_org_standing')
       .on(t.organisationId, t.courseId, t.userId, t.completedAt)
       .where(sql`${t.removedAt} is null`),
+    // For the delete of a person, which looks for the marks they made.
+    index('enrolments_completed_by')
+      .on(t.completedBy)
+      .where(sql`${t.completedBy} is not null`),
+    check(
+      'enrolments_mark_has_day',
+      sql`${t.completedReason} is null or ${t.completedAt} is not null`,
+    ),
+    check(
+      'enrolments_mark_has_reason',
+      sql`${t.completedBy} is null or ${t.completedReason} is not null`,
+    ),
+    check('enrolments_reason_length', sql`char_length(${t.completedReason}) between 1 and 200`),
     foreignKey({
       name: 'enrolments_user_organisation_fk',
       columns: [t.userId, t.organisationId],

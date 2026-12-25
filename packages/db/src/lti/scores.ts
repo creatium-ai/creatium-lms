@@ -1,6 +1,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { type LearningEvent, type OnLearned } from '../courses/events.js';
+import { FIRST_COMPLETION } from '../courses/items/total.js';
 import { type Database } from '../sign-in.js';
 import { rowsIn } from './launches.js';
 
@@ -144,13 +145,11 @@ async function moveAttempt(
         progress = case when ${completed} then 1 else progress end,
         completed_at = case when ${completed} then coalesce(completed_at, now()) else completed_at end
       where id = ${attemptId}
-      returning enrolment_id, completed_at)
-    update enrolments set completed_at = changed.completed_at
-    from changed
-    where enrolments.id = changed.enrolment_id
-      and enrolments.completed_at is null and changed.completed_at is not null
-    returning enrolments.organisation_id::text as "organisationId",
-      enrolments.user_id::text as "userId", enrolments.course_id::text as "courseId"`,
+      returning enrolment_id, item_id, completed_at),
+    ${FIRST_COMPLETION}
+    select e.organisation_id::text as "organisationId", e.user_id::text as "userId",
+      e.course_id::text as "courseId"
+    from first_completion join enrolments e on e.id = first_completion.id`,
   );
   return finished.map((who) => ({ type: 'course_completed', ...who, attemptId }));
 }

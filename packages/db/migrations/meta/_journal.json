@@ -484,6 +484,13 @@
       "when": 1798216750220,
       "tag": "0068_search_in_lessons",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1798236963579,
+      "tag": "0069_completion_marks",
+      "breakpoints": true
     }
   ]
 }

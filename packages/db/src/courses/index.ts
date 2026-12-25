@@ -5,6 +5,7 @@ export * from './authoring.js';
 export * from './delete.js';
 export * from './categories.js';
 export * from './cmi5/index.js';
+export * from './completion-mark.js';
 export { type ContentResult } from './content-result.js';
 export * from './course-list.js';
 export {

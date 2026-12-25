@@ -67,6 +67,8 @@ interface WrittenEnrolment {
   organisationId: string;
   byHand: boolean;
   completedAt: string | null;
+  completedReason: string | null;
+  completedBy: string | null;
   removedAt: string | null;
   dueAt: string | null;
   createdAt: string;
@@ -93,6 +95,8 @@ export async function enrol(db: Database, target: EnrolmentTarget): Promise<Enro
         returning id::text as "id", user_id::text as "userId", course_id::text as "courseId",
           organisation_id::text as "organisationId", by_hand as "byHand",
           ${timeText(sql`enrolments.completed_at`)} as "completedAt",
+          enrolments.completed_reason as "completedReason",
+          enrolments.completed_by::text as "completedBy",
           ${timeText(sql`enrolments.removed_at`)} as "removedAt",
           ${timeText(sql`enrolments.due_at`)} as "dueAt",
           ${timeText(sql`enrolments.created_at`)} as "createdAt"`,

@@ -6,14 +6,22 @@ import { rowsOf } from '../raw.js';
 /**
  * Copies a first completion of the course's own row to the enrolment. An item's row never does:
  * `enrolments.completed_at` is the one thing that says a course is finished.
+ *
+ * One marked by hand keeps its date and is no first completion. It is written all the same: when
+ * the mark is being taken back, this waits for that and then finds no date.
  */
-export const FIRST_COMPLETION: SQL = sql`first_completion as (
-  update enrolments set completed_at = changed.completed_at
+export const FIRST_COMPLETION: SQL = sql`finished as (
+  update enrolments set completed_at = coalesce(enrolments.completed_at, changed.completed_at)
   from changed
   where enrolments.id = changed.enrolment_id and changed.item_id is null
-    and enrolments.completed_at is null and changed.completed_at is not null
-  returning enrolments.id
-)`;
+    and (enrolments.completed_at is null or enrolments.completed_reason is not null)
+    and changed.completed_at is not null
+  returning enrolments.id, enrolments.completed_reason is not null as is_marked
+),
+first_completion as (select id from finished where not is_marked)`;
+
+/** Whose course follows from the lessons still: a mark by hand says nothing about those. */
+const NOT_FINISHED: SQL = sql`(e.completed_at is null or e.completed_reason is not null)`;
 
 /**
  * Locks an attempt, and before it the course's own row when it is an item's. Everything that
@@ -100,19 +108,19 @@ export async function addUpEnrolment(
 }
 
 /**
- * After its items changed: works out again how far everyone is who has not finished the course, and
- * finishes whoever has done all that is left. That includes people whose enrolment was taken away:
- * nothing is worked out when they come back. The caller holds the enrolment rules lock and then
- * the course, in that order: a rule being applied takes the first and writes the same enrolments.
- * Gives how many people it finished.
+ * After its items changed: works out again how far everyone is who has not finished the course, or
+ * was only marked as finished, and finishes whoever has done all that is left. That includes people
+ * whose enrolment was taken away: nothing is worked out when they come back. The caller holds the
+ * enrolment rules lock and then the course, in that order: a rule being applied takes the first and
+ * writes the same enrolments. Gives how many people it finished.
  */
 export async function settleCourse(tx: Transaction, courseId: string): Promise<number> {
   // Held before they are read: an item finished at this moment has then landed, or waits for this.
   await tx.execute(sql`select count(*) from (
     select 1 from attempts a join enrolments e on e.id = a.enrolment_id
-    where e.course_id = ${courseId} and a.item_id is null and e.completed_at is null
+    where e.course_id = ${courseId} and a.item_id is null and ${NOT_FINISHED}
     order by a.id
     for no key update of a) held`);
-  const { people } = await addUp(tx, sql`${courseId}::uuid`, sql`e.completed_at is null`);
+  const { people } = await addUp(tx, sql`${courseId}::uuid`, NOT_FINISHED);
   return people;
 }
