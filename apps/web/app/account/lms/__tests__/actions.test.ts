@@ -64,9 +64,18 @@ it('makes nothing while it cannot tell whether the earlier one is there', async 
   expect(postNewLms).not.toHaveBeenCalled();
 });
 
-it('says that an address is taken, also when an older LMS of theirs has it', async () => {
+it.each([
+  ['yours', ['oak-school', 'pine-school']],
+  ['taken', ['oak-school']],
+])('says that a taken address is %s when their own are %j', async (why, slugs) => {
   vi.mocked(postNewLms).mockResolvedValue(TAKEN);
-  mineAre('pine-school');
+  mineAre(...slugs);
+  expect(await createLmsAction(BODY)).toEqual({ ok: false, why });
+});
+
+it('says only that an address is taken when their own cannot be read', async () => {
+  vi.mocked(postNewLms).mockResolvedValue(TAKEN);
+  vi.mocked(readMyLms).mockResolvedValue(LOST);
   expect(await createLmsAction(BODY)).toEqual({ ok: false, why: 'taken' });
 });
 
