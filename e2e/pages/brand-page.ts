@@ -44,6 +44,17 @@ export class BrandPage {
       );
   }
 
+  /** The space from the bar to the first card, and from that to the next. */
+  async gaps(): Promise<[number, number]> {
+    const cards = this.page.getByRole('main').locator('section');
+    const [bar, one, two] = await Promise.all(
+      [this.bar, cards.nth(0), cards.nth(1)].map((part) => part.boundingBox()),
+    );
+    const between = (upper: typeof bar, lower: typeof bar) =>
+      Math.round((lower?.y ?? 0) - (upper?.y ?? 0) - (upper?.height ?? 0));
+    return [between(bar, one), between(one, two)];
+  }
+
   async scrollTo(edge: 'top' | 'foot'): Promise<void> {
     await this.page.evaluate(
       (at) => window.scrollTo(0, at === 'top' ? 0 : document.documentElement.scrollHeight),

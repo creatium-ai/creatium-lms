@@ -43,6 +43,8 @@ async function expectCalmBar(brand: BrandPage, page: Page): Promise<void> {
   expect((await boxOf(brand.title)).bottom, 'the title is clear').toBeLessThanOrEqual(
     (await boxOf(brand.bar)).top,
   );
+  const [toCard, toNext] = await brand.gaps();
+  expect(toCard, 'the bar is as near to the cards as they are to each other').toBe(toNext);
   await brand.scrollTo('foot');
   await expect(brand.undo).toBeInViewport({ ratio: 1 });
   await expect(brand.publish).toBeInViewport({ ratio: 1 });

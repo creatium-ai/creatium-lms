@@ -6,8 +6,8 @@ import { useEffect, useRef, type JSX, type ReactNode, type RefObject } from 'rea
 import { VisuallyHidden } from '../../../_ui/parts';
 import { COPY } from './copy';
 import * as S from './live-styles';
-import type { Message } from './Outcome';
-import { unpublishedWords } from './unpublished';
+import { Failure, type Message } from './Outcome';
+import { sentenceOf, unpublishedWords, type PartOf } from './unpublished';
 import type { BrandDraft } from './use-brand';
 
 /** A title, marked while what is under it is not published. */
@@ -20,9 +20,8 @@ export function PartTitle(props: { children: ReactNode; isLive: boolean }): JSX.
   );
 }
 
-function Bar({ brand }: { brand: BrandDraft }): JSX.Element {
-  const { title, names } = unpublishedWords(brand.changes);
-  const buttons = (
+function Buttons({ brand }: { brand: BrandDraft }): JSX.Element {
+  return (
     <S.Actions>
       <Button variant="secondary" disabled={brand.busy} onClick={brand.undo}>
         {COPY.undo}
@@ -32,14 +31,25 @@ function Bar({ brand }: { brand: BrandDraft }): JSX.Element {
       </Button>
     </S.Actions>
   );
+}
+
+function Waiting({ changes }: { changes: readonly PartOf[] }): JSX.Element {
+  const { title, names } = unpublishedWords(changes);
   return (
-    <S.Bar tone="warning" action={buttons}>
+    // The line for screen readers has these words already.
+    <S.Words aria-hidden="true" data-many={changes.length > 1 || undefined}>
+      <b>{title}</b>
+      <span>: {names}</span>
+    </S.Words>
+  );
+}
+
+/** What waits to be published, or why it could not be, beside the two ways on. */
+function Bar({ brand, failed }: { brand: BrandDraft; failed: Message }): JSX.Element {
+  return (
+    <S.Bar tone="warning" action={brand.changed ? <Buttons brand={brand} /> : null}>
       <GlobalStyles styles={{ html: { scrollPaddingTop: S.SCROLL_ROOM } }} />
-      {/* The line for screen readers has these words already. */}
-      <S.Words aria-hidden="true" data-many={brand.changes.length > 1 || undefined}>
-        <b>{title}</b>
-        <span>: {names}</span>
-      </S.Words>
+      {failed ? <Failure message={failed} /> : <Waiting changes={brand.changes} />}
     </S.Bar>
   );
 }
@@ -55,23 +65,29 @@ function useFocusOn(message: Message): RefObject<HTMLDivElement | null> {
   return place;
 }
 
+/** A failure comes first, then what waits. What was done is said once nothing waits any more. */
+function shownOf({ message, changed }: BrandDraft) {
+  const failed = message?.tone === 'failed' ? message : null;
+  const hasBar = changed || failed !== null;
+  return { failed, hasBar, done: hasBar ? null : message };
+}
+
 /**
  * What of this page people see already, always in the same place: that all of it is live, what is
  * not yet, or what came of publishing it.
  */
 export function LiveState({ brand }: { brand: BrandDraft }): JSX.Element {
-  const { changes, changed, message } = brand;
-  const done = !changed && message?.tone === 'done' ? message : null;
-  const { title, names } = unpublishedWords(changes);
-  const isAllLive = !changed && !done;
+  const { failed, done, hasBar } = shownOf(brand);
+  const isCalm = !hasBar && !done;
   return (
-    <S.Place data-live-state data-stays={isAllLive ? undefined : true}>
+    <S.Place data-live-state data-stays={isCalm ? undefined : true}>
       <S.Inside>
         <VisuallyHidden role="status" aria-label={COPY.state}>
-          {changed ? `${title}: ${names}` : ''}
+          {brand.changed ? sentenceOf(brand.changes) : ''}
         </VisuallyHidden>
-        {changed ? <Bar brand={brand} /> : null}
-        {isAllLive ? COPY.current : null}
+        <VisuallyHidden role="alert">{failed?.text}</VisuallyHidden>
+        {hasBar ? <Bar brand={brand} failed={failed} /> : null}
+        {isCalm ? COPY.current : null}
         <S.Said ref={useFocusOn(done)} role="status" tabIndex={-1}>
           {done ? <Notice tone="info">{done.text}</Notice> : null}
         </S.Said>

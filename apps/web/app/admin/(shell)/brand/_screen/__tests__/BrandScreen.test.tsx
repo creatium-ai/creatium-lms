@@ -45,6 +45,7 @@ const press = (name: string) => userEvent.click(screen.getByRole('button', { nam
 const publish = () => button(COPY.publish);
 /** What waits to be published, in words. */
 const bar = () => screen.queryByText(/not live yet:/)?.textContent;
+const placeOf = () => document.querySelector<HTMLElement>('[data-live-state]') as HTMLElement;
 const card = (name: string) => screen.getByRole('region', { name: new RegExp(`^${name}`) });
 /** The picture is drawn beside its name, which says what it is. */
 const sourceOf = (name: string) =>
@@ -232,7 +233,7 @@ describe('the Brand page', () => {
     }
     await choose(COPY.yourLogo);
     await press(COPY.publish);
-    expect(await screen.findByText(words)).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(words));
     expect(changeLookAction).toHaveBeenCalledTimes(some ? 1 : 0);
     expect(button('Reload this page')).toBeTruthy();
   });
@@ -356,5 +357,28 @@ describe('what is not live yet', () => {
     await press(COPY.publish);
     await waitFor(() => expect(screen.getByRole('alert').textContent).not.toBe(''));
     expect(bar()).toBe('1 change is not live yet: Logo');
+  });
+
+  it('gives its place to why it failed, with the same two buttons', async () => {
+    vi.mocked(changeThemeAction).mockResolvedValue({ kind: 'failed' });
+    show();
+    await userEvent.click(radio('Room'));
+    await press(COPY.publish);
+    const words = failureOf('failed');
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(words));
+    expect(placeOf().textContent).toContain(words);
+    expect(within(placeOf()).getAllByRole('button')).toHaveLength(2);
+    expect(document.activeElement).toBe(publish());
+    await userEvent.click(radio('Paper'));
+    expect(screen.getByRole('alert').textContent).toBe('');
+  });
+
+  it('says there too why a picture was not taken, with nothing to publish', async () => {
+    vi.mocked(shrinkFor).mockResolvedValue(null);
+    vi.mocked(whyNot).mockResolvedValue('tooLarge');
+    show();
+    await choose(signIn);
+    await waitFor(() => expect(placeOf().textContent).toContain(COPY.tooLarge));
+    expect(within(placeOf()).queryAllByRole('button')).toHaveLength(0);
   });
 });

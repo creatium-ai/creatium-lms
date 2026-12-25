@@ -23,7 +23,8 @@ const under = (theme: Theme) => theme.maker.additive.shell.phoneBarHeight + them
 export const Place = styled('div')(({ theme }) => ({
   containerType: 'inline-size',
   containerName: 'live',
-  [theme.breakpoints.down('sm')]: { marginBlock: -theme.maker.space.sm },
+  // As near to the cards as they are to each other: it is about them.
+  marginBottom: `calc(${theme.maker.space.lg}px - var(--maker-page-gap, ${theme.maker.space.lg}px))`,
   '&[data-stays]': {
     position: 'sticky',
     top: theme.maker.space.sm,

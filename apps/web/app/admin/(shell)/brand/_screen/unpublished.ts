@@ -20,3 +20,9 @@ export function unpublishedWords(parts: readonly PartOf[]): { title: string; nam
   const names = ORDER.filter((part) => parts.includes(part)).map((part) => PART_NAMES[part]);
   return { title, names: names.join(', ') };
 }
+
+/** The same in one line, for a screen reader. */
+export function sentenceOf(parts: readonly PartOf[]): string {
+  const { title, names } = unpublishedWords(parts);
+  return `${title}: ${names}`;
+}

@@ -7,7 +7,6 @@ import type { BrandView } from '../../../../_api/brand';
 import { BrandFields } from './BrandFields';
 import { COPY } from './copy';
 import { LiveState } from './LiveState';
-import { Outcome } from './Outcome';
 import * as S from './styles';
 import type { ThemeChoice } from './ThemeField';
 import { useBrand } from './use-brand';
@@ -35,7 +34,6 @@ export function BrandScreen({
     <S.Column>
       <PageHeader title={COPY.title} description={COPY.about} />
       <LiveState brand={brand} />
-      <Outcome message={brand.message?.tone === 'failed' ? brand.message : null} />
       <BrandFields brand={brand} themes={themes} logo={logo} ownAddress={ownAddress} />
     </S.Column>
   );
