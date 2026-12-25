@@ -42,6 +42,7 @@ export const CATALOG: Readonly<Record<string, CatalogEntry>> = {
   list_team_progress: reads('progress', 'Progress by team'),
   create_draft_course: changes('courses', 'Create an empty draft course'),
   get_creatium_options: reads('courses', 'See the themes and presenters at Creatium'),
+  estimate_creatium_course: reads('courses', 'See what a Creatium course would cost'),
   create_creatium_course: changes('courses', 'Have Creatium make a draft course, for tokens'),
   list_creatium_courses: reads('courses', 'See how your Creatium courses are coming along'),
 };

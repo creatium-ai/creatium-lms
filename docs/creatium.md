@@ -34,7 +34,8 @@ lists your Creatium themes, agrees the details with the author, and sends the re
 is done, the server fetches the course and adds it under **Courses** as an unpublished draft. The
 chat can be closed meanwhile. A person checks the draft, and publishes and assigns it.
 
-- **It spends Creatium tokens.** At most three courses are made at once for one organization. The
+- **It spends Creatium tokens.** The assistant can ask what a course costs and how many tokens are
+  left, and is told to say so before it asks for one. Pictures are charged on top. At most three courses are made at once for one organization. The
   same request sent twice is made once.
 - **There is no budget here.** Anyone who manages courses can ask for one course after another, as
   long as assistants may create drafts. The Creatium account's own limits are what stops them.

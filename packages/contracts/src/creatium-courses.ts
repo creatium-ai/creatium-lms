@@ -41,6 +41,26 @@ export const CreatiumCourseBody = z.strictObject({
 });
 export type CreatiumCourseBody = z.infer<typeof CreatiumCourseBody>;
 
+/** What to ask the cost of. */
+export const CreatiumCostQuery = z.strictObject({
+  slideCount: z.coerce
+    .number()
+    .int()
+    .min(min)
+    .max(max)
+    .default(usual)
+    .describe(`How many slides, ${min} to ${max}`),
+});
+
+/** In Creatium tokens. Null: Creatium could not say. */
+export const CreatiumCost = z.object({
+  estimate: z.number().nullable(),
+  balance: z.number().nullable(),
+  /** What it means, for the person who asked. */
+  message: z.string(),
+});
+export type CreatiumCost = z.infer<typeof CreatiumCost>;
+
 export const CREATIUM_COURSE_STATUSES = ['making', 'ready', 'failed'] as const;
 
 export const CREATIUM_COURSE_PROBLEMS = [
