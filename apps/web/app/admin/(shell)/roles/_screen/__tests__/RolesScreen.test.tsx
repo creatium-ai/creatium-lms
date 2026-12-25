@@ -71,6 +71,14 @@ function show(
   return renderInTheme(<RolesScreen view={view} viewer={viewer} />);
 }
 const click = (element: HTMLElement) => userEvent.click(element);
+/** Remove on the row of the one creator who holds the role by hand, and yes to the question. */
+async function removeFarid(): Promise<void> {
+  await click(screen.getByRole('button', { name: 'Remove the Creator role from Farid Haddad' }));
+  const dialog = within(
+    screen.getByRole('alertdialog', { name: 'Take the Creator role from Farid Haddad?' }),
+  );
+  await click(dialog.getByRole('button', { name: 'Remove role' }));
+}
 /** The announcement holding this text; a page may have other, empty ones. */
 const answered = async (role: 'status' | 'alert', text: RegExp): Promise<HTMLElement> =>
   waitFor(() => {
@@ -193,7 +201,7 @@ describe('who holds a role', () => {
   it('removes a role and says so where the row was', async () => {
     vi.mocked(changePersonAction).mockResolvedValue({ kind: 'done', person: aPerson() });
     show('author', people(AUTHOR));
-    await click(screen.getByRole('button', { name: 'Remove the Creator role from Farid Haddad' }));
+    await removeFarid();
     expect(changePersonAction).toHaveBeenCalledWith(AUTHOR.id, {
       kind: 'remove_role',
       role: 'author',
@@ -211,7 +219,7 @@ describe('who holds a role', () => {
       person: AUTHOR,
     });
     show('author', people(AUTHOR));
-    await click(screen.getByRole('button', { name: /^Remove the Creator role/ }));
+    await removeFarid();
     expect((await screen.findByRole('alert')).textContent).toContain('last active admin');
   });
 
@@ -264,7 +272,7 @@ describe('who holds a role', () => {
   it('says so when the person was removed meanwhile, and asks for the list again', async () => {
     vi.mocked(changePersonAction).mockResolvedValue({ kind: 'gone' });
     show('author', people(AUTHOR));
-    await click(screen.getByRole('button', { name: /^Remove the Creator role/ }));
+    await removeFarid();
     expect(await answered('status', /Farid Haddad no longer exists here/)).toBeTruthy();
     expect(router.refresh).toHaveBeenCalled();
   });
@@ -341,15 +349,13 @@ describe('giving a role', () => {
 
   describe('after Remove, to someone who was picked while they still had the role', () => {
     const removed: Person = { ...AUTHOR, roles: [] };
-    const remove = () =>
-      click(screen.getByRole('button', { name: 'Remove the Creator role from Farid Haddad' }));
     const FIELD = /^Give the Creator role/;
 
     it('no longer says they have it, and leaves the focus on what was done', async () => {
       vi.mocked(changePersonAction).mockResolvedValue({ kind: 'done', person: removed });
       show('author', people(AUTHOR), ADMIN);
       await pick(AUTHOR);
-      await remove();
+      await removeFarid();
       const said = await answered('status', /no longer has the Creator role/);
       expect(screen.queryByText('This person already has this role.')).toBeNull();
       expect(screen.getByRole('button', { name: FIELD }).textContent).not.toContain('Farid');
@@ -360,7 +366,7 @@ describe('giving a role', () => {
       vi.mocked(changePersonAction).mockResolvedValue({ kind: 'done', person: removed });
       show('author', people(AUTHOR), ADMIN);
       await pick(AUTHOR);
-      await remove();
+      await removeFarid();
       await answered('status', /no longer has/);
       await pick(removed);
       expect(screen.getByRole('alertdialog')).toBeTruthy();
@@ -372,25 +378,24 @@ describe('giving a role', () => {
       for (let time = 0; time < 2; time += 1) {
         await pick(AUTHOR);
         await screen.findByText('This person already has this role.');
-        await remove();
+        await removeFarid();
         await waitFor(() =>
           expect(screen.queryByText('This person already has this role.')).toBeNull(),
         );
       }
     });
 
-    it('keeps a question open that was asked while the change was on its way', async () => {
+    it('keeps the question open while the change is on its way, so its answer is not missed', async () => {
       let finish: (result: Awaited<ReturnType<typeof changePersonAction>>) => void = () =>
         undefined;
       vi.mocked(changePersonAction).mockReturnValue(new Promise((resolve) => (finish = resolve)));
       show('author', people(AUTHOR), ADMIN);
-      await remove();
-      await pick(NEWCOMER);
-      finish({ kind: 'done', person: removed });
-      await waitFor(() =>
-        expect(screen.getByText('Farid Haddad no longer has the Creator role.')).toBeTruthy(),
-      );
+      await removeFarid();
+      await userEvent.keyboard('{Escape}');
       expect(screen.getByRole('alertdialog')).toBeTruthy();
+      finish({ kind: 'done', person: removed });
+      expect(await answered('status', /no longer has the Creator role/)).toBeTruthy();
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     });
   });
 

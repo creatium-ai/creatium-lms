@@ -62,6 +62,7 @@ export async function removeCreator(page: Page, who: Someone): Promise<void> {
   const main = page.getByRole('main');
   await openRoles(page, 'author');
   await main.getByRole('button', { name: `Remove the Creator role from ${nameOf(who)}` }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Remove role' }).click();
   await expect(main.getByText(`${nameOf(who)} no longer has the Creator role.`)).toBeVisible();
 }
 

@@ -75,6 +75,28 @@ test.describe('the roles screen at every size', () => {
     });
   });
 
+  const TAKING = [
+    ['a role', /^Remove the Creator role/, 'Remove role'],
+    ['a manager', /^Remove .* as a manager of/, 'Remove manager'],
+  ] as const;
+  for (const [what, button, yes] of TAKING) {
+    test(`taking ${what} away: the question and both answers stay on screen`, async ({
+      page,
+      signInAs,
+    }) => {
+      test.slow();
+      await signInAs('it-admin');
+      await open(page, `?role=author&unit=${UNITS.operations}`);
+      await page.getByRole('main').getByRole('button', { name: button }).first().click();
+      const dialog = page.getByRole('alertdialog');
+      await atEverySize(page, async () => {
+        for (const name of ['Cancel', yes]) {
+          await expect(dialog.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+        }
+      });
+    });
+  }
+
   test('a page as narrow as a phone draws Remove and the pager at touch size', async ({
     page,
     signInAs,

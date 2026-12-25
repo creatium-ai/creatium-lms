@@ -165,7 +165,7 @@ test.describe('one person', () => {
     });
   });
 
-  test('giving a role asks first; removing one is immediate', async ({ page, signInAs }) => {
+  test('giving a role asks first, and so does taking it away', async ({ page, signInAs }) => {
     const people = new PeoplePage(page);
     await signInAs('it-admin');
     await people.openPerson(FIXTURES.plain);
@@ -202,9 +202,21 @@ test.describe('one person', () => {
       await expectSound(people, page);
     });
 
-    await test.step('removing it takes one click', async () => {
+    await test.step('one tap takes nothing away: the question says what they lose', async () => {
       await people.role('Manager').click();
+      await expect(
+        people.dialog.getByText('Take the Manager role from Grace Mbeki?'),
+      ).toBeVisible();
+      await expect(people.dialog.getByText(/You can give the role back\./)).toBeVisible();
+      await expectSound(people, page);
+      await people.dialogButton('Cancel').click();
       await expect(people.dialog).toHaveCount(0);
+      await expect(people.role('Manager')).toHaveAttribute('aria-checked', 'true');
+    });
+
+    await test.step('after a yes it is gone', async () => {
+      await people.role('Manager').click();
+      await people.dialogButton('Remove role').click();
       await expect(
         people.rolesDialog.getByText('Grace Mbeki no longer has the Manager role.'),
       ).toBeVisible();
@@ -224,6 +236,8 @@ test.describe('one person', () => {
       people.rolesDialog.getByText(/Also given by your directory sync. Removing it here will not/),
     ).toBeVisible();
     await people.role('Creator').click();
+    await expect(people.dialog.getByText(/Removing it here will not take it away/)).toBeVisible();
+    await people.dialogButton('Remove role').click();
     await expect(
       people.rolesDialog.getByText(
         'Removed here, but Farid Haddad still has the Creator role from your directory sync.',

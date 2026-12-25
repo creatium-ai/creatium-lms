@@ -79,6 +79,7 @@ test.describe('a role across the organisation and a deactivated person', () => {
       'Deactivated',
     );
     await main(page).getByRole('button', { name: 'Remove the Manager role from Ivo Sato' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Remove role' }).click();
     await expect(
       main(page)
         .getByRole('status')

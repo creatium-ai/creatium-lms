@@ -100,10 +100,23 @@ test.describe('the roles screen', () => {
       await expect(list.getByRole('link', { name: 'Grace Mbeki' })).toBeVisible();
     });
 
-    await test.step('removing is one click, and the page says so', async () => {
-      await main(page)
-        .getByRole('button', { name: 'Remove the Creator role from Grace Mbeki' })
-        .click();
+    await test.step('removing asks first, and the page says what was done', async () => {
+      const remove = main(page).getByRole('button', {
+        name: 'Remove the Creator role from Grace Mbeki',
+      });
+      const dialog = page.getByRole('alertdialog');
+      await remove.click();
+      await expect(dialog.getByText('Take the Creator role from Grace Mbeki?')).toBeVisible();
+      await expect(dialog.getByText(/can no longer make or publish courses/)).toBeVisible();
+      await expectNoA11yViolations(page);
+      // The focus is on the safe answer, so Enter after a wrong tap changes nothing.
+      await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(dialog).toHaveCount(0);
+      await expect(remove).toBeVisible();
+
+      await remove.click();
+      await dialog.getByRole('button', { name: 'Remove role' }).click();
       await expect(
         main(page)
           .getByRole('status')
@@ -121,6 +134,7 @@ test.describe('the roles screen', () => {
     await open(page);
     const list = main(page).getByRole('list', { name: 'People with the Admin role' });
     await list.getByRole('button', { name: 'Remove the Admin role from Asha Rao' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Remove role' }).click();
     await expect(
       main(page).getByRole('status').filter({ hasText: 'Asha Rao no longer has the Admin role.' }),
     ).toBeVisible();
@@ -174,6 +188,11 @@ test.describe('the roles screen', () => {
         await expectTouchTarget(remove, 'remove a manager');
       }
       await remove.click();
+      const dialog = page.getByRole('alertdialog');
+      await expect(
+        dialog.getByText('Remove Grace Mbeki as a manager of Operations?'),
+      ).toBeVisible();
+      await dialog.getByRole('button', { name: 'Remove manager' }).click();
       await expect(
         units.getByText('Grace Mbeki is no longer a manager of this unit.'),
       ).toBeVisible();
