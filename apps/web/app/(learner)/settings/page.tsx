@@ -1,7 +1,6 @@
-import { readCalendarLink } from '../../_api/calendar-link';
 import { loadLmsRows } from '../../_lms/rows';
 import { learnerFailure, learnerPage, learnerTitle } from '../_guard/learner-page';
-import { loadConnectors } from '../_learning/load';
+import { loadCalendarLink, loadConnectors } from '../_learning/load';
 import { currentTheme } from '../_themes/current';
 import { SETTINGS_TITLE } from '../_ui/routes';
 
@@ -14,7 +13,7 @@ export const generateMetadata = learnerTitle<Props>(SETTINGS_TITLE);
 export default learnerPage<Props>(async ({ me }, { searchParams }) => {
   const [own, calendar, lms] = await Promise.all([
     loadConnectors(),
-    readCalendarLink(),
+    loadCalendarLink(),
     loadLmsRows(me.manyLms),
   ]);
   if (!own.ok) {

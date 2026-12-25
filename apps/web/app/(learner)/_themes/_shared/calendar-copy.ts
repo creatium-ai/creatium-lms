@@ -14,9 +14,16 @@ export const CALENDAR_COPY = {
   renew: 'Make a new link',
   end: 'Turn off',
   made: 'Your calendar link is ready.',
-  ended: 'Your calendar link is off.',
+  ended: 'Calendar link turned off.',
+  lost: 'A link was made, but it did not reach this page. Make a new one to use it.',
   notCopied: 'Your browser did not copy it. Select the link and copy it yourself.',
 } as const;
+
+/** When another window, or an earlier try, changed the link that this page shows. */
+export const changedMeanwhile = (since: string | null): string =>
+  since === null
+    ? 'Your calendar link was turned off meanwhile.'
+    : 'A calendar link was made meanwhile. Make a new one to use it here.';
 
 export type Asked = 'renew' | 'end';
 
@@ -39,7 +46,7 @@ export const QUESTIONS: Readonly<
 const NO_ADDRESS =
   'No link can be made yet: this LMS does not know its own web address. Ask an administrator.';
 const SIGNED_OUT = 'You are signed out. Sign in again to change your calendar link.';
-const TRY_AGAIN = 'That did not work. Check your connection and try again.';
+const TRY_AGAIN = 'No answer came. Check your connection and try again.';
 const FAILED = 'That did not work. Ask an administrator for help.';
 
 /** Why nothing changed, in words for the person. */

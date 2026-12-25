@@ -35,14 +35,19 @@ function About({ since }: { since: string | null }): JSX.Element {
 }
 
 function Actions({ link, next }: PartProps): JSX.Element {
-  const { since, busy, ask, make } = link;
+  const { since, url, busy, ask, make } = link;
   return (
     <div className={styles.actions}>
       {since === null ? (
         <Press ref={next} label={COPY.make} busy={busy} onPress={() => void make()} />
       ) : (
         <>
-          <Press label={COPY.renew} busy={busy} onPress={() => ask('renew')} />
+          <Press
+            ref={url === null ? next : undefined}
+            label={COPY.renew}
+            busy={busy}
+            onPress={() => ask('renew')}
+          />
           <Press label={COPY.end} busy={busy} onPress={() => ask('end')} />
         </>
       )}

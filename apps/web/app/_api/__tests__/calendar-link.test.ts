@@ -15,7 +15,6 @@ const refusal = (code: string) => ({ error: { code, message: 'no', requestId: 'r
 describe('my calendar link', () => {
   it.each([
     ['read', readCalendarLink, 'GET', { since: SINCE }],
-    ['made', makeCalendarLink, 'POST', MADE],
     ['turned off', endCalendarLink, 'DELETE', { since: null }],
   ])('is %s at the one address that means the caller', async (_, run, method, answer) => {
     const { send, context } = api(answer);
@@ -23,6 +22,29 @@ describe('my calendar link', () => {
     const [url, init] = send.mock.calls[0] ?? [];
     expect([url, init?.method]).toEqual(['http://api.test/me/calendar-link', method]);
   });
+
+  it('is made in place of the one that the page shows', async () => {
+    const { send, context } = api(MADE);
+    expect(await makeCalendarLink({ replaces: SINCE }, context)).toEqual({ ok: true, data: MADE });
+    const [url, init] = send.mock.calls[0] ?? [];
+    expect([url, init?.method, init?.body]).toEqual([
+      'http://api.test/me/calendar-link',
+      'POST',
+      JSON.stringify({ replaces: SINCE }),
+    ]);
+  });
+
+  it.each([null, {}, { replaces: 'yesterday' }, { replaces: null, more: 1 }])(
+    'is not asked for without saying what it replaces: %j',
+    async (input) => {
+      const { send, context } = api(MADE);
+      expect(await makeCalendarLink(input, context)).toMatchObject({
+        ok: false,
+        failure: { code: 'validation_failed', status: 400 },
+      });
+      expect(send).not.toHaveBeenCalled();
+    },
+  );
 
   it('is nothing to show with an API from before it', async () => {
     const { context } = api(refusal('not_found'), 404);

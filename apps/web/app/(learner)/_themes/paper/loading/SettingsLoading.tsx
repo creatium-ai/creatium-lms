@@ -1,4 +1,5 @@
 import type { JSX, ReactNode } from 'react';
+import lms from '../my-lms.module.css';
 import profile from '../profile.module.css';
 import styles from '../settings.module.css';
 import ui from '../ui.module.css';
@@ -20,6 +21,22 @@ function ProfileShape(): JSX.Element {
         </p>
       </div>
       <Shape className={`${ui.button} ${profile.edit}`}>Edit</Shape>
+    </div>
+  );
+}
+
+function CalendarShape(): JSX.Element {
+  return (
+    <div className={lms.panel}>
+      <div className={lms.head}>
+        <h2>
+          <Line width="190px" />
+        </h2>
+      </div>
+      <p>
+        <Line width="100%" />
+      </p>
+      <Shape className={ui.button}>Make a link</Shape>
     </div>
   );
 }
@@ -59,6 +76,7 @@ function SettingsShape({ children }: { children?: ReactNode }): JSX.Element {
       <div className={styles.columns}>
         <div className={styles.own}>
           <ProfileShape />
+          <CalendarShape />
         </div>
         {children}
       </div>

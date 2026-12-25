@@ -1,5 +1,5 @@
 import 'server-only';
-import { CalendarLink, NewCalendarLink } from '@open-lms/contracts';
+import { CalendarLink, NewCalendarLink, NewCalendarLinkBody } from '@open-lms/contracts';
 import { callApi, type ApiCallContext, type ApiResult } from './call';
 
 const PATH = '/me/calendar-link';
@@ -13,9 +13,17 @@ export async function readCalendarLink(
   return !result.ok && result.failure.status === NOT_FOUND ? { ok: true, data: undefined } : result;
 }
 
-/** A new link, readable this once. The one before stops working. */
-export const makeCalendarLink = (context?: ApiCallContext): Promise<ApiResult<NewCalendarLink>> =>
-  callApi({ method: 'POST', path: PATH, shape: NewCalendarLink }, context);
+/** A new link, readable this once, in place of the one that `input` names. */
+export async function makeCalendarLink(
+  input: unknown,
+  context?: ApiCallContext,
+): Promise<ApiResult<NewCalendarLink>> {
+  const body = NewCalendarLinkBody.safeParse(input);
+  if (!body.success) {
+    return { ok: false, failure: { code: 'validation_failed', status: 400, requestId: null } };
+  }
+  return callApi({ method: 'POST', path: PATH, body: body.data, shape: NewCalendarLink }, context);
+}
 
 export const endCalendarLink = (context?: ApiCallContext): Promise<ApiResult<CalendarLink>> =>
   callApi({ method: 'DELETE', path: PATH, shape: CalendarLink }, context);

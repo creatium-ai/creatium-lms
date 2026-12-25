@@ -230,9 +230,19 @@ export const saveActiveCourse = (courseId: string): Promise<ClientResult<ActiveC
 export const saveMyName = (displayName: string): Promise<ClientResult<MyName>> =>
   callLearnerApi({ method: 'POST', path: '/me/name', body: { displayName }, shape: MyName });
 
-/** A new link for the person's calendar app, readable this once. The one before stops working. */
-export const makeCalendarLink = (): Promise<ClientResult<NewCalendarLink>> =>
-  callLearnerApi({ method: 'POST', path: '/me/calendar-link', shape: NewCalendarLink });
+const CALENDAR_LINK = '/me/calendar-link';
+
+export const readCalendarLink = (): Promise<ClientResult<CalendarLink>> =>
+  callLearnerApi({ method: 'GET', path: CALENDAR_LINK, shape: CalendarLink });
+
+/** A new link for the person's calendar app, readable this once, in place of the one they saw. */
+export const makeCalendarLink = (replaces: string | null): Promise<ClientResult<NewCalendarLink>> =>
+  callLearnerApi({
+    method: 'POST',
+    path: CALENDAR_LINK,
+    body: { replaces },
+    shape: NewCalendarLink,
+  });
 
 export const endCalendarLink = (): Promise<ClientResult<CalendarLink>> =>
-  callLearnerApi({ method: 'DELETE', path: '/me/calendar-link', shape: CalendarLink });
+  callLearnerApi({ method: 'DELETE', path: CALENDAR_LINK, shape: CalendarLink });

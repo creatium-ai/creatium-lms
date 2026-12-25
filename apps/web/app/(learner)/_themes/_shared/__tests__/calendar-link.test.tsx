@@ -1,10 +1,10 @@
 import type { NewCalendarLink } from '@open-lms/contracts';
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { navigation, resetNavigation } from '../../../../../test/next-navigation';
 import { renderInTheme } from '../../../../../test/render';
-import { endCalendarLink, makeCalendarLink } from '../../../_client/learner-api';
+import { endCalendarLink, makeCalendarLink, readCalendarLink } from '../../../_client/learner-api';
 import { THEMES } from '../../index';
 
 vi.mock(
@@ -15,9 +15,11 @@ vi.mock('../../../_client/learner-api', async (original) => ({
   ...(await original<object>()),
   makeCalendarLink: vi.fn(),
   endCalendarLink: vi.fn(),
+  readCalendarLink: vi.fn(),
 }));
 
 const SINCE = '2026-12-05T09:00:00.000Z';
+const LATER = '2026-12-20T09:00:00.000Z';
 const linkTo = (key: string) => `https://lms.example.org/learner-api/calendar/${key}.ics`;
 const ANYONE = 'Anyone with the link can see the course titles and dates.';
 
@@ -37,15 +39,20 @@ describe.each(THEMES)('due dates in your calendar, in $name', ({ Settings }) => 
         .mocked(makeCalendarLink)
         .mockResolvedValueOnce({ ok: true, data: { since: SINCE, url: linkTo(key) } }),
     );
+  const failure = (code: string, status: number) =>
+    ({ ok: false, failure: { code, status, requestId: null } }) as const;
   const fails = (code: string, status: number) =>
-    vi
-      .mocked(makeCalendarLink)
-      .mockResolvedValueOnce({ ok: false, failure: { code, status, requestId: null } });
+    vi.mocked(makeCalendarLink).mockResolvedValueOnce(failure(code, status));
+  /** What the server says when it is asked what there is now. */
+  const nowThere = (since: string | null) =>
+    vi.mocked(readCalendarLink).mockResolvedValue({ ok: true, data: { since } });
 
   beforeEach(() => {
     resetNavigation('/settings');
     vi.mocked(makeCalendarLink).mockReset();
     vi.mocked(endCalendarLink).mockReset();
+    vi.mocked(readCalendarLink).mockReset();
+    nowThere(null);
   });
   afterEach(cleanup);
 
@@ -119,7 +126,7 @@ describe.each(THEMES)('due dates in your calendar, in $name', ({ Settings }) => 
     await press('Turn off');
     expect(endCalendarLink).not.toHaveBeenCalled();
     await agree('Turn off');
-    expect(card().getByRole('status').textContent).toBe('Your calendar link is off.');
+    expect(card().getByRole('status').textContent).toBe('Calendar link turned off.');
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     expect(document.activeElement).toBe(button('Make a link'));
   });
@@ -135,7 +142,7 @@ describe.each(THEMES)('due dates in your calendar, in $name', ({ Settings }) => 
   it.each([
     ['no web address', 'conflict', 409, /does not know its own web address/],
     ['no sign-in any more', 'unauthenticated', 401, /^You are signed out/],
-    ['no answer', 'offline', 0, /^That did not work. Check your connection/],
+    ['no answer', 'offline', 0, /^No answer came. Check your connection/],
     ['anything else', 'forbidden', 403, /^That did not work. Ask an administrator/],
   ])('says why with %s, and keeps what was there', async (_, code, status, why) => {
     fails(code, status);
@@ -143,6 +150,109 @@ describe.each(THEMES)('due dates in your calendar, in $name', ({ Settings }) => 
     await press('Make a link');
     expect(card().getByRole('alert').textContent).toMatch(why);
     expect(button('Make a link')).not.toBeNull();
+  });
+
+  describe('when an answer is lost', () => {
+    it('says that a link was made but not shown, and lets a new one replace it', async () => {
+      fails('offline', 0);
+      nowThere(SINCE);
+      open(null);
+      await press('Make a link');
+      expect(card().getByRole('alert').textContent).toMatch(/^A link was made, but it did not/);
+      makes('two');
+      await press('Make a new link');
+      await agree('Make a new link');
+      expect(makeCalendarLink).toHaveBeenLastCalledWith(SINCE);
+      expect(field()?.value).toBe(linkTo('two'));
+    });
+
+    it('is off when it was turned off all the same', async () => {
+      vi.mocked(endCalendarLink).mockResolvedValue(failure('offline', 0));
+      open(SINCE);
+      await press('Turn off');
+      await agree('Turn off');
+      await waitFor(() => expect(button('Make a link')).not.toBeNull());
+      expect(card().getByRole('status').textContent).toBe('Calendar link turned off.');
+      expect(card().getByRole('alert').textContent).toBe('');
+    });
+
+    it('keeps what was there while nothing answers at all', async () => {
+      fails('offline', 0);
+      vi.mocked(readCalendarLink).mockResolvedValue(failure('offline', 0));
+      open(null);
+      await press('Make a link');
+      expect(card().getByRole('alert').textContent).toMatch(/^No answer came/);
+      expect(button('Make a link')).not.toBeNull();
+    });
+  });
+
+  describe('when the link changed in another window', () => {
+    const comeBack = () => fireEvent.focus(window);
+    const says = (words: RegExp) =>
+      waitFor(() => expect(card().getByRole('status').textContent).toMatch(words));
+
+    it('takes away a link that no longer works, once the person comes back', async () => {
+      makes('one');
+      open(null);
+      await press('Make a link');
+      nowThere(LATER);
+      comeBack();
+      await waitFor(() => expect(field()).toBeNull());
+      await says(/^A calendar link was made meanwhile/);
+      expect(card().getByText(/^On since/).textContent).toMatch(/^On since 20 Dec/);
+    });
+
+    it('shows that it was turned off', async () => {
+      open(SINCE);
+      comeBack();
+      await waitFor(() => expect(button('Make a link')).not.toBeNull());
+      await says(/turned off meanwhile/);
+    });
+
+    it('says nothing when it is as it was, or when nothing answers', async () => {
+      makes('one');
+      nowThere(SINCE);
+      open(null);
+      await press('Make a link');
+      comeBack();
+      await waitFor(() => expect(readCalendarLink).toHaveBeenCalledTimes(1));
+      vi.mocked(readCalendarLink).mockResolvedValue(failure('offline', 0));
+      comeBack();
+      await waitFor(() => expect(readCalendarLink).toHaveBeenCalledTimes(2));
+      expect(field()?.value).toBe(linkTo('one'));
+      expect(card().getByRole('alert').textContent).toBe('');
+    });
+
+    it('does not end a link that this page does not know of', async () => {
+      fails('precondition_failed', 412);
+      nowThere(LATER);
+      open(null);
+      await press('Make a link');
+      expect(makeCalendarLink).toHaveBeenCalledWith(null);
+      expect(card().getByRole('alert').textContent).toMatch(/^A calendar link was made meanwhile/);
+      expect(button('Make a link')).toBeNull();
+      nowThere(LATER);
+      makes('two');
+      await press('Make a new link');
+      await agree('Make a new link');
+      expect(makeCalendarLink).toHaveBeenLastCalledWith(LATER);
+    });
+
+    it('does not take an old answer for the state after a change', async () => {
+      let answer: (since: string | null) => void = () => undefined;
+      vi.mocked(readCalendarLink).mockReturnValue(
+        new Promise((done) => {
+          answer = (since) => done({ ok: true, data: { since } });
+        }),
+      );
+      makes('one');
+      open(null);
+      comeBack();
+      await press('Make a link');
+      answer(null);
+      await waitFor(() => expect(field()?.value).toBe(linkTo('one')));
+      expect(card().getByRole('status').textContent).toBe('Your calendar link is ready.');
+    });
   });
 
   it('makes one link for two quick presses', async () => {

@@ -1,7 +1,9 @@
 import 'server-only';
 import { cache } from 'react';
+import type { CalendarLink } from '@open-lms/contracts';
 import type { MyCourseList } from '../../_api/my-course';
 import type { ApiResult } from '../../_api/call';
+import { readCalendarLink } from '../../_api/calendar-link';
 import { listMyConnections } from '../../_api/connections';
 import { listMyCourses, readMyProfile, readMySummary } from '../../_api/learning';
 import { connectorOf } from '../_connections/connection-copy';
@@ -75,3 +77,7 @@ export async function loadConnectors(): Promise<ApiResult<readonly Connector[]>>
   const result = await listMyConnections();
   return result.ok ? { ok: true, data: result.data.items.map(connectorOf) } : result;
 }
+
+/** Since when the person's calendar app may read their due dates. Sample courses have no calendar. */
+export const loadCalendarLink = async (): Promise<ApiResult<CalendarLink | undefined>> =>
+  usesSample() ? { ok: true, data: undefined } : readCalendarLink();

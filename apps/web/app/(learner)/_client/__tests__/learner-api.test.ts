@@ -14,6 +14,7 @@ import {
   fetchCourses,
   launch,
   makeCalendarLink,
+  readCalendarLink,
   OFFLINE,
   readCourse,
   saveActiveCourse,
@@ -119,16 +120,23 @@ describe('what the browser sends to its own web server', () => {
   });
 
   it.each([
-    ['makes', makeCalendarLink, 'POST', { since: SINCE, url: 'https://lms.example.org/key.ics' }],
-    ['turns off', endCalendarLink, 'DELETE', { since: null }],
-  ])('%s the calendar link, which it names nowhere', async (_, change, method, answer) => {
+    ['reads', readCalendarLink, 'GET', undefined, { since: SINCE }],
+    ['turns off', endCalendarLink, 'DELETE', undefined, { since: null }],
+    [
+      'makes',
+      () => makeCalendarLink(SINCE),
+      'POST',
+      { replaces: SINCE },
+      { since: SINCE, url: 'https://lms.example.org/key.ics' },
+    ],
+  ])('%s the calendar link, which it names nowhere', async (_, call, method, body, answer) => {
     const fetcher = answerWith(json(200, answer));
-    expect(await change()).toEqual({ ok: true, data: answer });
+    expect(await call()).toEqual({ ok: true, data: answer });
     const [url, init] = sent(fetcher);
     expect([url, init.method, init.body, init.cache]).toEqual([
       '/learner-api/me/calendar-link',
       method,
-      undefined,
+      body && JSON.stringify(body),
       'no-store',
     ]);
   });
