@@ -33,6 +33,10 @@ def nobody_is_asked():
     codes.make_admin(user)
     codes.set_up_codes(leftover, password)
     before = credentials(user, "otp")
+    # Someone else for the last check: nobody is mailed a second link so soon after the first.
+    asked, asked_user = new_person("asked-again-admin", password)
+    codes.make_admin(asked_user)
+    codes.set_up_codes(asked, password)
     bare, bare_user = new_person("bare-admin", new_password())
     codes.make_admin(bare_user)
 
@@ -49,7 +53,7 @@ def nobody_is_asked():
     roles = [role["name"] for role in admin(f"/lms/users/{user}/role-mappings/realm")]
     assert "lms-admin" in roles, "the role was taken away"
     assert run_start_script("apply-password-reset.sh") == "turned on"
-    codes.require_code_page(open_mailed_link(leftover).page)
+    codes.require_code_page(open_mailed_link(asked).page)
 
 
 if __name__ == "__main__":

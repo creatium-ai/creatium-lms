@@ -30,11 +30,12 @@ export async function passForExisting(
   if (!account?.managedHere) {
     return undefined;
   }
-  const authenticatorMissing =
-    adminMfaRequired(process.env) &&
-    account.password &&
-    account.twoStepSince === undefined &&
-    (await holdsRoleAnyWay(call, found.id, adminRole));
-  const pass = authenticatorMissing ? undefined : signInPass(settings, found.id);
+  // Only where the install requires an authenticator can one be missing.
+  const mayMissOne =
+    adminMfaRequired(process.env) && account.password && account.twoStepSince === undefined;
+  const pass =
+    mayMissOne && (await holdsRoleAnyWay(call, found.id, adminRole))
+      ? undefined
+      : signInPass(settings, found.id);
   return { signInId: found.id, ...(pass ? { signInPass: pass } : {}) };
 }
