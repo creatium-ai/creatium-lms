@@ -134,6 +134,9 @@ test('the ways to edit share a line, under the heading on a phone', async ({
         expect(way! - heading! > 20, 'under the heading').toBe(under);
         expect(await linesOf(connect.way)).toEqual([1]);
       }).toPass({ timeout: 5000 });
+      for (const way of parts.slice(1)) {
+        await expect(way).toHaveCSS('font-size', under ? '13px' : '14px');
+      }
     });
   }
 });

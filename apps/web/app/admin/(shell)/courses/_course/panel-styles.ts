@@ -165,7 +165,7 @@ export const Ways = styled('div')(({ theme }) => ({
   gap: '0 28px',
   marginBlock: -10,
   [theme.breakpoints.down('sm')]: {
-    '& > *': { fontSize: 13 },
+    '& > a, & > button': { fontSize: 13 },
     '&:has(> button)': {
       flexBasis: '100%',
       columnGap: 12,
