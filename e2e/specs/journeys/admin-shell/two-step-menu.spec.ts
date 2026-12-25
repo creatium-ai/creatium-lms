@@ -13,7 +13,8 @@ const NEEDS_CODE = 'Your role needs a one-time code';
 async function openMenu(page: Page) {
   await page.goto('/learner');
   await page.getByRole('banner').locator('summary').click();
-  return page.getByRole('link', { name: 'Admin area' });
+  // Without a course the page itself has a link to it too, "Open the admin area".
+  return page.getByRole('link', { name: 'Admin area', exact: true });
 }
 
 test('a new admin without a one-time code gets from the learner home to sign-in for the code', async ({

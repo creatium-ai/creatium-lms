@@ -1,16 +1,17 @@
-import type { LibraryContent, UpdateLibraryItemBody } from '@open-lms/contracts';
+import type { UpdateLibraryItemBody } from '@open-lms/contracts';
 import { typedLength } from '../../_form/course-form';
 import { linkValuesOf, ruleOf } from '../../_form/link-shown';
+import type { LinkedContent } from '../copy';
 import { checkItem, EMPTY_ITEM, type ItemErrors, type ItemValues } from '../item-form';
 
 /** An item of a type this build knows, as it is in the library. */
 export interface EditableItem {
   title: string;
   description: string | null;
-  content: LibraryContent;
+  content: LinkedContent;
 }
 
-function contentValues(content: LibraryContent): Partial<ItemValues> {
+function contentValues(content: LinkedContent): Partial<ItemValues> {
   switch (content.kind) {
     case 'link':
       return linkValuesOf(content);
@@ -34,7 +35,7 @@ export const itemValuesOf = ({ title, description, content }: EditableItem): Ite
 type NewContent = NonNullable<UpdateLibraryItemBody['content']>;
 
 /** Content is replaced as a whole, so what the form does not ask is sent as it was. */
-function withKept(was: LibraryContent, next: NewContent): NewContent {
+function withKept(was: LinkedContent, next: NewContent): NewContent {
   if (was.kind === 'link' && next.kind === 'link') {
     const { completionRule } = was;
     return { ...next, completionRule: ruleOf({ openIn: next.openIn ?? 'tab', completionRule }) };

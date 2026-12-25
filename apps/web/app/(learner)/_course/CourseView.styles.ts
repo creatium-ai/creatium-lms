@@ -87,6 +87,7 @@ export const Title = styled('div')(({ theme }) => ({
   },
   '& p': { ...theme.typography.body, margin: '6px 0 0', color: theme.maker.text.secondary },
   '& p b': { fontWeight: 500, color: TEAL },
+  '& p strong': { fontWeight: 600, color: TEAL },
   // On a phone the way back above the player already names the course.
   '@media (width < 700px)': { '& [data-wide]': { display: 'none' } },
 }));
@@ -114,6 +115,11 @@ export const Outcome = styled('div')(({ theme }) => ({
 }));
 
 /** Words of any length inside a row, such as a title in a link. */
-export const AnyLength = styled('span')({ minWidth: 0, overflowWrap: 'anywhere' });
+export const AnyLength = styled('span')(({ theme }) => ({
+  // The button type it may stand in is set for one line.
+  lineHeight: theme.typography.bodySm.lineHeight,
+  minWidth: 0,
+  overflowWrap: 'anywhere',
+}));
 
 export const MidwayRoot = styled('div')({ '&:focus': { outline: 'none' } });

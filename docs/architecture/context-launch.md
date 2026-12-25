@@ -335,6 +335,12 @@ caller's `userId`, as every handler's log does. A `launch refused` reason is one
 could quote the packet. The launch is then issued with `signed: false`. A successful launch
 also writes the assembler's `context packet built` line (see [context packet](context-packet.md)).
 
+Every kind of course also writes one info line the first time something happens: `attempt started`,
+`lesson completed` (for a course made of modules) and `course completed`. They hold
+`organisationId`, `userId`, `courseId`, `attemptId` and, for a lesson, `itemId`. When an author
+changes the lessons of a course and that finishes it for people, there is one line for all of them,
+`course completed for people`, with `organisationId`, `courseId` and `people`, the number.
+
 A rejection for `replayed` or `replay_unchecked` also carries the `attemptId`: the packet had
 already passed every other rule, so the id is the LMS's own.
 

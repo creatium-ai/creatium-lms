@@ -157,6 +157,7 @@ it.each([
 it.each([
   ['paper', '/photo.webp'],
   ['studio', '/room.webp'],
+  ['atlas', '/photo.webp'],
 ] as const)('shows a photo in the preview of the %s theme, not its paper', async (theme, src) => {
   vi.mocked(fetchSetup).mockResolvedValue({ ok: true, data: FRESH });
   vi.mocked(loadBrand).mockResolvedValue({ ...PLAIN, theme });

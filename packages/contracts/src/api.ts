@@ -23,6 +23,7 @@ export const ERROR_CODES = [
   'query_too_broad',
   'conflict',
   'modules_changed',
+  'page_changed',
   'module_full',
   'course_full',
   'item_not_openable',

@@ -35,6 +35,7 @@ const button = (name: string | RegExp) => screen.queryByRole('button', { name })
 const press = (name: string | RegExp) => fireEvent.click(button(name) as HTMLElement);
 
 beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn();
   vi.mocked(publishCourseAction).mockReset();
   router.push.mockReset();
   wait.ms = 0;

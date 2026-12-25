@@ -25,6 +25,8 @@
     rgb(255 249 238 / 58%)
   );
   --glass-solid: #fffaf2;
+  /* A card that fades from top to bottom. */
+  --sheet: linear-gradient(rgb(255 255 255 / 92%), rgb(255 255 255 / 28%));
   --warm: color-mix(in srgb, var(--gold-soft) 26%, var(--glass-solid));
   --glass-edge: rgb(234 217 186 / 60%);
   --hover: rgb(255 252 245 / 80%);
@@ -143,6 +145,15 @@
   align-items: center;
   justify-content: space-between;
   min-height: 56px;
+}
+
+/* The way to the coach has no box of its own. The welcome on the home has a button for it. */
+.onHome {
+  display: contents;
+}
+
+.shell:has([data-shows-picture]) .onHome {
+  display: none;
 }
 
 /* What gets the focus stops above the tab bar, never behind it. */
@@ -351,13 +362,18 @@
   background: var(--teal-mid);
 }
 
-/* Its height is fixed, so a wide logo and a square one both sit well in the bar. */
+/* Its height is fixed, so a square logo and a tall one both sit well in the bar. */
 .logo img {
   display: block;
   width: auto;
   max-width: 160px;
   height: 20px;
   object-fit: contain;
+}
+
+/* As high as the bar has room for: at the height of a square one its words are too small. */
+.shell .logo img[data-wide] {
+  height: 32px;
 }
 
 .logo:has(img) {

@@ -53,8 +53,14 @@ it('saves a new name without finishing setup, and then uses the new version', as
   fireEvent.click(save());
   await waitFor(() => expect(saveSetup).toHaveBeenCalledTimes(2));
   expect(vi.mocked(saveSetup).mock.calls).toEqual([
-    [organisationId, { name: ' West School ', version: 3, finish: false }],
-    [organisationId, { name: 'East School', version: 4, finish: false }],
+    [
+      organisationId,
+      { name: ' West School ', previousName: 'North School', version: 3, finish: false },
+    ],
+    [
+      organisationId,
+      { name: 'East School', previousName: 'West School', version: 4, finish: false },
+    ],
   ]);
 });
 

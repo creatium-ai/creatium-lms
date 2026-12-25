@@ -2,7 +2,7 @@ import type { Locator } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
 import { controlCourses, courseRequests } from '../../../helpers/courses-api';
 import { noMockApi } from '../../../helpers/mock-api';
-import { packagesSeen } from '../../../helpers/packages-api';
+import { controlPackages, packagesSeen } from '../../../helpers/packages-api';
 import { expectSound } from '../../../helpers/sound';
 import { expectTouchTarget } from '../../../helpers/targets';
 import { aZip, CMI5, SCORM } from '../../../helpers/zip-files';
@@ -151,6 +151,21 @@ test('changes outlive a reload, and are left behind only after a question', asyn
   await expect(modules.name(1)).toHaveValue(D.basics);
 });
 
+test('unsaved changes of one course outlive changing another', async ({ page, signInAs }) => {
+  const modules = new ModulesPage(page);
+  await signInAs('author');
+  page.on('dialog', (dialog) => void dialog.accept());
+  await modules.open(COURSES.divided);
+  await modules.name(1).fill('Before you start');
+  await modules.open(COURSES.draft);
+  await modules.name(1).fill('Read this first');
+
+  await modules.open(COURSES.divided);
+  await expect(modules.name(1)).toHaveValue('Before you start');
+  await modules.open(COURSES.draft);
+  await expect(modules.name(1)).toHaveValue('Read this first');
+});
+
 test('someone else saves first: both changes are kept, and nothing is saved unseen', async ({
   page,
   request,
@@ -232,4 +247,33 @@ test('a package goes into a module, and another takes the place of an item', asy
     await expect(modules.item(D.lab)).toContainText('cmi5 package');
   });
   expect((await packagesSeen(request, token)).map(({ kind }) => kind)).toEqual(['scorm', 'cmi5']);
+});
+
+test('a package with several lessons fills its module and adds one for each folder', async ({
+  page,
+  request,
+  signInAs,
+}, testInfo) => {
+  const modules = new ModulesPage(page);
+  const upload = new PackageUploadPage(page, 'dialog');
+  const { courses } = modules;
+  const token = await signInAs('author');
+  const groups = [
+    { title: null, lessons: ['Before you climb'] },
+    { title: 'Ladders', lessons: ['Choosing a ladder', 'Setting it up'] },
+  ];
+  await controlPackages(request, token, { op: 'pack', groups });
+  await modules.open(COURSES.divided);
+  await modules.startPackage(D.practice);
+  await expect(upload.text(/All its lessons are added/)).toBeVisible();
+  await upload.choose(await aZip(testInfo, 'height.zip', SCORM));
+  await expect(upload.lessonsAdded(3)).toBeFocused();
+  await expect(upload.text(`In the modules “${D.practice}” and “Ladders”.`)).toBeVisible();
+  await expectSound(page);
+  await courses.dialogButton('Done').click();
+  await modules.expectOutline([
+    [D.basics, D.welcome, D.tour],
+    [D.practice, D.lab, 'Before you climb'],
+    ['Ladders', 'Choosing a ladder', 'Setting it up'],
+  ]);
 });
