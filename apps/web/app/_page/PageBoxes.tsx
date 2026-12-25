@@ -47,6 +47,9 @@ const widthsOf = ({ content }: PageTable): number[] =>
     ({ attrs: { colspan = 1, colwidth } = {} }) => colwidth ?? Array<number>(colspan).fill(0),
   );
 
+/** The least room a column has, where its author gave it no width. */
+const LEAST = 96;
+
 /** The columns its author gave a width. Where all have one, the table is as wide as they are. */
 function Columns({ widths }: { widths: number[] }): JSX.Element {
   return (
@@ -62,11 +65,11 @@ function Columns({ widths }: { widths: number[] }): JSX.Element {
 export function TableHere(table: PageTable): JSX.Element {
   const widths = widthsOf(table);
   const isSet = widths.every((width) => width > 0);
-  const width = widths.reduce((sum, one) => sum + one, 0);
+  const width = widths.reduce((sum, one) => sum + (one || LEAST), 0);
   return (
     <div data-table role="region" aria-label={COPY.table} tabIndex={0}>
-      <table style={isSet ? { width } : undefined}>
-        {width > 0 ? <Columns widths={widths} /> : null}
+      <table style={isSet ? { width } : { minWidth: width }}>
+        {widths.some((one) => one > 0) ? <Columns widths={widths} /> : null}
         <tbody>
           {table.content.map((row, at) => (
             <tr key={at}>
