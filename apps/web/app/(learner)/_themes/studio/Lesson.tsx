@@ -4,8 +4,9 @@ import { CloseIcon } from '@open-lms/maker-ui';
 import { useState, type JSX } from 'react';
 import { ShellLink } from '../../../admin/_ui/parts';
 import { UnderFrame, type LessonFrameProps } from '../../_course/look';
-import { shareOf, type Playable } from '../../_course/use-course';
+import { shareOf } from '../../_course/use-course';
 import { percentOf } from '../../_courses/course-row';
+import { AndDueDay, DueDay } from '../../_courses/DueDay';
 import { LocalDate } from '../../_courses/LocalDate';
 import styles from './lesson.module.css';
 
@@ -22,18 +23,25 @@ function CompletedOn({ at }: { at: string | null }): JSX.Element {
   );
 }
 
-/** One quiet line: how it is completed and how far it is. Once it is done, when that was. */
-function Standing({ lesson }: { lesson: Playable }): JSX.Element {
+/** One quiet line: how it is completed, how far it is and its day. Once it is done, when that was. */
+function Standing({ lesson, due = null }: Pick<LessonFrameProps, 'lesson' | 'due'>): JSX.Element {
   const { completion } = lesson.course;
   const percent = percentOf(shareOf(lesson));
   const done = lesson.state === 'completed';
   const rule =
     completion?.rule === 'watched_share' ? `Watch ${completion.percent}% to complete` : null;
   const far = percent > 0 ? `${percent}% done` : null;
+  const facts = [rule, far].filter(Boolean).join(' · ');
+  const Due = facts === '' ? DueDay : AndDueDay;
   return (
     <div className={styles.standing}>
       <p role="status">{done ? <CompletedOn at={lesson.completedAt} /> : null}</p>
-      {done ? null : <p>{[rule, far].filter(Boolean).join(' · ')}</p>}
+      {done ? null : (
+        <p>
+          {facts}
+          {due === null ? null : <Due due={due} />}
+        </p>
+      )}
     </div>
   );
 }
@@ -57,7 +65,7 @@ function Leave({ talks, back }: { talks: boolean } & Pick<LessonFrameProps, 'bac
 }
 
 /** A lesson over the whole screen: the room dark and out of focus, and the player in one panel. */
-export function Lesson({ title, lesson, back, children }: LessonFrameProps): JSX.Element {
+export function Lesson({ title, lesson, due, back, children }: LessonFrameProps): JSX.Element {
   const [under, setUnder] = useState<HTMLElement | null>(null);
   const talks = TALKS.has(lesson.course.activity ?? lesson.course.kind);
   return (
@@ -72,7 +80,7 @@ export function Lesson({ title, lesson, back, children }: LessonFrameProps): JSX
       </div>
       <div className={styles.under}>
         <div ref={setUnder} className={styles.finish} />
-        <Standing lesson={lesson} />
+        <Standing lesson={lesson} due={due} />
       </div>
     </div>
   );
