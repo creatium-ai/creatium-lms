@@ -44,6 +44,7 @@ export function scormLaunch(scorm: ScormContent | undefined): ScormOpening {
     answer = {
       scormVersion: opened.package.scormVersion,
       playerUrl: `${originFor(scorm.settings, opened.package.id)}/s/${token}/`,
+      mayRecord: opened.package.mayRecord,
       expiresAt: opened.expiresAt.toISOString(),
     };
   };

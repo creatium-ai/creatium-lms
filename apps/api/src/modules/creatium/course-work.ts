@@ -16,7 +16,7 @@ import { z } from 'zod';
 import { ApiError, reasonOf } from '../../errors.js';
 import { type Log } from '../../http/request-context.js';
 import { takeIn } from '../../routes/package-import.js';
-import { SCORM_UPLOAD } from '../../routes/scorm-packages.js';
+import { CREATIUM_LESSON } from '../../routes/scorm-packages.js';
 import { type ObjectStore } from '../../storage/object-store.js';
 import { CreatiumError, fetchFromCreatium, readCreatium, type CreatiumCall } from './call.js';
 import { creatiumCall, CreatiumId, giveUp, LOOK_AGAIN_SECONDS, sendCourse } from './courses.js';
@@ -94,10 +94,12 @@ async function bringIn(
     return;
   }
   const target = { courseId, store, log, actor: creatiumCourseActor(course) };
-  const lesson: typeof SCORM_UPLOAD = {
-    ...SCORM_UPLOAD,
+  const lesson: typeof CREATIUM_LESSON = {
+    ...CREATIUM_LESSON,
     add: (_db, actor, stored, launch) =>
-      fillCreatiumDraft(db, course, courseId, (tx) => SCORM_UPLOAD.add(tx, actor, stored, launch)),
+      fillCreatiumDraft(db, course, courseId, (tx) =>
+        CREATIUM_LESSON.add(tx, actor, stored, launch),
+      ),
   };
   try {
     await takeIn(lesson, db, target, body);

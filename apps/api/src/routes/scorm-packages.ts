@@ -68,6 +68,7 @@ const added = (
   actor: AuditActor,
   { target, ...stored }: StoredPackage,
   { title, launchHref, settings, warnings, groups }: PackageLaunch,
+  mayRecord = false,
 ) => {
   const all = { ...stored, scormVersion: settings.scormVersion, warnings };
   if (groups && target && 'moduleId' in target) {
@@ -82,20 +83,26 @@ const added = (
     target,
     title,
     launchHref,
+    mayRecord,
     settings: { ...settings },
   });
 };
 
-/** A SCORM package, wherever it comes from: an upload, or a course that Creatium made. */
-export const SCORM_UPLOAD: PackageUpload<PackageLaunch, ScormPackageRow, ScormPackage> = {
+const SCORM_UPLOAD: PackageUpload<PackageLaunch, ScormPackageRow, ScormPackage> = {
   kind: 'scorm',
   label: 'SCORM',
   manifest: SCORM_MANIFEST,
   check: checkLessons,
-  add: added,
+  add: (db, actor, stored, launch) => added(db, actor, stored, launch),
   shape: ScormPackage,
   itemShape: UploadedScormItem,
   toShape: toPackage,
+};
+
+/** A lesson fetched from Creatium. Nobody can upload one as this, so its frame may be trusted more. */
+export const CREATIUM_LESSON: typeof SCORM_UPLOAD = {
+  ...SCORM_UPLOAD,
+  add: (db, actor, stored, launch) => added(db, actor, stored, launch, true),
 };
 
 export function registerScormPackageRoutes(api: Api, db: () => Database, store?: ObjectStore) {

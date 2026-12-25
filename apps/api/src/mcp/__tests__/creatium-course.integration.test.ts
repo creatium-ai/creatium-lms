@@ -162,6 +162,11 @@ describe('asking for a course', () => {
     const [draft] = await drafts();
     expect(draft).toMatchObject({ title: 'Ladders', kind: 'scorm', published: false });
     expect(await status()).toMatchObject({ status: 'ready', courseId: draft.id });
+    const [kept] = await t.db
+      .select()
+      .from(schema.scormPackages)
+      .where(eq(schema.scormPackages.courseId, draft.id));
+    expect(kept.mayRecord).toBe(true);
     const audit = await t.db.select().from(auditEvents).where(eq(auditEvents.organisationId, org));
     expect(audit.map(({ action }) => action)).toEqual(
       expect.arrayContaining(['creatium.course_asked', 'course.created']),

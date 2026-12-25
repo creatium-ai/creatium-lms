@@ -16,7 +16,10 @@ export function openPackage(course: MockCourse, launchId: string, lastsSeconds: 
   const expiresAt = new Date(Date.now() + lastsSeconds * 1000).toISOString();
   const address = `${MOCK}/__packages/${launchId}/${kind}`;
   if (kind === 'scorm') {
-    return { scorm: { scormVersion: '1.2', playerUrl: address, expiresAt }, cmi5: null };
+    return {
+      scorm: { scormVersion: '1.2', playerUrl: address, mayRecord: false, expiresAt },
+      cmi5: null,
+    };
   }
   if (kind === 'cmi5') {
     const launchUrl = `${address}?endpoint=${encodeURIComponent(`${MOCK}/xapi/`)}`;
