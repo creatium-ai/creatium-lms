@@ -1,8 +1,9 @@
 'use client';
 
-import { ArrowRightIcon } from '@open-lms/maker-ui';
+import { ArrowRightIcon, Button } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { SectionHead, SectionTitle, SeeAll } from '../../../_ui/home-styles';
+import { RENAME_COPY, renameTitle } from '../_category/category-copy';
 import type { CourseCard } from '../_course/model';
 import { LIST_COPY as C, sectionCount } from '../_copy/courses';
 import { CourseGrid } from './CourseGrid';
@@ -18,11 +19,12 @@ export interface CourseSectionsProps {
   busy: boolean;
   hrefOf: (course: CourseCard) => string;
   textOf: TextOf;
+  onRename: (category: string) => void;
 }
 
 /** The first courses of each category under its name, with the way to the rest. */
 export function CourseSections(props: CourseSectionsProps): JSX.Element {
-  const { sections, state, base, busy, hrefOf, textOf } = props;
+  const { sections, state, base, busy, hrefOf, textOf, onRename } = props;
   return (
     <S.Sections>
       {sections.map(({ category, count, courses }) => {
@@ -33,6 +35,16 @@ export function CourseSections(props: CourseSectionsProps): JSX.Element {
               <S.SectionName>
                 <SectionTitle>{name}</SectionTitle>
                 <S.Count>{sectionCount(count)}</S.Count>
+                {category === null ? null : (
+                  <Button
+                    variant="tertiary"
+                    size="sm"
+                    aria-label={renameTitle(category)}
+                    onClick={() => onRename(category)}
+                  >
+                    {RENAME_COPY.rename}
+                  </Button>
+                )}
               </S.SectionName>
               {count > courses.length || count > S.WIDE_COLUMNS ? (
                 <SeeAll
