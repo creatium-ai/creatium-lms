@@ -1,31 +1,17 @@
 'use client';
 
-import type { PageInline, PageList, PageParagraph } from '@open-lms/contracts';
+import type { PageInline, PageList, PageMark, PageParagraph } from '@open-lms/contracts';
 import { Fragment, type JSX, type ReactNode } from 'react';
+import { marked } from './word-mark';
 
-type Text = Extract<PageInline, { type: 'text' }>;
-type Mark = NonNullable<Text['marks']>[number];
-
-export const isWeb = (href: string): boolean => /^https?:\/\//i.test(href);
-
-function marked(inside: ReactNode, mark: Mark): ReactNode {
-  switch (mark.type) {
-    case 'bold':
-      return <strong>{inside}</strong>;
-    case 'italic':
-      return <em>{inside}</em>;
-    case 'underline':
-      return <u>{inside}</u>;
-    case 'link':
-      // The API lets no other address in. This is the last place one could do harm.
-      return isWeb(mark.attrs.href) ? (
-        <a href={mark.attrs.href} target="_blank" rel="noopener noreferrer">
-          {inside}
-        </a>
-      ) : (
-        inside
-      );
-  }
+// The editor puts the color inside the link. Keep that order even for older pages.
+function markedWords(text: string, marks: readonly PageMark[] = []): ReactNode {
+  const link = marks.find((mark) => mark.type === 'link');
+  const words = marks.reduce<ReactNode>(
+    (inside, mark) => (mark.type === 'link' ? inside : marked(inside, mark)),
+    text,
+  );
+  return link ? marked(words, link) : words;
 }
 
 /** A page never changes while it is read, so a part's place in it is its key. */
@@ -33,7 +19,7 @@ export const Words = ({ content = [] }: { content?: readonly PageInline[] }): JS
   <>
     {content.map((part, at) => (
       <Fragment key={at}>
-        {part.type === 'text' ? (part.marks ?? []).reduce<ReactNode>(marked, part.text) : <br />}
+        {part.type === 'text' ? markedWords(part.text, part.marks) : <br />}
       </Fragment>
     ))}
   </>

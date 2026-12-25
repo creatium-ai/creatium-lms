@@ -5,8 +5,10 @@ import { Placeholder } from '@tiptap/extensions';
 import { StarterKit } from '@tiptap/starter-kit';
 import { linkOf } from './addresses';
 import { BOXES } from './boxes';
+import { PageEmbedNode } from './embed-node';
 import { LineMark } from './line-here';
 import { PageButtonNode, PageNoteNode, PagePicture, PageVideoNode } from './nodes';
+import { WORD_MARKS } from './word-marks';
 import { WRITE_COPY } from './write-copy';
 
 /** The title of the lesson is over the page, so what was a title elsewhere is a heading here. */
@@ -20,11 +22,9 @@ const PageHeading = Heading.extend({
 export const EXTENSIONS = [
   StarterKit.configure({
     blockquote: false,
-    code: false,
     codeBlock: false,
     heading: false,
     listItem: false,
-    strike: false,
     link: {
       openOnClick: false,
       defaultProtocol: 'https',
@@ -37,9 +37,11 @@ export const EXTENSIONS = [
   ListItem.extend({ content: 'paragraph (paragraph | bulletList | orderedList)*' }),
   PagePicture,
   PageVideoNode,
+  PageEmbedNode,
   PageButtonNode,
   PageNoteNode,
   ...BOXES,
+  ...WORD_MARKS,
   LineMark,
   // It is there before the first press, too: the styles show it on an empty page only.
   Placeholder.configure({

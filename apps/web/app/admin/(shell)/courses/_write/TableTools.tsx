@@ -6,7 +6,7 @@ import { MAX_TABLE_COLUMNS, MAX_TABLE_ROWS } from '@open-lms/contracts';
 import type { JSX } from 'react';
 import { TABLE_TOOLS_ID, tableSize } from './boxes';
 import { TableBar } from './node-styles';
-import { Tool } from './Toolbar';
+import { Tool } from './Tool';
 import { WRITE_COPY as C } from './write-copy';
 
 const read = ({ editor }: { editor: Editor }) => tableSize(editor.state.selection);
