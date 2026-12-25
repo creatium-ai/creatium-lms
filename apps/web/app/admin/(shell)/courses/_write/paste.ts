@@ -1,6 +1,6 @@
 /**
  * What is pasted, before the editor reads it. The editor takes only what a page can hold, so this
- * is about the two places where a word processor writes a thing in a way of its own.
+ * is about the places where another program writes a thing in a way of its own.
  */
 
 /** Google Docs puts everything it copies in one `<b>` that is not bold. */
@@ -78,12 +78,62 @@ function wordLists(body: HTMLElement): void {
   }
 }
 
+const BLOCKS = 'p, div, ul, ol, table, h1, h2, h3, h4, h5, h6, pre, blockquote';
+const BETWEEN_CELLS = ' | ';
+
+/**
+ * A spreadsheet writes the words of a cell with nothing around them, so a page, which holds no
+ * tables, would run them all together. Each row becomes a line. Cells with lines of their own, as
+ * Word writes them, keep those.
+ */
+function tableRows(body: HTMLElement): void {
+  for (const row of body.querySelectorAll('tr')) {
+    const cells = [...row.cells];
+    if (cells.some((cell) => cell.querySelector(BLOCKS))) {
+      continue;
+    }
+    const line = row.ownerDocument.createElement('p');
+    for (const { childNodes, textContent } of cells) {
+      if (textContent.trim() !== '') {
+        line.append(...(line.hasChildNodes() ? [BETWEEN_CELLS] : []), ...childNodes);
+      }
+    }
+    const home = row.ownerDocument.createElement('td');
+    home.append(...(line.hasChildNodes() ? [line] : []));
+    row.replaceChildren(home);
+  }
+}
+
 /** Read as a document of its own, where nothing in it runs or loads. */
+const bodyOf = (html: string): HTMLElement =>
+  new DOMParser().parseFromString(html, 'text/html').body;
+
+/** Pages and mails also hold pictures that nobody sees, to count who reads them. */
+const isSeen = (picture: Element): boolean =>
+  !['width', 'height'].some((side) => /^[01]$/.test(picture.getAttribute(side) ?? ''));
+
+/** Whether pictures are left out: they are on another site, or in a file only the writer has. */
+export const losesPictures = (html: string): boolean =>
+  [...bodyOf(html).querySelectorAll('img')].some(isSeen);
+
+/** Takes the line along that held only pictures. */
+function dropPictures(body: HTMLElement): void {
+  for (const picture of body.querySelectorAll('img')) {
+    const line = picture.closest('p');
+    picture.remove();
+    if (line?.textContent.trim() === '' && !line.querySelector('img')) {
+      line.remove();
+    }
+  }
+}
+
 export function cleanPaste(html: string): string {
-  const { body } = new DOMParser().parseFromString(html, 'text/html');
+  const body = bodyOf(html);
+  dropPictures(body);
   unwrapDocs(body);
   plainLinks(body);
   wordLists(body);
+  tableRows(body);
   return body.innerHTML;
 }
 

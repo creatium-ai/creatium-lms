@@ -3,6 +3,7 @@
 import { CompleteSetup, type Setup } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
 import type { ApiFailure } from '../../_api/admin-call';
+import { mayBeDone } from '../../_api/may-be-done';
 import { loadMe } from '../../_api/me';
 import { addSample } from '../../_api/courses';
 import { fetchSetup, putSetup } from '../../_api/setup';
@@ -12,7 +13,14 @@ import { ADMIN_HOME, entryByKey } from '../_menu/menu';
 
 const GENERAL_PATH = entryByKey('general').path;
 
-export type SaveProblem = 'name' | 'conflict' | 'company_changed' | 'refused' | 'failed';
+export type SaveProblem =
+  | 'name'
+  | 'conflict'
+  | 'company_changed'
+  | 'refused'
+  /** No clear answer came, so it may or may not have been saved. */
+  | 'unreachable'
+  | 'failed';
 export type SaveResult = { kind: 'saved'; setup: Setup } | { kind: SaveProblem };
 
 function problemOf(failure: ApiFailure): { kind: SaveProblem } {
@@ -41,6 +49,22 @@ async function whyNot(organisationId: string): Promise<'company_changed' | 'refu
   return user.kind === 'ok' && user.me.permissions.includes('platform.manage') ? null : 'refused';
 }
 
+/**
+ * A rename whose answer was lost is refused when it is sent again: the name it replaces is gone.
+ * When the name is the one that was sent, there is nothing left to save.
+ */
+async function renamedBefore({ name, finish }: CompleteSetup): Promise<Setup | null> {
+  const now = finish === false ? await fetchSetup() : null;
+  return now?.ok && now.data.name === name ? now.data : null;
+}
+
+function saved(setup: Setup): SaveResult {
+  revalidatePath('/admin/setup');
+  revalidatePath(GENERAL_PATH);
+  revalidatePath(ADMIN_HOME);
+  return { kind: 'saved', setup };
+}
+
 /** Saves the name, and marks setup as done unless `finish` is false. */
 export async function saveSetup(organisationId: string, input: unknown): Promise<SaveResult> {
   const parsed = CompleteSetup.safeParse(input);
@@ -54,15 +78,16 @@ export async function saveSetup(organisationId: string, input: unknown): Promise
   }
   const result = await putSetup(parsed.data);
   if (!result.ok) {
-    return problemOf(result);
+    const before = result.kind === 'conflict' ? await renamedBefore(parsed.data) : null;
+    if (before) {
+      return saved(before);
+    }
+    return mayBeDone(result) ? { kind: 'unreachable' } : problemOf(result);
   }
   if (parsed.data.finish !== false && !result.data.completedAt) {
     return { kind: 'failed' };
   }
-  revalidatePath('/admin/setup');
-  revalidatePath(GENERAL_PATH);
-  revalidatePath(ADMIN_HOME);
-  return { kind: 'saved', setup: result.data };
+  return saved(result.data);
 }
 
 const TRIES = 2;
@@ -86,7 +111,7 @@ export async function finishSetup(organisationId: string): Promise<SaveResult> {
       return { kind: 'saved', setup: now.data };
     }
     const { name, version } = now.data;
-    result = await saveSetup(organisationId, { name, version });
+    result = await saveSetup(organisationId, { name, previousName: name, version });
     if (result.kind !== 'conflict') {
       return result;
     }
@@ -94,7 +119,8 @@ export async function finishSetup(organisationId: string): Promise<SaveResult> {
   return result;
 }
 
-export type SampleResult = { kind: 'added'; course: string } | { kind: 'refused' | 'failed' };
+export type SampleResult =
+  { kind: 'added'; course: string } | { kind: 'refused' | 'unreachable' | 'failed' };
 
 /** Adds the sample, and answers the id of the course to open first. Asking again adds nothing. */
 export async function addSampleAction(organisationId: string): Promise<SampleResult> {
@@ -103,7 +129,7 @@ export async function addSampleAction(organisationId: string): Promise<SampleRes
   }
   const course = await addSample();
   if (!course.ok) {
-    return { kind: 'failed' };
+    return { kind: mayBeDone(course) ? 'unreachable' : 'failed' };
   }
   revalidatePath(COURSES_PATH);
   return { kind: 'added', course: course.data.id };

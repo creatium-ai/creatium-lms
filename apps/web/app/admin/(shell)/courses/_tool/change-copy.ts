@@ -1,0 +1,15 @@
+export const CHANGE_COPY = {
+  action: 'Change tool',
+  title: 'Change the outside tool',
+  lead: 'This course opens the tool you choose here.',
+  url: 'Link for this course',
+  urlHint: 'Leave it empty to open the tool at its own start page.',
+  urlWrong: 'Enter a full web address that starts with https://.',
+  save: 'Save',
+  cancel: 'Cancel',
+  noList: 'The list of tools could not be loaded. Reload the page to try again.',
+  conflict: 'This course no longer opens an outside tool. Reload to see the course as it is now.',
+  question: (tool: string): string => `Open ${tool} instead?`,
+  effect: 'Scores from the old tool will no longer be shown. Completed courses stay completed.',
+  done: 'The course now opens what you chose.',
+} as const;

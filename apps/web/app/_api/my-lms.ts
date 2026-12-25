@@ -6,8 +6,11 @@ const PATH = '/me/lms';
 // It may have a logo to send.
 const MAKING_MS = 30_000;
 
-export const readMyLms = (context?: ApiCallContext): Promise<ApiResult<MyLmsList>> =>
-  callApi({ method: 'GET', path: PATH, shape: MyLmsList }, context);
+export const readMyLms = (
+  context?: ApiCallContext,
+  timeoutMs?: number,
+): Promise<ApiResult<MyLmsList>> =>
+  callApi({ method: 'GET', path: PATH, shape: MyLmsList, timeoutMs }, context);
 
 export const postNewLms = (
   body: NewLmsBody,

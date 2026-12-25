@@ -161,7 +161,7 @@ describe('an audit record as a sentence', () => {
 
   it('says so when nobody is recorded, or the directory did it', () => {
     const directory = { ...PERSON, type: 'scim_token', name: null };
-    expect(sentence(event({ actor: null }))).toBe('Someone added Li Wei');
+    expect(sentence(event({ actor: null }))).toBe('The system added Li Wei');
     expect(sentence(event({ actor: directory }))).toBe('Your directory added Li Wei');
   });
 
@@ -270,7 +270,7 @@ describe('an audit record as a sentence', () => {
     ['video', 'video_upload.started', 'started to upload a video (deleted since)'],
     ['video', 'video_upload.refused', 'could not upload a video'],
     ['lti_tool', 'lti_tool.registered', 'added an outside tool (deleted since)'],
-    ['scim_token', 'scim_token.created', 'created a directory key (deleted since)'],
+    ['scim_token', 'scim_token.created', 'created a directory connection (deleted since)'],
     ['library_item', 'library_item.created', 'added an item (deleted since) to the library'],
     ['person', 'role.given', 'gave a person (deleted since) the Manager role'],
     ['group_role_mapping', 'group_role_mapping.created', 'gave a sign-in group the Manager role'],
@@ -281,10 +281,38 @@ describe('an audit record as a sentence', () => {
     );
   });
 
-  it('does not call a directory key deleted because it has no label', () => {
+  it('does not call a directory connection deleted because it has no name', () => {
     const subject = { ...PERSON, type: 'scim_token', name: null };
     expect(sentence(event({ action: 'scim_token.created', subject }))).toBe(
-      'Asha Rao created a directory key',
+      'Asha Rao created a directory connection',
+    );
+  });
+
+  it('tells a directory connection with no name by when it was made', () => {
+    const madeAt = '2026-12-01T09:00:00.000Z';
+    const unnamed = { ...PERSON, type: 'scim_token', name: null };
+    const known = { [unnamed.id]: madeAt };
+    expect(toActivity(event({ actor: unnamed }), READER, known)).toMatchObject({
+      who: 'Directory connection made',
+      whoMadeAt: madeAt,
+      did: 'added',
+      to: 'Li Wei',
+      toMadeAt: null,
+    });
+    const created = event({ action: 'scim_token.created', subject: unnamed });
+    expect(toActivity(created, READER, known)).toMatchObject({
+      who: 'Asha Rao',
+      whoMadeAt: null,
+      did: 'created the directory connection',
+      to: 'made',
+      toMadeAt: madeAt,
+    });
+  });
+
+  it('keeps the name a directory connection was given', () => {
+    const subject = { ...PERSON, type: 'scim_token', name: 'Head office directory' };
+    expect(sentence(event({ action: 'scim_token.revoked', subject }))).toBe(
+      'Asha Rao turned off the directory connection Head office directory',
     );
   });
 

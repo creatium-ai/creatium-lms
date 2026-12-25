@@ -1,4 +1,4 @@
-// A stand-in for kcadm.sh that keeps a realm in a file, for the few calls the reset scripts make.
+// A stand-in for kcadm.sh that keeps a realm in a file, for the few calls the start scripts make.
 // It answers as Keycloak 26.8 does: sub-flows start disabled, and names must be new.
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -74,15 +74,17 @@ function remove(id) {
   state.flows = state.flows.filter((flow) => flow.id !== id);
 }
 
-function setFields() {
+const SETUP = 'authentication/required-actions/CONFIGURE_TOTP';
+
+function setFields(target) {
   const values = options.flatMap((option, i) => (options[i - 1] === '-s' ? [option] : []));
   for (const value of values) {
     const [, key, text] = /^([^=]+)=(.*)$/.exec(value);
     const attribute = /^attributes\."(.+)"$/.exec(key)?.[1];
     if (attribute) {
-      state.realm.attributes[attribute] = text;
+      target.attributes[attribute] = text;
     } else {
-      state.realm[key] = /^[{tf]/.test(text) ? JSON.parse(text) : text;
+      target[key] = /^[{tf]/.test(text) ? JSON.parse(text) : text;
     }
   }
 }
@@ -106,6 +108,9 @@ const answers = {
     if (path === 'realms/lms') {
       return state.realm;
     }
+    if (path === SETUP) {
+      return state.setup;
+    }
     return path === 'authentication/flows'
       ? state.flows.filter((flow) => flow.topLevel)
       : listed(inFlow(''));
@@ -128,7 +133,9 @@ const answers = {
     return path === 'authentication/flows' ? addFlow(body) : addStep(body);
   },
   update() {
-    if (path !== 'realms/lms') {
+    if (path === SETUP) {
+      setFields(state.setup);
+    } else if (path !== 'realms/lms') {
       const { id, requirement, priority } = input();
       Object.assign(
         state.steps.find((step) => step.id === id),
@@ -137,7 +144,7 @@ const answers = {
     } else if (options.includes('--merge')) {
       merge(state.realm, input());
     } else {
-      setFields();
+      setFields(state.realm);
     }
   },
   delete: () => remove(path.split('/').at(-1)),

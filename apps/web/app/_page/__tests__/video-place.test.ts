@@ -10,6 +10,7 @@ describe('where a video is played', () => {
     ['https://www.youtube.com/watch?v=abc123DEF45&list=x', TUBE],
     ['https://youtu.be/abc123DEF45?t=1m30s', `${TUBE}?start=90`],
     ['https://m.youtube.com/watch?v=abc123DEF45&t=42', `${TUBE}?start=42`],
+    ['https://music.youtube.com/watch?v=abc123DEF45', TUBE],
     ['https://www.youtube.com/shorts/abc123DEF45', TUBE],
     ['https://www.youtube.com/embed/abc123DEF45', TUBE],
     ['https://vimeo.com/123456789', 'https://player.vimeo.com/video/123456789'],

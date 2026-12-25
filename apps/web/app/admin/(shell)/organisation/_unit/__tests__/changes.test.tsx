@@ -107,10 +107,12 @@ describe('renaming a unit', () => {
     expect(screen.queryByText('Give the team a name.')).toBeNull();
   });
 
-  it('drops the warning of a change that could not be sent as soon as the name is edited', async () => {
+  it('drops the warning of a change with no answer as soon as the name is edited', async () => {
     vi.mocked(changeUnitAction).mockRejectedValue(new TypeError('no connection'));
     const user = await rename('South coast');
-    expect((await screen.findByRole('alert')).textContent).toContain('could not be sent');
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'may or may not have been saved',
+    );
     await user.type(screen.getByRole('textbox', { name: 'Name' }), 's');
     expect(screen.queryByRole('alert')).toBeNull();
   });
@@ -145,10 +147,12 @@ describe('renaming a unit', () => {
     await waitFor(() => expect(document.activeElement).toBe(row('North')));
   });
 
-  it('says so when the change could not be sent', async () => {
+  it('says the change may have been saved when no answer comes back', async () => {
     vi.mocked(changeUnitAction).mockRejectedValue(new TypeError('no connection'));
     await rename('South coast');
-    expect((await screen.findByRole('alert')).textContent).toContain('could not be sent');
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'may or may not have been saved',
+    );
   });
 });
 
@@ -379,6 +383,19 @@ describe('adding a unit', () => {
       unitKind: 'division',
       parentId: null,
     });
+  });
+
+  it('closes the choice of kind while the team is being saved, as it was sent', async () => {
+    vi.mocked(changeUnitAction).mockReturnValue(Promise.withResolvers<UnitChangeResult>().promise);
+    const { user } = show(UNITS);
+    await user.click(button('Add team'));
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), 'West');
+    await user.click(screen.getByRole('button', { name: /^Kind/ }));
+    await user.click(button('Add'));
+    const division = screen.getByRole('radio', { name: 'Division' });
+    await user.click(division);
+    expect(isOff(division)).toBe(true);
+    expect(division.getAttribute('aria-checked')).toBe('false');
   });
 
   it('offers no kinds under a team, which can hold only teams', async () => {

@@ -1,0 +1,145 @@
+import { randomUUID } from 'node:crypto';
+import {
+  claimArrival,
+  forgetArrival,
+  keepArrival,
+  letGoOfArrival,
+  LostArrival,
+  readArrival,
+  titleOfMovedFile,
+  type Arrival,
+  type Database,
+  type Worker,
+} from '@open-lms/db';
+import { reasonOf } from '../errors.js';
+import { clearFiles } from './clear-files.js';
+import { FileStopped } from './copy-files.js';
+import { type MoveInDeps } from './deps.js';
+import { moveIn, MoveStopped, type MoveInRun } from './move-in.js';
+import { OldLmsTrouble } from './old-lms.js';
+
+const LOOK_EVERY_MS = 5_000;
+/** Well within the minute after which another server may take over. */
+const KEEP_EVERY_MS = 15_000;
+
+/** What the admin is told. `broken`: something here went wrong, and the log says what. */
+const troubleOf = (err: unknown): string =>
+  err instanceof MoveStopped || err instanceof OldLmsTrouble || err instanceof FileStopped
+    ? err.trouble
+    : 'broken';
+
+/** The company that arrives is known here as soon as there is a file to copy. */
+async function fileOf(db: Database, organisationId: string, err: unknown): Promise<string | null> {
+  if (!(err instanceof FileStopped)) {
+    return null;
+  }
+  const arrivingId = (await readArrival(db, organisationId))?.arrivingId;
+  return arrivingId ? titleOfMovedFile(db, arrivingId, err.file) : null;
+}
+
+/** Calls `isLost` once another server has the copy or it was canceled. */
+function keepSaying(
+  { db, keepEveryMs = KEEP_EVERY_MS }: MoveInDeps,
+  who: Worker,
+  isLost: () => void,
+) {
+  // A large file can take longer than the minute. Without an answer from the database it goes on.
+  return setInterval(() => {
+    keepArrival(db, who).catch((err: unknown) => {
+      if (err instanceof LostArrival) {
+        isLost();
+      }
+    });
+  }, keepEveryMs);
+}
+
+/** The company the admin began in is gone, and so are its files. */
+async function clearOwnFiles({ store, log }: MoveInDeps, organisationId: string): Promise<void> {
+  await clearFiles(store, organisationId).catch((err: unknown) => {
+    const msg = 'the files of the empty company are still in storage';
+    log({ level: 'warn', msg, organisationId, error: reasonOf(err) });
+  });
+}
+
+async function bring(run: Omit<MoveInRun, 'read'>): Promise<void> {
+  const { deps, arrival } = run;
+  const { organisationId } = arrival;
+  let { arrivingId } = arrival;
+  const read = async () => {
+    const now = await readArrival(deps.db, organisationId);
+    arrivingId = now?.arrivingId ?? arrivingId;
+    return now;
+  };
+  await moveIn({ ...run, read });
+  deps.log({ level: 'info', msg: 'a company moved in', organisationId: arrivingId });
+  await clearOwnFiles(deps, organisationId);
+}
+
+/**
+ * Nobody writes these files any more: the server that did has let go. This one asks before each
+ * delete whether the arrival is still its own. If it stood still for longer than its minute,
+ * another server may have cleared up, and the same company may be arriving again.
+ */
+async function clearUp({ db, store }: MoveInDeps, { arrivingId }: Arrival, who: Worker) {
+  if (arrivingId) {
+    await clearFiles(store, arrivingId, () => keepArrival(db, who));
+  }
+  await forgetArrival(db, who);
+}
+
+async function work(deps: MoveInDeps, arrival: Arrival, worker: string, stop: AbortSignal) {
+  const { db, log } = deps;
+  const { organisationId } = arrival;
+  const clearing = arrival.step === 'canceling';
+  const who = { organisationId, worker, clearing };
+  const lost = new AbortController();
+  const signal = AbortSignal.any([stop, lost.signal]);
+  const keeping = keepSaying(deps, who, () => lost.abort());
+  try {
+    await (clearing ? clearUp(deps, arrival, who) : bring({ deps, arrival, worker, signal }));
+  } catch (err) {
+    if (err instanceof LostArrival || lost.signal.aborted || stop.aborted) {
+      // Only now nothing is written any more, so what was canceled can be cleared up.
+      await letGoOfArrival(db, who);
+      return;
+    }
+    const trouble = troubleOf(err);
+    const msg = clearing ? 'files of a canceled move are still in storage' : 'a move stopped';
+    log({ level: 'error', msg, trouble, error: reasonOf(err) });
+    await letGoOfArrival(db, who, trouble, await fileOf(db, organisationId, err));
+  } finally {
+    clearInterval(keeping);
+  }
+}
+
+/** Looks for a company that is on its way and brings it here, if no other server does. */
+export async function lookForArrival(deps: MoveInDeps, stop: AbortSignal): Promise<void> {
+  const worker = randomUUID();
+  const arrival = await claimArrival(deps.db, worker);
+  if (arrival) {
+    await work(deps, arrival, worker, stop);
+  }
+}
+
+/** Looks now and then every few seconds. Stopping it lets another server go on at once. */
+export function startMovingIn(deps: MoveInDeps): () => Promise<void> {
+  const stop = new AbortController();
+  let working: Promise<void> | undefined;
+  const look = () => {
+    working ??= lookForArrival(deps, stop.signal)
+      .catch((err: unknown) =>
+        deps.log({ level: 'error', msg: 'could not look for a move', error: reasonOf(err) }),
+      )
+      .finally(() => {
+        working = undefined;
+      });
+  };
+  look();
+  const timer = setInterval(look, LOOK_EVERY_MS);
+  timer.unref();
+  return async () => {
+    clearInterval(timer);
+    stop.abort();
+    await working;
+  };
+}

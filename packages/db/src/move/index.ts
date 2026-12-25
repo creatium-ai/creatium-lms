@@ -1,11 +1,31 @@
+export { openWithoutOldLms } from './open-alone.js';
+export { isNewLms } from './new-lms.js';
 export {
   cancelMoveIn,
+  checkMoveIn,
   finishMoveIn,
   startMoveIn,
+  type MoveInChecked,
   type MoveInEnd,
   type MoveInFinished,
   type MoveInStarted,
 } from './arrive.js';
+export {
+  cancelArrival,
+  claimArrival,
+  forgetArrival,
+  keepArrival,
+  letGoOfArrival,
+  LostArrival,
+  readArrival,
+  saveArrival,
+  startArrival,
+  type Arrival,
+  type ArrivalChanges,
+  type ArrivalEnded,
+  type Worker,
+  type NewArrival,
+} from './arrival.js';
 export { cancelMoveOut, makeMoveCode, readMoveOut, type MoveOut } from './leave.js';
 export { cancelMoveByKey, connectMove, finishMoveOut, pauseForMove } from './new-server.js';
 export { type MoveKey } from './key.js';
@@ -21,6 +41,7 @@ export {
   findMovedFile,
   readMovedFiles,
   sizeOfMovedFiles,
+  titleOfMovedFile,
   type MovedFile,
   type MovedFileName,
   type MovedFiles,

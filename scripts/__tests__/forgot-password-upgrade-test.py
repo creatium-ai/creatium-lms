@@ -48,6 +48,11 @@ def add_new_realm():
     text = Path("deploy/keycloak/lms-realm.json").read_text(encoding="utf-8")
     # Keycloak fills these in only when it imports a file at its start.
     realm = json.loads(re.sub(r"\$\{\w+:([^}]+)\}", r"\1", text))
+    # This install requires the one-time code, and the file ships with those parts off.
+    for flow in realm["authenticationFlows"]:
+        for step in flow["authenticationExecutions"]:
+            if step["requirement"] == "DISABLED":
+                step["requirement"] = "CONDITIONAL"
     admin("", {**realm, "realm": "fresh"})
 
 

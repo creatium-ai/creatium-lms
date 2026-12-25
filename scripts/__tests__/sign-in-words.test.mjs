@@ -90,6 +90,13 @@ says('the page for a new password asks for it twice, in plain words', {
   logoutOtherSessions: 'Sign out on my other devices',
 });
 
+says('a new person is asked for their name in plain words', {
+  loginProfileTitle: "What's your name?",
+  updateProfileMessage: "You're almost in. Enter your name to finish signing in.",
+  'error-user-attribute-required': 'Fill this in to continue.',
+  'error-person-name-invalid-character': "A name can't have signs like &, # or a comma.",
+});
+
 // Keycloak ends every account change on this page, so it cannot name the password.
 says('the last page is true for any account change', {
   accountUpdatedTitle: 'Your account is updated',

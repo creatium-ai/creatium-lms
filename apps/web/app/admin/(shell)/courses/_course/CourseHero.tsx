@@ -68,7 +68,9 @@ export function CourseHero(props: CourseHeroProps): JSX.Element {
         <S.Actions>
           <HeroActions {...props} onSaid={setSaid} />
         </S.Actions>
-        <Said text={said} />
+        <S.Outcome>
+          <Said text={said} />
+        </S.Outcome>
       </S.Words>
     </S.Hero>
   );

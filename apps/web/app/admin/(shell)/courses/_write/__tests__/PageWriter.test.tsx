@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
@@ -78,6 +78,56 @@ describe('the writing screen', () => {
       type: 'video',
       attrs: { url: 'https://youtu.be/abc123DEF45' },
     });
+  });
+
+  it('says that pictures in a paste are left out, until the next key', async () => {
+    show();
+    const page = await body();
+    const html = '<p>From a document</p><p><img src="https://docs.example.org/a.png"></p>';
+    const clipboardData = {
+      files: [],
+      getData: (kind: string) => (kind === 'text/html' ? html : ''),
+    };
+    fireEvent.paste(page, { clipboardData });
+    expect(screen.getByText(C.leftOut)).toBeTruthy();
+    expect(page.textContent).toContain('From a document');
+    fireEvent.keyDown(page, { key: 'a' });
+    expect(screen.queryByText(C.leftOut)).toBeNull();
+  });
+
+  it('keeps the last words when the page is left right after typing', async () => {
+    const { unmount } = show();
+    await body();
+    await press(C.line);
+    unmount();
+    await waitFor(() => expect(told.onWritten).toHaveBeenCalledOnce());
+    expect(calls.add).toHaveBeenCalledOnce();
+  });
+
+  it('asks before Back when the last words could not be kept', async () => {
+    const navigation = new EventTarget();
+    vi.stubGlobal('navigation', navigation);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const back = () => {
+      const event = new Event('navigate', { cancelable: true });
+      navigation.dispatchEvent(Object.assign(event, { navigationType: 'traverse' }));
+      return event.defaultPrevented;
+    };
+    calls.add.mockResolvedValue({ ok: false, code: 'offline', passes: true });
+    show();
+    await body();
+    expect(back()).toBe(false);
+    await press(C.line);
+    await press(C.done);
+    await screen.findByRole('button', { name: C.leave });
+    expect(back()).toBe(true);
+    expect(confirm).toHaveBeenCalledExactlyOnceWith(C.leaveAsk);
+    // Leaving without saving is what was asked for, so nothing more is sent.
+    await press(C.leave);
+    calls.add.mockClear();
+    cleanup();
+    expect(calls.add).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
   });
 
   it('offers to leave when nothing could be kept', async () => {

@@ -320,6 +320,7 @@ const requests: Record<string, With | With[]> = {
     () => '/library-items',
     () => NEW_ITEM,
   ),
+  'GET /library-items/:libraryItemId': at((a) => `/library-items/${a.libraryItem}`),
   'PATCH /library-items/:libraryItemId': [
     at(
       (a) => `/library-items/${a.libraryItem}`,
@@ -539,9 +540,14 @@ const requests: Record<string, With | With[]> = {
     () => APP,
     () => ({ clientId: 'new', clientSecret: 'made-up' }),
   ),
+  'PUT /admin/connector-apps/:provider/ready-made': at(() => `${APP}/ready-made`),
   'DELETE /admin/connector-apps/:provider': at(() => APP),
   'GET /me/connectors': at(() => '/me/connectors'),
   'DELETE /me/connectors/:provider': at(() => '/me/connectors/google_drive'),
+  'PUT /me/connectors/:provider/coaches': at(
+    () => '/me/connectors/google_drive/coaches',
+    () => ({ allowed: true }),
+  ),
 };
 
 /** One entry for each request, some routes having several. */

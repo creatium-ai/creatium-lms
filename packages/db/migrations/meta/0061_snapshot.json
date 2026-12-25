@@ -1,5 +1,5 @@
 {
-  "id": "f83371bd-fb59-48c0-893d-f9152c3ca622",
+  "id": "20ec2989-0e1e-4f0f-9704-02c88fc16c96",
   "prevId": "eecdf940-b863-4da2-b3bb-1cbf0d8a9191",
   "version": "7",
   "dialect": "postgresql",
@@ -670,16 +670,18 @@
           "name": "users_search",
           "columns": [
             {
-              "expression": "(translate(regexp_replace(normalize(\"display_name\", NFD), '[\\u0300-\\u036f]', '', 'g'), 'øØłŁđĐı', 'oOlLdDi')) gin_trgm_ops",
+              "expression": "display_name",
+              "isExpression": false,
               "asc": true,
-              "isExpression": true,
-              "nulls": "last"
+              "nulls": "last",
+              "opclass": "gin_trgm_ops"
             },
             {
-              "expression": "(translate(regexp_replace(normalize(\"email\", NFD), '[\\u0300-\\u036f]', '', 'g'), 'øØłŁđĐı', 'oOlLdDi')) gin_trgm_ops",
+              "expression": "email",
+              "isExpression": false,
               "asc": true,
-              "isExpression": true,
-              "nulls": "last"
+              "nulls": "last",
+              "opclass": "gin_trgm_ops"
             }
           ],
           "isUnique": false,
@@ -9798,6 +9800,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
         },
         "allowed_principals": {
           "name": "allowed_principals",

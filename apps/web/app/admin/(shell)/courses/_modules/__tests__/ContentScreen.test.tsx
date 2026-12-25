@@ -214,12 +214,42 @@ describe('uploading a package into a module', () => {
   const zip = new File(['zip'], 'height.zip', { type: 'application/zip' });
   const chooseFile = () =>
     fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [zip] } });
-  const choosePackage = async (module: string) => {
+  const said = () => screen.getByRole('dialog').textContent;
+  const openPackage = async (module: string) => {
     await press(E.addItemTo(module));
     await userEvent.click(screen.getByRole('tab', { name: E.fromNew }));
     await userEvent.click(screen.getByRole('radio', { name: E.package }));
+  };
+  const choosePackage = async (module: string) => {
+    await openPackage(module);
     chooseFile();
   };
+
+  it('always says that learners of a published course get it right away', async () => {
+    show();
+    await openPackage('Practice');
+    expect(said()).toContain(P.published);
+    await press(E.cancel);
+    rename('Before you start');
+    await openPackage('Practice');
+    expect(said()).toContain(E.packageSavesLive);
+    expect(said()).not.toContain(P.published);
+  });
+
+  it('says so too when it replaces a package', async () => {
+    show();
+    await userEvent.click(button(E.itemActions('Data safety')));
+    await userEvent.click(await screen.findByRole('menuitem', { name: E.replace }));
+    expect(said()).toContain(P.published);
+  });
+
+  it('says nothing about learners while the course is a draft', async () => {
+    show({ course: { ...COURSE, published: false } });
+    await openPackage('Practice');
+    expect(said()).toContain(P.itemAdd);
+    expect(said()).not.toContain('earners');
+  });
+
   const added = anAddedPackage();
   const NEW = anItem(9, added.title, { content: { kind: 'scorm' } });
   /** The course once the package is the last item of its second module. */
@@ -253,6 +283,22 @@ describe('uploading a package into a module', () => {
     rename('Before you start');
     await press(C.save);
     expect(sent()[0]).toMatchObject({ revision: 5 });
+  });
+
+  it('says how many lessons a package became, and goes to the first', async () => {
+    const more = anItem(10, 'Ladders', { content: { kind: 'scorm' } });
+    const tools = { id: moduleId(3), title: 'Tools', items: [more] };
+    const { modules } = withPackage(5);
+    const course = theModules({ revision: 5, modules: [...modules, tools] });
+    const stored = { itemId: NEW.id, itemIds: [NEW.id, more.id], course };
+    vi.mocked(sendPackage).mockResolvedValue({ ok: true, added, stored });
+    show();
+    await choosePackage('Practice');
+    await screen.findByRole('heading', { name: '2 lessons are in the course' });
+    expect(screen.getByText('In the modules “Practice” and “Tools”.')).toBeTruthy();
+    await press(E.done);
+    expect(button(E.itemActions(added.title))).toBe(document.activeElement);
+    expect(button(E.itemActions('Ladders'))).toBeTruthy();
   });
 
   it('saves first, as the module may not be there yet', async () => {

@@ -1,6 +1,7 @@
 import { expect, test } from '../../../fixtures/test';
 import { expectNoA11yViolations } from '../../../helpers/a11y';
 import { expectNoHorizontalOverflow } from '../../../helpers/layout';
+import { loseAnswers } from '../../../helpers/lose-answers';
 import { noMockApi } from '../../../helpers/mock-api';
 import { AdminShellPage } from '../../../pages/admin-shell-page';
 
@@ -53,5 +54,24 @@ test.describe('the connectors learners may use', () => {
       await expect(actions('Google Drive')).toBeVisible();
       await expect(actions('Salesforce')).toBeHidden();
     });
+  });
+
+  test('a save whose answer is lost may have been made', async ({ page, signInAs }) => {
+    const shell = new AdminShellPage(page);
+    await signInAs('admin');
+    await shell.openShell(PATH);
+    await shell.main.getByRole('button', { name: 'Connect Google Drive', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Connect Google Drive' });
+    await dialog.getByLabel('Client ID').fill('example-client');
+    await dialog.getByLabel('Client secret').fill('example-word');
+    await loseAnswers(page, PATH);
+    await dialog.getByRole('button', { name: 'Connect', exact: true }).click();
+    await expect(dialog.getByRole('alert')).toContainText('may or may not have been saved');
+    await expectNoA11yViolations(page);
+    await expectNoHorizontalOverflow(page);
+
+    await page.reload();
+    const actions = shell.main.getByRole('button', { name: 'Actions for Google Drive' });
+    await expect(actions).toBeVisible();
   });
 });

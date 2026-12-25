@@ -66,6 +66,22 @@ test('a manager over one team sees the people of their teams, and can change not
   });
 });
 
+test('the home of a manager over one team leads to how their people are doing', async ({
+  page,
+  signInAs,
+}) => {
+  const shell = new AdminShellPage(page);
+  await signInAs('unit-manager');
+  await shell.openShell();
+  const results = page.getByRole('region', { name: 'How learning is going' });
+  await expect(results).toBeVisible();
+  await expectNoA11yViolations(page);
+  await expectNoHorizontalOverflow(page);
+  await results.getByRole('link', { name: 'See all' }).click();
+  await expect(page).toHaveURL(/\/admin\/analytics\?show=courses$/);
+  await expect(shell.heading('By course')).toBeVisible();
+});
+
 test('what is outside their teams stays closed to a manager over one team', async ({
   page,
   signInAs,
@@ -121,7 +137,7 @@ test('the list can be narrowed to learners', async ({ page, signInAs }) => {
   const people = new PeoplePage(page);
   await signInAs('it-admin');
   await people.openList();
-  await people.roleChoice('Learners').click();
+  await people.showOnly('Learners');
   await expect(page).toHaveURL(/role=none/);
   await expect(people.person('Ben Carter')).toBeVisible();
   // Holds manager over Operations and no other role: not only a learner.

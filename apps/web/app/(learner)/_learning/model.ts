@@ -9,6 +9,8 @@ export interface CourseItem {
   started?: boolean;
   /** How far, 0 to 1. Left out: done or not is all there is to say. */
   progress?: number;
+  /** How long it still takes, such as "4 min left". Left out: nobody knows, or it is done. */
+  left?: string;
   /** Where it opens. */
   href: string;
 }
@@ -101,6 +103,8 @@ export interface CourseTotals {
   finished: number;
   inProgress: number;
   notStarted: number;
+  /** Still to complete, and due in the coming days. */
+  dueSoon: number;
   timeSpentSeconds: number;
   /** The latest months, oldest first, each with the courses finished in it. */
   months: readonly MonthFinished[];
@@ -130,6 +134,8 @@ export interface Connector {
   reconnect: boolean;
   /** The first read is running, so the state changes by itself. */
   reading: boolean;
+  /** Whether coaches may use what is read; null when there is nothing to decide. */
+  coachesMayUse: boolean | null;
 }
 
 export interface UpskillItem {

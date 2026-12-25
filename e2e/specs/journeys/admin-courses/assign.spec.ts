@@ -44,6 +44,14 @@ test('an admin assigns a course to a group and a team, then takes it from the gr
 
   await test.step('a team counts with or without the teams below it', async () => {
     await courses.assigned.getByRole('button', OPEN).click();
+    await courses.dialog.getByRole('checkbox', { name: 'Set a due date' }).check();
+    const group = courses.dialog.getByRole('button', { name: /^Group or team/ });
+    const date = courses.dialog.getByLabel('Due date', { exact: true });
+    const [dateBox, groupBox] = [await date.boundingBox(), await group.boundingBox()];
+    expect(dateBox?.width, 'as wide as the field above it').toBeGreaterThan(
+      (groupBox?.width ?? Infinity) - 40,
+    );
+    await courses.dialog.getByRole('checkbox', { name: 'Set a due date' }).uncheck();
     await courses.chooseAudience('Sales');
     await expect(courses.dialog.getByText('23 people will get this course.')).toBeVisible();
     await courses.dialog.getByRole('checkbox', { name: 'Include the teams below it' }).uncheck();
@@ -64,7 +72,9 @@ test('an admin assigns a course to a group and a team, then takes it from the gr
     await courses.dialogButton('Save').click();
     await expect(courses.assigned.getByText('Group • Due 12 Jan 2999')).toBeVisible();
     await courses.openTab('People');
-    await expect(courses.learners.getByText(/Due 12 Jan 2999/).first()).toBeVisible();
+    const farid = await courses.openLearner('Farid Haddad');
+    await expect(farid.getByText('12 Jan 2999')).toBeVisible();
+    await courses.dialogButton('Close').click();
     await courses.openTab('Details');
   });
 

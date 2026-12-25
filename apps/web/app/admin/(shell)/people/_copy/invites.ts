@@ -1,7 +1,8 @@
-import { INVITE_LIMITS } from '@open-lms/contracts';
+import { INVITE_LIMITS, type Role } from '@open-lms/contracts';
 import type { InviteReason } from '../_actions/invite-outcome';
 import type { InviteField } from '../_actions/invite-fields';
 import type { RowStatus, WayBack } from '../_invite/result-rows';
+import { describeRole } from './roles';
 
 type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'error';
 
@@ -17,6 +18,13 @@ export const NO_MAIL = `${MAIL_NOT_SET_UP}. You'll get a link to copy for each p
 export const EMAILS_LABEL = 'Emails';
 export const EMAILS_HINT = `One per line, or separated by commas. Up to ${INVITE_LIMITS.emails}.`;
 export const ROLE_LABEL = 'Role';
+/** One short line each, to compare them by. An invite gives a role over the whole organization. */
+const ROLE_LINES: Readonly<Partial<Record<Role, string>>> = {
+  manager: 'Sees all people and their progress.',
+  author: 'Makes and publishes courses.',
+  admin: 'Runs the whole LMS and its settings.',
+};
+export const roleLine = (role: Role): string => ROLE_LINES[role] ?? describeRole(role);
 export const ONLY_LEARNERS = 'People you invite join as learners.';
 export const TEAM_LABEL = 'Team (optional)';
 export const TEAM_SEARCH = 'Search teams';
@@ -93,6 +101,7 @@ export const sentCopy = (when: string): string => `Sent ${when}`;
 export const LINK_EXPIRED = 'Link expired';
 /** The same in a list row, under a status that says nothing of an invite. */
 export const invitedCopy = (when: string): string => `Invited ${when}`;
+export const INVITED = 'Invited';
 export const INVITE_EXPIRED = 'Invite expired';
 export const NO_INVITE = 'No invite';
 export const INVITE_SECTION = 'Invite';
@@ -123,7 +132,6 @@ export const NOT_INVITED_YET = 'This person has no invite.';
 export const ranOutCopy = (when: string): string => `Link ran out ${when}`;
 export const EXPIRED_HELP = 'Send the invite again to make a new link.';
 
-export const menuLabel = (name: string): string => `Invite actions for ${name}`;
 export const cancelTitle = (name: string): string => `Cancel the invite for ${name}?`;
 export const CANCEL_MESSAGE =
   'Their invite link stops working and their account is deactivated. To bring them back, reactivate them first, then send the invite.';
@@ -147,8 +155,6 @@ export const waitCopy = (time: string | null): string =>
     ? 'An invite was sent less than a minute ago. Wait a moment before you send another.'
     : `An invite was sent less than a minute ago. You can send another at ${time}.`;
 
-export const NOT_SENT =
-  'This could not be sent. Check your connection, reload the page and try again.';
 export const SIGNED_OUT = 'Your sign-in has changed. Reloading.';
 
 export const NO_WEB_ADDRESS =

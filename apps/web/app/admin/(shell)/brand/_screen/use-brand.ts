@@ -15,6 +15,7 @@ import type { BrandResult } from './change';
 import { COPY, wordsFor } from './copy';
 import type { Message } from './Outcome';
 import { shrinkFor } from './shrink';
+import { whyNot } from './why-not';
 
 /** A picture chosen here and not published. Null: go back to having none. */
 type Picked = Partial<Record<PictureKind, PictureBody | null>>;
@@ -133,15 +134,16 @@ function usePictures(say: Say) {
     const started = round.current;
     say(null);
     const body = await shrinkFor(kind, file);
+    const problem = body ? null : await whyNot(file);
     if (started !== round.current) {
       return true;
     }
-    if (body) {
-      put(kind, body);
+    if (problem) {
+      say({ tone: 'failed', text: COPY[problem] });
     } else {
-      say({ tone: 'failed', text: COPY.unreadable });
+      put(kind, body);
     }
-    return body !== null;
+    return !problem;
   };
   const pick = async (kind: PictureKind, file: File) => {
     const job = read(kind, file);
@@ -176,6 +178,7 @@ function usePublish(setMessage: Say, partsNow: () => readonly Part[], onSaved: O
         tone: 'failed',
         text: wordsFor(result, someSaved),
         reload: result.kind === 'company_changed',
+        unsure: result.kind === 'unreachable',
       });
     }
     return result === null || result.kind === 'done';

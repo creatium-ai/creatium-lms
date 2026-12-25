@@ -2,22 +2,29 @@
 
 import type { Editor } from '@tiptap/core';
 import { useCallback, useState } from 'react';
+import { COPY as BRAND_COPY } from '../../brand/_screen/copy';
 import { shrink } from '../../brand/_screen/shrink';
+import { whyNot, type WhyNot } from '../../brand/_screen/why-not';
 import { sendPicture } from './pages-client';
+import { putBlock } from './put-block';
 import { WRITE_COPY as C } from './write-copy';
+
+const WORDS: Record<WhyNot, string> = {
+  unreadable: C.notPicture,
+  tooLarge: BRAND_COPY.tooLarge,
+};
 
 async function addOne(editor: Editor, file: File): Promise<string | null> {
   const picture = await shrink(file, 'page');
   if (picture === null) {
-    return C.notPicture;
+    return WORDS[await whyNot(file)];
   }
   const answer = await sendPicture(picture);
   if (!answer.ok) {
     return C.notAdded;
   }
   if (!editor.isDestroyed) {
-    const attrs = { pictureId: answer.data.id, alt: '' };
-    editor.chain().focus().insertContent({ type: 'image', attrs }).run();
+    putBlock(editor, { type: 'image', attrs: { pictureId: answer.data.id, alt: '' } });
   }
   return null;
 }
@@ -38,5 +45,14 @@ export function usePictures() {
     }
     setAdding(false);
   }, []);
-  return { isAdding, problem, add };
+  /** Says that a paste had pictures that are not on the page. The next key takes only that away. */
+  const leaveOut = useCallback((some: boolean) => {
+    setProblem((now) => {
+      if (some) {
+        return C.leftOut;
+      }
+      return now === C.leftOut ? null : now;
+    });
+  }, []);
+  return { isAdding, problem, add, leaveOut };
 }

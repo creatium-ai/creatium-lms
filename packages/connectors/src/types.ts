@@ -27,6 +27,8 @@ export interface SourceRecord extends Pick<SourceDocument, 'id' | 'title' | 'all
   kind: RecordKind;
   /** Left out when the source does not say where the record opens. */
   url?: string;
+  /** Given by a connector that reads several lists one after another, to put them in one order. */
+  changedAt?: Date;
 }
 
 /** Recheck access before each provider request, including pages and retries within a sync. */
@@ -54,6 +56,8 @@ export interface PersonalProvider {
   /** Used in addresses and stored rows: lowercase letters, digits and underscores. */
   readonly id: string;
   readonly name: string;
+  /** What its records can be. */
+  readonly kinds: readonly RecordKind[];
   /** Where the person's browser goes to sign in. `challenge` is the PKCE S256 one. */
   signInUrl(ask: { clientId: string; returnUrl: string; state: string; challenge: string }): string;
   /** Trades what the browser came back with for a lasting token, which is what gets stored. */

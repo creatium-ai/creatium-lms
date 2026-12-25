@@ -109,6 +109,11 @@ export const Actions = styled('div')(({ theme }) => ({
   },
 }));
 
+/** What came of giving the course to a group or team. It takes no room until there is something. */
+export const Outcome = styled('div')(({ theme }) => ({
+  '& > :not(:empty)': { marginTop: theme.maker.space.md },
+}));
+
 /** A link that looks like the page's main button. */
 export const WayLink = styled(ShellLink)(({ theme }) => ({
   ...theme.typography.buttonLg,

@@ -19,12 +19,12 @@ const MEANING: Partial<Record<ErrorCode, string>> = {
   not_registered: 'nobody has added this person.',
   email_not_verified: 'the email of this sign-in is not verified yet.',
   deactivated: 'the account is deactivated.',
-  company_closed: 'the operator closed this organisation.',
+  company_closed: 'the operator closed this organization.',
   company_changed:
     'the page was made for another LMS of this account. Reload it; nothing was changed.',
   invite_not_accepted: 'the invite is not for this account, which opens one LMS here.',
-  company_people_limit: 'the organisation cannot add that many people.',
-  company_storage_limit: 'the files would exceed the organisation’s storage limit.',
+  company_people_limit: 'the organization cannot add that many people.',
+  company_storage_limit: 'the files would exceed the organization’s storage limit.',
   auth_unavailable: 'the sign-in cannot be checked right now.',
   not_found: 'what the request names is not there.',
   conflict: 'the change clashes with what is stored.',
@@ -41,6 +41,9 @@ const MEANING: Partial<Record<ErrorCode, string>> = {
   video_unreadable: 'the video is damaged, or its length cannot be read.',
   playback_expired: 'the address no longer plays, so ask for a new one.',
   package_refused: 'the package cannot be used, and `details` says why.',
+  move_finishing: 'another LMS is moving here right now, so nothing can be added until it is done.',
+  move_waiting:
+    'a move to this LMS waits for the old one, so nothing can be added until it goes on.',
   content_unavailable: 'this server is not set up for this kind of course.',
 };
 

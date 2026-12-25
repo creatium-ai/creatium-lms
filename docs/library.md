@@ -47,7 +47,10 @@ A video you **upload** is in the list too, with the videos. It is a course of it
 opens that course, where you publish it, assign it and replace the file. It can't be part of another
 course yet.
 
-SCORM and cmi5 packages are not in the library. You upload them to the course that uses them.
+SCORM and cmi5 packages are not in the library. You upload them to the course that uses them. A SCORM
+package with several lessons goes into a module: each lesson is added on its own, and each folder at
+the top of the package becomes a module. Uploading the course again adds new lessons and leaves the
+old ones as they are.
 
 ## Use an item in a course
 
@@ -81,5 +84,13 @@ brings an item back. An uploaded video has no menu: it is changed as the course 
 
 The API does the same with `PATCH /library-items/{id}`, `POST /library-items/{id}/archive` and
 `POST /library-items/{id}/restore`. They need the `courses.manage` permission, as the page does.
+
+Two people can have the same item open. The page sends `seenUpdatedAt`, the item's `updatedAt` as it
+was read, and the API answers 409 `conflict` and saves nothing when the item has changed since. The
+field is optional: without it the change is applied as before.
+
+After such a refusal the page reads the item with `GET /library-items/{id}` and puts it in the form:
+what the person changed stays, the rest is as the other one saved it, and a field both changed is
+named with the other value. Nothing is saved until the person presses Save again.
 
 The audit log records each item that is added, changed, archived or restored.

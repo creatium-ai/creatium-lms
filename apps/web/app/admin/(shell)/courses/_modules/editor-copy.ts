@@ -52,10 +52,14 @@ export const EDITOR_COPY = {
   done: 'Done',
   another: 'Add another lesson',
   packageSaves: 'Everything you changed here is saved first.',
-  packageSavesLive: 'Everything you changed here is saved first, so learners see it right away.',
+  packageSavesLive:
+    'Everything you changed here is saved first. Learners see your changes and the package right away.',
   moveTitle: 'Move to another module',
   move: 'Move',
   removeItemTitle: (title: string): string => `Remove ${quoted(title)}?`,
+  /** Of what someone has opened: the page is not told whether they finished it. */
+  openedItem: 'People who finished it may see their progress go down.',
+  openedModule: 'People who finished a lesson in it may see their progress go down.',
   removePackage: (takesPackages: boolean): string =>
     takesPackages
       ? 'You would have to upload its package again to get it back.'
@@ -72,6 +76,7 @@ export const SAID = {
   moduleMoved: (title: string, place: number, of: number): string =>
     `${title} is now module ${place} of ${of}.`,
   added: (title: string, module: string): string => `${title} added to ${module}.`,
+  addedAll: (count: number): string => `${count} lessons added.`,
   changed: (title: string): string => `${title} changed.`,
   removed: (title: string): string => `${title} removed.`,
   moved: (title: string, place: number, of: number, module: string): string =>

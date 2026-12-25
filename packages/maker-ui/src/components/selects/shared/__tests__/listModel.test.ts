@@ -141,6 +141,26 @@ describe('4715454720: fitPopover', () => {
     expect(fitPopover(space, 390)).toEqual({ placement, maxHeight });
   });
 
+  it.each([
+    [
+      'opens below when what it holds fits there',
+      { above: 470, below: 364 },
+      200,
+      'bottom-start',
+      364,
+    ],
+    ['opens above when it does not', { above: 470, below: 190 }, 200, 'top-start', 390],
+    [
+      'reckons with the limit when nothing says how tall it is',
+      { above: 470, below: 364 },
+      undefined,
+      'top-start',
+      390,
+    ],
+  ] as const)('%s', (_what, space, needs, placement, maxHeight) => {
+    expect(fitPopover(space, 390, needs)).toEqual({ placement, maxHeight });
+  });
+
   it('measures room after the 6px gap and 8px margin', () => {
     expect(triggerSpace({ top: 280, bottom: 324 }, 600)).toEqual({ above: 266, below: 262 });
   });

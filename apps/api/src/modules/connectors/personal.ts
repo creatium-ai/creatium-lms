@@ -28,16 +28,29 @@ export const personalProvider = (
   id: string,
 ): PersonalProvider | undefined => personal?.providers.find((provider) => provider.id === id);
 
-/** The organisation's app at a provider, or undefined when none is saved or it cannot be opened. */
+interface UsedApp {
+  app: ProviderApp;
+  /** Kept with what is made through it. Null for the organisation's own app. */
+  readyMadeClientId: string | null;
+}
+
+/**
+ * The app an organisation uses at a provider: its own when it saved one, else the ready-made one it
+ * turned on. Undefined when it did neither, or when that app cannot be used now.
+ */
 async function appFor(
   db: Database,
-  { box }: Connectors,
+  { box, personal }: Connectors,
   organisationId: string,
   provider: string,
-): Promise<ProviderApp | undefined> {
+): Promise<UsedApp | undefined> {
   const saved = await findApp(db, organisationId, provider);
   if (!saved) {
     return undefined;
+  }
+  if (saved.clientId === null) {
+    const app = personal?.readyMade?.get(provider);
+    return app && { app, readyMadeClientId: app.clientId };
   }
   const owner = { organisationId, provider, use: 'app' } as const;
   const clientSecret = box.open(saved, owner);
@@ -47,22 +60,35 @@ async function appFor(
   if (box.isOld(saved)) {
     await resealApp(db, organisationId, saved, box.seal(clientSecret, owner));
   }
-  return { clientId: saved.clientId, clientSecret };
+  return { app: { clientId: saved.clientId, clientSecret }, readyMadeClientId: null };
+}
+
+interface AccountOf {
+  organisationId: string;
+  provider: string;
+  /** The ready-made app the account was connected through, if it was one. */
+  readyMadeClientId: string | null;
 }
 
 /** One person's account, ready to read with the token they gave. */
 export async function openOwn(
   db: Database,
   connectors: Connectors,
-  { organisationId, provider: id }: { organisationId: string; provider: string },
+  { organisationId, provider: id, readyMadeClientId }: AccountOf,
   { token, renewed }: { token: string; renewed: TokenRenewed },
 ): Promise<RecordConnector | ConnectorProblem> {
   const provider = personalProvider(connectors, id);
   if (!provider) {
     return 'unavailable';
   }
-  const app = await appFor(db, connectors, organisationId, id);
-  return app ? provider.open(app, token, renewed) : 'app_refused';
+  const used = await appFor(db, connectors, organisationId, id);
+  if (!used) {
+    return 'app_refused';
+  }
+  // A token is never shown to another app than the one it was made through.
+  return used.readyMadeClientId === readyMadeClientId
+    ? provider.open(used.app, token, renewed)
+    : 'key_refused';
 }
 
 /** The address a person signs in at, or undefined when their organisation has no usable app. */
@@ -70,12 +96,13 @@ export async function beginSignIn(
   db: Database,
   connectors: Connectors,
   person: SignInOwner,
-  provider: PersonalProvider,
+  { provider, coachesMayUse }: { provider: PersonalProvider; coachesMayUse: boolean },
 ): Promise<string | undefined> {
-  const app = await appFor(db, connectors, person.organisationId, provider.id);
-  if (!app || !connectors.personal) {
+  const used = await appFor(db, connectors, person.organisationId, provider.id);
+  if (!used || !connectors.personal) {
     return undefined;
   }
+  const { app, readyMadeClientId } = used;
   const state = randomWord();
   const verifier = randomWord();
   const sealed = connectors.box.seal(verifier, {
@@ -84,7 +111,13 @@ export async function beginSignIn(
     use: 'sign_in',
   });
   const stateHash = sha256(state).digest('hex');
-  await startSignIn(db, person, { provider: provider.id, stateHash, ...sealed });
+  await startSignIn(db, person, {
+    provider: provider.id,
+    stateHash,
+    coachesMayUse,
+    readyMadeClientId,
+    ...sealed,
+  });
   return provider.signInUrl({
     clientId: app.clientId,
     returnUrl: connectors.personal.returnUrl,
@@ -95,6 +128,9 @@ export async function beginSignIn(
 
 export interface Finished {
   provider: PersonalProvider;
+  /** They were told that coaches may use what is read, and went on. */
+  coachesMayUse: boolean;
+  readyMadeClientId: string | null;
   /** Throws `ConnectorError` when the provider does not give a token that can read. */
   token: () => Promise<string>;
 }
@@ -113,10 +149,12 @@ export async function resumeSignIn(
   }
   const owner = { ...person, provider: provider.id, use: 'sign_in' } as const;
   const verifier = connectors.box.open(taken, owner);
-  const app = await appFor(db, connectors, person.organisationId, provider.id);
-  if (!verifier || !app) {
+  const used = await appFor(db, connectors, person.organisationId, provider.id);
+  const { readyMadeClientId } = taken;
+  if (!verifier || !used || used.readyMadeClientId !== readyMadeClientId) {
     return undefined;
   }
+  const { app } = used;
   const { returnUrl } = connectors.personal;
   const token = async () => {
     const signal = AbortSignal.timeout(FINISH_MS);
@@ -127,24 +165,28 @@ export async function resumeSignIn(
     await provider.open(app, lasting, renewed).check(signal);
     return lasting;
   };
-  return { provider, token };
+  return { provider, coachesMayUse: taken.coachesMayUse, readyMadeClientId, token };
 }
 
-/** Asks the provider to forget a token. Ours is deleted already, so a failure changes nothing. */
+/**
+ * Asks the provider to forget a token. Ours is deleted already, so a failure changes nothing. One of
+ * a ready-made app is only deleted here: some providers forget the whole app for that account, which
+ * would also disconnect it wherever else on this server it is connected.
+ */
 export async function forgetToken(
   db: Database,
   connectors: Connectors,
-  { organisationId, provider: id }: { organisationId: string; provider: string },
+  { organisationId, provider: id, readyMadeClientId }: AccountOf,
   token: string | undefined,
   beforeRequest?: BeforeRequest,
 ): Promise<boolean> {
   const provider = personalProvider(connectors, id);
-  if (!provider || token === undefined) {
+  if (!provider || token === undefined || readyMadeClientId !== null) {
     return false;
   }
-  const app = await appFor(db, connectors, organisationId, id);
+  const used = await appFor(db, connectors, organisationId, id);
   await beforeRequest?.();
-  return provider.revoke(token, AbortSignal.timeout(REVOKE_MS), app).then(
+  return provider.revoke(token, AbortSignal.timeout(REVOKE_MS), used?.app).then(
     () => true,
     () => false,
   );
