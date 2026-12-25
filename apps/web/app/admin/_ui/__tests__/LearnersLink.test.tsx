@@ -31,6 +31,14 @@ describe('the link for learners on Home', () => {
     expect(address.getAttribute('target')).toBe('_blank');
   });
 
+  it('offers a separate Open action that opens the same learner home in a new tab', () => {
+    renderInTheme(<LearnersLink link={LINK} />);
+    const open = screen.getByRole('link', { name: 'Open' });
+    expect(open.getAttribute('href')).toBe('/learner');
+    expect(open.getAttribute('target')).toBe('_blank');
+    expect(open.getAttribute('rel')).toBe('noopener noreferrer');
+  });
+
   it('says the whole link when the browser will not copy', async () => {
     copyWith(() => Promise.reject(new Error('no')));
     renderInTheme(<LearnersLink link={LINK} />);

@@ -33,10 +33,12 @@ afterEach(cleanup);
 const NO_COVER = { coverPhoto: null, coverVersion: null };
 
 describe('the greeting', () => {
-  it('keeps the learner address and copy action inside the welcome banner', () => {
+  it('places the learner address and actions directly below the welcome picture', () => {
     open({ learnersLink: 'https://learn.example.org/acme' });
     const banner = screen.getByRole('heading', { level: 1 }).closest('header')!;
-    const link = within(banner).getByRole('region', { name: 'Learners’ dashboard' });
+    const link = screen.getByRole('region', { name: 'Learners’ dashboard' });
+    expect(banner.nextElementSibling).toBe(link);
+    expect(within(link).getByRole('link', { name: 'Open' })).toBeTruthy();
     expect(within(link).getByRole('link', { name: 'learn.example.org/acme' })).toBeTruthy();
     expect(within(link).getByRole('button', { name: 'Copy link' })).toBeTruthy();
     expect(screen.getAllByRole('region', { name: 'Learners’ dashboard' })).toHaveLength(1);

@@ -30,9 +30,7 @@ const Band = styled('header')(({ theme }) => {
     backgroundImage: `linear-gradient(90deg, ${paper(page, 95)}, ${paper(page, 74)} 38%, ${paper(page, 0)} 68%), var(--home-photo)`,
     backgroundPosition: '0 0, 60% 47%',
     backgroundSize: 'cover',
-    '&[data-link]': {
-      backgroundImage: `linear-gradient(90deg, ${paper(page, 97)}, ${paper(page, 86)} 40%, ${paper(page, 0)} 72%), var(--home-photo)`,
-    },
+    '&[data-link]': { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
     [theme.breakpoints.down('md')]: {
       alignContent: 'start',
       minHeight: 296,
@@ -42,12 +40,6 @@ const Band = styled('header')(({ theme }) => {
       backgroundPosition: '0 0, 84% 100%',
       backgroundRepeat: 'no-repeat',
       backgroundSize: 'cover, auto 66%',
-      // Keep the photo and its control below the link, even when a long address wraps.
-      '&[data-link]': {
-        paddingBottom: 148,
-        backgroundImage: `linear-gradient(${page} calc(100% - 162px), ${paper(page, 0)} calc(100% - 72px)), var(--home-photo)`,
-        backgroundSize: 'cover, auto 195px',
-      },
       // A picture of their own may be upright, and still fills the banner.
       '&[data-own]': { backgroundSize: 'cover, cover' },
     },
@@ -99,7 +91,7 @@ function usePhoto(photo: string | null) {
   return { ...saving, own: saved?.over === photo ? saved.own : photo };
 }
 
-/** The top of Home: a greeting, course creation and the learner link over one picture. */
+/** The top of Home: a greeting over a picture with the learner address just below it. */
 export function HomeBanner(props: HomeBannerProps): JSX.Element {
   const { title, lead, action, photo = null, canChange = false } = props;
   const { own, busy, problem, save } = usePhoto(photo);
@@ -115,13 +107,13 @@ export function HomeBanner(props: HomeBannerProps): JSX.Element {
         <Greeting data-page-title="">{title}</Greeting>
         <Lead>{lead}</Lead>
         {action}
-        {props.learnersLink ? <LearnersLink link={props.learnersLink} /> : null}
         {canChange ? (
           <Corner>
             <ChangePicture label={HOME_COPY.changePicture} busy={busy} onFile={save} />
           </Corner>
         ) : null}
       </Band>
+      {props.learnersLink ? <LearnersLink link={props.learnersLink} /> : null}
       <Problem role="alert" hidden={problem === null}>
         {problem === null ? null : <Notice tone="warning">{problem}</Notice>}
       </Problem>
