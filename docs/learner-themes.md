@@ -117,7 +117,7 @@ must start with `https://` and can't be a page of this LMS.
 Every change is in the audit log, by the name of the field and not its value.
 
 Docker Compose passes these and `LEARNER_THEME` from `.env`. The Helm chart takes them as
-`learner.name`, `learner.logo`, `learner.logoOnLight`, `learner.frontPage.enabled`, `.mark`, `.link` and `.hostedPrice`, `learner.signInTitle`, `learner.signInText`, `learner.coach.url`, `.name` and `.image`, and `learner.theme`.
+`learner.name`, `learner.logo`, `learner.logoOnLight`, `learner.frontPage.enabled`, `.mark`, `.link`, `.hostedPrice` and `.googleAnalyticsId`, `learner.signInTitle`, `learner.signInText`, `learner.coach.url`, `.name` and `.image`, and `learner.theme`.
 
 ## Show a front page
 
@@ -136,6 +136,7 @@ It is off by default, and `/` then leads to sign-in. With it on:
   The page says it only while companies can sign themselves up. It takes no payment. Empty says no price.
   A line under it can follow a `|`, as in `$3 per learner per year|Free while we launch`.
   In a `.env` file, put the whole value in single quotes, or Compose reads `$3` as a variable.
+- `SITE_ANALYTICS_GOOGLE_ID` [counts visits](deploy.md#count-visits-to-the-website) with Google Analytics. Empty sends nothing.
 - Its docs are at `/docs`. `/llms.txt`, `/llms-full.txt` and `/install-prompt.txt` hold them as text for AI assistants.
 - Search engines may list the front page and the docs, and nothing else: every other page answers with
   `X-Robots-Tag: noindex`. `/robots.txt` and `/sitemap.xml` use the address in `LMS_WEB_URL`. To keep a

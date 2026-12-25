@@ -5,6 +5,7 @@ import { CompanyMessage } from '../[company]/message';
 import { signUpStatus } from '../_api/company-sign-up';
 import { SIGN_IN_PATH } from '../_auth/session';
 import { signInSettings } from '../_auth/settings';
+import { googleAnalyticsId } from '../_site/analytics';
 import { entryBrand } from '../admin/_entry/state-screen';
 import { START } from '../start/copy';
 import { StartForm } from '../start/StartForm';
@@ -39,6 +40,7 @@ export default async function StartPage() {
       origin={settings.webUrl}
       signInPath={SIGN_IN_PATH}
       passwordRequired={status.ok ? status.data.passwordRequired : undefined}
+      counted={googleAnalyticsId() !== null}
     />
   );
 }

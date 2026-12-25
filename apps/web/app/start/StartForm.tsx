@@ -9,6 +9,7 @@ import { EntryPage } from '../admin/_entry/EntryPage';
 import { ADMIN_HOME } from '../admin/_menu/menu';
 import { ToSignIn } from '../invite/_ui/ToSignIn';
 import { CODE, PASSWORD, START } from './copy';
+import { CountVisit } from './CountVisit';
 import { ERROR, waitFor } from './problems';
 import { Email } from './start-styles';
 import { Code, Details, Password } from './steps';
@@ -24,6 +25,8 @@ export interface StartFormProps {
    * where a page drawn again could not find out: the first answer holds.
    */
   passwordRequired?: boolean;
+  /** Tells Google Analytics of the visit. Off unless the install turned it on. */
+  counted?: boolean;
 }
 
 /** Each new screen is read from its heading; a problem takes the person to its field. */
@@ -125,6 +128,7 @@ export function StartForm(props: StartFormProps): JSX.Element {
   const { title, lead } = wordsOf(form, passwordRequired);
   return (
     <EntryPage brand={brand} label={title} title={title} lead={lead} heading={heading}>
+      {props.counted ? <CountVisit step={form.step} busy={form.busy} /> : null}
       {form.created ? (
         <ToSignIn
           auto

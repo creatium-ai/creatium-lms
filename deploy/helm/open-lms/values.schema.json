@@ -119,12 +119,13 @@
         "frontPage": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["enabled", "mark", "link", "hostedPrice"],
+          "required": ["enabled", "mark", "link", "hostedPrice", "googleAnalyticsId"],
           "properties": {
             "enabled": { "type": "boolean" },
             "mark": { "type": "string" },
             "link": { "$ref": "#/definitions/optionalUrl" },
-            "hostedPrice": { "type": "string" }
+            "hostedPrice": { "type": "string" },
+            "googleAnalyticsId": { "type": "string", "pattern": "^(G-[A-Z0-9]{4,20})?$" }
           }
         },
         "signInTitle": { "type": "string" },

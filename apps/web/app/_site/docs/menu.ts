@@ -97,3 +97,6 @@ export const GUIDE_GROUPS: readonly GuideGroup[] = [
     ],
   },
 ];
+
+export const pathOf = (file: string): string =>
+  file === GUIDE_GROUPS[0]?.pages[0]?.file ? '/docs' : `/docs/${file}`;

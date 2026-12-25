@@ -202,11 +202,14 @@ describe('the way to an account of one’s own', () => {
 describe('the sign-in page of the whole site', () => {
   it('shows the sign-in card, and comes back to find out where the person belongs', async () => {
     resetNavigation('/sign-in');
+    vi.stubEnv('SITE_ANALYTICS_GOOGLE_ID', 'G-EXAMPLE123');
     vi.mocked(loadMe).mockResolvedValue({ kind: 'signed_out' });
     vi.mocked(keptSignInWays).mockResolvedValue({ kind: 'unknown' });
     const page = await SiteSignInPage();
     await act(async () => void renderInTheme(page));
     expect(pressed('Continue', 'post').searchParams.get('returnTo')).toBe('/sign-in');
+    // Google Analytics never counts this page.
+    expect(document.querySelector('iframe, script')).toBeNull();
   });
 
   it.each([

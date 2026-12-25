@@ -58,6 +58,14 @@ afterEach(() => {
 });
 
 describe('a company sign-in address', () => {
+  it('is never counted with Google Analytics', async () => {
+    vi.stubEnv('SITE_ANALYTICS_GOOGLE_ID', 'G-EXAMPLE123');
+    await act(async () => {
+      renderInTheme(await page());
+    });
+    expect(document.querySelector('iframe, script')).toBeNull();
+  });
+
   it('shows the versioned logo, which says the name, and colours on the usual learner sign-in form', async () => {
     await act(async () => {
       renderInTheme(await page());

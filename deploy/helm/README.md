@@ -385,7 +385,7 @@ create extra schemas before migrations. Disable `migrations.enabled` only if ano
 process applies migrations first.
 
 Set `learner` for the name, logo, theme and coach of the learner pages (`LMS_NAME`, `LMS_LOGO`,
-`LMS_LOGO_ON_LIGHT`, `LMS_FRONT_PAGE`, `LMS_FRONT_PAGE_MARK`, `LMS_FRONT_PAGE_LINK`, `LMS_HOSTED_PRICE`, `LMS_SIGN_IN_TITLE`, `LMS_SIGN_IN_TEXT`, `LEARNER_THEME`, `LMS_COACH_URL`, `LMS_COACH_NAME`, `LMS_COACH_IMAGE`).
+`LMS_LOGO_ON_LIGHT`, `LMS_FRONT_PAGE`, `LMS_FRONT_PAGE_MARK`, `LMS_FRONT_PAGE_LINK`, `LMS_HOSTED_PRICE`, `SITE_ANALYTICS_GOOGLE_ID`, `LMS_SIGN_IN_TITLE`, `LMS_SIGN_IN_TEXT`, `LEARNER_THEME`, `LMS_COACH_URL`, `LMS_COACH_NAME`, `LMS_COACH_IMAGE`).
 
 **Development only.** With `devSecret.create=true`, leave `existingSecret` empty and
 put the API settings in `devSecret.stringData`. Helm stores them in release history.

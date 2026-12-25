@@ -626,6 +626,51 @@ describe('a company starting on its own', () => {
   });
 });
 
+describe('counting visits with Google Analytics', () => {
+  const frame = () => document.querySelector('iframe');
+  /** What the page tells the frame, which has no way to look for itself. */
+  function listen() {
+    const tell = vi.spyOn(frame()!.contentWindow!, 'postMessage').mockImplementation(() => {});
+    fireEvent.load(frame()!);
+    return tell;
+  }
+
+  it('is off by default', async () => {
+    await toCode();
+    expect(frame()).toBeNull();
+  });
+
+  it('says that a sign-up began, never what was typed, and is gone before the code', async () => {
+    vi.stubEnv('SITE_ANALYTICS_GOOGLE_ID', 'G-EXAMPLE123');
+    history.replaceState(null, '', '/sign-up?email=ria@example.org#x');
+    await details();
+    expect(frame()!.getAttribute('src')).toBe('/assets/site/count');
+    expect(frame()!.getAttribute('referrerpolicy')).toBe('no-referrer');
+    expect(frame()!.getAttribute('sandbox')).toBe('allow-scripts');
+    const tell = listen();
+    await click('Continue');
+    await screen.findByLabelText('Code');
+    expect(tell.mock.calls.map(([what]) => what)).toEqual([
+      { visit: '/sign-up' },
+      { event: 'sign_up_started' },
+    ]);
+    await waitFor(() => expect(frame()).toBeNull(), { timeout: 4000 });
+    // Back on the first screen it is the same visit.
+    await click(`Use another email, ${EMAIL}`);
+    expect(frame()).toBeNull();
+  });
+
+  it('does not say so when no code was sent', async () => {
+    vi.stubEnv('SITE_ANALYTICS_GOOGLE_ID', 'G-EXAMPLE123');
+    await details();
+    const tell = listen();
+    send.mockResolvedValueOnce(fail(429, 'too_many_requests'));
+    await click('Continue');
+    await alert(/wait a few minutes/i);
+    expect(tell).toHaveBeenCalledTimes(1);
+  });
+});
+
 it.each([
   ['  Café  &   Mill ', 'cafe-mill'],
   ['Start', 'start-2'],
