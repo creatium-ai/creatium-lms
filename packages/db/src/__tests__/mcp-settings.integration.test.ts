@@ -1,6 +1,6 @@
-import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, expect, it } from 'vitest';
-import { getMcpSettings, updateMcpSettings } from '../mcp-settings.js';
+import { eq, sql } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { getMcpSettings, type McpSettingsInput, updateMcpSettings } from '../mcp-settings.js';
 import { roleAssignments } from '../schema.js';
 import { pageOf } from './audit-log.js';
 import { policy, seedActor, auditAbout } from './people.js';
@@ -12,7 +12,7 @@ beforeAll(async () => {
 });
 afterAll(() => t.close());
 const access = policy('roles');
-const defaults = { enabled: true, chatgpt: true, claude: true, version: 0 };
+const defaults = { enabled: true, chatgpt: true, claude: true, groupsOff: [], version: 0 };
 
 it('preserves existing access until configured and scopes preferences and audit to one organisation', async () => {
   const { db } = t;
@@ -81,4 +81,62 @@ it('rechecks permissions inside the transaction after the administrator loses ac
   });
   expect(await getMcpSettings(db, org)).toEqual(defaults);
   expect(await auditAbout(db, org)).toHaveLength(0);
+});
+
+describe('the groups of tools that are off', () => {
+  async function world() {
+    const { db } = t;
+    const org = await seedOrganisation(db);
+    const admin = await seedActor(db, org, 'it_admin');
+    const save = async (input: McpSettingsInput) => {
+      const result = await updateMcpSettings(db, admin, access, input);
+      if (result.status !== 'updated') {
+        throw new Error(`not saved: ${result.status}`);
+      }
+      return result.settings;
+    };
+    const details = async () => (await auditAbout(db, org)).map((event) => event.details);
+    return { org, save, details };
+  }
+
+  it('are kept in one order, and the record says which were turned off and on', async () => {
+    const { org, save, details } = await world();
+    const saved = await save({ ...defaults, groupsOff: ['progress', 'courses'] });
+    expect(saved).toEqual({ ...defaults, groupsOff: ['courses', 'progress'], version: 1 });
+    expect(await getMcpSettings(t.db, org)).toEqual(saved);
+
+    await save({ ...saved, groupsOff: ['courses', 'people'] });
+
+    expect(await details()).toEqual(
+      expect.arrayContaining([
+        { changed: ['tools'], toolsOff: ['courses', 'progress'] },
+        { changed: ['tools'], toolsOff: ['people'], toolsOn: ['progress'] },
+      ]),
+    );
+  });
+
+  it('stay as they are for a caller that does not name them', async () => {
+    const { save, details } = await world();
+    const first = await save({ ...defaults, groupsOff: ['people'] });
+    const { groupsOff: _groups, ...older } = first;
+    const saved = await save({ ...older, claude: false });
+    expect(saved).toEqual({ ...first, claude: false, version: 2 });
+    expect(await details()).toContainEqual({ changed: ['claude'] });
+  });
+
+  it('are no change when the same ones are named in another order', async () => {
+    const { save, details } = await world();
+    const saved = await save({ ...defaults, groupsOff: ['learning', 'people'] });
+    expect(await save({ ...saved, groupsOff: ['people', 'learning'] })).toEqual(saved);
+    expect(await details()).toHaveLength(1);
+  });
+
+  it('are none for an organisation that saved its settings before there were groups', async () => {
+    const org = await seedOrganisation(t.db);
+    await t.db.execute(
+      sql`insert into mcp_settings (organisation_id, enabled, chatgpt, claude, version)
+          values (${org}, true, true, false, 3)`,
+    );
+    expect((await getMcpSettings(t.db, org)).groupsOff).toEqual([]);
+  });
 });

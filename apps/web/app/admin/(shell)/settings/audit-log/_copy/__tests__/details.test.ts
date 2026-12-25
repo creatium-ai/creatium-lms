@@ -151,7 +151,14 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
     'organisation',
     { host: 'smtp.example.test', sender: 'a@example.test' },
   ],
-  'mcp.settings_updated': ['organisation', { changed: ['enabled', 'chatgpt', 'claude'] }],
+  'mcp.settings_updated': [
+    'organisation',
+    {
+      changed: ['enabled', 'chatgpt', 'claude', 'tools'],
+      toolsOff: ['learning', 'courses'],
+      toolsOn: ['people', 'progress'],
+    },
+  ],
   'context_policy.updated': [
     'course',
     {
@@ -191,6 +198,16 @@ describe('the details of a record', () => {
     ]);
     expect(linesOf({ status: 'invited' })).toEqual(['Has not signed in yet']);
     expect(linesOf({})).toEqual([]);
+  });
+
+  it('names the groups of tools an admin turned off and on for assistants', () => {
+    const details = { changed: ['tools'], toolsOff: ['people', 'progress'], toolsOn: ['courses'] };
+    expect(linesOf(details, {}, 'organisation')).toEqual([
+      'Changed: what assistants can do',
+      'Turned off: People, groups and teams; Progress and reports',
+      'Turned on: Courses',
+    ]);
+    expect(linesOf({ toolsOff: ['something_new'] })).toEqual(['Turned off: something_new']);
   });
 
   it('says why a video was refused, and keeps the ids of videos to itself', () => {
