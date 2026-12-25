@@ -12,5 +12,6 @@ export const PackageArea = styled('div')(({ theme }) => ({
 export const Plain = styled('div')({
   minWidth: 0,
   // Twice, to win over the card's own class.
-  '&& > *': { padding: 0, border: 0, background: 'none', boxShadow: 'none' },
+  // Without padding, the card's rounded corners would cut the first letters.
+  '&& > *': { padding: 0, border: 0, borderRadius: 0, background: 'none', boxShadow: 'none' },
 });
