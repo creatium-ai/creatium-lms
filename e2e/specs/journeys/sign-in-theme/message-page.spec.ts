@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from '../../../fixtures/test';
+import { expect, test } from '../../../fixtures/learner';
 import { atEverySize } from '../../../helpers/every-size';
 import { noMockApi } from '../../../helpers/mock-api';
 
@@ -37,12 +37,13 @@ test('a sign-in that did not finish says so in the middle of the sketch', async 
   await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
 });
 
-test('the other messages on a page of their own stand on the sketch too', async ({
-  page,
-  signInAs,
-}) => {
+test('an address nobody has says so on the same sketch', async ({ pageExpecting }) => {
+  const page = await pageExpecting([/404/]);
   await page.goto('/no-such-school');
   await expectOnGround(page, /This page does not exist/);
+});
+
+test('so does the admin area for who may not see it', async ({ page, signInAs }) => {
   await signInAs('forbidden');
   await page.goto('/admin');
   await expectOnGround(page, /You do not have admin access/);

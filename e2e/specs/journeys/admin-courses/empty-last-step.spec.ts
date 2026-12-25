@@ -31,6 +31,8 @@ test('a new course with nothing in it asks for content first', async ({ page, si
   const courses = new CoursesPage(page);
   await signInAs('author');
   await courses.startCourse(NAME);
+  // Between two presses, as the second of a quick pair counts as a double tap.
+  await courses.heading(NAME).click();
   await courses.toPreview(NAME);
   await expectAddFirst(page, courses);
 
