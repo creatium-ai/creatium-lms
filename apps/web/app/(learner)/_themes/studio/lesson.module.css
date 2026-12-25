@@ -217,10 +217,6 @@
   .player [data-package] > :first-child {
     padding-right: 40px;
   }
-
-  .player [data-framed] [data-package] > :first-child {
-    padding-right: 0;
-  }
 }
 
 /* Size the grid row that contains the interactive window. */
