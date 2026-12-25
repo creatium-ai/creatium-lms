@@ -50,7 +50,7 @@ export const Tools = styled('div')(({ theme }) => ({
 export const More = styled('div')({
   marginInlineStart: 'auto',
   // Beside the everyday tools, and what it opens under them.
-  [NARROW]: { order: -1 },
+  [NARROW]: { order: -1, marginInlineStart: 0 },
 });
 
 export const Tool = styled('button')(({ theme }) => ({
