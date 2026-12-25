@@ -14,7 +14,10 @@ vi.mock('../../_auth/session', () => ({
   isRenewalPending: () => Promise.resolve(false),
 }));
 
-const [PINE, BIRCH, OAK] = ['pine', 'birch', 'oak'].map((slug) => ({ id: `id-of-${slug}`, slug }));
+const lms = (slug: string) => ({ id: `id-of-${slug}`, slug });
+const PINE = lms('pine');
+const BIRCH = lms('birch');
+const OAK = lms('oak');
 const several = { ...personWith(), manyLms: true as const };
 const refusal = (code: 'not_found' | 'not_enrolled', status: number) =>
   ({ ok: false, failure: { code, status, requestId: null } }) as const;
@@ -31,7 +34,7 @@ const courseIn = (where: string | null, otherwise = refusal('not_found', 404)) =
 
 beforeEach(() => {
   vi.mocked(readMyCourse).mockReset();
-  const items = [PINE, BIRCH, OAK].map((lms) => ({ ...lms, open: lms === PINE }));
+  const items = [PINE, BIRCH, OAK].map((one) => ({ ...one, open: one === PINE }));
   vi.mocked(readMyLms)
     .mockReset()
     .mockResolvedValue({ ok: true, data: { items, canCreate: false } } as never);
