@@ -1,11 +1,10 @@
 'use client';
 
 import type { JSX } from 'react';
-import { useIsClient } from '../../../../_ui/useIsClient';
 import { COURSES_DONE, NO_COURSES, NOT_STARTED, STATUS_COPY, teamsLine } from '../_copy/people';
 import { LEARNER, roleLabel, roleOver } from '../_copy/roles';
 import { InvitedWhen } from '../_invite/InvitedWhen';
-import { lastActiveDay } from './last-active';
+import { ActiveDay } from './ActiveDay';
 import type { Learning, PersonRow } from './load';
 import * as S from './styles';
 
@@ -39,10 +38,6 @@ export function RoleTeams({ person }: PersonProps): JSX.Element | null {
   );
 }
 
-// A date keeps its capitals: "Active 12 Mar 2026".
-const inSentence = (day: string): string =>
-  day.replace(/^(Today|Yesterday)$/, (word) => word.toLowerCase());
-
 interface LastActiveProps {
   at: string;
   day: string;
@@ -50,14 +45,12 @@ interface LastActiveProps {
   follows: boolean;
 }
 
-/** The day they last learned, on the reader's own calendar once the browser has drawn it. */
+/** The day they last learned. */
 function LastActive({ at, day, follows }: LastActiveProps): JSX.Element {
-  const isClient = useIsClient();
-  const shown = isClient ? lastActiveDay(at, new Date(), 'reader') : day;
   return (
     <>
       {follows ? 'active ' : 'Active '}
-      <time dateTime={at}>{inSentence(shown)}</time>
+      <ActiveDay at={at} day={day} />
     </>
   );
 }
