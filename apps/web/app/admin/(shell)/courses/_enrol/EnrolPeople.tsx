@@ -2,6 +2,8 @@
 
 import { Button, Dialog } from '@open-lms/maker-ui';
 import { useState, type JSX } from 'react';
+import { AssignDialog } from '../_assigned/AssignDialog';
+import { ASSIGN_COPY, assignedText } from '../_assigned/assign-copy';
 import { ChoosePeople } from './ChoosePeople';
 import { ENROL_COPY as C, enrolLabel, enrolTitle, runningText } from './enrol-copy';
 import { EnrolResult } from './EnrolResult';
@@ -12,6 +14,8 @@ import { useEnrolment, type Enrolment } from './useEnrolment';
 interface EnrolDialogProps {
   course: { id: string; title: string };
   onClose: () => void;
+  /** Leaves for the dialog that gives the course to a group or team. */
+  onToGroup: () => void;
 }
 
 interface ActionsProps extends Pick<EnrolDialogProps, 'onClose'> {
@@ -53,7 +57,7 @@ function Actions({ enrolment, onClose }: ActionsProps): JSX.Element {
   );
 }
 
-function Body({ enrolment }: { enrolment: Enrolment }): JSX.Element {
+function Body({ enrolment, onToGroup }: { enrolment: Enrolment; onToGroup: () => void }) {
   const { step, chosen } = enrolment;
   if (step.kind === 'finished') {
     return <EnrolResult results={step.results} chosen={chosen} />;
@@ -61,11 +65,18 @@ function Body({ enrolment }: { enrolment: Enrolment }): JSX.Element {
   return step.kind === 'running' ? (
     <S.Text role="status">{runningText(step.done, step.total)}</S.Text>
   ) : (
-    <ChoosePeople enrolment={enrolment} />
+    <S.Stack>
+      <S.Choices>
+        <Button variant="tertiary" onClick={onToGroup}>
+          {ASSIGN_COPY.fromEnrol}
+        </Button>
+      </S.Choices>
+      <ChoosePeople enrolment={enrolment} />
+    </S.Stack>
   );
 }
 
-function EnrolDialog({ course, onClose }: EnrolDialogProps): JSX.Element {
+function EnrolDialog({ course, onClose, onToGroup }: EnrolDialogProps): JSX.Element {
   const enrolment = useEnrolment(course.id);
   const { kind } = enrolment.step;
   return (
@@ -79,22 +90,37 @@ function EnrolDialog({ course, onClose }: EnrolDialogProps): JSX.Element {
       onClose={onClose}
       actions={<Actions enrolment={enrolment} onClose={onClose} />}
     >
-      <Body enrolment={enrolment} />
+      <Body enrolment={enrolment} onToGroup={onToGroup} />
     </Dialog>
   );
 }
 
 export interface EnrolPeopleProps extends Pick<EnrolDialogProps, 'course'> {
   startOpen?: boolean;
+  /** Told what came of assigning to a group or team, to say it on the page. */
+  onSaid: (text: string) => void;
 }
 
 /** The way to enrol people in a course: a button and the dialog it opens, fresh every time. */
-export function EnrolPeople({ course, startOpen = false }: EnrolPeopleProps): JSX.Element {
-  const [open, setOpen] = useState(startOpen);
+export function EnrolPeople({ course, startOpen = false, onSaid }: EnrolPeopleProps): JSX.Element {
+  const [open, setOpen] = useState<'people' | 'group' | null>(startOpen ? 'people' : null);
+  const close = (): void => setOpen(null);
   return (
     <>
-      <Button onClick={() => setOpen(true)}>{C.open}</Button>
-      {open ? <EnrolDialog course={course} onClose={() => setOpen(false)} /> : null}
+      <Button onClick={() => setOpen('people')}>{C.open}</Button>
+      {open === 'people' ? (
+        <EnrolDialog course={course} onClose={close} onToGroup={() => setOpen('group')} />
+      ) : null}
+      {open === 'group' ? (
+        <AssignDialog
+          courseId={course.id}
+          onClose={close}
+          onAssigned={(name, created) => {
+            close();
+            onSaid(assignedText(name, created));
+          }}
+        />
+      ) : null}
     </>
   );
 }

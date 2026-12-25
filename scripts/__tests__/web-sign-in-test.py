@@ -42,6 +42,10 @@ def main():
 
     login = Form(browser.open(START))
     require_login(login)
+    assert "js/company-look.js?v=" in login.text, "the sign-in page lacks its script"
+    # Only an install with its own address tells Keycloak where to read a company's look.
+    if "TEST_WEB_URL" in os.environ:
+        assert f'data-url="{WEB}"' in login.text, "the sign-in page does not know the LMS"
     # lms-admin has to set up an authenticator before the first sign-in finishes.
     setup = person.submit(
         login,

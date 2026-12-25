@@ -32,7 +32,7 @@ import {
 } from '../move/from-new-lms.js';
 import { type MediaStore } from '../storage/media-store.js';
 import { sendMedia } from '../videos/send-media.js';
-import { storageUnavailable } from '../videos/storage-errors.js';
+import { fromStorage, storageUnavailable } from '../videos/storage-errors.js';
 
 /** A company can have many thousand small files, each asked for by itself. */
 const MOST_REQUESTS = 20_000;
@@ -110,6 +110,13 @@ function registerFiles(api: Api, db: () => Database, slowDown: SlowDown): void {
   });
 }
 
+/** Trying again helps when storage does not answer, but not when it says that the file is gone. */
+async function requireStored(media: MediaStore, { key, size }: MovedFile): Promise<void> {
+  if ((await fromStorage(() => media.sizeOf(key))) !== size) {
+    throw new ApiError('file_missing', 'The storage of the old LMS does not have this file');
+  }
+}
+
 /** Sends one file, or the rest of it, for as long as the move goes on and the company is paused. */
 function registerFile(api: Api, db: () => Database, slowDown: SlowDown, media?: MediaStore): void {
   const send = async (file: MovedFile, req: Request, res: Response): Promise<void> => {
@@ -120,6 +127,7 @@ function registerFile(api: Api, db: () => Database, slowDown: SlowDown, media?: 
       res.status(200).type(BYTES).set('Cache-Control', 'no-store').end();
       return;
     }
+    await requireStored(media, file);
     const check = () => fileOf(db(), req.body as MoveFileBody);
     const stored = {
       userId: `move ${hashOf((req.body as MoveFileBody).key)}`,
@@ -136,7 +144,7 @@ function registerFile(api: Api, db: () => Database, slowDown: SlowDown, media?: 
     response: MovedFileShape,
     statuses: [200, 206, 416],
     sends: [BYTES],
-    errors: [...errors, 'storage_unavailable'],
+    errors: [...errors, 'storage_unavailable', 'file_missing'],
     handler: ({ body, clientAddress }) => {
       slowDown(clientAddress);
       return fileOf(db(), body);

@@ -1,7 +1,22 @@
-import { SUMMARY_MONTHS, SUMMARY_RECENT, type MyLearningSummary } from '@open-lms/contracts';
-import { SAMPLE_COURSE_LIST } from './sample-list';
+import {
+  SUMMARY_DUE_SOON_DAYS,
+  SUMMARY_MONTHS,
+  SUMMARY_RECENT,
+  type MyLearningSummary,
+} from '@open-lms/contracts';
+import { SAMPLE_COURSE_LIST, SAMPLE_DUE } from './sample-list';
 
 const MONTH_LENGTH = 7;
+
+const DAY_MS = 86_400_000;
+
+/** How many sample courses are still to do, with their date in the coming days. */
+function dueSoonAt(now: Date): number {
+  return SAMPLE_COURSE_LIST.items.filter(({ enrolmentId, state }) => {
+    const left = Date.parse(SAMPLE_DUE[enrolmentId] ?? '') - now.getTime();
+    return state !== 'completed' && left >= 0 && left <= SUMMARY_DUE_SOON_DAYS * DAY_MS;
+  }).length;
+}
 
 /** What the sample courses add up to, in the shape the API answers with. */
 export function sampleSummary(now: Date): MyLearningSummary {
@@ -15,6 +30,7 @@ export function sampleSummary(now: Date): MyLearningSummary {
       inProgress: countOf('in_progress'),
       completed: countOf('completed'),
     },
+    dueSoon: dueSoonAt(now),
     timeSpentSeconds: 0,
     months: Array.from({ length: SUMMARY_MONTHS }, (_unused, index) => {
       const back = SUMMARY_MONTHS - 1 - index;

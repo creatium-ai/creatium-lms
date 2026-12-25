@@ -1,0 +1,117 @@
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { aCourse, COURSE_ID } from '../../../../../../test/courses';
+import { aRule } from '../../../../../../test/enrolment-rules';
+import { GROUP_ID } from '../../../../../../test/groups';
+import { renderInTheme } from '../../../../../../test/render';
+import { fetchCourses } from '../../../../../_api/courses';
+import { createRule, dryRunRule } from '../../../../../_api/enrolment-rules';
+import { GiveCourse } from '../GiveCourse';
+
+const router = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() };
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
+vi.mock('../../../../../_api/courses', () => ({ fetchCourses: vi.fn() }));
+vi.mock('../../../../../_api/enrolment-rules', () => ({
+  createRule: vi.fn(),
+  deleteRule: vi.fn(),
+  dryRunRule: vi.fn(),
+}));
+vi.mock('../../../../../_api/groups', () => ({ fetchGroups: vi.fn() }));
+vi.mock('../../../../../_api/org-units', () => ({ fetchUnits: vi.fn() }));
+vi.mock('../../../../../_api/people', () => ({ fetchPeople: vi.fn() }));
+
+const GROUP = { kind: 'group', id: GROUP_ID, name: 'Book club', memberCount: 3 } as const;
+const TARGET = { kind: 'group', groupId: GROUP_ID };
+const TITLE = aCourse().title;
+const said = vi.fn();
+const answer = (data: unknown) => ({ ok: true, data }) as never;
+const counts = (people: number, alreadyEnrolled = 0) =>
+  answer({ people, alreadyEnrolled, wouldEnrol: people - alreadyEnrolled });
+const dialog = () => within(screen.getByRole('dialog', { name: 'Give a course to Book club' }));
+const save = () => dialog().getByRole<HTMLButtonElement>('button', { name: 'Assign' });
+
+async function openAndPick(option = new RegExp(TITLE)) {
+  renderInTheme(<GiveCourse group={GROUP} onSaid={said} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Give a course' }));
+  fireEvent.click(dialog().getByRole('button', { name: /^Course/ }));
+  fireEvent.click(await screen.findByRole('option', { name: option }));
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(fetchCourses).mockResolvedValue(
+    answer({ items: [aCourse({ published: true })], nextCursor: null }),
+  );
+  vi.mocked(dryRunRule).mockResolvedValue(counts(3, 1));
+  vi.mocked(createRule).mockResolvedValue(answer({ ...aRule(), created: true }));
+});
+afterEach(cleanup);
+
+describe('giving a group a course, down to the call the API gets', () => {
+  it('counts first, then makes the same rule the course page makes', async () => {
+    await openAndPick();
+    await dialog().findByText('2 people will get this course. 1 more has it already.');
+    expect(dryRunRule).toHaveBeenCalledWith(COURSE_ID, TARGET);
+    expect(createRule).not.toHaveBeenCalled();
+    fireEvent.click(save());
+    await waitFor(() => expect(said).toHaveBeenCalled());
+    expect(createRule).toHaveBeenCalledWith(COURSE_ID, { target: TARGET });
+    expect(said).toHaveBeenLastCalledWith(`Book club now has ${TITLE}.`);
+    expect(router.refresh).toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('sends the due date that is set', async () => {
+    await openAndPick();
+    await dialog().findByText(/2 people will get/);
+    fireEvent.click(dialog().getByRole('checkbox', { name: 'Set a due date' }));
+    fireEvent.change(dialog().getByLabelText('Due date'), { target: { value: '2999-01-12' } });
+    fireEvent.click(save());
+    const due = { kind: 'fixed', at: '2999-01-12T23:59:59.000Z' };
+    await waitFor(() =>
+      expect(createRule).toHaveBeenCalledWith(COURSE_ID, { target: TARGET, due }),
+    );
+  });
+
+  it('says so when the group had the course already', async () => {
+    vi.mocked(createRule).mockResolvedValue(answer({ ...aRule(), created: false }));
+    await openAndPick();
+    await dialog().findByText(/2 people will get/);
+    fireEvent.click(save());
+    const text = `Book club had ${TITLE} already, so nothing changed.`;
+    await waitFor(() => expect(said).toHaveBeenLastCalledWith(text));
+  });
+
+  it('tells how to change the date when the group has another one', async () => {
+    vi.mocked(createRule).mockResolvedValue({ ok: false, kind: 'conflict' } as never);
+    await openAndPick();
+    await dialog().findByText(/2 people will get/);
+    fireEvent.click(save());
+    await dialog().findByText(/open the course, go to Details, and choose “Change due date”/);
+    expect(said).not.toHaveBeenCalled();
+  });
+
+  it('can give a group with nobody in it a course, saying what that means', async () => {
+    vi.mocked(dryRunRule).mockResolvedValue(counts(0));
+    await openAndPick();
+    await dialog().findByText('Nobody is in it yet. People get this course when they join.');
+    expect(save().disabled).toBe(false);
+  });
+
+  it('marks a draft, which can be given as on the course page', async () => {
+    vi.mocked(fetchCourses).mockResolvedValue(
+      answer({ items: [aCourse({ published: false })], nextCursor: null }),
+    );
+    await openAndPick(/Draft/);
+    await dialog().findByText(/2 people will get/);
+    expect(save().disabled).toBe(false);
+  });
+
+  it('says when courses could not be searched', async () => {
+    vi.mocked(fetchCourses).mockResolvedValue({ ok: false, kind: 'unreachable' } as never);
+    renderInTheme(<GiveCourse group={GROUP} onSaid={said} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Give a course' }));
+    fireEvent.click(dialog().getByRole('button', { name: /^Course/ }));
+    await screen.findByText('Courses could not be searched just now. Try again.');
+  });
+});

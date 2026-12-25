@@ -76,24 +76,22 @@ export function groupCourses(
   };
 }
 
-/** Courses of finished paths that have lessons added since: something to do again. */
-export const reopenedIn = (groups: readonly PathGroup[]): CourseRow[] =>
-  groups
+/** Courses of finished paths that have lessons added since: something to do again. Each once. */
+export function reopenedIn(groups: readonly PathGroup[]): CourseRow[] {
+  const rows = groups
     .filter(({ isDone }) => isDone)
     .flatMap(({ steps }) => steps.flatMap(({ row }) => (row !== null && row.added > 0 ? row : [])));
-
-/** The course's own date. A finished course is never late, also when a lesson was added since. */
-function ownDue({ dueAt, state, added }: CourseRow): PathDue[] {
-  if (dueAt === null || state === 'completed' || added > 0) {
-    return [];
-  }
-  return [{ at: dueAt, overdue: Date.parse(dueAt) < Date.now() }];
+  return [...new Set(rows)];
 }
+
+/** A course's own date. A finished course is never late, also when a lesson was added since. */
+export const ownDue = (dueAt: string | null, isFinished: boolean): PathDue | null =>
+  dueAt === null || isFinished ? null : { at: dueAt, overdue: Date.parse(dueAt) < Date.now() };
 
 /** When the course has to be done: its own date or that of a path that holds it, the soonest. */
 export const dueOfRow = (groups: readonly PathGroup[], row: CourseRow): PathDue | undefined =>
   groups
     .filter((group) => group.steps.some((step) => step.row?.key === row.key))
     .flatMap(({ isDone, due }) => (isDone || due === null ? [] : [due]))
-    .concat(ownDue(row))
+    .concat(ownDue(row.dueAt, row.state === 'completed' || row.added > 0) ?? [])
     .sort((one, other) => one.at.localeCompare(other.at))[0];

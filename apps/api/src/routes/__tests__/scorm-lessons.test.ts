@@ -13,6 +13,7 @@ import {
   packageZip,
   type PlayerWorld,
   sessionOf,
+  upload,
 } from '../../scorm/__tests__/player-world.js';
 import { manifest12, SECOND_SCO } from '../../scorm/package/__tests__/packages.js';
 
@@ -97,12 +98,16 @@ describe('a SCORM package with several lessons', () => {
   });
 
   it('is refused for one item and for a course without modules, and nothing is kept', async () => {
+    const empty = await newCourse(w);
+    // Its only item has the course's own id, and is there once the course has something to play.
     const plain = await newCourse(w);
+    await upload(w, plain);
     const { courseId, moduleId } = await divided();
     const one = UploadedScormItem.parse((await send(courseId, moduleId, packageZip())).body);
-    const before = keysOf(courseId);
+    const before = [...keysOf(plain), ...keysOf(courseId)];
     const zip = zipOf(SECOND_SCO);
     const answers = [
+      await w.author.upload(`/courses/${empty}/scorm-package`, zip),
       await w.author.upload(`/courses/${plain}/scorm-package`, zip),
       await w.author.upload(`/courses/${plain}/items/${plain}/scorm-package`, zip),
       await w.author.upload(`/courses/${courseId}/items/${one.itemId}/scorm-package`, zip),
@@ -114,8 +119,8 @@ describe('a SCORM package with several lessons', () => {
         details: [{ path: 'multi_sco_unsupported' }],
       });
     }
-    expect(keysOf(plain)).toEqual([]);
-    expect(keysOf(courseId)).toEqual(before);
+    expect(keysOf(empty)).toEqual([]);
+    expect([...keysOf(plain), ...keysOf(courseId)]).toEqual(before);
   });
 
   it('is refused when its folders are more modules than a course can hold', async () => {

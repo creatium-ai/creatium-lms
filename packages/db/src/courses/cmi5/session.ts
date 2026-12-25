@@ -5,6 +5,7 @@ import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { type ContentResult, saveContentResult } from '../content-result.js';
 import { holdAttempt } from '../items/total.js';
+import { type LearningEvent, type OnLearned } from '../events.js';
 import { itemOfAttempt, playedKind } from '../played.js';
 import { type ScormAddress, type ScormFile } from '../scorm/session.js';
 import { addXapiStatements, type NewXapiStatement } from './statements.js';
@@ -132,7 +133,11 @@ const holdLaunched = (tx: Transaction, grantId: string): Promise<void> =>
       where l.grant_id = ${grantId})`,
   );
 
-async function save(tx: Transaction, session: Cmi5LaunchSession, changes: Cmi5Changes) {
+async function save(
+  tx: Transaction,
+  session: Cmi5LaunchSession,
+  changes: Cmi5Changes,
+): Promise<LearningEvent[]> {
   const { record, grant, statements = [], result } = changes;
   if (record !== undefined) {
     await tx
@@ -144,9 +149,8 @@ async function save(tx: Transaction, session: Cmi5LaunchSession, changes: Cmi5Ch
     await tx.update(cmi5Launches).set({ grant }).where(eq(cmi5Launches.id, session.launchId));
   }
   await addXapiStatements(tx, session, statements);
-  if (result) {
-    await saveContentResult(tx, session.attemptId, result);
-  }
+  const attempt = result && (await saveContentResult(tx, session.attemptId, result));
+  return attempt?.events ?? [];
 }
 
 /**
@@ -157,16 +161,22 @@ export async function changeCmi5Session<T>(
   db: Database,
   grantId: string,
   decide: Cmi5Decision<T>,
+  onLearned?: OnLearned,
 ): Promise<T> {
-  return db.transaction(async (tx) => {
+  let events: LearningEvent[] = [];
+  const given = await db.transaction(async (tx) => {
     await holdLaunched(tx, grantId);
     const session = await findCmi5Session(tx, grantId);
     const { answer, changes } = await decide(session, tx);
     if (session && changes) {
-      await save(tx, session, changes);
+      events = await save(tx, session, changes);
     }
     return answer;
   });
+  if (events.length > 0) {
+    onLearned?.(events);
+  }
+  return given;
 }
 
 /**

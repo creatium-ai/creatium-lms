@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { NewGroupBody } from '@open-lms/contracts';
 import { type ScimGroupChanges } from '@open-lms/db';
+import { attributeValue } from './invalid-values.js';
 import {
   attributePath,
   attributes,
@@ -35,7 +36,7 @@ export function groupInput(body: unknown) {
 
 export function groupReplacement(body: unknown): ScimGroupChanges {
   const { name, sourceId, memberIds } = groupInput(body);
-  return { name, sourceId, members: [{ op: 'replace', ids: memberIds }] };
+  return { name, sourceId, members: [{ op: 'replace', ids: memberIds }], replaces: true };
 }
 
 type Operation = ReturnType<typeof patchOperations>[number];
@@ -55,7 +56,7 @@ function remove(changes: ScimGroupChanges, path: string, value: unknown) {
       changes.members.push(
         value === undefined
           ? { op: 'replace', ids: [] }
-          : { op: 'remove', ids: Members.parse(value) },
+          : { op: 'remove', ids: attributeValue('members', Members, value) },
       );
       return;
     default: {
@@ -63,7 +64,7 @@ function remove(changes: ScimGroupChanges, path: string, value: unknown) {
       if (!match) {
         throw invalidPath();
       }
-      changes.members.push({ op: 'remove', ids: [Id.parse(match[1])] });
+      changes.members.push({ op: 'remove', ids: [attributeValue('members.value', Id, match[1])] });
     }
   }
 }
@@ -78,13 +79,13 @@ function applyValue(
 ) {
   switch (attributePath(path, GROUP_SCHEMA)) {
     case 'displayname':
-      changes.name = NewGroupBody.shape.name.parse(value);
+      changes.name = attributeValue('displayName', NewGroupBody.shape.name, value);
       return;
     case 'externalid':
-      changes.sourceId = ExternalId.parse(value);
+      changes.sourceId = attributeValue('externalId', ExternalId, value);
       return;
     case 'members':
-      changes.members.push({ op, ids: Members.parse(value) });
+      changes.members.push({ op, ids: attributeValue('members', Members, value) });
       return;
     default:
       throw invalidPath();

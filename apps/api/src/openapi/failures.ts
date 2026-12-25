@@ -37,6 +37,7 @@ const MEANING: Partial<Record<ErrorCode, string>> = {
   library_item_unavailable: 'the library does not offer an item, and `details` says which.',
   lti_unavailable: 'LTI is not set up on this install.',
   unsupported_video: 'the file is not a kind of video this LMS plays.',
+  file_missing: 'storage does not have this file, or not all of it.',
   video_unreadable: 'the video is damaged, or its length cannot be read.',
   playback_expired: 'the address no longer plays, so ask for a new one.',
   package_refused: 'the package cannot be used, and `details` says why.',

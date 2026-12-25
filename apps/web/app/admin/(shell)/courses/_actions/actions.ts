@@ -28,6 +28,7 @@ import {
   type RemoveResult,
   type SearchResult,
 } from './enrol';
+import { findCourses, type CoursePick } from './find-courses';
 import {
   findUnanswered,
   readCourseModules,
@@ -35,6 +36,7 @@ import {
   type FoundResult,
   type ModulesAnswer,
 } from './modules';
+import type { Found } from '../../people/_pick/find';
 import type { Enrolled } from '../_enrol/rounds';
 
 // Server actions, so Next.js checks that a call comes from this site before it runs. The
@@ -112,6 +114,10 @@ export async function removeLearnerAction(courseId: string, userId: string): Pro
 
 export async function findAudiencesAction(text: unknown, from: unknown): Promise<AudiencesFound> {
   return findAudiences(text, from);
+}
+
+export async function findCoursesAction(text: unknown, after: unknown): Promise<Found<CoursePick>> {
+  return findCourses(text, after);
 }
 
 export async function countAssignmentAction(

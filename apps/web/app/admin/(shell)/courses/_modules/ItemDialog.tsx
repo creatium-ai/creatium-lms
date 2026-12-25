@@ -6,6 +6,7 @@ import { Form } from '../_form/styles';
 import { FromLibrary } from '../_library/pick/FromLibrary';
 import { PACKAGE_COPY as P } from '../_package/package-copy';
 import type { PackageUpload } from '../_package/usePackageUpload';
+import { WriteTile } from '../_write/WriteTile';
 import { isCourseFull, isModuleFull } from './changes';
 import { draftOf, type Draft, type DraftItem, type DraftModule } from './draft';
 import { EDITOR_COPY as C, LIMIT_COPY } from './editor-copy';
@@ -29,6 +30,8 @@ export interface ItemDialogProps {
   onInto: (moduleKey: string) => void;
   /** A package was uploaded, and is stored as this item, or as so many of which this is the first. */
   onUploaded: (item: DraftItem, module: DraftModule, count: number) => void;
+  /** A page is written on a screen of its own. Only for a new item. */
+  onWrite?: () => void;
   onClose: () => void;
   returnFocus: RefObject<HTMLElement | null>;
 }
@@ -151,19 +154,22 @@ function Typed(props: BodyProps): JSX.Element {
 
 /** A new item is picked from the library or typed. Once a package is on its way there is no choice. */
 function Body(props: BodyProps): JSX.Element {
-  const { item, upload, limit, picking } = props;
+  const { item, upload, limit, picking, onWrite } = props;
   if (item !== null || upload.stage.kind !== 'choosing') {
     return <Typed {...props} />;
   }
   const isLibrary = picking.source === 'library';
   return (
-    <SourceTabs picking={picking}>
-      {isLibrary ? <NewItem {...props} /> : <Typed {...props} />}
-      {/* Only hidden, so the search is still there after a look at the other tab. */}
-      <div hidden={!isLibrary}>
-        <FromLibrary onAdd={picking.pick} added={picking.added} isFull={limit !== null} />
-      </div>
-    </SourceTabs>
+    <>
+      {onWrite ? <WriteTile onClick={onWrite} disabled={limit !== null} /> : null}
+      <SourceTabs picking={picking}>
+        {isLibrary ? <NewItem {...props} /> : <Typed {...props} />}
+        {/* Only hidden, so the search is still there after a look at the other tab. */}
+        <div hidden={!isLibrary}>
+          <FromLibrary onAdd={picking.pick} added={picking.added} isFull={limit !== null} />
+        </div>
+      </SourceTabs>
+    </>
   );
 }
 

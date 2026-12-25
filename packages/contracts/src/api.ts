@@ -23,6 +23,7 @@ export const ERROR_CODES = [
   'query_too_broad',
   'conflict',
   'modules_changed',
+  'page_changed',
   'module_full',
   'course_full',
   'item_not_openable',
@@ -34,6 +35,8 @@ export const ERROR_CODES = [
   'precondition_failed',
   'package_refused',
   'content_unavailable',
+  /** Storage does not have a file of the company, or not all of it. Asking again is no use. */
+  'file_missing',
   'too_many_requests',
   'launch_unavailable',
   'storage_unavailable',
