@@ -117,6 +117,20 @@ describe('a page as it is read', () => {
     expect(page.querySelector(place)?.textContent).toBe('After');
   });
 
+  it('numbers footnotes as they are read, and says them at the end', () => {
+    const note = (words: string) => ({ type: 'footnote', attrs: { text: words } }) as never;
+    const line = (...content: never[]) => ({ type: 'paragraph' as const, content });
+    const page = show(
+      { type: 'note', content: [line(text('In a note'), note('First'))] },
+      line(text('Later'), note('Second'), note('First')),
+    );
+    const marks = screen.getAllByRole('link', { name: /^Footnote/ });
+    expect(marks.map((one) => one.textContent)).toEqual(['1', '2', '3']);
+    const place = marks[1]?.getAttribute('href') ?? '';
+    expect(page.querySelector(place)?.textContent).toContain('Second');
+    expect(screen.getAllByRole('link', { name: 'Back to the text' })).toHaveLength(3);
+  });
+
   it('opens a link in a new tab that cannot reach back', () => {
     show({
       type: 'paragraph',

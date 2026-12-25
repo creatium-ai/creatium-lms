@@ -22,8 +22,17 @@ export interface PageEquation {
   type: 'math';
   attrs: { tex: string };
 }
+export const MAX_FOOTNOTE_LENGTH = 1000;
+/** Said at the end of the page. Its number is its place among the others. */
+export interface PageFootnote {
+  type: 'footnote';
+  attrs: { text: string };
+}
 export type PageInline =
-  { type: 'text'; text: string; marks?: PageMark[] } | { type: 'hardBreak' } | PageEquation;
+  | { type: 'text'; text: string; marks?: PageMark[] }
+  | { type: 'hardBreak' }
+  | PageEquation
+  | PageFootnote;
 export interface PageParagraph {
   type: 'paragraph';
   attrs?: LineLook;
@@ -62,6 +71,10 @@ export const paragraphWith = (href: z.ZodType<string, string>) => {
       marks: marksWith(href).optional(),
     }),
     z.strictObject({ type: z.literal('hardBreak') }),
+    z.strictObject({
+      type: z.literal('footnote'),
+      attrs: z.strictObject({ text: PageText.max(MAX_FOOTNOTE_LENGTH).regex(/\S/) }),
+    }),
     z.strictObject({
       type: z.literal('math'),
       attrs: z.strictObject({ tex: PageText.max(MAX_EQUATION_LENGTH).regex(/\S/) }),

@@ -15,6 +15,13 @@ export const Words = styled('div')(({ theme }) => ({
     outline: 0,
     ...writtenBoxes(theme),
     ...beside(theme, (figure) => `.node-image:has(> ${figure})`),
+    counterReset: 'footnote',
+    '& [data-footnote]::before': {
+      counterIncrement: 'footnote',
+      content: 'counter(footnote)',
+      fontWeight: 600,
+      color: theme.maker.scale.teal['700'],
+    },
     '& [data-part]': { borderRadius: 4, cursor: 'pointer' },
     '& [data-part][data-chosen]': {
       outline: `2px solid ${theme.maker.scale.gold['400']}`,

@@ -3,10 +3,10 @@
 import { MAX_EQUATION_LENGTH } from '@open-lms/contracts';
 import { Button } from '@open-lms/maker-ui';
 import type { Editor } from '@tiptap/core';
-import { useRef, useState, type FormEvent, type JSX } from 'react';
+import { useRef, type JSX } from 'react';
 import { PageMath } from '../../../../_page/PageMath';
 import { Preview } from './find-styles';
-import { chosenPart } from './inline-parts';
+import { usePart } from './use-part';
 import { WRITE_COPY as C } from './write-copy';
 import { Field, Panel, Quiet } from './write-styles';
 
@@ -23,35 +23,10 @@ interface MathPanelProps {
   onClose: () => void;
 }
 
-/** What is typed, and what it does: a new equation at the cursor, or the chosen one anew. */
-function useEquation({ editor, onClose }: MathPanelProps) {
-  const [isNew] = useState(() => chosenPart(editor)?.name !== 'math');
-  const [tex, setTex] = useState(() => (isNew ? '' : String(editor.getAttributes('math').tex)));
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    event.stopPropagation();
-    const typed = tex.trim();
-    const go = editor.chain().focus();
-    if (typed === '') {
-      (isNew ? go : go.deleteSelection()).run();
-    } else if (isNew) {
-      go.insertContent({ type: 'math', attrs: { tex: typed } }).run();
-    } else {
-      const { to } = editor.state.selection;
-      go.updateAttributes('math', { tex: typed }).setTextSelection(to).run();
-    }
-    onClose();
-  };
-  const cancel = () => {
-    editor.chain().focus().setTextSelection(editor.state.selection.to).run();
-    onClose();
-  };
-  return { isNew, tex, setTex, submit, cancel };
-}
-
 /** An equation, typed as LaTeX, with how it will look. */
 export function MathPanel(props: MathPanelProps): JSX.Element {
-  const { isNew, tex, setTex, submit, cancel } = useEquation(props);
+  const equation = usePart({ ...props, name: 'math', key: 'tex' });
+  const { isNew, typed: tex, setTyped: setTex, submit, cancel } = equation;
   const input = useRef<HTMLInputElement>(null);
   const add = (part: string) => {
     setTex(`${tex}${tex === '' ? '' : ' '}${part}`);

@@ -2,6 +2,7 @@
 
 import type { PageCheckItem, PageInline, PageList, PageParagraph } from '@open-lms/contracts';
 import { Fragment, type JSX, type ReactNode } from 'react';
+import { FootnoteMark } from './Footnotes';
 import { placed } from './line-look';
 import { PageMath } from './PageMath';
 import { marked } from './word-mark';
@@ -10,6 +11,8 @@ function Part({ part }: { part: PageInline }): ReactNode {
   switch (part.type) {
     case 'text':
       return (part.marks ?? []).reduce<ReactNode>(marked, part.text);
+    case 'footnote':
+      return <FootnoteMark note={part} />;
     case 'math':
       return <PageMath tex={part.attrs.tex} />;
     default:

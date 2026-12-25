@@ -9,6 +9,7 @@ import { AddressPanel } from './AddressPanel';
 import { FindPanel } from './FindPanel';
 import { putFold, putNote, putPart, putQuote, putTable } from './put';
 import { chosenPart } from './inline-parts';
+import { FootnotePanel } from './FootnotePanel';
 import { MathPanel } from './MathPanel';
 import { SymbolPanel } from './SymbolPanel';
 import { Toolbar, type Panel } from './Toolbar';
@@ -49,6 +50,7 @@ export function useDesk({ editor, pictures }: DeskOptions) {
     video: () => setPanel('video'),
     button: () => setPanel('button'),
     math: () => setPanel('math'),
+    footnote: () => setPanel('footnote'),
     note: () => putNote(editor),
     table: () => putTable(editor),
     fold: () => putFold(editor),
@@ -79,6 +81,8 @@ function Asked({ panel, ...rest }: AskedProps): JSX.Element | null {
       return <FindPanel {...rest} />;
     case 'symbol':
       return <SymbolPanel {...rest} />;
+    case 'footnote':
+      return <FootnotePanel {...rest} />;
     case 'math':
       return <MathPanel {...rest} />;
     default:
@@ -121,7 +125,7 @@ export function Desk({ editor, panel, setPanel, picker, menu, isAdding }: DeskSt
         // Another one that is chosen is asked about anew.
         key={chosen?.at}
         editor={editor}
-        panel={chosen ? 'math' : panel}
+        panel={chosen?.name ?? panel}
         onClose={() => setPanel(null)}
       />
       {picker}

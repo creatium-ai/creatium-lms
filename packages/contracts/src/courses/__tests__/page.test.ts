@@ -116,6 +116,14 @@ it('takes a list of contents that says nothing itself', () => {
   expect(takes(doc({ type: 'contents', attrs: { html: '<b>' } }))).toBe(false);
 });
 
+it('takes a footnote that is text alone', () => {
+  const footnote = (attrs: unknown) =>
+    takes(doc({ type: 'paragraph', content: [{ type: 'footnote', attrs }] }));
+  expect(footnote({ text: 'See the price list.' })).toBe(true);
+  expect(footnote({ text: '' })).toBe(false);
+  expect(footnote({ text: 'x', url: HTTPS })).toBe(false);
+});
+
 describe('how lines stand', () => {
   const line = (attrs: unknown) => takes(doc({ type: 'paragraph', attrs }));
   const checks = (attrs: unknown) =>
