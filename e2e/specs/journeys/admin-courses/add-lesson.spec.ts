@@ -15,6 +15,9 @@ const KINDS: readonly LessonKind[] = [
   ...(['Coach', 'Roleplay', 'Assessment', 'Simulation', 'From the library'] as const),
 ];
 
+/** All of it in the window: a browser's rounding can leave a hair of it out. */
+const WHOLE = 0.99;
+
 test.skip(noMockApi, 'signs in through the mock API');
 
 test('a coach is added by its embed code, with the keyboard alone', async ({ page, signInAs }) => {
@@ -60,7 +63,7 @@ test('every kind can be reached at every size', async ({ page, signInAs, isMobil
   }
   for (const kind of KINDS) {
     await courses.tile(kind).scrollIntoViewIfNeeded();
-    await expect(courses.tile(kind)).toBeInViewport({ ratio: 1 });
+    await expect(courses.tile(kind)).toBeInViewport({ ratio: WHOLE });
     await expectTouchTarget(courses.tile(kind), kind);
   }
 });
