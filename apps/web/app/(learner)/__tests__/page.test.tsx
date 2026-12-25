@@ -9,6 +9,7 @@ import { renderInTheme } from '../../../test/render';
 import { readAiCoach } from '../../_api/ai-coach';
 import type { ApiFailure } from '../../_api/call';
 import { listMyConnections } from '../../_api/connections';
+import { readMcpConnection } from '../../_api/mcp-connection';
 import { listMyCourses, readMyCourse, readMyProfile, readMySummary } from '../../_api/learning';
 import { loadMe } from '../../_api/me';
 import { listMyPaths } from '../../_api/my-paths';
@@ -33,6 +34,7 @@ vi.mock('../../_api/ai-coach', async (load) => ({
 }));
 vi.mock('../../_api/me', () => ({ loadMe: vi.fn() }));
 vi.mock('../../_api/connections', () => ({ listMyConnections: vi.fn() }));
+vi.mock('../../_api/mcp-connection', () => ({ readMcpConnection: vi.fn() }));
 vi.mock('../../_api/learning', () => ({
   listMyCourses: vi.fn(),
   readMyCourse: vi.fn(),
@@ -103,6 +105,7 @@ describe('with sample data', () => {
     expect(listMyCourses).not.toHaveBeenCalled();
     await open('/settings', await SettingsPage({ searchParams: NO_QUERY }));
     expect(listMyConnections).not.toHaveBeenCalled();
+    expect(readMcpConnection).not.toHaveBeenCalled();
     await open('/analytics', await analytics());
     await open('/skills/closing-deals', await upskill('closing-deals'));
     expect(readMyCourse).not.toHaveBeenCalled();
@@ -172,6 +175,10 @@ describe('in production, even with the sample setting on', () => {
     vi.stubEnv('LMS_SAMPLE_LEARNER', 'true');
     vi.stubEnv('NODE_ENV', 'production');
     vi.mocked(listMyConnections).mockResolvedValue({ ok: true, data: { items: [] } });
+    vi.mocked(readMcpConnection).mockResolvedValue({
+      ok: true,
+      data: { enabled: false, url: null, providers: [] },
+    });
   });
 
   it.each([
@@ -192,7 +199,8 @@ describe('in production, even with the sample setting on', () => {
     expect(title()).toBe('Settings');
     const card = within(screen.getByRole('region', { name: 'Your profile' }));
     expect(card.getByRole('heading', { name: 'Someone Example' })).toBeTruthy();
-    expect(screen.queryByRole('region', { name: 'Your apps' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Your apps' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'MCP connections' })).toBeNull();
   });
 
   it('shows the course with the coach from the settings below it', async () => {

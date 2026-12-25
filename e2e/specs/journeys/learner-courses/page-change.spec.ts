@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/learner';
 import { change } from '../../../helpers/learning';
+import { controlMcp } from '../../../helpers/mcp-api';
 import { LearnerPage } from '../../../pages/learner-page';
 
 /** The veil of the room that lifts off a page once its loading shapes are gone. */
@@ -94,6 +95,7 @@ test.describe('changing pages', () => {
     const learner = new LearnerPage(page);
     const token = await signInAs('new-learner');
     await change(request, token, { action: 'no-connectors' });
+    await controlMcp(request, token, { serverEnabled: false });
     await change(request, token, SLOW);
     await learner.open('/learner');
     await expect(learner.main.getByRole('heading', { name: /^Welcome/ })).toBeVisible();
@@ -102,7 +104,7 @@ test.describe('changing pages', () => {
     await test.step('nobody knows yet about the settings on the first visit', async () => {
       expect(first).toBeGreaterThan(SHAPES_OF_A_CARD);
       await expect(page.getByRole('region', { name: 'Your profile' })).toBeVisible();
-      await expect(page.getByRole('region', { name: 'Your apps' })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Your apps' })).toHaveCount(0);
     });
     await test.step('Home too', async () => {
       expect(await shapesOnTheWayTo(page, 'Home')).toBe(SHAPES_OF_A_CARD);

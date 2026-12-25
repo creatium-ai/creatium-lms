@@ -12,11 +12,16 @@ test.describe('Connectors in Settings', () => {
     const learner = new LearnerPage(page);
     await signInAs('learner');
     await learner.open();
+    const apps = learner.button('Your apps');
 
     await test.step('is reached from the account menu', async () => {
       await page.getByRole('banner').locator('summary').click();
       await page.getByRole('banner').getByRole('link', { name: 'Settings' }).click();
       await expect(learner.heading('Settings')).toBeVisible();
+      await expect(apps).toHaveAttribute('aria-expanded', 'false');
+      await expect(learner.button('Connect Google Drive')).toBeHidden();
+      await apps.press('Enter');
+      await expect(apps).toHaveAttribute('aria-expanded', 'true');
       await expect(learner.main.getByRole('button', { name: /^Connect / })).toHaveCount(10);
       await expect(learner.main.getByText(/coaches and roleplays may use the names/)).toBeVisible();
     });
@@ -25,6 +30,8 @@ test.describe('Connectors in Settings', () => {
       await expectTouchTarget(connect, 'Connect');
       await connect.click();
       await expect(page).toHaveURL(/\/settings\?connected=google_drive$/);
+      await expect(apps).toHaveAttribute('aria-expanded', 'true');
+      await expect(learner.button('MCP connections')).toHaveAttribute('aria-expanded', 'false');
       await expect(learner.main.getByText('Google Drive is connected.')).toBeVisible();
       await expect(learner.main.getByText(/42 names kept/)).toHaveCount(0);
       // Exact: "Disconnect Google Drive" is a button too.
@@ -57,6 +64,8 @@ test.describe('Connectors in Settings', () => {
       await expect(learner.button('Connect Google Drive')).toBeFocused();
       await (await readAgain).finished();
       await page.reload();
+      await expect(apps).toHaveAttribute('aria-expanded', 'false');
+      await apps.click();
       await expect(learner.button('Connect Google Drive')).toBeVisible();
     });
   });
@@ -71,6 +80,7 @@ test.describe('Connectors in Settings', () => {
     await expect(learner.heading('Your account is not connected')).toBeVisible();
     await expectNoA11yViolations(page);
     await learner.link('Back to Settings').click();
+    await learner.button('Your apps').click();
     await expect(learner.button('Connect Google Drive')).toBeVisible();
   });
 
