@@ -36,7 +36,7 @@ export interface CreatiumCall {
 interface Sent {
   body: object;
   /** Creatium answers a second request with the same one from the first, and makes nothing. */
-  idempotencyKey: string;
+  idempotencyKey?: string;
 }
 
 /** One request to Creatium: no retry, no redirect, and an end to the wait. */
@@ -78,7 +78,7 @@ const JSON_TYPE = 'application/json';
 export const readCreatium = async (path: string, call: CreatiumCall): Promise<unknown> =>
   dataOf(await request(path, call, { accept: JSON_TYPE }));
 
-/** Asks Creatium to make something. */
+/** Sends Creatium something, with a key when it makes something of it. */
 export async function sendToCreatium(
   path: string,
   { body, idempotencyKey }: Sent,
@@ -87,7 +87,7 @@ export async function sendToCreatium(
   const headers = {
     accept: JSON_TYPE,
     'content-type': JSON_TYPE,
-    'idempotency-key': idempotencyKey,
+    ...(idempotencyKey !== undefined && { 'idempotency-key': idempotencyKey }),
   };
   return dataOf(await request(path, call, headers, body));
 }

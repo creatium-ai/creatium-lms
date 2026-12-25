@@ -51,6 +51,7 @@ function fakeCreatium() {
     '/lessons': data({ jobId: 'job_1' }, 202),
     '/jobs/job_1': data({ status: 'succeeded', result: { lessonId: 'lesson-1' } }),
     '/delivery/scorm/lesson/lesson-1': () => new Response(new Uint8Array(PACKAGE)),
+    '/lessons/estimate': data({ estimate: 125.2, balance: 2000, fits: true }),
     '/assets/slide-templates': data({ templates: [{ id: 7, name: 'Plain', secret: 'x' }] }),
     '/assets/lesson-presenters': data({ presenters: [{ id: 'p1', name: 'Ada' }] }),
   };
@@ -449,13 +450,55 @@ describe('following a course', () => {
   });
 });
 
+describe('the cost', () => {
+  const cost = async (use: (name: string, args?: object) => Promise<{ text: string }>) =>
+    JSON.parse((await use('estimate_creatium_course', { slideCount: 12 })).text);
+
+  it('is asked for the steps a course is made with, and makes nothing', async () => {
+    const { use, sent, rows } = await world();
+    expect((await cost(use)).message).toBe(
+      'About 126 tokens. Pictures are charged on top. The organization has 2,000 tokens.',
+    );
+    const [[, request]] = sent('/lessons/estimate');
+    expect(JSON.parse(String(request?.body))).toEqual({
+      slideCount: 12,
+      generateNarrationAudio: true,
+      generateVideo: true,
+    });
+    expect(await rows()).toEqual([]);
+  });
+
+  it('says when there are too few tokens', async () => {
+    const { answers, use } = await world();
+    answers['/lessons/estimate'] = data({ estimate: 125, balance: 20 });
+    expect((await cost(use)).message).toMatch(/That is not enough/);
+  });
+
+  it.each<[string, Answer]>([
+    ['does not know the question yet', refused(404)],
+    ['cannot read its prices', data({ estimate: null, balance: 20 })],
+  ])('is unknown, not made up, when Creatium %s', async (_when, answer) => {
+    const { answers, use } = await world();
+    answers['/lessons/estimate'] = answer;
+    expect(await cost(use)).toMatchObject({
+      estimate: null,
+      message: expect.stringMatching(/could not say/),
+    });
+  });
+});
+
 describe('who can use it', () => {
   it('tells the assistant which tools send what the author wrote to another service', async () => {
     const { reachingOut } = await world();
     expect(await reachingOut()).toEqual(['create_creatium_course']);
   });
 
-  const TOOLS = ['get_creatium_options', 'create_creatium_course', 'list_creatium_courses'];
+  const TOOLS = [
+    'get_creatium_options',
+    'estimate_creatium_course',
+    'create_creatium_course',
+    'list_creatium_courses',
+  ];
 
   it('offers themes and presenters by name, and nothing else about them', async () => {
     const { use, tools } = await world();
