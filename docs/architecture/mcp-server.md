@@ -144,7 +144,7 @@ the manager of a team for that team and those below it.
 | ---------------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------- |
 | `get_progress_summary` | `GET /progress/summary`                    | Active learners, courses given and completed over 7, 30 or 90 days, each day, the period before |
 | `list_course_progress` | `GET /progress/courses`                    | ID, title, published or not, how many have it and completed it                                  |
-| `list_course_learners` | `GET /progress/courses/:courseId/learners` | ID, name, dates, progress, time spent and scores of each person                                 |
+| `list_course_learners` | `GET /progress/courses/:courseId/learners` | ID, name (or email without one), dates, progress, time spent and scores of each person          |
 | `get_person_progress`  | `GET /progress/people/:id/courses`         | The same facts for each course of one person                                                    |
 | `list_team_progress`   | `GET /progress/units`                      | ID, name, the teams above it, courses given and completed                                       |
 
@@ -352,9 +352,11 @@ data already shared. Discovery remains public on an enabled installation.
   course metadata, link host, attempt IDs, timestamps and progress. For people who make courses it is
   also the courses of their company: titles, descriptions, lesson addresses and whole written pages,
   published or not. Once an admin turns on the tools for people, it is also names, emails, roles,
-  groups and teams of the people that admins and managers may see. Once an admin turns on the tools
-  for progress, it is also how each of them does in their courses: progress, dates, time spent and
-  scores. Each group of tools has a switch of its own. Turn MCP on only where the rest may leave the
+  groups and teams of the people that admins, managers and auditors may see. Once an admin turns on
+  the tools for progress, it is also how each of them does in their courses: progress, dates, time
+  spent and scores. **Progress names people too, with the tools for people off:** each learner comes
+  with their name, or with their email when they have no name, and with the names of the teams.
+  Each group of tools has a switch of its own. Turn MCP on only where the rest may leave the
   install for the assistants people use.
 - **Token isolation.** The assistant receives a bearer token for the exact MCP resource.
   A normal web token is refused here. The API rejects assistant grants on normal signed-in
@@ -423,7 +425,7 @@ once, before you turn on the new version:
 2. Put this in **Consent screen text**, exactly, and choose **Save**:
 
    ```text
-   Read my LMS account, skills, courses and progress. If I manage courses, also read my organization's courses, including other authors' unpublished drafts. If I can view other people and my organization allows it, also read their names, emails, roles, groups and teams within my access. If I can view their progress and my organization allows it, also read their progress and scores.
+   Read my LMS account, skills, courses and progress. If I manage courses, also read my organization's courses, including other authors' unpublished drafts. If I can view other people and my organization allows it, also read their names, emails, roles, groups and teams within my access. If I can view their progress and my organization allows it, also read their names or emails, progress and scores.
    ```
 
 3. Run the registration command again for each assistant. It ends without an error when the scope

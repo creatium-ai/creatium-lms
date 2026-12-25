@@ -1,9 +1,11 @@
 import {
   type CourseProgress,
   type LearnerProgress,
+  type LearningSummary,
   type PersonCourseList,
   type ReportCourse,
   type ReportCourseList,
+  type UnitProgressList,
 } from '@open-lms/contracts';
 import { type McpFlag } from '../http/mcp-flag.js';
 import { PAGES, pageOf } from './people-tools.js';
@@ -19,6 +21,8 @@ const courseOf = ({ id, title, published }: Pick<ReportCourse, 'id' | 'title' | 
   title,
   published,
 });
+
+const stepOf = ({ id, name }: { id: string; name: string }) => ({ id, name });
 
 type HowFar = Omit<LearnerProgress, 'userId' | 'displayName' | 'email' | 'byHand' | 'ownDueAt'>;
 
@@ -44,9 +48,30 @@ const howFar = ({ attempt, scores, ...item }: HowFar) => ({
   })),
 });
 
+const countsOf = ({ enrolled, completed }: LearningSummary['previous']) => ({
+  enrolled,
+  completed,
+});
+
+/** Field by field, so that one the page gets later stays out until somebody adds it here. */
+const summaryOf = ({ asOf, period, covers, unit, figures, previous, daily }: LearningSummary) => ({
+  asOf,
+  period: { days: period.days, from: period.from, to: period.to },
+  covers: { units: covers.units },
+  unit: unit && stepOf(unit),
+  figures: {
+    ...countsOf(figures),
+    activeLearners: figures.activeLearners,
+    completion: figures.completion,
+  },
+  previous: countsOf(previous),
+  daily: daily.map((day) => ({ ...countsOf(day), to: day.to })),
+});
+
 export const progressSummaryTool: McpFlag = {
   name: 'get_progress_summary',
   description: `Read how learning went over the last 7, 30 or 90 days (days, 30 when left out): active learners, how many courses people were given and completed, and the completion rate from 0 to 1. previous has the same counts for the period just before, and daily has one entry for each day, which ends at its to. Give a unit from list_team_progress for one team and those below it. ${MINE} ${ONLY_DATA}`,
+  select: (body) => summaryOf(body as LearningSummary),
 };
 
 export const courseProgressTool: McpFlag = {
@@ -85,4 +110,11 @@ export const personProgressTool: McpFlag = {
 export const teamProgressTool: McpFlag = {
   name: 'list_team_progress',
   description: `List teams with how their people are doing, counted with the teams below: how many courses they were given in all, and how many of those are completed. Without q it gives the top teams, or those directly under parentId. With q it looks for a few letters of the name on every level. path is where a team sits, from the top down. ${MINE} ${PAGES} ${ONLY_DATA}`,
+  select: (body) =>
+    pageOf(body as UnitProgressList, ({ path, enrolments, completed, ...team }) => ({
+      ...stepOf(team),
+      path: path.map(stepOf),
+      enrolments,
+      completed,
+    })),
 };

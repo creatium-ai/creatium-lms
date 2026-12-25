@@ -79,7 +79,7 @@ test('the consent screen says what an assistant reads, also for who can view oth
   );
   assert.match(
     text,
-    /If I can view their progress and my organization allows it, .* progress and scores/,
+    /If I can view their progress and my organization allows it, .* names or emails, progress and scores/,
   );
 });
 // An admin pastes it by hand, and the script refuses a scope that says anything else.
