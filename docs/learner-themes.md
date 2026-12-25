@@ -104,7 +104,8 @@ an administrator wrote in Keycloak, under **Realm settings > Localization**, is 
 
 The home always shows a coach. Set `LMS_COACH_URL` to connect it: "Talk to your coach" then opens that
 https address beside the page, and every other page has "Ask your coach". Without an https address the
-home says that the coach is not connected yet, and the other pages leave it out. `LMS_COACH_NAME` is
+home says that the coach is not connected yet, and the other pages leave it out. The Room theme leaves it
+out of the home too, so the courses get the whole page. `LMS_COACH_NAME` is
 its name and `LMS_COACH_IMAGE` the https address of its picture; without a picture the first letter of
 the name shows. The coach is the same for everyone.
 

@@ -29,6 +29,12 @@ type Connected = Coach & { href: string };
 const isConnected = (coach: Coach): coach is Connected => coach.href !== null;
 const isHere = ({ href }: Connected): boolean => href.startsWith('/');
 
+/** Whether the frame has a coach that opens, for a page that has no answer of its own yet. */
+export function useHasOpenCoach(): boolean {
+  const { coach } = useContext(TalkContext);
+  return coach !== null && isConnected(coach);
+}
+
 export function CoachPicture({ coach }: { coach: Coach }): JSX.Element {
   const { coachTalk: styles } = useLook();
   return (
