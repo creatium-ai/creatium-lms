@@ -50,6 +50,7 @@ export const Title = styled('h1')(({ theme }) => ({
   color: theme.maker.scale.teal['700'],
   overflowWrap: 'anywhere',
   '&:focus': { outline: 'none' },
+  [theme.breakpoints.down('sm')]: { fontSize: 28, lineHeight: 1.2 },
 }));
 
 export const Lead = styled('p')(({ theme }) => ({
