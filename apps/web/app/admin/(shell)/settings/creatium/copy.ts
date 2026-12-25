@@ -3,6 +3,8 @@ import type { CreatiumFailure } from './change';
 
 export const TITLE = 'Creatium';
 export const FACT = 'Connect your company’s Creatium account, which makes courses with AI.';
+export const BY_CHAT =
+  'If Create drafts is on in Settings, MCP, people who manage courses can ask an assistant for a course. It spends this account’s tokens, and Creatium puts each lesson at a link that anyone who has it can open, before anyone checks it here.';
 export const CARD_TITLE = 'Connection';
 export const HINT =
   'From your Creatium account. It is encrypted, and never shown again. It starts with sk_live_.';

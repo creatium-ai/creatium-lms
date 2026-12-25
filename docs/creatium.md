@@ -36,6 +36,8 @@ chat can be closed meanwhile. A person checks the draft, and publishes and assig
 
 - **It spends Creatium tokens.** At most three courses are made at once for one organization. The
   same request sent twice is made once.
+- **There is no budget here.** Anyone who manages courses can ask for one course after another, as
+  long as assistants may create drafts. The Creatium account's own limits are what stops them.
 - **What the author wrote goes to Creatium**: the title, topic, audience, objective and any source
   text. The LMS deletes its own copy once Creatium has the request, or the request fails.
 - **The lesson also gets a link at Creatium that anyone who has it can open.** Creatium makes a SCORM

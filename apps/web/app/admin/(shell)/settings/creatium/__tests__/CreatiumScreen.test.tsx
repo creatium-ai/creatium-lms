@@ -42,6 +42,16 @@ it('saves a key and takes it off the page', async () => {
   expect(document.body.innerHTML).not.toContain(KEY);
 });
 
+it('says what authors can do with the key, before it is saved and after', () => {
+  for (const view of [empty, saved]) {
+    show(view);
+    expect(screen.getByText(/spends this account’s tokens/).textContent).toContain(
+      'anyone who has it',
+    );
+    cleanup();
+  }
+});
+
 it('marks a key that is not one of Creatium’s, and keeps what was typed', async () => {
   action.mockResolvedValue({ kind: 'invalid' });
   show(empty);

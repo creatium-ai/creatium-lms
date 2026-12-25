@@ -6,7 +6,8 @@ import { useId, type JSX } from 'react';
 import { LABELS, type Preferences } from './preferences';
 import { Toggle } from './Toggle';
 
-const DRAFTS = 'For people who manage courses. Someone still checks and publishes each one.';
+const DRAFTS =
+  'For people who manage courses. Someone still checks and publishes each one. With Creatium connected, they can also spend its tokens, and it puts each lesson at an open link before anyone checks it.';
 
 /** Why assistants cannot be allowed to create drafts here, though they may read. */
 function blockedBy({ enabled, serverWrites }: McpSettings): string | null {

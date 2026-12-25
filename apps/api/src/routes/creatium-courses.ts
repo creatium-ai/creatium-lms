@@ -155,7 +155,7 @@ export function registerCreatiumCourseRoutes(
     response: CreatiumCourse,
     status: 202,
     errors: ['conflict', 'too_many_requests', 'content_unavailable'],
-    mcp: { name: 'create_creatium_course', description: CREATE, writes: true },
+    mcp: { name: 'create_creatium_course', description: CREATE, writes: true, openWorld: true },
     handler: async ({ principal, requestId, body, log }) => {
       if (!playable) {
         throw contentOff('Creatium');
