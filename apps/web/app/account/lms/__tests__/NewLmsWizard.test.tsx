@@ -153,3 +153,45 @@ it('goes on from what sign-up could not make, with the reason', async () => {
   await send();
   expect(create).toHaveBeenLastCalledWith({ name: 'Birch Bay', slug: 'birch-bay-2' }, []);
 });
+
+it.each(['admin', 'api', 'sign-in'])('says %s cannot be used, with a free one', async (slug) => {
+  suggest.mockResolvedValue(`${slug}-2`);
+  create.mockResolvedValue({ ok: false, why: 'reserved' });
+  show();
+  await userEvent.type(field(/Address/), slug);
+  const words = `This address can’t be used. Try ${slug}-2.`;
+  expect(await screen.findByText(words)).toBeTruthy();
+  await send();
+  await waitFor(() => expect(field(/Address/).getAttribute('aria-invalid')).toBe('true'));
+  expect(screen.getAllByText(words)).toHaveLength(1);
+  expect(screen.queryByText(/is taken|3 to 40/)).toBeNull();
+});
+
+it.each([
+  ['name', /Company name/],
+  ['slug', /Address/],
+  ['reserved', /Address/],
+  ['taken', /Address/],
+] as const)('goes to the field to change after %s, each time', async (why, wrong) => {
+  create.mockResolvedValue({ ok: false, why });
+  show();
+  await userEvent.type(field(/Company name/), 'Pine School');
+  for (const times of [1, 2]) {
+    await send();
+    await waitFor(() => expect(field(wrong)).toBe(document.activeElement));
+    expect(create).toHaveBeenCalledTimes(times);
+  }
+});
+
+it('does not look for an LMS at an address that is not allowed', async () => {
+  create.mockResolvedValue({ ok: false, why: 'unknown' });
+  show();
+  await userEvent.type(field(/Company name/), 'Pine School');
+  for (const address of ['ab', 'pine-two', 'pine-three']) {
+    await userEvent.clear(field(/Address/));
+    await userEvent.type(field(/Address/), address);
+    await send();
+    expect(await screen.findByText(/No clear answer came back/)).toBeTruthy();
+  }
+  expect(create.mock.calls.map(([, tried]) => tried)).toEqual([[], [], ['pine-two']]);
+});

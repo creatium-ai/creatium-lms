@@ -1786,6 +1786,10 @@ For one container, the public path is `/auth/realms/lms/login-actions/reset-cred
 
 If a one-time code was lost too, see [recover a lost authenticator](#recover-a-lost-authenticator).
 
+**Other devices are signed out** when the new password is saved, and a connected AI assistant has to
+be connected again. A person who unticks **Sign out on my other devices** keeps both. It is the same
+wherever Keycloak asks for a new password.
+
 **The new password** has at least 8 characters. Turning the reset on adds that rule only to a realm
 with no password policy, and a policy of your own stays as it is. The rule holds for every password
 created from then on. Existing passwords keep working.

@@ -20,6 +20,17 @@ async function press(page: Page, name: string, next: string): Promise<void> {
   await expect(heading(page)).toHaveText(next);
 }
 
+/**
+ * Everything on the page is loaded, and setup has noted in a cookie that it was opened. Leaving
+ * earlier cuts off what still loads, and the admin area would open setup by itself again.
+ */
+async function settle(page: Page): Promise<void> {
+  await page.waitForLoadState('networkidle');
+  const noted = async () =>
+    (await page.context().cookies()).some(({ name }) => name.startsWith('lms_setup_opened_'));
+  await expect.poll(noted).toBe(true);
+}
+
 /** The address follows the name until someone types one. */
 async function name(page: Page, company: string, address: string): Promise<void> {
   await page.getByLabel('Company name').fill(company);
@@ -62,6 +73,7 @@ test('New LMS is the usual setup with the company first, and is made once', asyn
   await press(page, 'Continue', 'Invite your team');
   await press(page, 'Skip', 'Your LMS is ready');
 
+  await settle(page);
   await page.goto(LIST);
   const rows = page.getByRole('main').getByRole('listitem');
   await expect(rows).toHaveCount(2);
@@ -82,6 +94,7 @@ test("the browser's own Back leads to the list, not to a second LMS", async ({
   await page.getByRole('link', { name: 'New LMS' }).click();
   await name(page, 'Quill Studio', 'quill-studio');
   await press(page, 'Continue', 'Make it yours');
+  await settle(page);
   await page.goBack();
   await expect(page).toHaveURL(LIST);
 });
@@ -98,6 +111,7 @@ test('a second tab with another LMS never turns up in the setup of the new one',
   await second.goto(LIST);
   await second.getByRole('link', { name: /Example School/ }).click();
   await expect(second.getByRole('heading', { name: HOME_HEADING })).toBeVisible();
+  await settle(page);
   await page.reload();
   await expect(heading(page)).toHaveText('Make it yours');
   await press(page, 'Back', 'Name your company');
@@ -124,6 +138,7 @@ test('setup left half way goes on when an admin opens that LMS again', async ({
   await page.goto('/account/lms/new');
   await name(page, 'Oak Bakery', 'oak-bakery');
   await press(page, 'Continue', 'Make it yours');
+  await settle(page);
   await page.goto(LIST);
   await page.getByRole('link', { name: /Oak Bakery/ }).click();
   await page.getByRole('link', { name: 'Open setup' }).click();
