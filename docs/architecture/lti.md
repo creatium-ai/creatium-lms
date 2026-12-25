@@ -74,7 +74,8 @@ tool (`tool_reports`).
   that block third-party cookies keep a framed tool from its session. The web app's pages tell
   other sites nothing about where a visitor comes from, and a browser then posts `Origin: null`.
   So while that page has the tool open, its referrer policy is `strict-origin`: `/lti/start` sees
-  the web app's origin, never the page.
+  the web app's origin, never the page. The id_token says the same: `document_target` is `window`,
+  one of the three values LTI 1.3 Core 5.4.4 allows (`frame`, `iframe` or `window`).
 - **One use, short life.** A launch lives 5 minutes. Its start key and the tool's sign-in are
   each spent by one `UPDATE … WHERE … IS NULL`, so a replay or a second tab finds nothing.
 - **Address.** The target link sent at the start is kept with the launch and is the one the

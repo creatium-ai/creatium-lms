@@ -64,6 +64,8 @@ describe('the launch the id_token states', () => {
       resourceLink: { id: given.courseId, title: 'Coached practice' },
       context: { id: given.courseId },
       custom: { level: 'two' },
+      // The web app opens a tool in a tab of its own, never in a frame.
+      documentTarget: 'window',
       grades: { scope: lti.SUPPORTED_SCOPES, lineItem: addresses.lineItem },
     });
     expect(stated.jti).not.toBe(launchFor(given, 'nonce-1', addresses, 'connected').jti);
