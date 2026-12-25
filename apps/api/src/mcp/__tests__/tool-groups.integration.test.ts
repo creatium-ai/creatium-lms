@@ -1,5 +1,5 @@
 import { McpConnection, McpSettings, type McpToolGroup } from '@open-lms/contracts';
-import { schema } from '@open-lms/db';
+import { getMcpSettings, schema } from '@open-lms/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   startIdentityProvider,
@@ -74,7 +74,7 @@ const namesOf = (groups: { tools: { name: string }[] }[] = []) =>
   groups.flatMap(({ tools }) => tools.map(({ name }) => name));
 
 describe('a group of tools the company turned off', () => {
-  it('is on until then', async () => {
+  it('is on until then, for your own learning and for courses', async () => {
     const { author, learner, settings } = await company();
     expect(await (await assistantOf(author)).tools()).toEqual(sorted(ALL));
     expect(await (await assistantOf(learner)).tools()).toEqual(sorted(LEARNING));
@@ -137,6 +137,29 @@ describe('the settings of the groups', () => {
     });
   });
 
+  // The page can't name a group it wasn't shown, so a save would else read as "turn it on".
+  it('leave a group without a tool out, and a save does not turn it on', async () => {
+    const { id, admin, settings, turnOff } = await company();
+    const startsOff = ['people', 'progress'];
+    expect((await getMcpSettings(w.db, id)).groupsOff).toEqual(startsOff);
+    expect(idsOf((await settings()).groups)).toEqual(['learning', 'courses']);
+
+    await turnOff('courses');
+    expect((await getMcpSettings(w.db, id)).groupsOff).toEqual(['courses', ...startsOff]);
+    await turnOff();
+    expect((await getMcpSettings(w.db, id)).groupsOff).toEqual(startsOff);
+
+    const said = await w.db.query.auditEvents.findMany({
+      where: (event, { eq }) => eq(event.actorId, admin.id),
+    });
+    expect(said.map(({ details }) => details)).toEqual(
+      expect.arrayContaining([
+        { changed: ['tools'], toolsOff: ['courses'] },
+        { changed: ['tools'], toolsOn: ['courses'] },
+      ]),
+    );
+  });
+
   it('stay as they are when an older page saves without them', async () => {
     const { admin, turnOff, settings } = await company();
     const { version } = await turnOff('courses');
@@ -150,7 +173,7 @@ describe('the settings of the groups', () => {
     const { admin, turnOff } = await company();
     await turnOff('courses');
     const line = w.logLines().find((l) => l.msg === 'mcp settings saved' && l.userId === admin.id);
-    expect(line).toMatchObject({ version: 1, groupsOff: ['courses'] });
+    expect(line).toMatchObject({ version: 1, groupsOff: ['courses', 'people', 'progress'] });
     expect(JSON.stringify(line)).not.toContain('Read a written lesson');
   });
 

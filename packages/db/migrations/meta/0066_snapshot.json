@@ -1,5 +1,5 @@
 {
-  "id": "be5517a1-3544-4d36-bf38-e886a682830a",
+  "id": "19c626c9-1ca1-4e23-8a9b-401c6def411e",
   "prevId": "c3c7f53b-7a1c-4fef-afd9-77593e2b3c8f",
   "version": "7",
   "dialect": "postgresql",
@@ -206,13 +206,6 @@
           "type": "boolean",
           "primaryKey": false,
           "notNull": true
-        },
-        "groups_off": {
-          "name": "groups_off",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'"
         },
         "version": {
           "name": "version",
@@ -3503,6 +3496,104 @@
           "value": "\"videos\".\"state\" <> 'ready' or (\"videos\".\"content_type\" is not null\n        and \"videos\".\"duration_seconds\" is not null and \"videos\".\"ready_at\" is not null)"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.active_courses": {
+      "name": "active_courses",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "course_id": {
+          "name": "course_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "active_courses_course": {
+          "name": "active_courses_course",
+          "columns": [
+            {
+              "expression": "course_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "active_courses_organisation_id_organisations_id_fk": {
+          "name": "active_courses_organisation_id_organisations_id_fk",
+          "tableFrom": "active_courses",
+          "tableTo": "organisations",
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "active_courses_user_organisation_fk": {
+          "name": "active_courses_user_organisation_fk",
+          "tableFrom": "active_courses",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "active_courses_course_organisation_fk": {
+          "name": "active_courses_course_organisation_fk",
+          "tableFrom": "active_courses",
+          "tableTo": "courses",
+          "columnsFrom": [
+            "course_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.lesson_pages": {

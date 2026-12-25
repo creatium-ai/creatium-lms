@@ -19,7 +19,7 @@ export type McpGroupTools = z.infer<typeof McpGroupTools>;
 export const McpGroupSetting = McpGroupTools.extend({ on: z.boolean() });
 export type McpGroupSetting = z.infer<typeof McpGroupSetting>;
 
-/** Every group that is off. A group that is new one day is on by itself. */
+/** Every group that is off, of those the admin was shown. Any other keeps the state it has. */
 export const McpGroupsOff = z
   .array(McpToolGroup)
   .refine((groups) => new Set(groups).size === groups.length, 'Name each group once');

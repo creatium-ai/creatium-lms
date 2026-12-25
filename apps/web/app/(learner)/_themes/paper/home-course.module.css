@@ -77,6 +77,11 @@
   font-size: 14px;
 }
 
+.doubt {
+  margin-top: 12px;
+  color: var(--ink-soft);
+}
+
 @media (width >= 700px) {
   .course {
     min-height: 236px;
