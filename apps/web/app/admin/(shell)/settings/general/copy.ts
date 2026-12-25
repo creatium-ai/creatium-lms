@@ -1,3 +1,4 @@
+import { CHANGED_MESSAGE } from '../../../_ui/state-copy';
 import type { SaveProblem } from '../../../setup/actions';
 
 export const COPY = {
@@ -12,6 +13,7 @@ export const COPY = {
 export const PROBLEMS: Readonly<Record<SaveProblem, string>> = {
   name: 'Enter a name on one line, up to 80 characters.',
   conflict: 'Someone else changed this. Reload the page and try again.',
+  company_changed: CHANGED_MESSAGE,
   refused: 'Your account may not change this. Ask an administrator.',
   failed: 'It could not be saved. Try again in a moment.',
 };

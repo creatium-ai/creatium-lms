@@ -153,7 +153,7 @@ describe('an invite that makes the sign-in account, end to end', () => {
     const res = await choose(PASSWORD);
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ account: 'ready' });
+    expect(res.body).toEqual({ account: 'ready', signInPass: expect.any(String) });
     expect(account()?.credentials).toEqual([
       { type: 'password', value: PASSWORD, temporary: false },
     ]);
@@ -225,7 +225,7 @@ describe('an invite that makes the sign-in account, end to end', () => {
 
     expect(invited).toMatchObject({ roles: ['default-roles-lms', 'lms-admin'], credentials: [] });
     expect(opened.body).toMatchObject({ landing: '/admin', account: 'needs_password' });
-    expect(chosen.body).toEqual({ account: 'ready' });
+    expect(chosen.body).toEqual({ account: 'ready', signInPass: expect.any(String) });
     expect(keycloak.userOf(ADMIN_EMAIL)).toMatchObject({
       roles: ['default-roles-lms', 'lms-admin'],
       credentials: [{ type: 'password', value: ADMIN_PASSWORD, temporary: false }],

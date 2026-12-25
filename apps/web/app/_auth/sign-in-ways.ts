@@ -22,6 +22,8 @@ export type SignInWays =
       emailCode?: true;
       /** This server can consume a sign-up pass without saving it in a restart cookie. */
       signInPass?: true;
+      /** This server opens its password page when asked, and mails no code first. */
+      passwordFirst?: true;
       providers: SignInProvider[];
     }
   | { kind: 'unknown' };
@@ -89,6 +91,12 @@ export function waysOn(html: string): SignInWays {
     : UNKNOWN;
 }
 
+/** What our add-on to Keycloak can do. A server without it says none of this. */
+const saidBy = (headers: Headers) => ({
+  ...(headers.get('X-LMS-Sign-In-Pass') === '1' ? { signInPass: true as const } : {}),
+  ...(headers.get('X-LMS-Use-Password') === '1' ? { passwordFirst: true as const } : {}),
+});
+
 async function read(settings: SignInSettings): Promise<SignInWays> {
   const address = authorizationUrl(
     { ...settings, issuer: settings.internalIssuer },
@@ -105,9 +113,7 @@ async function read(settings: SignInSettings): Promise<SignInWays> {
     return { kind: 'known', password: false, providers: [{ alias: only, label: null }] };
   }
   const ways = response.ok ? waysOn(await response.text()) : UNKNOWN;
-  return ways.kind === 'known' && response.headers.get('X-LMS-Sign-In-Pass') === '1'
-    ? { ...ways, signInPass: true }
-    : ways;
+  return ways.kind === 'known' ? { ...ways, ...saidBy(response.headers) } : ways;
 }
 
 /**

@@ -201,6 +201,23 @@ describe('the Brand page', () => {
     expect(publish()?.disabled).toBe(false);
   });
 
+  it.each([
+    [true, 'You opened another LMS. Only some of your changes were saved.'],
+    [false, 'You opened another LMS. Nothing was changed.'],
+  ])('says what was saved before another LMS was opened (some: %s)', async (some, words) => {
+    vi.mocked(changeLookAction).mockResolvedValue({ kind: 'done', brand: NONE });
+    vi.mocked(changePictureAction).mockResolvedValue({ kind: 'company_changed' });
+    show();
+    if (some) {
+      await userEvent.click(radio('Ink'));
+    }
+    await choose(COPY.yourLogo);
+    await press(COPY.publish);
+    expect(await screen.findByText(words)).toBeTruthy();
+    expect(changeLookAction).toHaveBeenCalledTimes(some ? 1 : 0);
+    expect(button('Reload this page')).toBeTruthy();
+  });
+
   it('remembers the part that was saved when a later one fails', async () => {
     const look = { ...STANDARD_LOOK, mainColor: '#1D2424' };
     vi.mocked(changeLookAction).mockResolvedValue({ kind: 'done', brand: { ...NONE, look } });

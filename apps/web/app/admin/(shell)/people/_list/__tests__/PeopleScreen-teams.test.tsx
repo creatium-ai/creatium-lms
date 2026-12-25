@@ -48,7 +48,7 @@ describe('the people list of a person who manages only teams', () => {
   it('says whose people these are', () => {
     show(true);
     expect(screen.getByText('The people in the teams you manage.')).toBeTruthy();
-    expect(screen.queryByText('Everyone in your organisation.')).toBeNull();
+    expect(screen.queryByText('Everyone in your organization.')).toBeNull();
   });
 
   it('lists the people, each a link to their page', () => {
@@ -76,7 +76,7 @@ describe('the people list of a person who manages only teams', () => {
 
   it('still says "everyone" to a person who sees everyone', () => {
     show(false);
-    expect(screen.getByText('Everyone in your organisation.')).toBeTruthy();
+    expect(screen.getByText('Everyone in your organization.')).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Groups' })).toBeTruthy();
   });
 });

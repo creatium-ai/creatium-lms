@@ -63,7 +63,7 @@ test.describe('My courses', () => {
     const learner = new LearnerPage(page);
     await signInAs('new-learner');
     await learner.open();
-    await expect(learner.main.getByText('No courses yet', { exact: true })).toBeVisible();
+    await expect(learner.main.getByText('Your first course will show up here.')).toBeVisible();
     await expect(learner.courseList).toHaveCount(0);
     await expectNoA11yViolations(page);
   });

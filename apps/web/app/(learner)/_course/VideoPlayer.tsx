@@ -8,6 +8,7 @@ import { isTransient, type ClientResult } from '../_client/learner-api';
 import { launchAlone } from '../_player/launch-alone';
 import type { Stopped } from '../_player/reporter';
 import { useLessonFrame } from './look';
+import { takePress } from './opened-by-press';
 import { PlainVideoCover } from './PlainVideoCover';
 import type { PlayerProps } from './players';
 import type { LivePlayable } from './use-course';
@@ -87,15 +88,13 @@ function useVideoStart(live: LivePlayable) {
 type Start = ReturnType<typeof useVideoStart>;
 
 /**
- * In a frame, the press that opened the lesson is the press that plays it. A page that was
- * loaded anew had no press yet: it waits for one, and so launches nothing by itself.
+ * In a frame, the press that opened the lesson is the press that plays it. After Back, Forward or
+ * a reload there was none: the lesson waits for one, and so launches nothing by itself.
  */
 function useStartsAsItOpens({ begin }: Start): void {
   const isFramed = useLessonFrame() !== null;
   const open = useEffectEvent(() => {
-    // Not every browser has it.
-    const press = (navigator as Partial<Navigator>).userActivation;
-    if (isFramed && press?.hasBeenActive) {
+    if (isFramed && takePress()) {
       void begin();
     }
   });

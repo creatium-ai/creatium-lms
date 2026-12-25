@@ -121,6 +121,22 @@ describe('a row of My courses', () => {
     expect(row).toMatchObject({ state: 'completed', completedAt: DONE, percent: null });
   });
 
+  it('is to do again once lessons are added to a finished course, and keeps when it was done', () => {
+    const finished = { state: 'completed' as const, completedAt: DONE, attempt: attemptProgress() };
+    const withLessons = (total: number, available = true) =>
+      toCourseRow(myCourse({ ...finished, available, itemCounts: { total, completed: 2 } }));
+    expect(withLessons(3)).toMatchObject({
+      state: 'in_progress',
+      percent: 66,
+      added: 1,
+      completedAt: DONE,
+      kind: '2 of 3 lessons',
+    });
+    expect(withLessons(2)).toMatchObject({ state: 'completed', percent: null, added: 0 });
+    // Nothing can be done in one that was taken offline.
+    expect(withLessons(3, false)).toMatchObject({ state: 'completed', added: 0 });
+  });
+
   it('falls back to when the attempt was completed', () => {
     const attempt = attemptProgress({ completedAt: DONE });
     const row = toCourseRow(myCourse({ state: 'completed', attempt }));
