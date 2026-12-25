@@ -315,13 +315,18 @@
   color: var(--ink);
 }
 
-/* Its height is fixed, so a wide logo and a square one both sit well in the bar. */
+/* Its height is fixed, so a square logo and a tall one both sit well in the bar. */
 .logo img {
   display: block;
   width: auto;
   max-width: 160px;
   height: 20px;
   object-fit: contain;
+}
+
+/* As high as the bar has room for: at the height of a square one its words are too small. */
+.shell .logo img[data-wide] {
+  height: 32px;
 }
 
 .logo:has(img) {

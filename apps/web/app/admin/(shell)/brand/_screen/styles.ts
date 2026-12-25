@@ -60,8 +60,9 @@ export const Thumb = styled('i')(({ theme }) => ({
   borderRadius: 12,
   background: theme.maker.surface.inset,
   '& > img': { width: '100%', height: '100%', objectFit: 'cover' },
-  // On the menu's own color, as people will see the logo.
+  // As people will see the logo in the menu.
   '&[data-kind="logo"]': { background: theme.maker.rail.bg },
+  '&[data-on-light]': { background: theme.maker.additive.shell.onRail },
   '&[data-kind="logo"] > img': { width: '76%', height: '70%', objectFit: 'contain' },
   '&[data-empty]': {
     ...theme.typography.caption,

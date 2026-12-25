@@ -3,8 +3,9 @@ import { noMockApi } from '../../../helpers/mock-api';
 import { controlPackages } from '../../../helpers/packages-api';
 import { expectSound } from '../../../helpers/sound';
 import { COURSES } from '../../../mock-api/courses-data';
-import { LibraryPage } from '../../../pages/library-page';
+import { LIBRARY_PATH, LibraryPage } from '../../../pages/library-page';
 import { ModulesPage } from '../../../pages/modules-page';
+import { PackageUploadPage } from '../../../pages/package-upload-page';
 
 test.skip(noMockApi, 'signs in through the mock API');
 
@@ -48,6 +49,21 @@ for (const { name, isOffered, empty } of INSTALLS) {
       await courses.openCourse(COURSES.packaged);
       await expect(courses.heading('Working at height')).toBeVisible();
       await expect(courses.link('Replace the package')).toHaveCount(count);
+      await expectSound(page);
+    });
+
+    await test.step('at the address of the upload, which a bookmark still opens', async () => {
+      const off = courses.main.getByText('Packages are not set up on this LMS');
+      await new PackageUploadPage(page).open(COURSES.empty);
+      await expect(courses.heading('Upload a package')).toBeVisible();
+      await expect(off).toHaveCount(1 - count);
+      await expect(page.getByRole('button', { name: 'Choose a file' })).toHaveCount(count);
+      await expectSound(page);
+
+      await courses.open(`${LIBRARY_PATH}/package`);
+      await expect(courses.heading('Uploaded package')).toBeVisible();
+      await expect(off).toHaveCount(1 - count);
+      await expect(page.getByRole('button', { name: 'Next: choose the file' })).toHaveCount(count);
       await expectSound(page);
     });
   });

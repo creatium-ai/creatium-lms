@@ -47,7 +47,10 @@ A video you **upload** is in the list too, with the videos. It is a course of it
 opens that course, where you publish it, assign it and replace the file. It can't be part of another
 course yet.
 
-SCORM and cmi5 packages are not in the library. You upload them to the course that uses them.
+SCORM and cmi5 packages are not in the library. You upload them to the course that uses them. A SCORM
+package with several lessons goes into a module: each lesson is added on its own, and each folder at
+the top of the package becomes a module. Uploading the course again adds new lessons and leaves the
+old ones as they are.
 
 ## Use an item in a course
 

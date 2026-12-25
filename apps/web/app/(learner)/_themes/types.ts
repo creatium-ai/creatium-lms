@@ -101,6 +101,8 @@ export interface LearnerTheme {
   picture: string | null;
   /** Which logo reads on its header. */
   ground: Ground;
+  /** Its home shows what all their courses add up to. Left out: the page does not ask for it. */
+  showsTotals?: true;
   /**
    * The frame around every screen: background, menu and account. It also colors the parts the
    * course player and the messages are built from, which every theme shares. A frame that keeps

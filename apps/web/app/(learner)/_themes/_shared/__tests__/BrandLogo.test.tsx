@@ -1,8 +1,11 @@
-import { cleanup, render } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BrandLogo } from '../BrandLogo';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 describe('the logo beside the menu', () => {
   const brand = { logo: 'Example', picture: null, owner: '' };
@@ -25,5 +28,34 @@ describe('the logo beside the menu', () => {
     );
     expect(container.querySelector('svg')).toBeNull();
     expect(container.querySelector('img')?.alt).toBe('Example');
+  });
+});
+
+describe('the shape of a logo', () => {
+  const brand = { logo: 'Example', picture: '/own.png', owner: '' };
+  const isWide = (width: number, height: number, beforeThePage = false) => {
+    const image = HTMLImageElement.prototype;
+    vi.spyOn(image, 'naturalWidth', 'get').mockReturnValue(width);
+    vi.spyOn(image, 'naturalHeight', 'get').mockReturnValue(height);
+    vi.spyOn(image, 'complete', 'get').mockReturnValue(beforeThePage);
+    const logo = render(<BrandLogo brand={brand} />).container.querySelector('img');
+    if (!beforeThePage) {
+      fireEvent.load(logo as HTMLImageElement);
+    }
+    return logo?.hasAttribute('data-wide');
+  };
+
+  it.each([
+    ['wide', 640, 200, true],
+    ['twice as wide as tall', 100, 50, true],
+    ['square', 200, 200, false],
+    ['tall', 100, 300, false],
+    ['of no size', 0, 0, false],
+  ])('is told apart once it has loaded: %s', (_name, width, height, wide) => {
+    expect(isWide(width, height)).toBe(wide);
+  });
+
+  it('is also known when it loaded before the page listened', () => {
+    expect(isWide(640, 200, true)).toBe(true);
   });
 });

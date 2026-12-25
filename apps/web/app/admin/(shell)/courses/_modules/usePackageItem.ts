@@ -3,6 +3,7 @@
 import { useRef } from 'react';
 import type { CourseModules } from '../../../../_api/course-shape';
 import type { PackageUse } from '../_package/run';
+import type { StoredItem } from '../_package/send';
 import { usePackageUpload } from '../_package/usePackageUpload';
 import type { Draft, DraftItem, DraftModule } from './draft';
 
@@ -34,7 +35,7 @@ interface Options {
   place: Place;
   /** The place has an id of its own from here on. */
   onPlaced?: (id: string) => void;
-  onAdded: (itemId: string, stored: CourseModules) => void;
+  onAdded: (stored: StoredItem) => void;
   onClose: () => void;
 }
 
@@ -60,9 +61,9 @@ export function usePackageItem({ host, has, place, onPlaced, onAdded, onClose }:
       }
       return { courseId, place: { kind: place.kind, id } };
     },
-    onStored: ({ itemId, course: stored }) => {
-      host.take(stored);
-      onAdded(itemId, stored);
+    onStored: (stored) => {
+      host.take(stored.course);
+      onAdded(stored);
     },
     onLost: async (signal) => {
       const stored = await host.read(course.current);

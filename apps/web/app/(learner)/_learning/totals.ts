@@ -7,6 +7,7 @@ const monthName = new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: '
 /** What a person's courses add up to, as the page shows it. Every figure is the server's. */
 export function totalsOf({
   courses,
+  dueSoon,
   timeSpentSeconds,
   months,
   recent,
@@ -15,6 +16,7 @@ export function totalsOf({
     finished: courses.completed,
     inProgress: courses.inProgress,
     notStarted: courses.notStarted,
+    dueSoon,
     timeSpentSeconds,
     months: months.map(({ month, completed }) => ({
       id: month,

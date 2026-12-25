@@ -107,10 +107,12 @@ describe('renaming a unit', () => {
     expect(screen.queryByText('Give the team a name.')).toBeNull();
   });
 
-  it('drops the warning of a change that could not be sent as soon as the name is edited', async () => {
+  it('drops the warning of a change with no answer as soon as the name is edited', async () => {
     vi.mocked(changeUnitAction).mockRejectedValue(new TypeError('no connection'));
     const user = await rename('South coast');
-    expect((await screen.findByRole('alert')).textContent).toContain('could not be sent');
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'may or may not have been saved',
+    );
     await user.type(screen.getByRole('textbox', { name: 'Name' }), 's');
     expect(screen.queryByRole('alert')).toBeNull();
   });
@@ -145,10 +147,12 @@ describe('renaming a unit', () => {
     await waitFor(() => expect(document.activeElement).toBe(row('North')));
   });
 
-  it('says so when the change could not be sent', async () => {
+  it('says the change may have been saved when no answer comes back', async () => {
     vi.mocked(changeUnitAction).mockRejectedValue(new TypeError('no connection'));
     await rename('South coast');
-    expect((await screen.findByRole('alert')).textContent).toContain('could not be sent');
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'may or may not have been saved',
+    );
   });
 });
 

@@ -82,6 +82,7 @@ it('goes back to the name of the LMS that was made, and never makes another', as
   await shows(BRAND);
   expect(saveSetup).toHaveBeenCalledExactlyOnceWith(COMPANY, {
     name: 'Oak Hill',
+    previousName: 'North School',
     version: 0,
     finish: false,
   });
@@ -97,7 +98,7 @@ it('forgets a name that was only tried when the step is skipped', async () => {
   expect(saveSetup).not.toHaveBeenCalled();
 });
 
-it('forgets a failed save too when the step is skipped', async () => {
+it('says no more that a save failed once the step is skipped', async () => {
   vi.mocked(saveSetup).mockResolvedValue({ kind: 'failed' });
   openWizard(`company&new=${COMPANY}`);
   fireEvent.change(field('Company name'), { target: { value: 'Oak Hill' } });

@@ -72,6 +72,7 @@ export const SAID = {
   moduleMoved: (title: string, place: number, of: number): string =>
     `${title} is now module ${place} of ${of}.`,
   added: (title: string, module: string): string => `${title} added to ${module}.`,
+  addedAll: (count: number): string => `${count} lessons added.`,
   changed: (title: string): string => `${title} changed.`,
   removed: (title: string): string => `${title} removed.`,
   moved: (title: string, place: number, of: number, module: string): string =>

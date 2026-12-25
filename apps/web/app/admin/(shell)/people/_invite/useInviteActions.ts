@@ -39,7 +39,7 @@ interface Asked {
 }
 
 /** One request at a time: a second click lands before the first render that shows it as busy. */
-function useOneAtATime() {
+function useOneAtATime(onStart: () => void) {
   const busy = useRef(false);
   const [pending, setPending] = useState<string | null>(null);
   const run = async <T>(id: string, ask: (id: string) => Promise<T>): Promise<T | null> => {
@@ -48,6 +48,7 @@ function useOneAtATime() {
     }
     busy.current = true;
     setPending(id);
+    onStart();
     const outcome = await ask(id);
     busy.current = false;
     setPending(null);
@@ -67,13 +68,14 @@ function useSaid() {
   };
   const done = (text: string, takesFocus = false): void =>
     setSaid({ tone: 'done', text, takesFocus });
-  return { said, refuse, done };
+  const forget = (): void => setSaid(null);
+  return { said, refuse, done, forget };
 }
 
 /** Sends an invite again or cancels it, one at a time, and keeps how it ended. */
 export function useInviteActions() {
-  const { busy, pending, run } = useOneAtATime();
-  const { said, refuse, done } = useSaid();
+  const { said, refuse, done, forget } = useSaid();
+  const { busy, pending, run } = useOneAtATime(forget);
   const [link, setLink] = useState<NewLink | null>(null);
   const [asked, setAsked] = useState<Asked>({ person: null, open: false });
   const close = (): void => setAsked((current) => ({ ...current, open: false }));

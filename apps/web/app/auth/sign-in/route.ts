@@ -1,5 +1,6 @@
-import { CompanySignInPass } from '@open-lms/contracts';
+import { CompanySignInPass, CompanySlug } from '@open-lms/contracts';
 import type { NextRequest, NextResponse } from 'next/server';
+import { companyAddresses } from '../../_api/company';
 import { PROBLEM_PATH, postTo, sendTo, sendToProblem } from '../../_auth/answers';
 import {
   ATTEMPT_COOKIE,
@@ -43,6 +44,12 @@ const inBody = ({ email, signInPass, usePassword }: Typed): Record<string, strin
   ...(usePassword ? { lms_use_password: '1' } : {}),
 });
 
+/** The company whose own address the sign-in goes back to. */
+function companyOf(returnTo: string): string | undefined {
+  const [, first] = returnTo.split(/[/?#]/);
+  return companyAddresses() ? CompanySlug.safeParse(first).data : undefined;
+}
+
 function begin(
   request: NextRequest,
   settings: SignInSettings,
@@ -56,6 +63,7 @@ function begin(
     ...attempt,
     provider: hints.provider,
     again: hints.again,
+    company: companyOf(attempt.returnTo),
   });
   const body = inBody(hints);
   const response = Object.keys(body).length > 0 ? postTo(address, body) : sendTo(address);

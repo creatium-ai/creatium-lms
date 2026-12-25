@@ -14,6 +14,7 @@ import { countsOf, isUnchanged, type ModuleCounts, type ModulePlan, planModules 
 import { holdForItems } from './publish.js';
 import { type ReadItem, type ReadModule, readModules, type ReadModules } from './read.js';
 import { haveAllPages } from '../../lesson-pages/read.js';
+import { withOwnPages } from './own-pages.js';
 import { nextRevision } from './revision.js';
 import {
   canBeFirstItem,
@@ -180,7 +181,7 @@ async function saveInto(
   if (isUnchanged(ready.plan)) {
     return { status: 'saved', course: current, counts: null };
   }
-  const saved = await write(tx, course, ready.plan, held);
+  const saved = await write(tx, course, await withOwnPages(tx, ready.plan), held);
   const counts = countsOf(ready.plan);
   const details = countsToRecord(counts);
   await recordAudit(tx, actor, { action: 'course.modules_changed', targetId: course.id, details });

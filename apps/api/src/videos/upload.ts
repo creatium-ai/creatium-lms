@@ -155,7 +155,7 @@ export async function receivePart(
 export async function cancelUpload({ db, actor }: UploadContext, uploadId: string) {
   if (!(await endVideoUpload(db, actor, uploadId, { cancelled: true }))) {
     throw (await findVideoUpload(db, actor.organisationId, uploadId))
-      ? new ApiError('conflict', 'This upload is being completed, so it cannot be cancelled now')
+      ? new ApiError('conflict', 'This upload is being completed, so it cannot be canceled now')
       : noSuchUpload();
   }
   return { uploadId };
