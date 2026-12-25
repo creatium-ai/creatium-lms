@@ -1,8 +1,9 @@
 'use client';
 
 import type { Role } from '@open-lms/contracts';
-import { ChevronDownIcon, SectionCard, Table, type TableColumn } from '@open-lms/maker-ui';
+import { SectionCard, Table, type TableColumn } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
+import { More } from '../../../_ui/More';
 import { VisuallyHidden } from '../../../_ui/parts';
 import { roleLabel } from '../../people/_copy/roles';
 import { MATRIX, type MatrixRow } from '../_copy/matrix';
@@ -109,14 +110,8 @@ function RoleFacts(): JSX.Element {
 
 /** The roles side by side, where they apply and who gives them. Closed until it is asked for. */
 export const MoreAboutRoles = (props: RoleCardsProps): JSX.Element => (
-  <S.More>
-    <summary>
-      {C.MORE_TITLE}
-      <ChevronDownIcon size={20} />
-    </summary>
-    <S.MoreBody>
-      <PermissionTable {...props} />
-      <RoleFacts />
-    </S.MoreBody>
-  </S.More>
+  <More title={C.MORE_TITLE}>
+    <PermissionTable {...props} />
+    <RoleFacts />
+  </More>
 );
