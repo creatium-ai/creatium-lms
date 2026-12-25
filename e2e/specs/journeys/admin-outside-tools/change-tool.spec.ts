@@ -54,6 +54,8 @@ test('a course people are enrolled in gets another tool after a question', async
 }) => {
   const token = await signInAs('it-admin');
   const { courses, id } = await opened({ page, request, token }, [FIXTURES.plain]);
+  const opens = courses.details.locator('dt:text-is("Outside tool") + dd');
+  await expect(opens).toHaveText(OLD);
   const patches = async () =>
     (await courseRequests(request, token)).filter((line) => line === `PATCH /courses/${id}`);
   if (isMobile) {
@@ -75,6 +77,7 @@ test('a course people are enrolled in gets another tool after a question', async
   await save(page).click();
   await question(page).getByRole('button', { name: CHANGE }).click();
   await expect(courses.main.getByText(DONE)).toBeVisible();
+  await expect(opens).toHaveText(NEW);
   expect(await patches()).toHaveLength(1);
   await expectSound(page);
 

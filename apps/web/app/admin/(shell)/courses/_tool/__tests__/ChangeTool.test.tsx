@@ -61,6 +61,29 @@ describe('the way to another tool', () => {
   });
 });
 
+describe('the tool a course opens', () => {
+  const details = () => within(screen.getByRole('group', { name: 'Course details' }));
+  const opens = () => details().queryByText('Outside tool', { selector: 'dt' })?.nextSibling;
+
+  it('is named in the details', () => {
+    show();
+    expect(opens()?.textContent).toBe(OLD.name);
+  });
+
+  it.each([
+    ['the tools could not be read', { kind: 'problem', problem: { kind: 'unavailable' } }],
+    ['the tool is not in the list', { kind: 'list', tools: [NEW] }],
+  ])('is left out when %s', (_when, tools) => {
+    show({ tools: tools as CourseScreenProps['tools'] });
+    expect(opens()).toBeUndefined();
+  });
+
+  it('is not spoken of for a course that opens something else', () => {
+    show({ tools: undefined }, aCourse());
+    expect(opens()).toBeUndefined();
+  });
+});
+
 describe('another tool', () => {
   it.each([
     ['somebody is enrolled', { counts: { learners: 3, completed: 1 } }],

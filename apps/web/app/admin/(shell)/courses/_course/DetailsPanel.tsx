@@ -6,6 +6,8 @@ import { STATE_COPY } from '../_copy/courses';
 import type { ModulesView } from '../_modules/load';
 import { ChangeTool, ToolChanged } from '../_tool/ChangeTool';
 import type { ToolChoicesView } from '../_tool/load';
+import { TOOL_COPY } from '../_tool/tool-copy';
+import { toolNameOf } from '../_tool/tool-name';
 import { useChangeTool, type Learners } from '../_tool/useChangeTool';
 import { DETAILS_COPY, factsOf } from '../_outline/DetailsCard';
 import { EditLink, Rows } from '../_outline/details-styles';
@@ -38,9 +40,13 @@ function Facts({
   course,
   state,
   content,
-}: Pick<DetailsPanelProps, 'course' | 'state' | 'content'>): JSX.Element {
-  const facts = factsOf({ ...partsOf(course, content), status: STATE_COPY[state].label });
-  const rows = course.category === null ? facts : [['Category', course.category], ...facts];
+  tool,
+}: Pick<DetailsPanelProps, 'course' | 'state' | 'content'> & { tool?: string }): JSX.Element {
+  const rows = [
+    ...(course.category === null ? [] : [['Category', course.category]]),
+    ...(tool === undefined ? [] : [[TOOL_COPY.tool, tool]]),
+    ...factsOf({ ...partsOf(course, content), status: STATE_COPY[state].label }),
+  ];
   return (
     <Rows>
       {rows.map(([term, value]) => (
@@ -58,6 +64,7 @@ export function DetailsPanel(props: DetailsPanelProps): JSX.Element {
   const { course, state, content, publishing, mayRead, assigned } = props;
   const deleting = useDeleteCourse(course, props.onLeaving);
   const changing = useChangeTool(course, props.learners);
+  const tool = toolNameOf(course, props.tools);
   return (
     <S.Columns data-both={Boolean(assigned) || undefined}>
       <S.Stack>
@@ -66,7 +73,7 @@ export function DetailsPanel(props: DetailsPanelProps): JSX.Element {
             <S.CardTitle>{DETAILS_COPY.label}</S.CardTitle>
           </S.Head>
           <S.About>{course.description?.trim() || DETAILS_COPY.none}</S.About>
-          <Facts {...{ course, state, content }} />
+          <Facts {...{ course, state, content, tool }} />
           <S.Changes>
             <EditLink href={editPath(course.id)}>Edit details</EditLink>
             {props.tools ? <ChangeTool view={props.tools} changing={changing} /> : null}
