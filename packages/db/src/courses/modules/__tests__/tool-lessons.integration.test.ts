@@ -1,0 +1,171 @@
+import { eq } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { LINK_CONTENT, seedCourse, stored, unnamed } from '../../../__tests__/course-seeds.js';
+import { seedLibraryItem } from '../../../__tests__/library-seeds.js';
+import {
+  ltiPolicy,
+  seedLtiLearner,
+  seedLtiTool,
+  TOOL_VALUES,
+} from '../../../__tests__/lti-seeds.js';
+import { toolItem } from '../../../__tests__/module-seeds.js';
+import { seedActor } from '../../../__tests__/people.js';
+import { openTestDb, seedOrganisation, type OpenTestDb } from '../../../__tests__/test-db.js';
+import { removeLtiTool } from '../../../lti/tools.js';
+import * as schema from '../../../schema.js';
+import { setPublished } from '../../authoring.js';
+import { findCourseModules, saveCourseModules, type SentModule } from '../index.js';
+
+const { courseItems } = schema;
+const EMPTY = { published: false, kind: null, contentUrl: null, completionRule: null };
+const ADDRESS = 'https://tool.example.test/launch?activity=5';
+
+let t: OpenTestDb;
+let org: string;
+let toolId: string;
+
+beforeAll(async () => {
+  t = await openTestDb();
+  org = await seedOrganisation(t.db);
+  toolId = await aTool();
+});
+
+afterAll(async () => {
+  await t.close();
+});
+
+const aTool = async (organisationId = org) => (await seedLtiTool(t.db, organisationId)).id;
+const draft = () => seedCourse(t.db, org, EMPTY);
+const save = (courseId: string, items: SentModule['items'], revision = 0, id?: string) =>
+  saveCourseModules(
+    t.db,
+    { id: null, organisationId: org, requestId: null },
+    { courseId, revision, modules: [{ id, title: 'One', items }] },
+  );
+const itemsOf = (courseId: string) =>
+  t.db
+    .select()
+    .from(courseItems)
+    .where(eq(courseItems.courseId, courseId))
+    .orderBy(courseItems.position);
+
+const lesson = (ltiToolId: string, contentUrl = ADDRESS) => ({
+  title: 'Practice',
+  description: null,
+  content: { kind: 'lti', contentUrl, completionRule: 'tool_reports', ltiToolId } as const,
+});
+const page = { title: 'Read', description: null, content: LINK_CONTENT };
+
+async function removedTool(): Promise<string> {
+  const id = await aTool();
+  const admin = await seedActor(t.db, org, 'it_admin');
+  expect(await removeLtiTool(t.db, admin, ltiPolicy, id)).toBe('removed');
+  return id;
+}
+
+/** A course with one tool lesson, saved once. */
+async function withLesson(ltiToolId = toolId) {
+  const courseId = await draft();
+  expect(await save(courseId, [lesson(ltiToolId)])).toMatchObject({ status: 'saved' });
+  const [item] = await itemsOf(courseId);
+  return { courseId, item };
+}
+
+describe('a lesson that opens an outside tool', () => {
+  it('is kept with its tool and its address, and read back with them', async () => {
+    const { courseId, item } = await withLesson();
+    const kept = { kind: 'lti', ltiToolId: toolId, contentUrl: ADDRESS };
+    expect(item).toMatchObject({ ...kept, completionRule: 'tool_reports' });
+    const read = await findCourseModules(t.db, org, courseId);
+    expect(read).toMatchObject({ canChange: true, modules: [{ items: [kept] }] });
+  });
+
+  it('opens the address of the tool itself when it has none of its own', async () => {
+    const courseId = await draft();
+    await save(courseId, [lesson(toolId, '')]);
+    expect(await itemsOf(courseId)).toMatchObject([{ contentUrl: TOOL_VALUES.targetLinkUri }]);
+  });
+
+  it('can be there twice with the same tool', async () => {
+    const courseId = await draft();
+    expect(await save(courseId, [lesson(toolId), lesson(toolId)])).toMatchObject({
+      status: 'saved',
+      counts: { itemsAdded: 2 },
+    });
+  });
+
+  it('keeps its tool when only its title changes, and when it is sent as it was', async () => {
+    const { courseId, item } = await withLesson();
+    const renamed = { id: item.id, title: 'Again', description: null };
+    await save(courseId, [renamed], 1, item.moduleId ?? undefined);
+    expect(await itemsOf(courseId)).toMatchObject([{ title: 'Again', ltiToolId: toolId }]);
+    const asItWas = { ...lesson(toolId), ...renamed };
+    const same = await save(courseId, [asItWas], 2, item.moduleId ?? undefined);
+    expect(same).toMatchObject({ status: 'saved', counts: null });
+  });
+
+  it('can be given another tool, which is a change', async () => {
+    const { courseId, item } = await withLesson();
+    const other = await aTool();
+    const changed = await save(courseId, [{ ...lesson(other), id: item.id }], 1);
+    expect(changed).toMatchObject({ status: 'saved', counts: { itemsChanged: 1 } });
+    expect(await itemsOf(courseId)).toMatchObject([{ id: item.id, ltiToolId: other }]);
+  });
+
+  it('becomes a web page without its tool', async () => {
+    const { courseId, item } = await withLesson();
+    await save(courseId, [{ ...page, id: item.id }], 1);
+    expect(await itemsOf(courseId)).toMatchObject([{ kind: 'link', ltiToolId: null }]);
+  });
+});
+
+describe('a tool that is not there', () => {
+  it.each([
+    ['was removed', removedTool],
+    ['is of another organisation', async () => aTool(await seedOrganisation(t.db))],
+    ['was never registered', () => Promise.resolve(crypto.randomUUID())],
+  ])('is refused when it %s: nothing is saved, and the place is named', async (_, tool) => {
+    const courseId = await draft();
+    const result = await save(courseId, [page, lesson(await tool())]);
+    expect(result).toEqual({ status: 'no_such_tool', at: { module: 0, item: 1 } });
+    expect(await itemsOf(courseId)).toEqual([]);
+    expect((await stored.course(t.db, courseId)).modulesRevision).toBe(0);
+  });
+});
+
+describe('until learners can open one', () => {
+  it('its course cannot be published, and it cannot come into a published course', async () => {
+    const { courseId, item } = await withLesson();
+    const closed = { status: 'not_openable', item: { id: item.id, title: 'Practice' } };
+    expect(await setPublished(t.db, unnamed(org), courseId, true)).toEqual(closed);
+
+    const open = await draft();
+    await save(open, [page]);
+    await setPublished(t.db, unnamed(org), open, true);
+    expect(await save(open, [page, lesson(toolId)], 1)).toMatchObject({ status: 'not_openable' });
+  });
+});
+
+describe('a course that is a tool as a whole', () => {
+  it('is not divided into modules, also when nobody started it', async () => {
+    const { courseId } = await seedLtiLearner(t.db, org);
+    const before = await stored.course(t.db, courseId);
+    expect(await findCourseModules(t.db, org, courseId)).toMatchObject({ canChange: false });
+    expect(await save(courseId, [page])).toEqual({ status: 'not_an_item' });
+    expect(await stored.course(t.db, courseId)).toEqual(before);
+  });
+});
+
+describe('a tool lesson from the library', () => {
+  it('is copied with its tool, and is no longer the one from there with another tool', async () => {
+    const libraryItemId = await seedLibraryItem(t.db, org, toolItem(toolId));
+    const courseId = await draft();
+    await save(courseId, [{ libraryItemId }]);
+    const [item] = await itemsOf(courseId);
+    const { contentUrl } = toolItem(toolId);
+    expect(item).toMatchObject({ kind: 'lti', ltiToolId: toolId, contentUrl, libraryItemId });
+
+    await save(courseId, [{ ...lesson(await aTool(), contentUrl), id: item.id }], 1);
+    expect(await itemsOf(courseId)).toMatchObject([{ libraryItemId: null }]);
+  });
+});

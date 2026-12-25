@@ -15,12 +15,14 @@ import { holdForItems } from './publish.js';
 import { type ReadItem, type ReadModule, readModules, type ReadModules } from './read.js';
 import { haveAllPages } from '../../lesson-pages/read.js';
 import { withOwnPages } from './own-pages.js';
+import { withLiveTools } from './tools.js';
 import { nextRevision } from './revision.js';
 import {
   canBeFirstItem,
   canBeItem,
   canBePublished,
   closedItem,
+  DRAFT_ITEM_KINDS,
   type IncomingItem,
   type IncomingModule,
   itemColumns,
@@ -52,12 +54,13 @@ export type SaveRefusal =
 
 /**
  * `counts` is null when the list was the same as before, so nothing was written. `finished` is how
- * many people the new list finished, left out when nobody.
+ * many people the new list finished, left out when nobody. `no_such_tool`: the tool of that item is
+ * not registered, or was removed.
  */
 export type SaveModulesResult =
   | { status: 'saved'; course: ReadModules; counts: ModuleCounts | null; finished?: number }
   | { status: 'not_openable'; item: NamedItem }
-  | { status: 'not_offered'; at: NotOffered }
+  | { status: 'not_offered' | 'no_such_tool'; at: NotOffered }
   | { status: SaveRefusal };
 
 type HeldItems = ReadonlyMap<string, ReadItem>;
@@ -146,6 +149,24 @@ async function write(
   return { course: saved, ...(finished > 0 && { finished }) };
 }
 
+/** What was sent, with what it copies from the library and the tools it opens. */
+async function completed(
+  tx: Transaction,
+  organisationId: string,
+  sent: readonly SentModule[],
+): Promise<CopiedModule[] | Extract<SaveModulesResult, { at: NotOffered }>> {
+  const copied = await copiedIn(tx, organisationId, sent);
+  if (!Array.isArray(copied)) {
+    return { status: 'not_offered', at: copied };
+  }
+  const withTools = await withLiveTools(tx, organisationId, copied);
+  return Array.isArray(withTools) ? withTools : { status: 'no_such_tool', at: withTools };
+}
+
+// One that was there before stays while the course is unpublished: its author can take it out.
+const closedIn = ({ published }: CourseRow, { plan, modules }: Ready): NamedItem | undefined =>
+  published ? closedItem(modules) : closedItem([{ items: plan.items.added }], DRAFT_ITEM_KINDS);
+
 async function saveInto(
   tx: Transaction,
   actor: AuditActor,
@@ -157,18 +178,17 @@ async function saveInto(
   if (refused) {
     return { status: refused };
   }
-  const copied = await copiedIn(tx, course.organisationId, sent);
-  if (!Array.isArray(copied)) {
-    return { status: 'not_offered', at: copied };
+  const complete = await completed(tx, course.organisationId, sent);
+  if (!Array.isArray(complete)) {
+    return complete;
   }
   const modules = current.modules.map((one) => ({ ...one, items: one.items.filter(canBeItem) }));
   const held = new Map(modules.flatMap(({ items }) => items).map((i) => [i.id, i]));
-  const ready = prepare(modules, copied, held);
+  const ready = prepare(modules, complete, held);
   if (typeof ready === 'string') {
     return { status: ready };
   }
-  // One that was there before stays while the course is unpublished: its author can take it out.
-  const closed = closedItem(course.published ? ready.modules : [{ items: ready.plan.items.added }]);
+  const closed = closedIn(course, ready);
   if (closed) {
     return { status: 'not_openable', item: closed };
   }
