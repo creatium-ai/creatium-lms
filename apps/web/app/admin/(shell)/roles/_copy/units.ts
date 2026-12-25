@@ -27,13 +27,15 @@ export const takeManager = (
   name: string,
   unit: string,
   sources: readonly string[],
+  deactivated = false,
 ): TakeQuestion => ({
   title: `Remove ${name} as a manager of ${unit}?`,
-  message: sourcesNote(sources) ?? TAKE_MANAGER_TEXT,
+  message: sourcesNote(sources) ?? takeManagerText(deactivated),
   confirm: 'Remove manager',
 });
-const TAKE_MANAGER_TEXT =
-  'Managing this unit lets them see its people and those of every unit below it, and how they are doing. They keep their account and courses, and you can make them a manager again.';
+// Making a deactivated person a manager is refused, so it is not offered as a way back.
+const takeManagerText = (deactivated: boolean): string =>
+  `Managing this unit lets them see its people and those of every unit below it, and how they are doing. They keep their account and courses${deactivated ? '' : ', and you can make them a manager again'}.`;
 export const BY_SOURCE_NOTE = 'Given by a sync or a sign-in group, so it cannot be removed here.';
 
 const listed = (sources: readonly string[]): string => sources.map(sourceLabel).join(' and ');
