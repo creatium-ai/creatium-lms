@@ -8,6 +8,18 @@ export const REPORT_PATH = '/admin/analytics';
 // Must match KEPT_COURSE_KEY in apps/web/app/admin/(shell)/courses/_new/kept-course.ts.
 export const KEPT_COURSE_KEY = 'open-lms.new-course.v3';
 
+/** The kinds of lesson that can be added, and the library, as their tiles name them. */
+export type LessonKind =
+  | 'Page'
+  | 'Video'
+  | 'Web page or PDF'
+  | 'SCORM or cmi5'
+  | 'Coach'
+  | 'Roleplay'
+  | 'Assessment'
+  | 'Simulation'
+  | 'From the library';
+
 /** Page object for the admin course screens: the list, one course, the form and the report. */
 export class CoursesPage {
   private readonly shell: AdminShellPage;
@@ -65,10 +77,15 @@ export class CoursesPage {
     await this.details.getByText(name, { exact: true }).click();
   }
 
-  /** Opens the dialog for a new item of a module, on the tab where it is typed or uploaded. */
-  async startItem(module = 'Untitled'): Promise<void> {
+  /** What is asked first of a new lesson: a tile with the name of each kind. */
+  tile(kind: LessonKind): Locator {
+    return this.dialog.getByRole('button', { name: new RegExp(`^${kind}`) });
+  }
+
+  /** Opens the dialog for a new lesson of a module, at the fields of its kind. */
+  async startItem(module = 'Untitled', kind: LessonKind = 'Web page or PDF'): Promise<void> {
     await this.button(`Add lesson to ${module}`).click();
-    await this.dialog.getByRole('tab', { name: 'New link or file' }).click();
+    await this.tile(kind).click();
   }
 
   /**
@@ -85,9 +102,9 @@ export class CoursesPage {
   /** Adds a page to a module, the first of a new course unless told otherwise. */
   async addPage(address: string, module = 'Untitled', title = ''): Promise<void> {
     await this.startItem(module);
-    await this.dialogField('Address').fill(address);
-    await this.dialogField('Title').fill(title);
-    await this.dialogButton('Add').click();
+    await this.dialogField('Link').fill(address);
+    await this.dialogField('Name').fill(title);
+    await this.dialogButton('Add web page').click();
     await this.dialogButton('Done').click();
   }
 

@@ -1,0 +1,66 @@
+import { expect, test } from '../../../fixtures/test';
+import { noMockApi } from '../../../helpers/mock-api';
+import { EDGE_SIZES, SIZES } from '../../../helpers/sizes';
+import { expectSound } from '../../../helpers/sound';
+import { expectTouchTarget } from '../../../helpers/targets';
+import { COURSES } from '../../../mock-api/courses-data';
+import { DIVIDED as D } from '../../../mock-api/modules-data';
+import type { LessonKind } from '../../../pages/courses-page';
+import { ModulesPage } from '../../../pages/modules-page';
+
+const CALL = 'https://coach.example.org/first-call';
+const CODE = `<iframe src="${CALL}" allow="microphone"></iframe>`;
+const KINDS: readonly LessonKind[] = [
+  ...(['Page', 'Video', 'Web page or PDF', 'SCORM or cmi5'] as const),
+  ...(['Coach', 'Roleplay', 'Assessment', 'Simulation', 'From the library'] as const),
+];
+
+test.skip(noMockApi, 'signs in through the mock API');
+
+test('a coach is added by its embed code, with the keyboard alone', async ({ page, signInAs }) => {
+  const modules = new ModulesPage(page);
+  const { courses } = modules;
+  const { dialog } = courses;
+  await signInAs('author');
+  await modules.open(COURSES.divided);
+  await modules.addItemTo(D.practice).press('Enter');
+  await expect(dialog.getByText('What are you adding?')).toBeFocused();
+  await expectSound(page);
+
+  await courses.tile('Coach').press('Enter');
+  await expect(courses.dialogField('Link')).toBeFocused();
+  await expect(dialog.getByText(`In ${D.practice}`, { exact: true })).toBeVisible();
+  await courses.dialogButton('Back').press('Enter');
+  await expect(courses.tile('Coach')).toBeFocused();
+
+  await courses.tile('Coach').press('Enter');
+  await courses.dialogButton('Embed code').press('Enter');
+  await courses.dialogField('Embed code').fill(CODE);
+  await expect(courses.dialogField('Embed code')).toHaveValue(CALL);
+  await courses.dialogField('Name').fill('First call');
+  await dialog.getByRole('switch', { name: /microphone and camera/ }).press('Space');
+  await expect(dialog.getByText('Coach, embed code')).toBeVisible();
+  await expect(dialog.getByText(`First call, in ${D.practice}`)).toBeVisible();
+  await expectSound(page);
+  await courses.dialogField('Name').press('Enter');
+  await expect(dialog.getByText(`First call added to ${D.practice}.`)).toBeVisible();
+  await courses.dialogButton('Done').press('Enter');
+  await expect(modules.item('First call')).toContainText('Coach');
+});
+
+test('every kind can be reached at every size', async ({ page, signInAs, isMobile }) => {
+  const modules = new ModulesPage(page);
+  const { courses } = modules;
+  await signInAs('author');
+  await modules.open(COURSES.divided);
+  await modules.addItemTo(D.practice).click();
+  for (const { width, height } of isMobile ? [] : [...SIZES, ...EDGE_SIZES]) {
+    await page.setViewportSize({ width, height });
+    await expectSound(page);
+  }
+  for (const kind of KINDS) {
+    await courses.tile(kind).scrollIntoViewIfNeeded();
+    await expect(courses.tile(kind)).toBeInViewport({ ratio: 1 });
+    await expectTouchTarget(courses.tile(kind), kind);
+  }
+});
