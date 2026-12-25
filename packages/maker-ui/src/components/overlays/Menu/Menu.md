@@ -21,16 +21,16 @@ import { Menu } from '@open-lms/maker-ui';
 
 ## Props
 
-| Prop            | Type                                | Default        | Notes                                                                                                     |
-| --------------- | ----------------------------------- | -------------- | --------------------------------------------------------------------------------------------------------- |
-| `label`         | `string`                            | required       | name of the default trigger                                                                               |
+| Prop            | Type                                | Default        | Notes                                                                                                                 |
+| --------------- | ----------------------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `label`         | `string`                            | required       | name of the default trigger                                                                                           |
 | `items`         | `readonly MenuEntry[]`              | required       | items (`id`, `label`, `icon?`, `danger?`, `disabled?`, `hint?`, `checked?`, `onSelect?`) or `{ kind: 'divider', id }` |
-| `renderTrigger` | `(props: MenuTriggerProps) => Node` | "more" button  | spread the props onto a Button or IconButton                                                              |
-| `header`        | `{ title, caption? }`               | none           | v14 `.mh`, outside the `role="menu"` list                                                                 |
-| `placement`     | `'bottom-end' \| 'bottom-start'`    | `'bottom-end'` | flips when there is no room; `'right-end'` opens beside a side rail                                       |
-| `distance`      | `number`                            | `4`            | pixels between the trigger and the menu; more clears the edge of a rail                                   |
-| `onOpenChange`  | `(open: boolean) => void`           | none           |                                                                                                           |
-| `disabled`      | `boolean`                           | `false`        | disables the trigger, e.g. while a change from this menu is saving                                        |
+| `renderTrigger` | `(props: MenuTriggerProps) => Node` | "more" button  | spread the props onto a Button or IconButton                                                                          |
+| `header`        | `{ title, caption? }`               | none           | v14 `.mh`, outside the `role="menu"` list                                                                             |
+| `placement`     | `'bottom-end' \| 'bottom-start'`    | `'bottom-end'` | flips when there is no room; `'right-end'` opens beside a side rail                                                   |
+| `distance`      | `number`                            | `4`            | pixels between the trigger and the menu; more clears the edge of a rail                                               |
+| `onOpenChange`  | `(open: boolean) => void`           | none           |                                                                                                                       |
+| `disabled`      | `boolean`                           | `false`        | disables the trigger, e.g. while a change from this menu is saving                                                    |
 
 ## Behaviour
 
