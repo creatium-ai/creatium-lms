@@ -1,11 +1,12 @@
-/** What an assistant's tools are about, by group. */
-const GROUPS: Readonly<Record<string, string>> = {
-  learning: 'Own learning',
-  courses: 'Courses',
-  people: 'People, groups and teams',
-  progress: 'Progress and reports',
-};
-const named = (groups: string[]): string => groups.map((id) => GROUPS[id] ?? id).join('; ');
+import { McpToolGroup } from '@open-lms/contracts';
+import { TOOL_GROUPS } from '../../../../../_mcp/tool-groups.data';
+
+/** The id itself for a group that a newer API knows and this page doesn't. */
+function nameOf(id: string): string {
+  const group = McpToolGroup.safeParse(id);
+  return group.success ? TOOL_GROUPS[group.data].name : id;
+}
+const named = (groups: string[]): string => groups.map(nameOf).join('; ');
 
 /** Which groups an admin turned off and on in the MCP settings. */
 export const TOOL_GROUP_DETAILS: Readonly<Record<string, (value: string[]) => string>> = {
