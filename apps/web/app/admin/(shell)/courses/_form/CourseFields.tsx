@@ -1,11 +1,6 @@
 'use client';
 
-import {
-  MAX_DESCRIPTION_LENGTH,
-  MAX_EMBED_LENGTH,
-  MAX_TITLE_LENGTH,
-  MAX_URL_LENGTH,
-} from '@open-lms/contracts';
+import { MAX_DESCRIPTION_LENGTH, MAX_EMBED_LENGTH, MAX_TITLE_LENGTH } from '@open-lms/contracts';
 import { Notice, RadioGroup, TextField } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { CategoryField } from './CategoryField';
@@ -104,7 +99,8 @@ export function UrlField(props: UrlFieldProps): JSX.Element {
         hint={values.kind === 'video' ? videoHint : linkHint}
         type="url"
         inputMode="url"
-        maxLength={takesEmbed ? MAX_EMBED_LENGTH : MAX_URL_LENGTH}
+        // A limit would cut a pasted address without a word. Too long is said on saving.
+        maxLength={takesEmbed ? MAX_EMBED_LENGTH : undefined}
         value={values.url}
         error={errors.url}
         disabled={disabled}

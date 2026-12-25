@@ -28,7 +28,7 @@ import { type Api } from '../http/route.js';
 import { type LtiContext } from '../lti/context.js';
 import { describeCategories, describeCourse } from './course-answers.js';
 import { changesOf, logThumbnail, noSuchTool, valuesOf } from './course-content.js';
-import { coursePage } from './course-page.js';
+import { askedBy, coursePage } from './course-page.js';
 import { noSuchCourse, notOpenable } from './course-shapes.js';
 
 const ACCESS = 'courses.manage';
@@ -97,7 +97,8 @@ function registerCreateAndList(api: Api, db: () => Database, lti: () => LtiConte
     access: ACCESS,
     query: CourseListQuery,
     response: CourseList,
-    handler: ({ principal, query }) => coursePage(db(), principal.organisationId, query),
+    handler: ({ principal, query }) =>
+      coursePage(db(), principal.organisationId, askedBy(principal.id, query)),
   });
 }
 

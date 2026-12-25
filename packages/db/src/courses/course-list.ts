@@ -1,4 +1,4 @@
-import { and, asc, eq, ilike, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, exists, ilike, isNotNull, isNull, sql } from 'drizzle-orm';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { type UnitScope } from '../unit-scope.js';
@@ -6,7 +6,7 @@ import { type CourseKindName, type CourseRow } from './authoring.js';
 import { courseInScope } from './course-scope.js';
 import { likePattern, toPage, type Page } from './paging.js';
 
-const { courses } = schema;
+const { auditEvents, courses } = schema;
 
 /** The last row of a page: the next page starts after it. */
 export interface CourseListKey {
@@ -25,6 +25,8 @@ export interface CourseFilter {
   category?: string;
   /** Only courses this scope covers: those people in it are or were enrolled in. */
   learnersIn?: UnitScope;
+  /** Only courses this person made. One without a record of that is left out. */
+  madeBy?: string;
   after?: CourseListKey;
   limit: number;
 }
@@ -48,6 +50,24 @@ export function isSingle(single: boolean | undefined) {
   return single ? isNotNull(courses.kind) : isNull(courses.kind);
 }
 
+// Only the audit log knows who made a course. The organisation and target lead its index.
+const isMadeBy = (db: Database, personId: string) =>
+  exists(
+    db
+      .select({ id: auditEvents.id })
+      .from(auditEvents)
+      .where(
+        and(
+          eq(auditEvents.organisationId, courses.organisationId),
+          eq(auditEvents.targetType, 'course'),
+          eq(auditEvents.targetId, courses.id),
+          eq(auditEvents.action, 'course.created'),
+          eq(auditEvents.actorType, 'person'),
+          eq(auditEvents.actorId, personId),
+        ),
+      ),
+  );
+
 /** Ordered by title without regard to case; searched and paged by the database. */
 export async function listCourses(
   db: Database,
@@ -66,6 +86,7 @@ export async function listCourses(
         filter.kind ? eq(courses.kind, filter.kind) : undefined,
         inCategory(filter.category),
         filter.learnersIn && courseInScope(filter.learnersIn, courses.id),
+        filter.madeBy === undefined ? undefined : isMadeBy(db, filter.madeBy),
         after ? sql`(${sortTitle}, ${courses.id}) > (${after.title}, ${after.id})` : undefined,
       ),
     )

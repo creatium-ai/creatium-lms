@@ -1,4 +1,5 @@
 import { type Database } from '@open-lms/db';
+import { warnNearCompanyLimit } from '../company-sign-up/near-limit.js';
 import { signUpSetup } from '../company-sign-up/service.js';
 import { type Log } from '../http/request-context.js';
 import { type Api } from '../http/route.js';
@@ -24,6 +25,7 @@ export function registerManyLms(
   log: Log,
 ): void {
   const signUp = signUpSetup(inviteSetup(invites), log, sampleCourses);
+  void warnNearCompanyLimit(db, log, signUp?.limits.maxCompanies);
   const making = makingSetup(signUp, log);
   registerMeRoutes(api, (principal) => showsMyLms(principal, making));
   const membersMayMake = making !== undefined && making.more.who !== 'off';
