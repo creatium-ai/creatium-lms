@@ -2,7 +2,7 @@
 
 import { styled } from '@mui/material/styles';
 import { FILL, TEAL } from './tones';
-import { fitsScreen, frameCorner } from './Video.styles';
+import { fitsScreen, frameCorner } from '../../_ui/ContentFrame';
 
 const DISC = 'clamp(50px, 16vw, 84px)';
 // Over a picture nobody chose the colors of, only a see-through white stays quiet on all of them.

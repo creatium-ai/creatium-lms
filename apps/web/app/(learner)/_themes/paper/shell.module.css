@@ -146,7 +146,8 @@
 
 /* What gets the focus stops above the tab bar, never behind it. */
 @media (width < 700px) {
-  :root:has(.shell[data-menu='on']) {
+  :root:has(.shell[data-menu='on']),
+  .shell[data-menu='on'] {
     --covered-bottom: calc(92px + env(safe-area-inset-bottom));
 
     scroll-padding-bottom: var(--covered-bottom);
