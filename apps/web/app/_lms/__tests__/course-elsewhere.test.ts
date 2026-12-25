@@ -47,6 +47,13 @@ it('leads to the other LMS of the person that has the course', async () => {
   );
 });
 
+it('leads to the item of the link in that other LMS', async () => {
+  courseIn(OAK.id);
+  expect(await courseElsewhere(several, COURSE_ID, 'item-1')).toBe(
+    `/account/lms/open?address=oak&course=${COURSE_ID}&item=item-1`,
+  );
+});
+
 it('asks each of their other LMSs by its id, and refuses an answer for a different one', async () => {
   courseIn(null);
   await courseElsewhere(several, COURSE_ID);
