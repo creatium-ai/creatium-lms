@@ -1,11 +1,10 @@
 // The start script that takes the authenticator app out of signing in, on a stand-in for Keycloak.
 // email-code-test.sh, forgot-password-test.sh and admin-otp.yml walk the same on a real one.
 import { strict as assert } from 'node:assert';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { applyReset, applyScript, builtRealm, MAIL, oldRealm } from './password-reset-run.mjs';
+import { askingRealmFile, newRealmFile } from './realm-file.mjs';
 
-const template = JSON.parse(readFileSync('deploy/keycloak/lms-realm.json', 'utf8'));
 const MARK = 'lms.authenticator-step';
 const PARTS = [
   'LMS admin OTP',
@@ -16,8 +15,11 @@ const PARTS = [
   'LMS reset admin without a code',
 ];
 
-/** A realm as lms-realm.json makes it. `without` leaves out whole flows, as an older realm does. */
-function newRealm({ without = [] } = {}) {
+/**
+ * A realm that asks for a code, or as another `template` makes it. `without` leaves out whole flows,
+ * as an older realm does.
+ */
+function newRealm({ without = [], template = askingRealmFile() } = {}) {
   const flows = template.authenticationFlows
     .filter(({ alias }) => !without.includes(alias))
     .map(({ alias, topLevel }) => ({ id: `flow ${alias}`, alias, topLevel: topLevel === true }));
@@ -31,7 +33,7 @@ function newRealm({ without = [] } = {}) {
     })),
   );
   return {
-    realm: { browserFlow: 'LMS browser', attributes: { kept: 'yes' } },
+    realm: { browserFlow: 'LMS browser', attributes: { kept: 'yes', ...template.attributes } },
     setup: { alias: 'CONFIGURE_TOTP', enabled: true, priority: 77 },
     flows,
     steps,
@@ -62,6 +64,23 @@ for (const value of ['', 'false']) {
     assert.ok(verbs.every((verb) => ['get', 'update'].includes(verb)));
   });
 }
+
+// Keycloak answers before this script has run, so a new install must not depend on it.
+test('a new install asks nobody for a code from its first moment', (t) => {
+  const before = newRealm({ template: newRealmFile() });
+  assert.deepEqual(requirements(before), all('DISABLED'));
+  assert.equal(before.realm.attributes[MARK], 'off');
+  const { after } = start(t, before, 'false');
+  assert.deepEqual(after.steps, before.steps);
+  assert.deepEqual(after.realm, before.realm);
+});
+
+test('a new install that requires a code gets every part of it', (t) => {
+  const { said, after } = start(t, newRealm({ template: newRealmFile() }), 'true');
+  assert.equal(said, 'turned on');
+  assert.deepEqual(after.steps, newRealm().steps);
+  assert.equal(after.setup.enabled, true);
+});
 
 test('a second start changes nothing', (t) => {
   const { after } = start(t, newRealm(), 'false');

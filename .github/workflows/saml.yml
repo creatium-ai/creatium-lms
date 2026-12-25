@@ -46,4 +46,5 @@ jobs:
           "${compose[@]}" up -d --wait --wait-timeout 300 keycloak
           TEST_KEYCLOAK_CONTAINER=$("${compose[@]}" ps -q keycloak)
           export TEST_KEYCLOAK_CONTAINER
+          bash scripts/__tests__/wait-for-code-step.sh 'turned on' "$TEST_KEYCLOAK_CONTAINER"
           python3 -u scripts/__tests__/saml-broker-test.py

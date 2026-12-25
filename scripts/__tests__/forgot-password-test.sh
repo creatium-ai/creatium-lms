@@ -41,14 +41,17 @@ trap cleanup EXIT
 start() { "${compose[@]}" up -d --quiet-pull --wait --wait-timeout 300 "$@"; }
 check() { python3 -u "scripts/__tests__/forgot-password-$1-test.py" "${@:2}" || failed=1; }
 
-# A certificate for the catcher, and the realm file as it was before the reset was added to it.
+# A certificate for the catcher, and the realm file as it was before the reset was added to it,
+# when every new realm still asked for a one-time code.
 mkdir "$TEST_MAIL_CERTS"
 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=mail -addext subjectAltName=DNS:mail \
   -keyout "$TEST_MAIL_CERTS/mail.key" -out "$TEST_MAIL_CERTS/mail.pem" 2>/dev/null
 jq 'def ours: .alias | startswith("LMS reset");
   del(.emailTheme, .resetCredentialsFlow)
   | .authenticationFlows |= map(select(ours | not))
-  | .authenticatorConfig |= map(select(ours | not))' deploy/keycloak/lms-realm.json >"$TEST_REALM_FILE"
+  | .authenticatorConfig |= map(select(ours | not))
+  | del(.attributes["lms.authenticator-step"])
+  | (.authenticationFlows[].authenticationExecutions[] | select(.requirement == "DISABLED") | .requirement) = "CONDITIONAL"' deploy/keycloak/lms-realm.json >"$TEST_REALM_FILE"
 chmod -R a+rX "$work"
 
 "${compose[@]}" build --quiet api &

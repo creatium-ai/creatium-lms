@@ -1869,16 +1869,17 @@ sign-in alone gets a person in, whatever role or authenticator their account sti
 who signs in through a school or company, whoever controls that sign-in can do the same. Admins can read
 and change everyone's records. If that is too much for your install, require the code.
 
-Keycloak follows the setting at each start. The log says `LMS authenticator step turned off.` once it
-took the step out, and `turned on.` once it put it back. It removes nobody's authenticator or role. A
+A new install starts without the step, also when you import the realm file by hand. Keycloak follows the
+setting at each start. The log says `LMS authenticator step turned off.` once it took the step out, and
+`turned on.` once it put it there. It removes nobody's authenticator or role. A
 person who set one up before can remove it under **Your account**, in the menu under their picture, when
 the LMS makes [accounts by an invite](#accounts-made-by-an-invite). With steps of your own in the `lms`
 realm instead of ours, the log says `left alone` and Keycloak goes on asking what you told it to.
 
 **Keycloak needs the setting too.** Our Compose file, the one-click files and the one-container image
 pass it on. Elsewhere, such as on Kubernetes, set `REQUIRE_ADMIN_MFA` on Keycloak to the same value as on
-the API. Keycloak without the variable keeps the steps it has, so an admin with `lms-admin` or an
-authenticator is still asked. Render is the exception: `auth` without it counts as `false`, so set `true`
+the API. Keycloak without the variable keeps the steps it has, so on an older install an admin with
+`lms-admin` or an authenticator is still asked. Render is the exception: `auth` without it counts as `false`, so set `true`
 on both `api` and `auth` there.
 
 **What counts as a fresh sign-in:** for five minutes after it, people can create or change their password
@@ -1894,12 +1895,19 @@ Set `REQUIRE_ADMIN_MFA` to `true`, best before the first sign-in. It is off when
 restart after a change. Then nobody it applies to can turn it off for themselves.
 
 - **Compose:** set it in the root `.env`.
-- **Helm:** set `config.REQUIRE_ADMIN_MFA: 'true'`, and the same variable on your Keycloak.
+- **Helm:** set `config.REQUIRE_ADMIN_MFA: 'true'`, and the same variable on your Keycloak. With an
+  image other than ours, run [the script](../deploy/keycloak/apply-authenticator-step.sh) once instead,
+  with `REQUIRE_ADMIN_MFA=true` and `kcadm.sh` on `PATH`. Set `KEYCLOAK_URL`, `KEYCLOAK_ADMIN_USER` and
+  `KC_CLI_PASSWORD` too.
 - **Render, Railway and CapRover:** set it on `api` and on `auth`, then redeploy both. On Railway `auth`
   takes it from `api`. `auth` needs it because it makes the first admin's account.
 - **Coolify and Dokploy:** set it once in the project's environment variables. The file passes it to
   both services.
 - **`create-first-admin.sh` in the Keycloak container:** put `REQUIRE_ADMIN_MFA=true` in front of it.
+
+**On a new install, wait for `LMS authenticator step turned on.` in Keycloak's log** before the first
+sign-in. Someone who signs in earlier isn't asked for a code, and the API keeps them out of the admin
+pages until they sign in again.
 
 **Never set `true` on `api` alone.** The API then asks for a code, but Keycloak never has the first admin
 set one up, so they cannot open the admin pages.

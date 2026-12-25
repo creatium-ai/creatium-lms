@@ -54,15 +54,7 @@ jobs:
             "${compose[@]}" down -v --remove-orphans
           }
           trap cleanup EXIT
-          # Keycloak answers before its start script is done, so wait until the log says so.
-          code_step() {
-            for _ in {1..60}; do
-              if "${compose[@]}" logs --no-color keycloak | grep -Fq "LMS authenticator step $1."; then return; fi
-              sleep 2
-            done
-            echo "Keycloak never said: LMS authenticator step $1." >&2
-            return 1
-          }
+          code_step() { bash scripts/__tests__/wait-for-code-step.sh "$1" "$("${compose[@]}" ps -q keycloak)"; }
           unset REQUIRE_ADMIN_MFA
           "${compose[@]}" up -d --build --wait --wait-timeout 600 keycloak api
           # As installed, with no setting: nobody is asked for a code.

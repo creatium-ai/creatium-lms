@@ -18,8 +18,9 @@
 # - SMTP_HOST, SMTP_PORT and MAIL_FROM turn on "Forgot password?" for people who have a password
 #   here. A start without them turns it off again (docs/deploy.md).
 # - REQUIRE_ADMIN_MFA=false, or empty, takes the code of an authenticator app out of signing in. Any
-#   other value keeps it. Without the variable, REQUIRE_ADMIN_MFA_DEFAULT from the platform counts,
-#   and without that one too nothing changes (docs/deploy.md).
+#   other value puts it there. Without the variable, REQUIRE_ADMIN_MFA_DEFAULT from the platform
+#   counts, and without that one too nothing changes. A new realm is imported without the code, so
+#   nobody is asked before this has run (docs/deploy.md).
 # - LMS_EMAIL_CODE=true emails people a sign-in code, where a mail server is set (docs/deploy.md).
 set +x
 set -euo pipefail

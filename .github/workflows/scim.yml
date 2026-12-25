@@ -65,6 +65,7 @@ jobs:
           compose=(docker compose --env-file /dev/null -p open-lms-scim -f deploy/compose/docker-compose.yml)
           trap '"${compose[@]}" down -v --remove-orphans' EXIT
           "${compose[@]}" up -d --build --wait --wait-timeout 600 keycloak api
+          bash scripts/__tests__/wait-for-code-step.sh 'turned on' "$("${compose[@]}" ps -q keycloak)"
 
           # Inspect both streams before printing anything, including on failure.
           result=0

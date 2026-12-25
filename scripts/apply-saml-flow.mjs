@@ -13,10 +13,11 @@ const policy = (r) =>
 const flows = 'authentication/flows';
 const executions = (f) => `${flows}/${encodeURIComponent(f.alias)}/executions`;
 const instances = 'identity-provider/instances';
-// apply-authenticator-step.sh leaves this where the install asks nobody for a code.
+// The realm file and apply-authenticator-step.sh leave this where the install asks nobody for a code.
 const isTakenOut = ({ attributes }) => attributes?.['lms.authenticator-step'] === 'off';
+// Only the parts that ask for a code are off in the realm file. Elsewhere they are conditional.
 const requirementOf = (step, live) =>
-  step.requirement === 'CONDITIONAL' && isTakenOut(live) ? 'DISABLED' : step.requirement;
+  step.requirement === 'DISABLED' && !isTakenOut(live) ? 'CONDITIONAL' : step.requirement;
 const steps = (f) => f.authenticationExecutions.toSorted((a, b) => a.priority - b.priority);
 
 function api(env, request) {
