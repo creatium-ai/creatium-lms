@@ -39,6 +39,7 @@ People who make courses can ask "What is in our fire safety course?" Their assis
 
 - The courses of your company, published or not
 - The modules and lessons in them, and the pages written here
+- The full address of each lesson that is a link. Some addresses open a document for anyone who has them
 
 Learners and team managers don't get this. It has no switch of its own: turning assistants off turns it off too.
 

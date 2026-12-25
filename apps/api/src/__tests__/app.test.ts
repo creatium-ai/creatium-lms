@@ -366,6 +366,7 @@ describe('the routes', () => {
       'get /me/progress/summary': 'signed-in',
       'get /me/courses/:courseId': 'signed-in',
       'get /me/courses/:courseId/outline': 'signed-in',
+      'get /me/lesson-search': 'signed-in',
       'post /me/courses/:courseId/launch': 'signed-in',
       'post /me/courses/:courseId/items/:itemId/launch': 'signed-in',
       'post /me/attempts/:attemptId/progress': 'signed-in',

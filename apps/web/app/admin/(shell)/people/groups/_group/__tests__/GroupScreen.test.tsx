@@ -192,7 +192,7 @@ describe('removing a person', () => {
     let answer: (result: object) => void = () => undefined;
     actions.removeMembersAction.mockReturnValue(new Promise((done) => (answer = done)));
     const { rerender } = show();
-    await userEvent.click(list().getByRole('button', { name: 'Remove Lena Okafor' }));
+    await askRemove('Lena Okafor');
     await confirm('Remove');
     rerender(screenOf({ view: view({}, [TOMAS]) }));
     const outcome = { removed: [MEMBER_ID], stillMembers: [], notMembers: [] };
