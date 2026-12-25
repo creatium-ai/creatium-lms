@@ -61,7 +61,7 @@ export const Line = styled('span')(({ theme }) => ({
   marginTop: 3,
   color: theme.maker.text.secondary,
   fontSize: 15,
-  fontWeight: 400,
+  fontWeight: 450,
   [theme.breakpoints.down('sm')]: { display: 'none' },
 }));
 

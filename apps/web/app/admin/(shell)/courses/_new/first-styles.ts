@@ -13,14 +13,14 @@ export const Head = styled('div')(({ theme }) => ({
 
 export const Question = styled(Title)(({ theme }) => ({
   fontSize: 36,
-  letterSpacing: '-0.05em',
+  letterSpacing: '-0.03em',
   [theme.breakpoints.down('sm')]: { fontSize: 26, letterSpacing: '-0.03em' },
 }));
 
 /** A phone asks with the title alone. */
 export const Line = styled(Lead)(({ theme }) => ({
   marginTop: 13,
-  fontWeight: 400,
+  fontWeight: 450,
   [theme.breakpoints.down('sm')]: { display: 'none' },
   [SHORT_SCREEN]: { display: 'none' },
 }));
@@ -81,7 +81,7 @@ export const Choice = styled('button')(({ theme: { maker, typography, breakpoint
     fontWeight: 500,
     color: maker.scale.teal['700'],
   },
-  '& > span': { ...typography.body2, margin: '5px 9px 0', fontSize: 14, fontWeight: 400 },
+  '& > span': { ...typography.body2, margin: '5px 9px 0', fontSize: 14, fontWeight: 450 },
   [breakpoints.down('sm')]: {
     ...SMALL,
     padding: '8px 8px 13px',

@@ -56,7 +56,7 @@ export const Format = styled('span')(({ theme }) => ({
   ...theme.typography.bodySm,
   color: theme.maker.text.secondary,
   fontSize: 14,
-  fontWeight: 400,
+  fontWeight: 450,
   [theme.breakpoints.down('sm')]: { display: 'none' },
 }));
 
