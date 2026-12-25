@@ -1,6 +1,7 @@
 'use client';
 
 import { styled, type Theme } from '@mui/material/styles';
+import { ROOMY_CONTENT } from '../../../_list/styles';
 
 /** The learners. It takes focus after a page change, so it has no outline of its own. */
 export const Stack = styled('div')(({ theme }) => ({
@@ -48,6 +49,17 @@ export const Export = styled('div')(({ theme }) => ({
   display: 'flex',
   '& button': { minWidth: 136 },
   ...half(theme),
+}));
+
+/** Who the list is of. Beside the filter where it fits whole, else under the row. */
+export const Lead = styled('p')(({ theme }) => ({
+  ...theme.typography.bodySm,
+  order: 1,
+  flex: '1 1 100%',
+  alignSelf: 'center',
+  margin: 0,
+  color: theme.maker.text.secondary,
+  [ROOMY_CONTENT]: { order: 0, flex: '1 1 0' },
 }));
 
 /** The word, then a short bar. A phone has the bar first, so the words end on one line. */

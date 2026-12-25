@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { McpSettings, UpdateMcpSettings } from '@open-lms/contracts';
+import type { McpConnection, McpSettings, UpdateMcpSettings } from '@open-lms/contracts';
 import { failure } from './answers.ts';
 import { permissionsNow, send, readJson, whoCalls, personaFailure } from './people.ts';
 import { PEOPLE } from './personas.ts';
@@ -28,20 +28,37 @@ function onServer(current: McpSettings, token: string): McpSettings {
   return { ...current, serverEnabled, url: serverEnabled ? current.url : null };
 }
 
+/** What an organisation starts with, until one of its admins changes it. */
+const FIRST: McpSettings = {
+  enabled: true,
+  chatgpt: true,
+  claude: false,
+  version: 0,
+  serverEnabled: true,
+  url: 'https://learn.example.org/mcp',
+};
+const settingsNow = (token: string): McpSettings => settings.get(organisationKey(token)) ?? FIRST;
+
+/** What anyone signed in may know to connect an assistant. */
+export function answerMcpConnection(req: IncomingMessage, res: ServerResponse) {
+  const caller = whoCalls(req);
+  if ('status' in caller) {
+    return send(res, personaFailure(caller));
+  }
+  const now = onServer(settingsNow(caller.token), caller.token);
+  const on = now.enabled && now.serverEnabled;
+  const providers = on ? (['claude', 'chatgpt'] as const).filter((one) => now[one]) : [];
+  const enabled = providers.length > 0;
+  const body: McpConnection = { enabled, url: enabled ? now.url : null, providers, writes: true };
+  send(res, { status: 200, body });
+}
+
 export async function answerMcp(req: IncomingMessage, res: ServerResponse) {
   const caller = whoCalls(req);
   if ('status' in caller) {
     return send(res, personaFailure(caller));
   }
-  const key = organisationKey(caller.token);
-  const current = settings.get(key) ?? {
-    enabled: true,
-    chatgpt: true,
-    claude: false,
-    version: 0,
-    serverEnabled: true,
-    url: 'https://learn.example.org/mcp',
-  };
+  const current = settingsNow(caller.token);
   if (!permissionsNow(caller.token).includes('platform.manage')) {
     return send(res, failure('forbidden'));
   }
@@ -50,7 +67,11 @@ export async function answerMcp(req: IncomingMessage, res: ServerResponse) {
     if (update.version !== current.version) {
       return send(res, failure('conflict'));
     }
-    settings.set(key, { ...current, ...update, version: current.version + 1 });
+    settings.set(organisationKey(caller.token), {
+      ...current,
+      ...update,
+      version: current.version + 1,
+    });
   }
-  send(res, { status: 200, body: onServer(settings.get(key) ?? current, caller.token) });
+  send(res, { status: 200, body: onServer(settingsNow(caller.token), caller.token) });
 }

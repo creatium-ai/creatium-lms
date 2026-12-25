@@ -133,7 +133,13 @@ export const MyProgress = z.union([
 ]);
 export type MyProgress = z.infer<typeof MyProgress>;
 
-export const MyCourseList = pageOf(MyCourse);
+export const MyCourseList = pageOf(MyCourse).extend({
+  /**
+   * On the first page: the course the person picked as the active one, also when it is on a later
+   * page. Null when they picked none, or none that they still have to do.
+   */
+  activeCourseId: z.guid().nullable().optional(),
+});
 export type MyCourseList = z.infer<typeof MyCourseList>;
 
 /** A course as a progress reader sees it: none of what its author edits. */

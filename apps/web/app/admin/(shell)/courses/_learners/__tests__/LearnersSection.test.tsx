@@ -1,3 +1,4 @@
+import type { LearnerStatus } from '@open-lms/contracts';
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { aLearner } from '../../../../../../test/courses';
@@ -16,13 +17,14 @@ interface Page {
   next?: string | null;
   rows?: ReturnType<typeof toRow>[];
   can?: boolean;
+  status?: LearnerStatus;
 }
 
-const show = ({ after = null, next = null, rows = [], can = false }: Page = {}) =>
+const show = ({ after = null, next = null, rows = [], can = false, status = 'all' }: Page = {}) =>
   renderInTheme(
     <LearnersSection
       course={{ id: 'c1', title: 'Price talk' }}
-      view={{ kind: 'learners', status: 'all', rows, after, next }}
+      view={{ kind: 'learners', status, rows, after, next }}
       base="/admin/courses/c1?tab=people"
       abilities={{ enrol: can, remove: can } as never}
     />,
@@ -43,6 +45,22 @@ describe('the people of a course', () => {
     const back = screen.getByRole('link', { name: 'Go to the first page' });
     expect(back.getAttribute('href')).toBe('/admin/courses/c1?tab=people');
   });
+
+  it('says who the list is of, where there is one', () => {
+    show({ rows: [toRow(aLearner())] });
+    expect(screen.getByText('Everyone enrolled, now or before.')).toBeTruthy();
+    cleanup();
+    show({ can: true });
+    expect(screen.queryByText('Everyone enrolled, now or before.')).toBeNull();
+  });
+
+  it.each(['finished', 'late', 'not_finished'] as const)(
+    'does not say the list has everyone while it is filtered: %s',
+    (status) => {
+      show({ rows: [toRow(aLearner())], status });
+      expect(screen.queryByText('Everyone enrolled, now or before.')).toBeNull();
+    },
+  );
 
   it('counts and pages only when there is more than one page', () => {
     const rows = [toRow(aLearner())];

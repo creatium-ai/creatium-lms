@@ -18,6 +18,7 @@ import { MayReadSection } from '../_mayread/MayReadSection';
 import type { ModulesView } from '../_modules/load';
 import type { ToolChoicesView } from '../_tool/load';
 import type { Abilities } from './abilities';
+import type { AssistantOffer } from './assistants';
 import { CourseHero } from './CourseHero';
 import { CourseNotices, Trail } from './CourseNotices';
 import { CoursePanel } from './CoursePanel';
@@ -84,6 +85,8 @@ export interface CourseScreenProps {
   atLearners?: boolean;
   abilities: Abilities;
   mark: Mark;
+  /** Those that can change the course. Null or left out where there are none. */
+  assistants?: AssistantOffer | null;
   /** The company's own address, for the link that is copied. */
   address?: string | null;
 }
@@ -175,7 +178,9 @@ function OneCourse(props: OneCourseProps): JSX.Element {
       <CourseTabs
         first={firstTab(props)}
         learners={peopleOf(props)}
-        course={<CoursePanel {...shared} objectives={course.objectives} />}
+        course={
+          <CoursePanel {...shared} objectives={course.objectives} assistants={props.assistants} />
+        }
         people={<People {...props} />}
         details={<Details {...props} {...shared} />}
       />

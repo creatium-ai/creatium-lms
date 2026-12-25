@@ -11,6 +11,8 @@ export const PHONE_CONTENT = '@container page (max-width: 559.95px)';
 export const DESKTOP_CONTENT = '@container page (min-width: 1000px)';
 /** From here a search and a menu stand beside each other at their full size. */
 export const ROOMY_CONTENT = '@container page (min-width: 720px)';
+/** The narrowest phone, where a filter gives up some of its padding. */
+export const NARROWEST_CONTENT = '@container page (max-width: 320px)';
 
 /** A list and what goes with it. The parts inside ask how wide it is. */
 export const ListStack = styled('div')(({ theme }) => ({
@@ -193,6 +195,8 @@ export const FilterButton = styled('span')({
   minWidth: 0,
   maxWidth: 176,
   '& > button': { minWidth: 0, height: 'auto', paddingInline: '16px 12px', fontWeight: 500 },
+  '& > button svg': { flex: 'none' },
   '& > button span': { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  [NARROWEST_CONTENT]: { '& > button': { paddingInline: '14px 10px' } },
   [ROOMY_CONTENT]: { maxWidth: 'none' },
 });

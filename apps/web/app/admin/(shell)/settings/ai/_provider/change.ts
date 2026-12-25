@@ -11,6 +11,7 @@ import type { ApiFailure, ApiResult } from '../../../../../_api/admin-call';
 import {
   checkAiProvider,
   chooseAiProvider,
+  fetchAiProviders,
   removeAiProvider,
   saveAiProvider,
 } from '../../../../../_api/ai-provider';
@@ -76,6 +77,26 @@ function change(input: Change): Promise<ApiResult<AiProviderSettings>> {
 }
 
 /**
+ * The settings when the key that was to be removed is gone already: it was, but the answer to that
+ * was lost, or somebody else did it. "Not found" alone can mean something else.
+ */
+async function withoutKey({ provider }: Change): Promise<AiProviderSettings | null> {
+  const now = await fetchAiProviders();
+  const isGone = now.ok && now.data.providers.some((one) => one.provider === provider && !one.key);
+  return isGone ? now.data : null;
+}
+
+/** Makes the change. A key that is removed twice is removed. */
+async function changed(input: Change): Promise<ApiResult<AiProviderSettings>> {
+  const made = await change(input);
+  if (made.ok || made.kind !== 'not_found' || input.do !== 'remove') {
+    return made;
+  }
+  const data = await withoutKey(input);
+  return data ? { ok: true, data } : made;
+}
+
+/**
  * Whether the provider refuses the key that is about to be saved. Only a plain no counts: a provider
  * that is out of reach, or an account at its limit, may be fine later.
  */
@@ -106,7 +127,7 @@ export async function runAiProvider(raw: unknown): Promise<AiProviderAnswer> {
   if (await isRefused(data)) {
     return { kind: 'key_refused' };
   }
-  const saved = await change(data);
+  const saved = await changed(data);
   if (!saved.ok) {
     return failureOf(saved, data.do);
   }

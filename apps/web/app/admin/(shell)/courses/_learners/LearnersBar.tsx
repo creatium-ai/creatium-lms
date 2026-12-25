@@ -6,7 +6,7 @@ import type { JSX, ReactNode } from 'react';
 import { FilterMenu } from '../../../_list/FilterMenu';
 import type { FileExport } from '../../../_ui/useFileExport';
 import { LEARNER_STATUSES } from './learner-filter';
-import { EXPORT_COPY as C, STATUS_WORDS } from './learners-copy';
+import { EXPORT_COPY as C, LEARNERS_COPY, STATUS_WORDS } from './learners-copy';
 import * as S from './styles';
 
 export interface LearnersBarProps {
@@ -33,6 +33,7 @@ export function LearnersBar(props: LearnersBarProps): JSX.Element {
       <S.Filter>
         <FilterMenu words={STATUS_WORDS[status]} items={items} />
       </S.Filter>
+      {status === 'all' && !nobody ? <S.Lead>{LEARNERS_COPY.everyone}</S.Lead> : null}
       <S.Export>
         <Button
           variant="secondary"
