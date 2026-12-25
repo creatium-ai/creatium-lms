@@ -56,13 +56,14 @@ export const Bar = styled(Notice)(({ theme }) => ({
     rowGap: theme.maker.space.sm,
     '& > :last-child': { flex: '1 1 100%' },
   },
+  // The line stays as high as it is, and so does the bar.
+  [SMALL]: { fontSize: 15, lineHeight: '24px' },
 }));
 
 export const Words = styled('span')({
   '& > b': { fontWeight: 600 },
   // A phone has no room for all the names. Each part is marked too, and a screen reader still says them.
   [NARROW]: { '&[data-many] > span': { display: 'none' } },
-  [SMALL]: { fontSize: 15 },
   [TINY]: { '& > span': { display: 'none' } },
 });
 
