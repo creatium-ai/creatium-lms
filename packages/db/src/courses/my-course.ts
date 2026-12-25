@@ -85,7 +85,7 @@ export interface MyCourse extends CourseAccess {
   /** Left out where it was not looked up, and when no learning path asks for a day. */
   pathDueAt?: Date;
   state: 'not_started' | 'in_progress' | 'completed';
-  /** False once the course is unpublished: it is shown because it was completed. */
+  /** False once the course is unpublished or the person's access ended. It stays in their lists. */
   available: boolean;
   course: CoverRow & {
     id: string;
@@ -153,15 +153,16 @@ function stateOf({ enrolment, attempt }: MyCourseRow): MyCourse['state'] {
 export function toMyCourse(row: MyCourseRow): MyCourse {
   const { enrolment, course, attempt, itemCounts: counts } = row;
   const { kind } = course;
+  const access = toAccess(row.access);
   return {
     enrolmentId: enrolment.id,
     enrolledAt: enrolment.createdAt,
     completedAt: enrolment.completedAt,
     dueAt: toDue(row.due).dueAt,
     ...(row.pathDay ? { pathDueAt: new Date(row.pathDay) } : {}),
-    ...toAccess(row.access),
+    ...access,
     state: stateOf(row),
-    available: course.published,
+    available: course.published && !access.ended,
     course: {
       id: course.id,
       title: course.title,
