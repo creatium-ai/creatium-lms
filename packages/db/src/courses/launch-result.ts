@@ -61,7 +61,9 @@ async function store(db: Database, report: LaunchResultReport, attemptId: string
     sql`insert into launch_results as r (launch_id, organisation_id, attempt_id, score)
         values (${report.launchId}, ${report.organisationId}, ${attemptId}, ${report.score ?? null})
         on conflict (launch_id) do update set score = coalesce(r.score, excluded.score)
-        returning r.score::float8 as "score", ${timeText(sql`r.recorded_at`)} as "recordedAt"`,
+        -- The far end's own server knows better than the browser, once it has signed a score.
+        returning coalesce((select s.score from signed_launches s where s.launch_id = r.launch_id),
+                    r.score)::float8 as "score", ${timeText(sql`r.recorded_at`)} as "recordedAt"`,
   );
   return { score: row.score, recordedAt: new Date(row.recordedAt) };
 }

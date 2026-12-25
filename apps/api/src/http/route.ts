@@ -41,6 +41,8 @@ export interface RouteSpec<A extends Access, P, Q, B, R> extends ForTheDocument 
   params?: ZodType<P>;
   query?: ZodType<Q>;
   body?: ZodType<B>;
+  /** `small` takes 16 kB at most instead of 1 MB, for a public route that needs no more. */
+  bodySize?: 'small';
   /** An authorised caller's upload can be refused before the JSON body is read. */
   beforeBody?: (principal: Principal) => Promise<void>;
   /** The media type of a body the handler reads itself, from `raw`. Not together with `body`. */
@@ -126,6 +128,7 @@ interface Schemas<P, Q, B> {
   params?: ZodType<P>;
   query?: ZodType<Q>;
   body?: ZodType<B>;
+  bodySize?: 'small';
   rawBody?: string;
 }
 
@@ -146,7 +149,7 @@ async function readInput<P, Q, B>(
     }
     return undefined as T;
   };
-  const body = spec.body ? await readBody(req, res) : undefined;
+  const body = spec.body ? await readBody(req, res, spec.bodySize) : undefined;
   const input = {
     params: read('params', spec.params, sources.params),
     query: read('query', spec.query, sources.query),

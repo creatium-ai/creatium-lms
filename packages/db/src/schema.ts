@@ -19,6 +19,7 @@ export * from './schema/library-items.js';
 export * from './schema/course-modules.js';
 export * from './schema/learner-activity.js';
 export * from './schema/skills.js';
+export * from './schema/signed-launches.js';
 export * from './schema/learner-profiles.js';
 export * from './schema/context.js';
 export * from './schema/attempts.js';

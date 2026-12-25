@@ -1,16 +1,26 @@
-import { launchCourse, type Database, type LaunchRefusal } from '@open-lms/db';
+import {
+  keepSignedLaunch,
+  launchCourse,
+  type Alongside,
+  type Database,
+  type LaunchRefusal,
+} from '@open-lms/db';
 import { type Log } from '../../http/request-context.js';
 import { assembleContextPacket } from './assemble-context-packet.js';
 import { installModeOf } from './install-mode.js';
 import { type LaunchKey } from './launch-keys.js';
 import { signLaunchPacket } from './launch-signing.js';
 import { CONTEXT_KINDS, launchTargetOf, type LaunchTarget } from './launch-target.js';
+import { type ResultSenders } from './result-senders.js';
+import { resultUrlOf } from './result-url.js';
 
 /** What a context launch takes from the install's settings. */
 export interface ContextLaunchSettings {
   key: LaunchKey;
   /** Usually `contextInstallMode(process.env)`; unset or unknown is `internal-only`. */
   installMode?: string;
+  /** The sites whose servers may sign results: a launch of one is remembered for its score. */
+  senders?: ResultSenders;
 }
 
 export interface ContextLaunchRequest {
@@ -52,10 +62,6 @@ const idsOf = (request: ContextLaunchRequest, { launchId, attemptId }: Started) 
   organisationId: request.organisationId,
 });
 
-// Where the course page reports the session's result: under the launch that started it.
-const resultUrlOf = (key: LaunchKey, launchId: string): string =>
-  `${key.issuer}/me/launches/${launchId}/result`;
-
 async function signedContext(
   db: Database,
   settings: ContextLaunchSettings,
@@ -72,7 +78,7 @@ async function signedContext(
       item: { id: courseId, kind: target.kind },
       // The packet's `attemptId`, and so its `jti`, is the launch's id: a verifier takes each once.
       attemptId: launchId,
-      resultUrl: resultUrlOf(settings.key, launchId),
+      resultUrl: resultUrlOf(settings.key, started),
       now,
       installMode: settings.installMode,
       log,
@@ -98,6 +104,15 @@ async function signedContext(
   }
 }
 
+// Written with the launch, so a score finds it even after the course was opened again.
+const remembering =
+  (senders: ResultSenders | undefined): Alongside =>
+  async (tx, started) => {
+    if (senders?.has(launchTargetOf(started.course)?.audience ?? '')) {
+      await keepSignedLaunch(tx, started);
+    }
+  };
+
 /**
  * Starts the learner's attempt at a coach or roleplay course and says what opens it: the launch
  * address, and the learner's context packet, signed for that item and for 15 minutes at most.
@@ -116,8 +131,8 @@ export async function issueContextLaunch(
   if (installModeOf(settings.installMode) === 'internal-only') {
     return refuse('internal-only');
   }
-  const kinds = CONTEXT_KINDS;
-  const launched = await launchCourse(db, { organisationId, userId, courseId, kinds });
+  const asked = { organisationId, userId, courseId, kinds: CONTEXT_KINDS };
+  const launched = await launchCourse(db, asked, remembering(settings.senders));
   if (launched.status !== 'launched') {
     return refuse(launched.status);
   }

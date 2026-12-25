@@ -11,10 +11,9 @@ import { LessonMark } from './LessonMark';
 import { Under, useLessonFrame } from './look';
 import type { PlayerProps } from './players';
 import type { LivePlayable, Playable } from './use-course';
+import { useReadOnReturn } from './use-read-on-return';
 import { useWords } from './words';
 
-// The launch runs on the web server as the new tab opens; these reads pick up what it changed.
-const READ_AFTER_MS = [1000, 3000, 8000];
 const PRESS_LOCK_MS = 2000;
 // The opener must not be reachable from the other site. No `noreferrer`: it makes the browser
 // send `Origin: null`, which the same-origin check refuses; the redirect withholds the referrer.
@@ -32,33 +31,11 @@ function ruleLine(course: Playable): string {
     : (RULE_LINE[course.course.completion?.rule ?? ''] ?? '');
 }
 
-/** True once the server shows what the open changed: an attempt, or the completion on open. */
-function settled(course: Playable): boolean {
-  const onOpen = course.course.completion?.rule === 'on_open';
-  return onOpen ? course.state === 'completed' : course.state !== 'not_started';
-}
-
 /** After a press on "Open the page": one tab per press, then watch for the server's word. */
 function useOpening(live: LivePlayable): { opened: boolean; onSubmit: (event: FormEvent) => void } {
   const [opened, setOpened] = useState(false);
   const locked = useRef(false);
-  const { refresh } = live;
-  const watching = opened && !settled(live.course);
-  useEffect(() => {
-    if (!watching) {
-      return undefined;
-    }
-    const read = (): void => void refresh();
-    const onVisible = (): void => (document.visibilityState === 'visible' ? read() : undefined);
-    const timers = READ_AFTER_MS.map((ms) => window.setTimeout(read, ms));
-    document.addEventListener('visibilitychange', onVisible);
-    window.addEventListener('focus', onVisible);
-    return () => {
-      timers.forEach((timer) => window.clearTimeout(timer));
-      document.removeEventListener('visibilitychange', onVisible);
-      window.removeEventListener('focus', onVisible);
-    };
-  }, [watching, refresh]);
+  useReadOnReturn(live, opened);
   const onSubmit = useCallback((event: FormEvent) => {
     if (locked.current) {
       event.preventDefault();

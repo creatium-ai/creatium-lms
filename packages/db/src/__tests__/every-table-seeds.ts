@@ -94,6 +94,14 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await db
     .insert(schema.launchResults)
     .values({ launchId: randomUUID(), organisationId: org, attemptId: attempt.id, score: 0.8 });
+  await db.insert(schema.signedLaunches).values({
+    launchId: randomUUID(),
+    organisationId: org,
+    attemptId: attempt.id,
+    contentUrl: LINK_CONTENT.contentUrl,
+    score: 0.6,
+    signedAt: new Date(),
+  });
   await someoneWatching(db, org);
   await seedVideo(db, org, course.id, { uploadedBy: lead, storageUploadId: 'open' });
   const played = await seedEnrolment(db, org);

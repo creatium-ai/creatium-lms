@@ -24,6 +24,7 @@ import { startConnectorSync } from './modules/connectors/sync.js';
 import { savedMail } from './modules/mail-settings/settings.js';
 import { loadAiProviders, resealAiKeys } from './modules/ai-provider/settings.js';
 import { startLaunchSigning } from './modules/context/launch-keys.js';
+import { startResultSenders } from './modules/context/result-senders.js';
 import { contextInstallMode } from './modules/context/install-mode.js';
 import { startMoveLimit } from './move/overdue.js';
 import { movePauseHours } from './move/settings.js';
@@ -121,6 +122,7 @@ const app = createApp({
   mcpBroken: mcp.broken,
   mcpOrigins: mcpAllowedOrigins(process.env),
   launchKey: launchSigning.key,
+  resultSenders: startResultSenders(process.env, !!launchSigning.key, (line) => logger.error(line)),
   launchSigningBroken: launchSigning.broken,
   contextInstallMode: contextInstallMode(process.env),
   connectors: connectors.on,

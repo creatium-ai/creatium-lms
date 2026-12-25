@@ -421,6 +421,13 @@
       "when": 1798157316360,
       "tag": "0059_move_finished",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1798161881440,
+      "tag": "0060_signed_launches",
+      "breakpoints": true
     }
   ]
 }

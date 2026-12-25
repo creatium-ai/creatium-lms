@@ -14,7 +14,7 @@
 	import site
 	# The parts of the API that other systems call: directories, AI assistants, learning tools and
 	# whoever checks a launch signature. The browser needs none of the rest, so it stays private.
-	@api path /scim/v2 /scim/v2/* /mcp /mcp/register /.well-known/oauth-protected-resource/mcp /.well-known/jwks.json /lti/*
+	@api path /scim/v2 /scim/v2/* /mcp /mcp/register /.well-known/oauth-protected-resource/mcp /.well-known/jwks.json /launch-results/* /lti/*
 	handle @api {
 		reverse_proxy api:4000
 	}
