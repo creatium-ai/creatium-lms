@@ -3,13 +3,19 @@ import { recordAudit } from './audit.js';
 import { type McpSettingsChange } from './audit-mcp.js';
 import { openScene } from './people/change.js';
 import type { PeopleActor, PeoplePolicy } from './people/types.js';
-import { MCP_FIELDS, MCP_TOOL_GROUPS, mcpSettings, type McpToolGroupName } from './schema.js';
+import {
+  MCP_FIELDS,
+  MCP_GROUPS_OFF_AT_FIRST,
+  MCP_TOOL_GROUPS,
+  mcpSettings,
+  type McpToolGroupName,
+} from './schema.js';
 import type { Database } from './sign-in.js';
 
 type Settings = Omit<typeof mcpSettings.$inferSelect, 'organisationId'>;
-/** `groupsOff` names every group that is off. Left out, the groups stay as they are. */
 export type McpSettingsInput = Omit<Settings, 'groupsOff'> & {
-  groupsOff?: readonly McpToolGroupName[];
+  /** Only the groups to move. Any other keeps the state it has. */
+  groups?: readonly { id: McpToolGroupName; on: boolean }[];
 };
 
 const columns = {
@@ -26,7 +32,8 @@ export async function getMcpSettings(db: Database, organisationId: string): Prom
     .select(columns)
     .from(mcpSettings)
     .where(eq(mcpSettings.organisationId, organisationId));
-  return row ?? { enabled: true, chatgpt: true, claude: true, groupsOff: [], version: 0 };
+  const groupsOff = [...MCP_GROUPS_OFF_AT_FIRST];
+  return row ?? { enabled: true, chatgpt: true, claude: true, groupsOff, version: 0 };
 }
 
 type Change = { status: 'updated'; settings: Settings } | { status: 'conflict' | 'not_allowed' };
@@ -61,10 +68,16 @@ function changeOf(before: Settings, after: Settings): McpSettingsChange {
   return { changed: [...fields, ...tools], toolsOff, toolsOn };
 }
 
-/** Everything as it will stand, with the groups in one order. */
-function wanted(before: Settings, { groupsOff, ...input }: McpSettingsInput): Settings {
-  const off = groupsOff ?? before.groupsOff;
-  return { ...input, groupsOff: MCP_TOOL_GROUPS.filter((group) => off.includes(group)) };
+/** The groups that will be off, in one order. */
+function groupsOffAfter(before: Settings, { groups = [] }: McpSettingsInput): McpToolGroupName[] {
+  const asked = new Map(groups.map(({ id, on }) => [id, on]));
+  return MCP_TOOL_GROUPS.filter((id) => !(asked.get(id) ?? !before.groupsOff.includes(id)));
+}
+
+/** Everything as it will stand. */
+function wanted(before: Settings, input: McpSettingsInput): Settings {
+  const { enabled, chatgpt, claude, version } = input;
+  return { enabled, chatgpt, claude, version, groupsOff: groupsOffAfter(before, input) };
 }
 
 export function updateMcpSettings(
