@@ -19,7 +19,9 @@ const kept = vi.hoisted(() => {
   return {
     values,
     get: (name: string) => (values.has(name) ? { value: values.get(name) } : undefined),
-    set: vi.fn((name: string, value: string) => void values.set(name, value)),
+    set: vi.fn<(name: string, value: string, options?: object) => void>((name, value) => {
+      values.set(name, value);
+    }),
   };
 });
 vi.mock('next/headers', () => ({
@@ -380,7 +382,7 @@ describe('a company starting on its own', () => {
       type('New password', TYPED);
       await reload();
       expect((await screen.findByLabelText<HTMLInputElement>('New password')).value).toBe('');
-      const [, , options] = kept.set.mock.lastCall as unknown as [string, string, object];
+      const [, , options] = kept.set.mock.lastCall as [string, string, object];
       expect(options).toMatchObject({ httpOnly: true, path: '/sign-up', maxAge: 900 });
       const readable = JSON.stringify({ ...sessionStorage, ...localStorage }) + document.cookie;
       expect(readable).toContain(ID);
