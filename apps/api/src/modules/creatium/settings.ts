@@ -2,6 +2,7 @@ import { type CreatiumSettings } from '@open-lms/contracts';
 import {
   allCreatiumKeys,
   creatiumKeySummary,
+  findCreatiumKey,
   resealCreatiumKey,
   type Database,
 } from '@open-lms/db';
@@ -76,6 +77,19 @@ export async function creatiumSettings(
     unreadable: box !== undefined && !box.knows(saved),
   };
   return { status, key };
+}
+
+/** The organisation's key, to call Creatium with. Undefined when none is saved or it cannot be opened. */
+export async function creatiumKeyOf(
+  db: Database,
+  { status, box }: Creatium,
+  organisationId: string,
+): Promise<string | undefined> {
+  if (status !== 'ready' || !box) {
+    return undefined;
+  }
+  const saved = await findCreatiumKey(db, organisationId);
+  return saved && box.open(saved, creatiumOwner(organisationId));
 }
 
 async function resealAll(db: Database, box: SecretBox) {

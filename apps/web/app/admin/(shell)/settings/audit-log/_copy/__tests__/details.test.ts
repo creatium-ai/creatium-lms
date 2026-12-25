@@ -148,6 +148,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'ai_provider.chosen': ['ai_provider', { provider: 'openai' }],
   'creatium.key_saved': ['organisation', {}],
   'creatium.key_removed': ['organisation', {}],
+  'creatium.course_asked': ['organisation', {}],
   'mail_settings.saved': ['organisation', { host: 'smtp.example.test', sender: 'a@example.test' }],
   'mail_settings.removed': [
     'organisation',

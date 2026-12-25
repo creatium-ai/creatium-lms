@@ -21,7 +21,7 @@ use MIT.
 None is called until an admin sets it up. Each is the customer's own account, under that
 provider's terms.
 
-| Service                                   | Called when                                                                                  |
-| ----------------------------------------- | -------------------------------------------------------------------------------------------- |
-| OpenAI, Anthropic, Google or Azure OpenAI | An admin saved a key for it, and checks it or puts it in use ([AI provider](ai-provider.md)) |
-| Creatium                                  | An admin saved a key for it, and checks it ([Creatium](creatium.md))                         |
+| Service                                   | Called when                                                                                         |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| OpenAI, Anthropic, Google or Azure OpenAI | An admin saved a key for it, and checks it or puts it in use ([AI provider](ai-provider.md))        |
+| Creatium                                  | An admin saved a key for it, and checks it or an author asks for a course ([Creatium](creatium.md)) |

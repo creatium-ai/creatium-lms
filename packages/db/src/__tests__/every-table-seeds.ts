@@ -182,6 +182,9 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await db
     .insert(schema.creatiumKeys)
     .values({ organisationId: org, sealedKey: 'sealed', sealedWith: 'k1', lastFour: '0001' });
+  await db
+    .insert(schema.creatiumCourses)
+    .values({ organisationId: org, title: 'Asked for', requestDigest: 'd1' });
   const [connection] = await db
     .insert(schema.connectorConnections)
     .values({ organisationId: org, provider: 'hubspot', sealedKey: 'sealed', sealedWith: 'k1' })

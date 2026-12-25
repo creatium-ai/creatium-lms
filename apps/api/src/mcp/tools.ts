@@ -42,7 +42,7 @@ export const toolsFor = (principal: Principal, tools: readonly PreparedTool[]): 
   tools.filter(
     ({ route }) =>
       allows(route.access, principal) &&
-      (!route.mcp.writes || principal.assistant?.mayWrite === true),
+      (!(route.mcp.writes || route.mcp.forWriting) || principal.assistant?.mayWrite === true),
   );
 
 const PATH_PARAM = /:(\w+)/g;

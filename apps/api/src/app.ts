@@ -28,6 +28,7 @@ import { type MailAdmin } from './modules/mail-settings/settings.js';
 import { startMail } from './mail/start.js';
 import { registerMailRoutes } from './routes/mail.js';
 import { registerMcpSettings } from './routes/mcp-settings.js';
+import { registerCreatiumCourseRoutes } from './routes/creatium-courses.js';
 import { registerCreatiumRoutes } from './routes/creatium.js';
 import { registerContentRoutes } from './routes/content.js';
 import { registerAuditEventRoutes } from './routes/audit-events.js';
@@ -163,6 +164,7 @@ function registerDataRoutes(
   registerLibraryRoutes(api, db);
   registerAiProviderRoutes(api, db, options.aiProviders ?? NO_AI_PROVIDERS);
   registerCreatiumRoutes(api, db, options.creatium ?? NO_CREATIUM);
+  registerCreatiumCourseRoutes(api, db, options.creatium ?? NO_CREATIUM, scorm !== undefined);
   registerMailRoutes(api, db, options.mail);
 }
 

@@ -477,6 +477,13 @@
       "when": 1798203190865,
       "tag": "0067_assistants_may_write",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1798203197070,
+      "tag": "0068_creatium_courses",
+      "breakpoints": true
     }
   ]
 }

@@ -14,7 +14,7 @@ import { type Lesson, type PackageLaunch, SCORM_MANIFEST } from '../scorm/packag
 import { refuse } from '../scorm/package/problems.js';
 import { type ObjectStore } from '../storage/object-store.js';
 import { iso } from './course-shapes.js';
-import { type StoredPackage } from './package-import.js';
+import { type PackageUpload, type StoredPackage } from './package-import.js';
 import { type Place } from './package-place.js';
 import { registerPackageUpload } from './package-upload.js';
 
@@ -86,15 +86,18 @@ const added = (
   });
 };
 
+/** A SCORM package, wherever it comes from: an upload, or a course that Creatium made. */
+export const SCORM_UPLOAD: PackageUpload<PackageLaunch, ScormPackageRow, ScormPackage> = {
+  kind: 'scorm',
+  label: 'SCORM',
+  manifest: SCORM_MANIFEST,
+  check: checkLessons,
+  add: added,
+  shape: ScormPackage,
+  itemShape: UploadedScormItem,
+  toShape: toPackage,
+};
+
 export function registerScormPackageRoutes(api: Api, db: () => Database, store?: ObjectStore) {
-  registerPackageUpload(api, db, store, {
-    kind: 'scorm',
-    label: 'SCORM',
-    manifest: SCORM_MANIFEST,
-    check: checkLessons,
-    add: added,
-    shape: ScormPackage,
-    itemShape: UploadedScormItem,
-    toShape: toPackage,
-  });
+  registerPackageUpload(api, db, store, SCORM_UPLOAD);
 }
