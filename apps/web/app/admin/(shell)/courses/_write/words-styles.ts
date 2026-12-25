@@ -13,6 +13,8 @@ export const Words = styled('div')(({ theme }) => ({
     minHeight: '46dvh',
     outline: 0,
     ...writtenBoxes(theme),
+    '& .is-found': { background: theme.maker.scale.gold['100'] },
+    '& .is-now': { background: theme.maker.scale.gold['400'], color: '#1A1D1C' },
     '& figure': { margin: '1.5em 0' },
     '& figure[data-chosen] > :first-child': {
       outline: `3px solid ${theme.maker.scale.gold['400']}`,

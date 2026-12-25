@@ -77,6 +77,14 @@ export const WRITE_COPY = {
   foldTitle: 'Title',
   foldOpen: 'Open',
   foldClose: 'Close',
+  find: 'Find and replace',
+  previous: 'Previous',
+  next: 'Next',
+  exact: 'Match capitals',
+  replaceWith: 'Replace with',
+  replace: 'Replace',
+  replaceAll: 'Replace all',
+  symbol: 'Special characters',
   undo: 'Undo',
   redo: 'Redo',
   linkAddress: 'Link address',
@@ -101,6 +109,13 @@ export const WRITE_COPY = {
   notAdded: 'The picture could not be added. Try again.',
   leftOut: 'Pictures were left out. Add them with Picture.',
 } as const;
+
+const wordsOf = (count: number): string => (count === 1 ? '1 word' : `${count} words`);
+export const countText = (all: number, chosen?: number): string =>
+  chosen === undefined ? wordsOf(all) : `${chosen} of ${wordsOf(all)}`;
+export const foundText = (at: number, count: number): string =>
+  count === 0 ? 'Not found' : `${at} of ${count}`;
+export const replacedText = (count: number): string => `${count} replaced`;
 
 export type SaveState =
   'quiet' | 'waiting' | 'saved' | 'failed' | 'changed' | 'too_long' | 'refused';

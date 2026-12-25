@@ -34,6 +34,7 @@ beforeEach(() => {
   Range.prototype.getBoundingClientRect = () => new DOMRect();
   document.elementFromPoint = () => null;
   calls.add.mockResolvedValue({ ok: true, data: { id: ONE, revision: 1 } });
+  calls.save.mockResolvedValue({ ok: true, data: { id: ONE, revision: 4 } });
   calls.read.mockResolvedValue({ ok: true, data: { id: ONE, revision: 3, doc } });
 });
 afterEach(cleanup);
@@ -46,6 +47,20 @@ describe('the writing screen', () => {
     await press(C.done);
     await waitFor(() => expect(told.onClose).toHaveBeenCalled());
     expect(told.onWritten).toHaveBeenCalledWith({ title: 'Safety first', pageId: ONE });
+  });
+
+  it('replaces words from its own panel, and says how many', async () => {
+    show({ title: 'Kept', pageId: ONE });
+    await body();
+    await press(C.more);
+    expect(screen.getByText('3 words')).toBeTruthy();
+    await press(C.find);
+    await userEvent.type(screen.getByRole('textbox', { name: C.find }), 'was');
+    expect(screen.getByText('1 of 1')).toBeTruthy();
+    await userEvent.type(screen.getByRole('textbox', { name: C.replaceWith }), 'is');
+    await press(C.replaceAll);
+    expect(screen.getByText('1 replaced')).toBeTruthy();
+    expect((await body()).textContent).toBe('As it is');
   });
 
   it('makes nothing when nothing was written', async () => {
