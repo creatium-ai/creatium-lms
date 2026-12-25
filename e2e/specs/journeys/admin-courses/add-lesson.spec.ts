@@ -67,3 +67,34 @@ test('every kind can be reached at every size', async ({ page, signInAs, isMobil
     await expectTouchTarget(courses.tile(kind), kind);
   }
 });
+
+test('only the chosen one of link and embed code is a white key', async ({ page, signInAs }) => {
+  const modules = new ModulesPage(page);
+  const { courses } = modules;
+  await signInAs('author');
+  await modules.open(COURSES.divided);
+  await courses.startItem(D.practice, 'Coach');
+
+  const noFill = 'rgba(0, 0, 0, 0)';
+  await expect(courses.dialogButton('Embed code')).toHaveCSS('background-color', noFill);
+  await expect(courses.dialogButton('Link')).not.toHaveCSS('background-color', noFill);
+});
+
+test('a phone on its side has the way back first, clear of the edge', async ({
+  page,
+  signInAs,
+}) => {
+  const modules = new ModulesPage(page);
+  const { courses } = modules;
+  await signInAs('author');
+  await modules.open(COURSES.divided);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await courses.startItem(D.practice, 'Coach');
+
+  const back = await courses.dialogButton('Back').boundingBox();
+  const title = await courses.dialog.getByRole('heading', { name: 'Add a coach' }).boundingBox();
+  expect(back?.x).toBeGreaterThanOrEqual(16);
+  expect(title?.x).toBeGreaterThan((back?.x ?? 0) + (back?.width ?? 0));
+  await expect(courses.dialogButton('Close')).toBeHidden();
+  await expect(courses.dialogButton('Add coach')).toBeInViewport({ ratio: WHOLE });
+});

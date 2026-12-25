@@ -7,7 +7,7 @@ const part = (name: string): string => `& [data-overlay="${name}"]`;
 
 /** A little of the brand's teal at the top, gone by the middle of the panel. */
 const wash = ({ maker }: Theme): CSSObject => ({
-  background: `linear-gradient(${alpha(maker.scale.teal['100'], 0.55)}, ${alpha(
+  background: `linear-gradient(${alpha(maker.scale.teal['100'], 0.32)}, ${alpha(
     maker.scale.teal['50'],
     0.6,
   )} 46%, transparent), ${maker.surface.overlay}`,
@@ -51,6 +51,23 @@ const phone: CSSObject = {
 /** A long address in one of its parts is cut there. Without this it makes the panel wider than the page. */
 const narrow: CSSObject = { minWidth: 0, '& > *': { minWidth: 0 } };
 
+const side = (name: 'left' | 'right'): string => `max(20px, env(safe-area-inset-${name}, 0px))`;
+
+/** A phone on its side: the way back, the title and the buttons are in one row. */
+const onItsSide: CSSObject = {
+  height: '100dvh',
+  maxHeight: '100dvh',
+  borderRadius: 0,
+  gridTemplate: `
+    "tools title close foot" minmax(56px, auto)
+    "about about about about" auto
+    "body body body body" minmax(0, 1fr) / auto minmax(0, 1fr) auto auto`,
+  '&[data-dividers]': { padding: `0 ${side('right')} 8px ${side('left')}` },
+  '&[data-dividers] > :nth-child(n)': { padding: 4, background: 'none' },
+  // The buttons have a way out already, and the row has no room for two.
+  [`&:has([data-overlay="foot"] button) [data-overlay="close"]`]: { display: 'none' },
+};
+
 /** The panel every step of adding a lesson is in. */
 export const AddPanel = styled(Dialog)(({ theme }) => ({
   ...wash(theme),
@@ -60,10 +77,5 @@ export const AddPanel = styled(Dialog)(({ theme }) => ({
   width: 'min(760px, 100%)',
   borderRadius: 28,
   [theme.breakpoints.down('sm')]: phone,
-  [SHORT_SCREEN]: {
-    height: '100dvh',
-    maxHeight: '100dvh',
-    borderRadius: 0,
-    '&[data-dividers] > :nth-child(n)': { padding: 4, background: 'none' },
-  },
+  [SHORT_SCREEN]: onItsSide,
 }));
