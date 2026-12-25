@@ -55,10 +55,12 @@ describe('a course of the API on the course screen', () => {
     expect(toCourse(full, null).percent).toBe(99);
   });
 
-  it('stays at all of it once completed, also when an item was added', () => {
-    const completedAt = '2026-12-08T09:00:00.000Z';
-    const course = toCourse(outline({ state: 'completed', completedAt }), null);
-    expect(course).toMatchObject({ percent: 100, finishedOn: completedAt });
+  it('stays finished when a lesson is added, and counts it in how far the learner is', () => {
+    const finished = { state: 'completed', completedAt: '2026-12-08T09:00:00.000Z' } as const;
+    const percentAt = (completed: number) =>
+      toCourse(outline({ ...finished, itemCounts: { total: 4, completed } }), null);
+    expect(percentAt(4)).toMatchObject({ percent: 100, finishedOn: finished.completedAt });
+    expect(percentAt(3)).toMatchObject({ percent: 75, finishedOn: finished.completedAt });
   });
 
   it('carries on with an item already begun before one that is not', () => {

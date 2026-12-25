@@ -211,6 +211,13 @@ it('honours an optional company cap, including organisations without slugs', asy
   expect(await confirmCompanySignUp(t.db, request, callbacks)).toBe('created');
 });
 
+it('hands on how many companies there are with the new one, where there is a limit', async () => {
+  await seedOrganisation(t.db);
+  await saveCompanySignUp(t.db, signUp);
+  await confirmCompanySignUp(t.db, { ...request, maxCompanies: 5 }, callbacks);
+  expect(provision).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ companies: 2 }));
+});
+
 it('finds the first gap in suffixes, and handles an address taken before confirmation', async () => {
   expect(await nextCompanySlug(t.db, signUp.slug)).toBe('pine-creek');
   await saveCompanySignUp(t.db, signUp);

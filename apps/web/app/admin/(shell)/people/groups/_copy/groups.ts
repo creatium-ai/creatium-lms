@@ -76,7 +76,7 @@ const COURSES_LEFT =
 
 /** What removing one person does. Only a group kept by hand can take them back by hand. */
 export const removeText = (canAddBack: boolean): string =>
-  `They stay in your organisation${canAddBack ? ', and you can add them again at any time' : ''}. ${COURSES_LEFT}`;
+  `They stay in your organization${canAddBack ? ', and you can add them again at any time' : ''}. ${COURSES_LEFT}`;
 
 /** What became of adding one person. */
 export const ADD_COPY = {

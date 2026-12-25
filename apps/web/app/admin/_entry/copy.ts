@@ -21,7 +21,7 @@ export const ENTRY_COPY = {
   learnerNoAccount: 'No account yet? Ask your administrator.',
   signUpTitle: 'Set up your LMS',
   signUpBody:
-    'Whoever installed this LMS has the first admin account. Sign in with it to name your organisation and choose how people get in.',
+    'Whoever installed this LMS has the first admin account. Sign in with it to name your organization and choose how people get in.',
   startSetup: 'Start setup',
   invited: 'Joining a team that is already here? Ask your administrator for an invite.',
   haveAccount: 'Already have an account?',

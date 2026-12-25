@@ -263,7 +263,7 @@ describe('the details of a record', () => {
   it('says what changed about a team or division in its own words', () => {
     const details = { changed: ['name', 'kind', 'parentId'] };
     expect(linesOf(details, {}, 'unit')).toEqual([
-      'Changed: name, type, place in the organisation',
+      'Changed: name, type, place in the organization',
     ]);
     expect(linesOf({ changed: ['name'] })).toEqual(['Changed: full name']);
   });
@@ -283,7 +283,7 @@ describe('the details of a record', () => {
   it('names the settings changed during setup', () => {
     const details = { changed: ['name', 'signIn', 'people', 'content'] };
     expect(linesOf(details, {}, 'organisation')).toEqual([
-      'Changed: organisation name, sign-in, people, content',
+      'Changed: organization name, sign-in, people, content',
     ]);
   });
 
@@ -301,7 +301,7 @@ describe('the details of a record', () => {
       'Role: Manager',
       'Covers: Sales',
       'Role before: Creator',
-      'Covered before: the whole organisation',
+      'Covered before: the whole organization',
     ]);
   });
 

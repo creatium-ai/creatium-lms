@@ -87,7 +87,12 @@ export async function receiveUpload(
     const path = join(folder, 'package.zip');
     const counted = { bytes: 0 };
     const through = watched(maxBytes, maxIdleMs, counted);
-    await pipeline(body.open(through), createWriteStream(path, { flags: 'wx' }));
+    try {
+      await pipeline(body.open(through), createWriteStream(path, { flags: 'wx' }));
+    } finally {
+      // Its timer must not outlive the upload, also when nothing ever came through.
+      through.destroy();
+    }
     return { path, bytes: counted.bytes, discard };
   } catch (err) {
     await discard();

@@ -151,3 +151,16 @@ it('says that another LMS was opened, and offers to read the page again', async 
   press('Reload this page');
   expect(reloadPage).toHaveBeenCalledOnce();
 });
+
+it.each([
+  ['company_changed', /^You opened another LMS\. Reload this page/],
+  ['refused', /access could not be checked/],
+] as const)('says why a new name was not saved after %s', async (kind, words) => {
+  vi.mocked(saveSetup).mockResolvedValue({ kind });
+  openWizard(`company&new=${COMPANY}`);
+  fireEvent.change(field('Company name'), { target: { value: 'Oak Hill' } });
+  press('Continue');
+  expect(await screen.findByText(words)).toBeTruthy();
+  expect(screen.queryByText(NOT_SAVED)).toBeNull();
+  expect(heading().textContent).toBe(FIRST);
+});

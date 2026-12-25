@@ -12,7 +12,7 @@ import { ADMIN_HOME, entryByKey } from '../_menu/menu';
 
 const GENERAL_PATH = entryByKey('general').path;
 
-export type SaveProblem = 'name' | 'conflict' | 'refused' | 'failed';
+export type SaveProblem = 'name' | 'conflict' | 'company_changed' | 'refused' | 'failed';
 export type SaveResult = { kind: 'saved'; setup: Setup } | { kind: SaveProblem };
 
 function problemOf(failure: ApiFailure): { kind: SaveProblem } {
@@ -22,6 +22,7 @@ function problemOf(failure: ApiFailure): { kind: SaveProblem } {
     case 'invalid':
       return { kind: failure.paths.includes('body.name') ? 'name' : 'failed' };
     case 'account':
+      return { kind: failure.state === 'company_changed' ? 'company_changed' : 'refused' };
     case 'signed_out':
     case 'forbidden':
       return { kind: 'refused' };
@@ -31,13 +32,13 @@ function problemOf(failure: ApiFailure): { kind: SaveProblem } {
 }
 
 /** The signed-in organisation may have changed in another tab since the page was opened. */
-async function maySetUp(organisationId: string): Promise<boolean> {
+async function whyNot(organisationId: string): Promise<'company_changed' | 'refused' | null> {
   const user = await loadMe();
-  return (
-    user.kind === 'ok' &&
-    user.me.organisationId === organisationId &&
-    user.me.permissions.includes('platform.manage')
-  );
+  const other = user.kind === 'ok' && user.me.organisationId !== organisationId;
+  if (other || user.kind === 'company_changed') {
+    return 'company_changed';
+  }
+  return user.kind === 'ok' && user.me.permissions.includes('platform.manage') ? null : 'refused';
 }
 
 /** Saves the name, and marks setup as done unless `finish` is false. */
@@ -47,8 +48,9 @@ export async function saveSetup(organisationId: string, input: unknown): Promise
     const name = parsed.error.issues.some(({ path }) => path[0] === 'name');
     return { kind: name ? 'name' : 'failed' };
   }
-  if (!(await maySetUp(organisationId))) {
-    return { kind: 'refused' };
+  const why = await whyNot(organisationId);
+  if (why) {
+    return { kind: why };
   }
   const result = await putSetup(parsed.data);
   if (!result.ok) {
@@ -70,8 +72,9 @@ const TRIES = 2;
  * else saving at the same moment is no reason to ask the person anything: it is read again.
  */
 export async function finishSetup(organisationId: string): Promise<SaveResult> {
-  if (!(await maySetUp(organisationId))) {
-    return { kind: 'refused' };
+  const why = await whyNot(organisationId);
+  if (why) {
+    return { kind: why };
   }
   let result: SaveResult = { kind: 'failed' };
   for (let tries = 0; tries < TRIES; tries += 1) {
@@ -95,7 +98,7 @@ export type SampleResult = { kind: 'added'; course: string } | { kind: 'refused'
 
 /** Adds the sample, and answers the id of the course to open first. Asking again adds nothing. */
 export async function addSampleAction(organisationId: string): Promise<SampleResult> {
-  if (!(await maySetUp(organisationId))) {
+  if (await whyNot(organisationId)) {
     return { kind: 'refused' };
   }
   const course = await addSample();
@@ -113,5 +116,5 @@ export async function inviteTeamAction(
   organisationId: string,
   input: unknown,
 ): Promise<TeamResult> {
-  return (await maySetUp(organisationId)) ? invitePeople(input) : { kind: 'other_company' };
+  return (await whyNot(organisationId)) ? { kind: 'other_company' } : invitePeople(input);
 }

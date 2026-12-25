@@ -19,19 +19,22 @@ export const hashOf = (token: string): string => createHash('sha256').update(tok
 export const newPackage = (
   courseId: string,
   changes: Partial<NewScormPackage> = {},
-): NewScormPackage => ({
-  id: randomUUID(),
-  courseId,
-  scormVersion: '1.2',
-  title: 'Fire safety',
-  launchHref: 'index.html',
-  settings: { scormVersion: '1.2' },
-  warnings: [],
-  totalBytes: 10,
-  storagePrefix: `scorm/${courseId}/`,
-  files: [{ path: 'Index.html', pathKey: 'index.html', size: 10, contentType: 'text/html' }],
-  ...changes,
-});
+): NewScormPackage => {
+  const id = changes.id ?? randomUUID();
+  return {
+    id,
+    courseId,
+    scormVersion: '1.2',
+    title: 'Fire safety',
+    launchHref: 'index.html',
+    settings: { scormVersion: '1.2' },
+    warnings: [],
+    totalBytes: 10,
+    storagePrefix: `scorm/${courseId}/${id}/`,
+    files: [{ path: 'Index.html', pathKey: 'index.html', size: 10, contentType: 'text/html' }],
+    ...changes,
+  };
+};
 
 /** Turns a course into a SCORM course with one more package. */
 export async function seedScormPackage(

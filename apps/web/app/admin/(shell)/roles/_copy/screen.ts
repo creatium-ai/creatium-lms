@@ -9,7 +9,7 @@ export const TITLE = 'Roles';
 export const DESCRIPTION = 'What each person can see and do.';
 export const TABLE_TITLE = 'Who can do what';
 export const HOLDERS_TITLE = 'Who holds each role';
-export const HOLDERS_DESCRIPTION = 'Roles that apply across the whole organisation.';
+export const HOLDERS_DESCRIPTION = 'Roles that apply across the whole organization.';
 export const UNITS_TITLE = 'Managers over a unit';
 export const UNITS_DESCRIPTION =
   'A manager over a unit sees the people of that unit and every unit below it, and how they are doing.';
@@ -18,39 +18,32 @@ export const UNITS_DESCRIPTION =
 export const MORE_TITLE = 'More about roles';
 export const SCOPE_TITLE = 'Scope';
 /** Where a role can apply, from widest to narrowest. */
-export const SCOPE_CHAIN = ['Whole organisation', 'Division', 'Team'] as const;
+export const SCOPE_CHAIN = ['Whole organization', 'Division', 'Team'] as const;
 export const SCOPE_TEXT =
-  'Every role applies across the whole organisation. Manager can also be given over one division or team, and then covers every unit below it.';
+  'Every role applies across the whole organization. Manager can also be given over one division or team, and then covers every unit below it.';
 export const SOURCES_TITLE = 'Roles come from';
 export const SOURCES = ['By hand', 'Directory sync', 'Sign-in groups', 'First setup'] as const;
 export const SOURCES_TEXT =
   'Roles given by hand are changed here. Roles from your directory sync or a sign-in group are changed there.';
 
-/** Everyone who can sign in can learn; it is not a role anyone gives. */
+/** Whoever has none of the roles. It is not a role anyone gives. */
 export const LEARNER = 'Learner';
-export const EVERYONE = 'Everyone';
 
 /** What a screen reader hears after the number under a role. */
 export const countUnit = (count: number | string): string => (count === 1 ? 'person' : 'people');
 
+type Counted = Pick<RoleCount, 'count' | 'more'>;
+
 /** The number beside a role; "100+" when there are more than one page could count. */
-export function tabCount(entry: RoleCount | undefined): number | string | undefined {
+export function tabCount(entry: Counted | undefined): number | string | undefined {
   if (!entry || entry.count === null) {
     return undefined;
   }
   return entry.more ? `${entry.count}+` : entry.count;
 }
 
-/** How many can learn, for a column: "1,284", or "Everyone" when they could not be counted. */
-export const learnerCount = (learners: number | null): string =>
-  learners === null ? EVERYONE : learners.toLocaleString('en-US');
-
-/** The same, as words for a card. */
-export const learnerText = (learners: number | null): string =>
-  learners === null ? EVERYONE : `${learnerCount(learners)} ${countUnit(learners)}`;
-
 /** How many hold a role, as words; empty when they could not be counted. */
-export function countText(entry: RoleCount | undefined): string {
+export function countText(entry: Counted | undefined): string {
   const count = tabCount(entry);
   return count === undefined ? '' : `${count} ${countUnit(count)}`;
 }
