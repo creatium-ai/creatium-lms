@@ -3,7 +3,9 @@ import { colorsOf } from './colors.js';
 import { cornersOf } from './corners.js';
 import { rulesOf, variablesOf } from './css.js';
 import { fontsOf } from './fonts.js';
-import { pageOf, type Page } from './page.js';
+import { pageOf } from './page.js';
+import { pickPictures } from './pick-pictures.js';
+import { picturePlacesOf } from './picture-places.js';
 
 /** Style sheets and `<style>` blocks of one website, in order. */
 export interface Sheets {
@@ -37,9 +39,10 @@ function brandOf({ texts, themeColor }: Sheets): WebsiteBrand | null {
 export const JOBS = {
   page: pageOf,
   brand: brandOf,
+  places: picturePlacesOf,
+  pictures: pickPictures,
 } satisfies Record<string, (given: never) => unknown>;
 
-export type { Page };
 export type Job = keyof typeof JOBS;
 export type Given<J extends Job> = Parameters<(typeof JOBS)[J]>[0];
 export type Found<J extends Job> = ReturnType<(typeof JOBS)[J]>;

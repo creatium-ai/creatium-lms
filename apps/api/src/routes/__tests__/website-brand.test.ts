@@ -1,10 +1,10 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { ErrorBody, WebsiteBrandAnswer } from '@open-lms/contracts';
+import { ErrorBody, WebsiteBrandAnswer, WebsitePictures } from '@open-lms/contracts';
 import { signedInAs, testApp } from '../../__tests__/test-app.js';
 import { type Principal } from '../../auth/principal.js';
 import { websiteWith } from '../../website-brand/__tests__/website.js';
-import { registerWebsiteBrandRoute } from '../website-brand.js';
+import { registerWebsiteBrandRoutes } from '../website-brand.js';
 
 const PATH = '/admin/brand/website';
 const { fetch } = websiteWith({
@@ -26,12 +26,12 @@ const ADMIN: Principal = {
 function server() {
   let caller = ADMIN;
   const { app } = testApp(
-    (api) => registerWebsiteBrandRoute(api, fetch),
+    (api) => registerWebsiteBrandRoutes(api, fetch),
     (...given) => signedInAs(caller)(...given),
   );
-  return (address: string, principal = ADMIN) => {
+  return (address: string, principal = ADMIN, path = PATH) => {
     caller = principal;
-    return request(app).post(PATH).send({ address });
+    return request(app).post(path).send({ address });
   };
 }
 
@@ -70,6 +70,12 @@ describe('reading a brand from a website', () => {
       expect(longest).toBeLessThan(1000);
     },
   );
+
+  it('hands out its pictures from an address of its own', async () => {
+    const { status, body } = await server()('plumfield.example', ADMIN, `${PATH}/pictures`);
+    expect(status).toBe(200);
+    expect(WebsitePictures.parse(body)).toEqual({ logos: [], photos: [] });
+  });
 
   it('refuses what is no website', async () => {
     const { status, body } = await server()('https://127.0.0.1/admin');
