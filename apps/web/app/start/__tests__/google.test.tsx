@@ -92,7 +92,7 @@ it('asks only for the company once Google proved the email', async () => {
   expect(jar.set).toHaveBeenCalledWith('lms_google_company', '', expect.anything());
 });
 
-it('starts again with Google when it took too long', async () => {
+it('starts again with Google when the ticket no longer counts', async () => {
   answer = () =>
     Response.json(
       { error: { code: 'validation_failed', details: [{ path: 'body.ticket' }] } },
@@ -100,7 +100,9 @@ it('starts again with Google when it took too long', async () => {
     );
   await show({ google: '1' });
   press('Continue');
-  await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/took too long/));
+  await waitFor(() =>
+    expect(screen.getByRole('alert').textContent).toMatch(/Continue with Google again/),
+  );
   expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeTruthy();
 });
 

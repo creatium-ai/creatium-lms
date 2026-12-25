@@ -1,196 +1,431 @@
-# open-lms (working name)
+<div align="center">
 
-Open LMS is a self-hosted learning management system for courses, enrolments and learner progress.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/creatium-lms-dark.svg" />
+  <img src="docs/images/creatium-lms.svg" width="340" alt="Creatium LMS" />
+</picture>
 
-> Licensed under [AGPL-3.0](LICENSE). SDKs will be Apache-2.0, and a commercial licence is
-> available on request. The public name is still a placeholder.
+### The LMS your company owns
 
-## Installation options
+Build courses, invite your team and see who has finished.<br />
+Free, open source, and yours to run anywhere.
+
+[Try it free](https://lms.creatium.com/sign-up) ·
+[Your first hour](docs/getting-started.md) ·
+[Install it](#install-it-yourself) ·
+[All guides](docs/README.md) ·
+[Report a problem](https://github.com/creatium-ai/creatium-lms/issues/new/choose)
+
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-10515A)](LICENSE)
+[![Pull requests welcome](https://img.shields.io/badge/pull_requests-welcome-10515A)](CONTRIBUTING.md)
+
+</div>
+
+---
+
+An LMS (learning management system) is where a company keeps its training: the courses, the people who
+take them, and their progress. Creatium LMS is a complete one that you can run yourself. It carries
+your brand, plays the courses you already have, and keeps your people's data where you decide.
+
+**New here?** [Your first hour](docs/getting-started.md) takes you from an empty LMS to a course your
+team can take.
+
+## Contents
+
+- [Why Creatium LMS](#why-creatium-lms)
+- [What you can do](#what-you-can-do): [courses](#build-courses) · [people](#look-after-people) ·
+  [learners](#learn) · [progress](#see-progress) · [brand](#make-it-yours) ·
+  [connections](#connect-what-you-already-use)
+- [Two ways to use it](#two-ways-to-use-it)
+- [Install it yourself](#install-it-yourself)
+- [How it works](#how-it-works)
+- [Your data and security](#your-data-and-security)
+- [What is ready](#what-is-ready)
+- [Guides](#guides)
+- [For developers](#for-developers)
+- [Questions](#questions)
+- [Help and contributing](#help-and-contributing)
+
+## Why Creatium LMS
+
+- **You own it.** The code, the database and the files can all be in your own cloud account. There is
+  no limit on people or courses when you run it yourself.
+- **It plays what you have.** SCORM 1.2, SCORM 2004 and cmi5 packages from other authoring tools, plus
+  videos, PDFs and web pages.
+- **People practice, not only read.** Put an AI coach, a roleplay or an assessment right in the course.
+- **It looks like you.** Your logo, your colors, your pictures and a choice of looks for learners.
+- **It fits your company.** Work accounts, your directory, teams inside teams, and roles.
+
+## What you can do
+
+### Build courses
+
+A **course** has **modules**, and a module has **lessons**. You name it, fill it and publish it, in three
+steps. A draft stays hidden until you publish.
+
+| Lesson                         | What you add                           | When it counts as done                               |
+| ------------------------------ | -------------------------------------- | ---------------------------------------------------- |
+| **Page**                       | Text and pictures you write in the LMS | The learner says so                                  |
+| **Video**                      | A link, an embed code or a video file  | Enough was watched, or the learner says so           |
+| **Web page or PDF**            | Its link or embed code                 | The learner says so                                  |
+| **SCORM or cmi5**              | The zip from your authoring tool       | The package reports it, with its score if it has one |
+| **Coach** or **roleplay**      | Its link or embed code                 | The learner says so, or the tool reports it          |
+| **Assessment**, **simulation** | Its link or embed code                 | The learner says so, or the tool reports it          |
+
+- **Reuse:** keep an item in the [library](https://lms.creatium.com/docs/library) and add it to many courses.
+- **Big packages:** a SCORM package with several lessons becomes several lessons, each with its own
+  progress.
+- **Safe changes:** edit a published course whenever you like. What learners have done is kept.
+- **New versions:** people in the middle of a package finish the one they started.
+
+Read more: [Create a course](https://lms.creatium.com/docs/courses) ·
+[Videos and packages](https://lms.creatium.com/docs/videos-packages)
+
+### Look after people
+
+- **Add people** by email invite, from a CSV file with up to 20,000 people, or straight from your
+  directory.
+- **Teams** show who reports where, with teams inside divisions. **Groups** are flat lists, for a cohort
+  or a project.
+- **Assign** a course to a person, a team, a group or everyone. Whoever joins later gets it too.
+- **Due dates** can be a fixed day, or a number of days after each person gets the course.
+- **When someone leaves,** turn the account off. Their history is kept.
+
+| Role        | What they can do                                                                 |
+| ----------- | -------------------------------------------------------------------------------- |
+| **Learner** | Take courses                                                                     |
+| **Creator** | Make and change courses                                                          |
+| **Manager** | See people and their progress, for the whole company or only for their own teams |
+| **Admin**   | Everything, with the settings                                                    |
+
+Read more: [People, teams and groups](https://lms.creatium.com/docs/people) ·
+[Roles](https://lms.creatium.com/docs/roles) · [Due dates](docs/course-due-dates.md)
+
+### Learn
+
+- Home shows the course to continue, the other courses and how far you are.
+- Leave in the middle and your place is kept, also inside a package.
+- Everything opens in the browser and fits a phone. There is no app to install.
+- Learners see their own finished courses and time spent. Other learners can't.
+
+You can send your team the [short tour for learners](https://lms.creatium.com/docs/learner-guide).
+
+### See progress
+
+- **Analytics** shows who enrolled, who finished and who is active, by day, team and course.
+- **Scores** from packages and connected tools show beside each person.
+- **Export** gives you a CSV file for your own reports.
+- **The audit log** says who changed what, and when. Nobody can edit it in the LMS.
+
+Read more: [Analytics](https://lms.creatium.com/docs/analytics) ·
+[Audit log](https://lms.creatium.com/docs/audit-log)
+
+### Make it yours
+
+Change the logo, colors and pictures on the **Brand** page, without any code. Choose one of three looks
+for the learner's pages:
+
+| Look      | What it is like                                             |
+| --------- | ----------------------------------------------------------- |
+| **Atlas** | Light, with all courses on one board. This is the default   |
+| **Paper** | Light and quiet, with one course and its modules up front   |
+| **Room**  | Dark glass over a picture of a room, with a coach beside it |
+
+Read more: [Name, logo and coach](https://lms.creatium.com/docs/brand) ·
+[Looks for learners](docs/learner-themes.md)
+
+### Connect what you already use
+
+| What                    | How                                                                                                                                                                                                               |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Sign-in**             | A code by email, a password, [Google, Microsoft Entra or Okta](https://lms.creatium.com/docs/sign-in), [SAML](https://lms.creatium.com/docs/saml), [LDAP or Active Directory](https://lms.creatium.com/docs/ldap) |
+| **Your directory**      | [SCIM 2.0](https://lms.creatium.com/docs/account-sync) adds and removes people, and [groups give roles](https://lms.creatium.com/docs/group-roles)                                                                |
+| **Learning tools**      | [LTI 1.3](https://lms.creatium.com/docs/outside-tools) opens a tool and gets the result back                                                                                                                      |
+| **Learners' own tools** | [Connectors](https://lms.creatium.com/docs/connectors) for Google Drive, OneDrive, Google and Outlook Calendar, Notion, Jira, Linear, GitHub, Salesforce and HubSpot. They only read, and only names              |
+| **Claude and ChatGPT**  | Learners can [ask about their courses](https://lms.creatium.com/docs/ai-assistants) and progress                                                                                                                  |
+| **Your own systems**    | [An API](https://lms.creatium.com/docs/api) that describes itself with OpenAPI 3.1                                                                                                                                |
+
+## Two ways to use it
+
+|                  | On our servers                                | On your own cloud or server        |
+| ---------------- | --------------------------------------------- | ---------------------------------- |
+| **Best for**     | Starting today, with nothing to install       | Keeping everything in your account |
+| **Price**        | $3 per learner per year, free while we launch | Free. You pay only your cloud host |
+| **You need**     | An email address                              | An account with a cloud host       |
+| **Your data is** | With us, separate from every other company    | In your own account                |
+| **SCORM**        | Coming                                        | Yes                                |
+| **Updates**      | We do them                                    | You choose when                    |
+| **Start**        | [Sign up](https://lms.creatium.com/sign-up)   | [Install it](#install-it-yourself) |
+
+## Install it yourself
+
+### Which one is for me?
+
+| Where                                                               | Best for                                 | What you need                                          |
+| ------------------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------ |
+| [Render](https://lms.creatium.com/docs/render)                      | A trial. The easiest                     | A Render account                                       |
+| [Google Cloud](https://lms.creatium.com/docs/google-cloud)          | A trial in your own project              | A project with billing                                 |
+| [Railway](https://lms.creatium.com/docs/railway)                    | A trial                                  | A Railway account                                      |
+| [Coolify or Dokploy](https://lms.creatium.com/docs/coolify-dokploy) | A trial on your own server, with a panel | A server with Coolify or Dokploy                       |
+| [Your own server](https://lms.creatium.com/docs/own-server)         | Your whole company                       | Docker, 15 GB of free disk space, two web names        |
+| [Kubernetes](https://lms.creatium.com/docs/kubernetes)              | Your whole company, on a cluster         | A cluster, and the [Helm chart](deploy/helm/README.md) |
+
+There are more in [Install the LMS](docs/deploy.md), which also has every setting.
+
+### With one button
+
+**Render** was ready in about 6 minutes in our test.
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/creatium-ai/creatium-lms)
 
+**Google Cloud** opens a guide in your browser. It was ready in about 10 minutes in our test.
+
 [![Open in Cloud Shell](https://gstatic.com/cloudssh/images/open-btn.svg)](https://shell.cloud.google.com/cloudshell/editor?cloudshell_git_repo=https://github.com/creatium-ai/creatium-lms&cloudshell_git_branch=main&cloudshell_tutorial=deploy/google-cloud/tutorial.md&show=terminal)
 
-The first button sets up a trial on Render, the second one on Google Cloud. Read
-[the Render steps](docs/deploy.md#render) or [the Google Cloud steps](docs/deploy.md#google-cloud) first.
+### On your own server
 
-- [Docker Compose](#run-it-on-one-server-development-setup) runs the full stack locally for development.
-- [Helm](deploy/helm/README.md) installs the API and web app on Kubernetes. Provide PostgreSQL,
-  Valkey or Redis, an S3-compatible bucket and a Keycloak realm separately.
-- One-click installs are for trials only. [Render](docs/deploy.md#render) uses
-  [render.yaml](render.yaml), [Railway](docs/deploy.md#railway) uses a dashboard template,
-  [CapRover](docs/deploy.md#caprover) uses a one-click app, and
-  [Coolify and Dokploy](docs/deploy.md#coolify-and-dokploy) take one file with ready images.
-  [Google Cloud](docs/deploy.md#google-cloud) uses a guide that opens in your browser.
-  Render, Railway and Google Cloud ask for nothing. The others need only the first admin's email.
+<details>
+<summary><b>Show the steps</b></summary>
+<br />
 
-## Run it on one server (development setup)
+This starts the LMS on one machine, to look at it there. You need Docker with Compose v2.
 
-**Existing install?** Keep your `.env` and [upgrade first](docs/upgrade.md). For a source build,
-run `scripts/upgrade.sh --keycloak-only` before `up`. Never add `KEYCLOAK_DB` by hand to bypass
-the upgrade.
-
-For a **new install**, run the commands from the repository root on the Docker host. You need
-Docker with Compose v2 or later (`docker compose` with `--wait`), OpenSSL, curl and at least
-15 GB of [free disk space](docs/deploy.md#free-disk-space).
-The containers include Node.js and pnpm for the build.
-Ports 3000 (web), 4000 (API), 5432 (PostgreSQL), 6379 (Valkey), 8080 (Keycloak) and
-8333 (SeaweedFS) must be free.
-
-Keep this development stack private. It uses HTTP and publishes ports 3000 and 4000 on all
-interfaces. Keycloak stores accounts in PostgreSQL.
-For a public address, add the settings in [HTTPS on one server](docs/deploy.md#https-on-one-server)
-to `.env` after step 4. Then use your own addresses in place of the `localhost` ones.
-
-1. Copy the example settings.
+1. Get the code, and copy the settings file.
 
    ```bash
+   git clone https://github.com/creatium-ai/creatium-lms.git
+   cd creatium-lms
    cp .env.example .env
    ```
 
-   Leave `KEYCLOAK_DB=postgres` in place. Make the next three edits in `.env`.
+2. Run this twice, to make two different passwords.
 
-2. Set `POSTGRES_PASSWORD` to the output of `openssl rand -hex 24`.
-   Compose inserts the password directly into a database URL, so use URL-safe characters.
+   ```bash
+   openssl rand -hex 24
+   ```
 
-3. Set `KEYCLOAK_ADMIN_PASSWORD` to a different value from a second run of `openssl rand -hex 24`.
+3. Open `.env` and set these three.
 
-4. Set `BOOTSTRAP_ADMIN_EMAIL` to the first LMS admin's email address.
+   | Setting                   | What to put there                    |
+   | ------------------------- | ------------------------------------ |
+   | `POSTGRES_PASSWORD`       | The first password                   |
+   | `KEYCLOAK_ADMIN_PASSWORD` | The second password                  |
+   | `BOOTSTRAP_ADMIN_EMAIL`   | The email address of the first admin |
 
-5. Start the services in the background. The command waits for the health checks.
+4. In the same file, keep the LMS to this machine for now.
+
+   ```dotenv
+   LMS_WEB_PORT=127.0.0.1:3000
+   LMS_API_PORT=127.0.0.1:4000
+   ```
+
+5. Start it. The command waits until everything is healthy.
 
    ```bash
    docker compose -f deploy/compose/docker-compose.yml --env-file .env up -d --build --wait
    ```
 
-6. [Check the installation](docs/deploy.md#check-the-installation). Expect
-   `"ready":true` at [http://localhost:4000/ready](http://localhost:4000/ready) and
-   **You are signed out** at [http://localhost:3000/](http://localhost:3000/).
-
-7. Create the first admin's account. The command prints the address to open and a temporary
-   password, which it shows only once.
+6. Create the first admin. It prints the address to open and a password, once.
 
    ```bash
    bash scripts/first-admin.sh
    ```
 
-8. Sign in at the [admin area](http://localhost:3000/admin) and
-   [finish the first sign-in](docs/deploy.md#first-sign-in). Then open [organisation setup](docs/deploy.md#organisation-setup) to name your organisation
-   and save your choices.
+For a public address with HTTPS, follow
+[Your own server](https://lms.creatium.com/docs/own-server). It gets the certificates for you.
 
-See [Backup and restore](docs/backup.md) and [Container images and licences](docs/third-party-services.md).
+</details>
 
-### Test a fresh install
+### After the install
 
-The optional [smoke test](scripts/smoke.sh) uses a disposable project, `open-lms-smoke`,
-on the same six ports. It ignores your `.env` and removes its own containers and volumes.
-It needs Bash, OpenSSL, curl 7.84 or later, `jq` and Python 3.9 or later.
+1. [Create the first admin and finish the setup](https://lms.creatium.com/docs/after-install)
+2. [Turn on invites by email](https://lms.creatium.com/docs/email)
+3. [Set up backups](https://lms.creatium.com/docs/backups), before you invite people
+4. Read [Upgrades](https://lms.creatium.com/docs/upgrades) before you move to a newer version
 
-1. If the development stack is running, free the ports with
-   `docker compose -f deploy/compose/docker-compose.yml --env-file .env stop`.
-2. Run `bash scripts/smoke.sh` from the repository root.
-3. If you stopped the development stack, run
-   `docker compose -f deploy/compose/docker-compose.yml --env-file .env start`.
+> [!TIP]
+> Not sure how? [Claude or ChatGPT can take you through it](https://lms.creatium.com/docs/deploy-with-ai),
+> one step at a time.
 
-The [900-second budget](docs/deploy.md#install-time) includes image pulls, builds and web
-sign-in through sign-out. The test skips uploads and keeps `REQUIRE_ADMIN_MFA` off on its
-API. The [admin sign-in workflow](.github/workflows/admin-otp.yml) tests one-time codes separately.
+## How it works
 
-## Layout
+A few services, and people only ever see one web address.
 
-| Path                   | What it contains                                                            |
-| ---------------------- | --------------------------------------------------------------------------- |
-| `apps/web`             | Next.js learner and admin pages, including browser sign-in                  |
-| `apps/api`             | Express API for courses, enrolments and progress                            |
-| `packages/contracts`   | Shared request and response schemas (Zod)                                   |
-| `packages/ui`          | Shared web components                                                       |
-| `packages/maker-ui`    | Maker components, themes and icons                                          |
-| `packages/db`          | PostgreSQL schema (Drizzle) and migrations                                  |
-| `packages/connectors`  | Document connector interfaces and permission checks                         |
-| `packages/standards`   | SCORM 1.2/2004, xAPI, cmi5 and LTI 1.3                                      |
-| `packages/logger`      | JSON logs with redaction, request logging and opt-in OpenTelemetry tracing  |
-| `packages/config`      | Shared TypeScript config                                                    |
-| `deploy/compose`       | Development stack with PostgreSQL, Valkey, SeaweedFS, Keycloak, API and web |
-| `deploy/docker`        | Container images                                                            |
-| `deploy/offline`       | Plans for an air-gapped bundle                                              |
-| `deploy/helm`          | Kubernetes chart for the API and web app                                    |
-| [`e2e`](e2e/README.md) | Playwright tests for desktop and phone, with a mock API                     |
-| `docs`                 | Architecture, deployment and operations guides                              |
+```mermaid
+flowchart TB
+    people["Learners, creators, managers and admins"] --> web["Web app<br/>the pages people open"]
+    web --> api["API<br/>the rules and every connection"]
+    web --> signin["Keycloak<br/>sign-in"]
+    api --> db[("PostgreSQL<br/>courses, people, progress")]
+    api --> files[("File store<br/>videos and packages")]
+    api --> cache[("Valkey<br/>short-lived data")]
+    signin --> db
+    directory["Your directory<br/>optional"] -.-> api
+    api -.-> tools["Coaches, tools and email<br/>optional"]
+```
 
-## Develop
+| Part           | What it does                                        | Made with                              |
+| -------------- | --------------------------------------------------- | -------------------------------------- |
+| **Web app**    | The learner's pages, and the admin area at `/admin` | Next.js, React                         |
+| **API**        | Checks who may do what, and keeps the data          | Express, Zod, Drizzle                  |
+| **Database**   | Courses, people and progress                        | PostgreSQL                             |
+| **File store** | Uploaded videos, packages and pictures              | SeaweedFS, or any store that speaks S3 |
+| **Sign-in**    | Passwords, codes and company sign-in                | Keycloak                               |
+| **Cache**      | Data that is needed only for a short time           | Valkey                                 |
 
-For `pnpm dev` or database commands on the host, replace `change-me` in the root `.env` file's
-`DATABASE_URL` with the same `POSTGRES_PASSWORD`. Keep `localhost:5432` in that URL.
-Compose builds its own URL using the service name `postgres`. The host apps need ports 3000
-and 4000 free.
+The [architecture guide](docs/architecture.md) follows a learner through all of it.
+
+## Your data and security
+
+- **It stays with you.** When you run it yourself, everything is in your own database and file store.
+- **Nothing leaves by itself.** Data goes out only when you turn on something that sends it, such as
+  email, an outside tool or an AI assistant.
+- **Coaches know nothing about a learner** until you allow it, for each coach and each kind of
+  information.
+- **Packages are kept apart.** A SCORM package is a web page with scripts, so on a real domain it plays
+  from a separate address, away from the LMS.
+- **Keys are encrypted.** The keys you give for tools and AI providers are encrypted in the database.
+- **Two-step sign-in** can be [required of every admin](https://lms.creatium.com/docs/two-step).
+
+Found a weak spot? Please
+[report it privately](https://github.com/creatium-ai/creatium-lms/security/advisories/new).
+
+## What is ready
+
+Creatium LMS is new, and gets better every week.
+
+| Ready                                       | Still being finished                                                 |
+| ------------------------------------------- | -------------------------------------------------------------------- |
+| Courses, modules, pages, videos, PDFs       | Connectors: built, not yet tried with a real account at each service |
+| SCORM and cmi5, when you run it yourself    | SCORM on our servers                                                 |
+| Library, due dates, teams, groups and roles | Claude and ChatGPT: a last check in a real workspace                 |
+| Every way to sign in, and SCIM              | Numbered releases with ready images                                  |
+| Analytics, CSV files and the audit log      | A bundle for servers without internet access                         |
+
+[What is ready](https://lms.creatium.com/docs/status) is the same list, with more detail.
+
+## Guides
+
+| You are…                 | Start with                                                                                                                                                                                                                                                |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **New to it**            | [Your first hour](docs/getting-started.md) · [How it works](https://lms.creatium.com/docs/how-it-works)                                                                                                                                                   |
+| **Making courses**       | [Create a course](https://lms.creatium.com/docs/courses) · [Videos and packages](https://lms.creatium.com/docs/videos-packages) · [The library](https://lms.creatium.com/docs/library) · [Coaches and tools](https://lms.creatium.com/docs/outside-tools) |
+| **Looking after people** | [People, teams and groups](https://lms.creatium.com/docs/people) · [Roles](https://lms.creatium.com/docs/roles) · [Analytics](https://lms.creatium.com/docs/analytics)                                                                                    |
+| **A learner**            | [A short tour](https://lms.creatium.com/docs/learner-guide)                                                                                                                                                                                               |
+| **Running the server**   | [Settings](https://lms.creatium.com/docs/settings) · [Backups](https://lms.creatium.com/docs/backups) · [Upgrades](https://lms.creatium.com/docs/upgrades) · [Troubleshooting](https://lms.creatium.com/docs/troubleshooting)                             |
+| **A developer**          | [Run it from the source code](docs/development.md) · [Architecture](docs/architecture.md) · [API](https://lms.creatium.com/docs/api)                                                                                                                      |
+
+**[See every guide](docs/README.md)**
+
+## For developers
+
+Everything is TypeScript, in one repository.
+
+| Folder               | What is in it                              |
+| -------------------- | ------------------------------------------ |
+| `apps/web`           | The learner's pages and the admin area     |
+| `apps/api`           | The API                                    |
+| `packages/db`        | The database schema and its migrations     |
+| `packages/contracts` | The shapes the web app and the API share   |
+| `packages/standards` | SCORM 1.2 and 2004, xAPI, cmi5 and LTI 1.3 |
+| `packages/maker-ui`  | Components, colors and icons               |
+| `deploy`             | Compose, Helm and the one-click installs   |
+| `docs`               | The guides for whoever runs or changes it  |
+| `e2e`                | Browser tests for desktop and phone        |
+
+With the database and the other services running, this starts the web app and the API:
 
 ```bash
-nvm use            # Node 26
-npm i -g pnpm@10  # Node 26 has no corepack
 pnpm install
-pnpm dev           # web :3000, api :4000
+pnpm dev
 ```
 
-| Command          | Does                                  |
-| ---------------- | ------------------------------------- |
-| `pnpm test`      | Unit tests in every package (Vitest)  |
-| `pnpm lint`      | ESLint                                |
-| `pnpm typecheck` | TypeScript                            |
-| `pnpm build`     | Builds everything (Turborepo, cached) |
-| `pnpm format`    | Prettier                              |
+[Run it from the source code](docs/development.md) has every step, from an empty machine to a passing
+test.
 
-Run one package: `pnpm --filter @open-lms/api test`.
+## Questions
 
-## API document
+<details>
+<summary><b>Is it really free?</b></summary>
+<br />
 
-The API describes itself as an OpenAPI 3.1 document, built from the routes and their Zod shapes
-when it is first asked for, so there is no generated file to keep up to date. Get it from a running
-install at `GET /openapi.json` (any signed-in person), or with no server at all:
+Yes. There is no limit on people or courses when you run it yourself. You pay only your cloud host.
 
-```bash
-pnpm --filter "@open-lms/api..." build
-pnpm --silent --filter @open-lms/api openapi > openapi.json
-```
+</details>
 
-A new route needs nothing extra to appear in it: `api.route({ ... })` is the whole step. No viewer
-is shipped with the install; open the file in a viewer on your own machine. Details are in
-`docs/api-document.md`.
+<details>
+<summary><b>Who can see our data?</b></summary>
+<br />
 
-## Audit log
+When you run it yourself, only you. Courses, people and progress stay in your own database.
 
-What is recorded, what is not, and how to save it as a file are in `docs/audit-log.md`.
+</details>
 
-## Sample data
+<details>
+<summary><b>Do our SCORM courses work?</b></summary>
+<br />
 
-To fill an empty install with a believable organisation of 50 invented people (units, roles,
-groups, courses, enrolments, skills and consent answers), run this against the database in `.env`:
+Yes, SCORM 1.2 and SCORM 2004, when you run it yourself. On your own domain, packages need
+[an address of their own](docs/deploy.md#scorm-and-cmi5-courses) first. One zip can be up to 512 MB. On
+our servers, packages are coming.
 
-```bash
-ALLOW_SAMPLE_DATA=true pnpm --filter @open-lms/db db:seed
-pnpm --filter @open-lms/db db:seed:remove
-```
+</details>
 
-The second command takes it all out again and leaves every other organisation as it was. Loading
-needs the setting on purpose, so it never happens by accident, and it creates no sign-in accounts.
-How to run it in a compose install, which sample person to sign in as and what is in the data are
-in `docs/sample-data.md`.
+<details>
+<summary><b>Do we need Creatium's coaches?</b></summary>
+<br />
 
-## CI
+No. A coach, a roleplay or an assessment can come from any tool that gives you a link, an embed code or
+an LTI 1.3 connection. Courses work without them too.
 
-- `ci.yml`: the checks for every pull request and every push to main, in one job. In order:
-  gitleaks secret scan, private-name check (customer names and internal hosts, from the
-  `PRIVATE_NAMES` secret), dependency licence check, format, lint, typecheck, script tests, build,
-  browser smoke tests, and the unit and integration tests. The first failure stops the run.
-- `smoke.yml`: builds the four images (api, web, keycloak, seaweedfs) and runs the clean-install smoke
-  test, on every change to apps, packages or deploy.
-- `browser-tests.yml` runs every browser test once a day and on manual dispatch. Pull requests run
-  the smoke tests only, in `ci.yml`, and only when they change something those tests load.
-- `backup.yml` runs a disposable backup and restore test nightly and on manual dispatch.
-- `pr-gate.yml` runs the slow suites that a pull request needs once, when it gets the label
-  `ready-to-merge`, and writes the commit status `merge-gate`.
-- `main-suites.yml` runs six slow suites on main every four hours, if something was merged:
-  `smoke.yml`, `real-install.yml` and the admin, SCIM, SAML and LDAP sign-in tests.
-- `release-suites.yml` runs every slow suite on main once a day and on manual dispatch. A release
-  needs it green, and `upgrade.yml` too.
-- `scheduled-run-issues.yml` opens an issue when a scheduled run does not pass, and closes it when one
-  does. It is assigned to the login in the repository variable `SCHEDULED_RUN_OWNER`.
+</details>
+
+<details>
+<summary><b>Can our people sign in with their work account?</b></summary>
+<br />
+
+Yes, when you run it yourself: with Google, Microsoft Entra, Okta, SAML, LDAP or Active Directory. See
+[Sign-in](https://lms.creatium.com/docs/sign-in).
+
+</details>
+
+<details>
+<summary><b>Do we need someone technical?</b></summary>
+<br />
+
+Not to use it, and not for the one-button installs. For your whole company on your own server, you want
+someone who has used Docker or Kubernetes before.
+
+</details>
+
+<details>
+<summary><b>Can we change it?</b></summary>
+<br />
+
+Yes. The whole source code is here. If you change it and let others use it over a network, the license
+asks you to share your changes too.
+
+</details>
+
+<details>
+<summary><b>Is there an app for phones?</b></summary>
+<br />
+
+No. The learner's pages open in the browser and fit a phone.
+
+</details>
+
+## Help and contributing
+
+- **Something is wrong, or you miss something?**
+  [Tell us](https://github.com/creatium-ai/creatium-lms/issues/new/choose). A form asks for what we need.
+- **You found a security problem?**
+  [Report it privately](https://github.com/creatium-ai/creatium-lms/security/advisories/new), never in an
+  issue.
+- **You want to help build it?** Read [how to contribute](CONTRIBUTING.md), then
+  [run it from the source code](docs/development.md). A fix to a guide is welcome too.
+
+## License
+
+[AGPL-3.0](LICENSE). You may use, change and share it. If you change it and let others use it over a
+network, share your changes too. The Creatium name and logo are not part of that license.

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   companySignsIn,
@@ -7,7 +8,7 @@ import {
   haveOwnSignIn,
   linkGoogle,
 } from '../google-accounts.js';
-import { googleAccounts, signInServices, vouchedAccounts } from '../schema.js';
+import { auditEvents, googleAccounts, signInServices, vouchedAccounts } from '../schema.js';
 import { openTestDb, seedOrganisation, seedPerson, type OpenTestDb } from './test-db.js';
 
 let t: OpenTestDb;
@@ -85,4 +86,66 @@ it('gives a company no say over somebody whose address it only typed in', async 
   expect(await companySignsIn(t.db, { subject, email, byInvite: true })).toBe(false);
   await seedPerson(t.db, open, { email, externalId: subject });
   expect(await companySignsIn(t.db, { subject, email })).toBe(false);
+});
+
+describe('what else a link does', () => {
+  const recordsOf = async (...people: string[]) =>
+    (
+      await t.db
+        .select({ action: auditEvents.action, targetId: auditEvents.targetId })
+        .from(auditEvents)
+        .where(inArray(auditEvents.targetId, people))
+    ).map(({ action, targetId }) => `${action} ${targetId}`);
+
+  it('is in the log of each company of the account, once', async () => {
+    const { googleId, subject, email } = somebody();
+    const people: string[] = [];
+    for (const _ of [1, 2]) {
+      const company = await seedOrganisation(t.db);
+      people.push(
+        await seedPerson(t.db, company, { email, externalId: subject, status: 'active' }),
+      );
+    }
+    const invited = await seedPerson(t.db, await seedOrganisation(t.db), { email });
+    await linkGoogle(t.db, { googleId, subject, email });
+    await linkGoogle(t.db, { googleId, subject, email });
+    expect((await recordsOf(...people, invited)).sort()).toEqual(
+      people.map((id) => `person.google_linked ${id}`).sort(),
+    );
+  });
+
+  it('is about the invited person before their first sign-in, and nobody when it is not clear', async () => {
+    const [one, two] = [somebody(), somebody()];
+    const waiting = async (email: string) =>
+      seedPerson(t.db, await seedOrganisation(t.db), { email });
+    const [first, second] = [await waiting(one.email), await waiting(one.email)];
+    await linkGoogle(t.db, { ...one, personId: second });
+    expect(await recordsOf(first, second)).toEqual([`person.google_linked ${second}`]);
+    const [third, fourth] = [await waiting(two.email), await waiting(two.email)];
+    await linkGoogle(t.db, two);
+    expect(await recordsOf(third, fourth)).toEqual([]);
+  });
+
+  it('drops the links of accounts that are nobody here any more', async () => {
+    const [gone, here, fresh, next] = [somebody(), somebody(), somebody(), somebody()];
+    await seedPerson(t.db, await seedOrganisation(t.db), {
+      email: here.email,
+      externalId: here.subject,
+    });
+    for (const link of [gone, here, fresh]) {
+      await linkGoogle(t.db, link);
+    }
+    for (const { googleId } of [gone, here]) {
+      const createdAt = new Date(Date.now() - 2 * 86_400_000);
+      await t.db
+        .update(googleAccounts)
+        .set({ createdAt })
+        .where(eq(googleAccounts.googleId, googleId));
+    }
+    await linkGoogle(t.db, next);
+    expect(await findGoogleLink(t.db, gone.googleId)).toBeUndefined();
+    for (const { googleId } of [here, fresh, next]) {
+      expect(await findGoogleLink(t.db, googleId)).toBeDefined();
+    }
+  });
 });

@@ -1,19 +1,18 @@
 'use client';
 
-import { MediaCard } from '@open-lms/maker-ui';
+import { MediaCard, type MediaCardProps } from '@open-lms/maker-ui';
 import type { JSX, Ref } from 'react';
 import { ShellLink } from '../../../_ui/parts';
 import type { CourseCard } from '../_course/model';
-import { LIST_COPY, cardText } from '../_copy/courses';
+import { LIST_COPY } from '../_copy/courses';
 import { useCoursePicture } from '../_cover/useCoursePicture';
 import * as S from './styles';
 
-/** What a card says of a course under its type and state, and the share its bar shows. */
-export interface CourseLine {
-  note?: string;
-  /** Null keeps the bar's room, so the card lines up with its neighbours. */
-  progress?: number | null;
-}
+/** What a card says of a course besides its name. */
+export type CourseText = Pick<
+  MediaCardProps,
+  'label' | 'meta' | 'note' | 'progress' | 'titleLines'
+>;
 
 export interface CourseGridProps<Card extends CourseCard> {
   courses: readonly Card[];
@@ -25,24 +24,22 @@ export interface CourseGridProps<Card extends CourseCard> {
   /** Smaller cards, four beside each other on a wide screen. */
   small?: boolean;
   hrefOf: (course: Card) => string;
-  /** Under its type and state. */
-  lineOf?: (course: Card) => CourseLine;
+  textOf: (course: Card) => CourseText;
   ref?: Ref<HTMLUListElement>;
 }
 
 interface TileProps {
   course: CourseCard;
-  line: CourseLine | undefined;
+  text: CourseText;
   href: string;
 }
 
-function Tile({ course, line, href }: TileProps): JSX.Element {
+function Tile({ course, text, href }: TileProps): JSX.Element {
   return (
     <MediaCard
       image={useCoursePicture(course)}
       title={course.title}
-      {...cardText(course)}
-      {...line}
+      {...text}
       href={href}
       linkComponent={ShellLink}
     />
@@ -51,7 +48,7 @@ function Tile({ course, line, href }: TileProps): JSX.Element {
 
 /** The courses as cards with a picture, one link each. */
 export function CourseGrid<Card extends CourseCard>(props: CourseGridProps<Card>): JSX.Element {
-  const { courses, busy, hrefOf, lineOf, label = LIST_COPY.grid, oneRow, small, ref } = props;
+  const { courses, busy, hrefOf, textOf, label = LIST_COPY.grid, oneRow, small, ref } = props;
   return (
     <S.Grid
       ref={ref}
@@ -63,7 +60,7 @@ export function CourseGrid<Card extends CourseCard>(props: CourseGridProps<Card>
     >
       {courses.map((course) => (
         <li key={course.id}>
-          <Tile course={course} line={lineOf?.(course)} href={hrefOf(course)} />
+          <Tile course={course} text={textOf(course)} href={hrefOf(course)} />
         </li>
       ))}
     </S.Grid>

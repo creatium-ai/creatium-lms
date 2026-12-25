@@ -121,7 +121,7 @@ describe('connecting an app', () => {
       clientSecret: 'word',
     });
     expect(screen.getByRole('status').textContent).toBe(
-      'Google Drive is added. Learners can connect it.',
+      'Google Drive is added. Connect your own account to check that it works.',
     );
     // The button that opened the form is gone, so the keyboard goes on from the message.
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('status')));
@@ -210,7 +210,11 @@ describe('a source with a ready-made app', () => {
     await open();
     click('Connect Google Drive');
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(await screen.findByText('Google Drive is added. Learners can connect it.')).toBeTruthy();
+    expect(
+      await screen.findByText(
+        'Google Drive is added. Connect your own account to check that it works.',
+      ),
+    ).toBeTruthy();
     expect(turnOnReadyMadeAction).toHaveBeenCalledWith('google_drive', null);
     expect(document.activeElement).toBe(screen.getByRole('status'));
   });

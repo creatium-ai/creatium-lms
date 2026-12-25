@@ -29,6 +29,7 @@ describe('the page of an invite', () => {
     const answer = await k.press({ ...who, name: 'Kim Ash' }, { invite });
     expect(k.opens(answer)).toBe(user.id);
     expect(user).toMatchObject({ firstName: 'Kim', lastName: 'Ash', credentials: [] });
+    expect(await k.linkedIn(who.email)).toHaveLength(1);
     expect(await k.links(who.sub)).toHaveLength(1);
   });
 
@@ -98,6 +99,7 @@ describe('the sign-up page', () => {
     return answer.ticket;
   };
   let serial = 0;
+  const START_AGAIN = { status: 400, body: { error: { details: [{ path: 'body.ticket' }] } } };
   const company = () => ({ name: 'Ash', slug: `ash-${++serial}` });
   const make = (ticket: string, typed = company()) =>
     w.post(`${PATH}/company`, { ...typed, ticket });
@@ -121,12 +123,10 @@ describe('the sign-up page', () => {
       .from(schema.roleAssignments)
       .where(eq(schema.roleAssignments.userId, person.id));
     expect(roles).toMatchObject([{ role: 'it_admin' }]);
+    expect(await k.linkedIn(who.email)).toMatchObject([{ actorId: person.id, details: {} }]);
     // From now on the button signs them in, on every page.
     expect((await k.press(who, { signUp: true })).kind).toBe('sign_in');
     expect((await k.press(who)).kind).toBe('sign_in');
-    // The same ticket makes no second company.
-    expect((await make(ticket)).body).toMatchObject({ kind: 'sign_in' });
-    expect(await k.peopleWith(who.email)).toHaveLength(1);
   });
 
   it('gives a company to an account that is in none, and keeps the account', async () => {
@@ -135,6 +135,94 @@ describe('the sign-up page', () => {
     const { body } = await make(await ticketOf(who));
     expect(k.opens(body as never)).toBe(id);
     expect(await k.peopleWith(who.email)).toMatchObject([{ externalId: id }]);
+  });
+
+  /** A ticket for an account in no company. */
+  const moved = async (email: string) => {
+    const who = somebody();
+    const mine = k.account(who.email);
+    expect(k.opens(await k.press(who))).toBe(mine.id);
+    return { mine, ticket: await ticketOf({ ...who, email }) };
+  };
+
+  it.each([
+    ['known', true],
+    ['new', false],
+  ])('takes a ticket with what the sign-in proved, for a %s address', async (_who, isKnown) => {
+    const email = `ria-${crypto.randomUUID()}@example.test`;
+    if (isKnown) {
+      k.account(email);
+    }
+    const { mine, ticket } = await moved(email);
+    mine.email = `new-${mine.email}`;
+    expect(await make(ticket)).toMatchObject(START_AGAIN);
+    expect(await k.peopleWith(email)).toEqual([]);
+    expect(await k.peopleWith(mine.email)).toEqual([]);
+  });
+
+  it('makes the company for the account the ticket was made for', async () => {
+    const { mine, ticket } = await moved(`ria-${crypto.randomUUID()}@example.test`);
+    const { status, body } = await make(ticket);
+    expect([status, k.opens(body as never)]).toEqual([200, mine.id]);
+    expect(await k.peopleWith(mine.email!)).toMatchObject([{ externalId: mine.id }]);
+  });
+
+  it('takes a ticket for the account it was made for only', async () => {
+    const who = somebody();
+    const first = k.account(who.email);
+    const ticket = await ticketOf(who);
+    first.email = `new-${who.email}`;
+    k.account(who.email);
+    expect(await make(ticket)).toMatchObject(START_AGAIN);
+
+    const other = somebody();
+    const forNobody = await ticketOf(other);
+    k.account(other.email);
+    expect(await make(forNobody)).toMatchObject(START_AGAIN);
+    expect(await k.peopleWith(other.email)).toEqual([]);
+  });
+
+  it('counts with the codes of a sign-up from one address', async () => {
+    vi.stubEnv('COMPANY_SIGN_UP_CONFIRMS_PER_IP', '2');
+    w.restart();
+    const answers = [];
+    for (let tries = 0; tries < 3; tries++) {
+      answers.push((await make('a.' + 'A'.repeat(43))).status);
+    }
+    expect(answers).toEqual([400, 400, 429]);
+    vi.stubEnv('COMPANY_SIGN_UP_CONFIRMS_PER_IP', '');
+    w.restart();
+  });
+
+  it.each([
+    ['somebody new', false],
+    ['an account that was in none', true],
+  ])('takes a ticket once, from %s', async (_who, hasAccount) => {
+    const who = somebody();
+    if (hasAccount) {
+      k.account(who.email);
+    }
+    const ticket = await ticketOf(who);
+    expect((await make(ticket)).status).toBe(200);
+    expect(await make(ticket)).toMatchObject(START_AGAIN);
+    expect(await k.peopleWith(who.email)).toHaveLength(1);
+    // The button itself still lets them in.
+    expect((await k.press(who, { signUp: true })).kind).toBe('sign_in');
+  });
+
+  it.each([
+    ['somebody new', false],
+    ['an account that was in none', true],
+  ])('makes one company when %s sends a ticket twice at once', async (_who, hasAccount) => {
+    const who = somebody();
+    if (hasAccount) {
+      k.account(who.email);
+    }
+    const ticket = await ticketOf(who);
+    const answers = await Promise.all([make(ticket), make(ticket)]);
+    expect(answers.map(({ status }) => status).sort()).toEqual([200, 400]);
+    expect(answers.find(({ status }) => status === 400)).toMatchObject(START_AGAIN);
+    expect(await k.peopleWith(who.email)).toHaveLength(1);
   });
 
   it('simply signs in somebody who has an LMS', async () => {

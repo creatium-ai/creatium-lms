@@ -1,22 +1,5 @@
 name: Clean-install smoke test
 on:
-  pull_request:
-    paths:
-      - 'apps/**'
-      - 'packages/**'
-      - 'deploy/**'
-      - 'scripts/smoke.sh'
-      - 'scripts/__tests__/web-sign-in-test.py'
-      - 'scripts/__tests__/keycloak_sign_in.py'
-      - 'scripts/register-mcp-client.mjs'
-      - 'pnpm-lock.yaml'
-      - 'render.yaml'
-      - '.do/deploy.template.yaml'
-      - 'app.json'
-      - 'Dockerfile.heroku'
-      - 'heroku.yml'
-      - 'fly.toml'
-      - '.github/workflows/smoke.yml'
   workflow_call:
 permissions:
   contents: read
