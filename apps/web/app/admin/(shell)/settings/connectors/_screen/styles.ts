@@ -9,7 +9,12 @@ const NARROW = '@container sources (max-width: 479.95px)';
 const NARROWEST = '@container sources (max-width: 300px)';
 
 /** What to do at the provider first. */
-export const Steps = styled('div')({ display: 'flex', flexWrap: 'wrap', gap: 10 });
+export const Steps = styled('div')({
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: 10,
+  alignItems: 'center',
+});
 
 export const Frame = styled('div')({ container: 'sources / inline-size', minWidth: 0 });
 
@@ -63,7 +68,7 @@ export const Name = styled('span')(({ theme }) => ({
 /** A phone has room for the name and the button; the form says the rest. */
 export const Reads = styled('span')(({ theme }) => ({
   ...theme.typography.bodySm,
-  fontSize: 15,
+  fontSize: 16,
   lineHeight: 1.45,
   color: theme.maker.text.secondary,
   [NARROW]: { display: 'none' },

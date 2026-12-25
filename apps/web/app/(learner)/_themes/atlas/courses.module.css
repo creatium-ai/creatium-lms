@@ -58,16 +58,16 @@
 
 .groupHead h2 {
   overflow-wrap: anywhere;
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 500;
-  line-height: 24px;
+  line-height: 26px;
   letter-spacing: -0.02em;
   color: var(--teal);
 }
 
 /* Facts in one line, with a comma between them wherever it wraps. */
 .status {
-  font-size: 13px;
+  font-size: 14px;
   line-height: 20px;
   color: var(--ink-soft);
 }
@@ -182,7 +182,7 @@
     order: 0;
     min-width: 0;
     height: 40px;
-    font-size: 13px;
+    font-size: 15px;
   }
 
   .group + .group {

@@ -7,9 +7,10 @@ import { VisuallyHidden } from '../../../_ui/parts';
 import { useCloseWarning, useHeldBack, useHeldLinks } from '../../courses/_upload/browser';
 import { SmallCard } from '../_add/SmallCard';
 import * as C from '../_copy/import';
+import { wordsFor } from '../_copy/import-change';
 import { PEOPLE_TITLE } from '../_copy/people';
 import { PEOPLE_PATH } from '../_list/list-state';
-import { Checked } from './Checked';
+import { Checked, toSave } from './Checked';
 import { Choosing } from './Choosing';
 import { Done } from './Done';
 import * as S from './styles';
@@ -36,10 +37,17 @@ function LeaveQuestion({ unsure }: { unsure: boolean }): JSX.Element {
 }
 
 function Stage({ run }: { run: ImportRun }): JSX.Element {
-  const { stage, problem, choose, checkAgain, importAll, startOver } = run;
+  const { stage, problem, update, setUpdate, choose, checkAgain, importAll, startOver } = run;
   switch (stage.kind) {
     case 'choosing':
-      return <Choosing problem={problem} onChoose={choose} onAgain={checkAgain} />;
+      return (
+        <Choosing
+          {...{ problem, update }}
+          onUpdate={setUpdate}
+          onChoose={choose}
+          onAgain={checkAgain}
+        />
+      );
     case 'checking':
       return <Working key="checking" title={C.checkingFile(stage.file)} about={C.CHECKING_ABOUT} />;
     case 'checked':
@@ -48,8 +56,8 @@ function Stage({ run }: { run: ImportRun }): JSX.Element {
       return (
         <Working
           key="importing"
-          title={C.importingTitle(stage.check.counts.new)}
-          about={C.importingAbout(stage.check.counts.new)}
+          title={C.importingTitle(toSave(stage.check))}
+          about={C.importingAbout(toSave(stage.check))}
         >
           <Elapsed />
         </Working>
@@ -69,12 +77,13 @@ function Stage({ run }: { run: ImportRun }): JSX.Element {
 function saidOf({ stage }: ImportRun): string {
   if (stage.kind === 'checked') {
     const { counts } = stage.check;
-    return `${counts.new} ${C.COUNT_COPY.new}, ${counts.existing} ${C.COUNT_COPY.existing}, ${counts.refused} ${C.COUNT_COPY.refused}`;
+    const words = wordsFor(stage.check);
+    return words.counts.map((what) => `${counts[what]} ${words.countCopy[what]}`).join(', ');
   }
   return '';
 }
 
-/** Adds the people of a CSV file: choose it, see what will happen, then import. */
+/** Adds the people of a CSV file, and updates those who are here when asked: choose it, see what will happen, then import. */
 export function ImportScreen(): JSX.Element {
   const run = useImport();
   const { kind } = run.stage;

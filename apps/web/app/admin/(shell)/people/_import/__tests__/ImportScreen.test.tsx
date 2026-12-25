@@ -286,6 +286,6 @@ describe('importing', () => {
     await checked();
     vi.mocked(sendImport).mockResolvedValue(refusal('conflict'));
     fireEvent.click(button(IMPORT));
-    expect(await screen.findByText(/Nobody was added this time/)).toBeTruthy();
+    expect(await screen.findByText(/Nothing was saved this time/)).toBeTruthy();
   });
 });

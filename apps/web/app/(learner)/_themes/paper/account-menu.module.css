@@ -9,7 +9,7 @@
   right: 0;
   width: min(296px, 100vw - 32px);
   padding: 8px;
-  font-weight: 400;
+  font-weight: 450;
   background: var(--glass-solid);
   border: 1px solid var(--glass-edge);
   border-radius: 22px;

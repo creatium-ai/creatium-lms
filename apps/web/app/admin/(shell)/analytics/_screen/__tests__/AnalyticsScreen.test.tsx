@@ -90,7 +90,7 @@ describe('the analytics page', () => {
     await userEvent.click(screen.getByText('What is counted'));
     expect(fold?.open).toBe(true);
     expect(fold?.querySelector('p')?.textContent).toBe(
-      'Enrolled and Completed include enrollments removed since. Active learners include people deactivated since. Completion rate leaves out removed enrollments, deactivated people and unpublished courses.',
+      'Enrolled and Completed also count enrollments removed, people deactivated and courses unpublished since. Active learners include people deactivated since. Completion rate leaves out removed enrollments, deactivated people and unpublished courses.',
     );
     cleanup();
     show({ figures: DOWN });

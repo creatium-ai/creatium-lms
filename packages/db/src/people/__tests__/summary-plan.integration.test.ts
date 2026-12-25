@@ -37,6 +37,8 @@ describe(`what the list says of a page of ${PEOPLE} people`, () => {
       select ${org}::uuid, p.id, c.ids[1 + (p.n * 7 + k) % ${COURSES}], case when k % 2 = 0 then now() end
       from (select id, row_number() over (order by id) as n from users) p, c,
         generate_series(1, ${COURSES_EACH}) k`);
+    await db.execute(sql`insert into attempts (organisation_id, enrolment_id)
+      select organisation_id, id from enrolments`);
     await db.execute(sql`insert into learner_activity (user_id, organisation_id, last_active_at)
       select id, organisation_id, now() from users`);
     const top = (
@@ -85,7 +87,13 @@ describe(`what the list says of a page of ${PEOPLE} people`, () => {
     expect(teams[0]).toContain('org_unit_members_user');
     expect(teams[0]).not.toContain('Seq Scan on org_unit_members');
     expect(learning[0]).toMatch(/enrolments_user_(course|enrolled)/);
-    for (const table of ['enrolments', 'users', 'learner_activity', 'org_unit_members']) {
+    for (const table of [
+      'attempts',
+      'enrolments',
+      'users',
+      'learner_activity',
+      'org_unit_members',
+    ]) {
       expect(learning[0]).not.toContain(`Seq Scan on ${table}`);
     }
   });
@@ -93,8 +101,12 @@ describe(`what the list says of a page of ${PEOPLE} people`, () => {
   it('counts right at that size', async () => {
     const learning = await learningOf(db, everyUnit, page);
     expect(learning.size).toBe(page.length);
-    for (const { given, done, lastActiveAt } of learning.values()) {
-      expect({ given, done }).toEqual({ given: COURSES_EACH, done: COURSES_EACH / 2 });
+    for (const { given, done, inProgress, lastActiveAt } of learning.values()) {
+      expect({ given, done, inProgress }).toEqual({
+        given: COURSES_EACH,
+        done: COURSES_EACH / 2,
+        inProgress: COURSES_EACH / 2,
+      });
       expect(lastActiveAt).toBeInstanceOf(Date);
     }
   });
