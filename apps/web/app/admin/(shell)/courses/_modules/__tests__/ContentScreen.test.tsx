@@ -214,12 +214,42 @@ describe('uploading a package into a module', () => {
   const zip = new File(['zip'], 'height.zip', { type: 'application/zip' });
   const chooseFile = () =>
     fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [zip] } });
-  const choosePackage = async (module: string) => {
+  const said = () => screen.getByRole('dialog').textContent;
+  const openPackage = async (module: string) => {
     await press(E.addItemTo(module));
     await userEvent.click(screen.getByRole('tab', { name: E.fromNew }));
     await userEvent.click(screen.getByRole('radio', { name: E.package }));
+  };
+  const choosePackage = async (module: string) => {
+    await openPackage(module);
     chooseFile();
   };
+
+  it('always says that learners of a published course get it right away', async () => {
+    show();
+    await openPackage('Practice');
+    expect(said()).toContain(P.published);
+    await press(E.cancel);
+    rename('Before you start');
+    await openPackage('Practice');
+    expect(said()).toContain(E.packageSavesLive);
+    expect(said()).not.toContain(P.published);
+  });
+
+  it('says so too when it replaces a package', async () => {
+    show();
+    await userEvent.click(button(E.itemActions('Data safety')));
+    await userEvent.click(await screen.findByRole('menuitem', { name: E.replace }));
+    expect(said()).toContain(P.published);
+  });
+
+  it('says nothing about learners while the course is a draft', async () => {
+    show({ course: { ...COURSE, published: false } });
+    await openPackage('Practice');
+    expect(said()).toContain(P.itemAdd);
+    expect(said()).not.toContain('earners');
+  });
+
   const added = anAddedPackage();
   const NEW = anItem(9, added.title, { content: { kind: 'scorm' } });
   /** The course once the package is the last item of its second module. */

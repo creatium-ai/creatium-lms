@@ -1,6 +1,5 @@
 import {
   AddLibraryItemBody,
-  LibraryContent,
   type LibraryContentInput,
   LibraryItem,
   LibraryItemParams,
@@ -12,20 +11,20 @@ import {
 import {
   addLibraryItem,
   type Database,
+  findLibraryItem,
   haveAllPages,
   type LibraryContentValues,
-  type LibraryItemRecord,
   listLibraryItems,
   listLibraryWithUploads,
   setLibraryItemArchived,
   updateLibraryItem,
-  type UploadedVideo,
 } from '@open-lms/db';
 import { decodeCursor, encodeCursor } from '../cursor.js';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
-import { EnrolmentListKey, iso, isoOrNull, toContent, toContentValues } from './course-shapes.js';
+import { EnrolmentListKey, toContentValues } from './course-shapes.js';
+import { found, toLibraryItem, toUploadedItem } from './library-shapes.js';
 import { toPageValues } from './page-values.js';
 import { linkShown } from './link-shown.js';
 
@@ -55,44 +54,9 @@ async function requirePage(
   }
 }
 
-const toLibraryItem = (item: LibraryItemRecord): LibraryItem => ({
-  id: item.id,
-  title: item.title,
-  description: item.description,
-  content: LibraryContent.parse(toContent(item)),
-  thumbnailUrl: item.thumbnailUrl,
-  usedInCourses: item.usedInCourses,
-  archivedAt: isoOrNull(item.archivedAt),
-  createdAt: iso(item.createdAt),
-  updatedAt: iso(item.updatedAt),
-});
-
-/** The library keeps no row for it: its id is that of its course. */
-const toUploadedItem = ({ course, video }: UploadedVideo): LibraryItem => ({
-  id: course.id,
-  courseId: course.id,
-  title: course.title,
-  description: course.description,
-  content: LibraryContent.parse(toContent(course, video)),
-  thumbnailUrl: course.thumbnailUrl,
-  coverPhoto: course.coverPhoto,
-  coverVersion: course.coverVersion,
-  usedInCourses: 0,
-  archivedAt: null,
-  createdAt: iso(course.createdAt),
-  updatedAt: iso(course.updatedAt),
-});
-
 /** An uploaded video cannot be put away, nor go into another course. */
 const holdsUploads = ({ kind, forCourse, archived }: LibraryListQuery): boolean =>
   !forCourse && !archived && (kind === undefined || kind === 'video');
-
-function found(item: LibraryItemRecord | undefined): LibraryItem {
-  if (!item) {
-    throw new ApiError('not_found', 'There is no such library item');
-  }
-  return toLibraryItem(item);
-}
 
 function registerList(api: Api, db: () => Database): void {
   api.route({
@@ -119,6 +83,19 @@ function registerList(api: Api, db: () => Database): void {
         total: page.total,
       };
     },
+  });
+}
+
+function registerRead(api: Api, db: () => Database): void {
+  api.route({
+    method: 'get',
+    path: ONE,
+    access: ACCESS,
+    params: LibraryItemParams,
+    response: LibraryItem,
+    errors: ['not_found'],
+    handler: async ({ principal, params }) =>
+      found(await findLibraryItem(db(), principal.organisationId, params.libraryItemId)),
   });
 }
 
@@ -204,6 +181,7 @@ function registerChange(api: Api, db: () => Database): void {
 /** What authors can add to any course: links, videos, pages, coaches and roleplays. */
 export function registerLibraryRoutes(api: Api, db: () => Database): void {
   registerList(api, db);
+  registerRead(api, db);
   registerAdd(api, db);
   registerChange(api, db);
 }

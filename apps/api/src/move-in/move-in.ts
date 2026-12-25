@@ -21,6 +21,9 @@ import { keyOwner, type MoveInDeps } from './deps.js';
 import { oldLms, type OldLms, type Trouble } from './old-lms.js';
 import { patiently, type Patience } from './patiently.js';
 
+/** An old LMS that is silent for this long in the last step is worth a word. It is still asked. */
+const SAY_AFTER_MS = 15 * 60_000;
+
 /** Why the copy stopped, as the admin is told. */
 export type Stopped =
   | Trouble
@@ -125,7 +128,8 @@ async function takeStep(going: Going, arrival: Arrival): Promise<void> {
     });
   } else {
     // The old LMS closes for good first. People can never work in both.
-    await patiently(() => old.finish(key), patience);
+    const enough = { afterMs: deps.sayAfterMs ?? SAY_AFTER_MS };
+    await patiently(() => old.finish(key), patience, enough);
     await keep({ step: 'opening' });
   }
 }

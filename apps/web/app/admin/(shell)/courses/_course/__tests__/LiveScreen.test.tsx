@@ -31,14 +31,22 @@ describe('the page that says a course is live', () => {
     expect(screen.getByRole('button', { name: 'Assign people' })).toBeTruthy();
   });
 
-  it('says what is in it, and copies the address learners open', async () => {
+  it.each([
+    [null, ''],
+    ['north-1', '/north-1'],
+  ])('says what is in it, and copies the address learners open (%s)', async (address, start) => {
     const writeText = vi.fn(() => Promise.resolve());
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
     renderInTheme(
-      <LiveScreen course={toCard(aCourse())} counts={{ modules: 1, items: 6 }} canEnrol />,
+      <LiveScreen
+        course={toCard(aCourse())}
+        counts={{ modules: 1, items: 6 }}
+        address={address}
+        canEnrol
+      />,
     );
     expect(screen.getByText('1 module, 6 lessons')).toBeTruthy();
-    const link = `${window.location.origin}/courses/${aCourse().id}`;
+    const link = `${window.location.origin}${start}/courses/${aCourse().id}`;
     expect(screen.getByText(link.replace(/^https?:\/\//, ''))).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(link));

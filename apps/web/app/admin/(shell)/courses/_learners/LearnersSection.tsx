@@ -1,7 +1,7 @@
 'use client';
 
-import { ConfirmDialog, EmptyState, SectionCard, UsersIcon } from '@open-lms/maker-ui';
-import type { JSX } from 'react';
+import { ConfirmDialog, EmptyState, UsersIcon } from '@open-lms/maker-ui';
+import { useState, type JSX } from 'react';
 import type { Abilities } from '../_course/abilities';
 import { ChangeMessage, SectionProblem, useLast } from '../_course/section-parts';
 import { changeOwnDueAction } from '../_actions/actions';
@@ -9,8 +9,10 @@ import { ChangeDue } from '../_due/ChangeDue';
 import { dueChanged } from '../_due/due-copy';
 import { EnrolPeople } from '../_enrol/EnrolPeople';
 import { PastEnd } from '../../../_list/PastEnd';
+import { Card } from '../../../_ui/parts';
 import { Pager } from '../_list/Pager';
 import { LEARNERS_COPY as C, learnersCount, learnersProblem, removeTitle } from './learners-copy';
+import { LearnerDialog } from './LearnerDialog';
 import { LearnersList } from './LearnersList';
 import type { LearnersView } from './load';
 import * as S from './styles';
@@ -30,28 +32,36 @@ interface NothingProps {
 }
 
 function Nothing({ after, base, canEnrol }: NothingProps): JSX.Element {
-  return after === null ? (
-    <EmptyState
-      icon={<UsersIcon />}
-      title={C.emptyTitle}
-      body={canEnrol ? C.emptyCanEnrol : C.emptyReadOnly}
-    />
-  ) : (
-    <PastEnd icon={<UsersIcon />} href={pageHref(base, null)} />
+  return (
+    <Card>
+      {after === null ? (
+        <EmptyState
+          icon={<UsersIcon />}
+          title={C.emptyTitle}
+          body={canEnrol ? C.emptyCanEnrol : C.emptyReadOnly}
+        />
+      ) : (
+        <PastEnd icon={<UsersIcon />} href={pageHref(base, null)} />
+      )}
+    </Card>
   );
 }
 
 function Learners({ view, base, actions }: LearnersProps): JSX.Element {
   const { pending, list, go } = usePages(base, view.after);
   const none = view.rows.length === 0;
+  const [seen, setSeen] = useState<string | null>(null);
+  // By its key, so the dialog shows what a change made of it.
+  const open = view.rows.find(({ key }) => key === seen);
   return (
     <S.Stack ref={list} tabIndex={-1}>
       {none ? (
         <Nothing after={view.after} base={base} canEnrol={actions !== undefined} />
       ) : (
-        <LearnersList rows={view.rows} busy={pending} actions={actions} />
+        <LearnersList rows={view.rows} busy={pending} onOpen={({ key }) => setSeen(key)} />
       )}
-      {none && view.after === null ? null : (
+      {open ? <LearnerDialog row={open} actions={actions} onClose={() => setSeen(null)} /> : null}
+      {view.after === null && view.next === null ? null : (
         <Pager
           label={C.pages}
           count={learnersCount(view.rows.length)}
@@ -95,30 +105,23 @@ export interface LearnersSectionProps {
   /** The page's own address, without the position in the list. */
   base: string;
   abilities: Abilities;
-  /** False for a manager of some teams, who sees only their own people here. */
-  everyone?: boolean;
   /** Opens the enrol dialog with the page. */
   enrolNow?: boolean;
 }
 
 /** Who is enrolled and how far they are, with enrolling and removing for those who may. */
 export function LearnersSection(props: LearnersSectionProps): JSX.Element {
-  const { course, view, base, abilities, everyone = true, enrolNow = false } = props;
+  const { course, view, base, abilities, enrolNow = false } = props;
   const actions = useLearnerActions(course.id);
   const name = useLast(actions.asking?.name);
   return (
-    <SectionCard
-      title={C.title}
-      description={everyone ? C.intro : C.introTeams}
-      actions={
-        abilities.enrol ? (
+    <S.Section aria-label={C.title}>
+      {abilities.enrol ? (
+        <S.Head>
           <EnrolPeople course={course} startOpen={enrolNow} onSaid={actions.say} />
-        ) : undefined
-      }
-    >
-      <S.Outcome>
-        <ChangeMessage message={actions.message} />
-      </S.Outcome>
+        </S.Head>
+      ) : null}
+      <ChangeMessage message={actions.message} />
       {view.kind === 'problem' ? (
         <SectionProblem text={learnersProblem(view.problem)} />
       ) : (
@@ -135,6 +138,6 @@ export function LearnersSection(props: LearnersSectionProps): JSX.Element {
         tone="danger"
         loading={actions.busy}
       />
-    </SectionCard>
+    </S.Section>
   );
 }

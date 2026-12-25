@@ -65,6 +65,21 @@ it('lists independent counts, closes by exact address and reopens with one audit
   expect((await db.select().from(organisations)).every((row) => row.closedAt === null)).toBe(true);
 });
 
+it('asks before it opens a company without its old LMS, and only one that waits for it', async () => {
+  const refused = command('no');
+  expect(await refused.run('move-open', 'oak-hill')).toBe(1);
+  expect(refused.deps.connect).not.toHaveBeenCalled();
+  expect(refused.deps.confirm).toHaveBeenCalledWith(
+    'oak-hill',
+    expect.stringContaining('close oak-hill there first'),
+  );
+  const cli = command();
+  expect(await cli.run('move-open', 'oak-hill', '--yes')).toBe(1);
+  expect(cli.output).toEqual([
+    'No move of oak-hill is waiting for its old LMS. Nothing was changed.',
+  ]);
+});
+
 it('rejects invalid commands without connecting and never prints a database error message', async () => {
   const cli = command();
   for (const args of [

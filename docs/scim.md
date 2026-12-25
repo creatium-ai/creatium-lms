@@ -127,6 +127,12 @@ and an ETag matching `meta.version`. Send that ETag in `If-Match` on `PUT`, `PAT
 to avoid overwriting a newer change. A stale version returns `412`. Read the resource again
 before retrying. Bulk operations, sorting and password changes are unsupported.
 
+Each token can send 3000 requests a minute, twice what Microsoft Entra ID asks for. After 60 wrong
+tokens in a minute from one address, or for one token, more wrong ones have to wait too. The right
+token always goes through. The answer is `429` in the SCIM error format, and `Retry-After` says how
+many seconds to wait. Nothing was changed, so the directory can send the request again.
+Each API instance counts for itself.
+
 A `400 invalidValue` for a value the LMS cannot take names the attribute, for example
 `emails.value`. The answer never repeats the value.
 

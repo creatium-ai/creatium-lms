@@ -75,6 +75,7 @@ export const oneDriveProvider = (): PersonalProvider =>
   catalogProvider({
     id: 'onedrive',
     name: 'OneDrive',
+    kinds: ['doc'],
     package: onedrive({}),
     // Microsoft has no scope for names alone. This one reads the person's own files.
     oauth: { scopes: ['offline_access', 'Files.Read'], unnamedScopes: ['offline_access'] },

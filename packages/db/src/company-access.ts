@@ -42,7 +42,8 @@ export async function holdOpenCompany(
 
 /** The company of another LMS is about to open here, and this empty one goes then. */
 export class MoveFinishingError extends Error {
-  constructor() {
+  /** `waits`: it does not go on by itself soon, so trying again in a minute is no use. */
+  constructor(readonly waits: boolean) {
     super('A move to this LMS is finishing');
   }
 }
@@ -53,7 +54,7 @@ export async function requireNoMoveFinishing(
   organisationId: string,
 ): Promise<void> {
   const [row] = await db
-    .select({ step: companyArrivals.step })
+    .select({ step: companyArrivals.step, trouble: companyArrivals.trouble })
     .from(companyArrivals)
     .where(
       and(
@@ -62,7 +63,7 @@ export async function requireNoMoveFinishing(
       ),
     );
   if (row?.step) {
-    throw new MoveFinishingError();
+    throw new MoveFinishingError(row.trouble !== null);
   }
 }
 
