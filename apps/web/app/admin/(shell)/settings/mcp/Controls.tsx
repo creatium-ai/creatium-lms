@@ -3,6 +3,7 @@
 import type { McpSettings } from '@open-lms/contracts';
 import { ConfirmDialog, Notice } from '@open-lms/maker-ui';
 import { AccessCards } from './AccessCards';
+import { ServerOff } from './ServerOff';
 import { LABELS, usePreferences, type Setting } from './preferences';
 
 const providers = ['chatgpt', 'claude'] as const;
@@ -33,7 +34,7 @@ export function Controls({ settings }: { settings: McpSettings }) {
           <span role="alert">{error}</span> <a href="/admin/settings/mcp">Reload</a>
         </Notice>
       ) : null}
-      <AccessCards {...state} />
+      {current.serverEnabled ? <AccessCards {...state} /> : <ServerOff />}
       {asked && (
         <ConfirmDialog
           open

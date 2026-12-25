@@ -153,8 +153,8 @@ describe('indexes for the people list', () => {
   });
 
   it('finds letters anywhere in a name or an email', async () => {
-    expect((await definitions()).users_search).toContain(
-      'USING gin (display_name gin_trgm_ops, email gin_trgm_ops)',
+    expect((await definitions()).users_search).toMatch(
+      /USING gin \(.*NORMALIZE\(display_name, NFD\).* gin_trgm_ops, .*NORMALIZE\(email, NFD\).* gin_trgm_ops\)$/,
     );
   });
 

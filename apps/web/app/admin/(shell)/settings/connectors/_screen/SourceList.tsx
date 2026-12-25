@@ -5,17 +5,25 @@ import { useEffect, useState, type JSX } from 'react';
 import { timeAgo } from '../../../../_ui/time-ago';
 import { readsText, usedBy } from './copy';
 import { Logo } from './logos';
+import { Problem } from './Problem';
 import * as S from './styles';
-import type { Source } from './sources';
+import { isLost, type Source } from './sources';
 
 const LOGO_SIZE = 28;
 
 interface CardActions {
+  /** The admin wants to enter the company's own apps, also where a ready-made one exists. */
+  ownApps: boolean;
+  /** The source that is being turned on, or null. */
+  turningOn: string | null;
+  onTurnOn: (source: Source) => void;
   onSetUp: (source: Source) => void;
   onRemove: (source: Source) => void;
 }
 
 interface SourceListProps extends CardActions {
+  /** The source that could not be turned on, and why, or null. */
+  notTurnedOn: { id: string; problem: string } | null;
   sources: readonly Source[];
 }
 
@@ -31,16 +39,42 @@ function LastSync({ at }: { at: string | null }): JSX.Element {
 
 const Added = ({ source }: { source: Source }): JSX.Element => (
   <S.Facts>
-    <Lozenge tone="success" dot>
-      Open to learners
-    </Lozenge>
+    {isLost(source) ? (
+      <Lozenge tone="warning" dot>
+        Not working
+      </Lozenge>
+    ) : (
+      <Lozenge tone="success" dot>
+        Open to learners
+      </Lozenge>
+    )}
     <span>{usedBy(source)}</span>
     <LastSync at={source.lastSyncedAt} />
   </S.Facts>
 );
 
-function Action({ source, onSetUp, onRemove }: CardActions & { source: Source }): JSX.Element {
-  const { name, added } = source;
+interface ActionProps extends CardActions {
+  source: Source;
+}
+
+/** For one that is on with the ready-made app: it has no details to edit. */
+function ReadyMadeAction({ source, ownApps, onSetUp, onRemove }: ActionProps): JSX.Element {
+  const [text, act] = ownApps ? ['Use own app', onSetUp] : ['Turn off', onRemove];
+  const label = ownApps ? `Use own app for ${source.name}` : `Turn off ${source.name}`;
+  return (
+    <Button variant="secondary" aria-label={label} onClick={() => act(source)}>
+      {text}
+    </Button>
+  );
+}
+
+function Action(props: ActionProps): JSX.Element {
+  const { source, ownApps, turningOn, onTurnOn, onSetUp, onRemove } = props;
+  const { id, name, added, uses, readyMade } = source;
+  if (uses === 'ready_made') {
+    return <ReadyMadeAction {...props} />;
+  }
+  const connect = readyMade && !ownApps ? onTurnOn : onSetUp;
   return added ? (
     <Menu
       label={`Actions for ${name}`}
@@ -50,14 +84,23 @@ function Action({ source, onSetUp, onRemove }: CardActions & { source: Source })
       ]}
     />
   ) : (
-    <Button variant="secondary" aria-label={`Connect ${name}`} onClick={() => onSetUp(source)}>
+    <Button
+      variant="secondary"
+      aria-label={`Connect ${name}`}
+      loading={turningOn === id}
+      onClick={() => connect(source)}
+    >
       Connect
     </Button>
   );
 }
 
 /** Every app this install has, a card each: one to connect, or how the connected one is doing. */
-export const SourceList = ({ sources, ...actions }: SourceListProps): JSX.Element => (
+export const SourceList = ({
+  sources,
+  notTurnedOn: notOn,
+  ...actions
+}: SourceListProps): JSX.Element => (
   <S.Frame>
     <S.Grid aria-label="Connectors">
       {sources.map((source) => (
@@ -73,6 +116,7 @@ export const SourceList = ({ sources, ...actions }: SourceListProps): JSX.Elemen
             </S.Text>
             <Action source={source} {...actions} />
           </S.AppCard>
+          <Problem text={notOn?.id === source.id ? notOn.problem : null} />
         </S.Item>
       ))}
     </S.Grid>

@@ -187,6 +187,8 @@ export const Exit = styled('button')(({ theme }) => ({
 }));
 
 export const BackCell = styled('div')(({ theme }) => ({
+  // On the narrowest phone its arrow leaves the room to the two buttons beside it.
+  '@media (max-width: 339.95px)': { '& > button': { paddingInline: 14 } },
   [SHORT_SCREEN]: {
     ...shortCell('back', theme.maker.surface.card),
     paddingLeft: side('left', 16),

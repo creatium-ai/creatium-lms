@@ -27,6 +27,7 @@ export { FolderOpenIcon } from './FolderOpenIcon';
 export { GearIcon } from './GearIcon';
 export { HomeIcon } from './HomeIcon';
 export { InboxIcon } from './InboxIcon';
+export { InfoIcon } from './InfoIcon';
 export { KeyIcon } from './KeyIcon';
 export { MenuIcon } from './MenuIcon';
 export { MinusIcon } from './MinusIcon';

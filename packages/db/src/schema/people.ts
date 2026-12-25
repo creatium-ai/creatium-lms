@@ -10,6 +10,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { withoutAccents } from '../search-text.js';
 import { organisations } from './organisations.js';
 
 export interface ScimName {
@@ -70,11 +71,11 @@ export const users = pgTable(
       sql`lower(coalesce(${t.displayName}, ${t.email}))`,
       t.id,
     ),
-    // Finds a few letters anywhere in a name or an email (pg_trgm).
+    // Finds a few letters anywhere in a name or an email, whatever their accents (pg_trgm).
     index('users_search').using(
       'gin',
-      t.displayName.op('gin_trgm_ops'),
-      t.email.op('gin_trgm_ops'),
+      sql`(${withoutAccents(t.displayName)}) gin_trgm_ops`,
+      sql`(${withoutAccents(t.email)}) gin_trgm_ops`,
     ),
     // Target for composite keys that pin a row to the person's organisation.
     unique('users_id_organisation_id_unique').on(t.id, t.organisationId),

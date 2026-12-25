@@ -33,6 +33,21 @@ export const STATUS_COPY: Readonly<Record<PersonStatus, StatusCopy>> = {
   },
 };
 
+/** The statuses to narrow the list by. Not everyone who has yet to sign in was sent an invite. */
+export const STATUS_CHOICES: Readonly<Record<PersonStatus, string>> = {
+  active: 'Active',
+  invited: 'Not signed in',
+  deactivated: 'Deactivated',
+};
+/** Why the list of one status is empty. */
+export const NOBODY: Readonly<Record<PersonStatus, string>> = {
+  active: 'No one is active',
+  invited: 'Everyone has signed in',
+  deactivated: 'No one is deactivated',
+};
+export const EVERYONE = 'Everyone';
+export const SHOW_EVERYONE = 'Show everyone';
+
 /**
  * To go with the status in a team, a group or a role, where "Added" alone would read as added to
  * that. Null for a status that says it all.
@@ -54,11 +69,13 @@ export function teamsLine({ names, more }: { names: readonly string[]; more: num
 }
 
 export const NO_COURSES = 'No courses';
-export const COURSES_DONE = 'courses done';
+export const NAME = 'Name';
+export const ROLE = 'Role';
+export const TEAM = 'Team';
 export const LAST_ACTIVE = 'Last active';
-export const STATUS = 'Status';
 /** Never opened a course. They may well have signed in. */
-export const NOT_STARTED = 'Not started';
+export const NEVER = 'Never';
+export const STATUS = 'Status';
 
 /** The name to show for a person: their own, else their email. */
 export const nameOf = (person: { name: string | null; email: string }): string =>
