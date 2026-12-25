@@ -183,7 +183,7 @@ describe('the parts of the page', () => {
     expect(outcomes.queryByRole('button')).toBeNull();
   });
 
-  it('opens the outcomes a phone leaves out, and closes them again', () => {
+  it('shows three outcomes at first, then all of them, and three again', () => {
     showWith('One', 'Two', 'Three', 'Four');
     const left = () => document.querySelectorAll('li[data-more]').length;
     const press = (name: string) => fireEvent.click(screen.getByText(name));

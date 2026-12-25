@@ -21,8 +21,11 @@ const PROVIDERS = {
 const SAVED_AT = '2026-12-01T09:00:00.000Z';
 const RETURN_URL = 'https://lms.example.test/connections/return';
 
-/** The client ID saved for each provider. */
-type Apps = Map<string, string>;
+/** What this server has a ready-made app for. */
+const READY_MADE = 'linear';
+
+/** The client ID saved for each provider; null while it uses the ready-made app. */
+type Apps = Map<string, string | null>;
 const sessions = new Map<string, Apps>();
 
 function appsOf(token: string): Apps {
@@ -34,14 +37,15 @@ function appsOf(token: string): Apps {
 function list(apps: Apps): ConnectorAppList {
   const items = Object.entries(PROVIDERS).map(([provider, name]) => {
     const clientId = apps.get(provider) ?? null;
-    const savedAt = clientId === null ? null : SAVED_AT;
+    const savedAt = apps.has(provider) ? SAVED_AT : null;
+    const kind = clientId === null ? ('ready_made' as const) : ('own' as const);
     return {
       provider,
       name,
       returnUrl: RETURN_URL,
       clientId,
-      readyMade: false,
-      uses: clientId === null ? null : ('own' as const),
+      readyMade: provider === READY_MADE,
+      uses: apps.has(provider) ? kind : null,
       savedAt,
       people: provider === 'salesforce' && clientId !== null ? 3 : 0,
       lastSyncedAt: provider === 'salesforce' ? savedAt : null,
@@ -52,6 +56,19 @@ function list(apps: Apps): ConnectorAppList {
 
 export const isConnectorAppsPath = (pathname: string): boolean =>
   pathname === PATH || pathname.startsWith(`${PATH}/`);
+
+async function save(req: IncomingMessage, apps: Apps, path: string): Promise<Answer> {
+  if (path === `${READY_MADE}/ready-made`) {
+    apps.set(READY_MADE, null);
+    return { status: 204, body: null };
+  }
+  if (!Object.hasOwn(PROVIDERS, path)) {
+    return failure('not_found');
+  }
+  const { clientId } = (await readJson(req)) as { clientId: string };
+  apps.set(path, clientId);
+  return { status: 204, body: null };
+}
 
 async function answer(req: IncomingMessage, url: URL): Promise<Answer> {
   const caller = whoCalls(req);
@@ -66,10 +83,8 @@ async function answer(req: IncomingMessage, url: URL): Promise<Answer> {
   if (req.method === 'GET' && provider === '') {
     return { status: 200, body: list(apps) };
   }
-  if (req.method === 'PUT' && Object.hasOwn(PROVIDERS, provider)) {
-    const { clientId } = (await readJson(req)) as { clientId: string };
-    apps.set(provider, clientId);
-    return { status: 204, body: null };
+  if (req.method === 'PUT') {
+    return save(req, apps, provider);
   }
   return req.method === 'DELETE' && apps.delete(provider)
     ? { status: 204, body: null }

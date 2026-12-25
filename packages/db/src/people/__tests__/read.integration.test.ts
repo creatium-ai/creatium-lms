@@ -180,6 +180,21 @@ describe('listPeople search and filters', () => {
     expect(await names(org, { search })).toEqual(expected);
   });
 
+  it('finds a name with accents typed without them, and the other way around', async () => {
+    const accents = await seedOrganisation(t.db);
+    for (const displayName of ['Zoë Şahin', 'Łukasz Bjørn', 'Nguye\u0302\u0303n An', 'Jose Diaz']) {
+      await seedPerson(t.db, accents, { displayName });
+    }
+    const found = (search: string) => names(accents, { search });
+
+    expect(await found('zoe')).toEqual(['Zoë Şahin']);
+    expect(await found('ZOË SAHIN')).toEqual(['Zoë Şahin']);
+    expect(await found('lukasz bjorn')).toEqual(['Łukasz Bjørn']);
+    // One letter or a letter and its marks: the same to whoever types it.
+    expect(await found('nguyễn')).toEqual(['Nguye\u0302\u0303n An']);
+    expect(await found('josé díaz')).toEqual(['Jose Diaz']);
+  });
+
   it('never shows a person of another organisation, whatever is searched', async () => {
     expect(await names(org, { search: 'elsewhere' })).toEqual([]);
     expect(await names(org)).not.toContain('Ada Elsewhere');

@@ -13,12 +13,18 @@ function joinIds(...ids: readonly (string | undefined)[]): string | undefined {
 }
 
 // The child's own handlers run first, then the tooltip's.
-function childProps(own: TooltipChildProps, tip: TooltipState, id: string): TooltipChildProps {
+function childProps(
+  own: TooltipChildProps,
+  tip: TooltipState,
+  { id, hover }: { id: string; hover: boolean },
+): TooltipChildProps {
   return {
     'aria-describedby': joinIds(own['aria-describedby'], tip.open ? id : undefined),
     onMouseEnter: (event) => {
       own.onMouseEnter?.(event);
-      tip.schedule(event.currentTarget);
+      if (hover) {
+        tip.schedule(event.currentTarget);
+      }
     },
     onMouseLeave: (event) => {
       own.onMouseLeave?.(event);
@@ -79,6 +85,7 @@ export function Tooltip({
   placement = 'bottom',
   delay,
   disabled,
+  hover = true,
 }: TooltipProps): JSX.Element {
   const theme = useTheme();
   const id = useId();
@@ -88,7 +95,7 @@ export function Tooltip({
   }
   return (
     <>
-      {cloneElement(children, childProps(children.props, tip, id))}
+      {cloneElement(children, childProps(children.props, tip, { id, hover }))}
       <Bubble id={id} title={title} placement={placement} tip={tip} />
     </>
   );
