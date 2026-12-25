@@ -13,7 +13,7 @@ const silent = (gap: number) => ({
  * As wide as the page allows, but never taller than what shows of the screen: a phone on its side
  * is short, and the theme's frame may cover a part of it.
  */
-const fitsScreen = (gap: number) => ({
+export const fitsScreen = (gap: number) => ({
   boxSizing: 'border-box' as const,
   width: '100%',
   maxWidth: `calc((100svh - ${gap * 2}px - var(--covered-bottom, 0px)) * ${WIDE})`,
@@ -23,8 +23,8 @@ const fitsScreen = (gap: number) => ({
 
 /** The round corners of whatever the lesson is shown in. */
 export const frameCorner = (theme: Theme) => ({
-  borderRadius: 16,
-  [theme.breakpoints.up('md')]: { borderRadius: 16 },
+  borderRadius: 24,
+  [theme.breakpoints.up('md')]: { borderRadius: 32 },
 });
 
 /** The glass frame of a lesson that is not playing: its words and buttons stand in the middle. */

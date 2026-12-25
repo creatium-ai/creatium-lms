@@ -15,9 +15,11 @@ import {
   addToolCourse,
   changeCourse,
   publishCourse,
+  sendPicture,
   type PublishResult,
   type SaveResult,
 } from './change';
+import { removeCourse, type DeleteResult } from './delete';
 import { setOwnDue, setRuleDue, type DueResult } from './due';
 import {
   enrolRound,
@@ -49,8 +51,16 @@ export async function changeCourseAction(id: string, input: unknown): Promise<Sa
   return changeCourse(id, input);
 }
 
+export async function sendPictureAction(id: string, picture: unknown): Promise<SaveResult> {
+  return sendPicture(id, picture);
+}
+
 export async function publishCourseAction(id: string, published: boolean): Promise<PublishResult> {
   return publishCourse(id, published);
+}
+
+export async function deleteCourseAction(id: string): Promise<DeleteResult> {
+  return removeCourse(id);
 }
 
 export async function readModulesAction(id: string): Promise<ModulesAnswer> {

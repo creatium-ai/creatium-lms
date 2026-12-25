@@ -6,6 +6,8 @@ export const LEARNERS_COPY = {
   title: 'Learners',
   intro:
     'Everyone enrolled in this course now or before, first enrolled first, with how far they are.',
+  introTeams:
+    'The people in your teams who are or were enrolled in this course, first enrolled first, with how far they are.',
   table: 'Learners of this course',
   pages: 'Pages of learners',
   emptyTitle: 'Nobody is enrolled yet',

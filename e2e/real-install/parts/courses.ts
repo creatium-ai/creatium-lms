@@ -25,6 +25,8 @@ export async function fillPageCourse(page: Page, title: string): Promise<void> {
 export async function openCourse(page: Page, title: string): Promise<void> {
   const courses = new CoursesPage(page);
   await courses.open();
+  // Comes with the list: until then the page only says it is loading, and counts as empty.
+  await expect(courses.search).toBeVisible();
   if ((await courses.course(title).count()) === 0) {
     // One that opens a single thing of its own is behind the library.
     await courses.open(OWN_PATH);

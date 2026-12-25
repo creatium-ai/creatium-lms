@@ -74,6 +74,7 @@ services:
       - ../keycloak/lms-realm.json:/opt/keycloak/data/import/lms-realm.json:ro
       - ../keycloak/themes/open-lms:/opt/keycloak/themes/open-lms:ro
       - ../docker/keycloak-start.sh:/opt/keycloak/bin/keycloak-start.sh:ro
+      - ../keycloak/apply-fixed-email.sh:/opt/keycloak/bin/apply-fixed-email.sh:ro
       - ../keycloak/apply-session-length.sh:/opt/keycloak/bin/apply-session-length.sh:ro
       - ../keycloak/create-first-admin.sh:/opt/keycloak/bin/create-first-admin.sh:ro
       - ../keycloak/create-invite-client.sh:/opt/keycloak/bin/create-invite-client.sh:ro
@@ -94,6 +95,7 @@ services:
       KC_ADMIN_CONSOLE: 'on'
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set KEYCLOAK_ADMIN_PASSWORD in .env}
+      LMS_NAME: ${LMS_NAME:-}
       # The heading and the line of the sign-in pages (docs/learner-themes.md). Empty: the usual ones.
       LMS_SIGN_IN_TITLE: ${LMS_SIGN_IN_TITLE:-}
       LMS_SIGN_IN_TEXT: ${LMS_SIGN_IN_TEXT:-}
@@ -147,7 +149,7 @@ services:
       S3_ANONYMOUS: 'true'
       # Largest uploaded video in bytes. Empty means 20 GiB.
       VIDEO_MAX_BYTES: ${VIDEO_MAX_BYTES:-}
-      # Your own sample courses. The file also has to be mounted here (docs/deploy.md).
+      # Ready-made courses for every company. The file also has to be mounted here (docs/deploy.md).
       LMS_SAMPLE_COURSE_FILE: ${LMS_SAMPLE_COURSE_FILE:-}
       # Course packages play from a host name of their own: here the same port by another name.
       # With a real LMS_WEB_URL this must be set too, or SCORM courses stay off (docs/deploy.md).
@@ -190,8 +192,13 @@ services:
       COMPANY_MAX_PEOPLE: ${COMPANY_MAX_PEOPLE:-}
       COMPANY_MAX_STORAGE_MB: ${COMPANY_MAX_STORAGE_MB:-}
       COMPANY_ADDRESSES: ${COMPANY_ADDRESSES:-false}
+      MOVE_PAUSE_HOURS: ${MOVE_PAUSE_HOURS:-}
       COMPANY_SIGN_UP: ${COMPANY_SIGN_UP:-false}
       COMPANY_SIGN_UP_MAX_COMPANIES: ${COMPANY_SIGN_UP_MAX_COMPANIES:-}
+      COMPANY_SHARED_ACCOUNTS: ${COMPANY_SHARED_ACCOUNTS:-false}
+      COMPANY_SIGN_UP_MORE: ${COMPANY_SIGN_UP_MORE:-}
+      COMPANY_SIGN_UP_MAX_PER_ACCOUNT: ${COMPANY_SIGN_UP_MAX_PER_ACCOUNT:-}
+      COMPANY_SIGN_UP_PROVIDERS: ${COMPANY_SIGN_UP_PROVIDERS-google}
       COMPANY_SIGN_UP_CODE_MINUTES: ${COMPANY_SIGN_UP_CODE_MINUTES:-}
       COMPANY_SIGN_UP_CODE_TRIES: ${COMPANY_SIGN_UP_CODE_TRIES:-}
       COMPANY_SIGN_UP_WINDOW_MINUTES: ${COMPANY_SIGN_UP_WINDOW_MINUTES:-}
@@ -245,6 +252,9 @@ services:
       COMPANY_SIGN_UP: ${COMPANY_SIGN_UP:-false}
       LMS_LOGO: ${LMS_LOGO:-}
       LMS_LOGO_ON_LIGHT: ${LMS_LOGO_ON_LIGHT:-}
+      LMS_FRONT_PAGE: ${LMS_FRONT_PAGE:-false}
+      LMS_FRONT_PAGE_MARK: ${LMS_FRONT_PAGE_MARK:-}
+      LMS_FRONT_PAGE_LINK: ${LMS_FRONT_PAGE_LINK:-}
       LMS_SIGN_IN_TITLE: ${LMS_SIGN_IN_TITLE:-}
       LMS_SIGN_IN_TEXT: ${LMS_SIGN_IN_TEXT:-}
       LMS_COACH_URL: ${LMS_COACH_URL:-}

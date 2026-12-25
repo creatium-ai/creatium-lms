@@ -8,6 +8,9 @@ import makerGround from '../_ui/maker-ground.webp';
 export const PHONE = '@media (max-width: 859.95px)';
 /** The sheet and the buttons under it share one width. */
 const SHEET = 890;
+/** Between the words at the top and what is asked. */
+const APART = 'clamp(20px, 4dvh, 34px)';
+const ONE_COLUMN = 'minmax(0, 1fr)';
 
 /** Clear glass: the paper behind it shows through, and words still read well. */
 export const glass = ({ maker: { scale } }: Theme): CSSObject => ({
@@ -72,7 +75,7 @@ export const Top = styled('header')(({ theme }) => ({
 export const Main = styled('main')({
   flex: 1,
   display: 'grid',
-  gridTemplateColumns: 'minmax(0, 1fr)',
+  gridTemplateColumns: ONE_COLUMN,
   placeItems: 'center',
   alignContent: 'center',
   padding: 20,
@@ -87,11 +90,11 @@ export const Sheet = styled('div')(({ theme }) => ({
   width: '100%',
   maxWidth: SHEET,
   minHeight: 'clamp(440px, 100dvh - 196px, 560px)',
-  borderRadius: 16,
+  borderRadius: 26,
   '&[data-side]': { gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 410px)' },
   [PHONE]: {
     minHeight: 0,
-    borderRadius: 16,
+    borderRadius: 24,
     '&[data-side]': { gridTemplateColumns: '100%' },
     // Cards of their own go nearer to the edge than words and fields do.
     '&:not([data-side]) > *': { padding: '32px 20px 20px' },
@@ -133,23 +136,31 @@ export const Gap = styled('div')({
   // The one field that can be here is drawn like the logo box under it.
   '& > div:has(> label)': { gap: 8 },
   '& > div > label': { fontSize: 14, lineHeight: 1.55 },
-  '& [data-field-frame]': { height: 46, padding: '0 19px', borderRadius: 10 },
+  '& [data-field-frame]': { height: 46, padding: '0 19px', borderRadius: 15 },
   '& [data-field-frame]:not(:hover, :focus-within, [data-invalid="true"])': {
     boxShadow: `inset 0 0 0 1px ${SETUP.fieldLine}`,
   },
   '& [data-field-frame] input': { fontSize: 14, fontWeight: 400, color: INK },
   display: 'grid',
-  gridTemplateColumns: 'minmax(0, 1fr)',
-  gap: 'clamp(20px, 4dvh, 34px)',
-  marginTop: 'clamp(20px, 4dvh, 34px)',
+  gridTemplateColumns: ONE_COLUMN,
+  gap: APART,
+  marginTop: APART,
   [PHONE]: {
     gap: 30,
     marginTop: 30,
     '& > div > label': { fontSize: 13.5 },
-    '& [data-field-frame]': { height: 51, borderRadius: 10 },
+    '& [data-field-frame]': { height: 51, borderRadius: 17 },
     '& [data-field-frame] input': { fontSize: 16 },
   },
 });
+
+/** A longer form: the fields keep the size they have in Settings. */
+export const Fields = styled('div')(({ theme }) => ({
+  display: 'grid',
+  gridTemplateColumns: ONE_COLUMN,
+  gap: theme.maker.space.lg,
+  marginTop: APART,
+}));
 
 const label = {
   display: 'block',
@@ -168,7 +179,7 @@ export const Side = styled('div')({
   minWidth: 0,
   minHeight: 0,
   margin: 12,
-  borderRadius: 12,
+  borderRadius: 18,
   overflow: 'hidden',
   '& > img': {
     position: 'absolute',

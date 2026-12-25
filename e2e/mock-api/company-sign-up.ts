@@ -11,8 +11,11 @@ import { readJson } from './people.ts';
 
 const START = '/company-sign-up';
 const CODE = '015237';
+/** Someone who has an account already. */
+const EXISTING = 'has-account@example.org';
 /** Each pending id, with its code or the proof that took the code's place. */
 const pending = new Map<string, string>();
+const existing = new Set<string>();
 const nextSlug = (slug: string) => (slug === 'river-mill' ? 'river-mill-2' : slug);
 
 export const isSignUpPath = (path: string) =>
@@ -23,12 +26,15 @@ function begin(body: unknown): Answer {
   if (!read.success) {
     return failure('validation_failed');
   }
-  const { slug } = read.data;
+  const { slug, email } = read.data;
   if (nextSlug(slug) !== slug) {
     return failure('conflict', [{ path: 'body.slug', message: nextSlug(slug) }]);
   }
   const id = randomUUID();
   pending.set(id, CODE);
+  if (email === EXISTING) {
+    existing.add(id);
+  }
   return { status: 200, body: { id } };
 }
 
@@ -38,6 +44,10 @@ function check(body: unknown): Answer {
   const read = CheckCompanySignUpBody.safeParse(body);
   if (!read.success || pending.get(read.data.id) !== read.data.code) {
     return wrongCode();
+  }
+  if (existing.delete(read.data.id)) {
+    pending.delete(read.data.id);
+    return { status: 200, body: { existing: true } };
   }
   const proof = randomBytes(32).toString('base64url');
   pending.set(read.data.id, proof);

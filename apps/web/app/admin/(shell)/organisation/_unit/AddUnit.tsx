@@ -1,23 +1,19 @@
 'use client';
 
 import type { OrgUnit, OrgUnitKind } from '@open-lms/contracts';
-import { Button, RadioGroup, type RadioOption } from '@open-lms/maker-ui';
+import { Button, PlusIcon, RadioGroup, type RadioOption } from '@open-lms/maker-ui';
 import { useState, type JSX } from 'react';
 import { DONE_COPY } from '../_copy/changes';
 import { KIND_LABELS } from '../_copy/org-tree';
 import { ChangeDialog } from '../_parts/ChangeDialog';
+import { Fold } from '../_parts/Fold';
 import { useOrgTree } from '../_tree/TreeProvider';
 import { useName } from './useName';
 import { useUnitChange } from './useUnitChange';
 
-const kindsUnder = (parent: OrgUnit | null): RadioOption[] => [
-  {
-    value: 'division',
-    label: KIND_LABELS.division,
-    disabled: parent?.kind === 'team',
-    description: parent?.kind === 'team' ? 'A division cannot go under a team' : undefined,
-  },
+const KINDS: RadioOption[] = [
   { value: 'team', label: KIND_LABELS.team },
+  { value: 'division', label: KIND_LABELS.division, description: 'For a part with teams inside.' },
 ];
 
 /** Shows an added unit in the tree, then opens its card. */
@@ -37,16 +33,17 @@ interface AddDialogProps {
   onClose: () => void;
 }
 
-function AddDialog({ parent, onClose }: AddDialogProps): JSX.Element {
+/** A new team, or a division: the kind is behind an arrow, as most of them are teams. */
+export function AddDialog({ parent, onClose }: AddDialogProps): JSX.Element {
   const show = useShowAdded();
-  const { name, check, field } = useName('');
-  const [kind, setKind] = useState<OrgUnitKind>(parent?.kind ?? 'division');
+  const [kind, setKind] = useState<OrgUnitKind>('team');
   const change = useUnitChange((unit) => {
     if (unit) {
       onClose();
       void show(unit);
     }
   }, onClose);
+  const { name, check, field } = useName('', change);
   const submit = (): void => {
     if (check()) {
       void change.run({ kind: 'create', name, unitKind: kind, parentId: parent?.id ?? null });
@@ -54,33 +51,37 @@ function AddDialog({ parent, onClose }: AddDialogProps): JSX.Element {
   };
   return (
     <ChangeDialog
-      title="Add a division or team"
-      description={parent ? `It goes under ${parent.name}.` : 'It goes at the top of the tree.'}
+      title={parent ? `Add a team in ${parent.name}` : 'Add a team'}
       submitLabel="Add"
       change={change}
       onSubmit={submit}
       onClose={onClose}
     >
       {field}
-      <RadioGroup
-        label="Kind"
-        options={kindsUnder(parent)}
-        value={kind}
-        onChange={(value) => setKind(value === 'team' ? 'team' : 'division')}
-      />
+      {/* The API takes no division under a team, so there is nothing to choose there. */}
+      {parent?.kind === 'team' ? null : (
+        <Fold title="Kind" line={KIND_LABELS[kind]}>
+          <RadioGroup
+            aria-label="Kind"
+            options={KINDS}
+            value={kind}
+            onChange={(value) => setKind(value === 'team' ? 'team' : 'division')}
+          />
+        </Fold>
+      )}
     </ChangeDialog>
   );
 }
 
-/** The button and dialog that add a unit under `parent`, or at the top. */
-export function AddUnit({ parent }: { parent: OrgUnit | null }): JSX.Element {
+/** The main button of the list: a new team at the top. Inside a team its menu has the same. */
+export function AddUnit(): JSX.Element {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="secondary" onClick={() => setOpen(true)}>
-        {parent ? 'Add under it' : 'Add division'}
+      <Button startIcon={<PlusIcon />} onClick={() => setOpen(true)}>
+        Add team
       </Button>
-      {open ? <AddDialog parent={parent} onClose={() => setOpen(false)} /> : null}
+      {open ? <AddDialog parent={null} onClose={() => setOpen(false)} /> : null}
     </>
   );
 }

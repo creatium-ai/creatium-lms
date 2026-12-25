@@ -16,14 +16,14 @@ interface ChooseProps {
   label: string;
   /** Which picture, for a screen reader, where several buttons say the same. */
   of?: string;
+  disabled?: boolean;
   /** Another button in place of the usual one. */
   render?: (choose: () => void, reading: boolean) => ReactNode;
   onFile: (file: File) => Promise<void>;
 }
 
-/** Opens the browser's own file window. */
-export function ChooseButton({ label, of, render, onFile }: ChooseProps): JSX.Element {
-  const input = useRef<HTMLInputElement>(null);
+/** Hands on the file that was chosen, and says while it is being read. */
+function useChosen(onFile: ChooseProps['onFile']) {
   const [reading, setReading] = useState(false);
   const chosen = async ({ target }: ChangeEvent<HTMLInputElement>) => {
     const file = target.files?.[0];
@@ -35,6 +35,13 @@ export function ChooseButton({ label, of, render, onFile }: ChooseProps): JSX.El
       setReading(false);
     }
   };
+  return { reading, chosen };
+}
+
+/** Opens the browser's own file window. */
+export function ChooseButton({ label, of, disabled, render, onFile }: ChooseProps): JSX.Element {
+  const input = useRef<HTMLInputElement>(null);
+  const { reading, chosen } = useChosen(onFile);
   const name = of === undefined ? label : `${label} ${of}`;
   const choose = () => input.current?.click();
   return (
@@ -50,7 +57,14 @@ export function ChooseButton({ label, of, render, onFile }: ChooseProps): JSX.El
       {render ? (
         render(choose, reading)
       ) : (
-        <Button variant="secondary" size="sm" loading={reading} aria-label={name} onClick={choose}>
+        <Button
+          variant="secondary"
+          size="sm"
+          loading={reading}
+          disabled={disabled}
+          aria-label={name}
+          onClick={choose}
+        >
           {label}
         </Button>
       )}

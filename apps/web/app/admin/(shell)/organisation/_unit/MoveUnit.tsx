@@ -1,7 +1,6 @@
 'use client';
 
 import type { OrgUnit } from '@open-lms/contracts';
-import { ArrowRightIcon, Button } from '@open-lms/maker-ui';
 import { useState, type JSX } from 'react';
 import { DONE_COPY } from '../_copy/changes';
 import { placeOf } from '../_copy/org-tree';
@@ -23,7 +22,7 @@ function useShowMoved(): (unit: OrgUnit) => void {
   };
 }
 
-function MoveDialog({ unit, onClose }: { unit: OrgUnit; onClose: () => void }): JSX.Element {
+export function MoveDialog({ unit, onClose }: { unit: OrgUnit; onClose: () => void }): JSX.Element {
   const show = useShowMoved();
   const [place, setPlace] = useState<Place>(null);
   const change = useUnitChange((moved) => {
@@ -46,7 +45,7 @@ function MoveDialog({ unit, onClose }: { unit: OrgUnit; onClose: () => void }): 
     <ChangeDialog
       title={`Move ${unit.name}`}
       description="Everything under it moves with it."
-      submitLabel="Move unit"
+      submitLabel="Move team"
       notReady={place === null}
       change={change}
       onSubmit={submit}
@@ -54,18 +53,5 @@ function MoveDialog({ unit, onClose }: { unit: OrgUnit; onClose: () => void }): 
     >
       <PlacePicker unit={unit} place={place} onPlace={choose} />
     </ChangeDialog>
-  );
-}
-
-/** The button and dialog that move a unit, with everything under it. */
-export function MoveUnit({ unit }: { unit: OrgUnit }): JSX.Element {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <Button variant="secondary" startIcon={<ArrowRightIcon />} onClick={() => setOpen(true)}>
-        Move
-      </Button>
-      {open ? <MoveDialog unit={unit} onClose={() => setOpen(false)} /> : null}
-    </>
   );
 }

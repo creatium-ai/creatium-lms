@@ -12,15 +12,16 @@ export const Row = styled('div')(({ theme }) => ({
   minWidth: 0,
 }));
 
-/** The unit's name beside what can be changed, and a line about it under both. */
-export const UnitTop = styled('div')(({ theme }) => ({
+/** The team's name with its main button and menu, which go under a name too long to share a line. */
+export const UnitTop = styled('section')(({ theme }) => ({
   display: 'flex',
   flexWrap: 'wrap',
   alignItems: 'center',
   justifyContent: 'space-between',
-  gap: `${theme.maker.space.xs}px ${theme.maker.space.lg}px`,
+  gap: `${theme.maker.space.xs}px ${theme.maker.space.sm}px`,
   minWidth: 0,
   overflowWrap: 'anywhere',
+  '& > :first-child': { maxWidth: '100%' },
   '& > p': {
     ...theme.typography.body,
     flexBasis: '100%',
@@ -28,35 +29,75 @@ export const UnitTop = styled('div')(({ theme }) => ({
     margin: 0,
     color: theme.maker.text.secondary,
   },
-  ...whenNarrow({ '& > :last-child': { order: 2 } }),
 }));
 
 /** The way back, its words in line with the page's left edge. */
 export const Back = styled('div')(({ theme }) => ({ marginInlineStart: -theme.maker.space.sm }));
 
-/** The people, and beside them who manages the unit when that may be seen. */
-export const UnitParts = styled('div')(({ theme }) => ({
-  display: 'grid',
-  gridTemplateColumns: 'minmax(0, 1fr)',
-  alignItems: 'start',
-  gap: `var(--maker-page-gap, ${theme.maker.space.lg}px) ${theme.maker.space.lg}px`,
+/** One line on a card of its own, over the people. */
+export const LineCard = styled('section')(({ theme }) => ({
   minWidth: 0,
-  '@container org (min-width: 860px)': {
-    '&[data-managers="true"]': { gridTemplateColumns: 'minmax(0, 1.9fr) minmax(0, 1fr)' },
-  },
+  padding: '10px 22px',
+  border: `1px solid ${theme.maker.additive.card.edge}`,
+  borderRadius: theme.maker.additive.card.corner,
+  background: theme.maker.surface.card,
+  [theme.breakpoints.down('md')]: { padding: '6px 16px' },
 }));
 
-/** Finding someone in the unit, and adding someone to it. */
-export const PeopleTop = styled('div')(({ theme }) => ({
+/** Names and their counts, side by side where there is room, so that many stay short. */
+export const TeamList = styled('ul')(({ theme }) => ({
+  listStyle: 'none',
   display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))',
-  alignItems: 'start',
-  gap: theme.maker.space.sm,
+  gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))',
+  columnGap: theme.maker.space.lg,
+  margin: 0,
+  padding: 0,
   minWidth: 0,
+}));
+
+// The link fills the nearest positioned box, so all of the row opens the team.
+export const TeamItem = styled('li')(({ theme }) => ({
+  position: 'relative',
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'baseline',
+  alignContent: 'center',
+  columnGap: theme.maker.space.xs,
+  minWidth: 0,
+  minHeight: MIN_TOUCH_TARGET,
+  overflowWrap: 'anywhere',
+  // Nothing else in the row says that it opens something, and a thumb has no hover.
+  '& > a': {
+    color: theme.maker.scale.teal['700'],
+    textDecoration: 'underline',
+    textUnderlineOffset: 3,
+  },
+  '& > a:hover': { textDecorationThickness: 2 },
+}));
+
+/** Said on the card of a team with no one in it, at the height of a person's row. */
+export const NoPeople = styled('p')(({ theme }) => ({
+  ...theme.typography.body,
+  margin: 0,
+  paddingBlock: theme.maker.space.md,
+  color: theme.maker.text.secondary,
+}));
+
+/** Beside the word People: the choice to list the teams inside too, and the search. */
+export const PeopleTools = styled(Row)(({ theme }) => ({
+  gap: `${theme.maker.space.xs}px ${theme.maker.space.md}px`,
+  // A phone keeps the choice on the word's own line, and the search has the next.
+  ...whenNarrow({ display: 'contents' }),
 }));
 
 /** The unit's change buttons, at the full touch size where a thumb is the pointer. */
-export const Actions = styled(Row)(whenNarrow({ '& > button': { minHeight: MIN_TOUCH_TARGET } }));
+export const Actions = styled(Row)(
+  whenNarrow({
+    '& > button': { minHeight: MIN_TOUCH_TARGET },
+    // The plus, as on the other pages' main buttons.
+    '& > button:not([aria-haspopup]) svg': { display: 'none' },
+  }),
+);
 
 // It takes the focus when the row that held it is removed; it is not a control, so it draws no ring.
 export const People = styled('ul')({
@@ -68,13 +109,13 @@ export const People = styled('ul')({
 });
 
 /** What ends a row. It sits over the row's link, so it is its own target. */
-export const RowEnd = styled('span')({ position: 'relative', marginInlineStart: 'auto' });
+export const RowEnd = styled('span')({ position: 'relative' });
 
 // The name's link fills the nearest positioned box, so the row is one: all of it opens the person.
 export const PersonItem = styled('li')(({ theme }) => ({
   position: 'relative',
   display: 'grid',
-  gridTemplateColumns: 'auto minmax(0, 1fr)',
+  gridTemplateColumns: 'auto minmax(0, 1fr) auto',
   alignItems: 'center',
   gap: theme.maker.space.sm,
   minHeight: 64,

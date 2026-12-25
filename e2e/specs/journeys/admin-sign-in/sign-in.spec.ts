@@ -11,9 +11,22 @@ const SECRET = /scim_[\w-]{20,}/;
 async function open(page: Page): Promise<void> {
   await page.goto(SIGN_IN_PATH);
   await page.waitForFunction(() => document.cookie.includes('lms_shell_layout='));
-  await expect(page.getByRole('heading', { level: 1, name: 'Sign-in' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
 }
 const main = (page: Page): Locator => page.getByRole('main');
+const WAYS = /^Ways to sign in/;
+const GROUPS = /^Roles from groups/;
+const SYNC = /^Account sync/;
+const ADD_WAY = 'Add Google, Microsoft or Okta';
+/** Opens closed rows with the keyboard, as a person does before what is in them can be used. */
+async function unfold(page: Page, ...names: (string | RegExp)[]): Promise<void> {
+  for (const name of names) {
+    const row = main(page).getByRole('button', { name });
+    await expect(row).toHaveAttribute('aria-expanded', 'false');
+    await row.press('Enter');
+    await expect(row).toHaveAttribute('aria-expanded', 'true');
+  }
+}
 const mappings = (page: Page): Locator =>
   main(page).getByRole('list', { name: 'Groups that give a role' }).getByRole('listitem');
 const tokens = (page: Page): Locator =>
@@ -23,18 +36,23 @@ test.describe('the sign-in settings', () => {
   test('shows what people can choose on the sign-in page', async ({ page, signInAs }) => {
     await signInAs('admin');
     await open(page);
+    await unfold(page, WAYS);
     const ways = main(page).getByRole('list', { name: 'Ways to sign in' }).getByRole('listitem');
     await expect(ways).toHaveCount(3);
     await expect(ways.nth(0)).toContainText('Email and password');
     await expect(ways.nth(1)).toContainText('Sign in with Google');
     await expect(ways.nth(2)).toContainText('Sign in with Müller & Söhne');
-    await expect(ways.nth(2)).toContainText('Short name: work-sso');
+    await expectNoA11yViolations(page);
+    await unfold(page, ADD_WAY);
+    await expect(main(page).getByText('Short name: work-sso')).toBeVisible();
+    await expect(main(page).getByRole('link', { name: /How to add Google/ })).toBeVisible();
     await expectNoA11yViolations(page);
   });
 
   test('a group is given a role, then another, then none', async ({ page, signInAs }) => {
     await signInAs('it-admin');
     await open(page);
+    await unfold(page, GROUPS);
     const row = mappings(page).filter({ hasText: GROUP });
 
     await test.step('add', async () => {
@@ -69,6 +87,7 @@ test.describe('the sign-in settings', () => {
   test('a token is shown once, then only named, then revoked', async ({ page, signInAs }) => {
     await signInAs('it-admin');
     await open(page);
+    await unfold(page, SYNC);
     await main(page).getByRole('button', { name: 'Create token' }).click();
     await page.getByRole('dialog').getByRole('textbox', { name: 'Name' }).fill('Okta');
     await page.getByRole('dialog').getByRole('button', { name: 'Create token' }).click();
@@ -96,6 +115,7 @@ test.describe('the sign-in settings', () => {
   test('an admin manages every group and the sync tokens', async ({ page, signInAs }) => {
     await signInAs('admin');
     await open(page);
+    await unfold(page, GROUPS, SYNC);
     await expect(mappings(page)).toHaveCount(4);
     await main(page).getByRole('button', { name: 'Add a mapping' }).click();
     const dialog = page.getByRole('dialog', { name: 'Add a mapping' });
@@ -115,6 +135,7 @@ test.describe('the sign-in settings', () => {
   test('says so when nothing is set up yet', async ({ page, signInAs, request }) => {
     await controlSignIn(request, await signInAs('it-admin'), { op: 'clear' });
     await open(page);
+    await unfold(page, GROUPS, SYNC);
     await expect(main(page).getByText('No groups are mapped yet')).toBeVisible();
     await expect(main(page).getByText('No tokens yet')).toBeVisible();
     await expectNoA11yViolations(page);
@@ -124,6 +145,7 @@ test.describe('the sign-in settings', () => {
     test.slow();
     await signInAs('it-admin');
     await open(page);
+    await unfold(page, WAYS, GROUPS, SYNC, ADD_WAY);
     const create = main(page).getByRole('button', { name: 'Create token' });
     await atEverySize(page, async () => {
       await expect(mappings(page)).toHaveCount(4);

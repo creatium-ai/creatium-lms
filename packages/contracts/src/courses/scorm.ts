@@ -19,6 +19,10 @@ export const ScormPackage = z.object({
 });
 export type ScormPackage = z.infer<typeof ScormPackage>;
 
+/** Whether this install takes uploaded packages, SCORM and cmi5 alike. */
+export const PackagesStatusResponse = z.object({ configured: z.boolean() });
+export type PackagesStatusResponse = z.infer<typeof PackagesStatusResponse>;
+
 /** What the player page opens in its frame. */
 export const ScormLaunch = z.object({
   scormVersion: ScormVersion,

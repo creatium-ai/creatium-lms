@@ -52,6 +52,7 @@ function partsOf(content: Course | null | undefined): Pick<HomeCourse, 'unit' | 
 /** The course the home opens on, with its modules and the lesson to go on with. */
 export async function homeCourseOf(mine: MyCourse): Promise<HomeCourse> {
   const { id, title } = mine.course;
+  const row = toCourseRow(mine);
   const content = await contentOf(mine);
   const parts = partsOf(content);
   // A finished course opens whole, and one of a single item opens as that item on its own page.
@@ -62,8 +63,9 @@ export async function homeCourseOf(mine: MyCourse): Promise<HomeCourse> {
   return {
     id,
     title,
+    cover: row.cover,
     state: mine.state,
-    percent: shownPercent(toCourseRow(mine)),
+    percent: shownPercent(row),
     action: ACTION[mine.state],
     href: next?.href ?? coursePath(id),
     upskillHref: upskillPath(id),

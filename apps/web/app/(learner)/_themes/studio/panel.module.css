@@ -17,24 +17,7 @@
   --step-hover: rgb(255 255 255 / 10%);
 }
 
-/* The list of a course has no box beside the player: space sets it apart. */
-@media (width >= 700px) {
-  .panel nav:not([data-in-reach]) {
-    padding: 0;
-    background: none;
-    backdrop-filter: none;
-    border: 0;
-    border-radius: 0;
-  }
-}
-
-/* On a phone the buttons at the bottom stand in the place of the menu, on the same bar. */
-@media (width < 700px) {
-  .panel nav[data-in-reach] {
-    inset: auto 0 0;
-    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
-    background: rgb(var(--tint, 22 22 23) / 88%);
-    backdrop-filter: blur(24px);
-    border-top: 1px solid var(--line);
-  }
+/* A lesson has a panel of its own, over the whole screen. */
+.panel:has([data-lesson])::before {
+  content: none;
 }

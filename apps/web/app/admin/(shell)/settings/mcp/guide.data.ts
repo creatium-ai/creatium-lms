@@ -20,22 +20,22 @@ export const PARTS: readonly GuidePart[] = [
     title: 'What you do',
     steps: [
       { title: 'Register Claude and ChatGPT', detail: 'Your server team does this once.' },
-      { title: 'Turn on access', detail: 'Organisation, then each tool.' },
+      { title: 'Turn on access', detail: 'Assistants, then each one.' },
       {
         title: 'Add the LMS for everyone',
         detail: 'Optional. Learners start at step 3.',
       },
-      { title: 'Stop it any time', detail: 'Turn a tool off on this page.' },
+      { title: 'Stop it any time', detail: 'Turn an assistant off on this page.' },
     ],
   },
   {
     key: 'learner',
     title: 'What each learner does',
     steps: [
-      { title: 'Copy the connection URL', detail: 'It is under Settings in the LMS.' },
+      { title: 'Get the connection link', detail: 'You give it to them. It is on this page.' },
       {
         title: 'Add it in Claude or ChatGPT',
-        detail: 'Usually the URL is enough. If not, enter this client ID and no secret:',
+        detail: 'Usually the link is enough. If not, enter this client ID and no secret:',
         clientIds: true,
       },
       { title: 'Sign in and allow access', detail: 'With their own LMS account.' },

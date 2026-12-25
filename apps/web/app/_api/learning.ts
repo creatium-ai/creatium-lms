@@ -3,6 +3,7 @@ import {
   AttemptProgress,
   ContextLaunchResponse,
   DEFAULT_PAGE_SIZE,
+  type ItemLaunchQuery,
   ItemLaunchResponse,
   LaunchResponse,
   LaunchResultBody,
@@ -81,12 +82,13 @@ export async function readMyOutline(
 export async function launchItem(
   courseId: string,
   itemId: string,
+  query: ItemLaunchQuery = {},
   context?: ApiCallContext,
 ): Promise<ApiResult<ItemLaunchResponse>> {
   if (!isId(courseId) || !isId(itemId)) {
     return noSuchThing();
   }
-  const path = `/me/courses/${courseId}/items/${itemId}/launch`;
+  const path = `/me/courses/${courseId}/items/${itemId}/launch${query.openIn ? `?openIn=${query.openIn}` : ''}`;
   return callApi({ method: 'POST', path, shape: ItemLaunchResponse }, context);
 }
 

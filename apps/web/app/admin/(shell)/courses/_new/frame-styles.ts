@@ -173,13 +173,15 @@ export const Exit = styled('button')(({ theme }) => ({
   height: EXIT,
   padding: 0,
   border: `1px solid ${theme.maker.border.default}`,
-  borderRadius: 10,
+  borderRadius: 999,
   background: theme.maker.surface.card,
   color: theme.maker.scale.teal['700'],
   cursor: 'pointer',
   '&:hover': { background: theme.maker.surface.overlay },
   '&:focus-visible': { outline: `2px solid ${theme.maker.border.focused}`, outlineOffset: 2 },
   [theme.breakpoints.down('md')]: { top: 12, right: 16 },
+  // Over a phone's one column it would lie on the fields, so it stays with the steps at the top.
+  [theme.breakpoints.down('sm')]: { position: 'absolute' },
   // Back and Cancel share the only row there is.
   [SHORT_SCREEN]: { display: 'none' },
 }));

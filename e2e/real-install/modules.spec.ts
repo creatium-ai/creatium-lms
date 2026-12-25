@@ -2,6 +2,7 @@ import { devices, expect, test } from '@playwright/test';
 import { CoursesPage } from '../pages/courses-page';
 import { LearnerModulesPage as LearnerModules } from '../pages/learner-modules-page';
 import * as C from './parts/courses';
+import { haveAdmin } from './parts/first-admin';
 import { adminAgain } from './parts/kept';
 import * as L from './parts/lessons';
 import * as P from './parts/people';
@@ -17,16 +18,23 @@ const WAYS = [
   ...P.OTHER_BROWSERS,
 ] as const;
 
-// Runs after install.spec.ts, which makes the first admin and most of these people.
 test('the admin makes a course of two modules with every kind of item', async ({ browser }) => {
-  const admin = await adminAgain(browser);
-  await R.addPerson(admin, ON_PHONE);
+  const admin = await haveAdmin(browser);
   await makeSafetyCourse(admin);
   for (const { who } of WAYS) {
+    await R.havePerson(admin, who);
     await C.enrol(admin, SAFETY, who);
   }
   expect(P.problems).toEqual([]);
 });
+
+/** The list beside a course that was never divided: its one lesson, and nothing to go on to. */
+async function expectOneLesson(see: LearnerModules, title: string): Promise<void> {
+  await see.showItems();
+  await expect(see.outline.getByRole('link')).toHaveCount(1);
+  await expect(see.current).toContainText(title);
+  await expect(see.next).toHaveCount(0);
+}
 
 test('a course from before modules works as it did, a page and a SCORM package', async ({
   browser,
@@ -43,8 +51,7 @@ test('a course from before modules works as it did, a page and a SCORM package',
 
   await P.signIn(learner, P.LEARNER, '/courses');
   await L.openFromMyCourses(learner, U.OLD_PAGE);
-  await expect(see.outline).toHaveCount(0);
-  await expect(see.next).toHaveCount(0);
+  await expectOneLesson(see, U.OLD_PAGE);
   const [tab] = await Promise.all([
     learner.context().waitForEvent('page'),
     see.button(/^Open the page/).click(),
@@ -54,8 +61,8 @@ test('a course from before modules works as it did, a page and a SCORM package',
   await bothSizes(learner, 'undivided-page-done');
 
   await L.readHalf(learner, U.OLD_SCORM, 'undivided-scorm');
-  await expect(see.outline).toHaveCount(0);
   await see.button('Close the course').click();
+  await expectOneLesson(see, U.OLD_SCORM);
   await L.carryOnAndFinish(learner, U.OLD_SCORM);
   await C.expectCompleted(admin, U.OLD_PAGE, P.LEARNER);
   await C.expectCompleted(admin, U.OLD_SCORM, P.LEARNER);

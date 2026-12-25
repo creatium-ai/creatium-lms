@@ -13,9 +13,12 @@ import {
   publishCourseAction,
   readModulesAction,
   saveModulesAction,
+  sendPictureAction,
 } from '../../_actions/actions';
 import type { SaveResult } from '../../_actions/change';
-import { defaultPictureOf } from '../../_cover/picture';
+import { shrink } from '../../../brand/_screen/shrink';
+import { COVER_COPY } from '../../_cover/cover-copy';
+import { choicesOf, defaultPictureOf } from '../../_cover/picture';
 import { FIELD_ERRORS } from '../../_form/form-copy';
 import { EDITOR_COPY } from '../../_modules/editor-copy';
 import { lookAt } from '../../_package/look';
@@ -48,6 +51,7 @@ vi.mock('../../../../_ui/double-tap', () => ({
     return wait.ms;
   },
 }));
+vi.mock('../../../brand/_screen/shrink', () => ({ shrink: vi.fn() }));
 vi.mock('../../_package/look', () => ({ lookAt: vi.fn() }));
 vi.mock('../../_package/send', () => ({ sendPackage: vi.fn() }));
 vi.mock('../../_actions/actions', () => ({
@@ -57,10 +61,17 @@ vi.mock('../../_actions/actions', () => ({
   publishCourseAction: vi.fn(),
   readModulesAction: vi.fn(),
   saveModulesAction: vi.fn(),
+  sendPictureAction: vi.fn(),
 }));
 
 vi.mock('../../_cover/defaults', () => ({
-  DEFAULT_PICTURES: ['/one.webp', '/two.webp', '/three.webp', '/four.webp', '/five.webp'],
+  DEFAULT_PICTURES: [
+    { name: 'two-people-plans', src: '/one.webp', shows: 'Photo one' },
+    { name: 'desk-forest', src: '/two.webp', shows: 'Photo two' },
+    { name: 'notebook-window', src: '/three.webp', shows: 'Photo three' },
+    { name: 'team-table', src: '/four.webp', shows: 'Photo four' },
+    { name: 'two-people-notes', src: '/five.webp', shows: 'Photo five' },
+  ],
 }));
 
 const ID = '22222222-2222-4222-8222-222222222201';
@@ -275,7 +286,7 @@ describe('saving a new course', () => {
   it('asks for the length of a video before it can be published', async () => {
     await toContent();
     await openDialog();
-    await userEvent.click(screen.getByRole('radio', { name: 'A video' }));
+    await userEvent.click(screen.getByRole('radio', { name: 'A video file' }));
     fill('Address', 'https://media.example.org/a.mp4');
     await press(EDITOR_COPY.add);
     await press(EDITOR_COPY.done);
@@ -583,5 +594,174 @@ describe("the browser's own question before a reload or a closed tab", () => {
     expect(asked()).toBe(true);
     await press(NEW_COPY.startAgain);
     expect(asked()).toBe(false);
+  });
+});
+
+describe('the empty boxes of the first step', () => {
+  it('each show an example, which is not sent', () => {
+    renderInTheme(<NewCourse owner={ADMIN} />);
+    const exampleIn = (label: string) => field(label).getAttribute('placeholder');
+    expect(exampleIn('Course name')).toBe('Handling price objections');
+    expect(exampleIn('Description')).toBe('What this course is about, in a sentence or two');
+    expect(exampleIn('What will people learn')).toBe(
+      'Answer a price objection calmly\nAgree on the next step',
+    );
+    expect(screen.getByText('Optional. One per line, up to 8.')).toBeTruthy();
+    expect(field('Description')).toHaveProperty('value', '');
+  });
+});
+
+describe('what people will learn', () => {
+  const FIELD = 'What will people learn';
+
+  it('is reviewed in the last step and sent with the course', async () => {
+    await toContent();
+    await press(NEW_COPY.back);
+    fill(FIELD, 'Ask first\n\n Listen ');
+    await press(NEW_COPY.toContent);
+    await press(NEW_COPY.toPreview);
+    const learned = within(screen.getByRole('group', { name: 'What they learn' }));
+    expect(learned.getAllByRole('listitem').map((line) => line.textContent)).toEqual([
+      'Ask first',
+      'Listen',
+    ]);
+    await press(NEW_COPY.draft.full);
+    expect(addCourseAction).toHaveBeenCalledWith(
+      expect.objectContaining({ objectives: 'Ask first\n\n Listen ' }),
+    );
+  });
+
+  it('holds the first step while there are too many', async () => {
+    renderInTheme(<NewCourse owner={ADMIN} />);
+    fill('Course name', 'Price talk');
+    fill(FIELD, 'One\n'.repeat(9));
+    await press(NEW_COPY.toContent);
+    expect(screen.getByText(FIELD_ERRORS.objectives)).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(field(FIELD)));
+    expect(title()).toBe(NEW_COPY.detailsTitle);
+  });
+});
+
+describe('the cover picture of a new course', () => {
+  const PICTURE = { contentType: 'image/png', data: 'AAAA' } as const;
+  const change = () =>
+    fireEvent.click(screen.getByRole('button', { name: COVER_COPY.changeLabel }));
+  const start = () => {
+    const shown = renderInTheme(<NewCourse owner={ADMIN} />);
+    fill('Course name', 'Price talk');
+    change();
+    return shown;
+  };
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+  const upload = async (container: HTMLElement) => {
+    vi.mocked(shrink).mockResolvedValue(PICTURE);
+    const input = container.querySelector<HTMLInputElement>('input[type=file]');
+    await userEvent.upload(
+      input as HTMLInputElement,
+      new File(['x'], 'me.png', { type: 'image/png' }),
+    );
+  };
+  const saveDraft = async () => {
+    await press(NEW_COPY.toContent);
+    await press(NEW_COPY.toPreview);
+    await press(NEW_COPY.draft.full);
+  };
+  const reviewed = (container: HTMLElement) =>
+    container.querySelector('[aria-label="Course details"] img')?.getAttribute('src');
+
+  it('goes with the course as the photo that was chosen, and shows in the review', async () => {
+    const { container } = start();
+    const [, second] = choicesOf('', '');
+    await userEvent.click(screen.getByRole('radio', { name: second?.shows }));
+    await press(NEW_COPY.toContent);
+    await press(NEW_COPY.toPreview);
+    expect(reviewed(container)).toBe(second?.src);
+    await press(NEW_COPY.draft.full);
+    expect(addCourseAction).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Price talk', coverPhoto: second?.name }),
+    );
+    expect(sendPictureAction).not.toHaveBeenCalled();
+  });
+
+  it('is sent once the course is there, when it is the person’s own', async () => {
+    vi.mocked(sendPictureAction).mockResolvedValue({ kind: 'saved', id: ID });
+    const { container } = start();
+    await upload(container);
+    await saveDraft();
+    expect(sendPictureAction).toHaveBeenCalledExactlyOnceWith(ID, PICTURE);
+    expect(router.push).toHaveBeenCalledWith(`/admin/courses/${ID}?added=1`);
+  });
+
+  it('can be tried again on the same course when only the picture failed', async () => {
+    vi.mocked(sendPictureAction).mockResolvedValueOnce({ kind: 'unreachable' });
+    const { container } = start();
+    await upload(container);
+    await saveDraft();
+    expect(await screen.findByText(/saved as a draft, but not its picture/)).toBeTruthy();
+    expect(router.push).not.toHaveBeenCalled();
+
+    vi.mocked(sendPictureAction).mockResolvedValueOnce({ kind: 'saved', id: ID });
+    await press(NEW_COPY.draft.full);
+    expect(addCourseAction).toHaveBeenCalledOnce();
+    expect(sendPictureAction).toHaveBeenCalledTimes(2);
+    expect(router.push).toHaveBeenCalledWith(`/admin/courses/${ID}?added=1`);
+  });
+
+  const chooseLarge = (container: HTMLElement) => {
+    let answer: (picture: typeof PICTURE | null) => void = () => undefined;
+    vi.mocked(shrink).mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    fireEvent.change(container.querySelector('input[type=file]') as HTMLInputElement, {
+      target: { files: [new File(['x'], 'large.png', { type: 'image/png' })] },
+    });
+    return (picture: typeof PICTURE | null) => act(async () => answer(picture));
+  };
+  const isBusy = () =>
+    screen.getByRole('button', { name: NEW_COPY.draft.full }).getAttribute('aria-busy') === 'true';
+
+  it('is waited for at the last step while it is made smaller', async () => {
+    vi.mocked(sendPictureAction).mockResolvedValue({ kind: 'saved', id: ID });
+    const { container } = start();
+    const finish = chooseLarge(container);
+    await saveDraft();
+    expect(isBusy()).toBe(true);
+    expect(addCourseAction).not.toHaveBeenCalled();
+
+    await finish(PICTURE);
+    expect(isBusy()).toBe(false);
+    await press(NEW_COPY.draft.full);
+    expect(sendPictureAction).toHaveBeenCalledExactlyOnceWith(ID, PICTURE);
+  });
+
+  it('is said to be unreadable at the last step too', async () => {
+    const { container } = start();
+    const finish = chooseLarge(container);
+    await saveDraft();
+    await finish(null);
+    expect(screen.getByText(COVER_COPY.unreadable)).toBeTruthy();
+    expect(isBusy()).toBe(false);
+  });
+
+  it('is kept by the tab as a photo, and an upload is said to be lost', async () => {
+    const [, second] = choicesOf('', '');
+    start();
+    await userEvent.click(screen.getByRole('radio', { name: second?.shows }));
+    cleanup();
+    const { container } = renderInTheme(<NewCourse owner={ADMIN} />);
+    change();
+    const again = screen.getByRole<HTMLInputElement>('radio', { name: second?.shows });
+    expect(again.checked).toBe(true);
+    expect(screen.queryByText(new RegExp(NEW_COPY.pictureLost))).toBeNull();
+
+    await upload(container);
+    cleanup();
+    renderInTheme(<NewCourse owner={ADMIN} />);
+    expect(screen.getByText(new RegExp(NEW_COPY.pictureLost))).toBeTruthy();
+    expect(screen.queryByRole('img', { name: COVER_COPY.now(COVER_COPY.own) })).toBeNull();
   });
 });

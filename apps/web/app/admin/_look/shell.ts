@@ -66,7 +66,7 @@ export const shellSkin: MakerSkin = {
     },
   }),
   rail: ({ maker }) => ({
-    borderRadius: 16,
+    borderRadius: 28,
     background: `linear-gradient(180deg, ${maker.additive.shell.rail.barTop}, ${maker.rail.bg} 45%, ${maker.additive.shell.rail.barBottom})`,
   }),
   // Where someone is shows once: a gold tile and a stronger word, and nothing behind them.
@@ -77,12 +77,12 @@ export const shellSkin: MakerSkin = {
     },
   }),
   navTile: ({ maker }) => ({
-    borderRadius: 10,
+    borderRadius: 12,
     width: 34,
     height: 34,
     [CURRENT]: { background: maker.rail.tileSelected, boxShadow: 'none', color: maker.rail.bg },
   }),
-  drawer: () => ({ borderRadius: '0 16px 16px 0' }),
+  drawer: () => ({ borderRadius: '0 28px 28px 0' }),
   topbar: ({ maker }) => ({
     '&[data-layout="phone"]': {
       background: `linear-gradient(${maker.surface.page} 72%, color-mix(in srgb, ${maker.surface.page} 0%, transparent))`,
@@ -101,7 +101,6 @@ export const shellSkin: MakerSkin = {
   // The page's own title is right under the bar.
   topbarTitle: () => ({ '[data-layout="phone"] &': { visibility: 'hidden' } }),
   phoneTabs: ({ maker }) => ({
-    borderRadius: 16,
     background: `linear-gradient(120deg, ${maker.additive.shell.rail.barTop}, ${maker.additive.shell.rail.barBottom})`,
     '& [aria-current="page"], & [data-here]': { fontWeight: 600 },
     '& [aria-current="page"] > :first-of-type, & [data-here] > :first-of-type': {

@@ -9,14 +9,20 @@ import type { LibraryView } from '../load';
 
 const actions = vi.hoisted(() => ({ addItemAction: vi.fn() }));
 vi.mock('../actions', () => actions);
+vi.mock('../change/actions', () => ({ changeItemAction: vi.fn(), archiveItemAction: vi.fn() }));
 vi.mock(
   'next/navigation',
   async () => (await import('../../../../../../test/next-navigation')).navigationMock,
 );
-vi.mock('../../_cover/defaults', () => ({ DEFAULT_PICTURES: ['/one.webp', '/two.webp'] }));
+vi.mock('../../_cover/defaults', () => ({
+  DEFAULT_PICTURES: [
+    { name: 'desk-forest', src: '/one.webp', shows: 'One' },
+    { name: 'team-table', src: '/two.webp', shows: 'Two' },
+  ],
+}));
 
 const HOME = '/admin/courses/library';
-const FIRST = { q: null, type: null, after: null, all: false };
+const FIRST = { q: null, type: null, after: null, all: false, archived: false };
 type Rows = Extract<LibraryView, { kind: 'rows' }>;
 const rows = (changes: Partial<Rows> = {}): LibraryView => ({
   kind: 'rows',
@@ -34,7 +40,8 @@ const rows = (changes: Partial<Rows> = {}): LibraryView => ({
       id: '2',
       title: 'Sales coach',
       description: null,
-      kind: 'coach',
+      kind: 'link',
+      activity: 'coach',
       thumbnailUrl: 'https://img.example.org/a.webp',
       usedInCourses: 0,
     },
@@ -60,6 +67,8 @@ const type = (name: RegExp, value: string) =>
 const send = () => userEvent.click(dialog().getByRole('button', { name: 'Add to library' }));
 
 beforeEach(() => {
+  // jsdom has no layout, so nothing to scroll.
+  Element.prototype.scrollIntoView = vi.fn();
   resetNavigation(HOME);
   actions.addItemAction.mockReset();
   window.sessionStorage.clear();
@@ -85,6 +94,24 @@ describe('the library', () => {
     );
     expect(cards[0]?.querySelector('img')?.getAttribute('src')).toMatch(/^\/(one|two)\.webp$/);
     expect(screen.queryByRole('button', { name: /Show all/ })).toBeNull();
+  });
+
+  it('opens an uploaded video as the course it is; the others have no page', () => {
+    const film = { id: 'c1', title: 'Warehouse safety', description: null, thumbnailUrl: null };
+    const upload = {
+      ...film,
+      kind: 'video' as const,
+      usedInCourses: 0,
+      courseId: 'c1',
+      coverPhoto: 'team-table',
+    };
+    const { rows: others } = rows() as Rows;
+    show(rows({ rows: [upload, ...others], total: 3 }));
+    const list = within(screen.getByRole('list', { name: 'Library' }));
+    const links = list.getAllByRole('link');
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/admin/courses/c1']);
+    expect(links[0]?.textContent).toBe('Warehouse safetyUploaded video');
+    expect(document.querySelector('img')?.getAttribute('src')).toBe('/two.webp');
   });
 
   it('asks for all of them, and pages through them', async () => {
@@ -192,6 +219,27 @@ describe('adding an item', () => {
     expect(await screen.findByText('Price talk is in the library.')).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(navigation.push).not.toHaveBeenCalled();
+  });
+
+  it('takes an embed code, which shows inside the course page', async () => {
+    actions.addItemAction.mockResolvedValue({ kind: 'added', title: 'Model' });
+    show(rows());
+    await openForm();
+    await userEvent.click(dialog().getByRole('textbox', { name: /^Link/ }));
+    await userEvent.paste('<iframe src="https://lessons.example.org/1"></iframe>');
+    expect(dialog().getByRole('switch').getAttribute('aria-checked')).toBe('true');
+    await userEvent.click(dialog().getByRole('combobox', { name: 'What is it?' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Assessment' }));
+    await type(/^Title/, 'Model');
+    await send();
+    expect(actions.addItemAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'link',
+        url: 'https://lessons.example.org/1',
+        activity: 'assessment',
+        openIn: 'frame',
+      }),
+    );
   });
 
   it('clears a search that could hide the new item', async () => {

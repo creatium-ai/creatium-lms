@@ -29,6 +29,11 @@ describe('a course of the API on the course screen', () => {
     expect(toCourse(timed, null).duration).toBe('1 h');
   });
 
+  it('keeps what the learner can do after it', () => {
+    const objectives = ['Open a call well', 'Agree on the next step'];
+    expect(toCourse(outline({ objectives }), null).objectives).toEqual(objectives);
+  });
+
   it('keeps the day it is due', () => {
     const dueAt = '2027-01-08T23:59:59.000Z';
     expect(toCourse(outline({ dueAt }), null).due).toBe(dueAt);
@@ -43,6 +48,11 @@ describe('a course of the API on the course screen', () => {
   it('shows the progress the server counts, not one of its own', () => {
     const half = outline({ attempt: attemptProgress({ progress: 0.5 }) });
     expect(progressOf(toCourse(half, null))).toEqual({ done: 1, total: 4, percent: 50 });
+  });
+
+  it('is not all of it while the server has not completed it', () => {
+    const full = outline({ attempt: attemptProgress({ progress: 1 }) });
+    expect(toCourse(full, null).percent).toBe(99);
   });
 
   it('stays at all of it once completed, also when an item was added', () => {
@@ -62,5 +72,21 @@ describe('a course of the API on the course screen', () => {
   it('leaves out a module that holds nothing yet', () => {
     const { modules } = toCourse(only(ITEMS.welcome), null);
     expect(modules.map(({ title }) => title)).toEqual(['The basics']);
+  });
+
+  it('numbers untitled modules in the order shown and keeps a name the author gave', () => {
+    const source = outline();
+    const [first, second] = source.modules;
+    source.modules = [
+      { ...first!, id: 'empty', items: [] },
+      { ...first!, title: 'Untitled' },
+      { ...second!, title: 'Untitled' },
+    ];
+    expect(toCourse(source, null).modules.map(({ title }) => title)).toEqual([
+      'Module 1',
+      'Module 2',
+    ]);
+    source.modules[1]!.title = 'Untitled works';
+    expect(toCourse(source, null).modules[0]?.title).toBe('Untitled works');
   });
 });

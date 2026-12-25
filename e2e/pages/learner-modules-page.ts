@@ -5,13 +5,13 @@ import { PackagePage } from './package-page';
 export class LearnerModulesPage extends PackagePage {
   /** The list on an item's page. */
   get outline(): Locator {
-    return this.main.getByRole('navigation', { name: 'Course progress' });
+    return this.main.getByRole('navigation', { name: 'Curriculum' });
   }
 
   /** Opens the list where it starts closed under its heading: on a phone. */
   async showItems(): Promise<void> {
-    await this.outline.getByRole('heading', { name: 'Course progress' }).waitFor();
-    const all = this.outline.getByRole('button', { name: 'All items' });
+    await this.outline.getByRole('heading', { name: 'Curriculum' }).waitFor();
+    const all = this.outline.getByRole('button', { name: 'All lessons' });
     if ((await all.isVisible()) && (await all.getAttribute('aria-expanded')) === 'false') {
       await all.click();
     }
@@ -30,11 +30,11 @@ export class LearnerModulesPage extends PackagePage {
   }
 
   get next(): Locator {
-    return this.main.getByRole('link', { name: /^Next item/ });
+    return this.main.getByRole('link', { name: /^Next lesson/ });
   }
 
   get previous(): Locator {
-    return this.main.getByRole('link', { name: /^Previous item/ });
+    return this.main.getByRole('link', { name: /^Previous lesson/ });
   }
 
   get itemCompleted(): Locator {
@@ -46,6 +46,21 @@ export class LearnerModulesPage extends PackagePage {
     const module = this.main.getByRole('button', { name: new RegExp(`^${title}`) });
     await module.click();
     await expect(module).toHaveAttribute('aria-expanded', 'true');
+  }
+
+  /** What the learner can do after the course. */
+  get outcomes(): Locator {
+    return this.main.getByRole('region', { name: 'After this course you can' });
+  }
+
+  /** Shows all of them where the first three stand for the rest: on a phone. */
+  async showOutcomes(): Promise<void> {
+    await this.outcomes.waitFor();
+    const all = this.outcomes.getByRole('button', { name: 'Show all' });
+    if (await all.isVisible()) {
+      await expect(this.outcomes.getByRole('listitem')).toHaveCount(3);
+      await all.click();
+    }
   }
 
   /** The picture with the facts, above the modules of a course. */

@@ -1,6 +1,7 @@
-import { and, count, eq, gt, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
+import { and, count, eq, gt, isNull, lt, lte, ne, or, sql, type SQLWrapper } from 'drizzle-orm';
 import { type Transaction } from './audit.js';
-import { openOrganisation } from './company-access.js';
+import { closedCompanyEmail, openOrganisation } from './company-access.js';
+import { countWrongCode, forgetOldWrongCodes, guessedTooOften } from './company-sign-up-guesses.js';
 import { insertRole } from './people/roles.js';
 import { companySignUps as signUps, organisations, users } from './schema.js';
 import { type Database } from './sign-in.js';
@@ -34,6 +35,14 @@ interface Account {
   provision: (person: NewAdmin) => Promise<void>;
 }
 
+interface RightCode extends Pick<Pending, 'name' | 'slug'> {
+  email: string;
+  /** The email is somebody's here. `confirmCompanySignUp` makes no company for them. */
+  known: boolean;
+  /** Too many wrong codes in the last day, so this one may be a guess. */
+  guessed: boolean;
+}
+
 type Confirmed = 'created' | 'invalid' | { taken: string } | 'full';
 
 /** Sign-in sees the whole install. Even a deactivated person's email is still theirs. */
@@ -50,11 +59,16 @@ export async function companyEmailKnown(
   return found !== undefined;
 }
 
-/** A resend replaces the id as well as the hash. The unique email serialises it with confirmation. */
+// Order requests, guesses and company creation by the same lower-case email, across API instances.
+const emailLock = (email: SQLWrapper) =>
+  sql`pg_advisory_xact_lock(hashtextextended('company_sign_ups.email:' || ${email}, 0))`;
+
+/** Each request, including a resend, keeps its own code and expiry. */
 export async function saveCompanySignUp(
   db: Database,
   { email, lifetimeMs, ...code }: NewCode,
 ): Promise<void> {
+  await forgetOldWrongCodes(db);
   await db
     .delete(signUps)
     .where(
@@ -63,23 +77,27 @@ export async function saveCompanySignUp(
         or(isNull(signUps.organisationId), openOrganisation(signUps.organisationId)),
       ),
     );
-  const fresh = {
-    ...code,
-    expiresAt: sql`clock_timestamp() + ${lifetimeMs} * interval '1 millisecond'`,
-  };
-  await db
-    .insert(signUps)
-    .values({ ...fresh, email: sql`lower(${email})` })
-    .onConflictDoUpdate({
-      target: signUps.email,
-      set: { ...fresh, tries: 0 },
-      setWhere: isNull(signUps.personId),
+  const address = sql`lower(${email})`;
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`select ${emailLock(address)}`);
+    await tx.insert(signUps).values({
+      ...code,
+      email: address,
+      expiresAt: sql`clock_timestamp() + ${lifetimeMs} * interval '1 millisecond'`,
     });
+  });
 }
 
-// Postgres rechecks the conditions after a competing update commits. This also holds the row
-// for the rest of confirmation, so a second correct guess cannot provision a second account.
-async function takeTry(tx: Transaction, { id, maxTries }: Attempt) {
+// Lock the email before taking any row lock. A winning confirmation may delete the other
+// requests, so recheck the id and its limits in a fresh statement after waiting.
+async function takeTry(tx: Transaction, { id, maxTries }: Attempt, verify: Account['verify']) {
+  const [locked] = await tx
+    .select({ lock: emailLock(signUps.email) })
+    .from(signUps)
+    .where(eq(signUps.id, id));
+  if (!locked) {
+    return undefined;
+  }
   const [held] = await tx
     .update(signUps)
     .set({ tries: sql`${signUps.tries} + 1` })
@@ -92,40 +110,54 @@ async function takeTry(tx: Transaction, { id, maxTries }: Attempt) {
       ),
     )
     .returning();
+  if (held && !verify(held.codeHash)) {
+    await countWrongCode(tx, held.email);
+    return undefined;
+  }
   return held;
 }
 
 /**
  * Trades a right code for another secret, for whoever goes on to confirm. The old code is gone in
- * the same step. A wrong one costs a try, as at confirmation. False when it was not right.
+ * the same step. A wrong one costs a try, as at confirmation. Undefined when it was not right, and
+ * always for a closed company's email.
  */
 export function checkCompanySignUp(
   db: Database,
   { lifetimeMs, codeHash, ...attempt }: Attempt & { lifetimeMs: number; codeHash: string },
   verify: (codeHash: string) => boolean,
-): Promise<boolean> {
+): Promise<RightCode | undefined> {
   return db.transaction(async (tx) => {
-    const pending = await takeTry(tx, attempt);
-    if (!pending || !verify(pending.codeHash) || (await companyEmailKnown(tx, pending.email))) {
-      return false;
+    const pending = await takeTry(tx, attempt, verify);
+    if (!pending || (await closedCompanyEmail(tx, pending.email))) {
+      return undefined;
     }
+    const { id, email, name, slug } = pending;
     const expiresAt = sql`clock_timestamp() + ${lifetimeMs} * interval '1 millisecond'`;
-    await tx
-      .update(signUps)
-      .set({ codeHash, tries: 0, expiresAt })
-      .where(eq(signUps.id, pending.id));
-    return true;
+    await tx.update(signUps).set({ codeHash, tries: 0, expiresAt }).where(eq(signUps.id, id));
+    return {
+      email,
+      name,
+      slug,
+      known: await companyEmailKnown(tx, email),
+      guessed: await guessedTooOften(tx, email),
+    };
   });
 }
 
-async function atCapacity(tx: Transaction, max: number | undefined): Promise<boolean> {
-  if (max === undefined) {
-    return false;
-  }
-  // Only an install with a company cap needs to serialise the count and creation of its last slot.
+/** Creations wait for each other here. Only an install with a cap on companies needs it. */
+export async function holdCompanyCount(tx: Transaction): Promise<void> {
   await tx.execute(
     sql`select pg_advisory_xact_lock(hashtextextended('company_sign_ups.capacity', 0))`,
   );
+}
+
+/** Holds the count until the end of the transaction, so the last place is given out once. */
+export async function atCapacity(tx: Transaction, max: number | undefined): Promise<boolean> {
+  if (max === undefined) {
+    return false;
+  }
+  await holdCompanyCount(tx);
   const [row] = await tx.select({ total: count() }).from(organisations);
   return row.total >= max;
 }
@@ -155,6 +187,16 @@ async function createCompany(
     .update(signUps)
     .set({ organisationId, personId: person.id })
     .where(eq(signUps.id, pending.id));
+  // The winner is linked to its person. Leave expired rows to cleanup, which may already hold them.
+  await tx
+    .delete(signUps)
+    .where(
+      and(
+        eq(signUps.email, email),
+        isNull(signUps.personId),
+        gt(signUps.expiresAt, sql`clock_timestamp()`),
+      ),
+    );
   return { organisationId, personId: person.id, email };
 }
 
@@ -167,12 +209,8 @@ export function confirmCompanySignUp(
 ): Promise<Confirmed> {
   return db
     .transaction<Confirmed>(async (tx) => {
-      const pending = await takeTry(tx, request);
-      if (
-        !pending ||
-        !account.verify(pending.codeHash) ||
-        (await companyEmailKnown(tx, pending.email))
-      ) {
+      const pending = await takeTry(tx, request, account.verify);
+      if (!pending || (await companyEmailKnown(tx, pending.email))) {
         return 'invalid';
       }
       if (await atCapacity(tx, request.maxCompanies)) {

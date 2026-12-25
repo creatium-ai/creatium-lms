@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetNavigation } from '../../../../test/next-navigation';
 import { renderInTheme } from '../../../../test/render';
+import { signUpStatus } from '../../../_api/company-sign-up';
 import { firstAdminState, type FirstAdminAnswer } from '../../../_api/first-admin';
 import { loadMe } from '../../../_api/me';
 import { signInPage } from '../../_entry/state-screen';
@@ -14,6 +15,7 @@ vi.mock(
   async () => (await import('../../../../test/next-navigation')).navigationMock,
 );
 vi.mock('../../../_api/me', () => ({ loadMe: vi.fn() }));
+vi.mock('../../../_api/company-sign-up', () => ({ signUpStatus: vi.fn() }));
 vi.mock('../../../_auth/kept-sign-in-ways', () => ({
   keptSignInWays: vi.fn(async () => ({ kind: 'unknown' })),
 }));
@@ -99,6 +101,21 @@ describe('creating the first admin account', () => {
     expect(document.activeElement).toBe(passwordField());
   });
 
+  it("sends the code of the install's link along", async () => {
+    window.location.hash = '#setup=abc123';
+    const create = open();
+    await fill();
+    window.location.hash = '';
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ code: 'abc123' }));
+  });
+
+  it('says that the link is needed when the install wants its code', async () => {
+    open({ kind: 'no_code' });
+    await fill();
+    expect(screen.getByRole('alert').textContent).toBe(C.noCode);
+    expect(field('Work email').value).toBe('ada@example.test');
+  });
+
   it.each(['wait', 'unavailable'] as const)('can be sent again after "%s"', async (kind) => {
     const create = open({ kind });
     await fill();
@@ -129,11 +146,27 @@ describe('where it stands in for sign-in', () => {
     ['sign-up', () => SignUpPage()],
   ] as const;
 
-  beforeEach(() => vi.mocked(loadMe).mockResolvedValue({ kind: 'signed_out' }));
+  beforeEach(() => {
+    vi.mocked(loadMe).mockResolvedValue({ kind: 'signed_out' });
+    vi.mocked(signUpStatus).mockResolvedValue({
+      ok: false,
+      failure: { code: 'not_found', status: 404, requestId: null },
+    });
+  });
 
   it.each(pages)('is shown on %s of a new install', async (_name, page) => {
     vi.mocked(firstAdminState).mockResolvedValue('open');
     await act(async () => void renderInTheme(await page()));
+    expect(screen.getByRole('button', { name: C.create })).toBeTruthy();
+  });
+
+  it('comes before company sign-up, which is for later', async () => {
+    vi.mocked(firstAdminState).mockResolvedValue('open');
+    vi.mocked(signUpStatus).mockResolvedValue({
+      ok: true,
+      data: { enabled: true, passwordRequired: false },
+    });
+    await act(async () => void renderInTheme(await SignUpPage()));
     expect(screen.getByRole('button', { name: C.create })).toBeTruthy();
   });
 

@@ -12,5 +12,9 @@ export const putMyPassword = (
 ): Promise<ApiResult<MySignIn>> =>
   callApi({ method: 'PUT', path: '/me/password', body, shape: MySignIn }, context);
 
+/** Has sign-in ask for the caller's own authenticator in the way an admin role needs. */
+export const putMyTwoStep = (context?: ApiCallContext): Promise<ApiResult<MySignIn>> =>
+  callApi({ method: 'PUT', path: '/me/two-step', shape: MySignIn }, context);
+
 export const deleteMyTwoStep = (context?: ApiCallContext): Promise<ApiResult<MySignIn>> =>
   callApi({ method: 'DELETE', path: '/me/two-step', shape: MySignIn }, context);

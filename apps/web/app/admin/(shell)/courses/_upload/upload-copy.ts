@@ -1,5 +1,5 @@
 import { companyLimitMessage, type VideoUpload } from '@open-lms/contracts';
-import { CLOSED_MESSAGE } from '../../../_ui/state-copy';
+import { CHANGED_MESSAGE, CLOSED_MESSAGE } from '../../../_ui/state-copy';
 import { readableSize } from './amounts';
 import type { FileProblem } from './look';
 
@@ -70,6 +70,7 @@ const REFUSALS: Readonly<Record<string, string>> = {
     'This video cannot be added. The course may have been divided into modules, people may have started it with other content, or too many uploads are open. Look at the course, cancel an open upload, or use another course.',
   unauthenticated: 'Your session has ended. Sign in again in another tab, then carry on here.',
   company_closed: CLOSED_MESSAGE,
+  company_changed: CHANGED_MESSAGE,
   forbidden: 'You can no longer change this course. Your roles may have changed.',
   storage_unavailable:
     'The LMS cannot store files right now. Its storage may be full: ask an admin to make room, then try again.',

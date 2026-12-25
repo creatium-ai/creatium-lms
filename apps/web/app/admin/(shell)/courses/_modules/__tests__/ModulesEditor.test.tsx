@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { anItem, moduleId, theModules } from '../../../../../../test/modules';
 import { renderInTheme } from '../../../../../../test/render';
-import { FIELD_ERRORS } from '../../_form/form-copy';
+import { FIELD_ERRORS, FORM_COPY as F } from '../../_form/form-copy';
+import { LINK_COPY } from '../../_form/link-shown';
 import type { LibraryPick } from '../../_library/pick/find-items';
 import { PACKAGE_COPY as P } from '../../_package/package-copy';
 import { applyChange } from '../changes';
@@ -15,7 +16,9 @@ import type { PackageHost } from '../usePackageItem';
 
 const library = vi.hoisted(() => ({ findItemsAction: vi.fn() }));
 vi.mock('../../_library/pick/actions', () => library);
-vi.mock('../../_cover/defaults', () => ({ DEFAULT_PICTURES: ['/one.webp'] }));
+vi.mock('../../_cover/defaults', () => ({
+  DEFAULT_PICTURES: [{ name: 'desk-forest', src: '/one.webp', shows: 'One' }],
+}));
 
 const packages: PackageHost = {
   note: null,
@@ -127,6 +130,94 @@ describe('the items of a module', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
+  it('go in once on a double click, and nothing is said to be missing', async () => {
+    show(FIRST_DRAFT);
+    await openNew('Untitled');
+    type(/^Address/, 'https://learn.example.org/one');
+    await userEvent.dblClick(button(C.add));
+    expect(outline()).toEqual(['Untitled: learn.example.org/one']);
+    expect(screen.queryByText(FIELD_ERRORS.url)).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: /^Address/ }));
+    // What is typed next is checked at once, also while the button still says "Added".
+    type(/^Title/, 'No address');
+    await press(C.added);
+    expect(screen.getByText(FIELD_ERRORS.url)).toBeTruthy();
+  });
+
+  it('are asked for again once the button no longer says "Added"', async () => {
+    show(FIRST_DRAFT);
+    await openNew('Untitled');
+    type(/^Address/, 'https://learn.example.org/one');
+    await press(C.add);
+    await screen.findByRole('button', { name: C.add }, { timeout: 3000 });
+    await press(C.add);
+    expect(screen.getByText(FIELD_ERRORS.url)).toBeTruthy();
+  });
+
+  it('take an embed code, and keep only the address in it', async () => {
+    show(FIRST_DRAFT);
+    await openNew('Untitled');
+    await userEvent.click(screen.getByRole('radio', { name: C.video }));
+    const code = '<iframe\nsrc="https://lessons.example.org/1?a=1&amp;b=2"\nonload="x()"></iframe>';
+    await userEvent.click(screen.getByRole('textbox', { name: /^Address/ }));
+    await userEvent.paste(code);
+    const address = screen.getByRole<HTMLInputElement>('textbox', { name: /^Address/ });
+    expect(address.value).toBe('https://lessons.example.org/1?a=1&b=2');
+    expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByRole('combobox', { name: 'What is it?' }).textContent).toContain('Video');
+    await press(C.add);
+    expect(latest[0]?.items[0]?.content).toEqual({
+      kind: 'link',
+      url: 'https://lessons.example.org/1?a=1&b=2',
+      completionRule: 'on_confirm',
+      activity: 'video',
+      openIn: 'frame',
+    });
+    expect(document.querySelector('[data-item]')?.textContent).toContain('Video');
+  });
+
+  it('are done when the learner says so while they show inside the course page', async () => {
+    show(FIRST_DRAFT);
+    await openNew('Untitled');
+    type(/^Address/, 'https://lessons.example.org/1');
+    await userEvent.click(screen.getByRole('radio', { name: F.onOpen }));
+    await userEvent.click(screen.getByRole('switch'));
+    expect(screen.queryByRole('radio', { name: F.onOpen })).toBeNull();
+    const confirm = screen.getByRole('radio', { name: F.onConfirm });
+    expect(confirm.getAttribute('aria-checked')).toBe('true');
+    await press(C.add);
+    expect(latest[0]?.items[0]?.content).toMatchObject({
+      openIn: 'frame',
+      completionRule: 'on_confirm',
+    });
+  });
+
+  it('are done once opened again when they go back to a new tab', async () => {
+    show(FIRST_DRAFT);
+    await openNew('Untitled');
+    type(/^Address/, 'https://lessons.example.org/1');
+    await userEvent.click(screen.getByRole('radio', { name: F.onOpen }));
+    await userEvent.click(screen.getByRole('switch'));
+    await userEvent.click(screen.getByRole('switch'));
+    await press(C.add);
+    expect(latest[0]?.items[0]?.content).toMatchObject({ completionRule: 'on_open' });
+  });
+
+  it('take a second embed code as what the first was asked for', async () => {
+    show(FIRST_DRAFT);
+    await openNew('Untitled');
+    await userEvent.click(screen.getByRole('radio', { name: C.video }));
+    type(/^Address/, '<iframe src="https://lessons.example.org/1"></iframe>');
+    await press(C.add);
+    expect(screen.getByRole('radio', { name: C.video }).getAttribute('aria-checked')).toBe('true');
+    type(/^Address/, '<iframe src="https://lessons.example.org/2"></iframe>');
+    await press(C.added);
+    expect(latest[0]?.items.map(({ content }) => content)).toMatchObject([
+      { kind: 'link', url: 'https://lessons.example.org/1', activity: 'video', openIn: 'frame' },
+      { kind: 'link', url: 'https://lessons.example.org/2', activity: 'video', openIn: 'frame' },
+    ]);
+  });
+
   it('are not added while something is wrong with them', async () => {
     show(FIRST_DRAFT);
     await openNew('Untitled');
@@ -170,8 +261,92 @@ describe('the items of a module', () => {
     await fromMenu(C.itemActions('Why price comes up'), C.remove);
     expect(outline()[0]).toBe('The basics: Data safety');
     await fromMenu(C.itemActions('Data safety'), C.remove);
-    expect(screen.getByText(C.removePackage)).toBeTruthy();
+    expect(screen.getByText(C.removePackage(true))).toBeTruthy();
     expect(outline()[0]).toBe('The basics: Data safety');
+  });
+});
+
+describe('a link labelled Video', () => {
+  const file = 'https://files.example.org/talk.mp4';
+  const frame = () => screen.getByRole('switch', { name: LINK_COPY.frame });
+  const label = async (name: string) => {
+    await userEvent.click(screen.getByRole('combobox', { name: LINK_COPY.activity }));
+    await userEvent.click(screen.getByRole('option', { name }));
+  };
+
+  it('opens inside the course when the address came first', async () => {
+    show(FIRST_DRAFT);
+    await openNew('Untitled');
+    type(/^Address/, file);
+    expect(frame().getAttribute('aria-checked')).toBe('false');
+    await label('Video');
+    expect(frame().getAttribute('aria-checked')).toBe('true');
+    await press(C.add);
+    expect(latest[0]?.items[0]?.content).toEqual({
+      kind: 'link',
+      url: file,
+      activity: 'video',
+      openIn: 'frame',
+      completionRule: 'on_confirm',
+    });
+  });
+
+  it('opens inside once given a YouTube address, unless the author turns it off', async () => {
+    show(FIRST_DRAFT);
+    await openNew('Untitled');
+    await label('Video');
+    const url = 'https://www.youtube.com/watch?v=abcDEF123_-';
+    type(/^Address/, url);
+    expect(frame().getAttribute('aria-checked')).toBe('true');
+    await userEvent.click(frame());
+    type(/^Address/, `${url}&t=90`);
+    await press(C.add);
+    expect(latest[0]?.items[0]?.content).toEqual({
+      kind: 'link',
+      url: `${url}&t=90`,
+      activity: 'video',
+      completionRule: 'on_confirm',
+    });
+    // That choice was for the lesson just added.
+    await label('Video');
+    type(/^Address/, file);
+    expect(frame().getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('needs an address that plays in a frame and goes back to a tab for another activity', async () => {
+    show(FIRST_DRAFT);
+    await openNew('Untitled');
+    await label('Video');
+    for (const url of [
+      '',
+      'https://',
+      'https://videos.example.org/watch/12',
+      'http://files.example.org/talk.mp4',
+      `https://${window.location.hostname}/talk.mp4`,
+    ]) {
+      type(/^Address/, url);
+      expect(frame().getAttribute('aria-checked')).toBe('false');
+    }
+    type(/^Address/, file);
+    expect(frame().getAttribute('aria-checked')).toBe('true');
+    await label('Assessment');
+    expect(frame().getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('keeps an existing lesson in a new tab when edited', async () => {
+    const content = {
+      kind: 'link',
+      url: file,
+      activity: 'video',
+      completionRule: 'on_open',
+    } as const;
+    const items = [anItem(1, 'Talk', { content })];
+    show(draftOf({ modules: [{ id: moduleId(1), title: 'One', items }] }));
+    await fromMenu(C.itemActions('Talk'), C.change);
+    type(/^Title/, 'A talk');
+    expect(frame().getAttribute('aria-checked')).toBe('false');
+    await press(C.save);
+    expect(latest[0]?.items[0]?.content).toEqual(content);
   });
 });
 

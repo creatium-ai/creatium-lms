@@ -1,5 +1,6 @@
 'use client';
 
+import type { PictureBody } from '@open-lms/contracts';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import {
@@ -9,12 +10,14 @@ import {
   type FormCheck,
   type FormValues,
 } from '../_form/course-form';
+import type { Reading } from '../_cover/useReading';
 import { focusFirst } from '../_form/useCourseForm';
 import type { Change } from '../_modules/changes';
 import { NEW_EDIT, withChange, type Edit } from '../_modules/edit';
 import { stepOf, stepPath, type Step } from './steps';
 import { stillWrong } from './still-wrong';
 import { useKeptCourse, type KeptCourseState } from './useKeptCourse';
+import { useUpload } from './useUpload';
 
 const checkDetails = (values: FormValues): FormCheck =>
   checkForm({ ...values, url: '' }, { contentOptional: true });
@@ -53,6 +56,13 @@ export interface NewCourseState extends KeptCourseState {
   changes: number;
   /** Something was typed that leaving would lose. */
   touched: boolean;
+  /** The person's own picture, chosen or not. */
+  upload: PictureBody | null;
+  /** The same when it is the chosen one: to be sent once the course is there. */
+  picture: PictureBody | null;
+  isPictureLost: boolean;
+  /** Their file while it is made smaller. The last step waits for it. */
+  reading: Reading;
   set: (change: Partial<FormValues>) => void;
   apply: (change: Change) => void;
   go: (step: Step) => void;
@@ -60,18 +70,37 @@ export interface NewCourseState extends KeptCourseState {
   refuseDetails: (errors: FieldErrors) => void;
 }
 
-/** What is typed for a new course, and which of its three steps is shown. */
-export function useNewCourse(owner: string): NewCourseState {
+/** What is typed and chosen, and what is wrong with it. */
+function useTyped() {
   const [values, setValues] = useState(EMPTY_FORM);
   const [edit, setEdit] = useState(NEW_EDIT);
   const [changes, setChanges] = useState(0);
   const [errors, setErrors] = useState<FieldErrors>({});
+  const set = (change: Partial<FormValues>) => {
+    setValues((now) => ({ ...now, ...change }));
+    setErrors((shown) => stillWrong(shown, checkDetails({ ...values, ...change })));
+    setChanges((count) => count + 1);
+  };
+  const apply = (change: Change) => {
+    setEdit((now) => withChange(now, change));
+    setChanges((count) => count + 1);
+  };
+  return { typed: { values, edit, changes, errors, set, apply }, setValues, setEdit, setErrors };
+}
+
+/** What is typed for a new course, and which of its three steps is shown. */
+export function useNewCourse(owner: string): NewCourseState {
+  const { typed, setValues, setEdit, setErrors } = useTyped();
+  const { values, edit, set } = typed;
+  const { setNoUpload, hasOwnPicture, ...own } = useUpload(values.coverPhoto, () =>
+    set({ coverPhoto: '' }),
+  );
   const step = useStep(checkDetails(values).ok);
-  const touched = values !== EMPTY_FORM || edit !== NEW_EDIT;
+  const touched = values !== EMPTY_FORM || edit !== NEW_EDIT || hasOwnPicture;
   useLeaveWarning(touched);
   const kept = useKeptCourse(
-    { owner, step, values, edit, touched },
-    { setValues, setEdit, setErrors },
+    { owner, step, values, edit, hasOwnPicture, touched },
+    { setValues, setEdit, setErrors, setNoUpload },
   );
 
   const show = (next: Step) =>
@@ -90,15 +119,5 @@ export function useNewCourse(owner: string): NewCourseState {
     setErrors({});
     show(next);
   };
-  const set = (change: Partial<FormValues>) => {
-    setValues((now) => ({ ...now, ...change }));
-    setErrors((shown) => stillWrong(shown, checkDetails({ ...values, ...change })));
-    setChanges((count) => count + 1);
-  };
-  const apply = (change: Change) => {
-    setEdit((now) => withChange(now, change));
-    setChanges((count) => count + 1);
-  };
-  const typed = { step, values, errors, edit, changes, touched };
-  return { ...typed, set, apply, go, refuseDetails, ...kept };
+  return { step, touched, ...typed, ...own, go, refuseDetails, ...kept };
 }

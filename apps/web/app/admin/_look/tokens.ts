@@ -60,7 +60,7 @@ export const maker = {
     tileSelectedHover: '#F6DC9F',
     tileSelectedShadow: 'none',
   },
-  input: { radius: { input: 10 } },
+  input: { radius: { input: 14 } },
   shadows: { overlay: 'none' },
   additive: {
     card: {
@@ -70,7 +70,7 @@ export const maker = {
       surfaceHover: '#FFFCF5',
       edge: 'rgba(234, 217, 186, 0.6)',
       edgeHover: '#D9C9AC',
-      corner: 16,
+      corner: 22,
     },
     overlay: { dialogWidth: { md: 460 }, askWidth: 400 },
     shell: { railWidth: 88, railItemWidth: 72, wide: { titleSize: 34, titleLine: 1.12, gap: 40 } },

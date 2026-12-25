@@ -49,13 +49,18 @@ function Progress({ percent }: { percent: number }): JSX.Element {
   );
 }
 
+/** A course of a learning path that is not in the list yet has the default picture. */
+const Picture = ({ title, row }: Pick<CourseCardProps, 'title' | 'row'>): JSX.Element => (
+  <Cover title={title} picture={row?.cover} />
+);
+
 /** A course: its picture, its name and one quiet line. All of it opens the course. */
 export function CourseCard(props: CourseCardProps): JSX.Element {
   const { title, href, row, place, children, active, onMakeActive } = props;
   const isActive = row !== null && row.key === active?.key;
   return (
     <li className={styles.card} data-course={row?.key} aria-current={isActive || undefined}>
-      <Cover title={title} />
+      <Picture {...{ title, row }} />
       {place ? <span className={styles.place}>{place}</span> : null}
       <div className={styles.text}>
         {href === null ? (

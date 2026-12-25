@@ -25,7 +25,7 @@ export type ApiFailure =
   | { kind: 'error'; requestId: string | null };
 
 export type AccountState =
-  'not_registered' | 'email_not_verified' | 'deactivated' | 'company_closed';
+  'not_registered' | 'email_not_verified' | 'deactivated' | 'company_closed' | 'company_changed';
 export type ApiResult<T> = { ok: true; data: T } | ({ ok: false } & ApiFailure);
 export type ApiSession = ApiCallContext;
 
@@ -41,8 +41,8 @@ interface Refusal {
   status: number;
   failure: (from: Failure) => ApiFailure;
 }
-const account = (state: AccountState): Refusal => ({
-  status: FORBIDDEN,
+const account = (state: AccountState, status = FORBIDDEN): Refusal => ({
+  status,
   failure: () => ({ kind: 'account', state }),
 });
 
@@ -68,6 +68,7 @@ const REFUSALS: Partial<Record<ErrorCode, Refusal>> = {
   email_not_verified: account('email_not_verified'),
   deactivated: account('deactivated'),
   company_closed: account('company_closed'),
+  company_changed: account('company_changed', 409),
   company_people_limit: companyLimit('people'),
   company_storage_limit: companyLimit('storage'),
   not_found: { status: 404, failure: () => ({ kind: 'not_found' }) },

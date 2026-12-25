@@ -14,7 +14,7 @@ const ShowButton = styled('button')(({ theme: { maker } }) => ({
   marginInlineEnd: 7 - 17,
   padding: '0 12px',
   border: 0,
-  borderRadius: 8,
+  borderRadius: 99,
   background: 'none',
   color: maker.surface.action,
   font: 'inherit',

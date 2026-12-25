@@ -1,7 +1,7 @@
 # AI provider
 
 AI features use the organization's own account at a provider. An admin picks the provider and
-saves its key in **Settings > AI provider**. No AI feature uses this yet: it is the base for them.
+saves its key in **Settings > AI > AI provider**. No AI feature uses this yet: it is the base for them.
 
 | Provider     | Where requests go                                                      |
 | ------------ | ---------------------------------------------------------------------- |
@@ -11,6 +11,9 @@ saves its key in **Settings > AI provider**. No AI feature uses this yet: it is 
 | Azure OpenAI | Your resource: `*.openai.azure.com` or `*.cognitiveservices.azure.com` |
 
 ## Set up the server
+
+**On [Google Cloud](deploy.md#google-cloud)** the install button has done all of this. Go to
+[Add a provider](#add-a-provider).
 
 **On Render, Railway, CapRover, Coolify and Dokploy** a new install has its install key already. Start
 at step 3 and set it on `api`. On Coolify and Dokploy, set it in the project's environment variables.
@@ -43,7 +46,7 @@ keys, and each one has to be entered again. It is not the LTI key: see
 ## Add a provider
 
 1. Make an API key in your account at the provider.
-2. In **Settings > AI provider**, pick the provider, paste the key and choose the model. For Azure,
+2. In **Settings > AI > AI provider**, pick the provider, paste the key and choose the model. For Azure,
    give the endpoint of the resource, and the name of your deployment as the model.
 3. **Check key** sends one short request, which the provider may bill, and saves nothing.
 4. **Save**. The first provider saved is put in use. For another one, press **Use this provider**.

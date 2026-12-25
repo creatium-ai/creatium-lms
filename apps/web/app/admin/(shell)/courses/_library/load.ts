@@ -1,34 +1,69 @@
 import 'server-only';
+import type { LibraryContent } from '@open-lms/contracts';
 import { fetchLibrary, type LibraryItem } from '../../../../_api/library';
+import type { LinkShown } from '../../../../_api/link-activity';
 import { loadPage, type PageLoad } from '../../../_list/load-page';
-import { libraryApiQuery, type LibraryState } from './library-state';
+import {
+  ANY_ARCHIVED_QUERY,
+  isFiltered,
+  libraryApiQuery,
+  type LibraryState,
+} from './library-state';
 
 export type ShownLibraryKind = LibraryItem['content']['kind'];
 
-/** What a card of the library shows. Nothing else about an item is sent to the browser. */
+/** What a card of the library shows, and what its form changes. */
 export interface LibraryCard {
   id: string;
   title: string;
   description: string | null;
   kind: ShownLibraryKind;
+  /** What it opens. Missing for a type newer than this build, which cannot be changed here. */
+  content?: LibraryContent;
+  /** What a link is, when it is more than a page. */
+  activity?: LinkShown['activity'];
   thumbnailUrl: string | null;
   /** How many courses have it now. */
   usedInCourses: number;
+  /** The course an uploaded video is the whole of: the card opens it. */
+  courseId?: string;
+  /** The picture chosen for that course. */
+  coverPhoto?: string | null;
+  coverVersion?: string | null;
 }
 
 export type LibraryView = PageLoad<LibraryState, LibraryCard> & {
   /** How many items fit the search and the type, over all pages. */
   total: number;
+  /** Set when the whole library is empty: whether that is because everything was archived. */
+  hasArchived?: boolean;
 };
+
+const courseOf = ({ courseId, coverPhoto, coverVersion }: LibraryItem) =>
+  courseId ? { courseId, coverPhoto, coverVersion } : {};
 
 export const toLibraryCard = (item: LibraryItem): LibraryCard => ({
   id: item.id,
   title: item.title,
   description: item.description?.trim() || null,
   kind: item.content.kind,
+  ...(item.content.kind === 'other' ? {} : { content: item.content }),
+  ...(item.content.kind === 'link' && item.content.activity
+    ? { activity: item.content.activity }
+    : {}),
   thumbnailUrl: item.thumbnailUrl,
   usedInCourses: item.usedInCourses,
+  ...courseOf(item),
 });
+
+/** Asked only of a library with nothing to show, which has no search box to find them with. */
+async function archivedToo(state: LibraryState, total: number) {
+  if (total > 0 || state.archived || isFiltered(state)) {
+    return {};
+  }
+  const answer = await fetchLibrary(ANY_ARCHIVED_QUERY);
+  return { hasArchived: answer.ok && answer.data.total > 0 };
+}
 
 /** The items for the state in the address, or the reason there are none. */
 export async function loadLibrary(state: LibraryState): Promise<LibraryView> {
@@ -42,5 +77,5 @@ export async function loadLibrary(state: LibraryState): Promise<LibraryView> {
     const { items, nextCursor } = answer.data;
     return { ok: true, data: { items: items.map(toLibraryCard), nextCursor } };
   });
-  return { ...view, total };
+  return { ...view, total, ...(view.kind === 'rows' ? await archivedToo(state, total) : {}) };
 }

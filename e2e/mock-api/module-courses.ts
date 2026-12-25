@@ -23,14 +23,17 @@ export const MODULE_COURSES = {
   grown: course('4'),
   /** On a learning path, before the course of a single item. */
   onSite: course('5'),
+  /** Lessons on another site, most of them shown inside the page. */
+  linked: course('6'),
 } as const;
 
-const NUMBER = { onboarding: 1, single: 2, biggest: 3, grown: 4, onSite: 5 } as const;
+const NUMBER = { onboarding: 1, single: 2, biggest: 3, grown: 4, onSite: 5, linked: 6 } as const;
 /** The id of an item by its place in the course, counted from 1 over all modules. */
 export const itemId = (key: keyof typeof NUMBER, place: number): string =>
   id('b', NUMBER[key], place);
 
-const page = (slug: string, rule: 'on_open' | 'on_confirm' = 'on_confirm'): CourseContent => ({
+type LinkContent = Extract<CourseContent, { kind: 'link' }>;
+const page = (slug: string, rule: 'on_open' | 'on_confirm' = 'on_confirm'): LinkContent => ({
   kind: 'link',
   url: `${MOCK}/__pages/${slug}`,
   completionRule: rule,
@@ -75,14 +78,24 @@ const enrolled = (held: MockCourse, completedAt: string | null): MockEnrolment =
 
 function made(
   key: keyof typeof NUMBER,
-  about: { title: string; description?: string; completedAt?: string; dueAt?: string },
+  about: {
+    title: string;
+    description?: string;
+    objectives?: string[];
+    coverPhoto?: string;
+    completedAt?: string;
+    dueAt?: string;
+  },
   modules: readonly { title: string; items: readonly Item[] }[],
 ): MockEnrolment {
-  const { title, description = null, completedAt = null } = about;
+  const { title, description = null, objectives = [], coverPhoto, completedAt = null } = about;
   const base = { published: true, content: null };
   let place = 0;
   return {
-    ...enrolled({ ...base, id: MODULE_COURSES[key], title, description }, completedAt),
+    ...enrolled(
+      { ...base, id: MODULE_COURSES[key], title, description, objectives, coverPhoto },
+      completedAt,
+    ),
     dueAt: about.dueAt ?? null,
     modules: modules.map((module, index) => ({
       id: id('a', NUMBER[key], index + 1),
@@ -105,6 +118,13 @@ const onboarding = (): MockEnrolment =>
       title: 'Sales onboarding',
       description: 'Handle price push-back and close renewals with confidence.',
       dueAt: new Date(Date.now() + 19 * 86_400_000).toISOString(),
+      coverPhoto: 'phone-notes',
+      objectives: [
+        'Answer a price objection without a discount',
+        'Explain our pricing in plain words',
+        'Hold a renewal call from start to finish',
+        'Leave every call with a clear next step',
+      ],
     },
     [
       {
@@ -151,12 +171,27 @@ const biggest = (): MockEnrolment =>
   );
 
 const single = (): MockEnrolment =>
-  made('single', { title: 'Your first day', description: 'Where to go and who to ask.' }, [
-    { title: 'Start here', items: [{ title: 'The first day page', content: page('first-day') }] },
-  ]);
+  made(
+    'single',
+    {
+      title: 'Your first day',
+      description: 'Where to go and who to ask.',
+      objectives: [
+        'Find your desk, your team and your tools',
+        'Know who to ask for what',
+        'Finish your first day with a plan for the week',
+      ],
+    },
+    [{ title: 'Start here', items: [{ title: 'The first day page', content: page('first-day') }] }],
+  );
 
+const PRIVACY = [
+  'Tell what counts as personal data',
+  'Share files without sharing too much',
+  'Know the rules for photos of people',
+];
 const grown = (): MockEnrolment =>
-  made('grown', { title: 'Data privacy basics', completedAt: FINISHED }, [
+  made('grown', { title: 'Data privacy basics', objectives: PRIVACY, completedAt: FINISHED }, [
     {
       title: 'What to know',
       items: [
@@ -172,6 +207,39 @@ const onSite = (): MockEnrolment =>
     { title: 'Before you start', items: [{ title: 'Gear', content: page('gear', 'on_open') }] },
     { title: 'On the day', items: [{ title: 'Signals', content: page('signals', 'on_open') }] },
   ]);
+
+/** Nothing answers there: a test or a picture answers for it. */
+export const LESSON_SITE = 'https://lessons.example.org';
+const lesson = (activity: LinkContent['activity'], slug: string): CourseContent => ({
+  kind: 'link',
+  url: `${LESSON_SITE}/${slug}?embed=true`,
+  completionRule: 'on_confirm',
+  activity,
+  openIn: 'frame',
+  ...(activity === 'roleplay' || activity === 'coach' ? { mayRecord: true } : {}),
+});
+
+const linked = (): MockEnrolment =>
+  made('linked', { title: 'Selling with questions' }, [
+    {
+      title: 'Learn',
+      items: [
+        { title: 'The four questions', content: lesson('video', 'video') },
+        { title: 'Check what you know', content: lesson('assessment', 'assessment') },
+      ],
+    },
+    {
+      title: 'Practice',
+      items: [
+        { title: 'First call with a buyer', content: lesson('roleplay', 'roleplay') },
+        { title: 'Plan your next call', content: lesson('coach', 'coach') },
+        { title: 'Log a call', content: { ...page('log-a-call'), activity: 'simulation' } },
+        { title: 'The one-page guide', content: page('guide') },
+      ],
+    },
+  ]);
+
+export const linkedCourses = (): MockEnrolment[] => [linked()];
 
 export const pathModuleCourses = (): MockEnrolment[] => [single(), onSite()];
 

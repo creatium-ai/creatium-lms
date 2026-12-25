@@ -50,6 +50,11 @@ describe('an auditor', () => {
     ]);
   });
 
+  it('cannot read the mail server or its login', async () => {
+    const { body } = await request(app).get('/admin/mail').expect(403);
+    expect(ErrorBody.parse(body).error.code).toBe('forbidden');
+  });
+
   // Opening another page of the admin area to an auditor means adding its route here on purpose.
   it('reads people, teams, groups, progress and the audit log', () => {
     const open = routes.filter(
@@ -60,6 +65,7 @@ describe('an auditor', () => {
       '/admin/overview',
       '/audit-events',
       '/audit-events/export',
+      '/courses/:courseId/picture',
       '/groups',
       '/groups/:id',
       '/groups/:id/members',

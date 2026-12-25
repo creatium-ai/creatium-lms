@@ -72,7 +72,7 @@ export const Card = styled('section')(({ theme }) => {
     marginInline: 'auto',
     boxSizing: 'border-box',
     padding: '30px 26px 24px',
-    borderRadius: 16,
+    borderRadius: 28,
     border: `1px solid color-mix(in srgb, ${maker.scale.paper.white} 80%, transparent)`,
     background: `linear-gradient(145deg, color-mix(in srgb, ${maker.scale.paper.white} 72%, transparent), color-mix(in srgb, ${maker.scale.paper.white} 40%, transparent))`,
     backdropFilter: 'blur(26px) saturate(1.35)',
@@ -80,7 +80,7 @@ export const Card = styled('section')(({ theme }) => {
     ...FIELDS,
     '& [data-field-frame]': {
       padding: '0 17px',
-      borderRadius: 10,
+      borderRadius: 14,
       '&:not(:hover, :focus-within, [data-invalid="true"])': {
         boxShadow: `inset 0 0 0 1px ${maker.border.input}`,
       },

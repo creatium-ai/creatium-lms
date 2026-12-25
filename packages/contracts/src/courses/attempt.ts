@@ -1,9 +1,10 @@
 import { z } from 'zod';
 import { Cmi5Launch } from './cmi5.js';
 import { CourseContent, CourseKind, MAX_VIDEO_SECONDS } from './content.js';
+import { CourseCover } from './cover.js';
 import { pageOf, PageQuery } from './paging.js';
 import { ScormLaunch } from './scorm.js';
-import { Playback } from './video.js';
+import { Playback, VideoBefore } from './video.js';
 
 const Timestamp = z.iso.datetime();
 
@@ -83,6 +84,9 @@ export const MyCourse = z.object({
     id: z.guid(),
     title: z.string(),
     description: z.string().nullable(),
+    /** What people learn in it, a short line each. Empty when the author gave none. */
+    objectives: z.array(z.string()),
+    ...CourseCover.shape,
     /**
      * Null for a course made of modules, which has `itemCounts`. Otherwise null only for a course
      * from before courses had content, shown because it was completed.
@@ -92,6 +96,8 @@ export const MyCourse = z.object({
     /** The site a link or LTI tool opens, for the page to name before the click. Null for other kinds. */
     linkHost: z.string().nullable(),
     completion: LearnerCompletion.nullable(),
+    /** Left out unless the course is a video. */
+    video: VideoBefore.optional(),
   }),
   /** How far the person is, for the course as a whole. */
   attempt: AttemptProgress.nullable(),
@@ -115,6 +121,7 @@ export const ReportCourse = z.object({
   id: z.guid(),
   title: z.string(),
   published: z.boolean(),
+  ...CourseCover.shape,
   /**
    * People enrolled now, in an unpublished course too. Leaves out removed enrolments and
    * deactivated people.
@@ -181,7 +188,7 @@ export const PersonCourse = LearnerProgress.omit({
   byHand: true,
   ownDueAt: true,
 }).extend({
-  course: ReportCourse.pick({ id: true, title: true, published: true }),
+  course: ReportCourse.omit({ learners: true, completed: true }),
 });
 export type PersonCourse = z.infer<typeof PersonCourse>;
 

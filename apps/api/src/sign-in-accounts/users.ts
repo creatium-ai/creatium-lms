@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { type InvitedPerson } from '../invites/accounts.js';
 import { type AdminCall } from './admin-api.js';
 import { AccountsFault, type Step } from './fault.js';
@@ -6,6 +7,9 @@ import { type AccountSettings } from './settings.js';
 /** An account on the sign-in server, as far as this module needs to know it. */
 export interface Account {
   id: string;
+  disabled?: boolean;
+  /** Whoever holds this account has shown that the address is theirs. */
+  confirmed?: boolean;
   /** Kept by a directory the server reads from: its password is not the server's to set. */
   directory: boolean;
 }
@@ -38,7 +42,12 @@ function toAccount(found: Json): Account {
   if (typeof id !== 'string' || id === '') {
     throw new AccountsFault('unreadable', { step: 'lookup' });
   }
-  return { id, directory: typeof federationLink === 'string' && federationLink !== '' };
+  return {
+    id,
+    directory: typeof federationLink === 'string' && federationLink !== '',
+    ...(found.emailVerified === true ? { confirmed: true } : {}),
+    ...(found.enabled === false ? { disabled: true } : {}),
+  };
 }
 
 /**
@@ -71,6 +80,24 @@ export async function accountById(call: AdminCall, id: string): Promise<Account>
   return toAccount(body);
 }
 
+/** Allowed in an email address, but refused by Keycloak in a username. */
+const NOT_IN_USERNAME = /[!#$%&'*/=?^`{|}~]/g;
+
+/**
+ * The address is the username too, unless it holds such a character: `o'neil@` becomes `o_neil.` and
+ * a short hash of the address, so that it cannot be the username of someone at `o_neil@`. Nobody
+ * has to know it: people sign in with their address, and accounts are looked up by that.
+ */
+function usernameFor(email: string): string {
+  const allowed = email.replace(NOT_IN_USERNAME, '_');
+  if (allowed === email) {
+    return email;
+  }
+  const hash = createHash('sha256').update(email.toLowerCase()).digest('hex').slice(0, 12);
+  const at = allowed.lastIndexOf('@');
+  return `${allowed.slice(0, at)}.${hash}${allowed.slice(at)}`;
+}
+
 /**
  * A new account with no credential. A clash means someone made it a moment ago. Without a name
  * the person gives it at the first sign-in. Asked for here, because the server's own check for a missing
@@ -82,7 +109,8 @@ export async function createAccount(
   name?: InvitedPerson['name'],
 ): Promise<{ outcome: 'created' | 'exists'; location?: string }> {
   const profile = name ?? { requiredActions: ['UPDATE_PROFILE'] };
-  const body = { username: email, email, emailVerified: true, enabled: true, ...profile };
+  const username = usernameFor(email);
+  const body = { username, email, emailVerified: true, enabled: true, ...profile };
   const { status, location } = await call({ method: 'POST', path: '/users', body });
   if (status === 201) {
     return { outcome: 'created', location };
@@ -128,9 +156,12 @@ export async function hasWayIn(call: AdminCall, account: Account): Promise<boole
 }
 
 /** Whether someone else's sign-in, such as a school's, can sign this account in. */
-export async function isLinked(call: AdminCall, { id }: Account): Promise<boolean> {
-  return (await listFrom(call, `${userPath(id)}/federated-identity`, 'links')).length > 0;
+export async function isLinked(call: AdminCall, { id }: Pick<Account, 'id'>): Promise<boolean> {
+  return (await linksOf(call, id)).length > 0;
 }
+
+export const linksOf = (call: AdminCall, id: string): Promise<unknown[]> =>
+  listFrom(call, `${userPath(id)}/federated-identity`, 'links');
 
 function ruleIn(body: unknown): string | undefined {
   const { error_description: described, errorMessage } = isObject(body) ? body : {};

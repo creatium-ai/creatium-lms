@@ -1,5 +1,5 @@
 import { CompanySignInPass } from '@open-lms/contracts';
-import type { NextRequest } from 'next/server';
+import type { NextRequest, NextResponse } from 'next/server';
 import { PROBLEM_PATH, postTo, sendTo, sendToProblem } from '../../_auth/answers';
 import {
   ATTEMPT_COOKIE,
@@ -9,8 +9,12 @@ import {
   type Entry,
 } from '../../_auth/attempt';
 import { keptSignInWays } from '../../_auth/kept-sign-in-ways';
-import { authorizationUrl, type SignInHints } from '../../_auth/oidc';
+import { authorizationUrl, endSession, type SignInHints } from '../../_auth/oidc';
 import { signInSettings, type SignInSettings } from '../../_auth/settings';
+import { smallForm } from '../../_auth/small-form';
+import { REFRESH_TOKEN_COOKIE, clearTokens } from '../../_auth/token-cookies';
+import { agreeToInvite } from '../../_lms/invite-consent';
+import { forgetLms } from '../../_lms/open-lms';
 import { isSameOrigin } from '../../learner-api/learner-route';
 
 const MAX_HINT = 254;
@@ -30,7 +34,7 @@ function begin(
   settings: SignInSettings,
   asked: string | null,
   hints: SignInHints & { email?: string; signInPass?: string },
-): Response {
+): NextResponse {
   const entries = unpackAttempts(request.cookies.get(ATTEMPT_COOKIE)?.value);
   const retry = retryFor(asked, entries);
   const attempt = newAttempt(retry?.returnTo ?? asked);
@@ -82,6 +86,22 @@ async function supportedPass(value: FormDataEntryValue | null | undefined) {
   return ways.kind === 'known' && ways.signInPass ? pass.data : undefined;
 }
 
+/**
+ * Whoever was signed in here before has to go first. Keycloak takes no pass while somebody is signed
+ * in: it asks for that person's code instead, and the new company's admin ends in the old company.
+ */
+async function signOutForPass(
+  request: NextRequest,
+  settings: SignInSettings,
+  response: NextResponse,
+): Promise<void> {
+  const refreshToken = request.cookies.get(REFRESH_TOKEN_COOKIE)?.value;
+  if (refreshToken && (await endSession(settings, refreshToken))) {
+    clearTokens(response.cookies);
+    forgetLms(response.cookies);
+  }
+}
+
 /** The email and optional sign-up pass go on in the body, so no address ever has them. */
 export async function POST(request: NextRequest): Promise<Response> {
   if (!isSameOrigin(request)) {
@@ -91,12 +111,18 @@ export async function POST(request: NextRequest): Promise<Response> {
   if (settings === null) {
     return sendToProblem('not_configured');
   }
-  const form = await request.formData().catch(() => null);
+  const form = await smallForm(request);
   const field = (name: string): string => {
     const value = form?.get(name);
     return typeof value === 'string' ? value.trim() : '';
   };
   const email = field('email').slice(0, MAX_HINT);
   const signInPass = email ? await supportedPass(form?.get('signInPass')) : undefined;
-  return begin(request, settings, field('returnTo'), { email, signInPass });
+  const returnTo = field('returnTo');
+  const response = begin(request, settings, returnTo, { email, signInPass });
+  if (signInPass) {
+    await signOutForPass(request, settings, response);
+  }
+  agreeToInvite(response.cookies, returnTo);
+  return response;
 }

@@ -2,6 +2,7 @@
 
 import { styled, type CSSObject, type Theme } from '@mui/material/styles';
 import { Card } from '../../../_ui/parts';
+import { TouchButton } from '../../../_ui/TouchButton';
 import { paleGold } from '../_outline/rows-styles';
 
 /** One column, or two where there is something beside the main one and room for it. */
@@ -58,7 +59,7 @@ const check = (theme: Theme): CSSObject => ({
 /** A phone has its name on one line, the first few without lines between them, and a way to all. */
 const phoneOutcomes: CSSObject = {
   padding: '16px 18px',
-  borderRadius: 12,
+  borderRadius: 20,
   '& > h2': { maxWidth: 'none', fontSize: 16, lineHeight: 1.3 },
   '& > ul': { display: 'grid', gap: 10, marginTop: 12 },
   '& li': {
@@ -83,7 +84,7 @@ export const Outcomes = styled('section')(({ theme }) => {
     minWidth: 0,
     padding: '38px 36px 30px',
     border: `1px solid ${white(85)}`,
-    borderRadius: 16,
+    borderRadius: 30,
     background: `linear-gradient(200deg, ${white(94)}, ${white(72)} 45%, ${white(30)})`,
     '& > h2': { maxWidth: '10.5em' },
     '& > ul': { margin: '22px 0 0', padding: 0, listStyle: 'none' },
@@ -103,7 +104,7 @@ export const Outcomes = styled('section')(({ theme }) => {
     '& i': check(theme),
     [theme.breakpoints.down('md')]: {
       padding: '26px 22px 12px',
-      borderRadius: 16,
+      borderRadius: 24,
       '& > ul': { marginTop: 14 },
       '& li': { padding: '13px 0', fontSize: 15.5 },
     },
@@ -136,8 +137,8 @@ export const CurriculumPart = styled('div')(({ theme }) => ({
 
 export const PanelCard = styled(Card)(({ theme }) => ({
   padding: '28px 32px',
-  borderRadius: 16,
-  [theme.breakpoints.down('sm')]: { padding: '20px 18px', borderRadius: 16 },
+  borderRadius: 26,
+  [theme.breakpoints.down('sm')]: { padding: '20px 18px', borderRadius: 22 },
 }));
 
 /** The heading, with one way to change what is under it. */
@@ -165,6 +166,12 @@ export const About = styled('p')(({ theme }) => ({
   whiteSpace: 'pre-line',
   [theme.breakpoints.down('sm')]: { margin: '0 0 10px', fontSize: 14, lineHeight: 1.45 },
   overflowWrap: 'anywhere',
+}));
+
+/** Words alone, in line with the row above it on a phone, and brown: it cannot be undone. */
+export const DeleteButton = styled(TouchButton)(({ theme }) => ({
+  '&&': { paddingInline: 0 },
+  '&&:not(:disabled)': { color: theme.maker.scale.gold['800'] },
 }));
 
 export const Changes = styled('div')({

@@ -39,6 +39,28 @@ function person(facts: Partial<FakeUser> = {}): FakeUser {
   return user;
 }
 
+describe('who else can sign an account in', () => {
+  it.each([
+    ['nobody', {}, []],
+    ['a service', { links: [{ identityProvider: 'north-sso' }] }, ['north-sso']],
+    ['a directory', { federationLink: 'd-1' }, ['directory:d-1']],
+    [
+      'both',
+      { links: [{ identityProvider: 'north-sso' }], federationLink: 'd-1' },
+      ['north-sso', 'directory:d-1'],
+    ],
+  ])('says %s', async (_case, facts, tied) => {
+    expect(await own().tiedTo(person(facts).id)).toEqual(tied);
+  });
+
+  it('knows no account that is not there, and never guesses when it cannot read', async () => {
+    expect(await own().tiedTo(crypto.randomUUID())).toBeUndefined();
+    const { id } = person();
+    server.failing.linksStatus = 500;
+    await expect(own().tiedTo(id)).rejects.toBeInstanceOf(AccountsFault);
+  });
+});
+
 describe('a person’s own account', () => {
   it.each([
     ['with a password', { credentials: [password] }, { password: true, managedHere: true }],

@@ -2,7 +2,12 @@
 // Each access token has its own copy, so tests do not see each other.
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { AddLibraryItemBody, LibraryItem } from '@open-lms/contracts';
+import type {
+  AddLibraryItemBody,
+  Course,
+  LibraryItem,
+  UpdateLibraryItemBody,
+} from '@open-lms/contracts';
 import { failure, type Answer } from './answers.ts';
 import { LIBRARY_ITEMS, manyLinks } from './library-data.ts';
 import { permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
@@ -18,10 +23,14 @@ export type LibraryControl =
 
 interface State {
   items: LibraryItem[];
+  /** Nothing was uploaded either. */
+  empty: boolean;
   broken: boolean;
 }
 
 const PATH = '/library-items';
+/** One item, and what to do with it when it is not changed itself. */
+const ONE = /^\/library-items\/([^/]+)(?:\/(archive|restore))?$/;
 const CONTROL_PATH = '/__library/control';
 const CREATED = 201;
 const DEFAULT_LIMIT = 25;
@@ -32,20 +41,53 @@ function stateFor(token: string): State {
   if (known) {
     return known;
   }
-  const fresh: State = { items: [...LIBRARY_ITEMS], broken: false };
+  const fresh: State = { items: [...LIBRARY_ITEMS], empty: false, broken: false };
   states.set(token, fresh);
   return fresh;
 }
 
+let uploadedNow: (token: string) => Course[] = () => [];
+/** The courses hand over how to read them: they already import from here. */
+export const readUploadsWith = (read: typeof uploadedNow): void => {
+  uploadedNow = read;
+};
+
+/** The uploaded videos as the real list has them: each is a course of its own. */
+const uploads = (token: string): LibraryItem[] =>
+  uploadedNow(token).map((course) => ({
+    id: course.id,
+    courseId: course.id,
+    title: course.title,
+    description: course.description,
+    content: course.content as LibraryItem['content'],
+    thumbnailUrl: course.thumbnailUrl,
+    coverPhoto: course.coverPhoto,
+    coverVersion: course.coverVersion,
+    usedInCourses: 0,
+    archivedAt: null,
+    createdAt: course.createdAt,
+    updatedAt: course.updatedAt,
+  }));
+
+/** A link that is a video counts as one, as in the real API. */
+function shownAs(content: LibraryItem['content']): string {
+  const activity = content.kind === 'link' ? content.activity : undefined;
+  return activity && ['video', 'coach', 'roleplay'].includes(activity) ? activity : content.kind;
+}
+
 /** One page, newest first. The cursor is the place to start from. */
-function list({ items }: State, query: URLSearchParams): Answer {
+function list({ items, empty }: State, token: string, query: URLSearchParams): Answer {
   const search = query.get('search')?.toLowerCase() ?? '';
   const kind = query.get('kind');
   const forCourse = query.get('forCourse') === 'true';
-  const found = items.filter(
+  const archived = query.get('archived') === 'true';
+  const kept = items.filter((item) => (item.archivedAt !== null) === archived);
+  const listed = [...kept, ...(forCourse || archived || empty ? [] : uploads(token))];
+  const newest = listed.sort((one, other) => other.createdAt.localeCompare(one.createdAt));
+  const found = newest.filter(
     ({ title, content }) =>
       title.toLowerCase().includes(search) &&
-      (kind === null || content.kind === kind) &&
+      (kind === null || shownAs(content) === kind) &&
       (!forCourse || content.kind === 'link' || content.kind === 'video'),
   );
   const start = Number(query.get('cursor') ?? 0);
@@ -59,14 +101,17 @@ function list({ items }: State, query: URLSearchParams): Answer {
 
 /** What an item of a course copies from the library, or undefined when it is not there. */
 export const libraryContent = (token: string, id: string): LibraryItem['content'] | undefined =>
-  stateFor(token).items.find((item) => item.id === id)?.content;
+  stateFor(token).items.find((item) => item.id === id && item.archivedAt === null)?.content;
+
+type NewContent = AddLibraryItemBody['content'];
+const stored = (content: NewContent): LibraryItem['content'] =>
+  content.kind === 'video' ? { ...content, file: null } : content;
 
 function add({ items }: State, body: AddLibraryItemBody): Answer {
   const now = new Date().toISOString();
-  const { content } = body;
   const item: LibraryItem = {
     ...body,
-    content: content.kind === 'video' ? { ...content, file: null } : content,
+    content: stored(body.content),
     id: randomUUID(),
     usedInCourses: 0,
     archivedAt: null,
@@ -75,6 +120,27 @@ function add({ items }: State, body: AddLibraryItemBody): Answer {
   };
   items.unshift(item);
   return { status: CREATED, body: item };
+}
+
+/** Changes one item in place: its fields, or whether it is offered. */
+async function change(state: State, req: IncomingMessage, pathname: string): Promise<Answer> {
+  const [, id, action] = ONE.exec(pathname) ?? [];
+  const at = state.items.findIndex((item) => item.id === id);
+  const item = state.items[at];
+  if (!item || req.method !== (action ? 'POST' : 'PATCH')) {
+    return failure('not_found');
+  }
+  const now = new Date().toISOString();
+  const { content, ...fields } = action ? {} : ((await readJson(req)) as UpdateLibraryItemBody);
+  const next: LibraryItem = {
+    ...item,
+    ...fields,
+    ...(content ? { content: stored(content) } : {}),
+    ...(action ? { archivedAt: action === 'archive' ? now : null } : {}),
+    updatedAt: now,
+  };
+  state.items[at] = next;
+  return { status: 200, body: next };
 }
 
 async function answer(req: IncomingMessage, url: URL): Promise<Answer> {
@@ -90,11 +156,11 @@ async function answer(req: IncomingMessage, url: URL): Promise<Answer> {
     return failure('forbidden');
   }
   if (url.pathname !== PATH) {
-    return failure('not_found');
+    return change(state, req, url.pathname);
   }
   return req.method === 'POST'
     ? add(state, (await readJson(req)) as AddLibraryItemBody)
-    : list(state, url.searchParams);
+    : list(state, caller.token, url.searchParams);
 }
 
 type Command<Op> = Extract<LibraryControl, { op: Op }>;
@@ -105,6 +171,7 @@ const CHANGES: { [Op in LibraryControl['op']]: (state: State, command: Command<O
   },
   empty: (state) => {
     state.items = [];
+    state.empty = true;
   },
   fill: (state, { count }) => {
     state.items = [...manyLinks(count), ...state.items];

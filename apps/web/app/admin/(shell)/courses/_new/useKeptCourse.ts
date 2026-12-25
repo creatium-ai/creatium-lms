@@ -18,6 +18,8 @@ interface Typed {
   step: Step;
   values: FormValues;
   edit: Edit;
+  /** The person's own picture is the chosen one, which this tab cannot keep. */
+  hasOwnPicture: boolean;
   /** Something was typed: before that there is nothing to keep. */
   touched: boolean;
 }
@@ -27,6 +29,8 @@ interface Form {
   setValues: (values: FormValues) => void;
   setEdit: (edit: Edit) => void;
   setErrors: (errors: FieldErrors) => void;
+  /** There is none, or one was chosen and could not be kept. */
+  setNoUpload: (isLost: boolean) => void;
 }
 
 /** What a save tells the tab, at once: a reload can come before React runs another effect. */
@@ -59,15 +63,16 @@ const NOTHING: Sending = { sent: null, courseId: null };
 /** Where the saving of the course stands. Kept with the rest of it, by hand while it is running. */
 function useSending(typed: Typed, setEdit: Form['setEdit'], over: { current: boolean }) {
   const { owner, step, values, edit, touched } = typed;
+  const hadPicture = typed.hasOwnPicture || undefined;
   const [{ sent, courseId }, setSending] = useState(NOTHING);
-  const latest = useRef<KeptCourse>({ step, values, edit });
+  const latest = useRef<KeptCourse>({ step, values, edit, hadPicture });
   useEffect(() => {
     const sending = { sent: sent ?? undefined, courseId: courseId ?? undefined };
-    latest.current = { step, values, edit, ...sending };
+    latest.current = { step, values, edit, hadPicture, ...sending };
     if (touched && !over.current) {
       keepCourse(owner, latest.current);
     }
-  }, [owner, step, values, edit, touched, sent, courseId, over]);
+  }, [owner, step, values, edit, hadPicture, touched, sent, courseId, over]);
 
   const keepNow = (change: Partial<KeptCourse>) => {
     latest.current = { ...latest.current, ...change };
@@ -114,6 +119,7 @@ export function useKeptCourse(typed: Typed, form: Form): KeptCourseState {
       setSending({ sent: kept.sent ?? null, courseId: kept.courseId ?? null });
       form.setValues(kept.values);
       form.setEdit(kept.edit);
+      form.setNoUpload(kept.hadPicture ?? false);
       window.history.replaceState(null, '', stepPath(kept.step));
       setRestoredAt(kept.step);
     }
@@ -125,6 +131,7 @@ export function useKeptCourse(typed: Typed, form: Form): KeptCourseState {
     setRestoredAt(null);
     form.setValues(EMPTY_FORM);
     form.setEdit(NEW_EDIT);
+    form.setNoUpload(false);
     form.setErrors({});
   };
   const forget = () => {

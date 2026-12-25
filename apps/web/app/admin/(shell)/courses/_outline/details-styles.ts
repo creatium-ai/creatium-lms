@@ -10,7 +10,7 @@ export const Details = styled(Card)({
   gridArea: 'details',
   display: 'flex',
   flexDirection: 'column',
-  borderRadius: 12,
+  borderRadius: 20,
 });
 
 /** The picture fades into the card, so nothing cuts the card in two. */
@@ -55,7 +55,7 @@ export const Category = styled('span')(({ theme }) => ({
   padding: '4px 12px',
   color: theme.maker.text.onAction,
   background: theme.maker.surface.action,
-  borderRadius: 8,
+  borderRadius: 999,
   fontWeight: theme.typography.fontWeightMedium,
 }));
 

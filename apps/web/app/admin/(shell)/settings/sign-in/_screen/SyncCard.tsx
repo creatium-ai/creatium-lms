@@ -1,8 +1,10 @@
 'use client';
 
-import { EmptyState, KeyIcon, SectionCard } from '@open-lms/maker-ui';
+import { EmptyState, KeyIcon, RefreshIcon } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import type { ScimToken } from '@open-lms/contracts';
+import { Fold, Lead } from '../../../../_ui/Fold';
+import { NOT_LOADED } from '../_copy/screen';
 import * as C from '../_copy/sync';
 import type { SyncView } from '../_state/load';
 import { AddButton } from './AddButton';
@@ -42,31 +44,36 @@ export function SyncCard({ view }: { view: SyncView }): JSX.Element {
   const { asked, open, times, ask, close } = useAsk<TokenAsk>();
   const { address, tokens } = view;
   const revoking = asked?.kind === 'revoke';
+  const unread = tokens.kind === 'problem';
   return (
-    <S.Half>
-      <SectionCard title={C.TITLE} description={C.LEAD}>
-        <S.Tall>
-          <SyncAddress address={address} />
-          <S.Subhead>{C.TOKENS}</S.Subhead>
-          <ChangeNotice changes={changes} shown={tokens} />
-          <Body
-            tokens={tokens}
-            busy={changes.pending}
-            onRevoke={(token) => ask({ kind: 'revoke', token })}
-          />
-          {tokens.kind === 'list' ? (
-            <AddButton wide label={C.CREATE.open} onClick={() => ask({ kind: 'create' })} />
-          ) : null}
-        </S.Tall>
-        {/* A new form each time, so neither a name nor a secret is left in it. */}
-        <CreateTokenDialog key={times} open={open && !revoking} changes={changes} onClose={close} />
-        <RevokeToken
-          open={open && revoking}
-          token={revoking ? asked.token : null}
-          changes={changes}
-          onClose={close}
-        />
-      </SectionCard>
-    </S.Half>
+    <Fold
+      title={C.TITLE}
+      icon={<RefreshIcon size={22} />}
+      state={unread ? NOT_LOADED : C.stateText(tokens.items)}
+      alert={unread || changes.said !== null}
+    >
+      <Lead>{C.LEAD}</Lead>
+      <SyncAddress address={address} />
+      <S.Subhead>{C.TOKENS}</S.Subhead>
+      <ChangeNotice changes={changes} shown={tokens} />
+      <Body
+        tokens={tokens}
+        busy={changes.pending}
+        onRevoke={(token) => ask({ kind: 'revoke', token })}
+      />
+      {unread ? null : (
+        <S.Under>
+          <AddButton label={C.CREATE.open} onClick={() => ask({ kind: 'create' })} />
+        </S.Under>
+      )}
+      {/* A new form each time, so neither a name nor a secret is left in it. */}
+      <CreateTokenDialog key={times} open={open && !revoking} changes={changes} onClose={close} />
+      <RevokeToken
+        open={open && revoking}
+        token={revoking ? asked.token : null}
+        changes={changes}
+        onClose={close}
+      />
+    </Fold>
   );
 }

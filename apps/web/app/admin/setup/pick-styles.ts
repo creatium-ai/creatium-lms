@@ -59,7 +59,7 @@ const CORNER = {
   right: 20,
   width: 28,
   height: 28,
-  borderRadius: 8,
+  borderRadius: 999,
 } as const;
 
 /** The whole card is the choice; its circle is only there for the keyboard. */
@@ -70,7 +70,7 @@ export const Pick = styled('label')(({ theme: { maker } }) => ({
   minWidth: 0,
   padding: '10px 10px 18px',
   border: `1px solid ${SETUP.glassLine}`,
-  borderRadius: 16,
+  borderRadius: 22,
   background: `color-mix(in srgb, ${maker.scale.paper.white} 45%, transparent)`,
   cursor: 'pointer',
   '&:hover, &:has(:checked)': { background: maker.scale.paper.white },
@@ -79,7 +79,7 @@ export const Pick = styled('label')(({ theme: { maker } }) => ({
     outline: `1px solid ${maker.surface.action}`,
   },
   '&:has(:focus-visible)': { outline: `3px solid ${maker.border.focused}`, outlineOffset: 2 },
-  '& > i': { flex: 1, minHeight: 150, borderRadius: 10, background: 'center / cover no-repeat' },
+  '& > i': { flex: 1, minHeight: 150, borderRadius: 14, background: 'center / cover no-repeat' },
   '& > span': {
     margin: '15px 8px 0',
     fontSize: 16,

@@ -10,6 +10,7 @@ import {
 import { ApiError, reasonOf } from '../errors.js';
 import { type Log } from '../http/request-context.js';
 import { type RawBody } from '../http/raw-body.js';
+import { companiesSignUp } from '../my-lms/settings.js';
 import { collisionKey } from '../scorm/package/entry-name.js';
 import {
   type ImportedPackage,
@@ -20,7 +21,7 @@ import {
 } from '../scorm/package/import.js';
 import { DEFAULT_LIMITS } from '../scorm/package/limits.js';
 import { PackageRefused } from '../scorm/package/problems.js';
-import { receiveUpload } from '../scorm/package/receive.js';
+import { MAX_UPLOADS_OF_ONE, receiveUpload, type UploadRules } from '../scorm/package/receive.js';
 import { type ObjectStore } from '../storage/object-store.js';
 import { type Place, refusedPlace } from './package-place.js';
 
@@ -98,6 +99,13 @@ const storedAs = (
   })),
 });
 
+/** Where companies sign themselves up, no single one may take every place there is. */
+const uploadRules = (owner: string): UploadRules => ({
+  maxBytes: DEFAULT_LIMITS.maxUploadBytes,
+  owner,
+  ...(companiesSignUp(process.env) ? { mostOfOwner: MAX_UPLOADS_OF_ONE } : {}),
+});
+
 /** Unpacks an upload and puts it in its place. Files no record points to are removed. */
 async function addPackage<L extends Launchable, R extends PackageRow, S>(
   upload: PackageUpload<L, R, S>,
@@ -111,7 +119,7 @@ async function addPackage<L extends Launchable, R extends PackageRow, S>(
   const onLeftover = leftover(upload.kind, into, id);
   const roomFor = (bytes: number) => checkCompanyStorage(db, actor.organisationId, bytes);
   await roomFor(body.length ?? 1);
-  const received = await receiveUpload(body, DEFAULT_LIMITS.maxUploadBytes);
+  const received = await receiveUpload(body, uploadRules(actor.organisationId));
   const imported = await importPackage({
     zipPath: received.path,
     manifest: upload.manifest,

@@ -1,0 +1,24 @@
+name: One-server install
+on:
+  pull_request:
+    paths:
+      - 'deploy/one-click/server.sh'
+      - 'deploy/one-click/docker-compose.yml'
+      - 'deploy/compose/Caddyfile'
+      - 'deploy/compose/https-proxy.sh'
+      - 'scripts/__tests__/server-install-test.sh'
+      - '.github/workflows/server-install.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: server-install-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install on this machine as on a new server, with a private certificate authority
+        run: sudo bash scripts/__tests__/server-install-test.sh

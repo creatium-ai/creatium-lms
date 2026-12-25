@@ -1,8 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
-import { defaultPictureOf, pictureOf } from '../picture';
+import { choicesOf, defaultPhotoOf, defaultPictureOf, pictureOf, withPhoto } from '../picture';
 
 vi.mock('../defaults', () => ({
-  DEFAULT_PICTURES: ['/one.webp', '/two.webp', '/three.webp', '/four.webp', '/five.webp'],
+  DEFAULT_PICTURES: [
+    { name: 'two-people-plans', src: '/one.webp', shows: 'Photo one' },
+    { name: 'desk-forest', src: '/two.webp', shows: 'Photo two' },
+    { name: 'notebook-window', src: '/three.webp', shows: 'Photo three' },
+    { name: 'team-table', src: '/four.webp', shows: 'Photo four' },
+    { name: 'two-people-notes', src: '/five.webp', shows: 'Photo five' },
+  ],
 }));
 
 const OWN = 'https://images.example.org/price.webp';
@@ -66,5 +72,50 @@ describe('the default picture of a course', () => {
       (title, index) => defaultPictureOf(title) !== defaultPictureOf(LIBRARY[index] ?? ''),
     );
     expect(pairs.length / LIBRARY.length).toBeGreaterThan(0.6);
+  });
+});
+
+describe('the picture chosen for a course', () => {
+  const COURSE = { id: 'a-course', title: 'Handling price objections', thumbnailUrl: null };
+
+  it('is the photo of that name, whatever the course is called', () => {
+    const coverPhoto = 'team-table';
+    expect(pictureOf({ ...COURSE, coverPhoto })).toBe('/four.webp');
+    expect(pictureOf({ ...COURSE, coverPhoto, title: 'Renamed' })).toBe('/four.webp');
+  });
+
+  it('is the uploaded one, at an address that is new for each version', () => {
+    const coverVersion = 'a-version';
+    expect(pictureOf({ ...COURSE, coverVersion })).toBe(
+      '/admin-api/courses/a-course/picture?v=a-version',
+    );
+  });
+
+  it('is the default one when the photo is one this page does not know', () => {
+    const picture = pictureOf({ ...COURSE, coverPhoto: 'newer-photo' });
+    expect(picture).toBe(defaultPictureOf(COURSE.title));
+  });
+});
+
+describe('the photos to choose from', () => {
+  const NAME = 'Handling price objections';
+
+  it('are five different ones, with the default first', () => {
+    const names = choicesOf(NAME, '').map(({ name }) => name);
+    expect(new Set(names).size).toBe(5);
+    expect(names[0]).toBe(defaultPhotoOf(NAME)?.name);
+  });
+
+  it('always hold the chosen one, and never another number of them', () => {
+    for (const { name } of LIBRARY.slice(0, 20).flatMap((title) => choicesOf(title, ''))) {
+      const names = choicesOf(NAME, name).map((photo) => photo.name);
+      expect(names).toContain(name);
+      expect(new Set(names).size).toBe(5);
+    }
+  });
+
+  it('leave a choice alone when the form is sent, and fill in the default for none', () => {
+    expect(withPhoto({ coverPhoto: 'team-table' }, NAME).coverPhoto).toBe('team-table');
+    expect(withPhoto({ coverPhoto: '' }, NAME).coverPhoto).toBe(defaultPhotoOf(NAME)?.name);
   });
 });

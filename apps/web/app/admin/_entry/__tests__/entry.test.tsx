@@ -3,9 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { signedInAs } from '../../../../test/me';
 import { resetNavigation } from '../../../../test/next-navigation';
 import { renderInTheme } from '../../../../test/render';
+import type { FailureCode } from '../../../_api/call';
+import { signUpStatus } from '../../../_api/company-sign-up';
 import { loadMe } from '../../../_api/me';
 import { keptSignInWays } from '../../../_auth/kept-sign-in-ways';
 import type { SignInWays } from '../../../_auth/sign-in-ways';
+import { LEARNER_HOME } from '../../../(learner)/_ui/routes';
+import SiteSignInPage from '../../../sign-in/page';
 import SignUpPage from '../../sign-up/page';
 import { signInPage, stateScreen } from '../state-screen';
 
@@ -14,8 +18,12 @@ vi.mock(
   async () => (await import('../../../../test/next-navigation')).navigationMock,
 );
 vi.mock('../../../_api/me', () => ({ loadMe: vi.fn() }));
+vi.mock('../../../_api/company-sign-up', () => ({ signUpStatus: vi.fn() }));
 vi.mock('../../../_auth/kept-sign-in-ways', () => ({ keptSignInWays: vi.fn() }));
 
+const OPEN = { enabled: true, passwordRequired: false } as const;
+const closed = (code: FailureCode, status: number) =>
+  ({ ok: false, failure: { code, status, requestId: null } }) as const;
 const GOOGLE = { alias: 'google', label: 'Google' };
 const COMPANY = { alias: 'okta-main', label: 'Company SSO' };
 
@@ -36,7 +44,10 @@ function pressed(name: string, method = 'get'): URL {
   return sent;
 }
 
-beforeEach(() => resetNavigation('/admin/people'));
+beforeEach(() => {
+  resetNavigation('/admin/people');
+  vi.mocked(signUpStatus).mockResolvedValue(closed('not_found', 404));
+});
 afterEach(() => {
   cleanup();
   vi.unstubAllEnvs();
@@ -131,6 +142,40 @@ describe('the admin sign-in page', () => {
   );
 });
 
+describe('the way to an account of one’s own', () => {
+  const foot = () => screen.getByRole('link', { name: /Sign up|Start setup/ }).parentElement;
+
+  it.each([
+    ['true', 'Don’t have an account? Sign up'],
+    ['false', 'Setting up for the first time?'],
+  ])('is worded for a phone by whether companies sign up here (%s)', async (on, words) => {
+    vi.stubEnv('COMPANY_ADDRESSES', 'true');
+    vi.stubEnv('COMPANY_SIGN_UP', on);
+    await openSignIn({ kind: 'unknown' });
+    expect(foot()?.textContent).toContain(words);
+    expect(foot()?.textContent?.includes('Start setup')).toBe(on === 'false');
+  });
+});
+
+describe('the sign-in page of the whole site', () => {
+  it('shows the sign-in card, and comes back to find out where the person belongs', async () => {
+    resetNavigation('/sign-in');
+    vi.mocked(loadMe).mockResolvedValue({ kind: 'signed_out' });
+    vi.mocked(keptSignInWays).mockResolvedValue({ kind: 'unknown' });
+    const page = await SiteSignInPage();
+    await act(async () => void renderInTheme(page));
+    expect(pressed('Continue', 'post').searchParams.get('returnTo')).toBe('/sign-in');
+  });
+
+  it.each([
+    ['an admin', signedInAs('admin'), '/admin'],
+    ['a learner', signedInAs(), LEARNER_HOME],
+  ])('leads %s who is signed in to their own home', async (_who, me, home) => {
+    vi.mocked(loadMe).mockResolvedValue(me);
+    await expect(SiteSignInPage()).rejects.toThrow(`NEXT_REDIRECT ${home}`);
+  });
+});
+
 describe('the logo on the sign-in page', () => {
   it('shows the one for light pages, and leads to sign-up', async () => {
     vi.stubEnv('LMS_NAME', 'Example Academy');
@@ -164,6 +209,29 @@ describe('the sign-up page', () => {
     ]);
     expect(screen.getByText(/Ask your administrator for an invite/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/admin');
+  });
+
+  it('leads a new company to its own sign-up where companies sign up by themselves', async () => {
+    vi.mocked(loadMe).mockResolvedValue({ kind: 'signed_out' });
+    vi.mocked(signUpStatus).mockResolvedValue({ ok: true, data: OPEN });
+    await expect(SignUpPage()).rejects.toThrow('NEXT_REDIRECT /sign-up');
+  });
+
+  it.each<[string, FailureCode, number]>([
+    ['is off', 'not_found', 404],
+    ['cannot be checked', 'unreachable', 0],
+  ])('stays as it is when company sign-up %s', async (_name, code, status) => {
+    vi.mocked(loadMe).mockResolvedValue({ kind: 'signed_out' });
+    vi.mocked(signUpStatus).mockResolvedValue(closed(code, status));
+    renderInTheme(await SignUpPage());
+    expect(screen.getByRole('button', { name: 'Start setup' })).toBeTruthy();
+  });
+
+  it('sends nobody there who has a session already', async () => {
+    vi.mocked(loadMe).mockResolvedValue({ kind: 'not_registered' });
+    vi.mocked(signUpStatus).mockResolvedValue({ ok: true, data: OPEN });
+    renderInTheme(await SignUpPage());
+    expect(screen.getByRole('button', { name: 'Start setup' })).toBeTruthy();
   });
 
   it('is not for a person who is signed in', async () => {

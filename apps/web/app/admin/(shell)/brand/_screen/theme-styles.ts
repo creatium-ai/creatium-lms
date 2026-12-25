@@ -32,7 +32,7 @@ export const Tile = styled('label')(({ theme }) => {
       display: 'block',
       width: '100%',
       height: 'auto',
-      borderRadius: 12,
+      borderRadius: 16,
       boxShadow: `0 0 0 1px ${border.default}`,
     },
     '&:hover img': { boxShadow: `0 0 0 1px ${border.input}` },

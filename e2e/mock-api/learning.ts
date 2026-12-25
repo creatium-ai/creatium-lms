@@ -2,6 +2,7 @@
 // the same order, and the same rule for how much play time one report can add.
 import { randomUUID } from 'node:crypto';
 import type {
+  CourseCover,
   AttemptProgress,
   CourseContent,
   LaunchResponse,
@@ -14,6 +15,7 @@ import {
   itemsOf,
   withItems,
   type MockAttempt,
+  type MockCourse,
   type MockEnrolment,
 } from './courses.ts';
 import { isPackage, openPackage } from './packages.ts';
@@ -74,6 +76,27 @@ export function completionOf(content: CourseContent | null): MyCourse['course'][
   return { rule: isPackage(content) ? 'content_reports' : 'on_result' };
 }
 
+function placeIn(attempt: MockAttempt, videoId: string | null, length: number | null): number {
+  const at = attempt.positionSeconds;
+  const isOver = attempt.completedAt !== null || at >= (length ?? 0) - 2;
+  return isOver || attempt.videoId !== videoId ? 0 : at;
+}
+
+/** What a page may show of a video before it opens. Nothing for any other kind. */
+export function videoBefore({ course, attempt }: MockEnrolment): Pick<MyCourse['course'], 'video'> {
+  const { content } = course;
+  if (content?.kind !== 'video') {
+    return {};
+  }
+  const { file, durationSeconds } = content;
+  return {
+    video: {
+      uploaded: file !== null,
+      resumeAtSeconds: attempt ? placeIn(attempt, file?.videoId ?? null, durationSeconds) : 0,
+    },
+  };
+}
+
 /** The attempt of a course or an item; a course made of modules follows from its items. */
 export function attemptOf(enrolment: MockEnrolment): AttemptProgress | null {
   const items = itemsOf(enrolment);
@@ -109,6 +132,12 @@ export function stateOf(enrolment: MockEnrolment): MyCourse['state'] {
   return attemptOf(enrolment) ? 'in_progress' : 'not_started';
 }
 
+export const objectivesOf = ({ objectives }: MockCourse): string[] => objectives ?? [];
+export const coverOf = ({ coverPhoto }: MockCourse): CourseCover => ({
+  coverPhoto: coverPhoto ?? null,
+  coverVersion: null,
+});
+
 function toMyCourse(enrolment: MockEnrolment): MyCourse {
   const { course } = enrolment;
   const { content } = course;
@@ -126,11 +155,14 @@ function toMyCourse(enrolment: MockEnrolment): MyCourse {
       id: course.id,
       title: course.title,
       description: course.description,
+      objectives: objectivesOf(course),
+      ...coverOf(course),
       kind: content?.kind ?? null,
       durationSeconds: content?.kind === 'video' ? content.durationSeconds : null,
       linkHost:
         content?.kind === 'link' || content?.kind === 'lti' ? new URL(content.url).hostname : null,
       completion: completionOf(content),
+      ...videoBefore(enrolment),
     },
     attempt: attemptOf(enrolment),
     ...(items.length > 0 ? { itemCounts: { total: items.length, completed } } : {}),

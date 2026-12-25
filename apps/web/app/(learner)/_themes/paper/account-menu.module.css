@@ -12,7 +12,7 @@
   font-weight: 400;
   background: var(--glass-solid);
   border: 1px solid var(--glass-edge);
-  border-radius: 16px;
+  border-radius: 22px;
 }
 
 .line {
@@ -30,7 +30,7 @@
   width: 100%;
   min-height: 44px;
   padding: 0 17px;
-  border-radius: 10px;
+  border-radius: 14px;
 }
 
 .row svg {

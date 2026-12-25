@@ -17,6 +17,8 @@ export function failureText(failure: Failure, conflict: string): string {
       return conflict;
     case 'not_in_library':
       return `${notInLibrary(failure.title)} Take it out of the course, then try again.`;
+    case 'no_picture':
+      return `Your other changes are saved, but not the picture. ${failure.why ?? 'Save again to try it once more, or choose another one.'}`;
     case 'unreachable':
       return 'The LMS could not be reached, so this may not have been saved. Check, then try again.';
     default:

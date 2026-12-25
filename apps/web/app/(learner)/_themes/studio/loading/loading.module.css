@@ -74,7 +74,7 @@
 .step {
   width: 130px;
   height: 48px;
-  border-radius: 8px;
+  border-radius: 99px;
 }
 
 @media (width < 700px) {
@@ -86,4 +86,12 @@
   .step:first-child {
     flex: 0 0 54px;
   }
+}
+
+/* The player of a lesson in this theme. */
+.lesson {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #0a0807;
+  border-radius: 12px;
 }

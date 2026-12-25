@@ -3,19 +3,28 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { anUploadedVideo } from '../../../../../../test/courses';
 import { renderInTheme } from '../../../../../../test/render';
-import { changeCourseAction } from '../../_actions/actions';
+import { changeCourseAction, sendPictureAction } from '../../_actions/actions';
 import type { SaveResult } from '../../_actions/change';
 import { CONTENT_COPY as LEAVE } from '../../_modules/content-copy';
 import { EMPTY_FORM, rulesOf, valuesOf } from '../course-form';
 import { CourseForm } from '../CourseForm';
 import { FIELD_ERRORS } from '../form-copy';
+import type { SavedCourse } from '../useSavedCover';
+import { shrink } from '../../../brand/_screen/shrink';
+import { COVER_COPY } from '../../_cover/cover-copy';
+import { choicesOf, defaultPhotoOf } from '../../_cover/picture';
 
 const router = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() };
 vi.mock('next/navigation', () => ({
   useRouter: () => router,
   usePathname: () => '/admin/courses/1/edit',
 }));
-vi.mock('../../_actions/actions', () => ({ changeCourseAction: vi.fn() }));
+vi.mock('../../_actions/actions', () => ({
+  changeCourseAction: vi.fn(),
+  sendPictureAction: vi.fn(),
+}));
+
+vi.mock('../../../brand/_screen/shrink', () => ({ shrink: vi.fn() }));
 
 const ID = '22222222-2222-4222-8222-222222222201';
 const field = (name: string) => screen.getByRole('textbox', { name: new RegExp(`^${name}`) });
@@ -28,7 +37,7 @@ describe('changing a course', () => {
   const change = (published: boolean) =>
     renderInTheme(
       <CourseForm
-        course={{ id: ID, title: 'Price talk' }}
+        course={{ id: ID, title: 'Price talk', thumbnailUrl: null }}
         rules={{ needsLength: published }}
         initial={{
           ...EMPTY_FORM,
@@ -54,6 +63,7 @@ describe('changing a course', () => {
     expect(changeCourseAction).toHaveBeenCalledWith(ID, {
       values: expect.objectContaining({ title: 'Price talks', kind: 'video' }) as unknown,
       rules: { needsLength: false, contentFixed: true },
+      shownPhoto: expect.any(String) as unknown,
     });
     await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/admin/courses/${ID}?changed=1`));
   });
@@ -113,17 +123,17 @@ describe('changing a course', () => {
     );
   });
 
-  it('asks a course with a package for its name and description only', async () => {
+  it('asks a course with a package for its details only', async () => {
     vi.mocked(changeCourseAction).mockResolvedValue({ kind: 'saved', id: ID });
     renderInTheme(
       <CourseForm
-        course={{ id: ID, title: 'Data safety' }}
+        course={{ id: ID, title: 'Data safety', thumbnailUrl: null }}
         rules={{ contentFixed: true, needsLength: true }}
         initial={{ ...EMPTY_FORM, title: 'Data safety' }}
       />,
     );
-    expect(screen.getAllByRole('textbox')).toHaveLength(2);
-    expect(screen.queryByRole('radio')).toBeNull();
+    expect(screen.getAllByRole('textbox')).toHaveLength(3);
+    expect(screen.queryByRole('radio', { name: /page|video/ })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(changeCourseAction).toHaveBeenCalled();
   });
@@ -134,7 +144,7 @@ describe('leaving the form', () => {
   const show = () =>
     renderInTheme(
       <CourseForm
-        course={{ id: ID, title: 'Price talk' }}
+        course={{ id: ID, title: 'Price talk', thumbnailUrl: null }}
         rules={{ contentFixed: true }}
         initial={{ ...EMPTY_FORM, title: 'Price talk', description: 'How to talk about price.' }}
       />,
@@ -228,5 +238,128 @@ describe('leaving the form', () => {
     await press(LEAVE.leave);
     await act(async () => answer({ kind: 'saved', id: ID }));
     expect(router.push).toHaveBeenCalledExactlyOnceWith('/admin/courses');
+  });
+});
+
+describe('changing the picture of a course', () => {
+  const PICTURE = { contentType: 'image/png', data: 'AAAA' } as const;
+  const NONE = { id: ID, title: 'Price talk', thumbnailUrl: null };
+  const show = (course: SavedCourse = NONE) =>
+    renderInTheme(
+      <CourseForm
+        course={course}
+        rules={{ contentOptional: true }}
+        initial={{ ...EMPTY_FORM, title: course.title }}
+      />,
+    );
+  const save = () => userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  const sentPhotos = () =>
+    vi
+      .mocked(changeCourseAction)
+      .mock.calls.map(
+        ([, input]) => (input as { values: { coverPhoto: string } }).values.coverPhoto,
+      );
+  const upload = async (container: HTMLElement) => {
+    vi.mocked(shrink).mockResolvedValue(PICTURE);
+    const input = container.querySelector<HTMLInputElement>('input[type=file]');
+    await userEvent.upload(
+      input as HTMLInputElement,
+      new File(['x'], 'me.png', { type: 'image/png' }),
+    );
+  };
+
+  const change = () =>
+    fireEvent.click(screen.getByRole('button', { name: COVER_COPY.changeLabel }));
+
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn();
+    vi.mocked(changeCourseAction).mockResolvedValue({ kind: 'saved', id: ID });
+  });
+
+  it('starts from the one it has, and sends another photo with the rest', async () => {
+    show({ ...NONE, coverPhoto: 'desk-sunset' });
+    change();
+    const [chosen] = screen.getAllByRole<HTMLInputElement>('radio').filter((one) => one.checked);
+    expect(chosen?.getAttribute('aria-label')).toContain('city at sunset');
+    const other = choicesOf(NONE.title, 'desk-sunset').find(({ name }) => name !== 'desk-sunset');
+    await userEvent.click(screen.getByRole('radio', { name: new RegExp(`^${other?.shows}`) }));
+    await save();
+    expect(sentPhotos()).toEqual([other?.name]);
+  });
+
+  it('stays the same when a course nobody chose one for gets a new name', async () => {
+    show();
+    fill(field('Course name'), 'A quite different name');
+    await save();
+    // Apart from a chosen one, so that it never takes the place of a picture added meanwhile.
+    const shownPhoto = defaultPhotoOf('Price talk')?.name;
+    expect(changeCourseAction).toHaveBeenCalledWith(ID, expect.objectContaining({ shownPhoto }));
+    expect(sentPhotos()).toEqual(['']);
+  });
+
+  it('is not touched by a new name when the course has its own', async () => {
+    show({ ...NONE, coverVersion: 'a-version' });
+    fill(field('Course name'), 'A quite different name');
+    await save();
+    expect(sentPhotos()).toEqual(['']);
+    expect(sendPictureAction).not.toHaveBeenCalled();
+  });
+
+  it('sends an uploaded one after the rest, and offers it again when only that failed', async () => {
+    vi.mocked(sendPictureAction).mockResolvedValueOnce({ kind: 'failed', requestId: null });
+    const { container } = show();
+    change();
+    await upload(container);
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: COVER_COPY.own }).checked).toBe(
+      true,
+    );
+    await save();
+    expect(await screen.findByText(/saved, but not the picture/)).toBeTruthy();
+    expect(router.push).not.toHaveBeenCalled();
+
+    vi.mocked(sendPictureAction).mockResolvedValueOnce({ kind: 'saved', id: ID });
+    await save();
+    expect(sendPictureAction).toHaveBeenLastCalledWith(ID, PICTURE);
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/admin/courses/${ID}?changed=1`));
+  });
+
+  it('is waited for while it is made smaller, then saved with the rest', async () => {
+    vi.mocked(sendPictureAction).mockResolvedValue({ kind: 'saved', id: ID });
+    const { container } = show();
+    change();
+    let answer: (picture: typeof PICTURE | null) => void = () => undefined;
+    const slow = () =>
+      vi.mocked(shrink).mockReturnValueOnce(
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+      );
+    const choose = () =>
+      fireEvent.change(container.querySelector('input[type=file]') as HTMLInputElement, {
+        target: { files: [new File(['x'], 'large.png', { type: 'image/png' })] },
+      });
+    const isBusy = () =>
+      screen.getByRole('button', { name: 'Save changes' }).getAttribute('aria-busy') === 'true';
+    const submit = () =>
+      fireEvent.submit(screen.getByRole('form', { name: `Change ${NONE.title}` }));
+
+    slow();
+    choose();
+    expect(isBusy()).toBe(true);
+    await save();
+    submit();
+    expect(changeCourseAction).not.toHaveBeenCalled();
+    // The press on "Save changes" closed the pictures; what is wrong is still said.
+    await act(async () => answer(null));
+    expect(screen.getByText(COVER_COPY.unreadable)).toBeTruthy();
+    expect(isBusy()).toBe(false);
+
+    change();
+    slow();
+    choose();
+    await act(async () => answer(PICTURE));
+    expect(isBusy()).toBe(false);
+    await save();
+    await waitFor(() => expect(sendPictureAction).toHaveBeenCalledWith(ID, PICTURE));
   });
 });

@@ -33,6 +33,12 @@ const answer = (result: UnitChangeResult) => vi.mocked(changeUnitAction).mockRes
 const refuse = (reason: 'name_taken' | 'inside_itself') =>
   answer({ kind: 'refused', refusal: { reason } });
 const button = (name: string) => screen.getByRole('button', { name });
+const more = () => screen.getByRole('button', { name: /^More for/ });
+/** Adding a team inside, Rename, Move and Delete are in the team's menu. */
+const choose = async (user: ReturnType<typeof show>['user'], name: string): Promise<void> => {
+  await user.click(more());
+  await user.click(await screen.findByRole('menuitem', { name }));
+};
 const place = (name: RegExp) => screen.findByRole('radio', { name });
 
 const isOff = (radio: HTMLElement): boolean => radio.getAttribute('aria-disabled') === 'true';
@@ -49,7 +55,7 @@ afterEach(() => {
 describe('renaming a unit', () => {
   const rename = async (name: string) => {
     const { user } = show(UNITS, { unit: SOUTH });
-    await user.click(button('Rename'));
+    await choose(user, 'Rename');
     const field = screen.getByRole('textbox', { name: 'Name' });
     await user.clear(field);
     if (name !== '') {
@@ -85,11 +91,49 @@ describe('renaming a unit', () => {
     expect(names()).toEqual(['North', 'South']);
   });
 
+  it('drops the refusal as soon as the name is edited, until the next one', async () => {
+    refuse('name_taken');
+    const user = await rename('North');
+    await screen.findByRole('alert');
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), 'e');
+    expect(screen.queryByRole('alert')).toBeNull();
+    await user.click(button('Save name'));
+    expect((await screen.findByRole('alert')).textContent).toContain('already has this name');
+  });
+
+  it('drops the error at the field as soon as the name is edited', async () => {
+    const user = await rename('');
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), 'S');
+    expect(screen.queryByText('Give the team a name.')).toBeNull();
+  });
+
+  it('drops the warning of a change that could not be sent as soon as the name is edited', async () => {
+    vi.mocked(changeUnitAction).mockRejectedValue(new TypeError('no connection'));
+    const user = await rename('South coast');
+    expect((await screen.findByRole('alert')).textContent).toContain('could not be sent');
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), 's');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('asks for a name before sending anything', async () => {
     await rename('');
-    expect(screen.getByText('Give the unit a name.')).toBeTruthy();
+    expect(screen.getByText('Give the team a name.')).toBeTruthy();
     expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Name' }));
     expect(changeUnitAction).not.toHaveBeenCalled();
+  });
+
+  it('keeps the name as it was sent until the answer is in, so a refusal is about what is shown', async () => {
+    const held = Promise.withResolvers<UnitChangeResult>();
+    vi.mocked(changeUnitAction).mockReturnValue(held.promise);
+    const user = await rename('North');
+    const field = screen.getByRole<HTMLInputElement>('textbox', { name: 'Name' });
+    await user.type(field, 'e');
+    expect(field.value).toBe('North');
+    held.resolve({ kind: 'refused', refusal: { reason: 'name_taken' } });
+    await screen.findByRole('alert');
+    await user.type(field, 'e');
+    expect(field.value).toBe('Northe');
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('closes, and says so, when the unit is gone', async () => {
@@ -112,7 +156,7 @@ describe('moving a unit', () => {
   const openMove = async (unit: OrgUnit) => {
     const { user } = show(UNITS, { unit });
     await waitFor(() => expect(names()).toContain(unit.name));
-    await user.click(button('Move'));
+    await choose(user, 'Move');
     return user;
   };
 
@@ -123,7 +167,7 @@ describe('moving a unit', () => {
     });
     const user = await openMove(MILL);
     await user.click(await place(/South/));
-    await user.click(button('Move unit'));
+    await user.click(button('Move team'));
     expect(changeUnitAction).toHaveBeenCalledWith({
       kind: 'move',
       id: MILL.id,
@@ -135,8 +179,8 @@ describe('moving a unit', () => {
   it('moves it to the top', async () => {
     answer({ kind: 'done', unit: { ...MILL, parentId: null, path: [] } });
     const user = await openMove(MILL);
-    await user.click(await place(/The top of the tree/));
-    await user.click(button('Move unit'));
+    await user.click(await place(/At the top/));
+    await user.click(button('Move team'));
     expect(changeUnitAction).toHaveBeenCalledWith({ kind: 'move', id: MILL.id, parentId: null });
     await waitFor(() => expect(row('Mill').getAttribute('aria-level')).toBe('1'));
     expect(names()).toEqual(['Mill', 'North', 'Harbour', 'South']);
@@ -147,15 +191,15 @@ describe('moving a unit', () => {
     expect(isOff(await place(/North/))).toBe(true);
     await user.type(screen.getByRole('searchbox', { name: 'Search for the new place' }), 'dock');
     expect(isOff(await place(/Dock/))).toBe(true);
-    expect(screen.getByText('A unit cannot go under itself or inside itself')).toBeTruthy();
-    expect(button('Move unit')).toHaveProperty('disabled', true);
+    expect(screen.getByText('A team cannot go under itself or inside itself')).toBeTruthy();
+    expect(button('Move team')).toHaveProperty('disabled', true);
   });
 
   it('says why when the API finds a cycle someone else made, and leaves the tree alone', async () => {
     refuse('inside_itself');
     const user = await openMove(HARBOUR);
     await user.click(await place(/South/));
-    await user.click(button('Move unit'));
+    await user.click(button('Move team'));
     expect((await screen.findByRole('alert')).textContent).toContain('cannot go under itself');
     expect(screen.getByRole('dialog')).toBeTruthy();
     expect(row('Harbour').getAttribute('aria-level')).toBe('2');
@@ -167,10 +211,10 @@ describe('deleting a unit', () => {
     answer({ kind: 'done', unit: null });
     const { user } = show(UNITS, { unit: MILL });
     await waitFor(() => expect(names()).toContain('Mill'));
-    await user.click(button('Delete'));
+    await choose(user, 'Delete');
     expect(changeUnitAction).not.toHaveBeenCalled();
     await user.click(
-      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete unit' }),
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete team' }),
     );
     await waitFor(() => expect(names()).toEqual(['North', 'Harbour', 'South']));
     await waitFor(() => expect(document.activeElement).toBe(row('North')));
@@ -178,26 +222,26 @@ describe('deleting a unit', () => {
 
   it('only tells, and offers no delete, when it already knows what is in the way', async () => {
     const { user } = show(UNITS, { unit: NORTH });
-    await user.click(button('Delete'));
+    await choose(user, 'Delete');
     const dialog = within(screen.getByRole('alertdialog'));
     expect(dialog.getByText('North cannot be deleted yet')).toBeTruthy();
-    expect(dialog.getByText('This unit still has 2 units under it. Move or remove them first.'));
-    expect(dialog.queryByRole('button', { name: 'Delete unit' })).toBeNull();
+    expect(dialog.getByText('This team still has 2 teams under it. Move or remove them first.'));
+    expect(dialog.queryByRole('button', { name: 'Delete team' })).toBeNull();
     await user.click(dialog.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     expect(changeUnitAction).not.toHaveBeenCalled();
-    expect(document.activeElement).toBe(button('Delete'));
+    expect(document.activeElement).toBe(more());
   });
 
   it('reads the card again on Reload, and asks once nothing is in the way', async () => {
     const { user, api } = show(UNITS, { unit: NORTH });
-    await user.click(button('Delete'));
+    await choose(user, 'Delete');
     const dialog = within(screen.getByRole('alertdialog'));
     api.units = [{ ...NORTH, childCount: 0 }];
     await user.click(dialog.getByRole('button', { name: 'Reload' }));
     expect(navigation.refresh).toHaveBeenCalledTimes(1);
     expect(dialog.getByText('Delete North?')).toBeTruthy();
-    expect(dialog.getByRole('button', { name: 'Delete unit' })).toBeTruthy();
+    expect(dialog.getByRole('button', { name: 'Delete team' })).toBeTruthy();
     // A second press of Enter must not land on the button that deletes.
     expect(document.activeElement).toBe(dialog.getByRole('button', { name: 'Cancel' }));
     expect(changeUnitAction).not.toHaveBeenCalled();
@@ -205,23 +249,23 @@ describe('deleting a unit', () => {
 
   it('names a manager in the way before asking, when the card lists one', async () => {
     const { user } = show(UNITS, { unit: SOUTH, managers: [aHolder()] });
-    await user.click(button('Delete'));
+    await choose(user, 'Delete');
     const dialog = within(screen.getByRole('alertdialog'));
     expect(dialog.getByText(/still has someone who manages it.*on the Roles page/)).toBeTruthy();
-    expect(dialog.queryByRole('button', { name: 'Delete unit' })).toBeNull();
+    expect(dialog.queryByRole('button', { name: 'Delete team' })).toBeNull();
   });
 
   it('stops offering to delete once the API says the unit is in use', async () => {
     const inUse = { ...NOTHING, roles: true };
     answer({ kind: 'refused', refusal: { reason: 'in_use', inUse } });
     const { user } = show(UNITS, { unit: SOUTH });
-    await user.click(button('Delete'));
+    await choose(user, 'Delete');
     const dialog = screen.getByRole('alertdialog');
-    await user.click(within(dialog).getByRole('button', { name: 'Delete unit' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Delete team' }));
     expect((await screen.findByRole('alert')).textContent).toContain('someone who manages it');
-    expect(within(dialog).queryByRole('button', { name: 'Delete unit' })).toBeNull();
+    expect(within(dialog).queryByRole('button', { name: 'Delete team' })).toBeNull();
     expect(within(dialog).getByRole('button', { name: 'Close' })).toBeTruthy();
-    expect(dialog.textContent?.match(/This unit still has/g)).toHaveLength(1);
+    expect(dialog.textContent?.match(/This team still has/g)).toHaveLength(1);
     expect(names()).toEqual(['North', 'South']);
   });
 
@@ -229,9 +273,9 @@ describe('deleting a unit', () => {
     const inUse = { ...NOTHING, people: 2 };
     answer({ kind: 'refused', refusal: { reason: 'in_use', inUse } });
     const { user, api } = show(UNITS, { unit: SOUTH });
-    await user.click(button('Delete'));
+    await choose(user, 'Delete');
     const dialog = within(screen.getByRole('alertdialog'));
-    await user.click(dialog.getByRole('button', { name: 'Delete unit' }));
+    await user.click(dialog.getByRole('button', { name: 'Delete team' }));
     await screen.findByRole('alert');
     // The refusal makes the server read the card again, so it now has the new count.
     api.units = [{ ...SOUTH, memberCount: 2 }];
@@ -239,24 +283,24 @@ describe('deleting a unit', () => {
     api.units = [SOUTH];
     await user.click(dialog.getByRole('button', { name: 'Reload' }));
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(dialog.getByRole('button', { name: 'Delete unit' })).toBeTruthy();
+    expect(dialog.getByRole('button', { name: 'Delete team' })).toBeTruthy();
   });
 
   it.each([
     ['a course', { rules: true }, /courses assigned to it.*under "Assigned to"/],
     ['a learning path', { paths: true }, /learning paths assigned to it.*Whoever runs your LMS/],
-    ['a sign-in group', { mappings: true }, /sign-in groups that.*under "Groups to roles"/],
-    ['something unknown', { other: true }, /this page cannot name still uses this unit/],
+    ['a sign-in group', { mappings: true }, /sign-in groups that.*under "Roles from groups"/],
+    ['something unknown', { other: true }, /this page cannot name still uses this team/],
   ])('names %s in the way, and does not ask to try again', async (_what, held, words) => {
     answer({ kind: 'refused', refusal: { reason: 'in_use', inUse: { ...NOTHING, ...held } } });
     const { user } = show(UNITS, { unit: SOUTH });
-    await user.click(button('Delete'));
+    await choose(user, 'Delete');
     const dialog = within(screen.getByRole('alertdialog'));
-    await user.click(dialog.getByRole('button', { name: 'Delete unit' }));
+    await user.click(dialog.getByRole('button', { name: 'Delete team' }));
     const said = (await screen.findByRole('alert')).textContent;
     expect(said).toMatch(words);
     expect(said).not.toContain('Try again');
-    expect(dialog.queryByRole('button', { name: 'Delete unit' })).toBeNull();
+    expect(dialog.queryByRole('button', { name: 'Delete team' })).toBeNull();
     expect(dialog.getByText('South cannot be deleted yet')).toBeTruthy();
     expect(dialog.queryByText(/This cannot be undone/)).toBeNull();
   });
@@ -264,11 +308,11 @@ describe('deleting a unit', () => {
   it('still offers to try again after an answer that may change', async () => {
     answer({ kind: 'refused', refusal: { reason: 'conflict' } });
     const { user } = show(UNITS, { unit: SOUTH });
-    await user.click(button('Delete'));
+    await choose(user, 'Delete');
     const dialog = within(screen.getByRole('alertdialog'));
-    await user.click(dialog.getByRole('button', { name: 'Delete unit' }));
+    await user.click(dialog.getByRole('button', { name: 'Delete team' }));
     await screen.findByRole('alert');
-    expect(dialog.getByRole('button', { name: 'Delete unit' })).toBeTruthy();
+    expect(dialog.getByRole('button', { name: 'Delete team' })).toBeTruthy();
     expect(dialog.getByRole('button', { name: 'Cancel' })).toBeTruthy();
   });
 });
@@ -278,9 +322,8 @@ describe('adding a unit', () => {
     const added = aChild(SOUTH, { name: 'Quay' });
     answer({ kind: 'done', unit: added });
     const { user, api } = show(UNITS, { unit: SOUTH });
-    await user.click(button('Add under it'));
+    await choose(user, 'Add a team inside');
     await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Quay');
-    await user.click(screen.getByRole('radio', { name: 'Team' }));
     api.units.push(added);
     await user.click(button('Add'));
     expect(changeUnitAction).toHaveBeenCalledWith({
@@ -293,18 +336,65 @@ describe('adding a unit', () => {
     expect(await screen.findByRole('region', { name: 'Quay' })).toBeTruthy();
   });
 
-  it('offers no division under a team', async () => {
+  it('drops the refusal as soon as the name is edited, until the next one', async () => {
+    refuse('name_taken');
+    const { user } = show(UNITS);
+    await user.click(button('Add team'));
+    const field = screen.getByRole('textbox', { name: 'Name' });
+    await user.type(field, 'North');
+    await user.click(button('Add'));
+    await screen.findByRole('alert');
+    await user.type(field, 'e');
+    expect(screen.queryByRole('alert')).toBeNull();
+    await user.click(button('Add'));
+    expect((await screen.findByRole('alert')).textContent).toContain('already has this name');
+  });
+
+  it('drops the refusal under another team too, as soon as the name is edited', async () => {
+    refuse('name_taken');
+    const { user } = show(UNITS, { unit: NORTH });
+    await choose(user, 'Add a team inside');
+    const field = screen.getByRole('textbox', { name: 'Name' });
+    await user.type(field, 'Mill');
+    await user.click(button('Add'));
+    await screen.findByRole('alert');
+    await user.type(field, 's');
+    expect(screen.queryByRole('alert')).toBeNull();
+    await user.click(button('Add'));
+    expect((await screen.findByRole('alert')).textContent).toContain('already has this name');
+  });
+
+  it('adds a division for whoever opens the kinds and chooses it', async () => {
+    answer({ kind: 'refused', refusal: { reason: 'name_taken' } });
+    const { user } = show(UNITS);
+    await user.click(button('Add team'));
+    expect(screen.queryByRole('radio')).toBeNull();
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), 'West');
+    await user.click(screen.getByRole('button', { name: /^Kind/ }));
+    await user.click(screen.getByRole('radio', { name: 'Division' }));
+    await user.click(button('Add'));
+    expect(changeUnitAction).toHaveBeenCalledWith({
+      kind: 'create',
+      name: 'West',
+      unitKind: 'division',
+      parentId: null,
+    });
+  });
+
+  it('offers no kinds under a team, which can hold only teams', async () => {
     const team = aUnit({ name: 'Quay team', kind: 'team' });
     const { user } = show([team], { unit: team });
-    await user.click(button('Add under it'));
-    expect(isOff(screen.getByRole('radio', { name: /Division/ }))).toBe(true);
+    await choose(user, 'Add a team inside');
+    expect(screen.getByRole('textbox', { name: 'Name' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Kind/ })).toBeNull();
   });
 });
 
-it('offers no rename, move or delete on a unit a sync keeps', () => {
+it('offers only to add a team inside one a sync keeps', async () => {
   const synced = aUnit({ name: 'Synced', source: 'scim' });
-  show([synced], { unit: synced });
-  expect(screen.getByText(/kept by your identity provider/)).toBeTruthy();
-  expect(screen.queryByRole('button', { name: /Rename|Move|Delete/ })).toBeNull();
-  expect(button('Add under it')).toBeTruthy();
+  const { user } = show([synced], { unit: synced });
+  expect(screen.getByText(/Synced from your identity provider/)).toBeTruthy();
+  await user.click(more());
+  const entries = await screen.findAllByRole('menuitem');
+  expect(entries.map((entry) => entry.textContent)).toEqual(['Add a team inside']);
 });

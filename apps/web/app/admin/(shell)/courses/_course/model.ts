@@ -60,6 +60,9 @@ export interface CourseCard {
   changed: string | null;
   /** The picture it has of its own. Null when it has none, or the API does not say. */
   thumbnailUrl: string | null;
+  /** The picture chosen for it: a photo of ours, or an upload. */
+  coverPhoto: string | null;
+  coverVersion: string | null;
   /** Left out, or null, where they are not known: not everyone may read them. */
   counts?: LearnerCounts | null;
 }
@@ -82,6 +85,8 @@ export const toCard = (course: Course): CourseCard => ({
   state: stateOf(course),
   changed: readableDate(course.updatedAt),
   thumbnailUrl: course.thumbnailUrl,
+  coverPhoto: course.coverPhoto,
+  coverVersion: course.coverVersion,
 });
 
 /** A course as a progress reader's list shows it: the API tells them no kind and no date. */
@@ -92,6 +97,8 @@ export const toReportCard = (course: ReportCourse): CourseCard => ({
   state: course.published ? 'published' : 'ready',
   changed: null,
   thumbnailUrl: null,
+  coverPhoto: course.coverPhoto,
+  coverVersion: course.coverVersion,
 });
 
 /** The page that says a course is live. */

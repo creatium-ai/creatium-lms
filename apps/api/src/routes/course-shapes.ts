@@ -13,11 +13,13 @@ import {
   type CourseContentValues,
   type CourseRow,
   type EnrolmentRow,
+  type LinkShown,
   type ModuleTotals,
   type MyCourse as MyCourseRow,
   type NamedItem,
   type VideoRow,
 } from '@open-lms/db';
+import { toLinkShown } from './link-shown.js';
 import { ApiError } from '../errors.js';
 
 export const noSuchCourse = (): ApiError => new ApiError('not_found', 'There is no such course');
@@ -64,7 +66,9 @@ type ContentColumns = Pick<
   | 'launchTargetId'
 > &
   // An item of a course, or of the library, has none.
-  Partial<Pick<CourseRow, 'ltiToolId'>>;
+  Partial<Pick<CourseRow, 'ltiToolId'>> &
+  // Only a link that is an item has these.
+  LinkShown;
 
 const toolContent = (toolId: string | null | undefined, url: string): CourseContent | null =>
   toolId ? { kind: 'lti', toolId, url } : null;
@@ -87,7 +91,12 @@ function contentAt(
     return launchedContent(kind, course.launchTargetId, url);
   }
   const completionRule = course.completionRule === 'on_open' ? 'on_open' : 'on_confirm';
-  return { kind, url, completionRule };
+  return {
+    kind,
+    url,
+    completionRule,
+    ...toLinkShown(course),
+  };
 }
 
 // Only a ready file is ever a course's, and a ready row has all of these.
@@ -128,11 +137,14 @@ export function toCourse(
     id: course.id,
     title: course.title,
     description: course.description,
+    objectives: course.objectives,
     category: course.category,
     published: course.published,
     content: toContent(course, file),
     ...(moduleCounts ? { moduleCounts } : {}),
     thumbnailUrl: course.thumbnailUrl,
+    coverPhoto: course.coverPhoto,
+    coverVersion: course.coverVersion,
     createdAt: iso(course.createdAt),
     updatedAt: iso(course.updatedAt),
   };

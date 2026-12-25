@@ -45,7 +45,7 @@
   overscroll-behavior: contain;
   color: var(--teal);
   background: var(--glass-solid);
-  border-radius: 16px 16px 0 0;
+  border-radius: 28px 28px 0 0;
 }
 
 .menu h3 {
@@ -62,7 +62,7 @@
   align-items: center;
   min-height: 60px;
   padding: 8px 10px;
-  border-radius: 12px;
+  border-radius: 16px;
 }
 
 .menu > a {
@@ -119,6 +119,6 @@
     max-height: 300px;
     padding: 10px;
     border: 1px solid var(--line);
-    border-radius: 16px;
+    border-radius: 22px;
   }
 }

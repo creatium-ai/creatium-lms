@@ -14,7 +14,7 @@ export const Card = styled('div')(({ theme: { maker } }) => ({
   boxSizing: 'border-box',
   width: 304,
   padding: 18,
-  '& [data-shade-area]': { height: 172, borderRadius: 10 },
+  '& [data-shade-area]': { height: 172, borderRadius: 14 },
   '& [data-shade-area] > span': { width: 24, height: 24, borderWidth: 3 },
   '& [data-hue-slider]': { height: 16, margin: `${REACH}px 0` },
   '& [data-hue-slider]::before': { content: '""', position: 'absolute', inset: `-${REACH}px 0` },
@@ -41,7 +41,7 @@ export const Sample = styled('div')(({ theme }) => ({
     fontStyle: 'normal',
     fontWeight: 600,
     padding: '6px 14px',
-    borderRadius: 8,
+    borderRadius: 999,
   },
 }));
 

@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { eq } from 'drizzle-orm';
 import { recordAudit } from '../audit.js';
 import { recordConsent } from '../consents.js';
 import { type PeoplePolicy } from '../people/index.js';
@@ -44,11 +45,32 @@ async function someoneWatching(db: TestDb, org: string): Promise<void> {
   });
 }
 
+async function seedCoursePicture(db: TestDb, organisationId: string, courseId: string) {
+  const version = randomUUID();
+  await db.insert(schema.coursePictures).values({
+    organisationId,
+    courseId,
+    version,
+    contentType: 'image/png',
+    bytes: Buffer.from('x'),
+  });
+  await db
+    .update(schema.courses)
+    .set({ coverVersion: version })
+    .where(eq(schema.courses.id, courseId));
+}
+
 /** An organisation with at least one row in every table that belongs to one. */
 export async function seedEveryTable(db: TestDb): Promise<string> {
   const org = await seedOrganisation(db);
   await db.insert(schema.organisationSetups).values({ organisationId: org });
   const lead = await seedPerson(db, org, { externalId: `real-${org}`, status: 'active' });
+  await db.insert(schema.companyMoves).values({
+    organisationId: org,
+    startedBy: lead,
+    codeHash: tokenFor(`moving ${org}`).tokenHash,
+    codeExpiresAt: new Date(),
+  });
   const unit = await seedUnit(db, org);
   await db
     .insert(schema.orgUnitMembers)
@@ -60,6 +82,7 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     .insert(schema.courses)
     .values({ organisationId: org, title: 'Real course', published: true, ...LINK_CONTENT })
     .returning();
+  await seedCoursePicture(db, org, course.id);
   const [enrolment] = await db
     .insert(schema.enrolments)
     .values({ organisationId: org, userId: lead, courseId: course.id })
@@ -79,6 +102,9 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   const told = await seedEnrolment(db, org);
   await seedCmi5Package(db, org, told.courseId);
   await launchCmi5(db, told);
+  await db
+    .insert(schema.packageLeftovers)
+    .values({ organisationId: org, storagePrefix: `scorm/${org}/deleted/` });
   const [divided] = await db
     .insert(schema.courses)
     .values({ organisationId: org, title: 'Real course of modules' })
@@ -192,6 +218,9 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await db
     .insert(schema.brandLooks)
     .values({ organisationId: org, mainColor: '#7A1F2B', accentColor: '#C2410C' });
+  const service = { alias: `sso-${org}`, organisationId: org };
+  await db.insert(schema.signInServices).values(service);
+  await db.insert(schema.vouchedAccounts).values({ ...service, subject: `account-${org}` });
   await db.insert(schema.companySignUps).values({
     id: randomUUID(),
     organisationId: org,

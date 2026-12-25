@@ -4,6 +4,7 @@ import { noMockApi } from '../../../helpers/mock-api';
 import { EDGE_SIZES, SIZES } from '../../../helpers/sizes';
 import { expectSound } from '../../../helpers/sound';
 import { expectTouchTarget } from '../../../helpers/targets';
+import { COURSES } from '../../../mock-api/courses-data';
 import { LIBRARY_ITEMS } from '../../../mock-api/library-data';
 import { BROKEN_REQUEST_ID } from '../../../mock-api/personas';
 import { AdminShellPage } from '../../../pages/admin-shell-page';
@@ -11,6 +12,8 @@ import { COURSES_PATH } from '../../../pages/courses-page';
 import { LibraryPage, LIBRARY_PATH } from '../../../pages/library-page';
 
 const FIRST_ITEMS = 6;
+/** Those of the library, and the one uploaded video. */
+const ALL = LIBRARY_ITEMS.length + 1;
 const TITLE = 'Closing a deal over the phone';
 
 test.skip(noMockApi, 'signs in through the mock API');
@@ -89,13 +92,26 @@ test('Show all shows the rest and moves focus to them', async ({ page, signInAs 
   const library = new LibraryPage(page);
   await signInAs('admin');
   await library.open();
-  await library.button(`Show all ${LIBRARY_ITEMS.length}`).click();
-  await expect(library.cards).toHaveCount(LIBRARY_ITEMS.length);
+  await library.button(`Show all ${ALL}`).click();
+  await expect(library.cards).toHaveCount(ALL);
   await expect(library.main.getByRole('region', { name: 'Library items' })).toBeFocused();
-  await expect(library.button(`Show all ${LIBRARY_ITEMS.length}`)).toHaveCount(0);
+  await expect(library.button(`Show all ${ALL}`)).toHaveCount(0);
   await expectSound(page);
   await page.goBack();
   await expect(library.cards).toHaveCount(FIRST_ITEMS);
+});
+
+test('an uploaded video is found among the videos and opens', async ({ page, signInAs }) => {
+  const library = new LibraryPage(page);
+  await signInAs('admin');
+  await library.open();
+  await library.chooseType('Videos');
+  await library.search.fill('warehouse');
+  await expect(library.cards).toHaveText([/Warehouse safety.*Uploaded video/]);
+  await expectSound(page);
+  await library.cards.getByRole('link').click();
+  await expect(page).toHaveURL(new RegExp(`/admin/courses/${COURSES.uploaded}$`));
+  await expect(library.main.getByRole('heading', { level: 1 })).toHaveText('Warehouse safety');
 });
 
 test('an empty library and one that cannot be read say so', async ({ page, signInAs, request }) => {

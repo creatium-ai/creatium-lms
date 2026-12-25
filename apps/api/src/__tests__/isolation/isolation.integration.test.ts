@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type RouteInfo } from '../../http/route.js';
-import { asks, leftOut } from './requests.js';
+import { asks, leftOut, mailRequests } from './requests.js';
 import { expectNothingFound } from './expect.js';
 import {
   isRead,
@@ -37,8 +37,21 @@ it('asks for every route of the API, or says why not', () => {
   const routes = (two.server.locals.routes as RouteInfo[]).map(
     ({ method, path }) => `${method.toUpperCase()} ${path}`,
   );
-  const listed = [...new Set(asks.map(({ route }) => route)), ...Object.keys(leftOut)];
+  const listed = [
+    ...new Set([...asks, ...mailRequests].map(({ route }) => route)),
+    ...Object.keys(leftOut),
+  ];
   expect(listed.toSorted()).toEqual(routes.toSorted());
+});
+
+it.each(mailRequests)('refuses $route on a shared install', async (one) => {
+  const { reply, theirs } = await two.ask(one);
+  expect(reply.status).toBe(403);
+  // The isolation harness strips request ids from the text before comparing answers.
+  expect(reply.text).toContain('"code":"forbidden"');
+  if (!isRead(one)) {
+    expect(theirs).toEqual(two.theirRows);
+  }
 });
 
 describe('an admin who names their own things', () => {

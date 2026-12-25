@@ -1,0 +1,39 @@
+'use client';
+
+import { createContext, useContext, type ComponentType, type JSX, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import type { Playable } from './use-course';
+
+export interface LessonFrameProps {
+  title: string;
+  lesson: Playable;
+  /** Where the lesson was opened from. */
+  back: { title: string; href: string };
+  /** The player. */
+  children: ReactNode;
+}
+
+type LessonFrame = ComponentType<LessonFrameProps>;
+
+const FrameContext = createContext<LessonFrame | null>(null);
+// Undefined outside a frame; null until the place is on the page.
+const UnderContext = createContext<HTMLElement | null | undefined>(undefined);
+
+/** Around the lessons of a theme that shows nothing but the player, in a frame of its own. */
+export const LessonsIn = (props: { frame: LessonFrame; children: ReactNode }): JSX.Element => (
+  <FrameContext value={props.frame}>{props.children}</FrameContext>
+);
+
+export const useLessonFrame = (): LessonFrame | null => useContext(FrameContext);
+
+/** For a frame: where the buttons of its player go that belong under it. */
+export const UnderFrame = UnderContext.Provider;
+
+/** A button that stands under the frame, or in the player where there is no frame. */
+export function Under({ children }: { children: ReactNode }): ReactNode {
+  const place = useContext(UnderContext);
+  if (place === undefined) {
+    return children;
+  }
+  return place === null ? null : createPortal(children, place);
+}

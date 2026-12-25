@@ -5,25 +5,30 @@ import { type Database } from '../sign-in.js';
 import { recordChange, recordDetached } from './change-records.js';
 import {
   contentColumns,
+  newContent,
   withLiveTool,
   type CourseContentValues,
   type CourseKindName,
   type CourseRow,
+  type LinkShown,
 } from './content-values.js';
+import { dropPicture, inPlaceOfOthers } from './cover.js';
 import { publishModules } from './modules/publish.js';
 import { type NamedItem } from './modules/values.js';
 import { isCourseStarted } from './started.js';
 
-export { type CourseContentValues, type CourseKindName, type CourseRow };
+export { type CourseContentValues, type CourseKindName, type CourseRow, type LinkShown };
 
 const { courses } = schema;
 
 export interface NewCourse {
   title: string;
   description: string | null;
+  objectives?: string[];
   category?: string | null;
   content: CourseContentValues | null;
   thumbnailUrl?: string | null;
+  coverPhoto?: string | null;
 }
 
 const inOrganisation = (organisationId: string, id: string) =>
@@ -63,10 +68,13 @@ export async function findCourse(
 export interface CourseChanges {
   title?: string;
   description?: string | null;
+  /** Replaces them all. */
+  objectives?: string[];
   category?: string | null;
   content?: CourseContentValues;
-  /** Null takes the picture away. */
+  /** Null takes the picture away. Setting this or the photo replaces any other picture. */
   thumbnailUrl?: string | null;
+  coverPhoto?: string | null;
 }
 
 /**
@@ -128,10 +136,14 @@ async function contentRefused(
   return newKind && (await isCourseStarted(tx, id)) ? 'kind_in_use' : undefined;
 }
 
-// It reads as the course's one item, so a save of its modules from before this change is refused.
-const newContent = (content: CourseContentValues) => ({
-  ...contentColumns(content),
-  modulesRevision: sql`${courses.modulesRevision} + 1`,
+const changed = (
+  { content: _content, ...rest }: CourseChanges,
+  held: CourseContentValues | undefined,
+) => ({
+  ...rest,
+  ...inPlaceOfOthers(rest),
+  ...(held ? newContent(held) : {}),
+  updatedAt: sql`now()`,
 });
 
 /** The change on its own, for a transaction that has more to do. */
@@ -142,7 +154,7 @@ export async function changeCourse(
   changes: CourseChanges,
   actor?: AuditActor,
 ): Promise<CourseChangeResult> {
-  const { content, ...rest } = changes;
+  const { content } = changes;
   // Held to the end, and a launch asks for a share of the same row: the kind cannot change
   // between this look at the attempts and the write.
   const { kind, published, hasModules, videoId } = courses;
@@ -164,9 +176,10 @@ export async function changeCourse(
   }
   const [course] = await tx
     .update(courses)
-    .set({ ...rest, ...(held ? newContent(held) : {}), updatedAt: sql`now()` })
+    .set(changed(changes, held))
     .where(inOrganisation(organisationId, id))
     .returning();
+  await dropPicture(tx, course);
   if (actor && course.videoId === null) {
     await recordDetached(tx, actor, id, current.videoId);
   }

@@ -126,7 +126,8 @@ describe('how many wait for a draft', () => {
   const DRAFT = '22222222-2222-4222-8222-222222222209';
   const items = [aCourse(), aCourse({ id: DRAFT, title: 'Renewal call', published: false })];
   const numbers = { learners: 2, completed: 0 };
-  const waiting = { id: DRAFT, title: 'Renewal call', published: false, ...numbers };
+  const cover = { coverPhoto: null, coverVersion: null };
+  const waiting = { id: DRAFT, title: 'Renewal call', published: false, ...cover, ...numbers };
 
   beforeEach(() => {
     answers({ ok: true, data: { items, nextCursor: null } });
@@ -168,7 +169,15 @@ describe('how many wait for a draft', () => {
 
 describe('the courses on Home', () => {
   const { id, title } = aCourse();
-  const counted = { id, title, published: true, learners: 3, completed: 1 };
+  const counted = {
+    id,
+    title,
+    published: true,
+    coverPhoto: null,
+    coverVersion: null,
+    learners: 3,
+    completed: 1,
+  };
 
   it('have their numbers, for a person who may read progress', async () => {
     answers(page());

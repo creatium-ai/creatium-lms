@@ -5,9 +5,9 @@ import { signInAsked } from '../../../helpers/sign-in-asked';
 import { expectSound } from '../../../helpers/sound';
 import { expectTouchTarget } from '../../../helpers/targets';
 import { INVITE_TOKENS } from '../../../mock-api/invite-tokens';
-import { InvitePage } from '../../../pages/invite-page';
+import { InvitePage, joinPath } from '../../../pages/invite-page';
 
-const PERSON = { email: 'mira.costa@example.org', landing: '/learner' };
+const PERSON = { email: 'mira.costa@example.org' };
 const ACCOUNTS = [
   ['has its password', INVITE_TOKENS.ready],
   ['is not made by this install', INVITE_TOKENS.none],
@@ -29,7 +29,7 @@ test.describe('the page behind a link whose account needs no password here', () 
       await expect(page.locator('input[type="password"]')).toHaveCount(0);
       await expectSound(page);
       const asked = await signInAsked(page, () => invite.continueButton.click());
-      expect(asked.searchParams.get('returnTo')).toBe(PERSON.landing);
+      expect(asked.searchParams.get('returnTo')).toBe(joinPath(token));
       expect(asked.searchParams.get('email')).toBe(PERSON.email);
     });
   }
@@ -53,7 +53,7 @@ test.describe('a link the person already came in through', () => {
       await expect(invite.signInButton).toBeInViewport({ ratio: 1 });
     });
     const asked = await signInAsked(page, () => invite.signInButton.click());
-    expect(asked.searchParams.get('returnTo')).toBe('/');
+    expect(asked.searchParams.get('returnTo')).toBe(joinPath(INVITE_TOKENS.joined));
     expect(asked.searchParams.has('email')).toBe(false);
   });
 
@@ -64,7 +64,7 @@ test.describe('a link the person already came in through', () => {
     await invite.openLink(INVITE_TOKENS.joined);
     await expect(invite.heading).toHaveText("You've already joined");
     const asked = await signInAsked(page, () => invite.signInButton.click());
-    expect(asked.searchParams.get('returnTo')).toBe('/');
+    expect(asked.searchParams.get('returnTo')).toBe(joinPath(INVITE_TOKENS.joined));
     await context.close();
   });
 });

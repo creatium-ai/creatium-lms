@@ -153,13 +153,17 @@ describe('a page', () => {
 });
 
 describe("a section's own address", () => {
-  it.each<Role>(['it_admin', 'admin', 'auditor', 'manager', 'author'])(
-    'leads a person who is %s to their own account, which comes first',
-    (role) => {
-      const path = '/admin/settings/account';
-      expect(decideSection(ok(role), 'settings')).toEqual({ kind: 'go', path });
-    },
-  );
+  it.each<Role>(['it_admin', 'admin'])('is drawn for a person who is %s', (role) => {
+    expect(decideSection(ok(role), 'settings')).toEqual({ kind: 'open', me: me(role) });
+  });
+
+  it.each<[Role, string]>([
+    ['auditor', '/admin/settings/audit-log'],
+    ['manager', '/admin/settings/account'],
+    ['author', '/admin/settings/account'],
+  ])('leads a person who is %s to the one page that is theirs', (role, path) => {
+    expect(decideSection(ok(role), 'settings')).toEqual({ kind: 'go', path });
+  });
 
   it.each<Role>(['auditor', 'manager', 'author'])('opens no company setting to %s', (role) => {
     for (const key of ['general', 'connectors', 'mcp', 'sign-in', 'ai']) {

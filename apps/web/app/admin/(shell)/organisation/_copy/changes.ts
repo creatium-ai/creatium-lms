@@ -10,17 +10,17 @@ import { peopleCount, sourceName, unitCount } from './org-tree';
 export type ShownResult = UnitChangeResult | { kind: 'not_sent' };
 
 const REASONS: Readonly<Record<UnitReason, string>> = {
-  synced: 'A sync keeps this unit. Change it where the sync reads from.',
-  inside_itself: 'A unit cannot go under itself or under a unit inside it. Choose another place.',
+  synced: 'A sync keeps this team. Change it where the sync reads from.',
+  inside_itself: 'A team cannot go under itself or under a team inside it. Choose another place.',
   division_under_team: 'A division cannot go under a team. Choose a division or the top.',
-  name_taken: 'Another unit in the same place already has this name. Choose another name.',
-  in_use: 'This unit is still in use. Move or remove what is in it first.',
-  parent_gone: 'The unit you chose to put it under no longer exists. Choose another.',
+  name_taken: 'Another team in the same place already has this name. Choose another name.',
+  in_use: 'This team is still in use. Move or remove what is in it first.',
+  parent_gone: 'The team you chose to put it under no longer exists. Choose another.',
   permission_lost:
     'You no longer have permission to do this. Your access changed while this page was open.',
-  too_deep: `The tree can be at most ${ORG_UNIT_LEVELS_MAX} levels deep, and this would go past that. Choose a place higher up.`,
+  too_deep: `Teams can be at most ${ORG_UNIT_LEVELS_MAX} levels deep, and this would go past that. Choose a place higher up.`,
   conflict:
-    'This does not fit the tree as it is now. Someone else may be changing it. Try again, or choose another place.',
+    'This does not fit the teams as they are now. Someone else may be changing it. Try again, or choose another place.',
 };
 
 function stillThere(inUse: Partial<InUse>): string[] {
@@ -48,7 +48,7 @@ const WHERE = {
 } as const;
 const ELSEWHERE = ['roles', 'rules', 'paths', 'mappings'] as const;
 const UNNAMED =
-  'Something this page cannot name still uses this unit, so it cannot be deleted yet.';
+  'Something this page cannot name still uses this team, so it cannot be deleted yet.';
 const UNNAMED_TOO = 'Something else that this page cannot name uses it as well.';
 
 /** Why a unit cannot be deleted yet, naming what is in it, or null when nothing known is. */
@@ -57,7 +57,7 @@ export function inUseCopy(inUse: Partial<InUse>): string | null {
   if (parts.length === 0) {
     return inUse.other ? UNNAMED : null;
   }
-  const why = `This unit still has ${joined(parts)}. Move or remove them first.`;
+  const why = `This team still has ${joined(parts)}. Move or remove them first.`;
   const where = ELSEWHERE.filter((held) => inUse[held]).map((held) => WHERE[held]);
   return [why, ...where, ...(inUse.other ? [UNNAMED_TOO] : [])].join(' ');
 }
@@ -65,9 +65,9 @@ export function inUseCopy(inUse: Partial<InUse>): string | null {
 export const refusalCopy = ({ reason, inUse }: Refusal): string =>
   (inUse && inUseCopy(inUse)) ?? REASONS[reason];
 
-const NAME_RULE = 'Give the unit a name of up to 200 characters, on one line.';
+const NAME_RULE = 'Give the team a name of up to 200 characters, on one line.';
 export const nameError = (value: string): string =>
-  value.trim() === '' ? 'Give the unit a name.' : NAME_RULE;
+  value.trim() === '' ? 'Give the team a name.' : NAME_RULE;
 
 /** What to say after a change that was not made, or null when it was. */
 export function resultCopy(result: ShownResult): string | null {
@@ -79,7 +79,7 @@ export function resultCopy(result: ShownResult): string | null {
     case 'invalid':
       return NAME_RULE;
     case 'gone':
-      return 'This unit no longer exists. Someone may have deleted it.';
+      return 'This team no longer exists. Someone may have deleted it.';
     case 'unreachable':
       return 'We did not get a clear answer from the server, so this change may or may not have been saved. Reload to see.';
     case 'signed_out':
@@ -93,15 +93,14 @@ export function resultCopy(result: ShownResult): string | null {
   }
 }
 
-/** Said on a unit a sync keeps, in place of the change buttons. */
-export const syncedCopy = (unit: OrgUnit): string =>
-  `This unit is kept by ${sourceName(unit.source)}. Rename, move or delete it there.`;
+/** Said of a unit a sync keeps: it has no Rename, Move or Delete here. */
+export const syncedCopy = (unit: OrgUnit): string => `Synced from ${sourceName(unit.source)}`;
 
 export const DELETE_COPY = {
   ask: (name: string): string => `Delete ${name}?`,
   blocked: (name: string): string => `${name} cannot be deleted yet`,
-  warning: 'The unit is removed from the tree. This cannot be undone.',
-  confirm: 'Delete unit',
+  warning: 'This cannot be undone.',
+  confirm: 'Delete team',
   cancel: 'Cancel',
   close: 'Close',
 };

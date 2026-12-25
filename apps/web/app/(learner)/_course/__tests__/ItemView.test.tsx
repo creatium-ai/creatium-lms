@@ -35,7 +35,7 @@ const view = (itemId: string, source: MyOutline) => (
   <ItemView outline={source} itemId={itemId} paths={PATHS} />
 );
 const show = (itemId: string, source = outline()) => renderInTheme(view(itemId, source));
-const list = () => within(screen.getByRole('navigation', { name: 'Course progress' }));
+const list = () => within(screen.getByRole('navigation', { name: 'Curriculum' }));
 const link = (name: string | RegExp) => screen.getByRole('link', { name });
 const goesTo = (name: string) => link(name).getAttribute('href');
 const heading = () => screen.getByRole('heading', { level: 1 }).textContent;
@@ -70,6 +70,13 @@ afterEach(() => {
 });
 
 describe('the list of a course', () => {
+  it('names an untitled module by its place in the curriculum', () => {
+    const source = outline();
+    source.modules[1]!.title = 'Untitled';
+    show(ITEMS.objections, source);
+    expect(list().getByRole('button', { name: 'Module 2 0 of 2 done' })).toBeTruthy();
+  });
+
   it('names each item with its kind and state, and marks the open one', () => {
     show(ITEMS.objections);
     expect(list().getByText('1 of 4 done')).toBeTruthy();
@@ -91,33 +98,45 @@ describe('the list of a course', () => {
     expect(list().getByRole('button', { name: 'The basics 1 of 2 done' })).toBeTruthy();
     expect(list().getByRole('button', { name: 'Practice 0 of 2 done' })).toBeTruthy();
     const item = list().getByRole('link', { name: /^Price objections/ });
-    expect(item.textContent).toMatch(/In progress, (\d+)%\1%$/);
+    expect(item.textContent).toMatch(/In progress, (\d+)%Video, 12 min\1%$/);
     cleanup();
     show(ITEMS.welcome, finished());
     expect(list().getByRole('button', { name: 'Practice Done' })).toBeTruthy();
   });
 
-  it('is not there for a course of one item, which reads as a course', () => {
+  it('holds that one lesson for a course of one item, which reads as a course', () => {
     show(ITEMS.pricing, only(ITEMS.pricing));
-    expect(screen.queryByRole('navigation')).toBeNull();
+    expect(list().getByText('Not started')).toBeTruthy();
+    expect(list().getAllByRole('link')).toHaveLength(1);
+    expect(list().queryByRole('heading', { level: 3 })).toBeNull();
     expect(heading()).toBe('Sales onboarding');
     expect(goesTo('My courses')).toBe('/courses');
-    expect(screen.getByText('This course is a page on another site')).toBeTruthy();
+    expect(screen.getByText(/^It opens in a new tab at/)).toBeTruthy();
+  });
+
+  it('says what the course teaches only where the item reads as the course', () => {
+    const source = outline({ objectives: ['Agree on the next step'] });
+    show(ITEMS.pricing, only(ITEMS.pricing, source));
+    expect(screen.getByText('Agree on the next step')).toBeTruthy();
+    cleanup();
+    show(ITEMS.pricing, source);
+    expect(screen.queryByText('Agree on the next step')).toBeNull();
   });
 });
 
 describe('one item', () => {
-  it('is headed by its own name, says what it is, and leads back to its course', () => {
+  it('is headed by its own name, says where it is, and leads back to its course', () => {
     show(ITEMS.objections);
     expect(heading()).toBe('Price objections');
-    expect(screen.getByText('Video · 12 min', { selector: 'h1 + p' })).toBeTruthy();
+    const where = screen.getByRole('heading', { level: 1 }).nextElementSibling;
+    expect(where?.textContent).toBe('Sales onboarding · Lesson 2 of 4');
     expect(goesTo('Sales onboarding')).toBe(COURSE);
   });
 
   it('has previous and next over the whole course, and starts nothing by itself', () => {
     show(ITEMS.objections);
-    expect(goesTo('Previous item: Welcome')).toBe(`${ITEM}/${ITEMS.welcome}`);
-    expect(goesTo('Next item: Our pricing page')).toBe(`${ITEM}/${ITEMS.pricing}`);
+    expect(goesTo('Previous lesson: Welcome')).toBe(`${ITEM}/${ITEMS.welcome}`);
+    expect(goesTo('Next lesson: Our pricing page')).toBe(`${ITEM}/${ITEMS.pricing}`);
     expect(launchItem).not.toHaveBeenCalled();
   });
 
@@ -134,14 +153,13 @@ describe('one item', () => {
     expect(form?.getAttribute('action')).toBe(
       `/learner-api/me/courses/${COURSE_ID}/items/${ITEMS.pricing}/open`,
     );
-    expect(screen.getByText('This item is a page on another site')).toBeTruthy();
   });
 
   it('launches a video as an item, in the same player', async () => {
     vi.mocked(launchItem).mockResolvedValue({ ok: true, data: itemAnswer() });
     show(ITEMS.objections);
-    await press('Start the video');
-    expect(launchItem).toHaveBeenCalledWith(COURSE_ID, ITEMS.objections);
+    await press('Play video');
+    expect(launchItem).toHaveBeenCalledWith(COURSE_ID, ITEMS.objections, undefined);
     expect(launch).not.toHaveBeenCalled();
     expect(document.querySelector('video')?.getAttribute('aria-label')).toBe('Price objections');
   });
@@ -170,7 +188,7 @@ describe('finishing an item', () => {
     await finish(started(ITEMS.pricing));
     expect(screen.getByText('Item completed').closest('[role="status"]')).toBeTruthy();
     expect(list().getByText('2 of 4 done')).toBeTruthy();
-    expect(link('Next item: Pricing game').getAttribute('data-main')).toBe('true');
+    expect(link('Next lesson: Pricing game').getAttribute('data-main')).toBe('true');
     expect(heading()).toBe('Our pricing page');
   });
 
@@ -239,7 +257,7 @@ describe('a course that changed', () => {
   it('says an item is gone, and leads back to the course', async () => {
     vi.mocked(launchItem).mockResolvedValue(refused('not_found', 404));
     show(ITEMS.objections);
-    await press('Start the video');
+    await press('Play video');
     expect(screen.getByText('This item is not in the course')).toBeTruthy();
     expect(goesTo('Back to Sales onboarding')).toBe(COURSE);
   });
@@ -253,7 +271,7 @@ describe('a course that changed', () => {
   it('keeps the messages about the course itself', async () => {
     vi.mocked(launchItem).mockResolvedValue(refused('not_enrolled', 403));
     show(ITEMS.objections);
-    await press('Start the video');
+    await press('Play video');
     expect(screen.getByText('You are no longer enrolled in this course')).toBeTruthy();
     expect(goesTo('Back to My courses')).toBe('/courses');
   });
@@ -261,7 +279,7 @@ describe('a course that changed', () => {
   it('keeps a video playing when the other items leave the course', async () => {
     vi.mocked(launchItem).mockResolvedValue({ ok: true, data: itemAnswer() });
     const { rerender } = show(ITEMS.objections);
-    await press('Start the video');
+    await press('Play video');
     const video = document.querySelector('video');
     rerender(view(ITEMS.objections, only(ITEMS.objections)));
     expect(video).not.toBeNull();
@@ -271,6 +289,6 @@ describe('a course that changed', () => {
   it('opens nothing once the course was taken offline', () => {
     show(ITEMS.objections, { ...finished(), available: false });
     expect(screen.getByText('This course is no longer available.')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /the video|again/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /video/ })).toBeNull();
   });
 });

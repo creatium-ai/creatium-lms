@@ -13,6 +13,8 @@ export interface MockPerson {
   unitRoles?: { orgUnitId: string; role: string; permissions: string[] }[];
   /** An admin role held back because this sign-in did not prove a one-time code. */
   adminNeedsCode?: 'local' | 'school';
+  /** Their account is in more than one LMS. */
+  manyLms?: true;
 }
 
 export interface MockFailure {
@@ -68,6 +70,16 @@ export const PEOPLE = {
     displayName: 'Priya Shah',
     roles: ['admin', 'author'],
     permissions: ALL_PERMISSIONS,
+  },
+  // An admin here, and a learner in another LMS (see two-lms.ts).
+  'two-lms': {
+    id: '3a4b5c6d-7e8f-4a9b-8c0d-1e2f3a4b5c6d',
+    organisationId: ORGANISATION,
+    email: 'noor.lindqvist@example.org',
+    displayName: 'Noor Lindqvist',
+    roles: ['admin', 'author'],
+    permissions: ALL_PERMISSIONS,
+    manyLms: true,
   },
   // Not one of the people the mock lists: only their permissions matter to the journeys.
   author: {
@@ -221,6 +233,15 @@ export const PEOPLE = {
     organisationId: ORGANISATION,
     email: 'ines.moreau@example.org',
     displayName: 'Ines Moreau',
+    roles: [],
+    permissions: [],
+  },
+  // Enrolled in one course of lessons on another site.
+  'linked-learner': {
+    id: '6a7b8c9d-0e1f-4a2b-93c4-5e6f7a8b9c0d',
+    organisationId: ORGANISATION,
+    email: 'noor.haddad@example.org',
+    displayName: 'Noor Haddad',
     roles: [],
     permissions: [],
   },

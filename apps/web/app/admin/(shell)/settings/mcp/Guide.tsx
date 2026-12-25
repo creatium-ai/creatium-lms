@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  BookIcon,
   Button,
   Dialog,
   IconTile,
@@ -66,7 +65,7 @@ export function Guide(): JSX.Element {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="secondary" startIcon={<BookIcon />} onClick={() => setOpen(true)}>
+      <Button variant="secondary" onClick={() => setOpen(true)}>
         Guide
       </Button>
       <Dialog

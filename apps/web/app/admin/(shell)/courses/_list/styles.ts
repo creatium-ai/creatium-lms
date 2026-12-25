@@ -33,7 +33,7 @@ export const Find = styled('div')({
 
 export const Status = styled('div')({
   '&&': { flex: '0 0 140px' },
-  '& button': { borderRadius: 10 },
+  '& button': { borderRadius: 999 },
   '@media (max-width: 759.95px)': {
     '&&': { order: 1, flex: '1 1 140px' },
     '& ~ button': { order: 1 },
@@ -56,7 +56,7 @@ export const Pills = styled(ToggleGroup)(({ theme }) => ({
     color: theme.maker.text.primary,
     background: theme.maker.surface.card,
     border: `1px solid ${theme.maker.border.default}`,
-    borderRadius: 10,
+    borderRadius: 999,
     '@media (pointer: coarse)': { minHeight: 44, padding: '0 16px' },
   },
   '& button[aria-pressed="true"]': { borderColor: theme.maker.surface.action },
@@ -76,7 +76,7 @@ export const MoreCategories = styled('div')({
   maxWidth: 220,
   '& button': {
     minHeight: 32,
-    borderRadius: 10,
+    borderRadius: 999,
     '@media (pointer: coarse)': { minHeight: 44 },
   },
 });

@@ -107,11 +107,11 @@ function About({ summary }: { summary: string }): JSX.Element {
 
 /** The course's picture with its name, the facts and the one thing to do next. */
 export function CourseAbout({ course }: { course: Course }): JSX.Element {
-  const { title, summary } = course;
+  const { title, summary, cover } = course;
   return (
     <section aria-label="Course details">
       <div className={styles.hero}>
-        <Cover title={title} />
+        <Cover title={title} picture={cover} />
         <div className={styles.words}>
           <h1 className={ui.title}>{title}</h1>
           {summary ? <p className={`${styles.summary} ${styles.wide}`}>{summary}</p> : null}

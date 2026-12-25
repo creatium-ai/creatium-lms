@@ -113,6 +113,26 @@ jobs:
           helm template open-lms . --set keycloakSession.LMS_ACCESS_TOKEN_SECONDS=3600 \
             --set keycloakSession.LMS_SSO_IDLE_SECONDS=3600,keycloakSession.LMS_REMEMBER_ME_IDLE_SECONDS=3600 \
             --set keycloakSession.LMS_OFFLINE_IDLE_SECONDS=900,keycloakSession.LMS_OFFLINE_MAX_SECONDS=900 >/dev/null
+      - name: Validate company sign-up limits
+        run: |
+          limits=$(helm template open-lms . \
+            --set-string config.COMPANY_SIGN_UP_MAX_COMPANIES=200,config.COMPANY_SIGN_UP_MAILS_TOTAL=100 \
+            --set-string config.COMPANY_SHARED_ACCOUNTS=true,config.COMPANY_SIGN_UP_MORE=anyone \
+            --set-string config.COMPANY_SIGN_UP_MAX_PER_ACCOUNT=20 \
+            --set-string 'config.COMPANY_SIGN_UP_PROVIDERS=google\,work-sso')
+          grep -E '^ +COMPANY_SIGN_UP_MAX_COMPANIES: "200"$' <<< "$limits"
+          grep -E '^ +COMPANY_SIGN_UP_MAILS_TOTAL: "100"$' <<< "$limits"
+          grep -E '^ +COMPANY_SHARED_ACCOUNTS: "true"$' <<< "$limits"
+          grep -E '^ +COMPANY_SIGN_UP_MORE: anyone$' <<< "$limits"
+          grep -E '^ +COMPANY_SIGN_UP_MAX_PER_ACCOUNT: "20"$' <<< "$limits"
+          grep -E '^ +COMPANY_SIGN_UP_PROVIDERS: google,work-sso$' <<< "$limits"
+          for bad in MAX_COMPANIES=0 MAILS_TOTAL=many CODE_MINUTES=16 CODE_TRIES=6 MORE=all MAX_PER_ACCOUNT=1001; do
+            if output=$(helm template open-lms . --set-string "config.COMPANY_SIGN_UP_$bad" 2>&1); then
+              echo "Expected Helm to reject $bad" >&2
+              exit 1
+            fi
+            grep -F "COMPANY_SIGN_UP_${bad%%=*}" <<< "$output"
+          done
       - name: Validate CI values
         run: |
           helm lint --strict . -f values-ci.yaml --kube-version "$KUBE_VERSION"

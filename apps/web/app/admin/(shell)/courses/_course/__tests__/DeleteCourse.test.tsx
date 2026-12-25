@@ -1,0 +1,132 @@
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { aCourse, COURSE_ID } from '../../../../../../test/courses';
+import { renderInTheme } from '../../../../../../test/render';
+import { deleteCourseAction, publishCourseAction } from '../../_actions/actions';
+import type { DeleteResult } from '../../_actions/delete';
+import { abilitiesOf } from '../abilities';
+import { CourseScreen, type CourseScreenProps } from '../CourseScreen';
+
+const router = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() };
+vi.mock('next/navigation', () => ({ useRouter: () => router, usePathname: () => '/' }));
+vi.mock('../../_actions/actions', () => ({
+  deleteCourseAction: vi.fn(),
+  publishCourseAction: vi.fn(),
+}));
+
+// An author cannot see who is enrolled, so only the API can say whether the course may go.
+const AUTHOR = abilitiesOf(['courses.manage']);
+const DIVIDED = aCourse({ content: null, moduleCounts: { modules: 1, items: 1 } });
+const screenOf = (view: CourseScreenProps['view']) => (
+  <CourseScreen view={view} assigned={null} learners={null} abilities={AUTHOR} mark={null} />
+);
+const show = (course = DIVIDED) => {
+  const shown = renderInTheme(screenOf({ kind: 'course', course }));
+  fireEvent.click(screen.getByRole('tab', { name: /^Details/ }));
+  return shown;
+};
+const details = () => within(screen.getByRole('group', { name: 'Course details' }));
+const press = (name: string) => fireEvent.click(details().getByRole('button', { name }));
+const agree = (name: string) =>
+  fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name }));
+const closed = () => waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+const refused = () => details().getByText(/cannot be deleted/).textContent;
+
+beforeEach(() => {
+  vi.mocked(deleteCourseAction).mockReset().mockResolvedValue({ kind: 'deleted' });
+  vi.mocked(publishCourseAction).mockReset();
+  router.push.mockReset();
+});
+afterEach(cleanup);
+
+describe('deleting a course', () => {
+  it('asks first, and says which courses can be deleted', () => {
+    show();
+    press('Delete course');
+    const question = screen.getByRole('alertdialog');
+    expect(question.textContent).toContain('Handling price objections');
+    expect(question.textContent).toContain('nobody was ever enrolled in');
+    expect(question.textContent).toContain('cannot be brought back');
+    fireEvent.click(within(question).getByRole('button', { name: 'Cancel' }));
+    expect(deleteCourseAction).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['the courses', DIVIDED, '/admin/courses?deleted=1'],
+    ['the courses, without content', aCourse({ content: null }), '/admin/courses?deleted=1'],
+    ['those on their own', aCourse(), '/admin/courses/library/own?deleted=1'],
+  ])('goes back to the list it was in: %s', async (_list, course, expected) => {
+    show(course);
+    press('Delete course');
+    agree('Delete course');
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith(expected));
+    expect(deleteCourseAction).toHaveBeenCalledWith(COURSE_ID);
+  });
+
+  it('says it was deleted, not that it never existed, until the list is there', async () => {
+    const { rerender } = show();
+    press('Delete course');
+    agree('Delete course');
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    rerender(screenOf({ kind: 'missing' }));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('This course was deleted');
+  });
+
+  it('sends one request, however often the button is pressed', async () => {
+    let answer: (result: DeleteResult) => void = () => undefined;
+    vi.mocked(deleteCourseAction).mockReturnValue(new Promise((done) => (answer = done)));
+    show();
+    press('Delete course');
+    agree('Delete course');
+    fireEvent.click(within(screen.getByRole('alertdialog')).getAllByRole('button').at(-1)!);
+    answer({ kind: 'deleted' });
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(deleteCourseAction).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a course that cannot be deleted', () => {
+  beforeEach(() => {
+    vi.mocked(deleteCourseAction).mockResolvedValue({ kind: 'conflict' });
+  });
+
+  it('says why, and points to unpublishing', async () => {
+    show();
+    press('Delete course');
+    agree('Delete course');
+    await waitFor(() => expect(refused()).toContain('Unpublish it instead'));
+    expect(refused()).toContain('enrolled');
+    await closed();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('does not tell the person to unpublish what is not published', async () => {
+    show({ ...DIVIDED, published: false });
+    press('Delete course');
+    agree('Delete course');
+    await waitFor(() => expect(refused()).toContain('Learners cannot open it'));
+    expect(refused()).not.toContain('Unpublish');
+  });
+
+  it('stops saying it once the course is unpublished', async () => {
+    vi.mocked(publishCourseAction).mockResolvedValue({ kind: 'done', state: 'ready' });
+    const { rerender } = show();
+    press('Delete course');
+    agree('Delete course');
+    await waitFor(() => expect(refused()).toBeTruthy());
+    await closed();
+    press('Unpublish');
+    agree('Unpublish');
+    await waitFor(() => expect(details().getByText(/^Unpublished\. /)).toBeTruthy());
+    rerender(screenOf({ kind: 'course', course: { ...DIVIDED, published: false } }));
+    expect(details().queryByText(/cannot be deleted/)).toBeNull();
+  });
+
+  it('says so when the LMS gives no answer', async () => {
+    vi.mocked(deleteCourseAction).mockRejectedValue(new Error('offline'));
+    show();
+    press('Delete course');
+    agree('Delete course');
+    await waitFor(() => expect(details().getByText(/could not be reached/)).toBeTruthy());
+  });
+});

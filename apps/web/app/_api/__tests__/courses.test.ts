@@ -6,6 +6,7 @@ import {
   enrolPerson,
   fetchCourse,
   fetchCourseLearners,
+  deleteCourse,
   fetchCourses,
   fetchReportCourses,
   removeEnrolment,
@@ -71,10 +72,9 @@ describe('the courses API: reading', () => {
   });
 
   it('asks the progress routes for the courses to report on and their learners', async () => {
-    const page = {
-      items: [{ id: COURSE_ID, title: 'A', published: true, learners: 3, completed: 1 }],
-      nextCursor: null,
-    };
+    const cover = { coverPhoto: 'team-table', coverVersion: null };
+    const course = { id: COURSE_ID, title: 'A', published: true, ...cover };
+    const page = { items: [{ ...course, learners: 3, completed: 1 }], nextCursor: null };
     const list = answering(200, page);
     const listed = await fetchReportCourses('limit=24', session(list));
     expect(listed).toEqual({ ok: true, data: page });
@@ -127,6 +127,14 @@ describe('the courses API: changes', () => {
       ok: false,
       kind: 'conflict',
     });
+  });
+
+  it('deletes a course, and says a refused delete is a conflict', async () => {
+    const gone = answering(200, { id: COURSE_ID });
+    expect(await deleteCourse(COURSE_ID, session(gone))).toMatchObject({ ok: true });
+    expect(request(gone)).toEqual(['DELETE', ONE]);
+    const kept = answering(409, { error: { code: 'conflict', message: 'x', requestId: 'r' } });
+    expect(await deleteCourse(COURSE_ID, session(kept))).toMatchObject({ kind: 'conflict' });
   });
 
   it('enrols and removes one person', async () => {

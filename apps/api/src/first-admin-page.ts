@@ -1,8 +1,11 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import {
   ADMIN_ROLES,
+  FIRST_ADMIN_LIMITS,
   type FirstAdminBody,
   type FirstAdminState,
   type Role,
+  UNNAMED_ORGANISATION,
 } from '@open-lms/contracts';
 import { bootstrapFirstAdmin, firstAdminStanding, type Database } from '@open-lms/db';
 import { ApiError } from './errors.js';
@@ -20,6 +23,8 @@ import { atMostAtOnce } from './scorm/content/at-once.js';
 type Env = Readonly<Record<string, string | undefined>>;
 
 const SETTING = 'FIRST_ADMIN_PAGE';
+const CODE = 'FIRST_ADMIN_CODE';
+const CODE_MIN = 16;
 const ROLE: Role = 'it_admin';
 const HOUR_MS = 60 * 60_000;
 const OPEN_MS = 4 * HOUR_MS;
@@ -28,19 +33,30 @@ const ONE = 'first admin';
 
 export interface FirstAdminPage {
   state(db: Database): Promise<FirstAdminState>;
-  create(db: Database, log: Log, wanted: FirstAdminBody): Promise<void>;
+  /** Answers the id of the admin's organisation. */
+  create(db: Database, log: Log, wanted: FirstAdminBody): Promise<string>;
 }
 
 export interface FirstAdminPageDeps {
   accounts: SignInAccounts & { firstPassword: FirstPassword };
+  /** What the link of the install carries. Without one, whoever comes first may go ahead. */
+  code?: string;
   now?: () => number;
 }
 
 const notOpen = (): ApiError =>
   new ApiError('conflict', 'The first admin account can no longer be created here');
 
+const noCode = (): ApiError =>
+  new ApiError('forbidden', 'Open the link that the install printed at its end');
+
 const tooMany = (): ApiError =>
   new ApiError('too_many_requests', 'Too many tries. Wait a few minutes, then try again.');
+
+const digest = (text: string): Buffer => createHash('sha256').update(text).digest();
+
+const matches = (wanted: string | undefined, given = ''): boolean =>
+  wanted === undefined || timingSafeEqual(digest(wanted), digest(given));
 
 const personWith = (email: string, ids: { personId: string; organisationId: string }) => ({
   ...ids,
@@ -81,7 +97,7 @@ async function grant(
   }
   await bootstrapFirstAdmin(db, {
     email,
-    organisationName: 'My organisation',
+    organisationName: UNNAMED_ORGANISATION,
     role: ROLE,
     adminRoles: ADMIN_ROLES,
   });
@@ -112,9 +128,11 @@ async function createAdmin(
  * Lets whoever opens a new install create the first admin's account, once. It is open only while
  * nobody but that one person exists and they have no password, and for a few hours from the start
  * of the API: opening it again takes a restart, which only who runs the install can do.
+ * With a code, only who has the install's link can use it.
  */
 export function firstAdminPage({
   accounts,
+  code,
   now = () => Date.now(),
 }: FirstAdminPageDeps): FirstAdminPage {
   const until = now() + OPEN_MS;
@@ -130,19 +148,33 @@ export function firstAdminPage({
     return now() < until ? 'open' : 'closed';
   };
 
-  const create = async (db: Database, log: Log, wanted: FirstAdminBody): Promise<void> => {
+  const create = async (db: Database, log: Log, wanted: FirstAdminBody): Promise<string> => {
     if ((await state(db)) !== 'open') {
       throw notOpen();
+    }
+    // Before the tries are counted, so nobody without the link can use them up.
+    if (!matches(code, wanted.code)) {
+      throw noCode();
     }
     if (!tries.take(ONE)) {
       throw tooMany();
     }
-    const { personId } = await createAdmin(db, accounts, wanted);
+    const { personId, organisationId } = await createAdmin(db, accounts, wanted);
     done = true;
     log({ level: 'info', msg: 'first admin account created', personId });
+    return organisationId;
   };
 
   return { state, create: (...given) => oneAtATime(ONE, () => create(...given)) };
+}
+
+// A short code could be guessed. Too short stops the start: ignoring it would leave the page open.
+function codeOf(env: Env): string | undefined {
+  const code = env[CODE]?.trim() || undefined;
+  if (code !== undefined && (code.length < CODE_MIN || code.length > FIRST_ADMIN_LIMITS.code)) {
+    throw new Error(`${CODE} needs ${CODE_MIN} to ${FIRST_ADMIN_LIMITS.code} characters`);
+  }
+  return code;
 }
 
 const on = (env: Env): boolean => env[SETTING]?.trim() === 'true';
@@ -168,6 +200,8 @@ export function startFirstAdminPage(
     log({ level: 'warn', msg: `${SETTING} is off: ${why}` });
     return undefined;
   }
-  log({ level: 'info', msg: `${SETTING}: the first visitor can create the admin account` });
-  return firstAdminPage({ accounts: { ...accounts, firstPassword } });
+  const code = codeOf(env);
+  const who = code ? 'whoever has the link of this install' : 'the first visitor';
+  log({ level: 'info', msg: `${SETTING}: ${who} can create the admin account` });
+  return firstAdminPage({ accounts: { ...accounts, firstPassword }, code });
 }

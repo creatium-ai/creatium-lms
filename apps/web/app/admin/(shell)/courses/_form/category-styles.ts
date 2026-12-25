@@ -29,7 +29,7 @@ export const Chip = styled('button')(({ theme }) => {
     maxWidth: '100%',
     padding: '4px 14px',
     border: `1px solid ${border.default}`,
-    borderRadius: 8,
+    borderRadius: 999,
     background: surface.card,
     color: text.primary,
     cursor: 'pointer',

@@ -1,6 +1,7 @@
+import { sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { holdLiveLtiTool } from '../lti/tools.js';
-import { type courses } from '../schema.js';
+import { courses, type courseItems } from '../schema.js';
 
 export type CourseRow = typeof courses.$inferSelect;
 export type CourseKindName = NonNullable<CourseRow['kind']>;
@@ -20,6 +21,25 @@ export interface CourseContentValues {
   /** Only a coach or roleplay has one: the id its own server knows it by. */
   launchTargetId?: string | null;
 }
+
+export type LinkActivityName = NonNullable<(typeof courseItems.$inferSelect)['activity']>;
+export type LinkOpeningName = (typeof courseItems.$inferSelect)['openIn'];
+
+/** What only a link that is an item has, of a course or of the library. */
+export interface LinkShown {
+  /** What someone does there. Without one it is a web page. */
+  activity?: LinkActivityName | null;
+  /** Left out, it opens in a new tab. */
+  openIn?: LinkOpeningName;
+  /** Its frame may use the microphone, the camera and the screen. */
+  mayRecord?: boolean;
+}
+
+export const linkColumns = ({ activity = null, openIn = 'tab', mayRecord = false }: LinkShown) => ({
+  activity,
+  openIn,
+  mayRecord,
+});
 
 const ruleColumns = (content: CourseContentValues) => ({
   kind: content.kind,
@@ -55,6 +75,12 @@ export const contentColumns = (content: CourseContentValues) =>
   content.contentUrl === undefined
     ? ruleColumns(content)
     : placedColumns({ ...content, contentUrl: content.contentUrl });
+
+// It reads as the course's one item, so a save of its modules from before this change is refused.
+export const newContent = (content: CourseContentValues) => ({
+  ...contentColumns(content),
+  modulesRevision: sql`${courses.modulesRevision} + 1`,
+});
 
 /**
  * An LTI course names a tool that is registered and not removed, held so that a removal waits;

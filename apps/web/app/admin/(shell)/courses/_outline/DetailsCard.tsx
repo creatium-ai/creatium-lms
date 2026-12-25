@@ -1,20 +1,23 @@
 'use client';
 
 import type { JSX, ReactNode } from 'react';
-import type { ShownKind } from '../../../../_api/course-shape';
-import { kindLabel } from '../_copy/courses';
+import { itemLabel } from '../_copy/courses';
+import type { Pictured } from '../_cover/picture';
 import { useCoursePicture } from '../_cover/useCoursePicture';
 import type { CurriculumModule } from './course-modules';
 import * as S from './details-styles';
+import { Objectives } from './Objectives';
 
 export const DETAILS_COPY = { label: 'Course details', none: 'No description.' } as const;
 
 export interface DetailsCardProps {
   title: string;
   description: string | null;
+  /** What people learn in it, a line each. */
+  objectives?: readonly string[];
   category: string | null;
-  /** Its own picture. Null: one of the default pictures, chosen by its name. */
-  thumbnailUrl: string | null;
+  /** The picture chosen for it. Nothing in it: one of the default pictures, by its name. */
+  cover: Omit<Pictured, 'title'>;
   /** Where the course stands: "Draft", "Published". */
   status: string;
   modules: readonly CurriculumModule[];
@@ -24,13 +27,12 @@ export interface DetailsCardProps {
   edit?: ReactNode;
 }
 
-const kindsIn = (modules: readonly CurriculumModule[]): ShownKind[] => [
-  ...new Set(modules.flatMap(({ items }) => items.map(({ kind }) => kind))),
+const labelsIn = (modules: readonly CurriculumModule[]): string[] => [
+  ...new Set(modules.flatMap(({ items }) => items.map(itemLabel))),
 ];
 
 /** "Video, roleplay, coach": each kind once, in the order the course has them. */
-function includes(kinds: readonly ShownKind[]): string {
-  const [first, ...rest] = kinds.map((kind) => kindLabel(kind));
+function includes([first, ...rest]: readonly string[]): string {
   return [first, ...rest.map((label) => (label.startsWith('SCORM') ? label : label.toLowerCase()))]
     .filter(Boolean)
     .join(', ');
@@ -47,7 +49,7 @@ export function factsOf({
   const all = [
     ['Modules', divided ? String(counts?.modules ?? modules.length) : ''],
     ['Lessons', String(counts?.items ?? items)],
-    ['Includes', includes(kindsIn(modules))],
+    ['Includes', includes(labelsIn(modules))],
     ['Status', status],
   ] as const;
   return all.filter(([, value]) => value !== '');
@@ -55,8 +57,8 @@ export function factsOf({
 
 /** The course's picture, its name, what it is about and the facts about it. */
 export function DetailsCard(props: DetailsCardProps): JSX.Element {
-  const { title, description, category, thumbnailUrl, edit } = props;
-  const picture = useCoursePicture({ title, thumbnailUrl });
+  const { title, description, objectives = [], category, cover, edit } = props;
+  const picture = useCoursePicture({ ...cover, title });
   return (
     <S.Details role="group" aria-label={DETAILS_COPY.label}>
       <S.Cover src={picture} alt="" />
@@ -65,6 +67,7 @@ export function DetailsCard(props: DetailsCardProps): JSX.Element {
           <S.Name>{title}</S.Name>
           <S.Text>{description?.trim() || DETAILS_COPY.none}</S.Text>
         </div>
+        <Objectives objectives={objectives} />
         {category === null ? null : <S.Category>{category}</S.Category>}
         <S.Rows>
           {factsOf(props).map(([term, value]) => (

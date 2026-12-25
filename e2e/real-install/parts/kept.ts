@@ -14,9 +14,12 @@ export async function keepAdmin(page: Page, secret: string): Promise<void> {
   writeFileSync(SECRET, secret, { mode: 0o600 });
 }
 
+/** Whether the first admin came in, in this run. */
+export const isAdminKept = (): boolean => existsSync(STATE);
+
 /** The admin in a new window. Keycloak still knows them, or asks for one more code. */
 export async function adminAgain(browser: Browser): Promise<Page> {
-  expect(existsSync(STATE), 'the first admin came in').toBe(true);
+  expect(isAdminKept(), 'the first admin came in').toBe(true);
   const page = await browserFor(browser, FIRST_ADMIN, { storageState: STATE });
   await page.goto('/auth/sign-in?returnTo=/admin/courses');
   if (await page.locator('input[name=otp]').isVisible()) {

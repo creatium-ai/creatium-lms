@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { AttemptProgress, ItemCounts, LaunchResponse, LearnerCompletion } from './attempt.js';
-import { CourseKind } from './content.js';
+import { CourseKind, LinkActivity, LinkOpening } from './content.js';
+import { CourseCover } from './cover.js';
+import { VideoBefore } from './video.js';
 
 export const LearnerState = z.enum(['not_started', 'in_progress', 'completed']);
 export type LearnerState = z.infer<typeof LearnerState>;
@@ -14,7 +16,12 @@ export const MyItem = z.object({
   durationSeconds: z.int().nullable(),
   /** The site a link opens, for the page to name before the click. Null for other kinds. */
   linkHost: z.string().nullable(),
+  /** What a link is, and where it opens. Left out for a plain web page in a new tab. */
+  activity: LinkActivity.optional(),
+  openIn: LinkOpening.optional(),
   completion: LearnerCompletion,
+  /** Left out unless the item is a video. */
+  video: VideoBefore.optional(),
   state: LearnerState,
   /** The person's own attempt at this item. Reports and "I have finished" go to its id. */
   attempt: AttemptProgress.nullable(),
@@ -37,6 +44,9 @@ export type MyModule = z.infer<typeof MyModule>;
 export const MyOutline = z.object({
   courseId: z.guid(),
   title: z.string(),
+  /** What people learn in the course, a short line each. Empty when the author gave none. */
+  objectives: z.array(z.string()),
+  ...CourseCover.shape,
   state: LearnerState,
   /** Kept from the first time every item was done, also when an item is added later. */
   completedAt: z.iso.datetime().nullable(),
@@ -52,6 +62,10 @@ export const MyOutline = z.object({
 export type MyOutline = z.infer<typeof MyOutline>;
 
 /** As for a course, but `attempt` is the item's own. `course` is the course the item is in. */
+/** Where the caller is about to open a link. If that changed since it was read, nothing starts. */
+export const ItemLaunchQuery = z.strictObject({ openIn: LinkOpening.optional() });
+export type ItemLaunchQuery = z.infer<typeof ItemLaunchQuery>;
+
 export const ItemLaunchResponse = LaunchResponse.extend({
   item: z.object({ id: z.guid(), title: z.string() }),
 });

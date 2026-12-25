@@ -31,6 +31,11 @@ const APP = '/admin/connector-apps/google_drive';
  */
 const requests: Record<string, With | With[]> = {
   'GET /me': at(() => '/me'),
+  'GET /me/lms': at(() => '/me/lms'),
+  'POST /me/lms': at(
+    () => '/me/lms',
+    () => ({ name: 'New LMS', slug: 'new-lms' }),
+  ),
   'GET /me/profile': at(() => '/me/profile'),
   'GET /me/name': at(() => '/me/name'),
   'PUT /me/name': at(
@@ -42,6 +47,7 @@ const requests: Record<string, With | With[]> = {
     () => '/me/password',
     () => ({ password: 'a made-up password' }),
   ),
+  'PUT /me/two-step': at(() => '/me/two-step'),
   'DELETE /me/two-step': at(() => '/me/two-step'),
   'GET /me/consents': at(() => '/me/consents'),
   'PUT /me/consents/:source': at(
@@ -189,6 +195,7 @@ const requests: Record<string, With | With[]> = {
   ),
   'DELETE /admin/ai-coach/picture': at(() => '/admin/ai-coach/picture'),
 
+  'POST /courses/sample': at(() => '/courses/sample'),
   'POST /courses': [
     at(
       () => '/courses',
@@ -215,6 +222,12 @@ const requests: Record<string, With | With[]> = {
   'POST /courses/:courseId/publish': at((a) => `/courses/${a.course}/publish`),
   'POST /courses/:courseId/unpublish': at((a) => `/courses/${a.course}/unpublish`),
   'DELETE /courses/:courseId': at((a) => `/courses/${a.course}`),
+  'GET /courses/:courseId/picture': at((a) => `/courses/${a.course}/picture`),
+  'PUT /courses/:courseId/picture': at(
+    (a) => `/courses/${a.course}/picture`,
+    () => PICTURE,
+  ),
+  'DELETE /courses/:courseId/picture': at((a) => `/courses/${a.course}/picture`),
   'GET /courses/:courseId/modules': at((a) => `/courses/${a.dividedCourse}/modules`),
   'PUT /courses/:courseId/modules': [
     at(
@@ -364,6 +377,10 @@ const requests: Record<string, With | With[]> = {
 
   'GET /me/courses': at(() => '/me/courses'),
   'GET /me/courses/:courseId': at((a) => `/me/courses/${a.course}`),
+  'GET /me/courses/:courseId/video-preview': at(
+    (a) => `/me/courses/${a.playedCourse}/video-preview`,
+  ),
+  'GET /me/courses/:courseId/picture': at((a) => `/me/courses/${a.course}/picture`),
   'GET /me/courses/:courseId/outline': at((a) => `/me/courses/${a.course}/outline`),
   'POST /me/courses/:courseId/launch': at((a) => `/me/courses/${a.course}/launch`),
   'POST /me/courses/:courseId/items/:itemId/launch': at(
@@ -487,6 +504,23 @@ export const asks = Object.entries(requests).flatMap(([route, given]) =>
   })),
 );
 
+// The install's mail server is off limits as soon as there is a second organisation.
+const mail = '/admin/mail';
+const settings = () => ({
+  host: 'smtp.example.test',
+  port: 587,
+  secure: false,
+  username: '',
+  fromName: '',
+  fromAddress: 'courses@example.test',
+});
+export const mailRequests: Ask[] = [
+  { route: 'GET /admin/mail', with: at(() => mail) },
+  { route: 'PUT /admin/mail', with: at(() => mail, settings) },
+  { route: 'DELETE /admin/mail', with: at(() => mail) },
+  { route: 'POST /admin/mail/test', with: at(() => mail + '/test', settings) },
+];
+
 /** Routes with nothing here to swap, each with the reason. */
 export const leftOut: Record<string, string> = {
   'GET /health': 'whether the process is up',
@@ -494,6 +528,7 @@ export const leftOut: Record<string, string> = {
   'GET /.well-known/jwks.json': 'public keys of the install',
   'GET /openapi.json': 'the API document',
   'GET /mail/status': 'whether the install can send mail',
+  'GET /packages/status': 'whether the install takes packages',
   'GET /invites/open/:token': 'the secret link is the credential',
   'POST /invites/open/:token/password': 'the secret link is the credential',
   'GET /media/videos/:token': 'the secret link is the credential',

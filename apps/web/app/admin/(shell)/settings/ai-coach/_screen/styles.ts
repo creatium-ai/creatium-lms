@@ -54,7 +54,7 @@ export const Portrait = styled('div')(({ theme }) => ({
   overflow: 'hidden',
   color: theme.maker.text.onAction,
   background: theme.maker.rail.bg,
-  borderRadius: 12,
+  borderRadius: 18,
   [theme.breakpoints.down('md')]: { height: 220 },
   '& img': {
     display: 'block',

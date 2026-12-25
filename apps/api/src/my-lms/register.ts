@@ -1,0 +1,32 @@
+import { type Database } from '@open-lms/db';
+import { signUpSetup } from '../company-sign-up/service.js';
+import { type Log } from '../http/request-context.js';
+import { type Api } from '../http/route.js';
+import { inviteSetup, type InviteSetup } from '../invites/setup.js';
+import { registerCompanySignUpRoutes } from '../routes/company-sign-up.js';
+import { registerMeRoutes } from '../routes/me.js';
+import { registerMyLmsRoutes } from '../routes/my-lms.js';
+import { type SampleCourses } from '../sample-courses/settings.js';
+import { showsMyLms } from './service.js';
+import { makingSetup } from './setup.js';
+
+interface ManyLmsOptions {
+  invites?: Partial<InviteSetup>;
+  /** What each new company starts with. */
+  sampleCourses?: SampleCourses;
+}
+
+/** Companies that sign themselves up, and accounts that have or make several of them. */
+export function registerManyLms(
+  api: Api,
+  db: () => Database,
+  { invites, sampleCourses }: ManyLmsOptions,
+  log: Log,
+): void {
+  const signUp = signUpSetup(inviteSetup(invites), log, sampleCourses);
+  const making = makingSetup(signUp, log);
+  registerMeRoutes(api, (principal) => showsMyLms(principal, making));
+  const membersMayMake = making !== undefined && making.more.who !== 'off';
+  registerCompanySignUpRoutes(api, db, signUp && { ...signUp, membersMayMake });
+  registerMyLmsRoutes(api, db, making);
+}

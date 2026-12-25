@@ -162,7 +162,7 @@
 
   .hero {
     min-height: 330px;
-    border-radius: 16px;
+    border-radius: 32px;
   }
 
   .hero > [data-cover] {

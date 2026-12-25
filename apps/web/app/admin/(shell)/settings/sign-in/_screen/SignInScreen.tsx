@@ -1,34 +1,28 @@
 'use client';
 
-import { PageHeader } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
-import { PageStack } from '../../../../_ui/parts';
-import { SettingsTabs } from '../../../../_ui/settings';
-import { INTRO } from '../_copy/screen';
+import { Folds } from '../../../../_ui/Fold';
+import { SettingsStack, SettingsTop } from '../../../../_ui/settings';
 import type { SignInView } from '../_state/load';
+import { AddWay } from './AddWay';
 import { MappingsCard } from './MappingsCard';
 import { ProvidersCard } from './ProvidersCard';
 import * as S from './styles';
 import { SyncCard } from './SyncCard';
 
-export interface SignInScreenProps {
-  /** The page's name, as the menu has it. */
-  title: string;
-  view: SignInView;
-}
-
-/** The sign-in settings: the ways to sign in, then the cards this person may use. */
-export function SignInScreen({ title, view }: SignInScreenProps): JSX.Element {
+/** The Sign-in tab of Settings: a closed row for each thing about signing in. */
+export function SignInScreen({ view }: { view: SignInView }): JSX.Element {
   return (
-    <PageStack>
-      <PageHeader tabs={<SettingsTabs current="sign-in" />} title={title} description={INTRO} />
+    <SettingsStack>
+      <SettingsTop current="sign-in" />
       <S.Cards>
-        <ProvidersCard ways={view.ways} />
-        <S.Pair>
+        <Folds>
+          <ProvidersCard ways={view.ways} />
           {view.mappings ? <MappingsCard view={view.mappings} /> : null}
           {view.sync ? <SyncCard view={view.sync} /> : null}
-        </S.Pair>
+          <AddWay ways={view.ways} />
+        </Folds>
       </S.Cards>
-    </PageStack>
+    </SettingsStack>
   );
 }

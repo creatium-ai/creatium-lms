@@ -1,9 +1,10 @@
 'use client';
 
-import type { AttemptProgress } from '@open-lms/contracts';
+import type { AttemptProgress, LinkOpening } from '@open-lms/contracts';
 import { useCallback } from 'react';
 import type { MyItem, MyOutline } from '../../_api/my-outline';
 import { launchItem, readOutline, type ClientResult } from '../_client/learner-api';
+import { coverOf } from '../_courses/cover';
 import { itemsOf, placeOf, playableOf, withAttemptAt } from './outline-model';
 import type { LivePlayable, Playable } from './use-course';
 import { useLive, type Live, type Refusal } from './use-live';
@@ -36,7 +37,10 @@ export function useItem(live: Live<MyOutline>, item: MyItem): LivePlayable {
   const { now, change, refresh, fail } = live;
   const { courseId } = now;
   const itemId = item.id;
-  const launch = useCallback(() => launchItem(courseId, itemId), [courseId, itemId]);
+  const launch = useCallback(
+    (openIn?: LinkOpening) => launchItem(courseId, itemId, openIn),
+    [courseId, itemId],
+  );
   const read = useCallback(
     async () => itemOf(await readOutline(courseId), itemId),
     [courseId, itemId],
@@ -50,5 +54,6 @@ export function useItem(live: Live<MyOutline>, item: MyItem): LivePlayable {
     [fail],
   );
   const at = `${courseId}/items/${itemId}`;
-  return { course: playableOf(now, item), at, launch, read, took, refresh, fail: failed };
+  const picture = coverOf({ ...now, id: courseId });
+  return { course: playableOf(now, item), picture, at, launch, read, took, refresh, fail: failed };
 }

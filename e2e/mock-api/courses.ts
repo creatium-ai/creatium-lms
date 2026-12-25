@@ -3,7 +3,7 @@
  * shared contracts, so a mock that drifts from the real API fails type-check.
  */
 import type { AttemptProgress, CourseContent, VideoFile } from '@open-lms/contracts';
-import { moduleCourses, pathModuleCourses } from './module-courses.ts';
+import { linkedCourses, moduleCourses, pathModuleCourses } from './module-courses.ts';
 import { MOCK_API_PORT, type PersonKey } from './personas.ts';
 
 const MOCK = `http://localhost:${MOCK_API_PORT}`;
@@ -12,6 +12,10 @@ export interface MockCourse {
   id: string;
   title: string;
   description: string | null;
+  /** Left out: the author gave none. */
+  objectives?: string[];
+  /** Left out: nobody chose one. */
+  coverPhoto?: string;
   /** Null for a course made before courses had content: it is only listed because it was done. */
   content: CourseContent | null;
   published: boolean;
@@ -102,6 +106,11 @@ const COURSES: Record<keyof typeof COURSE_IDS, MockCourse> = {
     id: COURSE_IDS.fire,
     title: 'Fire safety basics',
     description: 'What to do when the alarm sounds, and how to use an extinguisher.',
+    objectives: [
+      'Know what to do in the first minute of an alarm',
+      'Choose the right extinguisher for the fire',
+      'Lead others out by the safest way',
+    ],
     content: video(clip(60), 60, 90),
     published: true,
   },
@@ -110,6 +119,11 @@ const COURSES: Record<keyof typeof COURSE_IDS, MockCourse> = {
     id: COURSE_IDS.lifting,
     title: 'Lifting safely',
     description: 'How to lift and carry without hurting your back.',
+    objectives: [
+      'Check a load before you lift it',
+      'Lift with your legs and keep your back straight',
+      'Know when to ask for help',
+    ],
     content: video(clip(8), 8, 50),
     published: true,
   },
@@ -126,6 +140,11 @@ const COURSES: Record<keyof typeof COURSE_IDS, MockCourse> = {
     id: COURSE_IDS.dataProtection,
     title: 'Data protection refresher',
     description: 'A reminder of how we handle personal data.',
+    objectives: [
+      'Tell what counts as personal data',
+      'Share only what the other person needs',
+      'Report a mistake quickly and to the right person',
+    ],
     content: video(`${MOCK}/__media/not-a-video`, 300, 90),
     published: true,
   },
@@ -133,6 +152,11 @@ const COURSES: Record<keyof typeof COURSE_IDS, MockCourse> = {
     id: COURSE_IDS.conduct,
     title: 'Code of conduct',
     description: 'How we treat each other at work.',
+    objectives: [
+      'Recognize behavior that crosses a line',
+      'Speak up in a way that helps',
+      'Know who to talk to in confidence',
+    ],
     content: { kind: 'link', url: page('code-of-conduct'), completionRule: 'on_open' },
     published: true,
   },
@@ -140,6 +164,11 @@ const COURSES: Record<keyof typeof COURSE_IDS, MockCourse> = {
     id: COURSE_IDS.handbook,
     title: 'Staff handbook',
     description: 'Read the handbook, then say when you have finished.',
+    objectives: [
+      'Find the answer to everyday questions about work',
+      'Know how to ask for time off',
+      'Know what to expect in your first review',
+    ],
     content: { kind: 'link', url: page('staff-handbook'), completionRule: 'on_confirm' },
     published: true,
   },
@@ -168,6 +197,12 @@ const COURSES: Record<keyof typeof COURSE_IDS, MockCourse> = {
     id: COURSE_IDS.chemicals,
     title: 'Handling chemicals',
     description: 'Labels, storage, and what to do about a spill.',
+    objectives: [
+      'Read the warning signs on a label',
+      'Store chemicals that must stay apart',
+      'Deal with a small spill safely',
+      'Know when to leave and call for help',
+    ],
     content: { kind: 'scorm' },
     published: true,
   },
@@ -190,7 +225,12 @@ const COURSES: Record<keyof typeof COURSE_IDS, MockCourse> = {
   feedback: {
     id: COURSE_IDS.feedback,
     title: 'Giving feedback',
-    description: 'Practise a difficult conversation with a coach.',
+    description: 'Practice a difficult conversation with a coach.',
+    objectives: [
+      'Open a hard conversation without blame',
+      'Describe what you saw, not what you assume',
+      'Agree on one change and when to look at it again',
+    ],
     content: { kind: 'coach', url: `${MOCK}/__coach`, targetId: 'giving-feedback' },
     published: true,
   },
@@ -335,6 +375,7 @@ const STARTS: Partial<Record<PersonKey, () => MockEnrolment[]>> = {
   'video-learner': () => [enrolled(1, COURSES.stepladder)],
   'package-learner': packages,
   'modules-learner': moduleCourses,
+  'linked-learner': linkedCourses,
   'modules-path-learner': pathModuleCourses,
   'newer-api': () => [enrolled(1, NEWER), enrolled(2, COURSES.fire)],
 };

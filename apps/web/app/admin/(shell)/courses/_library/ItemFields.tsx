@@ -1,8 +1,14 @@
 'use client';
 
-import { MAX_ITEM_DESCRIPTION_LENGTH, MAX_TITLE_LENGTH, MAX_URL_LENGTH } from '@open-lms/contracts';
+import {
+  MAX_EMBED_LENGTH,
+  MAX_ITEM_DESCRIPTION_LENGTH,
+  MAX_TITLE_LENGTH,
+} from '@open-lms/contracts';
 import { TextArea, TextField } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
+import { pasteEmbed } from '../_form/link-shown';
+import { LinkFields } from '../_form/LinkFields';
 import * as S from '../_form/styles';
 import { ITEM_COPY as C, TARGET_HINT, URL_HINT } from './copy';
 import { isLaunched } from './item-form';
@@ -69,19 +75,21 @@ function ContentFields(props: FieldsProps): JSX.Element {
         type="url"
         inputMode="url"
         required
-        maxLength={MAX_URL_LENGTH}
+        maxLength={MAX_EMBED_LENGTH}
         value={values.url}
         error={errors.url}
         disabled={busy}
+        onPaste={pasteEmbed((url) => set({ url }))}
         onChange={(event) => set({ url: event.target.value })}
       />
+      {values.kind === 'link' ? <LinkFields values={values} set={set} disabled={busy} /> : null}
       {isLaunched(values.kind) ? <TargetField {...props} /> : null}
       {values.kind === 'video' ? <LengthField {...props} /> : null}
     </>
   );
 }
 
-/** Every field of a new library item. */
+/** Every field of a library item. */
 export function ItemFields(props: FieldsProps): JSX.Element {
   const { values, errors, set, busy } = props;
   return (

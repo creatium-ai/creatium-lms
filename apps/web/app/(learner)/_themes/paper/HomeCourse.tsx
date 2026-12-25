@@ -56,12 +56,12 @@ function Ways({ course }: { course: Course }): JSX.Element {
 
 /** The course the person is on: its picture, how far they are, and the way to go on. */
 export function HomeCourse({ home, course }: { home: LearnerHome; course: Course }): JSX.Element {
-  const { id, title, state, percent } = course;
+  const { id, title, cover, state, percent } = course;
   const heading = useFocusOnChange(id);
   const words = home.hasFinishedAll ? 'You have finished all your courses' : courseWords(course);
   return (
     <section className={styles.course} aria-label="Active course" data-state={state}>
-      <Cover title={title} />
+      <Cover title={title} picture={cover} />
       <div className={styles.about}>
         <div className={styles.name}>
           <h2 ref={heading} tabIndex={-1} data-long={title.length > LONG_NAME || undefined}>

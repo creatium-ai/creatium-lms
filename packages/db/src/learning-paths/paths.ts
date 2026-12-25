@@ -1,6 +1,7 @@
 import { and, asc, eq, ilike, notExists, sql } from 'drizzle-orm';
 import { recordAudit, type Transaction } from '../audit.js';
 import { faultOf, FOREIGN_KEY_VIOLATION } from '../db-fault.js';
+import { coverColumns } from '../courses/cover.js';
 import { likePattern, toPage, type Page } from '../courses/paging.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
@@ -32,7 +33,12 @@ export const pathIn = (organisationId: string, id: string) =>
 /** The courses of a path in order, with what a builder needs to see of each. */
 export function coursesOf(db: Database, pathId: string) {
   return db
-    .select({ id: courses.id, title: courses.title, published: courses.published })
+    .select({
+      id: courses.id,
+      title: courses.title,
+      published: courses.published,
+      ...coverColumns,
+    })
     .from(learningPathCourses)
     .innerJoin(courses, eq(courses.id, learningPathCourses.courseId))
     .where(eq(learningPathCourses.pathId, pathId))

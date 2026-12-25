@@ -5,24 +5,38 @@ import { sourceName } from './org-tree';
 
 export const PEOPLE_COPY = {
   title: 'People',
-  search: 'Search people in this unit',
-  below: 'Include units below',
-  empty: 'No one is in this unit yet.',
-  emptyBelow: 'No one is in this unit or the units below.',
+  search: 'Search people in this team',
+  searchHint: 'Search people',
+  below: 'Include teams inside',
+  empty: 'No one is in this team yet.',
+  emptyBelow: 'No one is in this team or the teams inside.',
   notFound: 'No one here matches this search.',
   more: 'Show more people',
-  list: 'People in this unit',
+  list: 'People in this team',
   loading: 'Loading people',
 };
 
 export const MANAGERS_COPY = {
   title: 'Managers',
-  hint: 'They see the people and progress of this unit and every unit below. People who manage a unit above also see it, and are not listed here.',
-  empty: 'No one manages this unit.',
+  none: 'No one yet',
+  empty: 'A manager sees the people and progress here and in the teams inside.',
   more: 'Show more managers',
-  list: 'Managers of this unit',
-  change: 'Change managers on the Roles page',
+  list: 'Managers of this team',
+  change: 'Change',
+  changeWhat: ' managers on the Roles page',
 };
+
+/** Who manages the team, short enough for one line. */
+export function managersLine(names: readonly string[], more: boolean): string {
+  const [first, ...rest] = names;
+  if (first === undefined) {
+    return MANAGERS_COPY.none;
+  }
+  if (rest.length === 0 && !more) {
+    return first;
+  }
+  return more ? `${first} and others` : `${first} and ${rest.length} more`;
+}
 
 export const personName = (person: { displayName: string | null; email: string }): string =>
   person.displayName ?? person.email;
@@ -36,12 +50,12 @@ export function memberPlaces(
   const ids = [...new Set(member.memberships.map((held) => held.orgUnitId))];
   const names = ids.map((id) => (id === unit.id ? unit.name : known[id]?.name));
   const named = names.filter((name) => name !== undefined);
-  return named.length === names.length ? `In ${named.join(', ')}` : 'In a unit below';
+  return named.length === names.length ? `In ${named.join(', ')}` : 'In a team inside';
 }
 
-/** Where a place or a role came from, when no one gave it by hand. */
-export function givenBy(sources: readonly string[]): string | null {
-  const others = [...new Set(sources)].filter((source) => source !== BY_HAND);
+/** Where a place or a role came from, when no one gave it by hand and the page has not said so. */
+export function givenBy(sources: readonly string[], said: string = BY_HAND): string | null {
+  const others = [...new Set(sources)].filter((source) => source !== BY_HAND && source !== said);
   return others.length === 0 ? null : `Kept by ${others.map(sourceName).join(' and ')}`;
 }
 

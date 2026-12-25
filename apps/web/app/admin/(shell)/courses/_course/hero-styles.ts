@@ -26,7 +26,7 @@ export const Picture = styled('img')(({ theme }) => ({
   height: '100%',
   objectFit: 'cover',
   objectPosition: '50% 40%',
-  borderRadius: '0 16px 16px 0',
+  borderRadius: '0 30px 30px 0',
   maskImage:
     'linear-gradient(90deg, transparent 3%, rgb(0 0 0 / 0.2) 20%, rgb(0 0 0 / 0.8) 38%, #000 52%)',
   [theme.breakpoints.down('md')]: {
@@ -34,10 +34,10 @@ export const Picture = styled('img')(({ theme }) => ({
     display: 'block',
     width: '100%',
     height: 'clamp(150px, 54vw, 280px)',
-    borderRadius: 16,
+    borderRadius: 24,
     maskImage: 'none',
   },
-  [theme.breakpoints.down('sm')]: { height: 148, borderRadius: 12 },
+  [theme.breakpoints.down('sm')]: { height: 148, borderRadius: 20 },
 }));
 
 export const Words = styled('div')(({ theme }) => ({
@@ -115,7 +115,7 @@ export const WayLink = styled(ShellLink)(({ theme }) => ({
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
-  borderRadius: 10,
+  borderRadius: 999,
   background: theme.maker.surface.action,
   color: theme.maker.text.onAction,
   textDecoration: 'none',

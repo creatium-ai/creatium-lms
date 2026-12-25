@@ -1,12 +1,13 @@
 'use client';
 
 import { AlertIcon, EmptyState, Notice, PageHeader, SectionCard } from '@open-lms/maker-ui';
-import { useEffect, type JSX } from 'react';
+import { useEffect, useState, type JSX } from 'react';
 import type { Course } from '../../../../_api/course-shape';
 import { ActionLink, Card, PageStack } from '../../../_ui/parts';
 import { AssignedSection } from '../_assigned/AssignedSection';
 import type { AssignedView } from '../_assigned/load';
 import { MARK_COPY, MISSING_COPY } from '../_copy/courses';
+import { DELETE_COPY } from '../_copy/delete';
 import { LEARNERS_COPY } from '../_learners/learners-copy';
 import { LearnersSection } from '../_learners/LearnersSection';
 import type { LearnersView } from '../_learners/load';
@@ -41,10 +42,16 @@ function useMarkOnce(mark: Mark): void {
 }
 
 /** Said by the page for a course that is not there, whoever asks. */
-export function MissingCourse({ back = COURSES_PATH }: { back?: string }): JSX.Element {
+export function MissingCourse({
+  back = COURSES_PATH,
+  title = MISSING_COPY.title,
+}: {
+  back?: string;
+  title?: string;
+}): JSX.Element {
   return (
     <PageStack>
-      <PageHeader title={MISSING_COPY.title} />
+      <PageHeader title={title} />
       <Card>
         <EmptyState
           icon={<AlertIcon />}
@@ -66,8 +73,6 @@ export interface CourseScreenProps {
   assigned?: AssignedView | null;
   /** Null for someone who may not see who is enrolled. */
   learners: LearnersView | null;
-  /** What people can do after the course. */
-  objectives?: readonly string[];
   /** How many learners it has. Null or left out when that is not known. */
   counts?: LearnerCounts | null;
   /** The same number for a published course, which the page does not wait for. */
@@ -83,7 +88,10 @@ function MarkNotice({ mark }: { mark: Mark }): JSX.Element | null {
   return mark === null || mark === 'enrol' ? null : <Notice tone="info">{MARK_COPY[mark]}</Notice>;
 }
 
-type OneCourseProps = CourseScreenProps & { course: Course };
+type OneCourseProps = CourseScreenProps & {
+  course: Course;
+  onLeaving: DetailsPanelProps['onLeaving'];
+};
 
 /** Who is enrolled, or who can say so. Enrolling is up on the picture once the course is published. */
 function People({ course, learners, abilities, mark }: OneCourseProps): JSX.Element {
@@ -107,11 +115,11 @@ const firstTab = ({ mark, laterLearners }: OneCourseProps): CourseTab =>
   mark === 'enrol' || laterLearners ? 'people' : 'course';
 
 function Details(props: OneCourseProps & Omit<DetailsPanelProps, 'mayRead' | 'assigned'>) {
-  const { course, state, content, publishing, abilities, assigned } = props;
+  const { course, state, content, publishing, onLeaving, abilities, assigned } = props;
   const isKnown = assigned && assigned.kind !== 'missing';
   return (
     <DetailsPanel
-      {...{ course, state, content, publishing }}
+      {...{ course, state, content, publishing, onLeaving }}
       mayRead={<MayReadSection courseId={course.id} view={props.mayRead} />}
       assigned={
         isKnown ? (
@@ -143,7 +151,7 @@ function OneCourse(props: OneCourseProps): JSX.Element {
       <CourseTabs
         first={firstTab(props)}
         learners={props.learnerCount ?? counts?.learners}
-        course={<CoursePanel {...shared} objectives={props.objectives} />}
+        course={<CoursePanel {...shared} objectives={course.objectives} />}
         people={<People {...props} />}
         details={<Details {...props} {...shared} />}
       />
@@ -154,9 +162,10 @@ function OneCourse(props: OneCourseProps): JSX.Element {
 /** One course's page: the course, or why there is none to show. */
 export function CourseScreen(props: CourseScreenProps): JSX.Element {
   const { view, learners } = props;
+  const [leaving, setLeaving] = useState(false);
   // Deleted between the two reads: the learners answer is the later one.
   if (view.kind === 'missing' || learners?.kind === 'missing') {
-    return <MissingCourse />;
+    return <MissingCourse title={leaving ? DELETE_COPY.gone : undefined} />;
   }
   if (view.kind === 'problem') {
     return (
@@ -166,5 +175,5 @@ export function CourseScreen(props: CourseScreenProps): JSX.Element {
       </PageStack>
     );
   }
-  return <OneCourse {...props} course={view.course} />;
+  return <OneCourse {...props} course={view.course} onLeaving={setLeaving} />;
 }

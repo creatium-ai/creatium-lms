@@ -23,7 +23,7 @@ beforeEach(() => {
 
 describe('what the analytics page reads', () => {
   it('is the summary of the period, the first teams and the first courses', async () => {
-    const view = await loadAnalytics(STATE, true);
+    const view = await loadAnalytics(STATE);
     expect(fetchLearningSummary).toHaveBeenCalledWith('days=90');
     expect(fetchUnitProgress).toHaveBeenCalledWith('limit=5');
     expect(view.figures).toEqual({ kind: 'figures', summary: aSummary() });
@@ -32,7 +32,7 @@ describe('what the analytics page reads', () => {
   });
 
   it('is all of one team when one is chosen', async () => {
-    await loadAnalytics({ ...STATE, team: TEAM_ID }, true);
+    await loadAnalytics({ ...STATE, team: TEAM_ID });
     expect(fetchLearningSummary).toHaveBeenCalledWith(`days=90&unit=${TEAM_ID}`);
     expect(fetchUnitProgress).toHaveBeenCalledWith(`parentId=${TEAM_ID}&limit=5`);
     expect(fetchReportCourses).toHaveBeenCalledWith(`unit=${TEAM_ID}&limit=5`);
@@ -40,43 +40,32 @@ describe('what the analytics page reads', () => {
 
   it('is one page of the list that was opened, with its search', async () => {
     const asked = { ...STATE, show: 'teams', q: 'north', after: 'abc' } as const;
-    const view = await loadAnalytics(asked, true);
+    const view = await loadAnalytics(asked);
     expect(fetchUnitProgress).toHaveBeenCalledWith('q=north&cursor=abc&limit=20');
     expect(fetchReportCourses).not.toHaveBeenCalled();
     expect(view.state).toEqual(asked);
 
-    await loadAnalytics({ ...asked, show: 'courses' }, true);
+    await loadAnalytics({ ...asked, show: 'courses' });
     expect(fetchReportCourses).toHaveBeenCalledWith('search=north&cursor=abc&limit=20');
     expect(fetchUnitProgress).toHaveBeenLastCalledWith('limit=5');
   });
 
-  it('is the overview when a manager of some teams asks for every course', async () => {
-    const view = await loadAnalytics({ ...STATE, show: 'courses', q: 'price' }, false);
-    expect(view.state).toEqual(STATE);
-  });
-
-  it('is no courses for a manager of some teams', async () => {
-    const view = await loadAnalytics(STATE, false);
-    expect(view.courses).toBeNull();
-    expect(fetchReportCourses).not.toHaveBeenCalled();
-  });
-
   it('is everyone again, and says so, when the team cannot be seen', async () => {
     vi.mocked(fetchLearningSummary).mockResolvedValueOnce({ ok: false, kind: 'not_found' });
-    const view = await loadAnalytics({ ...STATE, team: TEAM_ID }, true);
+    const view = await loadAnalytics({ ...STATE, team: TEAM_ID });
     expect(view).toMatchObject({ teamGone: true, state: { team: null } });
     expect(fetchLearningSummary).toHaveBeenLastCalledWith('days=90');
   });
 
   it('keeps what could be read when another part fails', async () => {
     vi.mocked(fetchLearningSummary).mockResolvedValueOnce(FAILED);
-    const one = await loadAnalytics(STATE, true);
+    const one = await loadAnalytics(STATE);
     expect(one.figures).toEqual({ kind: 'problem', problem: { kind: 'error', requestId: 'r1' } });
     expect([one.teams.kind, one.courses?.kind]).toEqual(['rows', 'rows']);
 
     vi.mocked(fetchUnitProgress).mockResolvedValueOnce(FAILED);
     vi.mocked(fetchReportCourses).mockResolvedValueOnce({ ok: false, kind: 'forbidden' });
-    const other = await loadAnalytics(STATE, true);
+    const other = await loadAnalytics(STATE);
     expect(other.figures.kind).toBe('figures');
     expect([other.teams.kind, other.courses?.kind]).toEqual(['problem', 'problem']);
   });
@@ -87,7 +76,7 @@ describe('what the analytics page reads', () => {
       kind: 'invalid',
       paths: ['query.cursor'],
     });
-    const view = await loadAnalytics({ ...STATE, show: 'courses', after: 'old' }, true);
+    const view = await loadAnalytics({ ...STATE, show: 'courses', after: 'old' });
     expect(view.state.after).toBeNull();
     expect(view.courses).toMatchObject({ kind: 'rows', recovered: true });
   });

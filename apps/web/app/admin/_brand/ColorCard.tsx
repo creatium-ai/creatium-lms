@@ -35,7 +35,7 @@ const cream = (scale: Theme['maker']['scale'], part: number) =>
   `color-mix(in srgb, ${scale.paper['200']} ${part}%, transparent)`;
 /** Cream glass, so the page is still felt behind it. */
 const glass = ({ maker: { scale } }: Theme) => ({
-  borderRadius: '16px',
+  borderRadius: '24px',
   border: `1px solid color-mix(in srgb, ${scale.gold['200']} 60%, transparent)`,
   background: cream(scale, 84),
   backdropFilter: 'blur(22px) saturate(1.4)',
@@ -49,7 +49,7 @@ const sheet = (theme: Theme) => ({
   bottom: 0,
   left: 0,
   maxWidth: 'none',
-  borderRadius: '16px 16px 0 0',
+  borderRadius: '26px 26px 0 0',
   background: cream(theme.maker.scale, 93),
 });
 

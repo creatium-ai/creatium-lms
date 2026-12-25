@@ -3,6 +3,7 @@
 import { Button, Notice } from '@open-lms/maker-ui';
 import { useEffect, useRef, type JSX, type RefObject } from 'react';
 import type { PackageOpening } from '../_player/package-launch';
+import { useLessonFrame } from './look';
 import { LOADING, STAGE_NOTE } from './package-copy';
 import { Bar, Frame, FrameBox, OverFrame } from './Package.styles';
 import { ProgressBar } from './ProgressBar';
@@ -96,18 +97,19 @@ function ContentFrame({ frame, title, url, loading, onLoad }: ContentFrameProps)
 /** Launched content in its frame, with the server's progress under it. */
 export function PackageStage({ opening, course, live }: OpenPackageProps): JSX.Element {
   const frame = useRef<HTMLIFrameElement>(null);
+  const framed = useLessonFrame() !== null;
   const { closing, close } = useClosing(frame, course);
   const state = useFrameState(frame, opening, course);
   const note = noteOf(state, useOnline());
   const say = useWords();
-  useWatch({ opening, at: live.at, course, close });
+  useWatch({ opening, live, course, close });
   useFrameInViewOnTurn(frame);
   useEffect(() => {
     frame.current?.focus();
     frame.current?.scrollIntoView({ block: 'nearest' });
   }, []);
   return (
-    <Stage>
+    <Stage data-package={framed || undefined}>
       <Bar>
         <FullScreen frame={frame} />
         <Button

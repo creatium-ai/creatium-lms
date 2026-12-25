@@ -19,7 +19,8 @@ export const EDITOR_COPY = {
   addItem: 'Add lesson',
   addItemTo: (title: string): string => `Add lesson to ${title}`,
   emptyTitle: 'Nothing in this module yet',
-  emptyBody: 'Add a page, PDF, video or package.',
+  emptyBody: (takesPackages: boolean): string =>
+    takesPackages ? 'Add a page, PDF, video or package.' : 'Add a page, PDF or video.',
   change: 'Change',
   replace: 'Replace the package',
   up: 'Move up',
@@ -33,10 +34,10 @@ export const EDITOR_COPY = {
   from: 'Where it comes from',
   fromLibrary: 'From library',
   fromNew: 'New link or file',
-  kind: 'What is it?',
+  kind: 'How do you add it?',
   kindFixed: 'People have opened it, so it stays what it is.',
-  link: 'A page or PDF',
-  video: 'A video',
+  link: 'A link or embed code',
+  video: 'A video file',
   package: 'A SCORM or cmi5 package',
   title: 'Title',
   titleHint: 'What learners see. Without one, they see the address.',
@@ -55,7 +56,10 @@ export const EDITOR_COPY = {
   moveTitle: 'Move to another module',
   move: 'Move',
   removeItemTitle: (title: string): string => `Remove ${quoted(title)}?`,
-  removePackage: 'You would have to upload its package again to get it back.',
+  removePackage: (takesPackages: boolean): string =>
+    takesPackages
+      ? 'You would have to upload its package again to get it back.'
+      : 'Packages are not set up on this LMS, so its package cannot be uploaded again.',
   removeModuleTitle: (title: string): string => `Remove ${quoted(title)}?`,
   removeModule: (count: number): string =>
     count === 1 ? 'The lesson in it goes too.' : `The ${count} lessons in it go too.`,

@@ -51,7 +51,7 @@ const notice = { bg: GLASS, bar: TEAL };
 /** Buttons are pills here: teal for the main one, warm white for the others. */
 const skin: MakerSkin = {
   button: (_theme, { variant }) => ({
-    borderRadius: 10,
+    borderRadius: 99,
     ...(variant === 'secondary'
       ? {
           color: TEAL,
@@ -61,7 +61,7 @@ const skin: MakerSkin = {
         }
       : {}),
   }),
-  dialog: () => ({ borderRadius: 16 }),
+  dialog: () => ({ borderRadius: 24 }),
   overlayTitle: () => ({ color: TEAL }),
   pageTitle: () => ({ color: TEAL }),
 };

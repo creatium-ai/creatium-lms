@@ -410,6 +410,62 @@ def two_step_can_be_turned_on():
     require_signed_in(attempt, browser.submit(otp=otp.fresh_code(secret, at, used)))
 
 
+def with_password(email, password):
+    browser, attempt = ask()
+    browser.submit(usePassword="1")
+    return attempt, browser.submit(username=email, password=password)
+
+
+def a_first_proof_starts_afresh():
+    """the first code for an address nobody proved ends the sessions and the password from before"""
+    email, password, user = person("unproven", emailVerified=False)
+    require_signed_in(*with_password(email, password))
+    assert len(admin(f"/lms/users/{user}/sessions")) == 1
+    browser, attempt = ask(email)
+    claims = claims_of(require_signed_in(attempt, browser.submit(code=code_for(email))))
+    assert claims["sub"] == user and claims["email_verified"] is True
+    (left,) = admin(f"/lms/users/{user}/sessions")
+    assert left["id"] == claims["sid"], "a session from before is still there"
+    _, page = with_password(email, password)
+    require_login(page)
+    # Still an account with a password, so a code goes on working.
+    browser, attempt = ask(email)
+    require_signed_in(attempt, browser.submit(code=code_for(email, 2)))
+
+
+def a_proven_account_keeps_its_ways_in():
+    """a code for a proven address leaves the password and the other sessions alone"""
+    email, password, user = person("proven")
+    require_signed_in(*with_password(email, password))
+    browser, attempt = ask(email)
+    require_signed_in(attempt, browser.submit(code=code_for(email)))
+    assert len(admin(f"/lms/users/{user}/sessions")) == 2
+    require_signed_in(*with_password(email, password))
+
+
+def an_unproven_admin_gets_no_code():
+    """an admin whose address nobody proved gets no code, and a pass does not let them in"""
+    chief, _, user = person("unproven-admin", emailVerified=False)
+    make_admin(user)
+    require_fallback(chief, sign_in_pass(user))
+    require_no_mail(chief)
+
+
+def only_an_administrator_changes_an_email():
+    """the page for a new person's name shows the email, and a changed one is not taken"""
+    email, password, user = person("name", requiredActions=["UPDATE_PROFILE"])
+    other = f"other-{secrets.token_hex(3)}@example.test"
+    browser, attempt = ask()
+    browser.submit(usePassword="1")
+    browser.submit(username=email, password=password)
+    assert "firstName" in browser.page.inputs, "expected the page for the name"
+    browser.submit(firstName="New", lastName="Name", email=other)
+    assert admin(f"/lms/users/{user}")["email"] == email, "a person changed their own email"
+    require_signed_in(attempt, browser.submit(firstName="New", lastName="Name", email=email))
+    saved = admin(f"/lms/users/{user}")
+    assert (saved["firstName"], saved["email"], saved["emailVerified"]) == ("New", email, True)
+
+
 def closed_accounts_get_no_code():
     """a disabled account, one that only Google signs in, and one without a password get no code"""
     disabled, _, _ = person("disabled", enabled=False)
@@ -539,6 +595,10 @@ run(
         a_code_can_replace_the_password,
         the_code_page_comes_back,
         closed_accounts_get_no_code,
+        a_first_proof_starts_afresh,
+        a_proven_account_keeps_its_ways_in,
+        an_unproven_admin_gets_no_code,
+        only_an_administrator_changes_an_email,
         a_marked_account_needs_no_password,
         the_mark_is_not_enough_on_its_own,
         someone_known_proves_it_again,

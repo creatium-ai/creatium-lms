@@ -1,5 +1,8 @@
 import type { MyItem, MyOutline } from '../../_api/my-outline';
-import { durationText, ITEM_KIND_LABEL, percentOf } from '../_courses/course-row';
+import { visibleModules } from '../_course/outline-model';
+import { percentSoFar, shareSoFar } from '../../admin/_ui/percent';
+import { coverOf } from '../_courses/cover';
+import { durationText, itemLabel } from '../_courses/course-row';
 import { itemPath } from '../_ui/routes';
 import type { Course, CourseItem } from './model';
 
@@ -8,12 +11,10 @@ const FULL = 100;
 const toItem = (courseId: string, item: MyItem): CourseItem => ({
   id: item.id,
   title: item.title,
-  kind: [ITEM_KIND_LABEL[item.kind], durationText(item.durationSeconds)]
-    .filter(Boolean)
-    .join(' · '),
+  kind: [itemLabel(item), durationText(item.durationSeconds)].filter(Boolean).join(' · '),
   done: item.state === 'completed',
   started: item.state === 'in_progress',
-  progress: item.state === 'completed' ? 1 : (item.attempt?.progress ?? 0),
+  progress: item.state === 'completed' ? 1 : shareSoFar(item.attempt?.progress ?? 0),
   href: itemPath(courseId, item.id),
 });
 
@@ -30,19 +31,19 @@ export function toCourse(outline: MyOutline, summary: string | null): Course {
     id: courseId,
     title,
     summary,
+    objectives: outline.objectives,
     duration: totalOf(modules.flatMap(({ items }) => items)),
+    cover: coverOf({ ...outline, id: courseId }),
     due: dueAt,
     certificateAt: null,
     finishedOn: completedAt,
-    percent: state === 'completed' ? FULL : percentOf(attempt?.progress ?? 0),
+    percent: state === 'completed' ? FULL : percentSoFar(attempt?.progress ?? 0),
     // Items open in any order, so no module waits for another.
-    modules: modules
-      .filter(({ items }) => items.length > 0)
-      .map(({ id, title: name, items }) => ({
-        id,
-        title: name ?? title,
-        opensAfter: null,
-        items: items.map((item) => toItem(courseId, item)),
-      })),
+    modules: visibleModules(modules).map(({ id, title: name, items }) => ({
+      id,
+      title: name ?? title,
+      opensAfter: null,
+      items: items.map((item) => toItem(courseId, item)),
+    })),
   };
 }

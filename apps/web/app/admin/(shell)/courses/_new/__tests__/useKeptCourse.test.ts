@@ -21,14 +21,22 @@ interface Typed {
 const put = vi.fn<(values: FormValues) => void>();
 const putEdit = vi.fn<(edit: Edit) => void>();
 const setErrors = vi.fn<(errors: FieldErrors) => void>();
+const setNoUpload = vi.fn<(isLost: boolean) => void>();
 
 /** The hook as the wizard uses it: nothing counts as typed while the form is the empty one. */
 function wizard(start: Typed = { step: 'details', values: EMPTY_FORM }) {
   return renderHook(
     ({ step, values }: Typed) =>
       useKeptCourse(
-        { owner: ADMIN, step, values, edit: NEW_EDIT, touched: values !== EMPTY_FORM },
-        { setValues: put, setEdit: putEdit, setErrors },
+        {
+          owner: ADMIN,
+          step,
+          values,
+          edit: NEW_EDIT,
+          hasOwnPicture: false,
+          touched: values !== EMPTY_FORM,
+        },
+        { setValues: put, setEdit: putEdit, setErrors, setNoUpload },
       ),
     { initialProps: start },
   );

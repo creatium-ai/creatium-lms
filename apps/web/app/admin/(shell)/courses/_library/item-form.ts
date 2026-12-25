@@ -1,9 +1,16 @@
 import { AddLibraryItemBody, type LibraryKind } from '@open-lms/contracts';
 import { lengthOf } from '../_form/length';
+import {
+  EMPTY_LINK,
+  isFramedHttp,
+  LINK_COPY,
+  linkShownOf,
+  type LinkValues,
+} from '../_form/link-shown';
 import { ITEM_ERRORS, SERVER_URL_ERROR, type ItemField } from './copy';
 
 /** What the form holds, as typed. Numbers stay text until the form is sent. */
-export interface ItemValues {
+export interface ItemValues extends LinkValues {
   kind: LibraryKind;
   url: string;
   /** Only a coach or a roleplay has one. */
@@ -25,6 +32,7 @@ export const EMPTY_ITEM: ItemValues = {
   seconds: '',
   title: '',
   description: '',
+  ...EMPTY_LINK,
 };
 
 export const isLaunched = (kind: LibraryKind): boolean => kind === 'coach' || kind === 'roleplay';
@@ -36,7 +44,7 @@ function contentOf(values: ItemValues): unknown {
     return { kind, url, targetId: values.targetId.trim() };
   }
   if (kind === 'link') {
-    return { kind, url };
+    return { kind, url, ...linkShownOf(values) };
   }
   const length = lengthOf(values.minutes, values.seconds);
   return { kind, url, durationSeconds: length.ok ? length.seconds : Number.NaN };
@@ -66,15 +74,13 @@ export function checkItem(values: ItemValues): ItemCheck {
     description: values.description.trim() || null,
     content: contentOf(values),
   });
-  return parsed.success
-    ? { ok: true, body: parsed.data }
-    : {
-        ok: false,
-        errors: errorsAt(
-          parsed.error.issues.map((issue) => issue.path),
-          values.kind,
-        ),
-      };
+  if (parsed.success) {
+    return { ok: true, body: parsed.data };
+  }
+  const paths = parsed.error.issues.map((issue) => issue.path);
+  const errors = errorsAt(paths, values.kind);
+  const isFramed = values.kind === 'link' && isFramedHttp(values);
+  return { ok: false, errors: { ...errors, ...(isFramed ? { url: LINK_COPY.needsHttps } : {}) } };
 }
 
 /** The API refused fields by path, as `body.content.url`: the same errors, on the form's fields. */

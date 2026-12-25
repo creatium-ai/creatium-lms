@@ -1,10 +1,13 @@
+import type { LinkActivity } from '@open-lms/contracts';
 import type { JSX } from 'react';
 import type { CurriculumItem } from './course-modules';
 
 const PACKAGE = 'M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z';
 
+type IconKind = CurriculumItem['kind'] | LinkActivity;
+
 /** The plain line glyphs of the design's preview, on its 24px grid. */
-const PATH: Readonly<Record<CurriculumItem['kind'], string>> = {
+const PATH: Readonly<Record<IconKind, string>> = {
   link: 'M12 3.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17zM3.5 12h17M12 3.5c2.6 2.6 2.6 14.4 0 17M12 3.5c-2.6 2.6-2.6 14.4 0 17',
   video:
     'M4 6.5h11a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 16V8A1.5 1.5 0 0 1 4 6.5zM16.5 10.5l5-2.5v8l-5-2.5',
@@ -13,10 +16,12 @@ const PATH: Readonly<Record<CurriculumItem['kind'], string>> = {
   lti: 'M10 5H5v14h14v-5M14 4h6v6M20 4l-9 9',
   scorm: PACKAGE,
   cmi5: PACKAGE,
+  assessment: 'M6 4.5h12v16H6zM9 3.5h6v2.5H9zM9 13l2 2 4-4',
+  simulation: 'M3.5 5h17v11h-17zM9 20h6M12 16v4M10 8l5 2.5-5 2.5z',
   other: 'M12 3.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17z',
 };
 
-export function KindIcon({ kind }: Pick<CurriculumItem, 'kind'>): JSX.Element {
+export function KindIcon({ kind }: { kind: IconKind }): JSX.Element {
   return (
     <svg
       viewBox="0 0 24 24"

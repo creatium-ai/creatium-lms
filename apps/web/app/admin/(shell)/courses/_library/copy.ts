@@ -1,4 +1,6 @@
 import type { LibraryKind } from '@open-lms/contracts';
+import { ACTIVITY_LABEL, type LinkShown } from '../../../../_api/link-activity';
+import { LINK_COPY } from '../_form/link-shown';
 import type { ShownLibraryKind } from './load';
 
 const KIND_LABEL: Readonly<Record<LibraryKind, string>> = {
@@ -9,8 +11,14 @@ const KIND_LABEL: Readonly<Record<LibraryKind, string>> = {
 };
 
 /** A type newer than this page is only told apart from the ones it knows. */
-export const libraryKindLabel = (kind: ShownLibraryKind): string =>
+const libraryKindLabel = (kind: ShownLibraryKind): string =>
   kind === 'other' ? 'Another type' : KIND_LABEL[kind];
+
+type Labelled = { kind: ShownLibraryKind } & LinkShown;
+
+/** What an item is. A link that is more than a page says what it is. */
+export const libraryLabel = ({ kind, activity }: Labelled): string =>
+  activity ? ACTIVITY_LABEL[activity] : libraryKindLabel(kind);
 
 export const KIND_CHOICES = (Object.keys(KIND_LABEL) as LibraryKind[]).map((value) => ({
   value,
@@ -25,9 +33,15 @@ export const KIND_FILTERS: readonly { value: LibraryKind; label: string }[] = [
   { value: 'link', label: 'Web pages' },
 ];
 
+/** What is offered, or what was put away. */
+export const PLACES = [
+  { value: 'offered', label: 'Available' },
+  { value: 'archived', label: 'Archived' },
+] as const;
+
 /** What an item is and how many courses have it. */
-export const kindAndUse = (kind: ShownLibraryKind, courses: number): string => {
-  const label = libraryKindLabel(kind);
+export const kindAndUse = (item: Labelled, courses: number): string => {
+  const label = libraryLabel(item);
   if (courses === 0) {
     return `${label}, not in a course yet`;
   }
@@ -36,12 +50,16 @@ export const kindAndUse = (kind: ShownLibraryKind, courses: number): string => {
 
 export const LIBRARY_COPY = {
   title: 'Library',
-  intro: 'Web pages and videos here can go in any course. Coaches and roleplays cannot yet.',
+  intro:
+    'Links and videos by link can go in any course. Uploaded videos, and coaches and roleplays added with an ID, cannot yet.',
   add: 'Add to library',
+  /** Under an uploaded video, which is a course by itself. */
+  uploaded: 'Uploaded video',
   own: 'Assigned on their own',
   search: 'Search the library',
   type: 'Type',
   anyType: 'All',
+  show: 'Show',
   list: 'Library',
   region: 'Library items',
   pages: 'Pages of the library',
@@ -51,6 +69,10 @@ export const LIBRARY_COPY = {
   emptyBody: 'Add a web page or a video, and it can go in any course.',
   noMatchTitle: 'Nothing matches that search',
   noMatchBody: 'Try another word or type, or add it to the library.',
+  noneArchivedTitle: 'Nothing is archived',
+  noneArchivedBody: 'What you archive is kept here, and you can restore it.',
+  back: 'Back to the library',
+  seeArchived: 'Show archived items',
   pastEndTitle: 'No more items',
   pastEndBody: 'This page is past the end of the library.',
   firstPage: 'Go to the first page',
@@ -105,7 +127,7 @@ export const ITEM_TITLE: Readonly<Record<LibraryKind, string>> = {
 };
 
 export const URL_HINT: Readonly<Record<LibraryKind, string>> = {
-  link: 'The page or PDF people open.',
+  link: LINK_COPY.urlHint,
   video: 'The video file people watch in the LMS.',
   coach: 'The address of the server the coach runs on.',
   roleplay: 'The address of the server the roleplay runs on.',

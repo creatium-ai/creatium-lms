@@ -116,7 +116,7 @@
   font-weight: 500;
   color: var(--on-gold);
   background: var(--gold-soft);
-  border-radius: 8px;
+  border-radius: 99px;
 }
 
 .upskill:hover {

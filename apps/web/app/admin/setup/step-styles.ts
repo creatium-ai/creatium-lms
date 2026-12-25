@@ -22,11 +22,22 @@ const CIRCLE: CSSObject = {
   placeItems: 'center',
   width: 29,
   height: 29,
-  borderRadius: 7,
+  borderRadius: 999,
   fontStyle: 'normal',
   fontWeight: 500,
   [PHONE]: { width: 26, height: 26, fontSize: 12.5 },
 };
+
+const UNSEEN: CSSObject = {
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  overflow: 'hidden',
+  clipPath: 'inset(50%)',
+};
+
+/** The smallest phones: four steps and Skip still fit on one line. */
+const SMALL = '@media (max-width: 359.95px)';
 
 /** A phone has room for the name of the step someone is on; the others keep theirs unseen. */
 export const Steps = styled('ol')(({ theme: { maker } }) => ({
@@ -43,7 +54,7 @@ export const Steps = styled('ol')(({ theme: { maker } }) => ({
     alignItems: 'center',
     gap: 9,
     padding: '5px 16px 5px 5px',
-    borderRadius: 10,
+    borderRadius: 999,
   },
   '& i': { ...CIRCLE, background: SETUP.gold, color: SETUP.goldInk },
   '& [aria-current]': {
@@ -57,13 +68,11 @@ export const Steps = styled('ol')(({ theme: { maker } }) => ({
     fontSize: 13,
     '& li': { padding: '4px 15px 4px 4px' },
     '& li:not([aria-current])': { padding: 0, gap: 0 },
-    '& li:not([aria-current]) > b': {
-      position: 'absolute',
-      width: 1,
-      height: 1,
-      overflow: 'hidden',
-      clipPath: 'inset(50%)',
-    },
+    '& li:not([aria-current]) > b': UNSEEN,
   },
-  '& b': { fontWeight: 'inherit' },
+  '& b': { fontWeight: 'inherit', whiteSpace: 'nowrap' },
+  [SMALL]: {
+    gap: 4,
+    '& [aria-current]': { gap: 6, paddingRight: 11 },
+  },
 }));

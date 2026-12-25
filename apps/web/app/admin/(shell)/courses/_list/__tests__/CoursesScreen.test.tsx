@@ -15,7 +15,13 @@ vi.mock('next/navigation', () => ({
 }));
 
 vi.mock('../../_cover/defaults', () => ({
-  DEFAULT_PICTURES: ['/one.webp', '/two.webp', '/three.webp', '/four.webp', '/five.webp'],
+  DEFAULT_PICTURES: [
+    { name: 'two-people-plans', src: '/one.webp', shows: 'Photo one' },
+    { name: 'desk-forest', src: '/two.webp', shows: 'Photo two' },
+    { name: 'notebook-window', src: '/three.webp', shows: 'Photo three' },
+    { name: 'team-table', src: '/four.webp', shows: 'Photo four' },
+    { name: 'two-people-notes', src: '/five.webp', shows: 'Photo five' },
+  ],
 }));
 
 const OWN_PICTURE = 'https://images.example.org/price.webp';
@@ -34,6 +40,8 @@ const PRICE: CourseCard = {
   state: 'published',
   changed: '2 Nov 2026',
   thumbnailUrl: OWN_PICTURE,
+  coverPhoto: null,
+  coverVersion: null,
 };
 const OLD: CourseCard = {
   ...PRICE,
@@ -227,6 +235,15 @@ describe('the courses list', () => {
     show(view({ recovered: true }), true);
     expect(screen.getByText(/no longer exists, so this is the first page/)).toBeTruthy();
     expect(screen.getByText(/That search is too long/)).toBeTruthy();
+  });
+
+  it.each(['library', 'own'] as const)('says once that a course was deleted (%s)', (area) => {
+    const replace = vi.spyOn(window.history, 'replaceState');
+    renderInTheme(<CoursesScreen area={area} view={view()} deleted />);
+    expect(screen.getByRole('status').textContent).toBe('The course was deleted.');
+    const base = area === 'own' ? '/admin/courses/library/own' : '/admin/courses';
+    expect(replace).toHaveBeenCalledWith(null, '', base);
+    replace.mockRestore();
   });
 
   it('shows why there is no list, with a reference for a failure', () => {

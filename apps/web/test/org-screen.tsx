@@ -28,6 +28,7 @@ function viewOf(api: FakeTreeApi, managers?: UnitRoleHolder[]): UnitView {
   if (id === null) {
     return { kind: 'none' };
   }
+  const inside = api.units.filter(({ parentId }) => parentId === id);
   return unit
     ? {
         kind: 'unit',
@@ -38,6 +39,10 @@ function viewOf(api: FakeTreeApi, managers?: UnitRoleHolder[]): UnitView {
             items: api.members.slice(0, 25),
             nextCursor: api.members.length > 25 ? '25' : null,
           },
+        },
+        inside: {
+          ok: true,
+          data: { items: inside.slice(0, 25), nextCursor: inside.length > 25 ? '25' : null },
         },
         managers: managers ? { ok: true, data: { items: managers, nextCursor: null } } : null,
       }
@@ -69,7 +74,7 @@ export function show(units: OrgUnit[], options: ShowOptions = {}): Shown {
 }
 
 /** Found also while the page of the chosen unit has taken its place. */
-export const tree = () => screen.getByRole('tree', { name: 'Organization tree', hidden: true });
+export const tree = () => screen.getByRole('tree', { name: 'All teams', hidden: true });
 export const rows = () => within(tree()).getAllByRole('treeitem', { hidden: true });
 /** The names the rows show: after the arrow, and the picture of a unit that is closed. */
 export const names = () =>

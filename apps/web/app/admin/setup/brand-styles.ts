@@ -12,7 +12,7 @@ export const LogoBox = styled('button')(({ theme: { maker } }) => ({
   height: 'clamp(76px, 14dvh, 104px)',
   padding: 12,
   border: `1px solid ${SETUP.fieldLine}`,
-  borderRadius: 10,
+  borderRadius: 15,
   background: maker.scale.paper.white,
   color: maker.surface.action,
   font: 'inherit',
@@ -23,7 +23,7 @@ export const LogoBox = styled('button')(({ theme: { maker } }) => ({
   '&:focus-visible': { outline: `3px solid ${maker.border.focused}`, outlineOffset: 2 },
   '& > span': { display: 'flex', alignItems: 'center', gap: 10 },
   '& img': { display: 'block', maxWidth: 180, maxHeight: 52, objectFit: 'contain' },
-  [PHONE]: { height: 76, borderRadius: 10, fontSize: 16, '& img': { maxHeight: 42 } },
+  [PHONE]: { height: 76, borderRadius: 17, fontSize: 16, '& img': { maxHeight: 42 } },
 }));
 
 /** The dots under "Color": on a computer a little smaller than a finger needs. */

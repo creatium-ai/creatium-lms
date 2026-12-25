@@ -6,6 +6,7 @@
 | [Helm](../deploy/helm/README.md)            | API and web on Kubernetes. Supply PostgreSQL, Valkey or Redis, S3 storage and Keycloak |
 | [Render](#render)                           | Trial stack from `render.yaml`                                                         |
 | [Railway](#railway)                         | Trial stack from a dashboard template or in an existing project                        |
+| [Google Cloud](#google-cloud)               | Trial stack on one server in your own project                                          |
 | [CapRover](#caprover)                       | Trial stack from a one-click app                                                       |
 | [Coolify and Dokploy](#coolify-and-dokploy) | Trial stack from one file with ready images                                            |
 | [One container](#one-container)             | Trial on DigitalOcean App Platform, Heroku, Koyeb or Fly.io                            |
@@ -14,7 +15,8 @@
 **All one-click installs are for trials only.** For production, use infrastructure you control.
 Render, Railway, Coolify, Dokploy and [DigitalOcean App Platform](#digitalocean-app-platform)
 were each installed on a live account or server on 23 and 24 December 2026, and the first admin
-signed in. CapRover, Heroku, Koyeb and Fly.io have not been tested live yet.
+signed in. So was Google Cloud on 25 December. CapRover, Heroku, Koyeb and Fly.io have not been
+tested live yet.
 Run local commands from the repository root.
 
 Keycloak handles sign-in. Its `lms` **realm** holds the LMS users, roles and sign-in rules.
@@ -336,6 +338,50 @@ The recipe uses the public domain of `api` for [SCORM and cmi5 courses](#scorm-a
 To email invites, add the [SMTP settings](#email-invites) to `api` after deployment.
 Set them on `auth` too for [forgotten passwords](#forgotten-passwords).
 
+## Google Cloud
+
+[![Open in Cloud Shell](https://gstatic.com/cloudssh/images/open-btn.svg)](https://shell.cloud.google.com/cloudshell/editor?cloudshell_git_repo=https://github.com/creatium-ai/creatium-lms&cloudshell_git_branch=main&cloudshell_tutorial=deploy/google-cloud/tutorial.md&show=terminal)
+
+The button installs a trial on one server in your own Google Cloud project, with HTTPS. There is
+nothing to fill in before it starts and no setting to look up.
+
+1. Click the button, tick **Trust repo** and confirm. Google opens a black window with a short guide
+   next to it.
+2. Follow the guide: choose a project, then copy one line into the black window with a click and
+   press **Enter**.
+3. After 5 to 10 minutes a link appears. Open it and
+   [create your admin account](#create-it-in-the-browser).
+
+**No key is needed.** Every part of the LMS that can wait is off until an admin turns it on in
+**Settings**: an [AI provider](ai-provider.md), learning tools and a staff directory. The install has
+already made the addresses and encryption keys they need. Setup asks for your
+[email account](#email-invites), and you can skip it. Until then an invite shows a link to pass on.
+
+**What it makes.** One `e2-medium` server with a 30 GB disk, a fixed address, and a network that is
+open on ports 80 and 443 only. Google charges your project for them, about 30 US dollars a month. The server
+has no rights in the project. Nobody can create the admin account without the link, because it ends
+in a code of this install.
+
+**The addresses** come from sslip.io and nip.io, two free services that turn an IP address into names.
+They are for trials. The LMS stops opening if such a service stops.
+
+**A backup is made every day by itself:** a copy of the whole disk, with the database, files, settings
+and encryption keys. It stays in your project for 14 days, off the server, so it is still there if
+the server is lost. Google charges for the space the copies take. On an install from before this,
+run `bash deploy/google-cloud/install.sh` once more to turn the backups on.
+
+**To go back to a backup,** run `bash deploy/google-cloud/install.sh --restore` in the same window and
+pick a day. The LMS is closed for a few minutes and keeps its address. How it was just before is kept
+as one more backup, which stays until you delete it.
+
+**To delete it** and stop paying, run `bash deploy/google-cloud/install.sh --remove` in the same
+window. It deletes every course, person and file, all the backups, and nothing that it did not make
+itself.
+
+**On another cloud,** the same [server script](../deploy/one-click/server.sh) installs the LMS on any new
+Ubuntu or Debian server with 4 GB of memory. Its first lines say what to paste where. It makes no
+backups there: turn on your provider's daily backups or snapshots of the whole server.
+
 ## CapRover
 
 Use a Linux amd64 server with pull access to the four Open LMS images. Open
@@ -473,8 +519,12 @@ Railway installs do. Whoever opens the web address first then gets **Create your
 place of sign-in. They choose their own password and go on to setup, so there is nothing to read
 from a log or to remove afterwards.
 
-**Anyone who can reach the address can be first,** so open it as soon as the install is live. The
-page is there only while all of this is true:
+**Anyone who can reach the address can be first,** so open it as soon as the install is live. To close
+it to everyone else, set `FIRST_ADMIN_CODE` on the API to 16 or more characters that nobody can guess,
+and open `<web URL>/admin#setup=<the code>`. The page then makes no account without that link. The
+[Google Cloud](#google-cloud) install does this for you.
+
+The page is there only while all of this is true:
 
 - Nobody has been added to the LMS, and setup was never finished.
 - The account it made has no password yet.
@@ -727,7 +777,7 @@ device, use [authenticator recovery](#recover-a-lost-authenticator).
 ### Organisation setup
 
 Open `/admin/setup` in the web app to choose your logo and color, add a first course and
-invite people. Each step can be skipped. Change the company name later in Settings.
+invite people. Each step can be skipped. Change the company name later under **Settings → Company**.
 
 An admin (`platform.manage`) can read their organisation's setup with `GET /admin/setup`.
 A new organisation starts at version `0` with `completedAt` and `choices` both `null`.
@@ -749,11 +799,12 @@ when you leave it out. A change raises the version and keeps the first completio
 Repeating the current answers changes nothing. If the API returns
 `409`, read the latest answers before saving again.
 
-### Your own sample courses
+### Ready-made courses for every company
 
-"Try a sample course" in setup adds one small built-in course. To offer your own instead, write them
-in a JSON file and give the API its path in `LMS_SAMPLE_COURSE_FILE`. With Compose, also
-mount the file into the API container. The Helm chart has no setting for it yet.
+"Try a sample course" in setup adds one small built-in course. To give every company one or more
+courses of your own instead, write them in a JSON file and give the API its path in
+`LMS_SAMPLE_COURSE_FILE`. With Compose, also mount the file into the API container. The Helm chart
+has no setting for it yet.
 
 ```json
 {
@@ -781,14 +832,51 @@ mount the file into the API container. The Helm chart has no setting for it yet.
 }
 ```
 
-- `type` is `link`, `video` or `assessment`. Each one is added as a link for now: it opens in a new
-  tab, and is done when the learner says so. Only `https` addresses are taken.
-- `description`, `category` and `objectives` can be left out. Objectives are read but not shown yet.
+- `type` is `link`, `video`, `assessment`, `coach`, `roleplay` or `simulation`, and is the
+  label people see. Each one is a link, and is done when the learner says so. Only `https` addresses
+  are taken.
+- An item opens in a new tab. With `"openIn": "frame"` it plays inside the course page. Not every site
+  allows that, so try it first.
+- A `coach`, `roleplay` or `simulation` with `"openIn": "frame"` also needs `"mayRecord": true` to use
+  the microphone, the camera and the screen. Give it only to a site you trust. No other type can have it.
+- `description`, `category` and `objectives` can be left out. A course has at most 8 objectives.
 - Give each course a title of its own, and at most 20 courses.
-- All courses are added at once, published, and each link is also put in the Library. Setup then
-  offers to open the first course. Choosing it again adds nothing twice.
-- A course that is there already is not changed when the file changes. A new title in the file makes
-  a new course.
+- `onlyFor` is a list of company ids, such as `["0b7c1d52-6f0e-4a35-9c1b-2d8e4f6a7b90"]`: the course is
+  only for those companies. Left out, it is for every company. Other companies are never told that the
+  course exists. See "Courses for some companies only" below.
+- One course is enough. All courses for a company are added at once, published, and each link is also
+  put in the Library. Admins see them in **Courses**. Nobody is enrolled.
+- "Try a sample course" in setup opens the course, or the first one when there are several.
+
+**Each company gets each course once.** A new company has its courses when its first admin signs in.
+Companies that already exist get theirs in the background after the API starts, so there is no command
+to run. Every 15 minutes the API looks for a company that was missed, for example after an error,
+which the log shows. Several API servers can do this at once. A closed company gets them
+after it opens again, and the organisation of the sample data gets none.
+
+After that a course belongs to the company. If an admin renames or deletes it, it stays that way.
+
+After a change to the file, start the API again. A course added to the file goes to every company it is
+for, and one whose `onlyFor` gained a company goes to that company. A course that companies already have
+is not changed, and is not taken away when it leaves the file or `onlyFor`. Keep its title in the file:
+with another title it counts as a new course, and every company gets it again.
+
+**Courses for some companies only.** `onlyFor` takes the id of a company and not its address, because
+an address belongs to whoever signs up with it first. A file with an address in `onlyFor` is not used
+at all, and the log says where it is. To find the id of the company with the address `north-school`:
+
+```bash
+compose=(docker compose -f deploy/compose/docker-compose.yml --env-file "${COMPOSE_ENV_FILE:-.env}")
+"${compose[@]}" exec postgres psql -U lms -d lms -c \
+  "SELECT id, name, slug FROM organisations WHERE slug = 'north-school'"
+```
+
+Leave out the `WHERE` part to see every company. Check the name before you copy the id. A company has
+to exist before a course can name it. When the API starts, it logs a warning with each id that is no
+company's.
+
+A company that got one of these courses from setup in an earlier version counts as having had it. If an
+admin deleted it, it does not come back.
 
 The API reads the file when it starts. If the file cannot be used, the API still starts, the log
 says what to fix, and setup offers the built-in sample.
@@ -916,18 +1004,33 @@ With Compose, set both in `.env` and recreate both services. Configure the same 
 [account creation](#accounts-made-by-an-invite) on the sign-in server and API.
 Sign-up defaults to off. If requested without these prerequisites, the API logs one
 sign-up warning and leaves the routes out. The web app shows its missing page at
-`/start`. For sign-up without a password, also turn on [emailed codes](#sign-in-with-an-emailed-code).
+`/sign-up`. For sign-up without a password, also turn on [emailed codes](#sign-in-with-an-emailed-code).
 Existing startup checks for malformed or incomplete mail settings still apply.
 
 **Create the install's own admin first**, and turn sign-up on after that person has signed in.
 A stranger who signs up before `BOOTSTRAP_ADMIN_EMAIL` is used can end up sharing a company with
 your admin.
 
-Anyone can use **Start free** at `/start`. The first email contains a six-digit code.
-Requesting a new code ends the old one. An address already in use gets a sign-in link
-instead. The page checks the code at once. A right code is used up by that check, and a long random
+When invite mail fails on such an install, the admin does not get the link to pass on by hand, only **Resend**.
+Links handed out before you turned sign-up on keep working until they end. Cancel the ones you do not trust.
+
+Anyone can sign up at `/sign-up`, and sign in at `/sign-in`. **Sign up** on the admin sign-in page
+leads to the first. The old address `/start` still works. Each six-digit code works only with the
+request that sent it. Asking for another code leaves earlier requests valid. Creating a company
+ends all other pending requests for that email.
+
+Someone who already has an account gets a code too, and no second account is made. After they sign in,
+the company at the address they typed opens if they are in it. Otherwise it is made for them, when they
+may have another LMS: see [several LMSs with one account](#several-lmss-with-one-account). If they may
+not, the page says so, and the LMS they have stays one press away. Where each account has one LMS
+only, which is the default, they go to the LMS they have. An account that is in no LMS yet gets the
+company they typed as its first, unless a school, a company, Google or a directory signs it in. For everyone to make a company here, set
+`COMPANY_SHARED_ACCOUNTS=true` and `COMPANY_SIGN_UP_MORE=anyone`. The page looks the same for everyone
+until the right code is typed. A closed company's people get no email.
+
+The page checks the code at once. A right code is used up by that check, and a long random
 proof takes its place until the person finishes. **A password is optional.** Without one they sign in with
-an emailed code, and can create a password later under **Settings → Your account**. With one they can
+an emailed code, and can create a password later under **Your account**, in the menu under their picture. With one they can
 use either. The page asks for a password after all when nobody could sign in by code: without our
 Keycloak image, `LMS_EMAIL_CODE` or mail settings on Keycloak. The API reads that from the header
 `X-LMS-Code-Sign-In` on Keycloak's sign-in page, so preserve it between the API and Keycloak.
@@ -944,11 +1047,23 @@ with the add-on using `KEYCLOAK_IMAGE`. The default official image still asks fo
 The pass works with `LMS_EMAIL_CODE` unset. Nobody is asked to set up an authenticator, unless the install
 [requires it of every admin](#require-it-of-every-admin). This never applies to the master realm.
 
-The API issues a **one-time sign-in pass** only when it has just created the Keycloak account
-and set its first password or its mark for emailed codes. The pass holds the user ID, a 60-second expiry and a random ID,
+The API issues a **one-time sign-in pass** in two cases: it has just created the Keycloak account
+and set its first password or its mark for emailed codes, or someone with an account has just
+typed the right code. The pass holds the user ID, a 60-second expiry and a random ID,
 signed with HMAC-SHA256. The browser sends it with the email in form bodies. Keycloak checks
 the account and email, and records use across the cluster. A refused or expired pass leaves
 the usual sign-in page with the email filled in.
+
+Someone with an account goes to that page without a pass when a code from their mailbox must not
+be enough:
+
+- [emailed codes](#sign-in-with-an-emailed-code) are off
+- a school, a company, Google or a directory signs them in
+- they still have to choose their first password
+- they are an admin with a password who still has to set up an authenticator
+- ten wrong codes were typed for their email in the last 24 hours, in all their sign-ups together
+
+Whoever has an authenticator is still asked for its code.
 
 The web server checks for `X-LMS-Sign-In-Pass: 1` on Keycloak's sign-in page before forwarding
 a pass. Preserve this response header on the route from the web server to Keycloak. It tells
@@ -981,6 +1096,175 @@ across API instances and clears expired sign-ups on the next code request.
 | `COMPANY_SIGN_UP_CONFIRMS_PER_IP` | 60      | Code checks and confirmations from one client address.                                                                                                    |
 | `COMPANY_SIGN_UP_LOOKUPS_PER_IP`  | 120     | Address suggestions and checks before sending mail from one client address.                                                                               |
 | `COMPANY_SIGN_UP_MAILS_TOTAL`     | No cap  | Optional shared mail budget per window. When exhausted the API logs the setting name and pauses new sign-up mail for everyone. Existing codes still work. |
+
+### An LMS that moves to its own server
+
+This is being built and cannot be used yet. An LMS is paused while it is copied, so that nothing
+changes in the middle. `MOVE_PAUSE_HOURS` on the API is the most hours that may take: a whole number
+from 1 to 168, and 12 when it is not set. After that the LMS opens again by itself and the move ends.
+With any other value the API does not start.
+
+### Several LMSs with one account
+
+With sign-up on, one sign-in account can belong to several LMSs. This is off until you set
+`COMPANY_SHARED_ACCOUNTS=true` on the API. [Turn it on](#turn-on-several-lmss-with-one-account) in the
+order below. A person who has more than one LMS, or may make one, then finds **My LMSs** in the
+account menu. Everyone else sees no change.
+
+**New LMS** opens the usual setup with one step before it: the name and the address. The LMS is made
+after that step, and the rest of setup goes on inside it. Someone who leaves half way finds setup
+unfinished there, as a new company does. The person becomes its admin, and no code is sent, because
+their sign-in has proven the email.
+
+| Setting                           | Default  | Effect                                                                                                |
+| --------------------------------- | -------- | ----------------------------------------------------------------------------------------------------- |
+| `COMPANY_SHARED_ACCOUNTS`         | `false`  | Whether one account can be in several LMSs at all. Any value other than `true` is off.                |
+| `COMPANY_SIGN_UP_MORE`            | `admins` | Who may make another LMS: `admins` of one they have, `anyone` with an account, or `off`.              |
+| `COMPANY_SIGN_UP_MAX_PER_ACCOUNT` | 10       | Open LMSs one account may make this way. Closing one frees its place.                                 |
+| `COMPANY_SIGN_UP_PROVIDERS`       | `google` | Outside sign-in services that may open every LMS of an account, by their Keycloak alias, with commas. |
+
+`COMPANY_SIGN_UP_MAX_COMPANIES` counts these LMSs too. An invalid value turns **New LMS** off with a
+warning in the log.
+
+**Being invited to a second LMS** works through the invite link. The person opens it and signs in
+with the invited email. Only the button on the page of the invite adds the LMS, never the link alone. Adding their email alone, by import or SCIM, does not let their account in,
+except through that company's own sign-in service, which opens that company only. With the setting
+off, a second invite says that it cannot be used with this account.
+
+**What stays separate**
+
+- Each request is answered for one LMS, after checking that the person belongs to it. A page left
+  open for another one cannot change anything, and asks to be reloaded.
+- Roles, groups and records belong to one LMS. An admin can deactivate a person in their own LMS only.
+- An admin cannot change a sign-in account that is used in another LMS. When such a person gets an
+  admin role and the install [requires a code of every admin](#require-it-of-every-admin), the role
+  waits until they [turn the code on themselves](#an-admin-with-several-lmss).
+- A company's own sign-in service or directory opens that company and no other, because whoever runs
+  it can sign in as any of its people. You say [which company it belongs to](#give-each-sign-in-service-its-company).
+  This holds for the account however the person signs in: once it is linked to a company's service,
+  or comes from its directory, a password or Google opens that company only. Someone who also needs
+  LMSs of their own uses another email address for them. It stays so after the service is gone, until you
+  [let the account open other LMSs again](#let-an-account-open-other-lmss-again).
+- An assistant connected over MCP reaches only the first LMS of the account, or the company whose own
+  sign-in service was used to connect it.
+
+Only you can [close a company](#list-close-or-reopen-a-company). There is no button for it in the LMS.
+
+#### Turn on several LMSs with one account
+
+Follow this order. Until the last step nobody can get a second LMS.
+
+1. **Deploy** this version, and wait until no older API is running. An older one mixes the roles of an
+   account that has two LMSs, so an admin of one would be an admin of the other.
+2. **Give each sign-in service its company,** as described below.
+3. **Get the realm ready,** also a new one. Set `OIDC_ISSUER` and `KEYCLOAK_ADMIN_TOKEN` (for an
+   administrator of the realm), then run `node scripts/sign-in-services.mjs`. It does two things:
+   - It takes `manage-account` and `manage-account-links` out of the realm's default role. Otherwise
+     whoever runs a company's service could remove the link from an account and use it as a person's
+     own. People can then no longer change their profile, linked services or devices at
+     `<Keycloak URL>/realms/lms/account/`. Take these two roles from anyone you gave them to by hand.
+   - It adds two claims for the web app and connected assistants. One names the outside service in the
+     token, the other says that the realm is ready. Run it again after you connect the first assistant.
+
+   People then sign in again, or wait until their access token is renewed. Without the second claim an
+   account that has several LMSs is refused, because nobody can tell who vouched for the sign-in.
+
+   The API also asks Keycloak which services and directory an account is tied to. It needs the
+   [account client](#accounts-for-other-people) for that, and refuses such accounts without it.
+
+4. **Check** that no service is left over:
+
+   ```bash
+   pnpm --filter @open-lms/db db:companies services $(node scripts/sign-in-services.mjs --list)
+   ```
+
+   Each `WARNING` names a service or directory whose people would be refused.
+
+5. **Keep the accounts** that companies can sign in already. Some may not have opened the LMS yet, and
+   nothing else records them:
+
+   ```bash
+   node scripts/sign-in-services.mjs --accounts | pnpm --filter @open-lms/db db:companies accounts-keep
+   ```
+
+   It has to end without a `WARNING`. Run it again whenever you give another service its company. While a
+   service was never kept, the API log names it at each start. What this is for is under
+   [disconnecting a service](#disconnect-a-companys-service-or-directory).
+
+6. **Turn it on:** set `COMPANY_SHARED_ACCOUNTS=true` on the API and restart it.
+
+#### Give each sign-in service its company
+
+A service is known by its alias in Keycloak, under **Identity providers**. An LDAP or Active Directory
+connection is `directory:` and its id, as `--list` above prints it. The id is also in the address of its
+page under **User federation**.
+
+```bash
+pnpm --filter @open-lms/db db:companies sign-in north-school north-sso
+pnpm --filter @open-lms/db db:companies sign-in-remove north-sso
+```
+
+The first line lets `north-sso` open the company at `north-school` and no other. One company may have
+several services. Once `COMPANY_SHARED_ACCOUNTS` is on, a service without a company is refused, and
+the API log names it. Services in `COMPANY_SIGN_UP_PROVIDERS`, such as Google, need no company and
+open every LMS of an account. Never list one there that a single company runs. When a service is in
+both places, its company wins.
+
+Never use an alias again for another service. The LMS remembers accounts by the alias of their service.
+An account that was linked to a service without a company, and is not linked to it any more, opens
+nothing until you [release it](#let-an-account-open-other-lmss-again).
+
+#### Disconnect a company's service or directory
+
+An account that a company's service or directory could sign in once opens that company only, also after
+the service is gone: whoever ran it may have given the account a password of theirs. The LMS keeps a
+record of these accounts. It adds an account when the person opens the LMS, and never removes one by itself.
+Someone who has not opened the LMS since they were linked is not in the record yet, and Keycloak forgets
+the link when you delete the service or press **Unlink users** on a directory. So before you do either,
+or take the service off its company, keep all accounts, with the settings of step 3 above:
+
+```bash
+node scripts/sign-in-services.mjs --accounts | pnpm --filter @open-lms/db db:companies accounts-keep
+```
+
+It prints how many accounts it kept for each service and changes nothing in Keycloak. You can run it again
+at any time. Nothing is changed when the list does not arrive whole. If Keycloak refuses halfway with 401,
+use an administrator token that lasts longer.
+
+#### Let an account open other LMSs again
+
+Do this only when the person is the only one who can sign the account in. In Keycloak:
+
+1. Check that the email is theirs. Codes and links for a new password go there.
+2. Remove each linked account, authenticator and passkey they do not know, and the link to the company.
+   An account that a directory still looks after cannot be released.
+3. Set a new temporary password under **Credentials**, so that no earlier one works.
+4. Sign them out under **Sessions**, and wait five minutes. The API keeps Keycloak's last answer that long.
+
+Then use the account's id, from its page in Keycloak:
+
+```bash
+pnpm --filter @open-lms/db db:companies account 5f0c7a52-0000-4000-8000-000000000000
+pnpm --filter @open-lms/db db:companies account-release 5f0c7a52-0000-4000-8000-000000000000
+```
+
+The first line shows which companies the account is kept for. The second asks you to type the id again.
+Each of those companies gets a record in its audit log.
+
+#### Go back to an older version
+
+First set `COMPANY_SHARED_ACCOUNTS=false` and restart, so that no account gets another LMS. An account
+that was [kept for a company](#disconnect-a-companys-service-or-directory) still opens that company only. Accounts
+that already have several keep them, and the older version would mix their roles. List them:
+
+```sql
+select external_id, array_agg(id) from users
+where external_id is not null group by external_id having count(*) > 1;
+```
+
+Keep one person for each account and unlink the others with
+`update users set external_id = null, linked_at = null where id = '...';`. Start the older version only
+when the list is empty.
 
 ## Uploaded videos
 
@@ -1037,6 +1321,8 @@ trying the LMS on one computer. There the API answers at `http://localhost:4000`
 `http://127.0.0.1:4000`. On a real domain, set both values above. While `LMS_WEB_URL` is a real
 address and the content address is still a local one, SCORM courses stay off, because learners would
 be sent to their own computer.
+
+While SCORM courses are off, the admin pages do not offer to upload a package.
 
 A name under `*.lms-content.example.net` that is not a package's gets a 404.
 
@@ -1133,7 +1419,8 @@ stop once the old one is gone.
 
 1. Move the value of `LTI_KEY_ENCRYPTION_KEY` to `LTI_KEY_ENCRYPTION_KEY_PREVIOUS`, put a new one
    in its place and restart the API.
-2. As an admin, call `POST /admin/lti/keys/rotate`.
+2. As an admin, call `POST /admin/lti/keys/rotate`. Where companies sign themselves up, all of them
+   use this key, so this call works only while `LTI_KEY_ENCRYPTION_KEY_PREVIOUS` is set.
 3. Ten minutes later the new signing key is in use. Empty `LTI_KEY_ENCRYPTION_KEY_PREVIOUS` and
    restart the API.
 
@@ -1183,9 +1470,10 @@ where data must not leave your network. [How it works](architecture/mcp-server.m
    along with what to enter in the assistant. With the two extra addresses in step 2, the URL is
    enough. Otherwise a new connector needs the client ID, `lms-claude` or `lms-chatgpt`: with the
    URL alone it tries to register itself, which Keycloak refuses.
-4. **Choose what your organisation allows.** An admin opens **Settings → MCP** in the LMS. Once the
-   server allows MCP, **Organisation access**, **ChatGPT** and **Claude** all start on. Switch off
-   what you don't want. The page also shows the address to enter in the assistant.
+4. **Choose what your organisation allows.** An admin opens **Settings → Connections → MCP** in the LMS. Once the
+   server allows MCP, **Assistants**, **ChatGPT** and **Claude** all start on. Switch off
+   what you don't want. The address to enter in the assistant is on the same page, under
+   **Connection link**.
 
 After that each learner connects and agrees on their own. The learner app does not show the
 address or the steps, so pass them on yourself.
@@ -1194,14 +1482,43 @@ If the settings don't fit, the API still starts with `/mcp` off and logs which o
 
 ## Email (invites)
 
-The API sends invites through an SMTP server you choose. Keycloak can use the same server for
-[forgotten passwords](#forgotten-passwords). Both kinds of email are off until you set them up.
+You can skip email. Until you set it up, each invite gives you a link to copy and pass on.
+Setup asks for it once, with a **Skip** button. You can add or change it later.
+
+On an install with one organization and company sign-up off, an admin with `platform.manage`
+can open **Settings → Company → Email**. Choose **Google Workspace or Gmail**, **Microsoft 365** or
+**Another provider**. Enter the account details and the name and address people should see
+on the email. Choose **Send me a test email** to try the settings without saving them. The test
+goes only to you, up to five times in 15 minutes. Choose **Save** to start sending invites or
+**Remove** to go back to sharing links.
+
+The API needs [`CONNECTOR_SECRETS_KEY`](#encryption-keys) to save the settings. It encrypts the
+password with that key. Leave the password blank to keep it for the same server and user name.
+If either changes, enter the password again. Without the key setup leaves the step out and the page
+says what is missing.
+
+The mail server can be on the internet or on your own network, such as 10.x or 192.168.x. The page
+refuses this server itself and the addresses where a cloud keeps a server's credentials. To send
+through a mail server on the same machine, [set it on the server](#set-email-on-the-server).
+
+**An install that several companies share** never uses an account saved here. Once company sign-up
+is on or a second company exists, set `SMTP_*` and `MAIL_FROM` on the server.
+
+**Settings on the server take precedence.** When the API has `SMTP_*` and `MAIL_FROM` in its
+environment, the page says email is set up on the server. To manage email in the LMS again,
+clear those variables on the API and restart it. Any settings saved in the LMS apply again.
+
+**Forgot password?** and [emailed sign-in codes](#sign-in-with-an-emailed-code) come from
+Keycloak. They still need `SMTP_*` and `MAIL_FROM` on the `auth` service. See
+[Forgotten passwords](#forgotten-passwords).
 
 An invite gives a person their place in the LMS. It makes their sign-in account too only when
 [that is set up](#accounts-made-by-an-invite). Otherwise, unless your organisation's own sign-in
 (school or company) already knows them, an administrator of the bundled sign-in server
 [creates their account first](#accounts-for-other-people), with the same email address and without
 the `lms-admin` role, which is only for admins and auditors who must use a one-time code.
+
+### Set email on the server
 
 | Variable on the API | What it is                                                                     | Default                          | Example                                 |
 | ------------------- | ------------------------------------------------------------------------------ | -------------------------------- | --------------------------------------- |
@@ -1216,8 +1533,8 @@ the `lms-admin` role, which is only for admins and auditors who must use a one-t
 The API reads these once, at start, so restart it after a change. An empty value counts as not
 set.
 
-- **None of the first six set.** Email is off. Inviting still works: the admin gets a link to copy
-  for each invite and passes it on by hand.
+- **None of the first six set.** The API uses the settings saved in **Settings → Email**.
+  Without any saved settings, the admin gets a link to pass on for each invite.
 - **`SMTP_HOST`, `SMTP_PORT`, `MAIL_FROM` and `LMS_WEB_URL` set.** Invites are emailed. Add
   `SMTP_USER` and `SMTP_PASSWORD` when the server needs a login.
 - **Anything in between.** The API stops at start and names what is missing, for example
@@ -1298,7 +1615,8 @@ server's own answer.
 | `EDNS`, `ESOCKET`, `ECONNECTION`, `ETIMEDOUT` | `SMTP_HOST`, `SMTP_PORT` and the network between the API and the server              |
 | `ETLS`                                        | The [encryption](#encryption) settings and the server's certificate                  |
 | `EAUTH`                                       | `SMTP_USER` and `SMTP_PASSWORD`                                                      |
-| `EENVELOPE`                                   | The server refused the sender or the recipient. Check `MAIL_FROM`                    |
+| `ESENDER`                                     | The server refused the sender. Check the sender address or `MAIL_FROM`               |
+| `EENVELOPE`                                   | The server refused the recipient. Check the address on the invite                    |
 | `DEADLINE`                                    | The mail server did not finish within 10 seconds                                     |
 | `SKIPPED`                                     | Not tried: an earlier email of the same request did not get through, or time ran out |
 
@@ -1499,10 +1817,10 @@ stays.
 An install has two keys of its own, apart from its passwords. Each is needed only for what it
 protects, and each is made with `openssl rand -base64 32`. Use a different value for each.
 
-| Variable on the API      | What it encrypts in the database               | Needed for                                                    |
-| ------------------------ | ---------------------------------------------- | ------------------------------------------------------------- |
-| `LTI_KEY_ENCRYPTION_KEY` | The keys the LMS signs LTI launches with       | [Learning tools](#learning-tools-lti)                         |
-| `CONNECTOR_SECRETS_KEY`  | The keys saved for AI providers and connectors | [An AI provider](ai-provider.md), [connectors](connectors.md) |
+| Variable on the API      | What it encrypts in the database                    | Needed for                                                                             |
+| ------------------------ | --------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `LTI_KEY_ENCRYPTION_KEY` | The keys the LMS signs LTI launches with            | [Learning tools](#learning-tools-lti)                                                  |
+| `CONNECTOR_SECRETS_KEY`  | Saved mail password, AI provider and connector keys | [Email](#email-invites), [an AI provider](ai-provider.md), [connectors](connectors.md) |
 
 A new install on Render, Railway, CapRover, Coolify or Dokploy makes `CONNECTOR_SECRETS_KEY` itself.
 Read it in the environment variables of `api`. On Coolify and Dokploy it is
@@ -1526,7 +1844,7 @@ an install that requires it, including HTTP 403 after enrolment and 200 with a f
 ## Two-step sign-in for admins
 
 Nobody has to set up an authenticator app. **Each admin can turn on two-step sign-in for their own
-account** in the LMS, under **Settings → Your account**. The LMS asks them to sign in again first.
+account** in the LMS, under **Your account** in the menu under their picture. The LMS asks them to sign in again first.
 From then on Keycloak asks for a code from the app after their password and after an emailed code
 alike, and a forgotten password does not go around it. They can turn it off in the same place, again
 after a fresh sign-in. Each change sends them an email and is kept in the audit log.
@@ -1586,7 +1904,16 @@ person's ID and the reason. Removing the LMS role never removes `lms-admin`, and
 from a directory sync or a sign-in group never assigns it. Until it is assigned, `GET /me` answers
 with `adminNeedsCode` (`local`, or `school` after a school sign-in). If no other role
 opens the admin area, it tells them their role needs a one-time code and to ask
-whoever runs sign-in. A code they set up themselves without `lms-admin` does not count here.
+whoever runs sign-in. A code they set up themselves counts only once the account has `lms-admin`.
+
+#### An admin with several LMSs
+
+Where [one account can be in several LMSs](#several-lmss-with-one-account), an LMS never assigns
+`lms-admin` to an account that is used in another one. The person does that without help: the admin
+pages offer **Set up a one-time code**, then **Turn on and sign in**, which assigns `lms-admin` to their
+own account. It needs [accounts made by an invite](#accounts-made-by-an-invite). It is for accounts that sign in with a
+password or an emailed code. For one that signs in through Google, a school or a company, assign the
+role by hand as above. While an account is an admin's in any of its LMSs, nobody can turn its code off.
 
 The same goes for an `admin` or `auditor` role given by a CSV file. With
 [accounts made by an invite](#accounts-made-by-an-invite) set up, the import assigns `lms-admin` to the
@@ -1597,7 +1924,7 @@ says who is left to do by hand. Without it, assign the role yourself.
 
 Set `REQUIRE_ADMIN_MFA` to `false` in the same places, or remove it, and restart. New admins then no
 longer get `lms-admin`. **Admins you have already** are still asked by Keycloak. They can turn it off
-under **Settings → Your account**, which also takes that role off them. By hand, remove the role under
+under **Your account**, in the menu under their picture, which also takes that role off them. By hand, remove the role under
 **Role mapping**, and the authenticator under **Credentials**.
 
 ### Enrol an authenticator
@@ -1704,8 +2031,8 @@ A failed update leaves Keycloak running. Check the values and administrator cred
 2. Confirm you can sign in with the new account before retiring the temporary one.
 3. For automatic updates, create a dedicated `master` user with a permanent password
    and no pending required actions.
-4. On the `lms-realm` client, grant `manage-realm` for session settings and
-   [forgotten passwords](#forgotten-passwords). Also grant
+4. On the `lms-realm` client, grant `manage-realm` for session settings, the
+   [fixed email](#upgrade-an-existing-realm) and [forgotten passwords](#forgotten-passwords). Also grant
    `manage-clients` for automatic `lms-web` redirects, or [maintain redirects manually](#web-sign-in).
    For [accounts made by an invite](#accounts-made-by-an-invite), grant `manage-clients` and
    `manage-users`.
@@ -1729,6 +2056,12 @@ docker compose --env-file .env -f deploy/compose/docker-compose.yml \
 ### Upgrade an existing realm
 
 Startup imports [lms-realm.json](../deploy/keycloak/lms-realm.json) only for a new realm.
+Every start also makes sure that only an administrator can change an account's email, because the
+LMS knows people by it. Look for `LMS fixed email applied.` in the logs. For a Keycloak of your own,
+run [the script](../deploy/keycloak/apply-fixed-email.sh) once with `kcadm.sh` on `PATH`. Set
+`KEYCLOAK_URL`, `KEYCLOAK_ADMIN_USER` and `KC_CLI_PASSWORD` first. It needs `manage-realm`.
+To correct someone's address, change it under **Users** in the Keycloak console.
+
 The session script does not install sign-in flows, and the
 [password reset](#forgotten-passwords) installs only its own. Before upgrading the API, open the
 `lms` realm in the [Keycloak console](#create-the-account-by-hand) and check the following.

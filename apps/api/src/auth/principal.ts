@@ -9,16 +9,21 @@ import {
 import {
   findPersonBySubject,
   findPersonForSignIn,
+  findPersonOfPausedCompany,
   getMcpSettings,
   linkPersonToSubject,
   markSignedIn,
   type Database,
+  type FirstSignIn,
   type SignedInPerson,
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { silentLog, type Log } from '../http/request-context.js';
+import { checkInvite, checkPage, whichOrganisation, type Asked } from './asked.js';
+import { forAssistant, reachOf, tiesOf, type Reach } from './reach.js';
 import { adminMfaRequired } from './settings.js';
 import { keepSignIn } from './signed-in-at.js';
+import { cannotTell, type TiedTo } from './tied-to.js';
 import { type TokenClaims } from './token.js';
 
 /** The person behind a request, with what they may do across their organisation. */
@@ -33,6 +38,8 @@ export interface Principal {
   unitRoles?: UnitRoleHeld[];
   /** Set when an admin role is held but left out: this sign-in did not prove a one-time code. */
   adminNeedsCode?: AdminNeedsCode;
+  /** Set when the same sign-in account is a person in another organisation they may open. Never answered. */
+  elsewhere?: true;
 }
 
 // A stored role that cannot be held over a unit gives nothing there, so it is not carried.
@@ -45,17 +52,22 @@ function heldOverUnits(person: SignedInPerson): UnitRoleHeld[] {
 
 type FindPerson = (db: Database, claims: TokenClaims) => Promise<SignedInPerson | undefined>;
 
-// A web token names the person's sign-in groups, so the roles mapped to them follow it.
-const syncingGroups: FindPerson = (db, claims) =>
-  findPersonForSignIn(db, claims.subject, claims.groups);
+/** How one sign-in finds its person: how far it goes, and the lookup for that. */
+interface Way {
+  reach: Reach;
+  find: FindPerson;
+}
 
 // An assistant is never sent group names, so its token cannot say which mapped roles to keep.
-const asStored: FindPerson = (db, claims) => findPersonBySubject(db, claims.subject);
+const asStored = (reach: Reach): Way => ({
+  reach,
+  find: (db, claims) => findPersonBySubject(db, claims.subject, forAssistant(reach)),
+});
 
 async function findOrLink(
   db: Database,
   claims: TokenClaims,
-  find: FindPerson,
+  { reach, find }: Way,
   log: Log,
 ): Promise<SignedInPerson | undefined> {
   const known = await find(db, claims);
@@ -63,10 +75,10 @@ async function findOrLink(
     return known;
   }
   // Another request can link this sign-in first; the database then refuses ours, and theirs stands.
-  const failure = await linkPersonToSubject(
-    db,
-    { subject: claims.subject, email: claims.email, name: claims.name },
-    (accepted) => log({ level: 'info', msg: 'invite accepted', ...accepted }),
+  const { subject, email, name } = claims;
+  const first: FirstSignIn = { subject, email, name, ...tiesOf(reach) };
+  const failure = await linkPersonToSubject(db, first, (accepted) =>
+    log({ level: 'info', msg: 'invite accepted', ...accepted }),
   ).then(
     () => undefined,
     (err: unknown) => err,
@@ -100,17 +112,17 @@ function turnedAway(claims: TokenClaims): ApiError {
     'not_registered',
     NO_ACCOUNT,
     undefined,
-    why('no single person who has not signed in yet has the email in the token'),
+    why('nobody this sign-in may open an LMS as, and no single person waiting with the email'),
   );
 }
 
 async function principalFor(
   db: Database,
   claims: TokenClaims,
-  find: FindPerson,
+  way: Way,
   log: Log = silentLog,
 ): Promise<Principal> {
-  const person = await findOrLink(db, claims, find, log);
+  const person = await findOrLink(db, claims, way, log);
   if (!person) {
     throw turnedAway(claims);
   }
@@ -120,7 +132,7 @@ async function principalFor(
   if (person.status === 'invited') {
     await markSignedIn(db, person.id);
   }
-  return keepSignIn(principalOf(person, claims), claims);
+  return keepSignIn(principalOf(person, claims), claims, way.reach === 'every');
 }
 
 function principalOf(person: SignedInPerson, claims: TokenClaims): Principal {
@@ -142,19 +154,52 @@ function principalOf(person: SignedInPerson, claims: TokenClaims): Principal {
   };
 }
 
-/** For a web token: the person's mapped roles are brought in line with the token's groups. */
-export function loadPrincipal(
+/** Nobody is linked, invited or changed on the way: whoever is not in the company yet stays out. */
+async function pausedPrincipal(
+  db: Database,
+  claims: TokenClaims,
+  reach: Reach,
+  asked: Asked,
+): Promise<Principal> {
+  const which = reach === 'every' ? { opened: asked.opened } : reach;
+  const person = await findPersonOfPausedCompany(db, claims.subject, claims.groups, which);
+  if (!person) {
+    throw new ApiError('not_found', 'You have no LMS that is paused for a move');
+  }
+  const principal = keepSignIn(principalOf(person, claims), claims, reach === 'every');
+  checkPage(principal, asked);
+  return principal;
+}
+
+/**
+ * For a web token: the person's mapped roles are brought in line with the token's groups. `asked`
+ * says which of the account's LMSs was meant.
+ */
+export async function loadPrincipal(
   db: Database,
   claims: TokenClaims,
   log: Log = silentLog,
+  asked: Asked = { writes: false },
+  tiedTo: TiedTo = cannotTell,
 ): Promise<Principal> {
-  return principalFor(db, claims, syncingGroups, log);
+  const reach = await reachOf(db, claims, tiedTo);
+  if (asked.paused) {
+    return pausedPrincipal(db, claims, reach, asked);
+  }
+  const which = await whichOrganisation(db, claims, reach, { asked, log });
+  const find: FindPerson = (store, { subject, groups }) =>
+    findPersonForSignIn(store, subject, groups, which);
+  const principal = await principalFor(db, claims, { reach, find }, log);
+  await checkInvite(db, principal, asked);
+  checkPage(principal, asked);
+  return principal;
 }
 
 /** For an assistant token: the roles already stored, and never a sign-in group sync. */
 export async function loadAssistantPrincipal(
   db: Database,
   claims: TokenClaims,
+  tiedTo: TiedTo = cannotTell,
 ): Promise<Principal> {
   const client = claims.assistantClient;
   const denied = () => new ApiError('forbidden', 'This connection is not allowed');
@@ -170,11 +215,12 @@ export async function loadAssistantPrincipal(
     return principal;
   };
   // Read fresh settings even for an existing token. Active learners need no write transaction.
-  const known = await asStored(db, claims);
+  const way = asStored(await reachOf(db, claims, tiedTo));
+  const known = await way.find(db, claims);
   if (known?.status === 'active') {
     return allowed(db, principalOf(known, claims));
   }
 
   // Roll back any first-time account link or invitation activation if the policy refuses it.
-  return db.transaction(async (tx) => allowed(tx, await principalFor(tx, claims, asStored)));
+  return db.transaction(async (tx) => allowed(tx, await principalFor(tx, claims, way)));
 }

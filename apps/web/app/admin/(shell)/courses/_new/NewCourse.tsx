@@ -66,7 +66,7 @@ function DetailsStep(props: DetailsProps): JSX.Element {
   return (
     <S.Details>
       <DetailsForm {...props} />
-      <CoverCard title={props.course.values.title} />
+      <CoverCard {...props.course} />
     </S.Details>
   );
 }
@@ -105,7 +105,7 @@ function StepTitle({ at, step, title }: HeadingProps): JSX.Element {
 /** A new course in three steps. Nothing is sent before the last one. */
 export function NewCourse({ owner, categories }: NewCourseProps): JSX.Element {
   const course = useNewCourse(owner);
-  const { step, values } = course;
+  const { step, values, picture, reading } = course;
   const { draft } = course.edit;
   const saved = useSaveCourse(course);
   const { save, saving, failed } = saved;
@@ -130,7 +130,9 @@ export function NewCourse({ owner, categories }: NewCourseProps): JSX.Element {
           <StepTitle at={title} step={step} title={values.title} />
         )}
         {step === 'content' ? <ContentStep {...{ course, saved }} /> : null}
-        {step === 'preview' ? <PreviewStep {...{ values, draft, failed, go }} /> : null}
+        {step === 'preview' ? (
+          <PreviewStep {...{ values, picture, reading, draft, failed, go }} />
+        ) : null}
       </NoticedBody>
       <StepButtons
         {...course}

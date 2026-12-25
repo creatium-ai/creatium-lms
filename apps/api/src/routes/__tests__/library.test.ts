@@ -1,7 +1,13 @@
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AuditEventsPage, ErrorBody, LibraryItem, LibraryList } from '@open-lms/contracts';
-import { seedCourse, seedItem, seedLibraryItem, seedModule } from '@open-lms/db/testing';
+import {
+  seedCourse,
+  seedCourseFile,
+  seedItem,
+  seedLibraryItem,
+  seedModule,
+} from '@open-lms/db/testing';
 import { openWorld, type Actor, type World } from '../../__tests__/world.js';
 
 const ID = '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a01';
@@ -25,6 +31,7 @@ const list = async (query = '') =>
   LibraryList.parse((await author.call('get', `/library-items${query}`)).body);
 
 const LINK = { kind: 'link', url: 'https://example.test/guide', completionRule: 'on_confirm' };
+const EMBED = { ...LINK, activity: 'video', openIn: 'frame' };
 const VIDEO = {
   kind: 'video',
   url: 'https://example.test/talk.mp4',
@@ -54,6 +61,7 @@ describe('who may use the library', () => {
 describe('POST /library-items', () => {
   it.each([
     ['a web page', LINK],
+    ['a lesson shown in the course page', EMBED],
     ['a video', VIDEO],
     ['a coach', COACH],
     ['a roleplay', { ...COACH, kind: 'roleplay' }],
@@ -76,6 +84,9 @@ describe('POST /library-items', () => {
   it.each([
     ['a package', { title: 'P', content: { kind: 'scorm' } }],
     ['a script address', { title: 'S', content: { ...LINK, url: 'javascript:alert(1)' } }],
+    ['a label it does not know', { title: 'L', content: { ...LINK, activity: 'game' } }],
+    ['a frame without https', { title: 'F', content: { ...EMBED, url: 'http://example.test/' } }],
+    ['a label on a video file', { title: 'V', content: { ...VIDEO, activity: 'video' } }],
     ['no title', { content: LINK }],
   ])('refuses %s', async (_, body) => {
     const res = await add(body);
@@ -100,15 +111,20 @@ describe('GET /library-items', () => {
   });
 
   it('leaves out what a course cannot hold yet, when asked for a course', async () => {
-    for (const [title, content] of Object.entries({ page: LINK, film: VIDEO, coach: COACH })) {
+    for (const [title, content] of Object.entries({
+      page: LINK,
+      film: VIDEO,
+      coach: COACH,
+      embed: EMBED,
+    })) {
       await add({ title: `Fits ${title}`, content });
     }
     const titles = async (query: string) =>
       (await list(`?search=fits&${query}`)).items.map((item: { title: string }) => item.title);
-    expect(await titles('forCourse=true')).toEqual(['Fits film', 'Fits page']);
-    expect(await titles('forCourse=true&kind=video')).toEqual(['Fits film']);
+    expect(await titles('forCourse=true')).toEqual(['Fits embed', 'Fits film', 'Fits page']);
+    expect(await titles('forCourse=true&kind=video')).toEqual(['Fits embed', 'Fits film']);
     expect(await titles('forCourse=true&kind=coach')).toEqual([]);
-    expect(await titles('forCourse=false')).toHaveLength(3);
+    expect(await titles('forCourse=false')).toHaveLength(4);
   });
 
   it.each(['?cursor=AAAA', '?kind=scorm', '?archived=maybe', '?forCourse=1'])(
@@ -118,6 +134,37 @@ describe('GET /library-items', () => {
       expect(res.status).toBe(400);
     },
   );
+
+  it('has the uploaded videos too, each with the course it is', async () => {
+    const id = await seedCourse(w.db, w.org, {
+      title: 'Filmed here',
+      published: false,
+      coverPhoto: 'team-table',
+    });
+    const file = await seedCourseFile(w.db, w.org, id);
+    await seedCourseFile(w.db, w.otherOrg, await seedCourse(w.db, w.otherOrg, { title: 'Filmed' }));
+    await add({ title: 'Filmed elsewhere', content: VIDEO });
+
+    const { items, total } = await list('?search=filmed&kind=video');
+    expect(items.map((item) => [item.title, item.courseId])).toEqual([
+      ['Filmed elsewhere', undefined],
+      ['Filmed here', id],
+    ]);
+    expect(total).toBe(2);
+    expect(items[1]).toMatchObject({
+      id,
+      coverPhoto: 'team-table',
+      coverVersion: null,
+      usedInCourses: 0,
+      archivedAt: null,
+      content: { kind: 'video', url: null, file: { videoId: file.id } },
+    });
+    expect((await list('?search=filmed')).total).toBe(2);
+    for (const without of ['kind=link', 'forCourse=true', 'archived=true']) {
+      const page = await list(`?search=filmed&${without}`);
+      expect(page.items.map((item) => item.courseId ?? null)).not.toContain(id);
+    }
+  });
 
   it('says in how many courses an item is', async () => {
     const libraryItemId = await seedLibraryItem(w.db, w.org, { title: 'Taken up' });

@@ -25,6 +25,10 @@ export interface Course {
   id: string;
   title: string;
   summary: string | null;
+  /** What the learner can do after it, one line each. */
+  objectives?: readonly string[];
+  /** The address of its picture. Left out: the default one that goes with its title. */
+  cover?: string;
   /** `YYYY-MM-DD`, or the moment that day ends. */
   due: string | null;
   /** The moment it was completed. It stays, also when an item is added later. */

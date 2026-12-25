@@ -31,10 +31,12 @@
   --white: #fffbf5;
   --line: rgb(16 69 75 / 10%);
   --track: rgb(16 69 75 / 12%);
-  --corner: 16px;
-  --corner-small: 10px;
+  --corner: 24px;
+  --corner-small: 14px;
   --gap: 12px;
   --tabs: 64px;
+  /* What a course teaches is shown here: see `Outcomes`. */
+  --outcomes: block;
 
   position: relative;
   isolation: isolate;
@@ -121,7 +123,7 @@
   padding: 12px 16px;
   color: var(--on-teal);
   background: var(--teal);
-  border-radius: 8px;
+  border-radius: 99px;
 }
 
 .skip:not(:focus) {
@@ -188,7 +190,7 @@
   padding: 5px;
   background: var(--teal-glow);
   border: 1px solid rgb(255 255 255 / 25%);
-  border-radius: 12px;
+  border-radius: 99px;
 }
 
 .nav a {
@@ -201,7 +203,7 @@
   font-weight: 500;
   line-height: 14px;
   color: rgb(255 255 255 / 80%);
-  border-radius: 8px;
+  border-radius: 99px;
 }
 
 .nav a:hover,
@@ -328,7 +330,7 @@
   text-decoration: none;
   background: var(--white);
   border: 1px solid var(--glass-edge);
-  border-radius: 8px;
+  border-radius: 99px;
   box-shadow: none;
 }
 

@@ -62,7 +62,7 @@ export const RowBox = styled('div')(({ theme }) => ({
   padding: '10px 10px 16px',
   boxSizing: 'border-box',
   border: `1px solid ${theme.maker.additive.card.edge}`,
-  borderRadius: 16,
+  borderRadius: 22,
   background: theme.maker.surface.card,
   color: theme.maker.scale.teal['700'],
   cursor: 'pointer',
@@ -85,7 +85,7 @@ export const Picture = styled('img')({
   aspectRatio: '16 / 9',
   marginBottom: 8,
   objectFit: 'cover',
-  borderRadius: 10,
+  borderRadius: 14,
   [PHONE]: { gridColumn: 1, gridRow: '1 / span 2', width: 64, marginBottom: 0, borderRadius: 12 },
 });
 

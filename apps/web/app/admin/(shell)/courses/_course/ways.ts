@@ -30,20 +30,18 @@ export function nextWay(course: Pick<Course, 'id' | 'content'>, state: CourseSta
  * The files a course can take. One that opens a single thing gets another of the same type in its
  * place. A library item starts as an empty course that waits for its file: whoever leaves before
  * the file is in finds the way back here, and the video page carries on with what was sent.
+ * Where the install takes no packages, there is no way to one.
  */
-export function fileWays({ id, content, moduleCounts }: Course): Way[] {
+export function fileWays({ id, content, moduleCounts }: Course, takesPackages: boolean): Way[] {
+  const toPackage = (label: string): Way[] =>
+    takesPackages ? [{ label, href: packagePath(id) }] : [];
   if (content?.kind === 'video') {
     return [{ label: UPLOAD_COPY.replace, href: videoPath(id) }];
   }
   if (content !== null) {
-    return isPackageKind(content.kind)
-      ? [{ label: PACKAGE_COPY.replace, href: packagePath(id) }]
-      : [];
+    return isPackageKind(content.kind) ? toPackage(PACKAGE_COPY.replace) : [];
   }
   return moduleCounts === undefined
-    ? [
-        { label: UPLOAD_COPY.upload, href: videoPath(id) },
-        { label: PACKAGE_COPY.upload, href: packagePath(id) },
-      ]
+    ? [{ label: UPLOAD_COPY.upload, href: videoPath(id) }, ...toPackage(PACKAGE_COPY.upload)]
     : [];
 }

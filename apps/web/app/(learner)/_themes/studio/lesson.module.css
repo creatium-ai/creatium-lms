@@ -1,0 +1,224 @@
+/* A lesson lies over the whole screen: the room dark and out of focus, one panel, and the player. */
+.lesson {
+  --glass: transparent;
+  --glass-edge: transparent;
+  --tall: min(678px, 100dvh - 120px);
+
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  grid-template-rows: 1fr minmax(0, var(--tall)) 1fr;
+  grid-template-columns: minmax(0, 1160px);
+  justify-content: center;
+  padding: 0 16px;
+  overflow-y: auto;
+}
+
+.behind {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: rgb(0 0 0 / 50%);
+  backdrop-filter: blur(24px);
+}
+
+.window {
+  position: relative;
+  grid-row: 2;
+  overflow: hidden;
+  background: rgb(var(--tint, 10 8 7) / 18%);
+  backdrop-filter: blur(85.6px);
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 16px;
+}
+
+/* Read out, not shown. It keeps a size, so that it is found. */
+.title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.player {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 48px;
+  overflow-y: auto;
+}
+
+/* In the middle, and from the top where there is more than fits. */
+.player > * {
+  flex: none;
+  margin-block: auto;
+}
+
+.player :is(video, iframe) {
+  border: 0;
+  border-radius: 12px;
+}
+
+/* A video has the whole height of the panel, and never more. */
+.player:has(video, [data-film], iframe[data-wide]) {
+  padding-block: 0;
+}
+
+.player :is(video, [data-film], iframe[data-wide]) {
+  max-width: calc((var(--tall) - 2px) * 16 / 9);
+}
+
+.player iframe {
+  height: calc(var(--tall) - 160px);
+  min-height: 240px;
+}
+
+.player iframe[data-wide] {
+  height: auto;
+  min-height: 0;
+}
+
+/* The frame takes the space left when the controls wrap. */
+.player [data-package] {
+  height: 100%;
+}
+
+.player [data-package] > :has(iframe) {
+  flex: 1;
+  min-height: 0;
+}
+
+.window[data-talks] .player:has(iframe) {
+  padding: 0;
+}
+
+.window[data-talks] .player > :has(iframe) {
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  height: 100%;
+  margin-block: 0;
+}
+
+.player [data-package] iframe,
+.window[data-talks] iframe {
+  height: 100%;
+  min-height: 0;
+}
+
+.leave {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: rgb(255 255 255 / 70%);
+  border-radius: 50%;
+}
+
+.leave:hover {
+  color: #fff;
+}
+
+.leave svg {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.window[data-talks] .leave {
+  top: 12px;
+  right: auto;
+  left: 10px;
+  color: rgb(255 255 255 / 90%);
+  background: rgb(0 0 0 / 58%);
+  border: 1px solid rgb(255 255 255 / 20%);
+}
+
+.under {
+  display: grid;
+  grid-row: 3;
+  gap: 12px;
+  align-content: start;
+  justify-items: center;
+  padding: 14px 0;
+  text-align: center;
+}
+
+.finish:empty {
+  display: none;
+}
+
+.finish {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+}
+
+.finish > div {
+  justify-content: center;
+}
+
+/* Keep the warning next to the button, before the link to a new tab. */
+.finish > [data-tone] {
+  order: -1;
+}
+
+/* The white button of the lists. */
+.finish button {
+  min-height: 44px;
+  padding: 0 20px;
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: 40px;
+}
+
+.standing p {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 19px;
+  color: #cfcfcf;
+}
+
+@media (width < 700px) {
+  .player {
+    padding: 56px 12px;
+  }
+
+  .player:has([data-package]) {
+    padding-block: 12px;
+  }
+
+  /* Leave the corner for the cross, even when the buttons wrap. */
+  .player [data-package] > :first-child {
+    padding-right: 40px;
+  }
+}
+
+/* A phone on its side: all the height there is, less the line under the panel. */
+@media (height < 500px) {
+  .lesson {
+    --tall: calc(100dvh - 68px);
+
+    grid-template-rows: 0 minmax(0, var(--tall)) 1fr;
+    padding-top: 12px;
+  }
+}
+
+@media (width >= 700px) {
+  .leave {
+    top: 8px;
+    right: 8px;
+    width: 36px;
+    height: 36px;
+  }
+}

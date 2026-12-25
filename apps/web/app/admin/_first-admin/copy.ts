@@ -27,6 +27,8 @@ export const FIRST_ADMIN_COPY = {
     email: 'Enter a full email address.',
     password: PASSWORD_RULE,
   },
+  noCode:
+    'This page needs the link your install showed when it finished. Open that link to create your account.',
   wait: 'Too many tries. Wait a few minutes, then try again.',
   unavailable:
     'The sign-in service did not answer. It may still be starting. Try again in a minute.',

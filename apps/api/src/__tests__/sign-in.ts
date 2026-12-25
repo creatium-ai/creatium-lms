@@ -3,6 +3,7 @@ import { seedPerson, type TestDb } from '@open-lms/db/testing';
 import { eq } from 'drizzle-orm';
 import { createAuthenticate } from '../auth/authenticate.js';
 import { loadPrincipal } from '../auth/principal.js';
+import { type TiedTo } from '../auth/tied-to.js';
 import { createTokenVerifier } from '../auth/token.js';
 import { type Authenticate } from '../http/route.js';
 import {
@@ -27,10 +28,16 @@ export interface SignIn {
   caller: (organisationId: string, role?: string) => Promise<Caller>;
 }
 
-export async function startSignIn(db: TestDb): Promise<SignIn> {
+/** `tiedTo` is what the sign-in server says of an account. Here nobody else signs it in. */
+export async function startSignIn(
+  db: TestDb,
+  tiedTo: TiedTo = () => Promise.resolve([]),
+): Promise<SignIn> {
   const idp = await startIdentityProvider();
   const verify = createTokenVerifier({ issuer: ISSUER, jwksUrl: idp.jwksUrl, audience: AUDIENCE });
-  const authenticate = createAuthenticate(verify, (claims) => loadPrincipal(db, claims));
+  const authenticate = createAuthenticate(verify, (claims, asked) =>
+    loadPrincipal(db, claims, undefined, asked, tiedTo),
+  );
 
   const tokenFor = async (userId: string): Promise<string> => {
     const subject = `subject-${userId}`;

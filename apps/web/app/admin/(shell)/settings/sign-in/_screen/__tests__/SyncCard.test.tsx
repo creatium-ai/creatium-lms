@@ -1,4 +1,4 @@
-import { cleanup, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../../test/render';
@@ -16,8 +16,16 @@ vi.mock('../../_actions/actions', () => ({
 
 const ADDRESS = 'https://lms.example.org/scim/v2';
 const listOf = (...items: ScimToken[]): SyncView['tokens'] => ({ kind: 'list', items });
-const show = (tokens: SyncView['tokens'], address: string | null = ADDRESS) =>
-  renderInTheme(<SyncCard view={{ address, tokens }} />);
+/** Opens the row, as a person does before anything in it can be used. */
+const unfold = () => fireEvent.click(screen.getByRole('button', { name: /^Account sync/ }));
+const show = (tokens: SyncView['tokens'], address: string | null = ADDRESS) => {
+  const page = renderInTheme(<SyncCard view={{ address, tokens }} />);
+  // A list that could not be read has opened the row already.
+  if (tokens.kind === 'list') {
+    unfold();
+  }
+  return page;
+};
 const rows = () =>
   within(screen.getByRole('list', { name: 'Sync tokens' })).getAllByRole('listitem');
 const USED = aToken({
@@ -37,7 +45,7 @@ afterEach(cleanup);
 describe('the account sync card: the address', () => {
   it('is a section named for what it holds', () => {
     show(listOf());
-    expect(screen.getByRole('region', { name: 'Account sync (SCIM)' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Account sync' })).toBeTruthy();
   });
 
   it('shows the address to give a directory, and copies it', async () => {
@@ -57,6 +65,18 @@ describe('the account sync card: the address', () => {
 });
 
 describe('the account sync card: the tokens', () => {
+  it.each([
+    ['Off', listOf(REVOKED)],
+    ['1 token', listOf(aToken(), REVOKED)],
+    ['2 tokens', listOf(aToken(), USED)],
+  ])('starts closed and says "%s" beside its name', (state, tokens) => {
+    show(tokens);
+    unfold();
+    const toggle = screen.getByRole('button', { name: `Account sync ${state}` });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('list')).toBeNull();
+  });
+
   it('lists each token with when it was made and last used', () => {
     const { container } = show(listOf(USED, aToken()));
     const [used, unused] = rows();

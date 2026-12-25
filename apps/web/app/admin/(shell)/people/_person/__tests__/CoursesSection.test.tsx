@@ -4,7 +4,14 @@ import { renderInTheme } from '../../../../../../test/render';
 import { CoursesSection } from '../CoursesSection';
 import type { PersonCourseRow } from '../person-courses';
 
-const HALF: PersonCourseRow = { id: 'c1', title: 'Safety', state: 'in_progress', share: 0.5 };
+const HALF: PersonCourseRow = {
+  coverPhoto: null,
+  coverVersion: null,
+  id: 'c1',
+  title: 'Safety',
+  state: 'in_progress',
+  share: 0.5,
+};
 const card = () => within(screen.getByRole('region', { name: 'Courses' }));
 
 afterEach(cleanup);
@@ -30,9 +37,10 @@ describe('the courses on a person\u2019s page', () => {
 });
 
 it('says 100% only of a finished course', () => {
-  const almost: PersonCourseRow = { ...HALF, share: 0.996 };
+  const almost: PersonCourseRow = { ...HALF, share: 1 };
   renderInTheme(<CoursesSection view={{ kind: 'given', courses: [almost], more: false }} />);
   expect(card().getByRole('listitem').textContent).toBe('SafetyIn progress99%');
+  expect(card().getByRole('listitem').querySelector('i')?.style.width).toBe('99%');
 });
 
 it('does not say there are none when older ones were not looked at', () => {

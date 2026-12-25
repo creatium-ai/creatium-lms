@@ -9,7 +9,9 @@
 # - The lms realm is imported on first start (skipped when it already exists).
 # - LMS_WEB_URL, or else LMS_WEB_DEFAULT_URL from the platform, updates the lms-web client even
 #   when the realm already exists.
+# - Only an administrator can change an account's email. Every start makes sure of it.
 # - Any LMS_*_SECONDS session length is applied on every start (docs/deploy.md).
+# - LMS_NAME sets the display name of the lms realm for sign-in emails.
 # - SIGN_IN_ACCOUNTS_CLIENT_ID and SIGN_IN_ACCOUNTS_CLIENT_SECRET make the client that lets an
 #   invite create sign-in accounts, and keep its secret as set (docs/deploy.md).
 # - BOOTSTRAP_ADMIN_EMAIL with FIRST_ADMIN_PASSWORD makes the first admin's account once.
@@ -215,12 +217,13 @@ has_session_settings() {
 # admin CLIs at once. kc.sh stays PID 1 and receives platform signals.
 {
   if [[ -n "${LMS_WEB_URL:-}" ]]; then apply_web_origin; fi
+  apply apply-fixed-email.sh 'LMS fixed email' 180s 'the lms realm'
   if has_session_settings; then
     apply apply-session-length.sh 'LMS session lengths' 30s limits
   fi
-  # Set but empty counts: that takes the words of an earlier start off again.
-  if [[ -v LMS_SIGN_IN_TITLE || -v LMS_SIGN_IN_TEXT ]]; then
-    apply apply-sign-in-words.sh 'LMS sign-in words' 60s 'the lms realm'
+  # An empty title or line clears earlier words. An empty name keeps the realm's current name.
+  if [[ -n "${LMS_NAME:-}" || -v LMS_SIGN_IN_TITLE || -v LMS_SIGN_IN_TEXT ]]; then
+    apply apply-sign-in-words.sh 'LMS sign-in words' 60s 'LMS_NAME, the lms realm'
   fi
   # With only one of the two set, the API's log says which is missing.
   if [[ -n "${SIGN_IN_ACCOUNTS_CLIENT_ID:-}" && -n "${SIGN_IN_ACCOUNTS_CLIENT_SECRET:-}" ]]; then

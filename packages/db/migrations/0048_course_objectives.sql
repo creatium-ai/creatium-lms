@@ -1,0 +1,2 @@
+ALTER TABLE "courses" ADD COLUMN "objectives" text[] DEFAULT '{}' NOT NULL;--> statement-breakpoint
+ALTER TABLE "courses" ADD CONSTRAINT "courses_objectives_count" CHECK (cardinality("courses"."objectives") <= 8);

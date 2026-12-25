@@ -3,11 +3,13 @@ import { sql } from 'drizzle-orm';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
+import { outliveLostConnections, type OnLost } from './lost-connections.js';
 import * as schema from './schema.js';
 
 export { schema };
 export * from './ai-provider.js';
 export * from './audit.js';
+export * from './mail-settings.js';
 export * from './mcp-settings.js';
 export * from './audit-log/index.js';
 export * from './ai-coach.js';
@@ -29,8 +31,13 @@ export * from './company-access.js';
 export * from './people/index.js';
 export * from './invites/index.js';
 export * from './library/index.js';
+export * from './move/index.js';
 export { SAMPLE_ORGANISATION_ID } from './sample-data/ids.js';
 export * from './sign-in.js';
+export * from './first-sign-in.js';
+export * from './my-lms.js';
+export * from './sign-in-services.js';
+export * from './vouched-accounts.js';
 export * from './groups/index.js';
 export * from './group-role-mappings.js';
 export * from './scim-tokens.js';
@@ -56,11 +63,13 @@ export * from './unit-scope.js';
 
 export type Db = ReturnType<typeof createDb>;
 
-export function createDb(url = process.env.DATABASE_URL) {
+export function createDb(url = process.env.DATABASE_URL, onLost?: OnLost) {
   if (!url) {
     throw new Error('DATABASE_URL is not set');
   }
-  return drizzle(url, { schema });
+  const db = drizzle(url, { schema });
+  outliveLostConnections(db.$client, onLost);
+  return db;
 }
 
 /** Folder with the generated SQL migrations; shipped with the package. */

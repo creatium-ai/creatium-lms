@@ -1,8 +1,12 @@
-import type { Page } from '@playwright/test';
-import { expect, test } from '../../../fixtures/test';
+import type { Locator, Page } from '@playwright/test';
+import { expect, test } from '../../../fixtures/learner';
 import { expectNoA11yViolations } from '../../../helpers/a11y';
 import { expectNoHorizontalOverflow } from '../../../helpers/layout';
 import { noMockApi } from '../../../helpers/mock-api';
+import { COURSE_IDS } from '../../../mock-api/courses';
+import { itemId, LESSON_SITE, MODULE_COURSES } from '../../../mock-api/module-courses';
+import { MOCK_API_PORT } from '../../../mock-api/personas';
+import { LearnerModulesPage } from '../../../pages/learner-modules-page';
 
 test.skip(noMockApi, 'signs in through the mock API');
 
@@ -48,4 +52,140 @@ test('the theme an admin publishes is the one every learner screen has', async (
       await expectNoA11yViolations(page);
     }
   });
+
+  await test.step('the Room does not list what a course teaches', async () => {
+    for (const course of [MODULE_COURSES.onboarding, MODULE_COURSES.single]) {
+      await page.goto(`/courses/${course}`);
+      await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
+      await expect(page.getByText('After this course you can')).toBeHidden();
+    }
+  });
+
+  await test.step('a lesson of the Room fills the screen, plays at once, and closes', async () => {
+    const main = page.getByRole('main');
+    const video = main.locator('video');
+    await page.goto(`/courses/${MODULE_COURSES.onboarding}`);
+    await main.getByRole('link', { name: 'Start Why price objections happen' }).click();
+    await expect
+      .poll(() => video.evaluate((one: HTMLVideoElement) => one.currentTime))
+      .toBeGreaterThan(0);
+    await expect(video).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('navigation')).toHaveCount(0);
+    await expectNoHorizontalOverflow(page);
+    await expectNoA11yViolations(page);
+    await main.getByRole('link', { name: 'Close and go back to Sales onboarding' }).click();
+    await expect(main.getByRole('heading', { level: 1, name: 'Sales onboarding' })).toBeVisible();
+  });
+});
+
+async function inView(control: Locator) {
+  await expect(control).toBeInViewport({ ratio: 1 });
+  const box = (await control.boundingBox())!;
+  return { ...box, right: box.x + box.width, bottom: box.y + box.height };
+}
+
+test.describe('a lesson in the Room', () => {
+  test.beforeEach(async ({ request, signInAs }) => {
+    const token = await signInAs('it-admin');
+    const saved = await request.put(`http://localhost:${MOCK_API_PORT}/admin/brand/theme`, {
+      headers: { authorization: `Bearer ${token}` },
+      data: { theme: 'studio' },
+    });
+    expect(saved.ok()).toBe(true);
+  });
+
+  test('a press beside a coach leaves the session open and Close fits below it', async ({
+    page,
+    signInAs,
+  }) => {
+    const learner = new LearnerModulesPage(page);
+    await signInAs('learner');
+    await learner.openCourse(COURSE_IDS.feedback);
+    await learner.button('Start coaching').click();
+    await expect(learner.lesson.getByText('Ready with your context')).toBeVisible();
+    const frame = await inView(learner.frame);
+    await page.mouse.click(frame.x / 2, frame.y + frame.height / 2);
+    for (const width of [320, 360, 390, 412]) {
+      await page.setViewportSize({ width, height: 640 });
+      const close = await inView(learner.button('Close'));
+      expect(close.y).toBeGreaterThanOrEqual((await inView(learner.frame)).bottom);
+    }
+    await learner.inLesson('End the session').press('Enter');
+    await expect(learner.main.getByText('Practice score: 80%')).toBeVisible();
+    await learner.backToCourses.click();
+    await expect(page).toHaveURL(/\/courses$/);
+  });
+
+  for (const [place, start] of [
+    [3, 'Start the roleplay'],
+    [4, 'Start coaching'],
+  ] as const) {
+    test(`${start} keeps a failed save beside I have finished`, async ({
+      pageExpecting,
+      signInAs,
+    }) => {
+      const page = await pageExpecting([/503/]);
+      const learner = new LearnerModulesPage(page);
+      await signInAs('linked-learner');
+      await page.route(`${LESSON_SITE}/**`, (route) =>
+        route.fulfill({ contentType: 'text/html', body: 'Lesson' }),
+      );
+      await page.route('**/attempts/*/complete', (route) => route.fulfill({ status: 503 }), {
+        times: 1,
+      });
+      await learner.open(`/courses/${MODULE_COURSES.linked}/items/${itemId('linked', place)}`);
+      await learner.button(start).click();
+      const finish = learner.button('I have finished');
+      await finish.click();
+      const warning = learner.main.locator('[data-tone="warning"]');
+      await expect(warning).toHaveText('That did not save. Try again.');
+      for (const [width, height] of [
+        [1440, 900],
+        [768, 1024],
+        [390, 844],
+        [844, 390],
+      ]) {
+        await page.setViewportSize({ width, height });
+        const frame = await inView(learner.frame);
+        const button = await inView(finish);
+        const note = await inView(warning);
+        expect(Math.min(button.y, note.y)).toBeGreaterThanOrEqual(frame.bottom);
+        const gap = Math.max(
+          button.x - note.right,
+          note.x - button.right,
+          button.y - note.bottom,
+          note.y - button.bottom,
+        );
+        expect(gap).toBeGreaterThanOrEqual(0);
+        expect(gap).toBeLessThanOrEqual(16);
+      }
+      await finish.click();
+      await expect(finish).toBeHidden();
+      await expect(warning).toBeHidden();
+      await expect(learner.frame).toBeVisible();
+    });
+  }
+
+  // 1280 × 720 at 200% zoom gives 640 × 360 CSS pixels.
+  for (const [width, height] of [
+    [320, 640],
+    [667, 375],
+    [640, 360],
+  ]) {
+    test(`the cross misses both package buttons at ${width} × ${height}`, async ({
+      page,
+      signInAs,
+    }) => {
+      const learner = new LearnerModulesPage(page);
+      await page.setViewportSize({ width, height });
+      await signInAs('modules-learner');
+      await learner.open(`/courses/${MODULE_COURSES.onboarding}/items/${itemId('onboarding', 4)}`);
+      await learner.start('Start the item');
+      const cross = await inView(learner.link('Close and go back to Sales onboarding'));
+      for (const name of ['Full screen', 'Close the item']) {
+        const button = await inView(learner.button(name));
+        expect(button.right <= cross.x || button.y >= cross.bottom, name).toBe(true);
+      }
+    });
+  }
 });

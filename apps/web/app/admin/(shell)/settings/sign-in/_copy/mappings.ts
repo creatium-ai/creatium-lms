@@ -1,7 +1,7 @@
 import type { Role } from '@open-lms/contracts';
 import { ROLE_LABELS } from '../../../../_menu/access';
 
-export const TITLE = 'Groups to roles';
+export const TITLE = 'Roles from groups';
 export const LEAD =
   'People in a group from your sign-in provider get its role the next time they sign in.';
 export const LIST_LABEL = 'Groups that give a role';
@@ -10,6 +10,15 @@ export const ROWS = 'group mappings';
 export const GIVES = 'gives';
 /** In place of the buttons, on a mapping whose role this person could not give themselves. */
 export const ADMIN_ONLY = 'Only an admin can change this';
+
+/** How many groups give a role; one group can give more than one. */
+export function countText(rows: readonly { groupPath: string }[]): string {
+  const groups = new Set(rows.map(({ groupPath }) => groupPath)).size;
+  if (groups === 0) {
+    return 'None';
+  }
+  return groups === 1 ? '1 group' : `${groups} groups`;
+}
 
 export const EMPTY = {
   title: 'No groups are mapped yet',
@@ -37,6 +46,7 @@ export const CANCEL = 'Cancel';
 export const FIELDS = {
   groupPath: {
     label: 'Group path',
+    placeholder: '/LMS-Admins',
     hint: 'The full path, for example /LMS-Admins. For a school or company sign-in (SAML): saml:, its alias in Keycloak, a colon and the group, for example saml:work-sso:Admins.',
     invalid:
       'Give the full group path, such as /LMS-Admins, or a SAML group, such as saml:work-sso:Admins.',

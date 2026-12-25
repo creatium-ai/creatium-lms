@@ -27,14 +27,14 @@ export const pageSkin: MakerSkin = {
         minHeight: 40,
         height: 40,
         padding: '0 16px',
-        borderRadius: 10,
+        borderRadius: 999,
       },
       '& > button > svg, & > button > span > svg': { display: 'none' },
     },
   }),
   mediaCard: ({ maker, breakpoints }) => ({
     borderColor: maker.additive.card.edge,
-    borderRadius: '16px',
+    borderRadius: '22px',
     backgroundColor: maker.surface.card,
     [breakpoints.down('sm')]: {
       border: 0,
@@ -57,7 +57,7 @@ export const pageSkin: MakerSkin = {
   }),
   mediaPicture: ({ breakpoints }) => ({
     aspectRatio: '16 / 9',
-    borderRadius: '10px',
+    borderRadius: '14px',
     [breakpoints.down('sm')]: {
       gridRow: '1 / span 2',
       alignSelf: 'center',
