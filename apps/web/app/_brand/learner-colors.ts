@@ -7,6 +7,8 @@ import { drawnLook, paletteOf, sameLook, STANDARD_LOOK } from './palette';
 const SHAPE_ON_TEAL = 3;
 /** A progress bar is seen on paper from here on. The design's own gold has as much. */
 const SHAPE_ON_PAPER = 1.55;
+/** How light a tint of the main color is on the main color itself. */
+const PALE = 0.87;
 
 /**
  * What a look changes on the learner screens, as CSS variables: the main color takes the place of
@@ -25,7 +27,9 @@ export function learnerStyle(look: BrandLook | null): CSSProperties & Record<str
   const cream = toHex({ h: hue.h, s: Math.min(hue.s, 0.7), l: 0.91 });
   // Also the words of small buttons, so it must read on the darkest of the papers.
   const tealMid = readable(toHex({ h, s, l: Math.min(l + 0.06, 0.4) }), cream);
-  const goldOnTeal = readable(accentColor, tealMid, SHAPE_ON_TEAL);
+  const isOwnTint = accentColor !== look.accentColor;
+  const onTeal = isOwnTint ? toHex({ ...hue, l: PALE }) : accentColor;
+  const goldOnTeal = readable(onTeal, tealMid, SHAPE_ON_TEAL);
   return {
     '--teal': rail,
     '--teal-mid': tealMid,
@@ -35,6 +39,7 @@ export function learnerStyle(look: BrandLook | null): CSSProperties & Record<str
     '--on-gold': wordsOn(gold),
     '--gold-on-teal': goldOnTeal,
     '--on-gold-on-teal': wordsOn(goldOnTeal),
+    '--ring-on-teal': goldOnTeal,
     '--number': readable(accent, cream),
     '--paper': page,
     '--cream': cream,

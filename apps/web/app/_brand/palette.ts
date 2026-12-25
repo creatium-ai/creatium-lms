@@ -7,14 +7,21 @@ export const STANDARD_LOOK: BrandLook = { mainColor: '#10515A', accentColor: '#D
 export const sameLook = (one: BrandLook, other: BrandLook): boolean =>
   one.mainColor === other.mainColor && one.accentColor === other.accentColor;
 
+/** Light enough to be told from the main color beside it. */
+const OWN_TINT = 0.7;
+
 /**
  * The look as it is drawn. A company that chose only a main color has our gold stored beside it.
- * Gold suits few of them, so tints of their own color take its place.
+ * Gold suits few of them, so a tint of their own color takes its place.
  */
 export function drawnLook(look: BrandLook): BrandLook {
   const isOurs = sameLook(look, STANDARD_LOOK);
   const hasNoSecond = look.accentColor === STANDARD_LOOK.accentColor;
-  return hasNoSecond && !isOurs ? { ...look, accentColor: look.mainColor } : look;
+  if (!hasNoSecond || isOurs) {
+    return look;
+  }
+  const { h, s, l } = toHsl(look.mainColor);
+  return { ...look, accentColor: toHex({ h, s, l: Math.max(l, OWN_TINT) }) };
 }
 
 /** The few colors a look is made of. `recolor` works out every other one. */

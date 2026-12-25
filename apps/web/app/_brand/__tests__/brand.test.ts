@@ -144,6 +144,15 @@ describe('a look', () => {
     for (const color of [page, line, accent, gold, cream]) {
       expect(Math.abs(toHsl(color!).h - toHsl('#1F4FD8').h), color).toBeLessThan(6);
     }
+    // Seen beside the main color and on it.
+    const {
+      '--gold-on-teal': pale,
+      '--ring-on-teal': ring,
+      '--teal-mid': mid,
+    } = learnerStyle(blue);
+    expect(contrastRatio(gold!, '#1F4FD8')).toBeGreaterThan(2);
+    expect(contrastRatio(pale!, mid!)).toBeGreaterThan(4);
+    expect(ring).toBe(pale);
     const { page: gray } = paletteOf(own(['#1A1B1E', '#D9A73E']));
     expect(toHsl(gray).s).toBeLessThan(0.1);
   });
