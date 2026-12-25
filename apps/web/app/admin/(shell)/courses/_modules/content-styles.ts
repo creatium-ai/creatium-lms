@@ -37,6 +37,15 @@ export const Bar = styled('div')(({ theme }) => ({
   [SHORT_SCREEN]: { paddingBlock: 6 },
 }));
 
+/**
+ * The LMS's name is in the corner of this page, and until the column is narrower than the window by
+ * enough, the path to the course would lie under it.
+ */
+export const Head = styled('div')(({ theme }) => ({
+  [`@media (min-width: ${theme.breakpoints.values.md}px) and (max-width: 1399.95px) and (min-height: 500px)`]:
+    { paddingTop: 40 },
+}));
+
 /** Both take focus from a script only, so there is nothing to outline. */
 export const Title = styled('span')({ '&:focus': { outline: 'none' } });
 export const Alert = styled('div')({ '&:focus': { outline: 'none' } });
