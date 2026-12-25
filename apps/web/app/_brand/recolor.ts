@@ -15,6 +15,8 @@ const GOLD = 0.547;
 
 const COLOR = /#[0-9a-f]{6}\b|rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/gi;
 
+/** The shade over the page behind a window. Other shades lie on pictures and stay as they are. */
+const PAGE_SHADE = /surface\.scrim$/;
 /** Not the brand's: shadows, the shades on buttons, the splash, and words that sit on the menu. */
 const LEAVE =
   /shadow|ring\.|scrim|translucent|splash|colourThumb|gradients\.action(Primary|Danger)|onDark|OnDark|onRail|border\.inverse/i;
@@ -94,7 +96,7 @@ function newColor(hex: string, path: string, palette: Palette): string {
 }
 
 function repaint(text: string, path: string, palette: Palette): string {
-  if (LEAVE.test(path)) {
+  if (LEAVE.test(path) && !PAGE_SHADE.test(path)) {
     return text;
   }
   if (ON_ACTION.test(path)) {

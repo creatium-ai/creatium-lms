@@ -48,6 +48,6 @@ export const saveOwnPassword = (session: Session, input: unknown): Answer =>
     : NOT_VALID;
 
 export const turnOffOwnTwoStep = (session: Session): Answer =>
-  changed(session, (state) => state.twoStep.canTurnOff, {
+  changed(session, (state) => state.twoStep?.canTurnOff === true, {
     twoStep: { on: false, canTurnOn: true, canTurnOff: false },
   });

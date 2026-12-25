@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { navigation, resetNavigation } from '../../../../test/next-navigation';
 import { renderInTheme } from '../../../../test/render';
@@ -152,6 +153,23 @@ describe('the frame', () => {
     const tile = getComputedStyle(logo?.parentElement as HTMLElement);
     expect([tile.width, tile.height, tile.borderTopWidth]).toEqual(['40px', '40px', '1px']);
     expect(tile.backgroundColor).not.toBe('');
+  });
+
+  it('gives a logo of its own a light tile, and the book its teal one', () => {
+    const tileOf = (view: ReactElement) => {
+      const { unmount } = renderInTheme(view);
+      const logo = screen.getByRole('link', { name: 'Admin home' }).querySelector('img');
+      const { backgroundColor } = getComputedStyle(logo?.parentElement as HTMLElement);
+      unmount();
+      return backgroundColor;
+    };
+    const own = tileOf(
+      <AdminShell data={MANAGER} logo="/own.png">
+        page
+      </AdminShell>,
+    );
+    expect(own).toBe('rgb(253, 251, 247)');
+    expect(tileOf(<AdminShell data={MANAGER}>page</AdminShell>)).not.toBe(own);
   });
 
   it('paints the sketch ground behind the page', () => {

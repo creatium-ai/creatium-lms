@@ -73,7 +73,10 @@ test('an admin removes a learner and enrols them again, with their progress kept
   await page.getByRole('menuitem', { name: 'Remove' }).click();
   await expectSound(page);
   await courses.confirm('Remove').click();
-  await expect(courses.main.getByText(/Grace Mbeki was removed/)).toBeVisible();
+  const said = courses.main.getByRole('status').filter({ hasText: 'Grace Mbeki was removed' });
+  await expect(said).toBeVisible();
+  const [message, list] = [await said.boundingBox(), await courses.learners.boundingBox()];
+  expect(list!.y - (message!.y + message!.height), 'room under the message').toBeGreaterThan(11);
   await courses.learners.getByRole('button', { name: 'Enroll again: Grace Mbeki' }).click();
   await expect(courses.main.getByText(/Grace Mbeki is enrolled again/)).toBeVisible();
   await expect(courses.learners).toContainText('34% done');

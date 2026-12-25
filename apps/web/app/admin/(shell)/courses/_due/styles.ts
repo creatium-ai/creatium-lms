@@ -7,5 +7,5 @@ export const Field = styled('div')(({ theme }) => ({
   justifyItems: 'start',
   gap: theme.maker.space.sm,
   minWidth: 0,
-  '& > :last-child:not(:first-of-type)': { width: '100%', maxWidth: 320 },
+  '& > :last-child:not(:first-of-type)': { width: '100%' },
 }));

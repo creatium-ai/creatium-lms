@@ -21,6 +21,7 @@ export * from './people-import.js';
 export * from './invites.js';
 export * from './invite-join.js';
 export * from './move.js';
+export * from './move-in.js';
 export * from './move-out.js';
 export * from './my-sign-in.js';
 export * from './first-admin.js';

@@ -2,11 +2,11 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/learner';
 import { expectNoA11yViolations } from '../../../helpers/a11y';
 import { expectNoHorizontalOverflow } from '../../../helpers/layout';
+import { pickTheme } from '../../../helpers/learner-theme';
 import { stored } from '../../../helpers/learning';
 import { noMockApi } from '../../../helpers/mock-api';
 import { COURSE_IDS } from '../../../mock-api/courses';
 import { itemId, LESSON_SITE, MODULE_COURSES } from '../../../mock-api/module-courses';
-import { MOCK_API_PORT } from '../../../mock-api/personas';
 import { LearnerModulesPage } from '../../../pages/learner-modules-page';
 import { LearnerPage } from '../../../pages/learner-page';
 
@@ -88,12 +88,7 @@ async function inView(control: Locator) {
 
 test.describe('a lesson in the Room', () => {
   test.beforeEach(async ({ request, signInAs }) => {
-    const token = await signInAs('it-admin');
-    const saved = await request.put(`http://localhost:${MOCK_API_PORT}/admin/brand/theme`, {
-      headers: { authorization: `Bearer ${token}` },
-      data: { theme: 'studio' },
-    });
-    expect(saved.ok()).toBe(true);
+    await pickTheme(request, await signInAs('it-admin'), 'studio');
   });
 
   test('a press beside a coach leaves the session open and Close fits below it', async ({
@@ -116,6 +111,26 @@ test.describe('a lesson in the Room', () => {
     await expect(learner.main.getByText('Practice score: 80%')).toBeVisible();
     await learner.backToCourses.click();
     await expect(page).toHaveURL(/\/courses$/);
+  });
+
+  test('chosen offline waits for the connection, and says so', async ({
+    context,
+    pageExpecting,
+    signInAs,
+  }) => {
+    const page = await pageExpecting([/ERR_INTERNET_DISCONNECTED/, /request failed: /]);
+    const learner = new LearnerModulesPage(page);
+    const question = page.getByRole('alertdialog', { name: 'There is no connection' });
+    await signInAs('modules-learner');
+    await learner.openCourse(MODULE_COURSES.onboarding);
+    await context.setOffline(true);
+    await learner.main.getByRole('link', { name: /Why price objections happen/ }).click();
+    await expect(question).toBeVisible();
+    await expectNoA11yViolations(page);
+    await context.setOffline(false);
+    await question.getByRole('button', { name: 'Try again' }).click();
+    await expect(learner.heading('Why price objections happen')).toBeVisible();
+    await expect(question).toHaveCount(0);
   });
 
   for (const [place, start] of [

@@ -94,9 +94,12 @@ function Cards({ home }: { home: LearnerHome }): JSX.Element {
   return <CardPages label="Your skills" cards={cards} />;
 }
 
-/** The coach beside the cards. With no coach they take it all, and with no cards a word on why. */
+/**
+ * The coach beside the cards. With no coach they take it all, and with no cards a word on why. The
+ * coach has half the page here, so one that is not connected waits until there is something to open.
+ */
 export function Home({ home }: { home: LearnerHome }): JSX.Element {
-  const { coach } = home;
+  const coach = home.coach?.href ? home.coach : null;
   const count = countOf(home);
   const cards = <Cards home={home} />;
   return (

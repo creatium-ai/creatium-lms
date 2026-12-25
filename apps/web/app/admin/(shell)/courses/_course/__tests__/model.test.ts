@@ -62,7 +62,7 @@ describe('a course card', () => {
       title: 'Renewal call practice',
       kind: 'video',
       state: 'published',
-      changed: '2 Nov 2026',
+      changed: '2026-11-02T23:30:00.000Z',
       thumbnailUrl: null,
       coverPhoto: null,
       coverVersion: null,

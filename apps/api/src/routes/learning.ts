@@ -2,11 +2,14 @@ import {
   AttemptParams,
   AttemptProgress,
   CourseParams,
+  joinStretches,
   MyCourse,
   MyCourseList,
   MyProgress,
   PageQuery,
   ProgressReportBody,
+  secondsIn,
+  type Stretch,
 } from '@open-lms/contracts';
 import {
   confirmCompletion,
@@ -14,11 +17,14 @@ import {
   listMyCourses,
   summariseMyCourses,
   reportProgress,
+  type AddSeen,
   type AttemptResult,
   type Database,
 } from '@open-lms/db';
 import { decodeCursor, encodeCursor } from '../cursor.js';
+import { type Log } from '../http/request-context.js';
 import { type Api } from '../http/route.js';
+import { logLearned } from '../learning/log-events.js';
 import { type LtiContext } from '../lti/context.js';
 import { type ScormContent } from '../scorm/launch.js';
 import { EnrolmentListKey, noSuchCourse, toAttemptProgress, toMyCourse } from './course-shapes.js';
@@ -31,10 +37,11 @@ import { registerMySummary } from './my-summary.js';
 // Every route here is about the signed-in person: no person id is ever read from the request.
 const ACCESS = 'signed-in';
 
-function progressOf(result: AttemptResult): AttemptProgress {
+function progressOf(result: AttemptResult, log: Log): AttemptProgress {
   if (result.status !== 'ok') {
     throw REFUSED[result.status]();
   }
+  logLearned(log, result.attempt.events);
   return toAttemptProgress(result.attempt);
 }
 
@@ -110,6 +117,14 @@ function registerMyProgress(api: Api, db: () => Database): void {
   });
 }
 
+/** The parts a report tells of, joined to those before by the rule the player goes by too. */
+const adding =
+  (seen: Stretch[]): AddSeen =>
+  (before, lengthSeconds) => {
+    const stretches = joinStretches([...before, ...seen], lengthSeconds);
+    return { stretches, seconds: secondsIn(stretches) };
+  };
+
 function registerAttempt(api: Api, db: () => Database): void {
   /** The video player's heartbeat. The body can claim play time, never progress or completion. */
   api.route({
@@ -119,14 +134,16 @@ function registerAttempt(api: Api, db: () => Database): void {
     params: AttemptParams,
     body: ProgressReportBody,
     response: AttemptProgress,
-    handler: async ({ principal, params, body }) =>
+    handler: async ({ principal, params, body: { seen, ...body }, log }) =>
       progressOf(
         await reportProgress(db(), {
           ...body,
+          addSeen: seen && adding(seen),
           organisationId: principal.organisationId,
           userId: principal.id,
           attemptId: params.attemptId,
         }),
+        log,
       ),
   });
 
@@ -137,13 +154,14 @@ function registerAttempt(api: Api, db: () => Database): void {
     access: ACCESS,
     params: AttemptParams,
     response: AttemptProgress,
-    handler: async ({ principal, params }) =>
+    handler: async ({ principal, params, log }) =>
       progressOf(
         await confirmCompletion(db(), {
           organisationId: principal.organisationId,
           userId: principal.id,
           attemptId: params.attemptId,
         }),
+        log,
       ),
   });
 }

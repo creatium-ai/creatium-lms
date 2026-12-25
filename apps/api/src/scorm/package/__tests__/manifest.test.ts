@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { imported, withManifest } from './importing.js';
-import { manifest12, manifest2004, refusalOf, SECOND_SCO, validEntries } from './packages.js';
+import { manifest12, manifest2004, refusalOf, validEntries } from './packages.js';
 
 const TOO_LONG =
   'imsmanifest.xml is longer than the 1,000,000 characters allowed. Export the course again with fewer files, or split it into smaller courses.';
@@ -68,10 +68,7 @@ describe('the manifest of a package', () => {
     expect(await refusalOf(imported(withManifest(latin1)))).toBe('manifest_invalid');
   });
 
-  it('refuses a package with more than one SCO, and one with none', async () => {
-    expect(await refusalOf(imported(withManifest(manifest12('index.html', SECOND_SCO))))).toBe(
-      'multi_sco_unsupported',
-    );
+  it('refuses a package with no SCO', async () => {
     const assetsOnly = manifest12().replaceAll('adlcp:scormtype="sco"', 'adlcp:scormtype="asset"');
     expect(await refusalOf(imported(withManifest(assetsOnly)))).toBe('no_sco');
   });

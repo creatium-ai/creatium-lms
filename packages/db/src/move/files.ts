@@ -26,12 +26,16 @@ export interface MovedFiles {
   next: MovedFileName | null;
 }
 
+/** Packages of one upload share its files, which are listed with only one of them. */
 const packageFiles = (of: 'scorm' | 'cmi5', organisationId: string): SQL => sql`
   select ${sql.raw(`'${of}'`)}::text as "of", p.id, f.path_key as path,
     p.storage_prefix || f.path as key, f.size, f.content_type
   from ${sql.identifier(`${of}_packages`)} p
     join ${sql.identifier(`${of}_package_files`)} f on f.package_id = p.id
-  where p.organisation_id = ${organisationId}`;
+  where p.organisation_id = ${organisationId}
+    and not exists (select 1 from ${sql.identifier(`${of}_packages`)} earlier
+      where earlier.organisation_id = p.organisation_id
+        and earlier.storage_prefix = p.storage_prefix and earlier.id < p.id)`;
 
 /** Every file of one company. A video that is still being uploaded has none yet. */
 const filesOf = (organisationId: string): SQL => sql`(
@@ -82,6 +86,23 @@ export async function findMovedFile(
       where "of" = ${of} and id = ${id}::uuid and path = ${path}`,
   );
   return found && fileOf(found);
+}
+
+/** What a person calls a file: the name of the video they uploaded, or the package it is in. */
+export async function titleOfMovedFile(
+  db: Database,
+  organisationId: string,
+  { of, id, path }: MovedFileName,
+): Promise<string> {
+  const source =
+    of === 'video'
+      ? sql`select file_name as title from videos`
+      : sql`select title from ${sql.identifier(`${of}_packages`)}`;
+  const [found] = await rowsOf<{ title: string }>(
+    db,
+    sql`${source} where organisation_id = ${organisationId} and id = ${id}::uuid`,
+  );
+  return [found?.title ?? id, path].filter((part) => part).join(': ');
 }
 
 /** What there is to copy: the new LMS checks that it has the room before anything is paused. */

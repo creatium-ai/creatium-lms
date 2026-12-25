@@ -17,6 +17,7 @@ const viewOf = (changes: Partial<AuditState> = {}, records = [anAuditEvent()]): 
   names: { who: null, about: null },
   records,
   units: {},
+  connections: {},
   next: null,
   recovered: false,
 });

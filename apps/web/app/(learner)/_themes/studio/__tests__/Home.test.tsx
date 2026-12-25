@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../test/render';
 import type { CourseCard, LearnerHome } from '../../../_home/model';
 import { Home } from '../Home';
+import { Loading } from '../loading/Loading';
+import { CoachTalk } from '../parts';
 import { SECTION_ICONS } from '../../_shared/section-icons';
 
 vi.mock(
@@ -49,13 +51,15 @@ describe('the courses, while there are no skills', () => {
     show({ courses });
     const list = within(screen.getByRole('list', { name: 'Your courses' }));
     expect(list.getAllByRole('listitem').map((card) => card.textContent)).toEqual([
-      'Fire safety40%Upskill',
-      'First aidUpskill',
-      'Ladders100%Upskill',
+      'Fire safety40%ContinueUpskill',
+      'First aidStartUpskill',
+      'Ladders100%OpenUpskill',
     ]);
     expect(screen.getByRole('img', { name: 'In progress' })).toBeTruthy();
-    const link = screen.getByRole('link', { name: 'Upskill in Fire safety' });
-    expect(link.getAttribute('href')).toBe('/courses/a/upskill');
+    const hrefOf = (name: string) => screen.getByRole('link', { name }).getAttribute('href');
+    expect(hrefOf('Continue Fire safety')).toBe('/courses/a');
+    expect(hrefOf('Start First aid')).toBe('/courses/b');
+    expect(hrefOf('Upskill in Fire safety')).toBe('/courses/a/upskill');
   });
 
   it.each([
@@ -74,6 +78,26 @@ describe('the courses, while there are no skills', () => {
   it('says so when every course is finished and none is left to show', () => {
     show({ courses: [], hasFinishedAll: true });
     expect(titles()).toEqual(['You have finished all your courses.']);
+  });
+
+  it('gives the cards all of the page until a coach is connected', () => {
+    const { container } = show({ courses, coach: { name: 'Coach', image: null, href: null } });
+    expect(screen.queryByRole('region', { name: 'Your coach' })).toBeNull();
+    expect(screen.queryByText('Not connected yet')).toBeNull();
+    expect(container.querySelector('[data-coach="off"]')).toBeTruthy();
+    expect(screen.getByRole('list', { name: 'Your courses' })).toBeTruthy();
+  });
+
+  it.each([
+    ['off', null],
+    ['on', 'https://coach.example.org'],
+  ])('draws the place of the coach while it loads only when one is connected: %s', (is, href) => {
+    const { container } = renderInTheme(
+      <CoachTalk coach={{ name: 'Ada', image: null, href }}>
+        <Loading screen="home" hasCoach />
+      </CoachTalk>,
+    );
+    expect(container.querySelector('[data-coach]')?.getAttribute('data-coach')).toBe(is);
   });
 
   it('keeps the card beside the coach when there is one', () => {

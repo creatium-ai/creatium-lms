@@ -13,6 +13,8 @@ import { useScreenOn } from '../_upload/browser';
 import { Added } from './Added';
 import { Choosing, Refused, saidOf } from './Choosing';
 import { PACKAGE_COPY as C } from './package-copy';
+import { PackagesOff } from './PackagesOff';
+import { useTakesPackages } from './PackagesStatus';
 import type { PackageUse } from './run';
 import { usePackageUpload } from './usePackageUpload';
 import { Working } from './Working';
@@ -32,7 +34,7 @@ function replacedBy(has: PackageUse['has']): string | null {
   return has === 'video' ? C.overVideo : C.overOther;
 }
 
-function Header({ course }: PackageScreenProps): JSX.Element {
+function Header({ course, isOff }: PackageScreenProps & { isOff?: boolean }): JSX.Element {
   const isReplacing = isPackageKind(course.has);
   const title = isReplacing ? C.replace : C.upload;
   const trail = [
@@ -43,7 +45,7 @@ function Header({ course }: PackageScreenProps): JSX.Element {
   return (
     <PageHeader
       title={title}
-      description={isReplacing ? undefined : C.lead}
+      description={isReplacing || isOff ? undefined : C.lead}
       breadcrumbs={<Breadcrumbs items={trail} linkComponent={ShellLink} />}
     />
   );
@@ -74,8 +76,7 @@ function useFreshPages(isDone: boolean): void {
   }, [isDone, router]);
 }
 
-/** Uploads a SCORM or cmi5 package into a course, or a new one in place of the one it has. */
-export function PackageScreen(props: PackageScreenProps): JSX.Element {
+function PackageUploadScreen(props: PackageScreenProps): JSX.Element {
   // As it was on arrival: the page goes on saying what was done, not what could be done next.
   const [course] = useState(props.course);
   const { stage, refused, said, choose, cancel } = usePackageUpload({
@@ -99,6 +100,19 @@ export function PackageScreen(props: PackageScreenProps): JSX.Element {
       {during ? (
         <LeaveQuestion {...C.leaving[during]} confirmLabel={C.leave} cancelLabel={C.stay} />
       ) : null}
+    </Page>
+  );
+}
+
+/** Uploads a SCORM or cmi5 package into a course, or a new one in place of the one it has. */
+export function PackageScreen({ course }: PackageScreenProps): JSX.Element {
+  if (useTakesPackages()) {
+    return <PackageUploadScreen course={course} />;
+  }
+  return (
+    <Page>
+      <Header course={course} isOff />
+      <PackagesOff href={coursePath(course.id)} label={C.toCourse} />
     </Page>
   );
 }

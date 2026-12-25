@@ -1,0 +1,22 @@
+/* A page with its title at the top, in the measures of the home. Phone first. */
+.screen {
+  gap: 18px;
+  margin: 10px -4px 0;
+}
+
+.screen h1 {
+  font-size: 25px;
+  line-height: 32px;
+}
+
+@media (width >= 700px) {
+  .screen {
+    gap: 28px;
+    margin: 36px 0 0;
+  }
+
+  .screen h1 {
+    font-size: 30px;
+    line-height: 38px;
+  }
+}

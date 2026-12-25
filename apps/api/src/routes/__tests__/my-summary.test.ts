@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MyLearningSummary } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
@@ -39,6 +40,19 @@ describe('GET /me/progress/summary', () => {
     expect(summary.courses).toEqual({ total: 2, notStarted: 1, inProgress: 0, completed: 1 });
     expect(summary.months.at(-1)).toEqual({ month: summary.asOf.slice(0, 7), completed: 1 });
     expect(summary.recent).toMatchObject([{ courseId, state: 'completed', progress: 1 }]);
+  });
+
+  it('counts a course due within two weeks, by the date the course list gives', async () => {
+    const learner = await w.actor();
+    const day = 24 * 60 * 60 * 1000;
+    for (const days of [-1, 13, 15]) {
+      const courseId = await enrol(learner, `Due in ${days}`);
+      await w.db
+        .update(schema.enrolments)
+        .set({ dueAt: new Date(Date.now() + days * day) })
+        .where(eq(schema.enrolments.courseId, courseId));
+    }
+    expect((await summaryOf(learner)).dueSoon).toBe(1);
   });
 
   it('gives an admin their own numbers, and never those of someone they name', async () => {

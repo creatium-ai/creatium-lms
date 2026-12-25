@@ -40,6 +40,12 @@ export function parsed<T>(schema: z.ZodType<T>, answer: unknown): T {
   return result.data;
 }
 
+/** When something last changed, or undefined when the provider does not say it in a usable way. */
+export function changedAt(said: string | Date | null | undefined): Date | undefined {
+  const at = new Date(said ?? NaN);
+  return Number.isNaN(at.getTime()) ? undefined : at;
+}
+
 /** The link, when it is an https one at one of the provider's own domains. */
 export function linkAt(domains: readonly string[], text: string | undefined): string | undefined {
   const url = text && URL.canParse(text) ? new URL(text) : undefined;

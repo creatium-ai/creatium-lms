@@ -204,6 +204,20 @@ describe('changing, archiving and restoring', () => {
     expect(events[0].actor?.id).toBe(author.id);
   });
 
+  it('refuses a change from a copy someone else has changed since', async () => {
+    const added = LibraryItem.parse((await add({ title: 'Talk', content: VIDEO })).body);
+    const path = `/library-items/${added.id}`;
+    const seenUpdatedAt = added.updatedAt;
+    const newer = { ...VIDEO, url: 'https://example.test/new.mp4' };
+    expect((await author.call('patch', path, { content: newer, seenUpdatedAt })).status).toBe(200);
+
+    const stale = { content: { ...VIDEO, durationSeconds: 60 }, seenUpdatedAt };
+    const res = await author.call('patch', path, stale);
+
+    expect([res.status, codeOf(res)]).toEqual([409, 'conflict']);
+    expect((await list('?search=talk')).items[0]?.content).toMatchObject({ url: newer.url });
+  });
+
   it('does not find an item of another organisation', async () => {
     const theirs = await seedLibraryItem(w.db, w.otherOrg);
     for (const [method, path, body] of [

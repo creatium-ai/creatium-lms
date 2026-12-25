@@ -12,6 +12,8 @@ import * as S from '../_form/styles';
 import { SUBMIT_ID, useCourseForm } from '../_form/useCourseForm';
 import { LeaveUnsaved } from '../_leave/LeaveQuestion';
 import { LIBRARY_PATH } from '../_library/library-state';
+import { PackagesOff } from '../_package/PackagesOff';
+import { useTakesPackages } from '../_package/PackagesStatus';
 import { packagePath } from '../_package/paths';
 import { videoPath } from '../_upload/paths';
 import { NEW_FILE_COPY, type FileKind } from './copy';
@@ -23,7 +25,7 @@ interface NewFileScreenProps {
   categories?: readonly string[];
 }
 
-const Top = ({ title, lead }: { title: string; lead: string }): JSX.Element => (
+const Top = ({ title, lead }: { title: string; lead?: string }): JSX.Element => (
   <PageHeader
     title={title}
     description={lead}
@@ -36,8 +38,7 @@ const Top = ({ title, lead }: { title: string; lead: string }): JSX.Element => (
   />
 );
 
-/** Names what an uploaded file becomes, then goes on to the page that uploads it. */
-export function NewFileScreen({ kind, categories }: NewFileScreenProps): JSX.Element {
+function NewFileForm({ kind, categories }: NewFileScreenProps): JSX.Element {
   const C = { ...NEW_FILE_COPY, ...NEW_FILE_COPY[kind] };
   const { values, errors, set, busy, problem, ...form } = useCourseForm({
     initial: EMPTY_FORM,
@@ -68,6 +69,23 @@ export function NewFileScreen({ kind, categories }: NewFileScreenProps): JSX.Ele
         </S.Form>
         {form.isUnsaved ? <LeaveUnsaved isSaving={busy} leave={form.leave} /> : null}
       </S.FormCard>
+    </S.Page>
+  );
+}
+
+/**
+ * Names what an uploaded file becomes, then goes on to the page that uploads it. Where that page
+ * would refuse the file it says so here, before there is an empty course.
+ */
+export function NewFileScreen(props: NewFileScreenProps): JSX.Element {
+  const takesPackages = useTakesPackages();
+  if (props.kind !== 'package' || takesPackages) {
+    return <NewFileForm {...props} />;
+  }
+  return (
+    <S.Page>
+      <Top title={NEW_FILE_COPY.package.title} />
+      <PackagesOff href={LIBRARY_PATH} label={NEW_FILE_COPY.back} />
     </S.Page>
   );
 }

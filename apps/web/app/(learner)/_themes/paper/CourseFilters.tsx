@@ -1,6 +1,7 @@
 import type { JSX } from 'react';
-import type { CourseFilter, Shown } from '../../_courses/filter-rows';
+import type { Shown } from '../../_courses/filter-rows';
 import styles from './courses.module.css';
+import type { CourseFiltersProps } from './list-parts';
 
 const CHOICES: readonly (readonly [Shown, string])[] = [
   ['all', 'All'],
@@ -10,11 +11,6 @@ const CHOICES: readonly (readonly [Shown, string])[] = [
 ];
 
 const SEARCH = 'Search your courses';
-
-interface CourseFiltersProps {
-  filter: CourseFilter;
-  onChange: (filter: CourseFilter) => void;
-}
 
 /** Which courses to show. On a phone the search is a round button until it is used. */
 export function CourseFilters({ filter, onChange }: CourseFiltersProps): JSX.Element {

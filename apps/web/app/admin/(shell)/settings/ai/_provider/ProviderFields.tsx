@@ -2,6 +2,7 @@
 
 import { Button, TextField } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
+import { LocalDate } from '../../../../../(learner)/_courses/LocalDate';
 import type { AiField } from './change';
 import * as C from './copy';
 import { Row, SavedKey, Stack } from './styles';
@@ -49,7 +50,13 @@ export function SavedKeyRow({
     <Row>
       <SavedKey>
         <strong>{C.savedText(key)}</strong>
-        <span>{key.unreadable ? C.LOST_KEY : C.changedText(key)}</span>
+        {key.unreadable ? (
+          <span>{C.LOST_KEY}</span>
+        ) : (
+          <span>
+            Changed <LocalDate iso={key.changedAt} /> {C.changedByText(key)}
+          </span>
+        )}
       </SavedKey>
       <Row>
         {locked || form.keyOpen ? null : (

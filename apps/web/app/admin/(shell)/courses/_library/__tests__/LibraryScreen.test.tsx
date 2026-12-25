@@ -35,6 +35,7 @@ const rows = (changes: Partial<Rows> = {}): LibraryView => ({
       kind: 'link',
       thumbnailUrl: null,
       usedInCourses: 1,
+      updatedAt: '2026-12-02T10:00:00.000Z',
     },
     {
       id: '2',
@@ -44,6 +45,7 @@ const rows = (changes: Partial<Rows> = {}): LibraryView => ({
       activity: 'coach',
       thumbnailUrl: 'https://img.example.org/a.webp',
       usedInCourses: 0,
+      updatedAt: '2026-12-02T10:00:00.000Z',
     },
   ],
   next: null,
@@ -102,6 +104,7 @@ describe('the library', () => {
       ...film,
       kind: 'video' as const,
       usedInCourses: 0,
+      updatedAt: '2026-12-02T10:00:00.000Z',
       courseId: 'c1',
       coverPhoto: 'team-table',
     };
