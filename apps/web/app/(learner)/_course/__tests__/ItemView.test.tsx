@@ -168,9 +168,9 @@ describe('one item', () => {
     const item = { id: ITEMS.game, title: 'Pricing game' };
     vi.mocked(launchItem).mockResolvedValue({ ok: true, data: { ...scormAnswer(), item } });
     show(ITEMS.game);
-    await press('Start the item');
+    await press('Start the lesson');
     expect(document.querySelector('iframe')?.src).toBe(`${CONTENT_ORIGIN}/s/launch/`);
-    expect(screen.getByRole('button', { name: 'Close the item' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Close the lesson' })).toBeTruthy();
   });
 });
 
@@ -186,7 +186,7 @@ describe('finishing an item', () => {
 
   it('says so, counts it in the list, and offers the next item without going there', async () => {
     await finish(started(ITEMS.pricing));
-    expect(screen.getByText('Item completed').closest('[role="status"]')).toBeTruthy();
+    expect(screen.getByText('Lesson completed').closest('[role="status"]')).toBeTruthy();
     expect(list().getByText('2 of 4 done')).toBeTruthy();
     expect(link('Next lesson: Pricing game').getAttribute('data-main')).toBe('true');
     expect(heading()).toBe('Our pricing page');
@@ -200,7 +200,7 @@ describe('finishing an item', () => {
 
   it('points to what is left once the last item is done', async () => {
     await finish(changed(started(ITEMS.pricing), (item) => (item.id === ITEMS.game ? null : item)));
-    expect(goesTo('See the item still to do')).toBe(COURSE);
+    expect(goesTo('See the lesson still to do')).toBe(COURSE);
   });
 
   it('names no number once all is done here and the server has not said so yet', async () => {
@@ -239,7 +239,7 @@ describe('finishing an item', () => {
 
   it('names the day of the item while the course is not completed', () => {
     show(ITEMS.welcome, outline());
-    const banner = screen.getByText('Item completed').closest('[role="status"]');
+    const banner = screen.getByText('Lesson completed').closest('[role="status"]');
     expect(banner?.querySelector('time')?.dateTime).toBe('2026-12-05T10:00:00.000Z');
   });
 });
@@ -258,7 +258,7 @@ describe('a course that changed', () => {
     vi.mocked(launchItem).mockResolvedValue(refused('not_found', 404));
     show(ITEMS.objections);
     await press('Play video');
-    expect(screen.getByText('This item is not in the course')).toBeTruthy();
+    expect(screen.getByText('This lesson is not in the course')).toBeTruthy();
     expect(goesTo('Back to Sales onboarding')).toBe(COURSE);
   });
 
@@ -266,14 +266,14 @@ describe('a course that changed', () => {
     vi.mocked(confirmFinished).mockResolvedValue(refused('not_found', 404));
     show(ITEMS.pricing, started(ITEMS.pricing));
     await press('I have finished');
-    expect(screen.getByText('This item is not in the course')).toBeTruthy();
+    expect(screen.getByText('This lesson is not in the course')).toBeTruthy();
     expect(goesTo('Back to Sales onboarding')).toBe(COURSE);
   });
 
   it('says so too when the item left the course while its page was open', () => {
     const { rerender } = show(ITEMS.game);
     rerender(view(ITEMS.game, only(ITEMS.welcome)));
-    expect(screen.getByText('This item is not in the course')).toBeTruthy();
+    expect(screen.getByText('This lesson is not in the course')).toBeTruthy();
   });
 
   it('keeps the messages about the course itself', async () => {

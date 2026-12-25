@@ -59,7 +59,7 @@ describe('the page of one item', () => {
 
   it('says so for an item that is not in the course', async () => {
     await open('4d5e6f7a-0000-4000-8000-000000000099');
-    expect(heading()).toBe('This item is not in the course');
+    expect(heading()).toBe('This lesson is not in the course');
   });
 
   it.each<[FailureCode, number, string]>([
