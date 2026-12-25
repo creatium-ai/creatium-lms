@@ -1,11 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { check, index, integer, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
-import {
-  contentChecks,
-  linkShownColumns,
-  pageOfOrganisation,
-  toolOfOrganisation,
-} from './content-checks.js';
+import { contentChecks, linkShownColumns, namedByItem } from './content-checks.js';
 import { httpAddress } from './course-rules.js';
 import { COMPLETION_RULES } from './courses.js';
 import { organisations } from './organisations.js';
@@ -67,8 +62,7 @@ export const libraryItems = pgTable(
     check('library_items_content_url_http', httpAddress(t.contentUrl)),
     check('library_items_thumbnail_url_http', httpAddress(t.thumbnailUrl)),
     check('library_items_duration_in_range', sql`${t.durationSeconds} between 1 and 86400`),
-    ...pageOfOrganisation('library_items', t),
-    ...toolOfOrganisation('library_items', t),
+    ...namedByItem('library_items', t),
     ...contentChecks('library_items', t),
   ],
 );

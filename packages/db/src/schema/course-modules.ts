@@ -10,12 +10,7 @@ import {
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
-import {
-  contentChecks,
-  linkShownColumns,
-  pageOfOrganisation,
-  toolOfOrganisation,
-} from './content-checks.js';
+import { contentChecks, linkShownColumns, namedByItem } from './content-checks.js';
 import { httpAddress } from './course-rules.js';
 import { COMPLETION_RULES, courses } from './courses.js';
 import { libraryItems } from './library-items.js';
@@ -155,8 +150,7 @@ export const courseItems = pgTable(
     ),
     check('course_items_content_url_http', httpAddress(t.contentUrl)),
     check('course_items_duration_in_range', sql`${t.durationSeconds} between 1 and 86400`),
-    ...pageOfOrganisation('course_items', t),
-    ...toolOfOrganisation('course_items', t),
+    ...namedByItem('course_items', t),
     ...contentChecks('course_items', t),
   ],
 );

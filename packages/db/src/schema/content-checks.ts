@@ -30,10 +30,7 @@ type ContentColumns = Record<
 >;
 
 /** What is written in an item belongs to the same organisation. It is kept while an item names it. */
-export const pageOfOrganisation = (
-  table: string,
-  t: Record<'pageId' | 'organisationId', AnyPgColumn>,
-) => [
+const pageOfOrganisation = (table: string, t: Record<'pageId' | 'organisationId', AnyPgColumn>) => [
   foreignKey({
     name: `${table}_page_organisation_fk`,
     columns: [t.pageId, t.organisationId],
@@ -45,7 +42,7 @@ export const pageOfOrganisation = (
 ];
 
 /** The tool an item opens is of the same organisation, and no other kind of item names one. */
-export const toolOfOrganisation = (
+const toolOfOrganisation = (
   table: string,
   t: Record<'kind' | 'ltiToolId' | 'organisationId', AnyPgColumn>,
 ) => [
@@ -59,6 +56,12 @@ export const toolOfOrganisation = (
     .on(t.ltiToolId)
     .where(sql`${t.ltiToolId} is not null`),
 ];
+
+/** What an item names besides an address. */
+export const namedByItem = (
+  table: string,
+  t: Record<'kind' | 'pageId' | 'ltiToolId' | 'organisationId', AnyPgColumn>,
+) => [...pageOfOrganisation(table, t), ...toolOfOrganisation(table, t)];
 
 /** As for a course's own content, which `courses_rule_fits_kind` holds to the same. */
 export const contentChecks = (table: string, t: ContentColumns) => [
