@@ -8,6 +8,7 @@ export * from './courses/index.js';
 export * from './audit.js';
 export * from './ai-coach.js';
 export * from './brand.js';
+export * from './website-brand.js';
 export * from './company-sign-in.js';
 export * from './company-sign-up.js';
 export * from './my-lms.js';

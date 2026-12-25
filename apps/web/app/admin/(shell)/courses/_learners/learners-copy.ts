@@ -3,6 +3,8 @@ import type { ListProblem } from '../_list/load';
 export const LEARNERS_COPY = {
   title: 'Learners',
   table: 'Learners of this course',
+  /** Above the list: people who were removed stay in it. */
+  everyone: 'Everyone enrolled, now or before.',
   pages: 'Pages of learners',
   emptyTitle: 'Nobody is enrolled yet',
   emptyCanEnrol: 'Enroll people, and their progress shows here.',

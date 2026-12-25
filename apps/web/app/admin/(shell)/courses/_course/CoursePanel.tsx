@@ -8,9 +8,11 @@ import type { ModulesView } from '../_modules/load';
 import { Curriculum } from '../_outline/Curriculum';
 import { EditLink } from '../_outline/details-styles';
 import { useTakesPackages } from '../_package/PackagesStatus';
+import type { AssistantOffer } from './assistants';
+import { EditWithAssistant } from './EditWithAssistant';
 import { contentPath, type CourseState } from './model';
 import * as S from './panel-styles';
-import { partsOf } from './SavedOutline';
+import { contentsOf, partsOf } from './SavedOutline';
 import { fileWays } from './ways';
 
 const COPY = {
@@ -58,6 +60,21 @@ export interface CoursePanelProps {
   content: ModulesView;
   /** What people can do after the course. Without any, the curriculum has the whole width. */
   objectives?: readonly string[];
+  /** Those that can change the course too. Null or left out where there are none. */
+  assistants?: AssistantOffer | null;
+}
+
+/** The ways to change what the course is made of. */
+function Ways({ course, content, assistants }: CoursePanelProps): JSX.Element {
+  const lessons = contentsOf(content)?.length ?? 0;
+  return (
+    <S.Ways>
+      {assistants ? (
+        <EditWithAssistant {...assistants} title={course.title} lessons={lessons} />
+      ) : null}
+      <EditLink href={contentPath(course.id)}>Edit content</EditLink>
+    </S.Ways>
+  );
 }
 
 /**
@@ -78,7 +95,7 @@ export function CoursePanel(props: CoursePanelProps): JSX.Element {
       <S.CurriculumPart>
         <S.Head>
           <S.Title id={id}>{COPY.curriculum}</S.Title>
-          {canChange ? <EditLink href={contentPath(course.id)}>Edit content</EditLink> : null}
+          {canChange ? <Ways {...props} /> : null}
         </S.Head>
         <Curriculum modules={modules} labelledBy={id} problem={problem} look="rows" />
         {files.length > 0 ? (

@@ -467,8 +467,15 @@
     {
       "idx": 66,
       "version": "7",
-      "when": 1798212946264,
-      "tag": "0066_mcp_tool_groups",
+      "when": 1798207753641,
+      "tag": "0066_active_course",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1798214695488,
+      "tag": "0067_mcp_tool_groups",
       "breakpoints": true
     }
   ]

@@ -11,6 +11,8 @@ export interface ChartSeries {
   label: string;
   /** Override the Maker palette colour. */
   color?: string;
+  /** What the others are compared with: grey with any brand colour, and dashed as a line. */
+  muted?: boolean;
 }
 
 export type ColouredSeries = ChartSeries & {
