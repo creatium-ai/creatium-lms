@@ -90,8 +90,8 @@ test.describe('the people screens on a small phone: buttons as tall as a finger 
     await expectAllDrawnForTouch({
       'Edit group': groups.button('Edit group'),
       'Add people': groups.button('Add people'),
-      Previous: groups.button('Previous'),
-      Next: groups.button('Next'),
+      'Previous page': groups.button('Previous page'),
+      'Next page': groups.button('Next page'),
       'Delete group': groups.button('Delete group'),
     });
     if (isMobile) {

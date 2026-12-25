@@ -1,6 +1,6 @@
 {
-  "id": "0c82bb83-db63-4933-9565-bcf09ff666d3",
-  "prevId": "de070a69-a7f9-4551-85a1-697ca0dfe7cb",
+  "id": "061b6ae1-ea5e-413e-a008-abafa8da61da",
+  "prevId": "e43adfc4-8ca3-49de-96d6-d28679c2ba7f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3671,6 +3671,16 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'{}'::uuid[]"
+        },
+        "words": {
+          "name": "words",
+          "type": "tsvector",
+          "primaryKey": false,
+          "notNull": false,
+          "generated": {
+            "as": "to_tsvector('simple'::regconfig, left(translate(regexp_replace(normalize(regexp_replace((jsonb_path_query_array(\"lesson_pages\".\"doc\", 'strict $.content[*] ? (@.type == \"paragraph\" || @.type == \"heading\" || @.type == \"blockquote\" || @.type == \"bulletList\" || @.type == \"orderedList\" || @.type == \"note\" || @.type == \"table\" || @.type == \"details\").** ? (@.type == \"text\" && @.text.type() == \"string\").text', '{}', true) || jsonb_path_query_array(\"lesson_pages\".\"doc\", 'strict $.content[*] ? ((@.type == \"image\" || @.type == \"button\" || @.type == \"embed\") && @.attrs.type() == \"object\").attrs.keyvalue() ? ((@.key == \"alt\" || @.key == \"caption\" || @.key == \"label\" || @.key == \"title\") && @.value.type() == \"string\").value', '{}', true))::text, '\\\\u[0-9a-f]{4}|\\\\.|[!-/:-@\\[-`{-~]', ' ', 'g'), NFD), '[\\u0300-\\u036f\\u0591-\\u05bd\\u05bf\\u05c1\\u05c2\\u05c4\\u05c5\\u05c7\\u0610-\\u061a\\u064b-\\u065f\\u0670\\u06d6-\\u06dc\\u06df-\\u06e4\\u06e7\\u06e8\\u06ea-\\u06ed]', '', 'g'), 'øØłŁđĐı', 'oOlLdDi'), 200000))",
+            "type": "stored"
+          }
         },
         "revision": {
           "name": "revision",
@@ -11571,46 +11581,6 @@
           "value": "\"mail_queue_turn\".\"id\" = 1"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.course_email_settings": {
-      "name": "course_email_settings",
-      "schema": "",
-      "columns": {
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "course_email_settings_organisation_id_organisations_id_fk": {
-          "name": "course_email_settings_organisation_id_organisations_id_fk",
-          "tableFrom": "course_email_settings",
-          "tableTo": "organisations",
-          "columnsFrom": [
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },
