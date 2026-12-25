@@ -8,6 +8,7 @@ const PAGES: Record<string, RequestListener> = {
   '/keys': ({ headers }, res) =>
     res.end(JSON.stringify({ accept: headers.accept, packed: headers['accept-encoding'] })),
   '/moved': (_req, res) => res.writeHead(302, { Location: '/keys' }).end(),
+  '/connection': ({ socket }, res) => res.end(String(socket.remotePort)),
   '/empty': (_req, res) => res.writeHead(204).end(),
   '/odd': (_req, res) => res.writeHead(999).end(),
   '/upgrade': (_req, res) =>
@@ -54,6 +55,20 @@ describe('calling a tool', () => {
     const response = await developing(`http://127.0.0.1:${port}/moved`);
     expect(response.status).toBe(302);
     expect(asked).toEqual(['/moved']);
+  });
+
+  it('tells where a redirect leads', async () => {
+    const { headers } = await developing(`http://127.0.0.1:${port}/moved`);
+    expect(headers.get('location')).toBe('/keys');
+  });
+
+  it('never uses an open connection of less strict rules', async () => {
+    const strict = toolFetch({ allowThisMachine: true, publicOnly: true });
+    const connection = async (call: typeof developing) =>
+      (await call(`http://127.0.0.1:${port}/connection`)).text();
+    const first = await connection(developing);
+    expect(await connection(developing)).toBe(first);
+    expect(await connection(strict)).not.toBe(first);
   });
 
   it('takes an answer with nothing in it', async () => {
