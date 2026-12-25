@@ -22,18 +22,28 @@ const ClientIds = (): JSX.Element => (
   </S.Clients>
 );
 
-const Step = ({ number, step }: { number: number; step: GuideStep }): JSX.Element => (
+interface StepProps {
+  number: number;
+  step: GuideStep;
+  off: string | null;
+}
+
+const Step = ({ number, step, off }: StepProps): JSX.Element => (
   <Steps.Step>
     <Steps.Number size={Steps.NUMBER_SIZE}>{number}</Steps.Number>
     <div>
       <Steps.Title>{step.title}</Steps.Title>
       <Steps.Detail>{step.detail}</Steps.Detail>
+      {step.groupsOff && off ? <Steps.Detail>{off}</Steps.Detail> : null}
       {step.clientIds ? <ClientIds /> : null}
     </div>
   </Steps.Step>
 );
 
-function Part({ icon, title, steps }: Omit<(typeof PARTS)[number], 'key'> & { icon: JSX.Element }) {
+type PartProps = Omit<(typeof PARTS)[number], 'key'> &
+  Pick<StepProps, 'off'> & { icon: JSX.Element };
+
+function Part({ icon, title, steps, off }: PartProps): JSX.Element {
   const id = useId();
   return (
     <PanelCard outerSx={{ padding: 0 }}>
@@ -44,7 +54,7 @@ function Part({ icon, title, steps }: Omit<(typeof PARTS)[number], 'key'> & { ic
         </S.Heading>
         <S.Steps>
           {steps.map((step, index) => (
-            <Step key={step.title} number={index + 1} step={step} />
+            <Step key={step.title} number={index + 1} step={step} off={off} />
           ))}
         </S.Steps>
       </S.Part>
@@ -53,10 +63,10 @@ function Part({ icon, title, steps }: Omit<(typeof PARTS)[number], 'key'> & { ic
 }
 
 /** What an admin sets up, beside what a person then goes through. */
-export const HowItWorks = (): JSX.Element => (
+export const HowItWorks = ({ off }: Pick<StepProps, 'off'>): JSX.Element => (
   <S.Parts>
     {PARTS.map(({ key, ...part }) => (
-      <Part key={key} icon={ICONS[key]} {...part} />
+      <Part key={key} icon={ICONS[key]} off={off} {...part} />
     ))}
   </S.Parts>
 );

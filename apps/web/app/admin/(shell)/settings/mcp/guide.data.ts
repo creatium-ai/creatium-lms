@@ -1,3 +1,6 @@
+import type { McpGroupSetting } from '@open-lms/contracts';
+import { TOOL_GROUPS } from '../../../../_mcp/tool-groups.data';
+
 /** The two sides of the guide, and the way from each to the other. */
 export const VIEWS = {
   how: {
@@ -22,6 +25,8 @@ export interface GuideStep {
   detail: string;
   /** Lists the client IDs under the step that needs them. */
   clientIds?: boolean;
+  /** Names the groups of tools that are off here, beside the step that turns them on. */
+  groupsOff?: boolean;
 }
 
 interface GuidePart {
@@ -36,7 +41,7 @@ export const PARTS: readonly GuidePart[] = [
     title: 'What you do',
     steps: [
       { title: 'Register Claude and ChatGPT', detail: 'Your server team does this once.' },
-      { title: 'Turn on access', detail: 'Assistants, then each one.' },
+      { title: 'Turn on access', detail: 'Assistants, then each one.', groupsOff: true },
       {
         title: 'Add the LMS for everyone',
         detail: 'Optional. People start at step 3.',
@@ -82,3 +87,10 @@ export const ROLES: readonly GuideRole[] = [
     asks: 'Their own teams, or the courses they make',
   },
 ];
+
+/** What nobody can ask about yet, whatever their role allows. Null when that is nothing. */
+export function offText(groups: readonly McpGroupSetting[] = []): string | null {
+  const names = groups.filter(({ on }) => !on).map(({ id }) => TOOL_GROUPS[id].name);
+  const them = names.length === 1 ? 'it' : 'them';
+  return names.length > 0 ? `Off until you turn ${them} on: ${names.join(', ')}.` : null;
+}

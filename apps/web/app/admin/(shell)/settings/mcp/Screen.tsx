@@ -11,9 +11,10 @@ const FACT = 'People connect these to what they may see and do here.';
 
 type View = { settings: McpSettings } | { problem: ListProblem };
 export function Screen({ entry, view }: { entry: ShellEntry; view: View }) {
+  const groups = 'settings' in view ? view.settings.groups : undefined;
   return (
     <SettingsStack>
-      <SettingsPageTop entry={entry} fact={FACT} actions={<Guide />} />
+      <SettingsPageTop entry={entry} fact={FACT} actions={<Guide groups={groups} />} />
       {'settings' in view ? (
         <Controls key={JSON.stringify(view.settings)} settings={view.settings} />
       ) : (

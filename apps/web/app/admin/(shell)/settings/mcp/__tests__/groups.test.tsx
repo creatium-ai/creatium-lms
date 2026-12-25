@@ -116,6 +116,14 @@ describe('the switch of each group of tools', () => {
   );
 });
 
+it('lets an admin read the tools of a group that is off before turning it on', () => {
+  show();
+  fireEvent.click(screen.getByRole('button', { name: '1 tool People and teams' }));
+  const tools = within(screen.getByRole('list', { name: 'People and teams' }));
+  expect(tools.getAllByRole('listitem')).toHaveLength(1);
+  expect(isOn('People and teams')).toBe(false);
+});
+
 describe('without groups to show', () => {
   it('an older API leaves the rest of the page as it was', () => {
     show({ groups: undefined });

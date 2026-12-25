@@ -1,12 +1,13 @@
+import { McpToolGroup } from '@open-lms/contracts';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
-import { Guide } from '../Guide';
+import { Guide, type GuideProps } from '../Guide';
 
 afterEach(cleanup);
 
-function open() {
-  renderInTheme(<Guide />);
+function open(props: GuideProps = {}) {
+  renderInTheme(<Guide {...props} />);
   fireEvent.click(screen.getByRole('button', { name: 'Guide' }));
   return screen.getByRole('dialog', { name: 'How connecting works' });
 }
@@ -97,5 +98,37 @@ describe('who connects where', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     press('Guide');
     expect(screen.getByRole('dialog', { name: HOW })).toBeTruthy();
+  });
+});
+
+describe('groups of tools that are off', () => {
+  const groups = (...off: McpToolGroup[]) =>
+    McpToolGroup.options.map((id) => ({ id, on: !off.includes(id), tools: [] }));
+  const OFF = /Off until you turn/;
+  const line = () => screen.getByText(OFF).textContent;
+
+  it('are named where access is turned on, and beside what each role can ask about', () => {
+    const dialog = within(open({ groups: groups('people', 'progress') }));
+    const words = 'Off until you turn them on: People and teams, Progress and reports.';
+    const step = dialog.getByText('Turn on access').closest('li');
+    expect(step?.textContent).toContain('Assistants, then each one.');
+    expect(step?.textContent).toContain(words);
+    press(WHO);
+    expect(line()).toContain(words);
+  });
+
+  it('are named one by one', () => {
+    open({ groups: groups('progress') });
+    expect(line()).toContain('Off until you turn it on: Progress and reports.');
+  });
+
+  it.each([
+    ['all are on', groups()],
+    ['an older API has none', undefined],
+  ])('are not spoken of while %s', (_, given) => {
+    open({ groups: given });
+    expect(screen.queryByText(OFF)).toBeNull();
+    press(WHO);
+    expect(screen.queryByText(OFF)).toBeNull();
   });
 });
