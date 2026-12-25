@@ -93,10 +93,10 @@ export const ownDue = (dueAt: string | null, isFinished: boolean): PathDue | nul
 
 /** The same for a course read by itself, which says what its learning paths ask for too. */
 export const dueOfCourse = (
-  { dueAt, pathDueAt = null }: Pick<MyCourse, 'dueAt' | 'pathDueAt'>,
+  { dueAt, pathDueAt }: Pick<MyCourse, 'dueAt' | 'pathDueAt'>,
   isFinished: boolean,
 ): PathDue | null =>
-  soonest([dueAt, pathDueAt].flatMap((day) => ownDue(day, isFinished) ?? [])) ?? null;
+  soonest([dueAt, pathDueAt ?? null].flatMap((day) => ownDue(day, isFinished) ?? [])) ?? null;
 
 /** When the course has to be done: its own date or that of a path that holds it, the soonest. */
 export const dueOfRow = (groups: readonly PathGroup[], row: CourseRow): PathDue | undefined =>
