@@ -10,6 +10,7 @@ import {
 } from './attempt-state.js';
 import { holdAttempt } from './items/total.js';
 import { rowsOf } from './raw.js';
+import { seenWith, type AddSeen, type SeenParts } from './seen.js';
 
 /** How often a video player is asked to report while it plays. */
 export const REPORT_EVERY_SECONDS = 30;
@@ -55,6 +56,8 @@ export interface ProgressReport extends AttemptOwner {
   /** Play time of the whole attempt so far, as the player counts it. */
   watchedSeconds: number;
   positionSeconds: number;
+  /** Adds the parts this player showed. Without it all play time counts, as it did before. */
+  addSeen?: AddSeen;
 }
 
 /**
@@ -66,13 +69,16 @@ export type AttemptRefusal =
 
 export type AttemptResult = { status: 'ok'; attempt: AttemptState } | { status: AttemptRefusal };
 
+const isOpenAndMine = (owner: AttemptOwner, content: Content): SQL => sql`
+  attempts.id = ${owner.attemptId} and attempts.organisation_id = ${owner.organisationId}
+    and attempts.completed_at is null
+    and e.id = attempts.enrolment_id and e.user_id = ${owner.userId} and e.removed_at is null
+    and ${content.isIt} and ${content.isThere}`;
+
 // The attempt must be the caller's, open, with a standing enrolment in a published course.
 const mine = (owner: AttemptOwner, content: Content, rule: SQL): SQL => sql`
   from enrolments e, ${content.tables}
-  where attempts.id = ${owner.attemptId} and attempts.organisation_id = ${owner.organisationId}
-    and attempts.completed_at is null
-    and e.id = attempts.enrolment_id and e.user_id = ${owner.userId} and e.removed_at is null
-    and ${content.isIt} and ${content.isThere} and ${rule}`;
+  where ${isOpenAndMine(owner, content)} and ${rule}`;
 
 interface Standing extends AttemptRow {
   removed: boolean;
@@ -85,6 +91,8 @@ interface Standing extends AttemptRow {
 interface Rules {
   fits: (content: Content) => SQL;
   launch: SQL;
+  /** The write reads the attempt first, so it is held also when it is at the course itself. */
+  readsFirst?: boolean;
 }
 
 // Only after a write that touched nothing. A finished attempt answers what is stored.
@@ -122,14 +130,15 @@ async function unchangedOrWhy(
   return { status: found.fits ? 'changed' : 'wrong_rule' };
 }
 
-async function isOfAnItem(db: Database, owner: AttemptOwner): Promise<boolean> {
-  const rows = await rowsOf(
+async function contentOf(db: Database, owner: AttemptOwner): Promise<Content | undefined> {
+  const [found] = await rowsOf<{ ofItem: boolean }>(
     db,
-    sql`select 1 from attempts join enrolments e on e.id = attempts.enrolment_id
-        where attempts.id = ${owner.attemptId} and attempts.item_id is not null
+    sql`select attempts.item_id is not null as "ofItem"
+        from attempts join enrolments e on e.id = attempts.enrolment_id
+        where attempts.id = ${owner.attemptId}
           and attempts.organisation_id = ${owner.organisationId} and e.user_id = ${owner.userId}`,
   );
-  return rows.length > 0;
+  return found && (found.ofItem ? AN_ITEM : THE_COURSE);
 }
 
 /** Writes the caller's attempt, at a course or at an item of one, or says why it cannot. */
@@ -137,54 +146,71 @@ async function change(
   db: Database,
   owner: AttemptOwner,
   rules: Rules,
-  write: (content: Content) => SQL,
+  write: (content: Content, on: Database) => SQL | Promise<SQL>,
 ): Promise<AttemptResult> {
   const attemptAt = async (on: Database, content: Content): Promise<AttemptResult> => {
-    const attempt = await changeAttempt(on, write(content));
+    const attempt = await changeAttempt(on, await write(content, on));
     return attempt ? { status: 'ok', attempt } : unchangedOrWhy(on, owner, content, rules);
   };
-  if (!(await isOfAnItem(db, owner))) {
+  const content = await contentOf(db, owner);
+  if (!content || (content === THE_COURSE && !rules.readsFirst)) {
     return attemptAt(db, THE_COURSE);
   }
   return db.transaction(async (tx) => {
     await holdAttempt(tx, sql`${owner.attemptId}::uuid`);
-    return attemptAt(tx, AN_ITEM);
+    return attemptAt(tx, content);
   });
 }
 
 const isVideo = ({ row }: Content): SQL => sql`${row}.kind = 'video'`;
 const isConfirmed = ({ row }: Content): SQL => sql`${row}.completion_rule = 'on_confirm'`;
 
-/** Records how far a video has been played, crediting no more time than has really passed. */
-export async function reportProgress(db: Database, report: ProgressReport): Promise<AttemptResult> {
+const isCurrent = ({ launchId }: ProgressReport): SQL =>
+  sql`attempts.state->>'launchId' = ${launchId}::text`;
+
+function recorded(report: ProgressReport, content: Content, seen: SeenParts | undefined): SQL {
   const claimed = sql`${report.watchedSeconds}::float8`;
-  const current = sql`attempts.state->>'launchId' = ${report.launchId}::text`;
   // Written out in each place it is used: every use must read the row this statement locks.
   const credited = sql`(attempts.time_spent_seconds + least(
     greatest(${claimed} - attempts.time_spent_seconds, 0),
     greatest(extract(epoch from now() - attempts.last_activity_at)::float8, 0),
     ${MAX_CREDIT_SECONDS}::float8))`;
-  return change(
-    db,
-    report,
-    { fits: isVideo, launch: current },
-    (content) => sql`update attempts set
+  // Playing a part again takes time and shows nothing new.
+  const counted = seen ? sql`least(${credited}, ${seen.seconds}::float8)` : credited;
+  const kept = seen
+    ? sql` || jsonb_build_object('seen', ${JSON.stringify(seen.stretches)}::jsonb)`
+    : sql``;
+  return sql`update attempts set
           time_spent_seconds = ${credited},
           progress = greatest(attempts.progress,
-            least(1, ${credited} / ${content.row}.duration_seconds)),
+            least(1, ${counted} / ${content.row}.duration_seconds)),
           state = case
             when ${claimed} >= coalesce((attempts.state->>'watchedSeconds')::float8, 0)
             then attempts.state || jsonb_build_object(
               'positionSeconds', least(${report.positionSeconds}::float8, ${content.row}.duration_seconds),
               'watchedSeconds', ${claimed})
-            else attempts.state end,
+            else attempts.state end${kept},
           -- The clock is where credit is counted from: a report that adds nothing leaves it.
           last_activity_at = case when ${credited} > attempts.time_spent_seconds
             then greatest(attempts.last_activity_at, now()) else attempts.last_activity_at end,
-          completed_at = case when ${credited} >= ${requiredSeconds(content)} then now() end
-        ${mine(report, content, sql`${isVideo(content)} and ${current}`)}
-        ${RETURNING_ATTEMPT}`,
-  );
+          completed_at = case when ${counted} >= ${requiredSeconds(content)} then now() end
+        ${mine(report, content, sql`${isVideo(content)} and ${isCurrent(report)}`)}
+        ${RETURNING_ATTEMPT}`;
+}
+
+/**
+ * Records how far a video has been played, crediting no more time than has really passed. What
+ * counts is the time spent or how much of the video was seen, whichever is less.
+ */
+export async function reportProgress(db: Database, report: ProgressReport): Promise<AttemptResult> {
+  const { addSeen: add } = report;
+  const rules = { fits: isVideo, launch: isCurrent(report), readsFirst: add !== undefined };
+  return change(db, report, rules, async (content, on) => {
+    const durationSeconds = sql`${content.row}.duration_seconds`;
+    const from = sql`from attempts, enrolments e, ${content.tables}
+      where ${isOpenAndMine(report, content)}`;
+    return recorded(report, content, add && (await seenWith(on, { add, durationSeconds, from })));
+  });
 }
 
 /** The learner says they are done. Only for content whose rule is the learner's confirmation. */
