@@ -7,7 +7,7 @@ import { LearnerPage } from '../../../pages/learner-page';
 
 test.skip(noMockApi, 'signs in through the mock API');
 
-test.describe('Courses in Atlas', () => {
+test.describe('Courses and Progress in Atlas', () => {
   test.beforeEach(async ({ request, signInAs }) => {
     await pickTheme(request, await signInAs('it-admin'), 'atlas');
     await signInAs('modules-learner');
@@ -35,5 +35,14 @@ test.describe('Courses in Atlas', () => {
     await learner.button('Completed').click();
     await learner.link('Data privacy basics').click();
     await expect(learner.heading('Data privacy basics')).toBeVisible();
+  });
+
+  test('the progress fits at every size', async ({ page }) => {
+    const learner = new LearnerPage(page);
+    await learner.open('/analytics');
+    await expect(learner.heading('Progress')).toBeVisible();
+    await atEverySize(page, () =>
+      expect(learner.message('Courses completed each month')).toBeVisible(),
+    );
   });
 });

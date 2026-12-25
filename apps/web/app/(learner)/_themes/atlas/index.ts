@@ -4,6 +4,7 @@ import { Courses } from './Courses';
 import { Frame } from './Frame';
 import { Home } from './Home';
 import { Loading } from './loading/Loading';
+import { Analytics } from './parts';
 
 /** The paper with its fine map lines, and pages that show where every course stands. */
 export const atlas: LearnerTheme = {
@@ -15,5 +16,6 @@ export const atlas: LearnerTheme = {
   Shell: Frame,
   Home,
   Courses,
+  Analytics,
   Loading,
 };
