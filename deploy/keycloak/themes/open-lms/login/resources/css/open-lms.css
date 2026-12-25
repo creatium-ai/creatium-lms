@@ -570,8 +570,35 @@ a.pf-v5-c-button.pf-m-secondary {
   content: '';
 }
 
-/* company-look.js. The page waits for the company's look, but its fields can be typed in already. */
-.lms-company-waiting .pf-v5-c-login__container,
+/* one-name.js. With one field left to fill in, nothing has to say that it is required. */
+.lms-one-name .pf-v5-c-form__group:has(#lastName),
+.lms-one-name .pf-v5-c-form__label-required,
+.pf-v5-c-login__main-body:has(.lms-one-name) > div:has(> .subtitle) {
+  display: none;
+}
+
+/* company-look.js. The page waits a moment for the company's look, but its fields can be typed in
+   already. A look that takes longer comes in later: until then the card has no logo and no color. */
+.lms-company-waiting {
+  --lms-teal: var(--lms-ink);
+  --lms-teal-hover: var(--lms-ink-soft);
+  --lms-teal-pressed: var(--lms-ink);
+}
+
+.lms-company-waiting .pf-v5-c-login__container {
+  animation: lms-wait 1ms 400ms backwards;
+}
+
+@keyframes lms-wait {
+  from {
+    opacity: 0;
+  }
+}
+
+.lms-company-waiting :is(#kc-header-wrapper b, #kc-header-wrapper p:last-of-type) {
+  visibility: hidden;
+}
+
 .lms-company-waiting body::before {
   opacity: 0;
 }

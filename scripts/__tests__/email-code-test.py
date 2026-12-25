@@ -581,6 +581,8 @@ def only_an_administrator_changes_an_email():
     browser.submit(usePassword="1")
     browser.submit(username=email, password=password)
     assert "firstName" in browser.page.inputs, "expected the page for the name"
+    for mark in ("js/one-name.js?v=", 'id="kc-update-profile-form"', 'id="input-error-container-'):
+        assert mark in browser.page.text, f"the page for the name lacks {mark}"
     browser.submit(firstName="New", lastName="Name", email=other)
     assert admin(f"/lms/users/{user}")["email"] == email, "a person changed their own email"
     require_signed_in(attempt, browser.submit(firstName="New", lastName="Name", email=email))
