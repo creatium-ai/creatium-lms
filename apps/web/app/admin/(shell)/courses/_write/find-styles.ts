@@ -1,7 +1,7 @@
 'use client';
 
 import { styled } from '@mui/material/styles';
-import { COARSE, ring, TARGET, TOUCH } from './write-styles';
+import { COARSE, ring, TARGET, TOUCH, WIDE } from './write-styles';
 
 export const FieldRow = styled('div')({
   display: 'flex',
@@ -24,6 +24,8 @@ export const WordCount = styled('span')(({ theme }) => ({
   paddingInline: 8,
   whiteSpace: 'nowrap',
   color: theme.maker.text.secondary,
+  // In the room beside "More tools", so it needs no line of its own.
+  [WIDE]: { position: 'absolute', insetInlineEnd: 5 + TARGET, top: 5, lineHeight: `${TARGET}px` },
 }));
 
 export const Symbols = styled('div')({

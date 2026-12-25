@@ -9,6 +9,11 @@ import { TARGET } from './write-styles';
 /** The page while it is written: as it is read, with what only its author sees. */
 export const Words = styled('div')(({ theme }) => ({
   position: 'relative',
+  // Room for the colors under the tools of a table.
+  '&:has([data-coloring]) .ProseMirror > .tableWrapper.is-here': {
+    marginBottom: 112,
+    [theme.breakpoints.down('sm')]: { marginBottom: 210 },
+  },
   '& .ProseMirror': {
     ...pageText(theme),
     minHeight: '46dvh',
