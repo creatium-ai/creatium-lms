@@ -116,6 +116,42 @@ describe('setting up email', () => {
   });
 });
 
+it.each([
+  [
+    google,
+    {
+      'Email address': 'you@company.com',
+      'App password': 'Your app password',
+      'Sender name': 'Your company',
+      'Sender address': 'you@company.com',
+    },
+  ],
+  [
+    other,
+    {
+      Server: 'smtp.company.com',
+      Port: '587',
+      'User name': 'you@company.com',
+      Password: 'Your password',
+      'Sender name': 'Your company',
+      'Sender address': 'you@company.com',
+    },
+  ],
+])('shows an example in every box for %s, and never sends one', async (provider, examples) => {
+  show();
+  await pick(provider);
+  const boxes = [...document.querySelectorAll('input:not([type="radio"])')];
+  expect(boxes).toHaveLength(Object.keys(examples).length);
+  for (const [label, example] of Object.entries(examples)) {
+    expect(field(label).placeholder).toBe(example);
+    expect(field(label).value).toBe(label === 'Port' ? '587' : '');
+  }
+  await press('Save');
+  expect(action).not.toHaveBeenCalledWith(
+    expect.objectContaining({ body: expect.objectContaining({ username: 'you@company.com' }) }),
+  );
+});
+
 describe('a server with or without a login', () => {
   it.each([
     ['Password', 'User name'],
