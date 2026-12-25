@@ -10,10 +10,17 @@ export const counted = (count: string, one: string, many: string): string =>
 export const MEMBERSHIP_DETAILS: Readonly<Record<string, (value: string[]) => string>> = {
   keptBy: ([keeper = '']) => `Still enrolled by ${KEPT_BY[keeper] ?? keeper}`,
   added: ([count = '']) => `${counted(count, 'person', 'people')} added`,
+  updated: ([count = '']) => `${counted(count, 'person', 'people')} changed`,
   people: ([count = '']) => counted(count, 'person', 'people'),
   members: ([count = '']) => `Had ${counted(count, 'person', 'people')} in it`,
   existing: ([count = '']) => `${counted(count, 'person was', 'people were')} already here`,
 };
 
 /** Details that only count people. */
-export const PEOPLE_COUNTS: readonly string[] = ['added', 'existing', 'people', 'members'];
+export const PEOPLE_COUNTS: readonly string[] = [
+  'added',
+  'updated',
+  'existing',
+  'people',
+  'members',
+];

@@ -2,10 +2,12 @@ import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aCoach, aCourse, aToolCourse, COURSE_ID } from '../../../../../../test/courses';
 import { signedInAs } from '../../../../../../test/me';
+import { theModules } from '../../../../../../test/modules';
 import { renderInTheme } from '../../../../../../test/render';
 import { fetchToolChoices } from '../../../../../_api/lti-tools';
 import { loadMe } from '../../../../../_api/me';
 import { loadAssigned } from '../../_assigned/load';
+import { loadAssistants } from '../../_course/assistants';
 import { loadCountsOf } from '../../_course/draft-counts';
 import { loadCourseView } from '../../_course/load';
 import { loadLearners } from '../../_learners/load';
@@ -20,6 +22,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('../../../../../_api/lti-tools', () => ({ fetchToolChoices: vi.fn() }));
 vi.mock('../../../../../_api/me', () => ({ loadMe: vi.fn() }));
 vi.mock('../../_assigned/load', () => ({ loadAssigned: vi.fn() }));
+vi.mock('../../_course/assistants', () => ({ loadAssistants: vi.fn() }));
 vi.mock('../../_course/draft-counts', () => ({ loadCountsOf: vi.fn() }));
 vi.mock('../../_course/load', () => ({ loadCourseView: vi.fn() }));
 vi.mock('../../_learners/load', () => ({ loadLearners: vi.fn() }));
@@ -92,6 +95,20 @@ describe('the page of one course', () => {
     fireEvent.click(screen.getByRole('tab', { name: /^Details/ }));
     expect(screen.getByRole('button', { name: 'Change tool' })).toBeTruthy();
     expect(fetchToolChoices).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers the assistants that can change the course beside editing it by hand', async () => {
+    const course = aCourse({ published: false, moduleCounts: { modules: 2, items: 2 } });
+    vi.mocked(loadCourseView).mockResolvedValue({ kind: 'course', course });
+    vi.mocked(loadModules).mockResolvedValue({ kind: 'modules', modules: theModules() });
+    vi.mocked(loadAssigned).mockResolvedValue({ kind: 'assigned', rows: [], more: false });
+    vi.mocked(loadAssistants).mockResolvedValueOnce({
+      url: 'https://learn.example.org/mcp',
+      assistants: ['claude'],
+    });
+    await open();
+    expect(screen.getByRole('button', { name: 'Edit with Claude' })).toBeTruthy();
+    expect(loadAssistants).toHaveBeenCalledWith(course);
   });
 
   it('says the course is gone when it was deleted between the reads', async () => {

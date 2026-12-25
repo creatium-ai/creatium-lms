@@ -33,15 +33,16 @@ const TOMAS: MemberRow = {
   sources: ['scim'],
 };
 const NOBODY = { kind: 'missing' } as const;
-const view = (group = {}, members: MemberRow[] = [LENA, TOMAS]): GroupView => ({
+const view = (group = {}, members: MemberRow[] = [LENA, TOMAS], page = {}): GroupView => ({
   kind: 'group',
   group: aGroup(group),
   members: {
     kind: 'rows',
-    state: { q: null, after: null },
+    state: { q: null, after: null, page: null, size: 50 },
     rows: members,
     next: null,
     recovered: false,
+    ...page,
   },
 });
 const screenOf = (props: Partial<GroupScreenProps> = {}) => (
@@ -59,6 +60,13 @@ const refused = (reason: string) => ({ kind: 'refused', reason, requestId: null 
 const confirm = async (name: string) =>
   userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name }));
 
+const optionsOf = (name: string) => list().queryByRole('button', { name: `Options for ${name}` });
+/** Removing is in the menu of the person's row. */
+const askRemove = async (name: string): Promise<void> => {
+  await click(`Options for ${name}`);
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'Remove from group' }));
+};
+
 beforeEach(() => {
   [...Object.values(router), ...Object.values(actions)].forEach((mock) => mock.mockReset());
   window.sessionStorage.clear();
@@ -71,20 +79,12 @@ afterEach(() => {
 });
 
 describe('a group made by hand', () => {
-  it('names the group and lists its people with how they are in', () => {
+  it('names the group and lists its people', () => {
     show();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Field sales');
     expect(list().getByRole('link', { name: 'Lena Okafor' }).getAttribute('href')).toBe(
       `/admin/people/${MEMBER_ID}`,
     );
-    expect(list().getByText('Active, added by hand')).toBeTruthy();
-    expect(list().getByText('Deactivated, from the sync')).toBeTruthy();
-  });
-
-  it('says that an added person has yet to sign in, not that they were added to the group', () => {
-    const waiting = { ...LENA, status: 'invited' } as const;
-    show({ view: view({}, [waiting]) });
-    expect(list().getByText('Not signed in yet, added by hand')).toBeTruthy();
   });
 
   it('sends only what changed, says so and goes back to its button', async () => {
@@ -141,11 +141,36 @@ describe('a group made by hand', () => {
   });
 });
 
+describe('what a row says of a person', () => {
+  /** What stands in the one row after the name and the email. */
+  const said = (member: Partial<MemberRow>, group = {}): string => {
+    show({ view: view(group, [{ ...LENA, ...member }]) });
+    return list().getByRole('listitem').textContent?.split(LENA.email)[1] ?? '';
+  };
+
+  it.each([
+    ['nothing of who is active and was added like the others', {}, {}, ''],
+    ['who has yet to sign in', { status: 'invited' as const }, {}, 'Not signed in yet'],
+    ['who is deactivated', { status: 'deactivated' as const }, {}, 'Deactivated'],
+    ['who a sync put in a group made by hand', { sources: ['scim'] }, {}, 'From the sync'],
+    ['who a sync holds too', { sources: ['manual', 'scim'] }, {}, 'From the sync'],
+    [
+      'nothing of the people a sync put in its own group',
+      { sources: ['scim'] },
+      { source: 'scim' },
+      '',
+    ],
+    ['who was added by hand to the group of a sync', {}, { source: 'scim' }, 'Added by hand'],
+  ])('%s', (_what, member, group, expected) => {
+    expect(said(member, group)).toBe(expected);
+  });
+});
+
 describe('removing a person', () => {
   it('is offered only for someone added by hand', () => {
     show();
-    expect(list().getByRole('button', { name: 'Remove Lena Okafor' })).toBeTruthy();
-    expect(list().queryByRole('button', { name: 'Remove Tomas Lind' })).toBeNull();
+    expect(optionsOf('Lena Okafor')).not.toBeNull();
+    expect(optionsOf('Tomas Lind')).toBeNull();
   });
 
   it('keeps focus in the list once the person and their button are gone', async () => {
@@ -154,7 +179,7 @@ describe('removing a person', () => {
       outcome: { removed: [MEMBER_ID], stillMembers: [], notMembers: [] },
     });
     const { rerender } = show();
-    await userEvent.click(list().getByRole('button', { name: 'Remove Lena Okafor' }));
+    await askRemove('Lena Okafor');
     await confirm('Remove');
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     rerender(screenOf({ view: view({}, [TOMAS]) }));
@@ -163,13 +188,26 @@ describe('removing a person', () => {
     );
   });
 
+  it('keeps focus in the list also when the person goes before the question does', async () => {
+    let answer: (result: object) => void = () => undefined;
+    actions.removeMembersAction.mockReturnValue(new Promise((done) => (answer = done)));
+    const { rerender } = show();
+    await userEvent.click(list().getByRole('button', { name: 'Remove Lena Okafor' }));
+    await confirm('Remove');
+    rerender(screenOf({ view: view({}, [TOMAS]) }));
+    const outcome = { removed: [MEMBER_ID], stillMembers: [], notMembers: [] };
+    answer({ kind: 'removed', outcome });
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Members list' }));
+  });
+
   it('asks first, then says what became of them', async () => {
     actions.removeMembersAction.mockResolvedValue({
       kind: 'removed',
       outcome: { removed: [MEMBER_ID], stillMembers: [], notMembers: [] },
     });
     show();
-    await userEvent.click(list().getByRole('button', { name: 'Remove Lena Okafor' }));
+    await askRemove('Lena Okafor');
     expect(actions.removeMembersAction).not.toHaveBeenCalled();
     await confirm('Remove');
     expect(actions.removeMembersAction).toHaveBeenCalledWith(GROUP_ID, [MEMBER_ID]);
@@ -187,7 +225,7 @@ describe('removing a person', () => {
       },
     });
     show();
-    await userEvent.click(list().getByRole('button', { name: 'Remove Lena Okafor' }));
+    await askRemove('Lena Okafor');
     await confirm('Remove');
     expect(await screen.findByText(/a sync still keeps them in this group/)).toBeTruthy();
   });
@@ -323,7 +361,7 @@ describe('a group a sync keeps, and a viewer who may only read', () => {
     expect(screen.queryByRole('button', { name: 'Edit group' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Add people' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Delete group' })).toBeNull();
-    expect(list().getByRole('button', { name: 'Remove Lena Okafor' })).toBeTruthy();
+    expect(optionsOf('Lena Okafor')).not.toBeNull();
   });
 
   it.each([
@@ -331,7 +369,7 @@ describe('a group a sync keeps, and a viewer who may only read', () => {
     ['scim', false],
   ])('says what removing does to courses, for a %s group', async (source, canAddBack) => {
     show({ view: view({ source }) });
-    await userEvent.click(list().getByRole('button', { name: 'Remove Lena Okafor' }));
+    await askRemove('Lena Okafor');
     const text = (await screen.findByRole('alertdialog')).textContent ?? '';
     expect(text).toContain('courses they have only through it are taken away');
     expect(text.includes('add them again')).toBe(canAddBack);
@@ -341,7 +379,7 @@ describe('a group a sync keeps, and a viewer who may only read', () => {
     show({ canManage: false });
     expect(screen.getByText(/You can see groups but not change them/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Edit group' })).toBeNull();
-    expect(list().queryByRole('button', { name: /Remove/ })).toBeNull();
+    expect(list().queryByRole('button')).toBeNull();
   });
 });
 
@@ -363,7 +401,7 @@ describe('when there is no group to show', () => {
     cleanup();
     const members = {
       kind: 'problem',
-      state: { q: 'len', after: null },
+      state: { q: 'len', after: null, page: null, size: 50 },
       problem: { kind: 'unavailable', reason: 'network' },
     } as const;
     show({ view: { kind: 'group', group: aGroup(), members } });
@@ -373,6 +411,26 @@ describe('when there is no group to show', () => {
     const search = screen.getByRole('searchbox', { name: 'Search members by name or email' });
     expect((search as HTMLInputElement).value).toBe('len');
     expect(button('Edit group')).toBeTruthy();
+  });
+});
+
+describe('the pages of its people', () => {
+  const pages = () => screen.getByRole('navigation', { name: 'Pages of members' });
+
+  it('say which people these are, of how many, and lead on', async () => {
+    show({ view: view({}, [LENA, TOMAS], { next: 'c2', total: 120 }) });
+    expect(pages().textContent).toContain('of 120');
+    expect(pages().textContent).toContain('Page 1 of 3');
+    await click('Next page');
+    const next = `/admin/people/groups/${GROUP_ID}?after=c2&page=2`;
+    expect(router.push).toHaveBeenCalledWith(next, { scroll: false });
+  });
+
+  it('work when the people were not counted', async () => {
+    show({ view: view({}, [LENA, TOMAS], { next: 'c2' }) });
+    expect(pages().textContent).toMatch(/Showing 1\u20132(?! of)/);
+    await click('Next page');
+    expect(router.push).toHaveBeenCalled();
   });
 });
 

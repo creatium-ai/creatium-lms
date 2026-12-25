@@ -55,7 +55,15 @@ For a company's own app, first set `CONNECTOR_RETURN_URL` to the return page of
 the web app, such as `https://lms.example.com/connections/return`, and restart the API. Then make
 the app at the provider, and add it as an admin of the LMS, in the admin area under
 **Settings > Connections > Connectors**: choose **Connect** on the provider's card, and enter the client ID and
-the client secret. The page shows the return address to enter at the provider.
+the client secret. On a server with ready-made apps, choose **Use your own apps** first.
+
+Linear and GitHub open with the form filled in, so nothing else is needed there. At the others, use
+**Copy address** and paste it as the return address. GitHub's form is for your own GitHub account:
+install the app in the company's organization afterwards, and transfer it there if it should own it.
+
+When an app is saved, the LMS asks the service whether it knows it. Google, Linear, Notion, GitHub and
+Salesforce say when it does not, and then nothing is saved. Jira, HubSpot and Microsoft do not say, and
+no service tells whether the return address is right. So connect your own account once to check.
 
 Learners see only the connectors that were added there, and the API refuses every other one.
 Removing one, from the menu on its card, disconnects everyone who used it and deletes their tokens
@@ -184,9 +192,12 @@ again, for that account only.
 - A connection made before that line existed has no yes. The learner turns the switch on.
 - Connecting again keeps the answer that was given. Disconnecting removes it.
 - A calendar has no switch: a coach gets nothing from it.
-- Each yes and no is also recorded as the learner's consent for `crm`, `docs` or `tickets`, with the
-  version of the line (`COACHES_NOTICE`). A source is a no once none of its connections has a yes, and a
-  no to a whole source (`PUT /me/consents/:source`) turns off every account it covers.
+- The learner's consent for `crm`, `docs` or `tickets` follows from these answers. Each change of it is
+  recorded, with the version of the line (`COACHES_NOTICE`), and so is a yes to a newer version. A
+  source is a no once none of its connections has a yes. An answer that changes only one of several
+  connections, such as Linear off while Jira stays on, is kept on that connection and has no record of
+  when it was given.
+- A no to a whole source (`PUT /me/consents/:source`) turns off every account it covers.
 
 A yes alone sends nothing. An admin also has to allow accounts, deals, documents or tickets for each
 coach or roleplay, under **What it may read**. See

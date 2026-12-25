@@ -15,6 +15,7 @@ export type Control =
         | 'packages-off'
         | 'paths-down'
         | 'no-skills'
+        | 'no-choices'
         | 'no-connectors';
     }
   | {
@@ -27,6 +28,7 @@ export type Control =
         | 'lose-answers'
         | 'fail-saves'
         | 'fail-names'
+        | 'fail-choices'
         | 'short-launches'
         | 'short-playback'
         | 'slow-answers';
