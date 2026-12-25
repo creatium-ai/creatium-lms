@@ -187,7 +187,8 @@ export function pageOf<Item>(items: readonly Item[], query: URLSearchParams): An
   }
   const end = start + limit;
   const nextCursor = end < items.length ? Buffer.from(String(end)).toString('base64url') : null;
-  return ok({ items: items.slice(start, end), nextCursor });
+  const total = query.get('total') === 'true' ? items.length : undefined;
+  return ok({ items: items.slice(start, end), nextCursor, total });
 }
 
 /** `single=true`: only courses that open one thing of their own. `false`: only the others. */

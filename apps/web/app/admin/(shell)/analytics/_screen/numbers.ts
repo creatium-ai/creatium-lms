@@ -26,7 +26,7 @@ export const percentText = (percent: number | null): string =>
 export interface Figure {
   label: string;
   value: string;
-  /** What it counts or how it changed: shown on the card when asked for, and always read out. */
+  /** What it counts or how it changed, under the number. */
   note: string;
 }
 
@@ -34,13 +34,13 @@ export interface Figure {
 export function changeText(now: number, before: number, days: PeriodDays): string {
   const than = `the ${days} days before`;
   if (before === 0) {
-    return now === 0 ? `none in ${than} either` : `none in ${than}`;
+    return now === 0 ? `None in ${than} either` : `None in ${than}`;
   }
   const percent = Math.round((Math.abs(now - before) / before) * WHOLE);
   if (percent === 0) {
-    return `about the same as ${than}`;
+    return `About the same as ${than}`;
   }
-  return `${now > before ? 'up' : 'down'} ${countText(percent)}% on ${than}`;
+  return `${now > before ? 'Up' : 'Down'} ${countText(percent)}% on ${than}`;
 }
 
 /** What the completion rate leaves out, on the page and in the file. */
@@ -48,15 +48,14 @@ export const NOT_CURRENT = 'removed enrollments, deactivated people and unpublis
 
 type Counts = Pick<LearningSummary, 'figures' | 'previous'>;
 
-// The API counts active people over 7 and over 30 days only, so 90 days shows the 30 and its label
-// says so.
+// The API counts active people over 7 and over 30 days only, so 90 days shows the 30, and says so.
 function activeLearners({ figures }: Counts, days: PeriodDays): Figure {
   const week = days === '7';
   const { last7Days, last30Days } = figures.activeLearners;
   return {
-    label: days === '90' ? 'Active learners, last 30 days' : 'Active learners',
+    label: 'Active learners',
     value: countText(week ? last7Days : last30Days),
-    note: `last ${week ? 7 : 30} days, with people deactivated since`,
+    note: `In the last ${week ? 7 : 30} days`,
   };
 }
 
@@ -70,8 +69,8 @@ export function figuresOf(counts: Counts, days: PeriodDays): Figure[] {
       value: percentText(percentOf(completed, enrolments)),
       note:
         enrolments === 0
-          ? 'no one is enrolled in a published course'
-          : `${countText(completed)} of ${countText(enrolments)} current enrollments`,
+          ? 'No one is enrolled in a published course'
+          : `${countText(completed)} of ${countText(enrolments)} enrollments`,
     },
     activeLearners(counts, days),
     {

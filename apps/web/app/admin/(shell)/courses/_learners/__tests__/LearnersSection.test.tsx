@@ -44,6 +44,14 @@ describe('the people of a course', () => {
     expect(back.getAttribute('href')).toBe('/admin/courses/c1?tab=people');
   });
 
+  it('says who the list is of, where there is one', () => {
+    show({ rows: [toRow(aLearner())] });
+    expect(screen.getByText('Everyone enrolled, now or before.')).toBeTruthy();
+    cleanup();
+    show({ can: true });
+    expect(screen.queryByText('Everyone enrolled, now or before.')).toBeNull();
+  });
+
   it('counts and pages only when there is more than one page', () => {
     const rows = [toRow(aLearner())];
     show({ rows });
