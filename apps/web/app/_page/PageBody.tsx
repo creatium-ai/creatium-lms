@@ -5,7 +5,8 @@ import type { JSX } from 'react';
 import { FoldOut, Note, TableHere } from './PageBoxes';
 import * as S from './page-styles';
 import { PageVideo } from './PageVideo';
-import { isWeb, List, Paragraph, Parts, Words } from './PageWords';
+import { List, Paragraph, Parts, Words } from './PageWords';
+import { isWeb } from './word-mark';
 
 export interface PageBodyProps {
   doc: PageDoc;

@@ -2,31 +2,7 @@
 
 import type { PageInline, PageList, PageParagraph } from '@open-lms/contracts';
 import { Fragment, type JSX, type ReactNode } from 'react';
-
-type Text = Extract<PageInline, { type: 'text' }>;
-type Mark = NonNullable<Text['marks']>[number];
-
-export const isWeb = (href: string): boolean => /^https?:\/\//i.test(href);
-
-function marked(inside: ReactNode, mark: Mark): ReactNode {
-  switch (mark.type) {
-    case 'bold':
-      return <strong>{inside}</strong>;
-    case 'italic':
-      return <em>{inside}</em>;
-    case 'underline':
-      return <u>{inside}</u>;
-    case 'link':
-      // The API lets no other address in. This is the last place one could do harm.
-      return isWeb(mark.attrs.href) ? (
-        <a href={mark.attrs.href} target="_blank" rel="noopener noreferrer">
-          {inside}
-        </a>
-      ) : (
-        inside
-      );
-  }
-}
+import { marked } from './word-mark';
 
 /** A page never changes while it is read, so a part's place in it is its key. */
 export const Words = ({ content = [] }: { content?: readonly PageInline[] }): JSX.Element => (

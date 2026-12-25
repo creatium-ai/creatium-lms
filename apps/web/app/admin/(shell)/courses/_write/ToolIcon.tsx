@@ -5,6 +5,16 @@ const PATH = {
   bold: 'M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z',
   italic: 'M10 5h8M6 19h8M14 5l-4 14',
   underline: 'M7 4v7a5 5 0 0 0 10 0V4M5 20h14',
+  strike:
+    'M4 12h16M16.500 8c-.4-2-2-3-4.500-3-2.700 0-4.500 1.300-4.500 3.400M7.500 16c.4 2 2 3 4.500 3 2.800 0 4.600-1.300 4.600-3.500',
+  superscript:
+    'M4 8l8 10M12 8L4 18M16 5.500c.2-1.200 3.600-1.300 3.600.6 0 1.300-3.600 2-3.600 3.900h3.800',
+  subscript:
+    'M4 5l8 10M12 5L4 15M16 15.500c.2-1.200 3.600-1.300 3.600.6 0 1.300-3.600 2-3.600 3.900h3.800',
+  code: 'M9 7l-5 5 5 5M15 7l5 5-5 5',
+  color: 'M7 15l5-11 5 11M9 11.500h6M5 20h14',
+  highlight: 'M14.500 4.500l5 5-8 8h-5v-5zM11 8l5 5M4 20.500h16',
+  plain: 'M6 5h12M12 5l-1.500 9M5 19h8M16 15l4 4M20 15l-4 4',
   bullets: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
   numbers:
     'M10 6h10M10 12h10M10 18h10M4 4.500l1.500-.5v4M4 15.500c.4-1 2.500-.9 2.500.4 0 1-2.500 1.600-2.500 3.100h2.700',
@@ -31,7 +41,7 @@ const PATH = {
 
 export type ToolName = keyof typeof PATH;
 
-const WIDTH: Partial<Record<ToolName, number>> = { bold: 2.4, more: 3 };
+const WIDTH: Partial<Record<ToolName, number>> = { bold: 2.4, color: 2, more: 3 };
 
 export const ToolIcon = ({ name }: { name: ToolName }): JSX.Element => (
   <svg

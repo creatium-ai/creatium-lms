@@ -38,6 +38,31 @@ describe('a page as it is read', () => {
     expect(page.textContent).toBe('<img src=x onerror=alert(1)>');
   });
 
+  it('draws every look words can have, and an own color for light and dark pages', () => {
+    const page = show({
+      type: 'paragraph',
+      content: [
+        text('out', { type: 'strike' }),
+        text('2', { type: 'superscript' }),
+        text('x', { type: 'subscript' }),
+        text('npm', { type: 'code' }),
+        text('big', { type: 'size', attrs: { size: 'large' } }),
+        text('ours', { type: 'color', attrs: { color: 'main' } }),
+        text('mine', { type: 'highlight', attrs: { color: '#FFFF00' } }),
+      ],
+    });
+    const of = (part: string) => page.querySelector<HTMLElement>(part);
+    expect(['s', 'sup', 'sub', 'code'].map((tag) => of(tag)?.textContent)).toEqual([
+      'out',
+      '2',
+      'x',
+      'npm',
+    ]);
+    expect(of('[data-size="large"]')?.textContent).toBe('big');
+    expect(of('[data-color="main"]')?.textContent).toBe('ours');
+    expect(of('mark')?.style.getPropertyValue('--highlight-dark')).toMatch(/^#[0-9A-F]{6}$/i);
+  });
+
   it('opens a link in a new tab that cannot reach back', () => {
     show({
       type: 'paragraph',

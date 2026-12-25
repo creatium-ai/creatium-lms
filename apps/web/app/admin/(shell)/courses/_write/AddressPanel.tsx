@@ -6,7 +6,6 @@ import { Button } from '@open-lms/maker-ui';
 import { useId, useState, type FormEvent, type JSX } from 'react';
 import { linkOf, videoOf } from './addresses';
 import { putPart } from './put';
-import type { Panel } from './Toolbar';
 import { WRITE_COPY as C } from './write-copy';
 import * as S from './write-styles';
 
@@ -46,9 +45,11 @@ const KINDS = {
   },
 } as const;
 
+export type AddressKind = keyof typeof KINDS;
+
 export interface AddressPanelProps {
   editor: Editor;
-  panel: Panel;
+  panel: AddressKind;
   onClose: () => void;
 }
 
