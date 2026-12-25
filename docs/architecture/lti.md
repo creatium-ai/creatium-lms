@@ -1,7 +1,7 @@
 # LTI 1.3 launch (5.4)
 
-The LMS is an LTI 1.3 **platform**: a course can launch an outside tool (an AI coach, a
-roleplay, any LTI 1.3 tool), and the tool sends scores back through Assignment and Grade
+The LMS is an LTI 1.3 **platform**: a course, or a lesson in one, can launch an outside tool (an
+AI coach, a roleplay, any LTI 1.3 tool), and the tool sends scores back through Assignment and Grade
 Services (AGS) 2.0. Nothing here is specific to one kind of tool.
 
 The protocol checks are pure functions in `packages/standards/src/lti`. The tables and queries
@@ -50,8 +50,8 @@ tool (`tool_reports`).
 **A tool as a lesson.** A lesson of a course made of modules takes the same content, in
 `PUT /courses/:courseId/modules`, and so does an item of the library, which is copied into a
 course with its tool. The tool has to be registered by the same organisation and not removed; the
-save holds it, so a removal waits. Learners cannot open such a lesson yet, so its course cannot be
-published. A course that is a tool as a whole stays one: it is not divided into modules.
+save holds it, so a removal waits. A course that is a tool as a whole stays one: it is not divided
+into modules.
 
 | Table            | For a tool as a lesson                                                          |
 | ---------------- | ------------------------------------------------------------------------------- |
@@ -71,6 +71,7 @@ the course's own.
  POST /me/courses/:id/launch ─▶ course launch rules (enrolled, active,
                                 published), attempt started or resumed,
                                 lti_launches row with the start key's hash
+   (a lesson: POST /me/courses/:id/items/:itemId/launch, the same from here on)
           ◀─ { lti: { startUrl, launchId, startKey } }   (no-store)
  POST /lti/start (form:
    launch=launchId,
@@ -84,7 +85,7 @@ the course's own.
                                 login_hint, nonce, state; the cookie names
                                 the browser; launch spent once while the
                                 person is active, enrolled, the course
-                                published and still on this tool
+                                published, it or the lesson still on this tool
           ◀─ page that posts id_token (RS256, 5 minutes) and state ─────▶ redirect URI
 ```
 
@@ -118,7 +119,8 @@ match their learners, and the LMS's own ids never leave. Name, email and the Lea
 sent only when the admin allowed each for that tool **and** `CONTEXT_INSTALL_MODE` is
 `connected`. That is the context policy's switch (`docs/architecture/context-packet.md`): an
 `internal-only` install sends nothing about people out, whatever a tool's settings say.
-Custom parameters are the admin's, and the course id is both the context and resource link id.
+Custom parameters are the admin's. The course is the context. The resource link is what was opened:
+the lesson, or the course again when that is the tool as a whole.
 
 ## Keys
 
@@ -149,9 +151,11 @@ time has no end (a unique index), and rotations take turns under an advisory loc
   by more than that, so the leeway cannot reopen it.
 - **Rate limit.** 30 token requests a minute per tool, counted only after the assertion is
   verified, so nobody else can spend a tool's allowance. Counted per API process.
-- **Line items.** One per course and tool, made at the first launch: `GET /lti/line-items/:id`,
-  and `GET /lti/contexts/:courseId/line-items`, the course's own container named in the id_token. Every query is held to the token's tool and organisation, and to
-  courses that still launch that tool.
+- **Line items.** One per tool and course, or per tool and lesson, made at the first launch:
+  `GET /lti/line-items/:id`, and `GET /lti/contexts/:courseId/line-items`, the course's own
+  container named in the id_token, where `resource_link_id` asks for those of one lesson. Every
+  query is held to the token's tool and organisation, and to courses and lessons that still launch
+  that tool.
 - **Scores.** `POST /lti/line-items/:id/scores` (`application/vnd.ims.lis.v1.score+json`).
   The newest score by its timestamp is kept, compared at microsecond precision; an older one is
   answered 204 and ignored, as AGS says. One dated more than 5 minutes ahead is refused (400): it
@@ -159,6 +163,10 @@ time has no end (a unique index), and rotations take turns under an advisory loc
   the enrolment with the first completion, as for SCORM outcomes; a score is stored as given and
   maximum. Progress only goes up: a later score cannot undo a completion, and a score for an
   already complete attempt updates the result only.
+- **A lesson's score** moves the attempt at that lesson, and the course is added up from its lessons
+  in the same transaction, as for a video or a package. The course's own attempt is locked first,
+  then the lesson's; then the lesson is looked up again, so a score that waited for a save which
+  took the lesson out is answered 404.
 - **Who may be scored.** A removed enrolment or a deactivated person stops new launches
   (`/lti/auth` rechecks) and later scores (403): the tool's word is not taken for someone who
   left. A `userId` the tool was never given is 400.
@@ -168,13 +176,13 @@ time has no end (a unique index), and rotations take turns under an advisory loc
 One line per event, with ids only: never a name, an address, a score or a comment. Each also
 carries the request's `reqId`.
 
-| Message             | Fields                                                                     |
-| ------------------- | -------------------------------------------------------------------------- |
-| `lti tool launched` | `organisationId`, `userId`, `courseId`, `attemptId`, `toolId`, `launchId`  |
-| `lti launch failed` | `launchId`, `error`, `stack` (error level): the install's own fault        |
-| `lti score taken`   | `toolId`, `organisationId`, `lineItemId`, `subject`                        |
-| `lti score ignored` | the same and `reason`: `stale`, a score as new or newer is kept            |
-| `lti score refused` | the same and `reason`; `subject` only when the person is one the LMS knows |
+| Message             | Fields                                                                                               |
+| ------------------- | ---------------------------------------------------------------------------------------------------- |
+| `lti tool launched` | `organisationId`, `userId`, `courseId`, `attemptId`, `toolId`, `launchId`, and `itemId` for a lesson |
+| `lti launch failed` | `launchId`, `error`, `stack` (error level): the install's own fault                                  |
+| `lti score taken`   | `toolId`, `organisationId`, `lineItemId`, `subject`                                                  |
+| `lti score ignored` | the same and `reason`: `stale`, a score as new or newer is kept                                      |
+| `lti score refused` | the same and `reason`; `subject` only when the person is one the LMS knows                           |
 
 `subject` is the id the tool knows the person by (`lti_subjects`). A refusal's reason is one of
 `invalid_token`, `insufficient_scope`, `wrong_media_type`, `not_a_score`, `in_the_future`,
