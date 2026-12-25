@@ -76,4 +76,13 @@ describe('attemptCap', () => {
 
     expect(cap.size()).toBe(1);
   });
+
+  it('says whether a key has none left without counting a try', () => {
+    const { cap, time } = capOf(1);
+    expect(cap.isSpent('invite-1')).toBe(false);
+    cap.take('invite-1');
+    expect([cap.isSpent('invite-1'), cap.isSpent('invite-2')]).toEqual([true, false]);
+    time.pass(15 * MINUTE_MS);
+    expect(cap.isSpent('invite-1')).toBe(false);
+  });
 });
