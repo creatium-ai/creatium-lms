@@ -40,7 +40,7 @@ test('a category gets another name, and the list and its filter follow', async (
   await expectSound(page);
 
   await courses.open(`${COURSES_PATH}?category=Sales`);
-  await expect(courses.heading('No courses match')).toBeVisible();
+  await expect(courses.main.getByText('No courses match')).toBeVisible();
 });
 
 test('two categories become one only after it was said', async ({ page, signInAs, request }) => {
