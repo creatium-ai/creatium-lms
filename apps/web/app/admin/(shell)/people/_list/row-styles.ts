@@ -1,6 +1,7 @@
 'use client';
 
 import { styled } from '@mui/material/styles';
+import { WARNING } from '../../../../_brand/warning';
 import { PHONE_CONTENT } from '../../../_list/styles';
 import { Card } from '../../../_ui/parts';
 
@@ -79,7 +80,7 @@ export const Word = styled('span')(({ theme }) => ({
   ...theme.typography.bodySm,
   color: theme.maker.text.secondary,
   '&[data-tone="good"]': { color: theme.maker.scale.teal['700'], fontWeight: 500 },
-  '&[data-tone="bad"]': { color: theme.maker.scale.gold['800'], fontWeight: 600 },
+  '&[data-tone="bad"]': { color: WARNING.strong, fontWeight: 600 },
 }));
 
 /** Above the row's own link, which covers all of the row. */
