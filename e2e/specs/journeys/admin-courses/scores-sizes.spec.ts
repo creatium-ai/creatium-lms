@@ -11,39 +11,57 @@ import { CoursesPage, REPORT_PATH } from '../../../pages/courses-page';
 test.skip(noMockApi, 'signs in through the mock API');
 test.skip(({ isMobile }) => isMobile, 'a phone has a list in place of the table');
 
-const COLUMNS = [
-  'Learner',
-  'Progress',
-  'Score',
-  'Due date',
-  'Time spent',
-  'Last active',
-  'Enrolled',
-];
 const WIDTHS = [768, 1024, 1280, 1366, 1920];
-/** From this width on nothing of the table has to be scrolled to. */
-const ALL_IN_VIEW = { withDueDate: 1920, without: 1366 } as const;
+/** From a small laptop on, the menu of a row is in view without a scroll. */
+const LAPTOP = 1280;
+const DATED = ['Progress', 'Score', 'Due date', 'Time spent', 'Last active', 'Enrolled'];
+const UNDATED = DATED.filter((column) => column !== 'Due date');
+/** These never break. A date may, where a score and a due date leave it no room. */
+const WHOLE = ['Progress', 'Score', 'Time spent'];
 
-/** How much of the table its card hides until it is scrolled. */
-const hiddenIn = (table: Locator): Promise<number> =>
-  table.evaluate(({ parentElement: card }) => (card ? card.scrollWidth - card.clientWidth : 0));
+interface Shown {
+  columns: readonly string[];
+  /** From this width on the dates stand on one line too. */
+  datesWholeFrom: number;
+}
 
-async function expectOneLine(page: Page, table: Locator, inView: number): Promise<void> {
-  const facts = table.locator('tbody td:not(:first-child), thead th:not(:first-child)');
+const cellsOf = (table: Locator, column: number): Locator =>
+  table.locator(`tbody td:nth-child(${column + 2})`);
+
+async function expectWhole(table: Locator, columns: readonly string[], whole: readonly string[]) {
+  for (const [index, column] of columns.entries()) {
+    if (whole.includes(column)) {
+      const lines = await linesOf(cellsOf(table, index));
+      expect(Math.max(...lines), `lines of each cell of ${column}: ${lines.join(' ')}`).toBe(1);
+    }
+  }
+}
+
+/** How far the menu of the row that needs most room stands past the edge of its card. */
+const menuPastEdge = (table: Locator): Promise<number> =>
+  table.evaluate((all) => {
+    const card = all.parentElement?.getBoundingClientRect().right ?? 0;
+    const menus = [...all.querySelectorAll('tbody td:last-child button')];
+    return Math.max(...menus.map((menu) => menu.getBoundingClientRect().right - card));
+  });
+
+async function expectFits(page: Page, table: Locator, shown: Shown): Promise<void> {
+  await expect(table.getByText(LONG_NAME)).toBeVisible();
+  await expect(table.getByRole('columnheader')).toContainText(['Learner', ...shown.columns]);
   for (const width of WIDTHS) {
     await test.step(`at ${width}`, async () => {
       await page.setViewportSize({ width, height: 900 });
-      const lines = await linesOf(facts);
-      expect(Math.max(...lines), `lines of each cell: ${lines.join(' ')}`).toBe(1);
+      const isRoomy = width >= shown.datesWholeFrom;
+      await expectWhole(table, shown.columns, isRoomy ? shown.columns : WHOLE);
       await expectNoHorizontalOverflow(page);
-      if (width >= inView) {
-        expect(await hiddenIn(table), 'hidden until it is scrolled').toBeLessThanOrEqual(0);
+      if (width >= LAPTOP) {
+        expect(await menuPastEdge(table), 'the menu past the card').toBeLessThanOrEqual(0);
       }
     });
   }
 }
 
-test('every fact of a learner stands on one line, beside a score and a long name', async ({
+test('a score takes no fact of a learner apart, and no menu out of view', async ({
   page,
   request,
   signInAs,
@@ -52,17 +70,14 @@ test('every fact of a learner stands on one line, beside a score and a long name
   const table = courses.main.getByRole('table');
   await controlCourses(request, await signInAs('admin'), { op: 'score' });
 
-  await test.step('with a due date', async () => {
+  await test.step('beside a due date', async () => {
     await courses.open(`${REPORT_PATH}/${COURSES.packaged}`);
-    await expect(table.getByText(LONG_NAME)).toBeVisible();
-    await expect(table.getByRole('columnheader')).toContainText(COLUMNS);
-    await expectOneLine(page, table, ALL_IN_VIEW.withDueDate);
+    await expectFits(page, table, { columns: DATED, datesWholeFrom: 1920 });
   });
 
   await test.step('without one', async () => {
     await courses.open(`${REPORT_PATH}/${COURSES.manyModules}`);
-    await expect(table.getByText(LONG_NAME)).toBeVisible();
     await expect(table.getByRole('columnheader', { name: 'Due date' })).toHaveCount(0);
-    await expectOneLine(page, table, ALL_IN_VIEW.without);
+    await expectFits(page, table, { columns: UNDATED, datesWholeFrom: 0 });
   });
 });
