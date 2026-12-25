@@ -87,9 +87,11 @@ BOOTSTRAP_ADMIN_EMAIL=$email
 ENV
 k create secret generic open-lms-secrets --from-env-file="$work/api.env"
 values="$work/lms-values.yaml"
-jq -n --arg api "$API_IMAGE" --arg web "$WEB_IMAGE" '
+courses='{"courses":[{"title":"Helm","modules":[{"title":"One","items":[{"type":"link","title":"Page","url":"https://example.test/"}]}]}]}'
+jq -n --arg api "$API_IMAGE" --arg web "$WEB_IMAGE" --arg courses "$courses" '
   def app: {image: (capture("^(?<repository>.+):(?<tag>[^:]+)$"))};
   {api: ($api | app), web: ($web | app), existingSecret: "open-lms-secrets",
+   sampleCourses: $courses,
    config: {S3_ENDPOINT: "http://storage:8333", S3_BUCKET: "lms",
      OIDC_ISSUER: "http://localhost:8080/realms/lms", OIDC_AUDIENCE: "lms-web",
      OIDC_JWKS_URL: "http://keycloak:8080/realms/lms/protocol/openid-connect/certs"},
@@ -144,7 +146,7 @@ wait_for_service() {
 }
 
 check_pods() {
-  local level=$1 pod
+  local level=$1 pod file
   for app in api web; do k rollout status "deployment/open-lms-$app" --timeout=2m; done
   k get pods -o json > "$work/pods"
   jq -e '
@@ -158,6 +160,9 @@ check_pods() {
     .metadata.name' "$work/pods" > "$work/api-pods"
   while read -r pod; do
     [[ $(k exec "$pod" -- printenv LOG_LEVEL) == "$level" ]] || fail "$pod did not roll out LOG_LEVEL=$level"
+    file=$(k exec "$pod" -- printenv LMS_SAMPLE_COURSE_FILE)
+    [[ $(k exec "$pod" -- cat "$file") == "$courses" ]] ||
+      fail "$pod cannot read the ready-made courses"
   done < "$work/api-pods"
   wait_for_service "$api"
   wait_for_service "$web"

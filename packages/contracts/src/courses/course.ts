@@ -25,6 +25,8 @@ function hasControl(value: string, allowLineBreaks: boolean): boolean {
 }
 
 export const oneLine = (value: string): boolean => !hasControl(value, false);
+/** Tabs and line breaks may stay. */
+export const manyLines = (value: string): boolean => !hasControl(value, true);
 export const NO_CONTROL = 'Control characters are not allowed';
 
 export const Title = z.string().trim().min(1).max(MAX_TITLE_LENGTH).refine(oneLine, NO_CONTROL);
@@ -32,7 +34,7 @@ export const Description = z
   .string()
   .trim()
   .max(MAX_DESCRIPTION_LENGTH)
-  .refine((value) => !hasControl(value, true), NO_CONTROL)
+  .refine(manyLines, NO_CONTROL)
   .nullable();
 // What the course is filed under: a subject, or a department. Empty is the same as none.
 const Category = z.string().trim().max(MAX_CATEGORY_LENGTH).refine(oneLine, NO_CONTROL);

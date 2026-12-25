@@ -18,7 +18,7 @@ export const ALLOWS: Readonly<Record<Permission, string>> = {
   'org.manage': 'change the organization tree',
   'roles.manage': 'give and remove roles',
   'courses.manage': 'manage courses',
-  'enrolments.manage': 'enrol people',
+  'enrolments.manage': 'enroll people',
   'progress.read': 'see progress',
   'context.manage': 'choose connectors, and what each item may know about learners',
   'audit.read': 'read the audit log',
@@ -117,6 +117,9 @@ export function roleLabel(name: string): string {
   const role = known(name);
   return role ? ROLE_LABELS[role] : name;
 }
+
+/** Before the teams a role is held over: "Manager over". */
+export const roleOver = (name: string): string => `${roleLabel(name)} over`;
 
 export function sourceLabel(source: string): string {
   if (source.startsWith(SIGN_IN_GROUP)) {

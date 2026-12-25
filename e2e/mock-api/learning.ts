@@ -1,14 +1,16 @@
 // The learner's course routes, answered the way the real API answers them: the same refusals in
 // the same order, and the same rule for how much play time one report can add.
 import { randomUUID } from 'node:crypto';
-import type {
-  CourseCover,
-  AttemptProgress,
-  CourseContent,
-  LaunchResponse,
-  MyCourse,
-  MyCourseList,
-  ProgressReportBody,
+import {
+  joinStretches,
+  secondsIn,
+  type CourseCover,
+  type AttemptProgress,
+  type CourseContent,
+  type LaunchResponse,
+  type MyCourse,
+  type MyCourseList,
+  type ProgressReportBody,
 } from '@open-lms/contracts';
 import {
   isKnownCourse,
@@ -18,6 +20,7 @@ import {
   type MockCourse,
   type MockEnrolment,
 } from './courses.ts';
+import { pathDayOf } from './my-paths.ts';
 import { isPackage, openPackage } from './packages.ts';
 import { playbackOf } from './playback.ts';
 import type { MockFailure } from './personas.ts';
@@ -239,7 +242,7 @@ export function readCourse(session: Session, courseId: string): Answer {
     return NOT_ENROLLED;
   }
   return found.course.published || found.completedAt !== null
-    ? ok(toMyCourse(found))
+    ? ok({ ...toMyCourse(found), ...pathDayOf(session, found) })
     : NOT_PUBLISHED;
 }
 
@@ -360,7 +363,7 @@ export function launchCourse(session: Session, courseId: string): Answer {
   return refused || !found ? (refused ?? NOT_FOUND) : launchFound(session, found);
 }
 
-const REPORT_KEYS = new Set(['launchId', 'positionSeconds', 'watchedSeconds']);
+const REPORT_KEYS = new Set(['launchId', 'positionSeconds', 'watchedSeconds', 'seen']);
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const isSeconds = (value: unknown): value is number =>
@@ -374,11 +377,25 @@ function isReport(body: unknown): body is ProgressReportBody {
   const onlyThese = Object.keys(report).every((key) => REPORT_KEYS.has(key));
   const named = typeof report.launchId === 'string' && GUID.test(report.launchId);
   return (
-    onlyThese && named && isSeconds(report.positionSeconds) && isSeconds(report.watchedSeconds)
+    onlyThese &&
+    named &&
+    isSeconds(report.positionSeconds) &&
+    isSeconds(report.watchedSeconds) &&
+    (report.seen === undefined || Array.isArray(report.seen))
   );
 }
 
 type Video = Extract<CourseContent, { kind: 'video' }>;
+
+/** How much of the video was seen. Without the parts, from an older page, all play time counts. */
+function seenSoFar(attempt: MockAttempt, { seen }: ProgressReportBody, duration: number): number {
+  if (seen === undefined) {
+    return Number.POSITIVE_INFINITY;
+  }
+  const before = attempt.seen ?? [[0, attempt.timeSpentSeconds]];
+  attempt.seen = joinStretches([...before, ...seen], duration);
+  return secondsIn(attempt.seen);
+}
 
 // The real rule: no more than was claimed, than has really passed since the last report, or
 // than the cap. The body can claim play time, never progress or completion.
@@ -389,18 +406,19 @@ function credit(enrolment: MockEnrolment, attempt: MockAttempt, report: Progress
   const passed = Math.max(0, (now - Date.parse(attempt.lastActivityAt)) / 1000);
   const claimed = Math.max(0, report.watchedSeconds - attempt.timeSpentSeconds);
   const credited = attempt.timeSpentSeconds + Math.min(claimed, passed, MAX_CREDIT_SECONDS);
+  const counted = Math.min(credited, seenSoFar(attempt, report, duration));
   // Credit is counted from this clock: a report that adds nothing leaves it.
   if (credited > attempt.timeSpentSeconds) {
     attempt.lastActivityAt = new Date(now).toISOString();
   }
   attempt.timeSpentSeconds = credited;
-  attempt.progress = Math.max(attempt.progress, Math.min(1, credited / duration));
+  attempt.progress = Math.max(attempt.progress, Math.min(1, counted / duration));
   if (report.watchedSeconds >= (attempt.claimedSeconds ?? 0)) {
     attempt.positionSeconds = Math.min(report.positionSeconds, duration);
     attempt.claimedSeconds = report.watchedSeconds;
   }
   const share = (duration * completionPercent) / 100;
-  if (credited >= Math.max(share - GRACE_SECONDS, share / 2)) {
+  if (counted >= Math.max(share - GRACE_SECONDS, share / 2)) {
     complete(enrolment, attempt, new Date(now).toISOString());
   }
 }

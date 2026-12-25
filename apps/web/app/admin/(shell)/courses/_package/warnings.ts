@@ -26,6 +26,7 @@ const TOLD: Readonly<Record<string, string>> = {
 };
 
 const RULES = new Set([
+  'prerequisites-not-enforced',
   'control-mode-not-enforced',
   'sequencing-rules-not-enforced',
   'limit-conditions-not-enforced',

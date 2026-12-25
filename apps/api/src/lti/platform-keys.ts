@@ -45,7 +45,9 @@ export async function newPlatformKey(keys: SealingKeys): Promise<NewPlatformKey>
 async function openKey(row: PlatformKeyRow, keys: SealingKeys): Promise<SigningKey> {
   const privateJwk = unseal(row.sealedPrivateKey, row.kid, keys);
   if (!privateJwk) {
-    throw new Error(`platform key ${row.kid} does not open with LTI_KEY_ENCRYPTION_KEY`);
+    throw new Error(
+      `platform key ${row.kid} does not open with LTI_KEY_ENCRYPTION_KEY or LTI_KEY_ENCRYPTION_KEY_PREVIOUS`,
+    );
   }
   const privateKey = await importJWK(JSON.parse(privateJwk) as JWK, lti.ID_TOKEN_ALGORITHM);
   return { kid: row.kid, privateKey: privateKey as CryptoKey };

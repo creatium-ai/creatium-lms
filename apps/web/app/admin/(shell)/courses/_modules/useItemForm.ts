@@ -5,6 +5,7 @@ import type { FieldErrors } from '../_form/course-form';
 import { askedKind, filledIn, type Filled } from '../_form/link-shown';
 import { useLinkDefaults } from '../_form/use-link-defaults';
 import { fieldId, focusFirst } from '../_form/useCourseForm';
+import { asVideoLink } from '../_form/video-page';
 import { nextKey, type Draft, type DraftItem } from './draft';
 import { SAID } from './editor-copy';
 import { checkItem, EMPTY_ITEM, itemValues, type ItemValues } from './item-form';
@@ -66,7 +67,7 @@ const isRepeat = (isFresh: boolean, { url, title, description }: ItemValues): bo
 
 const focusAddress = () => document.getElementById(fieldId('url'))?.focus();
 
-function useTyped(item: DraftItem | null) {
+function useTyped(item: DraftItem | null, clearErrors: () => void) {
   const [{ values }, setFilled] = useState(() => startOf(item));
   const link = useLinkDefaults(item === null);
   const set = (change: Partial<ItemValues>) => {
@@ -78,14 +79,25 @@ function useTyped(item: DraftItem | null) {
     link.startAgain();
     focusAddress();
   };
-  return { values: link.shown(values), set, startNext };
+  const makeLink = () => {
+    setFilled(asVideoLink);
+    clearErrors();
+  };
+  return {
+    values: link.shown(values),
+    set,
+    // One that people have opened stays the kind it is.
+    makeLink: item?.started ? undefined : makeLink,
+    startNext,
+  };
 }
 
 /** What is typed about an item, what is wrong with it, and handing it over. */
 export function useItemForm({ draft, item, into, onSave }: ItemFormOptions) {
-  const { values, set, startNext } = useTyped(item);
-  const [isPackage, setPackage] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
+  const { startNext, ...typed } = useTyped(item, () => setErrors({}));
+  const { values, set } = typed;
+  const [isPackage, setPackage] = useState(false);
   const { wentIn, ...added } = useAdded(into);
 
   const choose = (next: What) => {
@@ -114,10 +126,9 @@ export function useItemForm({ draft, item, into, onSave }: ItemFormOptions) {
     }
   };
   return {
-    values,
+    ...typed,
     what: isPackage ? ('package' as const) : values.kind,
     errors,
-    set,
     choose,
     submit,
     wentIn,

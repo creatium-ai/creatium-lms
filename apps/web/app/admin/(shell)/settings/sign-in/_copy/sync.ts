@@ -6,7 +6,7 @@ export const ADDRESS = {
   label: 'SCIM address',
   copy: 'Copy address',
   unknown:
-    'This install has not been told its sync address. It is the public address of the LMS API followed by /scim/v2. Whoever runs your install knows it, and can set SCIM_BASE_URL on the web app to show it here.',
+    'This install has not been told its sync address. It is the public address of the LMS API followed by /scim/v2. Whoever runs your server knows it, and can make it show here.',
 } as const;
 
 export const TOKENS = 'Tokens';

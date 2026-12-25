@@ -12,6 +12,7 @@ from importlib import import_module
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
+from authenticator_step import require_code_of_admins
 from forgot_password import message, reset_page_link
 from keycloak_pages import Browser, enter_password, require_signed_in, run
 from keycloak_sign_in import (
@@ -221,6 +222,8 @@ def a_new_code_ends_the_old_one():
     browser, attempt = ask(email)
     old = code_for(email)
     browser.submit(resend="1")
+    assert 'id="lms-code-again"' in browser.page.text, "the new code is not told in the toast"
+    assert "aria-describedby='lms-code-again'" in browser.page.text, "the toast is not read out"
     new = code_for(email, 2)
     if new != old:
         browser.submit(code=old)
@@ -410,14 +413,19 @@ def a_pass_needs_a_local_account():
     require_fallback(email, sign_in_pass(user))
 
 
-def mark(user):
-    admin(f"/lms/users/{user}/role-mappings/realm", [admin("/lms/roles/lms-signs-in-by-code")])
+def mark(user, role="lms-signs-in-by-code"):
+    admin(f"/lms/users/{user}/role-mappings/realm", [admin(f"/lms/roles/{role}")])
 
 
-def without_password(name):
+def marks_of(user):
+    held = admin(f"/lms/users/{user}/role-mappings/realm")
+    return {role["name"] for role in held} & {"lms-signs-in-by-code", "lms-invited"}
+
+
+def without_password(name, role="lms-signs-in-by-code"):
     email, _, user = person(name)
     remove_password(user)
-    mark(user)
+    mark(user, role)
     return email, user
 
 
@@ -434,6 +442,26 @@ def a_marked_account_needs_no_password():
     # A new browser with nothing kept, as after a closed tab.
     browser, attempt = ask(email)
     require_signed_in(attempt, browser.submit(code=code_for(email)))
+
+
+def an_invited_person_gets_in_with_a_code():
+    """an invited person signs in with a code first, and the account is theirs from then on"""
+    email, user = without_password("invited", "lms-invited")
+    browser, attempt = ask(email)
+    code = code_for(email)
+    browser.submit(code=wrong(code))
+    assert marks_of(user) == {"lms-invited"}, "a wrong code took the account"
+    require_signed_in(attempt, browser.submit(code=code))
+    assert marks_of(user) == {"lms-signs-in-by-code"}, "an invite link could still open the account"
+    linked, user = without_password("invited-linked", "lms-invited")
+    link_google(linked, user)
+    ask(linked)
+    require_no_mail(linked)
+    admin_email, user = without_password("invited-admin", "lms-invited")
+    make_admin(user)
+    browser, _ = ask(admin_email)
+    page = browser.submit(code=code_for(admin_email))
+    assert "totp" in page.inputs, "an invited admin came in without a second step"
 
 
 def the_password_page_leads_back_to_a_code():
@@ -633,6 +661,59 @@ def an_admin_needs_the_second_step():
     assert len(mails_to(email)) == 1, "a pass sent another mail"
 
 
+def nobody_is_asked_unless_the_install_requires_it():
+    """with REQUIRE_ADMIN_MFA off an admin with an authenticator needs only the emailed code, a
+    pass or a password, an invited admin only the code, and with it on the first is asked again"""
+    email, password, user = person("leftover")
+    make_admin(user)
+    browser, attempt = by_password(email)
+    page = browser.submit(username=email, password=password)
+    secret, at = page.fields["totpSecret"], time.time()
+    used = totp(secret, at)
+    require_signed_in(attempt, browser.submit(totp=used, userLabel="CI"))
+    bare, _, bare_user = person("bare-admin")
+    make_admin(bare_user)
+    waiting, waiting_password, _ = person("waiting", requiredActions=["CONFIGURE_TOTP"])
+    invited, invited_user = without_password("invited-admin-off", "lms-invited")
+    make_admin(invited_user)
+    before = admin(f"/lms/users/{user}/credentials")
+
+    require_code_of_admins(False)
+    try:
+        for who, their_id in ((email, user), (bare, bare_user)):
+            browser, attempt = ask(who)
+            token = require_signed_in(attempt, browser.submit(code=code_for(who)))
+            otp.check_token(token, their_id, otp=False)
+            browser, attempt = post_pass(who, sign_in_pass(their_id))
+            require_signed_in(attempt, browser.page)
+        require_signed_in(*with_password(email, password))
+        require_signed_in(*with_password(waiting, waiting_password))
+        browser, attempt = ask(invited)
+        token = require_signed_in(attempt, browser.submit(code=code_for(invited)))
+        otp.check_token(token, invited_user, otp=False)
+        assert marks_of(invited_user) == {"lms-signs-in-by-code"}, "the invite was not used up"
+        # While the start script is still switching the parts, the stricter rule counts.
+        between, _, between_user = person("between")
+        make_admin(between_user)
+        kept = admin("/lms")["attributes"]
+        realm(attributes=kept | {"lms.authenticator-step": "changing"})
+        ask(between)
+        require_no_mail(between)
+        realm(attributes=kept)
+        ask(between)
+        code_for(between)
+    finally:
+        require_code_of_admins(True)
+
+    assert admin(f"/lms/users/{user}/credentials") == before, "the authenticator changed"
+    roles = [role["name"] for role in admin(f"/lms/users/{user}/role-mappings/realm")]
+    assert "lms-admin" in roles, "the role was taken away"
+    browser, attempt = ask(email)
+    browser.submit(code=code_for(email, 2))
+    otp.require_challenge(browser.page)
+    require_signed_in(attempt, browser.submit(otp=otp.fresh_code(secret, at, used)))
+
+
 def keycloaks_own_administrators_use_their_password():
     """Keycloak's own realm still asks for a password even with a signed pass"""
     admin("/master", {"smtpServer": MAIL}, "PUT")
@@ -702,6 +783,7 @@ run(
         an_unproven_admin_gets_no_code,
         only_an_administrator_changes_an_email,
         a_marked_account_needs_no_password,
+        an_invited_person_gets_in_with_a_code,
         the_password_page_leads_back_to_a_code,
         the_mark_is_not_enough_on_its_own,
         someone_known_proves_it_again,
@@ -712,5 +794,6 @@ run(
         # This waits for a fresh OTP. Finish the admin API calls before its token expires.
         an_admin_needs_the_second_step,
         two_step_can_be_turned_on,
+        nobody_is_asked_unless_the_install_requires_it,
     ],
 )

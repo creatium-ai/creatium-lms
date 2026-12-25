@@ -2,8 +2,8 @@ import type { MemberResult } from '../_actions/member';
 import { refusalCopy, resultCopy } from './changes';
 import { sourceName } from './org-tree';
 
-/** The result of a change as the screens hold it; `not_sent` is a call that never left. */
-export type ShownMemberResult = MemberResult | { kind: 'not_sent' };
+/** The result of a change as the screens hold it. */
+export type ShownMemberResult = MemberResult;
 
 export const MEMBER_COPY = {
   add: 'Add people',
@@ -38,7 +38,7 @@ export const removeText = (alsoBy: readonly string[]): string =>
 
 type Named = Exclude<
   ShownMemberResult['kind'],
-  'removed' | 'refused' | 'unreachable' | 'signed_out' | 'failed' | 'not_sent'
+  'removed' | 'refused' | 'unreachable' | 'signed_out' | 'failed'
 >;
 
 const NAMED: Readonly<Record<Named, (name: string) => string>> = {
@@ -64,7 +64,6 @@ export function memberResultCopy(result: ShownMemberResult, name: string): strin
     case 'unreachable':
     case 'signed_out':
     case 'failed':
-    case 'not_sent':
       return resultCopy(result) ?? '';
     default:
       return NAMED[result.kind](name);

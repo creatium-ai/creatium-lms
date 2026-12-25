@@ -16,7 +16,7 @@ import {
 } from '../../admin/_ui/StateCard.styles';
 import { takeStateFocus } from '../../admin/_ui/state-focus';
 import { AnyLength, MidwayRoot } from '../_course/CourseView.styles';
-import { MY_COURSES_PATH, MY_COURSES_TITLE } from './routes';
+import { LEARNER_HOME, MY_COURSES_PATH, MY_COURSES_TITLE } from './routes';
 import {
   ERROR_BODY_WITH_REFERENCE,
   LEARNER_COPY,
@@ -42,6 +42,15 @@ function ActionButton(props: { action: LearnerAction } & Omit<LearnerMessageProp
     return (
       <ActionLink href={course?.href ?? MY_COURSES_PATH}>
         <AnyLength>Back to {course?.title ?? MY_COURSES_TITLE}</AnyLength>
+        <ArrowRightIcon />
+      </ActionLink>
+    );
+  }
+  // A link and not the sign-in button, which would come back to this same address.
+  if (action === 'home') {
+    return (
+      <ActionLink href={LEARNER_HOME}>
+        Go to sign in
         <ArrowRightIcon />
       </ActionLink>
     );

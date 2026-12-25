@@ -125,6 +125,19 @@ describe('completing setup', () => {
     expect(await auditAbout(t.db, org)).toMatchObject([{ action: 'organisation.renamed' }]);
   });
 
+  it('refuses a rename by someone who has not seen the name of today', async () => {
+    const { name: previousName } = await read();
+    const rename = { finish: false, version: 0, previousName } as const;
+    expect(await save({ ...rename, name: 'West' })).toMatchObject({ name: 'West', version: 0 });
+    // The second tab: there is no version to tell the two apart until setup is finished.
+    expect(await save({ ...rename, name: 'East' })).toBe('conflict');
+    expect(await save({ name: 'East', version: 0, previousName })).toBe('conflict');
+    expect(await read()).toMatchObject({ name: 'West', completedAt: null });
+    expect(await auditAbout(t.db, org)).toHaveLength(1);
+    const seen = { ...rename, name: 'East', previousName: 'West' };
+    expect(await save(seen)).toMatchObject({ name: 'East' });
+  });
+
   it('rolls back the name and setup row when the audit insert fails', async () => {
     const before = await read();
     await t.db.execute(sql`alter table audit_events add constraint refuse_setup

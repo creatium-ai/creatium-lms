@@ -8,8 +8,10 @@ import { isKeepingFile, type FieldErrors, type FormRules, type FormValues } from
 import { FORM_COPY as C } from './form-copy';
 import { pasteEmbed } from './link-shown';
 import { ObjectivesField } from './ObjectivesField';
+import { PageNote } from './PageNote';
 import * as S from './styles';
 import { fieldId } from './useCourseForm';
+import { isPageForFile } from './video-page';
 
 export interface FieldsProps {
   values: FormValues;
@@ -85,12 +87,15 @@ interface UrlFieldProps extends FieldsProps {
   linkHint?: string;
   /** An embed code can be pasted there too. */
   takesEmbed?: boolean;
+  /** Makes a link of a video page. Left out where the type is fixed. */
+  onLink?: () => void;
 }
 
 /** The address, with what to put there. */
 export function UrlField(props: UrlFieldProps): JSX.Element {
   const { values, errors, set, disabled, rules, linkHint = C.linkHint, takesEmbed } = props;
   const videoHint = rules?.keepsFile ? C.fileHint : C.videoHint;
+  const isHttp = values.url.trim().toLowerCase().startsWith('http://');
   return (
     <>
       <TextField
@@ -107,9 +112,10 @@ export function UrlField(props: UrlFieldProps): JSX.Element {
         onPaste={takesEmbed ? pasteEmbed((url) => set({ url })) : undefined}
         onChange={(event) => set({ url: event.target.value })}
       />
-      {values.kind === 'video' && values.url.trim().toLowerCase().startsWith('http://') ? (
+      {values.kind === 'video' && isHttp && !isPageForFile(values) ? (
         <Notice tone="warning">{C.mixed}</Notice>
       ) : null}
+      <PageNote {...{ values, disabled }} addressId={fieldId('url')} onLink={props.onLink} />
     </>
   );
 }
@@ -142,7 +148,7 @@ export function ContentFields(props: FieldsProps): JSX.Element {
         disabled={disabled}
         onChange={(kind) => set({ kind: kind === 'video' ? 'video' : 'link' })}
       />
-      <UrlField {...props} />
+      <UrlField {...props} onLink={() => set({ kind: 'link' })} />
       <DoneFields {...props} />
     </>
   );

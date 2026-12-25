@@ -1,12 +1,18 @@
 import { z } from 'zod';
-import { ContentUrl, CourseContent, CourseContentInput, ItemLinkInput } from './courses/content.js';
+import {
+  ContentUrl,
+  CourseContent,
+  CourseContentInput,
+  ItemLinkInput,
+  PageInput,
+} from './courses/content.js';
 import { CourseListQuery, Title } from './courses/course.js';
 import { CourseCover } from './courses/cover.js';
 import { ItemDescription } from './courses/modules.js';
 import { pageOf } from './courses/paging.js';
 
 /** A SCORM or cmi5 package is not here: its files belong to the course it was uploaded to. */
-export const LIBRARY_KINDS = ['link', 'video', 'coach', 'roleplay'] as const;
+export const LIBRARY_KINDS = ['link', 'video', 'coach', 'roleplay', 'page'] as const;
 export const LibraryKind = z.enum(LIBRARY_KINDS);
 export type LibraryKind = z.infer<typeof LibraryKind>;
 
@@ -14,6 +20,7 @@ export type LibraryKind = z.infer<typeof LibraryKind>;
 export const LIBRARY_KINDS_FOR_COURSES = [
   'link',
   'video',
+  'page',
 ] as const satisfies readonly LibraryKind[];
 
 /** It becomes one segment of the launch address, so nothing in it can change the path. */
@@ -41,11 +48,13 @@ export const LibraryContentInput = z.discriminatedUnion('kind', [
   }),
   launchedInput('coach'),
   launchedInput('roleplay'),
+  PageInput,
 ]);
 export type LibraryContentInput = z.infer<typeof LibraryContentInput>;
 
 const [Link, Video, Coach, Roleplay] = CourseContent.options;
-export const LibraryContent = z.discriminatedUnion('kind', [Link, Video, Coach, Roleplay]);
+const Page = z.object({ kind: z.literal('page'), pageId: z.guid() });
+export const LibraryContent = z.discriminatedUnion('kind', [Link, Video, Coach, Roleplay, Page]);
 export type LibraryContent = z.infer<typeof LibraryContent>;
 
 export const LibraryItemParams = z.object({ libraryItemId: z.guid() });
@@ -62,15 +71,23 @@ export const AddLibraryItemBody = z.strictObject({
 });
 export type AddLibraryItemBody = z.infer<typeof AddLibraryItemBody>;
 
-/** Only the fields sent change. `content` is replaced as a whole. */
+/**
+ * Only the fields sent change. `content` is replaced as a whole. With `seenUpdatedAt`, the
+ * `updatedAt` of the item as the sender read it, answers 409 `conflict` once it has changed.
+ */
 export const UpdateLibraryItemBody = z
   .strictObject({
     title: Title.optional(),
     description: ItemDescription.optional(),
     content: LibraryContentInput.optional(),
     thumbnailUrl: Thumbnail.optional(),
+    seenUpdatedAt: z.iso.datetime().optional(),
   })
-  .refine((body) => Object.values(body).some((value) => value !== undefined), 'Nothing to change');
+  .refine(
+    ({ seenUpdatedAt: _, ...changes }) =>
+      Object.values(changes).some((value) => value !== undefined),
+    'Nothing to change',
+  );
 export type UpdateLibraryItemBody = z.infer<typeof UpdateLibraryItemBody>;
 
 /**

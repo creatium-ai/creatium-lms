@@ -5,6 +5,7 @@ import { useRef, type JSX } from 'react';
 import type { PictureKind } from '../../../../_api/brand';
 import { COPY, resetNameOf } from './copy';
 import { ChooseButton, useDrop } from './PictureButtons';
+import { useIsOnLight } from '../../../_brand/logo-ground';
 import * as S from './styles';
 import type { BrandDraft } from './use-brand';
 
@@ -21,6 +22,7 @@ export function PictureRow(props: PictureRowProps): JSX.Element {
   const { brand, kind, name, original } = props;
   const own = brand.pictures[kind];
   const source = own ?? original;
+  const isOnLight = useIsOnLight(kind === 'logo' ? own : null);
   const take = (file: File) => brand.pick(kind, file);
   const drop = useDrop(take);
   const buttons = useRef<HTMLDivElement>(null);
@@ -31,7 +33,11 @@ export function PictureRow(props: PictureRowProps): JSX.Element {
   };
   return (
     <S.PictureRow {...drop}>
-      <S.Thumb data-kind={kind} data-empty={source === null || undefined}>
+      <S.Thumb
+        data-kind={kind}
+        data-on-light={isOnLight || undefined}
+        data-empty={source === null || undefined}
+      >
         {source === null ? null : <img src={source} alt="" />}
       </S.Thumb>
       <span>{name}</span>

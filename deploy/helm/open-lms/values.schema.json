@@ -11,6 +11,7 @@
     "migrations",
     "keycloakSession",
     "config",
+    "sampleCourses",
     "learner",
     "topologySpreadConstraints",
     "api",
@@ -93,6 +94,10 @@
         "LMS_OFFLINE_IDLE_SECONDS": { "$ref": "#/definitions/sessionIdleSeconds" },
         "LMS_OFFLINE_MAX_SECONDS": { "$ref": "#/definitions/sessionMaxSeconds" }
       }
+    },
+    "sampleCourses": {
+      "description": "The text of the JSON file with the ready-made courses. Empty adds none.",
+      "type": "string"
     },
     "learner": {
       "type": "object",

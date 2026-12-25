@@ -18,6 +18,7 @@ export const COPY = {
   change: 'Change',
   reset: 'Reset',
   unreadable: 'This file could not be used. Choose an SVG, PNG, JPG or WebP picture.',
+  tooLarge: 'This picture is too large to open here. Make it smaller, then choose it again.',
 } as const;
 
 /** What each picture is called, beside it. */
