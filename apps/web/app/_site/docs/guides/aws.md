@@ -5,7 +5,7 @@ One page of settings installs the LMS on one server in your own AWS account, wit
 ## Before you start
 
 - An AWS account in which you may create a server and a role. The account you sign up with can
-- Know which plan you chose at AWS, the free plan or the paid plan
+- Know which plan you have at AWS, the free plan or the paid plan. In most new accounts, click the name at the top right: on the free plan it shows **Free plan status**
 - Money or credit for the server, until you delete it
 
 | At AWS you have | Server           | A month in US East  | A month in Mumbai   |
@@ -25,7 +25,7 @@ On the paid plan, AWS Settings also lets you set a **spend limit**. When it is r
 ## Install
 
 1. Sign in to AWS and open the [filled-in page](https://console.aws.amazon.com/cloudformation/home#/stacks/create/review?templateURL=https://TEMPLATE-BUCKET.s3.us-east-1.amazonaws.com/open-lms.yaml&stackName=open-lms).
-2. Look at the region at the top right. The LMS goes there and cannot move later. Most new accounts have one fixed region, so leave it. In other accounts you can choose one closer to your learners. If the page is empty after that, open the link again. A few regions, such as Osaka, Melbourne and Calgary, do not have the server for the free plan and do not work.
+2. If you see a region at the top right, choose one close to your learners. The LMS goes there and cannot move later. If the page is empty after that, open the link again. If you see none, your account has one fixed region and there is nothing to choose. [AWS Settings](https://settings.aws.com) shows it under **Additional info** of your project. A few regions, such as Osaka, Melbourne and Calgary, do not have the server for the free plan and do not work.
 3. Choose **Free plan** or **Paid plan**, as in your AWS account. Leave the rest as it is.
 4. Tick the box about IAM resources at the bottom. It is for the role that makes the daily copies. The server gets no rights in your account.
 5. Press **Create stack**, and wait about 10 minutes until the stack says `CREATE_COMPLETE`.
@@ -41,8 +41,8 @@ Only someone with that link can create the account. Everyone who may look at sta
 The stack says `ROLLBACK_COMPLETE`, and what it made is gone again. Open the **Events** tab and look for the lowest line with `CREATE_FAILED`, because AWS shows the newest first. It says why.
 
 - **Not supported in your requested Availability Zone:** delete the stack and start again. Type one of the zones that the message names in the field **Availability Zone**.
-- **You have requested more vCPU capacity:** your account may not have more servers in this region. Choose another region, or ask AWS for more under **Service Quotas**.
-- **An install step did not work:** delete the stack and start again. Choose **Preserve successfully provisioned resources** under **Stack failure options**. When it fails, choose the server in EC2, then **Actions**, **Monitor and troubleshoot** and **Get system log**.
+- **You have requested more vCPU capacity:** your account may not have more servers in this region. Ask AWS for more under **Service Quotas**, or choose another region if you see one at the top right.
+- **An install step did not work:** delete the stack and start again. Before you create it, open **Stack deployment options** and choose **Disable rollback**. Some accounts call this **Stack failure options** and **Preserve successfully provisioned resources**. When it fails, choose the server in EC2, then **Actions**, **Monitor and troubleshoot** and **Get system log**. The server costs money until you delete the stack.
 
 A failed install can leave an empty copy of the data disk. Look under **Snapshots** in EC2 and [delete it](#delete-it).
 
