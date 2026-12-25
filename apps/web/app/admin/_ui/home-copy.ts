@@ -5,6 +5,7 @@ export const HOME_COPY = {
   changePicture: 'Change picture',
   learnersLink: 'Link for learners',
   copyLink: 'Copy link',
+  openLearners: 'Open the learner pages in a new tab',
   courses: 'Your courses',
   results: 'How learning is going',
   seeAll: 'See all',

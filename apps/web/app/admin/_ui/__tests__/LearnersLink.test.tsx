@@ -24,6 +24,13 @@ describe('the link for learners on Home', () => {
     expect(writeText).toHaveBeenCalledWith(LINK);
   });
 
+  it('opens the learner home in a new tab, not the address that leads an admin back', () => {
+    renderInTheme(<LearnersLink link={LINK} />);
+    const address = screen.getByRole('link', { name: 'learn.example.org/acme' });
+    expect(address.getAttribute('href')).toBe('/learner');
+    expect(address.getAttribute('target')).toBe('_blank');
+  });
+
   it('says the whole link when the browser will not copy', async () => {
     copyWith(() => Promise.reject(new Error('no')));
     renderInTheme(<LearnersLink link={LINK} />);

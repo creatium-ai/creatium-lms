@@ -3,6 +3,7 @@
 import { styled } from '@mui/material/styles';
 import { CopyButton, Notice } from '@open-lms/maker-ui';
 import { useState, type JSX } from 'react';
+import { LEARNER_HOME } from '../../(learner)/_ui/routes';
 import { HOME_COPY, linkNotCopied } from './home-copy';
 
 const Strip = styled('section')(({ theme }) => ({
@@ -25,15 +26,19 @@ const Label = styled('h2')(({ theme }) => ({
   color: theme.maker.text.secondary,
 }));
 
-const Address = styled('p')(({ theme }) => ({
+const Address = styled('a')(({ theme }) => ({
   ...theme.typography.body,
-  margin: 0,
   overflowWrap: 'anywhere',
   color: theme.maker.scale.teal['700'],
   fontWeight: theme.typography.fontWeightMedium,
+  textDecoration: 'none',
+  '&:hover': { textDecoration: 'underline' },
 }));
 
-/** The address of the learner pages, to copy into a message. */
+/**
+ * The address of the learner pages, to copy into a message or to open. It opens the learner home
+ * itself: at the address of a company, an admin would come back to the admin.
+ */
 export function LearnersLink({ link }: { link: string }): JSX.Element {
   const [refused, setRefused] = useState(false);
   return (
@@ -41,7 +46,14 @@ export function LearnersLink({ link }: { link: string }): JSX.Element {
       <Strip aria-label={HOME_COPY.learnersLink}>
         <Words>
           <Label>{HOME_COPY.learnersLink}</Label>
-          <Address>{link.replace(/^https?:\/\//, '')}</Address>
+          <Address
+            href={LEARNER_HOME}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={HOME_COPY.openLearners}
+          >
+            {link.replace(/^https?:\/\//, '')}
+          </Address>
         </Words>
         <CopyButton
           text={link}
