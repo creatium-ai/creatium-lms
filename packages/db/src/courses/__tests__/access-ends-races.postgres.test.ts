@@ -143,10 +143,11 @@ describe.runIf(url)('access taken away between a write’s check and its write',
     }
   }
 
+  /** Everything a write could leave behind: the attempts, the course's own among them. */
   const written = async (who: SeededEnrolment) => {
     const result = await db.execute(sql`select
-      (select count(*) from attempts where enrolment_id = e.id and (completed_at is not null
-         or item_id is not null))::int as "made",
+      (select coalesce(jsonb_agg(to_jsonb(a) order by a.number), '[]') from attempts a
+         where a.enrolment_id = e.id) as "attempts",
       (select count(*) from launch_results r join attempts a on a.id = r.attempt_id
          where a.enrolment_id = e.id)::int as "results",
       (select count(*) from lti_results where user_id = e.user_id)::int as "scores"
@@ -162,9 +163,10 @@ describe.runIf(url)('access taken away between a write’s check and its write',
   describe.each(CHANGES)('when %s', (_change, change) => {
     it.each(WRITES)('refuses %s and writes nothing', async (_name, ready) => {
       const { who, write } = await ready();
+      const before = await written(who);
       const answer = await whileChanging((other) => change(other, who), write);
       expect(['access_ended', 'not_enrolled', 'item_not_found']).toContain(answer);
-      expect(await written(who)).toEqual({ made: 0, results: 0, scores: 0 });
+      expect(await written(who)).toEqual(before);
     });
   });
 });
