@@ -27,8 +27,10 @@ share the work, and the database keeps two of them from sending the same email.
   of it is sent. The LMS sees this by itself for a dump of the database, however old. For a copy of
   the disk it sees it when the copy is more than a day old. From a newer one, an email that waited
   when the copy was made can go out twice.
-- **Every API server stands still for more than a day.** What could have gone out in that time is not
-  sent.
+- **Every API server stands still for more than a day.** What waited is not sent, as this looks the
+  same as a copy of the disk.
+
+After a backup or such a standstill, emails that were held are not sent either.
 
 An email that is over is removed from the table after 90 days.
 

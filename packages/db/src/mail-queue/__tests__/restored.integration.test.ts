@@ -1,7 +1,8 @@
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
-import { endRestoredEmails, takeEmail } from '../index.js';
-import { mailQueue, mailQueueLook } from '../../schema.js';
+import { endOverdueEmails, endRestoredEmails, takeEmail } from '../index.js';
+import { courses, mailQueue, mailQueueLook } from '../../schema.js';
+import { seedCourse } from '../../__tests__/course-seeds.js';
 import {
   openTestDb,
   seedOrganisation,
@@ -59,6 +60,21 @@ it('sends nothing that waited in a copy of the disk, or while all servers stood 
   await look();
   await lastLook('25 hours');
   expect(await look()).toMatchObject([{ id: waiting, state: 'unsure' }]);
+});
+
+it('sends nothing that was held in a copy of the disk, not even once it may be sent', async () => {
+  const { organisationId } = await rowOf();
+  const courseId = await seedCourse(t.db, organisationId, { published: false });
+  await t.db.update(mailQueue).set({ courseId });
+  await look();
+  await endOverdueEmails(t.db, ['news']);
+  expect(await rowOf()).toMatchObject({ held: true });
+  // The course was published and the email sent since. Then the copy from before was put back.
+  await lastLook('3 days');
+  expect(await look()).toMatchObject([{ id: waiting, state: 'unsure', failure: 'RESTORED' }]);
+  await t.db.update(courses).set({ published: true }).where(eq(courses.id, courseId));
+  await endOverdueEmails(t.db, ['news']);
+  expect(await takeEmail(t.db, { kinds: ['news'] })).toBeUndefined();
 });
 
 it('sends what is added after that', async () => {
