@@ -7,6 +7,7 @@ import {
   type PersonCourse,
 } from '@open-lms/contracts';
 import { callAdminApi, type ApiResult } from '../../../../_api/admin-call';
+import { toScores, type Score } from '../../courses/_scores/score-words';
 
 /** One course on the person's page. */
 export interface PersonCourseRow extends CourseCover {
@@ -15,6 +16,8 @@ export interface PersonCourseRow extends CourseCover {
   state: 'not_started' | 'in_progress' | 'completed';
   /** From 0 to 1. */
   share: number;
+  /** Empty while nothing was reported. */
+  scores: Score[];
 }
 
 export type PersonCoursesView =
@@ -38,8 +41,9 @@ const readsProgress = ({ permissions, unitRoles = [] }: CoursesViewer): boolean 
   permissions.includes(READ_PROGRESS) ||
   unitRoles.some((held) => held.permissions.includes(READ_PROGRESS));
 
-function toRow({ course, attempt, completedAt }: PersonCourse): PersonCourseRow {
-  const { published: _published, ...about } = course;
+function toRow({ course, attempt, completedAt, scores }: PersonCourse): PersonCourseRow {
+  const { published: _published, ...shown } = course;
+  const about = { ...shown, scores: toScores(scores) };
   if (completedAt !== null) {
     return { ...about, state: 'completed', share: 1 };
   }

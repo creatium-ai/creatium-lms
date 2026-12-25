@@ -26,6 +26,7 @@ vi.mock('../../_actions/actions', () => ({
   testToolAction: vi.fn(),
 }));
 
+const TOO_LONG = 'This address is too long. Use one of up to 2,048 characters.';
 const ENTRY: ShellEntry = {
   key: 'outside-tools',
   label: 'Outside tools',
@@ -126,6 +127,18 @@ describe('adding a tool', () => {
     await press('Add tool');
     expect(dialog().getByText('Enter a name of at most 200 characters.')).toBeTruthy();
     expect(document.activeElement).toBe(field('Name'));
+    expect(addToolAction).not.toHaveBeenCalled();
+  });
+
+  it('keeps all of a pasted address that is too long, says so and adds nothing', async () => {
+    list([]);
+    await fill();
+    const pasted = `https://tool.example.org/${'a'.repeat(3000)}`;
+    await actor.clear(field('Login address'));
+    await actor.paste(pasted);
+    await press('Add tool');
+    expect(field('Login address').value).toBe(pasted);
+    expect(dialog().getByText(TOO_LONG)).toBeTruthy();
     expect(addToolAction).not.toHaveBeenCalled();
   });
 

@@ -108,6 +108,17 @@ describe('changing a course', () => {
     expect(changeCourseAction).not.toHaveBeenCalled();
   });
 
+  it('keeps all of a pasted address that is too long, says so and saves nothing', async () => {
+    change(false);
+    const pasted = `https://m.example.org/${'a'.repeat(3000)}.mp4`;
+    await userEvent.clear(field('Address'));
+    await userEvent.paste(pasted);
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect((field('Address') as HTMLInputElement).value).toBe(pasted);
+    expect(screen.getByText(FIELD_ERRORS.urlTooLong)).toBeTruthy();
+    expect(changeCourseAction).not.toHaveBeenCalled();
+  });
+
   it('warns about a video address a browser may refuse', () => {
     change(false);
     fill(field('Address'), 'http://media.example.org/a.mp4');
