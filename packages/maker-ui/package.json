@@ -10,6 +10,7 @@
     "./components": "./src/components/index.ts",
     "./motion": "./src/motion/index.ts",
     "./examples": "./src/examples/index.ts",
+    "./colors": "./src/components/pickers/ColorPicker/colorModel.ts",
     "./font": "./src/font.ts"
   },
   "files": [
