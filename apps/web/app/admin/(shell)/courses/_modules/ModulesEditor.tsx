@@ -3,7 +3,7 @@
 import { Button, PlusIcon } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { VisuallyHidden } from '../../../_ui/parts';
-import { useIsClient } from '../../settings/audit-log/_screen/useIsClient';
+import { useIsClient } from '../../../../_ui/useIsClient';
 import { Asked } from './Asked';
 import { canAddModule, isCourseFull, type Change } from './changes';
 import type { Draft } from './draft';
