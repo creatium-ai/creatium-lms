@@ -9,7 +9,7 @@
   font-size: 28px;
   font-weight: 500;
   line-height: 30px;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.03em;
   color: var(--teal);
 }
 
@@ -81,7 +81,7 @@
   min-height: 32px;
   padding: 0 12px;
   font-size: 14px;
-  font-weight: 400;
+  font-weight: 450;
   white-space: nowrap;
   color: var(--ink-soft);
   background: none;
@@ -147,7 +147,7 @@
   width: 28px;
   height: 28px;
   font-size: 14px;
-  font-weight: 400;
+  font-weight: 450;
   color: var(--teal);
   background: var(--cream);
   border-radius: 50%;
@@ -224,7 +224,7 @@
   }
 
   .text b {
-    font-weight: 400;
+    font-weight: 450;
     line-height: 24px;
     font-size: 16px;
   }

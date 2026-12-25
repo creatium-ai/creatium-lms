@@ -14,7 +14,7 @@ const SOFT = 'var(--ink-soft, #565f5e)';
 const GLASS = 'rgb(255 251 245 / 70%)';
 const LINE = 'rgb(16 69 75 / 16%)';
 const CLEAR = 'transparent';
-const TITLE = { fontSize: 36, fontWeight: 500, lineHeight: 1.2, letterSpacing: '-0.04em' };
+const TITLE = { fontSize: 36, fontWeight: 500, lineHeight: 1.2, letterSpacing: '-0.03em' };
 
 const surface = {
   card: '#FFFBF5',

@@ -117,7 +117,7 @@ export const Line = styled('div')(({ theme }) => ({
   '& a': { minHeight: PHONE_LINE },
   '&[data-quiet]': {
     gap: `0 ${theme.maker.space.sm}px`,
-    '& a, & > span:first-of-type': { fontWeight: 400 },
+    '& a, & > span:first-of-type': { fontWeight: 450 },
   },
   [PHONE_CONTENT]: {
     paddingBlock: PHONE_ROOM,

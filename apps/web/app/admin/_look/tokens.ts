@@ -16,9 +16,9 @@ const type = (fontSize: number, lineHeight: number, letterSpacing = 0) => ({
   letterSpacing: `${letterSpacing}em`,
 });
 
-const TITLE = type(36, 1.12, -0.04);
-const SECTION = type(24, 1.2, -0.025);
-const CARD_TITLE = type(17, 1.3, -0.015);
+const TITLE = type(36, 1.15, -0.03);
+const SECTION = type(24, 1.2, -0.02);
+const CARD_TITLE = type(17, 1.3, -0.02);
 const BODY = type(16, 1.5);
 const SMALL = type(14, 1.45);
 
@@ -83,7 +83,7 @@ export const maker = {
       // No higher than at 12px, so the whole menu still fits a low window without scrolling.
       railLabel: { fontSize: 13, lineHeight: 1.1 },
       badge: { size: 20, fontSize: 13 },
-      wide: { titleSize: 36, titleLine: 1.12, gap: 40 },
+      wide: { titleSize: 36, titleLine: 1.15, gap: 40 },
     },
   },
 };

@@ -49,16 +49,16 @@
   min-height: 34px;
   margin: 0;
   font-size: 26px;
-  font-weight: 400;
+  font-weight: 450;
   color: var(--teal);
   line-height: 34px;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.03em;
 }
 
 .stats small {
   margin-left: 3px;
   font-size: 15px;
-  font-weight: 400;
+  font-weight: 450;
   /* Its own line would push the name below it down. */
   line-height: 0;
   color: var(--ink-soft);
@@ -92,7 +92,7 @@
   font-size: 20px;
   font-weight: 500;
   line-height: 26px;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.02em;
   color: var(--teal);
 }
 
@@ -261,7 +261,7 @@
 
 .sessions strong {
   font-size: 16px;
-  font-weight: 400;
+  font-weight: 450;
 }
 
 .sessions ul {

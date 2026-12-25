@@ -22,7 +22,7 @@
   font-size: 22px;
   font-weight: 500;
   line-height: 28px;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.03em;
   overflow-wrap: anywhere;
 }
 
@@ -163,7 +163,7 @@
   font-size: 20px;
   font-weight: 500;
   line-height: 24px;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.03em;
 }
 
 /* The words stay for a screen reader. */
@@ -208,7 +208,7 @@
   font-size: clamp(15px, 4.7vw, 18px);
   font-weight: 500;
   line-height: 24px;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.03em;
   color: var(--teal);
   white-space: nowrap;
 }
