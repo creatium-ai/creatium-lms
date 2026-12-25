@@ -308,6 +308,23 @@ test.describe('inviting people', () => {
     await expect(invite.summary).toHaveText('1 invited, 1 not valid');
   });
 
+  test('the fields have the whole width, and their text starts on one line', async ({
+    page,
+    signInAs,
+  }) => {
+    const people = new PeoplePage(page);
+    const invite = new InvitePage(page);
+    await signInAs('it-admin');
+    await people.openList();
+    await invite.openButton.click();
+    const textStart = (field: Locator): Promise<number> =>
+      field.evaluate((el) =>
+        Math.round(el.getBoundingClientRect().x + parseFloat(getComputedStyle(el).paddingLeft)),
+      );
+    const starts = await Promise.all([invite.emails, invite.role, invite.team].map(textStart));
+    expect(new Set(starts).size, starts.join(', ')).toBe(1);
+  });
+
   test('the role has the whole width, and all four are in view with a line each', async ({
     page,
     signInAs,
