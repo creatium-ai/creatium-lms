@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
 import { atEverySize } from '../../../helpers/every-size';
 import { noMockApi } from '../../../helpers/mock-api';
@@ -11,6 +12,8 @@ const OWN = 'On their own';
 /** From this width on, the filters and the search stand in one row. */
 const ONE_ROW_PX = 1280;
 const SLACK_PX = 1;
+/** From here on the filters have a line of their own at least. */
+const TABLET_PX = 768;
 
 test.skip(noMockApi, 'signs in through the mock API');
 
@@ -59,6 +62,26 @@ test('what is assigned on its own is one more filter of the library', async ({
   });
 });
 
+interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+async function boxOf(part: Locator): Promise<Box> {
+  const box = await part.boundingBox();
+  expect(box).not.toBeNull();
+  return box ?? { x: 0, y: 0, width: 0, height: 0 };
+}
+
+/** The parts stand level, by their middles. */
+async function expectLevel(what: string, ...parts: Locator[]): Promise<void> {
+  const boxes = await Promise.all(parts.map(boxOf));
+  const middles = boxes.map(({ y, height }) => y + height / 2);
+  expect(Math.max(...middles) - Math.min(...middles), what).toBeLessThanOrEqual(SLACK_PX);
+}
+
 for (const path of [LIBRARY_PATH, OWN_PATH]) {
   test(`the filters fit at every size: ${path}`, async ({ page, signInAs, isMobile }) => {
     test.skip(isMobile, 'sets its own sizes');
@@ -66,16 +89,44 @@ for (const path of [LIBRARY_PATH, OWN_PATH]) {
     const library = new LibraryPage(page);
     await signInAs('admin');
     await library.open(path);
+    const menu = library.main.getByRole('combobox').first();
+    const search = library.main.getByRole('searchbox');
     await atEverySize(page, async () => {
-      const menu = await library.main.getByRole('combobox').first().boundingBox();
-      const search = await library.main.getByRole('searchbox').boundingBox();
-      const pill = await library.button(OWN).boundingBox();
       const width = page.viewportSize()?.width ?? 0;
-      expect(menu && search && pill).toBeTruthy();
-      if (menu && search && pill && width >= ONE_ROW_PX && path === LIBRARY_PATH) {
-        const middles = [menu, search, pill].map(({ y, height }) => y + height / 2);
-        expect(Math.max(...middles) - Math.min(...middles)).toBeLessThanOrEqual(SLACK_PX);
+      if (width >= TABLET_PX) {
+        await expectLevel('the filters', library.button('All'), library.button(OWN));
+        await expectLevel('the menu and the search', menu, search);
+      }
+      if (width >= ONE_ROW_PX && path === LIBRARY_PATH) {
+        await expectLevel('all in one row', library.button(OWN), menu);
       }
     });
   });
 }
+
+test('cards or rows keeps its size beside the two menus of a phone', async ({
+  page,
+  signInAs,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'a phone has the narrow row');
+  const courses = new CoursesPage(page);
+  await signInAs('admin');
+  await courses.open(OWN_PATH);
+  for (const width of [320, 360, 390, 430]) {
+    await test.step(`at ${width}`, async () => {
+      await page.setViewportSize({ width, height: 800 });
+      const look = await boxOf(courses.main.getByRole('group', { name: 'Show courses as' }));
+      const [cards, rows] = [await boxOf(courses.look('Cards')), await boxOf(courses.look('List'))];
+      expect(look.width - cards.width - rows.width).toBeLessThanOrEqual(SLACK_PX);
+
+      const search = await boxOf(courses.main.getByRole('searchbox'));
+      const status = courses.filter('Status');
+      const under = search.y + search.height;
+      expect((await boxOf(status)).y, 'under the search').toBeGreaterThan(under);
+      await expectLevel('the menus side by side', status, courses.filter('Type'));
+      const [end, edge] = [look.x + look.width, search.x + search.width];
+      expect(Math.abs(end - edge), 'the switch at the end').toBeLessThanOrEqual(SLACK_PX);
+    });
+  }
+});

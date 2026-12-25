@@ -30,8 +30,6 @@ export const Find = styled('div')({
     '&, &[data-alone], &[data-short], &[data-full]': { flexBasis: '100%', maxWidth: 'none' },
     flexWrap: 'wrap',
     '& > :not(button)': { flex: '1 1 100%' },
-    // Beside the search on a phone, so the two menus share the row under it.
-    '&[data-full] > :not(button)': { flex: '1 1 160px' },
   },
 });
 
@@ -39,15 +37,19 @@ export const Status = styled('div')({
   '&&': { flex: '0 0 140px' },
   '& button': { borderRadius: 999 },
   '@media (max-width: 759.95px)': {
-    '&&': { order: 1, flex: '1 1 140px' },
+    // Narrow enough for two of them beside each other at 320.
+    '&&': { order: 1, flex: '1 1 130px' },
   },
 });
 
-/** Cards or rows. It keeps its size: beside the search on a wide screen, beside the filters on a phone. */
+/** Cards or rows. It keeps its size: beside the search on a wide screen, at the end of the menus on a phone. */
 export const Look = styled(ToggleGroup)({
   '&&': { flex: 'none', alignSelf: 'center' },
-  '@media (max-width: 759.95px)': { '&&': { order: 1 }, '[data-full] > &&': { order: 0 } },
+  '@media (max-width: 759.95px)': { '&&': { order: 1, marginLeft: 'auto' } },
 });
+
+/** Where the filters of the library have a line of their own, and just fit in it. */
+const TABLET = '@media (min-width: 760px) and (max-width: 899.95px)';
 
 export const Pills = styled(ToggleGroup)(({ theme }) => ({
   gap: 8,
@@ -65,7 +67,9 @@ export const Pills = styled(ToggleGroup)(({ theme }) => ({
     border: `1px solid ${theme.maker.border.default}`,
     borderRadius: 999,
     '@media (pointer: coarse)': { minHeight: 44, padding: '0 16px' },
+    [TABLET]: { padding: '0 10px' },
   },
+  [TABLET]: { gap: 6 },
   '& button[aria-pressed="true"]': { borderColor: theme.maker.surface.action },
 }));
 
@@ -167,6 +171,7 @@ export const TableBox = styled('div')({ minWidth: 0, '&:focus': { outline: 'none
 // Both are in the page and the width decides which is drawn, so a phone's first paint is right.
 export const WideRows = styled('div')(({ theme }) => ({
   minWidth: 0,
+  '& time': { whiteSpace: 'nowrap' },
   [theme.breakpoints.down('md')]: { display: 'none' },
 }));
 

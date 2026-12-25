@@ -162,8 +162,8 @@ function AddressNotice({ view, refused }: { view: Items; refused: boolean }): JS
 }
 
 /** A type that has no items still needs the way to another type, and the archive the way out. */
-const canSearch = (view: LibraryView): boolean =>
-  searchable(view) || view.state.type !== null || view.state.archived;
+const hasFilters = (view: LibraryView, hasOwn: boolean): boolean =>
+  hasOwn || searchable(view) || view.state.type !== null || view.state.archived;
 
 export interface LibraryListProps {
   view: LibraryView;
@@ -186,7 +186,7 @@ export function LibraryList(props: LibraryListProps): JSX.Element {
   useCleanAddress(items !== null && (items.recovered || refusedSearch), libraryHref(state));
   return (
     <ListStack>
-      {canSearch(view) || hasOwn ? (
+      {hasFilters(view, hasOwn) ? (
         <LibraryToolbar state={state} go={paging.change} hasOwn={hasOwn} />
       ) : null}
       {items ? <AddressNotice view={items} refused={refusedSearch} /> : null}

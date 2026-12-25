@@ -141,9 +141,9 @@ function ListNotices({ recovered, refusedSearch, deleted }: ListNoticesProps): J
 }
 
 function CourseList({ view, area, refusedSearch, deleted }: CourseListProps): JSX.Element {
-  const { base, hrefOf } = area;
+  const { base } = area;
   const { pending, go } = useListNavigation(view.state, base);
-  const textOf = useCardText(view);
+  const show = { hrefOf: area.hrefOf, textOf: useCardText(view), busy: pending };
   const { courses, paged } = useFocusAfterPaging(view.state.after);
   useUsedAddress(view, refusedSearch || deleted, base);
   const onPage = (after: string | null) => {
@@ -161,19 +161,13 @@ function CourseList({ view, area, refusedSearch, deleted }: CourseListProps): JS
       />
       <ListNotices recovered={view.recovered} {...{ refusedSearch, deleted }} />
       {view.sections ? (
-        <CourseSections
-          sections={view.sections}
-          state={view.state}
-          base={base}
-          busy={pending}
-          {...{ hrefOf, textOf }}
-        />
+        <CourseSections sections={view.sections} state={view.state} base={base} {...show} />
       ) : (
         <>
           {view.courses.length === 0 ? (
             <Empty view={view} area={area} />
           ) : (
-            <Courses view={view} busy={pending} at={courses} {...{ hrefOf, textOf }} />
+            <Courses view={view} at={courses} {...show} />
           )}
           <Pages view={view} base={base} pending={pending} onPage={onPage} />
         </>
