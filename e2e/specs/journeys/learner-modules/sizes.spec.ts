@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test';
 import { expect, test } from '../../../fixtures/learner';
 import { expectNoA11yViolations } from '../../../helpers/a11y';
 import { atEverySize } from '../../../helpers/every-size';
@@ -59,6 +60,43 @@ test.describe('a course made of modules, at every size', () => {
     await expect.poll(fade).toBe('100% 100%');
     await learner.outline.evaluate((list) => list.scrollTo(0, list.scrollHeight));
     await expect.poll(fade).toBe(NO_FADE);
+  });
+
+  test('the lesson is in the middle under the menu, and opening a module does not move it', async ({
+    page,
+    signInAs,
+  }) => {
+    const learner = new LearnerModulesPage(page);
+    await signInAs('modules-learner');
+    const room = async () => {
+      const box = async (part: Locator) => (await part.boundingBox())!;
+      const [menu, back, card] = [
+        await box(page.getByRole('banner')),
+        await box(page.getByRole('main').getByRole('link', { name: 'Sales onboarding' })),
+        await box(
+          page
+            .getByRole('main')
+            .locator('section')
+            .filter({ has: page.locator('h1') }),
+        ),
+      ];
+      const { height } = page.viewportSize()!;
+      return { above: back.y - menu.y - menu.height, below: height - card.y - card.height };
+    };
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await learner.open(path('onboarding', 2));
+    const before = await room();
+    expect(Math.abs(before.above - before.below)).toBeLessThan(16);
+    const closed = learner.outline.locator('[aria-expanded="false"]');
+    while ((await closed.count()) > 0) {
+      await closed.first().click();
+    }
+    expect(await room()).toEqual(before);
+
+    await page.setViewportSize({ width: 1440, height: 640 });
+    const short = await room();
+    expect(short.above).toBeGreaterThanOrEqual(40);
+    expect(short.below).toBeLessThan(0);
   });
 
   test('on a phone on its side the list is below the video, and turning keeps it playing', async ({
