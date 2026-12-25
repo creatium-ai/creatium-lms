@@ -4,11 +4,12 @@ import { COURSE_ID } from '../../../../../../../test/learning';
 import { signedInAs } from '../../../../../../../test/me';
 import { resetRequest } from '../../../../../../../test/next-headers';
 import { resetNavigation } from '../../../../../../../test/next-navigation';
-import { ITEMS, outline } from '../../../../../../../test/outline';
+import { ITEMS, only, outline } from '../../../../../../../test/outline';
 import { renderInTheme } from '../../../../../../../test/render';
 import type { FailureCode } from '../../../../../../_api/call';
 import { launchItem, readMyOutline } from '../../../../../../_api/learning';
 import { loadMe } from '../../../../../../_api/me';
+import { loadPathDay } from '../../../../../_learning/paths';
 import ItemPage, { generateMetadata } from '../page';
 
 vi.mock(
@@ -26,6 +27,8 @@ vi.mock('../../../../../../_api/learning', () => ({
   launchItem: vi.fn(),
 }));
 
+vi.mock('../../../../../_learning/paths', () => ({ loadPathDay: vi.fn() }));
+
 const props = (itemId: string = ITEMS.pricing, query: Record<string, string> = {}) => ({
   params: Promise.resolve({ courseId: COURSE_ID, itemId }),
   searchParams: Promise.resolve(query),
@@ -39,6 +42,7 @@ beforeEach(() => {
   resetRequest();
   vi.mocked(loadMe).mockReset().mockResolvedValue(signedInAs());
   vi.mocked(launchItem).mockReset();
+  vi.mocked(loadPathDay).mockReset().mockResolvedValue('2099-01-08T23:59:59.000Z');
   vi.mocked(readMyOutline).mockReset().mockResolvedValue({ ok: true, data: outline() });
 });
 afterEach(cleanup);
@@ -48,6 +52,17 @@ describe('the page of one item', () => {
     await open();
     expect(heading()).toBe('Our pricing page');
     expect(launchItem).not.toHaveBeenCalled();
+  });
+
+  it('says the day of its learning path where it is the whole course', async () => {
+    vi.mocked(readMyOutline).mockResolvedValue({ ok: true, data: only(ITEMS.pricing) });
+    await open();
+    expect(document.body.textContent).toContain('Due January 8');
+  });
+
+  it('asks for no day as one of several lessons, where none is shown', async () => {
+    await open();
+    expect(loadPathDay).not.toHaveBeenCalled();
   });
 
   it('says so for an item that is not in the course', async () => {
