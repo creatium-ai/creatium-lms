@@ -32,7 +32,7 @@
   position: relative;
   min-height: 32px;
   /* Four of them fit on the narrowest phone. */
-  padding: 0 clamp(5px, 2.6vw, 10px);
+  padding: 0 clamp(5px, 5vw - 10px, 10px);
   font-size: 13px;
   line-height: 18px;
   color: var(--ink-soft);
