@@ -4,7 +4,7 @@ import type { Editor } from '@tiptap/core';
 import { useRef, useState, type JSX } from 'react';
 import type { AddName } from './add-choices';
 import { AddressPanel } from './AddressPanel';
-import { putNote, putPart, putQuote } from './put';
+import { putFold, putNote, putPart, putQuote, putTable } from './put';
 import { Toolbar, type Panel } from './Toolbar';
 import { useAddMenu } from './useAddMenu';
 import type { Pictures } from './usePageEditor';
@@ -48,6 +48,12 @@ export function useDesk({ editor, pictures }: DeskOptions) {
         break;
       case 'note':
         putNote(editor);
+        break;
+      case 'table':
+        putTable(editor);
+        break;
+      case 'fold':
+        putFold(editor);
         break;
       case 'quote':
         putQuote(editor);

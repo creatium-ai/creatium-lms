@@ -88,6 +88,38 @@ describe('a page as it is read', () => {
     expect(note.querySelector('ul > li')?.textContent).toBe('Listen');
   });
 
+  it('draws a table whose headers name their columns and rows', () => {
+    const cell = (type: 'tableHeader' | 'tableCell', words: string) => ({
+      type,
+      content: [{ type: 'paragraph' as const, content: [text(words)] }],
+    });
+    show({
+      type: 'table',
+      content: [
+        { type: 'tableRow', content: [cell('tableHeader', 'When'), cell('tableHeader', 'What')] },
+        { type: 'tableRow', content: [cell('tableHeader', 'Before'), cell('tableCell', 'Read')] },
+      ],
+    });
+    expect(screen.getByRole('columnheader', { name: 'What' })).toBeTruthy();
+    expect(screen.getByRole('rowheader', { name: 'Before' })).toBeTruthy();
+    expect(screen.getByRole('cell', { name: 'Read' })).toBeTruthy();
+    // It can be wider than a phone, and is then moved with the arrow keys too.
+    expect(screen.getByRole('group', { name: 'Table' }).tabIndex).toBe(0);
+  });
+
+  it('keeps a fold-out closed under its title', () => {
+    const page = show({
+      type: 'details',
+      content: [
+        { type: 'detailsSummary', content: [{ type: 'text', text: 'If they wait' }] },
+        { type: 'detailsContent', content: [{ type: 'paragraph', content: [text('Wait too')] }] },
+      ],
+    });
+    expect(page.querySelector('details')?.open).toBe(false);
+    expect(page.querySelector('summary')?.textContent).toBe('If they wait');
+    expect(screen.getByText('Wait too')).toBeTruthy();
+  });
+
   it.each(['javascript:alert(1)', 'data:text/html,<script>alert(1)</script>'])(
     'plays nothing from %s',
     (url) => {

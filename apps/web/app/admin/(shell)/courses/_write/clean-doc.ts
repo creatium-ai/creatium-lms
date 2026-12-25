@@ -1,8 +1,6 @@
 import {
   ContentUrl,
-  MAX_BUTTON_LENGTH,
   MAX_LIST_DEPTH,
-  MAX_PICTURE_TEXT_LENGTH,
   type PageBlock,
   type PageDoc,
   type PageInline,
@@ -10,8 +8,9 @@ import {
   type PageListItem,
   type PageMark,
   type PageParagraph,
-  type PagePicture,
 } from '@open-lms/contracts';
+import { mediaOf, textOf, UNKEPT } from './clean-media';
+import { tableOf } from './clean-table';
 
 /** A part of what the editor holds. It adds things of its own, which are not kept. */
 export interface EditorNode {
@@ -23,7 +22,6 @@ export interface EditorNode {
 }
 
 const PLAIN_MARKS = ['bold', 'italic', 'underline'] as const;
-const UNKEPT = /[\0\p{Cs}]/gu;
 
 function markOf({ type, attrs }: NonNullable<EditorNode['marks']>[number]): PageMark[] {
   if (type === 'link') {
@@ -81,47 +79,6 @@ const listOf = (node: EditorNode, depth: number): PageList => ({
   content: itemsOf(node, depth),
 });
 
-const textOf = (value: unknown, most: number): string =>
-  typeof value === 'string' ? value.replace(UNKEPT, '').slice(0, most).replace(UNKEPT, '') : '';
-
-/** The size and the words under it are only kept when they are not what a picture has anyway. */
-function pictureOf(attrs: Record<string, unknown>): PagePicture[] {
-  const { pictureId, size } = attrs;
-  const caption = textOf(attrs.caption, MAX_PICTURE_TEXT_LENGTH);
-  return typeof pictureId === 'string'
-    ? [
-        {
-          type: 'image',
-          attrs: {
-            pictureId,
-            alt: textOf(attrs.alt, MAX_PICTURE_TEXT_LENGTH),
-            ...(size === 'small' || size === 'medium' ? { size } : {}),
-            ...(caption.trim() ? { caption } : {}),
-          },
-        },
-      ]
-    : [];
-}
-
-function buttonOf(attrs: Record<string, unknown>): PageBlock[] {
-  const label = textOf(attrs.label, MAX_BUTTON_LENGTH);
-  const url = ContentUrl.safeParse(attrs.url);
-  return label.trim() && url.success ? [{ type: 'button', attrs: { label, url: url.data } }] : [];
-}
-
-function mediaOf({ type, attrs = {} }: EditorNode): PageBlock[] {
-  switch (type) {
-    case 'image':
-      return pictureOf(attrs);
-    case 'button':
-      return buttonOf(attrs);
-    case 'video':
-      return typeof attrs.url === 'string' ? [{ type, attrs: { url: attrs.url } }] : [];
-    default:
-      return [];
-  }
-}
-
 const headingOf = (node: EditorNode): PageBlock => ({
   type: 'heading',
   attrs: { level: node.attrs?.level === 3 ? 3 : 2 },
@@ -131,6 +88,22 @@ const headingOf = (node: EditorNode): PageBlock => ({
 /** The lines and lists in a part that holds only those. */
 const partsOf = (content: EditorNode[]) =>
   content.map((part) => (isList(part) ? listOf(part, MAX_LIST_DEPTH) : paragraphOf(part)));
+
+const EMPTY_LINE: PageParagraph = { type: 'paragraph' };
+
+/** A title with no look of its own, and what opens under it. */
+function foldOf({ content = [] }: EditorNode): PageBlock {
+  const [title, body] = content;
+  const text = (title?.content ?? []).map((part) => textOf(part.text, Infinity)).join('');
+  const parts = partsOf(body?.content ?? []);
+  return {
+    type: 'details',
+    content: [
+      { type: 'detailsSummary', ...(text ? { content: [{ type: 'text', text }] } : {}) },
+      { type: 'detailsContent', content: parts.length > 0 ? parts : [EMPTY_LINE] },
+    ],
+  };
+}
 
 /** A list, a quote or a note. One with nothing in it is left out. */
 function groupOf(node: EditorNode): PageBlock[] {
@@ -157,6 +130,10 @@ function blockOf(node: EditorNode): PageBlock[] {
     case 'blockquote':
     case 'note':
       return groupOf(node);
+    case 'table':
+      return tableOf(node, paragraphOf);
+    case 'details':
+      return [foldOf(node)];
     case 'horizontalRule':
       return [{ type: 'horizontalRule' }];
     default:

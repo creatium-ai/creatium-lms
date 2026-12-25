@@ -1,3 +1,5 @@
+import { MAX_TABLE_COLUMNS, MAX_TABLE_ROWS } from '@open-lms/contracts';
+
 /** Every word on the writing screen. */
 export const WRITE_COPY = {
   screen: 'Write a page',
@@ -33,6 +35,17 @@ export const WRITE_COPY = {
   line: 'Divider',
   note: 'Note',
   button: 'Button',
+  table: 'Table',
+  tableTools: 'Table tools',
+  addRow: 'Add row',
+  addColumn: 'Add column',
+  removeRow: 'Remove row',
+  removeColumn: 'Remove column',
+  removeTable: 'Remove table',
+  fold: 'Fold-out',
+  foldTitle: 'Title',
+  foldOpen: 'Open',
+  foldClose: 'Close',
   undo: 'Undo',
   redo: 'Redo',
   linkAddress: 'Link address',
@@ -55,6 +68,8 @@ export const WRITE_COPY = {
   adding: 'Adding the picture',
   notPicture: 'That file is not a picture that can be used.',
   notAdded: 'The picture could not be added. Try again.',
+  tableLimit: `That change would exceed the table limit of ${MAX_TABLE_COLUMNS} columns or ${MAX_TABLE_ROWS} rows. Try a smaller selection.`,
+  tableConverted: 'Nested or oversized tables were pasted as text and links.',
   leftOut: 'Pictures were left out. Add them with Picture.',
 } as const;
 
@@ -68,7 +83,7 @@ export const STATE_TEXT: Readonly<Record<SaveState, string>> = {
   failed: 'Not saved yet. Trying again.',
   changed: 'Someone else changed this page.',
   too_long: 'This page is too long to save.',
-  refused: 'Not saved. Check the pictures, videos and buttons.',
+  refused: 'Not saved. Check the pictures, videos, buttons and tables.',
 };
 
 export const CHANGED_COPY = { theirs: 'Show theirs', mine: 'Keep mine' } as const;

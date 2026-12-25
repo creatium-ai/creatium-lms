@@ -4,6 +4,7 @@ import { ListItem } from '@tiptap/extension-list';
 import { Placeholder } from '@tiptap/extensions';
 import { StarterKit } from '@tiptap/starter-kit';
 import { linkOf } from './addresses';
+import { BOXES } from './boxes';
 import { LineMark } from './line-here';
 import { PageButtonNode, PageNoteNode, PagePicture, PageVideoNode } from './nodes';
 import { WRITE_COPY } from './write-copy';
@@ -38,10 +39,13 @@ export const EXTENSIONS = [
   PageVideoNode,
   PageButtonNode,
   PageNoteNode,
+  ...BOXES,
   LineMark,
   // It is there before the first press, too: the styles show it on an empty page only.
   Placeholder.configure({
-    placeholder: WRITE_COPY.placeholder,
+    placeholder: ({ node }) =>
+      node.type.name === 'detailsSummary' ? WRITE_COPY.foldTitle : WRITE_COPY.placeholder,
+    includeChildren: true,
     showOnlyWhenEditable: false,
     showOnlyCurrent: false,
   }),

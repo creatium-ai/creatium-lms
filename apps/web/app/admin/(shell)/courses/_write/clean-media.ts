@@ -1,0 +1,53 @@
+import {
+  ContentUrl,
+  MAX_BUTTON_LENGTH,
+  MAX_PICTURE_TEXT_LENGTH,
+  type PageBlock,
+  type PagePicture,
+} from '@open-lms/contracts';
+import type { EditorNode } from './clean-doc';
+
+/** Half of a letter, and what a database cannot hold. */
+export const UNKEPT = /[\0\p{Cs}]/gu;
+
+export const textOf = (value: unknown, most: number): string =>
+  typeof value === 'string' ? value.replace(UNKEPT, '').slice(0, most).replace(UNKEPT, '') : '';
+
+/** The size and the words under it are only kept when they are not what a picture has anyway. */
+function pictureOf(attrs: Record<string, unknown>): PagePicture[] {
+  const { pictureId, size } = attrs;
+  const caption = textOf(attrs.caption, MAX_PICTURE_TEXT_LENGTH);
+  return typeof pictureId === 'string'
+    ? [
+        {
+          type: 'image',
+          attrs: {
+            pictureId,
+            alt: textOf(attrs.alt, MAX_PICTURE_TEXT_LENGTH),
+            ...(size === 'small' || size === 'medium' ? { size } : {}),
+            ...(caption.trim() ? { caption } : {}),
+          },
+        },
+      ]
+    : [];
+}
+
+function buttonOf(attrs: Record<string, unknown>): PageBlock[] {
+  const label = textOf(attrs.label, MAX_BUTTON_LENGTH);
+  const url = ContentUrl.safeParse(attrs.url);
+  return label.trim() && url.success ? [{ type: 'button', attrs: { label, url: url.data } }] : [];
+}
+
+/** A picture, a video or a button. One that is not whole is left out. */
+export function mediaOf({ type, attrs = {} }: EditorNode): PageBlock[] {
+  switch (type) {
+    case 'image':
+      return pictureOf(attrs);
+    case 'button':
+      return buttonOf(attrs);
+    case 'video':
+      return typeof attrs.url === 'string' ? [{ type, attrs: { url: attrs.url } }] : [];
+    default:
+      return [];
+  }
+}

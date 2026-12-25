@@ -56,7 +56,7 @@ interface ToolProps {
   disabled?: boolean;
 }
 
-const Tool = ({ name, onClick, isOn, isOpen, disabled }: ToolProps): JSX.Element => (
+export const Tool = ({ name, onClick, isOn, isOpen, disabled }: ToolProps): JSX.Element => (
   <S.Tool
     type="button"
     aria-label={C[name]}
