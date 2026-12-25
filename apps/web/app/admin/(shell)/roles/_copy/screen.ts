@@ -14,6 +14,9 @@ export const GIVE_THIS = 'Give this role';
 export const WHO_HAS_IT = 'Who has it';
 export const WHAT_THEY_CAN = 'What they can do';
 export const UNITS_TITLE = 'Managers over a unit';
+/** Said before the role is given: it reaches further than managing one unit does. */
+export const EVERYONE_NOTE = 'They will see everyone’s progress. For one team only, use';
+export const EVERYONE_NOTE_END = 'below.';
 export const UNITS_DESCRIPTION =
   'A manager over a unit sees the people of that unit and every unit below it, and how they are doing.';
 
@@ -58,7 +61,7 @@ export function countText(entry: Counted | undefined): string {
 const LINES: Readonly<Partial<Record<Role, string>>> = {
   admin: 'Runs the whole LMS: people, courses and settings.',
   author: 'Makes and publishes courses.',
-  manager: 'Sees how their own teams are doing.',
+  manager: 'Sees how everyone is doing, or only their own teams.',
   auditor: 'Reads people, progress and the audit log. Changes nothing.',
 };
 const LEARNER_LINE = 'Takes the courses they are given.';

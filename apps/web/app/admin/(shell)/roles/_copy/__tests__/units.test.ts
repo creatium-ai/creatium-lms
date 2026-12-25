@@ -40,6 +40,12 @@ describe('the question before a manager is taken off a unit', () => {
     expect(message).toMatch(/lets them see its people.*you can make them a manager again\.$/);
   });
 
+  it('does not offer to do it again for someone deactivated, which is refused', () => {
+    const { message } = takeManager('Grace Mbeki', 'Sales', ['manual'], true);
+    expect(message).toMatch(/They keep their account and courses\.$/);
+    expect(message).not.toContain('again');
+  });
+
   it('says that a sync which also gives it keeps it', () => {
     expect(takeManager('Grace Mbeki', 'Sales', ['manual', 'scim']).message).toBe(
       'Also given by your directory sync. Removing it here will not take it away.',
