@@ -68,7 +68,7 @@ export function CourseCard(props: CourseCardProps): JSX.Element {
   const { row, place, active, onMakeActive } = props;
   const isActive = row !== null && row.key === active?.key;
   return (
-    <BoardCard course={shownOf(props)} id={row?.key} isActive={isActive}>
+    <BoardCard course={shownOf(props)} id={row?.key} isActive={isActive} hasEveryDay>
       {place ? <span className={styles.place}>{place}</span> : null}
       {row === null ? null : <MakeActive {...{ row, active, onMakeActive }} />}
     </BoardCard>

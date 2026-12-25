@@ -22,28 +22,31 @@ function change(name: string) {
   const dialog = screen.getByRole('alertdialog');
   fireEvent.click(within(dialog).getByRole('button', { name: /^Turn (off|on)$/ }));
 }
-it('blocks all edits and URL copying when MCP is disabled on the server', () => {
+it('says who can turn assistants on, and shows no switch that cannot be used, while the server has them off', () => {
   renderInTheme(<Controls settings={{ ...initial, serverEnabled: false, url: null }} />);
-  for (const button of screen.getAllByRole('switch')) {
-    expect(button.hasAttribute('disabled')).toBe(true);
-  }
+  expect(screen.getByText('Assistants are off on this server')).toBeTruthy();
+  expect(screen.getByText(/Ask the person who runs it to turn them on/)).toBeTruthy();
+  expect(screen.queryAllByRole('switch')).toEqual([]);
   expect(screen.queryByText('Connection link')).toBeNull();
+});
+it('says so too when the answer to a change tells that the server has them off now', async () => {
+  vi.mocked(saveMcp).mockResolvedValue({
+    kind: 'saved',
+    settings: { ...initial, serverEnabled: false, url: null, version: 5 },
+  });
+  renderInTheme(<Controls settings={initial} />);
+  change('Claude');
+  await screen.findByText('Assistants are off on this server');
+  expect(screen.queryAllByRole('switch', { hidden: true })).toEqual([]);
 });
 // A blocked switch cannot be focused or hovered on a phone, so the card has to say why.
 const reasonOf = (name: string) =>
   document.getElementById(toggle(name).getAttribute('aria-describedby') ?? '')?.textContent;
-it.each([
-  [
-    'the server has MCP off',
-    { serverEnabled: false, url: null },
-    'Turned off on this server. Ask the person who runs it.',
-  ],
-  ['all assistants are off', { enabled: false }, 'Turn this on to use ChatGPT or Claude.'],
-])('says on each tool why its switch is blocked when %s', (_when, changed, reason) => {
-  renderInTheme(<Controls settings={{ ...initial, ...changed }} />);
+it('says on each tool why its switch is blocked when all assistants are off', () => {
+  renderInTheme(<Controls settings={{ ...initial, enabled: false }} />);
   for (const name of ['ChatGPT', 'Claude']) {
     expect(toggle(name).hasAttribute('disabled')).toBe(true);
-    expect(reasonOf(name)).toBe(reason);
+    expect(reasonOf(name)).toBe('Turn this on to use ChatGPT or Claude.');
   }
 });
 it('gives no reason on a tool an admin can switch', () => {
@@ -51,7 +54,7 @@ it('gives no reason on a tool an admin can switch', () => {
   for (const name of ['ChatGPT', 'Claude']) {
     expect(reasonOf(name)).toBeUndefined();
   }
-  expect(screen.queryByText(/Turned off on this server|Turn this on/)).toBeNull();
+  expect(screen.queryByText(/off on this server|Turn this on/)).toBeNull();
 });
 it('preserves both preferences and sends the current version when pausing access', async () => {
   vi.mocked(saveMcp).mockResolvedValue({

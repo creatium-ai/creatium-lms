@@ -99,6 +99,19 @@
   color: var(--ink-soft);
 }
 
+.panel.none {
+  display: grid;
+  gap: 10px;
+  place-content: center;
+  justify-items: center;
+  min-height: 300px;
+  text-align: center;
+}
+
+.panel.none p {
+  margin: 0;
+}
+
 /* Bars need no scale: each has its number. */
 .panel [data-kind='bars'] > [aria-hidden] {
   display: none;

@@ -32,7 +32,7 @@ Shared by every Maker select (`SelectBaseProps`): `id`, `label`, `aria-label`, `
 - Keys pressed during IME composition are ignored.
 - An outside press closes it. Choosing returns focus to the trigger.
 - **States:** error (`aria-invalid`, danger edge), hint, read-only (focusable, `aria-readonly`, never opens), disabled.
-- The popover is at least 200px and never narrower than the trigger; it flips above when there is no room below.
+- The popover is at least 200px and never narrower than the trigger; it opens below when its own options fit there, and else on the side with more room.
 - When neither side has 200px of room, as on a phone held sideways, it lies over the trigger and may take the height of the viewport, so no row is cut off.
 
 ## Do

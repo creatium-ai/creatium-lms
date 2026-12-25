@@ -42,12 +42,24 @@ that delete them are gone.
 
 ## Offer a connector
 
-Someone sets up the company's own app at each provider once. The LMS project has no shared app, so
-sign-ins and tokens never pass through it. First set `CONNECTOR_RETURN_URL` to the return page of
+People sign in through an app at each provider. It is one of these two:
+
+- **The ready-made app of the server.** Whoever runs the server sets it up once, for every company on
+  it. An admin then turns the provider on without entering anything. See
+  [ready-made apps](ready-made-apps.md).
+- **The company's own app**, as below. A company that saves its own always uses that one.
+
+The LMS project itself has no app at any provider, so sign-ins and tokens never pass through it.
+
+For a company's own app, first set `CONNECTOR_RETURN_URL` to the return page of
 the web app, such as `https://lms.example.com/connections/return`, and restart the API. Then make
 the app at the provider, and add it as an admin of the LMS, in the admin area under
 **Settings > Connections > Connectors**: choose **Connect** on the provider's card, and enter the client ID and
-the client secret. The page shows the return address to enter at the provider.
+the client secret. On a server with ready-made apps, choose **Use your own apps** first.
+
+Linear and GitHub open with the form filled in, so nothing else is needed there. At the others, use
+**Copy address** and paste it as the return address. GitHub's form is for your own GitHub account:
+install the app in the company's organization afterwards, and transfer it there if it should own it.
 
 Learners see only the connectors that were added there, and the API refuses every other one.
 Removing one, from the menu on its card, disconnects everyone who used it and deletes their tokens
@@ -159,8 +171,8 @@ the app disconnects everyone; delete the app at the provider too.
 
 The sign-in uses a one-time state and PKCE. It works for ten minutes, once, and only for the person
 who started it. Disconnecting deletes the token and the titles here, and asks the provider to forget
-the token where it can. It does not do that at OneDrive, Outlook, Notion, Jira and GitHub, so there
-people can also remove the app in their own account settings. The same is done within a minute for
+the token where it can. It does not do that at OneDrive, Outlook, Notion, Jira and GitHub, or for any
+ready-made app, so there people can also remove the app in their own account settings. The same is done within a minute for
 someone who is deactivated or removed; if they come back, they connect again.
 
 To move to another account at a provider, disconnect first. Connecting over the old one replaces it
@@ -189,17 +201,18 @@ coach or roleplay, under **What it may read**. See
 They exist only while connectors are on. The `/admin` ones need `context.manage` (the admin and IT
 admin roles). The `/me` ones need no role and act on the caller's own account only.
 
-| Route                                    | What it does                                                  |
-| ---------------------------------------- | ------------------------------------------------------------- |
-| `GET /admin/connector-apps`              | The apps people sign in through, and how many people use each |
-| `PUT /admin/connector-apps/:provider`    | Saves or replaces the company's app                           |
-| `DELETE /admin/connector-apps/:provider` | Removes the app and everyone's connection through it          |
-| `GET /me/connectors`                     | What the caller can connect, and its status                   |
-| `POST /me/connectors/:provider/sign-in`  | The address to send the browser to                            |
-| `POST /me/connectors/finish`             | Finishes a sign-in with the `state` and `code` that came back |
-| `DELETE /me/connectors/:provider`        | Disconnects the caller's own account                          |
-| `PUT /me/connectors/:provider/coaches`   | Whether coaches may use what is read from it                  |
-| `POST /me/connectors/:provider/sync`     | Asks for a new read of it now                                 |
+| Route                                            | What it does                                                  |
+| ------------------------------------------------ | ------------------------------------------------------------- |
+| `GET /admin/connector-apps`                      | The apps people sign in through, and how many people use each |
+| `PUT /admin/connector-apps/:provider`            | Saves or replaces the company's app                           |
+| `PUT /admin/connector-apps/:provider/ready-made` | Turns it on with the server's ready-made app                  |
+| `DELETE /admin/connector-apps/:provider`         | Removes the app and everyone's connection through it          |
+| `GET /me/connectors`                             | What the caller can connect, and its status                   |
+| `POST /me/connectors/:provider/sign-in`          | The address to send the browser to                            |
+| `POST /me/connectors/finish`                     | Finishes a sign-in with the `state` and `code` that came back |
+| `DELETE /me/connectors/:provider`                | Disconnects the caller's own account                          |
+| `PUT /me/connectors/:provider/coaches`           | Whether coaches may use what is read from it                  |
+| `POST /me/connectors/:provider/sync`             | Asks for a new read of it now                                 |
 
 | Status               | Meaning                                                                        |
 | -------------------- | ------------------------------------------------------------------------------ |

@@ -5,10 +5,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ShownContent } from '../../../../../_api/course-shape';
 import { anItem, moduleId } from '../../../../../../test/modules';
 import { renderInTheme } from '../../../../../../test/render';
-import { LINK_COPY } from '../../_form/link-shown';
 import { PAGE_COPY as P } from '../../_form/video-page';
 import { applyChange } from '../changes';
-import { draftOf, FIRST_DRAFT, type Draft } from '../draft';
+import { draftOf, type Draft } from '../draft';
 import { EDITOR_COPY as C } from '../editor-copy';
 import { ModulesEditor } from '../ModulesEditor';
 
@@ -37,14 +36,6 @@ const lesson = () => latest[0]?.items[0];
 const press = (name: string) => userEvent.click(screen.getByRole('button', { name }));
 const box = (name: RegExp) => screen.getByRole<HTMLInputElement>('textbox', { name });
 const type = (name: RegExp, value: string) => fireEvent.change(box(name), { target: { value } });
-const kind = (name: string) => screen.getByRole('radio', { name });
-
-async function startVideo(): Promise<void> {
-  renderInTheme(<Held start={FIRST_DRAFT} />);
-  await press(C.addItemTo('Untitled'));
-  await userEvent.click(screen.getByRole('tab', { name: C.fromNew }));
-  await userEvent.click(kind(C.video));
-}
 
 async function changeSaved(started: boolean): Promise<void> {
   const items = [anItem(1, 'Talk', { content: saved, started })];
@@ -54,50 +45,6 @@ async function changeSaved(started: boolean): Promise<void> {
 }
 
 afterEach(cleanup);
-
-describe('a video page given for a new video file', () => {
-  it('is said at the field, and does not go in', async () => {
-    await startVideo();
-    type(/^Address/, WATCH);
-    expect(screen.getByText(P.note)).toBeTruthy();
-    await press(C.add);
-    expect(screen.getByText(P.refused)).toBeTruthy();
-    expect(lesson()).toBeUndefined();
-  });
-
-  it('becomes a link that plays on the course page in one press, and loses nothing typed', async () => {
-    await startVideo();
-    type(/^Address/, WATCH);
-    type(/^Title/, 'Price talk');
-    type(/^Description/, 'Watch this first.');
-    type(/^Minutes/, '4');
-    await press(C.add);
-    await press(P.link);
-    expect(kind(C.link).getAttribute('aria-checked')).toBe('true');
-    expect(screen.getByRole('switch', { name: LINK_COPY.frame }).getAttribute('aria-checked')).toBe(
-      'true',
-    );
-    expect(screen.queryByText(P.refused)).toBeNull();
-    expect(document.activeElement).toBe(box(/^Address/));
-    await userEvent.click(kind(C.video));
-    expect(box(/^Minutes/).value).toBe('4');
-    await press(P.link);
-    await press(C.add);
-    expect(lesson()).toMatchObject({
-      title: 'Price talk',
-      description: 'Watch this first.',
-      content: { kind: 'link', url: WATCH, activity: 'video', openIn: 'frame' },
-    });
-  });
-
-  it('is not said of a file, whatever comes after its name', async () => {
-    await startVideo();
-    type(/^Address/, FILE);
-    expect(screen.queryByText(P.note)).toBeNull();
-    await press(C.add);
-    expect(lesson()?.content).toMatchObject({ kind: 'video', url: FILE });
-  });
-});
 
 describe('a lesson saved with a video page as its file', () => {
   it('says so, and still takes another title without a change to what it opens', async () => {

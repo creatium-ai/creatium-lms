@@ -449,6 +449,20 @@
       "when": 1798185426399,
       "tag": "0063_coaches_may_use",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1798185918243,
+      "tag": "0064_ready_made_apps",
+      "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1798195757355,
+      "tag": "0065_search_without_accents",
+      "breakpoints": true
     }
   ]
 }

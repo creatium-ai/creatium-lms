@@ -2,7 +2,7 @@ import { plainTables } from './paste-tables';
 
 /**
  * What is pasted, before the editor reads it. The editor takes only what a page can hold, so this
- * is about the two places where a word processor writes a thing in a way of its own.
+ * is about the places where another program writes a thing in a way of its own.
  */
 
 /** Google Docs puts everything it copies in one `<b>` that is not bold. */
