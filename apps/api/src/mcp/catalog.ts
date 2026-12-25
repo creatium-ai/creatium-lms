@@ -14,7 +14,7 @@ const reads = (group: McpToolGroup, label: string): CatalogEntry => ({
  * Every tool by its name, for the people who decide which of them an assistant gets. `label` says
  * what it does in their words. A tool without an entry here fails a test.
  */
-export const CATALOG: Record<string, CatalogEntry> = {
+export const CATALOG: Readonly<Record<string, CatalogEntry>> = {
   get_current_user: reads('learning', 'See who is signed in'),
   get_my_learning_profile: reads('learning', 'Read your job role, teams and skills'),
   list_my_courses: reads('learning', 'List your courses'),
@@ -24,6 +24,9 @@ export const CATALOG: Record<string, CatalogEntry> = {
   get_course_content: reads('courses', 'Read the modules and lessons of a course'),
   get_lesson_page: reads('courses', 'Read a written lesson'),
 };
+
+export const groupOf = (name: string): McpToolGroup | undefined =>
+  Object.hasOwn(CATALOG, name) ? CATALOG[name].group : undefined;
 
 /** These tools in their groups. A group with none of them is left out. */
 export function groupsWith(names: readonly string[]): McpGroupTools[] {
