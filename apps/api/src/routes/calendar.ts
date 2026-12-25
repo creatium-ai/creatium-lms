@@ -11,22 +11,28 @@ import { hashOf } from '../invites/link.js';
 
 const FILE_NAME = 'due-dates.ics';
 
+const noCalendar = (): ApiError => new ApiError('not_found', 'There is no such calendar');
+
 interface Asked {
   key: string;
   address: string;
 }
 
 // The same steps and the same answer for a key that is malformed, unknown, old or ended.
-async function ownerOf(db: Database, limits: CalendarLimits, asked: Asked): Promise<CalendarOwner> {
+async function ownerOf(
+  db: Database,
+  limits: CalendarLimits,
+  asked: Asked,
+): Promise<{ owner: CalendarOwner; keyHash: string }> {
   limits.mayAsk(asked.address);
   const keyHash = hashOf(asked.key);
   const owner = await calendarOwner(db, keyHash);
   if (!owner) {
     limits.missed(asked.address);
-    throw new ApiError('not_found', 'There is no such calendar');
+    throw noCalendar();
   }
   limits.read(keyHash);
-  return owner;
+  return { owner, keyHash };
 }
 
 /** Where the person's LMS opens: its own address shows its own sign-in. */
@@ -59,8 +65,12 @@ export function registerCalendarRoute(
     errors: ['not_found', 'too_many_requests'],
     cacheControl: 'private, no-store',
     handler: async ({ params, clientAddress, log }) => {
-      const owner = await ownerOf(db(), limits, { key: params.key, address: clientAddress });
-      const courses = await listDueCourses(db(), owner);
+      const asked = { key: params.key, address: clientAddress };
+      const { owner, keyHash } = await ownerOf(db(), limits, asked);
+      const courses = await listDueCourses(db(), owner, keyHash);
+      if (!courses) {
+        throw noCalendar();
+      }
       const { userId, organisationId } = owner;
       log({ level: 'info', msg: 'calendar read', userId, organisationId, courses: courses.length });
       return dueCalendar(courses, webOf(webOrigin, owner), new Date());
