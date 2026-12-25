@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { McpConnection, McpSettings, UpdateMcpSettings } from '@open-lms/contracts';
 import { failure } from './answers.ts';
+import { groupsFor } from './mcp-tools.ts';
 import { permissionsNow, send, readJson, whoCalls, personaFailure } from './people.ts';
 import { PEOPLE } from './personas.ts';
 
@@ -28,6 +29,9 @@ function onServer(current: McpSettings, token: string): McpSettings {
   return { ...current, serverEnabled, url: serverEnabled ? current.url : null };
 }
 
+/** Every group there is. A setting for the whole organisation does not look at who sets it. */
+const GROUPS = groupsFor(['courses.manage', 'people.read', 'progress.read']);
+
 /** What an organisation starts with, until one of its admins changes it. */
 const FIRST: McpSettings = {
   enabled: true,
@@ -36,6 +40,7 @@ const FIRST: McpSettings = {
   version: 0,
   serverEnabled: true,
   url: 'https://learn.example.org/mcp',
+  groups: GROUPS.map((group) => ({ ...group, on: true })),
 };
 const settingsNow = (token: string): McpSettings => settings.get(organisationKey(token)) ?? FIRST;
 
@@ -53,6 +58,14 @@ export function answerMcpConnection(req: IncomingMessage, res: ServerResponse) {
   send(res, { status: 200, body });
 }
 
+/** Groups that a change doesn't name at all stay as they are. */
+function changed(current: McpSettings, { groupsOff, ...rest }: UpdateMcpSettings): McpSettings {
+  const groups = current.groups?.map((group) =>
+    groupsOff ? { ...group, on: !groupsOff.includes(group.id) } : group,
+  );
+  return { ...current, ...rest, groups, version: current.version + 1 };
+}
+
 export async function answerMcp(req: IncomingMessage, res: ServerResponse) {
   const caller = whoCalls(req);
   if ('status' in caller) {
@@ -67,11 +80,7 @@ export async function answerMcp(req: IncomingMessage, res: ServerResponse) {
     if (update.version !== current.version) {
       return send(res, failure('conflict'));
     }
-    settings.set(organisationKey(caller.token), {
-      ...current,
-      ...update,
-      version: current.version + 1,
-    });
+    settings.set(organisationKey(caller.token), changed(current, update));
   }
   send(res, { status: 200, body: onServer(settingsNow(caller.token), caller.token) });
 }
