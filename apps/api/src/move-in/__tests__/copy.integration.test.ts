@@ -140,7 +140,7 @@ describe('copying a company from one LMS to another', () => {
       };
       return { ...answer, body: Readable.from(drip()) as typeof answer.body };
     });
-    const copying = copyAll({ partBytes, slowMs: 30, stuckMs: 20 });
+    const copying = copyAll({ partBytes, slowMs: 500, stuckMs: 100 });
     await expect(copying).rejects.toMatchObject({ trouble: 'file_stuck', file: { id: file.id } });
     expect(await store.sizeOf(file.key)).toBeUndefined();
     expect(store.uploads.size).toBe(0);
