@@ -27,6 +27,7 @@ interface Course {
   published?: boolean;
   completedAt?: Date;
   removedAt?: Date;
+  dueAt?: Date;
   /** Left out: never opened. */
   attempt?: { progress: number; timeSpentSeconds: number; lastActivityAt: Date };
 }
@@ -45,7 +46,7 @@ async function enrol(userId: string, course: Course): Promise<string> {
 }
 
 const summaryOf = (userId: string) =>
-  readMySummary(t.db, { organisationId, userId, asOf: ASOF, months: 6, recent: 4 });
+  readMySummary(t.db, { organisationId, userId, asOf: ASOF, months: 6, recent: 4, dueSoonDays: 14 });
 
 async function busyPerson(): Promise<string> {
   const me = await seedPerson(t.db, organisationId);
@@ -142,9 +143,27 @@ describe('what a person’s own courses add up to', () => {
     expect(summary.timeSpentSeconds).toBe(50);
   });
 
+  it('counts what is due in the coming days, and nothing late, done or further away', async () => {
+    const me = await seedPerson(t.db, organisationId);
+    const due = (text: string) => ({ dueAt: new Date(text) });
+    await enrol(me, { title: 'Late', ...due('2027-01-15T11:59:59Z') });
+    await enrol(me, { title: 'Now', ...due('2027-01-15T12:00:00Z') });
+    await enrol(me, { title: 'Last day', ...due('2027-01-29T12:00:00Z') });
+    await enrol(me, { title: 'Too far', ...due('2027-01-29T12:00:01Z') });
+    await enrol(me, { title: 'No date' });
+    await enrol(me, { title: 'Done', ...due('2027-01-20T00:00:00Z'), completedAt: at('2027-01-10') });
+    await enrol(me, { title: 'Away', ...due('2027-01-20T00:00:00Z'), removedAt: ASOF });
+    await enrol(await seedPerson(t.db, organisationId), {
+      title: 'Not mine',
+      ...due('2027-01-20T00:00:00Z'),
+    });
+    expect((await summaryOf(me)).dueSoon).toBe(2);
+  });
+
   it('is all zeros for someone with no courses', async () => {
     const summary = await summaryOf(await seedPerson(t.db, organisationId));
     expect(summary.courses).toEqual({ total: 0, notStarted: 0, inProgress: 0, completed: 0 });
+    expect(summary.dueSoon).toBe(0);
     expect(summary.timeSpentSeconds).toBe(0);
     expect(summary.months.map((month) => month.completed)).toEqual([0, 0, 0, 0, 0, 0]);
     expect(summary.recent).toEqual([]);
