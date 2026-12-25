@@ -15,6 +15,7 @@ vi.mock(
   'next/navigation',
   async () => (await import('../../../test/next-navigation')).navigationMock,
 );
+vi.mock('next/headers', async () => (await import('../../../test/next-headers')).headersMock);
 vi.mock('../../_api/me', () => ({ loadMe: vi.fn() }));
 vi.mock('../../_api/brand', () => ({ loadBrand: vi.fn() }));
 vi.mock('../../_api/learning', () => ({
@@ -34,16 +35,26 @@ const PLAIN = {
   signIn: null,
   adminHome: null,
 };
-const PROFILE = { asOf: '2026-12-15T09:00:00.000Z', jobRoles: [], skills: [] };
+const PROFILE = {
+  userId: '5f0c2a52-8f0e-4d5e-9a57-2f1f8f0c0a11',
+  teams: [],
+  skills: [],
+  weaknesses: [],
+  updatedAt: '2026-12-21T16:48:31.392Z',
+};
 const BEGUN = myCourse({
   course: { ...myCourse().course, id: 'begun', title: 'Begun' },
   state: 'in_progress',
   itemCounts: { total: 4, completed: 1 },
 });
 
-async function open(theme: LearnerThemeId) {
+async function show(theme: LearnerThemeId) {
   vi.mocked(loadBrand).mockResolvedValue({ ...PLAIN, theme });
   renderInTheme(await HomePage({}));
+}
+
+async function open(theme: LearnerThemeId) {
+  await show(theme);
   return within(screen.getByRole('region', { name: 'Active course' }));
 }
 
@@ -82,6 +93,7 @@ it('stays without its numbers when only these could not load', async () => {
 });
 
 it.each(['paper', 'studio'] as const)('%s asks for no numbers, as it shows none', async (theme) => {
-  await open(theme);
+  await show(theme);
+  expect(listMyCourses).toHaveBeenCalled();
   expect(readMySummary).not.toHaveBeenCalled();
 });

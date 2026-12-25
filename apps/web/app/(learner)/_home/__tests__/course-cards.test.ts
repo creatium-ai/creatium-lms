@@ -49,18 +49,18 @@ it('says that lessons were added to a finished course, after the courses never f
   ]);
   expect(firstOf([done, grown])?.enrolmentId).toBe('grown');
   expect([isAllFinished([done]), isAllFinished([done, grown])]).toEqual([true, false]);
+});
 
-  it('has the date of a course still to do, and the day of a finished one', () => {
-    const dueAt = '2020-01-02T12:00:00.000Z';
-    const completedAt = '2020-01-01T12:00:00.000Z';
-    const finished = { dueAt, completedAt, state: 'completed' } as const;
-    const [open, grown, done] = courseCards([
-      course('open', { dueAt }),
-      course('grown', { ...finished, itemCounts: { total: 3, completed: 2 } }),
-      course('done', finished),
-    ]);
-    expect(open).toMatchObject({ due: { at: dueAt, overdue: true }, completedAt: undefined });
-    expect(grown).toMatchObject({ added: 1, due: undefined, completedAt: undefined });
-    expect(done).toMatchObject({ due: undefined, completedAt });
-  });
+it('has the date of a course still to do, and the day of a finished one', () => {
+  const dueAt = '2020-01-02T12:00:00.000Z';
+  const completedAt = '2020-01-01T12:00:00.000Z';
+  const finished = { dueAt, completedAt, state: 'completed' } as const;
+  const [open, grown, done] = courseCards([
+    course('open', { dueAt }),
+    course('grown', { ...finished, itemCounts: { total: 3, completed: 2 } }),
+    course('done', finished),
+  ]);
+  expect(open).toMatchObject({ due: { at: dueAt, overdue: true }, completedAt: undefined });
+  expect(grown).toMatchObject({ added: 1, due: undefined, completedAt: undefined });
+  expect(done).toMatchObject({ due: undefined, completedAt });
 });

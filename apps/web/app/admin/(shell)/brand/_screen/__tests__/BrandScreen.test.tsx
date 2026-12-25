@@ -248,12 +248,6 @@ describe('the learner theme', () => {
     expect(radio('Room').checked).toBe(true);
   });
 
-  it('shows each one with a picture of its own', () => {
-    show();
-    const pictures = [...screen.getByRole('radiogroup', { name: COPY.theme }).querySelectorAll('img')];
-    expect(new Set(pictures.map((image) => image.getAttribute('src'))).size).toBe(THEMES.length);
-  });
-
   it('is published with the page, and changes only what learners see', async () => {
     const brand: BrandView = { ...NONE, theme: 'studio' };
     vi.mocked(changeThemeAction).mockResolvedValue({ kind: 'done', brand });

@@ -14,7 +14,7 @@ themes can place the same things in different ways. Everything lives in
 | `_learning/`            | What the other screens hold: skills, courses, scores and connectors. |
 | `_themes/types.ts`      | What every theme must provide: the frame and each screen.            |
 | `_themes/navigation.ts` | The menu items. A theme can show fewer.                              |
-| `_themes/_shared/`      | Parts that are the same in every theme. Each colors them itself.    |
+| `_themes/_shared/`      | Parts that are the same in every theme. Each colors them itself.     |
 | `_themes/paper/`        | "Paper", the default: ink on warm paper, a course and its modules.   |
 | `_themes/studio/`       | "Room": dark glass over a picture of a room, the coach beside it.    |
 | `_themes/atlas/`        | "Atlas": Paper with another home: a board of all their courses.      |
