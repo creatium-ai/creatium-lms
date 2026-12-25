@@ -27,9 +27,12 @@ const lineOf = (row: Enrolled): string =>
     .map((cell) => `"${cell}"`)
     .join(',');
 
-/** The rows a filter leaves, or why the query is refused. */
+const ASKED = ['status', 'unitId', 'groupId'] as const;
+
+/** The rows the status leaves, or why the query is refused. */
 export function standing(rows: Enrolled[], query: URLSearchParams): Enrolled[] | Answer {
-  const read = LearnersFileQuery.safeParse({ status: query.get('status') ?? undefined });
+  const asked = ASKED.map((name) => [name, query.get(name) ?? undefined]);
+  const read = LearnersFileQuery.safeParse(Object.fromEntries(asked));
   return read.success ? rows.filter(STANDS[read.data.status]) : failure('validation_failed');
 }
 

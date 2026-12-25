@@ -10,8 +10,8 @@ import { CoursesPage, REPORT_PATH } from '../../../pages/courses-page';
 test.skip(noMockApi, 'signs in through the mock API');
 
 const PHONE = 600;
-/** Where the row is this wide, the line about the list stands beside the filter. */
-const ROOMY = 720;
+/** Where the row is this wide, the line about the list stands beside the filters. */
+const ROOMY = 1000;
 const REPORT = `${REPORT_PATH}/${COURSES.crowded}?course=Data+privacy`;
 
 const boxOf = async (part: Locator) => {
