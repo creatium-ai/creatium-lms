@@ -3,10 +3,11 @@
 import { useState, type JSX } from 'react';
 import { ShellLink } from '../../../admin/_ui/parts';
 import type { HomeTotals, LearnerHome } from '../../_home/model';
-import { MY_COURSES_PATH } from '../../_ui/routes';
+import { coursePath, MY_COURSES_PATH } from '../../_ui/routes';
 import { boardOf, MOST_CARDS, type BoardFilter } from './board';
 import { BoardCard } from './BoardCard';
 import styles from './board-courses.module.css';
+import { CourseTabs } from './CourseTabs';
 import ui from '../paper/ui.module.css';
 
 const CHOICES: readonly (readonly [BoardFilter, string])[] = [
@@ -19,26 +20,6 @@ const NOTHING: Readonly<Record<BoardFilter, string>> = {
   in_progress: 'Nothing in progress right now.',
   completed: 'Courses you finish show here.',
 };
-
-interface TabsProps {
-  shown: BoardFilter;
-  onShow: (shown: BoardFilter) => void;
-}
-
-const Tabs = ({ shown, onShow }: TabsProps): JSX.Element => (
-  <div className={styles.tabs} role="group" aria-label="Show">
-    {CHOICES.map(([choice, label]) => (
-      <button
-        key={choice}
-        type="button"
-        aria-pressed={shown === choice}
-        onClick={() => onShow(choice)}
-      >
-        {label}
-      </button>
-    ))}
-  </div>
-);
 
 type TotalsProps = { totals: HomeTotals | null };
 type BoardCoursesProps = Pick<LearnerHome, 'courses' | 'hasMore'> &
@@ -66,7 +47,7 @@ export function BoardCourses(props: BoardCoursesProps): JSX.Element {
     <section className={styles.courses} aria-labelledby="home-courses">
       <div className={styles.head}>
         <h2 id="home-courses">Your courses</h2>
-        <Tabs shown={shown} onShow={setShown} />
+        <CourseTabs choices={CHOICES} shown={shown} onShow={setShown} />
         {props.hasMore || (props.courses ?? []).length > MOST_CARDS ? (
           <SeeAll totals={props.totals} />
         ) : null}
@@ -78,7 +59,7 @@ export function BoardCourses(props: BoardCoursesProps): JSX.Element {
       ) : (
         <ul className={styles.cards} aria-label="Your courses">
           {courses.slice(0, MOST_CARDS).map((course) => (
-            <BoardCard key={course.id} course={course} />
+            <BoardCard key={course.id} course={{ ...course, href: coursePath(course.id) }} />
           ))}
         </ul>
       )}

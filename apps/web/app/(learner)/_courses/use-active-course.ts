@@ -7,18 +7,29 @@ import { reopenedIn, type Grouped } from './path-groups';
 type OpenRow = CourseRow & { href: string };
 const canOpen = (row: CourseRow): row is OpenRow => row.href !== null;
 
-interface ActiveChoice extends Grouped {
+interface Listed extends Grouped {
+  /** With nothing started, the one due soonest comes first, as on a home that opens on it. */
+  bySoonest?: boolean;
+}
+
+interface ActiveChoice extends Listed {
   picked: string | null;
 }
 
+const dueTime = ({ dueAt }: OpenRow): number =>
+  dueAt === null ? Number.MAX_SAFE_INTEGER : Date.parse(dueAt);
+
 /** Started ones first, then the newest, and last those finished before a lesson was added. */
-const firstOf = (rows: readonly OpenRow[]): OpenRow | undefined => {
+function firstOf(rows: readonly OpenRow[], bySoonest: boolean): OpenRow | undefined {
   const unfinished = rows.filter(({ added }) => added === 0);
-  return unfinished.find(({ state }) => state === 'in_progress') ?? unfinished[0] ?? rows[0];
-};
+  const started = unfinished.find(({ state }) => state === 'in_progress');
+  const waiting = bySoonest ? unfinished.sort((a, b) => dueTime(a) - dueTime(b)) : unfinished;
+  return started ?? waiting[0] ?? rows[0];
+}
 
 /** The course picked, else the next one of the most urgent path, else the first of the others. */
-function activeOf({ groups, singles, picked }: ActiveChoice): OpenRow | undefined {
+function activeOf(choice: ActiveChoice): OpenRow | undefined {
+  const { groups, singles, picked, bySoonest = false } = choice;
   const urgent = groups.filter((group) => !group.isDone);
   const inPaths = urgent.flatMap(({ steps }) => steps.flatMap(({ row }) => row ?? []));
   const others = [...singles, ...reopenedIn(groups)]
@@ -30,7 +41,7 @@ function activeOf({ groups, singles, picked }: ActiveChoice): OpenRow | undefine
     const next = urgent[0].steps[0]?.row;
     return next && canOpen(next) ? next : undefined;
   }
-  return chosen ?? firstOf(others);
+  return chosen ?? firstOf(others, bySoonest);
 }
 
 export interface ActiveCourse {
@@ -51,7 +62,7 @@ function remember(courseId: string): void {
 
 export function useActiveCourse(
   first: MyCourseList,
-  grouped: Grouped,
+  grouped: Listed,
   asked: string | null,
 ): ActiveCourse {
   const [pickedHere, setPickedHere] = useState<string | null>(null);
