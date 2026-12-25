@@ -100,11 +100,10 @@ describe('a lesson that opens an outside tool', () => {
     expect((await save(elsewhere, id, lesson(toolId))).status).toBe(404);
   });
 
-  it('keeps its course from being published until learners can open it', async () => {
+  it('can be published with its course', async () => {
     const id = await newCourse();
     await save(author, id, lesson(toolId));
-    const res = await author.call('post', `/courses/${id}/publish`);
-    expect([res.status, errorOf(res).code]).toEqual([409, 'item_not_openable']);
+    expect((await author.call('post', `/courses/${id}/publish`)).status).toBe(200);
   });
 });
 

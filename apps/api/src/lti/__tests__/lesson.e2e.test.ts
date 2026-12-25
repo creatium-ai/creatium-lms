@@ -1,0 +1,218 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { CourseModules, CourseProgress, MyOutline } from '@open-lms/contracts';
+import { schema } from '@open-lms/db';
+import { lti } from '@open-lms/standards';
+import { formOf, LMS, TOOL } from '../../__tests__/lti-tool.js';
+import { type Actor } from '../../__tests__/world.js';
+import { openToolWorld, type ToolWorld } from './launched-learner.js';
+
+// Everything goes through the API, as an author, a learner's browser and the tool use it.
+let w: ToolWorld;
+
+beforeAll(async () => {
+  w = await openToolWorld();
+});
+
+afterAll(async () => {
+  await w.close();
+});
+
+const CALL = `${TOOL}/launch?activity=call`;
+const PITCH = `${TOOL}/launch?activity=pitch`;
+
+interface Tool {
+  toolId: string;
+  clientId: string;
+}
+
+async function register(): Promise<Tool> {
+  const res = await w.admin.call('post', '/admin/lti/tools', w.tool.registration());
+  const { id, platform } = res.body as { id: string; platform: { clientId: string } };
+  return { toolId: id, clientId: platform.clientId };
+}
+
+const lesson = ({ toolId }: Tool, title: string, url: string) => ({
+  title,
+  content: { kind: 'lti', toolId, url },
+});
+const READING = { title: 'Read this', content: { kind: 'link', url: 'https://example.test/' } };
+
+/** A published course with a page to read and two lessons that open the same tool. */
+async function courseOf(tool: Tool) {
+  const made = await w.admin.call('post', '/courses', { title: 'Sales calls' });
+  const { id: courseId } = made.body as { id: string };
+  const items = [READING, lesson(tool, 'A call', CALL), lesson(tool, 'A pitch', PITCH)];
+  const modules = [{ title: 'One', items }];
+  const saved = await w.admin.call('put', `/courses/${courseId}/modules`, { revision: 0, modules });
+  expect(saved.status).toBe(200);
+  expect((await w.admin.call('post', `/courses/${courseId}/publish`)).status).toBe(200);
+  const [reading, call, pitch] = CourseModules.parse(saved.body).modules[0].items;
+  return { courseId, reading, call, pitch };
+}
+
+async function enrol(courseId: string): Promise<Actor> {
+  const learner = await w.actor();
+  const enrolment = { organisationId: w.org, userId: learner.id, courseId };
+  await w.db.insert(schema.enrolments).values(enrolment);
+  return learner;
+}
+
+const launch = (learner: Actor, courseId: string, itemId: string) =>
+  learner.call('post', `/me/courses/${courseId}/items/${itemId}/launch`);
+
+interface Start {
+  attempt: { attemptId: string };
+  lti: { launchId: string; startKey: string };
+}
+
+/** The learner's browser opens the lesson, and the tool learns who came and for what. */
+async function open(learner: Actor, courseId: string, itemId: string, { clientId }: Tool) {
+  const res = await launch(learner, courseId, itemId);
+  expect(res.status).toBe(200);
+  const started = res.body as Start;
+  const login = await w.tool.start(started.lti);
+  const { nonce, sent } = w.tool.authenticate(login);
+  const { id_token: idToken } = formOf((await sent).text).fields;
+  const claims = await w.tool.verifyIdToken(idToken, clientId, nonce);
+  const ags = claims[lti.CLAIMS.ags] as { lineitem: string; lineitems: string };
+  return { started, claims, ags, clientId, subject: claims.sub as string };
+}
+
+type Opened = Awaited<ReturnType<typeof open>>;
+
+async function send({ clientId, subject, ags }: Opened, scoreGiven: number) {
+  const { body } = await w.tool.askToken(await w.tool.assertion(clientId));
+  const token = (body as { access_token: string }).access_token;
+  const res = await w.tool.postScore(token, ags.lineitem, {
+    userId: subject,
+    scoreGiven,
+    scoreMaximum: 10,
+    activityProgress: 'Completed',
+    gradingProgress: 'FullyGraded',
+    timestamp: new Date().toISOString(),
+  });
+  return res.status;
+}
+
+/** What the People tab of the course reads of its one learner. */
+async function progressOf(courseId: string) {
+  const res = await w.admin.call('get', `/progress/courses/${courseId}/learners`);
+  return CourseProgress.parse(res.body).items[0];
+}
+
+describe('a lesson that opens an outside tool', () => {
+  it('is told to the tool as the thing it opens, inside its course', async () => {
+    const tool = await register();
+    const { courseId, call } = await courseOf(tool);
+    const { claims, ags } = await open(await enrol(courseId), courseId, call.id, tool);
+    expect(claims[lti.CLAIMS.resourceLink]).toEqual({ id: call.id, title: 'A call' });
+    expect(claims[lti.CLAIMS.context]).toMatchObject({ id: courseId, title: 'Sales calls' });
+    expect(claims[lti.CLAIMS.targetLinkUri]).toBe(CALL);
+    expect(ags.lineitems).toBe(`${LMS}/lti/contexts/${courseId}/line-items`);
+  });
+
+  it('takes its own score, and the course is done once every lesson is', async () => {
+    const tool = await register();
+    const { courseId, reading, call, pitch } = await courseOf(tool);
+    const learner = await enrol(courseId);
+    const first = await open(learner, courseId, call.id, tool);
+    const second = await open(learner, courseId, pitch.id, tool);
+    expect(second.ags.lineitem).not.toBe(first.ags.lineitem);
+
+    expect(await send(first, 6)).toBe(204);
+    expect(await progressOf(courseId)).toMatchObject({
+      completedAt: null,
+      scores: [{ item: { id: call.id, title: 'A call' }, scaled: 0.6 }],
+    });
+    expect(await send(second, 9)).toBe(204);
+    expect(await progressOf(courseId)).toMatchObject({ completedAt: null });
+
+    const read = await launch(learner, courseId, reading.id);
+    const { attemptId } = (read.body as Start).attempt;
+    await learner.call('post', `/me/attempts/${attemptId}/complete`);
+    const done = await progressOf(courseId);
+    expect(done.completedAt).not.toBeNull();
+    expect(done.scores).toMatchObject([
+      { item: { id: call.id }, scaled: 0.6 },
+      { item: { id: pitch.id }, scaled: 0.9 },
+    ]);
+  });
+
+  it('is an outside tool in the outline of its learner, done by itself', async () => {
+    const tool = await register();
+    const { courseId, call, pitch } = await courseOf(tool);
+    const learner = await enrol(courseId);
+    await send(await open(learner, courseId, call.id, tool), 6);
+    await open(learner, courseId, pitch.id, tool);
+    const { body } = await learner.call('get', `/me/courses/${courseId}/outline`);
+    const lessons = MyOutline.parse(body).modules[0].items;
+    expect(lessons.map(({ kind, linkHost, state }) => [kind, linkHost, state])).toEqual([
+      ['link', 'example.test', 'not_started'],
+      ['lti', 'tool.example.test', 'completed'],
+      ['lti', 'tool.example.test', 'in_progress'],
+    ]);
+  });
+
+  it('gives the tool one score column for each lesson of the course', async () => {
+    const tool = await register();
+    const { courseId, call, pitch } = await courseOf(tool);
+    const learner = await enrol(courseId);
+    const { ags } = await open(learner, courseId, call.id, tool);
+    await open(learner, courseId, pitch.id, tool);
+    const { body } = await w.tool.askToken(
+      await w.tool.assertion(tool.clientId),
+      lti.AGS_SCOPES.lineItemReadOnly,
+    );
+    const token = (body as { access_token: string }).access_token;
+    const read = async (query: object) =>
+      JSON.parse(
+        (
+          await w.tool
+            .raw()
+            .get(new URL(ags.lineitems).pathname)
+            .query(query)
+            .set('Authorization', `Bearer ${token}`)
+        ).text,
+      ) as object[];
+    expect(await read({})).toMatchObject([
+      { id: ags.lineitem, resourceLinkId: call.id, label: 'A call' },
+      { resourceLinkId: pitch.id, label: 'A pitch' },
+    ]);
+    expect(await read({ resource_link_id: pitch.id })).toMatchObject([
+      { resourceLinkId: pitch.id },
+    ]);
+    expect(await read({ resource_link_id: courseId })).toEqual([]);
+  });
+
+  it('refuses a score once it was taken out of the course', async () => {
+    const tool = await register();
+    const { courseId, reading, call } = await courseOf(tool);
+    const learner = await enrol(courseId);
+    const opened = await open(learner, courseId, call.id, tool);
+    const modules = [{ title: 'One', items: [{ id: reading.id, ...READING }] }];
+    const saved = await w.admin.call('put', `/courses/${courseId}/modules`, {
+      revision: 1,
+      modules,
+    });
+    expect(saved.status).toBe(200);
+    expect(await send(opened, 6)).toBe(404);
+    expect((await launch(learner, courseId, call.id)).status).toBe(404);
+  });
+
+  it('writes lines with ids only, and the lesson among them', async () => {
+    const tool = await register();
+    const { courseId, call } = await courseOf(tool);
+    const learner = await enrol(courseId);
+    const opened = await open(learner, courseId, call.id, tool);
+    await send(opened, 6);
+    const { attemptId } = opened.started.attempt;
+    const lines = w.logLines().filter((line) => line.itemId === call.id);
+    expect(lines.map(({ msg }) => msg)).toEqual([
+      'attempt started',
+      'lti tool launched',
+      'lesson completed',
+    ]);
+    expect(lines[1]).toMatchObject({ courseId, attemptId, toolId: tool.toolId });
+    expect(JSON.stringify(lines)).not.toMatch(/A call|activity=|example/);
+  });
+});

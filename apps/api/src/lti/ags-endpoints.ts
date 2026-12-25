@@ -54,7 +54,7 @@ function lineItemOf(ctx: LtiContext, row: LineItemRow) {
     id: `${ctx.settings.publicUrl}/lti/line-items/${row.id}`,
     label: row.label,
     scoreMaximum: row.scoreMaximum,
-    resourceLinkId: row.courseId,
+    resourceLinkId: row.resourceLinkId,
   };
 }
 
@@ -64,16 +64,16 @@ async function listItems(ctx: LtiContext, req: Request, res: Response): Promise<
     res.status(400).json({ error: 'invalid_request' });
     return;
   }
-  // The container is the context's: the course, which is also the one resource link in it. This
-  // platform keeps one line item per course and tool, and no resource ids or tags on them.
+  // The container is the context's: the course. This platform keeps one line item for each lesson
+  // that opens the tool, or one for a course that is the tool, and no resource ids or tags on them.
   const contextId = req.params.contextId as string;
   const { resource_link_id: resourceLinkId, resource_id: resourceId, tag, limit } = query.data;
-  const none =
-    !UUID.test(contextId) || resourceId || tag || (resourceLinkId ?? contextId) !== contextId;
+  const none = !UUID.test(contextId) || resourceId || tag;
   const rows = none
     ? []
     : await listLtiLineItems(ctx.db(), accessOf(res), {
-        resourceLinkId: contextId,
+        contextId,
+        resourceLinkId,
         limit: limit ?? DEFAULT_LIMIT,
       });
   res.type(lti.MEDIA_TYPES.lineItems).send(JSON.stringify(rows.map((row) => lineItemOf(ctx, row))));

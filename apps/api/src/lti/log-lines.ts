@@ -6,8 +6,9 @@ import { UUID } from './http.js';
 
 /** One line for each learner a tool was told of. Ids only, never what the tool may learn. */
 export function logLaunched(ctx: LtiContext, res: Response, launch: AuthenticatedLaunch): void {
-  const { launchId, organisationId, userId, courseId, attemptId, toolId } = launch;
-  const ids = { organisationId, userId, courseId, attemptId, toolId, launchId };
+  const { launchId, organisationId, userId, courseId, itemId, attemptId, toolId } = launch;
+  const lesson = itemId === null ? {} : { itemId };
+  const ids = { organisationId, userId, courseId, ...lesson, attemptId, toolId, launchId };
   requestLog(ctx.log, res)({ level: 'info', msg: 'lti tool launched', ...ids });
 }
 
