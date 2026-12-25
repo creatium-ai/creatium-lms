@@ -127,6 +127,29 @@ test('what people have opened keeps its type, and can be renamed', async ({ page
   await expect(modules.itemMenu('Welcome')).toBeFocused();
 });
 
+test('what people have opened goes only after a word about their progress', async ({
+  page,
+  signInAs,
+}) => {
+  const modules = new ModulesPage(page);
+  const { courses } = modules;
+  const question = page.getByRole('alertdialog');
+  await signInAs('author');
+  await modules.open(COURSES.divided);
+  await modules.choose(modules.moduleMenu(1, D.basics), 'Remove');
+  await expect(question).toContainText('People who finished a lesson in it may see their progress');
+  await courses.confirm('Cancel').click();
+  await modules.choose(modules.itemMenu(D.welcome), 'Remove');
+  await expect(question).toContainText('People who finished it may see their progress go down.');
+  await expectSound(page);
+  await courses.confirm('Remove').click();
+  await modules.expectOutline([
+    [D.basics, D.tour],
+    [D.practice, D.lab],
+  ]);
+  await expect(modules.itemMenu(D.tour)).toBeFocused();
+});
+
 test('changes outlive a reload, and are left behind only after a question', async ({
   page,
   signInAs,

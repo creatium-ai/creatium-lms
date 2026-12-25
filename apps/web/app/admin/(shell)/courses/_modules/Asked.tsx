@@ -4,7 +4,7 @@ import { ConfirmDialog } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { useTakesPackages } from '../_package/PackagesStatus';
 import { itemAt, placeOf } from './changes';
-import type { Draft, DraftItem, DraftModule } from './draft';
+import { isPackage, type Draft, type DraftItem, type DraftModule } from './draft';
 import { EDITOR_COPY as C } from './editor-copy';
 import { ItemDialog } from './ItemDialog';
 import { MoveDialog } from './MoveDialog';
@@ -20,17 +20,42 @@ export interface AskedProps {
 
 type ItemProps = AskedProps & { item: DraftItem; module: DraftModule };
 
+const inOneLine = (sentences: readonly (string | false)[]): string =>
+  sentences.filter(Boolean).join(' ');
+
 function AskRemoveItem({ editor, item }: ItemProps): JSX.Element {
   const takesPackages = useTakesPackages();
+  const { started, content } = item;
   return (
     <ConfirmDialog
       open
       tone="danger"
       title={C.removeItemTitle(item.title)}
-      message={C.removePackage(takesPackages)}
+      message={inOneLine([
+        started && C.openedItem,
+        isPackage(content) && C.removePackage(takesPackages),
+      ])}
       confirmLabel={C.remove}
       onClose={editor.close}
       onConfirm={() => editor.removeItem(item)}
+    />
+  );
+}
+
+function AskRemoveModule({ editor, module }: Omit<ItemProps, 'item'>): JSX.Element {
+  const { title, items } = module;
+  return (
+    <ConfirmDialog
+      open
+      tone="danger"
+      title={C.removeModuleTitle(title)}
+      message={inOneLine([
+        C.removeModule(items.length),
+        items.some(({ started }) => started) && C.openedModule,
+      ])}
+      confirmLabel={C.remove}
+      onClose={editor.close}
+      onConfirm={() => editor.removeModule(module)}
     />
   );
 }
@@ -94,15 +119,7 @@ export function Asked(props: AskedProps): JSX.Element | null {
         returnFocus={back}
       />
     ) : (
-      <ConfirmDialog
-        open
-        tone="danger"
-        title={C.removeModuleTitle(module.title)}
-        message={C.removeModule(module.items.length)}
-        confirmLabel={C.remove}
-        onClose={close}
-        onConfirm={() => editor.removeModule(module)}
-      />
+      <AskRemoveModule {...props} module={module} />
     );
   }
   const item = itemAt(draft, asking.key);

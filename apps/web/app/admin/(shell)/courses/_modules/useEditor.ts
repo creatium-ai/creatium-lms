@@ -135,9 +135,11 @@ function itemActions({ draft, act, tell, ask, close }: Desk) {
       close();
     },
     removeItem,
-    /** Asks first for a package: its file goes with it. */
+    /** Asks first for a package, as its file goes with it, and for what people have opened. */
     startRemoveItem: (item: DraftItem) =>
-      isPackage(item.content) ? ask({ kind: 'remove_item', key: item.key }) : removeItem(item),
+      isPackage(item.content) || item.started
+        ? ask({ kind: 'remove_item', key: item.key })
+        : removeItem(item),
   };
 }
 
