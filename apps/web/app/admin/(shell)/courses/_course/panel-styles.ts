@@ -169,9 +169,11 @@ export const About = styled('p')(({ theme }) => ({
   overflowWrap: 'anywhere',
 }));
 
-/** Words alone, in line with the row above it on a phone, and brown: it cannot be undone. */
-export const DeleteButton = styled(TouchButton)(({ theme }) => ({
-  '&&': { paddingInline: 0 },
+/** Words alone, in line with the row above it on a phone. */
+export const TextButton = styled(TouchButton)({ '&&': { paddingInline: 0 } });
+
+/** The same in brown: it cannot be undone. */
+export const DeleteButton = styled(TextButton)(({ theme }) => ({
   '&&:not(:disabled)': { color: theme.maker.scale.gold['800'] },
 }));
 

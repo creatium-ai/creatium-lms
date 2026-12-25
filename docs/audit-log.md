@@ -13,7 +13,7 @@ admins and auditors can read it. Nobody can change or delete a record from the L
 - Groups: made, changed and deleted, by hand or by the directory sync, and how many people were added
   or removed. Each person added or removed by hand has a record too, so you can find it by person
 - Teams and divisions, and the people placed in them
-- Courses: created, changed, published, unpublished and deleted
+- Courses: created or copied, changed, published, unpublished and deleted
 - People enrolled in a course by hand, and enrollments taken back by hand
 - Course packages (SCORM and cmi5), changes to a course's modules, and enrollment rules
 - Video uploads, and the course a video is put in or taken out of
@@ -48,8 +48,8 @@ stops and offers the last 7 days.
 - One file holds up to 10,000 records. With more, or when the search takes too long, nothing is
   saved and the page asks you to narrow the search. The file is never cut short without saying so.
 - Times are in UTC. Actions have their stored names, such as `role.given`.
-- The last column names the course someone was enrolled in or taken out of, or the group they
-  were added to or removed from.
+- The last column names the course someone was enrolled in or taken out of, the group they were
+  added to or removed from, or the course a new one was copied from.
 - Text that a spreadsheet could run as a formula starts with an apostrophe, so it stays text.
 - An export is written to the API's own log ("audit log exported"), not to the audit log.
 

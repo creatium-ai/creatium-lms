@@ -29,6 +29,7 @@ import { logPublished } from '../learning/log-events.js';
 import { type LtiContext } from '../lti/context.js';
 import { describeCategories, describeCourse } from './course-answers.js';
 import { changesOf, logThumbnail, noSuchTool, valuesOf } from './course-content.js';
+import { registerCourseCopyRoute } from './course-copy.js';
 import { askedBy, coursePage } from './course-page.js';
 import { noSuchCourse, notOpenable } from './course-shapes.js';
 
@@ -201,6 +202,7 @@ function registerPublishAndDelete(api: Api, db: () => Database): void {
 
 export function registerCourseRoutes(api: Api, db: () => Database, lti: () => LtiContext): void {
   registerCreateAndList(api, db, lti);
+  registerCourseCopyRoute(api, db);
   registerCategories(api, db);
   registerRead(api, db);
   registerChange(api, db, lti);

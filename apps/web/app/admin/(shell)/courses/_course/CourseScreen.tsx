@@ -31,7 +31,7 @@ import { useCopyLink } from './useCopyLink';
 import { usePublish } from './usePublish';
 
 /** Why the page was opened: after saving, or to enrol people straight away. */
-export type Mark = 'added' | 'changed' | 'enrol' | null;
+export type Mark = 'added' | 'changed' | 'copied' | 'enrol' | null;
 
 /** Acted on once; the mark then leaves the address so a reload does not repeat it. */
 function useMarkOnce(mark: Mark): void {
