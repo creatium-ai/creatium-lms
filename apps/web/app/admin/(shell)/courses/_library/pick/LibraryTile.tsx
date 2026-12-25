@@ -33,7 +33,6 @@ export function LibraryTile(props: LibraryTileProps): JSX.Element {
       <S.Tile
         type="button"
         aria-pressed={isChosen}
-        aria-label={`${title}, ${kind}`}
         disabled={isFull && !isChosen}
         onClick={() => onToggle(item)}
       >
@@ -42,8 +41,7 @@ export function LibraryTile(props: LibraryTileProps): JSX.Element {
         </S.Icon>
         <S.Words>
           {/* A long title is cut after two lines. */}
-          <S.Name title={title}>{title}</S.Name>
-          <S.Quiet>{kind}</S.Quiet>
+          <S.Name title={title}>{title}</S.Name> <S.Quiet>{kind}</S.Quiet>
         </S.Words>
       </S.Tile>
     </li>

@@ -251,7 +251,7 @@ describe('a link labelled Video that is there', () => {
 
 describe('items from the library', () => {
   const choose = async (title: string) =>
-    userEvent.click(await screen.findByRole('button', { name: `${title}, Web page` }));
+    userEvent.click(await screen.findByRole('button', { name: `${title} Web page` }));
   const sent = () => savedOf(latest, FIRST_DRAFT)[0]?.items;
 
   it('go in as they are, say so, and leave the dialog open for the next', async () => {
@@ -277,15 +277,16 @@ describe('items from the library', () => {
     await openNew('Untitled', 'library');
     // Nothing is chosen yet, so it goes to where that is done.
     await press('Add lesson');
-    expect(document.activeElement?.getAttribute('aria-label')).toBe('Sales guide, Web page');
+    expect(document.activeElement?.textContent).toBe('Sales guide Web page');
     await choose('Phone tips');
     await choose('Sales guide');
-    expect(screen.getByRole('dialog').textContent).toContain('2 chosen');
+    // Which two, as a search can hide them.
+    expect(screen.getByRole('dialog').textContent).toContain('2 chosenPhone tips, Sales guide');
     await press('Add 2 lessons');
     expect(outline()).toEqual(['Untitled: Phone tips, Sales guide']);
     expect(new Set(latest[0]?.items.map(({ key }) => key)).size).toBe(2);
     expect(screen.getByRole('dialog').textContent).toContain('2 lessons added.');
-    expect(button('Phone tips, Web page, added').getAttribute('aria-pressed')).toBe('false');
+    expect(button('Phone tips Web page, added').getAttribute('aria-pressed')).toBe('false');
   });
 
   it('are said to be in the module they went to, also when another is chosen after', async () => {

@@ -22,8 +22,11 @@ interface ReceiptProps {
 /** What is about to be added, and where. */
 function about({ choice, form, picking, into }: ReceiptProps): { what: string; where: string } {
   if (choice === 'library') {
-    const count = picking.chosen.length;
-    return { what: count > 0 ? R.chosen(count) : R.choose, where: R.place('', into) };
+    const { chosen } = picking;
+    // By name: a search or a type can hide what is chosen.
+    return chosen.length > 0
+      ? { what: R.chosen(chosen.length), where: chosen.map(({ title }) => title).join(', ') }
+      : { what: R.choose, where: R.place('', into) };
   }
   if (choice === 'package') {
     return { what: R.package, where: R.place(R.allLessons, into) };

@@ -87,11 +87,12 @@ export class CoursesPage {
     return this.dialog.getByRole('button', { name: new RegExp(`^${kind}`) });
   }
 
-  /** An item in the library of that dialog. Its name ends in what it is. */
+  /** An item in the library of that dialog. */
   libraryItem(title: string): Locator {
     return this.dialog
       .getByRole('list', { name: 'Library items' })
-      .getByRole('button', { name: `${title}, ` });
+      .getByRole('button')
+      .filter({ has: this.page.getByText(title, { exact: true }) });
   }
 
   /** Opens the dialog for a new lesson of a module, where it asks what is added. */

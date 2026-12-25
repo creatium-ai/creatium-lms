@@ -45,16 +45,16 @@ describe('the library in the Add lesson popup', () => {
   it('shows the library and hands the chosen item to the popup', async () => {
     answers(found([SALES, MANAGER]));
     const onToggle = show();
-    expect(await rows()).toEqual(['Sales guideWeb page', 'Manager guideWeb page']);
-    await press('Manager guide, Web page');
+    expect(await rows()).toEqual(['Sales guide Web page', 'Manager guide Web page']);
+    await press('Manager guide Web page');
     expect(onToggle).toHaveBeenCalledExactlyOnceWith(MANAGER);
   });
 
   it('shows an icon and no picture, what is chosen, and what went in already', async () => {
     answers(found([SALES, MANAGER]));
     show({ chosen: [SALES], added: [MANAGER.id] });
-    expect((await tile('Sales guide, Web page')).getAttribute('aria-pressed')).toBe('true');
-    const other = await tile('Manager guide, Web page, added');
+    expect((await tile('Sales guide Web page')).getAttribute('aria-pressed')).toBe('true');
+    const other = await tile('Manager guide Web page, added');
     expect(other.getAttribute('aria-pressed')).toBe('false');
     expect(document.querySelectorAll('img')).toHaveLength(0);
     expect(other.querySelector('svg')).toBeTruthy();
@@ -63,8 +63,8 @@ describe('the library in the Add lesson popup', () => {
   it('takes no more than fits, and lets go of what is chosen', async () => {
     answers(found([SALES, MANAGER]));
     show({ chosen: [SALES], isFull: true });
-    expect((await tile('Sales guide, Web page')).disabled).toBe(false);
-    expect((await tile('Manager guide, Web page')).disabled).toBe(true);
+    expect((await tile('Sales guide Web page')).disabled).toBe(false);
+    expect((await tile('Manager guide Web page')).disabled).toBe(true);
   });
 
   it('shows one type only, and keeps to it for a search', async () => {
