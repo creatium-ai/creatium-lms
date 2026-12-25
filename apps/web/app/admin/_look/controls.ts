@@ -114,9 +114,6 @@ const tab: MakerSkin['tab'] = ({ maker, typography }) => {
   };
 };
 
-const IN_TOOLBAR = '[role="search"] &&';
-const PILLED = { borderRadius: PILL };
-
 export const controlSkin: MakerSkin = {
   button,
   tabs,
@@ -130,6 +127,6 @@ export const controlSkin: MakerSkin = {
     background: maker.surface.card,
     '&[aria-pressed="true"]': { borderColor: 'transparent', fontWeight: 600 },
   }),
-  field: () => ({ paddingInline: 16, [IN_TOOLBAR]: PILLED }),
-  select: () => ({ paddingInline: '16px 12px', [IN_TOOLBAR]: PILLED }),
+  field: () => ({ paddingInline: 16 }),
+  select: () => ({ paddingInline: '16px 12px' }),
 };
