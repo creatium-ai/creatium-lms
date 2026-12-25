@@ -163,7 +163,7 @@ describe('saving again after a save whose answer was lost', () => {
     await save();
     await screen.findByText(/could not be reached/);
     await save();
-    expect(sent()[1]?.unansweredSince).toBeUndefined();
+    expect(sent().map(({ unansweredSince }) => unansweredSince)).toEqual([undefined, undefined]);
   });
 
   it('sends the category once when only the picture failed', async () => {
