@@ -1,6 +1,5 @@
 'use client';
 
-import type { LibraryKind } from '@open-lms/contracts';
 import { useRef, useState } from 'react';
 import type { Failure } from '../_actions/outcome';
 import { filledIn, type Filled } from '../_form/link-shown';
@@ -8,7 +7,7 @@ import { useLinkDefaults } from '../_form/use-link-defaults';
 import { addItemAction } from './actions';
 import type { AddItemResult } from './add-item';
 import type { ChangeItemResult } from './change/change-item';
-import { ITEM_FIELDS, type ItemField } from './copy';
+import { ITEM_FIELDS, type ItemField, type LinkedKind } from './copy';
 import { checkItem, EMPTY_ITEM, type ItemErrors, type ItemValues } from './item-form';
 
 export const itemFieldId = (field: ItemField): string => `library-item-${field}`;
@@ -86,7 +85,7 @@ export function useItemForm({ initial, isNew = false, send, onSaved }: ItemFormO
 
 export type ItemForm = ReturnType<typeof useItemForm>;
 
-export const useAddItem = (kind: LibraryKind, onAdded: (title: string) => void): ItemForm =>
+export const useAddItem = (kind: LinkedKind, onAdded: (title: string) => void): ItemForm =>
   useItemForm({
     initial: { ...EMPTY_ITEM, kind },
     isNew: true,

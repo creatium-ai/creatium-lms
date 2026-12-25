@@ -18,7 +18,16 @@ import { addressChecks, contentChecks, ltiCourseRules } from './course-rules.js'
 import { organisations } from './organisations.js';
 import { users } from './people.js';
 
-export const COURSE_KINDS = ['link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5', 'lti'] as const;
+export const COURSE_KINDS = [
+  'link',
+  'video',
+  'coach',
+  'roleplay',
+  'scorm',
+  'cmi5',
+  'lti',
+  'page',
+] as const;
 /**
  * `on_result`: a coach or roleplay runs on its own server, so only what it reports can finish it.
  * `content_reports`: a SCORM or cmi5 package says so itself, through the session it plays in.
