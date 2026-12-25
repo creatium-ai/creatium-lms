@@ -25,9 +25,19 @@ export const MODULE_COURSES = {
   onSite: course('5'),
   /** Lessons on another site, most of them shown inside the page. */
   linked: course('6'),
+  /** A page, then two lessons of one outside tool. */
+  withTool: course('7'),
 } as const;
 
-const NUMBER = { onboarding: 1, single: 2, biggest: 3, grown: 4, onSite: 5, linked: 6 } as const;
+const NUMBER = {
+  onboarding: 1,
+  single: 2,
+  biggest: 3,
+  grown: 4,
+  onSite: 5,
+  linked: 6,
+  withTool: 7,
+} as const;
 /** The id of an item by its place in the course, counted from 1 over all modules. */
 export const itemId = (key: keyof typeof NUMBER, place: number): string =>
   id('b', NUMBER[key], place);
@@ -239,7 +249,24 @@ const linked = (): MockEnrolment =>
     },
   ]);
 
-export const linkedCourses = (): MockEnrolment[] => [linked()];
+const call = (slug: string): CourseContent => ({
+  kind: 'lti',
+  toolId: '3f0a6f52-8a43-4c1c-9d0f-5d8c1b0f7a11',
+  url: `https://coach.example.org/${slug}`,
+});
+const withTool = (): MockEnrolment =>
+  made('withTool', { title: 'Your first calls' }, [
+    { title: 'Read first', items: [{ title: 'How a call goes', content: page('a-call') }] },
+    {
+      title: 'Practice',
+      items: [
+        { title: 'First practice call', content: call('first') },
+        { title: 'Second practice call', content: call('second') },
+      ],
+    },
+  ]);
+
+export const linkedCourses = (): MockEnrolment[] => [linked(), withTool()];
 
 export const pathModuleCourses = (): MockEnrolment[] => [single(), onSite()];
 

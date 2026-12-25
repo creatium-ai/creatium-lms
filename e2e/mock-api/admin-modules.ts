@@ -12,7 +12,7 @@ import {
 } from '@open-lms/contracts';
 import { failure, type Answer } from './answers.ts';
 import { libraryContent } from './library.ts';
-import { withAddress } from './lti-tools.ts';
+import { hasTool, withAddress } from './lti-tools.ts';
 import { seedModules } from './modules-data.ts';
 
 interface Divided {
@@ -118,6 +118,16 @@ function notInLibrary(token: string, sent: readonly SavedModule[]): string | und
   return paths[0];
 }
 
+/** Where the first lesson is whose tool is gone. */
+const goneTool = (token: string, sent: readonly SavedModule[]): string | undefined =>
+  sent.flatMap(({ items }, at) =>
+    items.flatMap(({ content }, place) =>
+      content?.kind === 'lti' && !hasTool(token, content.toolId)
+        ? [`modules.${at}.items.${place}.content.toolId`]
+        : [],
+    ),
+  )[0];
+
 /** The item as it is stored after a save. Null for an id the course does not have. */
 function storedItem(
   token: string,
@@ -181,6 +191,10 @@ export function saveModules(
   const path = notInLibrary(token, read.data.modules);
   if (path) {
     return failure('library_item_unavailable', [{ path, message: 'mock: not offered' }]);
+  }
+  const gone = goneTool(token, read.data.modules);
+  if (gone) {
+    return failure('validation_failed', [{ path: gone, message: 'mock: no such tool' }]);
   }
   const next = storedModules(token, now, read.data.modules);
   if (next === null) {
