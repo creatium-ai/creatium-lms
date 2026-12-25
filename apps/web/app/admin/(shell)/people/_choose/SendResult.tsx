@@ -1,0 +1,37 @@
+'use client';
+
+import { useEffect, useRef, type JSX } from 'react';
+import * as S from '../../courses/_enrol/styles';
+import type { Chosen } from './choice';
+import { CHOOSE_COPY as C } from './copy';
+import { summaryOf, type Answer, type Words } from './results';
+
+export interface SendResultProps {
+  answers: readonly Answer[];
+  words: Words;
+  chosen: Chosen;
+}
+
+/** The count of what happened, and by name who was not done. It takes focus, so it is read out. */
+export function SendResult({ answers, words, chosen }: SendResultProps): JSX.Element {
+  const summary = useRef<HTMLParagraphElement>(null);
+  const text = summaryOf(answers, words);
+  useEffect(() => summary.current?.focus(), [text]);
+  const failed = answers.filter(({ kind }) => kind === 'failed');
+  return (
+    <S.Stack>
+      <S.Summary ref={summary} tabIndex={-1}>
+        {text}
+      </S.Summary>
+      {failed.length === 0 ? null : (
+        <S.Reasons aria-label={C.failures}>
+          {failed.map(({ id, why }) => (
+            <li key={id}>
+              {chosen.get(id)}: {why}
+            </li>
+          ))}
+        </S.Reasons>
+      )}
+    </S.Stack>
+  );
+}

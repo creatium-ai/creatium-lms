@@ -1,0 +1,42 @@
+'use client';
+
+import { styled } from '@mui/material/styles';
+
+const PHONE = '@container page (max-width: 719.95px)';
+
+export const Bar = styled('section')(({ theme }) => ({
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  gap: theme.maker.space.sm,
+  padding: `${theme.maker.space.xs}px ${theme.maker.space.md}px`,
+  borderRadius: theme.maker.corner.controlMd,
+  background: theme.maker.surface.tertiaryHover,
+  [PHONE]: {
+    position: 'fixed',
+    zIndex: theme.zIndex.appBar,
+    insetInline: 0,
+    bottom: 'var(--phone-menu, 0px)',
+    padding: theme.maker.space.md,
+    paddingBottom: `max(${theme.maker.space.md}px, env(safe-area-inset-bottom))`,
+    borderRadius: `${theme.maker.corner.controlMd}px ${theme.maker.corner.controlMd}px 0 0`,
+    background: theme.maker.surface.page,
+    boxShadow: `0 -1px 0 ${theme.maker.border.default}`,
+  },
+}));
+
+export const Count = styled('p')(({ theme }) => ({
+  ...theme.typography.label,
+  flex: '1 1 auto',
+  margin: 0,
+}));
+
+export const Actions = styled('div')(({ theme }) => ({
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: theme.maker.space.xs,
+  [PHONE]: { order: 1, width: '100%', '& > button': { flex: '1 1 0', minHeight: 44 } },
+}));
+
+/** As tall as the bar, under the list, so that the last row is never behind it. */
+export const Room = styled('div')({ display: 'none', [PHONE]: { display: 'block', height: 132 } });

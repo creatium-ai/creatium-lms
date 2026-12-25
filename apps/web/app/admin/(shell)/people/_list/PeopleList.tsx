@@ -5,6 +5,8 @@ import type { JSX } from 'react';
 import { useCleanAddress, usePaging } from '../../../_list/paging';
 import { ActionLink, Card, VisuallyHidden } from '../../../_ui/parts';
 import { SHOW_EVERYONE } from '../_copy/people';
+import { ChoiceBar, ChoiceEnd } from '../_choose/ChoiceBar';
+import { useChoiceOn, type Choice, type May } from '../_choose/useChoice';
 import { nobodyWords } from './filter-words';
 import { ListPager } from './ListPager';
 import { ProblemCard } from './ListProblem';
@@ -21,8 +23,11 @@ export interface PeopleListProps {
   view: ListView;
   /** The address asked for a search the API would refuse; everyone is shown instead. */
   refusedSearch?: boolean;
+  /** What the viewer may do with several people at once; the API decides in the end. */
+  may?: May;
 }
 
+const NOTHING: May = { enrol: false, group: false };
 const RECOVERED = 'That page link no longer works, so this is the first page.';
 const REFUSED_SEARCH =
   'That search could not be run, so everyone is shown. A search can be up to 100 characters.';
@@ -93,9 +98,10 @@ const namesOther = (view: ListView, refusedSearch: boolean): boolean =>
 interface ShownProps {
   view: ListView;
   busy: boolean;
+  choice: Choice | null;
 }
 
-function Shown({ view, busy }: ShownProps): JSX.Element {
+function Shown({ view, busy, choice }: ShownProps): JSX.Element {
   if (view.kind === 'problem') {
     return (
       <div role="alert">
@@ -104,7 +110,7 @@ function Shown({ view, busy }: ShownProps): JSX.Element {
     );
   }
   return view.people.length > 0 ? (
-    <ListResults people={view.people} picked={view.state.role} busy={busy} />
+    <ListResults people={view.people} picked={view.state.role} busy={busy} choice={choice} />
   ) : (
     <Card>
       <Empty state={view.state} />
@@ -117,18 +123,20 @@ function Shown({ view, busy }: ShownProps): JSX.Element {
  * cannot be loaded only its place changes, so what was typed and where focus is stay.
  */
 export function PeopleList(props: PeopleListProps): JSX.Element {
-  const { view, refusedSearch = false } = props;
+  const { view, refusedSearch = false, may = NOTHING } = props;
   const { state } = view;
   const { pending, go } = useListNavigation(state);
   const { results, paging, page, change } = usePaging(view, go, pending);
   const people = view.kind === 'people' ? view : null;
+  const chosen = useChoiceOn(view, may);
   useCleanAddress(namesOther(view, refusedSearch), listHref(state));
   return (
     <S.ListStack>
       {searchable(view) ? <ListToolbar state={state} go={change} /> : null}
       {people ? <AddressNotice view={people} refusedSearch={refusedSearch} /> : null}
+      <ChoiceBar {...chosen} />
       <S.Results ref={results} tabIndex={-1} role="region" aria-label="People list">
-        <Shown view={view} busy={pending} />
+        <Shown view={view} busy={pending} choice={chosen.choice} />
       </S.Results>
       {people?.people.length ? (
         <ListPager
@@ -140,6 +148,7 @@ export function PeopleList(props: PeopleListProps): JSX.Element {
           onPage={page}
         />
       ) : null}
+      <ChoiceEnd {...chosen} />
       <VisuallyHidden role="status">
         {pending ? 'Loading people.' : people && summaryOf(people)}
       </VisuallyHidden>
