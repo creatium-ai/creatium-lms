@@ -62,8 +62,9 @@ export function scoreText(score: Score): string {
     : (amount ?? verdict ?? '');
 }
 
-/** The same in a line that says other things too. */
-export const scoreNote = (score: Score): string => `Score: ${scoreText(score)}`;
+/** The same in a line that says other things too, with the lesson it is from. */
+export const scoreNote = (score: Score): string =>
+  `Score${score.lesson === null ? '' : ` in ${score.lesson}`}: ${scoreText(score)}`;
 
 export const SCORES_COPY = { lesson: 'Lesson', score: 'Score' } as const;
 export const scoresCount = (count: number): string => `${count} scores`;

@@ -2,7 +2,7 @@ import type { Locator } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
 import { controlCourses, courseRequests } from '../../../helpers/courses-api';
 import { noMockApi } from '../../../helpers/mock-api';
-import { packagesSeen } from '../../../helpers/packages-api';
+import { controlPackages, packagesSeen } from '../../../helpers/packages-api';
 import { expectSound } from '../../../helpers/sound';
 import { expectTouchTarget } from '../../../helpers/targets';
 import { aZip, CMI5, SCORM } from '../../../helpers/zip-files';
@@ -127,6 +127,29 @@ test('what people have opened keeps its type, and can be renamed', async ({ page
   await expect(modules.itemMenu('Welcome')).toBeFocused();
 });
 
+test('what people have opened goes only after a word about their progress', async ({
+  page,
+  signInAs,
+}) => {
+  const modules = new ModulesPage(page);
+  const { courses } = modules;
+  const question = page.getByRole('alertdialog');
+  await signInAs('author');
+  await modules.open(COURSES.divided);
+  await modules.choose(modules.moduleMenu(1, D.basics), 'Remove');
+  await expect(question).toContainText('People who finished a lesson in it may see their progress');
+  await courses.confirm('Cancel').click();
+  await modules.choose(modules.itemMenu(D.welcome), 'Remove');
+  await expect(question).toContainText('People who finished it may see their progress go down.');
+  await expectSound(page);
+  await courses.confirm('Remove').click();
+  await modules.expectOutline([
+    [D.basics, D.tour],
+    [D.practice, D.lab],
+  ]);
+  await expect(modules.itemMenu(D.tour)).toBeFocused();
+});
+
 test('changes outlive a reload, and are left behind only after a question', async ({
   page,
   signInAs,
@@ -247,4 +270,33 @@ test('a package goes into a module, and another takes the place of an item', asy
     await expect(modules.item(D.lab)).toContainText('cmi5 package');
   });
   expect((await packagesSeen(request, token)).map(({ kind }) => kind)).toEqual(['scorm', 'cmi5']);
+});
+
+test('a package with several lessons fills its module and adds one for each folder', async ({
+  page,
+  request,
+  signInAs,
+}, testInfo) => {
+  const modules = new ModulesPage(page);
+  const upload = new PackageUploadPage(page, 'dialog');
+  const { courses } = modules;
+  const token = await signInAs('author');
+  const groups = [
+    { title: null, lessons: ['Before you climb'] },
+    { title: 'Ladders', lessons: ['Choosing a ladder', 'Setting it up'] },
+  ];
+  await controlPackages(request, token, { op: 'pack', groups });
+  await modules.open(COURSES.divided);
+  await modules.startPackage(D.practice);
+  await expect(upload.text(/All its lessons are added/)).toBeVisible();
+  await upload.choose(await aZip(testInfo, 'height.zip', SCORM));
+  await expect(upload.lessonsAdded(3)).toBeFocused();
+  await expect(upload.text(`In the modules “${D.practice}” and “Ladders”.`)).toBeVisible();
+  await expectSound(page);
+  await courses.dialogButton('Done').click();
+  await modules.expectOutline([
+    [D.basics, D.welcome, D.tour],
+    [D.practice, D.lab, 'Before you climb'],
+    ['Ladders', 'Choosing a ladder', 'Setting it up'],
+  ]);
 });

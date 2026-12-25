@@ -135,13 +135,16 @@ Check each release you skipped and apply its listed changes by hand.
 - **Roles from directory groups** — To use them, add the
   [**Group Membership** mapper](group-role-mappings.md) to `lms-web`. Without it, group
   mappings have no effect.
-- **One-time code for admins:** New admins are no longer made to set one up. Each admin can
-  [turn it on for their own account](deploy.md#two-step-sign-in-for-admins). **To keep the old rule, set
-  `REQUIRE_ADMIN_MFA=true`** on the API, and on Keycloak where it makes the first admin, before you
-  upgrade. A missing or empty value used to mean on and now means off. If your settings already say
-  `true` or `false`, nothing changes. Admins with the `lms-admin` role in Keycloak are still asked for
-  their code, also those who have not set one up yet. To stop that, see
-  [stop requiring it](deploy.md#stop-requiring-it).
+- **One-time code for admins:** Unless `REQUIRE_ADMIN_MFA` is on, nobody is asked for a code from an
+  authenticator app anymore. That includes everyone who turned two-step sign-in on for themselves:
+  admins, staff and learners.
+  **To keep it, set `REQUIRE_ADMIN_MFA=true`** on the API and on Keycloak before you upgrade, and read
+  [what every admin then needs](deploy.md#require-it-of-every-admin). A missing or empty value means off.
+  If you set `REQUIRE_ADMIN_MFA` on the API only, nothing changes until Keycloak has it too. **On
+  Render, look at `auth` before you upgrade:** if `api` has `REQUIRE_ADMIN_MFA=true` and `auth` does not,
+  set it on `auth` as well. Otherwise `auth` stops asking for the code that `api` still wants, and admins
+  cannot open the admin pages. Setting it on `auth` afterwards and redeploying puts everything back. Read
+  [what you give up](deploy.md#two-step-sign-in-for-admins) with it off.
 - **SAML sign-in for admins** — If schools sign in with SAML, run the
   [admin code setup](sign-in-saml.md#add-the-flow-to-an-existing-realm). Until then admins
   get 403 on admin pages when they use the school's button.

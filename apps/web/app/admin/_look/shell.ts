@@ -12,6 +12,8 @@ const FADE = `calc(${TABS_HEIGHT + 40}px + ${TABS_BOTTOM})`;
 const FADED = `calc(${TABS_HEIGHT - 8}px + ${TABS_BOTTOM})`;
 /** The room a page keeps free at its end on a phone, so its last line stands clear of both. */
 const TABS_ROOM = `calc(${TABS_HEIGHT + 50}px + ${TABS_BOTTOM})`;
+/** How much of the bar at the top fades: what is under the logo, so nothing shows beside its foot. */
+const BAR_FADE = 8;
 // A wide desk gets a wider page, up to where lines would be long to read.
 const PAGE_WIDTH = 'clamp(1008px, 66vw, 1280px)';
 const ON_PHONE = '[data-layout="phone"] > &';
@@ -102,7 +104,7 @@ export const shellSkin: MakerSkin = {
   drawer: () => ({ borderRadius: '0 28px 28px 0' }),
   topbar: ({ maker }) => ({
     '&[data-layout="phone"]': {
-      background: `linear-gradient(${maker.surface.page} 72%, color-mix(in srgb, ${maker.surface.page} 0%, transparent))`,
+      background: `linear-gradient(${maker.surface.page} calc(100% - ${BAR_FADE}px), color-mix(in srgb, ${maker.surface.page} 0%, transparent))`,
       color: maker.scale.teal['700'],
       paddingInline: 20,
       // The menu button of a phone on its side. It is drawn for a teal bar, and this one is light.

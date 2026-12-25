@@ -61,6 +61,8 @@ describe('a request without the old answers', () => {
   it.each([
     { name: 'Learning', version: 0 },
     { name: 'Learning', version: 0, finish: false },
+    // Whatever it was called before, also a name that could not be chosen today.
+    { name: 'Learning', version: 0, finish: false, previousName: 'a'.repeat(200) },
   ])('accepts %j', (input) => {
     expect(CompleteSetup.parse(input)).toEqual(input);
   });
