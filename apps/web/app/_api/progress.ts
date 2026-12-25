@@ -9,9 +9,10 @@ export const fetchLearningSummary = (
 ): Promise<ApiResult<LearningSummary>> =>
   callAdminApi({ path: `/progress/summary?${query}`, shape: LearningSummary }, session);
 
-/** One page of units, each with how far its people are. */
+/** One page of units, each with how far its people are. `timeoutMs` is for who can do without. */
 export const fetchUnitProgress = (
   query: string,
   session?: ApiSession,
+  timeoutMs?: number,
 ): Promise<ApiResult<UnitProgressList>> =>
-  callAdminApi({ path: `/progress/units?${query}`, shape: UnitProgressList }, session);
+  callAdminApi({ path: `/progress/units?${query}`, shape: UnitProgressList, timeoutMs }, session);

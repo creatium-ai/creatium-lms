@@ -47,6 +47,7 @@ describe('turning a connector on', () => {
     [{ kind: 'forbidden' }, 'refused'],
     [{ kind: 'signed_out' }, 'signed_out'],
     [{ kind: 'invalid', paths: [] }, 'invalid'],
+    [{ kind: 'invalid', paths: ['app'] }, 'unknown_app'],
     [{ kind: 'unavailable', reason: 'network' }, 'unreachable'],
     [{ kind: 'unavailable', reason: 'auth' }, 'failed'],
     [{ kind: 'unreadable', requestId: null }, 'unreachable'],
@@ -68,7 +69,9 @@ describe('turning a connector on with the ready-made app', () => {
     expect(chooseReadyMadeApp).toHaveBeenCalledWith('linear', null);
     expect(revalidatePath).toHaveBeenCalled();
     expect(await turnOnReadyMade('../x', null)).toEqual({ kind: 'failed' });
-    expect(chooseReadyMadeApp).toHaveBeenCalledTimes(1);
+    vi.mocked(chooseReadyMadeApp).mockResolvedValueOnce(no({ kind: 'invalid', paths: ['app'] }));
+    expect(await turnOnReadyMade('linear', null)).toEqual({ kind: 'broken_ready_made' });
+    expect(chooseReadyMadeApp).toHaveBeenCalledTimes(2);
   });
 });
 

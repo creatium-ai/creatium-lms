@@ -18,6 +18,7 @@ import { Said } from '../_screen/Said';
 import * as S from '../_screen/styles';
 import { WhoLine } from '../_screen/WhoLine';
 import { GiveManager } from './GiveManager';
+import { useLandOnAnchor } from './useLandOnAnchor';
 import { UnitPicker } from './UnitPicker';
 import { useUnitChange, type UnitChanges } from './useUnitChange';
 
@@ -62,7 +63,10 @@ function Manager({ unit, holder, changes }: ManagerProps): JSX.Element {
           <RemoveButton
             label={C.removeManager(name, unit.name)}
             loading={changes.pending === holder.id}
-            onRemove={() => void changes.run(holder.id, name, 'remove')}
+            question={C.takeManager(name, unit.name, sources, holder.status === 'deactivated')}
+            onRemove={async () => {
+              await changes.run(holder.id, name, 'remove');
+            }}
           />
         ) : null}
       </S.HolderTop>
@@ -143,6 +147,7 @@ export interface UnitManagersProps {
 export function UnitManagers(props: UnitManagersProps): JSX.Element {
   const { state, view, viewer, noUnits = false } = props;
   const chosen = view?.kind === 'unit' ? view.unit : null;
+  useLandOnAnchor(UNIT_MANAGERS_ID);
   return (
     <S.LandingCard id={UNIT_MANAGERS_ID} title={UNITS_TITLE} description={UNITS_DESCRIPTION}>
       {noUnits && view === null ? (

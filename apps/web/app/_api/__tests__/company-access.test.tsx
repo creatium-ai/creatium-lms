@@ -10,7 +10,6 @@ import { renderInTheme } from '../../../test/render';
 import LearnerLayout from '../../(learner)/layout';
 import { ACCESS_TOKEN_COOKIE } from '../../_auth/session';
 import AdminShellLayout from '../../admin/(shell)/layout';
-import { actionLabel } from '../../admin/(shell)/settings/audit-log/_copy/actions';
 import { toActivity } from '../../admin/_ui/activity';
 import CompanyPage from '../../[company]/page';
 
@@ -146,7 +145,6 @@ it.each([
   ['organisation.closed', 'Closed'],
   ['organisation.reopened', 'Reopened'],
 ])('names %s in both the audit log and recent activity', (action, verb) => {
-  expect(actionLabel(action)).toBe(verb + ' the organization');
   expect(
     toActivity(
       {

@@ -155,7 +155,7 @@ describe('a company starting on its own', () => {
     expect(title()).not.toBe(document.activeElement);
     await click('Continue');
     await waitFor(() => expect(title().textContent).toBe('Check your email'));
-    expect(title()).toBe(document.activeElement);
+    await waitFor(() => expect(title()).toBe(document.activeElement));
     // The same words for an email that has an account.
     expect(screen.getByText(/^We sent a code to/).textContent).toContain(EMAIL);
     expect(screen.queryByText(/sign-in link/)).toBeNull();
@@ -169,7 +169,7 @@ describe('a company starting on its own', () => {
       await toCode();
       type('Code', ' 012 345 ');
       await screen.findByLabelText('New password');
-      expect(title()).toBe(document.activeElement);
+      await waitFor(() => expect(title()).toBe(document.activeElement));
       expect(bodies().at(-1)).toEqual({ id: ID, code: '012345' });
       expect(screen.getByText('Optional. An email code works too.')).toBeTruthy();
       expect(screen.queryByText(/authenticator|two-step/i)).toBeNull();
@@ -249,7 +249,7 @@ describe('a company starting on its own', () => {
     type('New password', 'short');
     await click('Save password');
     await alert(/./);
-    expect(field('New password')).toBe(document.activeElement);
+    await waitFor(() => expect(field('New password')).toBe(document.activeElement));
     expect(paths()).toEqual(['', '/check']);
   });
 
@@ -258,7 +258,7 @@ describe('a company starting on its own', () => {
     send.mockResolvedValueOnce(fail(400, 'validation_failed', 'body.code'));
     type('Code', '999999');
     await alert(/not right/);
-    expect(field('Code')).toBe(document.activeElement);
+    await waitFor(() => expect(field('Code')).toBe(document.activeElement));
     expect(field('Code').getAttribute('aria-invalid')).toBe('true');
     send.mockResolvedValueOnce(Response.json({ id: SECOND }));
     await click('Send a new code');
@@ -561,7 +561,7 @@ describe('a company starting on its own', () => {
     await screen.findByText(`This address can’t be used. ${slug}-2 is free.`);
     await click('Continue');
     await alert(/^This address can’t be used\. Choose another one\.$/);
-    expect(field('Company address')).toBe(document.activeElement);
+    await waitFor(() => expect(field('Company address')).toBe(document.activeElement));
     expect(posts()).toHaveLength(0);
     await click(`Use ${slug}-2`);
     await click('Continue');

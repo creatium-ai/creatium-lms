@@ -3,11 +3,17 @@ import { Editor } from '@tiptap/core';
 import { describe, expect, it } from 'vitest';
 import { cleanDoc } from '../clean-doc';
 import { EXTENSIONS } from '../extensions';
-import { cleanPaste, losesPictures } from '../paste';
+import { cleanPaste, losesPictures, preparePaste } from '../paste';
 
 /** What is kept of something that was pasted, by the real editor. */
 function pasted(html: string) {
-  const editor = new Editor({ extensions: EXTENSIONS, content: cleanPaste(html) });
+  const editor = new Editor({
+    element: document.createElement('div'),
+    extensions: EXTENSIONS,
+    editorProps: { transformPastedHTML: cleanPaste },
+  });
+  // A paste, not "content": the editor treats white space in the two in different ways.
+  editor.view.pasteHTML(html, new Event('paste') as ClipboardEvent);
   const doc = cleanDoc(editor.getJSON());
   editor.destroy();
   // Whatever comes out is something the API takes.
@@ -96,6 +102,46 @@ describe('a pasted table', () => {
         : [],
     );
 
+  it('puts no empty line between the rows, with everything Excel writes around them', () => {
+    const html = `<html xmlns:x="urn:schemas-microsoft-com:office:excel">
+<head><meta name=Generator content="Microsoft Excel 15"></head>
+<body link=blue>
+<table border=0 cellpadding=0 width=128>
+<!--StartFragment-->
+ <col width=64 span=2 style='width:48pt'>
+ <tr height=20>
+  <td class=xl65>One</td>
+  <td>Two</td>
+ </tr>
+ <tr height=20>
+  <td>Three</td>
+  <td>Four</td>
+ </tr>
+ <tr height=20>
+  <td>Five</td>
+  <td>Six</td>
+ </tr>
+<!--EndFragment-->
+</table>
+</body></html>`;
+    expect(rowsOf(html)).toEqual([
+      ['One', 'Two'],
+      ['Three', 'Four'],
+      ['Five', 'Six'],
+    ]);
+  });
+
+  it('puts no empty line between the lines of cells either, as Word writes them', () => {
+    const cell = (text: string) => `\n  <td>\n  <p class=MsoNormal>${text}</p>\n  </td>`;
+    const row = (a: string, b: string) => `\n <tr>${cell(a)}${cell(b)}\n </tr>`;
+    const html = `<table>${row('One', 'Two')}${row('Three', 'Four')}\n</table>`;
+    expect(rowsOf(html)).toEqual([
+      ['One', 'Two'],
+      ['Three', 'Four'],
+    ]);
+    expect(JSON.stringify(pasted(html)).match(/"type":"paragraph"/g)).toHaveLength(4);
+  });
+
   it('is even, with an empty cell where one reached over more places', () => {
     const html = `<table><thead><tr><th colspan="2">Plan</th><th>Why</th></tr></thead><tbody>
       <tr><td rowspan="2">Before</td><td>Read</td><td>Know</td></tr>
@@ -119,6 +165,48 @@ describe('a pasted table', () => {
   it('becomes lines when it is larger than a page takes', () => {
     const row = `<tr>${'<td>x</td>'.repeat(13)}</tr>`;
     expect(pasted(`<table>${row}</table>`)).toEqual([line(words(Array(13).fill('x').join(' | ')))]);
+  });
+
+  it('unwraps a layout cell and keeps the heading, lines and link of a nested table', () => {
+    const inner = '<h2>Welcome</h2><p>First</p><p><a href="https://example.org/">Next</a></p>';
+    const table = (cell: string) => '<table><tr><td>' + cell + '</td></tr></table>';
+    expect(pasted(table(table(inner)))).toEqual(pasted(inner));
+    expect(pasted(table(inner))).toEqual(pasted(inner));
+  });
+
+  it('keeps lists, headings and links as paragraphs inside their own cell', () => {
+    const cell =
+      '<h3>Heading</h3><ul><li>First</li><li><a href="https://example.org/">Next</a></li></ul>';
+    const html = `<table><tr><th>${cell}</th><th>B</th></tr><tr><td>C</td><td>D</td></tr></table>`;
+    const blocks = pasted(html);
+    expect(blocks).toHaveLength(1);
+    expect(rowsOf(html)).toEqual([
+      ['Heading', 'B'],
+      ['C', 'D'],
+    ]);
+    expect(JSON.stringify(blocks)).toContain('First');
+    expect(JSON.stringify(blocks)).toContain('https://example.org/');
+  });
+
+  it('keeps captions when flattening nested or oversized tables', () => {
+    const caption = '<caption><a href="https://example.org/">Totals</a></caption>';
+    const large = '<table>' + caption + '<tr>' + '<td>X</td>'.repeat(13) + '</tr></table>';
+    for (const table of [large, '<table><tr><td>' + large + '</td></tr></table>']) {
+      const kept = JSON.stringify(pasted(table));
+      expect(kept).toContain('Totals');
+      expect(kept).toContain('https://example.org/');
+    }
+  });
+
+  it('retains rich links beyond either table limit', () => {
+    const link = '<td><a href="https://example.org/">Next</a></td>';
+    const wide = '<tr>' + link.repeat(13) + '</tr>';
+    const tall = ('<tr>' + link + '</tr>').repeat(101);
+    for (const rows of [wide, tall]) {
+      const html = '<table>' + rows + '</table>';
+      expect(JSON.stringify(pasted(html))).toContain('https://example.org/');
+      expect(preparePaste(html).converted).toBe(true);
+    }
   });
 
   it('comes from a spreadsheet with its rows, and with the look of its words', () => {

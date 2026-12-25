@@ -1,12 +1,32 @@
 import type { BrandLook } from '@open-lms/contracts';
 import type { CSSProperties } from 'react';
 import { readable, toHex, toHsl, wordsOn } from './color';
-import { paletteOf, sameLook, STANDARD_LOOK } from './palette';
+import { ALMOST_WHITE, drawnLook, paletteOf, sameLook, STANDARD_LOOK } from './palette';
 
 /** What a filled shape needs to be seen on teal, such as the button on the current module. */
 const SHAPE_ON_TEAL = 3;
 /** A progress bar is seen on paper from here on. The design's own gold has as much. */
 const SHAPE_ON_PAPER = 1.55;
+/** How light a tint of the main color is on the main color itself. */
+const PALE = 0.87;
+
+/** What is under the pointer: paler than a tint, and still seen on an almost white card. */
+const UNDER_POINTER = 0.945;
+
+/** Large cards, and the glass of the smaller ones. Buttons, progress and circles have the tint. */
+function surfacesOf({ h, s }: { h: number; s: number }): Record<string, string> {
+  const surface = toHex({ h, s: Math.min(s, 0.7), l: ALMOST_WHITE });
+  const hover = toHex({ h, s: Math.min(s, 0.7), l: UNDER_POINTER });
+  return {
+    '--surface': surface,
+    '--surface-hover': hover,
+    '--warm': surface,
+    '--glass': 'rgb(255 255 255 / 72%)',
+    '--glass-solid': surface,
+    '--glass-edge': toHex({ h, s: Math.min(s, 0.45), l: 0.885 }),
+    '--hover': hover,
+  };
+}
 
 /**
  * What a look changes on the learner screens, as CSS variables: the main color takes the place of
@@ -17,14 +37,17 @@ export function learnerStyle(look: BrandLook | null): CSSProperties & Record<str
   if (look === null || sameLook(look, STANDARD_LOOK)) {
     return {};
   }
+  const { accentColor } = drawnLook(look);
   const { rail, accent, page } = paletteOf(look);
   const { h, s, l } = toHsl(rail);
-  const gold = readable(look.accentColor, page, SHAPE_ON_PAPER);
-  const hue = toHsl(look.accentColor);
+  const gold = readable(accentColor, page, SHAPE_ON_PAPER);
+  const hue = toHsl(accentColor);
   const cream = toHex({ h: hue.h, s: Math.min(hue.s, 0.7), l: 0.91 });
   // Also the words of small buttons, so it must read on the darkest of the papers.
   const tealMid = readable(toHex({ h, s, l: Math.min(l + 0.06, 0.4) }), cream);
-  const goldOnTeal = readable(look.accentColor, tealMid, SHAPE_ON_TEAL);
+  const isOwnTint = accentColor !== look.accentColor;
+  const onTeal = isOwnTint ? toHex({ ...hue, l: PALE }) : accentColor;
+  const goldOnTeal = readable(onTeal, tealMid, SHAPE_ON_TEAL);
   return {
     '--teal': rail,
     '--teal-mid': tealMid,
@@ -34,10 +57,11 @@ export function learnerStyle(look: BrandLook | null): CSSProperties & Record<str
     '--on-gold': wordsOn(gold),
     '--gold-on-teal': goldOnTeal,
     '--on-gold-on-teal': wordsOn(goldOnTeal),
+    '--ring-on-teal': goldOnTeal,
     '--number': readable(accent, cream),
     '--paper': page,
     '--cream': cream,
-    '--warm': cream,
     '--gold-tint': cream,
+    ...surfacesOf(hue),
   };
 }

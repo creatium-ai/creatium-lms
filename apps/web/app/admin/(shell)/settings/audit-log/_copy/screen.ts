@@ -35,7 +35,7 @@ export const LOADING = 'Loading records.';
 export const RECOVERED = 'That page link no longer works, so this is the first page.';
 export const LAST_WEEK = 'Show the last 7 days';
 
-/** How many this page shows. The API gives no total, so none is claimed. */
+/** How many this page shows, for a link that does not say which page it is. */
 export const countText = (count: number): string =>
   count === 1 ? '1 record on this page' : `${count} records on this page`;
 

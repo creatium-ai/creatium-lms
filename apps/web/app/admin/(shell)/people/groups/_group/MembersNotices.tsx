@@ -2,7 +2,8 @@
 
 import { EmptyState, Notice, SearchIcon, UsersIcon } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
-import type { SearchState } from '../../../../_list/search-state';
+import { withSearch, type NumberedSearch } from '../../../../_list/numbered-search';
+import { firstPage } from '../../../../_list/page-numbers';
 import { ActionLink } from '../../../../_ui/parts';
 import { membersHref } from '../_list/list-state';
 
@@ -11,9 +12,9 @@ const REFUSED_SEARCH =
   'That search could not be run, so everyone is shown. A search can be up to 100 characters.';
 
 /** Why a page of members is empty, with the way back to some. */
-export function NoMembers({ groupId, state }: { groupId: string; state: SearchState }) {
+export function NoMembers({ groupId, state }: { groupId: string; state: NumberedSearch }) {
   if (state.after !== null) {
-    const href = membersHref(groupId, { ...state, after: null });
+    const href = membersHref(groupId, firstPage(state));
     return (
       <EmptyState
         icon={<UsersIcon />}
@@ -24,7 +25,7 @@ export function NoMembers({ groupId, state }: { groupId: string; state: SearchSt
     );
   }
   if (state.q !== null) {
-    const href = membersHref(groupId, { q: null, after: null });
+    const href = membersHref(groupId, withSearch(state, null));
     return (
       <EmptyState
         icon={<SearchIcon />}

@@ -1,39 +1,5 @@
 name: SCIM account sync
 on:
-  pull_request:
-    paths:
-      - 'apps/api/src/scim/**'
-      - 'apps/api/src/routes/scim-tokens.ts'
-      - 'apps/api/src/routes/me.ts'
-      - 'apps/api/src/routes/group*.ts'
-      - 'apps/api/src/routes/people*.ts'
-      - 'apps/api/src/auth/**'
-      - 'apps/api/src/first-admin.ts'
-      - 'apps/api/src/app.ts'
-      - 'apps/api/src/http/**'
-      - 'packages/contracts/src/access.ts'
-      - 'packages/contracts/src/groups.ts'
-      - 'packages/contracts/src/people.ts'
-      - 'packages/db/src/scim*.ts'
-      - 'packages/db/src/schema/scim.ts'
-      - 'packages/db/src/schema/people.ts'
-      - 'packages/db/src/schema/groups.ts'
-      - 'packages/db/migrations/*scim*.sql'
-      - 'packages/db/src/people/**'
-      - 'packages/db/src/groups/**'
-      - 'packages/db/src/first-admin.ts'
-      - 'packages/db/src/sign-in.ts'
-      - 'deploy/compose/docker-compose.yml'
-      - 'deploy/docker/api.Dockerfile'
-      - 'deploy/docker/keycloak-start.sh'
-      - 'deploy/keycloak/**'
-      - 'scripts/__tests__/keycloak_sign_in.py'
-      - 'scripts/__tests__/admin-otp-test.py'
-      - 'scripts/__tests__/session-end-test.py'
-      - 'scripts/__tests__/scim-test.py'
-      - 'scripts/__tests__/test_scim.py'
-      - 'docs/scim.md'
-      - '.github/workflows/scim.yml'
   workflow_call:
   workflow_dispatch:
 permissions:

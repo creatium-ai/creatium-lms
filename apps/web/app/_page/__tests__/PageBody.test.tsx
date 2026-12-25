@@ -129,7 +129,7 @@ describe('a page as it is read', () => {
     expect(screen.getByRole('rowheader', { name: 'Before' })).toBeTruthy();
     expect(screen.getByRole('cell', { name: 'Read' })).toBeTruthy();
     // It can be wider than a phone, and is then moved with the arrow keys too.
-    expect(screen.getByRole('region', { name: 'Table' }).tabIndex).toBe(0);
+    expect(screen.getByRole('group', { name: 'Table' }).tabIndex).toBe(0);
   });
 
   it('keeps a fold-out closed under its title', () => {
@@ -162,4 +162,32 @@ describe('a page as it is read', () => {
     );
     expect(page.innerHTML).not.toMatch(/onclick|srcdoc|<b>/);
   });
+});
+
+describe('another site in a page', () => {
+  const embed = (url: string, more = {}): PageBlock => ({
+    type: 'embed',
+    attrs: { url, title: 'Calls by month', ...more },
+  });
+
+  it('is in a frame with a name that may not record', () => {
+    show(embed('https://example.org/chart', { height: 'tall' }));
+    const frame = screen.getByTitle('Calls by month');
+    expect(frame.getAttribute('src')).toBe('https://example.org/chart');
+    expect(frame.getAttribute('allow')).toBe('fullscreen');
+    expect(frame.getAttribute('sandbox')).not.toContain('allow-top-navigation');
+    expect(frame.dataset.height).toBe('tall');
+    const out = screen.getByRole('link', { name: 'Open in a new tab' });
+    expect(out.getAttribute('href')).toBe('https://example.org/chart');
+    expect(out.getAttribute('rel')).toBe('noopener noreferrer');
+  });
+
+  it.each(['http://example.org/', `${window.location.origin}/admin`, 'javascript:alert(1)'])(
+    'is not framed from %s',
+    (url) => {
+      const page = show(embed(url));
+      expect(page.querySelector('iframe')).toBeNull();
+      expect(page.textContent).toBe('This cannot be shown here.');
+    },
+  );
 });

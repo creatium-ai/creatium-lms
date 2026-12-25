@@ -30,7 +30,7 @@
 }
 
 .words h2 {
-  font-size: 34px;
+  font-size: 28px;
   font-weight: 500;
   line-height: 1.1;
   letter-spacing: -0.03em;
@@ -54,10 +54,10 @@
 }
 
 .actions > * {
-  min-height: 46px;
-  padding: 0 22px;
+  min-height: 48px;
+  padding: 0 24px;
   font-size: 15px;
-  border-radius: 12px;
+  border-radius: var(--button-large);
 }
 
 /* What to do first. */
@@ -73,7 +73,7 @@
 
 .places b {
   display: block;
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 500;
   line-height: 28px;
   letter-spacing: -0.01em;
@@ -146,6 +146,10 @@
     mask-image: linear-gradient(90deg, transparent 18%, rgb(0 0 0 / 14%) 42%, #000 72%);
   }
 
+  .words h2 {
+    font-size: 36px;
+  }
+
   .words {
     align-self: center;
     max-width: min(476px, 52%);
@@ -167,7 +171,7 @@
   }
 
   .places b {
-    font-size: 20px;
+    font-size: 24px;
   }
 
   .places ul {

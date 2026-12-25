@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { isFocusLost } from '../../../../_ui/focus-lost';
 import type { SectionMessage } from '../../_course/section-parts';
 import { LIBRARY_LIST_ID } from '../library-state';
 import type { LibraryCard, LibraryView } from '../load';
@@ -19,7 +20,7 @@ interface Asked {
 function useFocusKept(view: LibraryView, asked: Asked | null) {
   const left = useRef(false);
   useEffect(() => {
-    if (left.current && asked === null && document.activeElement === document.body) {
+    if (left.current && asked === null && isFocusLost()) {
       left.current = false;
       document.getElementById(LIBRARY_LIST_ID)?.focus({ preventScroll: true });
     }

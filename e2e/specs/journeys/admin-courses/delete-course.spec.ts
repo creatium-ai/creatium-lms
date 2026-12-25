@@ -34,7 +34,7 @@ test('a course nobody was enrolled in is deleted after a question', async ({
 
   await courses.confirm(DELETE).click();
   // It opened one thing of its own, so it was in the list of those.
-  await expect(courses.heading('Assigned on their own')).toBeVisible();
+  await expect(courses.button('On their own')).toHaveAttribute('aria-pressed', 'true');
   await expect(courses.main.getByText(DELETED)).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`${OWN_PATH}$`));
   await expect(courses.course('Renewal call practice')).toHaveCount(0);
@@ -42,7 +42,7 @@ test('a course nobody was enrolled in is deleted after a question', async ({
   expect(await courseRequests(request, token)).toContain(`DELETE /courses/${COURSES.draft}`);
 
   await page.reload();
-  await expect(courses.heading('Assigned on their own')).toBeVisible();
+  await expect(courses.button('On their own')).toHaveAttribute('aria-pressed', 'true');
   await expect(courses.main.getByText(DELETED)).toHaveCount(0);
 });
 
