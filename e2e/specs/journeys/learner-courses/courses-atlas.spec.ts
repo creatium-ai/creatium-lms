@@ -29,10 +29,13 @@ test.describe('Courses and Progress in Atlas', () => {
     await expect(learner.activeCourse.getByRole('link')).toBeFocused();
   });
 
-  test('narrows to the completed ones, and opens one', async ({ page }) => {
+  test('narrows to those in progress, and opens one', async ({ page }) => {
     const learner = new LearnerPage(page);
     await learner.open();
-    await learner.button('Completed').click();
+    await expect(learner.link('Your first day')).toBeVisible();
+    await learner.button('In progress').click();
+    await expect(learner.link('Your first day')).toHaveCount(0);
+    // Finished once, but it has a new lesson.
     await learner.link('Data privacy basics').click();
     await expect(learner.heading('Data privacy basics')).toBeVisible();
   });
