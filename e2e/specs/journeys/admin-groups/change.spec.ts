@@ -204,7 +204,7 @@ test.describe('making and changing a group', () => {
     await expectTouchTarget(groups.button('Edit group'), 'edit');
     await expectTouchTarget(groups.button('Add people'), 'add people');
     await expectTouchTarget(groups.memberResults.getByRole('listitem').first(), 'a member');
-    await expectTouchTarget(groups.button('Remove Grace Mbeki'), 'remove');
+    await expectTouchTarget(groups.memberMenu('Grace Mbeki'), 'the menu of a person');
     await expectTouchTarget(groups.button('Delete group'), 'delete group');
     await groups.openAdd();
     await expectTouchTarget(groups.picker, 'the people picker');

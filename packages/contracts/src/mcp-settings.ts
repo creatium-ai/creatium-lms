@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { McpGroupSetting, McpGroupsOff, McpGroupTools } from './mcp-tools.js';
+import { McpGroupMoves, McpGroupSetting, McpGroupTools } from './mcp-tools.js';
 
 const Preferences = z.object({
   enabled: z.boolean(),
@@ -11,8 +11,8 @@ const Preferences = z.object({
 /** Full preference snapshot. Installation settings are never client inputs. */
 export const UpdateMcpSettings = z.strictObject({
   ...Preferences.shape,
-  /** Left out by a web app that does not know the groups: they stay as they are. */
-  groupsOff: McpGroupsOff.optional(),
+  /** Only the groups to move, by the names the answer gives them. */
+  groups: McpGroupMoves.optional(),
 });
 export type UpdateMcpSettings = z.infer<typeof UpdateMcpSettings>;
 

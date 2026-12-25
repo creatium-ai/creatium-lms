@@ -39,11 +39,10 @@ async function seedPeople(w: World, { org, sales }: Tree): Promise<Record<Who, A
   };
 }
 
-/** Saves the switches of a company: every group on but these. */
-async function save(admin: Actor, ...groupsOff: McpToolGroup[]) {
+async function turn(admin: Actor, id: McpToolGroup, on: boolean) {
   const now = McpSettings.parse((await admin.call('get', '/admin/mcp')).body);
   const { enabled, claude, chatgpt, version } = now;
-  const body = { enabled, claude, chatgpt, version, groupsOff };
+  const body = { enabled, claude, chatgpt, version, groups: [{ id, on }] };
   expect((await admin.call('patch', '/admin/mcp', body)).status).toBe(200);
 }
 
@@ -102,8 +101,8 @@ export function describeSwitch<T extends string>(cases: SwitchCases<T>): void {
 
   describe(`with the tools of ${group} on`, () => {
     beforeAll(async () => {
-      await save(people.admin);
-      await save(people.stranger);
+      await turn(people.admin, group, true);
+      await turn(people.stranger, group, true);
     });
 
     it.each(each)('%s and %s: %s', async (who, tool, given) => {
@@ -127,8 +126,8 @@ export function describeSwitch<T extends string>(cases: SwitchCases<T>): void {
   });
 
   describe(`with the tools of ${group} off`, () => {
-    beforeAll(() => save(people.admin, group));
-    afterAll(() => save(people.admin));
+    beforeAll(() => turn(people.admin, group, false));
+    afterAll(() => turn(people.admin, group, true));
 
     it.each(each)('%s and %s: gone, also where it was there (%s)', async (who, tool) => {
       const { offered, use } = await assistantOf(who);

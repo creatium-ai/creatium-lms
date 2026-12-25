@@ -18,6 +18,7 @@ import { passwordRule } from '../company-sign-up/password-rule.js';
 import { type Making } from '../invites/account-state.js';
 import { attemptCap } from '../invites/attempts.js';
 import { sharedByKey } from '../invites/shared-work.js';
+import { type JoinInvite } from '../google-sign-in/invite.js';
 import { joinThroughLink, type PasswordGuard } from '../invites/password.js';
 import {
   cancelInviteOf,
@@ -77,7 +78,7 @@ function registerSending(api: Api, db: () => Database, setup: InviteSetup): void
 }
 
 // Whoever holds the link has not signed in yet, so there is nobody to ask for a permission.
-function registerLinkRoutes(api: Api, db: () => Database, setup: InviteSetup): void {
+function registerLinkRoutes(api: Api, db: () => Database, setup: InviteSetup): JoinInvite {
   const { accounts, webOrigin } = setup;
   // Without its own address the API cannot see the sign-in page, so a password is asked for.
   const rule = passwordRule(webOrigin === undefined ? {} : accounts, webOrigin ?? '');
@@ -85,6 +86,8 @@ function registerLinkRoutes(api: Api, db: () => Database, setup: InviteSetup): v
     tries: attemptCap(setup.passwordTries),
     oneAtATime: atMostAtOnce(1),
   };
+  const join: JoinInvite = (token, body, log) =>
+    joinThroughLink({ db: db(), log, accounts, guard, rule }, token, body);
   // An account the invite could not make is finished from the link: once at a time for an invite
   // however many open it, and no longer than making one account may take.
   const making: Making = { once: sharedByKey(), withinMs: setup.accountTimeoutMs };
@@ -111,15 +114,18 @@ function registerLinkRoutes(api: Api, db: () => Database, setup: InviteSetup): v
     response: InvitePasswordResponse,
     cacheControl: 'no-store',
     errors: INVITE_PASSWORD_ERRORS,
-    handler: ({ params, body, log }) =>
-      joinThroughLink({ db: db(), log, accounts, guard, rule }, params.token, body),
+    handler: ({ params, body, log }) => join(params.token, body, log),
   });
+  return join;
 }
 
-/** Inviting people by email: send, send again, cancel, and the page behind a link. */
-export function registerInviteRoutes(api: Api, db: () => Database, setup: InviteSetup): void {
+/**
+ * Inviting people by email: send, send again, cancel, and the page behind a link. Answers the way
+ * in through a link, so every other way in counts the same tries.
+ */
+export function registerInviteRoutes(api: Api, db: () => Database, setup: InviteSetup): JoinInvite {
   registerSending(api, db, setup);
-  registerLinkRoutes(api, db, setup);
+  const join = registerLinkRoutes(api, db, setup);
 
   /** Whether invites go out by mail, so the screen can say a link will be shown instead. */
   api.route({
@@ -129,4 +135,5 @@ export function registerInviteRoutes(api: Api, db: () => Database, setup: Invite
     response: MailStatusResponse,
     handler: () => ({ configured: setup.mailer.configured }),
   });
+  return join;
 }
