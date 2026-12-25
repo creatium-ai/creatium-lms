@@ -50,6 +50,11 @@ describe('a course of the API on the course screen', () => {
     expect(progressOf(toCourse(half, null))).toEqual({ done: 1, total: 4, percent: 50 });
   });
 
+  it('is not all of it while the server has not completed it', () => {
+    const full = outline({ attempt: attemptProgress({ progress: 1 }) });
+    expect(toCourse(full, null).percent).toBe(99);
+  });
+
   it('stays at all of it once completed, also when an item was added', () => {
     const completedAt = '2026-12-08T09:00:00.000Z';
     const course = toCourse(outline({ state: 'completed', completedAt }), null);

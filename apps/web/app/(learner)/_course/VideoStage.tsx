@@ -3,6 +3,7 @@
 import type { CourseContent, LaunchResponse } from '@open-lms/contracts';
 import { useRouter } from 'next/navigation';
 import { useEffect, useEffectEvent, useRef, useState, type JSX, type RefObject } from 'react';
+import { shareSoFar } from '../../admin/_ui/percent';
 import type { AuthPaths } from '../../admin/_ui/StateActions';
 import { mediaAddress } from '../_client/learner-api';
 import { UNAUTHENTICATED, type ReporterView, type Stopped } from '../_player/reporter';
@@ -194,7 +195,7 @@ export function VideoStage(props: VideoStageProps): JSX.Element {
         aria-label={live.course.course.title}
       />
       <Notes flags={flags} url={content.url} done={done} onReload={reload} />
-      <ProgressBar value={done ? 1 : view.server.progress} target={target} />
+      <ProgressBar value={done ? 1 : shareSoFar(view.server.progress)} target={target} />
       <Quiet aria-live="polite">{view.retrying ? 'Not saved yet. Trying again.' : ''}</Quiet>
     </Stage>
   );

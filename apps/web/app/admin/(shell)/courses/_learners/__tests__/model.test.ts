@@ -47,6 +47,10 @@ describe('a learner in the report', () => {
     expect(at(0.01)).toBe('1% done');
   });
 
+  it('leaves room in the bar until it is completed', () => {
+    expect(toRow(aLearner({ attempt: { ...attempt, progress: 1 } })).share).toBe(0.99);
+  });
+
   it('says a link was started, as it tells no share until it is completed', () => {
     const opened = { ...attempt, progress: 0, timeSpentSeconds: 0 };
     expect(toRow(aLearner({ attempt: opened }))).toMatchObject({

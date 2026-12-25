@@ -467,6 +467,7 @@ describe('progress while a video plays', () => {
     await begin();
     await play(30);
     expect(screen.queryByText(COMPLETED)).toBeNull();
+    expect(bar().getAttribute('aria-valuenow')).toBe('99');
   });
 
   it('says quietly when a report did not save, and stops saying so once it has', async () => {

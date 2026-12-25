@@ -1,5 +1,5 @@
 import type { DueDate, LearnerProgress } from '@open-lms/contracts';
-import { percentSoFar } from '../../../_ui/percent';
+import { percentSoFar, shareSoFar } from '../../../_ui/percent';
 import { readableTime } from '../_course/facts';
 import { dueOn, earlierDue } from '../_due/due-copy';
 import { dueAtOf } from '../_due/model';
@@ -74,7 +74,7 @@ export function toRow(learner: LearnerProgress): LearnerRow {
     userId: learner.userId,
     name: shownName(learner),
     status: statusOf(learner),
-    share: learner.completedAt === null ? (attempt?.progress ?? 0) : 1,
+    share: learner.completedAt === null ? shareSoFar(attempt?.progress ?? 0) : 1,
     progress: progressOf(learner),
     watched: watched >= 1 ? readableTime(watched) : NOTHING_YET,
     completedAt: learner.completedAt,
