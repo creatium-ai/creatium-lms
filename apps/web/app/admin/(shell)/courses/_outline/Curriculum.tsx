@@ -4,7 +4,6 @@ import { ChevronDownIcon } from '@open-lms/maker-ui';
 import { useId, useState, type JSX, type ReactNode } from 'react';
 import { VisuallyHidden } from '../../../_ui/parts';
 import { itemLabel } from '../_copy/courses';
-import { defaultPictureOf } from '../_cover/picture';
 import type { CurriculumItem, CurriculumModule } from './course-modules';
 import { KindIcon } from './KindIcon';
 import { LessonPreview } from './LessonPreview';
@@ -42,15 +41,12 @@ function ItemName({ item }: { item: CurriculumItem }): JSX.Element {
 
 function Item({ item, look }: { item: CurriculumItem; look: Look }): JSX.Element {
   const type = itemLabel(item);
+  const Sign = look === 'rows' ? R.Kind : S.KindTile;
   return (
     <S.Item>
-      {look === 'rows' ? (
-        <R.Kind>
-          <KindIcon kind={item.activity ?? item.kind} />
-        </R.Kind>
-      ) : (
-        <S.Thumb src={defaultPictureOf(item.name)} alt="" />
-      )}
+      <Sign>
+        <KindIcon kind={item.activity ?? item.kind} />
+      </Sign>
       <S.ItemText>
         <ItemName item={item} />
         {item.description ? <S.Soft>{item.description}</S.Soft> : null}
@@ -62,12 +58,7 @@ function Item({ item, look }: { item: CurriculumItem; look: Look }): JSX.Element
           <LessonPreview name={item.name} url={item.href} wide={item.activity === 'video'} />
         ) : null}
       </S.ItemText>
-      {look === 'rows' ? null : (
-        <S.TypeColumn>
-          <KindIcon kind={item.activity ?? item.kind} />
-          {type}
-        </S.TypeColumn>
-      )}
+      {look === 'rows' ? null : <S.TypeColumn>{type}</S.TypeColumn>}
     </S.Item>
   );
 }

@@ -2,7 +2,8 @@ import { expect, test } from '../../../fixtures/learner';
 import { noMockApi } from '../../../helpers/mock-api';
 import { controlPackages, packagesLog, packagesSeen } from '../../../helpers/packages-api';
 import { expectSound } from '../../../helpers/sound';
-import { aZip, LARGE_BYTES, SCORM } from '../../../helpers/zip-files';
+import { expectTouchTarget } from '../../../helpers/targets';
+import { aZip, LARGE_BYTES, SCORM, sizeOf } from '../../../helpers/zip-files';
 import { COURSES } from '../../../mock-api/courses-data';
 import { PackageUploadPage } from '../../../pages/package-upload-page';
 
@@ -12,6 +13,8 @@ const answered = (status: number): RegExp[] => [
   new RegExp(`status of ${status}`),
 ];
 const STOPPED = new RegExp(String.raw`request failed: .*${UPLOAD}\S* \(net::ERR_ABORTED\)`);
+const MINUTE_MS = 60_000;
+const SETTLED_MS = 1000;
 
 test.skip(noMockApi, 'signs in through the mock API');
 
@@ -124,5 +127,63 @@ test('leaving asks first, and Cancel stops the sending', async ({
     await courses.main.getByRole('link', { name: 'Working at height' }).click();
     await expect(courses.link('Replace the package')).toBeVisible();
     await expect.poll(() => packagesLog(request, token)).toEqual({ seen: [], cut: 1 });
+  });
+});
+
+test('an upload that stops moving says so, and can be sent again', async ({
+  pageExpecting,
+  request,
+  signInAs,
+}, testInfo) => {
+  test.slow();
+  const page = await pageExpecting([STOPPED]);
+  const upload = new PackageUploadPage(page);
+  const { courses } = upload;
+  const token = await signInAs('author');
+  const file = await aZip(testInfo, 'large.zip', SCORM, LARGE_BYTES);
+  await controlPackages(request, token, { op: 'hold', at: 'sending' });
+  await page.clock.install();
+  const passAMinuteWithoutAByte = async () => {
+    // The first bytes leave until the sockets on the way are full.
+    await expect(async () => {
+      const gone = await upload.bar.getAttribute('aria-valuetext');
+      expect(gone).not.toMatch(/^0%/);
+      await page.waitForTimeout(SETTLED_MS);
+      await expect(upload.bar).toHaveAttribute('aria-valuetext', gone ?? '', { timeout: 1 });
+    }).toPass();
+    await page.clock.runFor(MINUTE_MS);
+  };
+  await upload.open(COURSES.empty);
+
+  await test.step('after a minute without a byte it says so, and stops nothing', async () => {
+    await upload.choose(file);
+    await passAMinuteWithoutAByte();
+    await expect(upload.said).toHaveText(/^The upload has stopped moving/);
+    await expect(upload.text(/^The upload has stopped moving/)).toBeVisible();
+    await expect(upload.text(/ left$/)).toHaveCount(0);
+    await expectSound(page);
+    expect((await packagesLog(request, token)).cut).toBe(0);
+  });
+
+  await test.step('Try again sends the file from its start', async () => {
+    await expectTouchTarget(courses.button('Try again'), 'Try again');
+    await courses.button('Try again').click();
+    await expect(upload.text(/^Keep this page open/)).toBeVisible();
+  });
+
+  await test.step('the message goes when bytes move again', async () => {
+    await passAMinuteWithoutAByte();
+    await expect(courses.button('Try again')).toBeVisible();
+    await controlPackages(request, token, { op: 'hold', at: 'checking' });
+    await expect(upload.checking).toBeVisible();
+    // The LMS may take its time over the check.
+    await page.clock.runFor(MINUTE_MS);
+    await expect(upload.said).toHaveText('Checking the package');
+    await controlPackages(request, token, { op: 'hold', at: null });
+    await expect(upload.done).toBeVisible();
+    // The first one was cut off, so the package is there once.
+    const { seen, cut } = await packagesLog(request, token);
+    expect(seen.map(({ bytes }) => bytes)).toEqual([await sizeOf(file)]);
+    expect(cut).toBe(1);
   });
 });

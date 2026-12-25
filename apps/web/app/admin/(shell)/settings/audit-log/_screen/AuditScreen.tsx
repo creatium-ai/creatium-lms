@@ -2,13 +2,14 @@
 
 import { Button, EmptyState, Notice, SearchIcon } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
-import { Pager } from '../../../../_list/Pager';
+import { NumberedPager } from '../../../../_list/NumberedPager';
+import { firstPage } from '../../../../_list/page-numbers';
 import { useCleanAddress } from '../../../../_list/paging';
 import { ListStack } from '../../../../_list/styles';
 import { ActionLink, Card, VisuallyHidden } from '../../../../_ui/parts';
 import { SettingsPageTop, SettingsStack } from '../../../../_ui/settings';
 import * as C from '../_copy/screen';
-import { AUDIT_PATH, auditHref, hasFilters, type AuditState } from '../_state/address';
+import { auditHref, clearHref, hasFilters, type AuditState } from '../_state/address';
 import { isWithinWeek, lastWeek } from '../_state/dates';
 import type { AuditView } from '../_state/load';
 import { Filters } from './Filters';
@@ -28,7 +29,7 @@ interface NothingProps {
 
 function Nothing({ state, onLeave }: NothingProps): JSX.Element {
   if (state.after !== null) {
-    const first = auditHref({ ...state, after: null });
+    const first = auditHref(firstPage(state));
     return (
       <EmptyState
         {...C.EMPTY.past}
@@ -45,7 +46,7 @@ function Nothing({ state, onLeave }: NothingProps): JSX.Element {
       icon={<SearchIcon />}
       {...C.EMPTY.filtered}
       action={
-        <ActionLink href={AUDIT_PATH} onClick={onLeave}>
+        <ActionLink href={clearHref(state)} onClick={onLeave}>
           {C.CLEAR}
         </ActionLink>
       }
@@ -55,9 +56,30 @@ function Nothing({ state, onLeave }: NothingProps): JSX.Element {
   );
 }
 
-function Shown({ view, nav }: { view: RecordsView; nav: AuditNavigation }): JSX.Element {
-  const { records, units, connections, recovered, state, next } = view;
-  const { pending, paging, previous } = nav;
+interface ShownProps {
+  view: RecordsView;
+  nav: AuditNavigation;
+}
+
+function Pages({ view, nav }: ShownProps): JSX.Element {
+  const { rows, state, next, total } = view;
+  return (
+    <NumberedPager
+      label={C.PAGES}
+      countText={C.countText(rows.length)}
+      trail="lms_audit_trail"
+      hrefOf={auditHref}
+      rows={rows.length}
+      pending={nav.pending}
+      paging={nav.paging}
+      {...{ state, next, total }}
+    />
+  );
+}
+
+function Shown({ view, nav }: ShownProps): JSX.Element {
+  const { rows, recovered, state } = view;
+  const { pending, paging } = nav;
   useCleanAddress(recovered, auditHref(state));
   return (
     <>
@@ -67,28 +89,17 @@ function Shown({ view, nav }: { view: RecordsView; nav: AuditNavigation }): JSX.
         </Notice>
       ) : null}
       <S.Results ref={paging.results} tabIndex={-1} role="region" aria-label={C.CAPTION}>
-        {records.length > 0 ? (
-          <RecordList records={records} known={{ units, connections }} busy={pending} />
+        {rows.length > 0 ? (
+          <RecordList rows={rows} busy={pending} />
         ) : (
           <Card>
             <Nothing state={state} onLeave={nav.focusNext} />
           </Card>
         )}
       </S.Results>
-      {records.length > 0 ? (
-        <Pager
-          label={C.PAGES}
-          countText={C.countText(records.length)}
-          onFirstPage={state.after === null}
-          previous={previous}
-          next={next}
-          pending={pending}
-          paging={paging.paging}
-          onPage={paging.page}
-        />
-      ) : null}
+      {rows.length > 0 ? <Pages view={view} nav={nav} /> : null}
       <VisuallyHidden role="status">
-        {pending ? C.LOADING : C.shownText(records.length)}
+        {pending ? C.LOADING : C.shownText(rows.length)}
       </VisuallyHidden>
     </>
   );
@@ -97,7 +108,7 @@ function Shown({ view, nav }: { view: RecordsView; nav: AuditNavigation }): JSX.
 /** The top of the page, with the way to save what the filters leave. */
 function Head({ view }: { view: AuditView }): JSX.Element {
   const { busy, problem, run } = useCsvExport(view.state);
-  const nothing = view.kind === 'problem' || view.records.length === 0;
+  const nothing = view.kind === 'problem' || view.rows.length === 0;
   return (
     <>
       <SettingsPageTop

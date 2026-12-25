@@ -49,6 +49,21 @@ function searching(search: string | undefined): SQL | undefined {
 }
 
 // The organisation always comes from the caller. A position only says where in it to start.
+const isListed = (db: Database, organisationId: string, groupId: string, search?: string) =>
+  and(
+    eq(users.organisationId, organisationId),
+    isMember(db, sql`${groupId}`, sql`${users.id}`),
+    searching(search),
+  );
+
+/** How many people all the pages of this search in a group hold together. */
+export const countGroupMembers = (
+  db: Database,
+  organisationId: string,
+  groupId: string,
+  search?: string,
+): Promise<number> => db.$count(users, isListed(db, organisationId, groupId, search));
+
 function memberPage(db: Database, organisationId: string, groupId: string, filter: GroupFilter) {
   return db
     .select({
@@ -61,9 +76,7 @@ function memberPage(db: Database, organisationId: string, groupId: string, filte
     .from(users)
     .where(
       and(
-        eq(users.organisationId, organisationId),
-        isMember(db, sql`${groupId}`, sql`${users.id}`),
-        searching(filter.search),
+        isListed(db, organisationId, groupId, filter.search),
         ...afterPosition(memberSortName, sql`${users.id}`, filter.after),
       ),
     )

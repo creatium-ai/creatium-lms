@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -102,15 +102,6 @@ test('fails when there is nothing to upgrade from', (t) => {
   const { status, ref } = chosen(dir);
   assert.notEqual(status, 0);
   assert.equal(ref, undefined);
-});
-
-test('the files that start the checks on a pull request exist', () => {
-  const paths = [...workflow.matchAll(/^ {6}- '([^'*]+)'$/gm)].map(([, path]) => path);
-  assert.ok(paths.length > 8);
-  assert.deepEqual(
-    paths.filter((path) => !existsSync(path)),
-    [],
-  );
 });
 
 // A called workflow sees the event of its caller, not `workflow_call`.

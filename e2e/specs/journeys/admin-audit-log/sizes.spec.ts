@@ -1,10 +1,25 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
 import { atEverySize } from '../../../helpers/every-size';
-import { expectNoSharedTaps, expectTouchTarget } from '../../../helpers/targets';
+import { expectInlineTargets, expectTouchTarget } from '../../../helpers/targets';
 
 const AUDIT_PATH = '/admin/settings/audit-log';
 const CAPTION = 'Audit records';
+
+/** Narrower than any phone the foot is drawn for; there it may take a second line. */
+const TWO_LINES_BELOW = 360;
+
+/** The range, the size, the page and the arrows stand on one line. */
+async function expectOneLine(pages: Locator): Promise<void> {
+  const tops = await pages.evaluate((nav) => {
+    const parts = [...nav.querySelectorAll('[data-pager-range], [aria-live], button')];
+    return parts.map((part) => {
+      const { top, height } = part.getBoundingClientRect();
+      return Math.round(top + height / 2);
+    });
+  });
+  expect(Math.max(...tops) - Math.min(...tops), 'one line').toBeLessThanOrEqual(2);
+}
 
 async function open(page: Page, query = ''): Promise<void> {
   await page.goto(`${AUDIT_PATH}${query}`);
@@ -22,12 +37,17 @@ test.describe('the audit log at every size', () => {
     await open(page);
     const main = page.getByRole('main');
     const filters = main.getByRole('button', { name: /^(Who made the change|Changes made to)/ });
-    const next = main.getByRole('button', { name: 'Next' });
+    const next = main.getByRole('button', { name: 'Next page' });
+    const pages = main.getByRole('navigation', { name: 'Pages of the audit log' });
     await atEverySize(page, async () => {
-      await expect(main.getByRole('list', { name: CAPTION })).toBeVisible();
+      await expect(main.getByRole('region', { name: CAPTION })).toBeVisible();
+      await expect(main.getByRole('heading', { level: 2 }).first()).toBeVisible();
       await expect(filters).toHaveCount(2);
       await next.scrollIntoViewIfNeeded();
       await expect(next).toBeInViewport({ ratio: 0.98 });
+      if ((page.viewportSize()?.width ?? 0) >= TWO_LINES_BELOW) {
+        await expectOneLine(pages);
+      }
       if (isMobile) {
         await expectTouchTarget(next, 'the way to older records');
         await expectTouchTarget(filters.first(), 'a filter');
@@ -39,22 +59,18 @@ test.describe('the audit log at every size', () => {
     test.skip(!isMobile, 'a mouse needs less room');
     await signInAs('it-admin');
     await open(page);
-    const list = page.getByRole('list', { name: CAPTION });
-    const names = list.getByRole('link');
-    await expectTouchTarget(names.first(), 'a name');
-    await expectNoSharedTaps(names);
+    const names = page.getByRole('region', { name: CAPTION }).getByRole('link');
+    await expect(names.first()).toBeVisible();
+    await expectInlineTargets(names);
   });
 
   test('what a change was made to is said once, whatever the width', async ({ page, signInAs }) => {
     test.slow();
     await signInAs('it-admin');
     await open(page);
-    const removed = page
-      .getByRole('main')
-      .getByText('Removed by directory')
-      .filter({ visible: true });
+    const stands = page.getByRole('main').getByText('deactivated').filter({ visible: true });
     await atEverySize(page, async () => {
-      await expect(removed).toHaveCount(1);
+      await expect(stands).toHaveCount(1);
     });
   });
 
