@@ -92,6 +92,33 @@ test('half a certificate stops the proxy instead of asking for a public one', (t
   assert.match(run.stderr, /TLS_CERT_DIR .*privkey\.pem/);
 });
 
+test('addresses that are keys stay out of the error log', () => {
+  const [options] = CADDYFILE.split('\n(site) {');
+  const [, pattern, replacement] =
+    /\n\tlog \{\n\t\tformat filter \{\n\t{3}request>uri regexp "(.+)" "(.+)"\n/.exec(options);
+  assert.match(options, /\n\t{3}request>headers>Referer delete\n\t{2}\}\n\t\}\n\}\n/);
+  // Caddy reads a pattern as Go does, and this one means the same here.
+  const logged = (uri) =>
+    uri.replaceAll(new RegExp(pattern, 'g'), replacement.replace('${1}', '$1'));
+  const key = 'a-b_'.repeat(10) + 'xyz';
+  for (const [address, said] of [
+    [`/learner-api/calendar/${key}.ics`, '/learner-api/calendar/REDACTED'],
+    [`/invite/${key}`, '/invite/REDACTED'],
+    [`/north-school/invite/${key}?from=mail`, '/north-school/invite/REDACTED?from=mail'],
+    [`/learner-api/media/videos/${key}`, '/learner-api/media/videos/REDACTED'],
+    [`/s/${key}/index.html`, '/s/REDACTED/index.html'],
+    [
+      `/cmi5/play/${key}/a.html?fetch=https%3A%2F%2Fc.example.net%2Fcmi5%2Ffetch%2F${key}&x=1`,
+      '/cmi5/play/REDACTED/a.html?fetch=https%3A%2F%2Fc.example.net%2Fcmi5%2Ffetch%2FREDACTED&x=1',
+    ],
+    ['/courses/1/items/2', '/courses/1/items/2'],
+    ['/learner-api/me/calendar-link', '/learner-api/me/calendar-link'],
+  ]) {
+    assert.equal(logged(address), said);
+    assert.ok(!logged(address).includes(key));
+  }
+});
+
 test('Compose gives the proxy every setting it reads, and starts it only on request', () => {
   const proxy = COMPOSE.slice(COMPOSE.indexOf('\n  proxy:\n'), COMPOSE.indexOf('\nvolumes:\n'));
   assert.match(proxy, /\n {4}profiles: \[https\]\n/);
