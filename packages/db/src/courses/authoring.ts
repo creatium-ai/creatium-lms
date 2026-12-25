@@ -13,8 +13,7 @@ import {
   type LinkShown,
 } from './content-values.js';
 import { dropPicture, inPlaceOfOthers } from './cover.js';
-import { publishModules } from './modules/publish.js';
-import { type NamedItem } from './modules/values.js';
+import { publishModules, type PublishResult } from './modules/publish.js';
 import { isCourseStarted } from './started.js';
 
 export { type CourseContentValues, type CourseKindName, type CourseRow, type LinkShown };
@@ -185,9 +184,6 @@ export async function changeCourse(
   }
   return { status: 'updated', course };
 }
-
-/** `not_openable`: learners could not open this item, so nobody could finish the course. */
-export type PublishResult = CourseChangeResult | { status: 'not_openable'; item: NamedItem };
 
 const PUBLISHED = 'course.published';
 const UNPUBLISHED = 'course.unpublished';

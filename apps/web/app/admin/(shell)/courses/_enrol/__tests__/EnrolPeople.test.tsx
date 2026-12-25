@@ -4,6 +4,7 @@ import { renderInTheme } from '../../../../../../test/render';
 import { enrolRoundAction, searchPeopleAction } from '../../_actions/actions';
 import { EnrolPeople } from '../EnrolPeople';
 
+const said = vi.fn();
 const router = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() };
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('../../_actions/actions', () => ({
@@ -24,7 +25,7 @@ const FIRST = [
 ];
 
 async function open() {
-  renderInTheme(<EnrolPeople course={{ id: 'c1', title: 'Price talk' }} />);
+  renderInTheme(<EnrolPeople course={{ id: 'c1', title: 'Price talk' }} onSaid={said} />);
   fireEvent.click(screen.getByRole('button', { name: 'Enroll people' }));
   const dialog = within(screen.getByRole('dialog', { name: 'Enroll people in Price talk' }));
   await dialog.findByRole('checkbox', { name: /Grace Mbeki/ });
@@ -117,5 +118,16 @@ describe('enrolling people', () => {
     fireEvent.change(dialog.getByRole('searchbox'), { target: { value: 'zoe' } });
     fireEvent.click(await dialog.findByRole('checkbox', { name: /Zoe Park/ }));
     expect(dialog.getByRole('button', { name: 'Enroll 2 people' })).toBeTruthy();
+  });
+});
+
+describe('leaving for a group or team', () => {
+  it('closes the enrol dialog and opens the one that assigns', async () => {
+    const dialog = await open();
+    fireEvent.click(dialog.getByRole('button', { name: 'Assign to a group or team' }));
+    const assign = within(screen.getByRole('dialog', { name: 'Assign to a group or team' }));
+    expect(assign.getByRole('button', { name: /Group or team/ })).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Enroll people in Price talk' })).toBeNull();
+    expect(enrolRoundAction).not.toHaveBeenCalled();
   });
 });

@@ -165,7 +165,7 @@ describe('the token of a launch', () => {
     const turns = inTurn(1);
     const content = express();
     content.post('/cmi5/fetch/:key', answerFetch(w.db, turns));
-    content.use(letIn(w.db, turns));
+    content.use(letIn(w.db, turns, silentLog));
     content.get('/read', (_req, res) => res.status(204).end());
     content.post('/save', async (_req, res) => {
       await sentOf(res).change(async () => ({ answer: undefined }));

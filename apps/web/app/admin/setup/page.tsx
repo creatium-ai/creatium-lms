@@ -12,6 +12,7 @@ import { LmsTab } from '../../_lms/LmsTab';
 import { openLmsPath } from '../../_lms/paths';
 import { signInSettings } from '../../_auth/settings';
 import { entryBrand, stateScreen } from '../_entry/state-screen';
+import { ownerOf } from '../(shell)/courses/_new/kept-course';
 import { decideShell } from '../_guard/decide';
 import { mailSettingsFor } from '../_guard/mail';
 import { ADMIN_TITLE } from '../_ui/brand';
@@ -119,6 +120,7 @@ export default async function Setup({ searchParams }: PageProps = {}) {
       <SetupWizard
         key={organisationId}
         organisationId={organisationId}
+        owner={ownerOf(decision.me)}
         initial={result.data}
         product={entryBrand()}
         brand={brand}

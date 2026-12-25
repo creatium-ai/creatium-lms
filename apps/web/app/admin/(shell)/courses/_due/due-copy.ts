@@ -21,6 +21,9 @@ export const DUE_COPY = {
 
 export const dueTitle = (name: string): string => `Due date for ${name}`;
 export const dueChanged = (name: string): string => `The due date for ${name} is saved.`;
+
+// In UTC on purpose, unlike other dates: a due day ends at midnight UTC, so everyone reads the day
+// that was chosen. See docs/course-due-dates.md.
 export const dueOn = (at: string): string => `Due ${readableDate(at)}`;
 export const earlierDue = (at: string): string =>
   `A group or team makes this due on ${readableDate(at)}. The earliest date counts.`;
