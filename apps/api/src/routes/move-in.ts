@@ -23,7 +23,10 @@ const NONE: MoveInStatus = {
 
 const nothing = () => new ApiError('not_found', 'No LMS is moving here.');
 const tooLate = () =>
-  new ApiError('conflict', 'It is too late to cancel. Your old LMS may be closed already.');
+  new ApiError(
+    'conflict',
+    'It is too late to cancel: your old LMS may be closed already. If it never answers again, whoever runs this server can open your LMS here.',
+  );
 
 function statusOf(arrival: Arrival | undefined): MoveInStatus {
   if (!arrival) {

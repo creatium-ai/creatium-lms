@@ -152,14 +152,14 @@ describe('a whole move from one LMS to another', () => {
     expect(lines).toContainEqual(expect.objectContaining({ level: 'warn', lost: { users: 1 } }));
   });
 
-  it('lets nobody be added while the old LMS closes, and says why', async () => {
+  it('lets nobody and nothing be added while the old LMS closes, and says why', async () => {
     const { to, ownId: organisationId, adminId: id } = lmses;
     const admin: Principal = {
       ...PERSON,
       id,
       organisationId,
       roles: [ROLE],
-      permissions: ['people.read', 'people.manage'],
+      permissions: ['people.read', 'people.manage', 'courses.manage'],
     };
     const { app } = loggedApp({ db: to.db, authenticate: signedInAs(admin) });
     const person = { displayName: 'Late', email: 'late@example.test' };
@@ -167,10 +167,12 @@ describe('a whole move from one LMS to another', () => {
     beforeAnswer('/move/finish', async () => {
       const added = await request(app).post('/people').send(person);
       answers.push(added.status, added.body.error?.message);
+      const course = await request(app).post('/courses').send({ title: 'Late' });
+      answers.push(course.status, course.body.error?.code);
       answers.push((await request(app).get('/people')).status);
     });
     await look();
-    expect(answers).toEqual([409, MOVE_FINISHING_MESSAGE, 200]);
+    expect(answers).toEqual([409, MOVE_FINISHING_MESSAGE, 409, 'move_finishing', 200]);
     expect(await isOpenHere()).toBe(true);
     expect(lines.map(({ msg }) => msg)).toEqual(['a company moved in']);
   });
@@ -239,6 +241,30 @@ describe('a whole move from one LMS to another', () => {
     await setWorker({ workerUntil: new Date(0) });
     await look();
     expect(await arrival()).toBeUndefined();
+  });
+
+  it('deletes no file of the next move after it stood still for longer than its minute', async () => {
+    const { to, ownId, id, origin, adminId } = lmses;
+    const file = `videos/${id}/a`;
+    await cancelArrival(to.db, ownId);
+    await setWorker({ arrivingId: id });
+    const { sealedKey, sealedWith } = (await arrival()) as Arrival;
+    const { deletePrefix } = deps.store;
+    vi.spyOn(deps.store, 'deletePrefix').mockImplementationOnce(async (...args) => {
+      // Meanwhile another server clears up, and the same company begins to arrive again.
+      await setWorker({ workerUntil: new Date(0) });
+      await look();
+      expect(await arrival()).toBeUndefined();
+      const size = { counts: {}, files: 0, bytes: 0, company: 'Oak' };
+      const whose = { organisationId: ownId, origin, adminId };
+      await saveArrival(to.db, { ...whose, ...size, sealedKey, sealedWith });
+      await put(file);
+      await deletePrefix(...args);
+    });
+    await look();
+    expect(await deps.store.sizeOf(file)).toBe(1);
+    expect(await arrival()).toMatchObject({ step: 'connected', trouble: null });
+    expect(lines).toEqual([]);
   });
 
   it('leaves no file of the empty company behind when the other one opens', async () => {

@@ -110,6 +110,14 @@ describe('the first admin of a new LMS', () => {
     expect((await moveThere()).connectedAt).toBeNull();
   });
 
+  it('keeps the code for another try when its own storage does not work', async () => {
+    const down = vi.spyOn(deps.store, 'put').mockRejectedValue(new Error('storage is down'));
+    expect((await connect()).body.error.code).toBe('storage_unavailable');
+    expect((await moveThere()).connectedAt).toBeNull();
+    down.mockRestore();
+    expect((await connect()).status).toBe(200);
+  });
+
   it('lets people back into an old LMS of another version, which cannot come here', async () => {
     otherVersion(lmses);
     expect((await connect()).body.error.code).toBe('conflict');
