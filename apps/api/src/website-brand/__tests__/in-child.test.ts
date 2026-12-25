@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { inChild } from '../in-child.js';
-import { TooBusy } from '../turns.js';
+import { TookTooLong, TooBusy } from '../turns.js';
 import { jpeg } from './pictures.js';
 
 const url = 'https://plumfield.example/';
-/** Both are longer than any page we fetch, so that they need more than there is. */
+/** Both are longer than any page we fetch, so that each needs more than there is of one thing. */
 const TOO_MUCH = {
-  time: `<p ${Array.from({ length: 2_000_000 }, (_one, at) => `a${at}`).join(' ')}>`,
+  time: `<p ${Array.from({ length: 150_000 }, (_one, at) => `a${at}`).join(' ')}>`,
   memory: '<!---->'.repeat(4_000_000),
 };
 
@@ -19,10 +19,13 @@ describe('reading beside the server', () => {
     });
   });
 
-  it.each(['time', 'memory'] as const)(
+  it.each([
+    ['time', TookTooLong],
+    ['memory', undefined],
+  ] as const)(
     'is ended when it takes too much %s, and the server stays free',
     { timeout: 30_000 },
-    async (what) => {
+    async (what, answer) => {
       let longest = 0;
       let last = performance.now();
       const beat = setInterval(() => {
@@ -30,9 +33,13 @@ describe('reading beside the server', () => {
         longest = Math.max(longest, now - last);
         last = now;
       }, 20);
-      const found = await inChild('page', { url, text: TOO_MUCH[what] });
+      // A fast machine can finish the time fixture within the normal two seconds.
+      const maxMs = what === 'time' ? 1 : undefined;
+      const found = await inChild('page', { url, text: TOO_MUCH[what] }, maxMs).catch(
+        (error: unknown) => error,
+      );
       clearInterval(beat);
-      expect(found).toBeUndefined();
+      expect(found).toEqual(answer && expect.any(answer));
       expect(longest).toBeLessThan(1000);
     },
   );
