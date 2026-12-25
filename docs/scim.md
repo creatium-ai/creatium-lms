@@ -127,6 +127,9 @@ and an ETag matching `meta.version`. Send that ETag in `If-Match` on `PUT`, `PAT
 to avoid overwriting a newer change. A stale version returns `412`. Read the resource again
 before retrying. Bulk operations, sorting and password changes are unsupported.
 
+A `400 invalidValue` for a value the LMS cannot take names the attribute, for example
+`emails.value`. The answer never repeats the value.
+
 Supply one equality expression in the URL-encoded `filter` query parameter. Only `externalId`
 is case-sensitive. An unsupported expression returns `400 invalidFilter`.
 
