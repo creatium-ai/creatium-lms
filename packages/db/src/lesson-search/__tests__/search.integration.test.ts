@@ -89,6 +89,44 @@ describe('what a search in lessons finds', () => {
     expect(await titles(who, '%')).toEqual([]);
   });
 
+  it('keeps every letter after a backslash, in a title, a description and a page', async () => {
+    const who = await seedInModules(t.db, org, [
+      { ...LINK_ITEM, title: String.raw`In C:\Users\nora`, description: null },
+      { ...LINK_ITEM, title: 'Second', description: String.raw`Open C:\Users\nora` },
+      await pageItem('Third', String.raw`Look in C:\Users\nora`),
+    ]);
+    expect(await titles(who, 'users nora')).toEqual([
+      String.raw`In C:\Users\nora`,
+      'Second',
+      'Third',
+    ]);
+    expect(await titles(who, 'sers')).toEqual([]);
+  });
+
+  it('is the same with and without the signs for vowels, in Arabic and Hebrew', async () => {
+    const [arabic, plainArabic] = [
+      '\u0645\u064f\u062f\u064e\u0631\u0651\u0650\u0633',
+      '\u0645\u062f\u0631\u0633',
+    ];
+    const [hebrew, plainHebrew] = [
+      '\u05e9\u05c1\u05b8\u05dc\u05d5\u05b9\u05dd',
+      '\u05e9\u05dc\u05d5\u05dd',
+    ];
+    const signed = await withPage(`${arabic} ${hebrew}`);
+    const plain = await withPage(`${plainArabic} ${plainHebrew}`);
+    for (const typed of [arabic, plainArabic, hebrew, plainHebrew]) {
+      expect(await titles(signed, typed), typed).toEqual(['A page']);
+      expect(await titles(plain, typed), typed).toEqual(['A page']);
+    }
+    expect((await search(signed, plainArabic)).items[0].piece?.marks).toEqual([[0, arabic.length]]);
+  });
+
+  it('tells words apart that differ in a vowel of Hindi', async () => {
+    const who = await withPage('\u0915\u0940');
+    expect(await titles(who, '\u0915\u0940')).toEqual(['A page']);
+    expect(await titles(who, '\u0915\u093e')).toEqual([]);
+  });
+
   it('has the description of a course without modules', async () => {
     const who = await seedEnrolment(t.db, org, {
       ...LINK_CONTENT,

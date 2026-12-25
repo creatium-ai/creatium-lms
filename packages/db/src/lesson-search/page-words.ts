@@ -1,5 +1,5 @@
 import { sql, type SQL, type SQLWrapper } from 'drizzle-orm';
-import { wordsIn } from './words.js';
+import { wordsInJson } from './words.js';
 
 /**
  * The blocks of a page with words in them, those that are lines and those that keep their words in
@@ -31,7 +31,7 @@ const found = (doc: SQLWrapper, path: string): SQL =>
 
 /** The search words of a page. Written out in full, as Postgres keeps it with the column. */
 export const wordsOfPage = (doc: SQLWrapper): SQL =>
-  wordsIn(sql`(${found(doc, LINE_WORDS)} || ${found(doc, LABELS)})::text`);
+  wordsInJson(sql`(${found(doc, LINE_WORDS)} || ${found(doc, LABELS)})::text`);
 
 interface Part {
   type?: unknown;

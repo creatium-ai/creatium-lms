@@ -1,5 +1,5 @@
 {
-  "id": "6e238dd4-ad38-41cf-9da7-c9284e243a0b",
+  "id": "e5bb61e3-4616-48e2-bb79-27cd6c633ca2",
   "prevId": "c3c7f53b-7a1c-4fef-afd9-77593e2b3c8f",
   "version": "7",
   "dialect": "postgresql",
@@ -3534,7 +3534,7 @@
           "primaryKey": false,
           "notNull": false,
           "generated": {
-            "as": "to_tsvector('simple'::regconfig, left(translate(regexp_replace(normalize(regexp_replace((jsonb_path_query_array(\"lesson_pages\".\"doc\", 'strict $.content[*] ? (@.type == \"paragraph\" || @.type == \"heading\" || @.type == \"blockquote\" || @.type == \"bulletList\" || @.type == \"orderedList\" || @.type == \"note\" || @.type == \"table\" || @.type == \"details\").** ? (@.type == \"text\" && @.text.type() == \"string\").text', '{}', true) || jsonb_path_query_array(\"lesson_pages\".\"doc\", 'strict $.content[*] ? ((@.type == \"image\" || @.type == \"button\" || @.type == \"embed\") && @.attrs.type() == \"object\").attrs.keyvalue() ? ((@.key == \"alt\" || @.key == \"caption\" || @.key == \"label\" || @.key == \"title\") && @.value.type() == \"string\").value', '{}', true))::text, '\\\\u[0-9a-f]{4}|\\\\.|[!-/:-@\\[-`{-~]', ' ', 'g'), NFD), '[\\u0300-\\u036f]', '', 'g'), 'øØłŁđĐı', 'oOlLdDi'), 200000))",
+            "as": "to_tsvector('simple'::regconfig, left(translate(regexp_replace(normalize(regexp_replace((jsonb_path_query_array(\"lesson_pages\".\"doc\", 'strict $.content[*] ? (@.type == \"paragraph\" || @.type == \"heading\" || @.type == \"blockquote\" || @.type == \"bulletList\" || @.type == \"orderedList\" || @.type == \"note\" || @.type == \"table\" || @.type == \"details\").** ? (@.type == \"text\" && @.text.type() == \"string\").text', '{}', true) || jsonb_path_query_array(\"lesson_pages\".\"doc\", 'strict $.content[*] ? ((@.type == \"image\" || @.type == \"button\" || @.type == \"embed\") && @.attrs.type() == \"object\").attrs.keyvalue() ? ((@.key == \"alt\" || @.key == \"caption\" || @.key == \"label\" || @.key == \"title\") && @.value.type() == \"string\").value', '{}', true))::text, '\\\\u[0-9a-f]{4}|\\\\.|[!-/:-@\\[-`{-~]', ' ', 'g'), NFD), '[\\u0300-\\u036f\\u0591-\\u05bd\\u05bf\\u05c1\\u05c2\\u05c4\\u05c5\\u05c7\\u0610-\\u061a\\u064b-\\u065f\\u0670\\u06d6-\\u06dc\\u06df-\\u06e4\\u06e7\\u06e8\\u06ea-\\u06ed]', '', 'g'), 'øØłŁđĐı', 'oOlLdDi'), 200000))",
             "type": "stored"
           }
         },

@@ -1,24 +1,30 @@
 import { sql, type SQL } from 'drizzle-orm';
-import { plainText, withoutAccents } from '../search-text.js';
+import { plainText, VOWEL_SIGNS, withoutAccents } from '../search-text.js';
 
 /**
- * What stands between words: ASCII punctuation, and what JSON writes for a quote or a line break.
- * Gone first, so that Postgres sees words and numbers only: it would keep `v2.0` or `and/or` whole.
+ * What stands between words: ASCII punctuation. Gone first, so that Postgres sees words and numbers
+ * only: it would keep `v2.0` or `and/or` whole.
  */
-const BETWEEN = '\\\\u[0-9a-f]{4}|\\\\.|[!-/:-@\\[-`{-~]';
+const BETWEEN = '[!-/:-@\\[-`{-~]';
+/** In JSON also what it writes for a quote, a backslash or a line break. */
+const BETWEEN_IN_JSON = `\\\\u[0-9a-f]{4}|\\\\.|${BETWEEN}`;
 /** A page is no longer. Postgres refuses a text with more than a megabyte of different words. */
 const MOST = 200_000;
 
-/** The words of a text, in any language: whole, in small letters and without accents. */
-export const wordsIn = (text: SQL): SQL => {
-  const spaced = sql`regexp_replace(${text}, ${sql.raw(`'${BETWEEN}', ' ', 'g'`)})`;
-  return sql`to_tsvector('simple'::regconfig, left(${withoutAccents(spaced)}, ${sql.raw(String(MOST))}))`;
+const wordsBetween = (text: SQL, between: string): SQL => {
+  const spaced = sql`regexp_replace(${text}, ${sql.raw(`'${between}', ' ', 'g'`)})`;
+  return sql`to_tsvector('simple'::regconfig, left(${withoutAccents(spaced, VOWEL_SIGNS)}, ${sql.raw(String(MOST))}))`;
 };
+
+/** The words of a text, in any language: whole, in small letters and without accents. */
+export const wordsIn = (text: SQL): SQL => wordsBetween(text, BETWEEN);
+/** The same, of a text that is JSON. */
+export const wordsInJson = (json: SQL): SQL => wordsBetween(json, BETWEEN_IN_JSON);
 
 const WORD = /[\p{L}\p{N}\p{M}]+/gu;
 const MAX_TERMS = 12;
 
-export const plainWord = (word: string): string => plainText(word).toLowerCase();
+export const plainWord = (word: string): string => plainText(word, VOWEL_SIGNS).toLowerCase();
 
 /** The words of what a person typed, each once. */
 export const termsOf = (typed: string): string[] =>
