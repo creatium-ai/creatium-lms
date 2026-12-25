@@ -69,10 +69,11 @@ test('a creator connects an assistant from their picture', async ({
   });
 });
 
-for (const [who, name] of [
-  ['manager', 'Daniel Okafor'],
-  ['auditor', 'Helga Brandt'],
-  ['unit-manager', 'Tomas Varga'],
+// Who manages one team only may not see the groups of people, so has two tools less.
+for (const [who, name, tools] of [
+  ['manager', 'Daniel Okafor', '6 tools'],
+  ['auditor', 'Helga Brandt', '6 tools'],
+  ['unit-manager', 'Tomas Varga', '4 tools'],
 ] as const) {
   test(`the ${who} has a page of their own, with people on it once an admin allows that`, async ({
     page,
@@ -94,8 +95,8 @@ for (const [who, name] of [
     await chooseAssistants(request, token, { groups });
     await page.reload();
     await expect(connect.steps.last()).toHaveText(/Who is late in my team\?/);
-    await expect(connect.group('People and teams')).toBeVisible();
-    await expect(connect.group('Progress and reports')).toBeVisible();
+    await expect(connect.group('People and teams')).toHaveText(tools);
+    await expect(connect.group('Progress and reports')).toHaveText('5 tools');
     await expect(connect.group('Courses')).toHaveCount(0);
   });
 }
