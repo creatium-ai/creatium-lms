@@ -48,7 +48,7 @@ const Greeting = styled('h1')(({ theme }) => ({
   margin: 0,
   overflowWrap: 'anywhere',
   color: theme.maker.scale.teal['700'],
-  [theme.breakpoints.down('md')]: { fontSize: 24 },
+  [theme.breakpoints.down('md')]: { fontSize: 28 },
 }));
 
 const Lead = styled('p')(({ theme }) => ({

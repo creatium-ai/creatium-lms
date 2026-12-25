@@ -1,6 +1,8 @@
 /** How many people a file held, as text: every detail of a record is. */
 export interface ImportCounts {
   added: string;
+  /** Left out when nobody was, as in every record from before a file could change people. */
+  updated?: string;
   existing: string;
 }
 
@@ -13,5 +15,6 @@ export function count(value: unknown): string {
 
 export const importCounts = (given: ImportCounts): ImportCounts => ({
   added: count(given.added),
+  ...(given.updated === undefined ? {} : { updated: count(given.updated) }),
   existing: count(given.existing),
 });

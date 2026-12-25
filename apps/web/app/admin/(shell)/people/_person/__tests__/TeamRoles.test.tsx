@@ -35,10 +35,9 @@ describe('the roles a person holds over teams', () => {
     expect(names('coach over')).toEqual(['Support']);
   });
 
-  it('says so when the person holds none', () => {
+  it('says nothing when the person holds none', () => {
     show(held([]));
-    expect(screen.getByText('No roles over a team.')).toBeTruthy();
-    expect(screen.queryByRole('list')).toBeNull();
+    expect(document.body.textContent).toBe('');
   });
 
   it('says there are more than it shows', () => {
@@ -52,16 +51,6 @@ describe('the roles a person holds over teams', () => {
       screen.getByText('The roles over teams could not be loaded. Reload to try again.'),
     ).toBeTruthy();
   });
-
-  it.each<TeamRolesView>([held([over('Sales')]), held([]), { kind: 'problem' }])(
-    'links to the Roles page, where they are changed',
-    (view) => {
-      show(view);
-      expect(screen.getByRole('link', { name: 'Change on Roles' }).getAttribute('href')).toBe(
-        '/admin/roles',
-      );
-    },
-  );
 
   it('is read only: it has no switch and no button', () => {
     show(held([over('Sales')]));

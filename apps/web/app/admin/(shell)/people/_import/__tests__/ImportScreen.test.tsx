@@ -39,7 +39,12 @@ function aCheck(changes: Partial<ImportCheckResponse> = {}): ImportCheckResponse
   const count = (outcome: ImportRow['outcome']) =>
     rows.filter((each) => each.outcome === outcome).length;
   return {
-    counts: { new: count('new'), existing: count('existing'), refused: count('refused') },
+    counts: {
+      new: count('new'),
+      changed: 0,
+      existing: count('existing'),
+      refused: count('refused'),
+    },
     encoding: 'utf-8',
     ignoredColumns: [],
     rows,
@@ -190,7 +195,11 @@ describe('what the check found', () => {
   it('shows ten lines, then more with focus on the first of them, and counts the rest', async () => {
     const rows = Array.from({ length: 25 }, (_, at) => row(at + 2));
     await checked(
-      aCheck({ rows, rowsLeftOut: 1000, counts: { new: 1025, existing: 0, refused: 0 } }),
+      aCheck({
+        rows,
+        rowsLeftOut: 1000,
+        counts: { new: 1025, changed: 0, existing: 0, refused: 0 },
+      }),
     );
     expect(list(C.NEW_TITLE).getAllByRole('listitem')).toHaveLength(10);
     fireEvent.click(button('Show 15 more'));
@@ -202,7 +211,7 @@ describe('what the check found', () => {
 
 describe('importing', () => {
   const IMPORT = 'Import 1 person, leave out 1 line';
-  const counts = { added: 1, existing: 1, skipped: 1 };
+  const counts = { added: 1, changed: 0, existing: 1, skipped: 1 };
 
   it('counts who did not fit separately from the other bad lines at check and import', async () => {
     const over = row(5, { outcome: 'refused', reason: 'people_limit' });
@@ -214,7 +223,7 @@ describe('importing', () => {
     expect(screen.getByText(/try those lines again when there is room/i)).toBeTruthy();
     vi.mocked(sendImport).mockResolvedValue({
       ok: true,
-      answer: { added: 0, existing: 1, skipped: 3, peopleLimit: 27, overLimit: 2 },
+      answer: { added: 0, changed: 0, existing: 1, skipped: 3, peopleLimit: 27, overLimit: 2 },
     });
     fireEvent.click(button('Import 1 person, leave out 2 lines'));
     expect(await heading('Nobody was added')).toBeTruthy();
@@ -255,7 +264,7 @@ describe('importing', () => {
     await checked();
     vi.mocked(sendImport).mockResolvedValue({
       ok: true,
-      answer: { added: 0, existing: 2, skipped: 1 },
+      answer: { added: 0, changed: 0, existing: 2, skipped: 1 },
     });
     fireEvent.click(button(IMPORT));
     expect(await heading('Nobody was added')).toBeTruthy();
@@ -277,6 +286,6 @@ describe('importing', () => {
     await checked();
     vi.mocked(sendImport).mockResolvedValue(refusal('conflict'));
     fireEvent.click(button(IMPORT));
-    expect(await screen.findByText(/Nobody was added this time/)).toBeTruthy();
+    expect(await screen.findByText(/Nothing was saved this time/)).toBeTruthy();
   });
 });

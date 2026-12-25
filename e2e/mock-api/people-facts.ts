@@ -1,7 +1,8 @@
 // What only the people list says about a person: their teams, how far their courses are and when
 // they last learned. The real API reads these with the list, not with one person.
-import type { Person, PersonLearning } from '@open-lms/contracts';
-import { UNITS } from './org-tree-data.ts';
+import type { OrgUnitMemberList, Person, PersonLearning } from '@open-lms/contracts';
+import { UNITS, type Tree } from './org-tree-data.ts';
+import { covers, type Scope } from './org-tree-read.ts';
 import { FIXTURES } from './people-data.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -12,6 +13,8 @@ interface Learning {
   /** Null for a person who never learned. */
   daysAgo: number | null;
 }
+
+type Someone = Pick<Person, 'id' | 'status'>;
 
 const NOTHING: Learning = { done: 0, given: 0, daysAgo: null };
 
@@ -39,7 +42,7 @@ const MOST_DAYS = 40;
 /** The number at the end of an invented person's id, so the same person always has the same facts. */
 const numberOf = (id: string): number => Number.parseInt(id.slice(-6), 16) || 0;
 
-function usual({ id, status }: Person): { units: readonly string[]; learning: Learning } {
+function usual({ id, status }: Someone): { units: readonly string[]; learning: Learning } {
   const n = numberOf(id);
   const unit = USUAL_UNITS[n % (USUAL_UNITS.length + 1)];
   const given = n % MOST_COURSES;
@@ -58,10 +61,33 @@ export interface Facts {
   learning: PersonLearning;
 }
 
-export function factsOf(person: Person): Facts {
+export function factsOf(person: Someone): Facts {
   const { units, learning } = NAMED[person.id] ?? usual(person);
   const { done, given, daysAgo } = learning;
   const lastActiveAt =
     daysAgo === null ? null : new Date(Date.now() - daysAgo * DAY_MS).toISOString();
-  return { units, learning: { done, given, lastActiveAt } };
+  const inProgress = daysAgo === null ? 0 : Math.min(given - done, 1);
+  return { units, learning: { done, given, inProgress, lastActiveAt } };
+}
+
+/**
+ * A page of a unit's people with how each is doing, as the real API adds it: null for a person who
+ * is in no unit where the caller reads progress.
+ */
+export function withLearning(
+  { items, nextCursor }: OrgUnitMemberList,
+  tree: Tree,
+  reach: Scope | null,
+): OrgUnitMemberList {
+  const reaches = (id: string): boolean =>
+    reach === 'all' ||
+    (reach !== null &&
+      tree.members.some(({ unitId, person }) => person.id === id && covers(tree, reach, unitId)));
+  return {
+    items: items.map((member) => ({
+      ...member,
+      learning: reaches(member.id) ? factsOf(member).learning : null,
+    })),
+    nextCursor,
+  };
 }

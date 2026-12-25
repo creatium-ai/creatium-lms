@@ -29,12 +29,12 @@ function Progress({ row }: { row: LearnerRow }): JSX.Element {
 
 const LastActive = ({ row }: { row: LearnerRow }): JSX.Element => (
   <LastFact>
-    {row.lastActiveAt === null ? C.nothingYet : <LocalDate iso={row.lastActiveAt} />}
+    {row.lastActiveAt === null ? C.nothingYet : <LocalDate iso={row.lastActiveAt} brief />}
     <ChevronRightIcon size={16} />
   </LastFact>
 );
 
-const DUE: TableColumn<LearnerRow> = { key: 'due', header: C.due, cell: (row) => row.due };
+const DUE: TableColumn<LearnerRow> = { key: 'due', header: C.due, cell: (row) => row.dueInList };
 
 /** Four at the most. Due dates have no column while nobody shown has one. */
 const columnsFor = (

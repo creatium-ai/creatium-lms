@@ -97,11 +97,17 @@ function factsOf(record: AuditEvent, units: UnitNames, place: Place | null): str
   return unknown === null ? lines : [unknown, ...lines];
 }
 
-/** How they stand today, unless the sentence says it: "removed", "(deleted since)". */
-function statusNote(party: AuditParty | null, did = ''): string | null {
+/** How they stand today, but for "(deleted since)", which the sentence says. */
+function statusNote(party: AuditParty | null): string | null {
   const status = party?.status === 'deleted' ? null : partyStatus(party);
-  const note = status && lowerFirst(status.label);
-  return note && !did.startsWith(note) ? note : null;
+  return status && lowerFirst(status.label);
+}
+
+/** The same for what was changed, unless the record tells of just that: "removed Rosa Lind". */
+function toNoteOf({ action, subject }: AuditEvent, did: string): string | null {
+  const note = statusNote(subject);
+  const isThat = action === 'person.removed' && subject.status === 'removed';
+  return note === null || isThat || did.startsWith(note) ? null : note;
 }
 
 /** Who did it. The install itself has no actor, nor has a sign-in rule. */
@@ -135,7 +141,7 @@ export function toAuditRow(
     whoHref: actor && pageOf(actor, permissions),
     isGone: actor !== null && actor.name === null && !isUnnamedConnection(actor),
     to: isKept ? row.to : lowerFirst(partyName(subject)),
-    toNote: statusNote(subject, row.did),
+    toNote: toNoteOf(record, row.did),
     facts: factsOf(record, known.units, end.place),
   };
 }

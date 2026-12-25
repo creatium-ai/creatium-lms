@@ -11,6 +11,7 @@ vi.mock('../../../../../_api/admin-call', () => ({ callAdminApi: vi.fn() }));
 const answer = (result: object) => vi.mocked(callAdminApi).mockResolvedValue(result as never);
 const NO_COVER = { coverPhoto: null, coverVersion: null };
 const course = (id: string) => ({ id, title: `Course ${id}`, published: true, ...NO_COVER });
+const LIVE = { ...NO_COVER, draft: false };
 const NOTHING = { attempt: null, completedAt: null, removedAt: null, scores: [] };
 const NEW = { course: course('a'), ...NOTHING };
 const BEGUN = { ...NEW, course: course('b'), attempt: { progress: 0.4 } };
@@ -27,12 +28,18 @@ describe('the courses of a person', () => {
     expect(await load()).toEqual({
       kind: 'given',
       courses: [
-        { id: 'a', title: 'Course a', ...NO_COVER, state: 'not_started', share: 0, scores: [] },
-        { id: 'b', title: 'Course b', ...NO_COVER, state: 'in_progress', share: 0.4, scores: [] },
-        { id: 'c', title: 'Course c', ...NO_COVER, state: 'completed', share: 1, scores: [] },
+        { id: 'a', title: 'Course a', ...LIVE, state: 'not_started', share: 0, scores: [] },
+        { id: 'b', title: 'Course b', ...LIVE, state: 'in_progress', share: 0.4, scores: [] },
+        { id: 'c', title: 'Course c', ...LIVE, state: 'completed', share: 1, scores: [] },
       ],
       more: false,
     });
+  });
+
+  it('say which are not published now', async () => {
+    const hidden = { ...DONE, course: { ...course('e'), published: false } };
+    answer({ ok: true, data: { items: [hidden, NEW], nextCursor: null } });
+    expect(await load()).toMatchObject({ courses: [{ draft: true }, { draft: false }] });
   });
 
   it('are not asked for by a viewer who may not see progress, or for an address that is no person\u2019s', async () => {

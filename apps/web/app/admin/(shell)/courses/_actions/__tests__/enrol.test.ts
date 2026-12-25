@@ -53,6 +53,16 @@ describe('enrolling a round of people', () => {
     ]);
   });
 
+  it('marks who was in already, when the server says so', async () => {
+    vi.mocked(enrolPerson)
+      .mockResolvedValueOnce({ ok: true, data: { ...anEnrolment(), changed: false } })
+      .mockResolvedValueOnce({ ok: true, data: { ...anEnrolment(), changed: true } });
+    expect(await enrolRound(COURSE_ID, [LEARNER_ID, PERSON_ID])).toEqual([
+      { userId: LEARNER_ID, outcome: 'enrolled', already: true },
+      { userId: PERSON_ID, outcome: 'enrolled' },
+    ]);
+  });
+
   it.each([
     ['not_found', 'gone'],
     ['forbidden', 'forbidden'],

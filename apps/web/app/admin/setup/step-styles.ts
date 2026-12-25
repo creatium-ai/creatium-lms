@@ -22,7 +22,7 @@ const CIRCLE: CSSObject = {
   placeItems: 'center',
   width: 29,
   height: 29,
-  borderRadius: 999,
+  borderRadius: 7,
   fontStyle: 'normal',
   fontWeight: 500,
   [PHONE]: { width: 26, height: 26, fontSize: 12.5 },
@@ -54,7 +54,7 @@ export const Steps = styled('ol')(({ theme: { maker } }) => ({
     alignItems: 'center',
     gap: 9,
     padding: '5px 16px 5px 5px',
-    borderRadius: 999,
+    borderRadius: 10,
   },
   '& i': { ...CIRCLE, background: SETUP.gold, color: SETUP.goldInk },
   '& [aria-current]': {

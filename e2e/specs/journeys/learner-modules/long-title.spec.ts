@@ -10,6 +10,7 @@ const LESSON = `${COURSE}/items/${itemId('biggest', 95)}`;
 const NO_LESSON = `${COURSE}/items/${itemId('onboarding', 1)}`;
 const WIDTHS = [360, 390, 768, 1440];
 const ARROW = 16;
+const WHOLE_NAME_FITS = 768;
 
 const toCourse = (page: Page): Locator =>
   page.getByRole('main').getByRole('link', { name: /^(Back to )?Everything about/ });
@@ -27,24 +28,40 @@ async function expectReadable(link: Locator): Promise<void> {
   expect(arrow, 'arrow').toBe(ARROW);
 }
 
-async function expectReadableAtEveryWidth(page: Page): Promise<void> {
+/** One line, with the end of the name cut off. The whole name stays the name of the link. */
+async function expectOneLine(page: Page): Promise<void> {
+  const text = toCourse(page).locator('span');
+  const { lines, isCut } = await text.evaluate((element) => ({
+    lines: element.clientHeight / parseFloat(getComputedStyle(element).lineHeight),
+    isCut: element.scrollWidth > element.clientWidth,
+  }));
+  expect(Math.round(lines), 'lines').toBe(1);
+  expect(isCut, 'ends in ...').toBe((page.viewportSize()?.width ?? 0) < WHOLE_NAME_FITS);
+  await expect(page.getByRole('main').getByText(/^Lesson \d+ of \d+$/)).toBeVisible();
+}
+
+async function expectReadableAtEveryWidth(
+  page: Page,
+  check?: (page: Page) => Promise<void>,
+): Promise<void> {
   for (const width of WIDTHS) {
     await test.step(`${width} wide`, async () => {
       await page.setViewportSize({ width, height: 844 });
       await expectReadable(toCourse(page));
+      await check?.(page);
       await expectNoHorizontalOverflow(page);
       await expectNoA11yViolations(page);
     });
   }
 }
 
-test('the way back to a course with a very long name stays readable', async ({
+test('the way back to a course with a very long name stays readable, on one line', async ({
   page,
   signInAs,
 }) => {
   await signInAs('modules-learner');
   await new LearnerModulesPage(page).open(LESSON);
-  await expectReadableAtEveryWidth(page);
+  await expectReadableAtEveryWidth(page, expectOneLine);
 });
 
 test('so does the way back from a lesson that is not there, in both themes', async ({

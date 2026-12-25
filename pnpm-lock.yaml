@@ -84,6 +84,9 @@ importers:
       nodemailer:
         specifier: ^11.1.0
         version: 11.1.0
+      parse5:
+        specifier: ^8.1.1
+        version: 8.1.1
       yauzl:
         specifier: ^3.4.0
         version: 3.4.0

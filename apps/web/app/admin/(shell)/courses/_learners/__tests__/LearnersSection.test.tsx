@@ -12,19 +12,21 @@ vi.mock('next/navigation', () => ({
 vi.mock('../../_actions/actions', () => ({}));
 
 interface Page {
+  everyone?: boolean;
   after?: string | null;
   next?: string | null;
   rows?: ReturnType<typeof toRow>[];
   can?: boolean;
 }
 
-const show = ({ after = null, next = null, rows = [], can = false }: Page = {}) =>
+const show = ({ after = null, next = null, rows = [], can = false, everyone }: Page = {}) =>
   renderInTheme(
     <LearnersSection
       course={{ id: 'c1', title: 'Price talk' }}
       view={{ kind: 'learners', rows, after, next }}
       base="/admin/courses/c1?tab=people"
       abilities={{ enrol: can, remove: can } as never}
+      everyone={everyone}
     />,
   );
 
@@ -42,6 +44,20 @@ describe('the people of a course', () => {
     expect(screen.queryByText('Nobody is enrolled yet')).toBeNull();
     const back = screen.getByRole('link', { name: 'Go to the first page' });
     expect(back.getAttribute('href')).toBe('/admin/courses/c1?tab=people');
+  });
+
+  it('says who the list is of, where there is one', () => {
+    show({ rows: [toRow(aLearner())] });
+    expect(screen.getByText('Everyone enrolled, now or before.')).toBeTruthy();
+    cleanup();
+    show({ can: true });
+    expect(screen.queryByText('Everyone enrolled, now or before.')).toBeNull();
+  });
+
+  it('tells a manager of teams that only their people are listed', () => {
+    show({ rows: [toRow(aLearner())], everyone: false });
+    expect(screen.getByText('People of your teams who are enrolled, now or before.')).toBeTruthy();
+    expect(screen.queryByText('Everyone enrolled, now or before.')).toBeNull();
   });
 
   it('counts and pages only when there is more than one page', () => {

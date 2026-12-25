@@ -101,7 +101,7 @@ export const NameField = styled('input')(({ theme }) => ({
   border: 0,
   borderBottom: '1px solid transparent',
   borderRadius: 0,
-  fontSize: 19,
+  fontSize: 20,
   textOverflow: 'ellipsis',
   '&:hover': { borderBottomColor: theme.maker.border.focused },
   '&:focus-visible': { ...focusRing(theme), borderRadius: theme.maker.corner.controlSm },
@@ -151,7 +151,7 @@ export const ItemText = styled('div')({ display: 'grid', gap: 2, minWidth: 0 });
 export const ItemName = styled('span')(({ theme }) => ({
   ...theme.typography.body1,
   color: theme.maker.text.primary,
-  fontSize: 15.5,
+  fontSize: 16,
   fontWeight: theme.typography.fontWeightMedium,
   lineHeight: 1.3,
   overflowWrap: 'anywhere',

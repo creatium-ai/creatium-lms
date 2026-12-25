@@ -36,10 +36,11 @@ function registerReading(api: Api, db: () => Database): void {
     response: GroupsPage,
     handler: async ({ principal, query }) => {
       const { organisationId } = principal;
-      const { q: search, limit } = query;
+      const { q: search, source, limit } = query;
+      const after = decodeCursor(query.cursor);
       const [page, total] = await Promise.all([
-        listGroups(db(), organisationId, { search, limit, after: decodeCursor(query.cursor) }),
-        query.total ? countGroups(db(), organisationId, search) : undefined,
+        listGroups(db(), organisationId, { search, source, limit, after }),
+        query.total ? countGroups(db(), organisationId, { search, source }) : undefined,
       ]);
       return { items: page.groups.map(toGroup), nextCursor: encodeCursor(page.next), total };
     },

@@ -15,6 +15,18 @@ Without [email](email.md), you get a link for each person to pass on yourself. T
 
 Open **People**, choose **Import CSV** and pick your file. It can be up to 5 MB, with up to 20,000 people. The LMS checks the file first and shows what it found. Nothing is saved until you confirm.
 
+Tick **Also update people who are already here** to change them with the same file. They are found by email, and the check lists each change with the old and the new value.
+
+| Column | What it does for someone who is here                                         |
+| ------ | ---------------------------------------------------------------------------- |
+| name   | Replaces the name they have                                                  |
+| team   | Places them, or moves them out of the one team that was set by hand          |
+| role   | Is added to the roles they have. Nobody who is here becomes an admin by file |
+
+An empty cell or a missing column changes nothing. Someone who is moved loses the courses they have only through the team they leave.
+
+A line is left out, with the reason, for someone who is deactivated, is in several teams, or whose name or team a directory keeps. A file never changes an email, takes a role away or deactivates anyone. If someone is changed after the check, nothing is saved, and you check the file again.
+
 ## Create their sign-in account too
 
 An invite can also create the account, so people pick their password from the link. Add these settings and start the LMS again. Leave this off if people sign in through a school, a company or LDAP.

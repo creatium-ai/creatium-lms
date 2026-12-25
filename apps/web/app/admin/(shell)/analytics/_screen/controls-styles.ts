@@ -32,5 +32,5 @@ export const Controls = styled('div')(({ theme }) => ({
 export const TeamField = styled('div')({
   flex: '0 1 200px',
   minWidth: 120,
-  '& button': { borderRadius: 999 },
+  '& button': { borderRadius: 10 },
 });

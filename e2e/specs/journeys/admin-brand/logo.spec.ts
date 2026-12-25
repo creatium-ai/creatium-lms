@@ -116,10 +116,40 @@ async function inTheRoom(page: Page, signInAs: SignInAs, logo: LogoShape): Promi
     await paper.focus();
     await page.keyboard.press('ArrowRight');
   }
+  await expect(page.getByRole('radio', { name: 'Room' })).toBeChecked();
   await publishBrand(page);
   await signInAs('learner');
   await page.goto('/courses');
   return page.locator('header img').first();
+}
+
+/** How much of a logo lies outside the room its link has for it, where it is cut off. */
+const cutOff = (logo: Locator): Promise<number> =>
+  logo.evaluate((image) => {
+    const link = image.parentElement as HTMLElement;
+    const { left, right } = image.getBoundingClientRect();
+    const room = link.getBoundingClientRect();
+    const { paddingLeft, paddingRight } = getComputedStyle(link);
+    const over = right - (room.right - parseFloat(paddingRight));
+    return Math.max(over, room.left + parseFloat(paddingLeft) - left);
+  });
+
+for (const [ground, color] of [
+  ['a light tile', '#14213D'],
+  ['nothing', '#FFFFFF'],
+]) {
+  test(`a very wide logo is seen whole in the Room, with ${ground} under it`, async ({
+    page,
+    signInAs,
+  }) => {
+    test.slow();
+    const logo = await inTheRoom(page, signInAs, { width: 800, height: 100, color });
+    await atEverySize(page, async () => {
+      await expect(logo).toBeVisible();
+      await expect.poll(() => cutOff(logo), 'what is cut off, in px').toBeLessThanOrEqual(0.5);
+      await expectClearOfMenu(page, logo);
+    });
+  });
 }
 
 const UNDER: [string, LogoShape, 'a light tile' | 'nothing'][] = [

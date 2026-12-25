@@ -14,7 +14,12 @@ type NameOrigin = Pick<
 
 // The next sync would put the directory's name back. One that took over a person added by hand
 // can leave `source` as it was, so what it wrote counts too.
-const isFromDirectory = ({ source, sourceId, scimUserName, scimName }: NameOrigin): boolean =>
+export const isFromDirectory = ({
+  source,
+  sourceId,
+  scimUserName,
+  scimName,
+}: NameOrigin): boolean =>
   source !== 'manual' || sourceId !== null || scimUserName !== null || scimName !== null;
 
 export interface OwnName {

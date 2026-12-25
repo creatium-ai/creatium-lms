@@ -79,7 +79,11 @@ export async function enrolRound(
   return Promise.all(
     round.data.map(async (userId): Promise<Enrolled> => {
       const answer = await enrolPerson(course.data.courseId, userId, due.data);
-      return { userId, outcome: answer.ok ? 'enrolled' : outcomeOf(answer) };
+      if (!answer.ok) {
+        return { userId, outcome: outcomeOf(answer) };
+      }
+      const already = answer.data.changed === false ? ({ already: true } as const) : {};
+      return { userId, outcome: 'enrolled', ...already };
     }),
   );
 }

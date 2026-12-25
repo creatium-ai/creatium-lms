@@ -7,7 +7,7 @@ const PADDING = 10;
 
 /** The design's round tag. Teal for a place in the organisation, plain for everything else. */
 export const Tag = styled('span')<{ 'data-tone'?: 'teal' }>(({ theme }) => ({
-  ...theme.typography.caption,
+  ...theme.typography.bodySm,
   display: 'inline-flex',
   alignItems: 'center',
   minHeight: HEIGHT,

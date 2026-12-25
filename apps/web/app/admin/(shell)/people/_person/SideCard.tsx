@@ -2,8 +2,7 @@
 
 import type { Person } from '@open-lms/contracts';
 import { useState, type JSX } from 'react';
-import { TouchButton } from '../../../_ui/TouchButton';
-import { AccountSection } from './AccountSection';
+import { AccountCard, StatusSection } from './AccountSection';
 import { GroupsSection } from './GroupsSection';
 import * as L from './layout';
 import type { PersonGroupsView } from './person-groups';
@@ -39,17 +38,17 @@ export function SideCard(props: SideCardProps): JSX.Element {
   const { open, unseen, show, close } = useRolesDialog(changes);
   const canManage = abilities.canManageRoles;
   return (
-    <L.Side>
-      <RolesSection {...{ person, canManage, changes, unseen, teamRoles }} />
-      {groups ? <GroupsSection view={groups} /> : null}
-      <AccountSection {...{ person, abilities, changes }}>
-        {canManage ? (
-          <TouchButton variant="secondary" onClick={show}>
-            Change roles
-          </TouchButton>
-        ) : null}
-      </AccountSection>
+    <L.SideColumn>
+      <L.Side>
+        <RolesSection
+          {...{ person, changes, unseen, teamRoles }}
+          onChange={canManage ? show : null}
+        />
+        {groups ? <GroupsSection view={groups} /> : null}
+        <StatusSection person={person} />
+      </L.Side>
+      <AccountCard {...{ person, abilities, changes }} />
       {canManage ? <RolesDialog {...{ person, viewer, changes, open }} onClose={close} /> : null}
-    </L.Side>
+    </L.SideColumn>
   );
 }

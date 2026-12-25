@@ -375,9 +375,9 @@
   }
 }
 
-/* A phone: three figures in one line, bars with only what was finished, and one line a course. */
+/* A phone: three figures in one line and four two by two, bars with only what was finished, and one line a course. */
 @media (width < 700px) {
-  .stats {
+  .stats:is([data-three], :has(.dash), :has([data-maker-skeleton])) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 

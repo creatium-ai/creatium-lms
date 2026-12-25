@@ -1,3 +1,4 @@
+import { McpConnection, McpProvider } from '@open-lms/contracts';
 import {
   CompanyClosedError,
   findPersonBySubject,
@@ -5,7 +6,6 @@ import {
   type Database,
 } from '@open-lms/db';
 import type { Express } from 'express';
-import { z } from 'zod';
 import { ASSISTANT_SCOPE } from '../auth/assistant-grant.js';
 import type { Principal } from '../auth/principal.js';
 import { signInOf } from '../auth/signed-in-at.js';
@@ -13,12 +13,6 @@ import type { Api } from '../http/route.js';
 import type { AssistantAccess } from './access.js';
 
 const PATH = '/.well-known/oauth-protected-resource/mcp';
-const Provider = z.enum(['claude', 'chatgpt']);
-const Connection = z.object({
-  enabled: z.boolean(),
-  url: z.url().nullable(),
-  providers: z.array(Provider),
-});
 
 // An assistant opens the first LMS an account was tied to. Offered in another one, it would show
 // the wrong company.
@@ -43,13 +37,13 @@ export function registerConnection(api: Api, db: () => Database, access?: Assist
     method: 'get',
     path: '/me/mcp-connection',
     access: 'signed-in',
-    response: Connection,
+    response: McpConnection,
     handler: async ({ principal }) => {
       if (!access || !(await assistantsOpenThis(db(), principal))) {
         return { enabled: false, url: null, providers: [] };
       }
       const settings = await getMcpSettings(db(), principal.organisationId);
-      const providers = settings.enabled ? Provider.options.filter((key) => settings[key]) : [];
+      const providers = settings.enabled ? McpProvider.options.filter((key) => settings[key]) : [];
       const enabled = providers.length > 0;
       return { enabled, url: enabled ? access.resource : null, providers };
     },

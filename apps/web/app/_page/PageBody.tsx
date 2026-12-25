@@ -1,6 +1,14 @@
 'use client';
 
-import type { PageBlock, PageDoc, PageInline, PageList, PageParagraph } from '@open-lms/contracts';
+import type {
+  PageBlock,
+  PageButton,
+  PageDoc,
+  PageInline,
+  PageList,
+  PageParagraph,
+  PagePicture,
+} from '@open-lms/contracts';
 import { Fragment, type JSX, type ReactNode } from 'react';
 import * as S from './page-styles';
 import { PageVideo } from './PageVideo';
@@ -51,13 +59,7 @@ function List({ type, content }: PageList): JSX.Element {
     <Tag>
       {content.map((item, at) => (
         <li key={at}>
-          {item.content.map((part, place) =>
-            part.type === 'paragraph' ? (
-              <Paragraph key={place} {...part} />
-            ) : (
-              <List key={place} {...part} />
-            ),
-          )}
+          <Parts content={item.content} />
         </li>
       ))}
     </Tag>
@@ -70,22 +72,59 @@ export interface PageBodyProps {
   pictureAt: (pictureId: string) => string;
 }
 
-function Media({ block, pictureAt }: Pick<PageBodyProps, 'pictureAt'> & { block: PageBlock }) {
-  if (block.type === 'video') {
-    return (
-      <S.Figure>
-        <PageVideo url={block.attrs.url} />
-      </S.Figure>
-    );
-  }
-  return block.type === 'image' ? (
+type PartProps = Pick<PageBodyProps, 'pictureAt'> & { block: PageBlock };
+
+/** A link only to a web page, as for the links among the words. */
+const ButtonTo = ({ label, url }: PageButton['attrs']): JSX.Element =>
+  isWeb(url) ? (
+    <S.GoTo href={url} target="_blank" rel="noopener noreferrer">
+      {label}
+    </S.GoTo>
+  ) : (
+    <>{label}</>
+  );
+
+function PictureHere({ attrs, pictureAt }: PagePicture & Pick<PageBodyProps, 'pictureAt'>) {
+  const { pictureId, alt, size, caption } = attrs;
+  return (
     <S.Figure>
-      <S.Picture src={pictureAt(block.attrs.pictureId)} alt={block.attrs.alt} loading="lazy" />
+      <S.Picture src={pictureAt(pictureId)} alt={alt} data-size={size} loading="lazy" />
+      {caption ? <S.Caption>{caption}</S.Caption> : null}
     </S.Figure>
-  ) : null;
+  );
 }
 
-function Block({ block, pictureAt }: Pick<PageBodyProps, 'pictureAt'> & { block: PageBlock }) {
+function Media({ block, pictureAt }: PartProps): JSX.Element | null {
+  switch (block.type) {
+    case 'video':
+      return (
+        <S.Figure>
+          <PageVideo url={block.attrs.url} />
+        </S.Figure>
+      );
+    case 'image':
+      return <PictureHere {...block} pictureAt={pictureAt} />;
+    case 'button':
+      return (
+        <S.Figure>
+          <ButtonTo {...block.attrs} />
+        </S.Figure>
+      );
+    default:
+      return null;
+  }
+}
+
+/** Lines and lists, as they are in a list, a quote and a note. */
+const Parts = ({ content }: { content: readonly (PageParagraph | PageList)[] }): JSX.Element => (
+  <>
+    {content.map((part, at) =>
+      part.type === 'paragraph' ? <Paragraph key={at} {...part} /> : <List key={at} {...part} />,
+    )}
+  </>
+);
+
+function Block({ block, pictureAt }: PartProps): JSX.Element {
   switch (block.type) {
     case 'paragraph':
       return <Paragraph {...block} />;
@@ -103,10 +142,14 @@ function Block({ block, pictureAt }: Pick<PageBodyProps, 'pictureAt'> & { block:
     case 'blockquote':
       return (
         <blockquote>
-          {block.content.map((part, at) => (
-            <Paragraph key={at} {...part} />
-          ))}
+          <Parts content={block.content} />
         </blockquote>
+      );
+    case 'note':
+      return (
+        <aside role="note">
+          <Parts content={block.content} />
+        </aside>
       );
     case 'horizontalRule':
       return <hr />;

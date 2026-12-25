@@ -16,7 +16,7 @@ test.describe('the roles screen before any team exists', () => {
     test.slow();
     const token = await signInAs('it-admin');
     await controlOrgTree(request, token, { op: 'clear' });
-    await page.goto('/admin/roles');
+    await page.goto('/admin/roles?role=manager');
     const units = page.getByRole('main').getByRole('region', { name: 'Managers over a unit' });
     const toTeams = units.getByRole('link', { name: 'Go to Teams' });
 

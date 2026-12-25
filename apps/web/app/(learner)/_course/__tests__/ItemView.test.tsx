@@ -129,7 +129,7 @@ describe('one item', () => {
     show(ITEMS.objections);
     expect(heading()).toBe('Price objections');
     const where = screen.getByRole('heading', { level: 1 }).nextElementSibling;
-    expect(where?.textContent).toBe('Sales onboarding · Lesson 2 of 4');
+    expect(where?.textContent).toBe('Lesson 2 of 4');
     expect(goesTo('Sales onboarding')).toBe(COURSE);
   });
 

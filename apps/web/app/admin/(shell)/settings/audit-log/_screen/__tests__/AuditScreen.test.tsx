@@ -112,7 +112,7 @@ describe('the records', () => {
       name: 'Rosa Lind',
       status: 'removed',
     } as const;
-    show(recordsView([anAuditEvent({ subject, action: 'person.removed', details: {} })]));
+    show(recordsView([anAuditEvent({ subject, action: 'person.updated', details: {} })]));
     expect(list().getByRole('listitem').textContent).toContain('removed by directory');
     expect(list().queryByRole('link', { name: 'Rosa Lind' })).toBeNull();
   });

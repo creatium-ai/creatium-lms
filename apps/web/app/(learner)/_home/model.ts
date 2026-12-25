@@ -86,6 +86,8 @@ export interface HomeCourses {
   hasFinishedAll: boolean;
   /** Null when there is no course to open. */
   active: HomeCourse | null;
+  /** The account keeps the course they pick. Left out: this API does not, or nobody can say. */
+  keepsChoice?: boolean;
 }
 
 /** What all their courses add up to, also those the home does not list. */

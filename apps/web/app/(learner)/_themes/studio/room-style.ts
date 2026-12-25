@@ -1,7 +1,7 @@
 import type { BrandLook } from '@open-lms/contracts';
 import type { CSSProperties } from 'react';
-import { toHex, toHsl, wordsOn } from '../../../_brand/color';
-import { paletteOf, sameLook, STANDARD_LOOK } from '../../../_brand/palette';
+import { readable, toHex, toHsl, wordsOn } from '../../../_brand/color';
+import { drawnLook, paletteOf, sameLook, STANDARD_LOOK } from '../../../_brand/palette';
 
 const channels = (hex: string): string =>
   [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16)).join(' ');
@@ -16,10 +16,14 @@ export function roomStyle(look: BrandLook | null): CSSProperties & Record<string
     return {};
   }
   const { h, s } = toHsl(paletteOf(look).rail);
+  // As dark as the glass of the standard look, so white words read as well on it.
+  const glass = toHex({ h, s: Math.min(s, 0.6), l: 0.07 });
+  const { accentColor } = drawnLook(look);
+  // Their own accent stays as it is. A dark main color in its place would be lost on the glass.
+  const solid = accentColor === look.accentColor ? accentColor : readable(accentColor, glass);
   return {
-    '--solid': look.accentColor,
-    '--on-solid': wordsOn(look.accentColor),
-    // As dark as the glass of the standard look, so white words read as well on it.
-    '--tint': channels(toHex({ h, s: Math.min(s, 0.6), l: 0.07 })),
+    '--solid': solid,
+    '--on-solid': wordsOn(solid),
+    '--tint': channels(glass),
   };
 }

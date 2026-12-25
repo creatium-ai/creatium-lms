@@ -8,7 +8,7 @@ import { OWN_PICTURE, PICTURED } from '../../../mock-api/courses-data';
 import { BROKEN_REQUEST_ID } from '../../../mock-api/personas';
 import { CoursesPage, COURSES_PATH, OWN_PATH } from '../../../pages/courses-page';
 
-const PAGE_SIZE = 24;
+const PAGE_SIZE = 25;
 
 test.skip(noMockApi, 'signs in through the mock API');
 
@@ -28,7 +28,7 @@ test('an admin finds a course by paging, searching and filtering', async ({
     if (isMobile) {
       await expectTouchTarget(courses.search, 'search');
       await expectTouchTarget(courses.button('New course'), 'new course');
-      await expectTouchTarget(courses.button('Next'), 'next page');
+      await expectTouchTarget(courses.button('Next page'), 'next page');
       await expectTouchTarget(courses.look('Cards'), 'cards');
       await expectTouchTarget(courses.look('List'), 'list');
     }
@@ -51,11 +51,11 @@ test('an admin finds a course by paging, searching and filtering', async ({
 
   await test.step('Next shows the rest and moves focus to them; Previous goes back', async () => {
     const first = await courses.cards.first().getAttribute('href');
-    await courses.button('Next').click();
+    await courses.button('Next page').click();
     await expect(page).toHaveURL(/after=/);
     await expect(courses.cards.first()).not.toHaveAttribute('href', first ?? '');
     await expect(courses.main.getByRole('list', { name: 'Courses' })).toBeFocused();
-    await courses.button('Previous').click();
+    await courses.button('Previous page').click();
     await expect(courses.cards.first()).toHaveAttribute('href', first ?? '');
   });
 

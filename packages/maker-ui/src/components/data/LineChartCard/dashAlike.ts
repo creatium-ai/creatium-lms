@@ -16,12 +16,13 @@ function lookAlike(a: string, b: string): boolean {
 }
 
 /**
- * Dashes a line whose colour looks like that of a line before it. A brand may have one colour for
+ * Dashes a muted line, and a line whose colour looks like that of a line before it. A brand may have one colour for
  * everything, and then its colours alone do not tell the lines apart.
  */
 export function dashAlike(series: readonly ColouredSeries[]): ColouredSeries[] {
   return series.map((s, i) => {
     const alike = series.slice(0, i).filter(({ color }) => lookAlike(color, s.color)).length;
-    return alike === 0 ? s : { ...s, dash: DASHES[(alike - 1) % DASHES.length] };
+    const dashed = Math.max(alike, s.muted ? 1 : 0);
+    return dashed === 0 ? s : { ...s, dash: DASHES[(dashed - 1) % DASHES.length] };
   });
 }

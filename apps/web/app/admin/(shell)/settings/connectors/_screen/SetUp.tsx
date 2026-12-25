@@ -36,7 +36,7 @@ function useSetUp(source: Source, onDone: SetUpProps['onDone']) {
 /** Asks for the company's app. Saving it is what adds the source. */
 export function SetUp({ source, returnFocus, onDone, onClose }: SetUpProps): JSX.Element {
   const form = useId();
-  const { name, added, returnUrl } = source;
+  const { name, added } = source;
   const { own, value, setValue, busy, problem, submit } = useSetUp(source, onDone);
   const actions = (
     <>
@@ -61,13 +61,7 @@ export function SetUp({ source, returnFocus, onDone, onClose }: SetUpProps): JSX
     <Dialog open {...dialog}>
       <form id={form} noValidate autoComplete="off" onSubmit={submit}>
         <PageStack>
-          <AppFields
-            returnUrl={returnUrl}
-            own={own}
-            value={value}
-            onChange={setValue}
-            disabled={busy}
-          />
+          <AppFields source={source} own={own} value={value} onChange={setValue} disabled={busy} />
           <Problem text={problem} />
         </PageStack>
       </form>

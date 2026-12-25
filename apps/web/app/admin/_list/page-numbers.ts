@@ -14,26 +14,33 @@ export interface Numbered extends Paged {
   size: PageSize;
 }
 
-const sizeIn = (raw: string | undefined): PageSize =>
-  PAGE_SIZES.find((size) => String(size) === raw) ?? USUAL_SIZE;
+const sizeIn = (raw: string | undefined, usual: PageSize): PageSize =>
+  PAGE_SIZES.find((size) => String(size) === raw) ?? usual;
 
 const LATER_PAGE = /^([2-9]|[1-9]\d{1,5})$/;
 
-/** The page and its size from the address. Anything nobody could have chosen is dropped. */
+/**
+ * The page and its size from the address. Anything nobody could have chosen is dropped. `usual` is
+ * the size a list starts with.
+ */
 export function readNumbers(
   params: AddressParams,
   after: string | null,
+  usual: PageSize = USUAL_SIZE,
 ): Pick<Numbered, 'page' | 'size'> {
   const page = first(params.page) ?? '';
   return {
     page: after !== null && LATER_PAGE.test(page) ? Number(page) : null,
-    size: sizeIn(first(params.size)),
+    size: sizeIn(first(params.size), usual),
   };
 }
 
-export function numberEntries({ after, page, size }: Numbered): [string, string][] {
+export function numberEntries(
+  { after, page, size }: Numbered,
+  usual: PageSize = USUAL_SIZE,
+): [string, string][] {
   const entries: [string, string | null][] = [
-    ['size', size === USUAL_SIZE ? null : String(size)],
+    ['size', size === usual ? null : String(size)],
     ['page', after === null || page === null ? null : String(page)],
   ];
   return entries.filter((entry): entry is [string, string] => entry[1] !== null);

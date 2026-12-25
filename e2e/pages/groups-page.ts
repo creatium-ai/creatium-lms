@@ -112,6 +112,17 @@ export class GroupsPage {
     return this.memberResults.getByRole('link', { name });
   }
 
+  /** The menu at the end of a member's row, for who may be removed. */
+  memberMenu(name: string): Locator {
+    return this.memberResults.getByRole('button', { name: `Options for ${name}` });
+  }
+
+  /** Opens a member's menu and asks to remove them; the question follows. */
+  async askRemove(name: string): Promise<void> {
+    await this.memberMenu(name).click();
+    await this.page.getByRole('menuitem', { name: 'Remove from group' }).click();
+  }
+
   /** The control that opens the people picker. */
   get picker(): Locator {
     return this.addDialog.getByRole('button', { name: /^Add a person/ });

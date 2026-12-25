@@ -1,7 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { callTool } from './call-tool.js';
 import { type Caller } from './caller.js';
-import { toolsFor, type PreparedTool } from './tools.js';
+import { asText, toolsFor, type PreparedTool } from './tools.js';
 
 // The SDK checks the arguments with the route's own schemas first; the route then checks them
 // again as it checks any request, and stays the authority.
@@ -15,7 +15,7 @@ function register(server: McpServer, { route, input }: PreparedTool, caller: Cal
   };
   if (input) {
     server.registerTool(name, { description, annotations, inputSchema: input }, (args) =>
-      callTool(route, args, caller),
+      callTool(route, route.method === 'get' ? asText(args) : args, caller),
     );
   } else {
     server.registerTool(name, { description, annotations }, () =>

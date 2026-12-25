@@ -10,6 +10,12 @@ const DEFAULT_SCOPES = ['basic', 'email', SCOPE];
 // Keycloak refuses a whole sign-in when one requested scope is not assigned to the client.
 // Claude adds offline_access and ChatGPT asks for the realm's OIDC scopes.
 const OPTIONAL_SCOPES = ['offline_access', 'profile'];
+// What a person agrees to on the consent screen. A change needs the steps in
+// docs/architecture/mcp-server.md, "Update the consent text", on installs that registered before.
+const CONSENT =
+  'Read my LMS account, skills, courses and progress. ' +
+  "If I manage courses, also read my organization's courses, " +
+  "including other authors' unpublished drafts.";
 // The name is what the learner reads on the consent screen.
 const assistants = new Map([
   ['lms-claude', { name: 'Claude', callback: /^https:\/\/claude\.ai\/api\/mcp\/auth_callback$/ }],
@@ -62,7 +68,7 @@ function scopeDefinition(resource) {
     attributes: {
       'include.in.token.scope': 'true',
       'display.on.consent.screen': 'true',
-      'consent.screen.text': 'Read my LMS account, skills, courses and progress',
+      'consent.screen.text': CONSENT,
     },
     protocolMappers: [
       {

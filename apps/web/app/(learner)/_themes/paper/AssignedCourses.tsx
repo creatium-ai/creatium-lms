@@ -1,4 +1,4 @@
-import { useState, type JSX } from 'react';
+import { useState, type JSX, type ReactNode } from 'react';
 import type { CourseRow } from '../../_courses/course-row';
 import {
   filterGroups,
@@ -59,6 +59,8 @@ function Others({ isNamed, parts, ...list }: OthersProps): JSX.Element | null {
 interface AssignedCoursesProps extends Grouped, Omit<CourseListProps, 'rows'> {
   parts: ListParts;
   moreToLoad: boolean;
+  /** What to say above the courses. */
+  note?: ReactNode;
 }
 
 /** The active course stands first; its learning path, if it has one, comes with it. */
@@ -67,7 +69,7 @@ function firstWhere<T>(all: readonly T[], isFirst: (one: T) => boolean): T[] {
 }
 
 export function AssignedCourses(props: AssignedCoursesProps): JSX.Element {
-  const { groups, singles, dueOf, moreToLoad, active, onMakeActive, parts } = props;
+  const { groups, singles, dueOf, moreToLoad, active, onMakeActive, parts, note } = props;
   const [filter, setFilter] = useState<CourseFilter>({ shown: 'all', query: '' });
   const activity = { active, onMakeActive, parts };
   const isActive = (row: CourseRow | null): boolean => row !== null && row.key === active?.key;
@@ -82,6 +84,7 @@ export function AssignedCourses(props: AssignedCoursesProps): JSX.Element {
   return (
     <>
       <parts.Filters filter={filter} onChange={setFilter} />
+      {note}
       {leads ? others : null}
       <PathList groups={paths.filter(({ isDone }) => !isDone)} {...activity} />
       {leads ? null : others}

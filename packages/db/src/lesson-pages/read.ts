@@ -37,3 +37,20 @@ export async function haveAllPages(
       ))
   );
 }
+
+/** The revision of each of these pages. One that is not the organisation's has no entry. */
+export async function pageRevisions(
+  db: Database,
+  organisationId: string,
+  pageIds: readonly string[],
+): Promise<Map<string, number>> {
+  if (pageIds.length === 0) {
+    return new Map();
+  }
+  const { id, revision } = lessonPages;
+  const pages = await db
+    .select({ id, revision })
+    .from(lessonPages)
+    .where(and(eq(lessonPages.organisationId, organisationId), inArray(id, [...pageIds])));
+  return new Map(pages.map((page) => [page.id, page.revision]));
+}

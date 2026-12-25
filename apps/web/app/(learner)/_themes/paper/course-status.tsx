@@ -10,7 +10,7 @@ export function Due({ due: { at, overdue } }: { due: PathDue }): JSX.Element {
   return (
     <>
       <span>due {longDay(at)}</span>
-      {overdue ? <strong>overdue</strong> : null}
+      {overdue ? <strong data-late>overdue</strong> : null}
     </>
   );
 }

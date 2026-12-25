@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AskTotal, ListTotal } from '../list-total.js';
 import { ContentUrl, CourseContent, CourseContentInput, CourseKind } from './content.js';
 import { CourseCover, CoverPhoto } from './cover.js';
 import { pageOf, PageQuery } from './paging.js';
@@ -124,10 +125,11 @@ export const CourseListQuery = PageQuery.extend({
   category: Category.optional(),
   /** True for the courses the caller made. One whose maker is not known is nobody's. */
   mine: YesOrNo.optional(),
+  total: AskTotal,
 });
 export type CourseListQuery = z.infer<typeof CourseListQuery>;
 
-export const CourseList = pageOf(Course);
+export const CourseList = pageOf(Course).extend({ total: ListTotal });
 export type CourseList = z.infer<typeof CourseList>;
 
 /** How many courses a section holds: one row on a wide screen, two on a phone. */

@@ -37,7 +37,7 @@ export const Tile = styled(PlainTile)(({ theme }) => ({
   minHeight: 134,
   padding: '18px 8px 16px',
   background: alpha(theme.maker.surface.card, 0.6),
-  '& > b': { marginTop: 9, fontSize: 15.5, fontWeight: 600, lineHeight: 1.25 },
+  '& > b': { marginTop: 9, fontSize: 16, fontWeight: 600, lineHeight: 1.25 },
   '&:disabled': { opacity: 0.55, cursor: 'default' },
   [theme.breakpoints.down('sm')]: {
     flexDirection: 'column',
@@ -55,8 +55,8 @@ export const Tile = styled(PlainTile)(({ theme }) => ({
 export const Format = styled('span')(({ theme }) => ({
   ...theme.typography.bodySm,
   color: theme.maker.text.secondary,
-  fontSize: 13,
-  fontWeight: 400,
+  fontSize: 14,
+  fontWeight: 450,
   [theme.breakpoints.down('sm')]: { display: 'none' },
 }));
 
@@ -111,7 +111,7 @@ export const Formats = styled(ToggleGroup)(({ theme }) => {
       border: 0,
       borderRadius: 9,
       background: 'none',
-      fontSize: 14.5,
+      fontSize: 15,
     },
     '& > button[aria-pressed="true"], & > button[aria-pressed="true"]:hover': {
       background: surface.card,
@@ -218,7 +218,7 @@ export const Receipt = styled('div')(({ theme }) => ({
 export const What = styled('b')(({ theme }) => ({
   ...theme.typography.label,
   display: 'block',
-  fontSize: 15,
+  fontSize: 16,
   fontWeight: 600,
 }));
 
@@ -227,7 +227,7 @@ export const Where = styled('span')(({ theme }) => ({
   display: 'block',
   overflow: 'hidden',
   color: theme.maker.text.secondary,
-  fontSize: 13.5,
+  fontSize: 14,
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
 }));

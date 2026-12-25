@@ -4,7 +4,7 @@ import { SectionCard, Switch } from '@open-lms/maker-ui';
 import { useId, useState, type JSX } from 'react';
 import { Fold, Folds, Lead } from '../../../_ui/Fold';
 import { ProviderLogo } from '../ai/_provider/ProviderLogo';
-import { Copyable } from '../sign-in/_screen/Copyable';
+import { Copyable } from '../../../../_ui/Copyable';
 import * as S from './AccessCards.styles';
 import { LABELS, type Preferences, type Setting } from './preferences';
 

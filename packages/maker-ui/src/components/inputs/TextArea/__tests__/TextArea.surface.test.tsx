@@ -1,7 +1,9 @@
-import { screen } from '@testing-library/react';
+import { ThemeProvider } from '@mui/material/styles';
+import { render, screen } from '@testing-library/react';
 import { createRef } from 'react';
 import { describe, expect, it } from 'vitest';
 import { renderMaker } from '../../../../test/render';
+import { createMakerTheme } from '../../../../theme/createMakerTheme';
 import { makerAdditiveTokens } from '../../../../theme/tokens/additive';
 import { TextArea } from '../TextArea';
 import { declared, ruleOf, ruleWithin } from './css';
@@ -17,6 +19,17 @@ function field(props: Parameters<typeof TextArea>[0] = {}) {
 }
 
 describe('the field surface', () => {
+  it("starts its lines where an app's own look says", () => {
+    const skin = { textArea: () => ({ paddingInlineStart: 16 }) };
+    const theme = createMakerTheme({ maker: { skin } } as object);
+    render(
+      <ThemeProvider theme={theme}>
+        <TextArea label="Notes" />
+      </ThemeProvider>,
+    );
+    expect(ruleOf(screen.getByRole('textbox'))).toMatch(/padding-inline-start:16px/);
+  });
+
   it('is a wrapper around the textarea, which paints nothing of its own', () => {
     const { area, box } = field();
 

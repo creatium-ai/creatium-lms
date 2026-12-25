@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { AdminShellPage } from '../../pages/admin-shell-page';
-import { courseOn } from './lessons';
+import { courseOn, showFinished } from './lessons';
 import { bothSizes } from './pictures';
 
 const PATH = '/admin/brand';
@@ -148,7 +148,7 @@ export async function expectStandardLook(page: Page): Promise<void> {
 /** A course they have finished is not on the first list they see. */
 export async function openFinishedCourse(page: Page, title: string): Promise<void> {
   await page.goto('/courses');
-  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await showFinished(page);
   await courseOn(page, title).getByRole('link').first().click();
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
 }

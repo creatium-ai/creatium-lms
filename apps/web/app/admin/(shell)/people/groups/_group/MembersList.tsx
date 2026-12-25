@@ -91,7 +91,7 @@ function Shown({ group, view, ...rest }: ShownProps): JSX.Element {
     );
   }
   return view.rows.length > 0 ? (
-    <MemberResults members={view.rows} {...rest} />
+    <MemberResults members={view.rows} groupSource={group.source} {...rest} />
   ) : (
     <Card>
       <NoMembers groupId={group.id} state={view.state} />

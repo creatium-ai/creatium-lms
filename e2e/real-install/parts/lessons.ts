@@ -5,6 +5,14 @@ import { playing } from './pictures';
 export const SCORM = 'Ladders, SCORM';
 export const CMI5 = 'Ladders, cmi5';
 
+/** A new install has the Atlas theme, so these are its words. */
+export const coursesHeading = (page: Page): Locator =>
+  page.getByRole('heading', { level: 1, name: 'Courses', exact: true });
+
+/** Only the courses they have finished. */
+export const showFinished = (page: Page): Promise<void> =>
+  page.getByRole('main').getByRole('button', { name: 'Completed', exact: true }).click();
+
 /** One course on My courses: the active one at the top, or a line of the list. */
 export const courseOn = (page: Page, title: string): Locator =>
   page.locator('[data-course]').filter({ hasText: title });
@@ -22,7 +30,7 @@ export async function leaveByMenu(page: Page): Promise<void> {
     .getByRole('navigation', { name: 'Main' })
     .getByRole('link', { name: 'Courses' })
     .click();
-  await expect(page.getByRole('heading', { level: 1, name: 'My courses' })).toBeVisible();
+  await expect(coursesHeading(page)).toBeVisible();
   await expect(page.locator('iframe')).toHaveCount(0);
 }
 

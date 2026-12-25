@@ -103,6 +103,17 @@ function withBody(
   return ok({ result: lastFour === REFUSED_ENDING ? 'key_refused' : 'ok' });
 }
 
+type KeyChange = (settings: AiProviderSettings, provider: AiProviderId) => Answer;
+
+/** The real API has nothing to remove or to use either when there is no key. */
+const withKey = (settings: AiProviderSettings, now: AiProviderState, change: KeyChange): Answer =>
+  now.key ? change(settings, now.provider) : failure('not_found');
+
+function use(settings: AiProviderSettings, provider: AiProviderId): Answer {
+  settings.inUse = provider;
+  return ok(settings);
+}
+
 function remove(settings: AiProviderSettings, provider: AiProviderId): Answer {
   if (settings.inUse === provider) {
     settings.inUse = null;
@@ -128,12 +139,8 @@ async function answer(req: IncomingMessage, url: URL): Promise<Answer> {
   if (!now) {
     return failure('not_found');
   }
-  if (req.method === 'DELETE') {
-    return remove(settings, now.provider);
-  }
-  if (action === 'use') {
-    settings.inUse = now.provider;
-    return ok(settings);
+  if (req.method === 'DELETE' || action === 'use') {
+    return withKey(settings, now, req.method === 'DELETE' ? remove : use);
   }
   return withBody(settings, now, await readJson(req), action === 'check');
 }

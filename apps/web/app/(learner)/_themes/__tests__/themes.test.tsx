@@ -205,15 +205,17 @@ describe.each(THEMES)('$name, the other screens', (theme) => {
       <theme.Analytics key="2" learning={NO_LEARNING} />,
       'Your progress shows here once you have a course.',
     ],
-    [
-      'connectors',
-      <theme.Settings key="3" connectors={[]} />,
-      'Your admin has not turned on any connectors yet.',
-    ],
   ])('says so when there are no %s', (_, page, text) => {
     renderInTheme(page);
     expect(screen.getByText(text)).toBeTruthy();
   });
+});
+
+// It has no card for the person, so without this line the page would be only its title.
+it('says so in the Room when there are no connectors', () => {
+  const { Settings } = themeFrom('studio');
+  renderInTheme(<Settings connectors={[]} />);
+  expect(screen.getByText('Your admin has not turned on any connectors yet.')).toBeTruthy();
 });
 
 it('sorts scores into levels', () => {

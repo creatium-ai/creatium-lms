@@ -4,7 +4,8 @@ import { ListItem } from '@tiptap/extension-list';
 import { Placeholder } from '@tiptap/extensions';
 import { StarterKit } from '@tiptap/starter-kit';
 import { linkOf } from './addresses';
-import { PagePicture, PageVideoNode } from './nodes';
+import { LineMark } from './line-here';
+import { PageButtonNode, PageNoteNode, PagePicture, PageVideoNode } from './nodes';
 import { WRITE_COPY } from './write-copy';
 
 /** The title of the lesson is over the page, so what was a title elsewhere is a heading here. */
@@ -35,6 +36,9 @@ export const EXTENSIONS = [
   ListItem.extend({ content: 'paragraph (paragraph | bulletList | orderedList)*' }),
   PagePicture,
   PageVideoNode,
+  PageButtonNode,
+  PageNoteNode,
+  LineMark,
   // It is there before the first press, too: the styles show it on an empty page only.
   Placeholder.configure({
     placeholder: WRITE_COPY.placeholder,

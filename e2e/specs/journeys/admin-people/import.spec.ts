@@ -56,8 +56,8 @@ test.describe('importing people from a CSV file', () => {
       await file.button('Download an example file').click();
       const text = await readFile(await (await saved).path(), 'utf8');
       await file.choose(text, 'people-example.csv');
-      await expect(file.counts).toHaveText(['3 new', '0 already here', "0 can't be used"]);
-      await expect(file.button('Import 3 people')).toBeVisible();
+      await expect(file.counts).toHaveText(['4 new', '0 already here', "0 can't be used"]);
+      await expect(file.button('Import 4 people')).toBeVisible();
       await file.button('Choose another file').click();
     });
 

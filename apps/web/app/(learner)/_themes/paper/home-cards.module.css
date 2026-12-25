@@ -16,7 +16,7 @@
 }
 
 .card:hover {
-  background: var(--warm);
+  background: var(--surface-hover);
 }
 
 .card h3 {

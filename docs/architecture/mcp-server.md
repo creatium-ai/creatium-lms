@@ -3,6 +3,7 @@
 Learners can use their LMS from AI assistants such as Claude and ChatGPT. The API serves the
 [Model Context Protocol](https://modelcontextprotocol.io) at `POST /mcp`, so an assistant can
 ask who the learner is, read their profile, and check their enrolled courses and progress.
+People who make courses can also have it read the courses of their company, drafts too.
 
 The tools are not written separately. They are the API's own read routes, flagged with one line.
 Each tool call runs through the same route steps as the HTTP request, so a tool can't skip
@@ -108,6 +109,15 @@ The install administrator registers each client once. Every learner grants acces
 | `get_course`              | `GET /me/courses/:courseId` | One course, its completion rule and attempt, without a launch URL     |
 | `get_my_progress`         | `GET /me/progress`          | Counts by status or a single course with `?courseId=<uuid>`           |
 
+Three more are only for people with `courses.manage`. For anybody else they aren't in the list,
+and a call by name is "not found".
+
+| Tool                    | Route                                | What the assistant gets                                                         |
+| ----------------------- | ------------------------------------ | ------------------------------------------------------------------------------- |
+| `list_courses_i_manage` | `GET /courses`                       | ID, title, published or not, and a link to open it; the search of the API list  |
+| `get_course_content`    | `GET /courses/:courseId/content`     | Details, modules and lessons in order, and the revision of the course and pages |
+| `get_lesson_page`       | `GET /lesson-pages/:pageId/markdown` | One written page as Markdown, with its revision                                 |
+
 **Breaking change.** Refresh `tools/list` and update saved calls from `whoami` to
 `get_current_user` and from `my_profile` to `get_my_learning_profile`. The old names have
 no aliases. The HTTP routes and response formats are unchanged.
@@ -128,6 +138,47 @@ lower than `total`. An unstarted course has a null attempt. An attempt includes 
 1 and time spent in seconds. Use the course state for completion because a video can meet its
 completion threshold below 100%. These reads neither launch a course nor change its progress.
 
+### Reading the courses of a company
+
+- **Which courses:** those the course pages show the same person: every course of their own company,
+  drafts of other authors too. The company comes from the token, never from an argument.
+- **Revisions:** `revision` is the one that saving the modules needs, and `pageRevision` (or the
+  `revision` of `get_lesson_page`) the one that saving a page needs. `detailsRevision` stands for
+  the title, description, objectives and category, and changes only when one of them does. `canChange` is false while
+  the modules can't be saved.
+- **Links stay links:** a coach, a role-play and an outside tool are answered by their address. An
+  uploaded video or package only by its kind.
+- **Length:** an answer holds up to 100,000 characters. A longer page comes in parts of whole
+  blocks: `nextBlock` is where the next one starts, and it goes back as `from`. Each part carries
+  the `revision`, so an assistant that sees another one starts again. A course that is too long
+  keeps every lesson and leaves out their descriptions and addresses, and `leftOut` says so.
+- **What authors wrote is data.** It comes as the content of a field, and each tool's description
+  tells the assistant not to take it as instructions.
+- **Logs:** `course content read` and `lesson page read as markdown`, with ids, revisions and counts.
+
+### A page as Markdown
+
+`apps/api/src/lesson-pages/markdown/` writes it, and `__tests__/forms.ts` there is the one list of
+every form. Blocks are an empty line apart. A sign in the text that means something in Markdown has
+a backslash before it, so a sign without one is always ours. There is never HTML in it.
+
+| On the page                    | In Markdown                                                     |
+| ------------------------------ | --------------------------------------------------------------- |
+| Heading 2 and 3                | `##` and `###`                                                  |
+| Bold, italic, underline        | `**bold**`, `*italic*`, `++underline++`                         |
+| Link                           | `[words](https://…)`                                            |
+| Hard break                     | A backslash at the end of the line, also in a heading           |
+| List, numbered list, quote     | `-`, `1.`, `>`; what is in a list item is indented to its words |
+| Two lists of one kind in a row | The second has the other mark, `*` or `1)`, and so on in turn   |
+| Line                           | `---`                                                           |
+| Picture                        | `![description](picture:<pictureId>)`                           |
+| Video                          | `@[video](https://…)`                                           |
+| Empty paragraph                | `[empty line]`                                                  |
+| Anything else, such as a table | `[a table: not shown here, kept as it is]`, in its place        |
+
+`GET /lesson-pages/:pageId` refuses a stored page that this version doesn't know in full.
+The Markdown route doesn't: a page saved by a newer version still answers, with a note.
+
 ## Simulated assistant sign-in (8.3 and 8.4)
 
 Run `pnpm --filter @open-lms/api test src/mcp/__tests__/assistant-oauth.test.ts`.
@@ -137,7 +188,7 @@ to each pre-registered client. It checks the redirect, scope and S256 proof befo
 a single-use code for a signed access token. The LMS verifies that token with the test issuer's
 public keys over HTTP.
 
-The suite lists and calls all five tools, denies access to courses belonging to a peer and
+The suite lists and calls all five tools of a learner, denies access to courses belonging to a peer and
 another organisation, and checks enrolment and attempt rows in a migrated PGlite database.
 It also exercises anonymous calls, web and assistant token boundaries and the disabled
 endpoint. Live sign-in, consent and callback handling in each real connector still require
@@ -172,8 +223,8 @@ api.route({
 - The app refuses to start when a flag breaks a rule:
   - only `get` routes may carry `mcp`;
   - `access` must not be `public`;
-  - the only parameterised path allowed is the signed-in course read above, with the shared
-    `CourseParams` schema and no query fields that could shadow the ID;
+  - a path with an ID is allowed only when it is in the short list in `http/mcp-flag.ts`, with the
+    access and the ID schema written there, and no query field that could shadow the ID;
   - tool names match `^[a-z][a-z0-9_]{2,63}$` and are unique;
   - with MCP on, `params` and `query` are `z.object`s.
 - `apps/api/src/__tests__/app.test.ts` lists the tools, so adding one is a deliberate change there too.
@@ -226,8 +277,10 @@ data already shared. Discovery remains public on an enabled installation.
 - **What reaches the assistant:** whatever the learner's assistant asks for, its provider
   receives. Through `get_current_user` and `get_my_learning_profile` that is the learner's name, email, organisation,
   roles, job role, teams, and skill levels, targets and gaps. Course tools also share enrolments,
-  course metadata, link host, attempt IDs, timestamps and progress. Turn MCP on only where that may
-  leave the install for the assistants learners use.
+  course metadata, link host, attempt IDs, timestamps and progress. For people who make courses it is
+  also the courses of their company: titles, descriptions, lesson addresses and whole written pages,
+  published or not. There is no switch of its own for that: it goes with MCP. Turn MCP on only where
+  that may leave the install for the assistants people use.
 - **Token isolation.** The assistant receives a bearer token for the exact MCP resource.
   A normal web token is refused here. The API rejects assistant grants on normal signed-in
   routes, even when a token also names the web audience. Existing web clients retain their
@@ -259,6 +312,8 @@ not host a sign-in page, accept passwords or issue tokens.
    scopes. Offline sessions keep the realm's limits
    ([session length](../deploy.md#session-length)).
    A different existing configuration stops registration for administrator review.
+   After an upgrade that is often the text of the consent screen:
+   [update the consent text](#update-the-consent-text).
    The web client must never be granted this scope.
 3. Route the MCP endpoint and its discovery URL to the API. Set `MCP_ENABLED=true`.
    A request without credentials receives a 401 Bearer challenge pointing at
@@ -279,6 +334,28 @@ not host a sign-in page, accept passwords or issue tokens.
    learner goes through each tool's normal access checks. An assistant cannot select a
    different principal. Callers of the existing manual token flow must switch to an
    assistant token before upgrading an enabled deployment.
+
+### Update the consent text
+
+The consent screen names what an assistant can read. For people who manage courses that includes
+their organization's courses, with other authors' unpublished drafts. An `mcp:read` scope that was
+registered before this says only "Read my LMS account, skills, courses and progress". The script
+never changes a scope that exists, so do this once, before you turn on the new version:
+
+1. In the Keycloak console, choose the realm, then **Client scopes**, then **mcp:read**.
+2. Put this in **Consent screen text**, exactly, and choose **Save**:
+
+   ```text
+   Read my LMS account, skills, courses and progress. If I manage courses, also read my organization's courses, including other authors' unpublished drafts.
+   ```
+
+3. Run the registration command again for each assistant. It ends without an error when the scope
+   and the client are as they should be.
+
+New connections show the new text. Keycloak doesn't ask people again who agreed before. To ask
+everyone again, delete the clients `lms-claude` and `lms-chatgpt` under **Clients** and register
+them again: that also takes back what people agreed to, so each of them has to connect again. For
+one person, open **Users**, the person, then **Consents**, and choose **Revoke**.
 
 ### Roles and sign-in groups
 

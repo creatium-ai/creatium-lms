@@ -24,7 +24,7 @@ export const List = styled('ul')(({ theme }) => ({
   padding: 0,
   listStyle: 'none',
   color: theme.maker.text.primary,
-  fontSize: 14.5,
+  fontSize: 16,
   lineHeight: 1.45,
   '& > li': {
     display: 'grid',

@@ -1,11 +1,11 @@
 'use client';
 
-import type { OrgUnitList } from '@open-lms/contracts';
 import { PageHeader } from '@open-lms/maker-ui';
 import type { JSX, ReactNode } from 'react';
 import { PageStack } from '../../../_ui/parts';
 import { INTRO } from '../_copy/org-tree';
 import type { Answer } from '../_data/answer';
+import type { UnitPage } from '../_data/unit-page';
 import { AddUnit } from '../_unit/AddUnit';
 import { UnitLoading } from '../_unit/UnitLoading';
 import { Page, Panes } from './styles';
@@ -35,7 +35,7 @@ function Panels({ header, children }: PanelsProps): JSX.Element {
 
 interface OrgScreenProps {
   title: string;
-  first: Answer<OrgUnitList>;
+  first: Answer<UnitPage>;
   canManage: boolean;
   /** The chosen unit's page: the route, which the address decides. */
   children: ReactNode;

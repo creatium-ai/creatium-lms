@@ -79,15 +79,19 @@ export interface CourseCard {
   counts?: LearnerCounts | null;
 }
 
-const DATE = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
+const DAY = { day: 'numeric', month: 'short', timeZone: 'UTC' } as const;
+const DATE = new Intl.DateTimeFormat('en-GB', { ...DAY, year: 'numeric' });
+const DATE_THIS_YEAR = new Intl.DateTimeFormat('en-GB', DAY);
 
 /** A date people read, the same on the server and in the browser. */
 export const readableDate = (iso: string): string => DATE.format(new Date(iso));
+
+/** The same for a list, where many stand one under the other: no year when it is this one. */
+export function briefDate(iso: string, now = new Date()): string {
+  const date = new Date(iso);
+  const isThisYear = date.getUTCFullYear() === now.getUTCFullYear();
+  return (isThisYear ? DATE_THIS_YEAR : DATE).format(date);
+}
 
 export const toCard = (course: Course): CourseCard => ({
   id: course.id,

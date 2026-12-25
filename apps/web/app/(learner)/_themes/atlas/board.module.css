@@ -149,7 +149,7 @@
 }
 
 .ring circle + circle {
-  stroke: var(--gold);
+  stroke: var(--ring-on-teal, var(--gold));
   stroke-linecap: round;
 }
 

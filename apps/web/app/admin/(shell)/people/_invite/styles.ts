@@ -29,8 +29,6 @@ export const FieldGroup = styled('div')(({ theme }) => ({
     fieldSizing: 'content',
     minHeight: 100,
     maxHeight: `min(40vh, ${linesTall(6)})`,
-    // Where the admin look starts the text of the fields under it.
-    paddingInlineStart: 16,
   },
 }));
 

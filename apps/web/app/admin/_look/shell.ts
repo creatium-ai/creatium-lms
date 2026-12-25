@@ -120,6 +120,8 @@ export const shellSkin: MakerSkin = {
   // The page's own title is right under the bar.
   topbarTitle: () => ({ '[data-layout="phone"] &': { visibility: 'hidden' } }),
   phoneTabs: ({ maker }) => ({
+    // As large as five words beside each other fit on the phone.
+    '&& > *': { fontSize: 'clamp(11px, 3.5vw, 13px)' },
     background: `linear-gradient(120deg, ${maker.additive.shell.rail.barTop}, ${maker.additive.shell.rail.barBottom})`,
     '& [aria-current="page"], & [data-here]': { fontWeight: 600 },
     '& [aria-current="page"] > :first-of-type, & [data-here] > :first-of-type': {

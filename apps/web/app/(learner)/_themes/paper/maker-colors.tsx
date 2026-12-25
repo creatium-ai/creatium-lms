@@ -85,7 +85,7 @@ const colors = {
       notice: {
         info: notice,
         neutral: notice,
-        warning: { ...notice, bar: 'var(--gold, #e2bc6a)' },
+        warning: { ...notice, bar: 'var(--warning, #e2bc6a)' },
       },
       skeleton: { highlight: LINE },
       card: { surface: surface.card, edge: CLEAR, shadow: { outer: 'none' } },

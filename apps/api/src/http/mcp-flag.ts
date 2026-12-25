@@ -1,4 +1,5 @@
-import { CourseParams } from '@open-lms/contracts';
+import { CourseParams, PageParams } from '@open-lms/contracts';
+import { z } from 'zod';
 
 /** Offers a read route to AI assistants as an MCP tool, called as the signed-in person. */
 export interface McpFlag {
@@ -23,14 +24,28 @@ interface Flagged {
 const TOOL_NAME = /^[a-z][a-z0-9_]{2,63}$/;
 const PATH_PARAM = /:\w+/;
 
-function isOwnCourseRead(route: Flagged): boolean {
-  return (
-    route.path === '/me/courses/:courseId' &&
-    route.params === CourseParams &&
-    route.access === 'signed-in' &&
-    !route.query
+// An assistant chooses the id it sends. So only these reads take one, each with the access and
+// the id shape it was allowed with.
+const PARAM_READS: Pick<Flagged, 'path' | 'access' | 'params'>[] = [
+  { path: '/me/courses/:courseId', access: 'signed-in', params: CourseParams },
+  { path: '/courses/:courseId/content', access: 'courses.manage', params: CourseParams },
+  { path: '/lesson-pages/:pageId/markdown', access: 'courses.manage', params: PageParams },
+];
+
+// The arguments of a tool are one list, so a query field with the id's name would hide it.
+const hidesParam = ({ path, query }: Flagged): boolean =>
+  query !== undefined &&
+  !(
+    query instanceof z.ZodObject &&
+    !Object.keys(query.shape).some((name) => path.includes(`:${name}`))
   );
-}
+
+const isParamRead = (route: Flagged): boolean =>
+  !hidesParam(route) &&
+  PARAM_READS.some(
+    ({ path, access, params }) =>
+      route.path === path && route.access === access && route.params === params,
+  );
 
 // Thrown while routes are declared, so a wrong flag stops the app before it serves anything.
 // Tools only read: a write reached from an assistant's chat needs its own design first.
@@ -46,7 +61,7 @@ export function checkMcpFlag(route: Flagged, declared: readonly Flagged[]): McpF
   if (route.access === 'public') {
     throw new Error(`${where}: an MCP tool needs sign-in, so it cannot be public`);
   }
-  if (PATH_PARAM.test(route.path) && !isOwnCourseRead(route)) {
+  if (PATH_PARAM.test(route.path) && !isParamRead(route)) {
     throw new Error(`${where}: unsupported MCP path param`);
   }
   if (route.send) {
