@@ -65,19 +65,23 @@ test.describe('the people in a group', () => {
     await groups.openGroup(GROUP_FIXTURES.large);
     await expect(groups.main.getByText('120 people · Made by hand')).toBeVisible();
     await expect(groups.members).toHaveCount(PAGE_SIZE);
+    await expect(groups.pages('members')).toContainText('1\u201350 of 120');
     const first = (await groups.members.first().textContent()) ?? '';
 
-    await groups.button('Next').click();
+    await groups.button('Next page').click();
     await expect(page).toHaveURL(/after=/);
     await expect(groups.memberResults).toBeFocused();
     await expect(groups.members.first()).not.toHaveText(first);
-    await groups.button('Next').click();
-    await expect(groups.button('Next')).toBeDisabled();
+    await groups.button('Next page').click();
+    await expect(groups.button('Next page')).toBeDisabled();
     await expect(groups.members).toHaveCount(20);
+    await expect(groups.pages('members')).toContainText('Page 3 of 3');
 
     await groups.memberSearch.fill('sato');
     await expect(page).toHaveURL(/\?q=sato$/);
     await expect(groups.members.first()).toHaveText(/Sato/);
+    const found = await groups.members.count();
+    await expect(groups.pages('members')).toContainText(new RegExp(`of ${found}$`));
     await groups.memberSearch.fill('nobody here');
     await expect(groups.main.getByText('No members match that search')).toBeVisible();
     await expectSound(page);
