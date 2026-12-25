@@ -5,6 +5,7 @@ import { useRef, useState } from 'react';
 import { bodyOf, canReuse, OTHER, providerOf, PROVIDERS, valuesOf } from './account';
 import { mailAction } from './actions';
 import type { MailAction, MailAnswer, MailFailure, MailField } from './change';
+import { lost } from './lost';
 
 type Doing = MailAction['do'];
 
@@ -88,7 +89,7 @@ export function useMailForm(initial: MailSettings, company = '') {
     busy.current = true;
     setDoing(what);
     setAnswer(null);
-    const said = await mailAction(input).catch(() => ({ kind: 'failed' }) as const);
+    const said = await mailAction(input).catch(() => lost(what));
     busy.current = false;
     setDoing(null);
     setAnswer(said);
