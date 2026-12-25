@@ -31,6 +31,8 @@ const RETRIED: ReadonlySet<ConnectorProblem> = new Set([
 ]);
 // More than a real company has per connection; it keeps one bad read from using up the memory.
 const MAX_RECORDS = 200_000;
+// So that one slow service does not hold up everyone else's. Few, as each list is held in memory.
+const AT_ONCE = 3;
 
 // What comes from someone's own account is for them alone, whatever the connector says.
 const toRow = (
@@ -124,15 +126,31 @@ async function forgetEnded(db: Database, connectors: Connectors, log: Log): Prom
   }
 }
 
-/** Removes what is no longer wanted, then syncs every connection that is due, one by one. */
-export async function syncDue(db: Database, connectors: Connectors, log: Log): Promise<void> {
-  await forgetEnded(db, connectors, log);
+async function syncUntilNoneDue(db: Database, connectors: Connectors, log: Log): Promise<void> {
   for (
     let due = await claimDueConnection(db);
     due !== undefined;
     due = await claimDueConnection(db)
   ) {
     await syncOne(db, connectors, due, log);
+  }
+}
+
+/**
+ * Removes what is no longer wanted, then syncs every connection that is due, a few side by side.
+ * It ends when all of them have, also when one broke off: the next look must not add more.
+ */
+export async function syncDue(
+  db: Database,
+  connectors: Connectors,
+  log: Log,
+  atOnce = AT_ONCE,
+): Promise<void> {
+  await forgetEnded(db, connectors, log);
+  const lanes = Array.from({ length: atOnce }, () => syncUntilNoneDue(db, connectors, log));
+  const broken = (await Promise.allSettled(lanes)).find((lane) => lane.status === 'rejected');
+  if (broken) {
+    throw broken.reason;
   }
 }
 
