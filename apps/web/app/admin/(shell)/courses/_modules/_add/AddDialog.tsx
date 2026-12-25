@@ -110,21 +110,27 @@ function Body(props: BodyProps): JSX.Element {
 const titleOf = (choice: Choice | null): string =>
   choice === null || choice === 'page' ? C.ask : TITLE[choice];
 
+const Title = ({ steps: { title, choice } }: { steps: Steps }): JSX.Element => (
+  <S.Title ref={title} tabIndex={-1}>
+    {titleOf(choice)}
+  </S.Title>
+);
+
 const Back = ({ onClick }: { onClick: () => void }): JSX.Element => (
   <IconButton size="md" variant="secondary" aria-label={C.back} onClick={onClick}>
     <ChevronLeftIcon size={18} />
   </IconButton>
 );
 
-interface Parts {
+interface MovesProps {
   form: AddForm;
   steps: Steps;
   upload: PackageUpload;
   onWrite: () => void;
 }
 
-/** What a press does: on a tile, on the ways back to the tiles, and on the button that adds. */
-function movesOf({ form, steps, upload, onWrite }: Parts) {
+/** What the tiles and buttons do that lead from one step to another. */
+function movesOf({ form, steps, upload, onWrite }: MovesProps) {
   const onChoose = (choice: Choice) => {
     if (choice === 'page') {
       onWrite();
@@ -144,13 +150,7 @@ function movesOf({ form, steps, upload, onWrite }: Parts) {
     upload.again();
     toStart();
   };
-  const onSubmit = (event: FormEvent) => {
-    event.preventDefault();
-    if (isLinked(steps.choice)) {
-      form.submit();
-    }
-  };
-  return { onChoose, toStart, onAnother, onSubmit };
+  return { onChoose, toStart, onAnother };
 }
 
 /** Everything the dialog is made of, and what its buttons do. */
@@ -163,9 +163,24 @@ function useAdding(props: AddDialogProps) {
   const form = useAddForm({ draft, into: module.title, onSave: save });
   const picking = usePicking({ draft, form, onSave: save });
   const steps = useSteps();
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    if (isLinked(steps.choice)) {
+      form.submit();
+    }
+  };
   const limit = limitOf(draft, module);
-  const moves = movesOf({ form, steps, upload, onWrite });
-  return { formId, upload, closing, form, picking, steps, limit, ...moves };
+  return {
+    formId,
+    upload,
+    closing,
+    form,
+    picking,
+    steps,
+    limit,
+    onSubmit,
+    ...movesOf({ form, steps, upload, onWrite }),
+  };
 }
 
 /** Asks what is added, then only what that kind of lesson needs. It stays open for the next one. */
@@ -175,14 +190,6 @@ export function AddDialog(props: AddDialogProps): JSX.Element {
   const { title, choice } = steps;
   const canGoBack = choice !== null && upload.stage.kind === 'choosing';
   const hasFoot = closing.isIdle && (choice !== null || form.added.length > 0);
-  const heading = (
-    <S.Title ref={title} tabIndex={-1}>
-      {titleOf(choice)}
-    </S.Title>
-  );
-  const foot = (
-    <Actions {...adding} choice={choice} into={props.module.title} onClose={closing.close} />
-  );
   return (
     <>
       <AddPanel
@@ -190,12 +197,21 @@ export function AddDialog(props: AddDialogProps): JSX.Element {
         dividers
         size="lg"
         busy={closing.isSaving}
-        title={heading}
+        title={<Title steps={steps} />}
         headerActions={canGoBack ? <Back onClick={adding.toStart} /> : undefined}
         onClose={closing.close}
         initialFocus={title}
         returnFocus={props.returnFocus}
-        actions={hasFoot ? foot : undefined}
+        actions={
+          hasFoot ? (
+            <Actions
+              {...adding}
+              choice={choice}
+              into={props.module.title}
+              onClose={closing.close}
+            />
+          ) : undefined
+        }
       >
         <Form id={formId} noValidate data-in-dialog onSubmit={adding.onSubmit}>
           <Body {...props} {...adding} />

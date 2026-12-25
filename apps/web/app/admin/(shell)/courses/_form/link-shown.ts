@@ -79,7 +79,7 @@ export interface Filled<T> {
 }
 
 /** An address up to its query, which an author may still change. */
-const pageOf = (url: string): string => url.trim().split(/[?#]/)[0] ?? '';
+export const pageOf = (url: string): string => url.trim().split(/[?#]/)[0] ?? '';
 
 const choiceOf = ({ kind, activity, openIn }: Typed): Choice => ({ kind, activity, openIn });
 

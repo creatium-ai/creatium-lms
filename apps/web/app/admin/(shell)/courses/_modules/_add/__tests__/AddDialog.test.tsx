@@ -173,7 +173,9 @@ describe('a lesson by its link or embed code', () => {
 
   it('asks for the microphone only where it can be used', async () => {
     await openAt('assessment');
-    type(C.link, CODE);
+    await userEvent.click(box(C.link));
+    await userEvent.paste(CODE);
+    expect(box(C.embed).value).toContain(CALL);
     expect(screen.queryByRole('switch', { name: C.mayRecord })).toBeNull();
     await press(C.back);
     await userEvent.click(tile('simulation'));
@@ -349,6 +351,6 @@ describe('the module it goes to', () => {
     expect(screen.queryByRole('button', { name: P.choose })).toBeNull();
     expect(told()).not.toContain(C.startsAtOnce);
     // In the bar at the bottom, and in the step for a low screen, where that bar is hidden.
-    expect(screen.getAllByText(LIMIT_COPY.module)).toHaveLength(2);
+    expect(told().split(LIMIT_COPY.module)).toHaveLength(3);
   });
 });
