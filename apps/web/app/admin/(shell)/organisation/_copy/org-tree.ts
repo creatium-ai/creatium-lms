@@ -54,6 +54,13 @@ export const rowWords = (unit: OrgUnit): { kind: string; people: string } => ({
 /** How many teams are right under it, after the people. */
 export const insideCount = (unit: OrgUnit): string => `, ${unitCount(unit.childCount)}`;
 
+/** How far a team is, on its card. */
+export const PROGRESS_COPY = {
+  done: '% done',
+  inside: 'with the teams inside',
+  none: 'No courses yet',
+};
+
 const SOURCE_LABELS: Readonly<Record<string, string>> = {
   scim: 'your identity provider',
   ldap: 'your directory (LDAP)',
