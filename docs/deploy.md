@@ -980,7 +980,7 @@ docker compose -f deploy/compose/docker-compose.yml --env-file .env run --rm api
 ```
 
 The list shows name, address, people counted toward the limit, storage in bytes, creation
-time in UTC and whether each company is open or closed. A dash means the company has
+time in UTC and whether each company is open or closed, also when it moved to another LMS. A dash means the company has
 no address yet. [Set its address](#company-addresses) before using the command.
 Use the address alone, without a slash. To close, type it again at the prompt or add
 `--yes` for unattended use. Each change and its audit event are saved together.
@@ -1419,7 +1419,8 @@ stop once the old one is gone.
 
 1. Move the value of `LTI_KEY_ENCRYPTION_KEY` to `LTI_KEY_ENCRYPTION_KEY_PREVIOUS`, put a new one
    in its place and restart the API.
-2. As an admin, call `POST /admin/lti/keys/rotate`.
+2. As an admin, call `POST /admin/lti/keys/rotate`. Where companies sign themselves up, all of them
+   use this key, so this call works only while `LTI_KEY_ENCRYPTION_KEY_PREVIOUS` is set.
 3. Ten minutes later the new signing key is in use. Empty `LTI_KEY_ENCRYPTION_KEY_PREVIOUS` and
    restart the API.
 

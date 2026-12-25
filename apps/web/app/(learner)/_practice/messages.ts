@@ -94,14 +94,3 @@ export function startMessage(kind: PracticeKind, packet: string | null): object 
         data: { uiConfig: {}, userName: '', documentIds: [], lms_packet: packet },
       };
 }
-
-/** The other site's origin, or null when the address must not be framed here. */
-export function frameOrigin(launchUrl: string, ownOrigin: string): string | null {
-  if (!URL.canParse(launchUrl)) {
-    return null;
-  }
-  const { protocol, origin } = new URL(launchUrl);
-  const isWeb = protocol === 'https:' || protocol === 'http:';
-  // A page of this very site would run with the learner's own sign-in.
-  return isWeb && origin !== ownOrigin ? origin : null;
-}

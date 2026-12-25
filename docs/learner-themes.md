@@ -130,12 +130,14 @@ It is off by default, and `/` then leads to sign-in. With it on:
   "LMS" beside it. Without a logo it shows a book and the name.
 - `LMS_FRONT_PAGE_MARK` is a small square logo for the browser tab and the round picture: an https
   address, or a path on this site. `LMS_FRONT_PAGE_LINK` is the https address of your own website, for the footer.
-- Search engines may list the front page and nothing else: every other page answers with
+- Its docs are at `/docs`. `/llms.txt`, `/llms-full.txt` and `/install-prompt.txt` hold them as text for AI assistants.
+- Search engines may list the front page and the docs, and nothing else: every other page answers with
   `X-Robots-Tag: noindex`. `/robots.txt` and `/sitemap.xml` use the address in `LMS_WEB_URL`. To keep a
   test server out of search engines, add `X-Robots-Tag: noindex` to every answer in the proxy.
 
 The page is about this open-source project. To change its words, edit
-[`landing.html`](../apps/web/app/_site/landing.html) and build your own image.
+[`landing.html`](../apps/web/app/_site/landing.html) and build your own image. The guides are in
+[`_site/docs/guides`](../apps/web/app/_site/docs/guides), in the order of [`menu.ts`](../apps/web/app/_site/docs/menu.ts).
 
 ## Change the brand
 

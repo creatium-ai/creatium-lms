@@ -19,12 +19,13 @@ describe('with the front page on', () => {
     vi.stubEnv('LMS_WEB_URL', 'https://test.example.org');
   });
 
-  it('leaves the front page to search engines', () => {
-    expect(tagOf('/')).toBeNull();
-  });
+  it.each(['/', '/docs', '/docs/railway', '/llms.txt'])('leaves %s to search engines', (path) =>
+    expect(tagOf(path)).toBeNull(),
+  );
 
   it.each([
     '/north-school',
+    '/docs-school',
     '/admin',
     '/assets/unknown',
     '/sign-up',
@@ -37,7 +38,9 @@ describe('with the front page on', () => {
   it('names only the address from the settings', async () => {
     expect(await robots().text()).toContain('Sitemap: https://test.example.org/sitemap.xml');
     const xml = await sitemap().text();
-    expect(xml.match(/<loc>[^<]*/g)).toEqual(['<loc>https://test.example.org/']);
+    const places = xml.match(/<loc>[^<]*/g);
+    expect(places).toContain('<loc>https://test.example.org/docs/railway');
+    expect(places?.every((loc) => loc.startsWith('<loc>https://test.example.org/'))).toBe(true);
   });
 });
 
