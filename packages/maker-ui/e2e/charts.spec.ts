@@ -12,7 +12,7 @@ const ROUNDED = 1;
 const cutOffLabels = (card: Locator): Promise<string[]> =>
   card.evaluate((box) => {
     const { left, right, top, bottom } = box.getBoundingClientRect();
-    return [...box.querySelectorAll('svg text')]
+    return Array.from(box.querySelectorAll('svg text'))
       .filter((text) => {
         const at = text.getBoundingClientRect();
         return at.left < left || at.right > right || at.top < top || at.bottom > bottom;
@@ -28,7 +28,7 @@ const besideHeading = (table: Locator): Promise<number[]> =>
       words.selectNodeContents(cell ?? all);
       return words.getBoundingClientRect().right;
     };
-    const rows = [...all.querySelectorAll('tr')].map((row) => [...row.children]);
+    const rows = Array.from(all.querySelectorAll('tr'), (row) => Array.from(row.children));
     const [heads = [], ...lines] = rows;
     return lines.flatMap((cells) =>
       cells.slice(1).map((cell, i) => Math.abs(endOf(cell) - endOf(heads[i + 1]))),
