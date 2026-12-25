@@ -2,7 +2,7 @@ import type { LearningSummary, ReportCourse, UnitProgress } from '@open-lms/cont
 import type { PeriodDays } from './address';
 
 const WHOLE = 100;
-/** Below this share the bar is gold, as the note beside the bars says. */
+/** Below this share the bar is lighter, as the note beside the bars says. */
 export const LOW_PERCENT = 60;
 
 const COUNT = new Intl.NumberFormat('en-US');

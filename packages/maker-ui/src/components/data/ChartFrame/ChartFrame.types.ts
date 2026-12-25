@@ -13,7 +13,11 @@ export interface ChartSeries {
   color?: string;
 }
 
-export type ColouredSeries = ChartSeries & { color: string };
+export type ColouredSeries = ChartSeries & {
+  color: string;
+  /** The dashes of its line, as in SVG's `stroke-dasharray`. Left out: a whole line. */
+  dash?: string;
+};
 
 /** The data as a table, for assistive tech and the "Show data" view. */
 export interface ChartTableData {

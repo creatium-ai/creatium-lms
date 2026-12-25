@@ -1,5 +1,5 @@
 import { ItemKind } from '@open-lms/contracts';
-import { type Database } from '@open-lms/db';
+import { type Database, type LatestRecord } from '@open-lms/db';
 import { createLogger, type Logger } from '@open-lms/logger';
 import { captureLogs } from '@open-lms/logger/testing';
 import express, { type Express } from 'express';
@@ -10,6 +10,8 @@ import { errorHandler, notFound } from '../http/error-handler.js';
 import { assignRequestId, logTo } from '../http/request-context.js';
 import { createApi, type Authenticate } from '../http/route.js';
 import { assembleContextPacket } from '../modules/context/assemble-context-packet.js';
+import { type FetchRecords } from '../modules/context/launch-records.js';
+import { type RecordField } from '../modules/context/packet-rules.js';
 
 export const DOMAIN_MESSAGES: readonly string[] = [
   'learner profile read',
@@ -31,7 +33,10 @@ export const DEAL = {
   title: 'Riverside renewal, stuck on price',
   url: 'https://crm.example.test/deals/42',
 };
-export const DOC = { id: 'doc-7', title: 'Riverside pricing proposal' };
+export const DOC = { id: 'doc-7', title: 'Riverside pricing proposal', url: null };
+const FETCHED: Partial<Record<RecordField, LatestRecord[]>> = { deals: [DEAL], docs: [DOC] };
+/** What the connectors hold of the learner: a deal and a doc. */
+export const fetchRecords: FetchRecords = async (field) => FETCHED[field] ?? [];
 export const RESULT_URL = 'https://lms.example.test/api/results';
 const ATTEMPT_ID = '9a8b7c6d-5e4f-4a3b-9c2d-1e0f2a3b4c03';
 
@@ -87,7 +92,7 @@ export function launchApp(db: Database, authenticate: Authenticate, logger: Logg
         item: { id: body.itemId, kind: ItemKind.enum.coach },
         attemptId: ATTEMPT_ID,
         resultUrl: RESULT_URL,
-        records: { deals: [DEAL], docs: [DOC] },
+        fetchRecords,
         now: new Date(),
         installMode: body.installMode,
         log,
