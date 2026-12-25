@@ -237,9 +237,18 @@ body:has(#kc-form-login) .pf-v5-c-login__main-header {
   border-color: var(--lms-danger);
 }
 
-/* The password and its eye read as one box. */
+/* The password and its eye read as one box: one border and one ring around both. */
 .pf-v5-c-input-group {
   gap: 0;
+  border-radius: 14px;
+}
+
+.pf-v5-c-input-group:has(input:focus) {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--lms-teal) 24%, transparent);
+}
+
+.pf-v5-c-input-group .pf-v5-c-input-group__item .pf-v5-c-form-control:focus-within {
+  box-shadow: none;
 }
 
 .pf-v5-c-input-group .pf-v5-c-form-control {
@@ -255,6 +264,14 @@ body:has(#kc-form-login) .pf-v5-c-login__main-header {
   border-radius: 0 14px 14px 0;
   background: #fff;
   color: var(--lms-teal);
+}
+
+.pf-v5-c-input-group:has(input:focus) .pf-v5-c-button.pf-m-control {
+  border-color: var(--lms-teal);
+}
+
+.pf-v5-c-input-group:has(input[aria-invalid='true']) .pf-v5-c-button.pf-m-control {
+  border-color: var(--lms-danger);
 }
 
 .pf-v5-c-button:is(.pf-m-primary, .pf-m-secondary, .pf-m-tertiary) {
@@ -295,6 +312,17 @@ a.pf-v5-c-button.pf-m-secondary {
 :is(a, button, input[type='checkbox'], input[type='radio']):focus-visible {
   outline: 2px solid var(--lms-teal);
   outline-offset: 2px;
+}
+
+/* Its own ring stays inside the box it shares with the password. */
+.pf-v5-c-button.pf-m-control:focus-visible {
+  outline: 0;
+}
+
+.pf-v5-c-button.pf-m-control:focus-visible::after {
+  border-radius: 14px;
+  outline: 2px solid var(--lms-teal);
+  outline-offset: -5px;
 }
 
 /* Errors and notes. The icon is centered on the first line, however many lines follow. 22px less its

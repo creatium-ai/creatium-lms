@@ -12,6 +12,11 @@ const PATTERNFLY = `
   .pf-v5-c-login__container { width: 100%; grid-template-areas: 'header' 'main'; }
   .pf-v5-c-login__header { grid-area: header; }
   .pf-v5-c-login__main { grid-area: main; align-self: start; }
+  .pf-v5-c-input-group { display: flex; }
+  .pf-v5-c-input-group__item { position: relative; display: flex; }
+  .pf-v5-c-input-group__item.pf-m-fill { flex: 1 1 auto; min-width: 0; }
+  .pf-v5-c-form-control { position: relative; display: grid; width: 100%; }
+  .pf-v5-c-form-control > input { width: 100%; border: 0; }
 `;
 
 /** The name or logo and the lines under it, which every page has above its card. */
