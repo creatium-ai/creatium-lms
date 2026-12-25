@@ -1,0 +1,47 @@
+# Name, logo and coach
+
+Put your organization's name and logo on every page. Admins change the logo, colors and pictures under **Brand** in the admin area. The settings below are what shows until they do.
+
+## Your name and logo
+
+1. Open `.env` and add these lines.
+
+```dotenv
+LMS_NAME="Example School"
+LMS_LOGO=https://example.org/logo-white.svg
+LMS_LOGO_ON_LIGHT=https://example.org/logo-dark.svg
+```
+
+2. Start the LMS again. On your own server:
+
+```bash
+docker compose -f deploy/compose/docker-compose.yml --env-file .env up -d --wait
+```
+
+| Setting             | Where it shows                                               |
+| ------------------- | ------------------------------------------------------------ |
+| `LMS_NAME`          | The menu, the footer and the browser tab                     |
+| `LMS_LOGO`          | The learner pages, which are dark. Use a white or light logo |
+| `LMS_LOGO_ON_LIGHT` | Admin sign-in, sign-up and setup, which are light            |
+
+A logo needs an `https` address. Any other address is ignored, and the name shows in its place.
+
+## The password page
+
+Keycloak draws this page. Open the `lms` realm's settings in its console and set **HTML Display name**:
+
+```text
+<img src="https://example.org/logo-dark.svg" alt="Example School">
+```
+
+## A coach on the home page
+
+Learners see a coach with a **Talk to your coach** button. It opens your coach in a new tab.
+
+| Setting           | What it is                                                     |
+| ----------------- | -------------------------------------------------------------- |
+| `LMS_COACH_URL`   | The https address the button opens. Without it, no coach shows |
+| `LMS_COACH_NAME`  | The coach's name                                               |
+| `LMS_COACH_IMAGE` | The https address of the coach's picture                       |
+
+On Kubernetes, these are `learner.name`, `learner.logo`, `learner.logoOnLight` and `learner.coach` in the chart.

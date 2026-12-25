@@ -10,9 +10,11 @@ package openlms.signin;
  * @param usable enabled, not locked, and kept here instead of in a directory
  * @param marked holds the "signs in by code" role itself, not through a group
  * @param linked a school, a company or Google can sign this account in
+ * @param verified the address of the account was proven to be its owner's
  */
 record AccountRules(
-    boolean usable, boolean password, boolean marked, boolean linked, boolean admin, boolean secondStep) {
+    boolean usable, boolean password, boolean marked, boolean linked, boolean admin, boolean secondStep,
+    boolean verified) {
 
   /** Signs in here, not somewhere else. A link ends the mark: closing the account there must be enough. */
   private boolean signsInHere() {
@@ -23,16 +25,21 @@ record AccountRules(
     return !password && marked && !linked;
   }
 
+  /** A pass proves nothing about the address, so it opens only an account that was proven before. */
   boolean mayUsePass() {
-    return signsInHere() && !linked;
+    return signsInHere() && !linked && verified;
   }
 
   /**
    * An account that must use an authenticator (the admin role) needs it set up already. Keycloak
    * would else let whoever reads the mailbox set it up, which "Forgot password?" refuses too.
    * Someone without a password has no other way in, so the first code leads to that set-up.
+   * An administrator's address must be proven already, or a mailbox alone would give that role. So
+   * must one with an authenticator, because the first proof of an address starts the account afresh.
    */
   boolean mayUseCode() {
-    return signsInHere() && (!admin || secondStep || byCodeOnly());
+    return signsInHere()
+        && (verified || !secondStep)
+        && (!admin || (verified && (secondStep || byCodeOnly())));
   }
 }

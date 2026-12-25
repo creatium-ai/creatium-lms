@@ -1,0 +1,46 @@
+# Connectors
+
+Let learners connect the tools they already use. The LMS then sees the names of their files, meetings, tickets and deals. It only reads, and it never keeps what is inside them.
+
+**Status:** built and tested with stand-ins. Not yet tried with a real account at each provider.
+
+## What it reads
+
+| Tool                              | What the LMS sees                                     |
+| --------------------------------- | ----------------------------------------------------- |
+| Google Drive, OneDrive            | Names of recent files                                 |
+| Google Calendar, Outlook Calendar | Names of meetings, two weeks back and two weeks ahead |
+| Notion                            | Names of the pages they pick                          |
+| Jira, Linear                      | Names of their issues                                 |
+| GitHub                            | Names of their issues and pull requests               |
+| Salesforce, HubSpot               | Names of their accounts, companies and deals          |
+
+Each learner connects their own account, and only that learner sees what comes from it.
+
+## Turn it on
+
+1. Create a key, and keep it apart from your database backup.
+
+```bash
+openssl rand -base64 32
+```
+
+2. Add these settings, then start the API again.
+
+| Setting                 | What it is                                             |
+| ----------------------- | ------------------------------------------------------ |
+| `CONNECTORS_ENABLED`    | `true`                                                 |
+| `CONNECTOR_SECRETS_KEY` | The key from step 1                                    |
+| `CONNECTOR_RETURN_URL`  | Your LMS address with `/connections/return` at the end |
+
+## Offer a tool
+
+1. Create your company's own app at the provider. The steps for each one are in `docs/connectors.md`.
+2. In the LMS, open **Settings**, then **Connections** and **Connectors**.
+3. Choose **Connect** on the tool's card, then enter the client ID and the client secret.
+
+Learners only see the tools you added.
+
+## Take it away
+
+A learner can disconnect at any time. That deletes the token and everything that was read. When an admin removes a tool, it is disconnected for everyone.

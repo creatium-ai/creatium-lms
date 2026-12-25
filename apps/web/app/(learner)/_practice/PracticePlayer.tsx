@@ -9,7 +9,8 @@ import { LessonMark } from '../_course/LessonMark';
 import { useLessonFrame } from '../_course/look';
 import type { PlayerProps } from '../_course/players';
 import type { LivePlayable, Playable } from '../_course/use-course';
-import { frameOrigin, type PracticeKind } from './messages';
+import { frameOrigin } from '../../_ui/frame-policy';
+import type { PracticeKind } from './messages';
 import { PracticeStage } from './PracticeStage';
 
 interface Open {

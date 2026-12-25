@@ -26,6 +26,7 @@ export function registerManyLms(
   const signUp = signUpSetup(inviteSetup(invites), log, sampleCourses);
   const making = makingSetup(signUp, log);
   registerMeRoutes(api, (principal) => showsMyLms(principal, making));
-  registerCompanySignUpRoutes(api, db, signUp);
+  const membersMayMake = making !== undefined && making.more.who !== 'off';
+  registerCompanySignUpRoutes(api, db, signUp && { ...signUp, membersMayMake });
   registerMyLmsRoutes(api, db, making);
 }

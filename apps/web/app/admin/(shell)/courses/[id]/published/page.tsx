@@ -5,12 +5,13 @@ import { CourseScreen } from '../../_course/CourseScreen';
 import { LiveScreen } from '../../_course/LiveScreen';
 import { loadCourseView } from '../../_course/load';
 import { coursePath, toCard } from '../../_course/model';
+import { courseName } from '../../_course/title';
 
 interface PageProps {
   params?: Promise<{ id?: string }>;
 }
 
-export const generateMetadata = adminTitle('courses');
+export const generateMetadata = adminTitle('courses', { name: courseName });
 
 export default adminPage('courses', async ({ me }, props: PageProps | undefined) => {
   const view = await loadCourseView((await props?.params)?.id);
