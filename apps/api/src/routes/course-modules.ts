@@ -13,6 +13,7 @@ import {
   type NotOffered,
   type ReadModules,
   saveCourseModules,
+  type SaveModulesResult,
   type SaveRefusal,
   type SentCopy,
   type SentItem,
@@ -24,7 +25,9 @@ import {
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { logFinished } from '../learning/log-events.js';
+import { type LtiContext } from '../lti/context.js';
 import { actorOf } from '../people/answer.js';
+import { noSuchTool, requireHttps } from './course-content.js';
 import { noSuchCourse, notOpenable, toContent, toContentValues } from './course-shapes.js';
 import { toPageValues } from './page-values.js';
 import { linkShown } from './link-shown.js';
@@ -88,15 +91,14 @@ export async function toCourseModules(
 // The database writes ids in lower case, and here they are compared as text.
 const known = (id: string | undefined) => (id === undefined ? {} : { id: id.toLowerCase() });
 
-const toItemContent = (content: ItemContentInput): ItemContentValues =>
-  content.kind === 'page'
-    ? toPageValues(content)
-    : {
-        ...toContentValues(content),
-        ...linkShown(content),
-        kind: content.kind,
-        contentUrl: content.url,
-      };
+function toItemContent(content: ItemContentInput): ItemContentValues {
+  if (content.kind === 'page') {
+    return toPageValues(content);
+  }
+  const { kind, url } = content;
+  // A tool without an address takes that of the tool.
+  return { ...toContentValues(content), ...linkShown(content), kind, contentUrl: url ?? '' };
+}
 
 const toSentItem = ({ id, title = '', description, content }: SavedItem): SentItem => ({
   ...known(id),
@@ -119,6 +121,23 @@ const toSentModule = ({ id, title, items }: SavedModule): SentModule => ({
   ),
 });
 
+const contentAt = ({ module, item }: NotOffered): string =>
+  `modules.${module}.items.${item}.content`;
+
+/** Every lesson that opens a tool, one after another: each may have to look its tool up. */
+async function requireHttpsTools(
+  db: () => Database,
+  principal: { organisationId: string },
+  modules: readonly SavedModule[],
+  lti: () => LtiContext,
+): Promise<void> {
+  for (const [module, { items }] of modules.entries()) {
+    for (const [item, { content }] of items.entries()) {
+      await requireHttps(db, principal, content, lti, contentAt({ module, item }));
+    }
+  }
+}
+
 function registerRead(api: Api, db: () => Database): void {
   api.route({
     method: 'get',
@@ -137,7 +156,20 @@ function registerRead(api: Api, db: () => Database): void {
   });
 }
 
-function registerSave(api: Api, db: () => Database): void {
+function refusalOf(result: Exclude<SaveModulesResult, { status: 'saved' }>): ApiError {
+  switch (result.status) {
+    case 'not_openable':
+      return notOpenable(result.item);
+    case 'not_offered':
+      return notOffered(result.at);
+    case 'no_such_tool':
+      return noSuchTool(contentAt(result.at));
+    default:
+      return REFUSALS[result.status]();
+  }
+}
+
+function registerSave(api: Api, db: () => Database, lti: () => LtiContext): void {
   api.route({
     method: 'put',
     path: PATH,
@@ -153,19 +185,14 @@ function registerSave(api: Api, db: () => Database): void {
       'library_item_unavailable',
     ],
     handler: async ({ principal, params, body, log, requestId }) => {
+      await requireHttpsTools(db, principal, body.modules, lti);
       const result = await saveCourseModules(db(), actorOf(principal, requestId), {
         courseId: params.courseId,
         revision: body.revision,
         modules: body.modules.map(toSentModule),
       });
-      if (result.status === 'not_openable') {
-        throw notOpenable(result.item);
-      }
-      if (result.status === 'not_offered') {
-        throw notOffered(result.at);
-      }
       if (result.status !== 'saved') {
-        throw REFUSALS[result.status]();
+        throw refusalOf(result);
       }
       if (result.counts) {
         const { courseId, revision } = result.course;
@@ -178,7 +205,11 @@ function registerSave(api: Api, db: () => Database): void {
 }
 
 /** The modules of a course with the items in them, read and saved as one list. */
-export function registerCourseModuleRoutes(api: Api, db: () => Database): void {
+export function registerCourseModuleRoutes(
+  api: Api,
+  db: () => Database,
+  lti: () => LtiContext,
+): void {
   registerRead(api, db);
-  registerSave(api, db);
+  registerSave(api, db, lti);
 }

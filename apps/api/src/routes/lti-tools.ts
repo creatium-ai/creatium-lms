@@ -28,6 +28,7 @@ import { actorOf } from '../people/answer.js';
 import { peoplePolicy } from '../people/policy.js';
 import { registerLtiToolCheck } from './lti-tool-check.js';
 import { toLtiTool, toPlatformKey, toToolValues } from './lti-tool-shapes.js';
+import { toolInUse } from './lti-tool-use.js';
 
 const PATH = '/admin/lti/tools';
 const ONE = `${PATH}/:toolId`;
@@ -99,11 +100,7 @@ function registerChoices(api: Api, db: () => Database): void {
   });
 }
 
-const REMOVAL_REFUSED = {
-  in_use: () => new ApiError('conflict', 'A course launches this tool; change the course first'),
-  not_allowed: forbidden,
-  not_found: noSuchTool,
-};
+const REMOVAL_REFUSED = { not_allowed: forbidden, not_found: noSuchTool };
 
 function registerReadAndChange(api: Api, db: () => Database, lti: () => LtiContext): void {
   api.route({
@@ -160,6 +157,9 @@ function registerRemove(api: Api, db: () => Database, lti: () => LtiContext): vo
         policy,
         params.toolId,
       );
+      if (typeof result !== 'string') {
+        throw toolInUse(result);
+      }
       if (result !== 'removed') {
         throw REMOVAL_REFUSED[result]();
       }

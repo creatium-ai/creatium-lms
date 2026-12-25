@@ -1,35 +1,55 @@
-import { type CourseContentInput, type UpdateCourseBody } from '@open-lms/contracts';
+import {
+  type CourseContentInput,
+  type ItemContentInput,
+  type LibraryContentInput,
+  type UpdateCourseBody,
+} from '@open-lms/contracts';
 import { findLtiTool, type CourseContentValues, type CourseRow, type Database } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { type Log } from '../http/request-context.js';
 import { type LtiContext } from '../lti/context.js';
 import { toContentValues } from './course-shapes.js';
 
-export const noSuchTool = (): ApiError =>
+/** `at` is where the content is in what was sent. */
+export const noSuchTool = (at = 'content'): ApiError =>
   new ApiError('validation_failed', 'There is no such LTI tool', [
-    { path: 'content.toolId', message: 'Choose a registered LTI tool' },
+    { path: `${at}.toolId`, message: 'Choose a registered LTI tool' },
   ]);
 
-// An LTI launch hands over a signed token, so it goes to an https address like the tool's own. A
-// course without one takes the tool's, which may date from when http was allowed.
+type SentContent = CourseContentInput | ItemContentInput | LibraryContentInput;
+
+/**
+ * An LTI launch hands over a signed token, so it goes to an https address like the tool's own.
+ * Content without one takes the tool's, which may date from when http was allowed.
+ */
+export async function requireHttps(
+  db: () => Database,
+  { organisationId }: { organisationId: string },
+  content: SentContent | undefined,
+  lti: () => LtiContext,
+  at = 'content',
+): Promise<void> {
+  if (content?.kind !== 'lti') {
+    return;
+  }
+  const url =
+    content.url ?? (await findLtiTool(db(), organisationId, content.toolId))?.targetLinkUri;
+  if (url && new URL(url).protocol === 'http:' && !lti().settings.allowHttpTools) {
+    throw new ApiError('validation_failed', 'An LTI tool opens over https', [
+      content.url
+        ? { path: `${at}.url`, message: 'Give an https address' }
+        : { path: `${at}.toolId`, message: 'This tool has an http address; change it first' },
+    ]);
+  }
+}
+
 export async function valuesOf(
   db: () => Database,
   principal: { organisationId: string },
   content: CourseContentInput,
   lti: () => LtiContext,
 ): Promise<CourseContentValues> {
-  if (content.kind === 'lti') {
-    const url =
-      content.url ??
-      (await findLtiTool(db(), principal.organisationId, content.toolId))?.targetLinkUri;
-    if (url && new URL(url).protocol === 'http:' && !lti().settings.allowHttpTools) {
-      throw new ApiError('validation_failed', 'An LTI course opens over https', [
-        content.url
-          ? { path: 'content.url', message: 'Give an https address' }
-          : { path: 'content.toolId', message: 'This tool has an http address; change it first' },
-      ]);
-    }
-  }
+  await requireHttps(db, principal, content, lti);
   return toContentValues(content);
 }
 

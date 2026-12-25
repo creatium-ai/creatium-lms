@@ -30,7 +30,7 @@ export function registerContentRoutes(
   registerSampleCourseRoute(api, db, sample);
   registerCourseRoutes(api, db, lti);
   registerCoursePictureRoutes(api, db);
-  registerCourseModuleRoutes(api, db);
+  registerCourseModuleRoutes(api, db, lti);
   registerLessonPageRoutes(api, db);
   registerEnrolmentRoutes(api, db);
   registerPackagesStatusRoute(api, scorm !== undefined);
