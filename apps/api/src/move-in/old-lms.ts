@@ -161,15 +161,17 @@ export interface OldLms {
   cancel(key: string): Promise<void>;
 }
 
-/** The LMS a company moves away from, at an origin that `originOf` gave. */
-export function oldLms(
-  origin: string,
-  rules: AddressRules,
-  signal?: AbortSignal,
-  limits: Partial<AnswerLimits> = {},
-): OldLms {
-  const { jsonBytes, jsonValues, silentMs, answerMs } = { ...LIMITS, ...limits };
-  const post = async (path: string, body: object, headers?: Record<string, string>) => {
+interface Asking {
+  origin: string;
+  rules: AddressRules;
+  signal?: AbortSignal;
+  limits: AnswerLimits;
+}
+
+/** Hands back only an answer that says yes. */
+const poster =
+  ({ origin, rules, signal, limits: { answerMs, silentMs } }: Asking) =>
+  async (path: string, body: object, headers?: Record<string, string>) => {
     const timed = path === 'file' ? [] : [AbortSignal.timeout(answerMs)];
     const until = AbortSignal.any([...(signal ? [signal] : []), ...timed]);
     const url = new URL(`/move/${path}`, origin);
@@ -179,6 +181,17 @@ export function oldLms(
     }
     throw await troubleOf(answer);
   };
+
+/** The LMS a company moves away from, at an origin that `originOf` gave. */
+export function oldLms(
+  origin: string,
+  rules: AddressRules,
+  signal?: AbortSignal,
+  changes: Partial<AnswerLimits> = {},
+): OldLms {
+  const limits = { ...LIMITS, ...changes };
+  const { jsonBytes, jsonValues } = limits;
+  const post = poster({ origin, rules, signal, limits });
   const json = <T>(schema: z.ZodType<T>, path: string, body: object): Promise<T> =>
     asking(async () => read(schema, await textOf(await post(path, body), jsonBytes), jsonValues));
   const done = (path: string, key: string): Promise<void> =>
