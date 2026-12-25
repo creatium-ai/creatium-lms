@@ -36,7 +36,6 @@ it('serves only the logo through the same picture handler as the signed-in pages
   expect(result.headers.get('content-type')).toBe('image/png');
   expect(result.headers.get('cache-control')).toContain('private');
   expect(result.headers.get('x-content-type-options')).toBe('nosniff');
-  expect(result.headers.get('cross-origin-resource-policy')).toBe('same-origin');
   const [url, options] = send.mock.calls[0]!;
   expect(url).toBe('https://api.example.org/companies/north-1/logo');
   expect(new Headers(options?.headers).has('authorization')).toBe(false);
@@ -62,8 +61,22 @@ it('checks a saved link after closure while the other company still has its logo
   expect((await logo('birch')).status).toBe(200);
 });
 
-it('does not look up a logo for another site, a reserved name, a bad name or a disabled install', async () => {
-  expect((await logo('north-1', 'cross-site')).status).toBe(403);
+it('shows the logo on the sign-in pages of Keycloak, which are at another address', async () => {
+  send.mockImplementation(async () =>
+    Response.json({
+      version: '6f10d36a-beda-42c2-918a-bfb72e460104',
+      data: Buffer.from('picture').toString('base64'),
+      contentType: 'image/png',
+    }),
+  );
+  for (const site of ['same-site', 'cross-site']) {
+    const result = await logo('north-1', site);
+    expect([result.status, await result.text()]).toEqual([200, 'picture']);
+    expect(result.headers.get('cross-origin-resource-policy')).toBe('cross-origin');
+  }
+});
+
+it('does not look up a logo for a reserved name, a bad name or a disabled install', async () => {
   expect((await logo('admin')).status).toBe(404);
   expect((await logo('../me/brand')).status).toBe(404);
   vi.stubEnv('COMPANY_ADDRESSES', undefined);

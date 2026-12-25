@@ -6,14 +6,15 @@ import type { ApiFailure } from '../../_api/admin-call';
 import { loadBrand } from '../../_api/brand';
 import { companyAddresses } from '../../_api/company';
 import { fetchMailStatus } from '../../_api/invites';
-import { loadMailSettings } from '../../_api/mail';
-import { loadMe, type MeResult } from '../../_api/me';
+import { loadMe, type Me, type MeResult } from '../../_api/me';
 import { fetchSetup } from '../../_api/setup';
 import { LmsTab } from '../../_lms/LmsTab';
 import { openLmsPath } from '../../_lms/paths';
 import { signInSettings } from '../../_auth/settings';
 import { entryBrand, stateScreen } from '../_entry/state-screen';
+import { ownerOf } from '../(shell)/courses/_new/kept-course';
 import { decideShell } from '../_guard/decide';
+import { mailSettingsFor } from '../_guard/mail';
 import { ADMIN_TITLE } from '../_ui/brand';
 import { STATE_COPY } from '../_ui/state-copy';
 import { PageRefused } from '../_ui/pages';
@@ -66,8 +67,8 @@ function addressOf(slug: string | null): string | null {
 }
 
 /** Null where the server sets email, or it cannot be saved here. Then setup does not ask for it. */
-async function ownMailSettings(): Promise<MailSettings | null> {
-  const mail = await loadMailSettings();
+async function ownMailSettings(me: Me): Promise<MailSettings | null> {
+  const mail = await mailSettingsFor(me);
   return mail.ok && mail.data.source !== 'server' && !mail.data.needsKey ? mail.data : null;
 }
 
@@ -95,8 +96,8 @@ async function openItsOwn(asked: PageProps['searchParams'], who: MeResult): Prom
   }
 }
 
-const readAll = () =>
-  Promise.all([fetchSetup(), loadBrand(), currentTheme(), fetchMailStatus(), ownMailSettings()]);
+const readAll = (me: Me) =>
+  Promise.all([fetchSetup(), loadBrand(), currentTheme(), fetchMailStatus(), ownMailSettings(me)]);
 
 export default async function Setup({ searchParams }: PageProps = {}) {
   const who = await loadMe();
@@ -109,7 +110,7 @@ export default async function Setup({ searchParams }: PageProps = {}) {
   if (!permissions.includes('platform.manage')) {
     return noAccess();
   }
-  const [result, brand, theme, mail, ownMail] = await readAll();
+  const [result, brand, theme, mail, ownMail] = await readAll(decision.me);
   if (!result.ok) {
     return readProblem(result);
   }
@@ -119,6 +120,7 @@ export default async function Setup({ searchParams }: PageProps = {}) {
       <SetupWizard
         key={organisationId}
         organisationId={organisationId}
+        owner={ownerOf(decision.me)}
         initial={result.data}
         product={entryBrand()}
         brand={brand}

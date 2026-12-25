@@ -167,6 +167,9 @@ describe('loading', () => {
       course_items: counts['course items'],
       // None yet: an author adds what the organisation has.
       library_items: 0,
+      // None, as for library items: an author writes a page in the LMS.
+      lesson_pages: 0,
+      lesson_pictures: 0,
       enrolments: counts.enrolments,
       enrolment_rules: 0,
       enrolment_rule_coverage: 0,

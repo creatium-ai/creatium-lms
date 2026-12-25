@@ -4,7 +4,7 @@ import { eq, inArray } from 'drizzle-orm';
 import { type Express } from 'express';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { CompanySignInPass, CompanySignUpResponse, ErrorBody } from '@open-lms/contracts';
-import { getSetup, schema } from '@open-lms/db';
+import { companyCount, getSetup, schema } from '@open-lms/db';
 import { openTestDb, seedOrganisation, seedPerson, type OpenTestDb } from '@open-lms/db/testing';
 import { createLogger } from '@open-lms/logger';
 import { captureLogs } from '@open-lms/logger/testing';
@@ -203,6 +203,36 @@ it('answers identically for an existing person in any company, and mails them a 
   const id = CompanySignUpResponse.parse(known.body).id;
   expect((await call(app, CONFIRM, { id, code, password: PASSWORD })).status).toBe(400);
   expect(chosen).toHaveLength(0);
+});
+
+it.each([
+  ['accounts stay in one LMS', {}, false],
+  ['they can have several', { COMPANY_SHARED_ACCOUNTS: 'true' }, true],
+  [
+    'nobody makes a second',
+    { COMPANY_SHARED_ACCOUNTS: 'true', COMPANY_SIGN_UP_MORE: 'off' },
+    false,
+  ],
+])('names the new LMS in the mail to someone who has one: %s', async (_when, settings, named) => {
+  for (const [name, value] of Object.entries(settings)) {
+    vi.stubEnv(name, value);
+  }
+  await seedPerson(t.db, await seedOrganisation(t.db), { email: company.email });
+  expect((await call(server(), START, company)).status).toBe(200);
+  await vi.waitFor(() => expect(mailer.sent).toHaveLength(1));
+  expect(mailer.sent[0].text).toContain('You already have an account');
+  expect(mailer.sent[0].text.includes('also makes Pine School')).toBe(named);
+});
+
+it('names the new LMS in the mail to someone whose account has none yet', async () => {
+  accounts = {
+    ...accounts,
+    canSignIn: () => Promise.resolve(true),
+    passFor: () => Promise.resolve(undefined),
+  };
+  expect((await call(server(), START, company)).status).toBe(200);
+  await vi.waitFor(() => expect(mailer.sent).toHaveLength(1));
+  expect(mailer.sent[0].text).toContain('also makes Pine School');
 });
 
 it('keeps the same public answer but sends no sign-up mail to a closed company', async () => {
@@ -488,6 +518,40 @@ it('applies the configured company cap before any account is made', async () => 
   ]);
   expect(await companies()).toEqual([]);
   expect(chosen).toHaveLength(0);
+});
+
+const aboutTheLimit = () =>
+  logs.lines().filter(({ setting }) => setting === 'COMPANY_SIGN_UP_MAX_COMPANIES');
+
+it('warns of the company limit once a company is made, never for one that was rolled back', async () => {
+  for (let made = 0; made < 5; made += 1) {
+    await seedOrganisation(t.db);
+  }
+  const limit = (await companyCount(t.db)) + 1;
+  vi.stubEnv('COMPANY_SIGN_UP_MAX_COMPANIES', String(limit));
+  const app = server();
+  const body = await sent(app);
+  const atStart = { level: 40, msg: 'companies near the limit', companies: limit - 1, limit };
+  await vi.waitFor(() => expect(aboutTheLimit()).toMatchObject([atStart]));
+
+  result = new Error('the sign-in server is down');
+  expect((await call(app, CONFIRM, body)).status).toBeGreaterThanOrEqual(400);
+  expect(aboutTheLimit()).toHaveLength(1);
+
+  result = { ok: true };
+  expect((await call(app, CONFIRM, body)).status).toBe(200);
+  expect(aboutTheLimit()).toMatchObject([
+    atStart,
+    {
+      level: 40,
+      msg: 'company limit reached, no new company can be made',
+      companies: limit,
+      limit,
+    },
+  ]);
+  const said = JSON.stringify(aboutTheLimit());
+  expect(said).not.toContain(company.name);
+  expect(said).not.toContain(company.slug);
 });
 
 const coursesOf = (organisationId: string) =>

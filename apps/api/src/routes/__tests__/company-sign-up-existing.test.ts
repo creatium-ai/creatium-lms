@@ -83,6 +83,7 @@ async function mailed(app: App, name = 'ash') {
   const { body } = await localRequest(app, 'post', START, company);
   await vi.waitFor(() => expect(mailer.sent.length).toBeGreaterThan(before));
   const { id } = CompanySignUpResponse.parse(body);
+  expect(body).toEqual({ id });
   return { id, code: /\b\d{6}\b/.exec(mailer.sent[before].text)?.[0] };
 }
 
@@ -226,6 +227,20 @@ describe('the right code from an account that is in no LMS', () => {
     expect(await companies()).toBe(before);
   });
 
+  it('warns when that LMS takes the last place', async () => {
+    account();
+    const limit = (await companies()) + 1;
+    vi.stubEnv('COMPANY_SIGN_UP_MAX_COMPANIES', String(limit));
+    await typedTheCode();
+    expect(logs.lines()).toContainEqual(
+      expect.objectContaining({
+        msg: 'company limit reached, no new company can be made',
+        companies: limit,
+        limit,
+      }),
+    );
+  });
+
   it('makes it too where the code alone may not sign them in', async () => {
     keycloak.offersCode = false;
     const { id } = account();
@@ -236,11 +251,36 @@ describe('the right code from an account that is in no LMS', () => {
   it.each([
     ['is linked to a company or Google', { links: [{ identityProvider: 'company' }] }],
     ['comes from a directory', { federationLink: 'ldap-1' }],
+    ['has an address that is not confirmed', { emailVerified: false }],
+    ['is disabled', { enabled: false }],
+    ['is disabled and signs in by code', { enabled: false, credentials: [], roles: [MARK] }],
   ])('makes nothing when the account %s', async (_why, facts) => {
     account(facts);
     const before = await companies();
-    expect((await typedTheCode()).answer.body).toEqual({ existing: true });
+    const app = server();
+    const { id, code } = await mailed(app);
+    const wrong = code === '100000' ? '200000' : '100000';
+    expect(await type(app, { id, code: wrong })).toMatchObject({
+      status: 400,
+      body: { error: { code: 'validation_failed', details: [{ path: 'body.code' }] } },
+    });
+    expect((await type(app, { id, code })).body).toEqual({ existing: true });
     expect(await companies()).toBe(before);
+    expect(writes()).toEqual([]);
+  });
+
+  it.each(['with', 'without'])('makes nothing for a kept account %s a company', async (which) => {
+    const { id } = account();
+    const organisationId = which === 'with' ? await seedOrganisation(t.db) : null;
+    await t.db
+      .insert(schema.vouchedAccounts)
+      .values({ subject: id, alias: 'school', organisationId });
+    const before = await companies();
+
+    const { answer } = await typedTheCode();
+    expect(await companies()).toBe(before);
+    expect(await peopleOf(id)).toEqual([]);
+    expect(answer.body).toEqual({ existing: true });
   });
 
   it('makes nothing for a person whose email was changed since they joined', async () => {

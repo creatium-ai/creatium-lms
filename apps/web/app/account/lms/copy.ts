@@ -11,7 +11,10 @@ export const COPY = {
 export const PROBLEMS = {
   name: 'Enter a company name on one line.',
   slug: 'Use 3 to 40 lowercase letters, numbers and single hyphens.',
+  reserved: 'This address can’t be used. Choose another one.',
   taken: 'This address is taken. Choose another one.',
+  yours:
+    'You already have an LMS at this address. Open it from My LMSs, or choose another address.',
   account_limit: 'You have made as many LMSs as this site allows. Ask the person who runs it.',
   full: 'This site cannot take more LMSs. Ask the person who runs it.',
   forbidden: 'You cannot make another LMS here. Ask the person who runs this site.',
@@ -33,9 +36,12 @@ const BY_CODE: Partial<Record<ApiFailure['code'], Problem>> = {
 };
 
 /** What to say when an LMS was not made. */
-export function problemOf({ code, paths = [] }: ApiFailure): Problem {
+export function problemOf({ code, paths = [], lmsLimit }: ApiFailure): Problem {
   if (code === 'conflict') {
-    return paths.includes('body.slug') ? 'taken' : 'account_limit';
+    if (paths.includes('body.slug')) {
+      return 'taken';
+    }
+    return paths.includes('companies') ? (lmsLimit ?? 'account_limit') : 'failed';
   }
   if (code === 'validation_failed') {
     return (

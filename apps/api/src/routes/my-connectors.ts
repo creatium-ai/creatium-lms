@@ -46,7 +46,7 @@ const OWN: PeoplePolicy = {
 
 const forbidden = () => new ApiError('forbidden', 'You are not allowed to do this');
 const notConnected = () => new ApiError('not_found', 'You have not connected this');
-const notOffered = () => new ApiError('not_found', 'Your organisation has not set this up');
+const notOffered = () => new ApiError('not_found', 'Your organization has not set this up');
 const refused = (message: string) => new ApiError('validation_failed', message);
 const personOf = ({ organisationId, id }: Principal) => ({ organisationId, userId: id });
 

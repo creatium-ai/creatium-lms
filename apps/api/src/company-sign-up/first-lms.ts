@@ -1,8 +1,9 @@
-import { accountIsSomebody, createLms, type Database } from '@open-lms/db';
+import { accountIsSomebody, createLms, rememberVouched, type Database } from '@open-lms/db';
 import { FIRST_ADMIN_ROLE } from '../first-admin.js';
 import { type Log } from '../http/request-context.js';
 import { giveToNewCompany } from '../sample-courses/give.js';
 import { nameFrom } from './name.js';
+import { logCompanyMark } from './near-limit.js';
 import { type SignUp } from './service.js';
 
 interface Asked {
@@ -20,10 +21,14 @@ export async function firstLms(
   db: Database,
   { limits, sampleCourses }: Pick<SignUp, 'limits' | 'sampleCourses'>,
   { signInId, person: { email, name, slug }, log }: Asked,
-): Promise<'made' | 'has_one' | 'taken' | 'full'> {
+): Promise<'made' | 'has_one' | 'kept' | 'taken' | 'full'> {
   // Their email can have changed on the sign-in server since they joined.
   if (await accountIsSomebody(db, signInId)) {
     return 'has_one';
+  }
+  // A past link still counts, even if the service had no company.
+  if ((await rememberVouched(db, signInId, [])).length > 0) {
+    return 'kept';
   }
   const made = await createLms(db, {
     account: { subject: signInId, email, displayName: nameFrom(email).displayName },
@@ -40,6 +45,7 @@ export async function firstLms(
   }
   const { organisationId } = made.actor;
   log({ level: 'info', msg: 'company sign-up: LMS made for an account in none', organisationId });
+  logCompanyMark(log, made.companies, limits.maxCompanies);
   await giveToNewCompany(db, organisationId, sampleCourses, log);
   return 'made';
 }

@@ -3,7 +3,7 @@
 import { canRecord, type LaunchResponse } from '@open-lms/contracts';
 import { useCallback, useRef, useState } from 'react';
 import { isTransient } from '../_client/learner-api';
-import { frameOrigin } from '../_practice/messages';
+import { frameOrigin } from '../../_ui/frame-policy';
 import type { LivePlayable } from './use-course';
 
 export interface OpenedEmbed {

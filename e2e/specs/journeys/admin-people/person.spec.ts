@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
 import { expectNoA11yViolations } from '../../../helpers/a11y';
+import { expectInSight } from '../../../helpers/in-sight';
 import { expectNoHorizontalOverflow } from '../../../helpers/layout';
 import { controlPeople, peopleRequests } from '../../../helpers/people-api';
 import { expectTouchTarget } from '../../../helpers/targets';
@@ -417,6 +418,23 @@ test.describe('what the API refuses, in plain words next to the action', () => {
       await expect(page).toHaveTitle('People · Your LMS admin');
       await expectSound(people, page);
     });
+  });
+
+  test('the reason a change at the foot of the page got no answer is in sight', async ({
+    page,
+    signInAs,
+    request,
+  }) => {
+    const people = new PeoplePage(page);
+    const token = await signInAs('it-admin');
+    await people.openPerson(FIXTURES.plain);
+    await controlPeople(request, token, { op: 'fail', mode: 'down' });
+    await people.main.getByRole('button', { name: 'Deactivate', exact: true }).click();
+    const question = page.getByRole('alertdialog');
+    await question.getByRole('button', { name: 'Deactivate' }).click();
+    await expect(question).toHaveCount(0);
+    await expectInSight(page, people.main.getByRole('alert'));
+    await controlPeople(request, token, { op: 'fail', mode: null });
   });
 
   test('a person page that cannot be loaded says why and recovers', async ({

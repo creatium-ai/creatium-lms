@@ -5,7 +5,7 @@ import { sentenceText } from '../sentence.js';
 
 const CODE =
   'Have an authenticator app ready on your phone. You may be asked to scan a QR code the first time you sign in.';
-const START = 'Create a password, add your name, and you can start.';
+const START = 'Add your name and you can start.';
 const LEARNER = "You're joining as a learner. Your courses and your progress will be in one place.";
 
 const said = (joining: Partial<Joining> = {}): string[] =>
@@ -46,6 +46,11 @@ describe('what an invite says about joining', () => {
   it('asks for an authenticator app only where a role needs a code', () => {
     expect(said({ roles: ['admin'], secondStep: true }).slice(1)).toEqual([CODE]);
     expect(said({ roles: ['manager'] })).not.toContain(CODE);
+  });
+
+  it('tells someone who has an account of nothing but a code', () => {
+    expect(said({ hasAccount: true })).toEqual([]);
+    expect(said({ hasAccount: true, roles: ['admin'], secondStep: true })).toEqual([CODE]);
   });
 
   it('names the strongest of several roles, in whatever order they come', () => {

@@ -31,6 +31,8 @@ const RETRIED: ReadonlySet<ConnectorProblem> = new Set([
 ]);
 // More than a real company has per connection; it keeps one bad read from using up the memory.
 const MAX_RECORDS = 200_000;
+// So that one slow service does not hold up everyone else's. Few, as each list is held in memory.
+const AT_ONCE = 3;
 
 // What comes from someone's own account is for them alone, whatever the connector says.
 const toRow = (
@@ -44,6 +46,11 @@ const toRow = (
   allowedPrincipals: userId === null ? allowedPrincipals : [personPrincipal(userId)],
 });
 
+// The order of the read, except where a connector says when each record changed: one that reads
+// several lists would otherwise put all of the first before the latest of the second.
+const latestFirst = (records: readonly SourceRecord[]): SourceRecord[] =>
+  [...records].sort((a, b) => (b.changedAt?.getTime() ?? 0) - (a.changedAt?.getTime() ?? 0));
+
 // Read to the end before anything is saved: half a list would look like the rest was deleted.
 async function readAll(
   connector: RecordConnector,
@@ -51,14 +58,14 @@ async function readAll(
   beforeRequest: () => Promise<void>,
 ): Promise<NewConnectorRecord[]> {
   const signal = AbortSignal.timeout(SYNC_MS);
-  const rows: NewConnectorRecord[] = [];
+  const read: SourceRecord[] = [];
   for await (const record of connector.records(signal, beforeRequest)) {
-    if (rows.length === MAX_RECORDS || signal.aborted) {
+    if (read.length === MAX_RECORDS || signal.aborted) {
       throw new ConnectorError('unavailable');
     }
-    rows.push(toRow(record, userId));
+    read.push(record);
   }
-  return rows;
+  return latestFirst(read).map((record) => toRow(record, userId));
 }
 
 async function openConnector(
@@ -124,15 +131,31 @@ async function forgetEnded(db: Database, connectors: Connectors, log: Log): Prom
   }
 }
 
-/** Removes what is no longer wanted, then syncs every connection that is due, one by one. */
-export async function syncDue(db: Database, connectors: Connectors, log: Log): Promise<void> {
-  await forgetEnded(db, connectors, log);
+async function syncUntilNoneDue(db: Database, connectors: Connectors, log: Log): Promise<void> {
   for (
     let due = await claimDueConnection(db);
     due !== undefined;
     due = await claimDueConnection(db)
   ) {
     await syncOne(db, connectors, due, log);
+  }
+}
+
+/**
+ * Removes what is no longer wanted, then syncs every connection that is due, a few side by side.
+ * It ends when all of them have, also when one broke off: the next look must not add more.
+ */
+export async function syncDue(
+  db: Database,
+  connectors: Connectors,
+  log: Log,
+  atOnce = AT_ONCE,
+): Promise<void> {
+  await forgetEnded(db, connectors, log);
+  const lanes = Array.from({ length: atOnce }, () => syncUntilNoneDue(db, connectors, log));
+  const broken = (await Promise.allSettled(lanes)).find((lane) => lane.status === 'rejected');
+  if (broken) {
+    throw broken.reason;
   }
 }
 

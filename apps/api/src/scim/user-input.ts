@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { NewPersonBody } from '@open-lms/contracts';
 import { type ScimAttributes } from '@open-lms/db';
+import { attributeValue } from './invalid-values.js';
 import {
   attributePath,
   attributes,
@@ -61,7 +62,7 @@ function fullName(name: ScimAttributes['name']) {
 function workEmail(emails: z.infer<typeof Emails>, userName: string) {
   const work = emails.find((email) => email.type === 'work');
   const primary = emails.find((email) => email.primary);
-  return (work ?? primary ?? emails[0])?.value ?? Address.parse(userName);
+  return (work ?? primary ?? emails[0])?.value ?? attributeValue('emails', Address, userName);
 }
 
 function userAttributes(input: z.infer<typeof Input>, defaultActive: boolean): ScimAttributes {
@@ -78,7 +79,7 @@ function userAttributes(input: z.infer<typeof Input>, defaultActive: boolean): S
 // Only POST and PUT infer a display name. PATCH must preserve unassigned values.
 export function userInput(body: unknown, defaultActive = true): ScimAttributes {
   const input = Input.parse(body);
-  input.displayName ??= Text.nullable().parse(fullName(input.name ?? null));
+  input.displayName ??= attributeValue('name', Text.nullable(), fullName(input.name ?? null));
   return userAttributes(input, defaultActive);
 }
 
@@ -97,12 +98,12 @@ function setName(draft: Draft, path: string, op: Op, value: unknown) {
     if (op === 'remove') {
       delete parts[key];
     } else {
-      parts[key] = Text.parse(value);
+      parts[key] = attributeValue(`name.${key}`, Text, value);
     }
     draft.name = parts;
   } else if (path === 'name') {
     // A PATCH replacement leaves omitted sub-attributes intact (RFC 7644 §3.5.2.3).
-    draft.name = op === 'remove' ? null : { ...parts, ...Name.parse(value) };
+    draft.name = op === 'remove' ? null : { ...parts, ...attributeValue('name', Name, value) };
   } else {
     throw invalidPath();
   }
@@ -130,13 +131,13 @@ function setEmail(draft: Draft, key: string, op: Op, value: unknown) {
   if (op === 'remove') {
     draft.emails = [];
   } else if (key === 'emails') {
-    const emails = Emails.parse(value);
+    const emails = attributeValue('emails', Emails, value);
     draft.emails = op === 'add' ? uniqueEmails([...(draft.emails ?? []), ...emails]) : emails;
   } else {
     const address =
       key.endsWith('.value') || typeof value === 'string'
-        ? Address.parse(value)
-        : Email.parse(value).value;
+        ? attributeValue('emails.value', Address, value)
+        : attributeValue('emails', Email, value).value;
     draft.emails = [{ type: 'work', value: address }];
   }
   if (!draft.emails.length) {
@@ -148,7 +149,7 @@ function requiredLogin(op: Op, value: unknown) {
   if (op === 'remove') {
     throw new ScimError(400, 'mutability', 'A User must have a userName');
   }
-  return UserName.parse(value);
+  return attributeValue('userName', UserName, value);
 }
 
 function apply(draft: Draft, op: Op, path: string, value: unknown) {
@@ -162,13 +163,14 @@ function apply(draft: Draft, op: Op, path: string, value: unknown) {
       draft.userName = requiredLogin(op, value);
       return;
     case 'externalid':
-      draft.externalId = remove ? null : ExternalId.parse(value);
+      draft.externalId = remove ? null : attributeValue('externalId', ExternalId, value);
       return;
     case 'displayname':
-      draft.displayName = remove ? null : Text.parse(value);
+      draft.displayName = remove ? null : attributeValue('displayName', Text, value);
       return;
     case 'active':
-      draft.active = remove ? true : Active.parse(value);
+      // Taking the flag away says neither on nor off, so it turns nobody on or off.
+      draft.active = remove ? draft.active : attributeValue('active', Active, value);
       return;
     default:
       setName(draft, key, op, value);

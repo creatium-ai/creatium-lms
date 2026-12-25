@@ -16,6 +16,8 @@ export interface CurriculumItem {
   about: string;
   /** Set when it can be opened from here. */
   href?: string;
+  /** Preview only a link explicitly configured for inline playback. */
+  preview?: boolean;
 }
 
 export interface CurriculumModule {
@@ -52,10 +54,13 @@ function nameOf(content: ShownContent): string {
     : kindLabel(content.kind);
 }
 
-type Facts = Pick<CurriculumItem, 'kind' | 'activity' | 'about' | 'href'>;
+type Facts = Pick<CurriculumItem, 'kind' | 'activity' | 'about' | 'href' | 'preview'>;
 
 function factsOf(content: ShownContent): Facts {
   const { kind } = content;
+  if (content.kind === 'page') {
+    return { kind, about: completionOf(content) };
+  }
   if (!('url' in content)) {
     return { kind, about: isPackageKind(kind) ? ON_REPORT : UNKNOWN };
   }
@@ -64,6 +69,7 @@ function factsOf(content: ShownContent): Facts {
   return {
     kind,
     ...(content.kind === 'link' && content.activity ? { activity: content.activity } : {}),
+    ...(content.kind === 'link' && content.openIn === 'frame' ? { preview: true } : {}),
     about,
     ...(content.url !== null && canFollow(kind, content.url) ? { href: content.url } : {}),
   };

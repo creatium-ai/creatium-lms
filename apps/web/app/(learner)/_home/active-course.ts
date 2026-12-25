@@ -57,18 +57,19 @@ export async function homeCourseOf(mine: MyCourse): Promise<HomeCourse> {
   const parts = partsOf(content);
   // A finished course opens whole, and one of a single item opens as that item on its own page.
   const next =
-    content && mine.state !== 'completed' && parts.modules?.length
-      ? nextItemOf(content)
-      : undefined;
+    content && row.state !== 'completed' && parts.modules?.length ? nextItemOf(content) : undefined;
   return {
     id,
     title,
     cover: row.cover,
-    state: mine.state,
+    state: row.state,
     percent: shownPercent(row),
-    action: ACTION[mine.state],
+    added: row.added,
+    action: ACTION[row.state],
     href: next?.href ?? coursePath(id),
     upskillHref: upskillPath(id),
     ...parts,
+    about: row.kind ?? undefined,
+    next,
   };
 }

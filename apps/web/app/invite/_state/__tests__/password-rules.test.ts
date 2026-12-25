@@ -26,32 +26,43 @@ describe('a first password as it is typed', () => {
   });
 });
 
+const ALL = { asksName: true, passwordOptional: false };
+const NAME = 'Ana Silva';
+
 describe('the two fields together', () => {
-  it('finds nothing wrong when both hold the same good password', () => {
-    expect(problemsOf({ password: GOOD, confirm: GOOD })).toEqual({});
+  it('finds nothing wrong with a name and a good password', () => {
+    expect(problemsOf({ name: NAME, password: GOOD }, ALL)).toEqual({});
   });
 
   it('asks for both when both are empty', () => {
-    expect(problemsOf({ password: '', confirm: '' })).toEqual({
+    expect(problemsOf({ name: ' ', password: '' }, ALL)).toEqual({
+      name: 'empty',
       password: 'empty',
-      confirm: 'empty',
     });
   });
 
-  it('asks for the second when only the first is filled', () => {
-    expect(problemsOf({ password: GOOD, confirm: '' })).toEqual({ confirm: 'empty' });
+  it('asks for no name where the LMS has it', () => {
+    expect(problemsOf({ name: '', password: GOOD }, { ...ALL, asksName: false })).toEqual({});
   });
 
-  it('says they differ, to the letter and the space', () => {
-    expect(problemsOf({ password: GOOD, confirm: `${GOOD} ` })).toEqual({ confirm: 'mismatch' });
-    expect(problemsOf({ password: GOOD, confirm: GOOD.toUpperCase() })).toEqual({
-      confirm: 'mismatch',
-    });
+  it('takes an optional password left empty, and no short one', () => {
+    const optional = { ...ALL, passwordOptional: true };
+    expect(problemsOf({ name: NAME, password: '' }, optional)).toEqual({});
+    expect(problemsOf({ name: NAME, password: 'abc' }, optional)).toEqual({ password: 'short' });
+  });
+
+  it.each([
+    ['nobody can see', 0x200b],
+    ['that break a line', 0x2028],
+    ['that break a paragraph', 0x2029],
+  ])('says a name with characters %s is not usable', (_what, character) => {
+    const name = `Ana${String.fromCodePoint(character)}Silva`;
+    expect(problemsOf({ name, password: GOOD }, ALL)).toEqual({ name: 'unusable' });
   });
 
   it('names the first field that is wrong, in reading order', () => {
-    expect(firstInvalid({ password: 'short', confirm: 'mismatch' })).toBe('password');
-    expect(firstInvalid({ confirm: 'mismatch' })).toBe('confirm');
+    expect(firstInvalid({ password: 'short', name: 'empty' })).toBe('name');
+    expect(firstInvalid({ password: 'short' })).toBe('password');
     expect(firstInvalid({})).toBeUndefined();
   });
 });

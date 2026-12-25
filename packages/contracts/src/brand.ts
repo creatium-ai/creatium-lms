@@ -40,7 +40,7 @@ export const BrandLook = z.strictObject({ mainColor: BrandColor, accentColor: Br
 export type BrandLook = z.infer<typeof BrandLook>;
 
 /** The looks the learner app can have. The first one is the default. */
-export const LEARNER_THEMES = ['paper', 'studio'] as const;
+export const LEARNER_THEMES = ['paper', 'studio', 'atlas'] as const;
 export const LearnerThemeId = z.enum(LEARNER_THEMES);
 export type LearnerThemeId = z.infer<typeof LearnerThemeId>;
 

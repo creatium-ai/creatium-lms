@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest';
+import { imported, withManifest } from './importing.js';
+import { manifest12, manifest2004, refusalOf, SECOND_SCO } from './packages.js';
+
+const TWO = { name: 'two.html', data: 'x' };
+const lesson = (id: string, below = '') =>
+  `<item identifier="${id}" identifierref="res2"><title>${id}</title>${below}</item>`;
+const folder = (id: string, below: string) =>
+  `<item identifier="${id}"><title>${id}</title>${below}</item>`;
+
+const read = async (extra: string) =>
+  (await imported([...withManifest(manifest12('index.html', extra)), TWO])).launch;
+const outline = async (extra: string) =>
+  (await read(extra)).groups?.map(({ title, lessons }) => [title, lessons.map((l) => l.title)]);
+
+describe('a package with several lessons', () => {
+  it('gives each its own file, title and settings, in the order of the package', async () => {
+    const launch = await read(SECOND_SCO);
+    expect(launch).toMatchObject({ title: 'Fire safety basics', otherLaunchFiles: ['two.html'] });
+    expect(launch.groups).toMatchObject([
+      {
+        title: null,
+        lessons: [
+          { itemIdentifier: 'item1', launchFile: 'index.html', settings: { masteryScore: 80 } },
+          { itemIdentifier: 'item2', launchFile: 'two.html', settings: { masteryScore: null } },
+        ],
+      },
+    ]);
+  });
+
+  it('makes a module of each folder at the top, with all that is in it', async () => {
+    const deep = folder('Tools', lesson('A') + folder('More', lesson('B')));
+    expect(await outline(deep + folder('Empty', '') + folder('Rules', lesson('C')))).toEqual([
+      [null, ['Fire safety basics']],
+      ['Tools', ['A', 'B']],
+      ['Rules', ['C']],
+    ]);
+  });
+
+  it('calls loose lessons after a folder what the package is called', async () => {
+    const extra = folder('Tools', lesson('A')) + lesson('B') + lesson('C');
+    expect(await outline(extra)).toEqual([
+      [null, ['Fire safety basics']],
+      ['Tools', ['A']],
+      ['Fire safety', ['B', 'C']],
+    ]);
+  });
+
+  it('says that lessons do not wait for each other', async () => {
+    const rule = '<adlcp:prerequisites type="aicc_script">item1</adlcp:prerequisites>';
+    expect((await read(lesson('A', rule))).warnings).toContain('prerequisites-not-enforced');
+    expect((await read(lesson('A'))).warnings).not.toContain('prerequisites-not-enforced');
+  });
+
+  it('is read the same way in SCORM 2004', async () => {
+    const second = '<item identifier="item2" identifierref="res1"><title>Again</title></item>';
+    const xml = manifest2004().replace('</organization>', `${second}</organization>`);
+    const { launch } = await imported(withManifest(xml));
+    expect(launch.groups).toMatchObject([
+      {
+        title: null,
+        lessons: [
+          { title: 'Ladders', settings: { scormVersion: '2004', completionThreshold: 0.9 } },
+          { title: 'Again', settings: { scormVersion: '2004', completionThreshold: null } },
+        ],
+      },
+    ]);
+  });
+
+  it('is refused when the file of any of them is missing', async () => {
+    const work = imported(withManifest(manifest12('index.html', SECOND_SCO)));
+    expect(await refusalOf(work)).toBe('launch_file_missing');
+  });
+});

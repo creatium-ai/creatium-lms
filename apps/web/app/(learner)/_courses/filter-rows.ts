@@ -19,7 +19,7 @@ const matches = (
 
 /** How far a course of a path is; null while that part of the list is not read. */
 const stateOf = ({ row, completedAt }: PathStep): CourseState | null =>
-  completedAt === null ? (row?.state ?? null) : 'completed';
+  completedAt === null || row?.added ? (row?.state ?? null) : 'completed';
 
 /** The courses to show, with those that are done at the end. */
 export function filterRows(rows: readonly CourseRow[], filter: CourseFilter): CourseRow[] {

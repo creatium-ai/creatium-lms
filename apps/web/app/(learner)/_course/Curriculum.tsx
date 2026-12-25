@@ -9,7 +9,7 @@ import { itemPath } from '../_ui/routes';
 import { Aside, ModuleTitle, Name, Number, Rows } from './Curriculum.styles';
 import { CurriculumRow, type Lesson } from './CurriculumRow';
 import { CurriculumSheet } from './CurriculumSheet';
-import { doneIn, itemsOf } from './outline-model';
+import { doneIn, itemsOf, visibleModules } from './outline-model';
 import { shareOf } from './use-course';
 
 const CHECK = 16;
@@ -92,7 +92,7 @@ interface CurriculumProps {
 export function Curriculum({ outline, currentId }: CurriculumProps): JSX.Element {
   const items = itemsOf(outline);
   const done = doneIn(items);
-  const modules = outline.modules.filter((module) => module.items.length > 0);
+  const modules = visibleModules(outline.modules);
   return (
     <CurriculumSheet value={done / items.length} progress={`${done} of ${items.length} done`}>
       {modules.map((module, index) => (

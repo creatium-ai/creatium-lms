@@ -44,11 +44,11 @@ describe('the modules beside the course', () => {
     expect(cardsOf(full).map(([, , percent]) => percent)).toEqual([99, 99]);
   });
 
-  it('has no current one in a finished course, also when a lesson was added since', () => {
-    const states = cardsOf(
-      outline({ state: 'completed', completedAt: '2026-12-08T09:00:00.000Z' }),
-    );
-    expect(states.map(([, state]) => state)).toEqual(['started', 'not_started']);
+  it('leads to a lesson added to a finished course, and has no current one without it', () => {
+    const finished = { state: 'completed', completedAt: '2026-12-08T09:00:00.000Z' } as const;
+    const statesOf = (from: MyOutline) => cardsOf(from).map(([, state]) => state);
+    expect(statesOf(outline(finished))).toEqual(['current', 'not_started']);
+    expect(statesOf(changed(outline(finished), done))).toEqual(['done', 'done']);
   });
 
   it('shows the lessons of a course that was never divided, and none for a single one', () => {

@@ -1,11 +1,23 @@
 import type { MyItem, MyOutline } from '../../_api/my-outline';
-import { percentSoFar, shareSoFar } from '../../admin/_ui/percent';
+import { visibleModules } from '../_course/outline-model';
+import { percentOfAll, percentSoFar, shareSoFar } from '../../admin/_ui/percent';
 import { coverOf } from '../_courses/cover';
 import { durationText, itemLabel } from '../_courses/course-row';
+import { ownDue } from '../_courses/path-groups';
 import { itemPath } from '../_ui/routes';
 import type { Course, CourseItem } from './model';
 
 const FULL = 100;
+
+/** Only for what has a length. The share that is done counts the seconds that were seen. */
+function leftOf({ state, durationSeconds, attempt }: MyItem): string | undefined {
+  if (state === 'completed' || durationSeconds === null) {
+    return undefined;
+  }
+  const seen = attempt?.progress ?? 0;
+  const left = durationText(Math.ceil(durationSeconds * (1 - seen)));
+  return left !== null && seen > 0 ? `${left} left` : (left ?? undefined);
+}
 
 const toItem = (courseId: string, item: MyItem): CourseItem => ({
   id: item.id,
@@ -14,6 +26,7 @@ const toItem = (courseId: string, item: MyItem): CourseItem => ({
   done: item.state === 'completed',
   started: item.state === 'in_progress',
   progress: item.state === 'completed' ? 1 : shareSoFar(item.attempt?.progress ?? 0),
+  left: leftOf(item),
   href: itemPath(courseId, item.id),
 });
 
@@ -23,9 +36,18 @@ function totalOf(items: readonly MyItem[]): string | null {
   return lengths.includes(0) ? null : durationText(lengths.reduce((sum, one) => sum + one, 0));
 }
 
+/** How far. A finished course counts its lessons, as some can have been added since. */
+function percentOf({ state, itemCounts, attempt }: MyOutline): number {
+  if (state !== 'completed') {
+    return percentSoFar(attempt?.progress ?? 0);
+  }
+  const { completed, total } = itemCounts;
+  return total === 0 ? FULL : percentOfAll(completed, total);
+}
+
 /** A course made of modules, as the API tells it, for the theme's course screen. */
 export function toCourse(outline: MyOutline, summary: string | null): Course {
-  const { courseId, title, state, completedAt, dueAt, attempt, modules } = outline;
+  const { courseId, title, completedAt, dueAt, modules } = outline;
   return {
     id: courseId,
     title,
@@ -34,17 +56,16 @@ export function toCourse(outline: MyOutline, summary: string | null): Course {
     duration: totalOf(modules.flatMap(({ items }) => items)),
     cover: coverOf({ ...outline, id: courseId }),
     due: dueAt,
+    overdue: ownDue(dueAt, outline.state === 'completed')?.overdue,
     certificateAt: null,
     finishedOn: completedAt,
-    percent: state === 'completed' ? FULL : percentSoFar(attempt?.progress ?? 0),
+    percent: percentOf(outline),
     // Items open in any order, so no module waits for another.
-    modules: modules
-      .filter(({ items }) => items.length > 0)
-      .map(({ id, title: name, items }) => ({
-        id,
-        title: name ?? title,
-        opensAfter: null,
-        items: items.map((item) => toItem(courseId, item)),
-      })),
+    modules: visibleModules(modules).map(({ id, title: name, items }) => ({
+      id,
+      title: name ?? title,
+      opensAfter: null,
+      items: items.map((item) => toItem(courseId, item)),
+    })),
   };
 }

@@ -70,6 +70,13 @@ afterEach(() => {
 });
 
 describe('the list of a course', () => {
+  it('names an untitled module by its place in the curriculum', () => {
+    const source = outline();
+    source.modules[1]!.title = 'Untitled';
+    show(ITEMS.objections, source);
+    expect(list().getByRole('button', { name: 'Module 2 0 of 2 done' })).toBeTruthy();
+  });
+
   it('names each item with its kind and state, and marks the open one', () => {
     show(ITEMS.objections);
     expect(list().getByText('1 of 4 done')).toBeTruthy();
@@ -251,6 +258,14 @@ describe('a course that changed', () => {
     vi.mocked(launchItem).mockResolvedValue(refused('not_found', 404));
     show(ITEMS.objections);
     await press('Play video');
+    expect(screen.getByText('This item is not in the course')).toBeTruthy();
+    expect(goesTo('Back to Sales onboarding')).toBe(COURSE);
+  });
+
+  it('says the item is gone, not the course, on "I have finished"', async () => {
+    vi.mocked(confirmFinished).mockResolvedValue(refused('not_found', 404));
+    show(ITEMS.pricing, started(ITEMS.pricing));
+    await press('I have finished');
     expect(screen.getByText('This item is not in the course')).toBeTruthy();
     expect(goesTo('Back to Sales onboarding')).toBe(COURSE);
   });

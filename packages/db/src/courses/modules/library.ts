@@ -1,6 +1,7 @@
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
+import { copyPage } from '../../lesson-pages/copy.js';
 import { type ItemContentValues } from './values.js';
 
 const { libraryItems } = schema;
@@ -57,10 +58,15 @@ const contentOf = (row: LibraryRow): ItemContentValues => ({
   mayRecord: row.mayRecord,
 });
 
-const copyOf = (row: LibraryRow, { title, description }: SentCopy): CopiedItem => ({
+// A page is copied too: writing on in the library must not change what people are reading.
+const copyOf = async (
+  tx: Transaction,
+  row: LibraryRow,
+  { title, description }: SentCopy,
+): Promise<CopiedItem> => ({
   title: title ?? row.title,
   description: description === undefined ? row.description : description,
-  content: contentOf(row),
+  content: { ...contentOf(row), pageId: row.pageId && (await copyPage(tx, row.pageId)) },
   libraryItemId: row.id,
 });
 
@@ -101,7 +107,7 @@ export async function copiedIn(
       if (!row) {
         return { module, item };
       }
-      items.push(copyOf(row, each));
+      items.push(await copyOf(tx, row, each));
     }
     modules.push({ ...rest, items });
   }

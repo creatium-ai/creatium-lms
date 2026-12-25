@@ -117,6 +117,32 @@ describe('My courses', () => {
   });
 });
 
+describe('a finished course with a lesson added since', () => {
+  const grown = {
+    state: 'completed' as const,
+    completedAt: '2026-12-05T10:00:00.000Z',
+    itemCounts: { total: 3, completed: 2 },
+  };
+
+  it('is to do again, says there is a new lesson, and is no longer under Finished', () => {
+    show(list([course(1, 'First'), course(2, SECOND, grown)]));
+    expect(within(row(SECOND)).getByText('1 new lesson')).toBeTruthy();
+    expect(row(SECOND).textContent).toContain('Completed 5 Dec 2026');
+    showFinished();
+    expect(screen.getByText('Courses you finish show here.')).toBeTruthy();
+  });
+
+  it('is the active course only when nothing else is to do', () => {
+    const active = () => within(screen.getByRole('region', { name: 'Active course' }));
+    show(list([course(2, SECOND, grown), course(1, 'First')]));
+    expect(active().getByText('First')).toBeTruthy();
+    cleanup();
+    show(list([course(2, SECOND, grown)]));
+    expect(active().getByRole('link', { name: `Continue ${SECOND}` })).toBeTruthy();
+    expect(active().getByText('1 new lesson')).toBeTruthy();
+  });
+});
+
 describe('the active course', () => {
   const started = { state: 'in_progress' as const, attempt: attemptProgress({ progress: 0.4 }) };
   const active = () => within(screen.getByRole('region', { name: 'Active course' }));

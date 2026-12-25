@@ -9,6 +9,7 @@ type IconKind = CurriculumItem['kind'] | LinkActivity;
 /** The plain line glyphs of the design's preview, on its 24px grid. */
 const PATH: Readonly<Record<IconKind, string>> = {
   link: 'M12 3.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17zM3.5 12h17M12 3.5c2.6 2.6 2.6 14.4 0 17M12 3.5c-2.6 2.6-2.6 14.4 0 17',
+  page: 'M6 3.5h8l4.5 4.500V20.500H6zM14 3.500V8h4.500M9 12h6M9 15.500h6',
   video:
     'M4 6.5h11a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 16V8A1.5 1.5 0 0 1 4 6.5zM16.5 10.5l5-2.5v8l-5-2.5',
   coach: 'M12 4a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zM5 20c1-3.5 3.6-5.5 7-5.5s6 2 7 5.5',

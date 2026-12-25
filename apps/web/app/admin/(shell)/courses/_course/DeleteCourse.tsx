@@ -4,6 +4,7 @@ import { ConfirmDialog, Notice } from '@open-lms/maker-ui';
 import { useState, type JSX } from 'react';
 import { DELETE_COPY as C } from '../_copy/delete';
 import * as S from './panel-styles';
+import { useAnswerInView } from './use-answer-in-view';
 import type { Deleting } from './useDeleteCourse';
 
 /**
@@ -41,11 +42,12 @@ export function DeleteCourse({
   );
 }
 
-/** Why the course was not deleted. */
+/** Why the course was not deleted. It comes under the button, so it is brought into view. */
 export function DeleteMessage({ refused }: Pick<Deleting, 'refused'>): JSX.Element | null {
+  const place = useAnswerInView(refused);
   return refused === null ? null : (
-    <Notice tone="warning" role="alert">
-      {refused}
-    </Notice>
+    <div role="alert" ref={place}>
+      <Notice tone="warning">{refused}</Notice>
+    </div>
   );
 }

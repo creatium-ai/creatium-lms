@@ -803,8 +803,8 @@ Repeating the current answers changes nothing. If the API returns
 
 "Try a sample course" in setup adds one small built-in course. To give every company one or more
 courses of your own instead, write them in a JSON file and give the API its path in
-`LMS_SAMPLE_COURSE_FILE`. With Compose, also mount the file into the API container. The Helm chart
-has no setting for it yet.
+`LMS_SAMPLE_COURSE_FILE`. With Compose, also mount the file into the API container. With the
+Helm chart, pass the file as [`sampleCourses`](../deploy/helm/README.md#ready-made-courses) instead.
 
 ```json
 {
@@ -856,10 +856,11 @@ after it opens again, and the organisation of the sample data gets none.
 
 After that a course belongs to the company. If an admin renames or deletes it, it stays that way.
 
-After a change to the file, start the API again. A course added to the file goes to every company it is
-for, and one whose `onlyFor` gained a company goes to that company. A course that companies already have
-is not changed, and is not taken away when it leaves the file or `onlyFor`. Keep its title in the file:
-with another title it counts as a new course, and every company gets it again.
+After a change to the file, start the API again. The Helm chart does that itself. A course added to
+the file goes to every company it is for, and one whose `onlyFor` gained a company goes to that
+company. A course that companies already have is not changed, and is not taken away when it leaves
+the file or `onlyFor`. Keep its title in the file: with another title it counts as a new course, and
+every company gets it again.
 
 **Courses for some companies only.** `onlyFor` takes the id of a company and not its address, because
 an address belongs to whoever signs up with it first. A file with an address in `onlyFor` is not used
@@ -1096,6 +1097,11 @@ across API instances and clears expired sign-ups on the next code request.
 | `COMPANY_SIGN_UP_CONFIRMS_PER_IP` | 60      | Code checks and confirmations from one client address.                                                                                                    |
 | `COMPANY_SIGN_UP_LOOKUPS_PER_IP`  | 120     | Address suggestions and checks before sending mail from one client address.                                                                               |
 | `COMPANY_SIGN_UP_MAILS_TOTAL`     | No cap  | Optional shared mail budget per window. When exhausted the API logs the setting name and pauses new sign-up mail for everyone. Existing codes still work. |
+
+The API log warns when the companies reach 80%, 90% and all of `COMPANY_SIGN_UP_MAX_COMPANIES`, and
+at each start from 80% on: `companies near the limit` or `company limit reached, no new company can
+be made`, with both numbers. If you lower the limit below the present number, existing companies stay
+and new ones are refused.
 
 ### An LMS that moves to its own server
 
@@ -1450,7 +1456,8 @@ stop once the old one is gone.
 
 1. Move the value of `LTI_KEY_ENCRYPTION_KEY` to `LTI_KEY_ENCRYPTION_KEY_PREVIOUS`, put a new one
    in its place and restart the API.
-2. As an admin, call `POST /admin/lti/keys/rotate`.
+2. As an admin, call `POST /admin/lti/keys/rotate`. Where companies sign themselves up, all of them
+   use this key, so this call works only while `LTI_KEY_ENCRYPTION_KEY_PREVIOUS` is set.
 3. Ten minutes later the new signing key is in use. Empty `LTI_KEY_ENCRYPTION_KEY_PREVIOUS` and
    restart the API.
 
@@ -1602,7 +1609,8 @@ and sending an invite again answer that the web address is not set, and at start
   `false` for STARTTLS on 465. Most servers need neither.
 
 The server's certificate must be valid for `SMTP_HOST` and come from an authority the API image
-trusts. No setting turns that check off.
+trusts. No setting turns that check off. An email that fails for it has a reason that starts with
+`ETLS` in the API log.
 
 ### Keep the password in a secret
 
@@ -1677,7 +1685,8 @@ Without them, invites often land in spam.
 ## Sign in with an emailed code
 
 People enter their email address, get a 6-digit code by email and sign in with it. The password stays
-one click away, and the password page has **Email me a code instead**. This is off by default.
+one click away: **Use your password** opens the password page and sends no code. That page has **Email me a
+code instead**. This is off by default.
 
 1. Set up the [mail server on Keycloak](#turn-it-on), as for forgotten passwords.
 2. Set `LMS_EMAIL_CODE=true` on Keycloak. On Compose, also set
@@ -1699,22 +1708,27 @@ With Helm you run Keycloak yourself: use our image, or build the add-on with
   code only once that step is set up. The first time they sign in with their password. Otherwise anyone who reads
   the mailbox could set up that step and be the admin. "Forgot password?" has the [same rule](#who-can-use-it).
 - **Accounts with a password here** get a code, and so do accounts the LMS made without one. The LMS marks
-  those with the realm role `lms-signs-in-by-code`. An account that merely has no password gets none. People
+  those with the realm role `lms-signs-in-by-code`. An account that merely has no password gets none. Someone who was invited
+  gets one too, also before they open their invite: until then their account has the role `lms-invited`. Not in
+  a company with [its own sign-in service](#give-each-sign-in-service-its-company), which alone says who may come in. People
   who sign in through a directory, a school, a company or Google get none either: closing the account there
   must be enough.
 - **To change their password or authenticator** people sign in again first. That code goes only to the
   address of the account they are signed in to.
 - **Keycloak's own administrators** always use their password.
+- **Use your password** stands on the LMS's own sign-in page for everyone, whether they have one or not. It needs
+  our Keycloak image from the same version or later. With an older one it stands only on Keycloak's page.
 - **The page never says** whether an address has an account. If a person gets no email, look for
   `The sign-in code for user` in Keycloak's log.
 
 Whoever can read a person's email can sign in as them, as with **Forgot password?**. Ask your admins to
 turn on [two-step sign-in](#two-step-sign-in-for-admins).
 
-**The role `lms-signs-in-by-code`** comes with a new install. On an older one the start script adds it, when
-[accounts made by an invite](#accounts-made-by-an-invite) are set up. It gives no rights in the LMS. Assign it to
-the account itself: through a group or another role it does not count. To stop someone's emailed codes, take
-it away and make sure they have a password.
+**The roles `lms-signs-in-by-code` and `lms-invited`** come with a new install. On an older one the start script
+adds them, when [accounts made by an invite](#accounts-made-by-an-invite) are set up. They give no rights in the
+LMS. Assign one to the account itself: through a group or another role it does not count. Keycloak puts the first
+in place of the second when an invited person's code is right. To stop someone's emailed codes, take
+both away and make sure they have a password.
 
 The add-on uses parts of Keycloak that can change between versions, so build it again for each
 Keycloak version. Our image does that. To turn off emailed codes, remove `LMS_EMAIL_CODE` and
@@ -1787,6 +1801,10 @@ For one container, the public path is `/auth/realms/lms/login-actions/reset-cred
 | Was invited and has no password yet                      | Refused. They use the link in their invite                  |
 
 If a one-time code was lost too, see [recover a lost authenticator](#recover-a-lost-authenticator).
+
+**Other devices are signed out** when the new password is saved, and a connected AI assistant has to
+be connected again. A person who unticks **Sign out on my other devices** keeps both. It is the same
+wherever Keycloak asks for a new password.
 
 **The new password** has at least 8 characters. Turning the reset on adds that rule only to a realm
 with no password policy, and a policy of your own stays as it is. The rule holds for every password
@@ -2061,8 +2079,8 @@ A failed update leaves Keycloak running. Check the values and administrator cred
 2. Confirm you can sign in with the new account before retiring the temporary one.
 3. For automatic updates, create a dedicated `master` user with a permanent password
    and no pending required actions.
-4. On the `lms-realm` client, grant `manage-realm` for session settings and
-   [forgotten passwords](#forgotten-passwords). Also grant
+4. On the `lms-realm` client, grant `manage-realm` for session settings, the
+   [fixed email](#upgrade-an-existing-realm) and [forgotten passwords](#forgotten-passwords). Also grant
    `manage-clients` for automatic `lms-web` redirects, or [maintain redirects manually](#web-sign-in).
    For [accounts made by an invite](#accounts-made-by-an-invite), grant `manage-clients` and
    `manage-users`.
@@ -2086,6 +2104,12 @@ docker compose --env-file .env -f deploy/compose/docker-compose.yml \
 ### Upgrade an existing realm
 
 Startup imports [lms-realm.json](../deploy/keycloak/lms-realm.json) only for a new realm.
+Every start also makes sure that only an administrator can change an account's email, because the
+LMS knows people by it. Look for `LMS fixed email applied.` in the logs. For a Keycloak of your own,
+run [the script](../deploy/keycloak/apply-fixed-email.sh) once with `kcadm.sh` on `PATH`. Set
+`KEYCLOAK_URL`, `KEYCLOAK_ADMIN_USER` and `KC_CLI_PASSWORD` first. It needs `manage-realm`.
+To correct someone's address, change it under **Users** in the Keycloak console.
+
 The session script does not install sign-in flows, and the
 [password reset](#forgotten-passwords) installs only its own. Before upgrading the API, open the
 `lms` realm in the [Keycloak console](#create-the-account-by-hand) and check the following.

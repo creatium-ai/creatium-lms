@@ -4,13 +4,14 @@ import { abilitiesOf } from '../../_course/abilities';
 import { CourseScreen } from '../../_course/CourseScreen';
 import { loadCourseView } from '../../_course/load';
 import { contentPath } from '../../_course/model';
+import { courseName } from '../../_course/title';
 import { PackageScreen } from '../../_package/PackageScreen';
 
 interface PageProps {
   params?: Promise<{ id?: string }>;
 }
 
-export const generateMetadata = adminTitle('courses');
+export const generateMetadata = adminTitle('courses', { name: courseName });
 
 export default adminPage('courses', async ({ me }, props: PageProps | undefined) => {
   const view = await loadCourseView((await props?.params)?.id);

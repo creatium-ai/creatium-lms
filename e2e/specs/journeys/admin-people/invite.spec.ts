@@ -28,7 +28,7 @@ const SIX_LINES_AT_MOST = 170;
 const heightOf = async (box: Locator): Promise<number> => (await box.boundingBox())?.height ?? 0;
 
 const NEEDS_ACCOUNT =
-  "New people also need a sign-in account, unless your organisation's own sign-in already knows them.";
+  "New people also need a sign-in account, unless your organization's own sign-in already knows them.";
 // True when anything in the dialog has more to show than fits it.
 const scrollsInside = (dialog: Locator): Promise<boolean> =>
   dialog.evaluate((panel) =>

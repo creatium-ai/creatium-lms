@@ -1,6 +1,8 @@
-import { cleanup, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
+import { aScore, SCORED_LESSONS } from '../../../../../../test/scores';
+import { toScores } from '../../../courses/_scores/score-words';
 import { CoursesSection } from '../CoursesSection';
 import type { PersonCourseRow } from '../person-courses';
 
@@ -11,6 +13,7 @@ const HALF: PersonCourseRow = {
   title: 'Safety',
   state: 'in_progress',
   share: 0.5,
+  scores: [],
 };
 const card = () => within(screen.getByRole('region', { name: 'Courses' }));
 
@@ -47,4 +50,24 @@ it('does not say there are none when older ones were not looked at', () => {
   renderInTheme(<CoursesSection view={{ kind: 'given', courses: [], more: true }} />);
   expect(card().queryByText('No courses yet.')).toBeNull();
   expect(card().getByText(/Older ones are not shown here/)).toBeTruthy();
+});
+
+describe('the scores of a person\u2019s courses', () => {
+  const show = (scores: PersonCourseRow['scores']) =>
+    renderInTheme(
+      <CoursesSection view={{ kind: 'given', courses: [{ ...HALF, scores }], more: false }} />,
+    );
+
+  it('are said beside how far they are', () => {
+    show(toScores([aScore({ scaled: 0.4, verdict: 'failed', final: false })]));
+    const said = 'SafetyIn progress \u2022 Score: 40%, failed so far50%';
+    expect(card().getByRole('listitem').textContent).toBe(said);
+  });
+
+  it('open as a list when there are several', () => {
+    show(toScores(SCORED_LESSONS));
+    fireEvent.click(card().getByRole('button', { name: '3 scores. Scores in Safety' }));
+    const dialog = screen.getByRole('dialog', { name: 'Scores in Safety' });
+    expect(within(dialog).getByText('Failed')).toBeTruthy();
+  });
 });

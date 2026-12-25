@@ -57,7 +57,7 @@ describe('My courses', () => {
   it('says so when there are no courses yet', () => {
     show(list([]));
     expect(screen.getByRole('heading', { level: 1, name: 'My courses' })).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 2, name: 'No courses yet' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'Welcome' })).toBeTruthy();
     expect(screen.queryByRole('list')).toBeNull();
   });
 
@@ -318,4 +318,18 @@ describe('Show more courses', () => {
     expect(titles()).toEqual(['Newest', 'First']);
     expect(more()).toBeTruthy();
   });
+});
+
+it('shows a lesson added to a finished course as something to do, with how far it is now', () => {
+  const grown = {
+    state: 'completed' as const,
+    completedAt: '2026-12-05T10:00:00.000Z',
+    itemCounts: { total: 3, completed: 2 },
+  };
+  show(list([course(2, SECOND, grown)]));
+  fireEvent.click(screen.getByRole('button', { name: 'In progress' }));
+  expect(within(row(SECOND)).getByText('1 new lesson')).toBeTruthy();
+  expect(within(row(SECOND)).getByText('66%')).toBeTruthy();
+  showDone();
+  expect(screen.getByText('Courses you finish show here.')).toBeTruthy();
 });

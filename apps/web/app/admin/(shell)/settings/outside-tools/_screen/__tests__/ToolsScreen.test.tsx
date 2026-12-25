@@ -26,6 +26,7 @@ vi.mock('../../_actions/actions', () => ({
   testToolAction: vi.fn(),
 }));
 
+const TOO_LONG = 'This address is too long. Use one of up to 2,048 characters.';
 const ENTRY: ShellEntry = {
   key: 'outside-tools',
   label: 'Outside tools',
@@ -37,6 +38,9 @@ const show = (view: ToolsView, canMakeCourse = false) =>
   renderInTheme(<ToolsScreen entry={ENTRY} view={view} canMakeCourse={canMakeCourse} />);
 const list = (tools: OutsideTool[] = [aTool()], sharesPersonData = true) =>
   show({ kind: 'list', tools, sharesPersonData });
+
+/** An admin can't change a setting of the server, so its name helps nobody here. */
+const SETTING_NAME = /[A-Z]+_[A-Z]+/;
 
 const actor = userEvent.setup();
 const dialog = () => within(screen.getByRole('dialog'));
@@ -73,7 +77,9 @@ describe('the page', () => {
   it('says when this server names nobody, whatever a tool is allowed', () => {
     list([aTool({ allowedFields: ['name'] })], false);
     expect(screen.getByRole('listitem').textContent).toContain('Is not told who the learner is');
-    expect(screen.getByText(/^This server sends nothing about people/)).toBeTruthy();
+    const notice = screen.getByText(/^This server sends nothing about people/);
+    expect(notice.textContent).toContain('Whoever runs your server can change that.');
+    expect(document.body.textContent).not.toMatch(SETTING_NAME);
   });
 
   it('says what is needed when there is none', () => {
@@ -81,9 +87,10 @@ describe('the page', () => {
     expect(screen.getByText('No outside tools yet')).toBeTruthy();
   });
 
-  it('names the settings when outside tools are switched off', () => {
+  it('says whom to ask when outside tools are switched off', () => {
     show({ kind: 'off' });
-    expect(screen.getByText(/LTI_KEY_ENCRYPTION_KEY/)).toBeTruthy();
+    expect(screen.getByText('Whoever runs your server can switch them on.')).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(SETTING_NAME);
     expect(screen.queryByRole('button', { name: 'Add tool' })).toBeNull();
   });
 
@@ -126,6 +133,18 @@ describe('adding a tool', () => {
     await press('Add tool');
     expect(dialog().getByText('Enter a name of at most 200 characters.')).toBeTruthy();
     expect(document.activeElement).toBe(field('Name'));
+    expect(addToolAction).not.toHaveBeenCalled();
+  });
+
+  it('keeps all of a pasted address that is too long, says so and adds nothing', async () => {
+    list([]);
+    await fill();
+    const pasted = `https://tool.example.org/${'a'.repeat(3000)}`;
+    await actor.clear(field('Login address'));
+    await actor.paste(pasted);
+    await press('Add tool');
+    expect(field('Login address').value).toBe(pasted);
+    expect(dialog().getByText(TOO_LONG)).toBeTruthy();
     expect(addToolAction).not.toHaveBeenCalled();
   });
 

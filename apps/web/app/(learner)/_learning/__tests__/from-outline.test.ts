@@ -19,8 +19,19 @@ describe('a course of the API on the course screen', () => {
       done: false,
       started: false,
       progress: 0,
+      left: '12 min',
       href: `/courses/${COURSE_ID}/items/${ITEMS.objections}`,
     });
+  });
+
+  it('says how much of an item is left once it was begun, and only where it has a length', () => {
+    const attempt = attemptProgress({ progress: 0.7 });
+    const begun = changed(outline(), (item) =>
+      item.id === ITEMS.objections ? { ...item, state: 'in_progress', attempt } : item,
+    );
+    const items = toCourse(begun, null).modules.flatMap((module) => module.items);
+    expect(items.find(({ id }) => id === ITEMS.objections)?.left).toBe('4 min left');
+    expect(items.find(({ id }) => id === ITEMS.game)?.left).toBeUndefined();
   });
 
   it('says how long all of it takes only when every item has a length', () => {
@@ -55,10 +66,12 @@ describe('a course of the API on the course screen', () => {
     expect(toCourse(full, null).percent).toBe(99);
   });
 
-  it('stays at all of it once completed, also when an item was added', () => {
-    const completedAt = '2026-12-08T09:00:00.000Z';
-    const course = toCourse(outline({ state: 'completed', completedAt }), null);
-    expect(course).toMatchObject({ percent: 100, finishedOn: completedAt });
+  it('stays finished when a lesson is added, and counts it in how far the learner is', () => {
+    const finished = { state: 'completed', completedAt: '2026-12-08T09:00:00.000Z' } as const;
+    const percentAt = (completed: number) =>
+      toCourse(outline({ ...finished, itemCounts: { total: 4, completed } }), null);
+    expect(percentAt(4)).toMatchObject({ percent: 100, finishedOn: finished.completedAt });
+    expect(percentAt(3)).toMatchObject({ percent: 75, finishedOn: finished.completedAt });
   });
 
   it('carries on with an item already begun before one that is not', () => {
@@ -72,5 +85,21 @@ describe('a course of the API on the course screen', () => {
   it('leaves out a module that holds nothing yet', () => {
     const { modules } = toCourse(only(ITEMS.welcome), null);
     expect(modules.map(({ title }) => title)).toEqual(['The basics']);
+  });
+
+  it('numbers untitled modules in the order shown and keeps a name the author gave', () => {
+    const source = outline();
+    const [first, second] = source.modules;
+    source.modules = [
+      { ...first!, id: 'empty', items: [] },
+      { ...first!, title: 'Untitled' },
+      { ...second!, title: 'Untitled' },
+    ];
+    expect(toCourse(source, null).modules.map(({ title }) => title)).toEqual([
+      'Module 1',
+      'Module 2',
+    ]);
+    source.modules[1]!.title = 'Untitled works';
+    expect(toCourse(source, null).modules[0]?.title).toBe('Untitled works');
   });
 });

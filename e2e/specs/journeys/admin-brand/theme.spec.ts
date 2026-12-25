@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
 import { expectNoA11yViolations } from '../../../helpers/a11y';
+import { setColor } from '../../../helpers/brand';
 import { pickFile } from '../../../helpers/files';
 import { expectNoHorizontalOverflow } from '../../../helpers/layout';
 import { noMockApi } from '../../../helpers/mock-api';
@@ -12,13 +13,6 @@ const LOGO = Buffer.from(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 50" width="200" height="50">' +
     '<rect width="200" height="50" rx="8" fill="#ffffff"/></svg>',
 );
-
-async function setColor(page: Page, value: string): Promise<void> {
-  await page.getByRole('button', { name: /^Your own color/ }).click();
-  await page.getByRole('dialog').getByRole('textbox').first().fill(value);
-  await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-}
 
 /** What an admin's own link is drawn in, which follows the main color. */
 async function linkColor(page: Page): Promise<string> {

@@ -7,6 +7,7 @@ import { itemLabel } from '../_copy/courses';
 import { defaultPictureOf } from '../_cover/picture';
 import type { CurriculumItem, CurriculumModule } from './course-modules';
 import { KindIcon } from './KindIcon';
+import { LessonPreview } from './LessonPreview';
 import { moduleLine } from './module-line';
 import { EmptyModule } from './module-styles';
 import { NewTabName } from './NewTabName';
@@ -57,6 +58,9 @@ function Item({ item, look }: { item: CurriculumItem; look: Look }): JSX.Element
           <S.TypeInLine data-type>{type} · </S.TypeInLine>
           {item.about}
         </S.Soft>
+        {item.preview && item.href ? (
+          <LessonPreview name={item.name} url={item.href} wide={item.activity === 'video'} />
+        ) : null}
       </S.ItemText>
       {look === 'rows' ? null : (
         <S.TypeColumn>

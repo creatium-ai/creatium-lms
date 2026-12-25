@@ -16,6 +16,8 @@ interface Answers {
   choices?: Choices;
   /** False only renames, and leaves unfinished setup open. */
   finish?: false;
+  /** The name this one replaces, as the sender last read it. */
+  previousName?: string;
   version: number;
 }
 
@@ -51,6 +53,10 @@ const changedFields = (current: SetupRecord, { name, choices }: Answers) =>
       ? name !== current.name
       : choices !== undefined && choices[field] !== current.choices?.[field],
   );
+
+/** Somebody else saved since the sender read it. */
+const isStale = (current: SetupRecord, { version, previousName = current.name }: Answers) =>
+  version !== current.version || previousName !== current.name;
 
 async function finish(
   tx: Transaction,
@@ -98,7 +104,8 @@ async function save(tx: Transaction, actor: PeopleActor, current: SetupRecord, a
 
 /**
  * Renames the organisation, keeps the choices that were sent, and finishes setup unless told not
- * to. Until setup is finished there is no version to count, so a rename leaves it at 0.
+ * to. Until setup is finished there is no version to count, so a rename leaves it at 0, and only
+ * the name before it tells whether the sender saw the newest one.
  */
 export function completeSetup(
   db: Database,
@@ -113,6 +120,6 @@ export function completeSetup(
       return 'not_allowed';
     }
     const current = await getSetup(tx, actor.organisationId);
-    return answers.version === current.version ? save(tx, actor, current, answers) : 'conflict';
+    return isStale(current, answers) ? 'conflict' : save(tx, actor, current, answers);
   });
 }

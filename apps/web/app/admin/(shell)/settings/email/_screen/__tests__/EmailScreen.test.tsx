@@ -116,6 +116,43 @@ describe('setting up email', () => {
   });
 });
 
+it.each([
+  [
+    google,
+    {
+      'Email address': 'you@company.com',
+      'App password': 'Your app password',
+      'Sender name': 'Your company',
+      'Sender address': 'you@company.com',
+    },
+  ],
+  [
+    other,
+    {
+      Server: 'smtp.company.com',
+      Port: '587',
+      'User name': 'you@company.com',
+      Password: 'Your password',
+      'Sender name': 'Your company',
+      'Sender address': 'you@company.com',
+    },
+  ],
+])('shows an example in every box for %s, and never sends one', async (provider, examples) => {
+  action.mockResolvedValue({ kind: 'invalid', fields: ['fromAddress'] });
+  show();
+  await pick(provider);
+  const boxes = [...document.querySelectorAll('input:not([type="radio"])')];
+  expect(boxes).toHaveLength(Object.keys(examples).length);
+  for (const [label, example] of Object.entries(examples)) {
+    expect(field(label).placeholder).toBe(example);
+    expect(field(label).value).toBe(label === 'Port' ? '587' : '');
+  }
+  await press('Save');
+  expect(action).not.toHaveBeenCalledWith(
+    expect.objectContaining({ body: expect.objectContaining({ username: 'you@company.com' }) }),
+  );
+});
+
 describe('a server with or without a login', () => {
   it.each([
     ['Password', 'User name'],
@@ -220,12 +257,14 @@ describe('clear feedback', () => {
   it('keeps Remove, and only that way out, for an account the install has no key for', async () => {
     action.mockResolvedValue({ kind: 'saved', settings: { source: 'none', needsKey: true } });
     show({ ...saved(), needsKey: true });
-    expect(screen.getByText(/CONNECTOR_SECRETS_KEY/)).toBeTruthy();
+    expect(screen.getByText(/whoever runs your server to finish setting it up/)).toBeTruthy();
     await press('Remove');
     await userEvent.click(
       within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove' }),
     );
-    expect(await screen.findByText(/CONNECTOR_SECRETS_KEY/)).toBeTruthy();
+    expect(
+      await screen.findByText(/whoever runs your server to finish setting it up/),
+    ).toBeTruthy();
     expect(screen.queryByRole('radio')).toBeNull();
   });
 
@@ -266,7 +305,7 @@ describe('clear feedback', () => {
 
   it.each([
     ['too_many', /15 minutes/i],
-    ['install_key', /CONNECTOR_SECRETS_KEY/],
+    ['install_key', /whoever runs your server to finish setting it up/],
   ] as const)('explains %s', async (kind, message) => {
     action.mockResolvedValue({ kind });
     show(saved());
@@ -277,7 +316,7 @@ describe('clear feedback', () => {
   it.each([
     [{ source: 'server' }, /set up on the server/i],
     [null, /could not be read/i],
-    [{ source: 'none', needsKey: true }, /CONNECTOR_SECRETS_KEY/],
+    [{ source: 'none', needsKey: true }, /whoever runs your server to finish setting it up/],
   ] as const)('offers no changes when settings are %s', (settings, message) => {
     show(settings);
     expect(screen.getByText(message)).toBeTruthy();
