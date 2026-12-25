@@ -22,6 +22,9 @@ export const TickCell = styled('span')({
   flex: 'none',
   width: 44,
   minHeight: 44,
+  // A thumb anywhere in the cell ticks the box.
+  '& label': { display: 'flex', justifyContent: 'center', width: 44, minHeight: 44, gap: 0 },
+  '& label > span:first-of-type': { margin: 0, alignSelf: 'center' },
 });
 
 // v14 `.row`: 12/8 padding bled into the card gutter, 10px corners, hover wash when interactive.
