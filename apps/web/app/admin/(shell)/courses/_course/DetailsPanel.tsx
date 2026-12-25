@@ -4,6 +4,11 @@ import type { JSX, ReactNode } from 'react';
 import type { Course } from '../../../../_api/course-shape';
 import { STATE_COPY } from '../_copy/courses';
 import type { ModulesView } from '../_modules/load';
+import { ChangeTool, ToolChanged } from '../_tool/ChangeTool';
+import type { ToolChoicesView } from '../_tool/load';
+import { TOOL_COPY } from '../_tool/tool-copy';
+import { toolNameOf } from '../_tool/tool-name';
+import { useChangeTool, type Learners } from '../_tool/useChangeTool';
 import { DETAILS_COPY, factsOf } from '../_outline/DetailsCard';
 import { EditLink, Rows } from '../_outline/details-styles';
 import { DeleteCourse, DeleteMessage } from './DeleteCourse';
@@ -24,16 +29,42 @@ export interface DetailsPanelProps {
   onLeaving: (leaving: boolean) => void;
   /** What the course may read about a learner. */
   mayRead?: ReactNode;
+  /** What a course that opens an outside tool can open instead. */
+  tools?: ToolChoicesView;
+  learners?: Learners;
   /** Which groups and teams get it. Left out for someone who may not change that. */
   assigned?: ReactNode;
+}
+
+function Facts({
+  course,
+  state,
+  content,
+  tool,
+}: Pick<DetailsPanelProps, 'course' | 'state' | 'content'> & { tool?: string }): JSX.Element {
+  const rows = [
+    ...(course.category === null ? [] : [['Category', course.category]]),
+    ...(tool === undefined ? [] : [[TOOL_COPY.tool, tool]]),
+    ...factsOf({ ...partsOf(course, content), status: STATE_COPY[state].label }),
+  ];
+  return (
+    <Rows>
+      {rows.map(([term, value]) => (
+        <div key={term}>
+          <dt>{term}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </Rows>
+  );
 }
 
 /** The facts about a course with the ways to change them, and who gets it. */
 export function DetailsPanel(props: DetailsPanelProps): JSX.Element {
   const { course, state, content, publishing, mayRead, assigned } = props;
   const deleting = useDeleteCourse(course, props.onLeaving);
-  const facts = factsOf({ ...partsOf(course, content), status: STATE_COPY[state].label });
-  const rows = course.category === null ? facts : [['Category', course.category], ...facts];
+  const changing = useChangeTool(course, props.learners);
+  const tool = toolNameOf(course, props.tools);
   return (
     <S.Columns data-both={Boolean(assigned) || undefined}>
       <S.Stack>
@@ -42,16 +73,10 @@ export function DetailsPanel(props: DetailsPanelProps): JSX.Element {
             <S.CardTitle>{DETAILS_COPY.label}</S.CardTitle>
           </S.Head>
           <S.About>{course.description?.trim() || DETAILS_COPY.none}</S.About>
-          <Rows>
-            {rows.map(([term, value]) => (
-              <div key={term}>
-                <dt>{term}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))}
-          </Rows>
+          <Facts {...{ course, state, content, tool }} />
           <S.Changes>
             <EditLink href={editPath(course.id)}>Edit details</EditLink>
+            {props.tools ? <ChangeTool view={props.tools} changing={changing} /> : null}
             {state === 'published' ? (
               <PublishControl id={course.id} state={state} publishing={publishing} />
             ) : null}
@@ -60,6 +85,7 @@ export function DetailsPanel(props: DetailsPanelProps): JSX.Element {
           {/* Beside the button that was pressed: the top of the page can be out of sight. */}
           <Messages>
             <PublishMessage outcome={publishing.outcome} state={state} />
+            {props.tools ? <ToolChanged isDone={changing.isDone} tool={tool} /> : null}
             <DeleteMessage refused={deleting.refused} />
           </Messages>
         </S.PanelCard>

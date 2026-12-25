@@ -49,7 +49,9 @@ jobs:
       - name: Make room on the disk
         run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
       - name: Install the LMS
-        run: docker compose up -d --build --wait --wait-timeout 900
+        run: |
+          docker compose up -d --build --wait --wait-timeout 900
+          bash scripts/__tests__/wait-for-code-step.sh 'turned on' "$(docker compose ps -q keycloak)"
       - name: The API stays up while the database restarts
         timeout-minutes: 4
         run: |

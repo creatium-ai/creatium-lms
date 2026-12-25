@@ -13,14 +13,13 @@ import { useEnrolment, type Enrolment } from './useEnrolment';
 
 interface EnrolDialogProps {
   course: { id: string; title: string };
+  enrolment: Enrolment;
   onClose: () => void;
   /** Leaves for the dialog that gives the course to a group or team. */
   onToGroup: () => void;
 }
 
-interface ActionsProps extends Pick<EnrolDialogProps, 'onClose'> {
-  enrolment: Enrolment;
-}
+type ActionsProps = Pick<EnrolDialogProps, 'enrolment' | 'onClose'>;
 
 function FinishedActions({
   results,
@@ -57,7 +56,7 @@ function Actions({ enrolment, onClose }: ActionsProps): JSX.Element {
   );
 }
 
-function Body({ enrolment, onToGroup }: { enrolment: Enrolment; onToGroup: () => void }) {
+function Body({ enrolment, onToGroup }: Pick<EnrolDialogProps, 'enrolment' | 'onToGroup'>) {
   const { step, chosen } = enrolment;
   if (step.kind === 'finished') {
     return <EnrolResult results={step.results} chosen={chosen} />;
@@ -66,18 +65,18 @@ function Body({ enrolment, onToGroup }: { enrolment: Enrolment; onToGroup: () =>
     <S.Text role="status">{runningText(step.done, step.total)}</S.Text>
   ) : (
     <S.Stack>
-      <S.Choices>
+      <S.ToGroup>
         <Button variant="tertiary" onClick={onToGroup}>
           {ASSIGN_COPY.fromEnrol}
         </Button>
-      </S.Choices>
+      </S.ToGroup>
       <ChoosePeople enrolment={enrolment} />
     </S.Stack>
   );
 }
 
-function EnrolDialog({ course, onClose, onToGroup }: EnrolDialogProps): JSX.Element {
-  const enrolment = useEnrolment(course.id);
+function EnrolDialog(props: EnrolDialogProps): JSX.Element {
+  const { course, enrolment, onClose, onToGroup } = props;
   const { kind } = enrolment.step;
   return (
     <Dialog
@@ -95,32 +94,65 @@ function EnrolDialog({ course, onClose, onToGroup }: EnrolDialogProps): JSX.Elem
   );
 }
 
+type Open = 'people' | 'group' | null;
+
 export interface EnrolPeopleProps extends Pick<EnrolDialogProps, 'course'> {
   startOpen?: boolean;
   /** Told what came of assigning to a group or team, to say it on the page. */
   onSaid: (text: string) => void;
 }
 
-/** The way to enrol people in a course: a button and the dialog it opens, fresh every time. */
+interface DialogsProps extends Pick<EnrolPeopleProps, 'course' | 'onSaid'> {
+  open: Open;
+  onOpen: (open: Open) => void;
+  /** The dialog of people is done with, so who was ticked is too. */
+  onDone: () => void;
+}
+
+/** The two dialogs. Who is ticked is held here, so it outlives a look at the groups and teams. */
+function Dialogs({ course, open, onOpen, onDone, onSaid }: DialogsProps): JSX.Element | null {
+  const enrolment = useEnrolment(course.id);
+  if (open === 'people') {
+    return (
+      <EnrolDialog
+        course={course}
+        enrolment={enrolment}
+        onClose={onDone}
+        onToGroup={() => onOpen('group')}
+      />
+    );
+  }
+  return open === 'group' ? (
+    <AssignDialog
+      courseId={course.id}
+      onClose={() => onOpen(null)}
+      onAssigned={(name, created) => {
+        onOpen(null);
+        onSaid(assignedText(name, created));
+      }}
+    />
+  ) : null;
+}
+
+/** The way to enrol people in a course: a button and the dialogs it opens. */
 export function EnrolPeople({ course, startOpen = false, onSaid }: EnrolPeopleProps): JSX.Element {
-  const [open, setOpen] = useState<'people' | 'group' | null>(startOpen ? 'people' : null);
-  const close = (): void => setOpen(null);
+  const [open, setOpen] = useState<Open>(startOpen ? 'people' : null);
+  const [round, setRound] = useState(0);
+  const done = (): void => {
+    setOpen(null);
+    setRound(round + 1);
+  };
   return (
     <>
       <Button onClick={() => setOpen('people')}>{C.open}</Button>
-      {open === 'people' ? (
-        <EnrolDialog course={course} onClose={close} onToGroup={() => setOpen('group')} />
-      ) : null}
-      {open === 'group' ? (
-        <AssignDialog
-          courseId={course.id}
-          onClose={close}
-          onAssigned={(name, created) => {
-            close();
-            onSaid(assignedText(name, created));
-          }}
-        />
-      ) : null}
+      <Dialogs
+        key={round}
+        course={course}
+        open={open}
+        onOpen={setOpen}
+        onDone={done}
+        onSaid={onSaid}
+      />
     </>
   );
 }

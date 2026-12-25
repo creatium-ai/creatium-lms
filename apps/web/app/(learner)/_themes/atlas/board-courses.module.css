@@ -123,7 +123,8 @@
 
 .low {
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 2px 8px;
   align-items: center;
   justify-content: space-between;
   padding: 0 4px;
@@ -172,15 +173,21 @@
 }
 
 .fact {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  font-size: 13px;
+  font-size: 12px;
   line-height: 20px;
   color: var(--ink-soft);
-  clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* On a phone only a day to be on time for is shown. The rest stays for a screen reader. */
+@media (width < 700px) {
+  .fact:not([data-due]) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 
 .all {
@@ -254,10 +261,7 @@
   }
 
   .fact {
-    position: static;
-    width: auto;
-    height: auto;
-    clip-path: none;
+    font-size: 13px;
   }
 }
 

@@ -10,6 +10,7 @@ export const atlas: LearnerTheme = {
   id: 'atlas',
   name: 'Atlas',
   showsTotals: true,
+  opensOnSoonest: true,
   Shell: Frame,
   Home,
   Loading,

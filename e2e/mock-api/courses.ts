@@ -2,7 +2,7 @@
  * The courses the mock API knows and who starts out enrolled in what. The shapes come from the
  * shared contracts, so a mock that drifts from the real API fails type-check.
  */
-import type { AttemptProgress, CourseContent, VideoFile } from '@open-lms/contracts';
+import type { AttemptProgress, CourseContent, Stretch, VideoFile } from '@open-lms/contracts';
 import { linkedCourses, moduleCourses, pathModuleCourses } from './module-courses.ts';
 import { MOCK_API_PORT, type PersonKey } from './personas.ts';
 
@@ -27,6 +27,8 @@ export interface MockAttempt extends AttemptProgress {
   positionSeconds: number;
   /** The last total the player claimed; a launch forgets it. */
   claimedSeconds: number | null;
+  /** The parts of the video that were seen; left out until a player tells of them. */
+  seen?: Stretch[];
   /** The latest launch: a report from any other changes nothing. */
   launchId: string | null;
   /** The uploaded file the place belongs to; null before one has played. */

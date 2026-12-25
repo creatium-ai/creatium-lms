@@ -50,6 +50,8 @@ const pictureStyle = (address: string | null): CSSProperties =>
 export interface PaperShellProps extends ShellProps {
   /** The home shows the coach in the page, so the bar has no second way to it there. */
   homeHasCoach?: boolean;
+  /** Sets the corners of the menu and the color of the initials, for a theme with its own. */
+  frameClass?: string;
 }
 
 /** Without a course every home has the coach in its welcome: `onHome` then hides this one. */
@@ -74,12 +76,13 @@ export function Shell({
   signOutPath,
   coach = null,
   homeHasCoach = true,
+  frameClass = '',
   children,
 }: PaperShellProps): JSX.Element {
   useFocusMainOnNavigate();
   return (
     <div
-      className={styles.shell}
+      className={`${styles.shell} ${frameClass}`.trim()}
       data-menu={person === null ? 'off' : 'on'}
       data-picture={background === null ? undefined : 'own'}
       style={{ ...learnerStyle(look), ...pictureStyle(background) }}

@@ -147,9 +147,9 @@ export const mayStart = ({ organisationId, userId, courseId }: LaunchRequest): S
 export const LAUNCHED_AGAIN: SQL = sql`
   last_activity_at = greatest(attempts.last_activity_at, now()),
   -- A new player counts from the credited time, and an older player's reports stop counting.
-  -- Another file than the one watched: its place in the old file means nothing here.
+  -- Another file than the one watched: a place or a part of the old file means nothing here.
   state = case when attempts.state->>'videoId' is distinct from excluded.state->>'videoId'
-    then attempts.state - 'watchedSeconds' - 'positionSeconds' - 'videoId'
+    then attempts.state - 'watchedSeconds' - 'positionSeconds' - 'seen' - 'videoId'
     else attempts.state - 'watchedSeconds' end || excluded.state,
   progress = greatest(attempts.progress, excluded.progress),
   completed_at = coalesce(attempts.completed_at, excluded.completed_at)`;
