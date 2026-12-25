@@ -58,9 +58,8 @@ describe.each(OFFERED)('with packages %s', (status, isOffered) => {
   it(`adding a lesson ${isOffered ? 'offers' : 'leaves out'} a package`, async () => {
     showing(status, editor(FIRST_DRAFT));
     await press(C.addItemTo('Untitled'));
-    await userEvent.click(screen.getByRole('tab', { name: C.fromNew }));
-    expect(screen.getByRole('radio', { name: C.video })).toBeTruthy();
-    expect(screen.queryByRole('radio', { name: C.package }) !== null).toBe(isOffered);
+    expect(screen.getByRole('button', { name: /^Video/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^SCORM or cmi5/ }) !== null).toBe(isOffered);
   });
 
   it('an empty module names what can go in it', () => {

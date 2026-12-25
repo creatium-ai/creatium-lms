@@ -3,6 +3,7 @@
 import { ConfirmDialog } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { useTakesPackages } from '../_package/PackagesStatus';
+import { AddDialog } from './_add/AddDialog';
 import { itemAt, placeOf } from './changes';
 import { isPackage, type Draft, type DraftItem, type DraftModule } from './draft';
 import { EDITOR_COPY as C } from './editor-copy';
@@ -90,15 +91,7 @@ function AboutItem(props: ItemProps): JSX.Element {
   const dialog = { draft, item, module, onClose: editor.close, returnFocus: editor.back };
   switch (editor.asking?.kind) {
     case 'change':
-      return (
-        <ItemDialog
-          {...dialog}
-          packages={packages}
-          onSave={editor.changeItem}
-          onInto={editor.addInto}
-          onUploaded={editor.uploaded}
-        />
-      );
+      return <ItemDialog {...dialog} onSave={editor.changeItem} />;
     case 'move':
       return (
         <MoveDialog
@@ -128,9 +121,9 @@ function AboutModule(props: ModuleProps): JSX.Element {
       return <WritePage {...{ draft, editor, module }} itemKey={asking.key} />;
     case 'add':
       return (
-        <ItemDialog
+        <AddDialog
           {...{ draft, module, packages }}
-          item={null}
+          start={asking.as}
           onSave={editor.addItem}
           onInto={editor.addInto}
           onUploaded={editor.uploaded}

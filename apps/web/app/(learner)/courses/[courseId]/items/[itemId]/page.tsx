@@ -1,7 +1,8 @@
 import { ItemView } from '../../../../_course/ItemView';
 import { placeOf } from '../../../../_course/outline-model';
 import { readOutlineOnce } from '../../../../_course/read';
-import { courseRefused, PATHS } from '../../../../_course/refused';
+import { PATHS } from '../../../../_course/refused';
+import { refusedOrElsewhere } from '../../../../_course/refused-or-elsewhere';
 import { learnerPage, learnerTitle } from '../../../../_guard/learner-page';
 import { currentTheme } from '../../../../_themes/current';
 
@@ -19,11 +20,11 @@ export const generateMetadata = learnerTitle<Props>(async ({ params }) => {
 });
 
 // The page only reads. An item starts, and completes, on what the learner does on it.
-export default learnerPage<Props>(async (_context, { params, searchParams }) => {
+export default learnerPage<Props>(async ({ me }, { params, searchParams }) => {
   const { courseId, itemId } = await params;
   const result = await readOutlineOnce(courseId);
   if (!result.ok) {
-    return courseRefused(result.failure);
+    return refusedOrElsewhere(result.failure, me, courseId, itemId);
   }
   const openFailed = (await searchParams).open === 'failed';
   const { Panel } = await currentTheme();

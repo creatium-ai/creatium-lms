@@ -33,15 +33,14 @@ test('an author adds an embed code, and the lesson is listed as a video', async 
   const { courses } = modules;
   await signInAs('author');
   await courses.startCourse('Selling with questions');
-  await courses.startItem();
-  await courses.dialogField('Address').fill(CODE);
-  await expect(courses.dialogField('Address')).toHaveValue(VIDEO);
-  await expect(courses.dialog.getByRole('switch')).toBeChecked();
-  await courses.dialog.getByRole('combobox', { name: 'What is it?' }).click();
-  await courses.option('Video').click();
-  await courses.dialogField('Title').fill(TITLE);
+  await courses.startItem('Untitled', 'Video');
+  await courses.dialogField('Link').fill(CODE);
+  await expect(courses.dialogField('Embed code')).toHaveValue(VIDEO);
+  await expect(courses.dialog.getByText('Embed code recognized.')).toBeVisible();
+  await expect(courses.dialog.getByText(/^Opens inside the course\./)).toBeVisible();
+  await courses.dialogField('Name').fill(TITLE);
   await expectSound(page);
-  await courses.dialogButton('Add').click();
+  await courses.dialogButton('Add video').click();
   await courses.dialogButton('Done').click();
   await expect(modules.item(TITLE)).toContainText('Video');
 
@@ -68,7 +67,7 @@ test('a labelled link of the library is found with its type', async ({ page, sig
 
   const courses = new CoursesPage(page);
   await courses.startCourse('From the library');
-  await courses.button('Add lesson to Untitled').click();
+  await courses.button('Pick from library').click();
   await expect(courses.dialog.getByRole('listitem').first()).toContainText('Video');
 });
 

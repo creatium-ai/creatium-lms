@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aCourse, COURSE_ID } from '../../../../../../test/courses';
+import { isMainButton, stepsShown } from '../../../../../../test/last-step';
 import { anItem, moduleId, theModules } from '../../../../../../test/modules';
 import { renderInTheme } from '../../../../../../test/render';
 import { publishCourseAction } from '../../_actions/actions';
@@ -105,6 +106,31 @@ describe('the last step of a saved draft', () => {
     const modules = theModules({ modules: [{ id: moduleId(1), title: 'One', items }] });
     show({ content: { kind: 'modules', modules } });
     expect(button(/^Publish/)).toBeNull();
-    expect(button(/^Save/)).toBeTruthy();
+    expect(button('Add content')).toBeNull();
+    expect(isMainButton(/^Save/)).toBe(true);
+    expect(stepsShown()).toEqual(['Details', 'Content', '3Review and publish']);
+  });
+
+  it('leads to its content while nothing is in it, and does not count that step as done', () => {
+    const modules = theModules({ modules: [{ id: moduleId(1), title: 'One', items: [] }] });
+    show({ content: { kind: 'modules', modules } });
+    expect(stepsShown()).toEqual(['Details', '2Content', '3Review and publish']);
+    expect(isMainButton('Add content')).toBe(true);
+    expect(isMainButton(/^Save/)).toBe(false);
+    press('Add content');
+    expect(router.push).toHaveBeenCalledWith(`${PATH}/content`);
+  });
+
+  it('leads from a course that is not divided to the page its content is changed on', () => {
+    show({ course: aCourse({ content: null, published: false }), content: { kind: 'whole' } });
+    press('Add content');
+    expect(router.push).toHaveBeenCalledWith(`${PATH}/edit`);
+  });
+
+  it('does not say that nothing is in it when what is in it could not be read', () => {
+    show({ content: { kind: 'problem', problem: { kind: 'error', requestId: 'req-1' } } });
+    expect(button('Add content')).toBeNull();
+    expect(isMainButton(/^Save/)).toBe(true);
+    expect(stepsShown()[1]).toBe('Content');
   });
 });

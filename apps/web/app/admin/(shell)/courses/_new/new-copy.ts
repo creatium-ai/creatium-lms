@@ -8,6 +8,9 @@ export const STEP_NAME: Readonly<Record<Step, string>> = {
   preview: 'Review and publish',
 };
 
+/** The end of a name that the smallest phones have no room for beside the close button. */
+export const NAME_END: Partial<Record<Step, string>> = { preview: ' and publish' };
+
 export const stepCount = (at: number, of: number): string => `Step ${at} of ${of}`;
 
 export const NEW_COPY = {
@@ -21,6 +24,7 @@ export const NEW_COPY = {
   back: 'Back',
   toContent: 'Next: add content',
   toPreview: 'Next: review',
+  addContent: 'Add content',
   editDetails: 'Edit details',
   editContent: 'Edit content',
   draft: { full: 'Save as draft', short: 'Save draft' },
@@ -43,6 +47,17 @@ export const NEW_COPY = {
   needsContent: 'Add a lesson before you publish. You can save the course as a draft now.',
   needsLength:
     'Give each video its length before you publish. You can save the course as a draft now.',
+} as const;
+
+/** The ways to start a course that has nothing in it. */
+export const FIRST_COPY = {
+  title: 'What comes first?',
+  lead: 'Paste a link to something you already have.',
+  video: { title: 'Video', about: 'Something to watch' },
+  coach: { title: 'Coach', about: 'Someone to ask' },
+  roleplay: { title: 'Roleplay', about: 'A safe place to try' },
+  page: { title: 'Web page', about: 'Something to read' },
+  library: 'Pick from library',
 } as const;
 
 type NotSaved = Extract<SaveProblem, { kind: 'refused' }>;

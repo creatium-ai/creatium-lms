@@ -59,19 +59,18 @@ export class ModulesPage {
   }
 
   addItemTo(module: string): Locator {
-    return this.courses.button(`Add lesson to ${module}`);
+    return this.courses.addItemTo(module);
   }
 
   /** Opens the dialog where a package for a module is chosen. */
   async startPackage(module: string): Promise<void> {
-    await this.courses.startItem(module);
-    await this.courses.dialog.getByRole('radio', { name: 'A SCORM or cmi5 package' }).check();
+    await this.courses.startItem(module, 'SCORM or cmi5');
   }
 
   /** Adds an item of the library to a module, and closes the dialog. */
   async addFromLibrary(title: string, module = 'Untitled'): Promise<void> {
     const { dialog } = this.courses;
-    await this.addItemTo(module).click();
+    await this.courses.startItem(module, 'From the library');
     await dialog.getByRole('searchbox', { name: 'Search the library' }).fill(title);
     await expect(dialog.getByRole('listitem')).toHaveCount(1);
     await dialog.getByRole('button', { name: `Add ${title}`, exact: true }).click();

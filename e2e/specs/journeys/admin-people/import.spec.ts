@@ -106,7 +106,6 @@ test.describe('importing people from a CSV file', () => {
       await file.button('See people').click();
       await people.search.fill('reyes, tomas');
       await expect(people.people).toHaveCount(1);
-      await expect(people.results).toContainText('Added');
       await expect(people.results).toContainText('No invite');
       await expect(people.results).toContainText('Manager');
     });

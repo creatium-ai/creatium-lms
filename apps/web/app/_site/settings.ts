@@ -23,6 +23,10 @@ export interface SiteBrand {
   mark: string;
   /** The website of whoever runs this LMS, for the footer. */
   ownerUrl: URL | null;
+  /** What a company pays to be run here, as in "$3 per learner per year". Null: no price is said. */
+  hostedPrice: string | null;
+  /** A line under the price, as in "Free while we launch". */
+  hostedNote: string | null;
 }
 
 function picture(setting: string): string | null {
@@ -38,11 +42,14 @@ function ownerUrl(): URL | null {
 
 export function siteBrand(): SiteBrand {
   const name = process.env.LMS_NAME?.trim() || PRODUCT_NAME;
+  const [hostedPrice, hostedNote] = (process.env.LMS_HOSTED_PRICE ?? '').split('|');
   return {
     name: /\blms$/i.test(name) ? name : `${name} LMS`,
     logoOnLight: picture('LMS_LOGO_ON_LIGHT'),
     logoOnDark: picture('LMS_LOGO'),
     mark: picture('LMS_FRONT_PAGE_MARK') ?? DEFAULT_ICON,
     ownerUrl: ownerUrl(),
+    hostedPrice: hostedPrice?.trim() || null,
+    hostedNote: hostedNote?.trim() || null,
   };
 }

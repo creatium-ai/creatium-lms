@@ -26,7 +26,7 @@ test('a long library comes a page at a time', async ({ page, request, signInAs }
   const token = await signInAs('author');
   await controlLibrary(request, token, { op: 'fill', count: TWO_PAGES });
   await modules.open(COURSES.divided);
-  await modules.addItemTo(D.practice).click();
+  await courses.startItem(D.practice, 'From the library');
   await expect(items).toHaveCount(PAGE);
   await expect(courses.dialogButton('Cancel')).toBeInViewport();
   await courses.dialogButton('Show more').click();
@@ -57,7 +57,7 @@ test('a library that failed comes back on another try, and an empty one says so'
   const token = await signInAs('author');
   await controlLibrary(request, token, { op: 'fail', on: true });
   await modules.open(COURSES.divided);
-  await modules.addItemTo(D.practice).click();
+  await courses.startItem(D.practice, 'From the library');
   await expect(dialog.getByRole('alert')).toContainText('could not be loaded');
   await controlLibrary(request, token, { op: 'fail', on: false });
   await courses.dialogButton('Try again').click();
@@ -66,7 +66,7 @@ test('a library that failed comes back on another try, and an empty one says so'
   await courses.dialogButton('Cancel').click();
 
   await controlLibrary(request, token, { op: 'empty' });
-  await modules.addItemTo(D.practice).click();
+  await courses.startItem(D.practice, 'From the library');
   await expect(dialog.getByText(/^Nothing in the library yet\./)).toBeVisible();
   await expectSound(page);
 });
