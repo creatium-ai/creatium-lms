@@ -9,7 +9,7 @@ import {
   GLASS,
   More as OutlineMore,
 } from './Outline.styles';
-import { GLASS_EDGE, ON_TEAL, TEAL } from './tones';
+import { LINE_EDGE, ON_TEAL, TEAL } from './tones';
 
 const ROUND = 32;
 const BOX = 44;
@@ -84,7 +84,7 @@ export const Head = styled('div')(({ theme }) => ({
 export const More = OutlineMore;
 
 export const Lessons = styled('div')({
-  '& > section + section': { borderTop: GLASS_EDGE },
+  '& > section + section': { borderTop: LINE_EDGE },
   [BELOW_TABLET]: { padding: '0 6px 8px', '&[data-open="false"]': { display: 'none' } },
 });
 

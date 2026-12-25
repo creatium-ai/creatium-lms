@@ -51,6 +51,7 @@
 
 .card button {
   min-height: 44px;
+  border-radius: var(--button-large);
   margin-top: 12px;
 }
 

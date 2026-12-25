@@ -40,7 +40,7 @@ export const LineCard = styled('section')(({ theme }) => ({
   padding: '10px 22px',
   border: `1px solid ${theme.maker.additive.card.edge}`,
   borderRadius: theme.maker.additive.card.corner,
-  background: theme.maker.surface.card,
+  background: theme.maker.additive.card.surface,
   [theme.breakpoints.down('md')]: { padding: '6px 16px' },
 }));
 

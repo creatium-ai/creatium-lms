@@ -115,7 +115,7 @@ export const WayLink = styled(ShellLink)(({ theme }) => ({
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
-  borderRadius: 999,
+  borderRadius: 12,
   background: theme.maker.surface.action,
   color: theme.maker.text.onAction,
   textDecoration: 'none',

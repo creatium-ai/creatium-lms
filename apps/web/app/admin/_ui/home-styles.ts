@@ -9,7 +9,7 @@ export const RowsCard = styled('div')(({ theme }) => ({
   minWidth: 0,
   border: `1px solid ${theme.maker.additive.card.edge}`,
   borderRadius: theme.maker.additive.card.corner,
-  background: theme.maker.surface.card,
+  background: theme.maker.additive.card.surface,
   [theme.breakpoints.down('md')]: { padding: 0, border: 0, borderRadius: 0, background: 'none' },
 }));
 

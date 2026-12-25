@@ -4,7 +4,6 @@ export const SOFT = '#565F5E';
 
 /** What the setup pages are drawn in, next to the theme's own teal. */
 export const SETUP = {
-  glass: 'rgb(255 253 248 / 0.5)',
   glassLine: 'rgb(214 198 170 / 0.6)',
   button: '#FFFAF2',
   buttonLine: '#DCCFB8',

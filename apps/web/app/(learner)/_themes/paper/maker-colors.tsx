@@ -48,15 +48,21 @@ const noShadow = {
 };
 const notice = { bg: GLASS, bar: TEAL };
 
-/** Buttons are pills here: teal for the main one, warm white for the others. */
+const CORNER = new Map<unknown, number>([
+  ['sm', 8],
+  ['md', 10],
+  ['lg', 12],
+]);
+
+/** Squarish buttons: teal for the main one, warm white for the others. */
 const skin: MakerSkin = {
-  button: (_theme, { variant }) => ({
-    borderRadius: 99,
+  button: (_theme, { variant, size }) => ({
+    borderRadius: CORNER.get(size) ?? 10,
     ...(variant === 'secondary'
       ? {
           color: TEAL,
           background: 'var(--white, #fffbf5)',
-          borderColor: 'var(--glass-edge, rgb(234 217 186 / 60%))',
+          borderColor: 'var(--line-edge, rgb(234 217 186 / 60%))',
           '&:hover:not(:disabled)': { background: 'var(--cream, #f8ebd0)' },
         }
       : {}),

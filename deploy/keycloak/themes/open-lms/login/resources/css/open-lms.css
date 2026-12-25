@@ -259,7 +259,7 @@ body:has(#kc-form-login) .pf-v5-c-login__main-header {
 
 .pf-v5-c-button:is(.pf-m-primary, .pf-m-secondary, .pf-m-tertiary) {
   min-height: 44px;
-  border-radius: 99px;
+  border-radius: 12px;
   font-size: 15px;
   font-weight: 500;
 }
@@ -272,7 +272,7 @@ a.pf-v5-c-button.pf-m-secondary {
 }
 
 .pf-v5-c-button::after {
-  border-radius: 99px;
+  border-radius: 12px;
 }
 
 .pf-v5-c-button.pf-m-primary,
@@ -347,7 +347,7 @@ a.pf-v5-c-button.pf-m-secondary {
   min-height: 44px;
   margin-top: 20px;
   padding: 6px 16px;
-  border-radius: 99px;
+  border-radius: 12px;
   font-size: 15px;
   font-weight: 500;
   text-decoration: none;

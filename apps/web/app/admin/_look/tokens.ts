@@ -64,11 +64,10 @@ export const maker = {
   shadows: { overlay: 'none' },
   additive: {
     card: {
-      // Warm glass in the paper's own color: the page's picture shows through, and words read well.
-      surface:
-        'linear-gradient(140deg, rgba(255, 251, 243, 0.72), rgba(255, 246, 229, 0.42) 55%, rgba(255, 249, 238, 0.58))',
+      // Clear white glass, as on the sign-in card: the page's picture shows through.
+      surface: 'linear-gradient(145deg, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.4))',
       surfaceHover: '#FFFCF5',
-      edge: 'rgba(234, 217, 186, 0.6)',
+      edge: 'rgba(255, 255, 255, 0.8)',
       edgeHover: '#D9C9AC',
       corner: 22,
     },
