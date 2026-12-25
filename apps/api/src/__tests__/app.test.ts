@@ -144,14 +144,15 @@ describe('the routes', () => {
   // Adding a route nobody has to sign in for means adding it here on purpose.
   // An invite link is opened by someone who cannot sign in yet: the token in it is the proof,
   // for the page behind it and for the first password of the account the invite made. A video
-  // address carries its own proof too.
-  it('are public only for the two status checks, invite links and video addresses', () => {
+  // address carries its own proof too, and so does that of a person's calendar.
+  it('are public only for the two status checks, invite links, calendars and video addresses', () => {
     const open = declared.filter((r) => r.access === 'public').map((r) => r.path);
     expect(open).toEqual([
       '/health',
       '/ready',
       '/invites/open/:token',
       '/invites/open/:token/password',
+      '/calendar/:key',
       '/media/videos/:token',
     ]);
   });
@@ -167,6 +168,7 @@ describe('the routes', () => {
       '/.well-known/jwks.json',
       '/invites/open/:token',
       '/invites/open/:token/password',
+      '/calendar/:key',
       '/media/videos/:token',
     ]);
     expect(expressRoutes(withKey)).toEqual(routes.map((r) => `${r.method} ${r.path}`));
@@ -374,6 +376,10 @@ describe('the routes', () => {
       'post /me/attempts/:attemptId/playback': 'signed-in',
       'get /me/courses/:courseId/video-preview': 'signed-in',
       'get /media/videos/:token': 'public',
+      'get /calendar/:key': 'public',
+      'get /me/calendar-link': 'signed-in',
+      'post /me/calendar-link': 'signed-in',
+      'delete /me/calendar-link': 'signed-in',
       'get /progress/courses': { permission: 'progress.read', over: 'unit' },
       'get /progress/courses/:courseId/learners': { permission: 'progress.read', over: 'unit' },
       'get /progress/people/:id/courses': { permission: 'progress.read', over: 'unit' },
