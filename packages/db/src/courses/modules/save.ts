@@ -47,9 +47,12 @@ export type SaveRefusal =
   | 'kind_in_use'
   | 'not_launchable';
 
-/** `counts` is null when the list was the same as before, so nothing was written. */
+/**
+ * `counts` is null when the list was the same as before, so nothing was written. `finished` is how
+ * many people the new list finished, left out when nobody.
+ */
 export type SaveModulesResult =
-  | { status: 'saved'; course: ReadModules; counts: ModuleCounts | null }
+  | { status: 'saved'; course: ReadModules; counts: ModuleCounts | null; finished?: number }
   | { status: 'not_openable'; item: NamedItem }
   | { status: 'not_offered'; at: NotOffered }
   | { status: SaveRefusal };
@@ -126,16 +129,15 @@ async function write(
   course: CourseRow,
   plan: ModulePlan,
   held: HeldItems,
-): Promise<ReadModules> {
+): Promise<{ course: ReadModules; finished?: number }> {
   if (!course.hasModules) {
     await divide(tx, course, held.get(course.id));
   }
   const started = [...held.values()].filter((item) => item.started).map(({ id }) => id);
   await writePlan(tx, course, plan, new Set(started));
-  if (course.published) {
-    await settleCourse(tx, course.id);
-  }
-  return readModules(tx, await nextRevision(tx, course.id));
+  const finished = course.published ? await settleCourse(tx, course.id) : 0;
+  const saved = await readModules(tx, await nextRevision(tx, course.id));
+  return { course: saved, ...(finished > 0 && { finished }) };
 }
 
 async function saveInto(
@@ -174,7 +176,7 @@ async function saveInto(
   const counts = countsOf(ready.plan);
   const details = countsToRecord(counts);
   await recordAudit(tx, actor, { action: 'course.modules_changed', targetId: course.id, details });
-  return { status: 'saved', course: saved, counts };
+  return { status: 'saved', ...saved, counts };
 }
 
 /** Makes the modules of a course the ones sent: all of it, or nothing. */

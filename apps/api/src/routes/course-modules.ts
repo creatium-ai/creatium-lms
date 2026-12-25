@@ -23,6 +23,7 @@ import {
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
+import { logFinished } from '../learning/log-events.js';
 import { actorOf } from '../people/answer.js';
 import { noSuchCourse, notOpenable, toContent, toContentValues } from './course-shapes.js';
 import { linkShown } from './link-shown.js';
@@ -164,6 +165,7 @@ function registerSave(api: Api, db: () => Database): void {
       if (result.counts) {
         const { courseId, revision } = result.course;
         log({ level: 'info', msg: 'course modules changed', courseId, revision, ...result.counts });
+        logFinished(log, principal.organisationId, courseId, result.finished);
       }
       return toCourseModules(db(), principal.organisationId, result.course);
     },
