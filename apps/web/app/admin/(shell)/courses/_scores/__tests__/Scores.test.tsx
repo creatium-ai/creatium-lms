@@ -6,6 +6,8 @@ import { Scores } from '../Scores';
 import { toScores } from '../score-words';
 
 const one = toScores([aScore({ scaled: 0.85, verdict: 'passed' })]);
+const [quiz] = SCORED_LESSONS;
+const oneLesson = toScores(quiz ? [quiz] : []);
 const several = toScores(SCORED_LESSONS);
 const TITLE = 'Scores of Grace Mbeki';
 
@@ -26,6 +28,16 @@ describe('the scores of one enrolment', () => {
   it('say what they are in the middle of a line', () => {
     const { container } = renderInTheme(<Scores scores={one} title={TITLE} inLine />);
     expect(container.textContent).toBe('Score: 85%, passed');
+  });
+
+  it('name the lesson of one score, as the others of the course have none', () => {
+    const { container } = renderInTheme(<Scores scores={oneLesson} title={TITLE} />);
+    expect(container.textContent).toBe('85% Passed Safety quiz');
+  });
+
+  it('name it in the middle of a line too', () => {
+    const { container } = renderInTheme(<Scores scores={oneLesson} title={TITLE} inLine />);
+    expect(container.textContent).toBe('Score in Safety quiz: 85%, passed');
   });
 
   it.each([true, false])('open as a list of lessons when there are several', async (inLine) => {
