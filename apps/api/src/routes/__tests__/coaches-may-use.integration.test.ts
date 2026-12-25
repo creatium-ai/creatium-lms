@@ -183,6 +183,42 @@ describe('the switch on a connection', () => {
   });
 });
 
+describe('a no to a whole source', () => {
+  const withdraw = (source: string, by = ada) =>
+    request(server.app)
+      .put(`/me/consents/${source}`)
+      .set(as(by))
+      .send({ granted: false, noticeVersion: COACHES_NOTICE })
+      .expect(200);
+
+  it('turns off every account it covers, and no other', async () => {
+    await connect('linear');
+    await connect('jira');
+    await connect('hubspot');
+    await withdraw('tickets');
+    expect(await shown()).toMatchObject({ linear: false, jira: false, hubspot: true });
+    expect(await agreed()).toEqual(['crm']);
+    expect(await usable()).toEqual([]);
+  });
+
+  it('leaves the others off when one of them is turned on again', async () => {
+    await connect('linear');
+    await connect('jira');
+    await withdraw('tickets');
+    await answer('jira', true).expect(204);
+    expect(await shown()).toMatchObject({ linear: false, jira: true });
+    expect(await usable()).toEqual(['jira ticket']);
+  });
+
+  it('changes nothing for anyone else', async () => {
+    const bo = await signIn.caller(org);
+    await connect('linear');
+    await withdraw('tickets', bo);
+    expect(await shown()).toMatchObject({ linear: true });
+    expect(await agreed()).toEqual(['tickets']);
+  });
+});
+
 describe('disconnecting', () => {
   it('takes the yes back, unless another account still needs it', async () => {
     await connect('linear');

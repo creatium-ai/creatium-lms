@@ -1,6 +1,6 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
-import { recordConsent, type ConsentAnswer } from '../consents.js';
+import { recordConsent, type ConsentAnswer, type ConsentEvent } from '../consents.js';
 import { openScene } from '../people/change.js';
 import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
 import { connectorConnections, consents } from '../schema.js';
@@ -56,6 +56,33 @@ export async function settleConsents(
       await recordConsent(tx, { ...person, source, granted, noticeVersion });
     }
   }
+}
+
+/**
+ * Records an answer for a whole source. A no also turns off every account of the person that the
+ * source covers, so that a later yes to one of them does not bring the others back.
+ */
+export function answerSource(
+  db: Database,
+  answer: ConsentAnswer,
+  providers: readonly string[],
+): Promise<ConsentEvent> {
+  return db.transaction(async (tx) => {
+    if (!answer.granted && providers.length > 0) {
+      await tx
+        .update(connectorConnections)
+        .set({ coachesMayUse: false })
+        .where(
+          and(
+            eq(connectorConnections.organisationId, answer.organisationId),
+            eq(connectorConnections.userId, answer.userId),
+            inArray(connectorConnections.provider, [...providers]),
+            eq(connectorConnections.coachesMayUse, true),
+          ),
+        );
+    }
+    return recordConsent(tx, answer);
+  });
 }
 
 /** The person's own answer for one of their connections. */

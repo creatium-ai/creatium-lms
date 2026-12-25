@@ -177,7 +177,8 @@ again, for that account only.
 - Connecting again keeps the answer that was given. Disconnecting removes it.
 - A calendar has no switch: a coach gets nothing from it.
 - Each yes and no is also recorded as the learner's consent for `crm`, `docs` or `tickets`, with the
-  version of the line (`COACHES_NOTICE`). A source is a no once none of its connections has a yes.
+  version of the line (`COACHES_NOTICE`). A source is a no once none of its connections has a yes, and a
+  no to a whole source (`PUT /me/consents/:source`) turns off every account it covers.
 
 A yes alone sends nothing. An admin also has to allow accounts, deals, documents or tickets for each
 coach or roleplay, under **What it may read**. See
