@@ -1516,9 +1516,9 @@ stop once the old one is gone.
 
 Learners can ask Claude or ChatGPT about their own courses. The assistant can only read, and only
 what the learner who signed in and agreed can see: their profile, skills, courses and progress.
-People who make courses can also have it read the courses of your company, drafts too. Admins and
-managers can have it find people, groups and teams, with names and emails: a manager of a team only
-their own.
+People who make courses can also have it read the courses of your company, drafts too. People
+who can view others, such as admins, managers and auditors, can have it find people, groups and
+teams, with names and emails: a manager of a team only their own.
 That data goes to the assistant's provider, so this is off until you turn it on. Leave it off
 where data must not leave your network. [How it works](architecture/mcp-server.md).
 
@@ -1562,7 +1562,7 @@ where data must not leave your network. [How it works](architecture/mcp-server.m
    URL alone it tries to register itself, which Keycloak refuses.
    If you registered them with an earlier version,
    [update the consent text](architecture/mcp-server.md#update-the-consent-text), so that people who
-   manage courses or other people read what they share.
+   manage courses or can view other people read what they share.
 4. **Choose what your organisation allows.** An admin opens **Settings → Connections → MCP** in the LMS. Once the
    server allows MCP, **Assistants**, **ChatGPT** and **Claude** all start on. Switch off
    what you don't want. The address to enter in the assistant is on the same page, under

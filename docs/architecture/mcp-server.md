@@ -4,7 +4,8 @@ Learners can use their LMS from AI assistants such as Claude and ChatGPT. The AP
 [Model Context Protocol](https://modelcontextprotocol.io) at `POST /mcp`, so an assistant can
 ask who the learner is, read their profile, and check their enrolled courses and progress.
 People who make courses can also have it read the courses of their company, drafts too. Once an
-admin turns that on, admins and managers can have it find people, groups and teams.
+admin turns that on, people who can view others, such as admins, managers and auditors, can have it
+find people, groups and teams.
 
 The tools are not written separately. They are the API's own read routes, flagged with one line.
 Each tool call runs through the same route steps as the HTTP request, so a tool can't skip
@@ -124,8 +125,8 @@ and a call by name is "not found".
 | `get_lesson_page`       | `GET /lesson-pages/:pageId/markdown` | One written page as Markdown, with its revision                                 |
 
 Six more read people, groups and teams. They are the group `people`, which is off until an admin turns
-it on. Then admins and managers of the whole company have all six. The manager of a team has the four that know about teams, and sees only their own teams and the people
-in them.
+it on. Then admins, managers of the whole company and auditors have all six. The manager of a team has
+the four that know about teams, and sees only their own teams and the people in them.
 
 | Tool                 | Route                        | Who             | What the assistant gets                                                 |
 | -------------------- | ---------------------------- | --------------- | ----------------------------------------------------------------------- |
@@ -389,8 +390,9 @@ not host a sign-in page, accept passwords or issue tokens.
 ### Update the consent text
 
 The consent screen names what an assistant can read. For people who manage courses that includes
-their organization's courses, with other authors' unpublished drafts. For admins and managers it
-includes the people they may see and how those do in their courses. An `mcp:read` scope that was
+their organization's courses, with other authors' unpublished drafts. For people who can view
+others, such as admins, managers and auditors, it includes the people they may see, and how those do
+in their courses. Both only count once an admin has turned them on. An `mcp:read` scope that was
 registered by an earlier version says less. The script never changes a scope that exists, so do this
 once, before you turn on the new version:
 
@@ -398,7 +400,7 @@ once, before you turn on the new version:
 2. Put this in **Consent screen text**, exactly, and choose **Save**:
 
    ```text
-   Read my LMS account, skills, courses and progress. If I manage courses, also read my organization's courses, including other authors' unpublished drafts. If I manage people, also read their names, emails, roles, groups, teams, progress and scores.
+   Read my LMS account, skills, courses and progress. If I manage courses, also read my organization's courses, including other authors' unpublished drafts. If I can view other people and my organization allows it, also read their names, emails, roles, groups and teams within my access. If I can view their progress and my organization allows it, also read their progress and scores.
    ```
 
 3. Run the registration command again for each assistant. It ends without an error when the scope
