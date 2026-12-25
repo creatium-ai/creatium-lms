@@ -43,7 +43,7 @@ test('a course that was never divided says so too', async ({ page, signInAs }) =
   await expect(learner.main).toContainText(/Due \w+ \d+ · Overdue/);
 });
 
-for (const timezoneId of ['Pacific/Kiritimati', 'Pacific/Pago_Pago']) {
+for (const timezoneId of ['Asia/Kolkata', 'Pacific/Kiritimati', 'Pacific/Pago_Pago']) {
   test.describe(`in ${timezoneId}`, () => {
     test.use({ timezoneId });
 
