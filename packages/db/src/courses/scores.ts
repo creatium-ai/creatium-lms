@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNotNull, or, type SQL } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, or, type SQL, sql } from 'drizzle-orm';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { currentAttempt } from './my-course.js';
@@ -63,9 +63,13 @@ const playedAttempt = and(
   or(isNotNull(attempts.itemId), currentAttempt),
 );
 
+/** That of the lesson, or of the course that is the tool as a whole, for the tool it opens now. */
 const currentLineItem = and(
-  eq(ltiLineItems.courseId, courses.id),
-  eq(ltiLineItems.toolId, courses.ltiToolId),
+  eq(ltiLineItems.toolId, sql`coalesce(${courseItems.ltiToolId}, ${courses.ltiToolId})`),
+  or(
+    eq(ltiLineItems.itemId, attempts.itemId),
+    and(isNull(attempts.itemId), eq(ltiLineItems.courseId, courses.id)),
+  ),
   plays('lti'),
 );
 
