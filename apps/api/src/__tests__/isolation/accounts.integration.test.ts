@@ -3,7 +3,7 @@ import { type JWTPayload } from 'jose';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { COMPANY_HEADERS } from '@open-lms/contracts';
-import { companyCount, schema } from '@open-lms/db';
+import { companyCount, keepAccountsOf, schema } from '@open-lms/db';
 import { openTestDb, seedOrganisation, seedPerson, type OpenTestDb } from '@open-lms/db/testing';
 import { createLogger } from '@open-lms/logger';
 import { captureLogs } from '@open-lms/logger/testing';
@@ -544,6 +544,21 @@ describe.each([
     expect(await seen({ ...claims, ...way }, first)).toBe(second);
     const asked = { opened: first, page: first };
     expect((await call({ ...claims, ...way }, 'GET /people', asked)).code).toBe('company_changed');
+  });
+
+  it('a service that gets its company now opens it alone, once its accounts are kept', async () => {
+    const { claims, first, second } = await twoCompanies();
+    const alias = `late-${++serial}`;
+    await t.db
+      .insert(schema.vouchedAccounts)
+      .values({ subject: claims.sub, alias, organisationId: null });
+    await t.db.insert(schema.signInServices).values({ alias, organisationId: second });
+    await keepAccountsOf(t.db, { alias, organisationId: second }, [claims.sub]);
+    for (const way of [claims, { ...claims, saml_idp: 'google' }, { ...claims, saml_idp: alias }]) {
+      expect(await seen(way, first)).toBe(second);
+    }
+    const asked = { opened: first, page: first };
+    expect((await call(claims, 'GET /people', asked)).code).toBe('company_changed');
   });
 
   it('an account kept for several opens none, but for the sign-in of one of them', async () => {
