@@ -190,6 +190,13 @@ describe('a move that is finished', () => {
       await act();
       expect(await isClosed()).toBe(true);
     }
+    // It has marked the move as canceled. The new LMS still learns that it is the one in use.
+    await t.db
+      .update(companyMoves)
+      .set({ finishedAt: new Date(), canceledAt: new Date() })
+      .where(eq(companyMoves.organisationId, oak));
+    expect(await cancelMoveByKey(t.db, key.keyHash, 'late')).toBe('finished');
+    expect(await finish()).toBe('finished');
   });
 
   it('is on record once, under the admin who made the code', async () => {

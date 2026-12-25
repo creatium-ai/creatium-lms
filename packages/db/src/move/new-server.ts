@@ -7,7 +7,6 @@ import { companyMoves as moves, organisations } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { byWorkingKey, companyOfKey, type MoveKey } from './key.js';
 import {
-  current,
   endMove,
   goingOn,
   holdCompany,
@@ -120,9 +119,24 @@ export async function pauseForMove(
   });
 }
 
-const isFinished = async (db: Database, { keyHash }: MoveKey): Promise<boolean> =>
-  (await db.$count(moves, and(eq(moves.keyHash, keyHash), current, isNotNull(moves.finishedAt)))) >
-  0;
+/**
+ * Finished, and nobody opened the company again. An API from before `finished_at` may have marked
+ * the move as canceled afterwards, which changes nothing: the new LMS is still the one in use.
+ */
+async function closedForGood(tx: Transaction, keyHash: string): Promise<boolean> {
+  const [found] = await tx
+    .select({ id: moves.id })
+    .from(moves)
+    .innerJoin(organisations, eq(organisations.id, moves.organisationId))
+    .where(
+      and(
+        eq(moves.keyHash, keyHash),
+        isNotNull(moves.finishedAt),
+        isNotNull(organisations.closedAt),
+      ),
+    );
+  return found !== undefined;
+}
 
 /**
  * Closes the company for good. The new LMS asks this first and opens only after the yes, so
@@ -137,7 +151,7 @@ export async function finishMoveOut(
   return db.transaction(async (tx) => {
     const held = await heldMove(tx, byWorkingKey(key), from);
     if (!held) {
-      return (await isFinished(tx, key)) ? 'finished' : 'unknown';
+      return (await closedForGood(tx, key.keyHash)) ? 'finished' : 'unknown';
     }
     const { move, maker, paused } = held;
     if (!paused) {
@@ -179,11 +193,11 @@ export function cancelMoveByKey(
     if (!move) {
       return 'unknown';
     }
+    if (await closedForGood(tx, keyHash)) {
+      return 'finished';
+    }
     if (move.canceledAt) {
       return 'canceled';
-    }
-    if (move.finishedAt) {
-      return 'finished';
     }
     await endMove(tx, move);
     await recordMove(tx, makerOf(move, requestId), 'move_canceled');
