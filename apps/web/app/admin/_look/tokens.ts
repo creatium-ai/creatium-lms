@@ -1,7 +1,10 @@
+import { SMALL_TYPE } from '../../_ui/small-type';
+
 /*
  * The admin's colors and sizes, over Maker's. Only colors the brand page can repaint are used here:
  * teal, gold, paper and ink (see `_brand/recolor.ts`).
  */
+
 const TEAL = '#10454B';
 const TEAL_MID = '#1C6469';
 const CARD = '#FFFBF5';
@@ -13,22 +16,23 @@ const type = (fontSize: number, lineHeight: number, letterSpacing = 0) => ({
   letterSpacing: `${letterSpacing}em`,
 });
 
-const TITLE = type(34, 1.12, -0.04);
-const SECTION = type(20, 1.25, -0.025);
-const CARD_TITLE = type(16, 1.35, -0.015);
-const BODY = type(15, 1.5);
+const TITLE = type(36, 1.12, -0.04);
+const SECTION = type(24, 1.2, -0.025);
+const CARD_TITLE = type(17, 1.3, -0.015);
+const BODY = type(16, 1.5);
 const SMALL = type(14, 1.45);
 
-/** One step smaller than Maker, with the room given to the space around the words. */
+/** Maker's own sizes. Nothing that is read is smaller than 13px. */
 export const typography = {
+  ...SMALL_TYPE,
   pageTitle: TITLE,
   sectionTitle: SECTION,
-  sectionHeader: type(17, 1.3, -0.02),
+  sectionHeader: type(18, 1.3, -0.02),
   cardTitle: CARD_TITLE,
-  bodyLg: BODY,
+  bodyLg: type(17, 1.5),
   body: BODY,
   bodySm: SMALL,
-  fieldValue: BODY,
+  fieldValue: type(15, 1.4),
   // Labels are said, not shouted: no capitals anywhere.
   eyebrow: { ...SMALL, fontWeight: 500, textTransform: 'none' },
   heading1: SECTION,
@@ -73,7 +77,13 @@ export const maker = {
       corner: 22,
     },
     overlay: { dialogWidth: { md: 460 }, askWidth: 400 },
-    shell: { railWidth: 88, railItemWidth: 72, wide: { titleSize: 34, titleLine: 1.12, gap: 40 } },
+    shell: {
+      railWidth: 88,
+      railItemWidth: 72,
+      railLabel: { fontSize: 13, lineHeight: 1.2 },
+      badge: { size: 20, fontSize: 13 },
+      wide: { titleSize: 36, titleLine: 1.12, gap: 40 },
+    },
   },
 };
 
