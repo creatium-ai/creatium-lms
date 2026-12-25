@@ -45,6 +45,7 @@ test('neither side of the guide has to scroll on a small laptop', async ({ page,
   const guide = page.getByRole('dialog');
   // The body of a dialog is a region of its own only while it scrolls.
   await expect(guide.getByRole('region', { name: HOW })).toHaveCount(0);
+  await expect(guide.getByText(/^Off until you turn them on/)).toBeVisible();
   await guide.getByRole('button', { name: WHO }).click();
   await expect(guide.getByRole('table')).toBeVisible();
   await expect(guide.getByRole('region', { name: WHO })).toHaveCount(0);

@@ -32,6 +32,9 @@ function onServer(current: McpSettings, token: string): McpSettings {
 /** Every group there is. A setting for the whole organisation does not look at who sets it. */
 const GROUPS = groupsFor(['courses.manage', 'people.read', 'progress.read']);
 
+/** What is about other people waits until an admin turns it on, as in the real API. */
+const STARTS_OFF: ReadonlySet<string> = new Set(['people', 'progress']);
+
 /** What an organisation starts with, until one of its admins changes it. */
 const FIRST: McpSettings = {
   enabled: true,
@@ -40,7 +43,7 @@ const FIRST: McpSettings = {
   version: 0,
   serverEnabled: true,
   url: 'https://learn.example.org/mcp',
-  groups: GROUPS.map((group) => ({ ...group, on: true })),
+  groups: GROUPS.map((group) => ({ ...group, on: !STARTS_OFF.has(group.id) })),
 };
 const settingsNow = (token: string): McpSettings => settings.get(organisationKey(token)) ?? FIRST;
 

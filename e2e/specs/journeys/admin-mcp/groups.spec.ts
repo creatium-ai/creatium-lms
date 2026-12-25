@@ -8,17 +8,29 @@ import { AdminShellPage } from '../../../pages/admin-shell-page';
 test.skip(noMockApi, 'changes the settings of the mock API');
 
 const PATH = '/admin/settings/mcp';
-const GROUPS = ['Own learning', 'Courses', 'People and teams', 'Progress and reports'];
 
-test('an admin turns off a group of tools, and it stays off', async ({ page, signInAs }) => {
+test('an admin turns groups of tools on and off, and they stay so', async ({ page, signInAs }) => {
   await signInAs('it-admin');
   const shell = new AdminShellPage(page);
   await shell.openShell(PATH);
   const group = (name: string) => page.getByRole('switch', { name, exact: true });
   const ask = page.getByRole('alertdialog');
-  for (const name of GROUPS) {
-    await expect(group(name)).toBeChecked();
-  }
+  await test.step('what is about other people starts off, and can be read before', async () => {
+    await expect(group('Own learning')).toBeChecked();
+    await expect(group('Courses')).toBeChecked();
+    await expect(group('People and teams')).not.toBeChecked();
+    await expect(group('Progress and reports')).not.toBeChecked();
+    await shell.main.getByRole('button', { name: '6 tools People and teams' }).click();
+    const tools = shell.main.getByRole('list', { name: 'People and teams' });
+    await expect(tools.getByRole('listitem')).toHaveCount(6);
+  });
+
+  await test.step('one is turned on', async () => {
+    await group('People and teams').click();
+    await expect(ask).toContainText('Each person gets only what their role allows.');
+    await ask.getByRole('button', { name: 'Turn on' }).click();
+    await expect(group('People and teams')).toBeChecked();
+  });
 
   await test.step('the tools of a group can be read first', async () => {
     await shell.main.getByRole('button', { name: '10 tools Courses' }).press('Enter');
@@ -43,6 +55,7 @@ test('an admin turns off a group of tools, and it stays off', async ({ page, sig
     await page.reload();
     await expect(group('Courses')).not.toBeChecked();
     await expect(group('People and teams')).toBeChecked();
+    await expect(group('Progress and reports')).not.toBeChecked();
     await expect(page.getByRole('switch', { name: 'ChatGPT' })).toBeChecked();
   });
 
@@ -63,12 +76,12 @@ test('a change that another admin made meanwhile is not written over', async ({
 }) => {
   const token = await signInAs('it-admin');
   await new AdminShellPage(page).openShell(PATH);
-  await chooseAssistants(request, token, { groupsOff: ['progress'] });
+  await chooseAssistants(request, token, { groupsOff: ['learning'] });
   await page.getByRole('switch', { name: 'Courses', exact: true }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Turn off' }).click();
   await expect(page.getByText('Another admin changed these settings.')).toBeVisible();
   await page.getByRole('link', { name: 'Reload' }).click();
-  await expect(page.getByRole('switch', { name: 'Progress and reports' })).not.toBeChecked();
+  await expect(page.getByRole('switch', { name: 'Own learning' })).not.toBeChecked();
   await expect(page.getByRole('switch', { name: 'Courses', exact: true })).toBeChecked();
 });
 
