@@ -4,11 +4,17 @@ import type { CourseText } from '../(shell)/courses/_list/CourseGrid';
 import type { HomeCourse } from '../(shell)/courses/_list/load';
 import { percentDone } from './percent';
 
+interface CourseLine {
+  note?: string;
+  /** Null keeps the bar's room, so the card lines up with its neighbours. */
+  progress?: number | null;
+}
+
 /**
  * What Home says under a course's type and state: how many learn it and how far they are, when
  * that is known. The bar shows once someone is done; until then its room stays empty.
  */
-export function courseLine(course: HomeCourse): Pick<CourseText, 'note' | 'progress'> {
+export function courseLine(course: HomeCourse): CourseLine {
   const { counts } = course;
   if (counts === null) {
     return {};
