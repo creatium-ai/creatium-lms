@@ -154,6 +154,17 @@ describe('the frame', () => {
     expect(tile.backgroundColor).not.toBe('');
   });
 
+  it("draws a company's own logo on a light ground, as the menu can have the same color", () => {
+    renderInTheme(
+      <AdminShell data={MANAGER} logo="/own.png">
+        <p>Page</p>
+      </AdminShell>,
+    );
+    const logo = screen.getByRole('link', { name: 'Admin home' }).querySelector('img');
+    expect(logo?.getAttribute('src')).toBe('/own.png');
+    expect(getComputedStyle(logo as HTMLElement).backgroundColor).toBe('rgb(253, 251, 247)');
+  });
+
   it('paints the sketch ground behind the page', () => {
     renderShell(MANAGER);
     const shell = screen.getByRole('main').closest<HTMLElement>('[data-layout]');

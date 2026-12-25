@@ -10,6 +10,7 @@ import {
 import type { StaticImageData } from 'next/image';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState, type JSX, type MouseEvent, type ReactNode } from 'react';
+import { CREAM } from '../../_brand/color';
 import { ADMIN_HOME } from '../_menu/menu';
 import { ACCOUNT_PATH } from '../_menu/settings-entries';
 import { AccountMenu } from './AccountMenu';
@@ -31,8 +32,19 @@ import {
 } from './shell-model';
 import makerGround from './maker-ground.webp';
 
-/** A logo of any shape, inside the mark's tile. */
-const OWN_LOGO = { width: 32, height: 32, objectFit: 'contain' } as const;
+/**
+ * A logo of any shape. It fills the mark's tile with a light ground, as it has on every other page:
+ * the menu is in the company's own color, and so are many logos.
+ */
+const OWN_LOGO = {
+  boxSizing: 'border-box',
+  width: 38,
+  height: 38,
+  padding: 4,
+  objectFit: 'contain',
+  borderRadius: 'inherit',
+  background: CREAM,
+} as const;
 /** The places a phone keeps along its bottom edge; the rest are behind "More". */
 const PHONE_TABS = { keys: ['overview', 'courses', 'people'], more: 'More' };
 /** Opened from the person's picture, so it lights nothing in the menu. */
