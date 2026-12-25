@@ -25,6 +25,7 @@ const PAGE: LibraryCard = {
   content: { kind: 'link', url: 'https://learn.example.org/price', completionRule: 'on_confirm' },
   thumbnailUrl: null,
   usedInCourses: 2,
+  updatedAt: '2026-12-02T10:00:00.000Z',
 };
 const UPLOAD: LibraryCard = {
   id: 'c1',
@@ -33,6 +34,7 @@ const UPLOAD: LibraryCard = {
   kind: 'video',
   thumbnailUrl: null,
   usedInCourses: 0,
+  updatedAt: '2026-12-02T10:00:00.000Z',
   courseId: 'c1',
 };
 const view = (rows: LibraryCard[], state = NOW, more = {}): LibraryView => ({
@@ -92,7 +94,10 @@ describe('editing an item', () => {
     await userEvent.clear(title());
     await userEvent.type(title(), 'Prices');
     await save();
-    expect(actions.changeItemAction).toHaveBeenCalledWith('1', { title: 'Prices' });
+    expect(actions.changeItemAction).toHaveBeenCalledWith('1', {
+      title: 'Prices',
+      seenUpdatedAt: PAGE.updatedAt,
+    });
     expect(await screen.findByText('Prices is saved.')).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(menu()));
@@ -104,6 +109,18 @@ describe('editing an item', () => {
     await save();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(actions.changeItemAction).not.toHaveBeenCalled();
+  });
+
+  it('says so when someone else changed the item since it was opened', async () => {
+    actions.changeItemAction.mockResolvedValue({ kind: 'conflict' });
+    renderInTheme(<LibraryScreen view={view([PAGE])} />);
+    await choose('Edit');
+    await userEvent.type(title(), '!');
+    await save();
+    expect((await dialog().findByRole('alert')).textContent).toContain(
+      'changed since you opened it',
+    );
+    expect(title().value).toBe('Our pricing page!');
   });
 
   it('keeps what was typed when it was refused', async () => {

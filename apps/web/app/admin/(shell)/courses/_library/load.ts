@@ -25,6 +25,8 @@ export interface LibraryCard {
   thumbnailUrl: string | null;
   /** How many courses have it now. */
   usedInCourses: number;
+  /** As it was read: a change to it is refused once it is newer. */
+  updatedAt: string;
   /** The course an uploaded video is the whole of: the card opens it. */
   courseId?: string;
   /** The picture chosen for that course. */
@@ -53,6 +55,7 @@ export const toLibraryCard = (item: LibraryItem): LibraryCard => ({
     : {}),
   thumbnailUrl: item.thumbnailUrl,
   usedInCourses: item.usedInCourses,
+  updatedAt: item.updatedAt,
   ...courseOf(item),
 });
 
