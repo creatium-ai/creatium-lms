@@ -189,6 +189,11 @@
   color: #cfcfcf;
 }
 
+.standing strong {
+  font-weight: 600;
+  color: #fff;
+}
+
 @media (width < 700px) {
   .player {
     padding: 56px 12px;

@@ -1,5 +1,6 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
+import { type LearningEvent, type OnLearned } from '../courses/events.js';
 import { type Database } from '../sign-in.js';
 import { rowsIn } from './launches.js';
 
@@ -130,8 +131,14 @@ async function keepIfNewer(
 }
 
 // Progress only goes up and a completion is set once, as for every other kind of course.
-async function moveAttempt(tx: Transaction, attemptId: string, completed: boolean) {
-  await tx.execute(sql`with changed as (
+async function moveAttempt(
+  tx: Transaction,
+  attemptId: string,
+  completed: boolean,
+): Promise<LearningEvent[]> {
+  const finished = await rowsIn<Pick<LearningEvent, 'organisationId' | 'userId' | 'courseId'>>(
+    tx,
+    sql`with changed as (
       update attempts set
         last_activity_at = greatest(last_activity_at, now()),
         progress = case when ${completed} then 1 else progress end,
@@ -141,16 +148,22 @@ async function moveAttempt(tx: Transaction, attemptId: string, completed: boolea
     update enrolments set completed_at = changed.completed_at
     from changed
     where enrolments.id = changed.enrolment_id
-      and enrolments.completed_at is null and changed.completed_at is not null`);
+      and enrolments.completed_at is null and changed.completed_at is not null
+    returning enrolments.organisation_id::text as "organisationId",
+      enrolments.user_id::text as "userId", enrolments.course_id::text as "courseId"`,
+  );
+  return finished.map((who) => ({ type: 'course_completed', ...who, attemptId }));
 }
 
 /** Keeps the latest score of a person and moves their attempt by it, in one transaction. */
-export function recordLtiScore(
+export async function recordLtiScore(
   db: Database,
   scope: ToolScope,
   record: ScoreRecord,
+  onLearned?: OnLearned,
 ): Promise<ScoreRecordResult> {
-  return db.transaction(async (tx) => {
+  let events: LearningEvent[] = [];
+  const result = await db.transaction(async (tx) => {
     const learner = await learnerOf(tx, scope, record);
     if (typeof learner === 'string') {
       return learner;
@@ -158,7 +171,11 @@ export function recordLtiScore(
     if (!(await keepIfNewer(tx, scope, record, learner))) {
       return 'stale';
     }
-    await moveAttempt(tx, learner.attemptId as string, record.completed);
+    events = await moveAttempt(tx, learner.attemptId as string, record.completed);
     return 'recorded';
   });
+  if (events.length > 0) {
+    onLearned?.(events);
+  }
+  return result;
 }

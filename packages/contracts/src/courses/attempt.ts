@@ -2,8 +2,10 @@ import { z } from 'zod';
 import { Cmi5Launch } from './cmi5.js';
 import { CourseContent, CourseKind, MAX_VIDEO_SECONDS } from './content.js';
 import { CourseCover } from './cover.js';
+import { PageDoc } from './page.js';
 import { pageOf, PageQuery } from './paging.js';
 import { ScormLaunch } from './scorm.js';
+import { Stretch } from './seen.js';
 import { Playback, VideoBefore } from './video.js';
 
 const Timestamp = z.iso.datetime();
@@ -46,8 +48,13 @@ export const LaunchResponse = z.object({
   scorm: ScormLaunch.nullable(),
   /** What to open for a cmi5 course; null for any other kind. */
   cmi5: Cmi5Launch.nullable(),
+  /** What is written in a page. Left out for any other kind. */
+  page: PageDoc.optional(),
 });
 export type LaunchResponse = z.infer<typeof LaunchResponse>;
+
+// Well over what a player keeps: a report is joined, never refused, for a few too many.
+const MAX_SENT_STRETCHES = 1000;
 
 /** `watchedSeconds` is the player's running total, counted on from the launch's `timeSpentSeconds`. */
 export const ProgressReportBody = z.strictObject({
@@ -55,6 +62,11 @@ export const ProgressReportBody = z.strictObject({
   launchId: z.guid(),
   positionSeconds: z.number().min(0).max(MAX_VIDEO_SECONDS),
   watchedSeconds: z.number().min(0).max(MAX_VIDEO_SECONDS),
+  /**
+   * The parts of the video this player has shown so far. Only parts not seen before add to the
+   * progress. A page from before this leaves it out, and then all its play time counts.
+   */
+  seen: z.array(Stretch).max(MAX_SENT_STRETCHES).optional(),
 });
 export type ProgressReportBody = z.infer<typeof ProgressReportBody>;
 
@@ -77,6 +89,11 @@ export const MyCourse = z.object({
   completedAt: Timestamp.nullable(),
   /** The earliest due date of what gives them the course. Kept once completed; then never late. */
   dueAt: Timestamp.nullable(),
+  /**
+   * The soonest day a learning path that holds the course asks for, while it is not completed.
+   * Left out when none does, and in the list, where it is not looked up.
+   */
+  pathDueAt: Timestamp.optional(),
   state: z.enum(['not_started', 'in_progress', 'completed']),
   /** Whether it can be launched now. False once unpublished: it is shown because it was completed. */
   available: z.boolean(),

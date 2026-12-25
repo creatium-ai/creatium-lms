@@ -1,9 +1,11 @@
 import { styled } from '@mui/material/styles';
 import { Avatar } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
+import { When } from '../(shell)/settings/audit-log/_screen/When';
 import type { ActivityRow } from './activity';
 import { AdminIcon } from './AdminIcon';
 import { ShellLink } from './parts';
+import { SyncPicture } from './SyncPicture';
 import { timeAgo } from './time-ago';
 
 const AVATAR = 36;
@@ -31,10 +33,6 @@ const Item = styled('li')(({ theme }) => ({
 }));
 
 const Picture = styled('span')({ position: 'relative', width: AVATAR, height: AVATAR });
-
-const Sync = styled(Avatar)(({ theme }) => ({
-  '&&': { background: theme.maker.scale.paper['400'], color: theme.maker.scale.ink['700'] },
-}));
 
 const Mark = styled('span')(({ theme: { maker } }) => ({
   position: 'absolute',
@@ -83,11 +81,7 @@ const Time = styled('time')(({ theme }) => ({
 function Pictured({ who, automatic, mark }: ActivityRow): JSX.Element {
   return (
     <Picture aria-hidden="true">
-      {automatic ? (
-        <Sync name={who} picture={<AdminIcon name="refresh" size={18} />} />
-      ) : (
-        <Avatar name={who} />
-      )}
+      {automatic ? <SyncPicture name={who} /> : <Avatar name={who} />}
       <Mark data-ends={mark.ends}>
         <AdminIcon name={mark.icon} size={11} />
       </Mark>
@@ -95,14 +89,31 @@ function Pictured({ who, automatic, mark }: ActivityRow): JSX.Element {
   );
 }
 
+/** A name, with when it was made for a directory connection that has none. */
+const Named = ({ name, madeAt }: { name: string; madeAt: string | null }): JSX.Element => (
+  <b>
+    {name}
+    {madeAt ? (
+      <>
+        {' '}
+        <When at={madeAt} />
+      </>
+    ) : null}
+  </b>
+);
+
 /** One change: who did what, to whom, and how long ago. */
 export function ActivityItem({ row, now }: { row: ActivityRow; now: Date | null }): JSX.Element {
   return (
     <Item>
       <Pictured {...row} />
       <Sentence>
-        <b>{row.who}</b> {row.did}{' '}
-        {row.href === null ? <b>{row.to}</b> : <Name href={row.href}>{row.to}</Name>}
+        <Named name={row.who} madeAt={row.whoMadeAt} /> {row.did}{' '}
+        {row.href === null ? (
+          <Named name={row.to} madeAt={row.toMadeAt} />
+        ) : (
+          <Name href={row.href}>{row.to}</Name>
+        )}
         {row.after ? ` ${row.after}` : null}
       </Sentence>
       <Time dateTime={row.at}>{now ? timeAgo(row.at, now) : null}</Time>

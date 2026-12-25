@@ -2,12 +2,15 @@
 
 import { styled } from '@mui/material/styles';
 
-/** Side by side at every width: on a phone they are small, and still easy to tell apart. */
+/** Side by side. On a phone one below the other, each with its name beside its picture. */
 export const Tiles = styled('div')(({ theme }) => ({
   display: 'grid',
-  gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+  gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
   gap: theme.maker.space.lg,
-  [theme.breakpoints.down('sm')]: { gap: theme.maker.space.sm },
+  [theme.breakpoints.down('sm')]: {
+    gridTemplateColumns: 'minmax(0, 1fr)',
+    gap: theme.maker.space.sm,
+  },
 }));
 
 export const Tile = styled('label')(({ theme }) => {
@@ -18,6 +21,11 @@ export const Tile = styled('label')(({ theme }) => {
     gap: theme.maker.space.xs,
     minWidth: 0,
     cursor: 'pointer',
+    [theme.breakpoints.down('sm')]: {
+      gridTemplateColumns: '128px minmax(0, 1fr)',
+      gap: theme.maker.space.sm,
+      alignItems: 'center',
+    },
     // Over the whole tile and unseen, so a screen reader's focus is drawn around all of it.
     '& input': {
       position: 'absolute',

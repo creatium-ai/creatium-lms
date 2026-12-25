@@ -255,6 +255,22 @@ describe('uploading a package into a module', () => {
     expect(sent()[0]).toMatchObject({ revision: 5 });
   });
 
+  it('says how many lessons a package became, and goes to the first', async () => {
+    const more = anItem(10, 'Ladders', { content: { kind: 'scorm' } });
+    const tools = { id: moduleId(3), title: 'Tools', items: [more] };
+    const { modules } = withPackage(5);
+    const course = theModules({ revision: 5, modules: [...modules, tools] });
+    const stored = { itemId: NEW.id, itemIds: [NEW.id, more.id], course };
+    vi.mocked(sendPackage).mockResolvedValue({ ok: true, added, stored });
+    show();
+    await choosePackage('Practice');
+    await screen.findByRole('heading', { name: '2 lessons are in the course' });
+    expect(screen.getByText('In the modules “Practice” and “Tools”.')).toBeTruthy();
+    await press(E.done);
+    expect(button(E.itemActions(added.title))).toBe(document.activeElement);
+    expect(button(E.itemActions('Ladders'))).toBeTruthy();
+  });
+
   it('saves first, as the module may not be there yet', async () => {
     const made = { id: moduleId(101), title: 'Untitled', items: [NEW] };
     arrivesIn(theModules({ revision: 6, modules: [...theModules().modules, made] }));

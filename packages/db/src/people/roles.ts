@@ -11,7 +11,7 @@ import { type Outcome, type PeopleActor, type PeoplePolicy } from './types.js';
 const { roleAssignments } = schema;
 
 // Only rows with this source are ever removed here.
-const BY_HAND = 'manual';
+export const BY_HAND = 'manual';
 
 type Grant = Pick<typeof roleAssignments.$inferInsert, 'userId' | 'role' | 'orgUnitId' | 'source'>;
 

@@ -1,6 +1,15 @@
 import { z } from 'zod';
 
-export const COURSE_KINDS = ['link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5', 'lti'] as const;
+export const COURSE_KINDS = [
+  'link',
+  'video',
+  'coach',
+  'roleplay',
+  'scorm',
+  'cmi5',
+  'lti',
+  'page',
+] as const;
 export const CourseKind = z.enum(COURSE_KINDS);
 export type CourseKind = z.infer<typeof CourseKind>;
 
@@ -17,7 +26,11 @@ function isOpenableByABrowser(value: string): boolean {
   if (!url || (url.protocol !== 'http:' && url.protocol !== 'https:')) {
     return false;
   }
-  return url.hostname !== '' && url.username === '' && url.password === '';
+  // A browser writes what a host cannot hold, such as a space, as %20. The server refuses it.
+  if (url.hostname === '' || url.hostname.includes('%')) {
+    return false;
+  }
+  return url.username === '' && url.password === '';
 }
 
 /** An http or https address with no name or password, stored as the URL parser writes it out. */
@@ -133,8 +146,15 @@ export const CourseContentInput = z.discriminatedUnion('kind', [
 ]);
 export type CourseContentInput = z.infer<typeof CourseContentInput>;
 
+/** A page written in the LMS. `pageId` is that of a `LessonPage`. */
+export const PageInput = z.strictObject({ kind: z.literal('page'), pageId: z.guid() });
+
 /** For one item of a course made of modules. An LTI tool is still a whole course only. */
-export const ItemContentInput = z.discriminatedUnion('kind', [ItemLinkInput, VideoInput]);
+export const ItemContentInput = z.discriminatedUnion('kind', [
+  ItemLinkInput,
+  VideoInput,
+  PageInput,
+]);
 export type ItemContentInput = z.infer<typeof ItemContentInput>;
 
 /** A coach or roleplay runs on its own server: `url` is that server, `targetId` its id there. */
@@ -161,5 +181,7 @@ export const CourseContent = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('lti'), toolId: z.guid(), url: z.string() }),
   z.object({ kind: z.literal('scorm') }),
   z.object({ kind: z.literal('cmi5') }),
+  /** Only an item can be one. What is written in it comes with a launch. */
+  z.object({ kind: z.literal('page'), pageId: z.guid() }),
 ]);
 export type CourseContent = z.infer<typeof CourseContent>;

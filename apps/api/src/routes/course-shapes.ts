@@ -68,7 +68,7 @@ type ContentColumns = Pick<
   // An item of a course, or of the library, has none.
   Partial<Pick<CourseRow, 'ltiToolId'>> &
   // Only a link that is an item has these.
-  LinkShown;
+  LinkShown & { pageId?: string | null };
 
 const toolContent = (toolId: string | null | undefined, url: string): CourseContent | null =>
   toolId ? { kind: 'lti', toolId, url } : null;
@@ -113,6 +113,9 @@ const toFile = (video: VideoRow): VideoFile => ({
 export function toContent(course: ContentColumns, file?: VideoRow): CourseContent | null {
   if (course.kind === 'scorm' || course.kind === 'cmi5') {
     return { kind: course.kind };
+  }
+  if (course.kind === 'page') {
+    return course.pageId ? { kind: 'page', pageId: course.pageId } : null;
   }
   if (course.kind === 'video') {
     return {
@@ -177,12 +180,17 @@ export function toAttemptProgress(attempt: AttemptState): AttemptProgress {
 export const toAttemptProgressOrNull = (attempt: AttemptState | null): AttemptProgress | null =>
   attempt === null ? null : toAttemptProgress(attempt);
 
+/** Left out where the course has none. */
+export const toPathDay = ({ pathDueAt }: Pick<MyCourseRow, 'pathDueAt'>): { pathDueAt?: string } =>
+  pathDueAt ? { pathDueAt: iso(pathDueAt) } : {};
+
 export function toMyCourse(item: MyCourseRow): MyCourse {
   return {
     enrolmentId: item.enrolmentId,
     enrolledAt: iso(item.enrolledAt),
     completedAt: isoOrNull(item.completedAt),
     dueAt: isoOrNull(item.dueAt),
+    ...toPathDay(item),
     state: item.state,
     available: item.available,
     course: item.course,

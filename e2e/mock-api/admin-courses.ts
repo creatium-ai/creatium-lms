@@ -67,6 +67,8 @@ export type CoursesControl =
   | { op: 'delete'; id: string }
   /** Someone else adds a module to a course. */
   | { op: 'add_module'; id: string; title: string }
+  /** Someone else makes a draft with nothing in it. */
+  | { op: 'draft'; id: string; title: string }
   /** Some people were tested in two of the courses. */
   | { op: 'score' }
   | { op: 'file' };
@@ -75,6 +77,8 @@ type CoursePicture = BrandPicture;
 
 interface State {
   courses: Course[];
+  /** The ids of the courses this token made. */
+  made: Set<string>;
   enrolments: Enrolled[];
   rules: EnrolmentRule[];
   /** See RuleBook. */
@@ -150,6 +154,7 @@ function stateFor(token: string): State {
   }
   const fresh: State = {
     courses: seedCourses(),
+    made: new Set(),
     enrolments: seedEnrolments(token),
     rules: [],
     byRule: new Set(),
@@ -196,7 +201,9 @@ function found(call: Call): Course[] {
   const published = query.get('published');
   const kind = query.get('kind');
   const category = query.get('category')?.toLowerCase() ?? null;
+  const isMine = query.get('mine') === 'true';
   return listed(call)
+    .filter(({ id }) => !isMine || call.state.made.has(id))
     .filter(
       (course) =>
         course.title.toLowerCase().includes(search) &&
@@ -342,9 +349,9 @@ function redate(call: Call, course: Course, userId: string | undefined): Answer 
   return refused || !row ? (refused ?? failure('not_found')) : ok(enrolmentOf(shown(call, row)));
 }
 
-function create({ state, body }: Call): Answer {
+function newCourse(body: Call['body']): Course {
   const now = new Date().toISOString();
-  const course: Course = {
+  return {
     id: randomUUID(),
     title: body.title ?? '',
     description: body.description ?? null,
@@ -358,7 +365,12 @@ function create({ state, body }: Call): Answer {
     createdAt: now,
     updatedAt: now,
   };
+}
+
+function create({ state, body }: Call): Answer {
+  const course = newCourse(body);
   state.courses.push(course);
+  state.made.add(course.id);
   return ok(course, CREATED);
 }
 
@@ -713,6 +725,8 @@ async function answerControl(req: IncomingMessage, url: URL): Promise<Answer> {
     state.failure = command.mode;
   } else if (command.op === 'file') {
     fileCourses(state.courses);
+  } else if (command.op === 'draft') {
+    state.courses.push({ ...newCourse({ title: command.title }), id: command.id });
   } else if (command.op === 'score') {
     state.enrolments.push(...scoredClasses([GRACE, ...peopleNow(token).slice(-CROWD)]));
   } else if (command.op === 'add_module') {

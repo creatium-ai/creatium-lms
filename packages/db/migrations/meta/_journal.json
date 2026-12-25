@@ -425,8 +425,36 @@
     {
       "idx": 60,
       "version": "7",
-      "when": 1798164780882,
-      "tag": "0060_support_requests",
+      "when": 1798160739866,
+      "tag": "0060_lesson_pages",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1798176996542,
+      "tag": "0061_record_position",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1798181411790,
+      "tag": "0062_company_arrivals",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1798185426399,
+      "tag": "0063_coaches_may_use",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1798189303776,
+      "tag": "0064_support_requests",
       "breakpoints": true
     }
   ]

@@ -5,6 +5,7 @@ import { atEverySize } from '../../../helpers/every-size';
 import { noMockApi } from '../../../helpers/mock-api';
 import { expectSound } from '../../../helpers/sound';
 import { COURSES } from '../../../mock-api/courses-data';
+import { LONG_NAME } from '../../../mock-api/scored-class';
 import { FIXTURES } from '../../../mock-api/people-data';
 import { CoursesPage, REPORT_PATH } from '../../../pages/courses-page';
 import { PeoplePage } from '../../../pages/people-page';
@@ -47,6 +48,13 @@ test('an admin reads how people did in a test, for a course and for a person', a
     await fitsEverySize(page, async () => {
       await expect(courses.main.getByText('6 learners on this page')).toBeVisible();
     });
+  });
+
+  await test.step('one score of a course of lessons names its lesson', async () => {
+    await courses.open(`${REPORT_PATH}/${COURSES.manyModules}`);
+    await expect(learner(LONG_NAME)).toContainText(
+      isMobile ? 'Score in Safety quiz: 85%, passed' : '85% Passed Safety quiz',
+    );
   });
 
   await test.step('several scores open as a list of lessons', async () => {

@@ -74,7 +74,10 @@ function entriesOf(
     {
       id: 'change',
       label: C.change,
-      onSelect: () => editor.ask({ kind: 'change', key: item.key }),
+      onSelect: () =>
+        item.content.kind === 'page'
+          ? editor.write(module.key, item)
+          : editor.ask({ kind: 'change', key: item.key }),
     },
     ...replace,
     { kind: 'divider', id: 'moving' },

@@ -29,8 +29,14 @@ export async function changeItem(id: unknown, body: unknown): Promise<ChangeItem
     revalidatePath(LIBRARY_PATH);
     return { kind: 'changed', title: answer.data.title };
   }
-  return answer.kind === 'invalid'
-    ? { kind: 'invalid', errors: errorsOfPaths(answer.paths, data.body.content?.kind ?? 'link') }
+  if (answer.kind === 'conflict') {
+    // So that the item opened again is the item as it now is.
+    revalidatePath(LIBRARY_PATH);
+  }
+  const kind = data.body.content?.kind ?? 'link';
+  // A page is not changed by this form, so nothing in it has a field to show an error at.
+  return answer.kind === 'invalid' && kind !== 'page'
+    ? { kind: 'invalid', errors: errorsOfPaths(answer.paths, kind) }
     : failureOf(answer);
 }
 

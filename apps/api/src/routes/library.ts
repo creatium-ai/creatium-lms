@@ -12,6 +12,7 @@ import {
 import {
   addLibraryItem,
   type Database,
+  haveAllPages,
   type LibraryContentValues,
   type LibraryItemRecord,
   listLibraryItems,
@@ -25,6 +26,7 @@ import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
 import { EnrolmentListKey, iso, isoOrNull, toContent, toContentValues } from './course-shapes.js';
+import { toPageValues } from './page-values.js';
 import { linkShown } from './link-shown.js';
 
 const ACCESS = 'courses.manage';
@@ -32,11 +34,25 @@ const LIBRARY = '/library-items';
 const ONE = `${LIBRARY}/:libraryItemId`;
 
 function toValues(content: LibraryContentInput): LibraryContentValues {
+  if (content.kind === 'page') {
+    return toPageValues(content);
+  }
   const { kind, url: contentUrl } = content;
   if (kind === 'coach' || kind === 'roleplay') {
     return { kind, contentUrl, completionRule: 'on_result', launchTargetId: content.targetId };
   }
   return { ...toContentValues(content), ...linkShown(content), kind, contentUrl };
+}
+
+/** A page of another organisation is answered like one that is not there. */
+async function requirePage(
+  db: Database,
+  organisationId: string,
+  content: LibraryContentInput | undefined,
+): Promise<void> {
+  if (content?.kind === 'page' && !(await haveAllPages(db, organisationId, [content.pageId]))) {
+    throw new ApiError('not_found', 'There is no such page');
+  }
 }
 
 const toLibraryItem = (item: LibraryItemRecord): LibraryItem => ({
@@ -114,8 +130,10 @@ function registerAdd(api: Api, db: () => Database): void {
     body: AddLibraryItemBody,
     response: LibraryItem,
     status: 201,
+    errors: ['not_found'],
     handler: async ({ principal, body, requestId }) => {
       const { content, description, ...rest } = body;
+      await requirePage(db(), principal.organisationId, content);
       const item = await addLibraryItem(db(), actorOf(principal, requestId), {
         ...rest,
         description: description || null,
@@ -124,6 +142,22 @@ function registerAdd(api: Api, db: () => Database): void {
       return toLibraryItem(item);
     },
   });
+}
+
+/** What was sent, as it is stored: an empty description is none. */
+function change(
+  db: Database,
+  actor: Parameters<typeof updateLibraryItem>[1],
+  id: string,
+  { seenUpdatedAt, content, description, ...rest }: UpdateLibraryItemBody,
+) {
+  const changes = {
+    ...rest,
+    ...(description === undefined ? {} : { description: description || null }),
+    ...(content === undefined ? {} : { content: toValues(content) }),
+  };
+  const seen = seenUpdatedAt === undefined ? undefined : new Date(seenUpdatedAt);
+  return updateLibraryItem(db, actor, id, changes, seen);
 }
 
 function registerChange(api: Api, db: () => Database): void {
@@ -135,16 +169,15 @@ function registerChange(api: Api, db: () => Database): void {
     params: LibraryItemParams,
     body: UpdateLibraryItemBody,
     response: LibraryItem,
-    errors: ['not_found'],
+    errors: ['not_found', 'conflict'],
     handler: async ({ principal, params, body, requestId }) => {
-      const { content, description, ...rest } = body;
-      return found(
-        await updateLibraryItem(db(), actorOf(principal, requestId), params.libraryItemId, {
-          ...rest,
-          ...(description === undefined ? {} : { description: description || null }),
-          ...(content === undefined ? {} : { content: toValues(content) }),
-        }),
-      );
+      await requirePage(db(), principal.organisationId, body.content);
+      const actor = actorOf(principal, requestId);
+      const item = await change(db(), actor, params.libraryItemId, body);
+      if (item === 'changed_elsewhere') {
+        throw new ApiError('conflict', 'This item was changed since it was read');
+      }
+      return found(item);
     },
   });
 
@@ -168,7 +201,7 @@ function registerChange(api: Api, db: () => Database): void {
   }
 }
 
-/** What authors can add to any course: links, videos, coaches and roleplays. */
+/** What authors can add to any course: links, videos, pages, coaches and roleplays. */
 export function registerLibraryRoutes(api: Api, db: () => Database): void {
   registerList(api, db);
   registerAdd(api, db);

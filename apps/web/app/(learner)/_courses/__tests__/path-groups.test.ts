@@ -69,6 +69,15 @@ describe('courses by learning path', () => {
   });
 });
 
+it('finds a course with a new lesson once, also when two finished paths hold it', () => {
+  const grown = item(1, { state: 'completed', itemCounts: { total: 3, completed: 2 } });
+  const { groups } = groupCourses(
+    [grown],
+    ['First month', 'Safety'].map((title) => aLearnerPath(title, [named(1)], { done: 1 })),
+  );
+  expect(reopenedIn(groups).map(({ key }) => key)).toEqual(['row 1']);
+});
+
 it('finds the course of a finished path that has a lesson added since, and never calls it late', () => {
   const grown = item(1, {
     state: 'completed',

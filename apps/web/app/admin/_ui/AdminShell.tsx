@@ -12,6 +12,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState, type JSX, type MouseEvent, type ReactNode } from 'react';
 import { ADMIN_HOME } from '../_menu/menu';
 import { ACCOUNT_PATH, HELP_PATH } from '../_menu/settings-entries';
+import { useIsOnLight } from '../_brand/logo-ground';
 import { AccountMenu } from './AccountMenu';
 import { AdminIcon } from './AdminIcon';
 import { ADMIN_BAR_NAME } from './brand';
@@ -92,12 +93,14 @@ function closeDrawerAround(event: MouseEvent<HTMLElement>): void {
     ?.click();
 }
 
-function Lockup({ logo }: Pick<AdminShellProps, 'logo'>): JSX.Element {
+function Lockup({ logo }: { logo: string | null }): JSX.Element {
+  const isOnLight = useIsOnLight(logo);
   return (
     <ShellLockup
       href={ADMIN_HOME}
       label="Admin home"
       word=""
+      isOnLight={isOnLight}
       mark={
         logo === null ? (
           <img src={(logoMark as StaticImageData).src} alt="" />
