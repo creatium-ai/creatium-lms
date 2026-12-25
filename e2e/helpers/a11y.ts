@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
-import { cutByBar, type Edges } from './under-bar';
+import { cutByBar, isBehindBar, type Box } from './under-bar';
 
 /** WCAG 2.2 level AA, including the A and AA rules carried over from 2.0 and 2.1. */
 export const WCAG_22_AA_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -24,31 +24,54 @@ type Found = Violations[number]['nodes'][number];
 const TARGET_SIZE = 'target-size';
 
 /** The bars that stay in sight while the page scrolls: the app's own, and one with a page's buttons. */
-const stuckBars = (page: Page): Promise<Edges[]> =>
+const stuckBars = (page: Page): Promise<Box[]> =>
   page.evaluate(() =>
     [...document.querySelectorAll('header, main div')]
       .filter((bar) => getComputedStyle(bar).position === 'sticky')
       // Under a bar that fades in, it is the buttons on it that cover a control.
       .flatMap((bar) => [bar, ...bar.children])
       .map((part) => {
-        const { top, bottom } = part.getBoundingClientRect();
-        return { top, bottom };
+        const { top, bottom, left, right } = part.getBoundingClientRect();
+        return { top, bottom, left, right };
       }),
   );
 
+/** Whether the control is part of a bar that stays in sight. */
+const isOnBar = (page: Page, selector: string): Promise<boolean> =>
+  page.locator(selector).evaluate((control) => {
+    for (let part: Element | null = control; part !== null; part = part.parentElement) {
+      if (getComputedStyle(part).position === 'sticky') {
+        return true;
+      }
+    }
+    return false;
+  });
+
 /** Measured in the page as it stands. A control that cannot be measured stays a finding. */
-async function isCutByBar(page: Page, found: Found, bars: readonly Edges[]): Promise<boolean> {
+async function isUnderBar(page: Page, found: Found, bars: readonly Box[]): Promise<boolean> {
   const [selector] = found.target;
-  const box = typeof selector === 'string' ? await page.locator(selector).boundingBox() : null;
-  return (
-    box !== null && bars.some((bar) => cutByBar({ top: box.y, bottom: box.y + box.height }, bar))
-  );
+  if (typeof selector !== 'string') {
+    return false;
+  }
+  const box = await page.locator(selector).boundingBox();
+  if (box === null) {
+    return false;
+  }
+  const control = {
+    top: box.y,
+    bottom: box.y + box.height,
+    left: box.x,
+    right: box.x + box.width,
+    isOnBar: await isOnBar(page, selector),
+  };
+  return bars.some((bar) => cutByBar(control, bar) || isBehindBar(control, bar));
 }
 
 /**
- * A control scrolled partly under a sticky bar reads to axe as too small a target. It is
- * reached by scrolling, and only the page's length decides where it lands, so that one finding
- * was a lottery. Every other finding stays, a control that is too small in plain view included.
+ * A control scrolled under a sticky bar reads to axe as too small a target: partly under it, or
+ * wholly behind it where a link on the bar covers only a part of the control. It is reached by
+ * scrolling, and only the page's length decides where it lands, so that one finding was a
+ * lottery. Every other finding stays, a control that is too small in plain view included.
  */
 async function withoutBarCuts(page: Page, violations: Violations): Promise<Violations> {
   const sized = violations.find((violation) => violation.id === TARGET_SIZE);
@@ -56,7 +79,7 @@ async function withoutBarCuts(page: Page, violations: Violations): Promise<Viola
     return violations;
   }
   const bars = await stuckBars(page);
-  const cut = await Promise.all(sized.nodes.map((found) => isCutByBar(page, found, bars)));
+  const cut = await Promise.all(sized.nodes.map((found) => isUnderBar(page, found, bars)));
   const nodes = sized.nodes.filter((_found, index) => !cut[index]);
   const others = violations.filter((violation) => violation !== sized);
   return nodes.length > 0 ? [...others, { ...sized, nodes }] : others;

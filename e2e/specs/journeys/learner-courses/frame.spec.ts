@@ -88,7 +88,8 @@ test.describe('the learner frame', () => {
     const account = page.getByRole('banner').locator('summary');
     await expectTouchTarget(account, 'the account menu');
     await account.click();
-    const admin = page.getByRole('link', { name: 'Admin area' });
+    // A home with no course has a link of its own there: "Open the admin area".
+    const admin = page.getByRole('link', { name: 'Admin area', exact: true });
     await expectTouchTarget(admin, 'Admin area');
     await expectNoA11yViolations(page);
     await admin.click();
@@ -101,7 +102,7 @@ test.describe('the learner frame', () => {
     await learner.open('/learner');
     await page.getByRole('banner').locator('summary').click();
     await expect(page.getByRole('link', { name: 'Settings', exact: true })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Admin area' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: /admin area/i })).toHaveCount(0);
   });
 
   test('an unknown address says so inside the frame', async ({ page, signInAs }) => {
