@@ -117,6 +117,14 @@ it.each([
   expect(step?.textContent).toContain(`“${question}”`);
 });
 
+it('suggests no question while every group is off', () => {
+  const none = groups(...McpToolGroup.options);
+  const step = within(open({ groups: none }))
+    .getByText('Ask for something')
+    .closest('li');
+  expect(step?.textContent).not.toContain('“');
+});
+
 describe('groups of tools that are off', () => {
   const OFF = /Off until you turn/;
   const line = () => screen.getByText(OFF).textContent;

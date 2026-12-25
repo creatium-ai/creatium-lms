@@ -35,7 +35,11 @@ export function offText(groups: Groups = []): string | null {
   return names.length > 0 ? `Off until you turn ${them} on: ${names.join(', ')}.` : null;
 }
 
-const exampleFor = (groups?: Groups): string => `“${askWith(groups?.filter(({ on }) => on))}”`;
+/** Null while every group is off: no question would get an answer. */
+function exampleFor(groups?: Groups): string | null {
+  const usable = groups?.filter(({ on }) => on);
+  return usable?.length === 0 ? null : `“${askWith(usable)}”`;
+}
 
 export interface GuideStep {
   title: string;
