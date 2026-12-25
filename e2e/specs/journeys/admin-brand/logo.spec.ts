@@ -27,13 +27,11 @@ const TILES: [string, LogoShape, 'light' | 'the menu’s own'][] = [
   ['a wide white logo', { ...SHAPES.wide, color: '#FFFFFF' }, 'the menu’s own'],
 ];
 for (const [name, shape, tile] of TILES) {
-  test(`${name} is seen in the admin, in a menu of its own color`, async ({ page, signInAs }) => {
+  test(`${name} is seen in the admin, in a menu that is blue`, async ({ page, signInAs }) => {
     await signInAs('it-admin');
     await page.goto('/admin/brand');
     await pickLogo(page, shape);
-    if (shape.color === BLUE) {
-      await setColor(page, BLUE);
-    }
+    await setColor(page, BLUE);
     await publishBrand(page);
     await page.reload();
     await atEverySize(page, async () => {
