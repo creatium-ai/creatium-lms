@@ -8,6 +8,7 @@ import { CoverAnswer } from './CoverAnswer';
 import { CoverPanel } from './CoverPanel';
 import { choicesOf, framed, PHOTOS } from './picture';
 import { useCoverPanel } from './useCoverPanel';
+import type { Making } from './useMaking';
 import type { Reading } from './useReading';
 
 const PAUSE_MS = 600;
@@ -37,6 +38,8 @@ export interface CoverPickerProps {
   own: string | null;
   /** The person's own file on its way to being that picture. */
   reading: Reading;
+  /** Has a picture made. Null or left out where that is not offered. */
+  making?: Making | null;
   disabled?: boolean;
   /** The choices open beside the picture where there is room, as part of the form. */
   wide?: boolean;
@@ -44,9 +47,19 @@ export interface CoverPickerProps {
   onPhoto: (name: string) => void;
 }
 
+// Leave one choice for each extra action in the panel.
+function photoCount(own: string | null, making: CoverPickerProps['making']): number {
+  return PHOTOS - (own === null ? 0 : 1) - (making ? 1 : 0);
+}
+
 /** The picture that is going to be seen: the person's own, or one of the photos. */
-function useCover({ title, photo, own }: Pick<CoverPickerProps, 'title' | 'photo' | 'own'>) {
-  const count = own === null ? PHOTOS : PHOTOS - 1;
+function useCover({
+  title,
+  photo,
+  own,
+  making,
+}: Pick<CoverPickerProps, 'title' | 'photo' | 'own' | 'making'>) {
+  const count = photoCount(own, making);
   const photos = choicesOf(useSettled(title, photo !== ''), photo, count);
   if (photo === '' && own !== null) {
     return { photos, chosen: undefined, src: own, shows: C.own };
@@ -55,12 +68,27 @@ function useCover({ title, photo, own }: Pick<CoverPickerProps, 'title' | 'photo
   return { photos, chosen: cover?.name, src: cover?.src ?? '', shows: cover?.shows ?? '' };
 }
 
+function withUploadCancelled({ making, reading }: CoverPickerProps): Making | null {
+  if (!making) {
+    return null;
+  }
+  return {
+    ...making,
+    start: () => {
+      reading.drop();
+      making.start();
+    },
+  };
+}
+
 /** The course's picture with one button on it, which opens the pictures to choose from. */
 export function CoverPicker(props: CoverPickerProps): JSX.Element {
   const { own, reading, disabled, wide } = props;
+  const making = withUploadCancelled(props);
   const { photos, chosen, src, shows } = useCover(props);
   const onPhoto = (name: string) => {
     reading.drop();
+    making?.drop();
     props.onPhoto(name);
   };
   const { root, button, isOpen, toggle } = useCoverPanel();
@@ -82,8 +110,10 @@ export function CoverPicker(props: CoverPickerProps): JSX.Element {
           {C.change}
         </S.Change>
       </S.Frame>
-      {isOpen ? <CoverPanel {...{ id, photos, chosen, own, disabled, onPhoto, reading }} /> : null}
-      <CoverAnswer answer={reading.answer} />
+      {isOpen ? (
+        <CoverPanel {...{ id, photos, chosen, own, disabled, onPhoto, reading, making }} />
+      ) : null}
+      <CoverAnswer answer={reading.answer ?? making?.answer ?? null} />
     </S.Picker>
   );
 }

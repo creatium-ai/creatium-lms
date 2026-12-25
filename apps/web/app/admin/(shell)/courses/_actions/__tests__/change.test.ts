@@ -53,6 +53,7 @@ describe('adding a course that opens an outside tool', () => {
     expect(await addToolCourse(VALUES, TOOL_ID)).toEqual({ kind: 'saved', id: aToolCourse().id });
     expect(createCourse).toHaveBeenCalledWith({
       coverPhoto: PHOTO,
+      coverIsDefault: true,
       title: 'Price talk',
       description: null,
       objectives: [],
@@ -88,6 +89,7 @@ describe('adding a course', () => {
     expect(await addCourse(VALUES)).toEqual({ kind: 'saved', id: COURSE_ID });
     expect(createCourse).toHaveBeenCalledWith({
       coverPhoto: PHOTO,
+      coverIsDefault: true,
       title: 'Price talk',
       description: null,
       objectives: [],
@@ -110,6 +112,7 @@ describe('adding a course', () => {
     expect(await addCourse({ ...VALUES, url: '' })).toEqual({ kind: 'saved', id: COURSE_ID });
     expect(createCourse).toHaveBeenCalledWith({
       coverPhoto: PHOTO,
+      coverIsDefault: true,
       title: 'Price talk',
       description: null,
       objectives: [],
@@ -155,6 +158,14 @@ describe('the picture of a course', () => {
     await addCourse(VALUES);
     const sent = vi.mocked(createCourse).mock.calls.map(([body]) => body.coverPhoto);
     expect(sent).toEqual(['team-table', PHOTO]);
+  });
+
+  it('is told to be the default, which may be replaced, only when nobody chose it', async () => {
+    vi.mocked(createCourse).mockResolvedValue({ ok: true, data: aCourse() });
+    await addCourse({ ...VALUES, coverPhoto: 'team-table' });
+    await addCourse(VALUES);
+    const told = vi.mocked(createCourse).mock.calls.map(([body]) => body.coverIsDefault);
+    expect(told).toEqual([undefined, true]);
   });
 
   it('is changed only when one was chosen', async () => {

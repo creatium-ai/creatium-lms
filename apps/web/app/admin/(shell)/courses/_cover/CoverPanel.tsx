@@ -1,12 +1,13 @@
 'use client';
 
-import { Spinner, UploadIcon } from '@open-lms/maker-ui';
+import { PaletteIcon, Spinner, UploadIcon } from '@open-lms/maker-ui';
 import { useEffect, useId, useRef, type JSX } from 'react';
 import { ChooseButton } from '../../brand/_screen/PictureButtons';
 import { COVER_COPY as C } from './cover-copy';
 import * as S from './cover-styles';
 import type { Photo } from './defaults';
 import { framed } from './picture';
+import type { Making } from './useMaking';
 import type { Reading } from './useReading';
 
 interface ChoiceProps {
@@ -73,14 +74,34 @@ function Photos({ photos, chosen, own, disabled, onPhoto }: PhotosProps): JSX.El
   );
 }
 
+function MakeTile({ making, disabled }: { making: Making; disabled?: boolean }): JSX.Element {
+  const { isMaking, start } = making;
+  return (
+    <S.Tile
+      type="button"
+      aria-label={C.make}
+      aria-busy={isMaking}
+      disabled={disabled}
+      // Not `disabled`, which would drop the keyboard focus from the button just used.
+      aria-disabled={isMaking || undefined}
+      onClick={isMaking ? undefined : start}
+    >
+      {isMaking ? <Spinner size="md" /> : <PaletteIcon size={20} />}
+      {isMaking ? C.making : C.make}
+    </S.Tile>
+  );
+}
+
 export interface CoverPanelProps extends PhotosProps {
   id: string;
   /** A file on its way to being the picture. A large one takes a while, which the tile shows. */
   reading: Pick<Reading, 'isReading' | 'read'>;
+  /** Has a picture made for the course. Null where that is not offered. */
+  making: Making | null;
 }
 
-/** The pictures a course can be given, and a way to upload another. It opens at the chosen one. */
-export function CoverPanel({ id, reading, ...photos }: CoverPanelProps): JSX.Element {
+/** The pictures a course can be given, and the ways to get another. It opens at the chosen one. */
+export function CoverPanel({ id, reading, making, ...photos }: CoverPanelProps): JSX.Element {
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     panel.current?.querySelector<HTMLInputElement>('input:checked')?.focus({ preventScroll: true });
@@ -90,11 +111,12 @@ export function CoverPanel({ id, reading, ...photos }: CoverPanelProps): JSX.Ele
     <S.Panel ref={panel} id={id} data-panel>
       <S.Grid>
         <Photos {...photos} />
+        {making ? <MakeTile making={making} disabled={photos.disabled} /> : null}
         <ChooseButton
           label={C.uploadLabel}
           onFile={reading.read}
           render={(choose) => (
-            <S.Upload
+            <S.Tile
               type="button"
               aria-label={C.uploadLabel}
               aria-busy={reading.isReading}
@@ -103,10 +125,11 @@ export function CoverPanel({ id, reading, ...photos }: CoverPanelProps): JSX.Ele
             >
               {reading.isReading ? <Spinner size="md" /> : <UploadIcon size={20} />}
               {C.upload}
-            </S.Upload>
+            </S.Tile>
           )}
         />
       </S.Grid>
+      {making ? <S.Note>{making.isMaking ? C.makingNote : C.makeNote}</S.Note> : null}
     </S.Panel>
   );
 }

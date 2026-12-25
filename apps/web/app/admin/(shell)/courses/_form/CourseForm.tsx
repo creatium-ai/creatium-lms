@@ -1,11 +1,13 @@
 'use client';
 
+import type { MadePicture } from '@open-lms/contracts';
 import { Breadcrumbs, Button, Notice, PageHeader } from '@open-lms/maker-ui';
 import type { FormEvent, JSX } from 'react';
 import { ActionLink, Fact, ShellLink } from '../../../_ui/parts';
 import { CONFLICTS, failureText } from '../_copy/reasons';
 import { coursePath } from '../_course/model';
 import { CoverPicker } from '../_cover/CoverPicker';
+import { useMaking, type Making } from '../_cover/useMaking';
 import { useReading, type Reading } from '../_cover/useReading';
 import { LeaveUnsaved } from '../_leave/LeaveQuestion';
 import { COURSES_PATH } from '../_list/list-state';
@@ -20,6 +22,8 @@ export interface CourseFormProps {
   rules: FormRules;
   initial: FormValues;
   categories?: readonly string[];
+  /** Whether a picture can be made for it. Null or left out: not known, so it is not offered. */
+  madePicture?: MadePicture | null;
 }
 
 function FormHeader({ course }: Pick<CourseFormProps, 'course'>): JSX.Element {
@@ -49,10 +53,11 @@ interface SavedCoverProps {
   title: string;
   cover: ReturnType<typeof useSavedCover>;
   reading: Reading;
+  making: Making | null;
   form: Pick<ReturnType<typeof useCourseForm>, 'values' | 'busy' | 'set'>;
 }
 
-function SavedCover({ title, cover, reading, form }: SavedCoverProps): JSX.Element {
+function SavedCover({ title, cover, reading, making, form }: SavedCoverProps): JSX.Element {
   return (
     <CoverPicker
       wide
@@ -62,18 +67,24 @@ function SavedCover({ title, cover, reading, form }: SavedCoverProps): JSX.Eleme
       disabled={form.busy}
       onPhoto={(coverPhoto) => form.set({ coverPhoto })}
       reading={reading}
+      making={making}
     />
   );
 }
 
 /** The form, its picture, and a file on its way to being that picture. */
-function useFormWithCover({ course, rules, initial }: CourseFormProps) {
+function useFormWithCover({ course, rules, initial, madePicture = null }: CourseFormProps) {
   const cover = useSavedCover(course, rules, initial);
   const { save, hasUpload } = cover;
   const form = useCourseForm({ initial, rules, hasMore: hasUpload, save });
+  const making = useMaking(course.id, madePicture, (version) => {
+    cover.showMade(version);
+    form.set({ coverPhoto: '' });
+  });
   const reading = useReading((picture) => {
     cover.setUpload(picture);
     form.set({ coverPhoto: '' });
+    making?.drop();
   });
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -82,13 +93,13 @@ function useFormWithCover({ course, rules, initial }: CourseFormProps) {
       void form.submit();
     }
   };
-  return { cover, form, reading, submit };
+  return { cover, form, reading, making, submit };
 }
 
 /** The form that changes a course. */
 export function CourseForm(props: CourseFormProps): JSX.Element {
   const { course, rules, categories } = props;
-  const { cover, form, reading, submit } = useFormWithCover(props);
+  const { cover, form, reading, making, submit } = useFormWithCover(props);
   const { isReading } = reading;
   return (
     <S.Page>
@@ -103,7 +114,7 @@ export function CourseForm(props: CourseFormProps): JSX.Element {
             categories={categories}
             rules={rules}
           />
-          <SavedCover title={course.title} {...{ cover, reading, form }} />
+          <SavedCover title={course.title} {...{ cover, reading, making, form }} />
           <Problem text={form.problem ? failureText(form.problem, CONFLICTS.change) : null} />
           <S.Buttons>
             <ActionLink href={coursePath(course.id)}>Cancel</ActionLink>

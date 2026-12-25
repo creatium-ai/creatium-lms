@@ -1,0 +1,55 @@
+// @vitest-environment node
+import { revalidatePath } from 'next/cache';
+import { beforeEach, expect, it, vi } from 'vitest';
+import { aCourse, COURSE_ID } from '../../../../../../test/courses';
+import { fetchCourse } from '../../../../../_api/courses';
+import { fetchMadePicture, orderMadePicture } from '../../../../../_api/made-pictures';
+import { madePicture } from '../made-picture';
+
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock('../../../../../_api/courses', () => ({ fetchCourse: vi.fn() }));
+vi.mock('../../../../../_api/made-pictures', () => ({
+  fetchMadePicture: vi.fn(),
+  orderMadePicture: vi.fn(),
+}));
+
+const asked = (state: 'making' | 'made' | 'none') =>
+  ({ ok: true, data: { available: true, state, problem: null } }) as const;
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+it('orders a picture only when told to', async () => {
+  vi.mocked(orderMadePicture).mockResolvedValue(asked('making'));
+  expect(await madePicture(COURSE_ID, true)).toEqual({ kind: 'making' });
+  vi.mocked(fetchMadePicture).mockResolvedValue(asked('making'));
+  expect(await madePicture(COURSE_ID, false)).toEqual({ kind: 'making' });
+  expect(orderMadePicture).toHaveBeenCalledOnce();
+});
+
+it('gives the version of the picture that is there, and draws the pages again', async () => {
+  vi.mocked(fetchMadePicture).mockResolvedValue(asked('made'));
+  const data = { ...aCourse(), coverPhoto: null, coverVersion: 'v2' };
+  vi.mocked(fetchCourse).mockResolvedValue({ ok: true, data });
+  expect(await madePicture(COURSE_ID, false)).toEqual({ kind: 'made', coverVersion: 'v2' });
+  expect(revalidatePath).toHaveBeenCalledWith('/admin/courses');
+});
+
+it('passes on why there is none', async () => {
+  const data = { available: true, state: 'failed', problem: 'limit_reached' } as const;
+  vi.mocked(orderMadePicture).mockResolvedValue({ ok: true, data });
+  expect(await madePicture(COURSE_ID, true)).toEqual({ kind: 'failed', problem: 'limit_reached' });
+  expect(await madePicture('no-id', true)).toEqual({ kind: 'failed', problem: 'failed' });
+});
+
+it('takes a lost answer as still on its way, and a no as a no', async () => {
+  vi.mocked(orderMadePicture).mockResolvedValueOnce({
+    ok: false,
+    kind: 'unavailable',
+    reason: 'network',
+  });
+  expect(await madePicture(COURSE_ID, true)).toEqual({ kind: 'making' });
+  vi.mocked(orderMadePicture).mockResolvedValueOnce({ ok: false, kind: 'forbidden' });
+  expect(await madePicture(COURSE_ID, true)).toEqual({ kind: 'failed', problem: 'failed' });
+});

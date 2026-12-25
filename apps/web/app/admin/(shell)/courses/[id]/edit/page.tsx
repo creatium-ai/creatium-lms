@@ -5,6 +5,7 @@ import { CourseScreen } from '../../_course/CourseScreen';
 import { loadCourseView } from '../../_course/load';
 import { courseName } from '../../_course/title';
 import { rulesOf, valuesOf } from '../../_form/course-form';
+import { loadMaking } from '../../_cover/load-making';
 import { CourseForm } from '../../_form/CourseForm';
 
 interface PageProps {
@@ -20,6 +21,7 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
     return <CourseScreen view={view} learners={null} abilities={abilities} mark={null} />;
   }
   const { course } = view;
+  const [categories, madePicture] = await Promise.all([loadCategoryNames(), loadMaking(course.id)]);
   return (
     <CourseForm
       course={{
@@ -31,7 +33,8 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
       }}
       rules={rulesOf(course)}
       initial={valuesOf(course)}
-      categories={await loadCategoryNames()}
+      categories={categories}
+      madePicture={madePicture}
     />
   );
 });
