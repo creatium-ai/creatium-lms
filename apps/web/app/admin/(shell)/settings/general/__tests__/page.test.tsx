@@ -6,6 +6,7 @@ import { resetNavigation } from '../../../../../../test/next-navigation';
 import { renderInTheme } from '../../../../../../test/render';
 import { loadMe } from '../../../../../_api/me';
 import { fetchSetup } from '../../../../../_api/setup';
+import { UNSURE_MESSAGE } from '../../../../_ui/state-copy';
 import { saveSetup } from '../../../../setup/actions';
 import GeneralPage from '../page';
 
@@ -76,6 +77,22 @@ it.each([
   expect((await screen.findByText(words)).closest('[role="alert"]')).toBeTruthy();
   expect(field().value).toBe('West School');
 });
+
+it.each([
+  ['the browser', () => Promise.reject(new Error('private'))],
+  ['the server', () => Promise.resolve({ kind: 'unreachable' } as const)],
+])(
+  'says that it may be saved when %s got no answer, and keeps what was typed',
+  async (_who, answer) => {
+    vi.mocked(saveSetup).mockImplementation(answer);
+    renderInTheme(await GeneralPage());
+    type('West School');
+    fireEvent.click(save());
+    expect((await screen.findByText(UNSURE_MESSAGE)).closest('[role="alert"]')).toBeTruthy();
+    expect(field().value).toBe('West School');
+    expect(save().disabled).toBe(false);
+  },
+);
 
 it('does not send an empty name', async () => {
   renderInTheme(await GeneralPage());

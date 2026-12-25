@@ -54,6 +54,7 @@ function SelectList({ props, core, choose }: SelectListProps): JSX.Element {
       anchor={core.trigger}
       width={selectListWidth(core.anchorWidth)}
       space={core.space}
+      measured
       onDismiss={() => core.hide(false)}
     >
       <Listbox

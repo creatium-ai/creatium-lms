@@ -22,7 +22,11 @@ const NOTHING: Readonly<Record<BoardFilter, string>> = {
 };
 
 type TotalsProps = { totals: HomeTotals | null };
-type BoardCoursesProps = Pick<LearnerHome, 'courses' | 'hasMore'> & TotalsProps;
+type BoardCoursesProps = Pick<LearnerHome, 'courses' | 'hasMore'> &
+  TotalsProps & {
+    /** The course the home is open on. */
+    openId: string;
+  };
 
 /** The way to all of them, with how many there are when that is known. */
 function SeeAll({ totals }: TotalsProps): JSX.Element {
@@ -37,7 +41,7 @@ function SeeAll({ totals }: TotalsProps): JSX.Element {
 /** The person's courses, a page of them at most. The page with all courses has the rest. */
 export function BoardCourses(props: BoardCoursesProps): JSX.Element {
   const [shown, setShown] = useState<BoardFilter>('all');
-  const courses = boardOf(props.courses ?? [], shown);
+  const courses = boardOf(props.courses ?? [], shown, props.openId);
   const nothing = props.hasMore ? 'None among your latest courses.' : NOTHING[shown];
   return (
     <section className={styles.courses} aria-labelledby="home-courses">

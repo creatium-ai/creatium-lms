@@ -1,13 +1,7 @@
-import type { LozengeTone } from '@open-lms/maker-ui';
 import type { ListProblem } from '../_list/load';
-import type { LearnerStatus } from './model';
 
 export const LEARNERS_COPY = {
   title: 'Learners',
-  intro:
-    'Everyone enrolled in this course now or before, first enrolled first, with how far they are.',
-  introTeams:
-    'The people in your teams who are or were enrolled in this course, first enrolled first, with how far they are.',
   table: 'Learners of this course',
   pages: 'Pages of learners',
   emptyTitle: 'Nobody is enrolled yet',
@@ -15,7 +9,20 @@ export const LEARNERS_COPY = {
   emptyReadOnly: 'Progress shows here once people are enrolled.',
   hidden:
     'Your role manages courses. Admins enroll people, and admins and managers see who is enrolled and how far they are.',
+  name: 'Name',
+  progress: 'Progress',
+  due: 'Due',
+  /** After a date: "15 Dec 2026, overdue". */
+  overdue: 'overdue',
+  lastActive: 'Last active',
+  timeSpent: 'Time spent',
+  enrolled: 'Enrolled',
+  score: 'Score',
+  scores: 'Scores',
+  showFewer: 'Show fewer',
+  nothingYet: 'None',
   remove: 'Remove',
+  removeFromCourse: 'Remove from course',
   enrolAgain: 'Enroll again',
   removed: 'Removed',
   alreadyRemoved: 'This person was no longer enrolled, or the course was deleted.',
@@ -28,14 +35,10 @@ export const LEARNERS_COPY = {
     'They can no longer open the course. What they did so far is kept, and comes back if you enroll them again.',
 } as const;
 
-export const STATUS_TONE: Readonly<Record<LearnerStatus, LozengeTone>> = {
-  completed: 'success',
-  in_progress: 'info',
-  not_started: 'neutral',
-};
-
 export const learnersCount = (count: number): string =>
   count === 1 ? '1 learner on this page' : `${count} learners on this page`;
+
+export const showAllScores = (count: number): string => `Show all ${count}`;
 
 export const removeTitle = (name: string, course: string): string =>
   `Remove ${name} from ${course}?`;

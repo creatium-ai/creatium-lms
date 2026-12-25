@@ -86,6 +86,27 @@ describe('a paste from Word', () => {
   });
 });
 
+describe('a paste of a table', () => {
+  it('makes one line of each row of a spreadsheet', () => {
+    // As Excel and Google Sheets write it: a cell holds words only, and the rows have line breaks.
+    const html = `<table border="0" cellpadding="0"><colgroup><col width="64" span="3"></colgroup><tbody>
+      <tr height="20"><td class="xl65">One</td><td><b>Two</b></td><td></td></tr>
+      <tr height="20"><td> </td><td></td><td></td></tr>
+      <tr height="20"><td>Three</td><td></td><td align="right">4</td></tr>
+      </tbody></table>`;
+    expect(pasted(html)).toEqual([
+      line(words('One | '), words('Two', { type: 'bold' })),
+      line(words('Three | 4')),
+    ]);
+  });
+
+  it('keeps the lines that cells have of their own', () => {
+    const cell = (text: string) => `<td><p class="MsoNormal">${text}</p></td>`;
+    const html = `<table><tr>${cell('One')}${cell('Two')}</tr></table>`;
+    expect(pasted(html)).toEqual([line(words('One')), line(words('Two'))]);
+  });
+});
+
 describe('a paste from anywhere', () => {
   it('leaves out scripts, pictures of other sites and addresses that do harm', () => {
     const html = `<script>alert(1)</script><p onclick="alert(1)">Safe

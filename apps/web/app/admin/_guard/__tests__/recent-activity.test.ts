@@ -17,11 +17,34 @@ describe('recent activity for Home', () => {
     expect(ask).not.toHaveBeenCalled();
   });
 
-  it('asks for the five newest changes for a person who may read the log', async () => {
+  it('asks for the newest changes for a person who may read the log', async () => {
     ask.mockResolvedValue({ ok: true, data: { items: [], nextCursor: null } });
     expect(await recentActivityFor(personWith('admin'))).toEqual({ kind: 'ok', rows: [] });
-    expect(ask).toHaveBeenCalledWith(5);
+    expect(ask).toHaveBeenCalledWith(50);
     expect(fetchScimTokens).not.toHaveBeenCalled();
+  });
+
+  it('shows five changes, and none of the content the organization started with', async () => {
+    const record = (action: string, by: string | null, id: number) => ({
+      id: `0c1d7e2b-6c0a-4e59-b0a4-1f2a3b4c5d${id}`,
+      at: '2026-12-22T09:00:00.000000Z',
+      action,
+      actor: by && { type: 'person', id: 'p', name: by, status: 'active' },
+      subject: { type: 'library_item', id: 'v', name: 'Good questions', status: 'active' },
+      details: {},
+      requestId: null,
+    });
+    const starts = ['course.created', 'course.published', 'library_item.created'];
+    const items = [
+      ...starts.map((action, at) => record(action, null, 10 + at)),
+      record('library_item.archived', null, 20),
+      ...starts.map((action, at) => record(action, 'Asha Rao', 30 + at)),
+      ...starts.map((action, at) => record(action, 'Li Wei', 40 + at)),
+    ];
+    ask.mockResolvedValue({ ok: true, data: { items, nextCursor: null } } as never);
+    const shown = await recentActivityFor(personWith('admin'));
+    const names = shown?.kind === 'ok' ? shown.rows.map(({ who }) => who) : [];
+    expect(names).toEqual(['The system', 'Asha Rao', 'Asha Rao', 'Asha Rao', 'Li Wei']);
   });
 
   it('looks up when a directory connection with no name was made', async () => {

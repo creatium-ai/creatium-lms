@@ -1,6 +1,11 @@
 import { z } from 'zod';
-import { ConnectorAppBody, ConnectorAppList, ConnectorAppSeen } from '@open-lms/contracts';
-import { listApps, removeApp, saveApp, type Database } from '@open-lms/db';
+import {
+  ConnectorAppBody,
+  ConnectorAppList,
+  ConnectorAppSeen,
+  type ConnectorAppState,
+} from '@open-lms/contracts';
+import { listApps, removeApp, saveApp, type ConnectorApp, type Database } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { personalProvider } from '../modules/connectors/personal.js';
@@ -23,6 +28,22 @@ function seenOf({ savedAt }: ConnectorAppSeen): Date | null | undefined {
   return savedAt === 'none' ? null : new Date(savedAt);
 }
 
+const usedBy = (app: ConnectorApp | undefined): ConnectorAppState['uses'] => {
+  if (!app) {
+    return null;
+  }
+  return app.clientId === null ? 'ready_made' : 'own';
+};
+
+// What there is to say of a provider's app, or of none.
+const savedOf = (app: ConnectorApp | undefined) => ({
+  clientId: app?.clientId ?? null,
+  uses: usedBy(app),
+  savedAt: app?.savedAt.toISOString() ?? null,
+  people: app?.people ?? 0,
+  lastSyncedAt: app?.lastSyncedAt?.toISOString() ?? null,
+});
+
 function registerList(api: Api, db: () => Database, { personal }: Connectors): void {
   api.route({
     method: 'get',
@@ -31,19 +52,14 @@ function registerList(api: Api, db: () => Database, { personal }: Connectors): v
     response: ConnectorAppList,
     handler: async ({ principal }) => {
       const saved = await listApps(db(), principal.organisationId);
-      const { providers = [], returnUrl = '' } = personal ?? {};
-      const items = providers.map(({ id, name }) => {
-        const app = saved.find(({ provider }) => provider === id);
-        return {
-          provider: id,
-          name,
-          returnUrl,
-          clientId: app?.clientId ?? null,
-          savedAt: app?.savedAt.toISOString() ?? null,
-          people: app?.people ?? 0,
-          lastSyncedAt: app?.lastSyncedAt?.toISOString() ?? null,
-        };
-      });
+      const { providers = [], returnUrl = '', readyMade } = personal ?? {};
+      const items = providers.map(({ id, name }) => ({
+        provider: id,
+        name,
+        returnUrl,
+        readyMade: readyMade?.has(id) ?? false,
+        ...savedOf(saved.find(({ provider }) => provider === id)),
+      }));
       return { items };
     },
   });
@@ -81,6 +97,32 @@ function registerSave(api: Api, db: () => Database, connectors: Connectors): voi
   });
 }
 
+/** Turns a provider on with the server's ready-made app. */
+function registerReadyMade(api: Api, db: () => Database, { personal }: Connectors): void {
+  api.route({
+    method: 'put',
+    path: `${ONE}/ready-made`,
+    access: ACCESS,
+    params,
+    query: ConnectorAppSeen,
+    response: z.null(),
+    status: 204,
+    errors: ['not_found', 'conflict'],
+    handler: async ({ principal, requestId, params: { provider }, query }) => {
+      if (!personal?.readyMade?.has(provider)) {
+        throw new ApiError('not_found', 'This server has no ready-made app for this connector');
+      }
+      const actor = actorOf(principal, requestId);
+      const choice = { provider, clientId: null };
+      const result = await saveApp(db(), actor, policy, choice, seenOf(query));
+      if (result !== 'saved') {
+        throw result === 'changed' ? changed() : forbidden();
+      }
+      return null;
+    },
+  });
+}
+
 function registerRemove(api: Api, db: () => Database): void {
   api.route({
     method: 'delete',
@@ -109,8 +151,8 @@ function registerRemove(api: Api, db: () => Database): void {
 }
 
 /**
- * The company's own app at each provider. Saving one is what lets people connect their account
- * there; removing it disconnects them all.
+ * The app a company uses at each provider: its own, or the server's ready-made one. Having one is
+ * what lets people connect their account there; removing it disconnects them all.
  */
 export function registerConnectorAppRoutes(
   api: Api,
@@ -119,5 +161,6 @@ export function registerConnectorAppRoutes(
 ): void {
   registerList(api, db, connectors);
   registerSave(api, db, connectors);
+  registerReadyMade(api, db, connectors);
   registerRemove(api, db);
 }

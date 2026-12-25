@@ -32,6 +32,7 @@ export const RESERVED_COMPANY_SLUGS: ReadonlySet<string> = new Set([
   'cmi5',
   'lti',
   'mcp',
+  'move',
   'realms',
   'resources',
   'robots.txt',

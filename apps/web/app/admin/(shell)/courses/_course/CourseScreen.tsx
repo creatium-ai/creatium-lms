@@ -84,6 +84,8 @@ export interface CourseScreenProps {
   laterLearners?: boolean;
   abilities: Abilities;
   mark: Mark;
+  /** The company's own address, for the link that is copied. */
+  address?: string | null;
 }
 
 /** What was just done. */
@@ -120,6 +122,16 @@ const firstTab = ({ mark, laterLearners }: OneCourseProps): CourseTab =>
 /** How many learners it has, or will turn out to have. */
 const numberOf = ({ learnerCount, counts }: CourseScreenProps) => learnerCount ?? counts?.learners;
 
+/**
+ * The number on the tab. That of the course leaves out people who were removed or deactivated, and
+ * the list does not, so a list that is all here is counted itself.
+ */
+function peopleOf(props: CourseScreenProps): ReturnType<typeof numberOf> {
+  const list = props.learners;
+  const isWhole = list?.kind === 'learners' && list.after === null && list.next === null;
+  return isWhole ? list.rows.length : numberOf(props);
+}
+
 function Details(
   props: OneCourseProps & Omit<DetailsPanelProps, 'mayRead' | 'assigned' | 'learners'>,
 ) {
@@ -143,7 +155,7 @@ function OneCourse(props: OneCourseProps): JSX.Element {
   const { course, content = WHOLE, counts, abilities, mark } = props;
   useMarkOnce(mark);
   const publishing = usePublish(course.id);
-  const { copying, refused } = useCopyLink(course.id);
+  const { copying, refused } = useCopyLink(course.id, props.address);
   const hasModules = course.moduleCounts !== undefined;
   const state = stateOf(course, hasModules ? contentsOf(content) : undefined);
   const shared = { course, state, content, publishing };
@@ -159,7 +171,7 @@ function OneCourse(props: OneCourseProps): JSX.Element {
       <CourseHero {...shared} {...enrolling} copying={copying} />
       <CourseTabs
         first={firstTab(props)}
-        learners={numberOf(props)}
+        learners={peopleOf(props)}
         course={<CoursePanel {...shared} objectives={course.objectives} />}
         people={<People {...props} />}
         details={<Details {...props} {...shared} />}

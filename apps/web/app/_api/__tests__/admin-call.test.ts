@@ -135,6 +135,10 @@ describe('callAdminApi: a refusal', () => {
     const companyLimit = { kind: 'company_limit', message };
     const result = await ask(answering(409, failure('move_finishing')));
     expect(result).toEqual({ ok: false, kind: 'conflict', companyLimit });
+    const waiting = await ask(answering(409, failure('move_waiting')));
+    expect(waiting).toMatchObject({
+      companyLimit: { message: expect.stringContaining('waiting for the old LMS') },
+    });
   });
 
   it('names what a conflict is about, never its text', async () => {

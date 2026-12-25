@@ -2,7 +2,7 @@ import type { MySignIn } from '@open-lms/contracts';
 import { useRef, useState } from 'react';
 import type { ChangeProblem, ChangeResult } from './actions';
 
-const FAILED: ChangeResult = { kind: 'failed' };
+const LOST: ChangeResult = { kind: 'unreachable' };
 
 /** Sends one change at a time and keeps why it was refused. */
 export function useChange(fresh: boolean, onSaved: (signIn: MySignIn) => void) {
@@ -16,7 +16,7 @@ export function useChange(fresh: boolean, onSaved: (signIn: MySignIn) => void) {
     sending.current = true;
     setBusy(true);
     setProblem(null);
-    const result = await work().catch(() => FAILED);
+    const result = await work().catch(() => LOST);
     sending.current = false;
     setBusy(false);
     if (result.kind === 'done') {

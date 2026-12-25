@@ -1,4 +1,5 @@
 import type { NextRequest } from 'next/server';
+import { LEARNER_HOME, coursePath as learnerCoursePath } from '../../../(learner)/_ui/routes';
 import { readMyLms } from '../../../_api/my-lms';
 import { sendTo } from '../../../_auth/answers';
 import { wantedHome } from '../../../_lms/after-sign-in';
@@ -28,5 +29,9 @@ export async function GET(request: NextRequest): Promise<Response> {
   if (!lms) {
     return sendTo(MY_LMS_PATH);
   }
-  return enter(await whoIn({ open: lms.id }), wantedHome(Object.fromEntries(asked)), setupAt);
+  const who = await whoIn({ open: lms.id });
+  const course = asked.get('course');
+  return course
+    ? enter(who, LEARNER_HOME, undefined, learnerCoursePath(encodeURIComponent(course)))
+    : enter(who, wantedHome(Object.fromEntries(asked)), setupAt);
 }

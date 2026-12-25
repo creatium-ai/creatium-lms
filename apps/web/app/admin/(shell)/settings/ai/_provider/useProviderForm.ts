@@ -4,6 +4,7 @@ import type { AiProviderId, AiProviderSettings, AiProviderState } from '@open-lm
 import { useRef, useState } from 'react';
 import { aiProviderAction } from './actions';
 import type { AiField, AiProviderAction, AiProviderAnswer } from './change';
+import { lost } from './lost';
 
 type Values = Record<AiField, string>;
 export type Doing = AiProviderAction['do'];
@@ -34,7 +35,7 @@ function useSend() {
     busy.current = true;
     setDoing(action.do);
     setAnswer(null);
-    const said = await aiProviderAction(action).catch(() => ({ kind: 'failed' }) as const);
+    const said = await aiProviderAction(action).catch(() => lost(action.do));
     busy.current = false;
     setDoing(null);
     setAnswer(said);
