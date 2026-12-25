@@ -132,6 +132,12 @@ export const Row = styled(ShellLink)(({ theme }) => ({
   '&:focus-visible': { ...focusRing(theme), outlineOffset: 2 },
 }));
 
+/** A lesson that is still locked: the same room as a link, without being one. */
+export const Waiting = styled('div')(({ theme }) => ({
+  ...line,
+  color: theme.maker.text.secondary,
+}));
+
 /** The place of a module, or a check once all of it is done. */
 export const Number = styled('span')({
   display: 'grid',

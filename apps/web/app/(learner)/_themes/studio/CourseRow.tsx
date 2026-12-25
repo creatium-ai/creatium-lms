@@ -1,8 +1,8 @@
 'use client';
 
-import { PlayIcon } from '@open-lms/maker-ui';
+import { LockIcon, PlayIcon } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
-import { ShellLink } from '../../../admin/_ui/parts';
+import { ShellLink, VisuallyHidden } from '../../../admin/_ui/parts';
 import { ITEM_KIND_LABEL } from '../../_courses/course-row';
 import type { CourseItem } from '../../_learning/model';
 import styles from './course.module.css';
@@ -41,9 +41,20 @@ function Go({ item }: { item: CourseItem }): JSX.Element {
   );
 }
 
+/** What a row that cannot be opened yet waits for: a lesson, or a whole module before it. */
+function Wait({ lesson, module }: { lesson?: string; module: string | null }): JSX.Element {
+  return lesson === undefined ? (
+    <span className={styles.note}>After {module}</span>
+  ) : (
+    <span className={styles.note}>
+      <LockIcon size={14} /> <VisuallyHidden>Locked. </VisuallyHidden>Opens after {lesson}
+    </span>
+  );
+}
+
 /** One lesson: its number, its name, whether it is done, and what opens it. */
 export function CourseRow({ item, number, module, opensAfter }: RowData): JSX.Element {
-  const waits = opensAfter !== null && !item.done;
+  const waits = (opensAfter !== null || item.opensAfter !== undefined) && !item.done;
   return (
     <li>
       {module === null ? null : <h2>{module}</h2>}
@@ -51,7 +62,7 @@ export function CourseRow({ item, number, module, opensAfter }: RowData): JSX.El
         <span className={styles.number}>{number}</span>
         <span className={styles.title}>{item.title}</span>
         {item.done ? <span className={styles.note}>Done</span> : null}
-        {waits ? <span className={styles.note}>After {opensAfter}</span> : <Go item={item} />}
+        {waits ? <Wait lesson={item.opensAfter} module={opensAfter} /> : <Go item={item} />}
       </div>
     </li>
   );

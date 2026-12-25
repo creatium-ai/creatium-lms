@@ -65,7 +65,7 @@ export function Steps({ outline, place }: AfterItemProps): JSX.Element | null {
           <span>Previous</span>
         </Step>
       )}
-      {next === null ? null : (
+      {next === null || next.opensAfter ? null : (
         <Step
           href={itemPath(courseId, next.id)}
           aria-label={`Next lesson: ${next.title}`}

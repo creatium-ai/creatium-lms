@@ -60,18 +60,33 @@ function itemAfter(item: MyItem, attempt: AttemptProgress): MyItem {
   return { ...movedOn(item), attempt, state: done ? 'completed' : 'in_progress' };
 }
 
+/** A lesson that waited for one now finished waits no more; those further on still do. */
+function unlockedBy(item: MyItem, finishedId: string | null): MyItem {
+  if (item.opensAfter === undefined || item.opensAfter.id !== finishedId) {
+    return item;
+  }
+  const { opensAfter: _gone, ...open } = item;
+  return open as MyItem;
+}
+
 /** The outline with the server's answer about one item in it. The course itself is read again. */
-export const withAttemptAt = (
+export function withAttemptAt(
   outline: MyOutline,
   itemId: string,
   attempt: AttemptProgress,
-): MyOutline => ({
-  ...outline,
-  modules: outline.modules.map((module) => ({
-    ...module,
-    items: module.items.map((item) => (item.id === itemId ? itemAfter(item, attempt) : item)),
-  })),
-});
+): MyOutline {
+  const finishedId = attempt.completedAt === null ? null : itemId;
+  const answered = (item: MyItem): MyItem =>
+    item.id === itemId ? itemAfter(item, attempt) : unlockedBy(item, finishedId);
+  return {
+    ...outline,
+    modules: outline.modules.map((module) => ({ ...module, items: module.items.map(answered) })),
+  };
+}
+
+/** Where to send someone who came to a locked lesson: the first still to do that opens. */
+export const openNext = (outline: MyOutline): MyItem | undefined =>
+  itemsOf(outline).find((item) => item.state !== 'completed' && !item.opensAfter);
 
 export const doneIn = (items: readonly Pick<MyItem, 'state'>[]): number =>
   items.filter(({ state }) => state === 'completed').length;
