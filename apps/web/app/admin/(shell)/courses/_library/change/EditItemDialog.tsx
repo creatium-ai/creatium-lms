@@ -10,7 +10,7 @@ import type { ChangeItemResult } from './change-item';
 import { changesOf, itemValuesOf, type EditableItem } from './item-values';
 
 export interface EditItemDialogProps {
-  item: EditableItem & { id: string };
+  item: EditableItem & { id: string; updatedAt: string };
   onSaved: (title: string) => void;
   onClose: () => void;
 }
@@ -24,7 +24,7 @@ export function EditItemDialog({ item, onSaved, onClose }: EditItemDialogProps):
     }
     return edit.body === null
       ? { kind: 'changed', title: item.title }
-      : changeItemAction(item.id, edit.body);
+      : changeItemAction(item.id, { ...edit.body, seenUpdatedAt: item.updatedAt });
   };
   const form = useItemForm({ initial: itemValuesOf(item), send, onSaved });
   return (

@@ -43,6 +43,31 @@ test('a course that was never divided says so too', async ({ page, signInAs }) =
   await expect(learner.main).toContainText(/Due \w+ \d+ · Overdue/);
 });
 
+test('a course says the day of the learning path that holds it', async ({ page, signInAs }) => {
+  const learner = new LearnerPage(page);
+  await signInAs('modules-path-learner');
+  for (const [name, courseId] of [
+    ['a course of lessons', MODULE_COURSES.onSite],
+    ['a course of one lesson', MODULE_COURSES.single],
+  ] as const) {
+    await test.step(name, async () => {
+      await learner.openCourse(courseId);
+      await expect(learner.main).toContainText(/Due \w+ \d+ · Overdue/);
+    });
+  }
+  await test.step('a course that was never divided', async () => {
+    await signInAs('path-learner');
+    await learner.openCourse(COURSE_IDS.fire);
+    await expect(learner.main).toContainText(/Due \w+ \d+/);
+    await expect(learner.main).not.toContainText('Overdue');
+  });
+  await test.step('a finished course of the same path says none', async () => {
+    await learner.openCourse(COURSE_IDS.induction);
+    await expect(learner.main).toContainText('Course completed');
+    await expect(learner.main).not.toContainText(/Due \w+ \d+/);
+  });
+});
+
 for (const timezoneId of ['Asia/Kolkata', 'Pacific/Kiritimati', 'Pacific/Pago_Pago']) {
   test.describe(`in ${timezoneId}`, () => {
     test.use({ timezoneId });

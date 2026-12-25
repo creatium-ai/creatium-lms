@@ -31,6 +31,7 @@ const STATUS: Record<ErrorCode, number> = {
   precondition_failed: 412,
   package_refused: 422,
   content_unavailable: 503,
+  move_finishing: 409,
   file_missing: 422,
   too_many_requests: 429,
   launch_unavailable: 409,
