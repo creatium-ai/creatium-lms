@@ -20,12 +20,20 @@ import { whyNot } from './why-not';
 /** A picture chosen here and not published. Null: go back to having none. */
 type Picked = Partial<Record<PictureKind, PictureBody | null>>;
 
+/** What was changed here and not saved. */
+export interface Unsaved {
+  /** Null while the colors are those in use. */
+  look: BrandLook | null;
+  pictures: Picked;
+}
+
 export interface BrandDraft {
   look: BrandLook;
   theme: LearnerThemeId;
   /** What the page shows: the picture just chosen, else the one in use. */
   pictures: Record<PictureKind, string | null>;
   changed: boolean;
+  unsaved: Unsaved;
   busy: boolean;
   message: Message;
   /** Going back to the color in use brings back the accent in use with it. */
@@ -39,6 +47,8 @@ export interface BrandDraft {
   publish: () => Promise<boolean>;
   /** Forgets what was changed here and not saved. */
   reset: () => void;
+  /** Goes on with changes from before a reload. */
+  putBack: (unsaved: Unsaved) => void;
 }
 
 const addressOf = (picked: PictureBody | null): string | null =>
@@ -146,7 +156,7 @@ function usePictures(say: Say) {
     round.current += 1;
     change({});
   };
-  return { picked, now, put, pick, settled, clear };
+  return { picked, now, change, put, pick, settled, clear };
 }
 
 /** Sends the changes and tells what came of it. */
@@ -183,7 +193,7 @@ export function useBrand(current: BrandView, fallback: LearnerThemeId): BrandDra
   const [saved, setSaved] = useState(current);
   const [choice, setChoice] = useState(choiceOf(current, fallback));
   const [message, setMessage] = useState<Message>(null);
-  const { picked, now, put, pick, settled, clear } = usePictures(setMessage);
+  const { picked, now, change: putAll, put, pick, settled, clear } = usePictures(setMessage);
   const inUse = choiceOf(saved, fallback);
   const partsNow = () => partsOf(choice, inUse, now.current);
   const sending = usePublish(setMessage, partsNow, (part, brand) => {
@@ -202,6 +212,7 @@ export function useBrand(current: BrandView, fallback: LearnerThemeId): BrandDra
     message,
     pictures: picturesOf(picked, saved),
     changed: partsOf(choice, inUse, picked).length > 0,
+    unsaved: { look: sameLook(choice.look, inUse.look) ? null : choice.look, pictures: picked },
     setColor: (mainColor) => edit({ look: lookFor(mainColor, saved) }),
     setTheme: (theme) => edit({ theme }),
     pick,
@@ -212,6 +223,10 @@ export function useBrand(current: BrandView, fallback: LearnerThemeId): BrandDra
       setChoice(inUse);
       clear();
       setMessage(null);
+    },
+    putBack: ({ look, pictures }) => {
+      edit(look ? { look } : {});
+      putAll(pictures);
     },
   };
 }
