@@ -77,7 +77,7 @@ Each of these is an **Update** of the stack with **Use existing template**.
 
 ## Delete it
 
-1. In CloudFormation, choose the stack and then **Delete**. The server, its disk and its address are gone after a few minutes.
+1. In CloudFormation, choose the stack and then **Delete**. AWS asks you to type its name. The server, its disk and its address are gone after a few minutes.
 2. **The daily copies stay,** and so does a last one that is made now. They cost a little every month. To delete them, open **Snapshots** in EC2, select those with the name of your stack, then choose **Actions** and **Delete snapshot**. After that nothing is left, and it cannot be undone.
 
 ## Good to know
