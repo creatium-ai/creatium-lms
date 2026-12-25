@@ -114,6 +114,23 @@ describe('sending a paused company to its new LMS', () => {
     expect((await fileOf(oak, randomUUID())).status).toBe(404);
   });
 
+  it('says that a file is missing when storage does not have it, or not all of it', async () => {
+    const [{ storageKey, contentType }] = await t.db
+      .select()
+      .from(videos)
+      .where(eq(videos.id, oak.video));
+    const put = (bytes: Buffer) =>
+      store.put(storageKey, Readable.from([bytes]), { length: bytes.length, contentType });
+    await store.deletePrefix(storageKey);
+    const missing = await fileOf(oak);
+    expect(missing.status).toBe(422);
+    expect(JSON.parse(String(missing.body)).error.code).toBe('file_missing');
+    await put(VIDEO.subarray(1));
+    expect((await fileOf(oak)).status).toBe(422);
+    await put(VIDEO);
+    expect((await fileOf(oak)).status).toBe(200);
+  });
+
   it('refuses a table that stays, and a page that is not one', async () => {
     const { key } = oak;
     for (const wrong of [

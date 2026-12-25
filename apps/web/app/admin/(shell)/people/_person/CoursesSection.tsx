@@ -6,6 +6,8 @@ import { useId, type JSX } from 'react';
 import { PHONE_CONTENT } from '../../../_list/styles';
 import { percentSoFar, shareSoFar } from '../../../_ui/percent';
 import { CoursePicture } from '../../courses/_cover/CoursePicture';
+import { scoresIn } from '../../courses/_scores/score-words';
+import { Scores } from '../../courses/_scores/Scores';
 import { ListCard, PictureLine } from '../_list/row-styles';
 import { NO_COURSES } from '../_copy/people';
 import * as L from './layout';
@@ -67,13 +69,21 @@ const List = styled('ul')({ margin: 0, padding: 0, listStyle: 'none' });
 const Note = styled('div')({ padding: '20px 22px' });
 
 function CourseRow({ course }: { course: PersonCourseRow }): JSX.Element {
-  const { title, state, share } = course;
+  const { title, state, share, scores } = course;
   return (
     <CourseLine>
       <CoursePicture course={{ ...course, thumbnailUrl: null }} />
       <Name>
         {title}
-        <Small>{STATE[state]}</Small>
+        <Small>
+          {STATE[state]}
+          {scores.length > 0 ? (
+            <>
+              {' '}
+              • <Scores scores={scores} title={scoresIn(title)} inLine />
+            </>
+          ) : null}
+        </Small>
       </Name>
       <Bar value={state === 'completed' ? share : shareSoFar(share)} />
       <Share>{state === 'completed' ? 100 : percentSoFar(share)}%</Share>

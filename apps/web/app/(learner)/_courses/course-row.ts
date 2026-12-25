@@ -1,6 +1,6 @@
 import { ACTIVITY_LABEL, type LinkShown } from '../../_api/link-activity';
 import type { MyCourse, MyCourseKind } from '../../_api/my-course';
-import { percentSoFar } from '../../admin/_ui/percent';
+import { percentOfAll, percentSoFar } from '../../admin/_ui/percent';
 import { coverOf } from './cover';
 import { coursePath } from '../_ui/routes';
 
@@ -20,7 +20,10 @@ export interface CourseRow {
   state: CourseState;
   /** How far, 0 to 100, while in progress. */
   percent: number | null;
+  /** Kept from the first time every lesson was done, also when one is added later. */
   completedAt: string | null;
+  /** Lessons still to do that were added after the person completed the course. */
+  added: number;
   /** The moment it has to be done by, or null. */
   dueAt: string | null;
 }
@@ -81,7 +84,14 @@ export function clockText(seconds: number): string {
 export const percentOf = (share: number): number =>
   share >= 1 ? FULL : Math.max(0, percentSoFar(share));
 
-function kindOf({ course, itemCounts, state }: MyCourse): string | null {
+/** What a finished course has that its learner has not done: the API keeps such a course completed. */
+const addedTo = ({ state, available, itemCounts }: MyCourse): number =>
+  state === 'completed' && available && itemCounts ? itemCounts.total - itemCounts.completed : 0;
+
+export const addedText = (added: number): string =>
+  added === 1 ? '1 new lesson' : `${added} new lessons`;
+
+function kindOf({ course, itemCounts }: MyCourse, state: CourseState): string | null {
   if (itemCounts !== undefined) {
     const { completed, total } = itemCounts;
     const lessons = total === 1 ? '1 lesson' : `${total} lessons`;
@@ -90,28 +100,35 @@ function kindOf({ course, itemCounts, state }: MyCourse): string | null {
   return course.kind === null ? null : KIND_LABEL[course.kind];
 }
 
-// The state is the server's word; the page only adds how far, or when.
-function stateOf(item: MyCourse): Pick<CourseRow, 'state' | 'percent' | 'completedAt'> {
-  const { state } = item;
+type Standing = Pick<CourseRow, 'state' | 'percent' | 'completedAt' | 'added'>;
+
+// The state is the server's word; the page only adds how far, or when. The one exception is a
+// finished course with lessons added since: there is something to do in it again.
+function stateOf(item: MyCourse): Standing {
+  const { state, itemCounts } = item;
   const started = state === 'in_progress';
-  return {
-    state,
-    percent: started ? percentSoFar(item.attempt?.progress ?? 0) : null,
-    completedAt: started ? null : (item.completedAt ?? item.attempt?.completedAt ?? null),
-  };
+  const completedAt = started ? null : (item.completedAt ?? item.attempt?.completedAt ?? null);
+  const added = addedTo(item);
+  if (itemCounts && added > 0) {
+    const percent = percentOfAll(itemCounts.completed, itemCounts.total);
+    return { state: 'in_progress', percent, completedAt, added };
+  }
+  const percent = started ? percentSoFar(item.attempt?.progress ?? 0) : null;
+  return { state, percent, completedAt, added: 0 };
 }
 
 /** One enrolment as a row of "My courses". Every figure is the server's. */
 export function toCourseRow(item: MyCourse): CourseRow {
+  const standing = stateOf(item);
   return {
     key: item.enrolmentId,
     courseId: item.course.id,
     title: item.course.title,
     cover: coverOf(item.course),
     href: item.available ? coursePath(item.course.id) : null,
-    kind: kindOf(item),
+    kind: kindOf(item, standing.state),
     duration: durationText(item.course.durationSeconds),
     dueAt: item.dueAt,
-    ...stateOf(item),
+    ...standing,
   };
 }
