@@ -1419,7 +1419,8 @@ stop once the old one is gone.
 
 1. Move the value of `LTI_KEY_ENCRYPTION_KEY` to `LTI_KEY_ENCRYPTION_KEY_PREVIOUS`, put a new one
    in its place and restart the API.
-2. As an admin, call `POST /admin/lti/keys/rotate`.
+2. As an admin, call `POST /admin/lti/keys/rotate`. Where companies sign themselves up, all of them
+   use this key, so this call works only while `LTI_KEY_ENCRYPTION_KEY_PREVIOUS` is set.
 3. Ten minutes later the new signing key is in use. Empty `LTI_KEY_ENCRYPTION_KEY_PREVIOUS` and
    restart the API.
 
