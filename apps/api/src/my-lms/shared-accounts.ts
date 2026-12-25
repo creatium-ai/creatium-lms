@@ -1,4 +1,4 @@
-import { aloneWithAddress, hasSharedSignIn, type Database } from '@open-lms/db';
+import { aloneWithAddress, hasSharedSignIn, hasSignInService, type Database } from '@open-lms/db';
 import {
   type ByCode,
   type CodeLater,
@@ -69,7 +69,11 @@ export function accountsOfOneCompany(db: () => Database, accounts: SignInAccount
   const { firstPassword, join, byCode, codeLater } = accounts;
   return {
     ...accounts,
-    ensureFor: async (person) => accounts.ensureFor(await own(person)),
+    ensureFor: async (person) =>
+      accounts.ensureFor({
+        ...(await own(person)),
+        codeBeforeJoin: !(await hasSignInService(db(), person.organisationId)),
+      }),
     ...(firstPassword && { firstPassword: first(firstPassword) }),
     ...(join && { join: joinAs(join) }),
     ...(byCode && { byCode: code(byCode) }),
