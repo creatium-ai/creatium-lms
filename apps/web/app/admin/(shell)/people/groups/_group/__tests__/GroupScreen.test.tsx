@@ -164,6 +164,19 @@ describe('removing a person', () => {
     );
   });
 
+  it('keeps focus in the list also when the person goes before the question does', async () => {
+    let answer: (result: object) => void = () => undefined;
+    actions.removeMembersAction.mockReturnValue(new Promise((done) => (answer = done)));
+    const { rerender } = show();
+    await userEvent.click(list().getByRole('button', { name: 'Remove Lena Okafor' }));
+    await confirm('Remove');
+    rerender(screenOf({ view: view({}, [TOMAS]) }));
+    const outcome = { removed: [MEMBER_ID], stillMembers: [], notMembers: [] };
+    answer({ kind: 'removed', outcome });
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Members list' }));
+  });
+
   it('asks first, then says what became of them', async () => {
     actions.removeMembersAction.mockResolvedValue({
       kind: 'removed',

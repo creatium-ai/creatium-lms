@@ -49,10 +49,12 @@ it('believes "connected" in the address only when it is true', async () => {
   expect(screen.getByRole('status').textContent).toBe('Google Drive is connected.');
 });
 
-it('says so while an admin has not set up any', async () => {
+it('shows only the person while the company has turned on no app', async () => {
   answer([]);
   await open();
-  expect(screen.getByText('Your admin has not turned on any connectors yet.')).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Settings' })).toBeTruthy();
+  expect(screen.queryByRole('region', { name: 'Your apps' })).toBeNull();
+  expect(screen.queryByText(/connectors/)).toBeNull();
 });
 
 it('shows the accounts, and nothing about AI assistants', async () => {

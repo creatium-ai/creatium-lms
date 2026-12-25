@@ -131,12 +131,12 @@ function useCheck(shown: Shown) {
 /** What the page says once it is known, or not, whether an import without an answer was saved. */
 function showFound(shown: Shown, check: ImportCheckResponse, found: Found): void {
   if (found.kind === 'saved') {
-    const { new: added, existing, refused: skipped } = check.counts;
+    const { new: added, changed, existing, refused: skipped } = check.counts;
     const { peopleLimit, overLimit } = check;
     shown.show({
       kind: 'done',
       check,
-      result: { added, existing, skipped, peopleLimit, overLimit },
+      result: { added, changed, existing, skipped, peopleLimit, overLimit },
       found: true,
     });
   } else if (found.kind === 'not_saved') {

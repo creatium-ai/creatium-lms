@@ -1,10 +1,14 @@
+'use client';
+
 import type { JSX } from 'react';
 import { SETTINGS_TITLE } from '../../_ui/routes';
+import { RememberEmpty } from '../known-empty';
 import type { SettingsProps } from '../types';
 import { Connectors, GoogleSignIn, MyLms } from './parts';
 import { Profile } from './Profile';
 import styles from './settings.module.css';
 import ui from './ui.module.css';
+import { useShowsApps } from './use-shows-apps';
 
 function Apps(own: SettingsProps): JSX.Element {
   return (
@@ -18,8 +22,9 @@ function Apps(own: SettingsProps): JSX.Element {
   );
 }
 
-/** Who the person is with their LMSs, then the accounts they connect. */
+/** Who the person is with their LMSs, then the accounts they connect, if there are any to connect. */
 export function Settings({ lms, google, ...own }: SettingsProps): JSX.Element {
+  const showsApps = useShowsApps(own.connectors.length);
   return (
     <div className={ui.pane}>
       <h1 className={ui.title}>{SETTINGS_TITLE}</h1>
@@ -29,8 +34,9 @@ export function Settings({ lms, google, ...own }: SettingsProps): JSX.Element {
           {google ? <GoogleSignIn /> : null}
           {lms ? <MyLms items={lms} /> : null}
         </div>
-        <Apps {...own} />
+        {showsApps ? <Apps {...own} /> : null}
       </div>
+      <RememberEmpty screen="settings" isEmpty={!showsApps} />
     </div>
   );
 }

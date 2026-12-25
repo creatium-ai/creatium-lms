@@ -20,7 +20,7 @@ vi.mock('../send', async (original) => ({
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
 const aCheck = (added: number, existing: number): ImportCheckResponse => ({
-  counts: { new: added, existing, refused: 0 },
+  counts: { new: added, changed: 0, existing, refused: 0 },
   encoding: 'utf-8',
   ignoredColumns: [],
   rows: [],
@@ -114,7 +114,7 @@ describe('an import whose answer never comes', () => {
     vi.mocked(sendCheck).mockResolvedValue(
       answers({
         ...aCheck(0, 46),
-        counts: { new: 0, existing: 46, refused: 3 },
+        counts: { new: 0, changed: 0, existing: 46, refused: 3 },
         peopleLimit: 50,
         overLimit: 3,
       }),

@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
 import { expectNoA11yViolations } from '../../../helpers/a11y';
 import { expectNoHorizontalOverflow } from '../../../helpers/layout';
@@ -6,6 +7,20 @@ import { noMockApi } from '../../../helpers/mock-api';
 import { AdminShellPage } from '../../../pages/admin-shell-page';
 
 const PATH = '/admin/settings/connectors';
+const NAMES = ['OneDrive', 'Outlook Calendar', 'Salesforce', 'HubSpot'];
+
+/** On how many lines each word of a name is drawn. A word broken in two is on two. */
+const linesOfWords = (name: Locator): Promise<number[]> =>
+  name.evaluate(async (element) => {
+    await document.fonts.ready;
+    const text = element.firstChild!;
+    return [...text.textContent!.matchAll(/\S+/g)].map(({ 0: word, index }) => {
+      const range = document.createRange();
+      range.setStart(text, index);
+      range.setEnd(text, index + word.length);
+      return new Set([...range.getClientRects()].map(({ top }) => top)).size;
+    });
+  });
 
 test.describe('the connectors learners may use', () => {
   test.skip(noMockApi, 'signs in through the mock API');
@@ -70,6 +85,21 @@ test.describe('the connectors learners may use', () => {
       await expect(actions('Google Drive')).toBeVisible();
       await expect(actions('Salesforce')).toBeHidden();
     });
+  });
+
+  test('the names stay whole words, also on the narrowest phone', async ({ page, signInAs }) => {
+    const shell = new AdminShellPage(page);
+    await signInAs('admin');
+    await shell.openShell(PATH);
+    const cards = shell.main.getByRole('list', { name: 'Connectors' }).getByRole('listitem');
+    for (const width of [320, 340, 360, 390]) {
+      await page.setViewportSize({ width, height: 740 });
+      for (const name of NAMES) {
+        const lines = await linesOfWords(cards.getByText(name, { exact: true }));
+        expect(lines, `${name} at ${width}`).toEqual(lines.map(() => 1));
+      }
+      await expectNoHorizontalOverflow(page);
+    }
   });
 
   test('a save whose answer is lost may have been made', async ({ page, signInAs }) => {

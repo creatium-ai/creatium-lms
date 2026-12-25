@@ -7,7 +7,7 @@ vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined })
 
 const API = 'http://api.test';
 const FILE = 'email\nana@example.com\n';
-const RESULT = { added: 1, existing: 0, skipped: 0 };
+const RESULT = { added: 1, changed: 0, existing: 0, skipped: 0 };
 
 const answering = (status: number, body: unknown) =>
   vi.fn(async () => new Response(JSON.stringify(body), { status }));
