@@ -21,7 +21,8 @@ share the work, and the database keeps two of them from sending the same email.
 - **An email may not be sent yet**, as its course is not published or the invite is not out. It is held,
   for as long as it takes, and is in line about a minute after it may. Its 12 hours start then.
 - **There is no mail server**, or no `LMS_WEB_URL` for the links. The emails wait for 12 hours as well.
-- **A company is closed.** Its emails wait for a day, in case it is reopened. Then they have failed.
+- **A company is closed, or a person is deactivated.** Their emails wait for a day, in case that is undone.
+  Then they have failed, so somebody who is activated again after months gets no old news.
 - **A backup is put back.** What waited in it may have been sent since the backup was made, so none
   of it is sent. The LMS sees this by itself for a dump of the database, however old. For a copy of
   the disk it sees it when the copy is more than a day old. From a newer one, an email that waited
@@ -43,7 +44,7 @@ The API log says how each one went, by the person's id and never with an address
 | `email refused`              | The mail server refused the address or the email. The fifth time it has failed                                                     |
 | `email may not have arrived` | The connection or the API stopped halfway, or the LMS stood still or was put back from a backup (`RESTORED`). It is not sent again |
 | `emails paused`              | All sending waits for `minutes`, because of `reason`                                                                               |
-| `email given up`             | 12 hours went by without the mail server taking it, or its company is closed (`CLOSED`)                                            |
+| `email given up`             | 12 hours went by without the mail server taking it, its company is closed (`CLOSED`), or its person is deactivated (`DEACTIVATED`) |
 | `email not written`          | A fault in the LMS. It is tried again                                                                                              |
 | `mail queue not looked at`   | The database did not answer. The next look is a minute later                                                                       |
 
@@ -54,8 +55,9 @@ Add a row in the same transaction as what it tells of, with a `kind`, a `key` an
 Then add a writer for the kind in `apps/api/src/mail-queue/writers.ts`. It is called at the moment of
 sending, reads what is true then, and answers nothing when there is nothing left to say.
 
-All that waits for one person, and is of one kind, goes into one email. The writer finds it by
-`claim`.
+All that waits for one person, and is of one kind, goes into one email. Only what failed before waits
+for its own next try. The writer first calls `putBackEmails`, which puts back what may not be sent any
+more since the email was taken, as its course is not published now. Then it finds the rest by `claim`.
 
 A row that is over stays for 90 days, so the table is mostly those. Read it through the index of what
 can be sent (`ended_at is null and not held`), and look up what else a row needs by its key, as `sendable` does. A

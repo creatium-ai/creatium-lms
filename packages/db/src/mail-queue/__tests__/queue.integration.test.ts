@@ -7,12 +7,13 @@ import {
   emailSent,
   endOverdueEmails,
   noteNoMailServer,
+  putBackEmails,
   removeOldEmails,
   takeEmail,
   type Failure,
   type TakenEmail,
 } from '../index.js';
-import { courses, mailQueue, mailQueueTurn, organisations } from '../../schema.js';
+import { courses, mailQueue, mailQueueTurn, organisations, users } from '../../schema.js';
 import { seedCourse } from '../../__tests__/course-seeds.js';
 import {
   openTestDb,
@@ -57,6 +58,11 @@ const rowOf = async (id: string) =>
   (await t.db.select().from(mailQueue).where(eq(mailQueue.id, id)))[0];
 const set = (id: string, values: Record<string, unknown>) =>
   t.db.update(mailQueue).set(values).where(eq(mailQueue.id, id));
+const deactivate = (deactivatedAt: Date | null) =>
+  t.db
+    .update(users)
+    .set({ status: deactivatedAt ? 'deactivated' : 'active', deactivatedAt })
+    .where(eq(users.id, someone));
 const later = (failure: string): Failure => ({ failure, is: 'later' });
 const inMinutes = (minutes: number) => new Date(Date.now() + minutes * 60_000);
 /** How far from now a time of the row is, in whole minutes. */
@@ -100,6 +106,35 @@ describe('taking an email', () => {
     ]);
   });
 
+  it('leaves one that was refused until its next try, although a new one goes out', async () => {
+    const refused = await queue();
+    await emailFailed(t.db, await taken(), { failure: 'EENVELOPE 550', is: 'refused' });
+    const before = await rowOf(refused);
+    const fresh = await queue();
+    const { claim } = await taken();
+    expect(await rowOf(fresh)).toMatchObject({ claim });
+    expect(await rowOf(refused)).toEqual(before);
+    expect(before).toMatchObject({ state: 'waiting', tries: 1, refusals: 1 });
+    expect(minutesTo(before.sendAt)).toBe(60);
+  });
+
+  it('takes one that was refused together with a new one once its next try is due', async () => {
+    const ids = [await queue({ tries: 1, refusals: 1, sendAt: inMinutes(-1) }), await queue()];
+    const { claim } = await taken();
+    expect(await Promise.all(ids.map(rowOf))).toMatchObject([{ claim }, { claim }]);
+  });
+
+  it('leaves one for somebody who is deactivated, until they are activated again', async () => {
+    await queue();
+    await deactivate(new Date());
+    for (const source of ['manual', 'scim'] as const) {
+      await t.db.update(users).set({ source }).where(eq(users.id, someone));
+      expect(await take()).toBeUndefined();
+    }
+    await deactivate(null);
+    expect(await take()).toBeDefined();
+  });
+
   it('leaves one that is for later, of a closed company, or of a kind it does not know', async () => {
     await queue({ sendAt: inMinutes(1) });
     await queue({ kind: 'of a newer server' });
@@ -138,6 +173,43 @@ describe('taking an email', () => {
     expect((await take(true))?.userId).toBe(someone);
     expect(await rowOf(id)).toMatchObject({ state: 'sending' });
     expect(await take(true)).toBeDefined();
+  });
+});
+
+describe('what may not be sent any more once it was taken', () => {
+  const changes: [string, () => Promise<unknown>, () => Promise<unknown>][] = [
+    ['the person is deactivated', () => deactivate(new Date()), () => deactivate(null)],
+    [
+      'the company is closed',
+      () => t.db.update(organisations).set({ closedAt: new Date() }),
+      () => t.db.update(organisations).set({ closedAt: null }),
+    ],
+  ];
+  it.each(changes)('waits again when %s, and goes out after all', async (_what, change, undo) => {
+    const id = await queue();
+    const first = await taken();
+    await change();
+    await putBackEmails(t.db, first);
+    // The server that took it has nothing left of it, whatever it writes down.
+    await dropEmail(t.db, first);
+    await emailSent(t.db, first);
+    expect(await rowOf(id)).toMatchObject({ state: 'waiting', held: true, giveUpAt: null });
+    expect(await endOverdueEmails(t.db, KINDS)).toEqual([]);
+    expect(await take()).toBeUndefined();
+    await undo();
+    await endOverdueEmails(t.db, KINDS);
+    expect(await take()).toMatchObject({ userId: someone });
+  });
+
+  it('waits again when its course is not published, and the rest of the email goes out', async () => {
+    const [one, other] = [await seedCourse(t.db, org), await seedCourse(t.db, org)];
+    const [gone, stays] = [await queue({ courseId: one }), await queue({ courseId: other })];
+    const email = await taken();
+    await t.db.update(courses).set({ published: false }).where(eq(courses.id, one));
+    await putBackEmails(t.db, email);
+    await emailSent(t.db, email);
+    expect(await rowOf(stays)).toMatchObject({ state: 'sent' });
+    expect(await rowOf(gone)).toMatchObject({ state: 'waiting', held: true, claim: null });
   });
 });
 
@@ -268,6 +340,18 @@ describe('emails nobody sends any more', () => {
     await close(inMinutes(-25 * 60));
     expect(await over()).toMatchObject([{ id, state: 'failed', failure: 'CLOSED' }]);
     await close(null);
+    expect(await take()).toBeUndefined();
+  });
+
+  it('are those of somebody who is deactivated for a day', async () => {
+    const id = await queue();
+    await deactivate(inMinutes(-23 * 60));
+    expect(await over()).toEqual([]);
+    expect(await rowOf(id)).toMatchObject({ state: 'waiting', held: true });
+    await deactivate(inMinutes(-25 * 60));
+    expect(await over()).toMatchObject([{ id, state: 'failed', failure: 'DEACTIVATED' }]);
+    await deactivate(null);
+    expect(await over()).toEqual([]);
     expect(await take()).toBeUndefined();
   });
 

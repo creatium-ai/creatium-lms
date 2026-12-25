@@ -18,6 +18,7 @@ export type EndedRow = Pick<
 
 const PAUSED_SINCE = sql`(select t.paused_since from mail_queue_turn t)`;
 const CLOSED_AT = sql`(select o.closed_at from organisations o where o.id = q.organisation_id)`;
+const DEACTIVATED_AT = sql`(select u.deactivated_at from users u where u.id = q.user_id)`;
 const hoursAgo = (hours: number) => sql`now() - make_interval(hours => ${hours})`;
 
 /**
@@ -30,7 +31,7 @@ const change = (values: SQL, which: SQL) =>
     select q.id from mail_queue q where q.ended_at is null and ${which} for update skip locked))`;
 
 /**
- * Holds back what may not be sent yet, as its course is not published, and lets go what may be sent
+ * Holds back what may not be sent now, as its course is not published, and lets go what may be sent
  * now. Its hours and tries start then. So a server that takes an email never looks through those
  * that are held.
  */
@@ -73,6 +74,11 @@ export async function endOverdueEmails(
     ...(await end(
       sql`state = 'failed', failure = 'CLOSED'`,
       sql`${waits} and ${CLOSED_AT} < ${hoursAgo(STANDSTILL_HOURS)}`,
+    )),
+    // They may be back months later, and it would be old news.
+    ...(await end(
+      sql`state = 'failed', failure = 'DEACTIVATED'`,
+      sql`${waits} and ${DEACTIVATED_AT} < ${hoursAgo(STANDSTILL_HOURS)}`,
     )),
     ...(await end(
       sql`state = 'failed'`,
