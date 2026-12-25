@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { schema } from '@open-lms/db';
-import { seedCourse } from '@open-lms/db/testing';
-import { MyCourseList, MyCourse } from '@open-lms/contracts';
+import { seedCourse, seedInModules, seedItem } from '@open-lms/db/testing';
+import { ItemLaunchResponse, MyCourseList, MyCourse } from '@open-lms/contracts';
 import { openWorld, type World, type Actor } from '../../__tests__/world.js';
 import { connect } from './mcp-client.js';
 
@@ -106,6 +106,29 @@ describe('learner course reads over MCP', () => {
     const item = MyCourse.parse((await actor.call('get', '/me/courses/' + id)).body);
     await actor.call('post', '/me/attempts/' + item.attempt?.attemptId + '/complete');
     expect(await read()).toEqual({ total: 2, notStarted: 1, inProgress: 0, completed: 1 });
+  });
+
+  it('says how many lessons a completed course has now, so new ones are noticed', async () => {
+    const actor = await w.actor();
+    const { courseId: id, items, module } = await seedInModules(w.db, w.org, [{}]);
+    const { organisationId, id: userId } = actor;
+    await w.db.insert(schema.enrolments).values({ organisationId, userId, courseId: id });
+    const read = async () =>
+      JSON.parse((await call('get_my_progress', { courseId: id }, actor)).text) as unknown;
+    const launched = await actor.call('post', `/me/courses/${id}/items/${items[0]}/launch`);
+    const { attemptId } = ItemLaunchResponse.parse(launched.body).attempt;
+    expect(await read()).toMatchObject({ itemCounts: { total: 1, completed: 0 } });
+
+    await actor.call('post', `/me/attempts/${attemptId}/complete`);
+    expect(await read()).toMatchObject({
+      state: 'completed',
+      itemCounts: { total: 1, completed: 1 },
+    });
+    await seedItem(w.db, module, 1);
+    expect(await read()).toMatchObject({
+      state: 'completed',
+      itemCounts: { total: 2, completed: 1 },
+    });
   });
 
   it('reports only progress and never changes the saved rows across the course lifecycle', async () => {

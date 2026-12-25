@@ -60,6 +60,8 @@ export const connectorConnections = pgTable(
      * Null when it was the organisation's own.
      */
     readyMadeClientId: text('ready_made_client_id'),
+    /** Since when the server has no ready-made app for it. Null while it has one. */
+    appMissingSince: timestamp('app_missing_since', { withTimezone: true }),
   },
   (t) => [
     unique('connector_connections_one_each')

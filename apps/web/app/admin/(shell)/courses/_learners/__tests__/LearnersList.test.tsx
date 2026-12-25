@@ -1,44 +1,74 @@
 import { MakerProvider } from '@open-lms/maker-ui';
-import { cleanup, render, within } from '@testing-library/react';
+import type { LearnerProgress } from '@open-lms/contracts';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { aLearner } from '../../../../../../test/courses';
+import { renderInTheme } from '../../../../../../test/render';
 import { LearnersList } from '../LearnersList';
 import { toRow } from '../model';
+
+/** The width decides which of the two is drawn, and there is none here. */
+const HIDDEN = { hidden: true } as const;
+const NOT_STARTED = aLearner({
+  enrolmentId: '33333333-3333-4333-8333-333333333302',
+  displayName: 'Asha Rao',
+  attempt: null,
+});
+
+function show(...learners: LearnerProgress[]) {
+  const onOpen = vi.fn();
+  renderInTheme(<LearnersList rows={learners.map(toRow)} busy={false} onOpen={onOpen} />);
+  return onOpen;
+}
+const headers = () => screen.getAllByRole('columnheader').map((cell) => cell.textContent);
+const phoneRows = () => within(screen.getByRole('list', HIDDEN)).getAllByRole('button', HIDDEN);
 
 afterEach(() => {
   cleanup();
   vi.unstubAllEnvs();
 });
 
-it('shows the reader’s dates on the table and phone after hydrating the UTC page', () => {
-  vi.stubEnv('TZ', 'Asia/Kolkata');
-  const learner = aLearner({
-    enrolledAt: '2026-12-22T20:00:00.000Z',
-    completedAt: '2026-12-24T20:00:00.000Z',
-    attempt: null,
-    dueAt: '2026-12-26T23:59:59.000Z',
+describe('the list of learners', () => {
+  it('says only who it is and one word on a phone', () => {
+    show(aLearner(), NOT_STARTED);
+    expect(phoneRows().map((row) => row.textContent)).toEqual([
+      'Grace Mbeki34%',
+      'Asha RaoNot started',
+    ]);
   });
-  const page = (
-    <MakerProvider>
-      <LearnersList rows={[toRow(learner)]} busy={false} />
-    </MakerProvider>
-  );
-  const container = document.createElement('div');
-  container.innerHTML = renderToString(page);
-  expect(container.textContent).toContain('Completed 24 Dec 2026');
-  const onRecoverableError = vi.fn();
-  render(page, { container, hydrate: true, onRecoverableError });
-  expect(onRecoverableError).not.toHaveBeenCalled();
-  const table = within(container).getByRole('table');
-  const cells = within(table)
-    .getAllByRole('cell')
-    .map((cell) => cell.textContent);
-  expect(cells).toContain('Completed 25 Dec 2026');
-  expect(cells).toContain('25 Dec 2026');
-  expect(cells).toContain('23 Dec 2026');
-  expect(cells).toContain('Due 26 Dec 2026');
-  const phone = within(container).getByRole('list', { hidden: true });
-  expect(phone.textContent).toContain('Completed 25 Dec 2026 • Due 26 Dec 2026');
-  expect(phone.textContent).toContain('Enrolled 23 Dec 2026');
+
+  it('has due dates only when someone shown has one', () => {
+    show(aLearner());
+    expect(headers()).toEqual(['Name', 'Progress', 'Last active']);
+    cleanup();
+    show(aLearner({ dueAt: '2027-01-12T23:59:59.000Z' }), NOT_STARTED);
+    expect(headers()).toEqual(['Name', 'Progress', 'Due', 'Last active']);
+    expect(screen.getByRole('cell', { name: '12 Jan 2027' })).toBeTruthy();
+  });
+
+  it('opens a person from their name in the table and from their row on a phone', () => {
+    const onOpen = show(aLearner());
+    fireEvent.click(within(screen.getByRole('table')).getByRole('button', { name: 'Grace Mbeki' }));
+    fireEvent.click(phoneRows()[0] as HTMLElement);
+    expect(onOpen).toHaveBeenCalledTimes(2);
+    expect(onOpen).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'Grace Mbeki' }));
+  });
+
+  it('shows the reader’s date after hydrating the UTC page', () => {
+    vi.stubEnv('TZ', 'Asia/Kolkata');
+    const rows = [toRow(aLearner({ attempt: null, completedAt: '2026-12-24T20:00:00.000Z' }))];
+    const page = (
+      <MakerProvider>
+        <LearnersList rows={rows} busy={false} onOpen={vi.fn()} />
+      </MakerProvider>
+    );
+    const container = document.createElement('div');
+    container.innerHTML = renderToString(page);
+    expect(container.textContent).toContain('24 Dec 2026');
+    const onRecoverableError = vi.fn();
+    render(page, { container, hydrate: true, onRecoverableError });
+    expect(onRecoverableError).not.toHaveBeenCalled();
+    expect(container.textContent).toContain('25 Dec 2026');
+  });
 });

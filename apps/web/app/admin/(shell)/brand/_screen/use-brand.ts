@@ -178,6 +178,7 @@ function usePublish(setMessage: Say, partsNow: () => readonly Part[], onSaved: O
         tone: 'failed',
         text: wordsFor(result, someSaved),
         reload: result.kind === 'company_changed',
+        unsure: result.kind === 'unreachable',
       });
     }
     return result === null || result.kind === 'done';

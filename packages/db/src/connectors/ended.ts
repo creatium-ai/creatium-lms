@@ -1,6 +1,6 @@
 import { openOrganisation } from '../company-access.js';
-import { and, eq, exists, isNotNull, isNull, notInArray, sql } from 'drizzle-orm';
-import { connectorApps, connectorConnections, users } from '../schema.js';
+import { and, eq, exists, inArray, isNotNull, isNull, lt, notInArray, sql } from 'drizzle-orm';
+import { connectorConnections, users } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { type SealedKey } from './connections.js';
 
@@ -37,32 +37,32 @@ export function removeEndedConnections(db: Database): Promise<EndedConnection[]>
 }
 
 /**
- * Deletes the accounts that were connected through a ready-made app the server no longer has, once
- * none of them could be read for a week. Nothing could use or renew them any more. `available` are
- * the providers it still has one for. Gives how many were deleted.
+ * Deletes the accounts that were connected through a ready-made app the server has not had for a
+ * week. Nothing could use or renew them any more. `available` are the providers it has one for. The
+ * week starts when the app is first missed and is forgotten when it is back. Gives how many went.
  */
 export async function removeLeftBehind(db: Database, available: readonly string[]) {
-  const { organisationId, provider, lastSyncedAt, connectedAt } = connectorConnections;
-  const readyMade = db
-    .select({ id: connectorApps.id })
-    .from(connectorApps)
-    .where(
-      and(
-        eq(connectorApps.organisationId, organisationId),
-        eq(connectorApps.provider, provider),
-        isNull(connectorApps.clientId),
-      ),
-    );
+  const { organisationId, provider, readyMadeClientId, appMissingSince } = connectorConnections;
+  const known = [...available];
+  if (known.length > 0) {
+    await db
+      .update(connectorConnections)
+      .set({ appMissingSince: null })
+      .where(and(isNotNull(appMissingSince), inArray(provider, known)));
+  }
+  const missing = and(
+    isNotNull(readyMadeClientId),
+    known.length > 0 ? notInArray(provider, known) : undefined,
+    openOrganisation(organisationId),
+  );
+  await db
+    .update(connectorConnections)
+    .set({ appMissingSince: sql`now()` })
+    .where(and(missing, isNull(appMissingSince)));
   const gone = await db
     .delete(connectorConnections)
     .where(
-      and(
-        isNotNull(connectorConnections.readyMadeClientId),
-        available.length > 0 ? notInArray(provider, [...available]) : undefined,
-        exists(readyMade),
-        sql`coalesce(${lastSyncedAt}, ${connectedAt}) < now() - make_interval(days => ${DAYS_WITHOUT_APP})`,
-        openOrganisation(organisationId),
-      ),
+      and(missing, lt(appMissingSince, sql`now() - make_interval(days => ${DAYS_WITHOUT_APP})`)),
     )
     .returning({ id: connectorConnections.id });
   return gone.length;

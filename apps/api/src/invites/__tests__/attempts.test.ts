@@ -53,6 +53,17 @@ describe('attemptCap', () => {
     expect(cap.take('invite-1')).toBe(true);
   });
 
+  it('says how long is left, counted from the first try', () => {
+    const { cap, time } = capOf(1);
+    expect(cap.waitMs('invite-1')).toBe(0);
+    cap.take('invite-1');
+    time.pass(4 * MINUTE_MS);
+    cap.take('invite-1');
+    expect(cap.waitMs('invite-1')).toBe(11 * MINUTE_MS);
+    time.pass(20 * MINUTE_MS);
+    expect(cap.waitMs('invite-1')).toBe(0);
+  });
+
   it('forgets a key whose time is over, so it holds no more than is waiting', () => {
     const { cap, time } = capOf(1);
     for (let n = 0; n < 50; n += 1) {

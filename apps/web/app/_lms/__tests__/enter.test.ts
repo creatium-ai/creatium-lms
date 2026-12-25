@@ -90,6 +90,13 @@ it('lets no link on another site choose by id, and still opens a company address
   expect((await from('address=pine')).headers.get('location')).toBe('/learner');
 });
 
+it('goes on to the course of a link that names a company and a course', async () => {
+  api.fetchMe.mockResolvedValue(personIn(PINE, ['people.read']));
+  const response = await opening('address=pine&course=c/1');
+  expect(response.headers.get('location')).toBe('/courses/c%2F1');
+  expect(cookieOf(response)).toContain(PINE);
+});
+
 const joining = (token: string, cookie = `lms_invite=${token}; lms_company=${PINE}`) =>
   join(new NextRequest('https://learn.example.org/', { headers: { cookie } }), {
     params: Promise.resolve({ token }),

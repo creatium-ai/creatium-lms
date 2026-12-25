@@ -8,6 +8,7 @@ import { ProblemCard } from '../../../_list/ProblemCard';
 import { Card } from '../../../_ui/parts';
 import { SettingsPageTop, SettingsStack } from '../../../_ui/settings';
 import type { ShellEntry } from '../../../_ui/shell-model';
+import type { SaveProblem } from '../../../setup/actions';
 import { Outcome, type Message } from '../../brand/_screen/Outcome';
 import { Below, Fields, Save } from '../ai-coach/_screen/styles';
 import { COPY, PROBLEMS } from './copy';
@@ -24,14 +25,21 @@ export function GeneralProblem(props: { entry: ShellEntry; problem: ListProblem 
   );
 }
 
-function messageOf(outcome: ReturnType<typeof useName>['outcome']): Message {
-  if (outcome === null || outcome === 'name') {
-    return null;
-  }
-  return outcome === 'saved'
-    ? { tone: 'done', text: COPY.saved }
-    : { tone: 'failed', text: PROBLEMS[outcome] };
-}
+const failed = (text: string): Message => ({ tone: 'failed', text });
+
+/** Made once: drawing the page again is no new message. */
+const MESSAGES: Readonly<Record<Exclude<SaveProblem, 'name'> | 'saved', Message>> = {
+  saved: { tone: 'done', text: COPY.saved },
+  conflict: failed(PROBLEMS.conflict),
+  company_changed: failed(PROBLEMS.company_changed),
+  refused: failed(PROBLEMS.refused),
+  unreachable: failed(PROBLEMS.unreachable),
+  failed: failed(PROBLEMS.failed),
+};
+
+/** What is wrong with the name itself is said at its field. */
+const messageOf = (outcome: ReturnType<typeof useName>['outcome']): Message =>
+  outcome === null || outcome === 'name' ? null : MESSAGES[outcome];
 
 export interface GeneralScreenProps {
   entry: ShellEntry;

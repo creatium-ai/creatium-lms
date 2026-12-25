@@ -55,7 +55,7 @@ async function launched(
     throw result.status === 'not_found' ? noSuchCourse() : REFUSED[result.status]();
   }
   logLearned(servers.log, result.attempt.events);
-  const answer = await launchAnswer(servers.db(), request, result);
+  const answer = await launchAnswer(servers.db(), request, result, servers.log);
   if (!answer) {
     throw REFUSED.changed();
   }

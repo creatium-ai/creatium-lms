@@ -1,5 +1,10 @@
 import 'server-only';
-import { companyLimitMessage, type ErrorCode } from '@open-lms/contracts';
+import {
+  companyLimitMessage,
+  MOVE_FINISHING_MESSAGE,
+  MOVE_WAITING_MESSAGE,
+  type ErrorCode,
+} from '@open-lms/contracts';
 import { callApi, type ApiCall, type ApiCallContext, type ApiFailure as Failure } from './call';
 
 export interface CompanyLimit {
@@ -60,6 +65,12 @@ const companyLimit = (kind: 'people' | 'storage'): Refusal => ({
       : { kind: 'error', requestId },
 });
 
+// The screens show this message in their own place, like that of a limit.
+const duringMove = (message: string): Refusal => ({
+  status: 409,
+  failure: () => ({ kind: 'conflict', companyLimit: { kind: 'company_limit', message } }),
+});
+
 // A status and its code must agree: a proxy's own 404 page is an error, not "no such person".
 const REFUSALS: Partial<Record<ErrorCode, Refusal>> = {
   unauthenticated: { status: 401, failure: () => ({ kind: 'signed_out' }) },
@@ -71,6 +82,8 @@ const REFUSALS: Partial<Record<ErrorCode, Refusal>> = {
   company_changed: account('company_changed', 409),
   company_people_limit: companyLimit('people'),
   company_storage_limit: companyLimit('storage'),
+  move_finishing: duringMove(MOVE_FINISHING_MESSAGE),
+  move_waiting: duringMove(MOVE_WAITING_MESSAGE),
   not_found: { status: 404, failure: () => ({ kind: 'not_found' }) },
   conflict: {
     status: 409,

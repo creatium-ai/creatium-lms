@@ -7,6 +7,8 @@ export interface AttemptLimit {
 export interface AttemptCap {
   /** Counts one try. False when the key has used all of its tries for now. */
   take(key: string): boolean;
+  /** How long until a key that has none left may try again. 0 when it has never tried. */
+  waitMs(key: string): number;
   /** How many keys are being counted. */
   size(): number;
 }
@@ -32,6 +34,7 @@ export function attemptCap(limit: AttemptLimit, now: () => number = Date.now): A
   };
   return {
     size: () => counted.size,
+    waitMs: (key) => Math.max(0, (counted.get(key)?.until ?? 0) - now()),
     take(key) {
       const at = now();
       forgetOld(at);
