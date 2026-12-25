@@ -37,7 +37,8 @@ describe('the buttons', () => {
     const { html } = await show();
     expect(html.match(/href="\/sign-up"[^>]*>Sign up</g)).toHaveLength(4);
     expect(html.match(/href="\/sign-in"[^>]*>Log in</g)).toHaveLength(2);
-    expect(html).toContain('Let us run it');
+    expect(html).toContain('per learner per year');
+    expect(html).toContain('Run it on our servers.');
   });
 
   it('offers only sign-in where it cannot', async () => {
@@ -46,7 +47,9 @@ describe('the buttons', () => {
     expect(html).not.toContain('/sign-up');
     expect(html.match(/href="\/sign-in"[^>]*>Log in</g)).toHaveLength(3);
     expect(html).toContain('Install it yourself');
-    expect(html).not.toContain('Let us run it');
+    expect(html).not.toContain('per learner per year');
+    expect(html).toContain('Takes 5 minutes.');
+    expect(html).not.toContain('git clone');
   });
 
   it('does not wait long for an API that does not answer', async () => {

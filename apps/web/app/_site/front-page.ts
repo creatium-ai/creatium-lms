@@ -16,7 +16,7 @@ const quietLogIn = {
   logInPhone: `<a href="${SITE_SIGN_IN_PATH}">Log in</a>`,
 };
 
-/** "Let us run it" is true only where a company can sign up. */
+/** The price for our servers is true only where a company can sign up. */
 const withoutHosted = (html: string): string =>
   html.replace(/<!--hosted-->[\s\S]*<!--\/hosted-->/, '');
 
