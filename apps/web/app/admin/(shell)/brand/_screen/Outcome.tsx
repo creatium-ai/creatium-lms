@@ -3,6 +3,7 @@
 import { Button, Notice } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { reloadPage } from '../../../../_lms/leave';
+import { BroughtIntoView } from '../../../_ui/BroughtIntoView';
 import { COMPANY_STATES } from '../../../_ui/state-copy';
 
 export type Message = { tone: 'done' | 'failed'; text: string; reload?: boolean } | null;
@@ -23,18 +24,29 @@ export function Failure({ message }: { message: NonNullable<Message> }): JSX.Ele
   );
 }
 
-/** Always in the page, so what comes of saving is read out. */
+/**
+ * Always in the page, so what comes of saving is read out. It stands at the top and Save can be at
+ * the foot, so it is brought into view: pass the same `message` for as long as nothing new is said.
+ */
 export function Outcome({ message }: { message: Message }): JSX.Element {
   const show = (tone: 'done' | 'failed') => (message?.tone === tone ? message : null);
   const [done, failed] = [show('done'), show('failed')];
   return (
     <div>
-      <div role="status">{done ? <Notice tone="info">{done.text}</Notice> : null}</div>
+      <div role="status">
+        {done ? (
+          <BroughtIntoView message={done}>
+            <Notice tone="info">{done.text}</Notice>
+          </BroughtIntoView>
+        ) : null}
+      </div>
       <div role="alert">
         {failed ? (
-          <Notice tone="warning">
-            <Failure message={failed} />
-          </Notice>
+          <BroughtIntoView message={failed}>
+            <Notice tone="warning">
+              <Failure message={failed} />
+            </Notice>
+          </BroughtIntoView>
         ) : null}
       </div>
     </div>

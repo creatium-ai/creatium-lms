@@ -5,6 +5,7 @@ import styles from '../board.module.css';
 import ui from '../../paper/ui.module.css';
 import { Times } from '../../_shared/pieces';
 import { Line, Shape } from '../../paper/parts';
+import { CardShape } from './CardShape';
 
 const NUMBERS = 4;
 
@@ -42,20 +43,6 @@ function TopShape(): JSX.Element {
         </Times>
       </dl>
     </div>
-  );
-}
-
-function CardShape(): JSX.Element {
-  return (
-    <li className={cards.card}>
-      <Shape isCover />
-      <h3>
-        <Line width="65%" />
-      </h3>
-      <div className={cards.low}>
-        <Shape className={cards.state}>In progress</Shape>
-      </div>
-    </li>
   );
 }
 

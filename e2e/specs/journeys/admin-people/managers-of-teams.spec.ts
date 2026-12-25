@@ -65,6 +65,8 @@ test('a manager of one team is told of no role over another', async ({
   const token = await signInAs('unit-manager');
   await people.openList();
   const rows = people.results.getByRole('listitem');
+  // Reading the links does not wait for the list, which can come after the page.
+  await expect(rows.nth(1)).toBeVisible();
   const [here, elsewhere] = await rows
     .getByRole('link')
     .evaluateAll((links) =>
