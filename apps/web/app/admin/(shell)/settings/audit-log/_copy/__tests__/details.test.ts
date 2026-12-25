@@ -38,7 +38,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'person.removed': ['person', {}],
   'person.restored': ['person', {}],
   'person.created': ['person', {}],
-  'person.imported': ['person', { added: '2', existing: '1' }],
+  'person.imported': ['person', { added: '2', updated: '3', existing: '1' }],
   'person.updated': [
     'person',
     { changed: ['displayName', 'email', 'userName', 'name', 'externalId', 'invite'] },
@@ -357,6 +357,13 @@ describe('the details of a record', () => {
     ['0', '3', ['3 people were already here']],
   ])('counts the people of a file (%s new, %s known)', (added, existing, said) => {
     expect(linesOf({ added, existing }, {}, 'organisation')).toEqual(said);
+  });
+
+  it('counts the people a file changed', () => {
+    expect(linesOf({ added: '1', updated: '2', existing: '0' }, {}, 'organisation')).toEqual([
+      '1 person added',
+      '2 people changed',
+    ]);
   });
 
   it('says which package was added', () => {

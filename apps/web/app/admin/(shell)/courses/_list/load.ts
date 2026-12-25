@@ -3,6 +3,7 @@ import type { ReportCourseList } from '@open-lms/contracts';
 import type { ApiFailure, ApiResult } from '../../../../_api/admin-call';
 import type { CoursePage } from '../../../../_api/course-shape';
 import { fetchCourses, fetchReportCourses, loadCourseCategories } from '../../../../_api/courses';
+import { firstPage } from '../../../_list/page-numbers';
 import { problemOf, type ListProblem } from '../../../_list/problem';
 import { loadDraftCounts, loadListCounts, type Counts } from '../_course/draft-counts';
 import { toCard, toReportCard, type CourseCard, type LearnerCounts } from '../_course/model';
@@ -23,6 +24,8 @@ export type ListView =
       state: ListState;
       courses: CourseCard[];
       next: string | null;
+      /** How many all the pages hold, if the API was asked and could count them. */
+      total?: number | undefined;
       /** The address named a page the API no longer accepts, so this is the first page. */
       recovered: boolean;
       /** The categories in use, to choose from. Empty when there are none. */
@@ -40,15 +43,20 @@ const onlyTheCursor = (failure: ApiFailure, state: ListState): boolean =>
   failure.paths.length > 0 &&
   failure.paths.every((path) => path === 'query.cursor');
 
-type Cards = (query: string) => Promise<ApiResult<{ cards: CourseCard[]; next: string | null }>>;
+type CardPage = Pick<Extract<ListView, { kind: 'courses' }>, 'next' | 'total'> & {
+  cards: CourseCard[];
+};
+type Cards = (query: string) => Promise<ApiResult<CardPage>>;
 
-function cardsOf<Page extends CoursePage | ReportCourseList>(
+function cardsOf<Page extends CoursePage | (ReportCourseList & { total?: undefined })>(
   answer: ApiResult<Page>,
   toCards: (page: Page) => CourseCard[],
-): Awaited<ReturnType<Cards>> {
-  return answer.ok
-    ? { ok: true, data: { cards: toCards(answer.data), next: answer.data.nextCursor } }
-    : answer;
+): ApiResult<CardPage> {
+  if (!answer.ok) {
+    return answer;
+  }
+  const { nextCursor: next, total } = answer.data;
+  return { ok: true, data: { cards: toCards(answer.data), next, total } };
 }
 
 const countsIn = ({ learners, completed }: LearnerCounts): LearnerCounts => ({
@@ -57,6 +65,7 @@ const countsIn = ({ learners, completed }: LearnerCounts): LearnerCounts => ({
 });
 const library: Cards = async (query) =>
   cardsOf(await fetchCourses(query), (page) => page.items.map(toCard));
+const countedLibrary: Cards = (query) => library(`${query}&total=true`);
 
 interface Asked {
   state: ListState;
@@ -68,18 +77,18 @@ async function load(cards: Cards, asked: Asked, recovered = false): Promise<List
   const { state, single } = asked;
   const answer = await cards(toApiQuery(state, single));
   if (answer.ok) {
-    const { cards: courses, next } = answer.data;
-    return { kind: 'courses', state, courses, next, recovered, categories: [], sections: null };
+    const { cards: courses, ...page } = answer.data;
+    return { kind: 'courses', state, courses, ...page, recovered, categories: [], sections: null };
   }
   // A page link can go stale (a course was renamed). The first page never does.
   return onlyTheCursor(answer, state)
-    ? load(cards, { single, state: { ...state, after: null } }, true)
+    ? load(cards, { single, state: firstPage(state) }, true)
     : { kind: 'problem', state, problem: problemOf(answer) };
 }
 
 async function loadLibrary({ state, single }: Required<Asked>): Promise<ListView> {
   const [view, found] = await Promise.all([
-    load(library, { state, single }),
+    load(countedLibrary, { state, single }),
     loadCourseCategories(single),
   ]);
   if (view.kind === 'problem' || found === null) {

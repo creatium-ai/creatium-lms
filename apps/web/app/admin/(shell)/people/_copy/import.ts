@@ -56,7 +56,7 @@ export const COUNT_COPY = {
   new: 'new',
   existing: 'already here',
   refused: "can't be used",
-} as const satisfies Record<keyof ImportCheckResponse['counts'], string>;
+} as const satisfies Partial<Record<keyof ImportCheckResponse['counts'], string>>;
 
 export const REFUSED_TITLE = "Lines that can't be used";
 export const REFUSED_ABOUT = 'These are left out. Fix them in your file and import it again later.';
@@ -88,6 +88,11 @@ export const REASONS: Readonly<Record<ImportReason, string>> = {
   unknown_team: 'You have no team with this name.',
   ambiguous_team:
     'Several teams have this name. Write the one above it too, as in "Sales > North".',
+  deactivated: 'This person is deactivated. Reactivate them on their page first.',
+  from_directory: 'A directory keeps their name or team. Change it there.',
+  several_teams: 'This person is in several teams. Change that on the Teams page.',
+  above_you: 'This person may do more than you, so you cannot change them.',
+  admin_role: 'A file cannot make someone who is here an admin. Do that on their page.',
 };
 
 export const CHOOSE_ANOTHER = 'Choose another file';
