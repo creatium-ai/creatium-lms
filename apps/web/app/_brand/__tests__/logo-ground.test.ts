@@ -31,3 +31,30 @@ it.each([
 ])('can be seen on a light tile, or shows nothing: %s', (_name, logo) => {
   expect(isPale(logo)).toBe(false);
 });
+
+/** `w` is white as a thin letter is read once the logo is made small: not quite solid. */
+const INK: Record<string, Rgba> = {
+  '.': CLEAR_BLACK,
+  W: WHITE,
+  w: [255, 255, 255, 150],
+  B: BLUE,
+  K: BLACK,
+};
+/** A logo drawn row by row, and how wide it is. */
+const picture = (...rows: string[]) =>
+  [rows.flatMap((row) => [...row].flatMap((ink) => INK[ink] ?? [])), rows[0]?.length ?? 0] as const;
+
+it.each([
+  ['a dark mark and white words', picture('KKKK.W.W.WWW', 'KKKK.WWW..W.', 'KKKK.W.W.WWW')],
+  ['a dark mark and thin white words', picture('KKKK.w.w.www', 'KKKK.www..w.', 'KKKK.w.w.www')],
+])('would lose its words on a light tile: %s', (_name, [logo, width]) => {
+  expect(isPale(logo, width)).toBe(true);
+});
+
+it.each([
+  ['white words inside a blue badge', picture('.BBBBBBB.', 'BBWWWWWBB', '.BBBBBBB.')],
+  ['a white sheet with a black mark', picture('WWWWW', 'WKKKW', 'WKKKW', 'WKKKW', 'WWWWW')],
+  ['a blue mark with a small white light', picture('.BBBB.', 'BBBBBB', 'BBBBBW', '.BBBB.')],
+])('can be read on a light tile, pale parts and all: %s', (_name, [logo, width]) => {
+  expect(isPale(logo, width)).toBe(false);
+});
