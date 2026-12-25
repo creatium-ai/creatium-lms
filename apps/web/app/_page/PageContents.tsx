@@ -12,12 +12,15 @@ const Box = styled('nav')(({ theme }) => ({
   padding: '16px 20px',
   border: `1px solid var(--line, ${theme.maker.border.default})`,
   borderRadius: CORNER,
-  '& > p': { margin: '0 0 0.4em', fontWeight: 600, color: lead(theme) },
-  '& > ul': { margin: 0, padding: 0, listStyle: 'none' },
-  '& li': { margin: '0.25em 0' },
-  '& li[data-level="3"]': { paddingInlineStart: '1.25em' },
-  '& a': { textDecoration: 'none' },
-  '& a:hover': { textDecoration: 'underline' },
+  // Also in the editor, which has its own look for lists and links.
+  '&&&': {
+    '& > p': { margin: '0 0 0.4em', fontWeight: 600, color: lead(theme) },
+    '& > ul': { margin: 0, padding: 0, listStyle: 'none' },
+    '& li': { margin: '0.25em 0' },
+    '& li[data-level="3"]': { paddingInlineStart: '1.25em' },
+    '& a': { textDecoration: 'none' },
+    '& a:hover': { textDecoration: 'underline' },
+  },
 }));
 
 /** The headings of the page, each a way to its place. */
