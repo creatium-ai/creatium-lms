@@ -12,7 +12,7 @@ import { giveRoleRow } from '../../__tests__/people.js';
 import { type SignInAccounts } from '../../invites/accounts.js';
 
 const CODE = 'Have an authenticator app ready';
-const PASSWORD = 'Create a password, add your name';
+const PASSWORD = 'Add your name and you can start';
 const making: SignInAccounts = {
   ensureFor: () => Promise.resolve(),
   firstPassword: {

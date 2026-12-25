@@ -3,7 +3,7 @@ import type { PasswordResult } from '../_actions/create-password';
 import {
   errorsOf,
   outcomeOf,
-  type Ending,
+  type Ended,
   type FieldErrors,
   type FormProblem,
   type Outcome,
@@ -11,38 +11,41 @@ import {
 import {
   firstInvalid,
   problemsOf,
-  type PasswordFieldName,
+  type Asks,
+  type JoinField,
   type Typed,
 } from '../_state/password-rules';
 
-/** Sends the password to this app's own server, which is the only thing that talks to the API. */
-export type CreatePassword = (password: string) => Promise<PasswordResult>;
+/** Sends what was typed to this app's own server, the only thing that talks to the API. */
+export type Join = (typed: Typed) => Promise<PasswordResult>;
 
 export interface PasswordFormOptions {
-  createPassword: CreatePassword;
-  /** The form is done with: the password was created, or cannot be created through this link. */
-  onEnd: (ending: Ending) => void;
+  join: Join;
+  asks: Asks;
+  /** The form is done with: they joined, or cannot join through this link. */
+  onEnd: (end: Ended) => void;
 }
 
-export type PasswordInputs = Record<PasswordFieldName, RefObject<HTMLInputElement | null>>;
+export type PasswordInputs = Record<JoinField, RefObject<HTMLInputElement | null>>;
 
 export interface PasswordForm {
+  asks: Asks;
   typed: Typed;
   errors: FieldErrors;
   /** A problem that is not about one field. */
   problem: FormProblem | null;
   sending: boolean;
   inputs: PasswordInputs;
-  type: (field: PasswordFieldName, value: string) => void;
+  type: (field: JoinField, value: string) => void;
   submit: (event: FormEvent) => void;
 }
 
-const EMPTY: Typed = { password: '', confirm: '' };
+const EMPTY: Typed = { name: '', password: '' };
 
 // A call that throws never reached the server, or its answer was lost on the way back.
-async function ask(createPassword: CreatePassword, password: string): Promise<Outcome> {
+async function ask(join: Join, typed: Typed): Promise<Outcome> {
   try {
-    return outcomeOf(await createPassword(password));
+    return outcomeOf(await join(typed));
   } catch {
     return { kind: 'problem', problem: 'unavailable' };
   }
@@ -52,30 +55,30 @@ interface Said {
   errors: FieldErrors;
   problem: FormProblem | null;
   /** Puts a line under each field named, takes the others away, and moves the focus. */
-  say: (errors: FieldErrors, focus?: PasswordFieldName) => void;
+  say: (errors: FieldErrors, focus?: JoinField) => void;
   setProblem: (problem: FormProblem) => void;
-  forget: (field: PasswordFieldName) => void;
+  forget: (field: JoinField) => void;
 }
 
 /** What the form says is wrong: under a field, or above the button when it is no field's fault. */
 function useSaid(inputs: PasswordInputs): Said {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [problem, setProblem] = useState<FormProblem | null>(null);
-  const say = (next: FieldErrors, focus?: PasswordFieldName): void => {
+  const say = (next: FieldErrors, focus?: JoinField): void => {
     setProblem(null);
     setErrors(next);
     if (focus) {
       inputs[focus].current?.focus();
     }
   };
-  const forget = (field: PasswordFieldName): void =>
+  const forget = (field: JoinField): void =>
     setErrors((before) => ({ ...before, [field]: undefined }));
   return { errors, problem, say, setProblem, forget };
 }
 
-/** The two fields of a first password: what is typed, what is wrong, and the one send at a time. */
-export function usePasswordForm({ createPassword, onEnd }: PasswordFormOptions): PasswordForm {
-  const inputs: PasswordInputs = { password: useRef(null), confirm: useRef(null) };
+/** The fields of the page: what is typed, what is wrong, and the one send at a time. */
+export function usePasswordForm({ join, asks, onEnd }: PasswordFormOptions): PasswordForm {
+  const inputs: PasswordInputs = { name: useRef(null), password: useRef(null) };
   const said = useSaid(inputs);
   const busy = useRef(false);
   const [typed, setTyped] = useState(EMPTY);
@@ -83,15 +86,15 @@ export function usePasswordForm({ createPassword, onEnd }: PasswordFormOptions):
   const send = async (): Promise<void> => {
     busy.current = true;
     setSending(true);
-    const outcome = await ask(createPassword, typed.password);
+    const outcome = await ask(join, typed);
     if (outcome.kind === 'ended') {
-      onEnd(outcome.ending);
+      onEnd(outcome);
       return;
     }
     busy.current = false;
     setSending(false);
     if (outcome.kind === 'fields') {
-      said.say(outcome.errors, 'password');
+      said.say(outcome.errors, outcome.errors.name ? 'name' : 'password');
     } else {
       said.setProblem(outcome.problem);
     }
@@ -102,16 +105,16 @@ export function usePasswordForm({ createPassword, onEnd }: PasswordFormOptions):
     if (busy.current) {
       return;
     }
-    const problems = problemsOf(typed);
+    const problems = problemsOf(typed, asks);
     const invalid = firstInvalid(problems);
     said.say(errorsOf(problems), invalid);
     if (!invalid) {
       void send();
     }
   };
-  const type = (field: PasswordFieldName, value: string): void => {
+  const type = (field: JoinField, value: string): void => {
     setTyped((before) => ({ ...before, [field]: value }));
     said.forget(field);
   };
-  return { typed, errors: said.errors, problem: said.problem, sending, inputs, type, submit };
+  return { ...said, asks, typed, sending, inputs, type, submit };
 }

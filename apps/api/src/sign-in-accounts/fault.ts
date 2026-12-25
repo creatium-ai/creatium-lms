@@ -3,6 +3,7 @@ export type Step =
   | 'token'
   | 'lookup'
   | 'create'
+  | 'name'
   | 'credentials'
   | 'links'
   | 'password'

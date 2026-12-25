@@ -5,7 +5,7 @@ import { sentenceText } from '../sentence.js';
 
 const CODE =
   'Have an authenticator app ready on your phone. You may be asked to scan a QR code the first time you sign in.';
-const START = 'Create a password, add your name, and you can start.';
+const START = 'Add your name and you can start.';
 const LEARNER = "You're joining as a learner. Your courses and your progress will be in one place.";
 
 const said = (joining: Partial<Joining> = {}): string[] =>
