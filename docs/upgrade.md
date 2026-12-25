@@ -142,6 +142,9 @@ Check each release you skipped and apply its listed changes by hand.
   `true` or `false`, nothing changes. Admins with the `lms-admin` role in Keycloak are still asked for
   their code, also those who have not set one up yet. To stop that, see
   [stop requiring it](deploy.md#stop-requiring-it).
+- **Look of the learner app:** Atlas is now the default, where it was Paper. A company that never picked a
+  look on **Admin > Brand** changes to Atlas with the upgrade. To keep Paper for them, set
+  `LEARNER_THEME=paper` on the web app before you upgrade. A look that was picked stays.
 - **SAML sign-in for admins** — If schools sign in with SAML, run the
   [admin code setup](sign-in-saml.md#add-the-flow-to-an-existing-realm). Until then admins
   get 403 on admin pages when they use the school's button.

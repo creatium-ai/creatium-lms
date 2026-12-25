@@ -77,9 +77,10 @@ it('has a theme for every id that an admin can pick, the default first', () => {
 
 it('picks the named theme, and the default for a name it does not know', () => {
   expect(themeFrom('studio').name).toBe('Room');
-  expect(themeFrom('atlas').name).toBe('Atlas');
+  expect(themeFrom('paper').name).toBe('Paper');
   expect(themeFrom('gone')).toBe(THEMES[0]);
   expect(themeFrom(null)).toBe(THEMES[0]);
+  expect(THEMES[0]?.name).toBe('Atlas');
 });
 
 // Any theme added to THEMES has to pass these too.
