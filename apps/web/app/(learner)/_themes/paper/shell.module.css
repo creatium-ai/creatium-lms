@@ -65,9 +65,10 @@
     var(--paper);
 }
 
-/* An organization's own picture can be any color: paper over it, so dark words still read well. */
-.shell[data-picture='own']::before,
-.shell[data-picture='own'] .main::after {
+/* An organization's own picture can be any color: paper over it, so dark words still read well.
+   A page that shows the picture itself (`data-shows-picture`) has the plain paper behind it. */
+.shell[data-picture='own']:not(:has([data-shows-picture]))::before,
+.shell[data-picture='own']:not(:has([data-shows-picture])) .main::after {
   background:
     linear-gradient(var(--veil), var(--veil)),
     var(--picture) center / cover;
