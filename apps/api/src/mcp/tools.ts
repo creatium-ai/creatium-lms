@@ -32,6 +32,18 @@ export function prepareTools(routes: readonly RouteTool[]): PreparedTool[] {
 export const toolsFor = (principal: Principal, tools: readonly PreparedTool[]): PreparedTool[] =>
   tools.filter((tool) => allows(tool.route.access, principal));
 
+/**
+ * The arguments of a read as a request would send them. The SDK has already read them with the
+ * route's schemas, and those know yes and no only as text.
+ */
+export const asText = (args: Record<string, unknown>): Record<string, unknown> =>
+  Object.fromEntries(
+    Object.entries(args).map(([name, value]) => [
+      name,
+      typeof value === 'boolean' ? String(value) : value,
+    ]),
+  );
+
 const PATH_PARAM = /:(\w+)/g;
 
 /** A call's arguments as the route reads them: those its path names are params, the rest query. */
