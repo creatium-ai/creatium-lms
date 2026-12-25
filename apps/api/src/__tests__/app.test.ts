@@ -245,6 +245,7 @@ describe('the routes', () => {
       'put /admin/brand/look': 'org.manage',
       'put /admin/brand/theme': 'org.manage',
       'post /admin/brand/website': 'org.manage',
+      'post /admin/brand/website/pictures': 'org.manage',
       'put /admin/brand/logo': 'org.manage',
       'delete /admin/brand/logo': 'org.manage',
       'put /admin/brand/background': 'org.manage',

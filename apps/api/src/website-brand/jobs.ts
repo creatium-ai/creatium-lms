@@ -4,7 +4,9 @@ import { cornersOf } from './corners.js';
 import { MOST_RULES, rulesOf, variablesOf } from './css.js';
 import { PAINTS } from './evidence.js';
 import { fontsOf } from './fonts.js';
-import { pageOf, type Page } from './page.js';
+import { pageOf } from './page.js';
+import { pickPictures } from './pick-pictures.js';
+import { picturePlacesOf } from './picture-places.js';
 
 /** Style sheets and `<style>` blocks of one website, in order. */
 export interface Sheets {
@@ -46,12 +48,16 @@ function brandOf({ texts, themeColor }: Sheets): WebsiteBrand | null {
 export const JOBS = {
   page: pageOf,
   brand: brandOf,
+  places: picturePlacesOf,
+  pictures: pickPictures,
 } satisfies Record<string, (given: never) => unknown>;
 
 /** The server takes no larger answer than this, in characters or bytes. */
 export const MOST_FOUND: Readonly<Record<keyof typeof JOBS, number>> = {
   page: 1_100_000,
   brand: 10_000,
+  places: 1_000_000,
+  pictures: 6_000_000,
 };
 
 const ENTRY = 8;
@@ -70,7 +76,6 @@ export function sizeOf(found: unknown): number {
   );
 }
 
-export type { Page };
 export type Job = keyof typeof JOBS;
 export type Given<J extends Job> = Parameters<(typeof JOBS)[J]>[0];
 export type Found<J extends Job> = ReturnType<(typeof JOBS)[J]>;
