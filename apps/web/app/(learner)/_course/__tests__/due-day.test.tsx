@@ -21,10 +21,13 @@ const PASSED = '2026-01-08T23:59:59.000Z';
 
 interface When {
   dueAt: string | null;
+  /** The day of a learning path that holds the course. */
+  pathDueAt?: string;
   finished?: boolean;
 }
-const standing = ({ dueAt, finished = false }: When) => ({
+const standing = ({ dueAt, pathDueAt, finished = false }: When) => ({
   dueAt,
+  pathDueAt,
   state: finished ? ('completed' as const) : ('in_progress' as const),
   completedAt: finished ? PASSED : null,
 });
@@ -80,6 +83,23 @@ describe.each(SCREENS)('$name', ({ draw }) => {
 
   it('says that the day has passed', () => {
     expect(wordsOf(draw({ dueAt: PASSED }))).toContain('Due January 8 · Overdue');
+  });
+
+  it('says the day of its learning path when that comes first, or is the only one', () => {
+    const alone = wordsOf(draw({ dueAt: null, pathDueAt: LATER }));
+    expect(alone).toContain('Due January 8');
+    expect(alone).not.toContain('Overdue');
+    cleanup();
+    const both = wordsOf(draw({ dueAt: '2099-03-09T23:59:59.000Z', pathDueAt: PASSED }));
+    expect(both).toContain('Due January 8 · Overdue');
+    cleanup();
+    const own = wordsOf(draw({ dueAt: LATER, pathDueAt: '2099-03-09T23:59:59.000Z' }));
+    expect(own).toContain('Due January 8');
+  });
+
+  it('is not late through a learning path once it is finished', () => {
+    const words = wordsOf(draw({ dueAt: null, pathDueAt: PASSED, finished: true }));
+    expect(words).not.toMatch(/due/i);
   });
 
   it('is never late once it is finished, and says nothing without a date', () => {

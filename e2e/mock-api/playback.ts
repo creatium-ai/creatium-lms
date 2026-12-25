@@ -7,6 +7,7 @@ import type { Playback } from '@open-lms/contracts';
 import type { MockEnrolment } from './courses.ts';
 import { sendFile } from './media.ts';
 import type { Session } from './sessions.ts';
+import { playFile } from './video-credit.ts';
 
 const CLIP = readFileSync(new URL('clip.webm', import.meta.url));
 const PREVIEW = /^\/me\/courses\/([\w-]+)\/video-preview$/;
@@ -30,11 +31,7 @@ export function playbackOf(session: Session, found: MockEnrolment): Playback | n
   }
   const { attempt } = found;
   if (attempt !== null) {
-    if (attempt.videoId !== file.videoId) {
-      attempt.positionSeconds = 0;
-      delete attempt.seen;
-    }
-    attempt.videoId = file.videoId;
+    playFile(attempt, file);
   }
   const token = randomUUID();
   const endsAt = Date.now() + session.playbackSeconds * 1000;

@@ -1,5 +1,5 @@
 import 'server-only';
-import { companyLimitMessage, type ErrorCode } from '@open-lms/contracts';
+import { companyLimitMessage, MOVE_FINISHING_MESSAGE, type ErrorCode } from '@open-lms/contracts';
 import { callApi, type ApiCall, type ApiCallContext, type ApiFailure as Failure } from './call';
 
 export interface CompanyLimit {
@@ -71,6 +71,14 @@ const REFUSALS: Partial<Record<ErrorCode, Refusal>> = {
   company_changed: account('company_changed', 409),
   company_people_limit: companyLimit('people'),
   company_storage_limit: companyLimit('storage'),
+  move_finishing: {
+    status: 409,
+    // The screens show this message in their own place, like that of a limit.
+    failure: () => ({
+      kind: 'conflict',
+      companyLimit: { kind: 'company_limit', message: MOVE_FINISHING_MESSAGE },
+    }),
+  },
   not_found: { status: 404, failure: () => ({ kind: 'not_found' }) },
   conflict: {
     status: 409,

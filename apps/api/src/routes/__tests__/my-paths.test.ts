@@ -3,6 +3,9 @@ import {
   Course,
   CourseModules,
   ItemLaunchResponse,
+  MyCourse,
+  MyCourseList,
+  MyOutline,
   MyPathDetail,
   MyPaths,
 } from '@open-lms/contracts';
@@ -167,5 +170,23 @@ describe('a path with a course made of modules', () => {
     const more = await save(saved.revision, [...kept, { title: 'New', items: [page('Added')] }]);
     expect(more.modules).toHaveLength(3);
     expect(await mine()).toEqual(done);
+  });
+});
+
+describe('the day my paths ask a course for', () => {
+  it('is on the course and its outline, beside its own, and not in the list', async () => {
+    const learner = await w.actor();
+    const course = await to.course('Safety');
+    await to.letDuePass(await to.give(await to.path([course]), toPerson(learner.id)));
+
+    const one = MyCourse.parse((await learner.call('get', `/me/courses/${course}`)).body);
+    const outline = await learner.call('get', `/me/courses/${course}/outline`);
+    const list = MyCourseList.parse((await learner.call('get', '/me/courses')).body);
+
+    const day = { dueAt: null, pathDueAt: PAST.toISOString() };
+    expect(one).toMatchObject(day);
+    expect(MyOutline.parse(outline.body)).toMatchObject(day);
+    expect(list.items[0]?.course.id).toBe(course);
+    expect(list.items[0]).not.toHaveProperty('pathDueAt');
   });
 });

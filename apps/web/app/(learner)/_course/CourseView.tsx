@@ -8,7 +8,7 @@ import type { AuthPaths } from '../../admin/_ui/StateActions';
 import { durationText, KIND_LABEL } from '../_courses/course-row';
 import { LocalDate } from '../_courses/LocalDate';
 import { AndDueDay } from '../_courses/DueDay';
-import { ownDue, type PathDue } from '../_courses/path-groups';
+import { dueOfCourse, type PathDue } from '../_courses/path-groups';
 import { coursePath, MY_COURSES_PATH, MY_COURSES_TITLE } from '../_ui/routes';
 import { BackLink, MidwayMessage, OpenFailed } from './CourseParts';
 import { Description, DoneBanner, Outcome, Title, TitleRow } from './CourseView.styles';
@@ -110,7 +110,7 @@ export function CourseView({ course: source, paths, openFailed = false }: Course
     return <MidwayMessage midway={live.midway} paths={paths} />;
   }
   const { course } = live;
-  const due = ownDue(source.dueAt, course.state === 'completed');
+  const due = dueOfCourse(source, course.state === 'completed');
   // Only a course with content can be launched; one completed before it had any is shown as done.
   const { kind } = course.course;
   const Player = course.available && kind !== null ? PLAYERS[kind] : null;
