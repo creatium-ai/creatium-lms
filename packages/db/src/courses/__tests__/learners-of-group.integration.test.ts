@@ -106,6 +106,43 @@ describe('the learners of a course in one team', () => {
   });
 });
 
+// A team can change after the caller was let in and before the people are read, so the read itself
+// has to leave them out.
+describe('the learners in a team that changes in between', () => {
+  const learners = async (userId: string, parentId: string) => {
+    const unitId = await seedUnit(t.db, org, { name: 'Moving', parentId });
+    await t.db
+      .insert(schema.orgUnitMembers)
+      .values({ organisationId: org, orgUnitId: unitId, userId, source: 'manual' });
+    return unitId;
+  };
+
+  it('are nobody once the team left the teams of the reader', async () => {
+    const unitId = await learners(people.Dee, units.North);
+    expect(await names({ scope: over('North'), unitId })).toEqual(['Dee']);
+    const cursor = await listCourseLearners(t.db, {
+      scope: over('North'),
+      courseId: course,
+      limit: 1,
+    });
+    await t.db
+      .update(schema.orgUnits)
+      .set({ parentId: units.Support })
+      .where(eq(schema.orgUnits.id, unitId));
+    expect(await names({ scope: over('North'), unitId })).toEqual([]);
+    expect(await names({ scope: over('North'), unitId, after: cursor!.next! })).toEqual([]);
+    expect(await names({ unitId })).toEqual(['Dee']);
+    await t.db.delete(schema.orgUnits).where(eq(schema.orgUnits.id, unitId));
+  });
+
+  it('are nobody once the team is deleted, also for who sees everyone', async () => {
+    const unitId = await learners(people.Dee, units.North);
+    await t.db.delete(schema.orgUnits).where(eq(schema.orgUnits.id, unitId));
+    expect(await names({ unitId })).toEqual([]);
+    expect(await names({ scope: over('North'), unitId })).toEqual([]);
+  });
+});
+
 describe('the learners of a course in one group', () => {
   it('are the people of the group who are in the course', async () => {
     expect(await names({ groupId: groups['March class'] })).toEqual(['Ada', 'Bo', 'Cy']);
