@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
 import { expectNoA11yViolations } from '../../../helpers/a11y';
 import { expectNoHorizontalOverflow } from '../../../helpers/layout';
@@ -7,6 +8,19 @@ import { AdminShellPage } from '../../../pages/admin-shell-page';
 
 const PATH = '/admin/settings/connectors';
 const NAMES = ['OneDrive', 'Outlook Calendar', 'Salesforce', 'HubSpot'];
+
+/** On how many lines each word of a name is drawn. A word broken in two is on two. */
+const linesOfWords = (name: Locator): Promise<number[]> =>
+  name.evaluate(async (element) => {
+    await document.fonts.ready;
+    const text = element.firstChild!;
+    return [...text.textContent!.matchAll(/\S+/g)].map(({ 0: word, index }) => {
+      const range = document.createRange();
+      range.setStart(text, index);
+      range.setEnd(text, index + word.length);
+      return new Set([...range.getClientRects()].map(({ top }) => top)).size;
+    });
+  });
 
 test.describe('the connectors learners may use', () => {
   test.skip(noMockApi, 'signs in through the mock API');
@@ -81,13 +95,8 @@ test.describe('the connectors learners may use', () => {
     for (const width of [320, 340, 360, 390]) {
       await page.setViewportSize({ width, height: 740 });
       for (const name of NAMES) {
-        const words = cards.getByText(name, { exact: true });
-        // With no break inside a word allowed, one that is too long sticks out.
-        const out = await words.evaluate((all) => {
-          all.style.overflowWrap = 'normal';
-          return all.scrollWidth - all.clientWidth;
-        });
-        expect(out, `${name} at ${width}`).toBeLessThanOrEqual(0);
+        const lines = await linesOfWords(cards.getByText(name, { exact: true }));
+        expect(lines, `${name} at ${width}`).toEqual(lines.map(() => 1));
       }
       await expectNoHorizontalOverflow(page);
     }
