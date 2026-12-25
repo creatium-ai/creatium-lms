@@ -274,12 +274,26 @@ describe('a link labelled Video', () => {
     await userEvent.click(screen.getByRole('option', { name }));
   };
 
+  it('is a video, not a web page, as soon as its address is there, until another is', async () => {
+    show(FIRST_DRAFT);
+    await openNew('Untitled');
+    const kind = () => screen.getByRole('combobox', { name: LINK_COPY.activity }).textContent;
+    type(/^Address/, 'https://www.youtube.com/watch?v=abcDEF123_-');
+    expect([kind(), frame().getAttribute('aria-checked')]).toEqual(['Video', 'true']);
+    type(/^Address/, 'https://example.org/guide');
+    expect([kind(), frame().getAttribute('aria-checked')]).toEqual(['Web page', 'false']);
+    // What the author picks stays, whatever the address.
+    await label('Assessment');
+    type(/^Address/, 'https://youtu.be/abcDEF123_-');
+    expect([kind(), frame().getAttribute('aria-checked')]).toEqual(['Assessment', 'false']);
+    await label('Web page');
+    expect([kind(), frame().getAttribute('aria-checked')]).toEqual(['Web page', 'false']);
+  });
+
   it('opens inside the course when the address came first', async () => {
     show(FIRST_DRAFT);
     await openNew('Untitled');
     type(/^Address/, file);
-    expect(frame().getAttribute('aria-checked')).toBe('false');
-    await label('Video');
     expect(frame().getAttribute('aria-checked')).toBe('true');
     await press(C.add);
     expect(latest[0]?.items[0]?.content).toEqual({
