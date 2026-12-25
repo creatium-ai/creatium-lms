@@ -116,16 +116,15 @@ const Back = ({ onClick }: { onClick: () => void }): JSX.Element => (
   </IconButton>
 );
 
-/** Everything the dialog is made of, and what its buttons do. */
-function useAdding(props: AddDialogProps) {
-  const { draft, module, onWrite } = props;
-  const formId = useId();
-  const upload = useNewPackage(props);
-  const closing = useClosing(upload, props.onClose);
-  const save = (item: DraftItem) => props.onSave(item, module);
-  const form = useAddForm({ draft, into: module.title, onSave: save });
-  const picking = usePicking({ draft, form, onSave: save });
-  const steps = useSteps();
+interface Parts {
+  form: AddForm;
+  steps: Steps;
+  upload: PackageUpload;
+  onWrite: () => void;
+}
+
+/** What a press does: on a tile, on the ways back to the tiles, and on the button that adds. */
+function movesOf({ form, steps, upload, onWrite }: Parts) {
   const onChoose = (choice: Choice) => {
     if (choice === 'page') {
       onWrite();
@@ -151,20 +150,22 @@ function useAdding(props: AddDialogProps) {
       form.submit();
     }
   };
+  return { onChoose, toStart, onAnother, onSubmit };
+}
+
+/** Everything the dialog is made of, and what its buttons do. */
+function useAdding(props: AddDialogProps) {
+  const { draft, module, onWrite } = props;
+  const formId = useId();
+  const upload = useNewPackage(props);
+  const closing = useClosing(upload, props.onClose);
+  const save = (item: DraftItem) => props.onSave(item, module);
+  const form = useAddForm({ draft, into: module.title, onSave: save });
+  const picking = usePicking({ draft, form, onSave: save });
+  const steps = useSteps();
   const limit = limitOf(draft, module);
-  return {
-    formId,
-    upload,
-    closing,
-    form,
-    picking,
-    steps,
-    limit,
-    onChoose,
-    toStart,
-    onAnother,
-    onSubmit,
-  };
+  const moves = movesOf({ form, steps, upload, onWrite });
+  return { formId, upload, closing, form, picking, steps, limit, ...moves };
 }
 
 /** Asks what is added, then only what that kind of lesson needs. It stays open for the next one. */
@@ -174,6 +175,14 @@ export function AddDialog(props: AddDialogProps): JSX.Element {
   const { title, choice } = steps;
   const canGoBack = choice !== null && upload.stage.kind === 'choosing';
   const hasFoot = closing.isIdle && (choice !== null || form.added.length > 0);
+  const heading = (
+    <S.Title ref={title} tabIndex={-1}>
+      {titleOf(choice)}
+    </S.Title>
+  );
+  const foot = (
+    <Actions {...adding} choice={choice} into={props.module.title} onClose={closing.close} />
+  );
   return (
     <>
       <AddPanel
@@ -181,25 +190,12 @@ export function AddDialog(props: AddDialogProps): JSX.Element {
         dividers
         size="lg"
         busy={closing.isSaving}
-        title={
-          <S.Title ref={title} tabIndex={-1}>
-            {titleOf(choice)}
-          </S.Title>
-        }
+        title={heading}
         headerActions={canGoBack ? <Back onClick={adding.toStart} /> : undefined}
         onClose={closing.close}
         initialFocus={title}
         returnFocus={props.returnFocus}
-        actions={
-          hasFoot ? (
-            <Actions
-              {...adding}
-              choice={choice}
-              into={props.module.title}
-              onClose={closing.close}
-            />
-          ) : undefined
-        }
+        actions={hasFoot ? foot : undefined}
       >
         <Form id={formId} noValidate data-in-dialog onSubmit={adding.onSubmit}>
           <Body {...props} {...adding} />
