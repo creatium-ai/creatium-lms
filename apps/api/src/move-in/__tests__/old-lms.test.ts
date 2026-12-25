@@ -72,6 +72,11 @@ describe('the address of the old LMS', () => {
     '[::ffff:10.1.2.3]',
     '[64:ff9b::10.1.2.3]',
     'localhost',
+    '[fec0::1]',
+    '[64:ff9b:1::a01:203]',
+    '[2002:a01:203::]',
+    '[2001:0:a01:203::]',
+    '[::a01:203]',
   ])('is never %s', async (host) => {
     const inside = oldLms(`https://${host}`, PUBLIC);
     await expect(inside.connect(KEY)).rejects.toMatchObject(trouble('not_allowed'));
@@ -101,6 +106,7 @@ describe('asking the old LMS', () => {
     [429, 'too_many_requests', 'later'],
     [503, 'storage_unavailable', 'later'],
     [400, 'validation_failed', 'not_an_lms'],
+    [422, 'file_missing', 'file_missing'],
   ])('knows what %i %s means, and keeps the words out', async (status, code, kind) => {
     answer = refuses(status, code);
     const failed: unknown = await old.size(KEY).catch((err: unknown) => err);
@@ -115,6 +121,50 @@ describe('asking the old LMS', () => {
     await expect(old.finish(KEY)).rejects.toMatchObject(trouble('not_an_lms'));
     answer = (_req, res) => res.writeHead(404).end('<html>Not here</html>');
     await expect(old.connect(KEY)).rejects.toMatchObject(trouble('not_an_lms'));
+  });
+
+  it('takes no more than an answer of ours can have', async () => {
+    const small = (limits: object) => oldLms(origin, HERE, undefined, limits);
+    const page = { rows: [{ id: 'a "quoted, [text] {' }, { id: '2' }], next: null };
+    answer = says(200, page);
+    // Four lists and objects, and two commas between them.
+    expect(await small({ jsonValues: 6 }).rows(KEY, 'users', null)).toEqual(page);
+    for (const limits of [{ jsonValues: 5 }, { jsonBytes: 20 }]) {
+      const asking = small(limits).rows(KEY, 'users', null);
+      await expect(asking).rejects.toMatchObject(trouble('not_an_lms'));
+    }
+  });
+
+  it.each([
+    ['pause', 200],
+    ['finish', 200],
+    ['cancel', 200],
+    ['cancel', 404],
+  ] as const)('hangs up when a %s is answered with %i and no end', async (act, status) => {
+    const closed = new Promise((done) => {
+      answer = (_req, res) => {
+        res.writeHead(status);
+        const more = setInterval(() => res.write('x'.repeat(8192)), 1);
+        res.on('close', () => {
+          clearInterval(more);
+          done(true);
+        });
+      };
+    });
+    await expect(old[act](KEY)).rejects.toMatchObject(trouble('not_an_lms'));
+    expect(await closed).toBe(true);
+  });
+
+  it('does not wait for one that is silent, or that only drips', async () => {
+    answer = () => undefined;
+    const silent = oldLms(origin, HERE, undefined, { silentMs: 30 });
+    await expect(silent.size(KEY)).rejects.toMatchObject(trouble('later'));
+    answer = (_req, res) => {
+      const more = setInterval(() => res.write(' '), 5);
+      res.on('close', () => clearInterval(more));
+    };
+    const slow = oldLms(origin, HERE, undefined, { answerMs: 80 });
+    await expect(slow.size(KEY)).rejects.toMatchObject(trouble('later'));
   });
 
   it('tries again later when nobody answers or the connection breaks', async () => {
