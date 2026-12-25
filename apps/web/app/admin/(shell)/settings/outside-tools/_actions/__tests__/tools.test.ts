@@ -66,6 +66,11 @@ describe('adding a tool', () => {
     expect(await addTool(INPUT)).toEqual(refused('failed'));
   });
 
+  it('says that it failed when only custom parameters were refused, which the form had allowed', async () => {
+    api.createLtiTool.mockResolvedValue(no('invalid', { paths: ['body.custom.level'] }));
+    expect(await addTool(INPUT)).toEqual(refused('failed'));
+  });
+
   it('asks the API for nothing when the input is not a tool', async () => {
     expect(await addTool({ name: 'x' })).toEqual(refused('failed'));
     expect(api.createLtiTool).not.toHaveBeenCalled();

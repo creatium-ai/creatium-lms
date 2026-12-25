@@ -49,6 +49,17 @@ export const NEW_COPY = {
     'Give each video its length before you publish. You can save the course as a draft now.',
 } as const;
 
+/** The ways to start a course that has nothing in it. */
+export const FIRST_COPY = {
+  title: 'What comes first?',
+  lead: 'Paste a link to something you already have.',
+  video: { title: 'Video', about: 'Something to watch' },
+  coach: { title: 'Coach', about: 'Someone to ask' },
+  roleplay: { title: 'Roleplay', about: 'A safe place to try' },
+  page: { title: 'Web page', about: 'Something to read' },
+  library: 'Pick from library',
+} as const;
+
 type NotSaved = Extract<SaveProblem, { kind: 'refused' }>;
 
 const isLost = ({ problem }: NotSaved): boolean =>

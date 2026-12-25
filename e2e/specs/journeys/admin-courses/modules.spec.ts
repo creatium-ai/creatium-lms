@@ -28,8 +28,8 @@ test('an author makes a course of two modules, puts them in order and saves it',
   await courses.startCourse('Sales onboarding');
 
   await test.step('modules are named and filled where they stand', async () => {
+    await courses.addPage(`${SITE}/role-plays`, 'Untitled', 'Role plays');
     await modules.name(1).fill('Practice');
-    await courses.addPage(`${SITE}/role-plays`, 'Practice', 'Role plays');
     await courses.button('New module').click();
     await expect(modules.name(2)).toBeFocused();
     await page.keyboard.type('The basics');

@@ -10,7 +10,8 @@ const ROOMY = '@container page (min-width: 720px)';
 /** The search, then the menu. Where there is room the search is small. */
 export const Toolbar = styled('div')(({ theme }) => ({
   display: 'grid',
-  gridTemplateColumns: 'minmax(0, 1fr) auto',
+  // The search keeps room for a name on the narrowest phone, and the menu gives way.
+  gridTemplateColumns: 'minmax(152px, 1fr) auto',
   // The menu's button is as tall as the search.
   alignItems: 'stretch',
   gap: theme.maker.space.xs,
@@ -21,6 +22,7 @@ export const Toolbar = styled('div')(({ theme }) => ({
 /** Two choices together can be long, and the search needs its room on a phone. */
 export const FilterButton = styled('span')({
   display: 'flex',
+  minWidth: 0,
   maxWidth: 176,
   '& > button': { minWidth: 0, height: 'auto', paddingInline: '16px 12px', fontWeight: 500 },
   '& > button span': { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },

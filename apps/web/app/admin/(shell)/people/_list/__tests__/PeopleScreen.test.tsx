@@ -110,7 +110,7 @@ describe('the people on a page', () => {
       'Name',
       'Role',
       'Team',
-      'Last active',
+      'Last learned',
     ]);
   });
 

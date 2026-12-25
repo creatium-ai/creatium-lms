@@ -15,11 +15,14 @@ export const Steps = styled('div')(({ theme }) => ({
 /** Takes focus when a step opens that has no first field. */
 export const Title = styled('span')({ outline: 'none' });
 
-export const Groups = styled(Steps)({ '& > section': { margin: 0 } });
+export const Groups = styled(Steps)({
+  '&& > section': { margin: 0 },
+  '& h3': { fontWeight: 600 },
+});
 
 /** What a lesson is, in a circle: teal to watch or read, gold to practice. */
 export const Round = styled(PlainRound)(({ theme }) => ({
-  background: theme.maker.scale.teal['100'],
+  background: alpha(theme.maker.scale.teal['100'], 0.5),
   '&[data-tone="gold"]': {
     background: theme.maker.scale.gold['100'],
     color: theme.maker.scale.gold['700'],
@@ -94,6 +97,7 @@ export const Formats = styled(ToggleGroup)(({ theme }) => {
     justifySelf: 'start',
     flexWrap: 'nowrap',
     gap: 2,
+    padding: 3,
     border: 0,
     borderRadius: 12,
     background: alpha(scale.teal['700'], 0.08),
@@ -104,7 +108,9 @@ export const Formats = styled(ToggleGroup)(({ theme }) => {
       gap: 8,
       minHeight: 36,
       padding: '0 18px',
+      border: 0,
       borderRadius: 9,
+      background: 'none',
       fontSize: 14.5,
     },
     '& > button[aria-pressed="true"], & > button[aria-pressed="true"]:hover': {
@@ -153,6 +159,14 @@ export const Summary = styled('p')(({ theme }) => ({
   margin: 0,
   color: theme.maker.text.secondary,
   '& button': { marginInlineStart: 4 },
+  // Beside the line, so it is not alone and indented on a second one.
+  [theme.breakpoints.down('sm')]: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    '& button': { flex: 'none', minHeight: 44, marginInline: '0 -4px' },
+  },
 }));
 
 export const TextButton = styled('button')(({ theme }) => ({
@@ -176,6 +190,11 @@ export const Foot = styled('div')(({ theme }) => ({
   gap: 8,
   width: '100%',
   minWidth: 0,
+  // The way out is a button too, as in the other dialogs.
+  '& > button:first-of-type:not(:last-of-type)': {
+    border: `1px solid ${theme.maker.border.default}`,
+    background: theme.maker.surface.card,
+  },
   [theme.breakpoints.down('sm')]: {
     flexWrap: 'wrap',
     gap: '14px 10px',

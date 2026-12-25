@@ -27,7 +27,7 @@ import { type Api } from '../http/route.js';
 import { logLearned } from '../learning/log-events.js';
 import { type LtiContext } from '../lti/context.js';
 import { type ScormContent } from '../scorm/launch.js';
-import { EnrolmentListKey, noSuchCourse, toAttemptProgress, toMyCourse } from './course-shapes.js';
+import { MyCoursesListKey, noSuchCourse, toAttemptProgress, toMyCourse } from './course-shapes.js';
 import { courseTool, progressTool, listMyCoursesTool } from './course-tools.js';
 import { registerLaunch } from './learning-launch.js';
 import { REFUSED } from './learning-refusals.js';
@@ -57,7 +57,7 @@ function registerMyCourses(api: Api, db: () => Database): void {
       const page = await listMyCourses(db(), {
         organisationId: principal.organisationId,
         userId: principal.id,
-        after: decodeCursor(EnrolmentListKey, query.cursor),
+        after: decodeCursor(MyCoursesListKey, query.cursor),
         limit: query.limit,
       });
       return { items: page.items.map(toMyCourse), nextCursor: encodeCursor(page.next) };

@@ -12,7 +12,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState, type JSX, type MouseEvent, type ReactNode } from 'react';
 import { ADMIN_HOME } from '../_menu/menu';
 import { ACCOUNT_PATH } from '../_menu/settings-entries';
-import { useIsOnLight } from '../_brand/logo-ground';
+import { useIsOnLight } from '../../_brand/logo-ground';
 import { AccountMenu } from './AccountMenu';
 import { AdminIcon } from './AdminIcon';
 import { ADMIN_BAR_NAME } from './brand';
