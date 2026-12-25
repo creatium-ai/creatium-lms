@@ -9,16 +9,18 @@ import { type Database, listCourseCategories } from '@open-lms/db';
 import { type Api } from '../http/route.js';
 import { describeCategories } from './course-answers.js';
 import { askedBy, coursePage } from './course-page.js';
+import { listManagedCoursesTool } from './managed-course-tools.js';
 
 const ACCESS = 'courses.manage';
 
-function registerList(api: Api, db: () => Database): void {
+function registerList(api: Api, db: () => Database, webOrigin: string | undefined): void {
   api.route({
     method: 'get',
     path: '/courses',
     access: ACCESS,
     query: CourseListQuery,
     response: CourseList,
+    mcp: listManagedCoursesTool(webOrigin),
     handler: ({ principal, query }) =>
       coursePage(db(), principal.organisationId, askedBy(principal.id, query)),
   });
@@ -39,7 +41,11 @@ function registerCategories(api: Api, db: () => Database): void {
 }
 
 /** The courses of the organisation as a list, and by category. */
-export function registerCourseLists(api: Api, db: () => Database): void {
-  registerList(api, db);
+export function registerCourseLists(
+  api: Api,
+  db: () => Database,
+  webOrigin: string | undefined,
+): void {
+  registerList(api, db, webOrigin);
   registerCategories(api, db);
 }

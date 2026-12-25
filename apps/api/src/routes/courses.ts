@@ -169,9 +169,14 @@ function registerPublishAndDelete(api: Api, db: () => Database): void {
   });
 }
 
-export function registerCourseRoutes(api: Api, db: () => Database, lti: () => LtiContext): void {
+export function registerCourseRoutes(
+  api: Api,
+  db: () => Database,
+  lti: () => LtiContext,
+  webOrigin: string | undefined,
+): void {
   registerCreate(api, db, lti);
-  registerCourseLists(api, db);
+  registerCourseLists(api, db, webOrigin);
   registerRead(api, db);
   registerChange(api, db, lti);
   registerPublishAndDelete(api, db);

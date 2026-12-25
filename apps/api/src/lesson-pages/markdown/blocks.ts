@@ -15,13 +15,13 @@ interface Kind {
 const EMPTY_LINE = '[empty line]';
 const PICTURE_ID = /^[0-9a-f-]{36}$/i;
 
-/** The first line after `first`, the others after `rest`. An empty line keeps no space at its end. */
-const indented = (markdown: string, first: string, rest: string): string =>
-  first +
-  markdown
-    .split('\n')
-    .map((line, at) => (at === 0 ? line : (rest + line).trimEnd()))
-    .join('\n');
+const after = (start: string, line: string): string =>
+  line === '' ? start.trimEnd() : start + line;
+
+function indented(markdown: string, first: string, rest: string): string {
+  const [head, ...more] = markdown.split('\n');
+  return [first + head, ...more.map((line) => after(rest, line))].join('\n');
+}
 
 const paragraph: Write = ({ content }) => inlineMarkdown(content) || EMPTY_LINE;
 
