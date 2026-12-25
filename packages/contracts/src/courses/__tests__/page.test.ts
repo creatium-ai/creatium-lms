@@ -103,6 +103,30 @@ describe('how words look', () => {
   });
 });
 
+describe('how lines stand', () => {
+  const line = (attrs: unknown) => takes(doc({ type: 'paragraph', attrs }));
+  const checks = (attrs: unknown) =>
+    takes(doc({ type: 'taskList', content: [{ type: 'taskItem', attrs, content: [says('x')] }] }));
+
+  it('takes a side, an indent and a spacing, for a heading too', () => {
+    expect(line({ align: 'center', indent: 4, spacing: 'wide' })).toBe(true);
+    expect(line({})).toBe(true);
+    expect(takes(doc({ type: 'heading', attrs: { level: 2, align: 'end' } }))).toBe(true);
+  });
+
+  it.each([{ align: 'left' }, { indent: 5 }, { indent: 0 }, { spacing: '9' }, { style: 'top:0' }])(
+    'refuses %j',
+    (attrs) => expect(line(attrs)).toBe(false),
+  );
+
+  it('takes a check list whose items say whether they are done, and nothing more', () => {
+    expect(checks({ checked: true })).toBe(true);
+    expect(checks({})).toBe(false);
+    expect(checks({ checked: 'yes' })).toBe(false);
+    expect(checks({ checked: false, name: 'x' })).toBe(false);
+  });
+});
+
 describe('a page as its author sends it', () => {
   it('takes every part a page can have', () => {
     const page = doc(
