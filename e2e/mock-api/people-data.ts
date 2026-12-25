@@ -179,8 +179,12 @@ function withInvites(people: Person[], now: number): Person[] {
   return people;
 }
 
+// The admin with a help address is listed only in their own copy: the counts of the others stay.
+const namedFor = (key?: string): Person[] =>
+  key === 'helped-admin' ? [...NAMED, signedIn(key, [held('admin'), held('author')])] : NAMED;
+
 /** A fresh copy of the organisation: the named people and enough others for three pages. */
-export function seedPeople(now = Date.now()): Person[] {
+export function seedPeople(now = Date.now(), key?: string): Person[] {
   const others = Array.from({ length: GENERATED_COUNT }, (_unused, index) => generated(index + 1));
-  return withInvites(structuredClone([...NAMED, ...others]), now);
+  return withInvites(structuredClone([...namedFor(key), ...others]), now);
 }

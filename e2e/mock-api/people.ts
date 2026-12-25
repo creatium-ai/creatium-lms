@@ -136,7 +136,7 @@ function stateFor(token: string): State {
   if (known) {
     return known;
   }
-  const people = seedPeople();
+  const people = seedPeople(Date.now(), token.replace(NONCE, ''));
   const fresh: State = {
     people,
     groups: seedGroups(people),
