@@ -55,6 +55,7 @@ const KEPT: readonly [string, string][] = [
   ['sign-in', 'Settings'],
   ['ai', 'AI provider'],
   ['ai-coach', 'AI coach'],
+  ['creatium', 'Creatium'],
   ['connectors', 'Connectors'],
   ['mcp', 'Claude and ChatGPT'],
   ['outside-tools', 'Outside tools'],
