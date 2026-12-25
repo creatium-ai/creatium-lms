@@ -65,10 +65,14 @@ test('a long name is cut on the button, and whole under it and in the list', asy
   await signInAs('admin');
   await courses.open(`${REPORT}&team=${UNITS.longName}`);
   const words = courses.main.getByText(`Only ${LONG_UNIT_NAME}, a team in Support.`);
+  const nobody = courses.main.getByText(`Nobody in ${LONG_UNIT_NAME} is in this course`);
   await atEverySize(page, async () => {
     await expectPlaces(page, courses);
     expect(await isCutWithDots(courses.amongFilter)).toBe(true);
     await expect(words).toBeVisible();
+    const [title, row] = [await boxOf(nobody), await boxOf(words)];
+    expect(title.x, 'its left end').toBeGreaterThanOrEqual(row.x);
+    expect(title.width, 'no wider than the page').toBeLessThanOrEqual(row.width);
   });
   await courses.amongFilter.click();
   const chosen = page.getByRole('option', { selected: true });
