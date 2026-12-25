@@ -3,6 +3,7 @@
 import { Button, PlusIcon } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { VisuallyHidden } from '../../../_ui/parts';
+import { useIsClient } from '../../settings/audit-log/_screen/useIsClient';
 import { Asked } from './Asked';
 import { canAddModule, isCourseFull, type Change } from './changes';
 import type { Draft } from './draft';
@@ -49,7 +50,10 @@ function Foot({ draft, busy, onAdd }: FootProps): JSX.Element {
 
 /** The modules of a course and the items in them, to add, name, move and remove. */
 export function ModulesEditor(props: ModulesEditorProps): JSX.Element {
-  const { draft, apply, packages, busy } = props;
+  const { draft, apply, packages } = props;
+  // Before the page runs, a press is heard by nobody.
+  const isReady = useIsClient();
+  const busy = props.busy || !isReady;
   const editor = useEditor(draft, apply);
   const { drag, start } = useDrag(editor.list, editor.drop);
   const shared = {

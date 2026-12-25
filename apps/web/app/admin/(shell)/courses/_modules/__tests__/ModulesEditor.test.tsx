@@ -1,6 +1,8 @@
+import { MakerProvider } from '@open-lms/maker-ui';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
+import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { anItem, moduleId, theModules } from '../../../../../../test/modules';
 import { renderInTheme } from '../../../../../../test/render';
@@ -69,6 +71,28 @@ beforeEach(() => {
   library.findItemsAction.mockResolvedValue({ kind: 'found', items: [GUIDE], next: null });
 });
 afterEach(cleanup);
+
+describe('the page as the server draws it, where nothing would hear a press', () => {
+  const pressable = (html: string) => {
+    const drawn = document.createElement('div');
+    drawn.innerHTML = html;
+    return [...drawn.querySelectorAll('button')].filter(({ disabled }) => !disabled);
+  };
+
+  it.each([
+    ['with lessons', draftOf(theModules())],
+    ['with nothing in it yet', FIRST_DRAFT],
+  ])('has no button that can be pressed in a course %s', (_name, start) => {
+    const page = <MakerProvider>{<Held start={start} />}</MakerProvider>;
+    expect(pressable(renderToString(page)).map((each) => each.textContent)).toEqual([]);
+  });
+
+  it('can be used once it runs', () => {
+    show();
+    const add = screen.getAllByRole<HTMLButtonElement>('button', { name: /^Add lesson/ });
+    expect(add.map(({ disabled }) => disabled)).toEqual(add.map(() => false));
+  });
+});
 
 describe('the modules', () => {
   it('get a new one at the end, with its name ready to be typed', async () => {
