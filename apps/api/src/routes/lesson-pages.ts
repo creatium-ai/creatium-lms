@@ -33,7 +33,7 @@ const ACCESS = 'courses.manage';
 const PAGES = '/lesson-pages';
 const PICTURES = '/lesson-pictures';
 
-const noSuchPage = (): ApiError => new ApiError('not_found', 'There is no such page');
+export const noSuchPage = (): ApiError => new ApiError('not_found', 'There is no such page');
 
 const REFUSALS: Record<Exclude<SavePageResult['status'], 'saved'>, () => ApiError> = {
   not_found: noSuchPage,

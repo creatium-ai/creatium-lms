@@ -2,7 +2,7 @@
 
 import { Button, Dialog } from '@open-lms/maker-ui';
 import { useEffect, useRef, type JSX } from 'react';
-import { Copyable } from '../../sign-in/_screen/Copyable';
+import { Copyable } from '../../../../../_ui/Copyable';
 import { Said, Stack } from '../../sign-in/_screen/styles';
 import * as C from '../_copy/connect';
 import { DONE } from '../_copy/screen';

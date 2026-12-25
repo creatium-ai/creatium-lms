@@ -70,7 +70,7 @@ test.describe('a course that plays an uploaded video', () => {
           cues: cues?.length ?? 0,
         })),
       );
-    expect(await tracks()).toEqual([
+    await expect.poll(tracks).toEqual([
       { label: 'Deutsch', language: 'de', isShown: false, cues: 0 },
       { label: 'English', language: 'en', isShown: false, cues: 0 },
     ]);

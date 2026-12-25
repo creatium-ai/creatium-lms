@@ -53,10 +53,6 @@ function Where({ outline, place }: { outline: MyOutline; place: Place }): JSX.El
   }
   return (
     <p>
-      <span data-wide>
-        <b>{outline.title}</b>
-        {' · '}
-      </span>
       Lesson {all.indexOf(item) + 1} of {all.length}
     </p>
   );
