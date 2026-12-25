@@ -1,13 +1,13 @@
 'use client';
 
 import { NO_ROLE, type PersonStatus } from '@open-lms/contracts';
-import { Button, ChevronDownIcon, Menu, type MenuEntry } from '@open-lms/maker-ui';
+import type { MenuEntry } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
+import { FilterMenu } from '../../../_list/FilterMenu';
 import { EVERYONE, ROLE, STATUS, STATUS_CHOICES } from '../_copy/people';
 import { rolesShown } from '../_copy/roles';
 import { chosenWords, roleWords, type ShownRole } from './filter-words';
 import type { Filters } from './list-state';
-import * as S from './styles';
 
 const STATUSES: readonly PersonStatus[] = ['active', 'invited', 'deactivated'];
 
@@ -49,25 +49,6 @@ function choicesFor({ role, status, onFilter }: PeopleFilterProps): MenuEntry[] 
 }
 
 /** Whom the list shows, in one menu. Its button says what was chosen. */
-export function PeopleFilter(props: PeopleFilterProps): JSX.Element {
-  const words = chosenWords(props);
-  return (
-    <Menu
-      label="Show"
-      items={choicesFor(props)}
-      renderTrigger={(trigger) => (
-        <S.FilterButton>
-          <Button
-            {...trigger}
-            variant="secondary"
-            size="lg"
-            aria-label={`Show: ${words}`}
-            endIcon={<ChevronDownIcon size={16} />}
-          >
-            <span>{words}</span>
-          </Button>
-        </S.FilterButton>
-      )}
-    />
-  );
-}
+export const PeopleFilter = (props: PeopleFilterProps): JSX.Element => (
+  <FilterMenu words={chosenWords(props)} items={choicesFor(props)} />
+);

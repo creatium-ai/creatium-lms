@@ -1,11 +1,10 @@
 'use client';
 
 import { styled } from '@mui/material/styles';
+import { ROOMY_CONTENT } from '../../../_list/styles';
 
 export * from '../../../_list/styles';
 export * from './row-styles';
-
-const ROOMY = '@container page (min-width: 720px)';
 
 /** The search, then the menu. Where there is room the search is small. */
 export const Toolbar = styled('div')(({ theme }) => ({
@@ -16,18 +15,8 @@ export const Toolbar = styled('div')(({ theme }) => ({
   alignItems: 'stretch',
   gap: theme.maker.space.xs,
   minWidth: 0,
-  [ROOMY]: { gridTemplateColumns: 'minmax(0, 320px) auto' },
+  [ROOMY_CONTENT]: { gridTemplateColumns: 'minmax(0, 320px) auto' },
 }));
-
-/** Two choices together can be long, and the search needs its room on a phone. */
-export const FilterButton = styled('span')({
-  display: 'flex',
-  minWidth: 0,
-  maxWidth: 176,
-  '& > button': { minWidth: 0, height: 'auto', paddingInline: '16px 12px', fontWeight: 500 },
-  '& > button span': { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  [ROOMY]: { maxWidth: 'none' },
-});
 
 /** On a phone only the one main button is drawn, and the rest is behind a small menu. */
 export const WideAction = styled('span')(({ theme }) => ({
