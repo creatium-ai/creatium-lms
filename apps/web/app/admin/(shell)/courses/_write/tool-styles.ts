@@ -57,8 +57,10 @@ export const Tool = styled('button')(({ theme }) => ({
   background: 'transparent',
   color: theme.maker.text.primary,
   cursor: 'pointer',
-  '&:hover:enabled:not([aria-pressed="true"])': { background: theme.maker.surface.overlay },
-  '&[aria-pressed="true"]': {
+  '&:hover:enabled:not([aria-pressed="true"], [aria-expanded])': {
+    background: theme.maker.surface.overlay,
+  },
+  '&[aria-pressed="true"], &[aria-expanded]': {
     background: theme.maker.scale.gold['100'],
     color: theme.maker.scale.teal['700'],
   },
