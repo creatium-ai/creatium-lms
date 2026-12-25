@@ -15,8 +15,8 @@ export const MEMBERSHIP_DID: Readonly<Record<string, string>> = {
   'enrolment.added': 'enrolled',
   'enrolment.removed': 'took back the enrollment of',
   'enrolment.due_changed': 'changed the due date of',
-  'enrolment_rule.created': 'added an enrolment rule to',
-  'enrolment_rule.deleted': 'removed an enrolment rule from',
+  'enrolment_rule.created': 'added an enrollment rule to',
+  'enrolment_rule.deleted': 'removed an enrollment rule from',
   'enrolment_rule.due_changed': 'changed a due date of',
 };
 

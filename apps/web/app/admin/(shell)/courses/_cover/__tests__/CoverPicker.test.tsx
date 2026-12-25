@@ -19,7 +19,7 @@ vi.mock('../defaults', () => ({
     { name: 'notebook-window', src: '/three.webp', shows: 'Photo three' },
     { name: 'team-table', src: '/four.webp', shows: 'Photo four' },
     { name: 'two-people-notes', src: '/five.webp', shows: 'Photo five' },
-    { name: 'desk-sunset', src: '/six.webp', shows: 'Photo six' },
+    { name: 'desk-sunset', src: '/six.webp', shows: 'Photo six', at: '100% 40%' },
   ],
 }));
 
@@ -75,6 +75,12 @@ describe('choosing the picture of a course', () => {
     expect(change().textContent).toBe(C.change);
     expect(change().getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByRole('radio')).toBeNull();
+  });
+
+  it('keeps the person in the photo in view, in the large picture and in its choice', () => {
+    const { container } = showOpen({ photo: 'desk-sunset' });
+    const photos = [...container.querySelectorAll<HTMLImageElement>('img[src="/six.webp"]')];
+    expect(photos.map((photo) => photo.style.objectPosition)).toEqual(['100% 40%', '100% 40%']);
   });
 
   it('opens at the chosen one of five named photos, with an upload beside them', () => {
