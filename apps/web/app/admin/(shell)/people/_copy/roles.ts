@@ -118,6 +118,9 @@ export function roleLabel(name: string): string {
   return role ? ROLE_LABELS[role] : name;
 }
 
+/** Before the teams a role is held over: "Manager over". */
+export const roleOver = (name: string): string => `${roleLabel(name)} over`;
+
 export function sourceLabel(source: string): string {
   if (source.startsWith(SIGN_IN_GROUP)) {
     return 'a sign-in group';
