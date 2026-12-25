@@ -1,6 +1,7 @@
 import { styled } from '@mui/material/styles';
 import { Avatar } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
+import { When } from '../(shell)/settings/audit-log/_screen/When';
 import type { ActivityRow } from './activity';
 import { AdminIcon } from './AdminIcon';
 import { ShellLink } from './parts';
@@ -88,14 +89,31 @@ function Pictured({ who, automatic, mark }: ActivityRow): JSX.Element {
   );
 }
 
+/** A name, with when it was made for a directory connection that has none. */
+const Named = ({ name, madeAt }: { name: string; madeAt: string | null }): JSX.Element => (
+  <b>
+    {name}
+    {madeAt ? (
+      <>
+        {' '}
+        <When at={madeAt} />
+      </>
+    ) : null}
+  </b>
+);
+
 /** One change: who did what, to whom, and how long ago. */
 export function ActivityItem({ row, now }: { row: ActivityRow; now: Date | null }): JSX.Element {
   return (
     <Item>
       <Pictured {...row} />
       <Sentence>
-        <b>{row.who}</b> {row.did}{' '}
-        {row.href === null ? <b>{row.to}</b> : <Name href={row.href}>{row.to}</Name>}
+        <Named name={row.who} madeAt={row.whoMadeAt} /> {row.did}{' '}
+        {row.href === null ? (
+          <Named name={row.to} madeAt={row.toMadeAt} />
+        ) : (
+          <Name href={row.href}>{row.to}</Name>
+        )}
         {row.after ? ` ${row.after}` : null}
       </Sentence>
       <Time dateTime={row.at}>{now ? timeAgo(row.at, now) : null}</Time>

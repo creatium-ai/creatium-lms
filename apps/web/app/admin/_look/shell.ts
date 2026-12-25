@@ -16,9 +16,10 @@ const TABS_ROOM = `calc(${TABS_HEIGHT + 50}px + ${TABS_BOTTOM})`;
 const PAGE_WIDTH = 'clamp(1008px, 66vw, 1280px)';
 const ON_PHONE = '[data-layout="phone"] > &';
 const BESIDE_BARS = '[data-layout="phone"]:not([data-chrome="none"]) > &';
-const BROUGHT_INTO_VIEW =
-  '& :is(a, button, input, select, textarea, [tabindex], [role="alert"], [role="status"])';
-const MESSAGE = '& :is([role="alert"], [role="status"])';
+/** What says how a change ended. The last is for a box that is scrolled to in its place. */
+const MESSAGES = '[role="alert"], [role="status"], [data-brought-into-view]';
+const BROUGHT_INTO_VIEW = `& :is(a, button, input, select, textarea, [tabindex], ${MESSAGES})`;
+const MESSAGE = `& :is(${MESSAGES})`;
 const CURRENT = '[aria-current="page"] > &, [data-active="true"] > &';
 
 /** The frame a page stands in: beside the rail, or between the two bars of a phone. */

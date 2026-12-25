@@ -8,6 +8,7 @@ import { changeLookAction, changePictureAction, changeThemeAction } from '../act
 import { BrandScreen } from '../BrandScreen';
 import { COPY, failureOf, PICTURE_NAMES, resetNameOf } from '../copy';
 import { shrinkFor } from '../shrink';
+import { whyNot } from '../why-not';
 
 vi.mock('../actions', () => ({
   changeLookAction: vi.fn(),
@@ -15,12 +16,14 @@ vi.mock('../actions', () => ({
   changeThemeAction: vi.fn(),
 }));
 vi.mock('../shrink', () => ({ shrinkFor: vi.fn() }));
+vi.mock('../why-not', () => ({ whyNot: vi.fn() }));
 
 const PICTURELESS = { logo: null, background: null, signIn: null, adminHome: null };
 const NONE: BrandView = { name: null, look: null, theme: null, ...PICTURELESS };
 const THEMES = [
   { id: 'paper', name: 'Paper', picture: '/standard.webp' },
   { id: 'studio', name: 'Room', picture: '/room.webp' },
+  { id: 'atlas', name: 'Atlas', picture: '/standard.webp' },
 ] as const;
 const BODY = { contentType: 'image/webp', data: 'UklGRg==' } as const;
 const PICKED = 'data:image/webp;base64,UklGRg==';
@@ -185,13 +188,17 @@ describe('the Brand page', () => {
     expect(button(`Change ${background}`)).toBeTruthy();
   });
 
-  it('says so when a file is not a picture', async () => {
-    vi.mocked(shrinkFor).mockResolvedValue(null);
-    show();
-    await choose(signIn);
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain(COPY.unreadable));
-    expect(publish()?.disabled).toBe(true);
-  });
+  it.each(['unreadable', 'tooLarge'] as const)(
+    'says why a file could not be used: %s',
+    async (why) => {
+      vi.mocked(shrinkFor).mockResolvedValue(null);
+      vi.mocked(whyNot).mockResolvedValue(why);
+      show();
+      await choose(signIn);
+      await waitFor(() => expect(screen.getByRole('alert').textContent).toContain(COPY[why]));
+      expect(publish()?.disabled).toBe(true);
+    },
+  );
 
   it('shows a company’s storage limit in its own words, and keeps the picture', async () => {
     const message = 'Your company has used its 1 MB.';

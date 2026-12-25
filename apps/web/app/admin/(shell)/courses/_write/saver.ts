@@ -4,6 +4,9 @@ import type { SaveState } from './write-copy';
 
 export const SAVE_AFTER_MS = 900;
 export const RETRY_AFTER_MS = 5000;
+/** Once nobody is there to be told, it is not tried forever. */
+export const TRIES_AFTER_LEAVING = 3;
+const MAX_UNANSWERED = 10;
 
 export interface SaverOptions {
   /** The page to write over. Null: the first save makes a new one. */
@@ -23,6 +26,11 @@ export class Saver {
   private waiting: PageDoc | null = null;
   private running: Promise<void> | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private trouble: SaveState | null = null;
+  private triesLeft = Infinity;
+  private isDropped = false;
+  /** Sent, and no answer came. The page may have been kept as one of these. */
+  private unanswered: string[] = [];
 
   constructor(private readonly options: SaverOptions) {
     this.page = options.page;
@@ -31,6 +39,11 @@ export class Saver {
   /** Whether something written is not kept yet. */
   get isDue(): boolean {
     return this.waiting !== null || this.running !== null;
+  }
+
+  /** Whether something written is not kept, and the last try to keep it did not work. */
+  get isStuck(): boolean {
+    return this.waiting !== null && this.trouble !== null;
   }
 
   write(doc: PageDoc): void {
@@ -59,9 +72,19 @@ export class Saver {
     await this.flush();
   }
 
-  /** What is still waiting is dropped, such as for what someone else saved. */
-  stop(): void {
+  /** The screen is gone: what is still waiting is saved at once. */
+  leave(): void {
+    if (this.waiting && !this.isDropped) {
+      this.triesLeft = TRIES_AFTER_LEAVING;
+      void this.flush();
+    }
+  }
+
+  /** What is still waiting is not wanted, such as when what someone else saved is. */
+  drop(): void {
     clearTimeout(this.timer);
+    this.isDropped = true;
+    this.waiting = null;
   }
 
   private later(ms: number): void {
@@ -74,11 +97,16 @@ export class Saver {
       const doc = this.waiting;
       this.waiting = null;
       const trouble = await this.send(doc);
+      this.trouble = trouble;
+      if (this.isDropped) {
+        return;
+      }
       if (trouble !== null) {
         // What was written during the call is newer, and holds all of it.
         this.waiting ??= doc;
         this.options.onState(trouble);
-        if (trouble === 'failed') {
+        this.triesLeft -= 1;
+        if (trouble === 'failed' && this.triesLeft > 0) {
           this.later(RETRY_AFTER_MS);
         }
         return;
@@ -109,7 +137,25 @@ export class Saver {
     if (this.page === null) {
       return calls.add(doc);
     }
-    const answer = await calls.save(this.page, doc);
+    const answer = await this.over(this.page, doc);
     return !answer.ok && NEEDS_NEW.has(answer.code) ? calls.add(doc) : answer;
+  }
+
+  /** Writes over the page. A save of ours whose answer was lost is not one of someone else. */
+  private async over(page: SavedPage, doc: PageDoc) {
+    const { calls } = this.options;
+    let answer = await calls.save(page, doc);
+    if (!answer.ok && answer.code === 'page_changed' && this.unanswered.length > 0) {
+      const now = await calls.read(page.id);
+      if (now.ok && this.unanswered.includes(JSON.stringify(now.data.doc))) {
+        answer = await calls.save({ id: page.id, revision: now.data.revision }, doc);
+      }
+    }
+    if (answer.ok) {
+      this.unanswered = [];
+    } else if (answer.passes) {
+      this.unanswered = [...this.unanswered, JSON.stringify(doc)].slice(-MAX_UNANSWERED);
+    }
+    return answer;
   }
 }
