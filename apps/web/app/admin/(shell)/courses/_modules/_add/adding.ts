@@ -37,12 +37,17 @@ function formatOf(filled: Filled<ItemValues>, typed: string, now: Format): Forma
   return ContentUrl.safeParse(typed.trim()).success ? 'link' : now;
 }
 
+/** Without what follows it, such as a signature or where to start. */
+const pageOf = (url: string): string => url.trim().split(/[?#]/)[0];
+
 export function typedIn(was: Adding, change: Partial<ItemValues>): Adding {
   const filled = filledIn(was.filled, change);
   const { url, openIn } = change;
   return {
     ...was,
     filled,
+    // It was said of the link that was there.
+    isFile: pageOf(filled.values.url) === pageOf(was.filled.values.url) ? was.isFile : null,
     format: url === undefined ? was.format : formatOf(filled, url, was.format),
     isPlaceChosen: was.isPlaceChosen || openIn !== undefined,
   };
