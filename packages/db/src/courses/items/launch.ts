@@ -2,7 +2,7 @@ import { and, eq, isNull, sql } from 'drizzle-orm';
 import { type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
-import { holdAccess } from '../access.js';
+import { holdAccessOrRefuse, unlessRefused } from '../access.js';
 import { changeAttempt, RETURNING_ATTEMPT, type AttemptState } from '../attempt-state.js';
 import {
   fitsKinds,
@@ -120,7 +120,7 @@ export async function launchItem(
   }
   const launchId = crypto.randomUUID();
   let refused: Refused | undefined;
-  const launched = await db.transaction(async (tx) => {
+  const launched = await unlessRefused(db, async (tx) => {
     const course = await holdCourse(tx, request);
     const item = course && (await findItem(tx, request));
     if (!item) {
@@ -133,9 +133,13 @@ export async function launchItem(
       return undefined;
     }
     const enrolmentId = await holdEnrolment(tx, request);
-    // Asked again and held: the item's row is written by a second statement.
-    const isHeld = enrolmentId && (await holdAccess(tx, sql`${enrolmentId}::uuid`));
-    const attempt = isHeld ? await writeAttempt(tx, enrolmentId, item, launchId) : undefined;
+    // Asked again and held, as the item's row is written by a second statement. A change that
+    // came first takes back the course's own row too. The enrolment is held after the attempts'
+    // rows, as every writer does, so the check cannot come before the first write.
+    if (enrolmentId) {
+      await holdAccessOrRefuse(tx, sql`${enrolmentId}::uuid`);
+    }
+    const attempt = enrolmentId && (await writeAttempt(tx, enrolmentId, item, launchId));
     if (!attempt) {
       return undefined;
     }
