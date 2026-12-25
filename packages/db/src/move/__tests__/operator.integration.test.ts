@@ -57,7 +57,8 @@ describe('an operator during a move', () => {
     await connect();
     await pause();
     expect(await setCompanyClosed(t.db, slug, true)).toBe('changed');
-    expect(await cancel()).toBe('unknown');
+    // The move is over, and that is all it says. The company stays as the operator left it.
+    expect(await cancel()).toBe('canceled');
     expect(await isClosed()).toBe(true);
     expect(await setCompanyClosed(t.db, slug, true)).toBe('unchanged');
     expect((await byTheOperator()).sort()).toEqual([
