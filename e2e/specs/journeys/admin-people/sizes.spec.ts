@@ -86,6 +86,27 @@ test.describe('the people screens at every size', () => {
     }
   });
 
+  for (const chosen of ['', '?role=manager&status=deactivated']) {
+    test(`the words in the search have room on the narrowest phone${chosen}`, async ({
+      page,
+      signInAs,
+    }) => {
+      const people = new PeoplePage(page);
+      await signInAs('it-admin');
+      await page.setViewportSize({ width: 320, height: 640 });
+      await people.openList(chosen);
+      const room = await people.search.evaluate(async (field: HTMLInputElement) => {
+        await document.fonts.ready;
+        const { font, letterSpacing, paddingLeft, paddingRight } = getComputedStyle(field);
+        const pen = document.createElement('canvas').getContext('2d')!;
+        Object.assign(pen, { font, letterSpacing });
+        const words = pen.measureText(field.placeholder).width;
+        return field.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight) - words;
+      });
+      expect(room, 'after the last letter').toBeGreaterThanOrEqual(4);
+    });
+  }
+
   test('an ordinary email is read whole wherever there is a table', async ({ page, signInAs }) => {
     const people = new PeoplePage(page);
     await signInAs('it-admin');
