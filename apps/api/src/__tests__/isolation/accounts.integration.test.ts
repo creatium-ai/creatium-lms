@@ -3,7 +3,7 @@ import { type JWTPayload } from 'jose';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { COMPANY_HEADERS } from '@open-lms/contracts';
-import { companyCount, schema } from '@open-lms/db';
+import { companyCount, keepAccountsOf, schema } from '@open-lms/db';
 import { openTestDb, seedOrganisation, seedPerson, type OpenTestDb } from '@open-lms/db/testing';
 import { createLogger } from '@open-lms/logger';
 import { captureLogs } from '@open-lms/logger/testing';
@@ -546,6 +546,21 @@ describe.each([
     expect((await call({ ...claims, ...way }, 'GET /people', asked)).code).toBe('company_changed');
   });
 
+  it('a service that gets its company now opens it alone, once its accounts are kept', async () => {
+    const { claims, first, second } = await twoCompanies();
+    const alias = `late-${++serial}`;
+    await t.db
+      .insert(schema.vouchedAccounts)
+      .values({ subject: claims.sub, alias, organisationId: null });
+    await t.db.insert(schema.signInServices).values({ alias, organisationId: second });
+    await keepAccountsOf(t.db, { alias, organisationId: second }, [claims.sub]);
+    for (const way of [claims, { ...claims, saml_idp: 'google' }, { ...claims, saml_idp: alias }]) {
+      expect(await seen(way, first)).toBe(second);
+    }
+    const asked = { opened: first, page: first };
+    expect((await call(claims, 'GET /people', asked)).code).toBe('company_changed');
+  });
+
   it('an account kept for several opens none, but for the sign-in of one of them', async () => {
     const { claims, first, second } = await twoCompanies();
     await allowAssistants(first);
@@ -777,6 +792,8 @@ describe('making another LMS', () => {
     await seedPerson(t.db, org, { externalId: learner.sub, email: learner.email });
     expect((await call(learner, 'GET /me')).body).not.toHaveProperty('manyLms');
     expect((await call(learner, 'POST /me/lms', {}, lms())).code).toBe('forbidden');
+    const { body } = await call(learner, 'GET /me/lms');
+    expect(body).toMatchObject({ canCreate: false, whyNot: 'not_admin' });
   });
 
   it('is not for a person who only reads an LMS', async () => {
@@ -792,6 +809,8 @@ describe('making another LMS', () => {
     const { claims, first } = await twoCompanies();
     const page = { opened: first, page: first };
     expect((await call(claims, 'POST /me/lms', page, lms())).code).toBe('forbidden');
+    // They are an admin, so "only admins may" would be wrong.
+    expect((await call(claims, 'GET /me/lms', page)).body).not.toHaveProperty('whyNot');
     const proven = { ...claims, amr: ['pwd', 'otp'] };
     expect((await call(proven, 'POST /me/lms', page, lms())).status).toBe(201);
   });
@@ -806,6 +825,8 @@ describe('making another LMS', () => {
     const again = await call(claims, 'POST /me/lms', page, lms());
     expect(again).toMatchObject({ status: 409, code: 'conflict' });
     expect(JSON.stringify(again.body)).toContain('account_limit');
+    const { body: list } = await call(claims, 'GET /me/lms', page);
+    expect(list).toMatchObject({ canCreate: false, whyNot: 'limit' });
 
     const other = await twoCompanies();
     const there = { opened: other.first, page: other.first };
@@ -824,8 +845,9 @@ describe('making another LMS', () => {
     app = open();
     const { claims, first } = await twoCompanies();
     const page = { opened: first, page: first };
-    const { canCreate, oneEach } = (await call(claims, 'GET /me/lms', page)).body;
+    const { canCreate, oneEach, whyNot } = (await call(claims, 'GET /me/lms', page)).body;
     expect(canCreate).toBe(false);
+    expect(whyNot).toBeUndefined();
     expect(oneEach).toBe(name === 'COMPANY_SIGN_UP_MORE' ? undefined : true);
     expect((await call(claims, 'POST /me/lms', page, lms())).code).toBe('forbidden');
   });

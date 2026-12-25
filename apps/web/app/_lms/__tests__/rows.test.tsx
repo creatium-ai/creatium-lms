@@ -64,6 +64,19 @@ it.each([
   }
 });
 
+it.each([
+  ['admin', AccountLms],
+  ['Paper', PaperLms],
+  ['Room', RoomLms],
+])('tells two with the same name apart by their address in the %s settings', (_app, List) => {
+  const items = rowsOf([lms('elm', 'Elm Studio'), lms('elm-2', 'Elm Studio'), lms('oak', 'Oak')]);
+  renderInTheme(<List items={items} />);
+  const rows = screen.getAllByRole('link').map((row) => row.textContent);
+  expect(rows[0]).toContain('learn.example.org/elm');
+  expect(rows[1]).toContain('learn.example.org/elm-2');
+  expect(rows[2]).not.toContain('learn.example.org');
+});
+
 it('shows the first letter in place of a logo that does not load', () => {
   const { container } = renderInTheme(<AccountLms items={rowsOf(MINE)} />);
   const logo = container.querySelector('img') as HTMLImageElement;

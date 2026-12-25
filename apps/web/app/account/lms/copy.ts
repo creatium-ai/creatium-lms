@@ -1,10 +1,11 @@
+import type { MyLmsList } from '@open-lms/contracts';
 import type { ApiFailure } from '../../_api/call';
 
 export const COPY = {
   back: 'Back',
   creating: 'Creating…',
   notAllowed: 'You cannot make another LMS',
-  notAllowedBody: 'You may have as many as this site allows. Ask the person who runs it.',
+  notAllowedBody: 'This site does not offer it for your account. Ask the person who runs it.',
   unreachable: 'Your LMSs could not be read. Try again in a minute.',
 } as const;
 
@@ -24,6 +25,15 @@ export const PROBLEMS = {
   failed: 'It could not be created. Try again in a minute.',
 } as const;
 export type Problem = keyof typeof PROBLEMS;
+
+const WHY_NOT = {
+  not_admin: 'Only an admin of an LMS can make another one.',
+  limit: PROBLEMS.account_limit,
+} as const;
+
+/** Why "New LMS" is not offered. The API leaves the reason out when it is not about the person. */
+export const whyNotMade = ({ whyNot }: Pick<MyLmsList, 'whyNot'>): string =>
+  whyNot ? WHY_NOT[whyNot] : COPY.notAllowedBody;
 
 const FIELDS = ['name', 'slug'] as const;
 const BY_CODE: Partial<Record<ApiFailure['code'], Problem>> = {

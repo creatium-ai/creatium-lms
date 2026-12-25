@@ -16,6 +16,7 @@ import {
 } from '../../_lms/wanted-lms';
 import { problemOf } from '../../account/lms/copy';
 import { SITE_SIGN_IN_PATH } from '../../admin/_entry/copy';
+import { newLmsSetup } from '../../admin/setup/steps';
 
 const plain = (text: string): string => text.trim().toLowerCase();
 const open = async (id: string): Promise<NextResponse> => enter(await whoIn({ open: id }));
@@ -55,7 +56,8 @@ async function openOrMake(wanted: WantedLms, me: Me): Promise<NextResponse> {
   }
   const made = await postNewLms({ name: wanted.name, slug: wanted.slug }, context);
   if (made.ok) {
-    return open(made.data.id);
+    // It is named already, so setup goes on as after "New LMS".
+    return enter(await whoIn({ open: made.data.id }), undefined, newLmsSetup);
   }
   // A reload or a second tab can have made it a moment ago.
   const now = made.failure.code === 'conflict' ? await readMyLms(context) : undefined;

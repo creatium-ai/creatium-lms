@@ -5,14 +5,15 @@ import { LEARNER_HOME } from '../(learner)/_ui/routes';
 import LearnerLayout from '../(learner)/layout';
 import { companyAddresses, readCompany } from '../_api/company';
 import { companyBrand } from '../_api/company-brand';
-import { loadMe, type Me, type MeResult } from '../_api/me';
+import { homeOf } from '../_api/home';
+import { loadMe, type MeResult } from '../_api/me';
 import { readMyLms } from '../_api/my-lms';
+import { SIGN_OUT_PATH } from '../_auth/session';
 import { openLmsPath } from '../_lms/paths';
 import { ENTRY_COPY } from '../admin/_entry/copy';
 import { signInPage } from '../admin/_entry/state-screen';
-import { offersAdminArea } from '../admin/_guard/two-step';
-import { ADMIN_HOME } from '../admin/_menu/menu';
 import { CompanyMessage } from './message';
+import { NotMine } from './NotMine';
 
 const MissingPage = learnerNotFoundPage();
 const missingTitle = learnerTitle(null);
@@ -35,26 +36,28 @@ export async function generateMetadata({ params }: PageProps) {
   return { title: tabTitle(result.failure.status === 404 ? 'Page not found' : ENTRY_COPY.signIn) };
 }
 
-/** Whether it is one of the account's other LMSs. Asked only of those who may have one. */
-async function isAnotherOfMine({ manyLms }: Me, address: string): Promise<boolean> {
-  const mine = manyLms ? await readMyLms() : null;
-  return !!mine?.ok && mine.data.items.some(({ slug, open }) => slug === address && !open);
-}
-
-/** Where someone who is not signed out goes from a company's address. */
-async function wayOn(who: MeResult, company: string): Promise<string> {
+/**
+ * Where someone who is not signed out goes from a company's address. Null: it is not theirs, and
+ * they are told so. A list that does not come, or is empty, says nothing about that.
+ */
+async function wayOn(who: MeResult, company: string): Promise<string | null> {
   if (who.kind !== 'ok') {
     return LEARNER_HOME;
   }
-  if (await isAnotherOfMine(who.me, company)) {
-    return openLmsPath({ address: company });
+  const mine = await readMyLms();
+  if (!mine.ok || mine.data.items.length === 0) {
+    return homeOf(who);
   }
-  return offersAdminArea(who.me) ? ADMIN_HOME : LEARNER_HOME;
+  const here = mine.data.items.find(({ slug }) => slug === company);
+  if (!here) {
+    return null;
+  }
+  return here.open ? homeOf(who) : openLmsPath({ address: company });
 }
 
 /**
  * A company address changes sign-in, and opens the LMS for an account that belongs to it. Anyone
- * else who is signed in goes to their own home.
+ * else who is signed in hears that it is not theirs.
  */
 export default async function CompanyPage({ params }: PageProps) {
   if (!companyAddresses()) {
@@ -73,7 +76,11 @@ export default async function CompanyPage({ params }: PageProps) {
     notFound();
   }
   if (who.kind !== 'signed_out') {
-    redirect(await wayOn(who, company));
+    const next = await wayOn(who, company);
+    if (next !== null) {
+      redirect(next);
+    }
+    return <NotMine company={result.data.name} home={homeOf(who)} signOutPath={SIGN_OUT_PATH} />;
   }
   return signInPage(true, companyBrand(company, result.data));
 }

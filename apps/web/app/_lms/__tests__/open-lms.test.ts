@@ -1,7 +1,7 @@
 import { COMPANY_HEADERS } from '@open-lms/contracts';
 import { NextRequest } from 'next/server';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { companyHeaders } from '../open-lms';
+import { companyHeaders, lostOpenLms } from '../open-lms';
 import { forLms, markPageLms } from '../page-param';
 
 const now = vi.hoisted(() => ({ cookie: undefined as string | undefined, headers: new Headers() }));
@@ -55,4 +55,14 @@ it('lets a plain form say it in the address, for our own calls only', () => {
   expect(marked('/learner-api/open')).toBeNull();
   expect(marked(`/admin/analytics/export?days=30&lms=${ONE}`)).toBe(ONE);
   expect(marked(`/admin?lms=${ONE}`)).toBeNull();
+});
+
+it.each([
+  ['nothing was open', undefined, false],
+  ['the same one is open', ONE.toUpperCase(), false],
+  ['the cookie holds no LMS', 'x', false],
+  ['the API answered from another one', TWO, true],
+])('knows whether the open LMS was lost: %s', async (_case, cookie, lost) => {
+  now.cookie = cookie;
+  expect(await lostOpenLms(ONE)).toBe(lost);
 });

@@ -5,7 +5,9 @@ import { loadMe } from '../../_api/me';
 import { SIGN_IN_PATH, SIGN_OUT_PATH } from '../../_auth/session';
 import { entryBrand, stateScreen } from '../_entry/state-screen';
 import { OrganizationIcon } from '../../_brand/TabIcon';
+import { LmsGone } from '../../_lms/LmsGone';
 import { LmsTab } from '../../_lms/LmsTab';
+import { lostOpenLms } from '../../_lms/open-lms';
 import { decideShell } from '../_guard/decide';
 import { mayOpenEmail } from '../_guard/mail';
 import { openSetupFirst } from '../_guard/open-setup';
@@ -38,10 +40,11 @@ export default async function AdminShellLayout({ children }: { children: ReactNo
     return stateScreen(decision.state);
   }
   await openSetupFirst(decision.me);
-  const [preferences, { look, logo }, mailAvailable] = await Promise.all([
+  const [preferences, { name, look, logo }, mailAvailable, lost] = await Promise.all([
     readPreferences(),
     loadBrand(),
     mayOpenEmail(decision.me),
+    lostOpenLms(decision.me.organisationId),
   ]);
   const data = shellData(decision.me, {
     ...preferences,
@@ -51,6 +54,7 @@ export default async function AdminShellLayout({ children }: { children: ReactNo
   return (
     <AdminTheme look={look}>
       <LmsTab id={decision.me.organisationId} />
+      {lost ? <LmsGone name={name} /> : null}
       <OrganizationIcon logo={logo} />
       <AdminShell data={data} logo={logo} brand={entryBrand()}>
         {twoStep === 'notice' ? (
