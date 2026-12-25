@@ -87,7 +87,7 @@ export const PARTS: readonly GuidePart[] = [
 ];
 
 interface GuideRole {
-  key: 'admins' | 'staff';
+  key: 'admins' | 'staff' | 'auditors';
   who: string;
   where: string;
   asks: string;
@@ -106,5 +106,11 @@ export const ROLES: readonly GuideRole[] = [
     who: 'Managers and creators',
     where: 'Profile menu in the admin area',
     asks: 'Their own teams, or all courses',
+  },
+  {
+    key: 'auditors',
+    who: 'Auditors',
+    where: 'Profile menu in the admin area',
+    asks: 'Everyone, and all reports',
   },
 ];

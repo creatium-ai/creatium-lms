@@ -125,16 +125,21 @@ it('lets an admin read the tools of a group that is off before turning it on', (
   expect(isOn('People and teams')).toBe(false);
 });
 
-it('says that progress names each person, also while people and teams is off', () => {
+const SEEN = 'Managers see only their own teams, auditors see everyone.';
+
+// Progress names people while the group of people is off, so its own line has to say so.
+it.each([
+  ['People and teams', SEEN],
+  ['Progress and reports', `Shows each person's name or email. ${SEEN}`],
+])('says of %s whose data each role sees', (name, line) => {
   show({
     groups: [
       { id: 'people', on: false, tools: [LIST] },
       { id: 'progress', on: true, tools: [LIST] },
     ],
   });
-  const row = screen.getByText('Progress and reports').closest('li');
-  expect(row?.textContent).toContain("Shows each person's name or email.");
-  expect(row?.textContent).toContain('Managers see only their own teams.');
+  const row = screen.getByText(name).closest('li');
+  expect(row?.textContent).toContain(`${name}Managers and admins${line}1 tool`);
 });
 
 describe('without groups to show', () => {

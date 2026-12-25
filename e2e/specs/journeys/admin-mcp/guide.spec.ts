@@ -24,6 +24,7 @@ test('an IT admin reads how connecting an assistant works', async ({ page, signI
     await expect(guide.getByRole('table').getByRole('rowheader')).toHaveText([
       'Admins',
       'Managers and creators',
+      'Auditors',
     ]);
     const back = guide.getByRole('button', { name: 'How it works' });
     await expect(back).toBeFocused();

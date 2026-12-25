@@ -1,11 +1,11 @@
 'use client';
 
-import { IconTile, PanelCard, ShieldIcon, UsersIcon } from '@open-lms/maker-ui';
+import { IconTile, PanelCard, SearchIcon, ShieldIcon, UsersIcon } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { ROLES, VIEWS, WHO_COLUMNS } from './guide.data';
 import * as S from './WhoConnects.styles';
 
-const ICONS = { admins: <ShieldIcon />, staff: <UsersIcon /> };
+const ICONS = { admins: <ShieldIcon />, staff: <UsersIcon />, auditors: <SearchIcon /> };
 
 /**
  * For each role where it finds the link and what it can ask about. On a phone the cells stand

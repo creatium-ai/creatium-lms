@@ -14,7 +14,8 @@ interface ToolGroupWords {
 
 const PEOPLE_WHO = 'Managers and admins';
 const PEOPLE_LINE = {
-  company: 'Managers see only their own teams',
+  // Auditors stand here: beside the others they would not fit a phone.
+  company: 'Managers see only their own teams, auditors see everyone.',
   own: 'Only the people you may see here',
 } as const;
 
@@ -43,7 +44,7 @@ export const TOOL_GROUPS: Readonly<Record<McpToolGroup, ToolGroupWords>> = {
     line: {
       ...PEOPLE_LINE,
       // Results name the person even while the group of people is off.
-      company: `Shows each person's name or email. ${PEOPLE_LINE.company}.`,
+      company: `Shows each person's name or email. ${PEOPLE_LINE.company}`,
     },
   },
 };
