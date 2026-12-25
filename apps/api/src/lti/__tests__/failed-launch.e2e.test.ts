@@ -30,6 +30,8 @@ describe('a launch whose signing key does not open', () => {
       'frame-ancestors https://web.example.test',
     );
     expect(res.text).toContain('tell your administrator');
+    // Without it a phone shows the sentence at a third of its size.
+    expect(res.text).toContain('width=device-width');
     expect(res.text).not.toMatch(/internal|KEY|error|<form/);
     expect(res.text).not.toContain(kid);
   });

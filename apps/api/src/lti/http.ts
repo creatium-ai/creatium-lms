@@ -45,7 +45,8 @@ export function answerPage(
     .set('Cache-Control', 'no-store')
     .type('html')
     .send(
-      `<!doctype html><html lang="en"><meta charset="utf-8"><title>Launch</title>` +
+      `<!doctype html><html lang="en"><meta charset="utf-8">` +
+        `<meta name="viewport" content="width=device-width, initial-scale=1"><title>Launch</title>` +
         `<p>${escapeHtml(message)}</p></html>`,
     );
 }
