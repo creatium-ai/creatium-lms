@@ -28,6 +28,14 @@ test('the admin makes a course of two modules with every kind of item', async ({
   expect(P.problems).toEqual([]);
 });
 
+/** The list beside a course that was never divided: its one lesson, and nothing to go on to. */
+async function expectOneLesson(see: LearnerModules, title: string): Promise<void> {
+  await see.showItems();
+  await expect(see.outline.getByRole('link')).toHaveCount(1);
+  await expect(see.current).toContainText(title);
+  await expect(see.next).toHaveCount(0);
+}
+
 test('a course from before modules works as it did, a page and a SCORM package', async ({
   browser,
 }) => {
@@ -43,8 +51,7 @@ test('a course from before modules works as it did, a page and a SCORM package',
 
   await P.signIn(learner, P.LEARNER, '/courses');
   await L.openFromMyCourses(learner, U.OLD_PAGE);
-  await expect(see.outline).toHaveCount(0);
-  await expect(see.next).toHaveCount(0);
+  await expectOneLesson(see, U.OLD_PAGE);
   const [tab] = await Promise.all([
     learner.context().waitForEvent('page'),
     see.button(/^Open the page/).click(),
@@ -54,8 +61,8 @@ test('a course from before modules works as it did, a page and a SCORM package',
   await bothSizes(learner, 'undivided-page-done');
 
   await L.readHalf(learner, U.OLD_SCORM, 'undivided-scorm');
-  await expect(see.outline).toHaveCount(0);
   await see.button('Close the course').click();
+  await expectOneLesson(see, U.OLD_SCORM);
   await L.carryOnAndFinish(learner, U.OLD_SCORM);
   await C.expectCompleted(admin, U.OLD_PAGE, P.LEARNER);
   await C.expectCompleted(admin, U.OLD_SCORM, P.LEARNER);

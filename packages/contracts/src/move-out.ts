@@ -24,6 +24,15 @@ export type MoveOutStatus = z.infer<typeof MoveOutStatus>;
 export const NewMoveCode = z.object({ code: Secret, expiresAt: z.iso.datetime() });
 export type NewMoveCode = z.infer<typeof NewMoveCode>;
 
+/** A company that is paused for its move, as its admin sees it while everybody is kept out. */
+export const PausedMove = z.object({
+  organisationId: z.guid(),
+  company: z.string(),
+  /** When it opens again by itself, if the move is not done by then. */
+  opensAt: z.iso.datetime(),
+});
+export type PausedMove = z.infer<typeof PausedMove>;
+
 /** What the new LMS sends. It is in the body, never in an address: those end up in logs. */
 export const ConnectMoveBody = z.strictObject({ code: Secret });
 export type ConnectMoveBody = z.infer<typeof ConnectMoveBody>;

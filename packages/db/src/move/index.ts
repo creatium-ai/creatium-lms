@@ -8,6 +8,14 @@ export {
 } from './arrive.js';
 export { cancelMoveOut, makeMoveCode, readMoveOut, type MoveOut } from './leave.js';
 export { cancelMoveByKey, connectMove, pauseForMove } from './new-server.js';
+export { type MoveKey } from './key.js';
+export { companiesWithOverdueMove, endOverdueMove } from './overdue.js';
+export {
+  cancelPausedMove,
+  findPersonOfPausedCompany,
+  readPausedMove,
+  type PausedMove,
+} from './paused.js';
 export { countMovedRows, type MovedCounts } from './count.js';
 export {
   findMovedFile,
