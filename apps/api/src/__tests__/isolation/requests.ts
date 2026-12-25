@@ -237,6 +237,7 @@ const requests: Record<string, With | With[]> = {
   ),
   'DELETE /courses/:courseId/picture': at((a) => `/courses/${a.course}/picture`),
   'GET /courses/:courseId/modules': at((a) => `/courses/${a.dividedCourse}/modules`),
+  'GET /courses/:courseId/content': at((a) => `/courses/${a.dividedCourse}/content`),
   'PUT /courses/:courseId/modules': [
     at(
       (a) => `/courses/${a.dividedCourse}/modules`,
@@ -303,6 +304,7 @@ const requests: Record<string, With | With[]> = {
     ),
   ],
   'GET /lesson-pages/:pageId': at((a) => `/lesson-pages/${a.page}`),
+  'GET /lesson-pages/:pageId/markdown': at((a) => `/lesson-pages/${a.page}/markdown`),
   'PUT /lesson-pages/:pageId': [
     at(
       (a) => `/lesson-pages/${a.page}`,

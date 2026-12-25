@@ -21,6 +21,11 @@ const show = (props: Partial<PageWriterProps> = {}) =>
   renderInTheme(<PageWriter title="" pageId={null} {...told} {...props} />);
 const body = () => screen.findByRole('textbox', { name: C.body });
 const press = (name: string) => userEvent.click(screen.getByRole('button', { name }));
+/** Puts one of the choices of the add menu on the page. */
+const add = async (name: string) => {
+  await press(C.plus);
+  await userEvent.click(screen.getByRole('option', { name }));
+};
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -64,7 +69,7 @@ describe('the writing screen', () => {
   it('adds a video by its address, and says it is saved', async () => {
     show();
     await body();
-    await press(C.video);
+    await add(C.video);
     const address = () => screen.getByRole('textbox', { name: C.videoAddress });
     await userEvent.type(address(), 'not a video');
     await press(C.add);
@@ -98,7 +103,7 @@ describe('the writing screen', () => {
   it('keeps the last words when the page is left right after typing', async () => {
     const { unmount } = show();
     await body();
-    await press(C.line);
+    await add(C.line);
     unmount();
     await waitFor(() => expect(told.onWritten).toHaveBeenCalledOnce());
     expect(calls.add).toHaveBeenCalledOnce();
@@ -117,7 +122,7 @@ describe('the writing screen', () => {
     show();
     await body();
     expect(back()).toBe(false);
-    await press(C.line);
+    await add(C.line);
     await press(C.done);
     await screen.findByRole('button', { name: C.leave });
     expect(back()).toBe(true);
