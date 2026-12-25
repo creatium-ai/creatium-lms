@@ -164,6 +164,7 @@ export function toEnrolment(enrolment: EnrolmentRow): Enrolment {
     removedAt: isoOrNull(enrolment.removedAt),
     byHand: enrolment.byHand,
     ownDueAt: isoOrNull(enrolment.dueAt),
+    endsAt: isoOrNull(enrolment.endsAt),
   };
 }
 

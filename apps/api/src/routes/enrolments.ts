@@ -4,20 +4,20 @@ import {
   EnrolledByHand,
   Enrolment,
   EnrolmentParams,
-  type OwnDueDate,
 } from '@open-lms/contracts';
 import {
-  changeOwnDue,
+  changeByHand,
   enrolByHand,
   removeByHand,
   type Database,
+  type ChangeResult,
   type EnrolResult,
-  type OwnDueResult,
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
-import { duePassed, noSuchCourse, toEnrolment } from './course-shapes.js';
+import { noSuchCourse, toEnrolment } from './course-shapes.js';
+import { askedDays, datesRefused, type DatesRefusal } from './enrolment-dates.js';
 
 const ACCESS = 'enrolments.manage';
 const PATH = '/courses/:courseId/enrolments/:userId';
@@ -34,37 +34,38 @@ const notRemoved = (status: 'not_enrolled' | keyof typeof HELD_BY): ApiError =>
     ? new ApiError('not_found', 'This person is not enrolled in this course')
     : new ApiError('conflict', HELD_BY[status]);
 
-const dueAtOf = (due: OwnDueDate): Date | null => (due.kind === 'none' ? null : new Date(due.at));
-
-type NotEnrolled = Exclude<EnrolResult['status'], 'enrolled'> | 'due_passed';
+type NotEnrolled = Exclude<EnrolResult['status'], 'enrolled'> | DatesRefusal;
 
 function notEnrolled(status: NotEnrolled): ApiError {
   switch (status) {
-    case 'due_passed':
-      return duePassed();
     case 'course_not_found':
       return noSuchCourse();
     case 'person_not_found':
       return new ApiError('not_found', 'There is no such person');
-    default:
+    case 'deactivated':
       return new ApiError('conflict', 'This person is deactivated and cannot be enrolled');
+    default:
+      return datesRefused(status);
   }
 }
 
-function dueNotChanged(status: Exclude<OwnDueResult['status'], 'changed'>): ApiError {
-  if (status === 'due_passed') {
-    return duePassed();
+function notChanged(status: Exclude<ChangeResult['status'], 'changed'>): ApiError {
+  if (status === 'not_enrolled') {
+    return notRemoved(status);
   }
   return status === 'only_by_rule'
     ? new ApiError(
         'conflict',
         'An enrollment rule or a learning path gives this person the course. Change its due date.',
       )
-    : notRemoved(status);
+    : datesRefused(status);
 }
 
-function registerOwnDue(api: Api, db: () => Database): void {
-  /** Another due date, or none, for one person who was enrolled by hand. */
+function registerChange(api: Api, db: () => Database): void {
+  /**
+   * Another due date or day access ends, or none, for one person. A due date of their own is for
+   * someone enrolled by hand.
+   */
   api.route({
     method: 'patch',
     path: PATH,
@@ -74,10 +75,10 @@ function registerOwnDue(api: Api, db: () => Database): void {
     response: Enrolment,
     errors: ['not_found', 'conflict'],
     handler: async ({ principal, params, body, requestId }) => {
-      const change = { ...params, dueAt: dueAtOf(body.due) };
-      const result = await changeOwnDue(db(), actorOf(principal, requestId), change);
+      const change = { ...params, ...askedDays(body) };
+      const result = await changeByHand(db(), actorOf(principal, requestId), change);
       if (result.status !== 'changed') {
-        throw dueNotChanged(result.status);
+        throw notChanged(result.status);
       }
       return toEnrolment(result.enrolment);
     },
@@ -85,9 +86,9 @@ function registerOwnDue(api: Api, db: () => Database): void {
 }
 
 export function registerEnrolmentRoutes(api: Api, db: () => Database): void {
-  registerOwnDue(api, db);
+  registerChange(api, db);
 
-  /** Enrols one person into one course. Asking again changes nothing but a due date it names. */
+  /** Enrols one person into one course. Asking again changes nothing but the dates it names. */
   api.route({
     method: 'put',
     path: PATH,
@@ -96,9 +97,8 @@ export function registerEnrolmentRoutes(api: Api, db: () => Database): void {
     body: EnrolBody,
     response: EnrolledByHand,
     handler: async ({ principal, params, body, requestId }) => {
-      const dueAt = body.due && dueAtOf(body.due);
       const actor = actorOf(principal, requestId);
-      const result = await enrolByHand(db(), actor, { ...params, dueAt });
+      const result = await enrolByHand(db(), actor, { ...params, ...askedDays(body) });
       if (result.status !== 'enrolled') {
         throw notEnrolled(result.status);
       }
