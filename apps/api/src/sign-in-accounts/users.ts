@@ -7,6 +7,9 @@ import { type AccountSettings } from './settings.js';
 /** An account on the sign-in server, as far as this module needs to know it. */
 export interface Account {
   id: string;
+  disabled?: boolean;
+  /** Whoever holds this account has shown that the address is theirs. */
+  confirmed?: boolean;
   /** Kept by a directory the server reads from: its password is not the server's to set. */
   directory: boolean;
 }
@@ -39,7 +42,12 @@ function toAccount(found: Json): Account {
   if (typeof id !== 'string' || id === '') {
     throw new AccountsFault('unreadable', { step: 'lookup' });
   }
-  return { id, directory: typeof federationLink === 'string' && federationLink !== '' };
+  return {
+    id,
+    directory: typeof federationLink === 'string' && federationLink !== '',
+    ...(found.emailVerified === true ? { confirmed: true } : {}),
+    ...(found.enabled === false ? { disabled: true } : {}),
+  };
 }
 
 /**

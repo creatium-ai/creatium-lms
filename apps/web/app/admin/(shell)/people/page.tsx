@@ -18,7 +18,7 @@ export default adminPage('people', async ({ me }, props: PageProps | undefined) 
   const viewer = { id: me.id, permissions: me.permissions };
   const [view, invite] = await Promise.all([
     loadList(parseListState(params), viewer),
-    canInvite ? loadInviteSetup(viewer) : null,
+    canInvite ? loadInviteSetup(me) : null,
   ]);
   return (
     <PeopleScreen

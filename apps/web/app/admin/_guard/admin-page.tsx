@@ -86,11 +86,11 @@ const NOT_FOUND_TITLE = 'Page not found';
 // Written out in full: a title template in the shell layout would skip the page beside it.
 const titled = (name: string): { title: string } => ({ title: `${name} · ${ADMIN_TITLE}` });
 
-/** For a page below a menu entry's own, which has a name and a rule of its own. */
-export interface PageTitle {
-  name: string;
+/** A page below a menu entry can have its own name and an extra rule for opening it. */
+export interface PageTitle<Props = unknown> {
+  name: string | ((props?: Props) => Promise<string | undefined>);
   /** What the page itself asks for, on top of the entry's permission. */
-  mayOpen: (me: Me) => boolean | Promise<boolean>;
+  mayOpen?: (me: Me) => boolean | Promise<boolean>;
 }
 
 /**
@@ -98,17 +98,19 @@ export interface PageTitle {
  * so the name of a page is only shown to a person who may open it. Pass null for the page of
  * an address nothing lives at.
  */
-export function adminTitle(key: string | null, page?: PageTitle) {
+export function adminTitle<Props = unknown>(key: string | null, page?: PageTitle<Props>) {
   const entry = key === null ? null : entryByKey(key);
-  return async function generateMetadata(): Promise<{ title: string }> {
+  const { name, mayOpen } = page ?? {};
+  return async function generateMetadata(props?: Props): Promise<{ title: string }> {
     const decision = decidePage(await loadMe(), entry);
     if (decision.kind === 'state') {
       return titled(STATE_COPY[decision.state.kind].title);
     }
-    if (decision.kind === 'page_refused' || (await page?.mayOpen(decision.me)) === false) {
+    if (decision.kind === 'page_refused' || (await mayOpen?.(decision.me)) === false) {
       return titled(REFUSED_TITLE);
     }
-    return titled(page?.name ?? entry?.label ?? NOT_FOUND_TITLE);
+    const title = typeof name === 'function' ? await name(props) : name;
+    return titled(title ?? entry?.label ?? NOT_FOUND_TITLE);
   };
 }
 

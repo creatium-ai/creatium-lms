@@ -1419,7 +1419,8 @@ stop once the old one is gone.
 
 1. Move the value of `LTI_KEY_ENCRYPTION_KEY` to `LTI_KEY_ENCRYPTION_KEY_PREVIOUS`, put a new one
    in its place and restart the API.
-2. As an admin, call `POST /admin/lti/keys/rotate`.
+2. As an admin, call `POST /admin/lti/keys/rotate`. Where companies sign themselves up, all of them
+   use this key, so this call works only while `LTI_KEY_ENCRYPTION_KEY_PREVIOUS` is set.
 3. Ten minutes later the new signing key is in use. Empty `LTI_KEY_ENCRYPTION_KEY_PREVIOUS` and
    restart the API.
 
@@ -2030,8 +2031,8 @@ A failed update leaves Keycloak running. Check the values and administrator cred
 2. Confirm you can sign in with the new account before retiring the temporary one.
 3. For automatic updates, create a dedicated `master` user with a permanent password
    and no pending required actions.
-4. On the `lms-realm` client, grant `manage-realm` for session settings and
-   [forgotten passwords](#forgotten-passwords). Also grant
+4. On the `lms-realm` client, grant `manage-realm` for session settings, the
+   [fixed email](#upgrade-an-existing-realm) and [forgotten passwords](#forgotten-passwords). Also grant
    `manage-clients` for automatic `lms-web` redirects, or [maintain redirects manually](#web-sign-in).
    For [accounts made by an invite](#accounts-made-by-an-invite), grant `manage-clients` and
    `manage-users`.
@@ -2055,6 +2056,12 @@ docker compose --env-file .env -f deploy/compose/docker-compose.yml \
 ### Upgrade an existing realm
 
 Startup imports [lms-realm.json](../deploy/keycloak/lms-realm.json) only for a new realm.
+Every start also makes sure that only an administrator can change an account's email, because the
+LMS knows people by it. Look for `LMS fixed email applied.` in the logs. For a Keycloak of your own,
+run [the script](../deploy/keycloak/apply-fixed-email.sh) once with `kcadm.sh` on `PATH`. Set
+`KEYCLOAK_URL`, `KEYCLOAK_ADMIN_USER` and `KC_CLI_PASSWORD` first. It needs `manage-realm`.
+To correct someone's address, change it under **Users** in the Keycloak console.
+
 The session script does not install sign-in flows, and the
 [password reset](#forgotten-passwords) installs only its own. Before upgrading the API, open the
 `lms` realm in the [Keycloak console](#create-the-account-by-hand) and check the following.

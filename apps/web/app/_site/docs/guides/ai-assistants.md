@@ -1,0 +1,38 @@
+# Claude and ChatGPT for learners
+
+Learners can ask an assistant "Which courses do I have?" or "How far am I?" It reads only their own data and changes nothing.
+
+## Before you start
+
+The assistant gets the learner's name, email, skills, courses and progress. Turn this on only if your organization allows that. Your LMS needs a public https address, and you need access to [Keycloak's console](own-server.md#open-the-keycloak-console).
+
+## Turn it on
+
+1. Follow **Connector setup** in `docs/architecture/mcp-server.md`. It sets the address and turns on `MCP_ENABLED`.
+2. Register the assistant with your sign-in service. For Claude:
+
+```bash
+node scripts/register-mcp-client.mjs --client lms-claude --redirect https://claude.ai/api/mcp/auth_callback
+```
+
+3. Add the connector in your workspace.
+
+|           | Claude                                         | ChatGPT                                     |
+| --------- | ---------------------------------------------- | ------------------------------------------- |
+| Where     | **Organization settings**, then **Connectors** | **Plugins**, then **Add custom MCP server** |
+| Address   | Your MCP address, ending in `/mcp`             | The same                                    |
+| Client ID | `lms-claude`, no secret                        | `lms-chatgpt`, no secret                    |
+
+For ChatGPT, copy the redirect address it shows and register `lms-chatgpt` with that one.
+
+## What learners do
+
+They choose **Connect**, sign in with their LMS account and allow access. The steps are also under **Settings** in the LMS.
+
+## What it can read
+
+- Their name, email and roles
+- Their job role, teams and skills
+- Their courses and progress
+
+The full guides are `docs/connect-claude.md` and `docs/connect-chatgpt.md`.
