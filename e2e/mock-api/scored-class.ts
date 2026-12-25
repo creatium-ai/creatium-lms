@@ -24,6 +24,12 @@ const THREE = [
   score({ item: lesson(3, 'Final essay'), scaled: 1.05, final: false }),
 ];
 
+/** More than a dialog has room for. */
+export const MANY_SCORES = 20;
+const MANY = Array.from({ length: MANY_SCORES }, (_, index) =>
+  score({ item: lesson(index + 1, `Lesson ${index + 1}`), scaled: 0.9, verdict: 'passed' }),
+);
+
 const HALFWAY = 0.5;
 const halfway = (row: Enrolled): Enrolled => watched(row, HALFWAY);
 const DUE = '2027-01-15T23:59:59.999Z';
@@ -40,7 +46,7 @@ const ONE_LESSON = [
   [longNamed, [score({ scaled: 0.55, verdict: 'failed', final: false })]],
   [notOpened, []],
 ] as const;
-/** A course of modules: three scores, one, one that may still change, and none. */
+/** A course of modules: three scores, one, one that may still change, none, and many. */
 const MODULES = [
   [halfway, THREE],
   [longNamed, THREE.slice(0, 1)],
@@ -49,6 +55,7 @@ const MODULES = [
     [score({ item: lesson(1, 'Safety quiz'), scaled: 0.3, verdict: 'failed', final: false })],
   ],
   [notOpened, []],
+  [halfway, MANY],
 ] as const;
 
 type Standing = readonly [(row: Enrolled) => Enrolled, readonly ReportedScore[]];

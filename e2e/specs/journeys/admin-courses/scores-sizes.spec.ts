@@ -11,7 +11,7 @@ import { CoursesPage, REPORT_PATH } from '../../../pages/courses-page';
 test.skip(noMockApi, 'signs in through the mock API');
 test.skip(({ isMobile }) => isMobile, 'a phone has a list in place of the table');
 
-const WIDTHS = [768, 1024, 1280, 1366, 1920];
+const WIDTHS = [768, 1024, 1280, 1366, 1440, 1920];
 /** From a small laptop on, the menu of a row is in view without a scroll. */
 const LAPTOP = 1280;
 const DATED = ['Progress', 'Score', 'Due date', 'Time spent', 'Last active', 'Enrolled'];
