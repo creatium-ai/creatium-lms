@@ -1,0 +1,79 @@
+import type { PageBlock } from '@open-lms/contracts';
+import { cleanup, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { renderInTheme } from '../../../test/render';
+import { PageBody } from '../PageBody';
+
+afterEach(cleanup);
+
+const text = (words: string, ...marks: object[]) =>
+  ({ type: 'text', text: words, ...(marks.length > 0 ? { marks } : {}) }) as never;
+const show = (...content: PageBlock[]) =>
+  renderInTheme(<PageBody doc={{ type: 'doc', content }} pictureAt={(id) => `/pictures/${id}`} />)
+    .container;
+const link = (href: string) => ({ type: 'link', attrs: { href } });
+
+describe('a page as it is read', () => {
+  it('draws headings, lists, quotes and a line', () => {
+    const page = show(
+      { type: 'heading', attrs: { level: 2 }, content: [text('First')] },
+      { type: 'heading', attrs: { level: 3 }, content: [text('Smaller')] },
+      {
+        type: 'orderedList',
+        content: [{ type: 'listItem', content: [{ type: 'paragraph', content: [text('One')] }] }],
+      },
+      { type: 'blockquote', content: [{ type: 'paragraph', content: [text('Said')] }] },
+      { type: 'horizontalRule' },
+    );
+    expect(screen.getByRole('heading', { level: 2, name: 'First' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 3, name: 'Smaller' })).toBeTruthy();
+    expect(page.querySelector('ol > li')?.textContent).toBe('One');
+    expect(page.querySelector('blockquote')?.textContent).toBe('Said');
+    expect(page.querySelector('hr')).toBeTruthy();
+  });
+
+  it('writes out what looks like HTML', () => {
+    const page = show({ type: 'paragraph', content: [text('<img src=x onerror=alert(1)>')] });
+    expect(page.querySelector('img')).toBeNull();
+    expect(page.textContent).toBe('<img src=x onerror=alert(1)>');
+  });
+
+  it('opens a link in a new tab that cannot reach back', () => {
+    show({
+      type: 'paragraph',
+      content: [text('Guide', { type: 'bold' }, link('https://example.org/'))],
+    });
+    const guide = screen.getByRole('link', { name: 'Guide' });
+    expect(guide.getAttribute('target')).toBe('_blank');
+    expect(guide.getAttribute('rel')).toBe('noopener noreferrer');
+  });
+
+  it('makes no link of an address that is not a web page', () => {
+    show({ type: 'paragraph', content: [text('Press', link('javascript:alert(1)'))] });
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getByText('Press')).toBeTruthy();
+  });
+
+  it('draws a picture from here, with what it shows', () => {
+    show({ type: 'image', attrs: { pictureId: 'one', alt: 'A desk' } });
+    expect(screen.getByRole('img', { name: 'A desk' }).getAttribute('src')).toBe('/pictures/one');
+  });
+
+  it.each(['javascript:alert(1)', 'data:text/html,<script>alert(1)</script>'])(
+    'plays nothing from %s',
+    (url) => {
+      const page = show({ type: 'video', attrs: { url } });
+      expect(page.querySelector('iframe, video, a')).toBeNull();
+      expect(page.textContent).toBe('This video cannot be shown here.');
+    },
+  );
+
+  it('gives a part no attribute of its own', () => {
+    const more = { onclick: 'alert(1)', srcdoc: '<b>', dangerouslySetInnerHTML: { __html: '<b>' } };
+    const page = show(
+      { type: 'paragraph', content: [text('Words')], ...more, attrs: more } as never,
+      { type: 'video', attrs: { url: 'https://videos.example.org/1', ...more } },
+    );
+    expect(page.innerHTML).not.toMatch(/onclick|srcdoc|<b>/);
+  });
+});

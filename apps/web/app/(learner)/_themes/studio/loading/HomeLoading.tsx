@@ -28,6 +28,7 @@ function CardShape(): JSX.Element {
         <Line width="58px" />
       </p>
       <div className={styles.actions}>
+        <Shape className={styles.upskill}>Start</Shape>
         <Shape className={styles.upskill}>Upskill</Shape>
       </div>
     </li>

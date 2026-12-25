@@ -8,18 +8,37 @@ import { changeOwnDueAction } from '../_actions/actions';
 import { ChangeDue } from '../_due/ChangeDue';
 import { dueChanged } from '../_due/due-copy';
 import { EnrolPeople } from '../_enrol/EnrolPeople';
+import { PastEnd } from '../../../_list/PastEnd';
 import { Pager } from '../_list/Pager';
 import { LEARNERS_COPY as C, learnersCount, learnersProblem, removeTitle } from './learners-copy';
 import { LearnersList } from './LearnersList';
 import type { LearnersView } from './load';
 import * as S from './styles';
 import { useLearnerActions, type LearnerActions } from './useLearnerActions';
-import { usePages } from './usePages';
+import { pageHref, usePages } from './usePages';
 
 interface LearnersProps {
   view: Extract<LearnersView, { kind: 'learners' }>;
   base: string;
   actions?: LearnerActions;
+}
+
+interface NothingProps {
+  after: string | null;
+  base: string;
+  canEnrol: boolean;
+}
+
+function Nothing({ after, base, canEnrol }: NothingProps): JSX.Element {
+  return after === null ? (
+    <EmptyState
+      icon={<UsersIcon />}
+      title={C.emptyTitle}
+      body={canEnrol ? C.emptyCanEnrol : C.emptyReadOnly}
+    />
+  ) : (
+    <PastEnd icon={<UsersIcon />} href={pageHref(base, null)} />
+  );
 }
 
 function Learners({ view, base, actions }: LearnersProps): JSX.Element {
@@ -28,11 +47,7 @@ function Learners({ view, base, actions }: LearnersProps): JSX.Element {
   return (
     <S.Stack ref={list} tabIndex={-1}>
       {none ? (
-        <EmptyState
-          icon={<UsersIcon />}
-          title={C.emptyTitle}
-          body={actions ? C.emptyCanEnrol : C.emptyReadOnly}
-        />
+        <Nothing after={view.after} base={base} canEnrol={actions !== undefined} />
       ) : (
         <LearnersList rows={view.rows} busy={pending} actions={actions} />
       )}
@@ -95,7 +110,11 @@ export function LearnersSection(props: LearnersSectionProps): JSX.Element {
     <SectionCard
       title={C.title}
       description={everyone ? C.intro : C.introTeams}
-      actions={abilities.enrol ? <EnrolPeople course={course} startOpen={enrolNow} /> : undefined}
+      actions={
+        abilities.enrol ? (
+          <EnrolPeople course={course} startOpen={enrolNow} onSaid={actions.say} />
+        ) : undefined
+      }
     >
       <ChangeMessage message={actions.message} />
       {view.kind === 'problem' ? (

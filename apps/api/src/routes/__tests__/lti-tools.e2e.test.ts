@@ -82,6 +82,30 @@ describe('registering an LTI tool', () => {
     expect(plainKey.body).toMatchObject({ error: { details: [{ path: 'key.url' }] } });
   });
 
+  it.each([
+    ['name', { name: 'Role\0play' }, 'body.name'],
+    ['custom value', { custom: { unit: 'a\0b' } }, 'body.custom.unit'],
+  ])('refuses a control character in its %s, now and later', async (_what, change, path) => {
+    const made = await admin.call('post', '/admin/lti/tools', tool.registration());
+    const { id } = made.body as { id: string };
+    const refusals = [
+      await admin.call('post', '/admin/lti/tools', tool.registration(change)),
+      await admin.call('patch', `/admin/lti/tools/${id}`, change),
+    ];
+    for (const res of refusals) {
+      expect(res.status).toBe(400);
+      expect(res.body).toMatchObject({
+        error: { details: [{ path, message: 'Control characters are not allowed' }] },
+      });
+    }
+  });
+
+  it('keeps the lines of a custom value', async () => {
+    const custom = { notes: 'one\ntwo\tthree' };
+    const res = await admin.call('post', '/admin/lti/tools', tool.registration({ custom }));
+    expect(res.body).toMatchObject({ custom });
+  });
+
   it('is only for those who manage the platform', async () => {
     const author = await world.actor(['author']);
     expect((await author.call('post', '/admin/lti/tools', tool.registration())).status).toBe(403);
