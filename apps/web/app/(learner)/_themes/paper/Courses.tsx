@@ -9,10 +9,12 @@ import { useActiveCourse } from '../../_courses/use-active-course';
 import { useCoursePages } from '../../_courses/use-course-pages';
 import { MY_COURSES_TITLE } from '../../_ui/routes';
 import { Shown, useFocusAdded } from '../_shared/added-courses';
+import { useCoach } from '../_shared/CoachTalk';
 import type { CoursesProps } from '../types';
 import { AssignedCourses } from './AssignedCourses';
 import styles from './courses.module.css';
-import { MoreCourses, NoCourses } from './parts';
+import { NoCourses } from './NoCourses';
+import { MoreCourses } from './parts';
 import ui from './ui.module.css';
 
 type Root = RefObject<HTMLElement | null>;
@@ -64,11 +66,12 @@ function Listed(props: CoursesProps): JSX.Element {
 }
 
 export function Courses(props: CoursesProps): JSX.Element {
+  const coach = useCoach();
   if (hasNoCourses(props.first)) {
     return (
       <>
         <VisuallyHidden as="h1">{MY_COURSES_TITLE}</VisuallyHidden>
-        <NoCourses />
+        <NoCourses coach={coach} />
       </>
     );
   }

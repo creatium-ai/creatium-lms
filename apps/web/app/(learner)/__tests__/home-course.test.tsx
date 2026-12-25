@@ -92,3 +92,13 @@ it('keeps the course when only its modules could not load', async () => {
   const next = active().getByRole('link', { name: 'Continue Begun' });
   expect(next.getAttribute('href')).toBe('/courses/begun');
 });
+
+it('goes on with the lesson added to a finished course', async () => {
+  const finished = { state: 'completed', completedAt: '2026-12-08T09:00:00.000Z' } as const;
+  hasCourses([named('grown', 'Grown', { ...finished, itemCounts: { total: 3, completed: 2 } })]);
+  vi.mocked(readMyOutline).mockResolvedValue({ ok: true, data: outline(finished) });
+  await open();
+  expect(active().getByText('1 new lesson')).toBeTruthy();
+  const next = active().getByRole('link', { name: 'Continue Grown' });
+  expect(next.getAttribute('href')).toContain(`/items/${ITEMS.objections}`);
+});

@@ -37,6 +37,22 @@ with the enrollments they keep, so its rows can add up to more than the completi
   rows can add up to more than the total.
 - **Fresh numbers:** the figures can be up to a minute old.
 
+## The learners of a course, and their scores
+
+A course in the list opens its learners, with how far each one is. The same list is on the course's
+own page under **People**. When the content reported a score for somebody on the page, the list has a
+**Score** column. The page of a person says the scores beside each of their courses.
+
+| It says            | It means                                                                      |
+| ------------------ | ----------------------------------------------------------------------------- |
+| `85%`              | The share the content gave, rounded down. It can be below 0% or above 100%.   |
+| `17 points`        | Points alone: the content did not say out of how many.                        |
+| `Passed`, `Failed` | The content's own verdict. A tool connected by LTI never gives one.           |
+| `so far`           | The score may still change: the lesson is not finished, or not fully graded.  |
+| `3 scores`         | More than one lesson of the course reported a score. It opens a list of them. |
+
+Only SCORM and cmi5 packages and LTI tools report scores. A video, a page or a PDF has none.
+
 ## Export
 
 **Export** saves the chosen team and period as a CSV file, with every course and every team at that

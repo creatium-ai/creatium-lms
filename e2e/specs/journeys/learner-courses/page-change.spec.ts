@@ -86,7 +86,7 @@ test.describe('changing pages', () => {
     expect(await veilOf(page)).toMatchObject({ lifts: false, opacity: '0' });
   });
 
-  test('a page known to be empty loads as the small card it is', async ({
+  test('a page known to be empty loads as the few shapes it is', async ({
     page,
     request,
     signInAs,
@@ -96,14 +96,14 @@ test.describe('changing pages', () => {
     await change(request, token, { action: 'no-connectors' });
     await change(request, token, SLOW);
     await learner.open('/learner');
-    await expect(learner.main.getByRole('heading', { name: 'No courses yet' })).toBeVisible();
+    await expect(learner.main.getByRole('heading', { name: /^Welcome/ })).toBeVisible();
     expect(await shapesOnTheWayTo(page, 'Courses')).toBe(SHAPES_OF_A_CARD);
     await test.step('nobody knows yet about the settings on the first visit', async () => {
       expect(await shapesOnTheWayTo(page, 'Settings')).toBeGreaterThan(SHAPES_OF_A_CARD);
       await expect(learner.main).toContainText('Your admin has not turned on any connectors yet.');
     });
-    await test.step('Home keeps its shape, for the coach stands beside the card', async () => {
-      expect(await shapesOnTheWayTo(page, 'Home')).toBeGreaterThan(SHAPES_OF_A_CARD);
+    await test.step('Home too', async () => {
+      expect(await shapesOnTheWayTo(page, 'Home')).toBe(SHAPES_OF_A_CARD);
     });
     await test.step('Settings keeps its shape, for it always has the profile', async () => {
       expect(await shapesOnTheWayTo(page, 'Settings')).toBeGreaterThan(SHAPES_OF_A_CARD);

@@ -81,6 +81,18 @@ it('posts a sign-up pass to Keycloak without reusing an existing sign-in', async
   expect(page).toContain('name="code_challenge_method" value="S256"');
 });
 
+it.each([
+  ['with the email that was typed', 'ada@example.test'],
+  ['without an email', ''],
+])('asks Keycloak for its password page %s', async (_, email) => {
+  const response = await send({ email, returnTo: '/admin', usePassword: '1' });
+  const page = await response.text();
+  expect(page).toContain('name="lms_use_password" value="1"');
+  expect(page.includes('name="login_hint"')).toBe(email !== '');
+  expect(page).not.toContain('name="prompt"');
+  expect(attemptIn(response)?.returnTo).toBe('/admin');
+});
+
 describe('in a browser where somebody is signed in', () => {
   const SIGNED_IN = `${REFRESH_TOKEN_COOKIE}=old-session; ${OPEN_LMS_COOKIE}=old-lms`;
   const form = { email: 'ada@example.test', returnTo: '/admin' };
