@@ -113,15 +113,12 @@ describe('the arguments of a call', () => {
     });
   });
 
-  it('say yes and no as text, as the query of a request does', () => {
-    expect(asText({ published: false, limit: 5, search: 'a' })).toEqual({
-      published: 'false',
-      limit: 5,
-      search: 'a',
-    });
-  });
-
   it('are empty when the call sends none', () => {
     expect(sourcesOf('/me', undefined)).toEqual({ params: {}, query: {} });
   });
+});
+
+it('sends yes and no as text, as the query of a request has them', () => {
+  const args = asText({ published: false, limit: 5, search: 'a' });
+  expect(args).toEqual({ published: 'false', limit: 5, search: 'a' });
 });
