@@ -2,6 +2,7 @@
 
 import { styled, type CSSObject, type Theme } from '@mui/material/styles';
 import { CORNER, fold, lead, note, table } from './part-styles';
+import { wordMarks } from './word-colors';
 
 const media: CSSObject = {
   display: 'block',
@@ -47,7 +48,7 @@ export const pageText = (theme: Theme): CSSObject => ({
   ...headings(theme),
   '& p': { margin: '0 0 1em' },
   '& strong': { fontWeight: 600 },
-  '& a': { color: lead(theme), textDecoration: 'underline', textUnderlineOffset: 3 },
+  ...wordMarks(theme),
   '& a:focus-visible': {
     outline: `2px solid ${theme.maker.border.focused}`,
     outlineOffset: 2,

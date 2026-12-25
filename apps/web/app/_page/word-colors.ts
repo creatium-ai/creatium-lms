@@ -1,0 +1,63 @@
+import type { CSSObject, Theme } from '@mui/material/styles';
+import { PAGE_COLORS, type PageColor } from '@open-lms/contracts';
+import { ownGround, ownWords } from '../_brand/lesson-colors';
+
+const isNamed = (color: PageColor): boolean => PAGE_COLORS.some((name) => name === color);
+
+/** What says in the page which color its words, or what is under them, have. */
+export function colored(kind: 'color' | 'highlight', color: PageColor) {
+  if (isNamed(color)) {
+    return { [`data-${kind}`]: color };
+  }
+  const own = kind === 'color' ? ownWords(color) : ownGround(color);
+  return {
+    [`data-${kind}`]: 'own',
+    style: { [`--${kind}-light`]: own.light, [`--${kind}-dark`]: own.dark },
+  };
+}
+
+/** Only a dark theme writes in white. */
+const isDark = ({ maker }: Theme): boolean => maker.text.primary.toLowerCase() === '#ffffff';
+
+const tint = (color: string, percent: number): string =>
+  `color-mix(in srgb, ${color} ${percent}%, transparent)`;
+
+/** How words with a color, a highlight or a size of their own look. */
+export function wordMarks(theme: Theme): CSSObject {
+  const dark = isDark(theme);
+  const mode = dark ? 'dark' : 'light';
+  // Use opaque colors here. A translucent highlight over a note would mix two tints.
+  // Paper and Atlas give Maker a CSS variable. Only the frame knows its value.
+  const teal = theme.maker.scale.teal['700'];
+  const main = teal.startsWith('#') ? teal : '#10454B';
+  const accent = theme.maker.scale.gold['400'];
+  const gray = '#777777';
+  const link = `var(--lesson-main, ${ownWords(main)[mode]})`;
+  return {
+    '& a': { color: link, textDecoration: 'underline', textUnderlineOffset: 3 },
+    '& [data-color="main"]': { color: link },
+    '& [data-color="accent"]': { color: `var(--lesson-accent, ${ownWords(accent)[mode]})` },
+    '& [data-color="gray"]': { color: ownWords(gray)[mode] },
+    '& [data-color="own"]': { color: `var(--color-${mode})` },
+    '& mark': { borderRadius: 3, padding: '0.08em 0.1em', color: 'inherit', background: 'none' },
+    '& mark[data-highlight="main"]': {
+      background: `var(--lesson-main-ground, ${ownGround(main)[mode]})`,
+    },
+    '& mark[data-highlight="accent"]': {
+      background: `var(--lesson-accent-ground, ${ownGround(accent)[mode]})`,
+    },
+    '& mark[data-highlight="gray"]': { background: ownGround(gray)[mode] },
+    '& mark[data-highlight="own"]': { background: `var(--highlight-${mode})` },
+    '& [data-size="small"]:not(img)': { fontSize: '0.85em' },
+    '& [data-size="large"]:not(img)': { fontSize: '1.25em' },
+    '& [data-size="huge"]:not(img)': { fontSize: '1.6em', lineHeight: 1.3 },
+    '& :is(sub, sup)': { fontSize: '0.75em', lineHeight: 0 },
+    '& code': {
+      padding: '0.12em 0.35em',
+      borderRadius: 5,
+      fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+      fontSize: '0.88em',
+      background: tint(theme.maker.text.primary, 8),
+    },
+  };
+}

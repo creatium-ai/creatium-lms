@@ -1,14 +1,13 @@
 import {
-  ContentUrl,
   MAX_LIST_DEPTH,
   type PageBlock,
   type PageDoc,
   type PageInline,
   type PageList,
   type PageListItem,
-  type PageMark,
   type PageParagraph,
 } from '@open-lms/contracts';
+import { markOf } from './clean-mark';
 import { mediaOf, textOf, UNKEPT } from './clean-media';
 import { tableOf } from './clean-table';
 
@@ -19,16 +18,6 @@ export interface EditorNode {
   attrs?: Record<string, unknown>;
   marks?: { type: string; attrs?: Record<string, unknown> }[];
   content?: EditorNode[];
-}
-
-const PLAIN_MARKS = ['bold', 'italic', 'underline'] as const;
-
-function markOf({ type, attrs }: NonNullable<EditorNode['marks']>[number]): PageMark[] {
-  if (type === 'link') {
-    const href = ContentUrl.safeParse(attrs?.href);
-    return href.success ? [{ type, attrs: { href: href.data } }] : [];
-  }
-  return PLAIN_MARKS.filter((plain) => plain === type).map((plain) => ({ type: plain }));
 }
 
 function inlineOf(node: EditorNode): PageInline[] {

@@ -73,6 +73,36 @@ const HARMFUL = [
   '',
 ];
 
+describe('how words look', () => {
+  const looks = (...marks: unknown[]) => takes(doc(says('words', marks)));
+
+  it('takes every mark, and all of them at once', () => {
+    const plain = ['bold', 'italic', 'underline', 'strike', 'code', 'subscript', 'superscript'];
+    expect(
+      looks(
+        ...plain.map((type) => ({ type })),
+        { type: 'link', attrs: { href: HTTPS } },
+        { type: 'color', attrs: { color: 'main' } },
+        { type: 'highlight', attrs: { color: '#FFEE00' } },
+        { type: 'size', attrs: { size: 'huge' } },
+      ),
+    ).toBe(true);
+  });
+
+  it.each([
+    ['a color by another name', { type: 'color', attrs: { color: 'red' } }],
+    ['more than a color', { type: 'color', attrs: { color: '#FF0000;position:fixed' } }],
+    ['code of a style sheet', { type: 'highlight', attrs: { color: 'url(https://x.org)' } }],
+    ['a color with a style', { type: 'color', attrs: { color: 'main', style: 'top:0' } }],
+    ['no color', { type: 'color' }],
+    ['a size in pixels', { type: 'size', attrs: { size: '90px' } }],
+    ['a font', { type: 'font', attrs: { name: 'Comic' } }],
+    ['something on a plain mark', { type: 'strike', attrs: { onclick: 'x' } }],
+  ])('refuses %s', (_, mark) => {
+    expect(looks(mark)).toBe(false);
+  });
+});
+
 describe('a page as its author sends it', () => {
   it('takes every part a page can have', () => {
     const page = doc(

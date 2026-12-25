@@ -3,6 +3,7 @@ import { ContentUrl } from './content.js';
 import { blockWith, type PageBlock } from './page-blocks.js';
 
 export * from './page-blocks.js';
+export * from './page-marks.js';
 
 /** As JSON. A page of text is a few thousand characters; pictures are only named in it. */
 export const MAX_PAGE_LENGTH = 200_000;

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { marksWith, type PageMark } from './page-marks.js';
 
 export const MAX_PICTURE_TEXT_LENGTH = 300;
 export const MAX_BUTTON_LENGTH = 80;
@@ -17,8 +18,6 @@ export const MAX_EMBED_TITLE_LENGTH = 200;
 export const EMBED_HEIGHTS = ['small', 'medium', 'tall'] as const;
 export type EmbedHeight = (typeof EMBED_HEIGHTS)[number];
 
-export type PageMark =
-  { type: 'bold' | 'italic' | 'underline' } | { type: 'link'; attrs: { href: string } };
 export type PageInline = { type: 'text'; text: string; marks?: PageMark[] } | { type: 'hardBreak' };
 export interface PageParagraph {
   type: 'paragraph';
@@ -90,15 +89,11 @@ const PageText = z
   .refine((text) => !/[\0\p{Cs}]/u.test(text), 'Some characters cannot be kept');
 
 const paragraphWith = (href: z.ZodType<string, string>) => {
-  const mark = z.discriminatedUnion('type', [
-    z.strictObject({ type: z.enum(['bold', 'italic', 'underline']) }),
-    z.strictObject({ type: z.literal('link'), attrs: z.strictObject({ href }) }),
-  ]);
   const inline = z.discriminatedUnion('type', [
     z.strictObject({
       type: z.literal('text'),
       text: PageText,
-      marks: z.array(mark).max(4).optional(),
+      marks: marksWith(href).optional(),
     }),
     z.strictObject({ type: z.literal('hardBreak') }),
   ]);
