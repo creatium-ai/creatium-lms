@@ -1,10 +1,9 @@
-import { and, asc, count, desc, eq, getTableColumns, lte, sql } from 'drizzle-orm';
+import { and, asc, count, eq, isNull, lte, sql } from 'drizzle-orm';
 import { type PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import { recordAudit, type Transaction } from './audit.js';
 import { openOrganisation } from './company-access.js';
-import { notDeleted } from './courses/not-deleted.js';
 import { type PeopleActor } from './people/types.js';
-import { courses, creatiumCourses, organisations } from './schema.js';
+import { creatiumCourses, organisations } from './schema.js';
 import { type Database } from './sign-in.js';
 
 export type CreatiumCourseRow = typeof creatiumCourses.$inferSelect;
@@ -14,7 +13,6 @@ type Values = PgUpdateSetSource<typeof creatiumCourses>;
 const LEASE_MINUTES = 30;
 /** How many one organisation may have made at once, so one chat cannot spend everything. */
 export const MOST_CREATIUM_COURSES_AT_ONCE = 3;
-const LISTED = 20;
 
 const inSeconds = (seconds: number) => sql`now() + make_interval(secs => ${seconds})`;
 const LEASE = inSeconds(LEASE_MINUTES * 60);
@@ -22,6 +20,8 @@ const LEASE = inSeconds(LEASE_MINUTES * 60);
 export interface NewCreatiumCourse {
   title: string;
   description: string | null;
+  /** The lesson to start from. */
+  fromLessonId?: string;
   request: Record<string, unknown>;
 }
 
@@ -32,11 +32,8 @@ type Started =
 const making = (organisationId: string) =>
   and(eq(creatiumCourses.organisationId, organisationId), eq(creatiumCourses.status, 'making'));
 
-async function sameAsked(
-  tx: Transaction,
-  actor: PeopleActor,
-  { title, request }: NewCreatiumCourse,
-) {
+async function sameAsked(tx: Transaction, actor: PeopleActor, wish: NewCreatiumCourse) {
+  const { title, request, fromLessonId } = wish;
   const [same] = await tx
     .select()
     .from(creatiumCourses)
@@ -45,6 +42,9 @@ async function sameAsked(
         making(actor.organisationId),
         eq(creatiumCourses.askedBy, actor.id),
         eq(creatiumCourses.title, title),
+        fromLessonId === undefined
+          ? isNull(creatiumCourses.fromLessonId)
+          : eq(creatiumCourses.fromLessonId, fromLessonId),
         sql`md5((${JSON.stringify(request)}::jsonb)::text) = ${creatiumCourses.requestDigest}`,
       ),
     )
@@ -165,19 +165,3 @@ export const lookAgainAtCreatiumCourse = (
   course: CreatiumCourseRow,
   seconds: number,
 ) => changeCreatiumCourse(db, course, { claim: null, nextLookAt: inSeconds(seconds) });
-
-/** What one person asked for, newest first. A course that was deleted since is left out of its row. */
-export const listCreatiumCourses = (
-  db: Database,
-  organisationId: string,
-  askedBy: string,
-): Promise<CreatiumCourseRow[]> =>
-  db
-    .select({ ...getTableColumns(creatiumCourses), courseId: courses.id })
-    .from(creatiumCourses)
-    .leftJoin(courses, and(eq(courses.id, creatiumCourses.courseId), notDeleted))
-    .where(
-      and(eq(creatiumCourses.organisationId, organisationId), eq(creatiumCourses.askedBy, askedBy)),
-    )
-    .orderBy(desc(creatiumCourses.createdAt))
-    .limit(LISTED);

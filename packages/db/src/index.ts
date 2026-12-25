@@ -11,6 +11,7 @@ export * from './ai-provider.js';
 export * from './creatium.js';
 export * from './creatium-courses.js';
 export * from './creatium-drafts.js';
+export * from './creatium-courses-made.js';
 export * from './audit.js';
 export * from './course-emails/index.js';
 export * from './due-reminders/index.js';

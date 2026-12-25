@@ -52,6 +52,16 @@ chat can be closed meanwhile. A person checks the draft, and publishes and assig
 - Creatium has 11 hours to finish. If a course fails, the author can ask the assistant why. A lesson
   that Creatium did finish stays in your Creatium account.
 
+### Start from a course you have
+
+An author can also ask for a changed version, for example "Make our ladder course again, but for
+scaffolding". Creatium copies its lesson, changes the copy, and makes new narration and a new video.
+The result is a new draft, and the first course stays as it is.
+
+- **Only courses that Creatium made here** can be used. Uploaded packages and videos cannot.
+- It starts from the lesson at Creatium. What somebody changed in the LMS, such as the title, is not
+  in it.
+
 ## How the key is kept
 
 - It is encrypted with AES-256-GCM before it reaches the database. What opens it is the server's
