@@ -1,5 +1,4 @@
 import 'server-only';
-import { isIP } from 'node:net';
 import { CompanySignUpStatus } from '@open-lms/contracts';
 import { headers } from 'next/headers';
 import { cache } from 'react';
@@ -7,18 +6,15 @@ import type { ZodType } from 'zod';
 import { apiBaseUrl } from '../_auth/session';
 import { readAnswer, type ApiResult } from './call';
 import { companySignUp } from './company';
+import { peerAddress } from './peer-address';
 
 const TIMEOUT_MS = 30_000;
 
-// The edge proxy replaces or appends the peer's address. Ignore any earlier, untrusted entries.
-async function requestHeaders(): Promise<Headers> {
-  const result = new Headers({ accept: 'application/json', 'content-type': 'application/json' });
-  const address = (await headers()).get('x-forwarded-for')?.split(',').at(-1)?.trim();
-  if (address && isIP(address)) {
-    result.set('x-forwarded-for', address);
-  }
-  return result;
-}
+const requestHeaders = async (): Promise<Record<string, string>> => ({
+  accept: 'application/json',
+  'content-type': 'application/json',
+  ...peerAddress(await headers()),
+});
 
 /** Public calls carry no session. Neither a redirect nor a log may receive a code or password. */
 export async function askSignUp<T>(

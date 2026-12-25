@@ -10,7 +10,11 @@ const siteFiles = (folder) =>
 export default {
   output: 'standalone',
   // `next dev` prints what a server action is given, and one of them is given an API key.
-  logging: { serverFunctions: false },
+  // It prints every address too, and that of a calendar is a key.
+  logging: {
+    serverFunctions: false,
+    incomingRequests: { ignore: [/^\/learner-api\/calendar\//] },
+  },
   transpilePackages: ['@open-lms/ui', '@open-lms/maker-ui'],
   // The text of the front page is read when it is asked for.
   outputFileTracingIncludes: {
