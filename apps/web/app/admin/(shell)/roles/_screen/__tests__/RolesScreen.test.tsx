@@ -420,6 +420,8 @@ describe('giving a role', () => {
       await pick(AUTHOR);
       await removeFarid();
       await answered('status', /no longer has/);
+      // On a slow machine the question just answered is still closing when the next one opens.
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
       await pick(removed);
       expect(screen.getByRole('alertdialog')).toBeTruthy();
     });
