@@ -64,7 +64,7 @@ export const maker = {
     tileSelectedHover: '#F6DC9F',
     tileSelectedShadow: 'none',
   },
-  input: { radius: { input: 14 } },
+  input: { radius: { input: 10 } },
   shadows: { overlay: 'none' },
   additive: {
     card: {
