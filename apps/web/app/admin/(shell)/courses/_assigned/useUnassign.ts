@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { isFocusLost } from '../../../_ui/focus-lost';
 import { unassignCourseAction } from '../_actions/actions';
 import type { SectionMessage } from '../_course/section-parts';
 import { removedText, removeFailed } from './assign-copy';
@@ -14,7 +15,7 @@ function useFocusKept(rows: readonly AssignedRow[], asking: AssignedRow | null) 
   const list = useRef<HTMLDivElement>(null);
   const removed = useRef(false);
   useEffect(() => {
-    if (removed.current && asking === null && document.activeElement === document.body) {
+    if (removed.current && asking === null && isFocusLost()) {
       removed.current = false;
       list.current?.focus();
     }

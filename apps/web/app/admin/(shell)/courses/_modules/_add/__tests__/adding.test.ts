@@ -99,6 +99,21 @@ describe('the way it is added', () => {
   });
 });
 
+describe('the microphone and camera', () => {
+  const OTHER = CODE.replace('coach.example.org', 'other.example.org');
+
+  it.each(['coach', 'roleplay', 'simulation'] as const)(
+    'of a %s are off until its author allows them, and at another site again',
+    (kind) => {
+      const adding = typed(kind, CODE);
+      expect(shownOf(adding).mayRecord).toBe(false);
+      const allowed = typedIn(adding, { mayRecord: true });
+      expect(shownOf(typedIn(allowed, { title: 'First call' })).mayRecord).toBe(true);
+      expect(shownOf(typedIn(allowed, { url: OTHER })).mayRecord).toBe(false);
+    },
+  );
+});
+
 describe('the words about it', () => {
   it.each([
     [startOf('coach'), E.link],

@@ -22,3 +22,17 @@ it('asks for a page of units', async () => {
   expect(await fetchUnitProgress('limit=8', session)).toEqual({ ok: true, data: page });
   expect(send.mock.calls[0]?.[0]).toBe('http://api.test/progress/units?limit=8');
 });
+
+it('gives up on a page of units that takes longer than it may', async () => {
+  const never = vi.fn(
+    (_url: unknown, request?: RequestInit) =>
+      new Promise<Response>((_, reject) => {
+        request?.signal?.addEventListener('abort', () => reject(new Error('too slow')));
+      }),
+  );
+  const session = { token: 't', baseUrl: 'http://api.test', fetch: never as typeof fetch };
+  expect(await fetchUnitProgress('limit=8', session, 5)).toMatchObject({
+    ok: false,
+    kind: 'unavailable',
+  });
+});

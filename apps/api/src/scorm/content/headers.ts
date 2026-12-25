@@ -20,7 +20,8 @@ export const pagePolicy = ({ webOrigin }: ContentSettings): string =>
     "default-src 'none'",
     "script-src 'self'",
     "connect-src 'self'",
-    "frame-src 'self'",
+    // A link in a lesson may open another site in its place. The lesson could frame that site itself.
+    "frame-src 'self' https:",
     "base-uri 'none'",
     "form-action 'none'",
     `frame-ancestors ${webOrigin}`,

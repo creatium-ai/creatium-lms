@@ -5,8 +5,9 @@ import { Placeholder } from '@tiptap/extensions';
 import { StarterKit } from '@tiptap/starter-kit';
 import { linkOf } from './addresses';
 import { BOXES } from './boxes';
+import { PageEmbedNode } from './embed-node';
 import { LineMark } from './line-here';
-import { LineLooks } from './line-look';
+import { itemKeys, LineLooks } from './line-look';
 import { PageButtonNode, PageNoteNode, PagePicture, PageVideoNode } from './nodes';
 import { WORD_MARKS } from './word-marks';
 import { WRITE_COPY } from './write-copy';
@@ -36,11 +37,12 @@ export const EXTENSIONS = [
   }),
   PageHeading,
   Blockquote.extend({ content: 'paragraph+' }),
-  ListItem.extend({ content: IN_LIST }),
+  ListItem.extend({ content: IN_LIST, addKeyboardShortcuts: itemKeys }),
   TaskList,
-  TaskItem.extend({ content: IN_LIST }).configure({ nested: true }),
+  TaskItem.extend({ content: IN_LIST, addKeyboardShortcuts: itemKeys }).configure({ nested: true }),
   PagePicture,
   PageVideoNode,
+  PageEmbedNode,
   PageButtonNode,
   PageNoteNode,
   ...BOXES,

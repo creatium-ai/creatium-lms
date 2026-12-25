@@ -3,6 +3,7 @@ import type { MyCourseList } from '../../_api/my-course';
 import { ACTIVE_COURSE } from './active-course';
 import type { CourseRow } from './course-row';
 import { reopenedIn, type Grouped } from './path-groups';
+import { useSavedChoice } from './use-saved-choice';
 
 type OpenRow = CourseRow & { href: string };
 const canOpen = (row: CourseRow): row is OpenRow => row.href !== null;
@@ -49,11 +50,13 @@ export interface ActiveCourse {
   /** The course picked on this page, or null before any was. */
   pickedHere: string | null;
   pick: (row: CourseRow) => void;
+  /** The course picked last may not be kept in the account. */
+  isUnsure: boolean;
   /** Keeps the same one while more of this list loads, also when one already started comes in. */
   hold: () => void;
 }
 
-/** The choice stands in the address, so it lasts a reload and the way back. */
+/** The choice also stands in the address: it lasts a reload when the account does not keep it. */
 function remember(courseId: string): void {
   const address = new URL(window.location.href);
   address.searchParams.set(ACTIVE_COURSE, courseId);
@@ -67,6 +70,7 @@ export function useActiveCourse(
 ): ActiveCourse {
   const [pickedHere, setPickedHere] = useState<string | null>(null);
   const [held, setHeld] = useState<{ courseId: string; first: MyCourseList } | null>(null);
+  const { save, isUnsure } = useSavedChoice(first.activeCourseId !== undefined);
   const kept = held?.first === first ? held.courseId : null;
   const row = activeOf({ ...grouped, picked: pickedHere ?? kept ?? asked });
   return {
@@ -75,7 +79,9 @@ export function useActiveCourse(
     pick: ({ courseId }) => {
       setPickedHere(courseId);
       remember(courseId);
+      save(courseId);
     },
+    isUnsure,
     hold: () => setHeld(row ? { courseId: row.courseId, first } : null),
   };
 }

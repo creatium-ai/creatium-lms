@@ -12,19 +12,30 @@ interface SaveNoteProps extends WritingScreenProps {
   isStuck: boolean;
 }
 
+function statusOf({ writing: { state }, pictures, isStuck }: SaveNoteProps) {
+  const hint = pictures.isAdding ? C.adding : pictures.problem;
+  if (isStuck) {
+    return { text: state === 'saved' ? C.notKept : STATE_TEXT[state] };
+  }
+  if (state === 'quiet' || state === 'saved') {
+    return { text: hint ?? STATE_TEXT[state] };
+  }
+  return { text: STATE_TEXT[state], hint: state === 'waiting' ? hint : null };
+}
+
 /** One quiet line on whether the words are kept, and what can be done when they are not. */
 export function SaveNote(props: SaveNoteProps): JSX.Element {
-  const { writing, pictures, isStuck, onReread, onLeave } = props;
+  const { writing, isStuck, onReread, onLeave } = props;
   const { state, saver } = writing;
   const without = (then: () => void) => () => {
     saver.drop();
     then();
   };
-  // The words are kept, and what holds them could not be.
-  const text = isStuck && state === 'saved' ? C.notKept : STATE_TEXT[state];
+  const { text, hint } = statusOf(props);
   return (
     <S.State>
-      <span role="status">{pictures.isAdding ? C.adding : (pictures.problem ?? text)}</span>
+      <span role="status">{text}</span>
+      {hint ? <span>{hint}</span> : null}
       {state === 'changed' ? (
         <>
           <S.Quiet type="button" onClick={without(onReread)}>
