@@ -222,7 +222,7 @@ The [nightly recovery test](../.github/workflows/backup.yml) uses a disposable s
 **Trials only. Of these four platforms, only DigitalOcean has been tested live.** Check the
 cost of the app, database and storage first. Run one copy of the
 [image](../deploy/one-container/Dockerfile) and allow 2 GB of memory. PostgreSQL runs separately. The database user needs permission to
-create schemas and the `pg_trgm` extension. If it may not create schemas, set
+create schemas and the `pg_trgm` extension, in a database with the `UTF8` encoding. If it may not create schemas, set
 `DB_ONE_SCHEMA=true`, as the DigitalOcean template does. No Valkey service is needed.
 
 Use the PostgreSQL connection URL from your provider, including its `sslmode`. With
