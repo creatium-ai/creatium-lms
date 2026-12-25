@@ -1,6 +1,6 @@
 'use client';
 
-import { PageSizeSelect, Pagination } from '@open-lms/maker-ui';
+import { PageSizeSelect } from '@open-lms/maker-ui';
 import type { JSX, ReactNode } from 'react';
 import { PAGE_SIZES, rangeText, type PageSize, type Place } from './page-numbers';
 import type { PagerProps } from './Pager';
@@ -48,7 +48,7 @@ export function PageNumbers(props: PageNumbersProps): JSX.Element {
     }
   };
   return (
-    <Pagination
+    <S.NumberedPages
       page={page}
       pageSize={size}
       total={total}
