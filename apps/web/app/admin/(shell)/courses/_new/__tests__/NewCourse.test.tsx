@@ -269,8 +269,7 @@ describe('a new course with nothing in it', () => {
     card.focus();
     await userEvent.keyboard('{Enter}');
     expect(isChosen(EDITOR_COPY.fromNew)).toBe('true');
-    const link = screen.getByRole<HTMLInputElement>('radio', { name: EDITOR_COPY.link });
-    expect(link.checked).toBe(true);
+    expect(screen.getByRole('radio', { name: EDITOR_COPY.link }).ariaChecked).toBe('true');
     expect(screen.getByRole('combobox', { name: 'What is it?' }).textContent).toBe(name);
     expect(screen.getByRole('radio', { name: EDITOR_COPY.video })).toBeTruthy();
     expect(screen.getByRole('radio', { name: EDITOR_COPY.package })).toBeTruthy();
