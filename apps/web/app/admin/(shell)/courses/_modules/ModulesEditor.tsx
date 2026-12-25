@@ -4,7 +4,7 @@ import { Button, PlusIcon } from '@open-lms/maker-ui';
 import type { JSX, ReactNode } from 'react';
 import { VisuallyHidden } from '../../../_ui/parts';
 import { useIsClient } from '../../../../_ui/useIsClient';
-import type { LinkValues } from '../_form/link-shown';
+import type { Choice } from './_add/choices';
 import { Asked } from './Asked';
 import { canAddModule, isCourseFull, type Change } from './changes';
 import type { Draft } from './draft';
@@ -23,7 +23,7 @@ export interface ModulesEditorProps {
   packages: PackageHost;
   busy: boolean;
   /** Stands in for the list and asks for the first lesson, while there is none. */
-  first?: (add: (as?: LinkValues['activity']) => void, busy: boolean) => ReactNode;
+  first?: (add: (as: Choice) => void, busy: boolean) => ReactNode;
 }
 
 interface FootProps {

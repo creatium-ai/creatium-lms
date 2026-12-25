@@ -30,9 +30,9 @@ for (const { name, isOffered } of INSTALLS) {
 
     await test.step('when a lesson is added to a new course', async () => {
       await courses.startCourse('Working safely at height');
-      await courses.startItem();
-      await expect(courses.dialog.getByRole('radio', { name: 'A video file' })).toBeVisible();
-      await expect(courses.dialog.getByRole('radio', { name: /package/ })).toHaveCount(count);
+      await courses.askForItem();
+      await expect(courses.tile('Video')).toBeVisible();
+      await expect(courses.tile('SCORM or cmi5')).toHaveCount(count);
       await expectSound(page);
     });
 

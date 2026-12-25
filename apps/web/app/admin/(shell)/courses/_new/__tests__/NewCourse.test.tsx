@@ -21,6 +21,7 @@ import { shrink } from '../../../brand/_screen/shrink';
 import { COVER_COPY } from '../../_cover/cover-copy';
 import { choicesOf, defaultPictureOf } from '../../_cover/picture';
 import { FIELD_ERRORS } from '../../_form/form-copy';
+import { ADD_COPY, ADD_LABEL, TITLE } from '../../_modules/_add/add-copy';
 import { EDITOR_COPY } from '../../_modules/editor-copy';
 import { lookAt } from '../../_package/look';
 import { PACKAGE_COPY } from '../../_package/package-copy';
@@ -133,16 +134,22 @@ async function toContent(): Promise<void> {
   await press(NEW_COPY.toContent);
 }
 
-const openDialog = async () => {
+/** The dialog for a new lesson, at what it is. */
+const openDialog = async (tile: RegExp) => {
   // The first lesson is asked for by the page itself, and the next ones by its module.
   await press(/^(Add lesson to .*|Pick from library)$/);
-  await userEvent.click(screen.getByRole('tab', { name: EDITOR_COPY.fromNew }));
+  const inDialog = within(screen.getByRole('dialog'));
+  const back = inDialog.queryByRole('button', { name: ADD_COPY.back });
+  if (back) {
+    await userEvent.click(back);
+  }
+  await userEvent.click(inDialog.getByRole('button', { name: tile }));
 };
 
 async function addPage(address = PAGE): Promise<void> {
-  await openDialog();
-  fill('Address', address);
-  await press(EDITOR_COPY.add);
+  await openDialog(/^Web page or PDF/);
+  fill('Link', address);
+  await press(ADD_LABEL.link);
   await press(EDITOR_COPY.done);
 }
 const saved = () => vi.mocked(saveModulesAction).mock.calls.map(([, body]) => body);
@@ -209,8 +216,7 @@ describe('the three steps of a new course', () => {
   });
 
   const choosePackage = async () => {
-    await openDialog();
-    await userEvent.click(screen.getByRole('radio', { name: EDITOR_COPY.package }));
+    await openDialog(/^SCORM or cmi5/);
     const file = new File(['zip'], 'height.zip', { type: 'application/zip' });
     const picker = document.querySelector('input[type="file"]')!;
     fireEvent.change(picker, { target: { files: [file] } });
@@ -254,35 +260,39 @@ describe('the three steps of a new course', () => {
 
 describe('a new course with nothing in it', () => {
   const dialog = () => screen.queryByRole('dialog');
-  const isChosen = (name: string) => screen.getByRole('tab', { name }).ariaSelected;
+  const asks = (name: string) => screen.getByRole('dialog', { name });
+  const inDialog = (name: string | RegExp) =>
+    within(screen.getByRole('dialog')).getByRole('button', { name });
   const remove = async (name: string) => {
     await press(EDITOR_COPY.itemActions(name));
     await userEvent.click(await screen.findByRole('menuitem', { name: EDITOR_COPY.remove }));
   };
 
   it.each([
-    ['Video', 'Something to watch'],
-    ['Coach', 'Someone to ask'],
-    ['Roleplay', 'A safe place to try'],
-    ['Web page', 'Something to read'],
-  ])('asks for a link to a %s when its card is pressed', async (name, about) => {
+    ['Video', 'Something to watch', TITLE.video],
+    ['Coach', 'Someone to ask', TITLE.coach],
+    ['Roleplay', 'A safe place to try', TITLE.roleplay],
+    ['Web page', 'Something to read', TITLE.link],
+  ])('asks for a link to a %s when its card is pressed', async (name, about, asked) => {
     await toContent();
     noButton(NEW_COPY.toPreview);
     noButton(EDITOR_COPY.newModule);
     // A card is called by all that is written on it, so it can be asked for by voice.
     button(`${name} ${about}`).focus();
     await userEvent.keyboard('{Enter}');
-    expect(isChosen(EDITOR_COPY.fromNew)).toBe('true');
-    expect(screen.getByRole('radio', { name: EDITOR_COPY.link }).ariaChecked).toBe('true');
-    expect(screen.getByRole('combobox', { name: 'What is it?' }).textContent).toBe(name);
-    expect(screen.getByRole('radio', { name: EDITOR_COPY.video })).toBeTruthy();
-    expect(screen.getByRole('radio', { name: EDITOR_COPY.package })).toBeTruthy();
+    expect(asks(asked)).toBeTruthy();
+    expect(document.activeElement).toBe(field('Link'));
+    // Every other kind is one step back.
+    await userEvent.click(inDialog(ADD_COPY.back));
+    expect(asks(ADD_COPY.ask)).toBeTruthy();
+    expect(document.activeElement).toBe(inDialog(new RegExp(`^${name}`)));
+    expect(document.querySelectorAll('[data-choice]')).toHaveLength(9);
   });
 
   it('opens the library, and nothing changes when it is closed again', async () => {
     await toContent();
     await press(FIRST_COPY.library);
-    expect(isChosen(EDITOR_COPY.fromLibrary)).toBe('true');
+    expect(asks(TITLE.library)).toBeTruthy();
     await press(EDITOR_COPY.cancel);
     expect(dialog()).toBeNull();
     expect(title()).toBe(FIRST_COPY.title);
@@ -292,7 +302,8 @@ describe('a new course with nothing in it', () => {
   it('has focus on its first card after a page that was left without a word', async () => {
     await toContent();
     await press(/^Web page/);
-    await press(WRITE_COPY.write);
+    await userEvent.click(inDialog(ADD_COPY.back));
+    await userEvent.click(inDialog(/^Page/));
     await screen.findByRole('dialog', { name: WRITE_COPY.screen }, { timeout: 30_000 });
     await userEvent.click(await screen.findByRole('button', { name: WRITE_COPY.done }));
     await waitFor(() => expect(dialog()).toBeNull());
@@ -303,10 +314,9 @@ describe('a new course with nothing in it', () => {
   it('shows its modules once a lesson is in, with the dialog open for the next', async () => {
     await toContent();
     await press(/^Coach/);
-    fill('Address', PAGE);
-    await press(EDITOR_COPY.add);
-    expect(dialog()).not.toBeNull();
-    expect(screen.getByRole('combobox', { name: 'What is it?' }).textContent).toBe('Web page');
+    fill('Link', PAGE);
+    await press(ADD_LABEL.coach);
+    expect(asks(TITLE.coach)).toBeTruthy();
     await press(EDITOR_COPY.done);
     expect(title()).toBe('Price talk');
     expect(button(EDITOR_COPY.newModule)).toBeTruthy();
@@ -391,10 +401,9 @@ describe('saving a new course', () => {
 
   it('asks for the length of a video before it can be published', async () => {
     await toContent();
-    await openDialog();
-    await userEvent.click(screen.getByRole('radio', { name: 'A video file' }));
-    fill('Address', 'https://media.example.org/a.mp4');
-    await press(EDITOR_COPY.add);
+    await openDialog(/^Video/);
+    fill('Link', 'https://media.example.org/a.mp4');
+    await press(ADD_LABEL.video);
     await press(EDITOR_COPY.done);
     await press(NEW_COPY.toPreview);
     expect(screen.getByText(NEW_COPY.needsLength)).toBeTruthy();

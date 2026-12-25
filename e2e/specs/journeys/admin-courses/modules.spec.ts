@@ -288,7 +288,7 @@ test('a package with several lessons fills its module and adds one for each fold
   await controlPackages(request, token, { op: 'pack', groups });
   await modules.open(COURSES.divided);
   await modules.startPackage(D.practice);
-  await expect(upload.text(/All its lessons are added/)).toBeVisible();
+  await expect(upload.text(/All its lessons, in/)).toBeVisible();
   await upload.choose(await aZip(testInfo, 'height.zip', SCORM));
   await expect(upload.lessonsAdded(3)).toBeFocused();
   await expect(upload.text(`In the modules “${D.practice}” and “Ladders”.`)).toBeVisible();

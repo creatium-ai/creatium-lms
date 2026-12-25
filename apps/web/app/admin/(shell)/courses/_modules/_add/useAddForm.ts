@@ -1,0 +1,127 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import type { FieldErrors } from '../../_form/course-form';
+import { fieldId, focusFirst } from '../../_form/useCourseForm';
+import { nextKey, type Draft, type DraftItem } from '../draft';
+import { SAID } from '../editor-copy';
+import { checkItem, type ItemValues } from '../item-form';
+import {
+  addressError,
+  asKind,
+  canBeFile,
+  isBlank,
+  setAside,
+  shownOf,
+  startOf,
+  switchedTo,
+  typedIn,
+  type Adding,
+  type Format,
+} from './adding';
+import { isLinked, type Choice, type LinkedKind } from './choices';
+
+/** How long the button says "Added". */
+const ADDED_MS = 2000;
+
+/** What was said of each lesson that went in while the dialog was open, and that the last just did. */
+function useAdded(into: string) {
+  const [added, setAdded] = useState<readonly string[]>([]);
+  const [isFresh, setFresh] = useState(false);
+  useEffect(() => {
+    if (!isFresh) {
+      return undefined;
+    }
+    const timer = window.setTimeout(() => setFresh(false), ADDED_MS);
+    return () => window.clearTimeout(timer);
+  }, [isFresh, added]);
+  const wentIn = (title: string) => {
+    // Another module can be chosen afterwards, and that is not where this one went.
+    setAdded((before) => [...before, SAID.added(title, into)]);
+    setFresh(true);
+  };
+  return { added, isFresh, wentIn, settle: () => setFresh(false) };
+}
+
+export const focusAddress = (): void => document.getElementById(fieldId('url'))?.focus();
+
+/** What is typed about a new lesson, by link or by embed code. */
+function useTyped(kind: LinkedKind) {
+  const [adding, setAdding] = useState<Adding>(() => startOf(kind));
+  const aside = useRef<Partial<Record<Format, string>>>({});
+  return {
+    adding,
+    set: (change: Partial<ItemValues>) => setAdding((now) => typedIn(now, change)),
+    choose: (kind: LinkedKind) => setAdding((now) => asKind(now, kind)),
+    setFile: (isFile: boolean) => setAdding((now) => ({ ...now, isFile })),
+    switchTo: (format: Format) => {
+      aside.current[adding.format] = setAside(adding);
+      setAdding((now) => switchedTo(now, format, aside.current[format] ?? ''));
+    },
+    startNext: () => {
+      aside.current = {};
+      setAdding((now) => startOf(now.kind, now.format));
+      focusAddress();
+    },
+  };
+}
+
+function errorsOf(adding: Adding, errors: FieldErrors): FieldErrors {
+  return errors.url ? { ...errors, url: addressError(adding, errors.url) } : errors;
+}
+
+export interface AddFormOptions {
+  draft: Draft;
+  /** The step the dialog opens at. */
+  start: Choice | null;
+  /** What the module it goes to is called. */
+  into: string;
+  onSave: (item: DraftItem) => void;
+}
+
+/** A new lesson that is somewhere already: what is typed, what is wrong with it, and adding it. */
+export function useAddForm({ draft, start, into, onSave }: AddFormOptions) {
+  const { adding, startNext, ...typed } = useTyped(isLinked(start) ? start : 'link');
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const added = useAdded(into);
+  const values = shownOf(adding);
+  // After the fields are drawn: the one to fix can be in a part that opens for it.
+  useEffect(() => focusFirst(errors), [errors]);
+
+  const submit = () => {
+    // A second press while it says "Added" is a double click, not a form sent empty.
+    if (added.isFresh && isBlank(values)) {
+      focusAddress();
+      return;
+    }
+    const checked = checkItem(values, null, nextKey(draft));
+    setErrors(checked.ok ? {} : errorsOf(adding, checked.errors));
+    if (checked.ok) {
+      onSave(checked.item);
+      // Ready for the next one, as several usually go in at once.
+      startNext();
+      added.wentIn(checked.item.title);
+    }
+  };
+  const afresh =
+    <Value>(change: (value: Value) => void) =>
+    (value: Value) => {
+      setErrors({});
+      change(value);
+    };
+  return {
+    ...typed,
+    ...added,
+    choose: afresh(typed.choose),
+    switchTo: afresh(typed.switchTo),
+    kind: adding.kind,
+    format: adding.format,
+    isRecognized: adding.filled.embed !== undefined,
+    canBeFile: canBeFile(adding),
+    values,
+    errors,
+    submit,
+  };
+}
+
+export type AddForm = ReturnType<typeof useAddForm>;

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { LinkValues } from '../_form/link-shown';
+import type { Choice } from './_add/choices';
 import { isModuleFull, itemAt, placeOf, type Change, type Place } from './changes';
 import {
   emptyModule,
@@ -17,8 +17,8 @@ import type { Written } from '../_write/useWriting';
 
 /** What is being asked, in a dialog over the list. */
 export type Asking =
-  /** `as`: it opens where a link is typed, as one of that kind. Without one, at the library. */
-  | { kind: 'add'; moduleKey: string; as?: LinkValues['activity'] }
+  /** `as`: what is added, where the page asked that already. */
+  | { kind: 'add'; moduleKey: string; as?: Choice }
   /** `key`: of the page to go on with, or the one a new page gets. */
   | { kind: 'write'; moduleKey: string; key: string }
   | { kind: 'change' | 'move' | 'remove_item' | 'replace'; key: string }

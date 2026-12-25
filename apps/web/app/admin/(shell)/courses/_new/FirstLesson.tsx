@@ -5,14 +5,12 @@ import type { JSX, RefObject } from 'react';
 import plans from '../_cover/photos/two-people-plans.webp';
 import sunset from '../_cover/photos/desk-sunset.webp';
 import { framed } from '../_cover/picture';
-import type { LinkValues } from '../_form/link-shown';
+import type { Choice as Lesson } from '../_modules/_add/choices';
 import * as S from './first-styles';
 import { FIRST_COPY as C } from './new-copy';
 
-type Kind = LinkValues['activity'];
-
 interface Choice {
-  kind: Kind;
+  kind: Lesson;
   title: string;
   about: string;
   picture: string;
@@ -22,7 +20,7 @@ const CHOICES: readonly Choice[] = [
   { kind: 'video', ...C.video, picture: '/assets/site/img/gaze.webp' },
   { kind: 'coach', ...C.coach, picture: '/assets/site/img/terrace.webp' },
   { kind: 'roleplay', ...C.roleplay, picture: plans.src },
-  { kind: 'page', ...C.page, picture: sunset.src },
+  { kind: 'link', ...C.page, picture: sunset.src },
 ];
 
 /** What is asked while nothing is in the course. */
@@ -37,8 +35,8 @@ export const FirstHead = ({ at }: { at: RefObject<HTMLHeadingElement | null> }):
 
 export interface FirstLessonProps {
   busy: boolean;
-  /** Asks for a lesson: a link of that kind, or without one a pick from the library. */
-  onAdd: (kind?: Kind) => void;
+  /** Asks for a lesson: a link of that kind, or a pick from the library. */
+  onAdd: (lesson: Lesson) => void;
 }
 
 function ChoiceCard({ choice, busy, onAdd }: FirstLessonProps & { choice: Choice }): JSX.Element {
@@ -60,7 +58,7 @@ export function FirstLesson({ busy, onAdd }: FirstLessonProps): JSX.Element {
           <ChoiceCard key={choice.kind} {...{ choice, busy, onAdd }} />
         ))}
       </S.Choices>
-      <Button variant="secondary" disabled={busy} onClick={() => onAdd()}>
+      <Button variant="secondary" disabled={busy} onClick={() => onAdd('library')}>
         {C.library}
       </Button>
     </S.First>
