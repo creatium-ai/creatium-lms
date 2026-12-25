@@ -123,6 +123,10 @@ export const courseItems = pgTable(
     index('course_items_library_item')
       .on(t.libraryItemId, t.courseId)
       .where(sql`${t.libraryItemId} is not null`),
+    // For the clean-up of what was taken out.
+    index('course_items_removed')
+      .on(t.removedAt)
+      .where(sql`${t.removedAt} is not null`),
     check('course_items_title_length', sql`char_length(${t.title}) between 1 and 200`),
     check('course_items_description_length', sql`char_length(${t.description}) <= 500`),
     check(

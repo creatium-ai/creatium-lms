@@ -118,6 +118,7 @@ export interface CourseAudit {
   'course.scorm_package_added': ScormPackage;
   'course.cmi5_package_added': Cmi5Package;
   'course.modules_changed': ModulesChanged;
+  'course.item_restored': { itemId: string };
   'enrolment.added': EnrolmentGiven;
   'enrolment.removed': EnrolmentTaken;
   'enrolment.due_changed': EnrolmentGiven;
@@ -137,6 +138,7 @@ export const COURSE_DETAILS = {
   'course.scorm_package_added': scormPackage,
   'course.cmi5_package_added': cmi5Package,
   'course.modules_changed': modulesChanged,
+  'course.item_restored': ({ itemId }: { itemId: string }) => ({ itemId: id(itemId) }),
   'enrolment.added': enrolmentGiven,
   'enrolment.removed': enrolmentTaken,
   'enrolment.due_changed': enrolmentGiven,
@@ -156,6 +158,7 @@ export const COURSE_TARGETS = {
   'course.scorm_package_added': 'course',
   'course.cmi5_package_added': 'course',
   'course.modules_changed': 'course',
+  'course.item_restored': 'course',
   'enrolment.added': 'person',
   'enrolment.removed': 'person',
   'enrolment.due_changed': 'person',

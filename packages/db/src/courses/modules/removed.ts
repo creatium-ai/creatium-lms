@@ -1,0 +1,102 @@
+import { and, asc, desc, eq, exists, notExists, sql } from 'drizzle-orm';
+import { openOrganisation } from '../../company-access.js';
+import * as schema from '../../schema.js';
+import { type Database } from '../../sign-in.js';
+import { type EnrolmentKey } from '../enrolment-page.js';
+import { notDeleted } from '../not-deleted.js';
+import { A_RUN, oneByOne, type OnFailed } from '../one-by-one.js';
+import { type Page, toPage } from '../paging.js';
+import { timeText } from '../raw.js';
+import { type CourseItemRow } from './values.js';
+
+const { attempts, courseItems, courses } = schema;
+
+/** How many days an item that was taken out can be brought back. */
+export const REMOVED_ITEM_DAYS = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const keptSince = sql`now() - make_interval(days => ${REMOVED_ITEM_DAYS})`;
+export const canComeBack = sql`${courseItems.removedAt} >= ${keptSince}`;
+
+const startedBy = (db: Database) =>
+  db.select({ id: attempts.id }).from(attempts).where(eq(attempts.itemId, courseItems.id));
+
+export interface RemovedItemRow extends Pick<CourseItemRow, 'id' | 'title' | 'kind'> {
+  /** Someone has opened it: what they did comes back with it. */
+  started: boolean;
+  removedAt: Date;
+  keptUntil: Date;
+}
+
+export interface RemovedItemFilter {
+  organisationId: string;
+  courseId: string;
+  after?: EnrolmentKey;
+  limit: number;
+}
+
+/** What was taken out of a course and can come back, the last one first. */
+export async function listRemovedItems(
+  db: Database,
+  { organisationId, courseId, after, limit }: RemovedItemFilter,
+): Promise<Page<RemovedItemRow, EnrolmentKey> | undefined> {
+  const mine = and(eq(courses.id, courseId), eq(courses.organisationId, organisationId));
+  const [course] = await db.select({ id: courses.id }).from(courses).where(and(mine, notDeleted));
+  if (!course) {
+    return undefined;
+  }
+  const { id, title, kind, removedAt } = courseItems;
+  const from = after && sql`(${removedAt}, ${id}) < (${after.at}::timestamptz, ${after.id}::uuid)`;
+  const rows = await db
+    .select({
+      item: { id, title, kind },
+      removedAt: sql<Date>`${removedAt}`.mapWith(removedAt),
+      at: timeText(sql`${removedAt}`),
+      started: exists(startedBy(db)).mapWith(Boolean),
+    })
+    .from(courseItems)
+    .where(and(eq(courseItems.courseId, courseId), canComeBack, from))
+    .orderBy(desc(removedAt), desc(id))
+    .limit(limit + 1);
+  const page = toPage(rows, limit, ({ at, item }) => ({ at, id: item.id }));
+  const items = page.items.map(({ item, at: _at, ...row }) => ({
+    ...item,
+    ...row,
+    keptUntil: new Date(row.removedAt.getTime() + REMOVED_ITEM_DAYS * DAY_MS),
+  }));
+  return { items, next: page.next };
+}
+
+export interface OldItem {
+  itemId: string;
+  courseId: string;
+  organisationId: string;
+}
+
+/**
+ * Deletes what was taken out a month ago and nobody had started. One that somebody did stays
+ * hidden, with their work. Safe on several servers at once. Answers how many went.
+ */
+export async function deleteOldItems(
+  db: Database,
+  onFailed: OnFailed<OldItem>,
+  limit = A_RUN,
+): Promise<number> {
+  const { id: itemId, courseId, organisationId } = courseItems;
+  const isOld = and(sql`${courseItems.removedAt} < ${keptSince}`, notExists(startedBy(db)));
+  const old = await db
+    .select({ itemId, courseId, organisationId })
+    .from(courseItems)
+    .where(and(isOld, openOrganisation(organisationId)))
+    .orderBy(asc(courseItems.removedAt), asc(itemId))
+    .limit(limit);
+  const remove = async (one: OldItem) => {
+    // Looked at again: it may have come back since.
+    const gone = await db
+      .delete(courseItems)
+      .where(and(eq(itemId, one.itemId), isOld))
+      .returning({ id: itemId });
+    return gone.length > 0;
+  };
+  return oneByOne(old, remove, onFailed);
+}

@@ -1,0 +1,121 @@
+import { and, desc, eq } from 'drizzle-orm';
+import { type AuditActor, recordAudit, type Transaction } from '../../audit.js';
+import * as schema from '../../schema.js';
+import { type Database } from '../../sign-in.js';
+import { type CourseRow } from '../authoring.js';
+import { settleCourse } from '../items/total.js';
+import { itemsWhere } from './packages.js';
+import { holdForItems } from './publish.js';
+import { readModules, type ReadModules } from './read.js';
+import { canComeBack } from './removed.js';
+import { nextRevision } from './revision.js';
+import { canBePublished, closedItem, type CourseItemRow, type NamedItem } from './values.js';
+
+const { courseItems, courseModules, MAX_COURSE_ITEMS, MAX_MODULE_ITEMS } = schema;
+
+export interface RemovedItemPlace {
+  courseId: string;
+  itemId: string;
+}
+
+/**
+ * `module_full`: the last module holds no more. `not_launchable`: the course is published, and the
+ * length of this video is not known.
+ */
+export type RestoreItemRefusal =
+  'not_found' | 'item_not_found' | 'module_full' | 'course_full' | 'not_launchable';
+
+export type RestoreItemResult =
+  | { status: 'restored'; course: ReadModules }
+  | { status: 'not_openable'; item: NamedItem }
+  | { status: RestoreItemRefusal };
+
+async function removedItem(
+  tx: Transaction,
+  { courseId, itemId }: RemovedItemPlace,
+): Promise<CourseItemRow | undefined> {
+  const mine = and(eq(courseItems.id, itemId), eq(courseItems.courseId, courseId));
+  const [item] = await tx.select().from(courseItems).where(and(mine, canComeBack)).for('update');
+  return item;
+}
+
+/** The last module, made when there is none: under the name of the course, as when it is divided. */
+async function lastModule(
+  tx: Transaction,
+  { id: courseId, organisationId, title }: CourseRow,
+): Promise<string> {
+  const [last] = await tx
+    .select({ id: courseModules.id })
+    .from(courseModules)
+    .where(eq(courseModules.courseId, courseId))
+    .orderBy(desc(courseModules.position))
+    .limit(1);
+  if (last) {
+    return last.id;
+  }
+  const [made] = await tx
+    .insert(courseModules)
+    .values({ organisationId, courseId, title, position: 0 })
+    .returning({ id: courseModules.id });
+  return made.id;
+}
+
+/** What learners could not do with it, asked only of a published course. */
+function notForLearners(
+  item: CourseItemRow,
+): Exclude<RestoreItemResult, { status: 'restored' }> | undefined {
+  const closed = closedItem([{ items: [item] }]);
+  if (closed) {
+    return { status: 'not_openable', item: closed };
+  }
+  return canBePublished([{ items: [item] }]) ? undefined : { status: 'not_launchable' };
+}
+
+async function putBack(
+  tx: Transaction,
+  actor: AuditActor,
+  course: CourseRow,
+  item: CourseItemRow,
+): Promise<RestoreItemResult> {
+  const { id: courseId, published } = course;
+  if ((await tx.$count(courseItems, itemsWhere(courseId))) >= MAX_COURSE_ITEMS) {
+    return { status: 'course_full' };
+  }
+  const moduleId = await lastModule(tx, course);
+  const inModule = and(itemsWhere(courseId), eq(courseItems.moduleId, moduleId));
+  const position = await tx.$count(courseItems, inModule);
+  if (position >= MAX_MODULE_ITEMS) {
+    return { status: 'module_full' };
+  }
+  await tx
+    .update(courseItems)
+    .set({ moduleId, position, removedAt: null })
+    .where(eq(courseItems.id, item.id));
+  if (published) {
+    // Nobody is finished by it: there is one more to do.
+    await settleCourse(tx, courseId);
+  }
+  const details = { itemId: item.id };
+  await recordAudit(tx, actor, { action: 'course.item_restored', targetId: courseId, details });
+  const saved = await readModules(tx, await nextRevision(tx, courseId));
+  return { status: 'restored', course: saved };
+}
+
+/** Puts an item that was taken out at the end of the last module, with the work people did in it. */
+export const restoreItem = (
+  db: Database,
+  actor: AuditActor,
+  place: RemovedItemPlace,
+): Promise<RestoreItemResult> =>
+  db.transaction(async (tx) => {
+    const course = await holdForItems(tx, actor.organisationId, place.courseId);
+    if (!course) {
+      return { status: 'not_found' };
+    }
+    const item = await removedItem(tx, place);
+    if (!item) {
+      return { status: 'item_not_found' };
+    }
+    const refused = course.published ? notForLearners(item) : undefined;
+    return refused ?? putBack(tx, actor, course, item);
+  });

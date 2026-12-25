@@ -6,12 +6,11 @@ import { type Database } from '../sign-in.js';
 import { type CourseRow } from './content-values.js';
 import { type CourseDeleteResult, wasEnrolledIn } from './delete.js';
 import { isDeleted } from './not-deleted.js';
+import { A_RUN, oneByOne, type OnFailed } from './one-by-one.js';
 import { holdDeleted } from './restore.js';
 
 /** How many days a deleted course can be brought back. */
 export const DELETED_COURSE_DAYS = 30;
-/** At most this many in one run. What is left waits for the next one. */
-const A_RUN = 500;
 
 /** The one way a course goes for good. Its files follow: the sweeps find that nothing names them. */
 async function removeHeld(
@@ -42,7 +41,7 @@ export const deleteCourseForGood = (
 
 const oldOnes = (db: Database, limit: number) =>
   db
-    .select({ id: courses.id, organisationId: courses.organisationId })
+    .select({ courseId: courses.id, organisationId: courses.organisationId })
     .from(courses)
     .where(
       and(
@@ -72,22 +71,15 @@ export interface OldCourse {
  */
 export async function deleteOldCourses(
   db: Database,
-  onFailed: (course: OldCourse, error: unknown) => void,
+  onFailed: OnFailed<OldCourse>,
   limit = A_RUN,
 ): Promise<number> {
-  let deleted = 0;
-  for (const { id, organisationId } of await oldOnes(db, limit)) {
-    try {
+  const remove = ({ courseId, organisationId }: OldCourse) =>
+    db.transaction(async (tx) => {
+      const course = await holdDeleted(tx, organisationId, courseId, { skipLocked: true });
       // Nobody did it, so the audit log names nobody.
       const nobody = { organisationId, id: null, requestId: null };
-      const result = await db.transaction(async (tx) => {
-        const course = await holdDeleted(tx, organisationId, id, { skipLocked: true });
-        return course && removeHeld(tx, nobody, course);
-      });
-      deleted += result === 'deleted' ? 1 : 0;
-    } catch (error) {
-      onFailed({ courseId: id, organisationId }, error);
-    }
-  }
-  return deleted;
+      return course !== undefined && (await removeHeld(tx, nobody, course)) === 'deleted';
+    });
+  return oneByOne(await oldOnes(db, limit), remove, onFailed);
 }

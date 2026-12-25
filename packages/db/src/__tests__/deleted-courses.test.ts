@@ -17,12 +17,18 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/modules/packages.ts addItem',
     'courses/modules/packages.ts changeItem',
     'courses/modules/publish.ts publishModules',
+    'courses/modules/restore.ts lastModule',
+    'courses/modules/restore.ts putBack',
+    'courses/modules/restore.ts removedItem',
     'courses/modules/revision.ts nextRevision',
     'courses/modules/write.ts divide',
     'courses/modules/write.ts removeItems',
     'courses/modules/write.ts writePlan',
     'courses/cmi5/packages.ts nextVersion',
     'courses/scorm/insert.ts nextVersion',
+  ],
+  'it looks for the course first, with the condition': [
+    'courses/modules/removed.ts listRemovedItems',
   ],
   'part of a launch, which holds the course and needs an enrolment': [
     'courses/attempt-content.ts AN_ITEM',
@@ -56,6 +62,8 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'videos/sweep.ts claimVideoGarbage',
   ],
   'it is about deleted courses, too': [
+    // A lesson taken out of a course that was deleted since does not wait for the course.
+    'courses/modules/removed.ts deleteOldItems',
     'courses/delete-for-good.ts removeHeld',
     // They move to another LMS with the rest, and can be brought back there.
     'move/course-tables.ts COURSE_TABLES',
