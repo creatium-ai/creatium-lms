@@ -58,6 +58,7 @@ import {
 } from './people.ts';
 import { UNREACHABLE } from './personas.ts';
 import { progressReach } from './progress-reach.ts';
+import { scoredClasses } from './scored-class.ts';
 import { teamClasses } from './team-classes.ts';
 
 /** What a test can make the course routes do for one token (see helpers/courses-api.ts). */
@@ -66,6 +67,8 @@ export type CoursesControl =
   | { op: 'delete'; id: string }
   /** Someone else adds a module to a course. */
   | { op: 'add_module'; id: string; title: string }
+  /** Some people were tested in two of the courses. */
+  | { op: 'score' }
   | { op: 'file' };
 
 type CoursePicture = BrandPicture;
@@ -710,6 +713,8 @@ async function answerControl(req: IncomingMessage, url: URL): Promise<Answer> {
     state.failure = command.mode;
   } else if (command.op === 'file') {
     fileCourses(state.courses);
+  } else if (command.op === 'score') {
+    state.enrolments.push(...scoredClasses([GRACE, ...peopleNow(token).slice(-CROWD)]));
   } else if (command.op === 'add_module') {
     const course = courseNow(token, command.id);
     if (course) {

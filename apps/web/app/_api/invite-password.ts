@@ -4,6 +4,7 @@ import {
   InviteOpenParams,
   InvitePasswordResponse,
   type InviteAccount,
+  type InviteJoinBody,
 } from '@open-lms/contracts';
 import { z } from 'zod';
 import { apiBaseUrl } from '../_auth/session';
@@ -11,9 +12,11 @@ import { wasAccepted } from './invite-accepted';
 import type { OpenInviteContext } from './open-invite';
 
 export type PasswordAnswer =
-  | { kind: 'set' }
+  /** They joined. `signInPass` signs them in this once; without it they sign in as usual. */
+  | { kind: 'set'; signInPass?: string }
   /** The sign-in server's rules refused it. `message` is the API's own line for the field. */
   | { kind: 'refused'; message: string | null }
+  | { kind: 'refused_name' }
   /** The link stopped working meanwhile. As when it is opened, the API does not say why. */
   | { kind: 'link_gone' }
   /** The person came in through the link meanwhile, so it no longer takes a password. */
@@ -52,6 +55,9 @@ function refusedPassword({ message }: Detail): PasswordAnswer {
 function meaningOf(code: string, details: readonly Detail[]): PasswordAnswer | undefined {
   const password = detailAt(details, INVITE_PASSWORD_PATHS.password);
   const account = detailAt(details, INVITE_PASSWORD_PATHS.account);
+  if (code === 'validation_failed' && detailAt(details, INVITE_PASSWORD_PATHS.name)) {
+    return { kind: 'refused_name' };
+  }
   switch (code) {
     case 'not_found':
       return LINK_GONE;
@@ -78,7 +84,8 @@ async function readJson(response: Response): Promise<unknown> {
 async function answerOf(response: Response): Promise<PasswordAnswer> {
   const json = await readJson(response);
   if (response.ok) {
-    return InvitePasswordResponse.safeParse(json).success ? { kind: 'set' } : UNAVAILABLE;
+    const set = InvitePasswordResponse.safeParse(json);
+    return set.success ? { kind: 'set', signInPass: set.data.signInPass } : UNAVAILABLE;
   }
   if (wasAccepted({ status: response.status, body: json })) {
     return { kind: 'joined' };
@@ -95,12 +102,12 @@ async function answerOf(response: Response): Promise<PasswordAnswer> {
 }
 
 /**
- * Sets the first password of the account an invite made. Like opening the link, this is asked
- * without a token: nobody is signed in yet. Neither the link nor the password is ever logged.
+ * Lets a person into the account an invite made, with the name and first password they chose. Like opening the link, this is asked
+ * without a token: nobody is signed in yet. Neither the link, the password nor the pass is ever logged.
  */
 export async function sendInvitePassword(
   token: string,
-  password: string,
+  body: InviteJoinBody,
   context: OpenInviteContext = { baseUrl: apiBaseUrl() },
 ): Promise<PasswordAnswer> {
   const params = InviteOpenParams.safeParse({ token });
@@ -117,7 +124,7 @@ export async function sendInvitePassword(
     const response = await send(`${baseUrl}${path}`, {
       method: 'POST',
       headers: { accept: 'application/json', 'content-type': 'application/json' },
-      body: JSON.stringify({ password }),
+      body: JSON.stringify(body),
       cache: 'no-store',
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });

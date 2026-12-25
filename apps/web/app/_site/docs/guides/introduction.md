@@ -6,6 +6,7 @@ Everything you need to run {{name}} on your own infrastructure.
 
 - [Your own server](own-server.md): Docker on one machine. Tested on every change.
 - [Render](render.md): From a ready blueprint. Best for a trial.
+- [Google Cloud](google-cloud.md): One server in your own project, with a daily backup. Best for a trial.
 - [Railway](railway.md): From a template. Best for a trial.
 - [Coolify and Dokploy](coolify-dokploy.md): One file on your own server, with a web panel.
 - [Kubernetes](kubernetes.md): A Helm chart for your own cluster.

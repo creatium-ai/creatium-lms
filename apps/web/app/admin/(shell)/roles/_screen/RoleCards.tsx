@@ -8,7 +8,7 @@ import { isGiven, roleLabel } from '../../people/_copy/roles';
 import { MATRIX, type Level, type MatrixRow } from '../_copy/matrix';
 import * as C from '../_copy/screen';
 import { tabRoles } from '../_rules/shown';
-import type { RoleCount } from '../_state/load';
+import type { RoleCount, RolesView } from '../_state/load';
 import { Held } from './Held';
 import * as S from './RoleCards.styles';
 
@@ -16,7 +16,7 @@ interface RoleCardProps {
   name: string;
   /** What the role is for, in one line. */
   line: string;
-  /** "2 people", or "Everyone" when those who can learn could not be counted. */
+  /** "2 people", or empty when they could not be counted. */
   who: string;
   levelOf: (row: MatrixRow) => Level;
   /** The role that may do everything, on teal. */
@@ -67,7 +67,7 @@ const whoHas = (counts: readonly RoleCount[], role: Role): string =>
 
 export interface RoleCardsProps {
   counts: readonly RoleCount[];
-  learners: number | null;
+  learners: RolesView['learners'];
 }
 
 /** A card per role, strongest first; the auditor, whom nobody can be made here, comes last. */
@@ -89,7 +89,7 @@ export function RoleCards({ counts, learners }: RoleCardsProps): JSX.Element {
       <RoleCard
         name={C.LEARNER}
         line={C.LEARNER_LINE}
-        who={C.learnerText(learners)}
+        who={C.countText(learners)}
         levelOf={learnerLevel}
       />
       {roles.filter((role) => !isGiven(role)).map(cards)}

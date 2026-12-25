@@ -11,7 +11,10 @@ export const COPY = {
 export const PROBLEMS = {
   name: 'Enter a company name on one line.',
   slug: 'Use 3 to 40 lowercase letters, numbers and single hyphens.',
+  reserved: 'This address can’t be used. Choose another one.',
   taken: 'This address is taken. Choose another one.',
+  yours:
+    'You already have an LMS at this address. Open it from My LMSs, or choose another address.',
   account_limit: 'You have made as many LMSs as this site allows. Ask the person who runs it.',
   full: 'This site cannot take more LMSs. Ask the person who runs it.',
   forbidden: 'You cannot make another LMS here. Ask the person who runs this site.',
