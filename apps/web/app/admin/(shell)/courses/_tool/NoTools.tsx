@@ -1,0 +1,51 @@
+'use client';
+
+import { Button, EmptyState, ExpandIcon, Notice } from '@open-lms/maker-ui';
+import type { JSX } from 'react';
+import { ActionLink } from '../../../_ui/parts';
+import { Note } from '../_library/add-styles';
+import type { LessonTools, ToolChoicesView } from './load';
+import { TOOL_COPY as C } from './tool-copy';
+
+export interface NoToolsProps {
+  /** Null while the list is on its way. */
+  view: Exclude<LessonTools, Extract<ToolChoicesView, { kind: 'list' }>> | null;
+  onRetry: () => void;
+}
+
+/** Stands where the tools would be: they are on their way, could not be read, or there are none. */
+export function NoTools({ view, onRetry }: NoToolsProps): JSX.Element {
+  if (view === null) {
+    return <Note role="status">{C.loading}</Note>;
+  }
+  if (view.kind === 'problem') {
+    return (
+      <Notice
+        tone="warning"
+        role="alert"
+        action={
+          <Button size="sm" variant="secondary" onClick={onRetry}>
+            {C.retry}
+          </Button>
+        }
+      >
+        {C.noList}
+      </Notice>
+    );
+  }
+  const { settings } = view;
+  return (
+    <EmptyState
+      icon={<ExpandIcon />}
+      title={settings === null ? C.askAdmin : C.noneYet}
+      // In a tab of its own: what was changed here is not saved yet.
+      action={
+        settings === null ? undefined : (
+          <ActionLink href={settings} target="_blank">
+            {C.toSettings}
+          </ActionLink>
+        )
+      }
+    />
+  );
+}
