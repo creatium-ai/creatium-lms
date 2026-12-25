@@ -7,7 +7,7 @@ import { NameLink } from '../../../_list/styles';
 import { STATUS_COPY, statusLine } from '../../people/_copy/people';
 import { personName } from '../_copy/people';
 import { Quiet } from '../_tree/styles';
-import { PersonFacts } from './learning-styles';
+import { Email, PersonFacts } from './learning-styles';
 import { MemberLearning } from './MemberLearning';
 import { PersonItem, PersonName, PersonText, Row, RowEnd } from './styles';
 
@@ -54,7 +54,7 @@ export function PersonRow({
               <Lozenge tone={status.tone}>{statusLine(person.status)}</Lozenge>
             )}
           </Row>
-          {person.displayName === null ? null : <Quiet>{person.email}</Quiet>}
+          {person.displayName === null ? null : <Email title={person.email}>{person.email}</Email>}
           {notes.map((note) => (note === null ? null : <Quiet key={note}>{note}</Quiet>))}
         </PersonText>
         {learning ? <MemberLearning learning={learning} /> : null}

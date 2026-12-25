@@ -45,6 +45,34 @@ for (const width of WIDTHS) {
   });
 }
 
+for (const width of [768, 820]) {
+  test(`an email stays on one line beside the columns, at ${width}`, async ({ page, signInAs }) => {
+    const org = new OrgTreePage(page);
+    await page.setViewportSize({ width, height: 900 });
+    await signInAs('it-admin');
+    await org.open(UNITS.finance);
+    const emails = org.people.getByText(/@example\.org$/);
+    await expect(emails).toHaveCount(11);
+    const drawn = await emails.evaluateAll((lines) =>
+      lines.map((line) => ({
+        lines: Math.round(line.clientHeight / Number.parseFloat(getComputedStyle(line).lineHeight)),
+        cut: line.scrollWidth - line.clientWidth,
+      })),
+    );
+    expect(drawn).toEqual(Array.from({ length: 11 }, () => ({ lines: 1, cut: 0 })));
+
+    await test.step('one that is too long is cut at its end, not broken', async () => {
+      const first = emails.first();
+      const height = await first.evaluate((line) => line.clientHeight);
+      await first.evaluate((line) => {
+        line.textContent = `${'a.very.long.mailbox.'.repeat(4)}end@example.org`;
+      });
+      expect(await first.evaluate((line) => line.clientHeight)).toBe(height);
+      await expectSound(page);
+    });
+  });
+}
+
 test('a manager sees how the people of their own team are doing', async ({ page, signInAs }) => {
   const org = new OrgTreePage(page);
   await signInAs('unit-manager');

@@ -2,7 +2,10 @@
 
 import { styled } from '@mui/material/styles';
 import { VisuallyHidden } from '../../../_ui/parts';
-import { whenNarrow } from '../_tree/styles';
+import { Quiet, whenNarrow } from '../_tree/styles';
+
+/** A tablet held upright: the columns stand beside the name, with little room left for it. */
+const TIGHT = '@container org (min-width: 560px) and (max-width: 759.95px)';
 
 /** Who a person is, and how they are doing beside that or, on a phone, under it. */
 export const PersonFacts = styled('div')(({ theme }) => ({
@@ -14,6 +17,11 @@ export const PersonFacts = styled('div')(({ theme }) => ({
   ...whenNarrow({ flexDirection: 'column', alignItems: 'stretch', gap: 2 }),
 }));
 
+/** Whole wherever it fits. Beside tight columns a longer one is cut at its end, never broken. */
+export const Email = styled(Quiet)({
+  [TIGHT]: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+});
+
 /** The columns are as wide in every row, so bars, counts and days stand under each other. */
 export const Learning = styled('div')(({ theme }) => ({
   ...theme.typography.caption,
@@ -23,6 +31,7 @@ export const Learning = styled('div')(({ theme }) => ({
   alignItems: 'center',
   columnGap: theme.maker.space.sm,
   color: theme.maker.text.secondary,
+  [TIGHT]: { gridTemplateColumns: '48px 56px 88px', columnGap: theme.maker.space.xs },
   // One line with the bar under it, across the row.
   ...whenNarrow({
     display: 'flex',

@@ -41,6 +41,11 @@ describe('how each person of a team is doing', () => {
     expect(bar()?.style.width).toBe('50%');
   });
 
+  it('has the whole email to read where the row cuts it', () => {
+    facts({ given: 4, done: 2, lastActiveAt: daysAgo(6) });
+    expect(screen.getByText('ada@example.org').title).toBe('ada@example.org');
+  });
+
   it('says who has not started', () => {
     expect(facts({ given: 2, done: 0, lastActiveAt: null })).toBe('0 of 2 done · not started');
     expect(bar()?.style.width).toBe('0%');
