@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { PageWindow } from './pageModel';
 
 /** Every string Pagination renders; pass a partial set to translate. */
@@ -8,8 +9,8 @@ export interface PaginationLabels {
   next: string;
   /** Name of the rows-per-page choice. */
   rowsPerPage: string;
-  /** Range text; an empty string hides it. */
-  range: (window: PageWindow) => string;
+  /** Range text, or parts of it to style; an empty string hides it. */
+  range: (window: PageWindow) => ReactNode;
   /** Page position text. */
   page: (window: PageWindow) => string;
 }

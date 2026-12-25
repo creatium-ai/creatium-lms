@@ -4,6 +4,7 @@ import type { ApiFailure } from '../../../../../_api/admin-call';
 import { fetchAuditEvents } from '../../../../../_api/audit-events';
 import { loadPerson } from '../../../../../_api/people';
 import { nameOf } from '../../../people/_copy/people';
+import { firstPage } from '../../../../_list/page-numbers';
 import { onlyTheCursor, problemOf, type ListProblem } from '../../../../_list/problem';
 import { toAuditRow, type AuditRow } from '../_copy/sentence';
 import { DIRECTORY, toApiQuery, type AuditState } from './address';
@@ -23,6 +24,8 @@ export type AuditView = { state: AuditState; names: FilterNames } & (
       kind: 'records';
       rows: AuditRow[];
       next: string | null;
+      /** All records the filters leave, unless counting them took too long. */
+      total: number | undefined;
       recovered: boolean;
     }
   | { kind: 'problem'; problem: AuditProblem }
@@ -34,6 +37,7 @@ type Answer =
       state: AuditState;
       records: AuditEvent[];
       next: string | null;
+      total: number | undefined;
       recovered: boolean;
     }
   | { kind: 'problem'; state: AuditState; problem: AuditProblem };
@@ -44,11 +48,11 @@ const problemFor = (failure: ApiFailure): AuditProblem =>
 async function read(state: AuditState, recovered: boolean): Promise<Answer> {
   const answer = await fetchAuditEvents(toApiQuery(state));
   if (answer.ok) {
-    const { items, nextCursor } = answer.data;
-    return { kind: 'records', state, records: items, next: nextCursor, recovered };
+    const { items, nextCursor, total } = answer.data;
+    return { kind: 'records', state, records: items, next: nextCursor, total, recovered };
   }
   return onlyTheCursor(answer, state.after)
-    ? read({ ...state, after: null }, true)
+    ? read(firstPage(state), true)
     : { kind: 'problem', state, problem: problemFor(answer) };
 }
 

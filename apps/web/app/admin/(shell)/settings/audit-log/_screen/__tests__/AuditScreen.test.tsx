@@ -24,12 +24,14 @@ const recordsView = (
   records: AuditEvent[],
   changes: Partial<AuditState> = {},
   next: string | null = null,
+  total?: number,
 ): AuditView => ({
   kind: 'records',
   state: { ...NO_FILTERS, ...changes },
   names: NO_NAMES,
   rows: records.map((record) => toAuditRow(record, KNOWN, ['people.read'])),
   next,
+  total,
   recovered: false,
 });
 const show = (view: AuditView) => renderInTheme(<AuditScreen view={view} />);
@@ -148,20 +150,54 @@ describe('the records', () => {
     );
   });
 
-  it('pages to older records, and to the first page when the way back is not known', async () => {
-    show(recordsView([anAuditEvent()], { group: 'roles', after: 'c1' }, 'c2'));
-    await click(screen.getByRole('button', { name: 'Next' }));
-    expect(lastPush().search).toBe('?group=roles&after=c2');
-    cleanup();
-    show(recordsView([anAuditEvent()], { group: 'roles', after: 'c1' }, 'c2'));
-    await click(screen.getByRole('button', { name: 'First page' }));
-    expect(lastPush().search).toBe('?group=roles');
+  it('says that one page is all there is', () => {
+    show(recordsView([anAuditEvent()], {}, null, 1));
+    const pages = screen.getByRole('navigation', { name: 'Pages of the audit log' });
+    expect(pages.textContent).toBe('Showing 1 of 1');
+    expect(screen.queryByRole('button', { name: 'Next page' })).toBeNull();
+  });
+});
+
+describe('the pages', () => {
+  const records = Array.from({ length: 25 }, (_, index) => anAuditEvent({ id: `r${index}` }));
+  const pages = () => screen.getByRole('navigation', { name: 'Pages of the audit log' });
+
+  it('says which records these are, of how many, and goes on from there', async () => {
+    show(recordsView(records, { group: 'roles', size: 25 }, 'c2', 87));
+    expect(pages().textContent).toContain('Showing 1\u201325 of 87');
+    expect(pages().textContent).toContain('Page 1 of 4');
+    await click(screen.getByRole('button', { name: 'Next page' }));
+    expect(lastPush().search).toBe('?group=roles&after=c2&size=25&page=2');
   });
 
-  it('draws no paging for a log of one page', () => {
-    show(recordsView([anAuditEvent()]));
-    expect(screen.getByText('1 record on this page')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
+  it('goes to the first page when the way back is not known', async () => {
+    const third = { group: 'roles', after: 'c3', page: 3, size: 25 } as const;
+    show(recordsView(records, third, 'c4', 87));
+    await click(screen.getByRole('button', { name: 'First page' }));
+    expect(lastPush().search).toBe('?group=roles&size=25');
+  });
+
+  it('starts at the first page with another number of records', async () => {
+    show(recordsView(records, { group: 'roles', after: 'c2', page: 2, size: 25 }, 'c3', 87));
+    await click(screen.getByRole('combobox', { name: 'Rows per page' }));
+    await click(screen.getByRole('option', { name: '100' }));
+    expect(lastPush().search).toBe('?group=roles&size=100');
+  });
+
+  it('works when the records were not counted', async () => {
+    show(recordsView(records, { after: 'c2', page: 2, size: 25 }, 'c3'));
+    expect(pages().textContent).toMatch(/Showing 26\u201350(?! of)/);
+    expect(pages().textContent).toMatch(/Page 2$/);
+    expect(screen.getByRole('combobox', { name: 'Rows per page' })).toBeTruthy();
+    await click(screen.getByRole('button', { name: 'Next page' }));
+    expect(lastPush().search).toBe('?after=c3&size=25&page=3');
+  });
+
+  it('is as before for a link from before pages had numbers', async () => {
+    show(recordsView(records, { group: 'roles', after: 'c1' }, 'c2', 87));
+    expect(screen.getByText('25 records on this page')).toBeTruthy();
+    await click(screen.getByRole('button', { name: 'Next' }));
+    expect(lastPush().search).toBe('?group=roles&after=c2');
   });
 });
 

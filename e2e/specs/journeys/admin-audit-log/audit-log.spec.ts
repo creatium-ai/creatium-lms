@@ -2,12 +2,10 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
 import { expectNoA11yViolations } from '../../../helpers/a11y';
 import { expectNoHorizontalOverflow } from '../../../helpers/layout';
-import { expectTouchTarget } from '../../../helpers/targets';
 
 const AUDIT_PATH = '/admin/settings/audit-log';
 const HEADING = 'Audit log';
 const PAGE_SIZE = 50;
-const ALL_RECORDS = 87;
 // The mock API puts this in every error message; the page must never show an API's words.
 const RAW_API_TEXT = 'must never reach the page';
 
@@ -101,22 +99,6 @@ test.describe('the audit log', () => {
       await main(page).getByRole('link', { name: 'Sales', exact: true }).first().click();
       await expect(page).toHaveURL(/\/admin\/organisation\?unit=/);
     });
-  });
-
-  test('pages back through older records', async ({ page, signInAs, isMobile }) => {
-    await signInAs('it-admin');
-    await open(page);
-    const older = main(page).getByRole('button', { name: 'Next' });
-    if (isMobile) {
-      await expectTouchTarget(older, 'older records');
-    }
-    await older.click();
-    await expect(page).toHaveURL(/after=/);
-    await expect(records(page)).toHaveCount(ALL_RECORDS - PAGE_SIZE);
-    await expect(main(page).getByRole('region', { name: 'Audit records' })).toBeFocused();
-    await expect(older).toBeDisabled();
-    await main(page).getByRole('button', { name: 'Previous' }).click();
-    await expect(records(page)).toHaveCount(PAGE_SIZE);
   });
 
   test('narrows the log, and the view can be shared', async ({ page, signInAs }) => {

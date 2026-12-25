@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { useListNavigation, usePreviousPage } from '../../../../_list/navigation';
+import { firstPage, type PageSize } from '../../../../_list/page-numbers';
 import { usePaging, type Paging } from '../../../../_list/paging';
 import type { PreviousPage } from '../../../../_list/trail';
 import { auditHref, withFilters, type AuditState } from '../_state/address';
@@ -16,6 +17,7 @@ export interface AuditNavigation {
   paging: Paging<AuditState>;
   previous: PreviousPage;
   filter: (change: FilterChange) => void;
+  resize: (size: PageSize) => void;
   /** The control about to be used goes away with its answer, so the records take the focus. */
   focusNext: () => void;
 }
@@ -27,7 +29,7 @@ export function useAuditNavigation(view: AuditView): AuditNavigation {
   const paging = usePaging(view, go, pending);
   const previous = usePreviousPage({
     key: TRAIL_KEY,
-    filters: auditHref({ ...state, after: null }),
+    filters: auditHref(firstPage(state)),
     after: state.after,
     next: view.kind === 'records' ? view.next : null,
   });
@@ -44,5 +46,7 @@ export function useAuditNavigation(view: AuditView): AuditNavigation {
   };
   const filter = (change: FilterChange): void =>
     paging.change((asked) => withFilters(asked, change), 'push');
-  return { pending, paging, previous, filter, focusNext };
+  const resize = (size: PageSize): void =>
+    paging.change((asked) => ({ ...firstPage(asked), size }), 'push');
+  return { pending, paging, previous, filter, resize, focusNext };
 }

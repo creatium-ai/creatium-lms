@@ -21,8 +21,8 @@ const KNOWN = {
 };
 const MAY: Permission[] = ['audit.read', 'people.read'];
 
-const page = (items: AuditEvent[], nextCursor: string | null = null) =>
-  ({ ok: true, data: { items, nextCursor } }) as const;
+const page = (items: AuditEvent[], nextCursor: string | null = null, total?: number) =>
+  ({ ok: true, data: { items, nextCursor, total } }) as const;
 
 beforeEach(() => {
   vi.mocked(fetchAuditEvents).mockReset();
@@ -32,12 +32,13 @@ beforeEach(() => {
 describe('reading a page of the log', () => {
   it('gives the records as sentences and where the next page starts', async () => {
     const event = anAuditEvent({ action: 'unit.member_added', details: { unitId: 'u1' } });
-    vi.mocked(fetchAuditEvents).mockResolvedValue(page([event], 'c2'));
+    vi.mocked(fetchAuditEvents).mockResolvedValue(page([event], 'c2', 87));
     expect(await loadAudit(NO_FILTERS, MAY)).toEqual({
       kind: 'records',
       state: NO_FILTERS,
       rows: [toAuditRow(event, KNOWN, MAY)],
       next: 'c2',
+      total: 87,
       recovered: false,
       names: { who: null, about: null },
     });

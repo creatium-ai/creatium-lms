@@ -2,13 +2,14 @@
 
 import { Button, EmptyState, Notice, SearchIcon } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
+import { firstPage, placeOf } from '../../../../_list/page-numbers';
 import { Pager } from '../../../../_list/Pager';
 import { useCleanAddress } from '../../../../_list/paging';
 import { ListStack } from '../../../../_list/styles';
 import { ActionLink, Card, VisuallyHidden } from '../../../../_ui/parts';
 import { SettingsPageTop, SettingsStack } from '../../../../_ui/settings';
 import * as C from '../_copy/screen';
-import { AUDIT_PATH, auditHref, hasFilters, type AuditState } from '../_state/address';
+import { auditHref, clearHref, hasFilters, type AuditState } from '../_state/address';
 import { isWithinWeek, lastWeek } from '../_state/dates';
 import type { AuditView } from '../_state/load';
 import { Filters } from './Filters';
@@ -28,7 +29,7 @@ interface NothingProps {
 
 function Nothing({ state, onLeave }: NothingProps): JSX.Element {
   if (state.after !== null) {
-    const first = auditHref({ ...state, after: null });
+    const first = auditHref(firstPage(state));
     return (
       <EmptyState
         {...C.EMPTY.past}
@@ -45,7 +46,7 @@ function Nothing({ state, onLeave }: NothingProps): JSX.Element {
       icon={<SearchIcon />}
       {...C.EMPTY.filtered}
       action={
-        <ActionLink href={AUDIT_PATH} onClick={onLeave}>
+        <ActionLink href={clearHref(state)} onClick={onLeave}>
           {C.CLEAR}
         </ActionLink>
       }
@@ -55,9 +56,33 @@ function Nothing({ state, onLeave }: NothingProps): JSX.Element {
   );
 }
 
-function Shown({ view, nav }: { view: RecordsView; nav: AuditNavigation }): JSX.Element {
-  const { rows, recovered, state, next } = view;
-  const { pending, paging, previous } = nav;
+interface ShownProps {
+  view: RecordsView;
+  nav: AuditNavigation;
+}
+
+function Pages({ view, nav }: ShownProps): JSX.Element {
+  const { rows, state, next, total } = view;
+  const { pending, paging, previous, resize } = nav;
+  const place = placeOf(state, { rows: rows.length, next, total });
+  return (
+    <Pager
+      label={C.PAGES}
+      countText={C.countText(rows.length)}
+      onFirstPage={state.after === null}
+      previous={previous}
+      next={next}
+      pending={pending}
+      paging={paging.paging}
+      onPage={paging.page}
+      numbers={{ place, size: state.size, onSize: resize }}
+    />
+  );
+}
+
+function Shown({ view, nav }: ShownProps): JSX.Element {
+  const { rows, recovered, state } = view;
+  const { pending, paging } = nav;
   useCleanAddress(recovered, auditHref(state));
   return (
     <>
@@ -75,18 +100,7 @@ function Shown({ view, nav }: { view: RecordsView; nav: AuditNavigation }): JSX.
           </Card>
         )}
       </S.Results>
-      {rows.length > 0 ? (
-        <Pager
-          label={C.PAGES}
-          countText={C.countText(rows.length)}
-          onFirstPage={state.after === null}
-          previous={previous}
-          next={next}
-          pending={pending}
-          paging={paging.paging}
-          onPage={paging.page}
-        />
-      ) : null}
+      {rows.length > 0 ? <Pages view={view} nav={nav} /> : null}
       <VisuallyHidden role="status">
         {pending ? C.LOADING : C.shownText(rows.length)}
       </VisuallyHidden>
