@@ -41,7 +41,8 @@ test('the steps of a new course never touch the close button', async ({ page, si
   await signInAs('author');
   await courses.startCourse(NAME);
   await expectApart(page, courses.button(CLOSE));
-  await courses.heading(NAME).click();
+  // Its heading while nothing is in it. The name is on the last step, where `toPreview` looks for it.
+  await courses.heading('What comes first?').click();
   await courses.toPreview(NAME);
   await expect(courses.button(LAST_STEP)).toHaveAttribute('aria-current', 'step');
   await expectApart(page, courses.button(CLOSE));
