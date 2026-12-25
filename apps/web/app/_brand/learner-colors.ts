@@ -34,6 +34,7 @@ export function learnerStyle(look: BrandLook | null): CSSProperties & Record<str
     '--on-gold': wordsOn(gold),
     '--gold-on-teal': goldOnTeal,
     '--on-gold-on-teal': wordsOn(goldOnTeal),
+    '--meter-on-teal': goldOnTeal,
     '--number': readable(accent, cream),
     '--paper': page,
     '--cream': cream,

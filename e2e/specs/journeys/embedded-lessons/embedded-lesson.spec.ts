@@ -104,7 +104,6 @@ test('a learner plays it inside the course page, and finishes it', async ({
   await answerLessons(page);
   await signInAs('linked-learner');
   await learner.open(`/courses/${MODULE_COURSES.linked}/items/${itemId('linked', 1)}`);
-  await learner.showItems();
   await expect(learner.inOutline('Check what you know')).toContainText('Assessment');
   await learner.button('Start the video').click();
 

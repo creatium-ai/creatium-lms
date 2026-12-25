@@ -170,7 +170,7 @@ describe('a course made of modules', () => {
     expect(heading()).toBe('Sales onboarding');
     expect(screen.getByText('About selling.')).toBeTruthy();
     expect(screen.getByRole('button', { name: /^Open the page/ })).toBeTruthy();
-    expect(screen.getByText('Curriculum')).toBeTruthy();
+    expect(screen.getByRole('navigation', { name: 'Curriculum' })).toBeTruthy();
     expect(screen.getByText('Not started')).toBeTruthy();
   });
 

@@ -8,15 +8,6 @@ export class LearnerModulesPage extends PackagePage {
     return this.main.getByRole('navigation', { name: 'Curriculum' });
   }
 
-  /** Opens the list where it starts closed under its heading: on a phone. */
-  async showItems(): Promise<void> {
-    await this.outline.getByRole('heading', { name: 'Curriculum' }).waitFor();
-    const all = this.outline.getByRole('button', { name: 'All lessons' });
-    if ((await all.isVisible()) && (await all.getAttribute('aria-expanded')) === 'false') {
-      await all.click();
-    }
-  }
-
   get current(): Locator {
     return this.outline.locator('[aria-current="true"]');
   }

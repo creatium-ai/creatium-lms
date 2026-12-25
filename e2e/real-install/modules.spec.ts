@@ -30,7 +30,6 @@ test('the admin makes a course of two modules with every kind of item', async ({
 
 /** The list beside a course that was never divided: its one lesson, and nothing to go on to. */
 async function expectOneLesson(see: LearnerModules, title: string): Promise<void> {
-  await see.showItems();
   await expect(see.outline.getByRole('link')).toHaveCount(1);
   await expect(see.current).toContainText(title);
   await expect(see.next).toHaveCount(0);

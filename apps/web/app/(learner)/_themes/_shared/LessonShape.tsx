@@ -1,6 +1,5 @@
 import type { JSX } from 'react';
 import { StepsRow } from '../../_course/AfterItem.styles';
-import { Title, TitleRow } from '../../_course/CourseView.styles';
 import {
   Head,
   KindBox,
@@ -13,7 +12,8 @@ import {
   Sheet,
   Words,
 } from '../../_course/Curriculum.styles';
-import { Column, Split } from '../../_course/Outline.styles';
+import { About, Card } from '../../_course/LessonCard.styles';
+import { Column, ListRoom, Split } from '../../_course/Outline.styles';
 import { CoverBox } from '../../_course/Video.styles';
 import { useLook } from './look';
 import { Line, Shape, Times } from './pieces';
@@ -51,7 +51,7 @@ function RowShape(): JSX.Element {
 function CurriculumShape(): JSX.Element {
   const { loading: styles } = useLook();
   return (
-    <Sheet data-curriculum>
+    <Sheet>
       <Head>
         <div>
           <h2>
@@ -63,7 +63,7 @@ function CurriculumShape(): JSX.Element {
         </div>
         <Shape className={styles.ring} />
       </Head>
-      <Lessons data-open={false}>
+      <Lessons>
         <section>
           <ModuleShape />
           <Rows>
@@ -86,7 +86,7 @@ function CurriculumShape(): JSX.Element {
 export function LessonShape(): JSX.Element {
   const { loading: styles } = useLook();
   return (
-    <Split>
+    <Split data-lesson-page>
       <Column>
         <span className={styles.back}>
           <Line width="120px" />
@@ -94,22 +94,24 @@ export function LessonShape(): JSX.Element {
         <CoverBox>
           <Shape className={styles.ring} />
         </CoverBox>
-        <TitleRow>
-          <Title>
+        <Card as="div">
+          <About>
             <h1>
               <Line width="60%" />
             </h1>
             <p>
               <Line width="110px" />
             </p>
-          </Title>
+          </About>
           <StepsRow as="div" data-in-reach>
             <Shape className={styles.step} />
             <Shape className={styles.step} />
           </StepsRow>
-        </TitleRow>
+        </Card>
       </Column>
-      <CurriculumShape />
+      <ListRoom>
+        <CurriculumShape />
+      </ListRoom>
     </Split>
   );
 }

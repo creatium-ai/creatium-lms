@@ -36,14 +36,19 @@ const view = (itemId: string, source: MyOutline) => (
 );
 const show = (itemId: string, source = outline()) => renderInTheme(view(itemId, source));
 const list = () => within(screen.getByRole('navigation', { name: 'Curriculum' }));
+/** Under the name of the course, on top of the list. */
+const progress = () => list().getByRole('heading', { level: 2 }).nextElementSibling?.textContent;
 const link = (name: string | RegExp) => screen.getByRole('link', { name });
 const goesTo = (name: string) => link(name).getAttribute('href');
+const under = () => screen.getByRole('heading', { level: 1 }).nextElementSibling?.textContent;
 const heading = () => screen.getByRole('heading', { level: 1 }).textContent;
 const press = (name: string | RegExp) =>
   act(async () => void fireEvent.click(screen.getByRole('button', { name })));
-const started = (itemId: string) =>
+const started = (itemId: string, attempt: Parameters<typeof attemptProgress>[0] = {}) =>
   changed(outline(), (item) =>
-    item.id === itemId ? { ...item, state: 'in_progress', attempt: attemptProgress() } : item,
+    item.id === itemId
+      ? { ...item, state: 'in_progress', attempt: attemptProgress(attempt) }
+      : item,
   );
 const finished = () => ({
   ...changed(outline(), done),
@@ -79,7 +84,7 @@ describe('the list of a course', () => {
 
   it('names each item with its kind and state, and marks the open one', () => {
     show(ITEMS.objections);
-    expect(list().getByText('1 of 4 done')).toBeTruthy();
+    expect(progress()).toBe('1 of 4 lessons done');
     expect(list().getByRole('link', { name: 'Welcome Web page · Done' })).toBeTruthy();
     const open = document.querySelectorAll('[aria-current="true"]');
     expect(open).toHaveLength(1);
@@ -125,12 +130,34 @@ describe('the list of a course', () => {
 });
 
 describe('one item', () => {
-  it('is headed by its own name, says where it is, and leads back to its course', () => {
+  it('is headed by its own name, beside its course, and leads back there', () => {
     show(ITEMS.objections);
     expect(heading()).toBe('Price objections');
-    const where = screen.getByRole('heading', { level: 1 }).nextElementSibling;
-    expect(where?.textContent).toBe('Sales onboarding · Lesson 2 of 4');
+    expect(list().getByRole('heading', { level: 2 }).textContent).toBe('Sales onboarding');
     expect(goesTo('Sales onboarding')).toBe(COURSE);
+  });
+
+  it('says which lesson it is, how a video is completed, and what comes next once it is done', () => {
+    show(ITEMS.pricing);
+    expect(under()).toBe('Lesson 3 of 4');
+    cleanup();
+    show(ITEMS.objections);
+    expect(screen.getByText('Watch 90% to complete')).toBeTruthy();
+    cleanup();
+    show(ITEMS.objections, started(ITEMS.objections, { progress: 0.5 }));
+    expect(screen.getByText("You've watched 6 of 12 min")).toBeTruthy();
+    cleanup();
+    show(ITEMS.welcome);
+    expect(under()).toBe('Next: Price objections');
+  });
+
+  it('makes the way on the main button only once the lesson is done', () => {
+    show(ITEMS.objections);
+    expect(link(/^Next lesson/).getAttribute('data-main')).toBe('false');
+    cleanup();
+    show(ITEMS.welcome);
+    expect(link(/^Next lesson/).getAttribute('data-main')).toBe('true');
+    expect(screen.getByText('Completed')).toBeTruthy();
   });
 
   it('has previous and next over the whole course, and starts nothing by itself', () => {
@@ -187,7 +214,7 @@ describe('finishing an item', () => {
   it('says so, counts it in the list, and offers the next item without going there', async () => {
     await finish(started(ITEMS.pricing));
     expect(screen.getByText('Item completed').closest('[role="status"]')).toBeTruthy();
-    expect(list().getByText('2 of 4 done')).toBeTruthy();
+    expect(progress()).toBe('2 of 4 lessons done');
     expect(link('Next lesson: Pricing game').getAttribute('data-main')).toBe('true');
     expect(heading()).toBe('Our pricing page');
   });
@@ -212,7 +239,7 @@ describe('finishing an item', () => {
       ...lastOne,
       modules: [modules[0]!, { ...modules[1]!, items: [...modules[1]!.items].reverse() }],
     });
-    expect(list().getByText('4 of 4 done')).toBeTruthy();
+    expect(progress()).toBe('4 of 4 lessons done');
     expect(screen.queryByText(/still to do/)).toBeNull();
     expect(goesTo('Back to the course')).toBe(COURSE);
   });

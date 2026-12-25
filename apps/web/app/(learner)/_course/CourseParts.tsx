@@ -1,11 +1,12 @@
 'use client';
 
-import { ChevronLeftIcon, Notice } from '@open-lms/maker-ui';
+import { Notice } from '@open-lms/maker-ui';
 import { useEffect, useRef, type JSX } from 'react';
 import type { AuthPaths } from '../../admin/_ui/StateActions';
 import { LearnerMessage, type LearnerMessageProps } from '../_ui/LearnerMessage';
 import { MY_COURSES_PATH, MY_COURSES_TITLE } from '../_ui/routes';
 import { AnyLength, Back, MidwayRoot } from './CourseView.styles';
+import { BackIcon } from './lesson-icons';
 import type { Midway } from './use-live';
 
 interface MidwayMessageProps extends Pick<LearnerMessageProps, 'course'> {
@@ -42,7 +43,7 @@ export function BackLink({
 }: BackLinkProps): JSX.Element {
   return (
     <Back href={href}>
-      <ChevronLeftIcon />
+      <BackIcon size={16} strokeWidth={1.7} />
       <AnyLength>{title}</AnyLength>
     </Back>
   );

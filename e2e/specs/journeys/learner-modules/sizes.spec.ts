@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test';
 import { expect, test } from '../../../fixtures/learner';
 import { expectNoA11yViolations } from '../../../helpers/a11y';
 import { atEverySize } from '../../../helpers/every-size';
@@ -59,6 +60,53 @@ test.describe('a course made of modules, at every size', () => {
     await expect.poll(fade).toBe('100% 100%');
     await learner.outline.evaluate((list) => list.scrollTo(0, list.scrollHeight));
     await expect.poll(fade).toBe(NO_FADE);
+  });
+
+  test('the lesson is in the middle under the menu, and opening a module does not move it', async ({
+    page,
+    signInAs,
+  }) => {
+    const learner = new LearnerModulesPage(page);
+    await signInAs('modules-learner');
+    const room = async () => {
+      const box = async (part: Locator) => (await part.boundingBox())!;
+      const [menu, back, last] = [
+        await box(page.getByRole('banner')),
+        await box(page.getByRole('main').getByRole('link', { name: 'Sales onboarding' })),
+        await box(page.getByText('What a customer means by')),
+      ];
+      const { height } = page.viewportSize()!;
+      return { above: back.y - menu.y - menu.height, below: height - last.y - last.height };
+    };
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await learner.open(path('onboarding', 2));
+    const before = await room();
+    expect(Math.abs(before.above - before.below)).toBeLessThan(16);
+    const closed = learner.outline.locator('[aria-expanded="false"]');
+    while ((await closed.count()) > 0) {
+      await closed.first().click();
+    }
+    expect(await room()).toEqual(before);
+
+    await page.setViewportSize({ width: 1440, height: 640 });
+    const short = await room();
+    expect(short.above).toBeGreaterThanOrEqual(40);
+    expect(short.below).toBeLessThan(0);
+  });
+
+  test('on a phone the end of the list scrolls clear of the bar with previous and next', async ({
+    page,
+    signInAs,
+  }) => {
+    const learner = new LearnerModulesPage(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signInAs('modules-learner');
+    await learner.open(path('onboarding', 2));
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    const bar = page.getByRole('navigation', { name: 'Previous and next item' });
+    const [list, steps] = [await learner.outline.boundingBox(), await bar.boundingBox()];
+    expect(steps).toMatchObject({ x: 0, width: 390 });
+    expect(list!.y + list!.height).toBeLessThan(steps!.y);
   });
 
   test('on a phone on its side the list is below the video, and turning keeps it playing', async ({

@@ -4,15 +4,12 @@ import { Notice } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import type { MyItem, MyOutline } from '../../_api/my-outline';
 import type { AuthPaths } from '../../admin/_ui/StateActions';
-import { durationText, itemLabel } from '../_courses/course-row';
-import { AndDueDay } from '../_courses/DueDay';
-import { ownDue } from '../_courses/path-groups';
 import { coursePath, MY_COURSES_PATH, MY_COURSES_TITLE } from '../_ui/routes';
-import { AfterItem, Steps } from './AfterItem';
 import { BackLink, MidwayMessage, OpenFailed } from './CourseParts';
-import { Description, Title, TitleRow } from './CourseView.styles';
+import { Description } from './CourseView.styles';
+import { BeforeItem, dueOf, UnderItem } from './ItemAbout';
 import { useLessonFrame } from './look';
-import { isSingle, itemsOf, placeOf, type Place } from './outline-model';
+import { isSingle, placeOf, type Place } from './outline-model';
 import { Outcomes } from './Outcomes';
 import { Curriculum, OneLesson } from './Curriculum';
 import { Column, Split } from './Outline.styles';
@@ -33,34 +30,7 @@ export interface ItemViewProps {
   openFailed?: boolean;
 }
 
-/** For a course of one lesson: with that done, the course is, also before the server is asked again. */
-const dueOf = ({ dueAt, state }: MyOutline, { item }: Place) =>
-  ownDue(dueAt, [state, item.state].includes('completed'));
 const linkTo = ({ title, courseId }: MyOutline) => ({ title, href: coursePath(courseId) });
-
-/** Under the title: where it is in the course. Alone, what it is. */
-function Where({ outline, place }: { outline: MyOutline; place: Place }): JSX.Element {
-  const { item } = place;
-  const all = itemsOf(outline);
-  if (all.length === 1) {
-    const facts = [itemLabel(item), durationText(item.durationSeconds)];
-    return (
-      <p>
-        {facts.filter(Boolean).join(' · ')}
-        <AndDueDay due={dueOf(outline, place)} />
-      </p>
-    );
-  }
-  return (
-    <p>
-      <span data-wide>
-        <b>{outline.title}</b>
-        {' · '}
-      </span>
-      Lesson {all.indexOf(item) + 1} of {all.length}
-    </p>
-  );
-}
 
 /** For someone who had finished the course before this item was put in it. */
 function AddedLater({ outline, place }: { outline: MyOutline; place: Place }): JSX.Element | null {
@@ -70,13 +40,6 @@ function AddedLater({ outline, place }: { outline: MyOutline; place: Place }): J
     </Notice>
   ) : null;
 }
-
-const ItemTitle = ({ outline, place }: { outline: MyOutline; place: Place }): JSX.Element => (
-  <Title>
-    <h1>{isSingle(outline) ? outline.title : place.item.title}</h1>
-    <Where outline={outline} place={place} />
-  </Title>
-);
 
 interface OpenItemProps extends Pick<ItemViewProps, 'paths'> {
   live: Live<MyOutline>;
@@ -128,19 +91,12 @@ function OpenItem(props: OpenItemProps): JSX.Element {
   const { item } = place;
   const single = isSingle(outline);
   const text = about ?? item.description;
-  // What is played has its title under it. What is read begins with it.
-  const isRead = item.kind === 'page';
-  const title = <ItemTitle outline={outline} place={place} />;
   return (
     <Column>
       {single ? <BackLink /> : <BackLink {...linkTo(outline)} />}
-      {isRead ? title : null}
+      <BeforeItem outline={outline} place={place} />
       <Opened {...props} />
-      <TitleRow>
-        {isRead ? <span /> : title}
-        <Steps outline={outline} place={place} />
-      </TitleRow>
-      <AfterItem outline={outline} place={place} />
+      <UnderItem outline={outline} place={place} />
       {text ? <Description>{text}</Description> : null}
       {single ? <Outcomes objectives={outline.objectives} /> : null}
     </Column>
@@ -168,7 +124,7 @@ function ItemPage({ outline, ...open }: ItemPageProps): JSX.Element {
       {isFramed ? (
         <Opened {...open} />
       ) : (
-        <Split>
+        <Split data-lesson-page>
           <OpenItem {...open} />
           <Beside outline={outline} item={open.place.item} />
         </Split>

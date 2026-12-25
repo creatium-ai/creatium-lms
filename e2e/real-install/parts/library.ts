@@ -63,9 +63,9 @@ export async function finishFromLibrary(page: Page): Promise<void> {
     .locator('video[controls]')
     .evaluate((v: HTMLVideoElement) => (v.paused ? v.play() : undefined));
   // The last item: the page says it of the whole course.
-  await expect(learner.outline).toContainText('2 of 2 done', COUNTS_WITHIN);
+  await expect(learner.outline).toContainText('2 of 2 lessons done', COUNTS_WITHIN);
   await expect(learner.completed).toBeVisible();
   await page.reload();
-  await expect(learner.outline).toContainText('2 of 2 done');
+  await expect(learner.outline).toContainText('2 of 2 lessons done');
   await bothSizes(page, 'course-from-library-finished');
 }

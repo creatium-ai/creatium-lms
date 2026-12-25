@@ -41,11 +41,10 @@ test.describe('a course made of modules', () => {
     const learner = new LearnerModulesPage(page);
     await signInAs('modules-learner');
     await learner.open(item(2));
-    await expect(learner.outline).toContainText('1 of 6 done');
+    await expect(learner.outline).toContainText('1 of 6 lessons done');
     await learner.button('Play video').click();
     await expect(learner.itemCompleted).toBeVisible(SAVE_WITHIN);
-    await expect(learner.outline).toContainText('2 of 6 done');
-    await learner.showItems();
+    await expect(learner.outline).toContainText('2 of 6 lessons done');
     await expect(learner.inOutline('Why price objections happen')).toContainText('Done');
     await expect
       .poll(() => learner.video.evaluate((video: HTMLVideoElement) => video.ended), SAVE_WITHIN)
@@ -107,7 +106,6 @@ test.describe('a course made of modules', () => {
     const learner = new LearnerModulesPage(page);
     await signInAs('modules-learner');
     await learner.open(item(2));
-    await learner.showItems();
     const module = learner.module('Before you go');
     await expect(learner.inOutline('Sales handbook')).toBeHidden();
     await module.focus();
@@ -127,7 +125,6 @@ test.describe('a course made of modules', () => {
     await learner.open(item(2));
     await expectTouchTarget(learner.next, 'Next lesson');
     await expectTouchTarget(learner.previous, 'Previous');
-    await learner.showItems();
     await expectTouchTarget(learner.module('Practice'), 'a module');
     await expectTouchTarget(learner.inOutline('Welcome'), 'an item');
     await expectTouchTarget(learner.link('Sales onboarding'), 'the way back');
@@ -172,7 +169,6 @@ test.describe('a course made of modules', () => {
     await learner.openCourse(MODULE_COURSES.single);
     await expect(learner.heading('Your first day')).toBeVisible();
     await expect(learner.main).toContainText('It opens in a new tab');
-    await learner.showItems();
     await expect(learner.outline.getByRole('link')).toHaveCount(1);
     await expect(learner.current).toContainText('Your first day');
     await expect(learner.next).toHaveCount(0);

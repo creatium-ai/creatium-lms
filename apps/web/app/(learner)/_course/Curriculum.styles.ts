@@ -2,24 +2,13 @@
 
 import { styled, type Theme } from '@mui/material/styles';
 import { ShellLink } from '../../admin/_ui/parts';
-import {
-  BELOW_TABLET,
-  besidePlayer,
-  FROM_TABLET,
-  GLASS,
-  More as OutlineMore,
-} from './Outline.styles';
-import { GLASS_EDGE, ON_TEAL, TEAL } from './tones';
+import { BELOW_TABLET, besidePlayer, FROM_TABLET, GLASS } from './Outline.styles';
+import { GOLD, ON_GOLD, ON_TEAL, TEAL, tealAt } from './tones';
 
-const ROUND = 32;
-const BOX = 44;
-const PHONE_RING = 24;
 const CENTER = 'center';
-// Where the sheet is narrow: beside a player on a small screen, and on a phone.
-const COMPACT = '@media (width < 1200px)';
-const COMPACT_BOX = 36;
-const NAME = { fontWeight: 500, letterSpacing: '-0.015em' };
-const SMALL = { fontSize: 14, fontWeight: 400, lineHeight: '20px', letterSpacing: 0 };
+const SOFT = 'var(--ink-soft)';
+const LINE = '1px solid var(--line)';
+const SMALL = { fontSize: 13, fontWeight: 400, lineHeight: '18px', letterSpacing: 0 };
 
 const focusRing = (theme: Theme) => ({
   outline: `2px solid ${theme.maker.border.focused}`,
@@ -30,70 +19,67 @@ const line = {
   boxSizing: 'border-box' as const,
   display: 'flex',
   alignItems: CENTER,
-  gap: 14,
+  gap: 12,
   width: '100%',
-  minHeight: 60,
-  padding: '8px 10px',
-  borderRadius: 18,
-  [COMPACT]: { gap: 10 },
+  borderRadius: 12,
 };
+const lesson = { ...line, minHeight: 56, padding: '8px 14px 8px 12px' };
 
 /** Beside the player, or under its title where there is no room beside it. */
 export const Sheet = styled('nav')(({ theme }) => ({
   boxSizing: 'border-box',
   minWidth: 0,
+  padding: 8,
+  borderRadius: 'var(--stage-corner)',
   ...GLASS,
-  borderRadius: 18,
-  [FROM_TABLET]: { padding: '26px 18px 14px', borderRadius: 32 },
+  [FROM_TABLET]: { padding: 10 },
   ...besidePlayer(theme),
 }));
 
-export const Head = styled('div')(({ theme }) => ({
-  position: 'relative',
+/** The course and how far it is, on the main color. */
+export const Head = styled('div')({
   display: 'flex',
   alignItems: CENTER,
-  gap: theme.maker.space.md,
-  padding: '0 10px 14px',
-  '& > div': { flex: 1, minWidth: 0 },
+  justifyContent: 'space-between',
+  gap: 16,
+  padding: 22,
+  color: ON_TEAL,
+  background: `linear-gradient(var(--teal-mid), ${TEAL})`,
+  borderRadius: 16,
+  '& > div': { flex: 1, minWidth: 0, overflowWrap: 'anywhere' },
   '& h2': {
     margin: 0,
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: 500,
-    lineHeight: '26px',
-    letterSpacing: '-0.03em',
-    color: TEAL,
+    lineHeight: '24px',
+    letterSpacing: '-0.02em',
   },
   '& p': {
-    ...theme.typography.body,
-    margin: '2px 0 0',
-    color: theme.maker.text.secondary,
+    margin: '4px 0 0',
+    fontSize: 13,
+    lineHeight: '18px',
+    color: `color-mix(in srgb, ${ON_TEAL} 80%, transparent)`,
     fontVariantNumeric: 'tabular-nums',
   },
-  // One line, with the arrow at its end.
   [BELOW_TABLET]: {
-    minHeight: 56,
-    gap: 12,
-    padding: '0 44px 0 16px',
-    '& > div': { display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '0 10px' },
-    '& h2': { fontSize: 16, lineHeight: '22px', letterSpacing: '-0.015em' },
-    '& p': { ...theme.typography.bodySm, margin: 0 },
-    '& > svg': { order: -1, width: PHONE_RING, height: PHONE_RING },
+    padding: 18,
+    borderRadius: 14,
+    '& h2': { fontSize: 17, lineHeight: '23px' },
   },
-}));
-
-export const More = OutlineMore;
+});
 
 export const Lessons = styled('div')({
-  '& > section + section': { borderTop: GLASS_EDGE },
-  [BELOW_TABLET]: { padding: '0 6px 8px', '&[data-open="false"]': { display: 'none' } },
+  marginTop: 4,
+  '& > section': { padding: '6px 0' },
+  '& > section + section': { borderTop: LINE },
+  '& > ul': { paddingTop: 4 },
 });
 
 export const Rows = styled('ul')({
   display: 'grid',
   gridTemplateColumns: 'minmax(0, 1fr)',
-  gap: 2,
   margin: 0,
-  padding: '0 0 10px',
+  padding: '0 0 6px',
   listStyle: 'none',
   '&[hidden]': { display: 'none' },
 });
@@ -101,10 +87,12 @@ export const Rows = styled('ul')({
 /** The name of a module, which opens and closes its list, and how many of its lessons are done. */
 export const ModuleTitle = styled('h3')(({ theme }) => ({
   margin: 0,
-  fontSize: 16,
-  ...NAME,
+  fontSize: 15,
+  fontWeight: 500,
+  lineHeight: '20px',
+  letterSpacing: '-0.01em',
   color: TEAL,
-  '& > *': line,
+  '& > *': { ...line, minHeight: 52, padding: '8px 14px' },
   '& button': {
     font: 'inherit',
     letterSpacing: 'inherit',
@@ -116,20 +104,24 @@ export const ModuleTitle = styled('h3')(({ theme }) => ({
   },
   '& button:hover': { background: 'var(--hover)' },
   '& button:focus-visible': focusRing(theme),
-  '& button > svg': { flex: 'none', width: 20, color: theme.maker.text.secondary },
+  '& button > svg': { flex: 'none', marginInlineStart: -4, color: SOFT },
   '& [aria-expanded="true"] > svg': { rotate: '180deg' },
 }));
 
 /** The room of a row that is not a link yet, while the page loads. */
-export const RowBox = styled('div')(line);
+export const RowBox = styled('div')(lesson);
 
 export const Row = styled(ShellLink)(({ theme }) => ({
-  ...line,
-  color: TEAL,
+  ...lesson,
+  color: 'var(--ink)',
   textDecoration: 'none',
   '&:hover': { background: 'var(--hover)' },
-  '&[aria-current]': { background: 'color-mix(in srgb, var(--gold-tint) 60%, transparent)' },
-  '&:focus-visible': { ...focusRing(theme), outlineOffset: 2 },
+  '&[aria-current]': {
+    fontWeight: 500,
+    color: TEAL,
+    background: `color-mix(in srgb, ${GOLD} 38%, transparent)`,
+  },
+  '&:focus-visible': focusRing(theme),
 }));
 
 /** The place of a module, or a check once all of it is done. */
@@ -137,14 +129,14 @@ export const Number = styled('span')({
   display: 'grid',
   flex: 'none',
   placeItems: CENTER,
-  width: ROUND,
-  height: ROUND,
-  fontSize: 14,
+  width: 24,
+  height: 24,
+  fontSize: 12,
   fontWeight: 600,
   letterSpacing: 0,
-  color: TEAL,
-  background: 'var(--gold-tint)',
-  borderRadius: '50%',
+  color: ON_GOLD,
+  background: GOLD,
+  borderRadius: 7,
   '&[data-done="true"]': { color: ON_TEAL, background: TEAL },
 });
 
@@ -153,42 +145,36 @@ export const KindBox = styled('span')({
   display: 'grid',
   flex: 'none',
   placeItems: CENTER,
-  width: BOX,
-  height: BOX,
+  width: 32,
+  height: 32,
   color: TEAL,
-  background: 'var(--gold-tint)',
-  borderRadius: 14,
-  [COMPACT]: { width: COMPACT_BOX, height: COMPACT_BOX, borderRadius: 12 },
+  background: tealAt(7),
+  borderRadius: 9,
+  '[aria-current] > &': { color: ON_GOLD, background: GOLD },
 });
 
 export const Words = styled('span')({ flex: 1, minWidth: 0 });
 
-export const Name = styled('span')({
-  flex: 1,
-  minWidth: 0,
-  fontSize: 16,
-  lineHeight: '22px',
-  ...NAME,
-  overflowWrap: 'anywhere',
-  '@media (width < 360px)': { fontSize: 15 },
-});
+export const Name = styled('span')({ flex: 1, minWidth: 0, overflowWrap: 'anywhere' });
+
+/** What a lesson is called, on a line of the list. */
+export const LessonName = styled(Name)({ display: 'block', fontSize: 14, lineHeight: '20px' });
 
 /** What a lesson is and how long it takes. */
-export const Facts = styled('small')(({ theme }) => ({
-  ...SMALL,
+export const Facts = styled('small')({
   display: 'block',
-  color: theme.maker.text.secondary,
-}));
+  fontSize: 12,
+  lineHeight: '16px',
+  color: SOFT,
+});
 
 /** The few words at the end of a line: a count or a percent. */
-export const Aside = styled('small')(({ theme }) => ({
+export const Aside = styled('small')({
   ...SMALL,
   flex: 'none',
   maxWidth: '45%',
   textAlign: 'end',
-  color: theme.maker.text.secondary,
+  color: SOFT,
   fontVariantNumeric: 'tabular-nums',
-  '[aria-current] > &': { fontWeight: 500, color: TEAL },
-}));
-
-export const Tick = styled('span')({ display: 'grid', flex: 'none', color: TEAL });
+  'a > &': { fontWeight: 500, color: TEAL },
+});

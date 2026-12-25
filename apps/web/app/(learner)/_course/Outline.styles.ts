@@ -10,56 +10,96 @@ export const BELOW_TABLET = '@media (width < 700px)';
 
 const ONE_COLUMN = 'minmax(0, 1fr)';
 const FADE = 40;
-const BACK = 44;
+/** The way back and the room under it. */
+const ABOVE_PLAYER = 40;
 const ALONE = 960;
+const GAP = 24;
+const PHONE_GAP = 16;
+/** The least room between the menu and the way back, and under the player. */
+const CLEAR = 48;
 const goesOn = keyframes({ from: { maskSize: '100% 100%' } });
 
-export const Split = styled('div')(({ theme }) => ({
+/** The lesson page of a light theme: clear white glass, and the corners of its stage and buttons. */
+const SURFACE = {
+  '--glass': 'linear-gradient(rgb(255 255 255 / 92%), rgb(255 255 255 / 28%))',
+  '--glass-edge': '#fff',
+  '--stage-corner': '24px',
+};
+
+export const Split = styled('div')({
+  ...SURFACE,
   display: 'grid',
   gridTemplateColumns: ONE_COLUMN,
-  gap: theme.maker.space.lg,
+  gap: GAP,
   minWidth: 0,
+  marginBlock: CLEAR,
   // Without a list a player as wide as the page would push its own title off the screen.
-  '&:not(:has(> nav))': { width: '100%', maxWidth: ALONE, marginInline: 'auto' },
+  '&:not(:has(> * > nav))': { width: '100%', maxWidth: ALONE, marginInline: 'auto' },
+  [BELOW_TABLET]: { '--stage-corner': '20px', gap: PHONE_GAP, marginBlock: '10px 24px' },
   [CURRICULUM_BESIDE]: {
     // The same boxes with and without a list, so a playing video is never drawn again.
-    '&:has(> nav)': {
-      gridTemplateColumns: 'minmax(0, 1fr) clamp(224px, 33%, 372px)',
-      gap: 28,
+    '&:has(> * > nav)': {
+      gridTemplateColumns: 'minmax(0, 1fr) clamp(280px, 30%, 344px)',
+      // The player and its title are in the middle of what the window has left. The list reaches
+      // into the room below them and has no say in it, so opening a module moves nothing.
+      gridTemplateRows: `minmax(${CLEAR}px, 1fr) auto minmax(${CLEAR}px, 1fr)`,
+      rowGap: 0,
+      flex: '1 0 auto',
       alignItems: 'start',
+      marginBlock: 0,
+      '& > *': { gridRow: 2 },
     },
   },
-}));
+});
 
-export const Column = styled('div')(({ theme }) => ({
+export const Column = styled('div')({
   display: 'grid',
   gridTemplateColumns: ONE_COLUMN,
-  gap: theme.maker.space.md,
+  gap: GAP,
   minWidth: 0,
-  '& button': { borderRadius: 99 },
-  // Keep navigation below the player and its fallback link, including during rotation.
-  '@media (width < 700px)': {
-    '&:has(iframe, video, [data-film]) [data-in-reach]': {
+  '& :is(button, a[target])': { borderRadius: 10 },
+  // The corner of the stage says it already. It is still read out.
+  '&:has([data-completed-tag]) [data-quiet]': {
+    position: 'absolute',
+    width: 1,
+    height: 1,
+    overflow: 'hidden',
+    clipPath: 'inset(50%)',
+  },
+  [BELOW_TABLET]: {
+    gap: PHONE_GAP,
+    // Keep navigation below what plays and its fallback link, including during rotation.
+    '&:has(iframe, video[controls]) [data-in-reach]': {
       position: 'static',
-      flex: '1 1 100%',
+      marginTop: 8,
+      padding: 0,
+      background: 'none',
+      '&::before': { content: 'none' },
     },
   },
-}));
+});
 
-export const GLASS = {
-  background: 'var(--glass)',
-  backdropFilter: 'blur(22px) saturate(1.35)',
-  border: GLASS_EDGE,
-};
+/** The room of the list. It takes what the player leaves, so a long list never makes the page longer. */
+export const ListRoom = styled('div')({
+  minWidth: 0,
+  [CURRICULUM_BESIDE]: {
+    '&&': { gridRow: '2 / -1' },
+    boxSizing: 'border-box',
+    alignSelf: 'stretch',
+    contain: 'size',
+    // Level with the player, below the way back.
+    paddingBlock: `${ABOVE_PLAYER}px ${GAP}px`,
+  },
+});
+
+export const GLASS = { background: 'var(--glass)', border: GLASS_EDGE };
 
 /** Beside the player it stays in view and scrolls by itself: a course can hold 200 items. */
 export const besidePlayer = (theme: Theme) => ({
   [CURRICULUM_BESIDE]: {
     position: 'sticky' as const,
-    // Level with the player, below the way back.
-    marginTop: BACK + theme.maker.space.md,
     top: theme.maker.space.md,
-    maxHeight: `calc(100svh - ${theme.maker.space.md * 2}px)`,
+    maxHeight: `min(100%, 100svh - ${theme.maker.space.md * 2}px)`,
     overflowY: 'auto' as const,
     overscrollBehavior: 'contain',
     scrollbarWidth: 'thin' as const,
@@ -73,23 +113,3 @@ export const besidePlayer = (theme: Theme) => ({
     animationRange: `calc(100% - ${FADE}px) 100%`,
   },
 });
-
-/** On a phone the list opens from its heading; anywhere wider it is always there. */
-export const More = styled('button')(({ theme }) => ({
-  display: 'none',
-  [BELOW_TABLET]: {
-    position: 'absolute',
-    inset: 0,
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    padding: '0 12px',
-    color: theme.maker.text.secondary,
-    cursor: 'pointer',
-    background: 'none',
-    border: 0,
-    borderRadius: 16,
-    '&[aria-expanded="true"] svg': { rotate: '180deg' },
-    '&:focus-visible': { outline: `2px solid ${theme.maker.border.focused}`, outlineOffset: -2 },
-  },
-}));

@@ -102,13 +102,12 @@ export class SafetyLearner {
     await expect(this.learner.heading(title)).toBeVisible();
   }
 
-  private async goTo(module: string, title: string): Promise<void> {
-    await this.learner.showItems();
+  private goTo(module: string, title: string): Promise<void> {
     return this.open(this.learner.inOutline(title), module, title);
   }
 
   private done(count: number): Promise<void> {
-    return expect(this.learner.outline).toContainText(`${count} of 4 done`, SAVED_WITHIN);
+    return expect(this.learner.outline).toContainText(`${count} of 4 lessons done`, SAVED_WITHIN);
   }
 
   async startsWithScorm(): Promise<void> {

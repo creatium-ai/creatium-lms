@@ -1,10 +1,12 @@
 'use client';
 
-import { CheckIcon, ChevronDownIcon, PlayIcon, RefreshIcon, Spinner } from '@open-lms/maker-ui';
+import { Spinner } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { clockText, percentOf } from '../_courses/course-row';
+import { CompletedTag } from './DoneMark';
+import { AgainIcon, StartIcon } from './lesson-icons';
 import { shareOf, type LivePlayable, type Playable } from './use-course';
-import { CoverFrame, Disc, Foot, PlayArea, Rule, Tag, Watched } from './VideoCover.styles';
+import { CoverFrame, Disc, PlayArea, Tag, Watched } from './VideoCover.styles';
 import { VideoStill } from './VideoStill';
 
 const FULL = 100;
@@ -17,7 +19,7 @@ export const PLAY_LABEL: Readonly<Record<Playable['state'], string>> = {
 
 function PlayButton(props: { label: string; again: boolean; starting: boolean; play: () => void }) {
   const { label, again, starting, play } = props;
-  const Icon = again ? RefreshIcon : PlayIcon;
+  const mark = again ? <AgainIcon strokeWidth={1.9} /> : <StartIcon />;
   return (
     <PlayArea
       type="button"
@@ -26,12 +28,12 @@ function PlayButton(props: { label: string; again: boolean; starting: boolean; p
       aria-disabled={starting || undefined}
       onClick={play}
     >
-      <Disc data-solid={!again || undefined}>{starting ? <Spinner size="md" /> : <Icon />}</Disc>
+      <Disc data-solid={!again || undefined}>{starting ? <Spinner size="md" /> : mark}</Disc>
     </PlayArea>
   );
 }
 
-/** How far they are, as a line. */
+/** How far they are, as a line along the bottom of the picture. */
 function WatchedLine({ percent }: { percent: number }): JSX.Element {
   return (
     <Watched
@@ -46,37 +48,30 @@ function WatchedLine({ percent }: { percent: number }): JSX.Element {
   );
 }
 
-/** Where it goes on, how far it is and how long it takes, on the picture itself. */
+/** All of the line. The tag in the corner and the words under the picture say so. */
+const Whole = (): JSX.Element => (
+  <Watched aria-hidden="true">
+    <span />
+  </Watched>
+);
+
+/** Where it goes on, how long it takes and how far it is, on the picture itself. */
 function Standing({ course }: { course: Playable }): JSX.Element {
   const { durationSeconds, video } = course.course;
-  const started = course.attempt !== null && course.state !== 'completed';
+  const done = course.state === 'completed';
+  const started = course.attempt !== null && !done;
   const at = started ? Math.floor(video?.resumeAtSeconds ?? 0) : 0;
   return (
-    <Foot>
-      {at > 0 ? <span>Resume at {clockText(at)}</span> : null}
-      {started ? <WatchedLine percent={percentOf(shareOf(course))} /> : null}
+    <>
+      {at > 0 ? <Tag>Resume at {clockText(at)}</Tag> : null}
       {durationSeconds === null ? null : (
-        <span aria-hidden="true">{clockText(durationSeconds)}</span>
+        <Tag data-end aria-hidden="true">
+          {clockText(durationSeconds)}
+        </Tag>
       )}
-    </Foot>
-  );
-}
-
-function RuleLine({ course }: { course: Playable }): JSX.Element | null {
-  const { completion } = course.course;
-  if (completion?.rule !== 'watched_share' || course.state === 'completed') {
-    return null;
-  }
-  const watched = percentOf(shareOf(course));
-  return (
-    <Rule>
-      <summary>
-        Watch {completion.percent}% to complete
-        {watched > 0 ? <span>· {watched}% watched</span> : null}
-        <ChevronDownIcon size={16} />
-      </summary>
-      <p>Only time the video really plays counts. Skipping ahead or playing faster adds none.</p>
-    </Rule>
+      {started ? <WatchedLine percent={percentOf(shareOf(course))} /> : null}
+      {done ? <Whole /> : null}
+    </>
   );
 }
 
@@ -88,30 +83,22 @@ export interface VideoCoverProps {
   onPlay: () => void;
 }
 
-/** The video before it plays: its picture with one large button, and how it is completed. */
+/** The video before it plays: its picture with one large button. */
 export function VideoCover(props: VideoCoverProps): JSX.Element {
   const { live, label, starting, onPlay } = props;
   const { course } = live;
   const done = course.state === 'completed';
   return (
-    <>
-      <CoverFrame>
-        <VideoStill live={live} />
-        <PlayButton
-          label={label ?? PLAY_LABEL[course.state]}
-          again={done}
-          starting={starting}
-          play={onPlay}
-        />
-        {done ? (
-          <Tag>
-            <CheckIcon size={14} />
-            Done
-          </Tag>
-        ) : null}
-        <Standing course={course} />
-      </CoverFrame>
-      <RuleLine course={course} />
-    </>
+    <CoverFrame>
+      <VideoStill live={live} />
+      <PlayButton
+        label={label ?? PLAY_LABEL[course.state]}
+        again={done}
+        starting={starting}
+        play={onPlay}
+      />
+      {done ? <CompletedTag /> : null}
+      <Standing course={course} />
+    </CoverFrame>
   );
 }

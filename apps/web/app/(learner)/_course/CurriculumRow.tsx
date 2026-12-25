@@ -1,17 +1,16 @@
 'use client';
 
-import { CheckIcon } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import type { LinkShown } from '../../_api/link-activity';
 import type { MyItem } from '../../_api/my-outline';
 import { VisuallyHidden } from '../../admin/_ui/parts';
 import { durationText, itemLabel, percentOf } from '../_courses/course-row';
-import { Aside, Facts, KindBox, Name, Row, Tick, Words } from './Curriculum.styles';
+import { Aside, Facts, KindBox, LessonName, Row, Words } from './Curriculum.styles';
+import { DoneMark } from './DoneMark';
 import { iconOf } from './LessonMark';
 import { shareOf } from './use-course';
 
-const ICON = 20;
-const CHECK = 18;
+const ICON = { size: 18, strokeWidth: 1.7 };
 
 export type Lesson = Pick<MyItem, 'title' | 'kind' | 'state' | 'attempt' | 'durationSeconds'> &
   Pick<LinkShown, 'activity'>;
@@ -29,46 +28,34 @@ function factsOf(lesson: Lesson): string {
   return [kindOf(lesson, ' · '), state].filter(Boolean).join(' · ');
 }
 
-/** The end of a line: done, how far it is, or that it is the open one. */
-function Standing({ lesson, isCurrent }: { lesson: Lesson; isCurrent: boolean }) {
-  if (lesson.state === 'completed') {
-    return (
-      <Tick aria-hidden="true">
-        <CheckIcon size={CHECK} />
-      </Tick>
-    );
-  }
-  const started = lesson.state === 'in_progress';
-  return started || isCurrent ? (
-    <Aside aria-hidden="true">{started ? `${percentOf(shareOf(lesson))}%` : 'Now'}</Aside>
-  ) : null;
-}
+/** The end of a line: done, how far it is, or still to do. */
+const Standing = ({ lesson }: { lesson: Lesson }): JSX.Element =>
+  lesson.state === 'in_progress' ? (
+    <Aside aria-hidden="true">{percentOf(shareOf(lesson))}%</Aside>
+  ) : (
+    <DoneMark done={lesson.state === 'completed'} />
+  );
 
 interface CurriculumRowProps {
   lesson: Lesson;
   href: string;
   isCurrent: boolean;
-  /** The heading above it already says how far it is. */
-  isOnly?: boolean;
 }
 
-/** One lesson of the list: done, open now, started or still to do. */
-export function CurriculumRow(props: CurriculumRowProps): JSX.Element {
-  const { lesson, href, isCurrent, isOnly = false } = props;
+/** One lesson of the list: done, started or still to do. The open one has a ground of its own. */
+export function CurriculumRow({ lesson, href, isCurrent }: CurriculumRowProps): JSX.Element {
   const Icon = iconOf(lesson);
   return (
     <li>
       <Row href={href} aria-current={isCurrent ? 'true' : undefined}>
         <KindBox aria-hidden="true">
-          <Icon size={ICON} />
+          <Icon {...ICON} />
         </KindBox>
         <Words>
-          <Name>{lesson.title}</Name> <VisuallyHidden>{factsOf(lesson)}</VisuallyHidden>
+          <LessonName>{lesson.title}</LessonName> <VisuallyHidden>{factsOf(lesson)}</VisuallyHidden>
           <Facts aria-hidden="true">{kindOf(lesson, ', ')}</Facts>
         </Words>
-        {isOnly && lesson.state !== 'completed' ? null : (
-          <Standing lesson={lesson} isCurrent={isCurrent} />
-        )}
+        <Standing lesson={lesson} />
       </Row>
     </li>
   );

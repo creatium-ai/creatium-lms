@@ -12,6 +12,8 @@
   --gold-on-teal: var(--gold-soft);
   --on-gold-on-teal: var(--on-gold);
   --gold-tint: rgb(243 210 139 / 50%);
+  /* How far something is, as a line on teal. */
+  --meter-on-teal: var(--gold);
   --number: #7e5f2c;
   --paper: #fcf5ea;
   --veil: color-mix(in srgb, var(--paper) 90%, transparent);
@@ -514,6 +516,18 @@
 
   .main [data-message] > h1 {
     font-size: 34px;
+  }
+}
+
+/* A lesson has all of the room under the menu, and stands in the middle of it. */
+@media (width >= 700px) {
+  .main:has([data-lesson-page]) {
+    padding-top: 0;
+    margin-bottom: -56px;
+  }
+
+  .main :has(> [data-lesson-page]) {
+    flex: 1 0 auto;
   }
 }
 

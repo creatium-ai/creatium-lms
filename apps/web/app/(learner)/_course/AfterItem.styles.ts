@@ -2,51 +2,59 @@
 
 import { styled } from '@mui/material/styles';
 import { ShellLink } from '../../admin/_ui/parts';
-import { FILL, GLASS_EDGE, ON_FILL, TEAL } from './tones';
-
 // Where the theme's frame has its phone layout, with the menu at the bottom.
-const PHONE = '@media (width < 700px)';
-const TALL = 54;
+import { BELOW_TABLET } from './Outline.styles';
+import { FILL, ON_FILL, TEAL, tealAt } from './tones';
+
+const TALL = 48;
+/** The page's own paper, with a hint of what goes by under it. */
+const BAR = 'color-mix(in srgb, var(--paper) 96%, transparent)';
+const SAFE_RIGHT = 'max(20px, env(safe-area-inset-right))';
+const SAFE_LEFT = 'max(20px, env(safe-area-inset-left))';
 
 /** On a phone they stay in reach of the thumb: the frame leaves its menu out for `data-in-reach`. */
-export const StepsRow = styled('nav')(({ theme }) => ({
+export const StepsRow = styled('nav')({
   display: 'flex',
   flex: 'none',
-  gap: theme.maker.space.sm,
-  [PHONE]: {
+  gap: 10,
+  [BELOW_TABLET]: {
     position: 'fixed',
     zIndex: 3,
-    insetInline: 'max(20px, env(safe-area-inset-left)) max(20px, env(safe-area-inset-right))',
-    bottom: 'calc(16px + env(safe-area-inset-bottom))',
-    // The open list has the next lesson in it, and needs the room. Once this one is done, the way
-    // on stands above the list instead.
-    '*:has(> [data-curriculum] > [data-open="true"]) &': {
-      display: 'none',
-      '&[data-done="true"]': { position: 'static', display: 'flex', flex: '1 1 100%' },
+    inset: 'auto 0 0',
+    padding: `10px ${SAFE_RIGHT} calc(16px + env(safe-area-inset-bottom)) ${SAFE_LEFT}`,
+    background: BAR,
+    // What goes by fades out before it comes under the bar.
+    '&::before': {
+      position: 'absolute',
+      inset: 'auto 0 100%',
+      height: 28,
+      pointerEvents: 'none',
+      content: '""',
+      background: `linear-gradient(transparent, ${BAR})`,
     },
   },
-}));
+});
 
-/** A link in the look of a button: the way on is the main one. */
+/** A link in the look of a button: the way on is the main one once this lesson is done. */
 export const Step = styled(ShellLink)(({ theme }) => ({
-  ...theme.typography.buttonMd,
   boxSizing: 'border-box',
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
-  gap: theme.maker.space.xxs,
-  minHeight: 48,
-  paddingInline: theme.maker.space.lg,
-  fontSize: 16,
+  gap: 8,
+  minHeight: 42,
+  padding: '0 18px',
+  fontSize: 14,
   fontWeight: 500,
+  lineHeight: '20px',
   whiteSpace: 'nowrap',
   textDecoration: 'none',
   color: TEAL,
-  background: 'var(--step, #fffdf7)',
-  border: GLASS_EDGE,
-  borderRadius: 99,
+  background: 'rgb(255 255 255 / 70%)',
+  border: `1px solid ${tealAt(22)}`,
+  borderRadius: 10,
   '& svg': { flex: 'none' },
-  '&:hover': { background: 'var(--step-hover, #fff)' },
+  '&:hover': { background: '#fff' },
   '&[data-main="true"]': {
     color: ON_FILL,
     background: FILL,
@@ -54,10 +62,11 @@ export const Step = styled(ShellLink)(({ theme }) => ({
     '&:hover': { background: 'var(--teal-mid)' },
   },
   '&:focus-visible': { outline: `2px solid ${theme.maker.border.focused}`, outlineOffset: 2 },
-  '@media (width >= 700px)': { '& svg': { display: 'none' } },
-  [PHONE]: {
+  [BELOW_TABLET]: {
     flex: '1 1 0',
     minHeight: TALL,
+    borderRadius: 12,
+    '&:not([data-main="true"])': { background: 'var(--glass-solid)' },
     // Beside the next one, the way back is only its arrow.
     '&[data-back]:not(:only-child)': {
       flex: `0 0 ${TALL}px`,
