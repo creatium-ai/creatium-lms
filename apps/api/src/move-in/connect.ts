@@ -23,6 +23,7 @@ const REFUSED: Record<Trouble, () => ApiError> = {
   not_an_lms: noLms,
   not_allowed: noLms,
   not_paused: noLms,
+  file_missing: noLms,
 };
 
 const otherVersion = () =>
@@ -67,6 +68,9 @@ export async function connectOldLms(
 ): Promise<void> {
   const { db, box, rules } = deps;
   const origin = await asked(() => Promise.resolve().then(() => originOf(address, rules)));
+  if (await readArrival(db, organisationId)) {
+    throw already();
+  }
   if (!(await isNewLms(db, adminId))) {
     throw MOVE_REFUSED.not_empty();
   }
@@ -95,6 +99,15 @@ async function cancelThere(deps: MoveInDeps, arrival: Arrival): Promise<boolean>
   return key !== undefined && tellOld(oldLms(arrival.origin, deps.rules), key, deps);
 }
 
+/** The rows are gone with their company, and storage is asked for its files by their place. */
+async function forgetFiles({ store, log }: MoveInDeps, { arrivingId }: Arrival): Promise<void> {
+  for (const kind of arrivingId ? ['videos', 'scorm', 'cmi5'] : []) {
+    await store.deletePrefix(`${kind}/${arrivingId}/`).catch((err: unknown) => {
+      log({ level: 'warn', msg: 'files of a canceled move stay', kind, error: reasonOf(err) });
+    });
+  }
+}
+
 /**
  * Takes away what arrived, and lets people back into the old LMS. Once the old LMS was asked to
  * close for good, its answer may be lost. Then it has to cancel first, and what arrived stays
@@ -107,12 +120,18 @@ export async function cancelMove(
   const { db } = deps;
   const ended = await cancelArrival(db, organisationId);
   if (typeof ended !== 'string') {
-    return { oldLmsKnows: await cancelThere(deps, ended) };
+    const oldLmsKnows = await cancelThere(deps, ended);
+    await forgetFiles(deps, ended);
+    return { oldLmsKnows };
   }
   const arrival = ended === 'too_late' && (await readArrival(db, organisationId));
   if (!arrival || arrival.step !== 'finishing' || !(await cancelThere(deps, arrival))) {
     return ended;
   }
   const last = await cancelArrival(db, organisationId, { canceledThere: true });
-  return typeof last === 'string' ? last : { oldLmsKnows: true };
+  if (typeof last === 'string') {
+    return last;
+  }
+  await forgetFiles(deps, last);
+  return { oldLmsKnows: true };
 }

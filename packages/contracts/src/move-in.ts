@@ -11,6 +11,8 @@ export const MoveInTrouble = z.enum([
   'not_an_lms',
   'not_allowed',
   'not_paused',
+  'file_missing',
+  'file_stuck',
   'other_version',
   'locked_key',
   'not_empty',
@@ -35,6 +37,8 @@ export const MoveInStatus = z.object({
   step: z.enum(['none', 'connected', 'copying', 'finishing', 'opening']),
   company: z.string().nullable(),
   trouble: MoveInTrouble.nullable(),
+  /** For `file_missing` and `file_stuck`: what the admin knows the file by. */
+  file: z.string().nullable(),
   rows: Progress,
   files: Progress,
   bytes: z.number().int().nonnegative(),

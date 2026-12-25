@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { Readable } from 'node:stream';
 import { eq } from 'drizzle-orm';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,7 +10,7 @@ import { startSignIn, type SignIn } from '../../__tests__/sign-in.js';
 import { secretBox } from '../../modules/secrets/secret-box.js';
 import { moveInDeps } from '../../move-in/settings.js';
 import { lookForArrival } from '../../move-in/worker.js';
-import { twoLmses, type TwoLmses } from '../../move-in/__tests__/two-lmses.js';
+import { otherVersion, twoLmses, type TwoLmses } from '../../move-in/__tests__/two-lmses.js';
 import { memoryMediaStore } from '../../storage/memory-multipart.js';
 
 const { companyArrivals, companyMoves, organisations } = schema;
@@ -99,13 +100,41 @@ describe('the first admin of a new LMS', () => {
     }
     expect((await ask('get')).body.step).toBe('none');
     expect((await connect()).status).toBe(200);
-    expect((await connect()).body.error.code).toBe('not_found');
+    // This LMS says so before it uses a code.
+    expect((await connect()).body.error.code).toBe('conflict');
   });
 
   it('keeps the code for another try when this LMS has something in it', async () => {
     await seedPerson(lmses.to.db, lmses.ownId);
     expect((await connect()).body.error.code).toBe('conflict');
     expect((await moveThere()).connectedAt).toBeNull();
+  });
+
+  it('lets people back into an old LMS of another version, which cannot come here', async () => {
+    otherVersion(lmses);
+    expect((await connect()).body.error.code).toBe('conflict');
+    expect((await moveThere()).canceledAt).not.toBeNull();
+    expect((await ask('get')).body.step).toBe('none');
+  });
+
+  it('takes the files away with a cancel, and nothing else that is in storage', async () => {
+    await connect();
+    await ask('post', '/start');
+    const stop = new AbortController();
+    const { put } = deps.store;
+    const copied: string[] = [];
+    vi.spyOn(deps.store, 'put').mockImplementation(async (key, ...rest) => {
+      await put(key, ...rest);
+      copied.push(key);
+      stop.abort();
+    });
+    const other = 'videos/of-somebody-else/a';
+    await put(other, Readable.from(['x']), { length: 1, contentType: 'video/mp4' });
+    await lookForArrival(deps, stop.signal);
+    expect(copied).toHaveLength(1);
+    expect((await ask('delete')).status).toBe(200);
+    expect(await deps.store.sizeOf(copied[0])).toBeUndefined();
+    expect(await deps.store.sizeOf(other)).toBe(1);
   });
 
   it('can cancel in the middle, and the old LMS opens again', async () => {

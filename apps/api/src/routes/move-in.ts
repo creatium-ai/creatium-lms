@@ -15,6 +15,7 @@ const NONE: MoveInStatus = {
   step: 'none',
   company: null,
   trouble: null,
+  file: null,
   rows: { copied: 0, total: 0 },
   files: { copied: 0, total: 0 },
   bytes: 0,
@@ -35,6 +36,7 @@ function statusOf(arrival: Arrival | undefined): MoveInStatus {
     company,
     // A word from a newer version, after going back to this one, is still trouble.
     trouble: trouble === null ? null : MoveInTrouble.catch('broken').parse(trouble),
+    file: arrival.troubleFile,
     rows: { copied: copiedRows, total },
     files: { copied: copiedFiles, total: files },
     bytes,
