@@ -5,6 +5,7 @@ import { MAX_BUTTON_LENGTH } from '@open-lms/contracts';
 import { Button } from '@open-lms/maker-ui';
 import { useId, useState, type FormEvent, type JSX } from 'react';
 import { linkOf, videoOf } from './addresses';
+import { leaveBox } from './put';
 import type { Panel } from './Toolbar';
 import { WRITE_COPY as C } from './write-copy';
 import * as S from './write-styles';
@@ -22,10 +23,12 @@ function putLink(editor: Editor, href: string): void {
 }
 
 const putVideo = (editor: Editor, url: string): void => {
+  leaveBox(editor);
   editor.chain().focus().insertContent({ type: 'video', attrs: { url } }).run();
 };
 
 const putButton = (editor: Editor, url: string, label: string): void => {
+  leaveBox(editor);
   editor.chain().focus().insertContent({ type: 'button', attrs: { label, url } }).run();
 };
 

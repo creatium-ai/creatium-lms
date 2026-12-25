@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 export const MAX_PICTURE_TEXT_LENGTH = 300;
 export const MAX_BUTTON_LENGTH = 80;
+export const MAX_TABLE_ROWS = 100;
+export const MAX_TABLE_COLUMNS = 12;
 /** A list in a list in a list. What is deeper is refused, so no page can nest without end. */
 export const MAX_LIST_DEPTH = 5;
 /** The title of the lesson is the first heading of its page, so these come under it. */
@@ -38,6 +40,22 @@ export interface PageNote {
   type: 'note';
   content: (PageParagraph | PageList)[];
 }
+/** It holds lines only, so no table is in a table. Each row has as many cells as the others. */
+export interface PageTable {
+  type: 'table';
+  content: {
+    type: 'tableRow';
+    content: { type: 'tableHeader' | 'tableCell'; content: PageParagraph[] }[];
+  }[];
+}
+/** Closed until it is pressed: a title, and what opens under it. */
+export interface PageFold {
+  type: 'details';
+  content: [
+    { type: 'detailsSummary'; content?: { type: 'text'; text: string }[] },
+    { type: 'detailsContent'; content: (PageParagraph | PageList)[] },
+  ];
+}
 export type PageBlock =
   | PageParagraph
   | PageList
@@ -51,6 +69,8 @@ export type PageBlock =
   | PagePicture
   | PageButton
   | PageNote
+  | PageTable
+  | PageFold
   | { type: 'video'; attrs: { url: string } };
 /** Neither a NUL nor half a character: the database keeps neither. */
 const PageText = z
@@ -109,6 +129,42 @@ const buttonTo = (url: z.ZodType<string, string>) =>
     attrs: z.strictObject({ label: PageText.max(MAX_BUTTON_LENGTH).regex(/\S/), url }),
   });
 
+function tableOf(paragraph: Paragraph) {
+  const cell = z.strictObject({
+    type: z.enum(['tableHeader', 'tableCell']),
+    content: z.array(paragraph).min(1),
+  });
+  const row = z.strictObject({
+    type: z.literal('tableRow'),
+    content: z.array(cell).min(1).max(MAX_TABLE_COLUMNS),
+  });
+  return z.strictObject({
+    type: z.literal('table'),
+    content: z
+      .array(row)
+      .min(1)
+      .max(MAX_TABLE_ROWS)
+      .refine(
+        (rows) => rows.every(({ content }) => content.length === rows[0]?.content.length),
+        'Every row has as many cells as the others',
+      ),
+  });
+}
+
+/** A note and a fold-out hold lines and lists, and no box of any kind. */
+function boxesOf(paragraph: Paragraph, list: ReturnType<typeof listOf>) {
+  const content = z.array(z.union([paragraph, list])).min(1);
+  const title = z.strictObject({
+    type: z.literal('detailsSummary'),
+    content: z.array(z.strictObject({ type: z.literal('text'), text: PageText })).optional(),
+  });
+  const body = z.strictObject({ type: z.literal('detailsContent'), content });
+  return [
+    z.strictObject({ type: z.literal('note'), content }),
+    z.strictObject({ type: z.literal('details'), content: z.tuple([title, body]) }),
+  ] as const;
+}
+
 /** What a page can hold, with its links and its videos held to these addresses. */
 export function blockWith(href: z.ZodType<string, string>, video: z.ZodType<string, string>) {
   const { inline, paragraph } = paragraphWith(href);
@@ -126,9 +182,5 @@ export function blockWith(href: z.ZodType<string, string>, video: z.ZodType<stri
     z.strictObject({ type: z.literal('video'), attrs: z.strictObject({ url: video }) }),
   ]);
   const list = listOf(paragraph, MAX_LIST_DEPTH);
-  const note = z.strictObject({
-    type: z.literal('note'),
-    content: z.array(z.union([paragraph, list])).min(1),
-  });
-  return z.union([plain, list, note]);
+  return z.union([plain, list, tableOf(paragraph), ...boxesOf(paragraph, list)]);
 }

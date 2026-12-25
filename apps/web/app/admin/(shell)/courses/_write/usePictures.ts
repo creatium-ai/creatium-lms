@@ -4,6 +4,7 @@ import type { Editor } from '@tiptap/core';
 import { useCallback, useState } from 'react';
 import { shrink } from '../../brand/_screen/shrink';
 import { sendPicture } from './pages-client';
+import { leaveBox } from './put';
 import { WRITE_COPY as C } from './write-copy';
 
 async function addOne(editor: Editor, file: File): Promise<string | null> {
@@ -16,6 +17,7 @@ async function addOne(editor: Editor, file: File): Promise<string | null> {
     return C.notAdded;
   }
   if (!editor.isDestroyed) {
+    leaveBox(editor);
     const attrs = { pictureId: answer.data.id, alt: '' };
     editor.chain().focus().insertContent({ type: 'image', attrs }).run();
   }

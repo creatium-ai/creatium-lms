@@ -12,6 +12,7 @@ import {
   type PageParagraph,
   type PagePicture,
 } from '@open-lms/contracts';
+import { tableOf } from './clean-table';
 
 /** A part of what the editor holds. It adds things of its own, which are not kept. */
 export interface EditorNode {
@@ -132,6 +133,22 @@ const headingOf = (node: EditorNode): PageBlock => ({
 const partsOf = (content: EditorNode[]) =>
   content.map((part) => (isList(part) ? listOf(part, MAX_LIST_DEPTH) : paragraphOf(part)));
 
+const EMPTY_LINE: PageParagraph = { type: 'paragraph' };
+
+/** A title with no look of its own, and what opens under it. */
+function foldOf({ content = [] }: EditorNode): PageBlock {
+  const [title, body] = content;
+  const text = (title?.content ?? []).map((part) => textOf(part.text, Infinity)).join('');
+  const parts = partsOf(body?.content ?? []);
+  return {
+    type: 'details',
+    content: [
+      { type: 'detailsSummary', ...(text ? { content: [{ type: 'text', text }] } : {}) },
+      { type: 'detailsContent', content: parts.length > 0 ? parts : [EMPTY_LINE] },
+    ],
+  };
+}
+
 /** A list, a quote or a note. One with nothing in it is left out. */
 function groupOf(node: EditorNode): PageBlock[] {
   const { type, content } = node;
@@ -157,6 +174,10 @@ function blockOf(node: EditorNode): PageBlock[] {
     case 'blockquote':
     case 'note':
       return groupOf(node);
+    case 'table':
+      return tableOf(node, paragraphOf);
+    case 'details':
+      return [foldOf(node)];
     case 'horizontalRule':
       return [{ type: 'horizontalRule' }];
     default:

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   MAX_LIST_DEPTH,
   MAX_PAGE_LENGTH,
+  MAX_TABLE_COLUMNS,
+  MAX_TABLE_ROWS,
   PageDoc,
   PageDocInput,
   pagePictures,
@@ -28,6 +30,23 @@ function nested(depth: number): PageList {
 const button = (more = {}) => ({
   type: 'button',
   attrs: { label: 'Practice', url: 'https://example.org/practice', ...more },
+});
+const cells = (count: number) =>
+  Array.from({ length: count }, () => ({ type: 'tableCell', content: [says('x')] }));
+const table = (rows: number, columns: number) => ({
+  type: 'table',
+  content: Array.from({ length: rows }, () => ({ type: 'tableRow', content: cells(columns) })),
+});
+const uneven = {
+  type: 'table',
+  content: [1, 2].map((count) => ({ type: 'tableRow', content: cells(count) })),
+};
+const fold = (content: unknown[], title: unknown[] = [{ type: 'text', text: 'If they wait' }]) => ({
+  type: 'details',
+  content: [
+    { type: 'detailsSummary', content: title },
+    { type: 'detailsContent', content },
+  ],
 });
 const HTTPS = 'https://example.org/talk.mp4';
 const takes = (value: unknown): boolean => PageDocInput.safeParse(value).success;
@@ -62,6 +81,8 @@ describe('a page as its author sends it', () => {
       picture({ size: 'small', caption: 'By hand' }),
       button(),
       { type: 'note', content: [says('Listen'), nested(MAX_LIST_DEPTH)] },
+      table(3, 2),
+      fold([says('Wait')]),
     );
     expect(PageDocInput.parse(page)).toEqual(page);
   });
@@ -101,6 +122,14 @@ describe('a page as its author sends it', () => {
     ['a note with nothing in it', doc({ type: 'note', content: [] })],
     ['a note in a note', doc({ type: 'note', content: [{ type: 'note', content: [says('x')] }] })],
     ['a picture in a note', doc({ type: 'note', content: [picture()] })],
+    ['a table with too many rows', doc(table(MAX_TABLE_ROWS + 1, 1))],
+    ['a table with too many columns', doc(table(1, MAX_TABLE_COLUMNS + 1))],
+    ['a table with a cell missing', doc(uneven)],
+    ['a table with no rows', doc({ type: 'table', content: [] })],
+    ['a fold-out in a fold-out', doc(fold([fold([says('x')])]))],
+    ['a table in a fold-out', doc(fold([table(1, 1)]))],
+    ['a fold-out that is only a title', doc(fold([]))],
+    ['a link in the title of a fold-out', doc(fold([says('x')], says('x', []).content))],
     ['too many pictures', doc(...Array.from({ length: 51 }, () => picture()))],
   ])('refuses %s', (_name, page) => {
     expect(takes(page)).toBe(false);

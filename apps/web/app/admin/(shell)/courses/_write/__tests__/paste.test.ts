@@ -71,6 +71,42 @@ describe('a paste from Word', () => {
   });
 });
 
+describe('a pasted table', () => {
+  const rowsOf = (html: string) =>
+    pasted(html).flatMap((block) =>
+      block.type === 'table'
+        ? block.content.map(({ content }) =>
+            content.map((cell) => JSON.stringify(cell).match(/"text":"([^"]*)"/)?.[1] ?? ''),
+          )
+        : [],
+    );
+
+  it('is even, with an empty cell where one reached over more places', () => {
+    const html = `<table><thead><tr><th colspan="2">Plan</th><th>Why</th></tr></thead><tbody>
+      <tr><td rowspan="2">Before</td><td>Read</td><td>Know</td></tr>
+      <tr><td>Ask</td><td>Hear</td></tr></tbody></table>`;
+    expect(rowsOf(html)).toEqual([
+      ['Plan', '', 'Why'],
+      ['Before', 'Read', 'Know'],
+      ['', 'Ask', 'Hear'],
+    ]);
+  });
+
+  it('keeps the words of lists, headings and tables in a cell', () => {
+    const html = `<table><tr><td><h2>Top</h2><ul><li>One</li></ul></td>
+      <td><table><tr><td>In</td><td>side</td></tr></table></td></tr></table>`;
+    const kept = JSON.stringify(pasted(html));
+    for (const word of ['Top', 'One', 'In | side']) {
+      expect(kept).toContain(word);
+    }
+  });
+
+  it('becomes lines when it is larger than a page takes', () => {
+    const row = `<tr>${'<td>x</td>'.repeat(13)}</tr>`;
+    expect(pasted(`<table>${row}</table>`)).toEqual([line(words(Array(13).fill('x').join(' | ')))]);
+  });
+});
+
 describe('a paste from anywhere', () => {
   it('leaves out scripts, pictures of other sites and addresses that do harm', () => {
     const html = `<script>alert(1)</script><p onclick="alert(1)">Safe
