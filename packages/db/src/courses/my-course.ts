@@ -1,6 +1,7 @@
 import { and, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { accessOf, toAccess, type AccessJson, type CourseAccess } from './access.js';
 import { type AttemptState } from './attempt-state.js';
 import { type CourseKindName } from './authoring.js';
 import { type CoverRow } from './cover.js';
@@ -19,7 +20,10 @@ export interface Learner {
   userId: string;
 }
 
-/** The enrolments a person sees as theirs. For a read of `enrolments` with `courses`. */
+/** For a read of `enrolments`: the day their access ends, if it has one. */
+export const accessOfEnrolment = accessOf(sql`${enrolments}`);
+
+/** The enrolments a person sees as theirs, one whose access has ended among them. For a read of `enrolments` with `courses`. */
 export function visibleTo({ userId, organisationId }: Learner) {
   return and(
     eq(enrolments.userId, userId),
@@ -72,7 +76,7 @@ export type LearnerCompletion =
   | { rule: 'watched_share'; percent: number };
 
 /** A course as its learner sees it before opening it. The address comes only with a launch. */
-export interface MyCourse {
+export interface MyCourse extends CourseAccess {
   enrolmentId: string;
   enrolledAt: Date;
   completedAt: Date | null;
@@ -107,6 +111,7 @@ interface MyCourseRow {
   attempt: AttemptRecord | null;
   itemCounts: ItemCounts | null;
   due: DueJson;
+  access?: AccessJson;
   pathDay?: string | null;
 }
 
@@ -154,6 +159,7 @@ export function toMyCourse(row: MyCourseRow): MyCourse {
     completedAt: enrolment.completedAt,
     dueAt: toDue(row.due).dueAt,
     ...(row.pathDay ? { pathDueAt: new Date(row.pathDay) } : {}),
+    ...toAccess(row.access),
     state: stateOf(row),
     available: course.published,
     course: {
@@ -187,6 +193,7 @@ export async function findMyCourse(db: Database, request: LaunchRequest): Promis
       attempt: attempts,
       itemCounts,
       due: dueOfEnrolment,
+      access: accessOfEnrolment,
       pathDay: pathDayOfEnrolment,
     })
     .from(courses)
