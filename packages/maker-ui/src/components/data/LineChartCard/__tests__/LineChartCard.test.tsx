@@ -41,6 +41,20 @@ describe('LineChartCard', () => {
     ]);
   });
 
+  it('dashes a line, and its legend, when its colour looks like the one before', () => {
+    const [first, second] = MINUTES_SERIES;
+    const series = [
+      { ...first!, color: '#855E15' },
+      { ...second!, color: '#7F5E19' },
+    ];
+    const { container } = renderMaker(card({ series }));
+    const lines = [...container.querySelectorAll('.recharts-line-curve')];
+    expect(lines[0]!.getAttribute('stroke-dasharray')).toBeNull();
+    expect(lines[1]!.getAttribute('stroke-dasharray')).toBeTruthy();
+    const marks = [...container.querySelectorAll<HTMLElement>('[data-chart-legend] [aria-hidden]')];
+    expect(marks.map((mark) => mark.style.background !== '')).toEqual([true, false]);
+  });
+
   it('lists every point in the data table, unknowns as a dash', () => {
     renderMaker(card());
     expect(screen.getByRole('columnheader', { name: 'Practice' })).toBeInTheDocument();
