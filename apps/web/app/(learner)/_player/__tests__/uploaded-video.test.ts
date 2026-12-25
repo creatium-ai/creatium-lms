@@ -32,7 +32,8 @@ const OFFLINE = refused('offline', 0);
 const asked = () => vi.mocked(renewPlayback).mock.calls.length;
 const answers = (result: ClientResult<Playback>) =>
   vi.mocked(renewPlayback).mockResolvedValue(result);
-const lastPosition = () => vi.mocked(sendProgress).mock.calls.at(-1)?.[1].positionSeconds;
+const lastBody = () => vi.mocked(sendProgress).mock.calls.at(-1)?.[1];
+const lastPosition = () => lastBody()?.positionSeconds;
 const pass = (seconds: number) => vi.advanceTimersByTimeAsync(seconds * 1000);
 
 const sessions: { dispose(): Promise<void> }[] = [];
@@ -185,6 +186,27 @@ describe('a file that was replaced', () => {
     expect(state.paused).toBe(false);
     await session.dispose();
     expect(lastPosition()).toBe(0);
+  });
+
+  it('is told of only by the parts of the new one, with all the time that was spent', async () => {
+    answers(next('second', { videoId: OTHER_FILE }));
+    const { play, breaks, loaded, session } = await open();
+    await play(200);
+    await breaks();
+    await loaded();
+    await play(20);
+    await session.dispose();
+    expect(lastBody()).toMatchObject({ seen: [[0, 20]], watchedSeconds: 220 });
+  });
+
+  it('keeps its parts when only the address is new', async () => {
+    const { play, breaks, loaded, session } = await open();
+    await play(200);
+    await breaks();
+    await loaded();
+    await play(20);
+    await session.dispose();
+    expect(lastBody()?.seen).toEqual([[0, 220]]);
   });
 });
 

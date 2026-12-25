@@ -1,14 +1,20 @@
 import { frameOrigin } from '../_ui/frame-policy';
+import { vimeoPlayer } from '../_ui/vimeo';
 
 /** How a video in a page is shown: by the browser's own player, in a frame, or not at all. */
 export type VideoPlace =
   { kind: 'file' | 'frame'; src: string; isPlayer: boolean } | { kind: 'none' };
 
 const FILE = /\.(mp4|webm|m4v|mov)$/i;
-const YOUTUBE = new Set(['youtube.com', 'm.youtube.com', 'youtube-nocookie.com', 'youtu.be']);
+const YOUTUBE = new Set([
+  'youtube.com',
+  'm.youtube.com',
+  'music.youtube.com',
+  'youtube-nocookie.com',
+  'youtu.be',
+]);
 const YOUTUBE_ID = /^[\w-]{6,20}$/;
 const YOUTUBE_PATH = /^\/(?:embed|shorts|live)\/([^/]+)/;
-const VIMEO = /^\/(?:video\/)?(\d{5,12})(?:\/([0-9a-f]{6,20}))?\/?$/;
 
 const hostOf = ({ hostname }: URL): string => hostname.replace(/^www\./, '');
 
@@ -34,16 +40,6 @@ function youtube(url: URL): string | null {
   return YOUTUBE_ID.test(id) ? `https://www.youtube-nocookie.com/embed/${id}${start}` : null;
 }
 
-function vimeo(url: URL): string | null {
-  const isVimeo = ['vimeo.com', 'player.vimeo.com'].includes(hostOf(url));
-  const [, id, secret = url.searchParams.get('h')] = isVimeo
-    ? (VIMEO.exec(url.pathname) ?? [])
-    : [];
-  return id
-    ? `https://player.vimeo.com/video/${id}${secret ? `?h=${encodeURIComponent(secret)}` : ''}`
-    : null;
-}
-
 /** Where a video is played from. Only https, and never this very site. */
 export function videoPlace(address: string, ownOrigin: string): VideoPlace {
   if (!address.startsWith('https:') || frameOrigin(address, ownOrigin) === null) {
@@ -53,6 +49,6 @@ export function videoPlace(address: string, ownOrigin: string): VideoPlace {
   if (FILE.test(url.pathname)) {
     return { kind: 'file', src: url.href, isPlayer: true };
   }
-  const player = youtube(url) ?? vimeo(url);
+  const player = youtube(url) ?? vimeoPlayer(url);
   return { kind: 'frame', src: player ?? url.href, isPlayer: player !== null };
 }

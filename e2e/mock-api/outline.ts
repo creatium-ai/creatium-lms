@@ -19,6 +19,7 @@ import {
   videoBefore,
   type Answer,
 } from './learning.ts';
+import { pathDayOf } from './my-paths.ts';
 import type { Session } from './sessions.ts';
 
 const linkShown = (content: CourseContent): Pick<MyItem, 'activity' | 'openIn'> =>
@@ -50,7 +51,9 @@ const byCourse = (session: Session, courseId: string): MockEnrolment | undefined
 
 export function readOutline(session: Session, courseId: string): Answer {
   const found = byCourse(session, courseId);
-  const refused = courseRefusal(found, courseId);
+  // As the API does: a course taken offline can still be read by whoever completed it.
+  const stillTheirs = found !== undefined && !found.removed && found.completedAt !== null;
+  const refused = stillTheirs ? null : courseRefusal(found, courseId);
   if (refused || !found?.modules) {
     return refused ?? NOT_FOUND;
   }
@@ -68,6 +71,7 @@ export function readOutline(session: Session, courseId: string): Answer {
     state,
     completedAt: found.completedAt,
     dueAt: found.dueAt,
+    ...pathDayOf(session, found),
     available: found.course.published,
     itemCounts: {
       total: items.length,

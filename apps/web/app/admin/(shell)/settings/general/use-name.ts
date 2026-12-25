@@ -4,7 +4,7 @@ import { CompleteSetup, type Setup } from '@open-lms/contracts';
 import { useState } from 'react';
 import { saveSetup, type SaveProblem, type SaveResult } from '../../../setup/actions';
 
-const FAILED: SaveResult = { kind: 'failed' };
+const LOST: SaveResult = { kind: 'unreachable' };
 
 /** The company's name as it is typed. Saving it never finishes setup that is still open. */
 export function useName(organisationId: string, initial: Setup) {
@@ -24,7 +24,7 @@ export function useName(organisationId: string, initial: Setup) {
     setBusy(true);
     setOutcome(null);
     const body = { name, previousName: saved.name, version: saved.version, finish: false };
-    const result = await saveSetup(organisationId, body).catch(() => FAILED);
+    const result = await saveSetup(organisationId, body).catch(() => LOST);
     setBusy(false);
     setOutcome(result.kind);
     if (result.kind === 'saved') {

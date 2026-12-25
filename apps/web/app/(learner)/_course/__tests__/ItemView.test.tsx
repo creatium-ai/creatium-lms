@@ -299,4 +299,20 @@ describe('a course that changed', () => {
     expect(screen.getByText('This course is no longer available.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /video/ })).toBeNull();
   });
+
+  it('leads to no other lesson of a course that was taken offline', () => {
+    show(ITEMS.objections, { ...finished(), available: false });
+    expect(screen.queryByRole('navigation', { name: 'Curriculum' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^(Next|Previous) lesson/ })).toBeNull();
+    expect(goesTo('Sales onboarding')).toBe(COURSE);
+  });
+
+  it('takes the list and the next lesson away when a read finds the course offline', async () => {
+    vi.mocked(launchItem).mockResolvedValue({ ok: true, data: itemAnswer() });
+    const { rerender } = show(ITEMS.objections);
+    expect(link(/^Next lesson/)).toBeTruthy();
+    rerender(view(ITEMS.objections, { ...finished(), available: false }));
+    expect(screen.queryByRole('navigation', { name: 'Curriculum' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^Next lesson/ })).toBeNull();
+  });
 });

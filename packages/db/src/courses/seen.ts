@@ -1,5 +1,6 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { type Database } from '../sign-in.js';
+import { spentOnThis } from './played-file.js';
 import { rowsOf } from './raw.js';
 
 /** Parts of a video, each from and to in seconds, with no second in two of them. */
@@ -20,7 +21,7 @@ interface Before {
 /**
  * What was seen of this attempt's video, with what the report adds. The caller holds the attempt,
  * so two reports at once follow one another. An attempt from before parts were kept counts as
- * seen from the start, for as long as it was played.
+ * seen from the start, for as long as this video was played.
  */
 export async function seenWith(
   db: Database,
@@ -29,7 +30,7 @@ export async function seenWith(
   const [before] = await rowsOf<Before>(
     db,
     sql`select coalesce(attempts.state->'seen',
-                 jsonb_build_array(jsonb_build_array(0, attempts.time_spent_seconds))) as "stretches",
+                 jsonb_build_array(jsonb_build_array(0, ${spentOnThis(sql`attempts.time_spent_seconds`)}))) as "stretches",
                ${durationSeconds} as "lengthSeconds"
         ${from}`,
   );

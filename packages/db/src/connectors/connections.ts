@@ -75,6 +75,7 @@ async function putConnection(
     sealedKey,
     sealedWith,
     readyMadeClientId,
+    appMissingSince: null,
     problem: null,
     connectedAt: sql`now()`,
     lastSyncedAt: null,
@@ -82,12 +83,11 @@ async function putConnection(
     syncClaim: null,
   };
   const { organisationId: org, provider: name, userId: person } = connectorConnections;
-  const coachesMayUse = agreed ? true : null;
   // Connecting again never changes an answer the person already gave.
   const kept = sql`coalesce(${connectorConnections.coachesMayUse}, excluded.coaches_may_use)`;
   const [saved] = await tx
     .insert(connectorConnections)
-    .values({ organisationId, userId, provider, ...fresh, coachesMayUse })
+    .values({ organisationId, userId, provider, ...fresh, coachesMayUse: agreed || null })
     .onConflictDoUpdate({ target: [org, name, person], set: { ...fresh, coachesMayUse: kept } })
     .returning({
       id: connectorConnections.id,

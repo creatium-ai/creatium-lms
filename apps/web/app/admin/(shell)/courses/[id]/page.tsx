@@ -1,4 +1,5 @@
 import type { Course } from '../../../../_api/course-shape';
+import { openAddress } from '../../../../_lms/address';
 import { adminPage, adminTitle } from '../../../_guard/admin-page';
 import { loadAssigned } from '../_assigned/load';
 import { abilitiesOf, type Abilities } from '../_course/abilities';
@@ -10,6 +11,7 @@ import { loadLearners } from '../_learners/load';
 import type { AddressParams } from '../_list/list-state';
 import { loadMayRead } from '../_mayread/load';
 import { loadModules } from '../_modules/load';
+import { loadOtherTools } from '../_tool/load';
 
 interface PageProps {
   params?: Promise<{ id?: string }>;
@@ -55,11 +57,13 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
     return <CourseScreen {...shared} assigned={null} learners={null} />;
   }
   const { course } = view;
-  const [[assigned, learners], content, numbers, mayRead] = await Promise.all([
+  const [[assigned, learners], content, numbers, mayRead, address, tools] = await Promise.all([
     loadPeople(view.course.id, abilities, query?.after),
     loadModules(view.course),
     loadNumbers(course, abilities),
     loadMayRead(view.course, me.permissions),
+    openAddress(),
+    loadOtherTools(course),
   ]);
   return (
     <CourseScreen
@@ -72,6 +76,8 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
       {...numbers}
       laterLearners={typeof query?.after === 'string'}
       mayRead={mayRead}
+      address={address}
+      tools={tools}
     />
   );
 });

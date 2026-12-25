@@ -140,9 +140,7 @@ test('a library video changed to a video page is asked to be a link', async ({
   await expect(dialog.getByText(REFUSED)).toBeVisible();
   await expectSound(page);
   await makeLink(dialog).click();
-  await expect(
-    dialog.getByRole('switch', { name: 'Show inside the course page' }),
-  ).not.toBeChecked();
+  await expect(dialog.getByRole('switch', { name: 'Show inside the course page' })).toBeChecked();
   await save.click();
   await expect(library.main.getByText('Why price objections happen is saved.')).toBeVisible();
 });

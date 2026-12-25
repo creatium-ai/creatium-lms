@@ -22,10 +22,23 @@ const WAITING_NAME = 'Hana Tanaka';
 const NO_WEB_ADDRESS =
   "This site's web address is not set, so no invite link can be made. Whoever runs the server has to set it.";
 
-// The Emails box: two lines when it opens, six at most, in the design system's 24px lines.
-const TWO_LINES_AT_MOST = 80;
+// The Emails box: 100px when it opens, six lines at most, in the design system's 24px lines.
+const EMAILS_OPEN = 100;
 const SIX_LINES_AT_MOST = 170;
 const heightOf = async (box: Locator): Promise<number> => (await box.boundingBox())?.height ?? 0;
+
+const DIALOG_WIDTH = 560;
+const ROLE_LINES = [
+  ['Learner', 'Takes courses. No access to the admin area.'],
+  ['Manager', 'Sees all people and their progress.'],
+  ['Creator', 'Makes and publishes courses.'],
+  ['Admin', 'Runs the whole LMS and its settings.'],
+] as const;
+const boxOf = async (part: Locator) => {
+  const box = await part.boundingBox();
+  expect(box).not.toBeNull();
+  return box!;
+};
 
 const NEEDS_ACCOUNT =
   "New people also need a sign-in account, unless your organization's own sign-in already knows them.";
@@ -215,37 +228,45 @@ test.describe('inviting people', () => {
     await people.openList();
     await invite.openButton.click();
 
-    await test.step('the Emails box opens small', async () => {
-      expect(await heightOf(invite.emails)).toBeLessThan(TWO_LINES_AT_MOST);
+    const wrong = invite.dialog.getByText('None of these is a valid email address.');
+
+    await test.step('the Emails box has room for a few addresses', async () => {
+      expect(Math.round(await heightOf(invite.emails))).toBe(EMAILS_OPEN);
     });
 
-    await test.step('half an address is not called wrong until the typing rests', async () => {
-      const wrong = invite.dialog.getByText('None of these is a valid email address.');
+    await test.step('half an address is not called wrong while the field is in use', async () => {
       await page.clock.install();
-      await page.clock.pauseAt(Date.now() + 60_000);
       await invite.emails.pressSequentially('bo.adeyemi@exam');
-      await expect(invite.send).toBeDisabled();
+      await page.clock.runFor(60_000);
       await expect(wrong).toHaveCount(0);
+      await expect(invite.dialog.getByText('0 addresses')).toHaveCount(0);
+      await expect(invite.send).toBeEnabled();
       await page.clock.resume();
-      await expect(wrong).toBeVisible();
     });
 
-    await test.step('nothing that is an address: the reason shows and Send is off', async () => {
+    await test.step('leaving the field says so', async () => {
+      await page.keyboard.press('Tab');
+      await expect(wrong).toBeVisible();
+      await expectSound(page);
+    });
+
+    await test.step('Send with nothing that is an address says why and goes back to the field', async () => {
       await invite.emails.fill('ana.lindqvist, bo@, example.org');
-      await expect(
-        invite.dialog.getByText('None of these is a valid email address.'),
-      ).toBeVisible();
-      await expect(invite.send).toBeDisabled();
+      await expect(wrong).toHaveCount(0);
+      await invite.send.click();
+      await expect(wrong).toBeVisible();
+      await expect(invite.emails).toBeFocused();
+      expect(await sends(token, request)).toBe(0);
       await expectSound(page);
     });
 
     await test.step('one more than a hundred: it says how many to remove', async () => {
       const many = Array.from({ length: 101 }, (_unused, index) => `p${index}@example.org`);
       await invite.emails.fill(many.join('\n'));
+      await invite.send.click();
       await expect(
         invite.dialog.getByText(/up to 100 people at a time\. Remove 1\./),
       ).toBeVisible();
-      await expect(invite.send).toBeDisabled();
       expect(await sends(token, request)).toBe(0);
     });
 
@@ -260,6 +281,7 @@ test.describe('inviting people', () => {
 
     await test.step('a slip among good addresses is named, and gets its own result', async () => {
       await invite.emails.fill(`${ANA}\nnot-an-address\naiko.eze@example.org`);
+      await invite.emails.blur();
       await expect(
         invite.dialog.getByText(/1 is not a valid address.*not-an-address/),
       ).toBeVisible();
@@ -267,6 +289,77 @@ test.describe('inviting people', () => {
       await expect(invite.summary).toHaveText('1 invited, 1 already a member, 1 not valid');
       await expect(invite.result('not-an-address')).toContainText('Not a valid address');
       await expect(invite.result('aiko.eze@example.org')).toContainText('Already a member');
+      await expectSound(page);
+    });
+  });
+
+  test('one press on Send is enough while a slip is still to be named', async ({
+    page,
+    signInAs,
+  }) => {
+    const people = new PeoplePage(page);
+    const invite = new InvitePage(page);
+    await signInAs('it-admin');
+    await people.openList();
+    await invite.openButton.click();
+    await invite.emails.fill(`${ANA}\nnot-an-address`);
+    // The press takes the focus from the field, and what that says must not move the button.
+    await invite.send.click({ delay: 300 });
+    await expect(invite.summary).toHaveText('1 invited, 1 not valid');
+  });
+
+  test('the fields have the whole width, and their text starts on one line', async ({
+    page,
+    signInAs,
+  }) => {
+    const people = new PeoplePage(page);
+    const invite = new InvitePage(page);
+    await signInAs('it-admin');
+    await people.openList();
+    await invite.openButton.click();
+    const textStart = (field: Locator): Promise<number> =>
+      field.evaluate((el) =>
+        Math.round(el.getBoundingClientRect().x + parseFloat(getComputedStyle(el).paddingLeft)),
+      );
+    const starts = await Promise.all([invite.emails, invite.role, invite.team].map(textStart));
+    expect(new Set(starts).size, starts.join(', ')).toBe(1);
+  });
+
+  test('the role has the whole width, and all four are in view with a line each', async ({
+    page,
+    signInAs,
+    isMobile,
+  }) => {
+    const people = new PeoplePage(page);
+    const invite = new InvitePage(page);
+    await signInAs('it-admin');
+    await people.openList();
+    await invite.openButton.click();
+
+    await test.step('the dialog and its fields', async () => {
+      const [dialog, emails, role, team] = await Promise.all(
+        [invite.dialog, invite.emails, invite.role, invite.team].map(boxOf),
+      );
+      expect(Math.round(dialog.width)).toBe(isMobile ? page.viewportSize()!.width : DIALOG_WIDTH);
+      expect(role.width).toBeGreaterThanOrEqual(emails.width - 2);
+      expect(Math.abs(team.width - role.width)).toBeLessThanOrEqual(2);
+      expect(team.y).toBeGreaterThan(role.y + role.height);
+    });
+
+    await test.step('the open list covers no field above it and stays on the screen', async () => {
+      await invite.role.click();
+      for (const [name, line] of ROLE_LINES) {
+        await expect(invite.option(name)).toContainText(line);
+        await expect(invite.option(name)).toBeInViewport({ ratio: 1 });
+      }
+      await expect(page.getByRole('option')).toHaveCount(ROLE_LINES.length);
+      if (!isMobile) {
+        const [role, first] = await Promise.all([
+          boxOf(invite.role),
+          boxOf(invite.option('Learner')),
+        ]);
+        expect(first.y).toBeGreaterThanOrEqual(role.y + role.height);
+      }
       await expectSound(page);
     });
   });

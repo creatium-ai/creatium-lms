@@ -22,6 +22,7 @@ import {
   type BrandView,
   type PictureKind,
 } from '../../../../_api/brand';
+import { mayBeDone } from '../../../../_api/may-be-done';
 
 export type ChangeFailure =
   | 'invalid'
@@ -46,8 +47,8 @@ const WHY: Readonly<Record<ApiFailure['kind'], ChangeFailure>> = {
   account: 'signed_out',
   forbidden: 'refused',
   invalid: 'invalid',
-  unavailable: 'unreachable',
-  unreadable: 'unreachable',
+  unavailable: 'failed',
+  unreadable: 'failed',
   not_found: 'failed',
   conflict: 'failed',
   too_broad: 'failed',
@@ -69,9 +70,7 @@ export function pictureFailure(answer: ApiFailure): PictureFailure {
   if (answer.kind === 'account' && isOwnReason(answer.state)) {
     return { kind: answer.state };
   }
-  // The API turns a caller away before doing anything when it cannot check who they are.
-  const nothingDone = answer.kind === 'unavailable' && answer.reason === 'auth';
-  return { kind: nothingDone ? 'failed' : WHY[answer.kind] };
+  return { kind: mayBeDone(answer) ? 'unreachable' : WHY[answer.kind] };
 }
 
 function outcomeOf(answer: ApiResult<Brand>): BrandResult {

@@ -19,8 +19,6 @@ const ENTRY_ENDS = /[\n\r,;]+/;
 const SPACES = /\s+/;
 // A quoted display name can hold a comma, and is never the address.
 const QUOTED_NAME = /"[^"]*"/g;
-// The same while it is typed: its comma ends no entry before the closing quote is there either.
-const QUOTED_OR_OPEN = /"[^"]*(?:"|$)/g;
 // `Ana Lee <ana@example.org>`: the address is what the brackets hold; the rest is the name.
 const BRACKETED = /<([^<>]*)>/g;
 
@@ -34,11 +32,6 @@ function entriesOf(text: string): string[] {
       return bracketed.length > 0 ? bracketed : entry.split(SPACES);
     })
     .filter((part) => part !== '');
-}
-
-/** The text without its last entry, which may be only half typed. */
-export function finishedPart(text: string): string {
-  return text.replace(QUOTED_OR_OPEN, ' ').split(ENTRY_ENDS).slice(0, -1).join('\n');
 }
 
 // The rule `POST /people` reads an email with, so the field and the API agree.

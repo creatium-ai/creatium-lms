@@ -23,8 +23,7 @@ KEYCLOAK_ADMIN_PASSWORD=$(openssl rand -hex 16)
 LTI_KEY_ENCRYPTION_KEY=$(openssl rand -base64 32)
 export BOOTSTRAP_ADMIN_EMAIL=https-admin@example.test
 # Everything goes through .env, as it does on a real server.
-# The first sign-in only sets up the authenticator, so with REQUIRE_ADMIN_MFA on the LMS asks for a
-# second one. It is off here, as in the smoke test and in a new install.
+# REQUIRE_ADMIN_MFA is off here, as in the smoke test and in a new install.
 settings() {
   cat >"$work/.env" <<ENV
 POSTGRES_PASSWORD=$POSTGRES_PASSWORD
@@ -113,6 +112,9 @@ checks() {
   done
   get "https://$web/lti/jwks" | jq -e '.keys | type == "array"' >/dev/null ||
     fail "a learning tool cannot fetch the LMS's keys"
+  # Moving is off, so it is the API that does not know this address.
+  get "https://$web/move/size" | jq -e '.error.code == "not_found"' >/dev/null ||
+    fail "The new server of an LMS that moves cannot reach the API"
   for path in /ready /me /admin/scim/tokens /scim/v2/../../me /lti/..%2fme; do
     if get --path-as-is "https://$web$path" | jq -e 'has("ready") or has("error")' >/dev/null 2>&1; then
       fail "the API answered $path"

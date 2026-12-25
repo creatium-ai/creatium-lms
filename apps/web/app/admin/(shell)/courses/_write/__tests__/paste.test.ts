@@ -3,7 +3,7 @@ import { Editor } from '@tiptap/core';
 import { describe, expect, it } from 'vitest';
 import { cleanDoc } from '../clean-doc';
 import { EXTENSIONS } from '../extensions';
-import { cleanPaste } from '../paste';
+import { cleanPaste, losesPictures } from '../paste';
 
 /** What is kept of something that was pasted, by the real editor. */
 function pasted(html: string) {
@@ -48,6 +48,21 @@ describe('a paste from Google Docs', () => {
   });
 });
 
+describe('a paste with pictures', () => {
+  const picture = '<p><span><img src="https://docs.example.org/a.png" width="600"></span></p>';
+
+  it('leaves no empty line where a picture was, and tells that it is left out', () => {
+    const html = `<p>Before</p>${picture}<p>After <img src="https://docs.example.org/b.png"></p>`;
+    expect(pasted(html)).toEqual([line(words('Before')), line(words('After'))]);
+    expect(losesPictures(html)).toBe(true);
+  });
+
+  it('says nothing about words alone, or about a picture nobody sees', () => {
+    expect(losesPictures('<p>Only words</p>')).toBe(false);
+    expect(losesPictures('<p>Mail</p><img src="https://example.org/seen" width="1">')).toBe(false);
+  });
+});
+
 describe('a paste from Word', () => {
   const word = (level: number, mark: string, text: string) =>
     `<p class="MsoListParagraph" style="mso-list:l0 level${level} lfo1">` +
@@ -68,6 +83,27 @@ describe('a paste from Word', () => {
         ],
       },
     ]);
+  });
+});
+
+describe('a paste of a table', () => {
+  it('makes one line of each row of a spreadsheet', () => {
+    // As Excel and Google Sheets write it: a cell holds words only, and the rows have line breaks.
+    const html = `<table border="0" cellpadding="0"><colgroup><col width="64" span="3"></colgroup><tbody>
+      <tr height="20"><td class="xl65">One</td><td><b>Two</b></td><td></td></tr>
+      <tr height="20"><td> </td><td></td><td></td></tr>
+      <tr height="20"><td>Three</td><td></td><td align="right">4</td></tr>
+      </tbody></table>`;
+    expect(pasted(html)).toEqual([
+      line(words('One | '), words('Two', { type: 'bold' })),
+      line(words('Three | 4')),
+    ]);
+  });
+
+  it('keeps the lines that cells have of their own', () => {
+    const cell = (text: string) => `<td><p class="MsoNormal">${text}</p></td>`;
+    const html = `<table><tr>${cell('One')}${cell('Two')}</tr></table>`;
+    expect(pasted(html)).toEqual([line(words('One')), line(words('Two'))]);
   });
 });
 

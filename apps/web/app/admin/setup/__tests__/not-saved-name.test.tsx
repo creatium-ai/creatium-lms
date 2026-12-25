@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { changeLookAction } from '../../(shell)/brand/_screen/actions';
+import { UNSURE_MESSAGE } from '../../_ui/state-copy';
 import { finishSetup, saveSetup } from '../actions';
 import { COMPANY, DONE, followHistory, FRESH, heading, openWizard } from './kit';
 import { PLAIN, press, radio, reload } from './kit';
@@ -23,6 +24,7 @@ const initial = { ...FRESH, slug: null, name: 'My organisation' };
 const finished = { ...DONE, slug: null, name: 'My organisation' };
 const INK = { mainColor: '#1D2424', accentColor: '#D9A73E' };
 const NOT_YET = 'Your company name is not saved yet.';
+const MAYBE_NOT = 'Your company name may not be saved yet.';
 const KEEPS =
   'If you skip, your company name stays in this tab, and you can save it on the last page.';
 
@@ -106,7 +108,8 @@ it('saves the name on the last page, and the color with it', async () => {
   });
   expect(changeLookAction).toHaveBeenCalledExactlyOnceWith(INK);
   expect(heading()).toBe(document.activeElement);
-  expect(Object.values({ ...sessionStorage })).toEqual([]);
+  // The tab is cleared just after the page is drawn, which a busy machine lets the test see.
+  await waitFor(() => expect(Object.values({ ...sessionStorage })).toEqual([]));
 });
 
 it('says why when it fails again there, and can be tried once more', async () => {
@@ -120,6 +123,28 @@ it('says why when it fails again there, and can be tried once more', async () =>
   expect(status()).toContain(NOT_YET);
   // There is no Skip on this page.
   expect(status()).not.toMatch(/skip/i);
+});
+
+it('says that the name may be saved when no answer came, and still keeps it on Skip', async () => {
+  openWizard('', { initial });
+  vi.mocked(saveSetup).mockRejectedValueOnce(new Error('private'));
+  fireEvent.change(field(), { target: { value: 'Oak Hill' } });
+  press('Continue');
+  await waitFor(() => expect(said()).toBe(`${UNSURE_MESSAGE} ${KEEPS}`));
+});
+
+it('says on the last page that it may not be saved, only while that is not known', async () => {
+  openWizard('', { initial });
+  await failToSave();
+  press('Skip');
+  await skipToTheEnd();
+  vi.mocked(saveSetup).mockResolvedValueOnce({ kind: 'unreachable' });
+  press('Save again');
+  await waitFor(() => expect(status()).toBe(`${MAYBE_NOT} ${UNSURE_MESSAGE}Save again`));
+  vi.mocked(saveSetup).mockResolvedValueOnce({ kind: 'refused' });
+  press('Save again');
+  await waitFor(() => expect(status()).toContain(NOT_YET));
+  expect(status()).not.toContain(MAYBE_NOT);
 });
 
 it('says that someone else changed the name, and has what was typed after a reload', async () => {
@@ -140,6 +165,46 @@ it('says that someone else changed the name, and has what was typed after a relo
   await title('Start with a course');
   const body = { name: 'Oak Hill', previousName: 'West School', version: 0, finish: false };
   expect(saveSetup).toHaveBeenLastCalledWith(COMPANY, body);
+});
+
+describe('when someone else saved another name meanwhile', () => {
+  const west = { ...finished, name: 'West School' };
+  const conflict = async () => {
+    vi.mocked(saveSetup).mockResolvedValueOnce({ kind: 'conflict' });
+    press('Save again');
+    await waitFor(() => expect(status()).toContain('Someone else changed the name. Reload'));
+  };
+  const lastSent = () => vi.mocked(saveSetup).mock.lastCall?.[1];
+
+  beforeEach(async () => {
+    openWizard('', { initial });
+    await failToSave();
+    press('Skip');
+    vi.mocked(finishSetup).mockResolvedValue({ kind: 'saved', setup: west });
+    await skipToTheEnd();
+  });
+
+  it('tells which name it was typed for, and says that it changed', async () => {
+    await conflict();
+    expect(lastSent()).toMatchObject({ name: 'Oak Hill', previousName: 'My organisation' });
+    await conflict();
+    expect(lastSent()).toMatchObject({ previousName: 'My organisation' });
+  });
+
+  it('still knows it after a reload', async () => {
+    reload({ initial: west });
+    await conflict();
+    expect(lastSent()).toMatchObject({ previousName: 'My organisation' });
+  });
+
+  it('saves over it once the person was told and reloaded the page', async () => {
+    await conflict();
+    reload({ initial: west });
+    vi.mocked(saveSetup).mockResolvedValue({ kind: 'saved', setup: { ...west, name: 'Oak Hill' } });
+    press('Save again');
+    await waitFor(() => expect(status()).toBe('Saved.'));
+    expect(lastSent()).toMatchObject({ name: 'Oak Hill', previousName: 'West School' });
+  });
 });
 
 it('still says it on the last page after a reload', async () => {

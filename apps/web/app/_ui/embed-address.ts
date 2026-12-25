@@ -1,3 +1,5 @@
+import { vimeoPlayer } from './vimeo';
+
 /** Files that a browser plays by itself. */
 const FILE = /\.(?:mp4|m4v|webm)$/i;
 const VIDEO_ID = /^[\w-]{11}$/;
@@ -5,7 +7,7 @@ const PLAYLIST = 'videoseries';
 /** YouTube's own words where a video's ID goes, and as long as one. They need the rest of the address. */
 const WORDS = new Set([PLAYLIST, 'live_stream']);
 const LIST_ID = /^[\w-]+$/;
-const YOUTUBE = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com']);
+const YOUTUBE = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com']);
 const PLAYER = 'https://www.youtube.com/embed/';
 const PLAYERS = new Set([...YOUTUBE, 'www.youtube-nocookie.com']);
 const VIDEO_PAGES = new Set([...PLAYERS, 'youtu.be', 'vimeo.com', 'www.vimeo.com']);
@@ -42,9 +44,14 @@ function startOf({ searchParams }: URL): number {
   return start <= LONGEST ? start : 0;
 }
 
-/** What a frame shows of an address: the player of a YouTube link, whose own page refuses one. */
+/** What a frame shows of an address: the player of a YouTube or Vimeo page, which refuses one. */
 export function frameAddress(address: string): string {
   const url = new URL(address);
+  // An address that is the player already keeps what was set in it.
+  const vimeo = url.hostname === VIMEO_PLAYER ? null : vimeoPlayer(url);
+  if (vimeo !== null) {
+    return vimeo;
+  }
   const id = watched(url);
   if (id === null) {
     return address;

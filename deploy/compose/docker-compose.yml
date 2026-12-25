@@ -74,6 +74,7 @@ services:
       - ../keycloak/lms-realm.json:/opt/keycloak/data/import/lms-realm.json:ro
       - ../keycloak/themes/open-lms:/opt/keycloak/themes/open-lms:ro
       - ../docker/keycloak-start.sh:/opt/keycloak/bin/keycloak-start.sh:ro
+      - ../keycloak/apply-authenticator-step.sh:/opt/keycloak/bin/apply-authenticator-step.sh:ro
       - ../keycloak/apply-fixed-email.sh:/opt/keycloak/bin/apply-fixed-email.sh:ro
       - ../keycloak/apply-session-length.sh:/opt/keycloak/bin/apply-session-length.sh:ro
       - ../keycloak/create-first-admin.sh:/opt/keycloak/bin/create-first-admin.sh:ro
@@ -110,6 +111,8 @@ services:
       # With both set, Keycloak makes the client the API creates people's accounts with.
       SIGN_IN_ACCOUNTS_CLIENT_ID: ${SIGN_IN_ACCOUNTS_CLIENT_ID:-}
       SIGN_IN_ACCOUNTS_CLIENT_SECRET: ${SIGN_IN_ACCOUNTS_CLIENT_SECRET:-}
+      # As for the API: anything but false keeps the code of an authenticator app (docs/deploy.md).
+      REQUIRE_ADMIN_MFA: ${REQUIRE_ADMIN_MFA:-false}
       # Emails a sign-in code. Needs a mail server and KEYCLOAK_IMAGE (docs/deploy.md).
       LMS_EMAIL_CODE: ${LMS_EMAIL_CODE:-false}
       # The mail server the API uses, for "Forgot password?". Empty turns that off (docs/deploy.md).
@@ -193,6 +196,8 @@ services:
       COMPANY_MAX_STORAGE_MB: ${COMPANY_MAX_STORAGE_MB:-}
       COMPANY_ADDRESSES: ${COMPANY_ADDRESSES:-false}
       MOVE_PAUSE_HOURS: ${MOVE_PAUSE_HOURS:-}
+      MOVE_OUT: ${MOVE_OUT:-false}
+      MOVE_IN: ${MOVE_IN:-false}
       COMPANY_SIGN_UP: ${COMPANY_SIGN_UP:-false}
       COMPANY_SIGN_UP_MAX_COMPANIES: ${COMPANY_SIGN_UP_MAX_COMPANIES:-}
       COMPANY_SHARED_ACCOUNTS: ${COMPANY_SHARED_ACCOUNTS:-false}

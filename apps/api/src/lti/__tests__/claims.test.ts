@@ -6,6 +6,9 @@ import { launchFor, personFor, rolesFor } from '../claims.js';
 const launch = (allowedFields: AuthenticatedLaunch['allowedFields']): AuthenticatedLaunch => ({
   launchId: crypto.randomUUID(),
   organisationId: crypto.randomUUID(),
+  toolId: crypto.randomUUID(),
+  userId: crypto.randomUUID(),
+  attemptId: crypto.randomUUID(),
   clientId: crypto.randomUUID(),
   deploymentId: crypto.randomUUID(),
   subject: crypto.randomUUID(),
@@ -64,6 +67,8 @@ describe('the launch the id_token states', () => {
       resourceLink: { id: given.courseId, title: 'Coached practice' },
       context: { id: given.courseId },
       custom: { level: 'two' },
+      // The web app opens a tool in a tab of its own, never in a frame.
+      documentTarget: 'window',
       grades: { scope: lti.SUPPORTED_SCOPES, lineItem: addresses.lineItem },
     });
     expect(stated.jti).not.toBe(launchFor(given, 'nonce-1', addresses, 'connected').jti);
