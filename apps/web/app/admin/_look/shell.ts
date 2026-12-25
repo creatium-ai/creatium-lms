@@ -16,6 +16,7 @@ const ON_PHONE = '[data-layout="phone"] > &';
 const BESIDE_BARS = '[data-layout="phone"]:not([data-chrome="none"]) > &';
 const BROUGHT_INTO_VIEW =
   '& :is(a, button, input, select, textarea, [tabindex], [role="alert"], [role="status"])';
+const MESSAGE = '& :is([role="alert"], [role="status"])';
 const CURRENT = '[aria-current="page"] > &, [data-active="true"] > &';
 
 /** The menu, the bars and the page's frame. */
@@ -44,6 +45,8 @@ export const shellSkin: MakerSkin = {
     },
   }),
   shellMain: ({ maker }) => ({
+    // A message brought into view does not end at the very edge of the screen: it would look cut off.
+    [MESSAGE]: { scrollMarginBlock: maker.space.xl },
     // The room a browser leaves around what it brings into view, a focused control or a message, so
     // that neither bar lies over it.
     [BESIDE_BARS]: {
