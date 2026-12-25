@@ -9,9 +9,9 @@ import type { Copying } from './useCopyCourse';
 
 /** Makes a draft of the same course. Nothing is asked first: it changes nothing that is there. */
 export const CopyCourse = ({ copying }: { copying: Copying }): JSX.Element => (
-  <S.TextButton variant="tertiary" loading={copying.busy} onClick={() => void copying.start()}>
+  <S.CopyButton variant="tertiary" loading={copying.busy} onClick={() => void copying.start()}>
     {C.action}
-  </S.TextButton>
+  </S.CopyButton>
 );
 
 /** Why there is no copy, under the button that was pressed. */
