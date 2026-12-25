@@ -125,6 +125,14 @@ it('lets an admin read the tools of a group that is off before turning it on', (
   expect(isOn('People and teams')).toBe(false);
 });
 
+it('says that progress names each person, also while people and teams is off', () => {
+  const off = { id: 'people', on: false, tools: [LIST] } as const;
+  show({ groups: [{ ...off }, { ...off, id: 'progress', on: true }] });
+  const row = screen.getByText('Progress and reports').closest('li');
+  expect(row?.textContent).toContain('Shows each person’s name or email.');
+  expect(row?.textContent).toContain('Managers see only their own teams.');
+});
+
 describe('without groups to show', () => {
   it('an older API leaves the rest of the page as it was', () => {
     show({ groups: undefined });

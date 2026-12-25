@@ -1,3 +1,4 @@
+import { McpToolGroup } from '@open-lms/contracts';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
@@ -91,6 +92,12 @@ it('has the link open, with the steps for the assistants that are on', () => {
   expect(screen.getByRole('heading', { name: 'Connect ChatGPT' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Copy link' })).toBeTruthy();
   expect(screen.getByText('Sign in')).toBeTruthy();
+});
+it('suggests no question while every group is off', () => {
+  const groups = McpToolGroup.options.map((id) => ({ id, tools: [], on: false }));
+  renderInTheme(<Controls settings={{ ...initial, groups }} />);
+  expect(screen.getByRole('button', { name: 'Copy link' })).toBeTruthy();
+  expect(screen.queryByText(/“/)).toBeNull();
 });
 it('suggests a question for the groups that are on', () => {
   const groups = [
