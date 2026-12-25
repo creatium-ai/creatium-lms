@@ -62,7 +62,7 @@ export const RoleHead = styled('span')(({ theme }) => ({
 
 /** How many hold a role, small under its name. */
 export const Count = styled('span')(({ theme }) => ({
-  ...theme.typography.caption,
+  ...theme.typography.bodySm,
   display: 'block',
   color: theme.maker.text.secondary,
 }));

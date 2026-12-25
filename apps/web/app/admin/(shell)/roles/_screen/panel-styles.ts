@@ -42,7 +42,7 @@ export const Lines = styled('ul')(({ theme }) => ({
   margin: 0,
   padding: 0,
   '& > li': {
-    ...theme.typography.bodySm,
+    ...theme.typography.body,
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',

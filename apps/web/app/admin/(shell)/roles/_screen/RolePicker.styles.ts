@@ -41,7 +41,7 @@ export const Name = styled('span')(({ theme }) => ({
 }));
 
 export const Count = styled('span')(({ theme }) => ({
-  ...theme.typography.caption,
+  ...theme.typography.bodySm,
   color: theme.maker.text.secondary,
   '[aria-current] > &': { color: 'inherit' },
 }));
