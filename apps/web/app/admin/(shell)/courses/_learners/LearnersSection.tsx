@@ -116,11 +116,12 @@ export function LearnersSection(props: LearnersSectionProps): JSX.Element {
   const name = useLast(actions.asking?.name);
   return (
     <S.Section aria-label={C.title}>
-      {abilities.enrol ? (
-        <S.Head>
+      <S.Head>
+        {view.kind === 'learners' && view.rows.length > 0 ? <S.Lead>{C.everyone}</S.Lead> : null}
+        {abilities.enrol ? (
           <EnrolPeople course={course} startOpen={enrolNow} onSaid={actions.say} />
-        </S.Head>
-      ) : null}
+        ) : null}
+      </S.Head>
       <ChangeMessage message={actions.message} />
       {view.kind === 'problem' ? (
         <SectionProblem text={learnersProblem(view.problem)} />

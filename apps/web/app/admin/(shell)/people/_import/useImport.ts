@@ -3,6 +3,7 @@
 import type { ImportCheckResponse, ImportResponse } from '@open-lms/contracts';
 import { useEffect, useRef, useState } from 'react';
 import * as C from '../_copy/import';
+import { refusalText } from '../_copy/import-refusal';
 import { findOut, type Found } from './find-out';
 import { refusal, sendCheck, sendImport, type Refused } from './send';
 
@@ -10,6 +11,8 @@ import { refusal, sendCheck, sendImport, type Refused } from './send';
 interface Chosen {
   name: string;
   bytes: Blob;
+  /** Whether people who are here already are updated too. */
+  update: boolean;
 }
 
 export type ImportStage =
@@ -34,9 +37,9 @@ const FOR_GOOD = new Set(['validation_failed', 'payload_too_large', 'file_unread
 // The import may have gone through all the same: only its answer is missing.
 const NO_ANSWER = new Set(['unreachable', 'unexpected']);
 
-async function hold(file: File): Promise<Chosen | null> {
+async function hold(file: File, update: boolean): Promise<Chosen | null> {
   try {
-    return { name: file.name, bytes: new Blob([await file.arrayBuffer()]) };
+    return { name: file.name, bytes: new Blob([await file.arrayBuffer()]), update };
   } catch {
     return null;
   }
@@ -45,6 +48,8 @@ async function hold(file: File): Promise<Chosen | null> {
 export interface ImportRun {
   stage: ImportStage;
   problem: ImportProblem | null;
+  update: boolean;
+  setUpdate: (update: boolean) => void;
   choose: (file: File) => void;
   /** Checks the file that is held once more. */
   checkAgain: () => void;
@@ -67,7 +72,7 @@ function useShown() {
   const refuse = (file: string, refused: Refused): void =>
     stopWith({
       title: C.refusedFile(file),
-      text: C.refusalText(refused),
+      text: refusalText(refused),
       again: !FOR_GOOD.has(refused.code),
     });
   return { stage, problem, show, stopWith, refuse };
@@ -80,7 +85,7 @@ async function checkFile(chosen: Chosen, signal: AbortSignal, shown: Shown): Pro
     shown.refuse(chosen.name, refusal('validation_failed', ['file.empty']));
     return;
   }
-  const end = await sendCheck(chosen.bytes, signal);
+  const end = await sendCheck(chosen.bytes, signal, chosen.update);
   if (signal.aborted) {
     return;
   }
@@ -92,7 +97,7 @@ async function checkFile(chosen: Chosen, signal: AbortSignal, shown: Shown): Pro
 }
 
 /** Checking the file that is held. A newer check, or leaving the page, ends an older one. */
-function useCheck(shown: Shown) {
+function useCheck(shown: Shown, update: boolean) {
   const held = useRef<Chosen | null>(null);
   const running = useRef<AbortController | null>(null);
   useEffect(() => () => running.current?.abort(), []);
@@ -105,7 +110,7 @@ function useCheck(shown: Shown) {
   };
   const choose = async (file: File): Promise<void> => {
     const signal = begin(file.name);
-    const chosen = await hold(file);
+    const chosen = await hold(file, update);
     if (signal.aborted) {
       return;
     }
@@ -118,6 +123,7 @@ function useCheck(shown: Shown) {
   };
   const again = (): void => {
     if (held.current) {
+      held.current = { ...held.current, update };
       void checkFile(held.current, begin(held.current.name), shown);
     }
   };
@@ -131,31 +137,31 @@ function useCheck(shown: Shown) {
 /** What the page says once it is known, or not, whether an import without an answer was saved. */
 function showFound(shown: Shown, check: ImportCheckResponse, found: Found): void {
   if (found.kind === 'saved') {
-    const { new: added, existing, refused: skipped } = check.counts;
+    const { new: added, changed, existing, refused: skipped } = check.counts;
     const { peopleLimit, overLimit } = check;
     shown.show({
       kind: 'done',
       check,
-      result: { added, existing, skipped, peopleLimit, overLimit },
+      result: { added, changed, existing, skipped, peopleLimit, overLimit },
       found: true,
     });
   } else if (found.kind === 'not_saved') {
     shown.stopWith({ title: C.NOT_SAVED_TITLE, text: C.NOT_SAVED, again: true });
   } else {
-    const text = NO_ANSWER.has(found.why.code) ? C.UNSURE : C.refusalText(found.why);
+    const text = NO_ANSWER.has(found.why.code) ? C.UNSURE : refusalText(found.why);
     shown.stopWith({ title: C.UNSURE_TITLE, text, again: true });
   }
 }
 
 /** Imports the file that was checked, and finds out how it ended when no answer comes. */
 async function importFile(
-  { name, bytes }: Chosen,
+  { name, bytes, update }: Chosen,
   check: ImportCheckResponse,
   { shown, signal }: { shown: Shown; signal: AbortSignal },
 ): Promise<void> {
   shown.show({ kind: 'importing', file: name, check });
-  // Never stopped by leaving: the API adds everyone in one go, whether or not the page hears it.
-  const end = await sendImport(bytes, new AbortController().signal);
+  // Never stopped by leaving: the API saves everyone in one go, whether or not the page hears it.
+  const end = await sendImport(bytes, new AbortController().signal, check.changesKey);
   if (end.ok) {
     shown.show({ kind: 'done', check, result: end.answer });
     return;
@@ -168,7 +174,8 @@ async function importFile(
     return;
   }
   shown.show({ kind: 'finding' });
-  const found = await findOut(bytes, signal, check.counts.new + check.counts.existing);
+  const { new: added, changed, existing } = check.counts;
+  const found = await findOut({ bytes, update }, signal, added + changed + existing);
   if (!signal.aborted) {
     showFound(shown, check, found);
   }
@@ -178,7 +185,8 @@ async function importFile(
 export function useImport(): ImportRun {
   const shown = useShown();
   const { stage, problem, show } = shown;
-  const { held, choose, again, drop } = useCheck(shown);
+  const [update, setUpdate] = useState(false);
+  const { held, choose, again, drop } = useCheck(shown, update);
   // Stops a second click that lands before the page shows the first one.
   const busy = useRef(false);
   const finding = useRef<AbortController | null>(null);
@@ -201,6 +209,8 @@ export function useImport(): ImportRun {
   return {
     stage,
     problem,
+    update,
+    setUpdate,
     choose: (file) => void choose(file),
     checkAgain: again,
     importAll: () => void importAll(),

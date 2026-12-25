@@ -53,7 +53,7 @@ test.describe('the groups screens at every size', () => {
       await expect(groups.members).toHaveCount(3);
       if (isMobile) {
         await expectTouchTarget(groups.button('Add people'), 'add people');
-        await expectTouchTarget(groups.button('Remove Grace Mbeki'), 'remove');
+        await expectTouchTarget(groups.memberMenu('Grace Mbeki'), 'the menu of a person');
         // The whole row is the target, not the box of the link itself.
         await expectTouchTarget(groups.memberResults.getByRole('listitem').first(), 'a member');
       }

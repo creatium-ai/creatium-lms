@@ -1,6 +1,7 @@
 'use client';
 
 import { styled, type CSSObject, type Theme } from '@mui/material/styles';
+import { WARNING } from '../../../../_brand/warning';
 import { Card } from '../../../_ui/parts';
 import { TouchButton } from '../../../_ui/TouchButton';
 import { paleGold } from '../_outline/rows-styles';
@@ -154,6 +155,27 @@ export const Head = styled('div')(({ theme }) => ({
   [theme.breakpoints.down('sm')]: { marginBottom: 4, '& > a': { fontSize: 13 } },
 }));
 
+/**
+ * The ways to change it, at the end of the heading's line. Two of them are too long for that on a
+ * phone, so there they have the line under it.
+ */
+export const Ways = styled('div')(({ theme }) => ({
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  gap: '0 28px',
+  marginBlock: -10,
+  [theme.breakpoints.down('sm')]: {
+    '& > a, & > button': { fontSize: 13 },
+    '&:has(> button)': {
+      flexBasis: '100%',
+      columnGap: 12,
+      marginBlock: 0,
+      '& > a': { marginInlineStart: 'auto' },
+    },
+  },
+}));
+
 export const Files = styled('div')({ display: 'flex', flexWrap: 'wrap', gap: '0 24px' });
 
 export const Stack = styled('div')({ display: 'grid', gap: 24, minWidth: 0 });
@@ -170,10 +192,10 @@ export const About = styled('p')(({ theme }) => ({
 }));
 
 /** Words alone, in line with the row above it on a phone, and brown: it cannot be undone. */
-export const DeleteButton = styled(TouchButton)(({ theme }) => ({
+export const DeleteButton = styled(TouchButton)({
   '&&': { paddingInline: 0 },
-  '&&:not(:disabled)': { color: theme.maker.scale.gold['800'] },
-}));
+  '&&:not(:disabled)': { color: WARNING.strong },
+});
 
 export const Changes = styled('div')({
   display: 'flex',

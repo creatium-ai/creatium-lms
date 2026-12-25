@@ -1,7 +1,7 @@
 import type { DueDate, LearnerProgress } from '@open-lms/contracts';
 import { percentSoFar, shareSoFar } from '../../../_ui/percent';
 import { readableTime } from '../_course/facts';
-import { readableDate } from '../_course/model';
+import { briefDate, readableDate } from '../_course/model';
 import { earlierDue } from '../_due/due-copy';
 import { dueAtOf } from '../_due/model';
 import { toScores, type Score } from '../_scores/score-words';
@@ -27,6 +27,8 @@ export interface LearnerRow {
   enrolledAt: string;
   /** "12 Jan 2027". Null without a due date. */
   due: string | null;
+  /** The same without the year when it is this one, for the list. */
+  dueInList: string | null;
   overdue: boolean;
   /** Empty while nothing was reported. */
   scores: Score[];
@@ -70,6 +72,11 @@ function ownOf({ byHand, removedAt, dueAt, ownDueAt }: LearnerProgress): Learner
   return { due: dueAtOf(ownDueAt), note };
 }
 
+const dueWords = (at: string | null): Pick<LearnerRow, 'due' | 'dueInList'> =>
+  at === null
+    ? { due: null, dueInList: null }
+    : { due: readableDate(at), dueInList: briefDate(at) };
+
 export function toRow(learner: LearnerProgress): LearnerRow {
   const { attempt } = learner;
   const watched = attempt?.timeSpentSeconds ?? 0;
@@ -85,7 +92,7 @@ export function toRow(learner: LearnerProgress): LearnerRow {
     // Someone who completed it before attempts were recorded has no attempt to read a date from.
     lastActiveAt: attempt?.lastActivityAt ?? learner.completedAt,
     enrolledAt: learner.enrolledAt,
-    due: learner.dueAt === null ? null : readableDate(learner.dueAt),
+    ...dueWords(learner.dueAt),
     overdue: learner.overdue,
     scores: toScores(learner.scores),
     own: ownOf(learner),
