@@ -7,7 +7,7 @@ import {
   loadCourseCategories,
 } from '../../../../../_api/courses';
 import type { ListState } from '../list-state';
-import { hasOwn, loadHomeCourses, loadHomeResults, loadList, loadReportList } from '../load';
+import { hasOwn, loadHomeCourses, loadHomeResults, loadList } from '../load';
 import type { ListView } from '../load';
 
 vi.mock('../../../../../_api/courses', () => ({
@@ -196,12 +196,6 @@ describe('how many learn a course', () => {
     answers(page());
     await loadList({ ...FIRST, look: 'list' }, true);
     expect(fetchReportCourses).not.toHaveBeenCalled();
-  });
-
-  it('comes with the courses themselves for someone who only reads progress', async () => {
-    const view = await loadReportList(FIRST);
-    expect(await countsOf(view)).toEqual([[DRAFT, numbers]]);
-    expect(fetchReportCourses).toHaveBeenCalledOnce();
   });
 });
 
