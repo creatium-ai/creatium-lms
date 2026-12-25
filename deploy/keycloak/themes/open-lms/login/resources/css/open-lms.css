@@ -570,6 +570,32 @@ a.pf-v5-c-button.pf-m-secondary {
   content: '';
 }
 
+/* The page for a new person's name. Keycloak draws its line as a warning, and nothing is wrong: it is
+   the line under the heading, as on the page for the code. An error still has its box. */
+.pf-v5-c-login__main-body:has(> .pf-m-warning + #kc-update-profile-form) {
+  padding-top: 0;
+}
+
+.pf-v5-c-alert.pf-m-warning:has(+ #kc-update-profile-form) {
+  display: block;
+  margin: 6px 0 18px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-wrap: balance;
+}
+
+.pf-m-warning:has(+ #kc-update-profile-form) > .pf-v5-c-alert__icon {
+  display: none;
+}
+
+.pf-m-warning:has(+ #kc-update-profile-form) > .pf-v5-c-alert__title {
+  color: var(--lms-ink-soft);
+  font-size: 14px;
+  font-weight: 450;
+  line-height: 1.45;
+}
+
 /* one-name.js. With one field left to fill in, nothing has to say that it is required. */
 .lms-one-name .pf-v5-c-form__group:has(#lastName),
 .lms-one-name .pf-v5-c-form__label-required,
