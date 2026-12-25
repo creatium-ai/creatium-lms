@@ -124,6 +124,9 @@ describe('a company on its way from another LMS', () => {
     await keepArrival(t.db, one(), { step: 'opening' });
     expect(await now()).toMatchObject({ step: 'opening', trouble: null });
     await expect(add()).rejects.toMatchObject({ waits: false });
+    // Nobody waits for the old LMS any more, and a cancel is refused, also with trouble here.
+    await t.db.update(companyArrivals).set({ trouble: 'broken' });
+    await expect(add()).rejects.toMatchObject({ waits: false });
   });
 
   it('is opened by the operator only while it waits for its old LMS', async () => {

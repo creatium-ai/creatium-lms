@@ -206,8 +206,14 @@ test('a form sent before the page is ready keeps the password out of the address
   const addresses = addressesOf(page);
   await invite.fill(NAME, GOOD);
 
+  // Neither the button nor Enter sends it yet.
+  await expect(invite.joinButton).toBeDisabled();
+  await invite.password.press('Enter');
+  await expect(invite.password).toHaveValue(GOOD);
+
+  // And if a browser sends it all the same, the password is not in the address.
   const sent = page.waitForRequest((request) => request.isNavigationRequest());
-  await invite.joinButton.click();
+  await invite.password.evaluate((input: HTMLInputElement) => input.form?.submit());
 
   expect((await sent).method()).toBe('POST');
   await expect(invite.heading).toHaveText(JOIN_TITLE);
