@@ -8,6 +8,9 @@ export const STEP_NAME: Readonly<Record<Step, string>> = {
   preview: 'Review and publish',
 };
 
+/** The end of a name that the smallest phones have no room for beside the close button. */
+export const NAME_END: Partial<Record<Step, string>> = { preview: ' and publish' };
+
 export const stepCount = (at: number, of: number): string => `Step ${at} of ${of}`;
 
 export const NEW_COPY = {

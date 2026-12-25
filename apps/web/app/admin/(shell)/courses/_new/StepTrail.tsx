@@ -2,7 +2,7 @@
 
 import { CheckIcon } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
-import { NEW_COPY, STEP_NAME, stepCount } from './new-copy';
+import { NAME_END, NEW_COPY, STEP_NAME, stepCount } from './new-copy';
 import { STEPS, type Step } from './steps';
 import * as S from './steps-styles';
 
@@ -11,6 +11,18 @@ export interface StepsProps {
   onGo: (step: Step) => void;
   /** Nothing is in the course yet: that step was passed by, not done. */
   isEmpty?: boolean;
+}
+
+/** Its name, whole for a screen reader at every width. */
+function StepName({ step }: { step: Step }): JSX.Element {
+  const end = NAME_END[step] ?? '';
+  const start = STEP_NAME[step].slice(0, STEP_NAME[step].length - end.length);
+  return (
+    <S.StepName>
+      {start}
+      {end === '' ? null : <S.NameEnd>{end}</S.NameEnd>}
+    </S.StepName>
+  );
 }
 
 /** Where someone is in the three steps: links between them where there is room, words on a phone. */
@@ -32,7 +44,7 @@ export function Steps({ current, onGo, isEmpty = false }: StepsProps): JSX.Eleme
               <span aria-hidden="true">
                 {index < at && !isSkipped(step, index) ? <CheckIcon size={14} /> : index + 1}
               </span>
-              <S.StepName>{STEP_NAME[step]}</S.StepName>
+              <StepName step={step} />
             </S.StepButton>
           </li>
         ))}
