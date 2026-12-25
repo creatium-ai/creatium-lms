@@ -216,8 +216,7 @@ describe('uploading a package into a module', () => {
     fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [zip] } });
   const choosePackage = async (module: string) => {
     await press(E.addItemTo(module));
-    await userEvent.click(screen.getByRole('tab', { name: E.fromNew }));
-    await userEvent.click(screen.getByRole('radio', { name: E.package }));
+    await press(/^SCORM or cmi5/);
     chooseFile();
   };
   const added = anAddedPackage();

@@ -39,8 +39,8 @@ function Done({ added, lessons }: DoneProps): JSX.Element {
 export interface PackagePartProps {
   upload: PackageUpload;
   /** What to choose, and what becomes of what is there. */
-  lead: string;
-  note: string | null;
+  lead?: string;
+  note?: string | null;
   /** What the file can be, when that is not a package with one lesson. */
   hint?: string;
 }
@@ -54,7 +54,7 @@ export function PackagePart({ upload, lead, note, hint }: PackagePartProps): JSX
       {refused ? <Refused {...refused} /> : null}
       {stage.kind === 'choosing' ? (
         <>
-          <U.Soft>{note ? `${lead} ${note}` : lead}</U.Soft>
+          {lead ? <U.Soft>{note ? `${lead} ${note}` : lead}</U.Soft> : null}
           <S.Plain>
             <Choosing onChoose={choose} hint={hint} takeFocus={said !== ''} />
           </S.Plain>
