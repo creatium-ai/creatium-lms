@@ -118,15 +118,18 @@ function Preview({ brand, name, preview, standard, busy }: PreviewProps): JSX.El
   );
 }
 
-/** Why it was not saved, else what a reload took away. */
-function problemOf(brand: SetupBrand, name: NameDraft | null): ReactNode {
-  if (name?.problem) {
-    return name.problem;
-  }
-  if (brand.message?.tone === 'failed') {
-    return <Failure message={brand.message} />;
-  }
-  return brand.lost.length > 0 ? C.lost(brand.lost) : null;
+/** Why it was not saved, and that Skip loses none of it. */
+function whyNot({ message, notSaved }: SetupBrand, name: NameDraft | null): ReactNode {
+  const failed = message?.tone === 'failed' ? message : null;
+  const why = name?.problem ?? (failed && <Failure message={failed} />);
+  const isKept = notSaved.length > 0 && !failed?.reload;
+  return (
+    why && (
+      <>
+        {why} {isKept ? C.skipKeeps(notSaved) : null}
+      </>
+    )
+  );
 }
 
 /** The logo and the color, with the company's own LMS next to them as they change. */
@@ -141,9 +144,11 @@ export function BrandStep(props: BrandStepProps): JSX.Element {
     setReading(false);
     if (read && (name === null || (await name.save())) && (await brand.publish())) {
       onNext();
+    } else {
+      brand.keepOnSkip();
     }
   };
-  const problem = problemOf(brand, name);
+  const gone = brand.lost.length > 0 ? C.lost(brand.lost) : null;
   return (
     <StepFrame
       {...frame}
@@ -151,7 +156,7 @@ export function BrandStep(props: BrandStepProps): JSX.Element {
       title={C.title}
       lead={C.lead}
       busy={busy}
-      problem={problem}
+      problem={whyNot(brand, name) ?? gone}
       onSubmit={() => void save()}
       side={
         <S.Side>

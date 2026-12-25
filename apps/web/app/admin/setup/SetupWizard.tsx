@@ -88,7 +88,7 @@ function useWizard(props: SetupWizardProps) {
   });
   /** Skip saves nothing, so what was only tried must not be kept either. */
   const forget = () => {
-    brand.reset();
+    brand.skip();
     name.reset();
   };
   const at = { screen, steps, isNew, kept, setKept, heading };

@@ -8,6 +8,7 @@ import { useKeptDraft } from './useKeptDraft';
 /** The pictures setup asks for. */
 const PICTURES = ['logo', 'background'] as const;
 export type SetupPicture = (typeof PICTURES)[number];
+export type SetupChoice = SetupPicture | 'look';
 
 /** What to leave out when the tab has no room for everything, the least first. */
 const LEFT_OUT: readonly (readonly SetupPicture[])[] = [[], ['background'], ['logo'], PICTURES];
@@ -18,9 +19,10 @@ const Shape = z.object({
   look: BrandLook.nullable(),
   pictures: z.object({ logo: Picture, background: Picture }),
   lost: z.array(z.enum(PICTURES)).readonly(),
+  tried: z.boolean(),
 });
 
-const draftsOf = ({ look, pictures }: Unsaved, lost: readonly SetupPicture[]) =>
+const draftsOf = ({ look, pictures }: Unsaved, lost: readonly SetupPicture[], tried: boolean) =>
   LEFT_OUT.map((out) => {
     const kept = (kind: SetupPicture) =>
       out.includes(kind) ? undefined : (pictures[kind] ?? undefined);
@@ -28,28 +30,37 @@ const draftsOf = ({ look, pictures }: Unsaved, lost: readonly SetupPicture[]) =>
       look,
       pictures: { logo: kept('logo'), background: kept('background') },
       lost: PICTURES.filter((kind) => (pictures[kind] ? out : lost).includes(kind)),
+      tried,
     };
   });
 
+/** In the order they are named. */
+const choicesIn = ({ look, pictures }: Unsaved): readonly SetupChoice[] =>
+  (['logo', 'look', 'background'] as const).filter((choice) =>
+    choice === 'look' ? look : pictures[choice],
+  );
+
 export interface SetupBrand extends BrandDraft {
+  /** What saving was tried of and failed. Skip keeps it, so it can still be saved at the end. */
+  notSaved: readonly SetupChoice[];
+  /** Saving was asked for and did not happen. */
+  keepOnSkip: () => void;
+  /** Forgets what was only tried. */
+  skip: () => void;
   /** Chosen before a reload and too large to keep, so it has to be chosen again. */
   lost: readonly SetupPicture[];
 }
 
-/** The brand as the Brand page has it. What is not saved yet is also kept through a reload. */
-export function useSetupBrand(
-  owner: string,
-  current: BrandView,
-  fallback: LearnerThemeId,
-): SetupBrand {
-  const brand = useBrand(current, fallback);
+/** Puts what is not saved in the tab, and tells what a reload took away. */
+function useKeptBrand(owner: string, brand: BrandDraft) {
   const [gone, setGone] = useState<readonly SetupPicture[]>([]);
-  const { changed } = brand;
+  const [tried, setTried] = useState(false);
   const { look, pictures } = brand.unsaved;
   const lost = useMemo(() => gone.filter((kind) => !pictures[kind]), [gone, pictures]);
+  const isOpen = brand.changed || lost.length > 0;
   const drafts = useMemo(
-    () => (changed || lost.length > 0 ? draftsOf({ look, pictures }, lost) : []),
-    [changed, look, pictures, lost],
+    () => (isOpen ? draftsOf({ look, pictures }, lost, tried) : []),
+    [isOpen, look, pictures, lost, tried],
   );
   useKeptDraft({
     key: 'open-lms.setup-brand.v1',
@@ -59,21 +70,43 @@ export function useSetupBrand(
     putBack: (kept) => {
       brand.putBack(kept);
       setGone(kept.lost);
+      setTried(kept.tried);
     },
   });
+  const settle = () => {
+    setGone([]);
+    setTried(false);
+  };
+  return { lost, tried, keepOnSkip: () => setTried(true), settle };
+}
+
+/** The brand as the Brand page has it. What is not saved yet is also kept through a reload. */
+export function useSetupBrand(
+  owner: string,
+  current: BrandView,
+  fallback: LearnerThemeId,
+): SetupBrand {
+  const brand = useBrand(current, fallback);
+  const { lost, tried, keepOnSkip, settle } = useKeptBrand(owner, brand);
+  const publish = async () => {
+    const isSaved = await brand.publish();
+    if (isSaved) {
+      settle();
+    }
+    return isSaved;
+  };
+  const skip = () => {
+    if (!tried) {
+      brand.reset();
+      settle();
+    }
+  };
   return {
     ...brand,
     lost,
-    publish: async () => {
-      const isSaved = await brand.publish();
-      if (isSaved) {
-        setGone([]);
-      }
-      return isSaved;
-    },
-    reset: () => {
-      brand.reset();
-      setGone([]);
-    },
+    notSaved: tried ? choicesIn(brand.unsaved) : [],
+    keepOnSkip,
+    publish,
+    skip,
   };
 }

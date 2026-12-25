@@ -3,9 +3,9 @@ import type { Step } from './steps';
 
 /** What is chosen on the brand step, as it is called in a sentence. */
 const CHOICES = { look: 'color', logo: 'logo', background: 'picture' } as const;
+type Choices = readonly (keyof typeof CHOICES)[];
 const LIST = new Intl.ListFormat('en-US', { type: 'conjunction' });
-const naming = (choices: readonly (keyof typeof CHOICES)[]): string =>
-  LIST.format(choices.map((choice) => CHOICES[choice]));
+const naming = (choices: Choices): string => LIST.format(choices.map((choice) => CHOICES[choice]));
 
 export const COPY = {
   title: 'Set up your LMS',
@@ -52,10 +52,14 @@ export const BRAND = {
   changePicture: 'Change',
   ofPicture: 'the learner home picture',
   failed: 'The name could not be saved. Try again, or press Skip.',
-  lost: (pictures: readonly ('logo' | 'background')[]) =>
+  lost: (pictures: Choices) =>
     pictures.length === 1
       ? `Your ${naming(pictures)} was too large to keep in this tab. Choose it again.`
       : `Your ${naming(pictures)} were too large to keep in this tab. Choose them again.`,
+  skipKeeps: (choices: Choices) =>
+    choices.length === 1
+      ? `If you skip, your ${naming(choices)} stays in this tab, and you can save it on the last page.`
+      : `If you skip, your ${naming(choices)} stay in this tab, and you can save them on the last page.`,
   welcome: (name: string | null) => (name ? `Welcome, ${name}` : 'Welcome'),
   start: 'Start learning',
   nav: ['Home', 'Courses', 'Progress'],
@@ -99,4 +103,10 @@ export const READY = {
   sample: 'Open the sample course',
   create: 'Create my course',
   another: 'Create a course',
+  notSaved: (choices: Choices) =>
+    `Your ${naming(choices)} ${choices.length === 1 ? 'is' : 'are'} not saved yet.`,
+  lost: (pictures: Choices) =>
+    `Your ${naming(pictures)} could not be kept in this tab. Choose again on the Brand page.`,
+  again: 'Save again',
+  saved: 'Saved.',
 } as const;
