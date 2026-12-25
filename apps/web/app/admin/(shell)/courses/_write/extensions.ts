@@ -7,6 +7,7 @@ import { linkOf } from './addresses';
 import { BOXES } from './boxes';
 import { PageEmbedNode } from './embed-node';
 import { LineMark } from './line-here';
+import { PagePackageNode } from './package-node';
 import { PageButtonNode, PageNoteNode, PagePicture, PageVideoNode } from './nodes';
 import { WRITE_COPY } from './write-copy';
 
@@ -39,6 +40,7 @@ export const EXTENSIONS = [
   PagePicture,
   PageVideoNode,
   PageEmbedNode,
+  PagePackageNode,
   PageButtonNode,
   PageNoteNode,
   ...BOXES,

@@ -16,7 +16,7 @@ import { isSingle, itemsOf, placeOf, type Place } from './outline-model';
 import { Outcomes } from './Outcomes';
 import { Curriculum, OneLesson } from './Curriculum';
 import { Column, Split } from './Outline.styles';
-import { PLAYERS } from './players';
+import { playerOf } from './players';
 import { useItem, useOutline } from './use-item';
 import type { Live, Midway } from './use-live';
 import { PlayedContext } from './words';
@@ -94,7 +94,7 @@ function Opened({ live, place, paths, openFailed }: OpenItemProps): JSX.Element 
   const single = isSingle(outline);
   const { item } = place;
   const played = useItem(live, item);
-  const Player = PLAYERS[item.kind];
+  const Player = playerOf(item);
   const player = (
     <>
       <AddedLater outline={outline} place={place} />
@@ -129,7 +129,7 @@ function OpenItem(props: OpenItemProps): JSX.Element {
   const single = isSingle(outline);
   const text = about ?? item.description;
   // What is played has its title under it. What is read begins with it.
-  const isRead = item.kind === 'page';
+  const isRead = item.kind === 'page' || item.hasPage === true;
   const title = <ItemTitle outline={outline} place={place} />;
   return (
     <Column>

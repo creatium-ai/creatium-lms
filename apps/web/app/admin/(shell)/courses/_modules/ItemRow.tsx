@@ -6,7 +6,7 @@ import { itemLabel } from '../_copy/courses';
 import { readableTime } from '../_course/facts';
 import { defaultPictureOf } from '../_cover/picture';
 import { useTakesPackages } from '../_package/PackagesStatus';
-import { isPackage, type DraftItem, type DraftModule } from './draft';
+import { isPackage, pageOf, type DraftItem, type DraftModule } from './draft';
 import type { Drag, Mark } from './drop';
 import { EDITOR_COPY as C } from './editor-copy';
 import * as S from './editor-styles';
@@ -75,7 +75,7 @@ function entriesOf(
       id: 'change',
       label: C.change,
       onSelect: () =>
-        item.content.kind === 'page'
+        pageOf(item.content) !== null
           ? editor.write(module.key, item)
           : editor.ask({ kind: 'change', key: item.key }),
     },

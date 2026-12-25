@@ -4,6 +4,8 @@ import type { Editor } from '@tiptap/core';
 import { Button } from '@open-lms/maker-ui';
 import { useState, type JSX, type ReactNode } from 'react';
 import { Desk, useDesk } from './Desk';
+import type { PackageAsk, Packing } from './packing';
+import { putPart } from './put';
 import { SaveNote } from './SaveNote';
 import { Sheet } from './Sheet';
 import { usePageEditor, type Pictures } from './usePageEditor';
@@ -14,6 +16,7 @@ import * as S from './write-styles';
 
 export interface WritingScreenProps {
   writing: Writing;
+  packing?: Packing;
   /** Reads the page again, for what someone else saved. */
   onReread: () => void;
   /** Everything is kept. False when what holds the page could not keep it: the screen stays. */
@@ -28,15 +31,16 @@ export function WritingScreen(props: WritingScreenProps): JSX.Element {
   const pictures = usePictures();
   const editor = usePageEditor(writing, pictures);
   const [isStuck, setStuck] = useState(false);
+  const pack = usePack(props, editor);
   const [isClosing, setClosing] = useState(false);
   const done = async () => {
     setClosing(true);
-    const isKept = (await writing.finish()) && (await onClose()) !== false;
+    const isKept = (await writing.keep(false)) && (await onClose()) !== false;
     // Left when it is kept. This only counts while the screen stays.
     setClosing(false);
     setStuck(!isKept);
   };
-  const note = <SaveNote {...props} pictures={pictures} isStuck={isStuck} />;
+  const note = <SaveNote {...props} pictures={pictures} isStuck={isStuck} told={pack.told} />;
   const out = (
     <S.Out>
       <Button loading={isClosing} onClick={() => void done()}>
@@ -45,7 +49,9 @@ export function WritingScreen(props: WritingScreenProps): JSX.Element {
     </S.Out>
   );
   return editor ? (
-    <Page editor={editor} pictures={pictures} writing={writing} note={note} out={out} />
+    <Page {...{ editor, pictures, writing, note, out }} onPackage={pack.start}>
+      {pack.dialog}
+    </Page>
   ) : (
     <S.Bar>
       {note}
@@ -54,7 +60,30 @@ export function WritingScreen(props: WritingScreenProps): JSX.Element {
   );
 }
 
+/** Asks for a package once everything written is kept, and then shows where it plays. */
+function usePack({ writing, packing }: WritingScreenProps, editor: Editor | null) {
+  const [isAsking, setAsking] = useState(false);
+  const [told, setTold] = useState<string | null>(null);
+  const ask = packing?.ask;
+  const start = async () => {
+    setTold(null);
+    setAsking(await writing.keep(true));
+  };
+  const asked: PackageAsk = {
+    onAdded: () => (editor ? putPart(editor, { type: 'package' }) : undefined),
+    onRefused: () => setTold(C.packageRefused),
+    onClose: () => setAsking(false),
+  };
+  return {
+    told,
+    start: ask ? () => void start() : null,
+    dialog: isAsking ? ask?.(asked) : null,
+  };
+}
+
 interface PageProps {
+  children: ReactNode;
+  onPackage: (() => void) | null;
   editor: Editor;
   pictures: Pictures;
   writing: Writing;
@@ -62,8 +91,9 @@ interface PageProps {
   out: ReactNode;
 }
 
-function Page({ editor, pictures, writing, note, out }: PageProps): JSX.Element {
-  const desk = useDesk({ editor, pictures });
+function Page(props: PageProps): JSX.Element {
+  const { editor, pictures, writing, note, out, onPackage, children } = props;
+  const desk = useDesk({ editor, pictures, onPackage });
   return (
     <>
       <S.Bar>
@@ -72,6 +102,7 @@ function Page({ editor, pictures, writing, note, out }: PageProps): JSX.Element 
         {out}
       </S.Bar>
       <Sheet editor={editor} writing={writing} menu={desk.menu} />
+      {children}
     </>
   );
 }

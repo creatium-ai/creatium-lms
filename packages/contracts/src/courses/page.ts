@@ -9,6 +9,7 @@ export const MAX_PAGE_LENGTH = 200_000;
 export const MAX_PAGE_PICTURES = 50;
 export const MAX_PAGE_VIDEOS = 20;
 export const MAX_PAGE_EMBEDS = 10;
+export const MAX_PAGE_PACKAGES = 1;
 
 /** What someone wrote: a tree of named parts. It is never HTML, and nothing in it is. */
 export interface PageDoc {
@@ -35,7 +36,8 @@ export const PageDocInput = docWith(ContentUrl, PageVideoUrl)
   .refine((doc) => JSON.stringify(doc).length <= MAX_PAGE_LENGTH, 'The page is too long')
   .refine((doc) => countOf(doc, 'image') <= MAX_PAGE_PICTURES, 'The page has too many pictures')
   .refine((doc) => countOf(doc, 'video') <= MAX_PAGE_VIDEOS, 'The page has too many videos')
-  .refine((doc) => countOf(doc, 'embed') <= MAX_PAGE_EMBEDS, 'The page has too many embeds');
+  .refine((doc) => countOf(doc, 'embed') <= MAX_PAGE_EMBEDS, 'The page has too many embeds')
+  .refine((doc) => countOf(doc, 'package') <= MAX_PAGE_PACKAGES, 'The page has two packages');
 
 /**
  * A page as it is kept. It is read by this shape each time it is sent on, so a row that did not
@@ -54,6 +56,9 @@ export const pagePictures = ({ content }: PageDoc): string[] => [
     ),
   ),
 ];
+
+/** Whether the page says where the package of its lesson plays. */
+export const hasPackage = (doc: PageDoc): boolean => countOf(doc, 'package') > 0;
 
 export const PageParams = z.object({ pageId: z.guid() });
 export type PageParams = z.infer<typeof PageParams>;

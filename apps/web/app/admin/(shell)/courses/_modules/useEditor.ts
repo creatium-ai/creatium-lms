@@ -13,6 +13,7 @@ import {
 import { markOf, type Drag } from './drop';
 import { LIMIT_COPY, SAID } from './editor-copy';
 import type { Written } from '../_write/useWriting';
+import { pageItem } from './page-item';
 
 /** What is being asked, in a dialog over the list. */
 export type Asking =
@@ -142,21 +143,14 @@ function itemActions({ draft, act, tell, ask, close }: Desk) {
   };
 }
 
-const pageItem = (key: string, was: DraftItem | undefined, written: Written): DraftItem => ({
-  key,
-  id: was?.id ?? null,
-  title: written.title,
-  description: was?.description ?? null,
-  content: { kind: 'page', pageId: written.pageId },
-  started: was?.started ?? false,
-});
-
 /** A lesson that is written here is in the draft from its first words on. */
 function writeActions({ draft, apply, tell, ask, close }: Desk) {
   return {
     /** A new page when no lesson is given. */
     write: (moduleKey: string, item?: DraftItem) =>
       ask({ kind: 'write', moduleKey, key: item?.key ?? nextKey(draft) }),
+    /** A save gave the lesson that is being written, and its module, ids of their own. */
+    writeOn: (moduleKey: string, key: string) => ask({ kind: 'write', moduleKey, key }),
     written: (key: string, { key: moduleKey, title }: DraftModule, written: Written) => {
       const item = pageItem(key, itemAt(draft, key), written);
       // One that is not there yet is added by this too.

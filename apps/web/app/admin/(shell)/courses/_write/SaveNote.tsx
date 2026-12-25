@@ -10,11 +10,13 @@ interface SaveNoteProps extends WritingScreenProps {
   pictures: ReturnType<typeof usePictures>;
   /** "Done" was pressed, and not everything could be kept. */
   isStuck: boolean;
+  /** Why something else that was asked for did not happen. */
+  told: string | null;
 }
 
 /** One quiet line on whether the words are kept, and what can be done when they are not. */
 export function SaveNote(props: SaveNoteProps): JSX.Element {
-  const { writing, pictures, isStuck, onReread, onLeave } = props;
+  const { writing, pictures, isStuck, told, onReread, onLeave } = props;
   const { state, saver } = writing;
   const without = (then: () => void) => () => {
     saver.drop();
@@ -24,7 +26,7 @@ export function SaveNote(props: SaveNoteProps): JSX.Element {
   const text = isStuck && state === 'saved' ? C.notKept : STATE_TEXT[state];
   return (
     <S.State>
-      <span role="status">{pictures.isAdding ? C.adding : (pictures.problem ?? text)}</span>
+      <span role="status">{pictures.isAdding ? C.adding : (pictures.problem ?? told ?? text)}</span>
       {state === 'changed' ? (
         <>
           <S.Quiet type="button" onClick={without(onReread)}>

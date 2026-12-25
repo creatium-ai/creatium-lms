@@ -89,6 +89,7 @@ describe('a page as its author sends it', () => {
       { type: 'note', content: [says('Listen'), nested(MAX_LIST_DEPTH)] },
       table(3, 2),
       fold([says('Wait')]),
+      { type: 'package' },
       embed(),
       ...EMBED_HEIGHTS.map((height) => embed({ height })),
     );
@@ -149,6 +150,9 @@ describe('a page as its author sends it', () => {
     ['a table in a fold-out', doc(fold([table(1, 1)]))],
     ['a fold-out that is only a title', doc(fold([]))],
     ['a link in the title of a fold-out', doc(fold([says('x')], says('x', []).content))],
+    ['two packages', doc({ type: 'package' }, { type: 'package' })],
+    ['a package it names itself', doc({ type: 'package', attrs: { url: HTTPS } })],
+    ['a package in a note', doc({ type: 'note', content: [{ type: 'package' }] })],
     ['too many pictures', doc(...Array.from({ length: 51 }, () => picture()))],
   ])('refuses %s', (_name, page) => {
     expect(takes(page)).toBe(false);

@@ -58,6 +58,8 @@ export function mediaOf({ type, attrs = {} }: EditorNode): PageBlock[] {
       return buttonOf(attrs);
     case 'embed':
       return embedOf(attrs);
+    case 'package':
+      return [{ type }];
     case 'video':
       return typeof attrs.url === 'string' ? [{ type, attrs: { url: attrs.url } }] : [];
     default:

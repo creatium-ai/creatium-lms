@@ -1,9 +1,10 @@
 import type { ShownKind } from '../../../../_api/course-shape';
+import type { PackageKind } from '../../../../_api/package-kind';
 import { createPace } from '../_upload/pace';
 import type { Sent } from '../_upload/amounts';
 import { lookAt } from './look';
 import { lessonsOf, type AddedLessons } from './lessons';
-import { lookText, refusalTexts } from './refusals';
+import { lookText, ONLY_SCORM, refusalTexts } from './refusals';
 import type { AddedPackage, PackageTarget, PackageToSend, SendPackage, StoredItem } from './send';
 
 export type Stage =
@@ -25,6 +26,8 @@ export interface PackageUse {
   /** What the upload replaces. */
   has: ShownKind | 'nothing';
   into: 'course' | 'module' | 'item';
+  /** Left out, it can be of either kind. */
+  only?: PackageKind;
   /** Where it goes, once the file is known to be a package. Null: there is no such place now. */
   target: () => Promise<PackageTarget | null>;
   /** Hears what a course is made of with the package in it. */
@@ -90,7 +93,7 @@ async function sendTo(run: PackageRun, what: PackageToSend, show: Show): Promise
 
 /** Looks inside the file, sends it to the address of its kind, and says what came of it. */
 export async function runPackage(run: PackageRun): Promise<void> {
-  const { into, file, signal } = run;
+  const { into, only, file, signal } = run;
   const show: Show = (state) => {
     if (!signal.aborted) {
       run.onChange(state);
@@ -103,6 +106,10 @@ export async function runPackage(run: PackageRun): Promise<void> {
   const look = await lookAt(file);
   if (!look.ok) {
     refuse([lookText(look.problem)]);
+    return;
+  }
+  if (only && look.kind !== only) {
+    refuse([ONLY_SCORM]);
     return;
   }
   if (into !== 'course') {

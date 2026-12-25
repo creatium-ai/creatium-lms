@@ -36,6 +36,20 @@ export const Sizes = styled('div')(({ theme }) => ({
   },
 }));
 
+/** Stands for the package while the page is written. It plays only for a learner. */
+export const PackageCard = styled('div')(({ theme }) => ({
+  ...glass(theme),
+  ...theme.typography.body2,
+  display: 'grid',
+  justifyItems: 'center',
+  gap: 6,
+  padding: '36px 20px',
+  textAlign: 'center',
+  color: theme.maker.text.secondary,
+  '& > b': { fontWeight: 600, color: theme.maker.text.primary },
+  '& > svg': { width: 28, height: 28, color: theme.maker.scale.teal['700'] },
+}));
+
 export const TableBar = styled('div')(({ theme }) => ({
   ...glass(theme),
   position: 'absolute',

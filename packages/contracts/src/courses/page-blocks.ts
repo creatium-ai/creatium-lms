@@ -45,6 +45,10 @@ export interface PageEmbed {
   type: 'embed';
   attrs: { url: string; title: string; height?: EmbedHeight };
 }
+/** Where the package of the lesson plays among the words. The lesson has the package, not the page. */
+export interface PagePackage {
+  type: 'package';
+}
 /** Something to stand out from the words around it. */
 export interface PageNote {
   type: 'note';
@@ -82,6 +86,7 @@ export type PageBlock =
   | PageTable
   | PageFold
   | PageEmbed
+  | PagePackage
   | { type: 'video'; attrs: { url: string } };
 /** Neither a NUL nor half a character: the database keeps neither. */
 const PageText = z
@@ -203,6 +208,7 @@ export function blockWith(href: z.ZodType<string, string>, framed: z.ZodType<str
     buttonTo(href),
     z.strictObject({ type: z.literal('video'), attrs: z.strictObject({ url: framed }) }),
     embedOf(framed),
+    z.strictObject({ type: z.literal('package') }),
   ]);
   const list = listOf(paragraph, MAX_LIST_DEPTH);
   return z.union([plain, list, tableOf(paragraph), ...boxesOf(paragraph, list)]);

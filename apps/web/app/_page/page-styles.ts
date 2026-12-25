@@ -76,6 +76,9 @@ export const PageText = styled('div')(({ theme }) => pageText(theme));
 /** A picture, a video or an embed, with the same room above and under it. */
 export const Figure = styled('figure')({ margin: '1.5em 0' });
 
+/** The package of the lesson. It has headings and buttons of its own. */
+export const Packaged = styled('div')({ margin: '1.5em 0' });
+
 export const Picture = styled('img')(({ theme }) => ({
   display: 'block',
   maxWidth: '100%',
