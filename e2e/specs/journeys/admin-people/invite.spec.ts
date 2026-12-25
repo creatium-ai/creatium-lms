@@ -4,6 +4,7 @@ import { controlOrgTree } from '../../../helpers/org-tree-api';
 import { controlPeople, peopleRequests } from '../../../helpers/people-api';
 import { expectSound } from '../../../helpers/sound';
 import { expectTouchTarget } from '../../../helpers/targets';
+import { expectOneTextStart } from '../../../helpers/text-start';
 import { FIXTURES } from '../../../mock-api/people-data';
 import { InvitePage } from '../../../pages/invite-page';
 import { PeoplePage } from '../../../pages/people-page';
@@ -317,12 +318,7 @@ test.describe('inviting people', () => {
     await signInAs('it-admin');
     await people.openList();
     await invite.openButton.click();
-    const textStart = (field: Locator): Promise<number> =>
-      field.evaluate((el) =>
-        Math.round(el.getBoundingClientRect().x + parseFloat(getComputedStyle(el).paddingLeft)),
-      );
-    const starts = await Promise.all([invite.emails, invite.role, invite.team].map(textStart));
-    expect(new Set(starts).size, starts.join(', ')).toBe(1);
+    await expectOneTextStart(invite.emails, invite.role, invite.team);
   });
 
   test('the role has the whole width, and all four are in view with a line each', async ({

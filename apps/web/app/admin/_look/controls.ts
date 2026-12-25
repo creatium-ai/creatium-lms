@@ -112,6 +112,8 @@ const tab: MakerSkin['tab'] = ({ maker, typography }) => {
   };
 };
 
+/** Where the text of every field starts, so that fields under each other line up. */
+const TEXT_START = 16;
 const IN_TOOLBAR = '[role="search"] &&';
 const PILLED = { borderRadius: PILL };
 
@@ -128,6 +130,7 @@ export const controlSkin: MakerSkin = {
     background: maker.surface.card,
     '&[aria-pressed="true"]': { borderColor: 'transparent', fontWeight: 600 },
   }),
-  field: () => ({ paddingInline: 16, [IN_TOOLBAR]: PILLED }),
-  select: () => ({ paddingInline: '16px 12px', [IN_TOOLBAR]: PILLED }),
+  field: () => ({ paddingInline: TEXT_START, [IN_TOOLBAR]: PILLED }),
+  select: () => ({ paddingInline: `${TEXT_START}px 12px`, [IN_TOOLBAR]: PILLED }),
+  textArea: () => ({ paddingInlineStart: TEXT_START }),
 };
