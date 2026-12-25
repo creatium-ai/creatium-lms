@@ -9,7 +9,7 @@ import { SettingsPageTop, SettingsStack } from '../../../_ui/settings';
 import { Rows, RowTile } from '../../../_ui/settings-styles';
 import type { ShellEntry } from '../../../_ui/shell-model';
 import { TouchButton } from '../../../_ui/TouchButton';
-import { Outcome } from '../../brand/_screen/Outcome';
+import { Outcome, type Message } from '../../brand/_screen/Outcome';
 import type { AccountAddresses } from './addresses';
 import { COPY as C } from './copy';
 import { PasswordDialog } from './PasswordDialog';
@@ -103,7 +103,7 @@ interface SettingsProps {
 function useAccount(initial: MySignIn, openPassword: boolean) {
   const [signIn, setSignIn] = useState(initial);
   const [open, setOpen] = useState<Opened>(openPassword ? 'password' : null);
-  const [said, setSaid] = useState<string | null>(null);
+  const [said, setSaid] = useState<Message>(null);
   return {
     signIn,
     open,
@@ -115,7 +115,7 @@ function useAccount(initial: MySignIn, openPassword: boolean) {
     },
     saved: (words: string) => (next: MySignIn) => {
       setSignIn(next);
-      setSaid(words);
+      setSaid({ tone: 'done', text: words });
       setOpen(null);
     },
   };
@@ -141,7 +141,7 @@ export function AccountScreen(props: AccountScreenProps): JSX.Element {
     <SettingsStack>
       <SettingsPageTop entry={entry} />
       <S.Cards>
-        <Outcome message={said === null ? null : { tone: 'done', text: said }} />
+        <Outcome message={said} />
         <Settings signIn={signIn} turnOnHref={addresses.turnOn} onAsk={ask} />
       </S.Cards>
       {props.children}

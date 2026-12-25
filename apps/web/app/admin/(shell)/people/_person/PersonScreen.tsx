@@ -8,6 +8,7 @@ import { PEOPLE_TITLE } from '../_copy/people';
 import { READ_ONLY, REASON_COPY, STALE } from '../_copy/reasons';
 import { ProblemCard } from '../_list/ListProblem';
 import { InviteSection } from '../_invite/InviteSection';
+import { useInviteActions } from '../_invite/useInviteActions';
 import { PEOPLE_PATH } from '../_list/list-state';
 import { BackTo } from './BackTo';
 import { CoursesSection } from './CoursesSection';
@@ -83,7 +84,9 @@ interface OnePersonProps {
 
 function OnePerson(props: OnePersonProps): JSX.Element {
   const { person, viewer, added, teamRoles, groups, courses } = props;
-  const changes = usePersonChanges(person);
+  const invites = useInviteActions();
+  // A role or a deactivation ends the invite, and a new email its link.
+  const changes = usePersonChanges(person, invites.forget);
   const abilities = abilitiesFor(viewer, person);
   const note = accessNote(abilities);
   useAddedMark(added);
@@ -103,7 +106,11 @@ function OnePerson(props: OnePersonProps): JSX.Element {
       <L.Columns data-single={(!courses && !waiting) || undefined}>
         <L.Main>
           {courses ? <CoursesSection view={courses} /> : null}
-          <InviteSection person={person} canManage={canChangeInvite(viewer, person)} />
+          <InviteSection
+            person={person}
+            actions={invites}
+            canManage={canChangeInvite(viewer, person)}
+          />
         </L.Main>
         <SideCard {...{ person, viewer, abilities, changes, teamRoles, groups }} />
       </L.Columns>

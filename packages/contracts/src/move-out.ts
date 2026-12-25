@@ -44,6 +44,13 @@ export type ConnectMoveResponse = z.infer<typeof ConnectMoveResponse>;
 export const MoveKeyBody = z.strictObject({ key: Secret });
 export type MoveKeyBody = z.infer<typeof MoveKeyBody>;
 
+/**
+ * `mark` names a small file the new LMS has just put in its own storage. When the old LMS sees it
+ * too, both keep their files in one place.
+ */
+export const MoveSizeBody = MoveKeyBody.extend({ mark: z.guid().optional() });
+export type MoveSizeBody = z.infer<typeof MoveSizeBody>;
+
 const Count = z.number().int().nonnegative();
 
 /** How much there is to copy. It can be asked before the pause. */
@@ -54,6 +61,7 @@ export const MoveSize = z.object({
   rows: z.record(z.string(), Count),
   files: Count,
   bytes: Count,
+  sameStorage: z.boolean(),
 });
 export type MoveSize = z.infer<typeof MoveSize>;
 

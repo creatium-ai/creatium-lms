@@ -83,7 +83,7 @@ export const tokenOf = (authorization: string | undefined): string =>
 function newSession(person: PersonKey): Session {
   return {
     enrolments: enrolmentsOf(person),
-    connection: { offered: true, connected: false, state: null },
+    connection: { offered: true, connected: false, coachesMayUse: false, state: null },
     paths: pathsOf(person),
     pathsDown: false,
     profile: profileOf(person),

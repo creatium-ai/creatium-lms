@@ -3,7 +3,7 @@ import { Editor } from '@tiptap/core';
 import { describe, expect, it } from 'vitest';
 import { cleanDoc } from '../clean-doc';
 import { EXTENSIONS } from '../extensions';
-import { cleanPaste } from '../paste';
+import { cleanPaste, losesPictures } from '../paste';
 
 /** What is kept of something that was pasted, by the real editor. */
 function pasted(html: string) {
@@ -45,6 +45,21 @@ describe('a paste from Google Docs', () => {
         ],
       },
     ]);
+  });
+});
+
+describe('a paste with pictures', () => {
+  const picture = '<p><span><img src="https://docs.example.org/a.png" width="600"></span></p>';
+
+  it('leaves no empty line where a picture was, and tells that it is left out', () => {
+    const html = `<p>Before</p>${picture}<p>After <img src="https://docs.example.org/b.png"></p>`;
+    expect(pasted(html)).toEqual([line(words('Before')), line(words('After'))]);
+    expect(losesPictures(html)).toBe(true);
+  });
+
+  it('says nothing about words alone, or about a picture nobody sees', () => {
+    expect(losesPictures('<p>Only words</p>')).toBe(false);
+    expect(losesPictures('<p>Mail</p><img src="https://example.org/seen" width="1">')).toBe(false);
   });
 });
 
