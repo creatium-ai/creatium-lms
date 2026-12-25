@@ -1,7 +1,7 @@
 import type { SaveModulesBody } from '@open-lms/contracts';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { COURSE_ID } from '../../../../../../test/courses';
 import { savedModules, theModules } from '../../../../../../test/modules';
 import { renderInTheme } from '../../../../../../test/render';
@@ -46,11 +46,13 @@ async function openWriter() {
   await press(E.addItemTo(modules.modules[0]?.title ?? ''));
   await userEvent.click(screen.getByRole('tab', { name: E.fromNew }));
   await press(new RegExp(W.write));
-  const writer = await screen.findByRole('dialog', { name: W.screen }, { timeout: 10_000 });
+  const writer = await screen.findByRole('dialog', { name: W.screen });
   await within(writer).findByRole('textbox', { name: W.body });
   return screenOf;
 }
 
+// The editor comes in when it is first asked for, which takes a busy computer a while.
+beforeAll(() => import('../../_write/PageWriter'), 60_000);
 beforeEach(() => {
   vi.resetAllMocks();
   window.sessionStorage.clear();
