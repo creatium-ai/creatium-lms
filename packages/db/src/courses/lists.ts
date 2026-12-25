@@ -13,6 +13,7 @@ import {
   type EnrolmentProgress,
   type MyCoursesKey,
 } from './enrolment-page.js';
+import { standsAs, type LearnerStatus } from './learner-status.js';
 import {
   currentAttempt,
   itemCounts,
@@ -91,6 +92,8 @@ export interface LearnerProgress extends EnrolmentProgress {
 export interface CourseLearnersRequest {
   scope: UnitScope;
   courseId: string;
+  /** Everyone without it. */
+  status?: LearnerStatus;
   after?: EnrolmentKey;
   limit: number;
 }
@@ -116,7 +119,10 @@ const oldestFirst = [asc(enrolments.createdAt), asc(enrolments.id)];
  * rest, Postgres looks up everyone in the course first when it has no figures about the table yet,
  * such as right after many people were added.
  */
-const pageOfCourse = (db: Database, { scope, courseId, after, limit }: CourseLearnersRequest) =>
+const pageOfCourse = (
+  db: Database,
+  { scope, courseId, status, after, limit }: CourseLearnersRequest,
+) =>
   db
     .select({ id: enrolments.id })
     .from(enrolments)
@@ -125,6 +131,7 @@ const pageOfCourse = (db: Database, { scope, courseId, after, limit }: CourseLea
         eq(enrolments.courseId, courseId),
         eq(enrolments.organisationId, scope.organisationId),
         personInScope(scope, enrolments.userId),
+        standsAs(status),
         beyond(after, '>'),
       ),
     )
@@ -142,7 +149,7 @@ const newestAttempt = (db: Database) =>
     .limit(1)
     .as('newest');
 
-/** Everyone in scope ever enrolled, oldest first. Undefined when the scope has no such course. */
+/** Everyone in scope ever enrolled, or those who stand as asked, oldest first. Undefined when the scope has no such course. */
 export async function listCourseLearners(
   db: Database,
   request: CourseLearnersRequest,
