@@ -34,7 +34,6 @@ export const Toggle = styled(S.ModuleToggle)(({ theme }) => ({
     minHeight: 52,
     padding: '8px 0',
     fontSize: 16,
-    '& > span:nth-of-type(3)': { fontSize: 13 },
     '& > svg': { width: 18, height: 18 },
   },
 }));
