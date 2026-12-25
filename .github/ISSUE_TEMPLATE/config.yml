@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: A security problem
+    url: https://github.com/creatium-ai/creatium-lms/security/advisories/new
+    about: Report it privately. Please never write about it in an issue.
+  - name: How do I…?
+    url: https://lms.creatium.com/docs
+    about: The guides cover the install, courses, people and sign-in.

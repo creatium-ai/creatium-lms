@@ -244,6 +244,7 @@ describe('the routes', () => {
       'get /me/brand/admin-home': 'signed-in',
       'put /admin/brand/look': 'org.manage',
       'put /admin/brand/theme': 'org.manage',
+      'post /admin/brand/website': 'org.manage',
       'put /admin/brand/logo': 'org.manage',
       'delete /admin/brand/logo': 'org.manage',
       'put /admin/brand/background': 'org.manage',

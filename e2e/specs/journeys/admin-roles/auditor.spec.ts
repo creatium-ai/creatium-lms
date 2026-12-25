@@ -38,7 +38,7 @@ test.describe('an auditor', () => {
       await expect(shell.settingsTabs).toHaveCount(0);
       await expect(shell.heading('Audit log')).toBeVisible();
       await expect(
-        shell.main.getByText('Gave a role').filter({ visible: true }).first(),
+        shell.main.getByRole('listitem').filter({ hasText: 'the Manager role' }).first(),
       ).toBeVisible();
       await expectNoA11yViolations(page);
       await expectNoHorizontalOverflow(page);
