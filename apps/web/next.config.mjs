@@ -57,6 +57,15 @@ export default {
         { key: 'Permissions-Policy', value: 'unload=*' },
       ],
     },
+    // No other site may show the app in a frame. The bare address has its own, stricter policy.
+    {
+      source: '/:path+',
+      headers: [
+        { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
+        { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+        { key: 'X-Content-Type-Options', value: 'nosniff' },
+      ],
+    },
     // File by file: a rule for the whole folder would also keep the 404 of a missing file for a week.
     ...['img', 'fonts'].flatMap(siteFiles).map((source) => ({
       source,
