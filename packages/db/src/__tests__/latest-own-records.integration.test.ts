@@ -39,22 +39,23 @@ interface Account {
   userId?: string | null;
   provider?: string;
   reader?: string;
+  /** What the same read held before these. */
+  before?: ('deal' | 'doc')[];
 }
 
 /** Connects an account and saves one read of it, in the order given. */
 async function readOnce(titles: string[], account: Account = {}): Promise<void> {
-  const { organisationId = org, userId = ann, provider = 'linear' } = account;
+  const { organisationId = org, userId = ann, provider = 'linear', before = [] } = account;
   const reader = account.reader ?? personPrincipal(userId ?? ann);
   await t.db
     .insert(connectorConnections)
     .values({ organisationId, userId, provider, sealedKey: 'sealed', sealedWith: 'k1' });
   const due = (await claimDueConnection(t.db)) as DueConnection;
   expect(
-    await saveSync(
-      t.db,
-      due,
-      titles.map((title) => ticket(title, reader)),
-    ),
+    await saveSync(t.db, due, [
+      ...before.map((kind, at) => ({ ...ticket(`${kind} ${at}`, reader), kind })),
+      ...titles.map((title) => ticket(title, reader)),
+    ]),
   ).toBe(true);
 }
 
@@ -79,6 +80,12 @@ describe('the latest records of a person', () => {
     await readOnce(['linear 1', 'linear 2'], { provider: 'linear' });
     await readOnce(['jira 1', 'jira 2'], { provider: 'jira' });
     expect(await latest({ limit: 3 })).toEqual(['jira 1', 'linear 1', 'jira 2']);
+  });
+
+  it('are counted per kind, so a kind that is read last is not behind in another account', async () => {
+    await readOnce(['b 1', 'b 2'], { provider: 'b', before: ['deal', 'deal', 'deal'] });
+    await readOnce(['a 1', 'a 2'], { provider: 'a' });
+    expect(await latest({ limit: 3 })).toEqual(['a 1', 'b 1', 'a 2']);
   });
 
   it('are of the kind asked for only', async () => {

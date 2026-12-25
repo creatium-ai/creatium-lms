@@ -30,6 +30,21 @@ describe('the records that fit in a packet', () => {
     });
   });
 
+  it('go without a link that a coach would refuse the packet for', () => {
+    const link = (length: number) => 'https://crm.example.test/'.padEnd(length, 'a');
+    const records = [2048, 2049].map((length) => ({
+      id: `${length}`,
+      title: 'One',
+      url: link(length),
+    }));
+    expect(fitted(new Map([['deals', records]]))).toEqual({
+      deals: [
+        { id: '2048', title: 'One', url: link(2048) },
+        { id: '2049', title: 'One' },
+      ],
+    });
+  });
+
   it('have long titles cut, by whole letters', () => {
     const { docs = [] } = fitted(new Map([['docs', list(1, () => '😀'.repeat(300))]]));
     expect(Array.from(docs[0].title)).toHaveLength(TITLE_LENGTH);
