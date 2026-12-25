@@ -3,6 +3,7 @@ import { placeName } from '../../../../_ui/place-name';
 import { providerDetail } from '../../../../_ui/providers';
 import { roleLabel } from '../../../people/_copy/roles';
 import { counted, MEMBERSHIP_DETAILS, PEOPLE_COUNTS } from './membership-details';
+import { TOOL_GROUP_DETAILS } from './tool-group-details';
 
 const FIELDS: Readonly<Record<string, string>> = {
   displayName: 'name',
@@ -35,6 +36,7 @@ const ORGANISATION_FIELDS: Readonly<Record<string, string>> = {
   enabled: 'access for the organization',
   chatgpt: 'ChatGPT',
   claude: 'Claude',
+  tools: 'what assistants can do',
   coachOn: 'on or off',
   coachName: 'name',
   coachLink: 'link',
@@ -139,6 +141,7 @@ const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => st
   account: ([account = '']) => `Sign-in account ${account}`,
   itemId: () => 'For one item of the course',
   ...MEMBERSHIP_DETAILS,
+  ...TOOL_GROUP_DETAILS,
 };
 
 const MODULE_CHANGES = [
