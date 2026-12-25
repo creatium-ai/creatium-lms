@@ -23,6 +23,10 @@ export const EVERY_BLOCK = page(
       },
     ],
   },
+  {
+    type: 'taskList',
+    content: [{ type: 'taskItem', attrs: { checked: true }, content: [line('checkword')] }],
+  },
   { type: 'image', attrs: { pictureId: 'pictureid', alt: 'altword', caption: 'captionword' } },
   { type: 'video', attrs: { url: address } },
   { type: 'button', attrs: { label: 'buttonword', url: address } },
@@ -53,6 +57,7 @@ export const EVERY_WORD = [
   'quoteword',
   'listword',
   'deepword',
+  'checkword',
   'altword',
   'captionword',
   'buttonword',

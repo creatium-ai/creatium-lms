@@ -12,6 +12,7 @@ const LINES = [
   'blockquote',
   'bulletList',
   'orderedList',
+  'taskList',
   'note',
   'table',
   'details',
