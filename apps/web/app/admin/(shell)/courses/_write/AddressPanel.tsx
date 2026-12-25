@@ -66,7 +66,8 @@ function useAddress({ editor, panel, onClose }: AddressPanelProps) {
     event.stopPropagation();
     const address = kind.read(typed);
     const isNameless = panel === 'button' && label.trim() === '';
-    setBad(isNameless ? C.buttonBad : address === null ? kind.bad : null);
+    const badAddress = address === null ? kind.bad : null;
+    setBad(isNameless ? C.buttonBad : badAddress);
     if (address !== null && !isNameless) {
       kind.put(editor, address, label.trim());
       onClose();
