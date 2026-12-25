@@ -81,6 +81,41 @@ test('a name saved in one tab is not lost to another tab without a word', async 
   await expectSavedName(page, 'West School');
 });
 
+test('a kept name is not saved over the name of another tab without a word', async ({
+  pageExpecting,
+  context,
+  signInAs,
+}) => {
+  test.slow();
+  const page = await pageExpecting(NO_ANSWER);
+  await signInAs('new-admin');
+  await page.goto('/admin/setup');
+  await name(page).fill('North School');
+  await page.context().setOffline(true);
+  await press(page, 'Continue');
+  await expect(page.getByText('If you skip, your company name stays in this tab')).toBeVisible();
+  await page.context().setOffline(false);
+  await goOn(page, 'Skip', 'Start with a course');
+
+  const other = await context.newPage();
+  await other.goto('/admin/setup');
+  await name(other).fill('West School');
+  await goOn(other, 'Continue', 'Start with a course');
+
+  await goOn(page, 'Skip', 'Invite your team');
+  await goOn(page, 'Skip', 'Your LMS is ready');
+  await page.getByRole('button', { name: 'Save again' }).click();
+  const told = page.getByText('Someone else changed the name. Reload this page and try again.');
+  await atEverySize(page, () => expect(told).toBeVisible());
+  await expectSavedName(other, 'West School');
+
+  // Now it is a choice to save it.
+  await page.reload();
+  await page.getByRole('button', { name: 'Save again' }).click();
+  await expect(page.getByText('Saved.', { exact: true })).toBeVisible();
+  await expectSavedName(other, 'North School');
+});
+
 test('the same tab can change its own name again', async ({ page, signInAs }) => {
   await signInAs('new-admin');
   await page.goto('/admin/setup');
