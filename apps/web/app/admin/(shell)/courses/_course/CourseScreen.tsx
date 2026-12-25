@@ -65,6 +65,8 @@ export function MissingCourse({
 
 export interface CourseScreenProps {
   view: CourseView;
+  /** The company's own address, which its course link carries. */
+  company?: string | null;
   /** What the course is made of. Left out where there is no course to show. */
   content?: ModulesView;
   /** Null where there is nothing to decide, or not by this person. */
@@ -131,10 +133,10 @@ function Details(props: OneCourseProps & Omit<DetailsPanelProps, 'mayRead' | 'as
 }
 
 function OneCourse(props: OneCourseProps): JSX.Element {
-  const { course, content = WHOLE, counts, abilities, mark } = props;
+  const { course, content = WHOLE, counts, abilities, mark, company = null } = props;
   useMarkOnce(mark);
   const publishing = usePublish(course.id);
-  const { copying, refused } = useCopyLink(course.id);
+  const { copying, refused } = useCopyLink(course.id, company);
   const hasModules = course.moduleCounts !== undefined;
   const state = stateOf(course, hasModules ? contentsOf(content) : undefined);
   const shared = { course, state, content, publishing };

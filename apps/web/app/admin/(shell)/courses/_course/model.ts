@@ -119,4 +119,5 @@ export const mayReadPath = (id: string): string => `${coursePath(id)}/may-read`;
 export const coursePath = (id: string): string => `/admin/courses/${encodeURIComponent(id)}`;
 
 /** The page learners open the course on. */
-export const learnerPath = (id: string): string => `/courses/${encodeURIComponent(id)}`;
+export const learnerPath = (id: string, company: string | null = null): string =>
+  `${company === null ? '' : `/${company}`}/courses/${encodeURIComponent(id)}`;

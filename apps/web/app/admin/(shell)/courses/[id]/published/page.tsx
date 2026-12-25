@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { ownAddress } from '../../../../../_lms/own-address';
 import { adminPage, adminTitle } from '../../../../_guard/admin-page';
 import { abilitiesOf } from '../../_course/abilities';
 import { CourseScreen } from '../../_course/CourseScreen';
@@ -28,6 +29,7 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
       course={toCard(view.course)}
       counts={view.course.moduleCounts}
       canEnrol={abilities.enrol}
+      company={await ownAddress()}
     />
   );
 });

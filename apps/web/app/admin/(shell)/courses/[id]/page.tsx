@@ -1,4 +1,5 @@
 import type { Course } from '../../../../_api/course-shape';
+import { ownAddress } from '../../../../_lms/own-address';
 import { adminPage, adminTitle } from '../../../_guard/admin-page';
 import { loadAssigned } from '../_assigned/load';
 import { abilitiesOf, type Abilities } from '../_course/abilities';
@@ -55,11 +56,12 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
     return <CourseScreen {...shared} assigned={null} learners={null} />;
   }
   const { course } = view;
-  const [[assigned, learners], content, numbers, mayRead] = await Promise.all([
+  const [[assigned, learners], content, numbers, mayRead, company] = await Promise.all([
     loadPeople(view.course.id, abilities, query?.after),
     loadModules(view.course),
     loadNumbers(course, abilities),
     loadMayRead(view.course, me.permissions),
+    ownAddress(),
   ]);
   return (
     <CourseScreen
@@ -69,6 +71,7 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
       assigned={assigned}
       learners={learners}
       content={content}
+      company={company}
       {...numbers}
       laterLearners={typeof query?.after === 'string'}
       mayRead={mayRead}

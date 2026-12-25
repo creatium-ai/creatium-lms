@@ -45,6 +45,12 @@ describe('the page that says a course is live', () => {
     vi.unstubAllGlobals();
   });
 
+  it('shows the address of the course at the company', () => {
+    renderInTheme(<LiveScreen course={toCard(aCourse())} company="north-1" canEnrol />);
+    const { host } = window.location;
+    expect(screen.getByText(`${host}/north-1/courses/${aCourse().id}`)).toBeTruthy();
+  });
+
   it('draws the course’s own picture when it has one', () => {
     expect(picture(show(OWN_PICTURE).container)).toBe(OWN_PICTURE);
   });

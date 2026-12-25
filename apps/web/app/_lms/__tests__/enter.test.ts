@@ -70,6 +70,15 @@ it.each([
   expect(response.headers.get('location')).toBe(home);
 });
 
+it('opens a course in the LMS of its company, and no other page', async () => {
+  api.fetchMe.mockResolvedValue(personIn(PINE, ['people.read']));
+  const response = await opening(`address=pine&course=${PINE}`);
+  expect(response.headers.get('location')).toBe(`/courses/${PINE}`);
+  expect(cookieOf(response)).toContain(`lms_company=${PINE};`);
+  const odd = await opening('address=pine&course=//evil.example');
+  expect(odd.headers.get('location')).toBe('/admin');
+});
+
 it('opens none that is not in the account, and forgets nothing', async () => {
   const response = await opening('id=0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a99');
   expect(response.headers.get('location')).toBe('/account/lms');

@@ -1,8 +1,11 @@
 import type { NextRequest } from 'next/server';
+import { z } from 'zod';
+import { coursePath } from '../../../(learner)/_ui/routes';
 import { readMyLms } from '../../../_api/my-lms';
 import { sendTo } from '../../../_auth/answers';
 import { wantedHome } from '../../../_lms/after-sign-in';
 import { enter, whoIn } from '../../../_lms/enter';
+import { rememberLms } from '../../../_lms/open-lms';
 import { MY_LMS_PATH, OPEN_SETUP } from '../../../_lms/paths';
 import { newLmsSetup } from '../../../admin/setup/steps';
 
@@ -28,5 +31,12 @@ export async function GET(request: NextRequest): Promise<Response> {
   if (!lms) {
     return sendTo(MY_LMS_PATH);
   }
-  return enter(await whoIn({ open: lms.id }), wantedHome(Object.fromEntries(asked)), setupAt);
+  const who = await whoIn({ open: lms.id });
+  const course = z.guid().safeParse(asked.get('course')).data;
+  if (course && who.kind === 'ok') {
+    const response = sendTo(coursePath(course));
+    rememberLms(response.cookies, who.me.organisationId);
+    return response;
+  }
+  return enter(who, wantedHome(Object.fromEntries(asked)), setupAt);
 }
