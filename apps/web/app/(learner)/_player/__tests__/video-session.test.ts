@@ -20,13 +20,14 @@ const ok = (over: Partial<AttemptProgress> = {}): Answer => ({
   data: attemptProgress(over),
 });
 const OFFLINE: Answer = { ok: false, failure: { code: 'offline', status: 0, requestId: null } };
-/** The figures of the last report, without the launch it names. */
+const lastBody = () => vi.mocked(sendProgress).mock.calls.at(-1)?.[1];
+/** The figures of the last report, without the launch it names and the parts it tells of. */
 const lastReport = () => {
-  const body = vi.mocked(sendProgress).mock.calls.at(-1)?.[1];
+  const body = lastBody();
   if (body === undefined) {
     return undefined;
   }
-  const { launchId: _launch, ...figures } = body;
+  const { launchId: _launch, seen: _seen, ...figures } = body;
   return figures;
 };
 const reports = () => vi.mocked(sendProgress).mock.calls.length;
@@ -143,6 +144,7 @@ describe('a video session', () => {
       launchId: LAUNCH_ID,
       positionSeconds: 30,
       watchedSeconds: 30,
+      seen: [[0, 30]],
     });
   });
 
@@ -191,6 +193,37 @@ describe('a video session', () => {
     await player.play(10);
     player.pause();
     expect(lastReport()).toEqual({ positionSeconds: 10, watchedSeconds: 20 });
+  });
+
+  it('tells which parts were played, each once', async () => {
+    const player = await open();
+    await player.loaded();
+    await player.play(10);
+    player.seek(600);
+    await player.play(5);
+    player.seek(0);
+    await player.play(10);
+    player.pause();
+    expect(lastBody()).toMatchObject({
+      watchedSeconds: 25,
+      seen: [
+        [0, 10],
+        [600, 605],
+      ],
+    });
+  });
+
+  it('is not held back when the video is a little shorter than its author said', async () => {
+    const launch = launchAnswer();
+    const content = { ...launch.content, durationSeconds: 21 } as LaunchResponse['content'];
+    const player = await open({ ...launch, content }, 19.5);
+    await player.loaded();
+    await player.play(19.5);
+    // A browser says it paused before it says it ended.
+    player.pause();
+    player.fire('ended');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(lastBody()).toMatchObject({ watchedSeconds: 19.5, seen: [[0, 21]] });
   });
 
   it('counts real time at double speed, and says the speed is faster than normal', async () => {

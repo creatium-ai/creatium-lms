@@ -1,6 +1,7 @@
 import type { LaunchResponse } from '@open-lms/contracts';
 import { sendProgress } from '../_client/learner-api';
 import { createReporter, type PlayerReading, type Reporter, type ReporterWorld } from './reporter';
+import { typedLength } from './resume-at';
 import type { SessionFlags, SessionHooks, VideoSession } from './session-types';
 import { later, VideoLoader } from './video-loader';
 import { createWatchMeter, type PlaySample, type WatchMeter } from './watch-meter';
@@ -89,6 +90,7 @@ class Session implements VideoSession {
     return {
       positionSeconds: this.loader.positionSeconds(),
       watchedSeconds: this.meter.total(),
+      seen: this.meter.seen(),
       playing: this.loader.playing(),
       visible: document.visibilityState === 'visible',
     };
@@ -110,7 +112,7 @@ class Session implements VideoSession {
     this.on(video, 'seeked', () => this.count());
     this.on(video, 'waiting', () => this.onWaiting());
     this.on(video, 'pause', () => this.onRested({}));
-    this.on(video, 'ended', () => this.onRested({ ended: true }));
+    this.on(video, 'ended', () => this.onEnded());
     this.on(video, 'error', () => this.onError());
     this.on(document, 'visibilitychange', () => this.onVisibility());
     this.on(window, 'pagehide', () => this.leave());
@@ -159,6 +161,11 @@ class Session implements VideoSession {
   private onRested(flags: Partial<SessionFlags>): void {
     this.loader.rested();
     this.onStopped(flags);
+  }
+
+  private onEnded(): void {
+    this.meter.ended(this.sample(), typedLength(this.launch) ?? 0);
+    this.onRested({ ended: true });
   }
 
   private onStopped(flags: Partial<SessionFlags>): void {
