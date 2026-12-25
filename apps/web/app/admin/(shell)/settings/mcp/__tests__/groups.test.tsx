@@ -58,7 +58,7 @@ describe('the switch of each group of tools', () => {
     expect([isOn('Courses'), isOn('People and teams')]).toEqual([true, false]);
   });
 
-  it('asks first, then sends every group that is off', async () => {
+  it('asks first, then sends this group and no other', async () => {
     const off = settings.groups?.map((one) => ({ ...one, on: one.id === 'learning' }));
     const saved = { ...settings, version: 5, groups: off };
     vi.mocked(saveMcp).mockResolvedValue({ kind: 'saved', settings: saved });
@@ -74,7 +74,7 @@ describe('the switch of each group of tools', () => {
       chatgpt: true,
       claude: false,
       version: 4,
-      groupsOff: ['courses', 'people'],
+      groups: [{ id: 'courses', on: false }],
     });
   });
 
@@ -84,14 +84,15 @@ describe('the switch of each group of tools', () => {
     const dialog = ask('People and teams');
     expect(dialog.getByText('Each person gets only what their role allows.')).toBeTruthy();
     yes(dialog, 'Turn on');
-    expect(saveMcp).toHaveBeenCalledWith(expect.objectContaining({ groupsOff: [] }));
+    const groups = [{ id: 'people', on: true }];
+    expect(saveMcp).toHaveBeenCalledWith(expect.objectContaining({ groups }));
   });
 
   it('leaves the groups out of a change to an assistant', () => {
     vi.mocked(saveMcp).mockReturnValue(new Promise(() => undefined));
     show();
     yes(ask('Claude'), 'Turn on');
-    expect(vi.mocked(saveMcp).mock.calls[0]?.[0]).not.toHaveProperty('groupsOff');
+    expect(vi.mocked(saveMcp).mock.calls[0]?.[0]).not.toHaveProperty('groups');
   });
 
   it('is blocked while all assistants are off, and says why', () => {

@@ -76,7 +76,7 @@ test('a change that another admin made meanwhile is not written over', async ({
 }) => {
   const token = await signInAs('it-admin');
   await new AdminShellPage(page).openShell(PATH);
-  await chooseAssistants(request, token, { groupsOff: ['learning'] });
+  await chooseAssistants(request, token, { groups: [{ id: 'learning', on: false }] });
   await page.getByRole('switch', { name: 'Courses', exact: true }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Turn off' }).click();
   await expect(page.getByText('Another admin changed these settings.')).toBeVisible();

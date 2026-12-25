@@ -24,17 +24,13 @@ const ERRORS = {
   refused: 'Access has changed. Reload to check your permissions and server settings.',
   failed: 'We could not confirm the change. Reload to check the current settings.',
 };
-/** Every group that is off once this one is turned. */
-const groupsOff = ({ groups = [] }: McpSettings, key: McpToolGroup): McpToolGroup[] =>
-  groups.filter(({ id, on }) => (id === key ? on : !on)).map(({ id }) => id);
-
+/** Names only the group that is turned: the server can have others that this page doesn't show. */
 function changes(settings: McpSettings, key: Switched): UpdateMcpSettings {
   const { enabled, chatgpt, claude, version } = settings;
   const kept = { enabled, chatgpt, claude, version };
-  // An older API refuses the groups, but it has none to turn either.
   return isSetting(key)
     ? { ...kept, [key]: !kept[key] }
-    : { ...kept, groupsOff: groupsOff(settings, key) };
+    : { ...kept, groups: [{ id: key, on: !isOn(settings, key) }] };
 }
 
 export function usePreferences(settings: McpSettings) {
