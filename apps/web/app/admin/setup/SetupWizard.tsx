@@ -25,6 +25,8 @@ import { useName } from './useName';
 
 export interface SetupWizardProps {
   organisationId: string;
+  /** This person in this company: only they are shown what the tab kept. */
+  owner: string;
   initial: Setup;
   product: EntryBrand;
   brand: BrandView;
@@ -79,7 +81,7 @@ function useWizard(props: SetupWizardProps) {
   const heading = useHeadingFocus(screen);
   const brand = useBrand(props.brand, props.fallback);
   const name = useName(organisationId, saved, accept);
-  const invited = useInvited();
+  const invited = useInvited(props.owner);
   const finish = useFinish(organisationId, (setup) => {
     accept(setup);
     goTo('ready', kept);
