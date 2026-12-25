@@ -17,7 +17,8 @@ const uploaded = (courseId: string) => ({
   linkComponent: ShellLink,
 });
 
-function Tile({ item }: { item: LibraryCard }): JSX.Element {
+function Tile({ item, onAsk }: { item: LibraryCard; onAsk: AskItem }): JSX.Element {
+  const isPage = item.pageId !== undefined;
   return (
     <MediaCard
       image={useCoursePicture(item)}
@@ -25,6 +26,7 @@ function Tile({ item }: { item: LibraryCard }): JSX.Element {
       meta={item.description ?? undefined}
       note={item.courseId ? C.uploaded : kindAndUse(item, item.usedInCourses)}
       {...(item.courseId ? uploaded(item.courseId) : {})}
+      {...(isPage ? { onClick: () => onAsk('edit', item) } : {})}
     />
   );
 }
@@ -44,7 +46,7 @@ export function LibraryGrid(props: LibraryGridProps): JSX.Element {
     <Grid aria-label={C.list} aria-busy={busy || undefined}>
       {items.map((item) => (
         <S.Cell key={item.id} data-menu={item.courseId === undefined || undefined}>
-          <Tile item={item} />
+          <Tile item={item} onAsk={onAsk} />
           {item.courseId === undefined ? <ItemMenu {...{ item, archived, onAsk }} /> : null}
         </S.Cell>
       ))}

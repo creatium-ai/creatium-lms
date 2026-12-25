@@ -35,7 +35,7 @@ function registerReadRoutes(api: Api, db: () => Database): void {
     handler: async ({ principal }) => {
       const row = await findAiCoachPicture(db(), principal.organisationId);
       if (!row) {
-        throw new ApiError('not_found', 'The coach of this organisation has no picture of its own');
+        throw new ApiError('not_found', 'The coach of this organization has no picture of its own');
       }
       const { version, contentType, bytes } = row;
       return { version, contentType, data: bytes.toString('base64') };

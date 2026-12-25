@@ -1,4 +1,6 @@
+import type { CSSObject, Theme } from '@mui/material/styles';
 import { SHORT_SCREEN, type MakerSkin } from '@open-lms/maker-ui';
+import { firstMain, firstShell } from './first-paint';
 import { GROUND_SIZE } from './ground';
 
 /** The bar along the bottom of a phone, with what is under it: Maker's own numbers for it. */
@@ -10,47 +12,34 @@ const FADE = `calc(${TABS_HEIGHT + 40}px + ${TABS_BOTTOM})`;
 const FADED = `calc(${TABS_HEIGHT - 8}px + ${TABS_BOTTOM})`;
 /** The room a page keeps free at its end on a phone, so its last line stands clear of both. */
 const TABS_ROOM = `calc(${TABS_HEIGHT + 50}px + ${TABS_BOTTOM})`;
+/** How much of the bar at the top fades: what is under the logo, so nothing shows beside its foot. */
+const BAR_FADE = 8;
 // A wide desk gets a wider page, up to where lines would be long to read.
 const PAGE_WIDTH = 'clamp(1008px, 66vw, 1280px)';
 const ON_PHONE = '[data-layout="phone"] > &';
 const BESIDE_BARS = '[data-layout="phone"]:not([data-chrome="none"]) > &';
-const CONTROLS = '& :is(a, button, input, select, textarea, [tabindex])';
+/** What says how a change ended. The last is for a box that is scrolled to in its place. */
+const MESSAGES = '[role="alert"], [role="status"], [data-brought-into-view]';
+const BROUGHT_INTO_VIEW = `& :is(a, button, input, select, textarea, [tabindex], ${MESSAGES})`;
+const MESSAGE = `& :is(${MESSAGES})`;
 const CURRENT = '[aria-current="page"] > &, [data-active="true"] > &';
 
-/** The menu, the bars and the page's frame. */
-export const shellSkin: MakerSkin = {
-  // One picture, still behind every page, with no light or tint over it.
-  shell: ({ maker, zIndex }) => ({
-    '&[data-ground="pattern"]::before': {
-      position: 'fixed',
-      backgroundSize: GROUND_SIZE,
-      backgroundPosition: 'center top',
-    },
-    // This picture needs no second copy to hide where it repeats.
-    '&[data-ground="pattern"]::after': { content: 'none' },
-    // On a phone the page fades out behind the bar, so it is seen to go on. It is the same picture
-    // in the same place once more, over the page and under the bar, and only its foot shows.
-    '&[data-ground="pattern"]:has(> [data-phone-tabs])::after': {
-      content: '""',
-      position: 'fixed',
-      zIndex: zIndex.appBar - 1,
-      backgroundColor: maker.surface.page,
-      backgroundSize: GROUND_SIZE,
-      backgroundPosition: 'center top',
-      transform: 'none',
-      maskImage: `linear-gradient(to top, #000 ${FADED}, transparent ${FADE})`,
-      WebkitMaskImage: `linear-gradient(to top, #000 ${FADED}, transparent ${FADE})`,
-    },
-  }),
-  shellMain: ({ maker }) => ({
-    // The room a browser leaves around a focused control, so that neither bar lies over it.
+/** The frame a page stands in: beside the rail, or between the two bars of a phone. */
+const shellMain = (theme: Theme): CSSObject => {
+  const { maker } = theme;
+  const sides = `max(${maker.additive.shell.gutter}, (100% - ${PAGE_WIDTH}) / 2)`;
+  return {
+    // A message brought into view does not end at the very edge of the screen: it would look cut off.
+    [MESSAGE]: { scrollMarginBlock: maker.space.xl },
+    // The room a browser leaves around what it brings into view, a focused control or a message, so
+    // that neither bar lies over it.
     [BESIDE_BARS]: {
-      [CONTROLS]: {
+      [BROUGHT_INTO_VIEW]: {
         scrollMarginTop: maker.additive.shell.phoneBarHeight + maker.space.sm,
         scrollMarginBottom: TABS_ROOM,
       },
     },
-    paddingInline: `max(${maker.additive.shell.gutter}, (100% - ${PAGE_WIDTH}) / 2)`,
+    paddingInline: sides,
     [ON_PHONE]: {
       '--maker-page-gap': '26px',
       paddingBottom: TABS_ROOM,
@@ -64,7 +53,37 @@ export const shellSkin: MakerSkin = {
     '[data-layout="phone"][data-chrome="none"] > &': {
       paddingBottom: maker.additive.shell.page.phone.bottom,
     },
+    ...firstMain(theme, sides, TABS_ROOM),
+  };
+};
+
+/** The menu, the bars and the page's frame. */
+export const shellSkin: MakerSkin = {
+  // One picture, still behind every page, with no light or tint over it.
+  shell: (theme) => ({
+    '&[data-ground="pattern"]::before': {
+      position: 'fixed',
+      backgroundSize: GROUND_SIZE,
+      backgroundPosition: 'center top',
+    },
+    // This picture needs no second copy to hide where it repeats.
+    '&[data-ground="pattern"]::after': { content: 'none' },
+    // On a phone the page fades out behind the bar, so it is seen to go on. It is the same picture
+    // in the same place once more, over the page and under the bar, and only its foot shows.
+    '&[data-ground="pattern"]:has(> [data-phone-tabs])::after': {
+      content: '""',
+      position: 'fixed',
+      zIndex: theme.zIndex.appBar - 1,
+      backgroundColor: theme.maker.surface.page,
+      backgroundSize: GROUND_SIZE,
+      backgroundPosition: 'center top',
+      transform: 'none',
+      maskImage: `linear-gradient(to top, #000 ${FADED}, transparent ${FADE})`,
+      WebkitMaskImage: `linear-gradient(to top, #000 ${FADED}, transparent ${FADE})`,
+    },
+    ...firstShell(theme),
   }),
+  shellMain,
   rail: ({ maker }) => ({
     borderRadius: 28,
     background: `linear-gradient(180deg, ${maker.additive.shell.rail.barTop}, ${maker.rail.bg} 45%, ${maker.additive.shell.rail.barBottom})`,
@@ -85,7 +104,7 @@ export const shellSkin: MakerSkin = {
   drawer: () => ({ borderRadius: '0 28px 28px 0' }),
   topbar: ({ maker }) => ({
     '&[data-layout="phone"]': {
-      background: `linear-gradient(${maker.surface.page} 72%, color-mix(in srgb, ${maker.surface.page} 0%, transparent))`,
+      background: `linear-gradient(${maker.surface.page} calc(100% - ${BAR_FADE}px), color-mix(in srgb, ${maker.surface.page} 0%, transparent))`,
       color: maker.scale.teal['700'],
       paddingInline: 20,
       // The menu button of a phone on its side. It is drawn for a teal bar, and this one is light.

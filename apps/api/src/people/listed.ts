@@ -1,6 +1,7 @@
 import { type ListedPerson, type PersonLearning } from '@open-lms/contracts';
 import {
   learningOf,
+  rolesOverUnits,
   teamsOf,
   type Database,
   type LearningOfPerson,
@@ -25,7 +26,7 @@ interface Reader {
   scope: UnitScope;
 }
 
-/** A page of people with their teams and learning: one read for each, however many people. */
+/** A page of people with their teams, roles over teams and learning: one read for each, however many people. */
 export async function listedPeople(
   db: Database,
   { principal, scope }: Reader,
@@ -34,6 +35,7 @@ export async function listedPeople(
   const ids = records.map((record) => record.id);
   const people = await shownPeople(db, principal.organisationId, records);
   const teams = await teamsOf(db, scope, ids);
+  const unitRoles = await rolesOverUnits(db, scope, ids);
   const progress = scopeOf(principal, READ_PROGRESS);
   const learning = progress ? await learningOf(db, progress, ids) : undefined;
   return people.map((person) => {
@@ -41,6 +43,7 @@ export async function listedPeople(
     return {
       ...person,
       teams: teams.get(person.id) ?? { items: [], total: 0 },
+      unitRoles: unitRoles.get(person.id) ?? [],
       learning: found ? toLearning(found) : null,
     };
   });

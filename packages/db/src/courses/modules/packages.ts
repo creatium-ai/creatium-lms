@@ -40,7 +40,7 @@ export type PlaceRefusal =
 export type PlacedPackage =
   { status: 'placed'; course: CourseRow; itemId: string | null } | { status: PlaceRefusal };
 
-const uploaded = (kind: PackagePlace['kind']) =>
+export const uploaded = (kind: PackagePlace['kind']) =>
   itemColumns({ kind, contentUrl: null, completionRule: 'content_reports' });
 
 const MAX_TITLE = 200;
@@ -56,7 +56,8 @@ export function itemTitle(title: string, kind: PackagePlace['kind']): string {
   );
 }
 
-const itemsWhere = (courseId: string) =>
+/** The items of a course that were not taken out. */
+export const itemsWhere = (courseId: string) =>
   and(eq(courseItems.courseId, courseId), isNull(courseItems.removedAt));
 
 async function addItem(

@@ -1,7 +1,8 @@
 import type { JSX, ReactNode } from 'react';
 import { ShellLink } from '../../../admin/_ui/parts';
+import { DueDay } from '../../_courses/DueDay';
 import { LocalDate } from '../../_courses/LocalDate';
-import { longDay, nextItemOf, progressOf, type Course } from '../../_learning/model';
+import { nextItemOf, progressOf, type Course } from '../../_learning/model';
 import { Cover } from './Cover';
 import styles from './course.module.css';
 import ui from './ui.module.css';
@@ -20,10 +21,10 @@ function Lessons({ course }: { course: Course }): JSX.Element {
 }
 
 function Facts({ course }: { course: Course }): JSX.Element {
-  const { modules, duration, due, certificateAt } = course;
+  const { modules, duration, due, overdue = false, certificateAt } = course;
   const others: ReactNode[] = [
     duration ? `${duration} in all` : null,
-    due === null ? null : `Due ${longDay(due)}`,
+    due === null ? null : <DueDay due={{ at: due, overdue }} />,
     certificateAt === null ? null : `Certificate at ${certificateAt}%`,
   ].filter(Boolean);
   return (

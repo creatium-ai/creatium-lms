@@ -10,6 +10,7 @@ import {
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { maker } from '../../admin/_look/tokens';
 import { readable, toHex, toHsl, wordsOn } from '../color';
 import { learnerStyle } from '../learner-colors';
 import { paletteOf, STANDARD_LOOK } from '../palette';
@@ -72,6 +73,15 @@ describe('a look', () => {
     expect(recolor(makerThemeOptions(), STANDARD_LOOK)).toBeNull();
     expect(learnerStyle(null)).toEqual({});
     expect(learnerStyle(STANDARD_LOOK)).toEqual({});
+  });
+
+  it('shades the page behind a window in its own color, as strongly as before', () => {
+    const admin = { maker: { surface: { scrim: maker.surface.scrim } } };
+    const [painted] = recolor(admin, own(['#7A1F2B', '#C2410C'])) as [typeof admin];
+    const [red, green, blue, strength] = painted.maker.surface.scrim.match(/[\d.]+/g)!.map(Number);
+    const { h } = toHsl(rgbToHex([red!, green!, blue!]));
+    expect(Math.abs(h - toHsl('#7A1F2B').h)).toBeLessThan(2);
+    expect(strength).toBe(0.36);
   });
 
   it.each(LOOKS)('$mainColor $accentColor reads well everywhere', (look) => {

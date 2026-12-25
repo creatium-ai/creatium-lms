@@ -65,6 +65,7 @@ export function AddDialog({ parent, onClose }: AddDialogProps): JSX.Element {
             aria-label="Kind"
             options={KINDS}
             value={kind}
+            disabled={change.busy}
             onChange={(value) => setKind(value === 'team' ? 'team' : 'division')}
           />
         </Fold>

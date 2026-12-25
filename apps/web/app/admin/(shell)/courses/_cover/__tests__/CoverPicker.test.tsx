@@ -3,12 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
 import { shrink } from '../../../brand/_screen/shrink';
+import { whyNot } from '../../../brand/_screen/why-not';
 import { COVER_COPY as C } from '../cover-copy';
 import { CoverPicker, type CoverPickerProps } from '../CoverPicker';
 import { choicesOf, defaultPictureOf } from '../picture';
 import { useReading } from '../useReading';
 
 vi.mock('../../../brand/_screen/shrink', () => ({ shrink: vi.fn() }));
+vi.mock('../../../brand/_screen/why-not', () => ({ whyNot: vi.fn() }));
 
 vi.mock('../defaults', () => ({
   DEFAULT_PICTURES: [
@@ -17,7 +19,7 @@ vi.mock('../defaults', () => ({
     { name: 'notebook-window', src: '/three.webp', shows: 'Photo three' },
     { name: 'team-table', src: '/four.webp', shows: 'Photo four' },
     { name: 'two-people-notes', src: '/five.webp', shows: 'Photo five' },
-    { name: 'desk-sunset', src: '/six.webp', shows: 'Photo six' },
+    { name: 'desk-sunset', src: '/six.webp', shows: 'Photo six', at: '100% 40%' },
   ],
 }));
 
@@ -73,6 +75,12 @@ describe('choosing the picture of a course', () => {
     expect(change().textContent).toBe(C.change);
     expect(change().getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByRole('radio')).toBeNull();
+  });
+
+  it('keeps the person in the photo in view, in the large picture and in its choice', () => {
+    const { container } = showOpen({ photo: 'desk-sunset' });
+    const photos = [...container.querySelectorAll<HTMLImageElement>('img[src="/six.webp"]')];
+    expect(photos.map((photo) => photo.style.objectPosition)).toEqual(['100% 40%', '100% 40%']);
   });
 
   it('opens at the chosen one of five named photos, with an upload beside them', () => {
@@ -166,11 +174,12 @@ describe('a picture of the person’s own', () => {
     expect(onPhoto).toHaveBeenCalledWith('');
   });
 
-  it('is told apart from a file that is no picture', async () => {
+  it.each(['unreadable', 'tooLarge'] as const)('is told apart from one that is %s', async (why) => {
     vi.mocked(shrink).mockResolvedValue(null);
+    vi.mocked(whyNot).mockResolvedValue(why);
     const { container } = showOpen();
     await chooseFile(container);
-    const answer = screen.getByText(C.unreadable).closest('[aria-live]');
+    const answer = (await screen.findByText(C[why])).closest('[aria-live]');
     expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts.at(-1)).toBe(answer);
     expect(onUpload).not.toHaveBeenCalled();
   });

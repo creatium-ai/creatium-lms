@@ -24,12 +24,23 @@ async function photo(page: Page): Promise<Buffer> {
   return Buffer.from(address.split(',')[1] ?? '', 'base64');
 }
 
+/** The start of a PNG, where its size is. A browser opens no more than this of one so large. */
+function pngStart(width: number, height: number): Buffer {
+  const start = Buffer.from('89504e470d0a1a0a0000000d494844520000000000000000', 'hex');
+  start.writeUInt32BE(width, 16);
+  start.writeUInt32BE(height, 20);
+  return start;
+}
+
 /** The picture the learner's screens are drawn on, as the browser worked it out. */
 const behind = (page: Page) =>
   page
     .locator('[data-menu]')
     .first()
     .evaluate((shell) => getComputedStyle(shell, '::before').backgroundImage);
+
+/** Without a course the page shows the picture itself, beside a welcome, and has paper behind it. */
+const inWelcome = (page: Page) => page.locator('[data-shows-picture] section > div').first();
 
 const OWN = /\/learner-api\/me\/background\?v=/;
 const fileOf = (page: Page, picture: string) =>
@@ -49,6 +60,16 @@ test('an admin changes the picture learners see, then goes back', async ({ page,
     );
   });
 
+  await test.step('a picture with more pixels than a browser can open is refused for that', async () => {
+    const huge = { name: 'plan.png', mimeType: 'image/png', buffer: pngStart(30_000, 20_000) };
+    await pickFile(
+      fileOf(page, 'Learner home'),
+      huge,
+      page.getByText('This picture is too large to open here'),
+    );
+    await expectNoA11yViolations(page);
+  });
+
   await test.step('a picture is shown in its row, then saved', async () => {
     const buffer = await photo(page);
     const file = { name: 'office.png', mimeType: 'image/png', buffer };
@@ -60,18 +81,32 @@ test('an admin changes the picture learners see, then goes back', async ({ page,
     await expectNoA11yViolations(page);
   });
 
-  await test.step('it is behind the learner screens, and they still read well', async () => {
+  await test.step('it is beside the welcome of someone without a course', async () => {
     await page.goto('/courses');
+    await expect(inWelcome(page)).toHaveCSS('background-image', OWN);
+    expect(await behind(page)).not.toMatch(OWN);
+    await expectNoA11yViolations(page);
+  });
+
+  await test.step('it is behind the screens of a learner, and they still read well', async () => {
+    await signInAs('learner');
+    await page.goto('/courses');
+    await expect(page.getByRole('main').getByRole('listitem').first()).toBeVisible();
     expect(await behind(page)).toMatch(OWN);
     await expectNoA11yViolations(page);
   });
 
   await test.step('the standard picture comes back', async () => {
+    await signInAs('it-admin');
     await page.goto('/admin/brand');
     await page.getByRole('button', { name: /^Reset.*Learner home$/ }).click();
     await page.getByRole('button', { name: 'Publish', exact: true }).click();
     await expect(page.getByText('Published. People see it')).toBeVisible();
     await page.goto('/courses');
+    await expect(inWelcome(page)).toHaveCSS('background-image', /home\.\S*webp/);
+    await signInAs('learner');
+    await page.goto('/courses');
+    await expect(page.getByRole('main').getByRole('listitem').first()).toBeVisible();
     expect(await behind(page)).not.toMatch(OWN);
   });
 });

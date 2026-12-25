@@ -505,7 +505,7 @@ describe('a group that a rule uses', () => {
     const res = await admin.call('delete', `/groups/${sales.id}`);
 
     expect(res.status).toBe(409);
-    expect(errorOf(res).message).toMatch(/enrolment rule/);
+    expect(errorOf(res).message).toMatch(/enrollment rule/);
     expect(await rulesOf()).toHaveLength(1);
   });
 });

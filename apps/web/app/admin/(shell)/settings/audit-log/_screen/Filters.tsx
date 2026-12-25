@@ -10,7 +10,7 @@ import { toDays, toTimes } from '../_state/dates';
 import type { FilterNames } from '../_state/load';
 import { PartyFilter } from './PartyFilter';
 import * as S from './styles';
-import { useIsClient } from './useIsClient';
+import { useIsClient } from '../../../../../_ui/useIsClient';
 
 const ALL = 'all';
 const WEEK = 7;

@@ -46,6 +46,11 @@ const toRow = (
   allowedPrincipals: userId === null ? allowedPrincipals : [personPrincipal(userId)],
 });
 
+// The order of the read, except where a connector says when each record changed: one that reads
+// several lists would otherwise put all of the first before the latest of the second.
+const latestFirst = (records: readonly SourceRecord[]): SourceRecord[] =>
+  [...records].sort((a, b) => (b.changedAt?.getTime() ?? 0) - (a.changedAt?.getTime() ?? 0));
+
 // Read to the end before anything is saved: half a list would look like the rest was deleted.
 async function readAll(
   connector: RecordConnector,
@@ -53,14 +58,14 @@ async function readAll(
   beforeRequest: () => Promise<void>,
 ): Promise<NewConnectorRecord[]> {
   const signal = AbortSignal.timeout(SYNC_MS);
-  const rows: NewConnectorRecord[] = [];
+  const read: SourceRecord[] = [];
   for await (const record of connector.records(signal, beforeRequest)) {
-    if (rows.length === MAX_RECORDS || signal.aborted) {
+    if (read.length === MAX_RECORDS || signal.aborted) {
       throw new ConnectorError('unavailable');
     }
-    rows.push(toRow(record, userId));
+    read.push(record);
   }
-  return rows;
+  return latestFirst(read).map((record) => toRow(record, userId));
 }
 
 async function openConnector(

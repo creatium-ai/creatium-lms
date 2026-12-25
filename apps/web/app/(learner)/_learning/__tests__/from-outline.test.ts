@@ -19,8 +19,19 @@ describe('a course of the API on the course screen', () => {
       done: false,
       started: false,
       progress: 0,
+      left: '12 min',
       href: `/courses/${COURSE_ID}/items/${ITEMS.objections}`,
     });
+  });
+
+  it('says how much of an item is left once it was begun, and only where it has a length', () => {
+    const attempt = attemptProgress({ progress: 0.7 });
+    const begun = changed(outline(), (item) =>
+      item.id === ITEMS.objections ? { ...item, state: 'in_progress', attempt } : item,
+    );
+    const items = toCourse(begun, null).modules.flatMap((module) => module.items);
+    expect(items.find(({ id }) => id === ITEMS.objections)?.left).toBe('4 min left');
+    expect(items.find(({ id }) => id === ITEMS.game)?.left).toBeUndefined();
   });
 
   it('says how long all of it takes only when every item has a length', () => {

@@ -16,6 +16,7 @@ import { COURSES_PATH } from '../_list/list-state';
 import type { MayReadView } from '../_mayread/load';
 import { MayReadSection } from '../_mayread/MayReadSection';
 import type { ModulesView } from '../_modules/load';
+import type { ToolChoicesView } from '../_tool/load';
 import type { Abilities } from './abilities';
 import { CourseHero } from './CourseHero';
 import { CourseNotices, Trail } from './CourseNotices';
@@ -69,6 +70,8 @@ export interface CourseScreenProps {
   content?: ModulesView;
   /** Null where there is nothing to decide, or not by this person. */
   mayRead?: MayReadView | null;
+  /** Read only for a course that opens an outside tool. */
+  tools?: ToolChoicesView;
   /** Left out for someone who may not change who gets the course. */
   assigned?: AssignedView | null;
   /** Null for someone who may not see who is enrolled. */
@@ -116,12 +119,18 @@ function People({ course, learners, abilities, mark }: OneCourseProps): JSX.Elem
 const firstTab = ({ mark, laterLearners }: OneCourseProps): CourseTab =>
   mark === 'enrol' || laterLearners ? 'people' : 'course';
 
-function Details(props: OneCourseProps & Omit<DetailsPanelProps, 'mayRead' | 'assigned'>) {
+/** How many learners it has, or will turn out to have. */
+const numberOf = ({ learnerCount, counts }: CourseScreenProps) => learnerCount ?? counts?.learners;
+
+function Details(
+  props: OneCourseProps & Omit<DetailsPanelProps, 'mayRead' | 'assigned' | 'learners'>,
+) {
   const { course, state, content, publishing, onLeaving, abilities, assigned } = props;
   const isKnown = assigned && assigned.kind !== 'missing';
   return (
     <DetailsPanel
-      {...{ course, state, content, publishing, onLeaving }}
+      {...{ course, state, content, publishing, onLeaving, tools: props.tools }}
+      learners={numberOf(props)}
       mayRead={<MayReadSection courseId={course.id} view={props.mayRead} />}
       assigned={
         isKnown ? (
@@ -152,7 +161,7 @@ function OneCourse(props: OneCourseProps): JSX.Element {
       <CourseHero {...shared} {...enrolling} copying={copying} />
       <CourseTabs
         first={firstTab(props)}
-        learners={props.learnerCount ?? counts?.learners}
+        learners={numberOf(props)}
         course={<CoursePanel {...shared} objectives={course.objectives} />}
         people={<People {...props} />}
         details={<Details {...props} {...shared} />}

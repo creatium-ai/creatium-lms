@@ -15,6 +15,8 @@ final class CodeAccount {
   /** Given by the LMS to an account it made for an invite, until the person first comes in. */
   static final String INVITED = "lms-invited";
   private static final String ADMIN_ROLE = "lms-admin";
+  /** apply-authenticator-step.sh sets it to "off" only once the whole step is out of the realm. */
+  private static final String AUTHENTICATOR_STEP = "lms.authenticator-step";
 
   private CodeAccount() {}
 
@@ -66,6 +68,7 @@ final class CodeAccount {
         linked(context, person),
         admin != null && person.hasRole(admin),
         credentials.isConfiguredFor(OTPCredentialModel.TYPE),
+        !"off".equals(realm.getAttribute(AUTHENTICATOR_STEP)),
         person.isEmailVerified());
   }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { frameAddress, playsInFrame, tabAddress } from '../embed-address';
+import { frameAddress, isVideoPage, playsInFrame, tabAddress } from '../embed-address';
 
 const EMBED = 'https://www.youtube.com/embed/';
 const PLAYER = `${EMBED}abcDEF123_-`;
@@ -19,6 +19,11 @@ describe('what a frame shows', () => {
     [`${PAGE}&t=soon`, PLAYER],
     [`${PAGE}&t=99999999999999999999999`, PLAYER],
     [`${PAGE}&t=25h`, PLAYER],
+    ['https://vimeo.com/76979871', 'https://player.vimeo.com/video/76979871'],
+    ['https://www.vimeo.com/76979871/?share=copy', 'https://player.vimeo.com/video/76979871'],
+    ['https://vimeo.com/channels/talks/76979871', 'https://player.vimeo.com/video/76979871'],
+    ['https://vimeo.com/76979871/1a2b3c', 'https://player.vimeo.com/video/76979871?h=1a2b3c'],
+    ['https://vimeo.com/76979871?h=1a2b3c', 'https://player.vimeo.com/video/76979871?h=1a2b3c'],
   ])('of %s is the player', (address, shown) => {
     expect(frameAddress(address)).toBe(shown);
   });
@@ -34,6 +39,10 @@ describe('what a frame shows', () => {
     'https://www.youtube.com/@channel',
     'https://youtube.com.example.org/watch?v=abcDEF123_-',
     'https://lessons.example.org/watch?v=abcDEF123_-',
+    'https://player.vimeo.com/video/76979871?h=1a2b',
+    'https://vimeo.com/channels/talks',
+    'https://vimeo.com/76979871/settings',
+    'https://vimeo.com.example.org/76979871',
   ])('of %s is the address itself', (address) => {
     expect(frameAddress(address)).toBe(address);
   });
@@ -66,10 +75,44 @@ describe('an address that is known to play in a frame', () => {
     ['a video file', 'https://files.example.org/talk.MP4?v=2', true],
     ['a YouTube page', 'https://www.youtube.com/watch?v=abcDEF123_-', true],
     ['a YouTube player', 'https://www.youtube-nocookie.com/embed/abcDEF123_-', true],
+    ['a Vimeo page', 'https://vimeo.com/76979871', true],
     ['a Vimeo player', 'https://player.vimeo.com/video/12', true],
+    ['a Vimeo channel', 'https://vimeo.com/channels/talks', false],
     ['a YouTube channel', 'https://www.youtube.com/@example', false],
     ['a page of another site', 'https://videos.example.org/embed/12', false],
   ])('%s', (_what, address, plays) => {
     expect(playsInFrame(address)).toBe(plays);
+  });
+});
+
+describe('the page of a video, which no video player can play', () => {
+  it.each([
+    PAGE,
+    'https://youtu.be/abcDEF123_-?si=shared',
+    'https://m.youtube.com/shorts/abcDEF123_-',
+    'https://www.youtube.com/playlist?list=abcDEF123_-',
+    PLAYER,
+    'https://www.youtube-nocookie.com/embed/abcDEF123_-',
+    'http://www.youtube.com/watch?v=abcDEF123_-',
+    'https://vimeo.com/76979871',
+    'https://www.vimeo.com/channels/talks/76979871?share=copy',
+    'https://player.vimeo.com/video/76979871?h=1a2b',
+  ])('is at %s', (address) => {
+    expect(isVideoPage(address)).toBe(true);
+  });
+
+  it.each([
+    'https://files.example.org/talk.mp4',
+    'https://files.example.org/talk.WEBM',
+    'https://files.example.org/talk.mp4?X-Signature=ab12&Expires=300',
+    'https://files.example.org/download?file=talk.mp4&token=ab12',
+    'https://learn.example.org/files/talk',
+    'https://player.vimeo.com/external/76979871.hd.mp4?s=ab12',
+    'https://player.vimeo.com/progressive_redirect/playback/76979871/rendition/720p?s=ab12',
+    'https://vimeo.com.example.org/76979871',
+    'https://youtube.com.example.org/watch?v=abcDEF123_-',
+    'https://www.youtube.com/',
+  ])('is not at %s', (address) => {
+    expect(isVideoPage(address)).toBe(false);
   });
 });
