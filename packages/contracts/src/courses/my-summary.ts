@@ -16,6 +16,8 @@ export const MyRecentCourse = z.object({
   state: z.enum(['in_progress', 'completed']),
   /** Share done, from 0 to 1. Always 1 once completed. */
   progress: z.number().min(0).max(1),
+  /** Once completed: how many lessons were added since that the person has not done. */
+  added: count.optional(),
   lastActivityAt: z.iso.datetime(),
 });
 export type MyRecentCourse = z.infer<typeof MyRecentCourse>;
@@ -29,6 +31,11 @@ export const MyLearningSummary = z.object({
     inProgress: count,
     completed: count,
   }),
+  /**
+   * How many of `courses.completed` have something to do again: lessons were added since. An API
+   * from before this number leaves it out while both are updated: then it is 0.
+   */
+  reopened: count.default(0),
   /**
    * Courses still to complete that are due soon. One whose date has passed is late, not due soon.
    * An API from before this number leaves it out while both are updated: then it is 0.
