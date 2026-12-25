@@ -1,5 +1,5 @@
 import type { CourseContent, LinkActivity } from '@open-lms/contracts';
-import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ATTEMPT_ID, attemptProgress } from '../../../../test/learning';
 import { resetNavigation } from '../../../../test/next-navigation';
@@ -8,6 +8,7 @@ import { renderInTheme } from '../../../../test/render';
 import type { MyItem } from '../../../_api/my-outline';
 import { confirmFinished, launchItem, readOutline } from '../../_client/learner-api';
 import { ItemView } from '../ItemView';
+import { UnderFrame } from '../look';
 
 vi.mock('next/navigation', async () => {
   const { navigation: one, navigationMock } = await import('../../../../test/next-navigation');
@@ -29,12 +30,21 @@ const PATHS = { signInPath: null, signOutPath: null };
 const DONE = attemptProgress({ progress: 1, completedAt: '2026-12-06T10:00:00.000Z' });
 type Link = Extract<CourseContent, { kind: 'link' }>;
 
-function show(activity?: LinkActivity, rule: Link['completionRule'] = 'on_confirm', over = {}) {
+function show(
+  activity?: LinkActivity,
+  rule: Link['completionRule'] = 'on_confirm',
+  over = {},
+  under?: HTMLElement,
+) {
   const shown = { activity, openIn: 'frame', completion: { rule }, ...over };
   const source = changed(outline(), (item) =>
     item.id === ITEMS.pricing ? ({ ...item, ...shown } as MyItem) : item,
   );
-  return renderInTheme(<ItemView outline={source} itemId={ITEMS.pricing} paths={PATHS} />);
+  return renderInTheme(
+    <UnderFrame value={under}>
+      <ItemView outline={source} itemId={ITEMS.pricing} paths={PATHS} />
+    </UnderFrame>,
+  );
 }
 const answers = (over: Partial<Link> = {}, attempt = attemptProgress()) => {
   const link = { kind: 'link', url: URL_OF_IT, completionRule: 'on_confirm', openIn: 'frame' };
@@ -174,7 +184,22 @@ describe('a lesson shown inside the page, once started', () => {
     show('video');
     await press('Start the video');
     await press(FINISHED);
-    expect(screen.getByText('That did not save. Try again.')).toBeTruthy();
+    expect(
+      frame()?.parentElement?.contains(screen.getByText('That did not save. Try again.')),
+    ).toBe(true);
+  });
+
+  it('keeps a failed save with the button when it moves under the frame', async () => {
+    const under = document.createElement('div');
+    const failure = { code: 'offline', status: 0, requestId: null };
+    vi.mocked(confirmFinished).mockResolvedValue({ ok: false, failure });
+    answers({ activity: 'coach' });
+    show('coach', 'on_confirm', {}, under);
+    await press('Start coaching');
+    const finish = within(under).getByRole('button', { name: FINISHED });
+    await act(async () => void fireEvent.click(finish));
+    expect(within(under).getByText('That did not save. Try again.')).toBeTruthy();
+    expect(frame()).toBeTruthy();
   });
 });
 

@@ -27,16 +27,18 @@ describe('what the courses add up to', () => {
     ]);
   });
 
-  it('gives a course in progress its percent, rounded down, and a completed one none', () => {
+  it('gives a course in progress its percent, never 100, and a completed one none', () => {
     const lastActivityAt = '2026-12-20T09:00:00.000Z';
     const course = { courseId: COURSE_ID, title: 'Fire safety at work', lastActivityAt };
     const recent = [
       { ...course, state: 'in_progress' as const, progress: 0.339 },
+      { ...course, state: 'in_progress' as const, progress: 1 },
       { ...course, state: 'completed' as const, progress: 1 },
     ];
     const shown = { id: COURSE_ID, title: 'Fire safety at work', at: lastActivityAt };
     expect(totalsOf(learningSummary({ recent })).recent).toEqual([
       { ...shown, percent: 33 },
+      { ...shown, percent: 99 },
       { ...shown, percent: null },
     ]);
   });

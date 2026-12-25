@@ -3,7 +3,8 @@ import { readMyLms } from '../../../_api/my-lms';
 import { sendTo } from '../../../_auth/answers';
 import { wantedHome } from '../../../_lms/after-sign-in';
 import { enter, whoIn } from '../../../_lms/enter';
-import { MY_LMS_PATH } from '../../../_lms/paths';
+import { MY_LMS_PATH, OPEN_SETUP } from '../../../_lms/paths';
+import { newLmsSetup } from '../../../admin/setup/steps';
 
 /** Our own lists open an LMS by its id. A link on another site must not choose for the person. */
 const chosenElsewhere = (request: NextRequest): boolean =>
@@ -19,10 +20,13 @@ export async function GET(request: NextRequest): Promise<Response> {
   }
   const asked = request.nextUrl.searchParams;
   const [id, address] = [asked.get('id'), asked.get('address')];
+  const [setup, isNew] = OPEN_SETUP;
+  const setupAt = asked.get(setup) === isNew ? newLmsSetup : undefined;
   const mine = await readMyLms();
   const lms =
     mine.ok && mine.data.items.find((one) => (id === null ? one.slug === address : one.id === id));
-  return lms
-    ? enter(await whoIn({ open: lms.id }), wantedHome(Object.fromEntries(asked)))
-    : sendTo(MY_LMS_PATH);
+  if (!lms) {
+    return sendTo(MY_LMS_PATH);
+  }
+  return enter(await whoIn({ open: lms.id }), wantedHome(Object.fromEntries(asked)), setupAt);
 }
