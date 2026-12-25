@@ -130,6 +130,8 @@ describe('loading', () => {
     expect(stored).toEqual({
       // None: nobody has opened a course through the API.
       attempts: 0,
+      // None: nobody has picked one.
+      active_courses: 0,
       // None: no course of the sample plays an uploaded file.
       videos: 0,
       video_playback_grants: 0,
