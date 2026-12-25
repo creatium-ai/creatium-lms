@@ -27,10 +27,11 @@ import { type Api } from '../http/route.js';
 import { logFinished } from '../learning/log-events.js';
 import { type LtiContext } from '../lti/context.js';
 import { actorOf } from '../people/answer.js';
-import { noSuchTool, requireHttps } from './course-content.js';
+import { mayOpenAt } from './course-content.js';
 import { noSuchCourse, notOpenable, toContent, toContentValues } from './course-shapes.js';
 import { toPageValues } from './page-values.js';
 import { linkShown } from './link-shown.js';
+import { openedOverHttp, toolGone } from './tool-lesson-refusals.js';
 
 const ACCESS = 'courses.manage';
 const PATH = '/courses/:courseId/modules';
@@ -121,23 +122,6 @@ const toSentModule = ({ id, title, items }: SavedModule): SentModule => ({
   ),
 });
 
-const contentAt = ({ module, item }: NotOffered): string =>
-  `modules.${module}.items.${item}.content`;
-
-/** Every lesson that opens a tool, one after another: each may have to look its tool up. */
-async function requireHttpsTools(
-  db: () => Database,
-  principal: { organisationId: string },
-  modules: readonly SavedModule[],
-  lti: () => LtiContext,
-): Promise<void> {
-  for (const [module, { items }] of modules.entries()) {
-    for (const [item, { content }] of items.entries()) {
-      await requireHttps(db, principal, content, lti, contentAt({ module, item }));
-    }
-  }
-}
-
 function registerRead(api: Api, db: () => Database): void {
   api.route({
     method: 'get',
@@ -156,14 +140,19 @@ function registerRead(api: Api, db: () => Database): void {
   });
 }
 
-function refusalOf(result: Exclude<SaveModulesResult, { status: 'saved' }>): ApiError {
+function refusalOf(
+  result: Exclude<SaveModulesResult, { status: 'saved' }>,
+  sent: readonly SavedModule[],
+): ApiError {
   switch (result.status) {
     case 'not_openable':
       return notOpenable(result.item);
     case 'not_offered':
       return notOffered(result.at);
     case 'no_such_tool':
-      return noSuchTool(contentAt(result.at));
+      return toolGone(result.at);
+    case 'tool_not_openable':
+      return openedOverHttp(sent, result.at);
     default:
       return REFUSALS[result.status]();
   }
@@ -185,14 +174,14 @@ function registerSave(api: Api, db: () => Database, lti: () => LtiContext): void
       'library_item_unavailable',
     ],
     handler: async ({ principal, params, body, log, requestId }) => {
-      await requireHttpsTools(db, principal, body.modules, lti);
       const result = await saveCourseModules(db(), actorOf(principal, requestId), {
         courseId: params.courseId,
         revision: body.revision,
         modules: body.modules.map(toSentModule),
+        mayOpenAt: mayOpenAt(lti),
       });
       if (result.status !== 'saved') {
-        throw refusalOf(result);
+        throw refusalOf(result, body.modules);
       }
       if (result.counts) {
         const { courseId, revision } = result.course;

@@ -50,7 +50,10 @@ tool (`tool_reports`).
 **A tool as a lesson.** A lesson of a course made of modules takes the same content, in
 `PUT /courses/:courseId/modules`, and so does an item of the library, which is copied into a
 course with its tool. The tool has to be registered by the same organisation and not removed; the
-save holds it, so a removal waits. Learners cannot open such a lesson yet, so its course cannot be
+save holds it, so a removal waits. The address it will open has to be https, unless
+`LTI_ALLOW_HTTP_TOOLS` says otherwise: that is looked at where the address is final, the same for a
+lesson that is sent, one that is copied from the library, and one that takes the address of its
+tool. A lesson that keeps what it opens is not looked at again. Learners cannot open such a lesson yet, so its course cannot be
 published. A course that is a tool as a whole stays one: it is not divided into modules.
 
 | Table            | For a tool as a lesson                                                          |
