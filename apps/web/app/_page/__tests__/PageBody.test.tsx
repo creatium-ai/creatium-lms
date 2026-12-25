@@ -38,6 +38,42 @@ describe('a page as it is read', () => {
     expect(page.textContent).toBe('<img src=x onerror=alert(1)>');
   });
 
+  it('draws every look words can have, and an own color for light and dark pages', () => {
+    const page = show({
+      type: 'paragraph',
+      content: [
+        text('out', { type: 'strike' }),
+        text('2', { type: 'superscript' }),
+        text('x', { type: 'subscript' }),
+        text('npm', { type: 'code' }),
+        text('big', { type: 'size', attrs: { size: 'large' } }),
+        text('ours', { type: 'color', attrs: { color: 'main' } }),
+        text('mine', { type: 'highlight', attrs: { color: '#FFFF00' } }),
+      ],
+    });
+    const of = (part: string) => page.querySelector<HTMLElement>(part);
+    expect(['s', 'sup', 'sub', 'code'].map((tag) => of(tag)?.textContent)).toEqual([
+      'out',
+      '2',
+      'x',
+      'npm',
+    ]);
+    expect(of('[data-size="large"]')?.textContent).toBe('big');
+    expect(of('[data-color="main"]')?.textContent).toBe('ours');
+    expect(of('mark')?.style.getPropertyValue('--highlight-dark')).toMatch(/^#[0-9A-F]{6}$/i);
+  });
+
+  it('keeps a text color inside the link whichever mark was saved first', () => {
+    const link = { type: 'link', attrs: { href: 'https://example.org/' } };
+    const color = { type: 'color', attrs: { color: 'accent' } };
+    const page = show({
+      type: 'paragraph',
+      content: [text('first', link, color), text('second', color, link)],
+    });
+    const colored = page.querySelectorAll('a [data-color="accent"]');
+    expect(Array.from(colored, (part) => part.textContent)).toEqual(['first', 'second']);
+  });
+
   it('opens a link in a new tab that cannot reach back', () => {
     show({
       type: 'paragraph',
@@ -88,6 +124,38 @@ describe('a page as it is read', () => {
     expect(note.querySelector('ul > li')?.textContent).toBe('Listen');
   });
 
+  it('draws a table whose headers name their columns and rows', () => {
+    const cell = (type: 'tableHeader' | 'tableCell', words: string) => ({
+      type,
+      content: [{ type: 'paragraph' as const, content: [text(words)] }],
+    });
+    show({
+      type: 'table',
+      content: [
+        { type: 'tableRow', content: [cell('tableHeader', 'When'), cell('tableHeader', 'What')] },
+        { type: 'tableRow', content: [cell('tableHeader', 'Before'), cell('tableCell', 'Read')] },
+      ],
+    });
+    expect(screen.getByRole('columnheader', { name: 'What' })).toBeTruthy();
+    expect(screen.getByRole('rowheader', { name: 'Before' })).toBeTruthy();
+    expect(screen.getByRole('cell', { name: 'Read' })).toBeTruthy();
+    // It can be wider than a phone, and is then moved with the arrow keys too.
+    expect(screen.getByRole('group', { name: 'Table' }).tabIndex).toBe(0);
+  });
+
+  it('keeps a fold-out closed under its title', () => {
+    const page = show({
+      type: 'details',
+      content: [
+        { type: 'detailsSummary', content: [{ type: 'text', text: 'If they wait' }] },
+        { type: 'detailsContent', content: [{ type: 'paragraph', content: [text('Wait too')] }] },
+      ],
+    });
+    expect(page.querySelector('details')?.open).toBe(false);
+    expect(page.querySelector('summary')?.textContent).toBe('If they wait');
+    expect(screen.getByText('Wait too')).toBeTruthy();
+  });
+
   it.each(['javascript:alert(1)', 'data:text/html,<script>alert(1)</script>'])(
     'plays nothing from %s',
     (url) => {
@@ -105,4 +173,32 @@ describe('a page as it is read', () => {
     );
     expect(page.innerHTML).not.toMatch(/onclick|srcdoc|<b>/);
   });
+});
+
+describe('another site in a page', () => {
+  const embed = (url: string, more = {}): PageBlock => ({
+    type: 'embed',
+    attrs: { url, title: 'Calls by month', ...more },
+  });
+
+  it('is in a frame with a name that may not record', () => {
+    show(embed('https://example.org/chart', { height: 'tall' }));
+    const frame = screen.getByTitle('Calls by month');
+    expect(frame.getAttribute('src')).toBe('https://example.org/chart');
+    expect(frame.getAttribute('allow')).toBe('fullscreen');
+    expect(frame.getAttribute('sandbox')).not.toContain('allow-top-navigation');
+    expect(frame.dataset.height).toBe('tall');
+    const out = screen.getByRole('link', { name: 'Open in a new tab, Calls by month' });
+    expect(out.getAttribute('href')).toBe('https://example.org/chart');
+    expect(out.getAttribute('rel')).toBe('noopener noreferrer');
+  });
+
+  it.each(['http://example.org/', `${window.location.origin}/admin`, 'javascript:alert(1)'])(
+    'is not framed from %s',
+    (url) => {
+      const page = show(embed(url));
+      expect(page.querySelector('iframe')).toBeNull();
+      expect(page.textContent).toBe('This cannot be shown here.');
+    },
+  );
 });

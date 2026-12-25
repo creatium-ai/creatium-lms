@@ -101,7 +101,7 @@ describe('the add menu', () => {
     await userEvent.click(button);
     expect(button.getAttribute('aria-expanded')).toBe('true');
     expect(document.activeElement?.textContent).toBe(C.picture);
-    await userEvent.keyboard('{ArrowDown}');
+    await userEvent.keyboard('{ArrowDown}{ArrowRight}{ArrowRight}{ArrowRight}');
     expect(document.activeElement?.textContent).toBe(C.quote);
     await userEvent.keyboard('{Enter}');
     expect(menu()).toBeNull();
@@ -114,6 +114,19 @@ describe('the add menu', () => {
     await userEvent.click(screen.getByRole('option', { name: C.video }));
     await frames();
     expect(document.activeElement).toBe(screen.getByRole('textbox', { name: C.videoAddress }));
+  });
+
+  it('keeps only the address of a pasted embed code, with a name', async () => {
+    const onClose = await openWith('/em');
+    fireEvent.keyDown(body(), { key: 'Enter' });
+    await userEvent.click(screen.getByRole('textbox', { name: C.embedAddress }));
+    await userEvent.paste(
+      '<iframe\nsrc="https://example.org/chart"\nallow="camera" onload="alert(1)"></iframe>',
+    );
+    await userEvent.click(screen.getByRole('button', { name: C.add }));
+    expect(await kept(onClose)).toEqual([
+      { type: 'embed', attrs: { url: 'https://example.org/chart', title: 'example.org' } },
+    ]);
   });
 
   it('asks what a button says and where it leads', async () => {
@@ -130,5 +143,17 @@ describe('the add menu', () => {
     expect(await kept(onClose)).toEqual([
       { type: 'button', attrs: { label: 'Practice', url: 'https://example.org/practice' } },
     ]);
+  });
+
+  it('gives a table tools of its own, which Escape goes to', async () => {
+    const onClose = await openWith('/ta');
+    fireEvent.keyDown(body(), { key: 'Enter' });
+    const tools = await screen.findByRole('toolbar', { name: C.tableTools });
+    fireEvent.keyDown(body(), { key: 'Escape' });
+    expect(tools.contains(document.activeElement)).toBe(true);
+    await userEvent.click(screen.getByRole('button', { name: C.removeRow }));
+    await userEvent.click(screen.getByRole('button', { name: C.addColumn }));
+    const [table] = (await kept(onClose)) as [{ content: { content: unknown[] }[] }];
+    expect(table.content.map(({ content }) => content.length)).toEqual([4, 4]);
   });
 });

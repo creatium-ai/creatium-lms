@@ -1,7 +1,8 @@
 'use client';
 
-import { styled } from '@mui/material/styles';
-import { COARSE, glass, ring, TOUCH } from './write-styles';
+import { styled, type CSSObject, type Theme } from '@mui/material/styles';
+import { foldTitle, chevron } from '../../../../_page/part-styles';
+import { COARSE, glass, ring, TARGET, TOUCH } from './write-styles';
 
 /** Under a chosen picture, video or button. */
 export const Chosen = styled('div')({
@@ -34,3 +35,44 @@ export const Sizes = styled('div')(({ theme }) => ({
     [COARSE]: { minHeight: TOUCH },
   },
 }));
+
+export const TableBar = styled('div')(({ theme }) => ({
+  ...glass(theme),
+  position: 'absolute',
+  insetInlineStart: 0,
+  display: 'flex',
+  gap: 2,
+  padding: 3,
+}));
+
+/** Two parts of a page that are not the same while they are written: a table and a fold-out. */
+export const writtenBoxes = (theme: Theme): CSSObject => ({
+  '& > .tableWrapper.is-here': { marginBottom: 64 },
+  '& .selectedCell': { background: theme.maker.scale.gold['100'] },
+  '& [data-type="details"]': {
+    position: 'relative',
+    '& > button': {
+      position: 'absolute',
+      insetInlineEnd: 10,
+      top: 8,
+      width: TARGET,
+      height: TARGET,
+      border: 0,
+      borderRadius: 8,
+      background: 'transparent',
+      cursor: 'pointer',
+      '&::before': chevron(theme),
+      ...ring(theme),
+    },
+    '&.is-open > button::before': { transform: 'rotate(180deg)' },
+  },
+  '& summary': { ...foldTitle(theme), listStyle: 'none', cursor: 'text' },
+  '& summary.is-empty::before': {
+    content: 'attr(data-placeholder)',
+    float: 'left',
+    height: 0,
+    fontWeight: 400,
+    color: theme.maker.text.secondary,
+    pointerEvents: 'none',
+  },
+});

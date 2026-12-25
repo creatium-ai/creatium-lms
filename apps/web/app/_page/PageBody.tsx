@@ -1,70 +1,13 @@
 'use client';
 
-import type {
-  PageBlock,
-  PageButton,
-  PageDoc,
-  PageInline,
-  PageList,
-  PageParagraph,
-  PagePicture,
-} from '@open-lms/contracts';
-import { Fragment, type JSX, type ReactNode } from 'react';
+import type { PageBlock, PageButton, PageDoc, PagePicture } from '@open-lms/contracts';
+import type { JSX } from 'react';
+import { EmbedHere } from './EmbedHere';
+import { FoldOut, Note, TableHere } from './PageBoxes';
 import * as S from './page-styles';
 import { PageVideo } from './PageVideo';
-
-type Text = Extract<PageInline, { type: 'text' }>;
-type Mark = NonNullable<Text['marks']>[number];
-
-const isWeb = (href: string): boolean => /^https?:\/\//i.test(href);
-
-function marked(inside: ReactNode, mark: Mark): ReactNode {
-  switch (mark.type) {
-    case 'bold':
-      return <strong>{inside}</strong>;
-    case 'italic':
-      return <em>{inside}</em>;
-    case 'underline':
-      return <u>{inside}</u>;
-    case 'link':
-      // The API lets no other address in. This is the last place one could do harm.
-      return isWeb(mark.attrs.href) ? (
-        <a href={mark.attrs.href} target="_blank" rel="noopener noreferrer">
-          {inside}
-        </a>
-      ) : (
-        inside
-      );
-  }
-}
-
-/** A page never changes while it is read, so a part's place in it is its key. */
-const Words = ({ content = [] }: { content?: readonly PageInline[] }): JSX.Element => (
-  <>
-    {content.map((part, at) => (
-      <Fragment key={at}>
-        {part.type === 'text' ? (part.marks ?? []).reduce<ReactNode>(marked, part.text) : <br />}
-      </Fragment>
-    ))}
-  </>
-);
-
-const Paragraph = ({ content }: PageParagraph): JSX.Element => (
-  <p>{content?.length ? <Words content={content} /> : <br />}</p>
-);
-
-function List({ type, content }: PageList): JSX.Element {
-  const Tag = type === 'bulletList' ? 'ul' : 'ol';
-  return (
-    <Tag>
-      {content.map((item, at) => (
-        <li key={at}>
-          <Parts content={item.content} />
-        </li>
-      ))}
-    </Tag>
-  );
-}
+import { List, Paragraph, Parts, Words } from './PageWords';
+import { isWeb } from './word-mark';
 
 export interface PageBodyProps {
   doc: PageDoc;
@@ -102,6 +45,12 @@ function Media({ block, pictureAt }: PartProps): JSX.Element | null {
           <PageVideo url={block.attrs.url} />
         </S.Figure>
       );
+    case 'embed':
+      return (
+        <S.Figure>
+          <EmbedHere {...block.attrs} />
+        </S.Figure>
+      );
     case 'image':
       return <PictureHere {...block} pictureAt={pictureAt} />;
     case 'button':
@@ -115,27 +64,21 @@ function Media({ block, pictureAt }: PartProps): JSX.Element | null {
   }
 }
 
-/** Lines and lists, as they are in a list, a quote and a note. */
-const Parts = ({ content }: { content: readonly (PageParagraph | PageList)[] }): JSX.Element => (
-  <>
-    {content.map((part, at) =>
-      part.type === 'paragraph' ? <Paragraph key={at} {...part} /> : <List key={at} {...part} />,
-    )}
-  </>
-);
+function Heading({ attrs, content }: Extract<PageBlock, { type: 'heading' }>): JSX.Element {
+  const Tag = attrs.level === 2 ? 'h2' : 'h3';
+  return (
+    <Tag>
+      <Words content={content} />
+    </Tag>
+  );
+}
 
 function Block({ block, pictureAt }: PartProps): JSX.Element {
   switch (block.type) {
     case 'paragraph':
       return <Paragraph {...block} />;
-    case 'heading': {
-      const Tag = block.attrs.level === 2 ? 'h2' : 'h3';
-      return (
-        <Tag>
-          <Words content={block.content} />
-        </Tag>
-      );
-    }
+    case 'heading':
+      return <Heading {...block} />;
     case 'bulletList':
     case 'orderedList':
       return <List {...block} />;
@@ -146,11 +89,11 @@ function Block({ block, pictureAt }: PartProps): JSX.Element {
         </blockquote>
       );
     case 'note':
-      return (
-        <aside role="note">
-          <Parts content={block.content} />
-        </aside>
-      );
+      return <Note {...block} />;
+    case 'table':
+      return <TableHere {...block} />;
+    case 'details':
+      return <FoldOut {...block} />;
     case 'horizontalRule':
       return <hr />;
     default:
