@@ -98,6 +98,12 @@ async function world({ role = 'admin', writes = true, connected = true, playable
     const { body } = await rpc(app, token, 'tools/list');
     return body.result.tools.map((tool: { name: string }) => tool.name);
   };
+  /** The tools that say they reach another service, which an assistant may ask about first. */
+  const reachingOut = async (): Promise<string[]> => {
+    const { body } = await rpc(app, token, 'tools/list');
+    const listed = body.result.tools as { name: string; annotations: { openWorldHint: boolean } }[];
+    return listed.filter((tool) => tool.annotations.openWorldHint).map((tool) => tool.name);
+  };
   const log = vi.fn();
   /** What the server does by itself, once everything waiting is due. */
   const work = async () => {
@@ -110,7 +116,23 @@ async function world({ role = 'admin', writes = true, connected = true, playable
   const rows = () =>
     t.db.select().from(creatiumCourses).where(eq(creatiumCourses.organisationId, org));
   const status = async () => JSON.parse((await use('list_creatium_courses')).text).items[0];
-  return { org, id, store, answers, sent, send, use, tools, log, work, age, drafts, rows, status };
+  return {
+    org,
+    id,
+    store,
+    answers,
+    sent,
+    send,
+    use,
+    tools,
+    reachingOut,
+    log,
+    work,
+    age,
+    drafts,
+    rows,
+    status,
+  };
 }
 
 describe('asking for a course', () => {
@@ -221,6 +243,19 @@ describe('asking for a course', () => {
     await work();
     expect(sent('/lessons')).toHaveLength(1);
     expect(await rows()).toMatchObject([{ status: 'failed', problem: 'lost' }]);
+  });
+
+  it('says to look in Creatium first when the key was removed before any answer came', async () => {
+    const { org, answers, use, sent, work, age, rows, status } = await world();
+    answers['/lessons'] = refused(503);
+    await use('create_creatium_course', ASKED);
+    await t.db.delete(schema.creatiumKeys).where(eq(schema.creatiumKeys.organisationId, org));
+    await work();
+    expect(await rows()).toMatchObject([{ status: 'making' }]);
+    await age(1.1);
+    await work();
+    expect(sent('/lessons')).toHaveLength(1);
+    expect((await status()).message).toContain('Look for the lesson in Creatium first');
   });
 
   it('is not sent again once Creatium may have forgotten it', async () => {
@@ -410,6 +445,11 @@ describe('following a course', () => {
 });
 
 describe('who can use it', () => {
+  it('tells the assistant which tools send what the author wrote to another service', async () => {
+    const { reachingOut } = await world();
+    expect(await reachingOut()).toEqual(['create_creatium_course']);
+  });
+
   const TOOLS = ['get_creatium_options', 'create_creatium_course', 'list_creatium_courses'];
 
   it('offers themes and presenters by name, and nothing else about them', async () => {

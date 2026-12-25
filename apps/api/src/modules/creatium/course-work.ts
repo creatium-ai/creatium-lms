@@ -29,6 +29,7 @@ const READ_MS = 15_000;
 // Ends well before the lease does, so two servers never bring in the same course.
 const FETCH_MS = 10 * 60_000;
 const RETRY_SECONDS = 120;
+const NO_KEY = 'no Creatium key that opens';
 const HOUR_MS = 3_600_000;
 const MOST_MS = 11 * HOUR_MS;
 /** Creatium knows a request for an hour after it is done. Sent again later, it would be made twice. */
@@ -117,6 +118,10 @@ async function sendAgain(db: Database, course: CreatiumCourseRow, work: CourseWo
   if (await keyChangedSince(course, db)) {
     throw new Stopped('lost');
   }
+  if (!(await creatiumCall(db, work.creatium, course.organisationId, READ_MS))) {
+    // Creatium may be making it already, so this says no more than that there is no answer yet.
+    throw new Error(NO_KEY);
+  }
   await sendCourse(db, work.creatium, course, work.log, true);
 }
 
@@ -131,7 +136,7 @@ async function step(db: Database, course: CreatiumCourseRow, work: CourseWork): 
   const call = await creatiumCall(db, work.creatium, course.organisationId, READ_MS);
   if (!call) {
     // Removed, or sealed again by a server that knows a newer install key. Either can come back.
-    throw new Error('no Creatium key that opens');
+    throw new Error(NO_KEY);
   }
   const lessonId = course.lessonId ?? (await madeLesson(course.jobId, call));
   if (!lessonId) {

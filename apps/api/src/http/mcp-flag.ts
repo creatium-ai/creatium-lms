@@ -12,6 +12,8 @@ export interface McpFlag {
    * or deletes: what an assistant makes waits for a person.
    */
   writes?: true;
+  /** Sends what the person wrote to another service, so an assistant may ask them first. */
+  openWorld?: true;
   /** Reads what a tool that writes needs, so it is offered only beside one. */
   forWriting?: true;
   /** Optional projection of the route's validated response. */

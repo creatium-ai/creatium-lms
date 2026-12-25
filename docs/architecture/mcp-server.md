@@ -212,7 +212,9 @@ command-line clients send none.
 ## Letting assistants write
 
 An assistant acts on what it reads, and what it reads may be written by someone else. So it may
-only add things that wait for a person: it never publishes, assigns, changes or deletes. A tool that
+only add things that wait for a person: it never publishes, assigns, changes or deletes in the LMS. One tool
+does reach further: a course made with [Creatium](../creatium.md) spends the company's tokens there,
+and its lesson gets an open link at Creatium before anyone checks it. The switch says so. A tool that
 writes is offered, and can be called, only when all four of these agree:
 
 | Who decides      | How                                                             | Starts    |
