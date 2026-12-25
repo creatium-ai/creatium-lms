@@ -329,6 +329,7 @@ services:
       # Addresses that may open the Keycloak admin console, separated by spaces. Nobody by default.
       KEYCLOAK_ADMIN_FROM: ${KEYCLOAK_ADMIN_FROM:-127.0.0.1}
       # Extra Caddy global options, such as another certificate authority (acme_ca).
+      # No unnamed `log`: the Caddyfile has one that keeps keys out of the log.
       CADDY_GLOBAL_OPTIONS: ${CADDY_GLOBAL_OPTIONS:-}
     depends_on: [web, api, keycloak]
     ports: ['80:80', '443:443', '443:443/udp']

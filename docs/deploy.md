@@ -1390,7 +1390,8 @@ digest is stored, and it works until the person turns it off or is deactivated. 
 up besides `LMS_WEB_URL`, but:
 
 - Keep that path out of your proxy's access log and error log, and out of any cache. The HTTPS proxy of
-  the Compose file does this. The API leaves the key out of its logs and traces.
+  the Compose file does this with a `log` of its own, so `CADDY_GLOBAL_OPTIONS` must not hold another
+  unnamed one: the proxy may not start with two. The API leaves the key out of its logs and traces.
 - Do not put a sign-in of your own in front of it, or the calendar app gets a page in place of the file.
 - One link may be read 60 times an hour. An address that asks for 300 links that open nothing waits
   up to 15 minutes. Each API replica counts for itself.
