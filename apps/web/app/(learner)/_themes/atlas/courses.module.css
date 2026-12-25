@@ -1,0 +1,209 @@
+/* What the page with all courses adds to the cards of the home. Phone first. */
+.listed {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+
+.listed:focus {
+  outline: none;
+}
+
+.filters {
+  display: grid;
+  gap: 8px;
+}
+
+.find {
+  order: -1;
+  width: 100%;
+  height: 44px;
+  padding: 0 14px 0 42px;
+  font: inherit;
+  /* Smaller, and a phone would zoom in on it. */
+  font-size: 16px;
+  color: var(--ink);
+  appearance: none;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23565f5e' stroke-width='1.7' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6'/%3E%3Cpath d='m15.5 15.5 4 4'/%3E%3C/svg%3E")
+      14px center / 20px no-repeat,
+    var(--sheet);
+  border: 1px solid #fff;
+  border-radius: 10px;
+}
+
+.find::placeholder {
+  color: var(--ink-soft);
+  opacity: 1;
+}
+
+/* The browser draws its "clear" cross in blue. */
+.find::-webkit-search-cancel-button {
+  filter: grayscale(1);
+}
+
+/* A learning path, or the courses in none, under its name. */
+.group {
+  min-width: 0;
+}
+
+.group + .group {
+  margin-top: 8px;
+}
+
+.groupHead {
+  margin-bottom: 12px;
+}
+
+.groupHead h2 {
+  overflow-wrap: anywhere;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 24px;
+  letter-spacing: -0.02em;
+  color: var(--teal);
+}
+
+/* Facts in one line, with a comma between them wherever it wraps. */
+.status {
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--ink-soft);
+}
+
+.status > :not(:last-child)::after {
+  content: ', ';
+}
+
+.status > strong {
+  font-weight: 600;
+  color: var(--number);
+}
+
+/* On the picture: the place in a learning path, and the pin of the course the home opens on. */
+.place,
+.pick,
+.now {
+  position: absolute;
+  top: 14px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+
+.place {
+  left: 14px;
+  padding: 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--on-gold);
+  pointer-events: none;
+  background: var(--gold-soft);
+}
+
+.pick,
+.now {
+  right: 14px;
+}
+
+.pick {
+  color: var(--teal);
+  background: var(--glass-solid);
+}
+
+/* Small to look at, but 44px to press. */
+.pick::after {
+  position: absolute;
+  inset: -8px;
+  content: '';
+}
+
+.pick:hover {
+  background: var(--cream);
+}
+
+.now {
+  color: var(--on-gold-on-teal);
+  background: var(--gold-on-teal);
+}
+
+.pick svg,
+.now svg {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.now svg {
+  fill: currentcolor;
+}
+
+.more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 8px;
+}
+
+/* With a mouse the pin comes up on the card it belongs to. */
+@media (hover: hover) {
+  .pick {
+    opacity: 0;
+  }
+
+  li:hover > .pick,
+  li:focus-within > .pick {
+    opacity: 1;
+  }
+}
+
+@media (width >= 700px) {
+  .listed {
+    gap: 24px;
+  }
+
+  .filters {
+    display: flex;
+    gap: 24px;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .find {
+    flex: 0 1 260px;
+    order: 0;
+    min-width: 0;
+    height: 40px;
+    font-size: 13px;
+  }
+
+  .group + .group {
+    margin-top: 24px;
+  }
+
+  .groupHead {
+    margin-bottom: 20px;
+  }
+
+  .place,
+  .pick,
+  .now {
+    top: 18px;
+  }
+
+  .place {
+    left: 18px;
+  }
+
+  .pick,
+  .now {
+    right: 18px;
+  }
+}

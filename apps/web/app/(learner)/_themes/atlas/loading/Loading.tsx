@@ -1,20 +1,26 @@
 'use client';
 
-import type { JSX } from 'react';
+import type { ComponentType, JSX } from 'react';
 import { isKnownEmpty } from '../../known-empty';
 import { Loading as PaperLoading } from '../../paper/loading/Loading';
 import { LoadingPage } from '../../paper/parts';
-import type { LoadingProps } from '../../types';
+import type { LoadingProps, LoadingScreen } from '../../types';
+import { CoursesLoading } from './CoursesLoading';
 import { HomeLoading } from './HomeLoading';
 
-/** The home has a shape of its own. The other screens, and a home without courses, are Paper's. */
+const OWN: Readonly<Partial<Record<LoadingScreen, ComponentType>>> = {
+  home: HomeLoading,
+  courses: CoursesLoading,
+};
+
+/** Two screens have a shape of their own. The others, and a page known to be empty, are Paper's. */
 export function Loading(props: LoadingProps): JSX.Element {
-  if (props.screen !== 'home' || isKnownEmpty('home')) {
-    return <PaperLoading {...props} />;
-  }
-  return (
+  const Screen = isKnownEmpty(props.screen) ? undefined : OWN[props.screen];
+  return Screen === undefined ? (
+    <PaperLoading {...props} />
+  ) : (
     <LoadingPage>
-      <HomeLoading />
+      <Screen />
     </LoadingPage>
   );
 }

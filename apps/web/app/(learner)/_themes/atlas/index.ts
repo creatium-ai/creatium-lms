@@ -1,10 +1,11 @@
 import { paper } from '../paper';
 import type { LearnerTheme } from '../types';
+import { Courses } from './Courses';
 import { Frame } from './Frame';
 import { Home } from './Home';
 import { Loading } from './loading/Loading';
 
-/** The paper with its fine map lines, and a home that shows where every course stands. */
+/** The paper with its fine map lines, and pages that show where every course stands. */
 export const atlas: LearnerTheme = {
   ...paper,
   id: 'atlas',
@@ -13,5 +14,6 @@ export const atlas: LearnerTheme = {
   opensOnSoonest: true,
   Shell: Frame,
   Home,
+  Courses,
   Loading,
 };
