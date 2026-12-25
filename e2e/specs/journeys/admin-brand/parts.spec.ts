@@ -70,4 +70,11 @@ test('a color can be taken by its name, and a sample shows it at once', async ({
   expect(await fillOf(button)).not.toEqual(before);
   await setColor(page, '#7A1F2B');
   await expect(button).toHaveCSS('background-color', 'rgb(122, 31, 43)');
+
+  const real = page.getByRole('button', { name: 'Publish', exact: true });
+  const corner = await real.evaluate((one) => getComputedStyle(one).borderRadius);
+  await expect(button, 'the corners of a real button').toHaveCSS('border-radius', corner);
+
+  await page.emulateMedia({ forcedColors: 'active' });
+  await expect(button, 'also with forced colors').toHaveCSS('background-color', 'rgb(122, 31, 43)');
 });

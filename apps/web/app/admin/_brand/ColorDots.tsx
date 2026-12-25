@@ -29,6 +29,9 @@ const Row = styled('div')({
 });
 const Radios = styled('div')({ display: 'flex', gap: 13 });
 
+/** The color itself, which is kept where the system draws all others its own way. */
+const paint = { height: '100%', borderRadius: '50%', forcedColorAdjust: 'none' } as const;
+
 const dot = {
   position: 'relative',
   boxSizing: 'border-box',
@@ -62,7 +65,7 @@ const Dot = styled('label')(({ theme: { maker } }) => ({
   border: `1px solid ${maker.border.input}`,
   '&:has(:checked)': { border: `2px solid ${maker.scale.teal['700']}`, padding: 2 },
   '&:has(:focus-visible)': { outline: `3px solid ${maker.border.focused}`, outlineOffset: 2 },
-  '& > i': { display: 'block', height: '100%', borderRadius: '50%' },
+  '& > i': { ...paint, display: 'block' },
   '& > input': {
     position: 'absolute',
     inset: 0,
@@ -83,7 +86,7 @@ const Own = styled('button')(({ theme: { maker } }) => ({
   color: maker.scale.teal['700'],
   '&[data-set]': { border: `2px solid ${maker.scale.teal['700']}`, padding: 2 },
   '&:focus-visible': { outline: `3px solid ${maker.border.focused}`, outlineOffset: 2 },
-  '& > i': { width: '100%', height: '100%', borderRadius: '50%' },
+  '& > i': { ...paint, width: '100%' },
 }));
 
 export interface ColorDotsProps {

@@ -39,9 +39,11 @@ export const Sample = styled('div')(({ theme }) => ({
   borderRadius: theme.maker.corner.controlLg,
   border: `1px solid ${theme.maker.border.default}`,
   background: theme.maker.surface.card,
+  // It is there to show a color, so it keeps it where the system draws all others its own way.
+  forcedColorAdjust: 'none',
   '& > i': {
     padding: '9px 18px',
-    borderRadius: 999,
+    borderRadius: theme.maker.corner.controlMd,
     border: '1px solid transparent',
     fontStyle: 'normal',
     fontWeight: 600,
