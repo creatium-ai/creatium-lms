@@ -38,7 +38,14 @@ export function usePictures() {
     }
     setAdding(false);
   }, []);
-  /** Says that a paste had pictures that are not on the page. The next key takes it away. */
-  const leaveOut = useCallback((some: boolean) => setProblem(some ? C.leftOut : null), []);
+  /** Says that a paste had pictures that are not on the page. The next key takes only that away. */
+  const leaveOut = useCallback((some: boolean) => {
+    setProblem((now) => {
+      if (some) {
+        return C.leftOut;
+      }
+      return now === C.leftOut ? null : now;
+    });
+  }, []);
   return { isAdding, problem, add, leaveOut };
 }
