@@ -1,3 +1,4 @@
+export { isNewLms } from './new-lms.js';
 export {
   cancelMoveIn,
   checkMoveIn,
