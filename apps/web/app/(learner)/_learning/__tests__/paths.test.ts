@@ -6,7 +6,7 @@ import { listMyPaths, readMyPath } from '../../../_api/my-paths';
 import { usesSample } from '../../_home/uses-sample';
 import { myCourse } from '../../../../test/learning';
 import { aLearnerPath } from '../../../../test/learner-paths';
-import { loadNextCourse, loadPathDay, loadPaths } from '../paths';
+import { loadNextCourse, loadPaths } from '../paths';
 
 vi.mock('../../../_api/my-paths', () => ({ listMyPaths: vi.fn(), readMyPath: vi.fn() }));
 vi.mock('../../../_api/learning', () => ({ readMyCourse: vi.fn() }));
@@ -77,43 +77,6 @@ describe('the paths of a learner', () => {
     vi.mocked(usesSample).mockReturnValue(true);
     expect(await loadPaths()).toEqual([]);
     expect(listMyPaths).not.toHaveBeenCalled();
-  });
-});
-
-describe('the day a path asks a course for', () => {
-  const SOON = '2026-12-10T23:59:59.000Z';
-  const LATER = '2027-01-15T23:59:59.000Z';
-  const holding = (courseId: string) => [{ ...NEXT, id: courseId, completedAt: null }];
-  /** Each path holds one course, named after the path. */
-  const eachHoldsOne = (one: (pathId: string) => string) =>
-    vi.mocked(readMyPath).mockImplementation(async (id) => ({
-      ok: true,
-      data: { ...path(id), courses: holding(one(id)) },
-    }));
-
-  it('is that of the soonest path the course is in', async () => {
-    paths(
-      path('others', { dueAt: SOON }),
-      path('first', { dueAt: LATER }),
-      path('second', { dueAt: '2027-03-01T23:59:59.000Z' }),
-    );
-    eachHoldsOne((id) => (id === 'others' ? 'another course' : 'mine'));
-    expect(await loadPathDay('mine')).toBe(LATER);
-  });
-
-  it('asks nothing of paths without a day, or that are finished', async () => {
-    paths(
-      path('no day'),
-      path('done', { dueAt: SOON, completedAt: '2026-11-16T09:00:00.000Z', nextCourse: null }),
-    );
-    eachHoldsOne(() => 'mine');
-    expect(await loadPathDay('mine')).toBeNull();
-    expect(readMyPath).not.toHaveBeenCalled();
-  });
-
-  it('is none when the paths cannot be read', async () => {
-    vi.mocked(listMyPaths).mockResolvedValue(FAILURE);
-    expect(await loadPathDay('mine')).toBeNull();
   });
 });
 

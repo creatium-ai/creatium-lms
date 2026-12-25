@@ -17,12 +17,8 @@ const stateOf = (outline: MyOutline): string =>
 
 /** A course made of modules on screen, with how far the learner is in each item. */
 export function useOutline(source: MyOutline): Live<MyOutline> {
-  const { courseId, dueAt } = source;
-  const read = useCallback(async () => {
-    const result = await readOutline(courseId);
-    // The page's day can be that of a learning path, which is not part of this answer.
-    return result.ok ? { ...result, data: { ...result.data, dueAt } } : result;
-  }, [courseId, dueAt]);
+  const { courseId } = source;
+  const read = useCallback(() => readOutline(courseId), [courseId]);
   return useLive(source, read, stateOf);
 }
 

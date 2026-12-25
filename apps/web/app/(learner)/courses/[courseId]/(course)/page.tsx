@@ -1,6 +1,5 @@
 import type { MyCourse } from '../../../../_api/my-course';
 import { CourseView } from '../../../_course/CourseView';
-import { dueDayOf } from '../../../_course/due-day';
 import { ItemView } from '../../../_course/ItemView';
 import { isSingle, itemsOf } from '../../../_course/outline-model';
 import { readCourseOnce, readOutlineOnce } from '../../../_course/read';
@@ -39,16 +38,12 @@ async function sampleOf(courseId: string) {
 }
 
 /** A course of several items is a list to choose from; one of a single item opens as that item. */
-async function modulesOf(source: MyCourse, openFailed: boolean) {
-  const { course } = source;
-  const [result, dueAt] = await Promise.all([
-    readOutlineOnce(course.id),
-    dueDayOf(course.id, source),
-  ]);
+async function modulesOf({ course }: MyCourse, openFailed: boolean) {
+  const result = await readOutlineOnce(course.id);
   if (!result.ok) {
     return courseRefused(result.failure);
   }
-  const outline = { ...result.data, dueAt };
+  const outline = result.data;
   const { Course, Panel } = await currentTheme();
   const only = isSingle(outline) ? itemsOf(outline)[0] : undefined;
   if (only === undefined) {
@@ -78,10 +73,9 @@ export default learnerPage<Props>(async (_context, { params, searchParams }) => 
     return modulesOf(course, openFailed);
   }
   const { Panel } = await currentTheme();
-  const dueAt = await dueDayOf(courseId, course);
   return (
     <Panel>
-      <CourseView course={{ ...course, dueAt }} paths={PATHS} openFailed={openFailed} />
+      <CourseView course={course} paths={PATHS} openFailed={openFailed} />
     </Panel>
   );
 });

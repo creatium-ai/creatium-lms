@@ -9,7 +9,6 @@ import { renderInTheme } from '../../../../../test/render';
 import type { ApiFailure } from '../../../../_api/call';
 import { launchCourse, readMyCourse, readMyOutline } from '../../../../_api/learning';
 import { loadMe } from '../../../../_api/me';
-import { loadPathDay } from '../../../_learning/paths';
 import CoursePage, { generateMetadata } from '../(course)/page';
 
 vi.mock(
@@ -23,8 +22,6 @@ vi.mock('../../../../_api/learning', () => ({
   readMyOutline: vi.fn(),
   launchCourse: vi.fn(),
 }));
-
-vi.mock('../../../_learning/paths', () => ({ loadPathDay: vi.fn() }));
 
 const props = (courseId = COURSE_ID, query: Record<string, string> = {}) => ({
   params: Promise.resolve({ courseId }),
@@ -44,7 +41,6 @@ beforeEach(() => {
   resetRequest();
   vi.mocked(loadMe).mockReset().mockResolvedValue(signedInAs());
   vi.mocked(launchCourse).mockReset();
-  vi.mocked(loadPathDay).mockReset().mockResolvedValue(null);
   vi.mocked(readMyOutline).mockReset();
   vi.mocked(readMyCourse).mockReset().mockResolvedValue({ ok: true, data: myCourse() });
 });
@@ -140,24 +136,24 @@ describe('the course page', () => {
   });
 });
 
-const holds = (data: ReturnType<typeof outline>) => {
-  const course = {
-    ...myCourse().course,
-    title: data.title,
-    description: 'About selling.',
-    kind: null,
-    durationSeconds: null,
-    completion: null,
-  };
-  const itemCounts = {
-    total: data.modules.flatMap(({ items }) => items).length,
-    completed: 0,
-  };
-  vi.mocked(readMyCourse).mockResolvedValue({ ok: true, data: myCourse({ course, itemCounts }) });
-  vi.mocked(readMyOutline).mockResolvedValue({ ok: true, data });
-};
-
 describe('a course made of modules', () => {
+  const holds = (data: ReturnType<typeof outline>) => {
+    const course = {
+      ...myCourse().course,
+      title: data.title,
+      description: 'About selling.',
+      kind: null,
+      durationSeconds: null,
+      completion: null,
+    };
+    const itemCounts = {
+      total: data.modules.flatMap(({ items }) => items).length,
+      completed: 0,
+    };
+    vi.mocked(readMyCourse).mockResolvedValue({ ok: true, data: myCourse({ course, itemCounts }) });
+    vi.mocked(readMyOutline).mockResolvedValue({ ok: true, data });
+  };
+
   it('shows its modules, and starts with the first item still to do', async () => {
     holds(outline());
     await open();
@@ -191,44 +187,6 @@ describe('a course made of modules', () => {
   it('is not asked for its modules when it is a course from before', async () => {
     await open();
     expect(readMyOutline).not.toHaveBeenCalled();
-  });
-});
-
-describe('the day a course has to be done', () => {
-  const OWN = '2099-03-09T23:59:59.000Z';
-  const OF_PATH = '2099-01-08T23:59:59.000Z';
-  const old = (changes: Parameters<typeof myCourse>[0] = {}) =>
-    vi.mocked(readMyCourse).mockResolvedValue({ ok: true, data: myCourse(changes) });
-  const words = () => document.body.textContent;
-
-  it.each([
-    ['of lessons', () => holds(outline())],
-    ['of one lesson', () => holds(only(ITEMS.pricing))],
-    ['that was never divided', () => old()],
-  ])('is that of its learning path, for a course %s', async (_name, given) => {
-    given();
-    vi.mocked(loadPathDay).mockResolvedValue(OF_PATH);
-    await open();
-    expect(loadPathDay).toHaveBeenCalledWith(COURSE_ID);
-    expect(words()).toContain('Due January 8');
-  });
-
-  it.each([
-    ['its own', OF_PATH, OWN],
-    ['the path’s', OWN, OF_PATH],
-  ])('is %s when that comes first', async (_name, dueAt, ofPath) => {
-    old({ dueAt });
-    vi.mocked(loadPathDay).mockResolvedValue(ofPath);
-    await open();
-    expect(words()).toContain('Due January 8');
-    expect(words()).not.toContain('March 9');
-  });
-
-  it('is not looked for once the course is finished', async () => {
-    old({ state: 'completed', completedAt: '2026-12-01T09:00:00.000Z' });
-    await open();
-    expect(loadPathDay).not.toHaveBeenCalled();
-    expect(words()).not.toMatch(/Due /);
   });
 });
 

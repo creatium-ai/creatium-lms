@@ -44,18 +44,6 @@ export async function loadPaths(): Promise<readonly LearnerPath[] | null> {
   return Promise.all(paths.map((path) => wholeOf(path, read.has(path.id))));
 }
 
-const isToDoByADay = ({ completedAt, dueAt }: MyPath): boolean =>
-  completedAt === null && dueAt !== null;
-
-/** The day the most urgent path asks this course for. Null without one, or when none can be read. */
-export async function loadPathDay(courseId: string): Promise<string | null> {
-  const answer = await listMyPaths();
-  const paths = answer.ok ? answer.data.items.filter(isToDoByADay) : [];
-  const read = await Promise.all(paths.slice(0, MAX_READ_WHOLE).map((path) => wholeOf(path, true)));
-  // They come with the soonest first.
-  return read.find(({ courses }) => courses.some(({ id }) => id === courseId))?.dueAt ?? null;
-}
-
 /**
  * The course to take next, when the first page of the courses does not hold it: a long path starts
  * further down that list. Null when it is there, or could not be read.

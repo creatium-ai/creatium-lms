@@ -69,19 +69,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-// What the API says of the course again and again is its own day, never that of its learning path.
-it('keeps the day it was drawn with when the course is read again', async () => {
-  const source = only(ITEMS.pricing);
-  const read = { ...source, title: 'Sales, second edition' };
-  vi.mocked(readOutline).mockResolvedValue({ ok: true, data: read });
-  show(ITEMS.pricing, { ...source, dueAt: '2099-01-08T23:59:59.000Z' });
-  const form = screen.getByRole('button', { name: /^Open the page/ }).closest('form');
-  fireEvent.submit(form!);
-  await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
-  expect(heading()).toBe('Sales, second edition');
-  expect(document.body.textContent).toContain('Due January 8');
-});
-
 describe('the list of a course', () => {
   it('names an untitled module by its place in the curriculum', () => {
     const source = outline();

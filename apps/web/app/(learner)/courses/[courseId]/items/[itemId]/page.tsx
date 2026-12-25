@@ -1,6 +1,5 @@
-import { dueDayOf } from '../../../../_course/due-day';
 import { ItemView } from '../../../../_course/ItemView';
-import { isSingle, placeOf } from '../../../../_course/outline-model';
+import { placeOf } from '../../../../_course/outline-model';
 import { readOutlineOnce } from '../../../../_course/read';
 import { courseRefused, PATHS } from '../../../../_course/refused';
 import { learnerPage, learnerTitle } from '../../../../_guard/learner-page';
@@ -26,16 +25,13 @@ export default learnerPage<Props>(async (_context, { params, searchParams }) => 
   if (!result.ok) {
     return courseRefused(result.failure);
   }
-  const outline = result.data;
-  // One of several lessons shows no day.
-  const dueAt = isSingle(outline) ? await dueDayOf(courseId, outline) : outline.dueAt;
   const openFailed = (await searchParams).open === 'failed';
   const { Panel } = await currentTheme();
   return (
     <Panel>
       <ItemView
         key={itemId}
-        outline={{ ...outline, dueAt }}
+        outline={result.data}
         itemId={itemId}
         paths={PATHS}
         openFailed={openFailed}
