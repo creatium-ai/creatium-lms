@@ -16,14 +16,14 @@ export const UNREADABLE_LIST = 'The AI provider settings could not be read. Relo
 
 type NotReady = Exclude<AiProviderSettings['status'], 'ready'>;
 
-/** What IT has to change on the server before a key can be saved. */
+/** Whom to ask before a key can be saved. The names of the settings are in docs/ai-provider.md. */
 export const NOT_READY: Readonly<Record<NotReady, string>> = {
   no_install_key:
-    'IT has to set CONNECTOR_SECRETS_KEY on the API server first. It encrypts the keys you save here. Until then nothing can be saved.',
+    'This server can’t encrypt the keys you save here yet. Whoever runs your server can set that up. Until then nothing can be saved.',
   bad_install_key:
-    'CONNECTOR_SECRETS_KEY on the API server cannot be used. IT can find the reason in the API log. Until then nothing can be saved.',
+    'This server can’t encrypt the keys you save here, because something in its setup is wrong. Whoever runs your server can find the reason in its log. Until then nothing can be saved.',
   internal_only:
-    'This install is internal only, so no AI provider is called. To change that, IT has to set CONTEXT_INSTALL_MODE to connected on the API server. Until then nothing can be saved.',
+    'This install is internal only, so no AI provider is called. Whoever runs your server can change that. Until then nothing can be saved.',
 };
 
 export const nameOf = (provider: AiProviderId): string => AI_PROVIDER_NAMES[provider];

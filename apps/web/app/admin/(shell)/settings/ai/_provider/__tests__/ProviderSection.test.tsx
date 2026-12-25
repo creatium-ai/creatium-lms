@@ -157,10 +157,10 @@ describe('a saved key', () => {
 
 describe('when it cannot be set up', () => {
   it.each([
-    ['no_install_key', /set CONNECTOR_SECRETS_KEY/],
-    ['bad_install_key', /cannot be used/],
-    ['internal_only', /CONTEXT_INSTALL_MODE to connected/],
-  ] as const)('says what IT has to do for %s, and offers no form', (status, text) => {
+    ['no_install_key', /Whoever runs your server can set that up/],
+    ['bad_install_key', /Whoever runs your server can find the reason/],
+    ['internal_only', /Whoever runs your server can change that/],
+  ] as const)('says whom to ask for %s, and offers no form', (status, text) => {
     show(settings({ status }));
     expect(screen.getByText(text)).toBeTruthy();
     expect(screen.queryByRole('radio')).toBeNull();
