@@ -6,6 +6,7 @@ import * as groups from '../page';
 
 vi.mock('next/navigation', () => ({ useRouter: vi.fn(), usePathname: vi.fn(), redirect: vi.fn() }));
 vi.mock('../../../../../_api/me', () => ({ loadMe: vi.fn() }));
+vi.mock('../../../../../_api/brand', () => ({ loadBrand: async () => ({ name: null }) }));
 
 const UNIT = '33333333-3333-4333-8333-000000000001';
 /** Sees the people of one team only, so the API keeps groups closed to them. */
