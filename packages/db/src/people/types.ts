@@ -31,7 +31,9 @@ export interface PeopleFilter {
   status?: PersonStatus;
   /** One role, or several of which they hold at least one. */
   role?: string | readonly string[];
-  /** Only people who hold no role at all, across the organisation or over a unit. */
+  /** `role` held over a unit counts too, if the caller may see that unit. */
+  overUnits?: boolean;
+  /** Only people without a role, across the organisation or over a unit the caller may see. */
   noRole?: boolean;
   limit: number;
   after?: PagePosition;
