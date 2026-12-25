@@ -280,7 +280,11 @@ describe('changing a course', () => {
     );
 
     it('saves nothing when the course cannot be read', async () => {
-      vi.mocked(fetchCourse).mockResolvedValue({ ok: false, kind: 'unavailable' });
+      vi.mocked(fetchCourse).mockResolvedValue({
+        ok: false,
+        kind: 'unavailable',
+        reason: 'network',
+      });
       const values = { ...VALUES, category: 'Safety' };
       const input = {
         values,

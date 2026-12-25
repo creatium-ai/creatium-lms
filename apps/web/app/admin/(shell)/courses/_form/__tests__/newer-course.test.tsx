@@ -79,7 +79,7 @@ describe('a form that stays open while its course is changed elsewhere', () => {
     const content = { kind: 'link', url: 'https://new.example.org/', completionRule: 'on_open' };
     rerender(formOf({ ...OPENED, content } as Course));
     await save();
-    expect(sent()[0].rules.contentFixed).toBe(true);
+    expect(sent()[0]?.rules.contentFixed).toBe(true);
   });
 
   it('keeps the video page it opened with, which was let through before', async () => {
@@ -153,7 +153,7 @@ describe('saving again after a save whose answer was lost', () => {
       shownCategory: 'Field sales',
       values: { category: 'Field sales' },
     });
-    expect(sent()[2].unansweredSince).toBeUndefined();
+    expect(sent()[2]?.unansweredSince).toBeUndefined();
   });
 
   it('does not look when the lost save left the category alone', async () => {
@@ -163,7 +163,7 @@ describe('saving again after a save whose answer was lost', () => {
     await save();
     await screen.findByText(/could not be reached/);
     await save();
-    expect(sent()[1].unansweredSince).toBeUndefined();
+    expect(sent()[1]?.unansweredSince).toBeUndefined();
   });
 
   it('sends the category once when only the picture failed', async () => {
