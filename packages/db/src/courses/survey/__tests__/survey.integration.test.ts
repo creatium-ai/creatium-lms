@@ -244,6 +244,18 @@ describe('answers with a name', () => {
     expect(await textsOf(course)).toEqual([]);
   });
 
+  it('have the email of someone who has no name yet', async () => {
+    const course = await asking({ withNames: true });
+    const one = await finisher(course.courseId);
+    const email = `${one.userId}@example.org`;
+    const isOne = eq(users.id, one.userId);
+    await t.db.update(users).set({ displayName: null, email }).where(isOne);
+    await finishMySurvey(t.db, one, sent(course, 'Signed', true));
+    expect(await textsOf(course)).toMatchObject([{ text: 'Signed', name: email }]);
+    await t.db.update(users).set({ displayName: 'Grace Mbeki' }).where(isOne);
+    expect(await textsOf(course)).toMatchObject([{ name: 'Grace Mbeki' }]);
+  });
+
   it('do not name anyone who answered before', async () => {
     const course = await asking();
     await finishMySurvey(t.db, await finisher(course.courseId), sent(course, 'Before'));

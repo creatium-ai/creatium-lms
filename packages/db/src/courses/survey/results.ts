@@ -67,7 +67,8 @@ export async function listSurveyTexts(
       place,
       text: written,
       userId: surveyAnswers.userId,
-      name: users.displayName,
+      // Someone added by email alone has no name yet. Null only for an answer without a name.
+      name: sql<string | null>`coalesce(${users.displayName}, ${users.email})`,
       answeredAt: surveyAnswers.answeredAt,
     })
     .from(surveyAnswers)
