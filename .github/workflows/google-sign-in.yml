@@ -91,23 +91,24 @@ jobs:
       - run: pnpm install --frozen-lockfile --filter @open-lms/e2e...
       - run: pnpm --filter @open-lms/e2e exec playwright install --with-deps chromium
       - name: The cases
+        id: cases
         run: pnpm --filter @open-lms/e2e exec playwright test -c google-sign-in/playwright.config.ts ready.spec google.spec
       - name: Without the settings
-        if: '!cancelled()'
+        if: ${{ !cancelled() && steps.cases.outcome != 'skipped' }}
         run: |
           GOOGLE_CLIENT_ID='' GOOGLE_CLIENT_SECRET='' docker compose up -d --wait api web
           # The web server may keep what it was told for a minute.
           sleep 65
           pnpm --filter @open-lms/e2e exec playwright test -c google-sign-in/playwright.config.ts off.spec
       - name: With an invented Google of the tests, which a real install must not take
-        if: '!cancelled()'
+        if: ${{ !cancelled() && steps.cases.outcome != 'skipped' }}
         run: |
           GOOGLE_TEST_PROVIDER=http://127.0.0.1:9 docker compose up -d --wait api
           sleep 65
           pnpm --filter @open-lms/e2e exec playwright test -c google-sign-in/playwright.config.ts off.spec
           docker compose logs --no-color api | grep 'Google sign-in is off: GOOGLE_TEST_PROVIDER'
       - name: No log holds the secret, a code or an address
-        if: '!cancelled()'
+        if: ${{ !cancelled() && steps.cases.outcome != 'skipped' }}
         run: |
           mkdir -p e2e/google-sign-in/out
           docker compose logs --no-color api web keycloak > servers.log
