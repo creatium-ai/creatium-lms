@@ -32,6 +32,7 @@ const CONTENT = [
   courseItems.activity,
   courseItems.openIn,
   courseItems.mayRecord,
+  courseItems.pageId,
 ];
 
 // With other content it is no longer the one copied from the library. The editor says the same of
@@ -112,6 +113,7 @@ async function writeItems(tx: Transaction, course: Owner, plan: ModulePlan): Pro
         activity: sent(courseItems.activity),
         openIn: sent(courseItems.openIn),
         mayRecord: sent(courseItems.mayRecord),
+        pageId: sent(courseItems.pageId),
         libraryItemId: stillCopied,
         updatedAt: sql`now()`,
       },

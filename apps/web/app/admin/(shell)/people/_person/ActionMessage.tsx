@@ -3,7 +3,7 @@
 import { Button, Notice } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import type { JSX, ReactNode } from 'react';
-import { doneCopy, FAILED, NOT_SENT, REASON_COPY, SIGNED_OUT, UNREACHABLE } from '../_copy/reasons';
+import { doneCopy, FAILED, REASON_COPY, SIGNED_OUT, UNREACHABLE } from '../_copy/reasons';
 import { isLeftToDo } from '../_copy/sign-in-code';
 import type { PersonAction, Reason } from './rules';
 import type { Outcome, PersonChanges } from './usePersonChanges';
@@ -34,15 +34,11 @@ const status = (text: string): JSX.Element => (
   </Notice>
 );
 
-function Reload({ hard, onReload }: { hard: boolean; onReload: () => void }): JSX.Element {
+function Reload({ onReload }: { onReload: () => void }): JSX.Element {
   const router = useRouter();
   const reload = (): void => {
     onReload();
-    if (hard) {
-      window.location.reload();
-    } else {
-      router.refresh();
-    }
+    router.refresh();
   };
   return (
     <Button size="sm" variant="secondary" onClick={reload}>
@@ -64,9 +60,7 @@ function messageOf({ action, result }: Outcome, clear: () => void): JSX.Element 
     case 'refused':
       return ON_THE_FIELD.includes(result.reason) ? null : alert(REASON_COPY[result.reason]);
     case 'unreachable':
-      return alert(UNREACHABLE, <Reload hard={false} onReload={clear} />);
-    case 'not_sent':
-      return alert(NOT_SENT, <Reload hard onReload={clear} />);
+      return alert(UNREACHABLE, <Reload onReload={clear} />);
     case 'failed':
       return failed(result.requestId);
     case 'signed_out':

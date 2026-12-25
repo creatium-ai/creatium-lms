@@ -1,0 +1,108 @@
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { type Transaction } from '../audit.js';
+import { holdOpenCompany } from '../company-access.js';
+import { courseItems, courses, lessonPages, lessonPictures } from '../schema.js';
+import { type Database } from '../sign-in.js';
+import { ofOrganisation, type LessonPageRow } from './read.js';
+
+export interface WrittenPage {
+  doc: LessonPageRow['doc'];
+  /** Every picture in `doc`, each once. */
+  pictureIds: string[];
+}
+
+export type SavedPageRow = Pick<LessonPageRow, 'id' | 'revision'>;
+
+/**
+ * `no_such_picture`: one in the page is not the organisation's. `changed`: someone saved after it
+ * was read. `live`: learners are reading it in a published course.
+ */
+export type SavePageResult =
+  | { status: 'saved'; page: SavedPageRow }
+  | { status: 'not_found' | 'no_such_picture' | 'changed' | 'live' };
+
+const saved = { id: lessonPages.id, revision: lessonPages.revision };
+
+// Held, so the sweep takes none of them away before the page that names them is written.
+async function holdPictures(tx: Transaction, organisationId: string, ids: string[]) {
+  if (ids.length === 0) {
+    return true;
+  }
+  const mine = and(
+    eq(lessonPictures.organisationId, organisationId),
+    inArray(lessonPictures.id, ids),
+  );
+  const { id } = lessonPictures;
+  return (
+    (await tx.select({ id }).from(lessonPictures).where(mine).for('key share')).length ===
+    ids.length
+  );
+}
+
+async function isLive(tx: Transaction, pageId: string): Promise<boolean> {
+  const [item] = await tx
+    .select({ id: courseItems.id })
+    .from(courseItems)
+    .innerJoin(courses, eq(courses.id, courseItems.courseId))
+    .where(
+      and(
+        eq(courseItems.pageId, pageId),
+        isNull(courseItems.removedAt),
+        eq(courses.published, true),
+      ),
+    )
+    .limit(1);
+  return item !== undefined;
+}
+
+/** A new page, which no lesson names yet. */
+export const addPage = (
+  db: Database,
+  organisationId: string,
+  page: WrittenPage,
+): Promise<SavePageResult> =>
+  db.transaction(async (tx) => {
+    await holdOpenCompany(tx, organisationId, 'share');
+    if (!(await holdPictures(tx, organisationId, page.pictureIds))) {
+      return { status: 'no_such_picture' };
+    }
+    const [row] = await tx
+      .insert(lessonPages)
+      .values({ organisationId, ...page })
+      .returning(saved);
+    return { status: 'saved', page: row };
+  });
+
+/** Writes over a page that nobody is learning from yet. */
+export const savePage = (
+  db: Database,
+  organisationId: string,
+  { id, revision }: SavedPageRow,
+  page: WrittenPage,
+): Promise<SavePageResult> =>
+  db.transaction(async (tx) => {
+    await holdOpenCompany(tx, organisationId, 'share');
+    const [held] = await tx
+      .select(saved)
+      .from(lessonPages)
+      .where(ofOrganisation(organisationId, id))
+      .for('no key update');
+    if (!held) {
+      return { status: 'not_found' };
+    }
+    if (await isLive(tx, held.id)) {
+      return { status: 'live' };
+    }
+    if (held.revision !== revision) {
+      return { status: 'changed' };
+    }
+    if (!(await holdPictures(tx, organisationId, page.pictureIds))) {
+      return { status: 'no_such_picture' };
+    }
+    const [row] = await tx
+      .update(lessonPages)
+      .set({ ...page, revision: sql`${lessonPages.revision} + 1`, updatedAt: sql`now()` })
+      .where(eq(lessonPages.id, held.id))
+      .returning(saved);
+    return { status: 'saved', page: row };
+  });

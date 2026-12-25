@@ -18,7 +18,8 @@ export interface LearnerRow {
   share: number;
   /** "Completed", "34% done", "Started" or "Not started". */
   progress: string;
-  watched: string;
+  /** Null while nothing measured any: a link never does. */
+  watched: string | null;
   /** Keep the instants so the browser can show the reader's calendar day. */
   completedAt: string | null;
   lastActiveAt: string | null;
@@ -34,7 +35,6 @@ export interface LearnerRow {
 }
 
 const NO_NAME = 'Name not given';
-const NOTHING_YET = 'None';
 
 /** An invited person has no name yet, so their email tells them apart. */
 export const shownName = ({
@@ -79,7 +79,7 @@ export function toRow(learner: LearnerProgress): LearnerRow {
     status: statusOf(learner),
     share: learner.completedAt === null ? shareSoFar(attempt?.progress ?? 0) : 1,
     progress: progressOf(learner),
-    watched: watched >= 1 ? readableTime(watched) : NOTHING_YET,
+    watched: watched >= 1 ? readableTime(watched) : null,
     completedAt: learner.completedAt,
     // Someone who completed it before attempts were recorded has no attempt to read a date from.
     lastActiveAt: attempt?.lastActivityAt ?? learner.completedAt,
