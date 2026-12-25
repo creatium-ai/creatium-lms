@@ -7,6 +7,7 @@ const MADE_AGAIN = 'made again';
 
 export const LEFT_TABLES: readonly LeftTable[] = [
   { table: schema.aiProviderKeys, is: 'stays', why: SEALED },
+  { table: schema.creatiumKeys, is: 'stays', why: SEALED },
   // One for the whole server, and read only while a single company is on it.
   { table: schema.mailSettings, is: 'stays', why: SEALED },
   { table: schema.mailTestAttempts, is: 'stays', why: 'counts test emails of the last minutes' },
