@@ -73,7 +73,7 @@ export const PARTS: readonly GuidePart[] = [
       { title: 'Copy the link', detail: 'Profile menu, or from you.' },
       {
         title: 'Add it in Claude or ChatGPT',
-        detail: 'Under custom connectors. If asked, enter this client ID and no secret:',
+        detail: 'As a custom connector. If asked, enter this client ID and no secret:',
         clientIds: true,
       },
       { title: 'Sign in and allow access', detail: 'With their own LMS account.' },
