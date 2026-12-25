@@ -56,8 +56,13 @@ test('a course says the day of the learning path that holds it', async ({ page, 
   }
   await test.step('a course that was never divided', async () => {
     await signInAs('path-learner');
-    await learner.openCourse(COURSE_IDS.induction);
+    await learner.openCourse(COURSE_IDS.fire);
     await expect(learner.main).toContainText(/Due \w+ \d+/);
     await expect(learner.main).not.toContainText('Overdue');
+  });
+  await test.step('a finished course of the same path says none', async () => {
+    await learner.openCourse(COURSE_IDS.induction);
+    await expect(learner.main).toContainText('Course completed');
+    await expect(learner.main).not.toContainText(/Due \w+ \d+/);
   });
 });
