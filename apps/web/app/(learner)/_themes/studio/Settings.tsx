@@ -2,11 +2,11 @@ import type { JSX } from 'react';
 import { SETTINGS_TITLE } from '../../_ui/routes';
 import type { SettingsProps } from '../types';
 import { RememberEmpty } from '../known-empty';
-import { Connectors, MyLms } from './parts';
+import { CalendarLink, Connectors, MyLms } from './parts';
 import ui from './ui.module.css';
 
-/** What a person sets for themselves: their own accounts, then their LMSs. */
-export function Settings({ lms, ...own }: SettingsProps): JSX.Element {
+/** What a person sets for themselves: their own accounts, their LMSs and their calendar. */
+export function Settings({ lms, calendar, ...own }: SettingsProps): JSX.Element {
   return (
     <div className={ui.pane}>
       <div>
@@ -15,6 +15,7 @@ export function Settings({ lms, ...own }: SettingsProps): JSX.Element {
       </div>
       <Connectors {...own} />
       {lms ? <MyLms items={lms} /> : null}
+      {calendar ? <CalendarLink {...calendar} /> : null}
       <RememberEmpty screen="settings" isEmpty={!lms && own.connectors.length === 0} />
     </div>
   );

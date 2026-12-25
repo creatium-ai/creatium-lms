@@ -10,8 +10,10 @@ import {
 import {
   confirmFinished,
   disconnect,
+  endCalendarLink,
   fetchCourses,
   launch,
+  makeCalendarLink,
   OFFLINE,
   readCourse,
   saveActiveCourse,
@@ -33,6 +35,7 @@ function answerWith(response: Response | Error) {
   return fetcher;
 }
 const sent = (fetcher: ReturnType<typeof answerWith>) => fetcher.mock.calls[0] ?? ['', {}];
+const SINCE = '2026-12-05T09:00:00.000Z';
 const page = { items: [myCourse()], nextCursor: null };
 
 afterEach(() => vi.unstubAllGlobals());
@@ -112,6 +115,21 @@ describe('what the browser sends to its own web server', () => {
       'POST',
       JSON.stringify(answer),
       true,
+    ]);
+  });
+
+  it.each([
+    ['makes', makeCalendarLink, 'POST', { since: SINCE, url: 'https://lms.example.org/key.ics' }],
+    ['turns off', endCalendarLink, 'DELETE', { since: null }],
+  ])('%s the calendar link, which it names nowhere', async (_, change, method, answer) => {
+    const fetcher = answerWith(json(200, answer));
+    expect(await change()).toEqual({ ok: true, data: answer });
+    const [url, init] = sent(fetcher);
+    expect([url, init.method, init.body, init.cache]).toEqual([
+      '/learner-api/me/calendar-link',
+      method,
+      undefined,
+      'no-store',
     ]);
   });
 

@@ -1,6 +1,7 @@
 import {
   ActiveCourse,
   AttemptProgress,
+  CalendarLink,
   ConnectorSignIn,
   ContextLaunchResponse,
   FinishedSignIn,
@@ -11,6 +12,7 @@ import {
   LaunchResultResponse,
   type LinkOpening,
   MyName,
+  NewCalendarLink,
   Playback,
   type ProgressReportBody,
 } from '@open-lms/contracts';
@@ -227,3 +229,10 @@ export const saveActiveCourse = (courseId: string): Promise<ClientResult<ActiveC
 
 export const saveMyName = (displayName: string): Promise<ClientResult<MyName>> =>
   callLearnerApi({ method: 'POST', path: '/me/name', body: { displayName }, shape: MyName });
+
+/** A new link for the person's calendar app, readable this once. The one before stops working. */
+export const makeCalendarLink = (): Promise<ClientResult<NewCalendarLink>> =>
+  callLearnerApi({ method: 'POST', path: '/me/calendar-link', shape: NewCalendarLink });
+
+export const endCalendarLink = (): Promise<ClientResult<CalendarLink>> =>
+  callLearnerApi({ method: 'DELETE', path: '/me/calendar-link', shape: CalendarLink });

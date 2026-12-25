@@ -1,0 +1,51 @@
+/* The due dates for a calendar app, on the same card as the LMSs. */
+.about,
+.fresh {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+  line-height: 22px;
+}
+
+.about {
+  color: var(--ink-soft);
+}
+
+.link {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 8px 0 4px;
+}
+
+/* One line, cut at its end: the button copies all of it. */
+.link input {
+  flex: 1 1 200px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  overflow: hidden;
+  font: inherit;
+  font-size: 16px;
+  color: var(--ink);
+  text-overflow: ellipsis;
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ink) 60%, transparent);
+  border-radius: 8px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.press {
+  min-height: 44px;
+  padding: 0 18px;
+}
+
+.press[aria-disabled='true'] {
+  opacity: 0.6;
+}
