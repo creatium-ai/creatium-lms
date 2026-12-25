@@ -77,6 +77,7 @@ test.describe('the roles screen at every size', () => {
       await test.step(`${width} wide`, async () => {
         await page.setViewportSize({ width, height: 800 });
         const cards = main.getByRole('navigation', { name: 'Roles' }).getByRole('link');
+        await expect(cards.first()).toBeVisible();
         expect(new Set(await tops(cards)).size).toBe(rowsOfCards);
         const [who, can] = await tops(
           main.getByRole('heading', { level: 3 }).filter({ hasText: /^Wh/ }),
