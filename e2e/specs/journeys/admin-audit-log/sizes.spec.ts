@@ -24,7 +24,8 @@ test.describe('the audit log at every size', () => {
     const filters = main.getByRole('button', { name: /^(Who made the change|Changes made to)/ });
     const next = main.getByRole('button', { name: 'Next' });
     await atEverySize(page, async () => {
-      await expect(main.getByRole('list', { name: CAPTION })).toBeVisible();
+      await expect(main.getByRole('region', { name: CAPTION })).toBeVisible();
+      await expect(main.getByRole('heading', { level: 2 }).first()).toBeVisible();
       await expect(filters).toHaveCount(2);
       await next.scrollIntoViewIfNeeded();
       await expect(next).toBeInViewport({ ratio: 0.98 });
@@ -39,9 +40,14 @@ test.describe('the audit log at every size', () => {
     test.skip(!isMobile, 'a mouse needs less room');
     await signInAs('it-admin');
     await open(page);
-    const list = page.getByRole('list', { name: CAPTION });
-    const names = list.getByRole('link');
-    await expectTouchTarget(names.first(), 'a name');
+    const names = page.getByRole('region', { name: CAPTION }).getByRole('link');
+    // Names inside a sentence: 24 px is the least WCAG AA asks for, and none may share a spot.
+    for (const name of (await names.all()).slice(0, 12)) {
+      const heights = await name.evaluate((link) =>
+        [...link.getClientRects()].map((line) => line.height),
+      );
+      expect(Math.min(...heights)).toBeGreaterThanOrEqual(24);
+    }
     await expectNoSharedTaps(names);
   });
 
@@ -51,7 +57,7 @@ test.describe('the audit log at every size', () => {
     await open(page);
     const removed = page
       .getByRole('main')
-      .getByText('Removed by directory')
+      .getByText('removed by directory')
       .filter({ visible: true });
     await atEverySize(page, async () => {
       await expect(removed).toHaveCount(1);

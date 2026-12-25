@@ -56,7 +56,7 @@ function Nothing({ state, onLeave }: NothingProps): JSX.Element {
 }
 
 function Shown({ view, nav }: { view: RecordsView; nav: AuditNavigation }): JSX.Element {
-  const { records, units, connections, recovered, state, next } = view;
+  const { rows, recovered, state, next } = view;
   const { pending, paging, previous } = nav;
   useCleanAddress(recovered, auditHref(state));
   return (
@@ -67,18 +67,18 @@ function Shown({ view, nav }: { view: RecordsView; nav: AuditNavigation }): JSX.
         </Notice>
       ) : null}
       <S.Results ref={paging.results} tabIndex={-1} role="region" aria-label={C.CAPTION}>
-        {records.length > 0 ? (
-          <RecordList records={records} known={{ units, connections }} busy={pending} />
+        {rows.length > 0 ? (
+          <RecordList rows={rows} busy={pending} />
         ) : (
           <Card>
             <Nothing state={state} onLeave={nav.focusNext} />
           </Card>
         )}
       </S.Results>
-      {records.length > 0 ? (
+      {rows.length > 0 ? (
         <Pager
           label={C.PAGES}
-          countText={C.countText(records.length)}
+          countText={C.countText(rows.length)}
           onFirstPage={state.after === null}
           previous={previous}
           next={next}
@@ -88,7 +88,7 @@ function Shown({ view, nav }: { view: RecordsView; nav: AuditNavigation }): JSX.
         />
       ) : null}
       <VisuallyHidden role="status">
-        {pending ? C.LOADING : C.shownText(records.length)}
+        {pending ? C.LOADING : C.shownText(rows.length)}
       </VisuallyHidden>
     </>
   );
@@ -97,7 +97,7 @@ function Shown({ view, nav }: { view: RecordsView; nav: AuditNavigation }): JSX.
 /** The top of the page, with the way to save what the filters leave. */
 function Head({ view }: { view: AuditView }): JSX.Element {
   const { busy, problem, run } = useCsvExport(view.state);
-  const nothing = view.kind === 'problem' || view.records.length === 0;
+  const nothing = view.kind === 'problem' || view.rows.length === 0;
   return (
     <>
       <SettingsPageTop

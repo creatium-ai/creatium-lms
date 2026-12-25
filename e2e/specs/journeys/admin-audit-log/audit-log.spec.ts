@@ -19,7 +19,7 @@ const main = (page: Page): Locator => page.getByRole('main');
 
 /** The records on screen. */
 const records = (page: Page): Locator =>
-  main(page).getByRole('list', { name: 'Audit records' }).getByRole('listitem');
+  main(page).getByRole('region', { name: 'Audit records' }).getByRole('listitem');
 
 async function expectSound(page: Page): Promise<void> {
   await expectNoA11yViolations(page);
@@ -36,22 +36,20 @@ test.describe('the audit log', () => {
     await test.step('the newest record is first', async () => {
       await expect(main(page).getByRole('heading', { level: 1, name: HEADING })).toBeVisible();
       await expect(rows).toHaveCount(PAGE_SIZE);
-      await expect(rows.first()).toContainText('gave a role');
-      await expect(rows.first()).toContainText('Priya Shah');
-      await expect(rows.first()).toContainText('Role: Manager');
+      await expect(rows.first()).toContainText('Priya Shah gave Daniel Okafor the Manager role');
       await expectSound(page);
     });
 
     await test.step('people and connections that are gone are still named', async () => {
-      await expect(rows.nth(1)).toContainText('Removed by directory');
-      await expect(rows.nth(4)).toContainText('Deactivated');
-      await expect(rows.nth(5)).toContainText('Disconnected');
-      await expect(rows.nth(7)).toContainText('A deleted person');
+      await expect(rows.nth(1)).toContainText('Ines Moreau (removed by directory)');
+      await expect(rows.nth(4)).toContainText('Elena Petrova (deactivated)');
+      await expect(rows.nth(5)).toContainText('Trial directory (disconnected)');
+      await expect(rows.nth(7)).toContainText('a deleted person');
     });
 
     await test.step('a tool an admin removed is not said to be removed by a directory', async () => {
       const tool = rows.filter({ hasText: 'Practice coach' });
-      await expect(tool).toContainText('Removed');
+      await expect(tool).toContainText('removed the outside tool Practice coach');
       await expect(tool).not.toContainText('directory');
     });
 
@@ -60,18 +58,48 @@ test.describe('the audit log', () => {
     });
 
     await test.step('a record this version does not know is still shown', async () => {
-      await expect(rows.nth(8)).toContainText('certificate issued');
+      await expect(rows.nth(8)).toContainText('Certificate issued');
     });
 
     await test.step('directory connections with no name are told apart by their time', async () => {
-      await expect(rows.nth(14)).toContainText(/Directory connection made 14 Oct.*Disconnected/);
+      await expect(rows.nth(14)).toContainText(
+        /the directory connection made 14 Oct.*disconnected/,
+      );
       await expect(rows.nth(15)).toContainText(/^Directory connection made 3 Nov/);
     });
 
     await test.step('a team or division is named, also once it is deleted', async () => {
-      await expect(rows.nth(10)).toContainText('Where: Sales');
-      await expect(rows.nth(11)).toContainText('Where: a deleted team or division');
+      await expect(rows.nth(10)).toContainText('the Manager role in Sales');
+      await expect(rows.nth(11)).toContainText('to a deleted team or division');
       await expect(rows.nth(12)).toContainText('Changed: name, place in the organization');
+    });
+  });
+
+  test('puts each day under its own heading, with links to what changed', async ({
+    page,
+    signInAs,
+  }) => {
+    await signInAs('admin');
+    await open(page);
+    const days = main(page).getByRole('heading', { level: 2 });
+    const times = main(page).getByRole('listitem').getByRole('time');
+
+    await test.step('the newest day is first and holds its own records only', async () => {
+      const [first = '', second = ''] = await days.allTextContents();
+      expect(first).toMatch(/^(Today|Yesterday)$/);
+      expect(second).not.toBe(first);
+      const own = main(page).getByRole('list', { name: first }).getByRole('listitem');
+      expect(await own.count()).toBeLessThan(PAGE_SIZE);
+      await expect(own.first()).toContainText('gave Daniel Okafor the Manager role');
+    });
+
+    await test.step('a record says the time, and its heading the day', async () => {
+      await expect(times.first()).toHaveText(/^\d\d:\d\d$/);
+    });
+
+    await test.step('a team in a sentence opens the team', async () => {
+      await main(page).getByRole('link', { name: 'Sales', exact: true }).first().click();
+      await expect(page).toHaveURL(/\/admin\/organisation\?unit=/);
     });
   });
 
@@ -103,7 +131,7 @@ test.describe('the audit log', () => {
       await page.getByRole('option', { name: 'Roles' }).click();
       await expect(page).toHaveURL(/group=roles/);
       await expect(rows).toHaveCount(5);
-      await expect(rows.nth(3)).toContainText('Where: Sales');
+      await expect(rows.nth(3)).toContainText('the Manager role in Sales');
     });
 
     await test.step('by who made the change', async () => {
@@ -140,7 +168,7 @@ test.describe('the audit log', () => {
     await expect(page).toHaveURL(/group=ai/);
     const rows = records(page);
     await expect(rows).toHaveCount(1);
-    await expect(rows.first()).toContainText('changed what a coach or roleplay may read');
+    await expect(rows.first()).toContainText('changed what learner data is shared with');
     await expect(rows.first()).toContainText('Discovery call coach');
     await expect(rows.first()).toContainText('May read: job role, teams, skills to work on');
     await expect(rows.first()).toContainText('Could read before: job role');
@@ -164,7 +192,7 @@ test.describe('the audit log', () => {
     await expect(main(page).getByText('That search takes too long')).toBeVisible();
     await expectSound(page);
     await main(page).getByRole('button', { name: 'Show the last 7 days' }).click();
-    await expect(records(page).first()).toContainText('gave a role');
+    await expect(records(page).first()).toContainText('gave Daniel Okafor the Manager role');
     await expect(main(page).getByText('That search takes too long')).toHaveCount(0);
   });
 

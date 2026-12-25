@@ -1,12 +1,11 @@
 import 'server-only';
-import type { AuditEvent, AuditParty } from '@open-lms/contracts';
+import type { AuditEvent, AuditParty, Permission } from '@open-lms/contracts';
 import type { ApiFailure } from '../../../../../_api/admin-call';
 import { fetchAuditEvents } from '../../../../../_api/audit-events';
 import { loadPerson } from '../../../../../_api/people';
 import { nameOf } from '../../../people/_copy/people';
 import { onlyTheCursor, problemOf, type ListProblem } from '../../../../_list/problem';
-import type { UnitNames } from '../_copy/details';
-import type { ConnectionTimes } from '../_copy/party';
+import { toAuditRow, type AuditRow } from '../_copy/sentence';
 import { DIRECTORY, toApiQuery, type AuditState } from './address';
 import { connectionTimesOf } from './connections';
 import { unitNamesOf } from './units';
@@ -22,9 +21,7 @@ export interface FilterNames {
 export type AuditView = { state: AuditState; names: FilterNames } & (
   | {
       kind: 'records';
-      records: AuditEvent[];
-      units: UnitNames;
-      connections: ConnectionTimes;
+      rows: AuditRow[];
       next: string | null;
       recovered: boolean;
     }
@@ -73,8 +70,14 @@ async function nameFor(id: string | null, answer: Answer): Promise<string | null
   return person.ok ? nameOf({ name: person.data.displayName, email: person.data.email }) : null;
 }
 
-/** One page of the log for the state in the address, or the reason there is none. */
-export async function loadAudit(asked: AuditState): Promise<AuditView> {
+/**
+ * One page of the log for the state in the address, or the reason there is none. The names in it
+ * are links to what `permissions` let the reader open.
+ */
+export async function loadAudit(
+  asked: AuditState,
+  permissions: readonly Permission[],
+): Promise<AuditView> {
   const answer = await read(asked, false);
   const records = answer.kind === 'records' ? answer.records : [];
   const [who, about, units, connections] = await Promise.all([
@@ -84,7 +87,10 @@ export async function loadAudit(asked: AuditState): Promise<AuditView> {
     connectionTimesOf(records),
   ]);
   const names = { who, about };
-  return answer.kind === 'records'
-    ? { ...answer, units, connections, names }
-    : { ...answer, names };
+  if (answer.kind === 'problem') {
+    return { ...answer, names };
+  }
+  const { records: _records, ...page } = answer;
+  const known = { units, connections };
+  return { ...page, rows: records.map((event) => toAuditRow(event, known, permissions)), names };
 }
