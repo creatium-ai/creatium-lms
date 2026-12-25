@@ -109,6 +109,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
       itemsRemoved: '3',
     },
   ],
+  'course.learners_exported': ['course', { filter: 'late', rows: '3' }],
   'enrolment.added': ['person', { courseId: ID }],
   'enrolment.removed': ['person', { courseId: ID, keptBy: 'rule' }],
   'enrolment.due_changed': ['person', { courseId: ID, due: 'fixed' }],
@@ -267,6 +268,16 @@ describe('the details of a record', () => {
       'Changed: name, type, place in the organization',
     ]);
     expect(linesOf({ changed: ['name'] })).toEqual(['Changed: full name']);
+  });
+
+  it.each([
+    ['all', '1', ['Everyone, now or before', '1 person in the file']],
+    ['finished', '12', ['Only people who are done', '12 people in the file']],
+    ['late', '0', ['Only people who are overdue', '0 people in the file']],
+    ['not_finished', '2', ['Only people who are not done', '2 people in the file']],
+    ['newer', '2', ['Only: newer', '2 people in the file']],
+  ])('says which learners were saved as a file (%s)', (filter, rows, lines) => {
+    expect(linesOf({ filter, rows }, {}, 'course')).toEqual(lines);
   });
 
   it('says what changed about a course in its own words', () => {
