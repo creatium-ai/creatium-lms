@@ -30,7 +30,7 @@
 }
 
 .words h2 {
-  font-size: 36px;
+  font-size: 28px;
   font-weight: 500;
   line-height: 1.1;
   letter-spacing: -0.03em;
@@ -144,6 +144,10 @@
     margin: 0;
     background-position: 100% 60%;
     mask-image: linear-gradient(90deg, transparent 18%, rgb(0 0 0 / 14%) 42%, #000 72%);
+  }
+
+  .words h2 {
+    font-size: 36px;
   }
 
   .words {
