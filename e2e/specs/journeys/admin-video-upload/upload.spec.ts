@@ -112,7 +112,10 @@ test('an uploaded video looks like any other video on its page and in the list',
     await courses.publishDraft();
     await expect(courses.heading('Your course is live')).toBeVisible();
     await courses.open(OWN_PATH);
-    await expect(courses.course('A day at the front desk')).toContainText(/Video\s*Published/);
+    const card = courses.course('A day at the front desk');
+    await expect(card).toContainText('Video');
+    // A card names only what is not published.
+    await expect(card).not.toContainText('Draft');
   });
 });
 

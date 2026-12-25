@@ -41,6 +41,10 @@ Filter by kind of action, by who made the change, by who it was made to, and by 
 are in the address, so you can send a filtered view to another admin. A search that takes too long
 stops and offers the last 7 days.
 
+Records stand under their day, newest first, on your own clock. A page holds 25, 50 or 100 of them,
+and its foot says how many the filters leave. In a log so big that counting takes over a second,
+it says only which records are on the page.
+
 ## Save as a file
 
 **Export CSV** saves every record the filters leave, not only the page on screen.

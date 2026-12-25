@@ -6,7 +6,7 @@
   align-items: center;
   width: 100%;
   min-height: 148px;
-  background: var(--cream);
+  background: var(--surface);
   border: 1px solid var(--glass-edge);
   border-radius: var(--corner);
 }
