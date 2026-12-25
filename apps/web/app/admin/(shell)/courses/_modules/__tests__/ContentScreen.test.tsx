@@ -14,6 +14,7 @@ import { PACKAGE_COPY as P } from '../../_package/package-copy';
 import { sendPackage } from '../../_package/send';
 import { CONTENT_COPY as C, mergedText } from '../content-copy';
 import { ContentScreen, type ContentScreenProps } from '../ContentScreen';
+import { ADD_COPY } from '../_add/add-copy';
 import { EDITOR_COPY as E } from '../editor-copy';
 
 const router = { push: vi.fn(), refresh: vi.fn() };
@@ -214,11 +215,41 @@ describe('uploading a package into a module', () => {
   const zip = new File(['zip'], 'height.zip', { type: 'application/zip' });
   const chooseFile = () =>
     fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [zip] } });
-  const choosePackage = async (module: string) => {
+  const said = () => screen.getByRole('dialog').textContent;
+  const openPackage = async (module: string) => {
     await press(E.addItemTo(module));
     await press(/^SCORM or cmi5/);
+  };
+  const choosePackage = async (module: string) => {
+    await openPackage(module);
     chooseFile();
   };
+
+  it('always says that learners of a published course get it right away', async () => {
+    show();
+    await openPackage('Practice');
+    expect(said()).toContain(P.published);
+    await press(E.cancel);
+    rename('Before you start');
+    await openPackage('Practice');
+    expect(said()).toContain(E.packageSavesLive);
+    expect(said()).not.toContain(P.published);
+  });
+
+  it('says so too when it replaces a package', async () => {
+    show();
+    await userEvent.click(button(E.itemActions('Data safety')));
+    await userEvent.click(await screen.findByRole('menuitem', { name: E.replace }));
+    expect(said()).toContain(P.published);
+  });
+
+  it('says nothing about learners while the course is a draft', async () => {
+    show({ course: { ...COURSE, published: false } });
+    await openPackage('Practice');
+    expect(said()).toContain(ADD_COPY.startsAtOnce);
+    expect(said()).not.toContain('earners');
+  });
+
   const added = anAddedPackage();
   const NEW = anItem(9, added.title, { content: { kind: 'scorm' } });
   /** The course once the package is the last item of its second module. */
