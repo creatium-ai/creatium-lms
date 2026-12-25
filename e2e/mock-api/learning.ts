@@ -10,6 +10,7 @@ import {
   type MyCourseList,
   type ProgressReportBody,
 } from '@open-lms/contracts';
+import { shownChoice } from './active-course.ts';
 import {
   isKnownCourse,
   itemsOf,
@@ -212,6 +213,7 @@ export function listCourses(session: Session, url: URL): Answer {
   const page: MyCourseList = {
     items: mine.slice(start, end).map(toMyCourse),
     nextCursor: end < mine.length ? encodeCursor(end) : null,
+    ...(start === 0 ? shownChoice(session) : {}),
   };
   return ok(page);
 }
