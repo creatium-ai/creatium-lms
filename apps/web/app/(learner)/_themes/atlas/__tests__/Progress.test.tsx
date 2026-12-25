@@ -36,9 +36,7 @@ const numbers = () =>
     .getAllByRole('term')
     .map((term) => `${term.textContent} ${term.nextElementSibling?.textContent}`);
 
-beforeEach(() =>
-  vi.useFakeTimers({ now: new Date('2026-12-22T10:00:00.000Z'), toFake: ['Date'] }),
-);
+beforeEach(() => vi.useFakeTimers({ now: new Date('2026-12-22T10:00:00.000Z'), toFake: ['Date'] }));
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
@@ -60,6 +58,14 @@ it('shows the numbers, the months and the recent courses, in the words of the ho
   const recent = within(screen.getByText('Recent courses').parentElement!);
   expect(recent.getByText('Completed')).toBeTruthy();
   expect(recent.getByText('40%')).toBeTruthy();
+});
+
+it('counts a completed course with new lessons as in progress again', () => {
+  show({ reopened: 1, recent: [recently('a', { added: 3 })] });
+  expect(numbers().slice(0, 2)).toEqual(['Completed 2', 'In progress 2']);
+  const recent = within(screen.getByText('Recent courses').parentElement!);
+  expect(recent.getByText('3 new lessons')).toBeTruthy();
+  expect(recent.queryByText('Completed')).toBeNull();
 });
 
 it('has no place for the time or the skills when there are none', () => {

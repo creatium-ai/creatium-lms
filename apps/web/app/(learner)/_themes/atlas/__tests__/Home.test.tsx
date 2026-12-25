@@ -165,6 +165,14 @@ describe('the courses', () => {
     expect(shown).toEqual(['due Jan 2, 2020', 'due Jan 4, 2020']);
   });
 
+  it.each(['Pacific/Kiritimati', 'Pacific/Pago_Pago'])('give the same due day in %s', (zone) => {
+    vi.stubEnv('TZ', zone);
+    const due = { at: '2099-12-28T23:59:59.000Z', overdue: false };
+    show({ courses: [{ ...AID, due }] });
+    expect(cards()).toEqual(['First aidNot starteddue Dec 28, 2099']);
+    vi.unstubAllEnvs();
+  });
+
   it('can be narrowed to those in progress or completed', () => {
     show();
     press('Completed');

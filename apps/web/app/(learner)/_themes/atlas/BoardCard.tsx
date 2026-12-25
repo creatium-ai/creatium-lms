@@ -1,6 +1,6 @@
 import type { JSX, ReactNode } from 'react';
 import { ShellLink, VisuallyHidden } from '../../../admin/_ui/parts';
-import { LocalDate } from '../../_courses/LocalDate';
+import { DueDate, LocalDate } from '../../_courses/LocalDate';
 import type { CourseCard } from '../../_home/model';
 import styles from './board-courses.module.css';
 import { Cover } from '../paper/Cover';
@@ -24,18 +24,10 @@ const toneOf = ({ state, due }: CardCourse): Tone | null => (due?.overdue ? 'lat
 const dueOf = (course: CardCourse): string | undefined =>
   course.completedAt === undefined && toneOf(course) !== 'in_progress' ? course.due?.at : undefined;
 
-function Day({ word, iso }: { word: string; iso: string }): JSX.Element {
-  return (
-    <>
-      <VisuallyHidden>{word} </VisuallyHidden>
-      <LocalDate iso={iso} short />
-    </>
-  );
-}
-
 const Due = ({ iso }: { iso: string }): JSX.Element => (
   <span className={styles.fact} data-due>
-    <Day word="due" iso={iso} />
+    <VisuallyHidden>due </VisuallyHidden>
+    <DueDate iso={iso} />
   </span>
 );
 
@@ -49,7 +41,8 @@ function Fact({ course }: { course: CardCourse }): JSX.Element | null {
   if (completedAt !== undefined) {
     return (
       <span className={styles.fact}>
-        <Day word="on" iso={completedAt} />
+        <VisuallyHidden>on </VisuallyHidden>
+        <LocalDate iso={completedAt} short />
       </span>
     );
   }

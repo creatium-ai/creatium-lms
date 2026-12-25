@@ -30,6 +30,7 @@ export function sampleSummary(now: Date): MyLearningSummary {
       inProgress: countOf('in_progress'),
       completed: countOf('completed'),
     },
+    reopened: 0,
     dueSoon: dueSoonAt(now),
     timeSpentSeconds: 0,
     months: Array.from({ length: SUMMARY_MONTHS }, (_unused, index) => {
