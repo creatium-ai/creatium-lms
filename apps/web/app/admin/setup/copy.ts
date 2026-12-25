@@ -1,6 +1,12 @@
 import { CHANGED_MESSAGE } from '../_ui/state-copy';
 import type { Step } from './steps';
 
+/** What is chosen on the brand step, as it is called in a sentence. */
+const CHOICES = { look: 'color', logo: 'logo', background: 'picture' } as const;
+const LIST = new Intl.ListFormat('en-US', { type: 'conjunction' });
+const naming = (choices: readonly (keyof typeof CHOICES)[]): string =>
+  LIST.format(choices.map((choice) => CHOICES[choice]));
+
 export const COPY = {
   title: 'Set up your LMS',
   noAccess: 'No access',
@@ -46,6 +52,10 @@ export const BRAND = {
   changePicture: 'Change',
   ofPicture: 'the learner home picture',
   failed: 'The name could not be saved. Try again, or press Skip.',
+  lost: (pictures: readonly ('logo' | 'background')[]) =>
+    pictures.length === 1
+      ? `Your ${naming(pictures)} was too large to keep in this tab. Choose it again.`
+      : `Your ${naming(pictures)} were too large to keep in this tab. Choose them again.`,
   welcome: (name: string | null) => (name ? `Welcome, ${name}` : 'Welcome'),
   start: 'Start learning',
   nav: ['Home', 'Courses', 'Progress'],

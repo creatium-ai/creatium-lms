@@ -1,7 +1,7 @@
 'use client';
 
 import { TextField } from '@open-lms/maker-ui';
-import { useId, useState, type JSX } from 'react';
+import { useId, useState, type JSX, type ReactNode } from 'react';
 import { Failure } from '../(shell)/brand/_screen/Outcome';
 import { ChooseButton, useDrop } from '../(shell)/brand/_screen/PictureButtons';
 import type { BrandDraft } from '../(shell)/brand/_screen/use-brand';
@@ -14,6 +14,7 @@ import { LmsPreview, type LmsPreviewProps } from './LmsPreview';
 import * as S from './setup-styles';
 import { StepFrame, type StepBase } from './StepFrame';
 import type { NameDraft } from './useName';
+import type { SetupBrand } from './useSetupBrand';
 
 function Logo({ brand }: { brand: BrandDraft }): JSX.Element {
   const own = brand.pictures.logo;
@@ -85,7 +86,7 @@ function Name({ name, busy }: { name: NameDraft; busy: boolean }): JSX.Element {
 }
 
 export interface BrandStepProps extends StepBase {
-  brand: BrandDraft;
+  brand: SetupBrand;
   /** Only an install that was never told the company's name asks for it here. */
   name: NameDraft | null;
   preview: Pick<LmsPreviewProps, 'company' | 'person' | 'firstName'>;
@@ -117,6 +118,17 @@ function Preview({ brand, name, preview, standard, busy }: PreviewProps): JSX.El
   );
 }
 
+/** Why it was not saved, else what a reload took away. */
+function problemOf(brand: SetupBrand, name: NameDraft | null): ReactNode {
+  if (name?.problem) {
+    return name.problem;
+  }
+  if (brand.message?.tone === 'failed') {
+    return <Failure message={brand.message} />;
+  }
+  return brand.lost.length > 0 ? C.lost(brand.lost) : null;
+}
+
 /** The logo and the color, with the company's own LMS next to them as they change. */
 export function BrandStep(props: BrandStepProps): JSX.Element {
   const { brand, name, preview, standard, onNext, ...frame } = props;
@@ -131,9 +143,7 @@ export function BrandStep(props: BrandStepProps): JSX.Element {
       onNext();
     }
   };
-  const problem =
-    name?.problem ??
-    (brand.message?.tone === 'failed' ? <Failure message={brand.message} /> : null);
+  const problem = problemOf(brand, name);
   return (
     <StepFrame
       {...frame}
