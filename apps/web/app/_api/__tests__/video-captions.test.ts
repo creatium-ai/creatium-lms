@@ -56,18 +56,19 @@ describe('the captions of a video', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it.each([{ videoId: '../courses', language: 'de' }, { videoId: VIDEO, language: '../..' }, {}])(
-    'make no address of %j',
-    async (given: Record<string, string>) => {
-      const send = answering();
-      for (const ask of [
-        forwardCaptions(upload(6), given, session(send)),
-        deleteCaptions(given, session(send)),
-        readMyCaptions(given, session(send)),
-      ]) {
-        expect(await ask).toMatchObject({ failure: { code: 'validation_failed' } });
-      }
-      expect(send).not.toHaveBeenCalled();
-    },
-  );
+  it.each<Record<string, string>>([
+    { videoId: '../courses', language: 'de' },
+    { videoId: VIDEO, language: '../..' },
+    {},
+  ])('make no address of %j', async (given) => {
+    const send = answering();
+    for (const ask of [
+      forwardCaptions(upload(6), given, session(send)),
+      deleteCaptions(given, session(send)),
+      readMyCaptions(given, session(send)),
+    ]) {
+      expect(await ask).toMatchObject({ failure: { code: 'validation_failed' } });
+    }
+    expect(send).not.toHaveBeenCalled();
+  });
 });

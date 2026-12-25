@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import type { Course } from '../../../../../_api/course-shape';
 import { listCaptions } from '../../../../../_api/video-captions';
 import { listVideoUploads } from '../../../../../_api/video-uploads';
 import { adminPage, adminTitle } from '../../../../_guard/admin-page';
@@ -12,6 +13,12 @@ import { UploadScreen } from '../../_upload/UploadScreen';
 
 interface PageProps {
   params?: Promise<{ id?: string }>;
+}
+
+async function hasCaptions(content: Course['content']): Promise<boolean> {
+  const file = content?.kind === 'video' ? content.file : null;
+  const captions = file && (await listCaptions(file.videoId));
+  return captions?.ok ? captions.data.languages.length > 0 : false;
 }
 
 export const generateMetadata = adminTitle('courses', { name: courseName });
@@ -30,16 +37,12 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
     redirect(coursePath(id));
   }
   // Without the list an upload still works: the file is then sent from its beginning.
-  const file = content?.kind === 'video' ? content.file : null;
-  const [uploads, captions] = await Promise.all([
-    listVideoUploads(id),
-    file ? listCaptions(file.videoId) : null,
-  ]);
+  const [uploads, captioned] = await Promise.all([listVideoUploads(id), hasCaptions(content)]);
   return (
     <UploadScreen
       course={{ id, title, published }}
       has={content?.kind ?? 'nothing'}
-      hasCaptions={captions?.ok ? captions.data.languages.length > 0 : false}
+      hasCaptions={captioned}
       open={uploads.ok ? uploads.data.items : []}
     />
   );

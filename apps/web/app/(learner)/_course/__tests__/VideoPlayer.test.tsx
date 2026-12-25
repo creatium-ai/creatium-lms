@@ -155,7 +155,7 @@ describe('a video course that plays an uploaded file', () => {
       ['captions', 'de', 'Deutsch', false],
       ['captions', 'en', 'English', false],
     ]);
-    expect(tracks[0].getAttribute('src')).toBe(
+    expect(tracks[0]?.getAttribute('src')).toBe(
       `/learner-api/me/videos/${playback().videoId}/captions/de`,
     );
   });

@@ -8,7 +8,7 @@ import { ACCEPT } from './accept';
 import { CAPTIONS_COPY as C, FILE_MESSAGES, languageName } from './captions-copy';
 import type { CaptionsDesk } from './useCaptions';
 
-function useAdd({ send }: CaptionsDesk) {
+function useAdd({ send, busy }: CaptionsDesk) {
   const [language, setLanguage] = useState<CaptionLanguage | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [tried, setTried] = useState(false);
@@ -25,19 +25,20 @@ function useAdd({ send }: CaptionsDesk) {
     // One that was refused has to be changed first, and then the browser wants it chosen again.
     setFile(null);
   };
-  return { language, setLanguage, file, setFile, tried, submit };
+  return { language, setLanguage, file, setFile, tried, submit, isSending: busy !== null };
 }
+
+const languagesLeft = ({ languages }: CaptionsDesk) =>
+  CaptionLanguage.options
+    .filter((language) => !languages.includes(language))
+    .map((language) => ({ value: language, label: languageName(language) }));
 
 /** One more language. What is chosen is sent only once both are there. */
 export function AddCaptions({ desk }: { desk: CaptionsDesk }): JSX.Element {
   const add = useAdd(desk);
-  const isSending = desk.busy !== null;
   if (desk.languages.length >= MAX_CAPTION_LANGUAGES) {
     return <S.Soft>{C.full}</S.Soft>;
   }
-  const options = CaptionLanguage.options
-    .filter((language) => !desk.languages.includes(language))
-    .map((language) => ({ value: language, label: languageName(language) }));
   return (
     <form noValidate aria-label={C.add} onSubmit={(event) => void add.submit(event)}>
       <S.Body>
@@ -45,9 +46,9 @@ export function AddCaptions({ desk }: { desk: CaptionsDesk }): JSX.Element {
           label={C.language}
           placeholder={C.choose}
           searchLabel={C.search}
-          options={options}
+          options={languagesLeft(desk)}
           value={add.language}
-          disabled={isSending}
+          disabled={add.isSending}
           error={add.tried && add.language === null ? C.noLanguage : undefined}
           onChange={(value) => add.setLanguage(CaptionLanguage.parse(value))}
         />
@@ -59,13 +60,13 @@ export function AddCaptions({ desk }: { desk: CaptionsDesk }): JSX.Element {
           accept={ACCEPT}
           maxBytes={CAPTIONS_MAX_BYTES}
           messages={FILE_MESSAGES}
-          disabled={isSending}
+          disabled={add.isSending}
           error={add.tried && add.file === null && !desk.message ? C.noFile : undefined}
           value={add.file}
           onChange={add.setFile}
         />
         <S.Buttons>
-          <Button type="submit" loading={isSending}>
+          <Button type="submit" loading={add.isSending}>
             {C.add}
           </Button>
         </S.Buttons>
