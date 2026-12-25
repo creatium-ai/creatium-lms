@@ -60,7 +60,8 @@ it('stops before another provider request after closure and continues the next c
       returnUrl: 'https://lms.example.test/return',
       providers: [hubspotProvider()],
     };
-    await syncDue(t.db, { box, personal }, () => {});
+    // One after the other: the answers above go by whose turn it is.
+    await syncDue(t.db, { box, personal }, () => {}, 1);
     expect(requests).toEqual(['2', '2', '2']);
     const rows = await t.db.select().from(schema.connectorConnections);
     expect(rows.find((r) => r.organisationId === first)).toMatchObject({

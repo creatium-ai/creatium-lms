@@ -1,0 +1,56 @@
+# Invites by email
+
+Send invites through your own mail server. Until you set this up, the admin gets a link to copy for each invite.
+
+## In the LMS
+
+This works when your install has one company, company sign-up is off, and email is not set on the server. You need the Admin role.
+
+1. Open **Settings**, then **Company** and **Email**.
+2. Choose **Google Workspace or Gmail**, **Microsoft 365** or **Another provider**, and enter the account and the sender.
+3. Choose **Send me a test email**, then **Save**.
+
+If the page says that `CONNECTOR_SECRETS_KEY` is missing, make one with `openssl rand -base64 32`, add it to the API's settings and start the API again. Keep a copy apart from your database backup.
+
+**Forgot password?** and emailed sign-in codes do not use this account. They need the settings below.
+
+## On the server
+
+These settings win over what is saved in the LMS. An install that several companies share needs them.
+
+1. Add your mail settings. On your own server they go in `.env`.
+
+```dotenv
+SMTP_HOST=smtp.example.org
+SMTP_PORT=587
+SMTP_USER=lms-mailer
+SMTP_PASSWORD='your-mail-password'
+MAIL_FROM="Example School <no-reply@example.org>"
+LMS_WEB_URL=https://learn.example.org
+```
+
+2. Let only the account that runs the LMS read that file.
+
+```bash
+chmod 600 .env
+```
+
+3. Start the LMS again, so it reads the new settings.
+
+```bash
+docker compose -f deploy/compose/docker-compose.yml --env-file .env up -d --wait
+```
+
+4. Invite an address of your own that is not in the LMS yet. The link in the email works for 7 days.
+
+## If an email does not arrive
+
+The invite is still made, and the admin can copy its link. The API log has a line `invite mail failed` with a reason.
+
+| Reason starts with             | What to check                                    |
+| ------------------------------ | ------------------------------------------------ |
+| `EDNS`, `ESOCKET`, `ETIMEDOUT` | The host, the port, and the network between them |
+| `ETLS`                         | The mail server's certificate                    |
+| `EAUTH`                        | The user name and password                       |
+| `ESENDER`                      | The sender address                               |
+| `EENVELOPE`                    | The address on the invite                        |
