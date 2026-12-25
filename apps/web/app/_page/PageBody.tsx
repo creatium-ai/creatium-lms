@@ -56,18 +56,21 @@ function Media({ block, pictureAt }: PartProps): JSX.Element | null {
   }
 }
 
+function Heading({ attrs, content }: Extract<PageBlock, { type: 'heading' }>): JSX.Element {
+  const Tag = attrs.level === 2 ? 'h2' : 'h3';
+  return (
+    <Tag>
+      <Words content={content} />
+    </Tag>
+  );
+}
+
 function Block({ block, pictureAt }: PartProps): JSX.Element {
   switch (block.type) {
     case 'paragraph':
       return <Paragraph {...block} />;
-    case 'heading': {
-      const Tag = block.attrs.level === 2 ? 'h2' : 'h3';
-      return (
-        <Tag>
-          <Words content={block.content} />
-        </Tag>
-      );
-    }
+    case 'heading':
+      return <Heading {...block} />;
     case 'bulletList':
     case 'orderedList':
       return <List {...block} />;

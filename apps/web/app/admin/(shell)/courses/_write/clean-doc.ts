@@ -1,8 +1,6 @@
 import {
   ContentUrl,
-  MAX_BUTTON_LENGTH,
   MAX_LIST_DEPTH,
-  MAX_PICTURE_TEXT_LENGTH,
   type PageBlock,
   type PageDoc,
   type PageInline,
@@ -10,8 +8,8 @@ import {
   type PageListItem,
   type PageMark,
   type PageParagraph,
-  type PagePicture,
 } from '@open-lms/contracts';
+import { mediaOf, textOf, UNKEPT } from './clean-media';
 import { tableOf } from './clean-table';
 
 /** A part of what the editor holds. It adds things of its own, which are not kept. */
@@ -24,7 +22,6 @@ export interface EditorNode {
 }
 
 const PLAIN_MARKS = ['bold', 'italic', 'underline'] as const;
-const UNKEPT = /[\0\p{Cs}]/gu;
 
 function markOf({ type, attrs }: NonNullable<EditorNode['marks']>[number]): PageMark[] {
   if (type === 'link') {
@@ -81,47 +78,6 @@ const listOf = (node: EditorNode, depth: number): PageList => ({
   type: node.type === 'orderedList' ? 'orderedList' : 'bulletList',
   content: itemsOf(node, depth),
 });
-
-const textOf = (value: unknown, most: number): string =>
-  typeof value === 'string' ? value.replace(UNKEPT, '').slice(0, most).replace(UNKEPT, '') : '';
-
-/** The size and the words under it are only kept when they are not what a picture has anyway. */
-function pictureOf(attrs: Record<string, unknown>): PagePicture[] {
-  const { pictureId, size } = attrs;
-  const caption = textOf(attrs.caption, MAX_PICTURE_TEXT_LENGTH);
-  return typeof pictureId === 'string'
-    ? [
-        {
-          type: 'image',
-          attrs: {
-            pictureId,
-            alt: textOf(attrs.alt, MAX_PICTURE_TEXT_LENGTH),
-            ...(size === 'small' || size === 'medium' ? { size } : {}),
-            ...(caption.trim() ? { caption } : {}),
-          },
-        },
-      ]
-    : [];
-}
-
-function buttonOf(attrs: Record<string, unknown>): PageBlock[] {
-  const label = textOf(attrs.label, MAX_BUTTON_LENGTH);
-  const url = ContentUrl.safeParse(attrs.url);
-  return label.trim() && url.success ? [{ type: 'button', attrs: { label, url: url.data } }] : [];
-}
-
-function mediaOf({ type, attrs = {} }: EditorNode): PageBlock[] {
-  switch (type) {
-    case 'image':
-      return pictureOf(attrs);
-    case 'button':
-      return buttonOf(attrs);
-    case 'video':
-      return typeof attrs.url === 'string' ? [{ type, attrs: { url: attrs.url } }] : [];
-    default:
-      return [];
-  }
-}
 
 const headingOf = (node: EditorNode): PageBlock => ({
   type: 'heading',
