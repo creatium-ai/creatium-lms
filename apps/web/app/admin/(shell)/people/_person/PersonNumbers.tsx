@@ -35,6 +35,8 @@ const Fact = styled('div')(({ theme }) => ({
     margin: 0,
     fontVariantNumeric: 'tabular-nums',
     color: theme.maker.scale.teal['700'],
+    // As large as on a wide page, the three would need two lines.
+    [theme.breakpoints.down('sm')]: { fontSize: 20 },
   },
 }));
 
