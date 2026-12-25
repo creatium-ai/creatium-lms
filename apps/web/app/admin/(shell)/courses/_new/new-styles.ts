@@ -9,7 +9,7 @@ export const FormCard = styled(Card)(({ theme }) => ({
   display: 'grid',
   gap: theme.maker.space.lg,
   // So that the first step of a new course fits a window of 900px, without scrolling.
-  padding: `${theme.maker.space.lg}px ${theme.maker.space.xl}px`,
+  padding: `${theme.maker.space.md}px ${theme.maker.space.xl}px`,
   [theme.breakpoints.down('sm')]: {
     padding: 0,
     background: 'none',
@@ -73,7 +73,7 @@ export const DragLead = styled(Lead)(({ theme }) => ({
 /** The name and the description side by side where the screen is wide but short. */
 export const Fields = styled('div')({
   display: 'grid',
-  gap: 20,
+  gap: 16,
   minWidth: 0,
   [SHORT_SCREEN]: { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', alignItems: 'start' },
 });

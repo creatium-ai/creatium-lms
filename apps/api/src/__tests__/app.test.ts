@@ -173,13 +173,16 @@ describe('the routes', () => {
   });
 
   // Adding a tool lets an AI assistant call the route for the signed-in person, so it is on purpose.
-  it('offer only the five learner reads as MCP tools', () => {
+  it('offer only five reads for learners and three for who makes courses as MCP tools', () => {
     const tools = declared.flatMap((r) =>
       [r.mcp ?? []].flat().map((tool) => `${tool.name} ${r.method} ${r.path}`),
     );
     expect(tools).toEqual([
       'get_current_user get /me',
       'get_my_learning_profile get /me/profile',
+      'list_courses_i_manage get /courses',
+      'get_course_content get /courses/:courseId/content',
+      'get_lesson_page get /lesson-pages/:pageId/markdown',
       'list_my_courses get /me/courses',
       'get_course get /me/courses/:courseId',
       'get_my_progress get /me/progress',
@@ -346,6 +349,7 @@ describe('the routes', () => {
       'post /video-uploads/:uploadId/complete': 'courses.manage',
       'delete /video-uploads/:uploadId': 'courses.manage',
       'get /courses/:courseId/modules': 'courses.manage',
+      'get /courses/:courseId/content': 'courses.manage',
       'put /courses/:courseId/modules': 'courses.manage',
       'put /courses/:courseId/scorm-package': 'courses.manage',
       'put /courses/:courseId/cmi5-package': 'courses.manage',
@@ -415,6 +419,7 @@ describe('the routes', () => {
       'post /library-items/:libraryItemId/restore': 'courses.manage',
       'post /lesson-pages': 'courses.manage',
       'get /lesson-pages/:pageId': 'courses.manage',
+      'get /lesson-pages/:pageId/markdown': 'courses.manage',
       'put /lesson-pages/:pageId': 'courses.manage',
       'post /lesson-pictures': 'courses.manage',
       'get /lesson-pictures/:pictureId': 'courses.manage',
