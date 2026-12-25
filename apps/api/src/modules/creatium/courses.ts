@@ -15,6 +15,9 @@ import { creatiumKeyOf, type Creatium } from './settings.js';
 export const LOOK_AGAIN_SECONDS = 30;
 const SEND_MS = 30_000;
 
+/** What a course is made with, and priced by. */
+export const ALL_STEPS = { generateNarrationAudio: true, generateVideo: true } as const;
+
 /**
  * What Creatium is asked for. A package can only be made of a published lesson, and publishing
  * needs its video, which needs its narration.
@@ -29,8 +32,7 @@ export const creatiumRequest = (body: CreatiumCourseBody): Record<string, unknow
   ...(body.objective && { learningObjective: body.objective }),
   ...(body.language && { language: body.language }),
   ...(body.sourceText && { sourceText: body.sourceText }),
-  generateNarrationAudio: true,
-  generateVideo: true,
+  ...ALL_STEPS,
   publish: true,
   accessType: 'anyone',
 });

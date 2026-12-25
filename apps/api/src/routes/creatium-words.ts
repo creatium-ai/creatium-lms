@@ -1,0 +1,46 @@
+import { type CreatiumCourseProblem } from '@open-lms/contracts';
+
+const words = (text: string): string => text.trim().replaceAll(/\s*\n\s*/g, ' ');
+
+export const CREATE = words(`
+  Makes a complete course with Creatium: slides, narration and a video. It spends the organization's
+  Creatium tokens, so first agree the title, topic, theme and number of slides with the person, tell
+  them the cost from estimate_creatium_course, and get a clear yes. If the cost is not known, say so,
+  and get a clear yes all the same. Creatium also publishes the lesson at a link that anyone who has
+  it can open, so tell them not to include anything confidential. It takes a while: this answers at once, and the
+  course then appears in the LMS under Courses as an unpublished draft. You cannot publish or assign
+  it; a person checks it and does that. Use list_creatium_courses to see how it is coming along.`);
+export const OPTIONS = words(`
+  The themes and presenters the organization has at Creatium, with their ids. Call it before
+  create_creatium_course, and let the person choose by name.`);
+export const COST = words(`
+  What a course with this many slides costs in the organization's Creatium tokens, and how many
+  tokens are left. Costs nothing. Call it before create_creatium_course and tell the person.`);
+export const LIST = words(`
+  The courses the signed-in person asked Creatium for, newest first: whether each is being made, is
+  ready as a draft in the LMS, or failed and why.`);
+
+export const FAILED: Record<CreatiumCourseProblem, string> = {
+  key_missing: 'Creatium is not connected. An admin can connect it in Settings, Creatium.',
+  key_refused: 'Creatium refused the saved key. An admin can replace it in Settings, Creatium.',
+  no_access: 'The Creatium key may not make lessons. An admin can check it at Creatium.',
+  out_of_tokens: 'The organization has too few Creatium tokens for this course.',
+  not_accepted:
+    'Creatium did not accept the request. Check the theme and presenter, then ask again.',
+  not_made: 'Creatium could not finish this course. Look for the lesson in Creatium, or ask again.',
+  lost: 'Creatium no longer knows this course. Look for the lesson in Creatium before asking again.',
+  package_refused: 'The LMS could not open the finished course. The lesson is still in Creatium.',
+  no_room: 'The LMS has no storage left for this course. The lesson is still in Creatium.',
+  timed_out: 'This took too long and was stopped. Look for the lesson in Creatium first.',
+};
+/** Creatium answered a question with a no. Trying again helps only with a limit. */
+export const REFUSED = {
+  key_refused: FAILED.key_refused,
+  no_access: FAILED.no_access,
+  limit_reached:
+    'The Creatium account has reached a limit. Wait a minute. If it stays, an admin can check the account at Creatium.',
+};
+export const GOING = {
+  making: 'Creatium is making it. It will appear under Courses as a draft.',
+  ready: 'It is under Courses as a draft. A person has to check and publish it.',
+};
