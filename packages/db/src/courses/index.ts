@@ -1,3 +1,4 @@
+export { detailsRevision } from './details-revision.js';
 export { type AttemptState } from './attempt-state.js';
 export { type LearningEvent, type OnLearned } from './events.js';
 export * from './authoring.js';
@@ -18,6 +19,7 @@ export { type EnrolmentKey, type EnrolmentProgress, type MyCoursesKey } from './
 export * from './enrolments.js';
 export * from './enrol-by-hand.js';
 export { launchItem, type ItemLaunchRequest } from './items/launch.js';
+export { findActiveCourse, pickActiveCourse } from './active-course.js';
 export { findMyOutline, type MyItem, type MyModule, type MyOutline } from './items/outline.js';
 export { settleCourse } from './items/total.js';
 export { type PublishResult } from './modules/publish.js';

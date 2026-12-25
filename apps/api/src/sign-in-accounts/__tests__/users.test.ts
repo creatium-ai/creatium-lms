@@ -28,6 +28,7 @@ describe('findAccount', () => {
   it('finds the account with that address', async () => {
     expect(await findAccount(world(ok([ADA])).call, EMAIL)).toEqual({
       id: 'u-ada',
+      email: 'ada@example.org',
       directory: false,
     });
   });
@@ -69,6 +70,7 @@ describe('findAccount', () => {
 
     expect(await findAccount(world(ok([synced])).call, EMAIL)).toEqual({
       id: 'u-ada',
+      email: 'ada@example.org',
       directory: true,
     });
   });

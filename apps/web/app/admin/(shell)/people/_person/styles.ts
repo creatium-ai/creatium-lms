@@ -1,6 +1,7 @@
 'use client';
 
 import { styled } from '@mui/material/styles';
+import { WARNING } from '../../../../_brand/warning';
 import { ShellLink } from '../../../_ui/parts';
 import { TouchButton } from '../../../_ui/TouchButton';
 
@@ -147,7 +148,12 @@ export const SwitchNote = styled('span')(({ theme }) => ({
 export const Title = styled('span')({ overflowWrap: WRAP });
 
 /** A change that is seldom made: its words alone, in the brown of what cannot be taken lightly. */
-export const QuietButton = styled(TouchButton)(({ theme }) => ({
+export const QuietButton = styled(TouchButton)({
   justifySelf: 'start',
-  '&&:not(:disabled)': { color: theme.maker.scale.gold['800'] },
+  '&&:not(:disabled)': { color: WARNING.strong },
+});
+
+/** Turns an account off, in the red of what takes something away, or on again. */
+export const AccountButton = styled(TouchButton)(({ theme }) => ({
+  '&&[data-danger]:not(:disabled)': { color: theme.maker.status.error.fg },
 }));

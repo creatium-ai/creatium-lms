@@ -8,7 +8,7 @@ import { OWN_PICTURE, PICTURED } from '../../../mock-api/courses-data';
 import { BROKEN_REQUEST_ID } from '../../../mock-api/personas';
 import { CoursesPage, COURSES_PATH, OWN_PATH } from '../../../pages/courses-page';
 
-const PAGE_SIZE = 24;
+const PAGE_SIZE = 25;
 
 test.skip(noMockApi, 'signs in through the mock API');
 
@@ -28,7 +28,9 @@ test('an admin finds a course by paging, searching and filtering', async ({
     if (isMobile) {
       await expectTouchTarget(courses.search, 'search');
       await expectTouchTarget(courses.button('New course'), 'new course');
-      await expectTouchTarget(courses.button('Next'), 'next page');
+      await expectTouchTarget(courses.button('Next page'), 'next page');
+      await expectTouchTarget(courses.look('Cards'), 'cards');
+      await expectTouchTarget(courses.look('List'), 'list');
     }
   });
 
@@ -49,11 +51,11 @@ test('an admin finds a course by paging, searching and filtering', async ({
 
   await test.step('Next shows the rest and moves focus to them; Previous goes back', async () => {
     const first = await courses.cards.first().getAttribute('href');
-    await courses.button('Next').click();
+    await courses.button('Next page').click();
     await expect(page).toHaveURL(/after=/);
     await expect(courses.cards.first()).not.toHaveAttribute('href', first ?? '');
     await expect(courses.main.getByRole('list', { name: 'Courses' })).toBeFocused();
-    await courses.button('Previous').click();
+    await courses.button('Previous page').click();
     await expect(courses.cards.first()).toHaveAttribute('href', first ?? '');
   });
 
@@ -61,7 +63,7 @@ test('an admin finds a course by paging, searching and filtering', async ({
     await courses.search.fill('joining');
     await expect(courses.cards).toHaveCount(1);
     await expect(page).toHaveURL(/\?q=joining$/);
-    await expect(courses.course('Joining the team')).toContainText(/2 modules\s*Draft/);
+    await expect(courses.course('Joining the team')).toContainText(/2 modules.*Draft/);
   });
 
   await test.step('nothing found says so and offers a way out', async () => {
@@ -75,9 +77,7 @@ test('an admin finds a course by paging, searching and filtering', async ({
   });
 
   await test.step('the same courses as rows', async () => {
-    await courses.openView();
-    await courses.dialog.getByRole('tab', { name: 'List' }).click();
-    await courses.dialogButton('Done').click();
+    await courses.look('List').click();
     // A table on a wide screen, a list on a phone. Only one is drawn.
     const table = courses.main.getByRole('table', { name: 'Courses' });
     await expect(isMobile ? courses.cards.first() : table).toBeVisible();
@@ -95,9 +95,9 @@ test('a course that opens one thing is behind the library, and opens as before',
   await courses.open(`${COURSES_PATH}?q=closing`);
   await expect(courses.main.getByText('No courses match')).toBeVisible();
   await courses.open(`${COURSES_PATH}/library`);
-  await courses.link('Assigned on their own').click();
+  await courses.button('On their own').click();
   await expect(page).toHaveURL(new RegExp(`${OWN_PATH}$`));
-  await expect(courses.heading('Assigned on their own')).toBeVisible();
+  await expect(courses.button('On their own')).toHaveAttribute('aria-pressed', 'true');
   const own = courses.course(PICTURED.title);
   await expect(own.locator('img')).toHaveAttribute('src', OWN_PICTURE);
   await expectSound(page);

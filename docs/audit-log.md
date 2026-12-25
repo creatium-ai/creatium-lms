@@ -5,7 +5,7 @@ admins and auditors can read it. Nobody can change or delete a record from the L
 
 ## What is recorded
 
-- People: added, imported from a file, changed, deactivated and reactivated, by hand or by the directory sync
+- People: added, added or changed by a file, changed, deactivated and reactivated, by hand or by the directory sync
 - People who created or changed their own password, or turned two-step sign-in on or off. Never the
   password. An authenticator set up in Keycloak itself is recorded when the person next opens **Your account**
 - Roles: given and removed, for the whole organization or for one unit
@@ -40,6 +40,10 @@ What was deleted before this was added stays without a name.
 Filter by kind of action, by who made the change, by who it was made to, and by day. The filters
 are in the address, so you can send a filtered view to another admin. A search that takes too long
 stops and offers the last 7 days.
+
+Records stand under their day, newest first, on your own clock. A page holds 25, 50 or 100 of them,
+and its foot says how many the filters leave. In a log so big that counting takes over a second,
+it says only which records are on the page.
 
 ## Save as a file
 

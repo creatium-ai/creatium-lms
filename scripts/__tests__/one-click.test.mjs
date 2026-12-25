@@ -24,7 +24,8 @@ const omitted = {
   web: ['SERVICE_URL_WEB_3000'],
 };
 const mail = ['SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASSWORD', 'SMTP_SECURE', 'MAIL_FROM'];
-const optional = [...mail, 'CONTEXT_INSTALL_MODE', 'LMS_NAME'];
+const google = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'];
+const optional = [...mail, ...google, 'CONTEXT_INSTALL_MODE', 'LMS_NAME'];
 // On Railway the first visitor creates the admin, so no address or password is set for one.
 const firstAdmin = ['BOOTSTRAP_ADMIN_EMAIL', 'FIRST_ADMIN_PASSWORD'];
 // What the API accepts as an install key: 32 bytes in base64.
