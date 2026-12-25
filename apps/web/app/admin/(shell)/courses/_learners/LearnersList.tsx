@@ -93,6 +93,9 @@ const SOME_HAVE: Readonly<Record<string, (row: LearnerRow) => boolean>> = {
   score: hasScore,
 };
 
+const isCrowded = (rows: readonly LearnerRow[]): boolean =>
+  Object.values(SOME_HAVE).every((has) => rows.some(has));
+
 const factsFor = (rows: readonly LearnerRow[]): TableColumn<LearnerRow>[] =>
   COLUMNS.filter(({ key }) => {
     const has = SOME_HAVE[key];
@@ -120,7 +123,7 @@ const columnsFor = (
 export function LearnersList({ rows, busy, actions }: LearnersListProps): JSX.Element {
   return (
     <>
-      <S.WideOnly>
+      <S.WideOnly data-crowded={isCrowded(rows) || undefined}>
         <Table
           caption={C.table}
           columns={columnsFor(rows, actions)}
