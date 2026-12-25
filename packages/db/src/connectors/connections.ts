@@ -75,6 +75,7 @@ async function putConnection(
     sealedKey,
     sealedWith,
     readyMadeClientId,
+    appMissingSince: null,
     problem: null,
     connectedAt: sql`now()`,
     lastSyncedAt: null,

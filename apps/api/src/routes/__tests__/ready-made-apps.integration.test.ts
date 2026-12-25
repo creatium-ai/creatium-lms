@@ -5,7 +5,7 @@ import { googleDriveProvider } from '@open-lms/connectors/providers';
 import { startFakeGoogle, type FakeGoogle } from '@open-lms/connectors/testing';
 import { readableRecords, schema } from '@open-lms/db';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '@open-lms/db/testing';
-import { eq, sql } from 'drizzle-orm';
+import { eq, isNotNull, sql } from 'drizzle-orm';
 import { loggedApp } from '../../__tests__/logged-app.js';
 import { startSignIn, type Caller, type SignIn } from '../../__tests__/sign-in.js';
 import { logTo } from '../../http/request-context.js';
@@ -304,22 +304,52 @@ describe('a ready-made app that the server changes or loses', () => {
     expect(await shown(one)).toMatchObject({ status: 'connected' });
   });
 
+  const missingFor = (days: number) =>
+    t.db
+      .update(connectorConnections)
+      .set({ appMissingSince: sql`now() - make_interval(days => ${days})` })
+      .where(isNotNull(connectorConnections.appMissingSince));
+
   it('leaves nothing behind after a week, and nothing of a company’s own app is touched', async () => {
     await turnOn(one).expect(204);
     await connect(one, 'ann');
     await saveOwn(two, shared).expect(204);
     await connect(two, 'ben');
     await sync();
-    await t.db.update(connectorConnections).set({ lastSyncedAt: week });
     restart();
+    await sync();
+    await missingFor(6);
+    await sync();
+    expect(await connectionsOf(one)).toHaveLength(1);
+    await missingFor(8);
     await sync();
     expect(await connectionsOf(one)).toEqual([]);
     expect(await connectionsOf(two)).toHaveLength(1);
   });
 
+  it('counts the week from when the app went missing, not from the last read', async () => {
+    await bothConnected();
+    await t.db.update(connectorConnections).set({ lastSyncedAt: week, connectedAt: week });
+    restart();
+    await sync();
+    expect(await connectionsOf(one)).toHaveLength(1);
+  });
+
+  it('starts a new week when the app was back in between', async () => {
+    await bothConnected();
+    restart();
+    await sync();
+    await missingFor(6);
+    restart(shared);
+    await sync();
+    expect(await connectionsOf(one)).toMatchObject([{ appMissingSince: null }]);
+  });
+
   it('deletes nothing while the return address is missing', async () => {
     await bothConnected();
-    await t.db.update(connectorConnections).set({ lastSyncedAt: week });
+    restart();
+    await sync();
+    await missingFor(8);
     await syncDue(t.db, { box }, logTo(server.logger));
     expect(await connectionsOf(one)).toHaveLength(1);
   });
