@@ -115,7 +115,7 @@ async function start(t, settings, { readyAfter = 0, failures = 0, args = [], pre
     log,
   );
   // Every start also looks once whether a password reset has to go off. See the last tests.
-  const aboutReset = (call) => call.startsWith('get realms/lms ');
+  const aboutReset = (call) => call.startsWith('get realms/lms ') && !call.includes('--fields');
   return {
     calls: calls.filter((call) => !aboutReset(call)),
     resetCalls: calls.filter(aboutReset),
@@ -137,6 +137,21 @@ test('with nothing set and no bootstrap password, Keycloak is left alone', async
   assert.equal(probes, 0);
   assert.deepEqual([...calls, ...resetCalls], []);
   assert.doesNotMatch(log, /WARNING/);
+});
+
+test('the name alone runs the sign-in step without changing the heading', async (t) => {
+  const { calls, log } = await start(t, { LMS_NAME: 'Acme', REALM: '{"displayName":"Your LMS"}' });
+  assert.deepEqual(
+    calls.map((call) => call.split(' ').slice(0, 2).join(' ')),
+    ['get realms/lms', 'update realms/lms'],
+  );
+  assert.match(log, /LMS sign-in words applied/);
+});
+
+test('a failed name check warns and still lets the password reset step run', async (t) => {
+  const { log, resetCalls } = await start(t, { LMS_NAME: 'Acme' }, { failures: 3 });
+  assert.match(log, /WARNING: Applying LMS sign-in words failed.*LMS_NAME/);
+  assert.equal(resetCalls.length, 1);
 });
 
 test('waits for the realm, then retries a failed local update with bootstrap credentials', async (t) => {

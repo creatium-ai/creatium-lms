@@ -45,7 +45,7 @@ function unitRolesIn(rows: RoleRow[]): UnitRoleRow[] {
 }
 
 // Oldest link first. It never changes once made, so "the first" is the same one for good.
-async function signInRows(db: Database, subject: string) {
+export async function signInRows(db: Database, subject: string) {
   return db
     .select({
       closedAt: organisations.closedAt,
@@ -120,7 +120,7 @@ function rowsOfOne(rows: Rows, which: WhichOrganisation): Rows {
   return rows.filter((row) => row.id === chosen?.id);
 }
 
-function personIn(all: Rows, rows: Rows): SignedInPerson | undefined {
+export function personIn(all: Rows, rows: Rows): SignedInPerson | undefined {
   if (rows.length === 0) {
     return undefined;
   }

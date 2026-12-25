@@ -1012,8 +1012,9 @@ A stranger who signs up before `BOOTSTRAP_ADMIN_EMAIL` is used can end up sharin
 your admin.
 
 Anyone can sign up at `/sign-up`, and sign in at `/sign-in`. **Sign up** on the admin sign-in page
-leads to the first. The old address `/start` still works. The first email contains a six-digit code.
-Requesting a new code ends the old one.
+leads to the first. The old address `/start` still works. Each six-digit code works only with the
+request that sent it. Asking for another code leaves earlier requests valid. Creating a company
+ends all other pending requests for that email.
 
 Someone who already has an account gets a code too, and no second account is made. After they sign in,
 the company at the address they typed opens if they are in it. Otherwise it is made for them, when they
@@ -1093,6 +1094,13 @@ across API instances and clears expired sign-ups on the next code request.
 | `COMPANY_SIGN_UP_LOOKUPS_PER_IP`  | 120     | Address suggestions and checks before sending mail from one client address.                                                                               |
 | `COMPANY_SIGN_UP_MAILS_TOTAL`     | No cap  | Optional shared mail budget per window. When exhausted the API logs the setting name and pauses new sign-up mail for everyone. Existing codes still work. |
 
+### An LMS that moves to its own server
+
+This is being built and cannot be used yet. An LMS is paused while it is copied, so that nothing
+changes in the middle. `MOVE_PAUSE_HOURS` on the API is the most hours that may take: a whole number
+from 1 to 168, and 12 when it is not set. After that the LMS opens again by itself and the move ends.
+With any other value the API does not start.
+
 ### Several LMSs with one account
 
 With sign-up on, one sign-in account can belong to several LMSs. This is off until you set
@@ -1100,8 +1108,10 @@ With sign-up on, one sign-in account can belong to several LMSs. This is off unt
 order below. A person who has more than one LMS, or may make one, then finds **My LMSs** in the
 account menu. Everyone else sees no change.
 
-**New LMS** asks for a name, an address, a logo and a main color. The person becomes its admin, and
-no code is sent, because their sign-in has proven the email.
+**New LMS** opens the usual setup with one step before it: the name and the address. The LMS is made
+after that step, and the rest of setup goes on inside it. Someone who leaves half way finds setup
+unfinished there, as a new company does. The person becomes its admin, and no code is sent, because
+their sign-in has proven the email.
 
 | Setting                           | Default  | Effect                                                                                                |
 | --------------------------------- | -------- | ----------------------------------------------------------------------------------------------------- |
