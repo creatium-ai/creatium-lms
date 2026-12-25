@@ -1,6 +1,6 @@
 import { and, asc, eq, notExists, sql } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
-import { openOrganisation } from '../company-access.js';
+import { isHeldOpen, openOrganisation } from '../company-access.js';
 import { courses, enrolments } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { type CourseRow } from './content-values.js';
@@ -40,29 +40,44 @@ export const deleteCourseForGood = (
     return course ? removeHeld(tx, actor, course) : 'not_found';
   });
 
+/** What the clean-up may take. It is asked for the list, and again for each course once held. */
+const isOld = (db: Database | Transaction) =>
+  and(
+    isDeleted,
+    sql`${courses.deletedAt} < now() - make_interval(days => ${DELETED_COURSE_DAYS})`,
+    openOrganisation(courses.organisationId),
+    notExists(
+      db.select({ id: enrolments.id }).from(enrolments).where(eq(enrolments.courseId, courses.id)),
+    ),
+  );
+
 const oldOnes = (db: Database, limit: number) =>
   db
     .select({ id: courses.id, organisationId: courses.organisationId })
     .from(courses)
-    .where(
-      and(
-        isDeleted,
-        sql`${courses.deletedAt} < now() - make_interval(days => ${DELETED_COURSE_DAYS})`,
-        openOrganisation(courses.organisationId),
-        notExists(
-          db
-            .select({ id: enrolments.id })
-            .from(enrolments)
-            .where(eq(enrolments.courseId, courses.id)),
-        ),
-      ),
-    )
+    .where(isOld(db))
     .orderBy(asc(courses.deletedAt), asc(courses.id))
     .limit(limit);
 
 export interface OldCourse {
   courseId: string;
   organisationId: string;
+}
+
+/**
+ * One of the list, if the clean-up may still take it: it can be back since, or deleted anew. A lock
+ * on the course says nothing of its company, so the company is held first and stays open to the end.
+ */
+async function holdOld(tx: Transaction, { courseId, organisationId }: OldCourse) {
+  if (!(await isHeldOpen(tx, organisationId))) {
+    return undefined;
+  }
+  const [course] = await tx
+    .select()
+    .from(courses)
+    .where(and(eq(courses.id, courseId), isOld(tx)))
+    .for('update', { skipLocked: true });
+  return course as CourseRow | undefined;
 }
 
 /**
@@ -81,7 +96,7 @@ export async function deleteOldCourses(
       // Nobody did it, so the audit log names nobody.
       const nobody = { organisationId, id: null, requestId: null };
       const result = await db.transaction(async (tx) => {
-        const course = await holdDeleted(tx, organisationId, id, { skipLocked: true });
+        const course = await holdOld(tx, { courseId: id, organisationId });
         return course && removeHeld(tx, nobody, course);
       });
       deleted += result === 'deleted' ? 1 : 0;

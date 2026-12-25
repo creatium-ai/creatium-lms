@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { eq, inArray, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seedCourse, seedEnrolment } from '../../__tests__/course-seeds.js';
@@ -8,14 +9,17 @@ import { seedScormPackage } from '../../__tests__/scorm-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
 import { seedCourseFile } from '../../__tests__/video-seeds.js';
 import { type AuditActor } from '../../audit.js';
+import { setCompanyClosed } from '../../companies/changes.js';
 import { companyStorageBytes } from '../../company-storage.js';
 import { sweepPages } from '../../lesson-pages/sweep.js';
 import * as schema from '../../schema.js';
+import { type Database } from '../../sign-in.js';
 import { claimVideoGarbage } from '../../videos/sweep.js';
 import { deleteCourse } from '../delete.js';
 import { deleteCourseForGood, deleteOldCourses, type OldCourse } from '../delete-for-good.js';
 import { NO_CONTENT } from '../content-values.js';
 import { packageLeftoversOf } from '../package-leftovers.js';
+import { restoreCourse } from '../restore.js';
 
 const { courses, enrolments, lessonPages, lessonPictures, organisations } = schema;
 
@@ -127,6 +131,53 @@ describe('the clean-up', () => {
     expect(failed).toEqual([{ courseId: bad, organisationId: org }]);
     expect([await isThere(bad), await isThere(good)]).toEqual([true, false]);
     expect(await cleanUp()).toBe(1);
+  });
+});
+
+describe('a course that changes after the clean-up found it', () => {
+  /** The database, where `change` is made once the clean-up has its list and before it deletes. */
+  const changedIn = (change: () => Promise<unknown>): Database =>
+    new Proxy(t.db as Database, {
+      get: (db, key) =>
+        key === 'transaction'
+          ? async (run: Parameters<Database['transaction']>[0]) => {
+              await change();
+              return db.transaction(run);
+            }
+          : (Reflect.get(db, key) as unknown),
+    });
+  const cleanUpAsChanged = (change: () => Promise<unknown>) =>
+    deleteOldCourses(changedIn(change), (course) => failed.push(course));
+
+  it('has its 30 days again when it was restored and deleted once more', async () => {
+    const id = await deletedCourse(31);
+    const gone = await cleanUpAsChanged(async () => {
+      await restoreCourse(t.db, author, id);
+      await deleteCourse(t.db, author, id);
+    });
+    expect([gone, failed, await isThere(id)]).toEqual([0, [], true]);
+    expect((await restoreCourse(t.db, author, id)).status).toBe('restored');
+  });
+
+  it('stays when its company was closed', async () => {
+    const id = await deletedCourse(31);
+    const slug = randomUUID();
+    await t.db.update(organisations).set({ slug }).where(eq(organisations.id, org));
+    const gone = await cleanUpAsChanged(async () => {
+      expect(await setCompanyClosed(t.db, slug, true)).toBe('changed');
+    });
+    expect([gone, failed, await isThere(id)]).toEqual([0, [], true]);
+    await setCompanyClosed(t.db, slug, false);
+    expect((await restoreCourse(t.db, author, id)).status).toBe('restored');
+  });
+
+  it('stays when a server from before enrolled someone in it', async () => {
+    const id = await deletedCourse(31);
+    const { userId } = await seedEnrolment(t.db, org);
+    const gone = await cleanUpAsChanged(() =>
+      t.db.insert(enrolments).values({ organisationId: org, userId, courseId: id }),
+    );
+    expect([gone, failed, await isThere(id)]).toEqual([0, [], true]);
   });
 });
 

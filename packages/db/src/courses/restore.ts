@@ -23,13 +23,12 @@ export async function holdDeleted(
   tx: Transaction,
   organisationId: string,
   id: string,
-  { skipLocked = false } = {},
 ): Promise<CourseRow | undefined> {
   const [course] = await tx
     .select()
     .from(courses)
     .where(and(eq(courses.id, id), eq(courses.organisationId, organisationId), isDeleted))
-    .for('update', skipLocked ? { skipLocked } : {});
+    .for('update');
   return course;
 }
 
