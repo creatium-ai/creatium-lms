@@ -42,7 +42,7 @@ describe('the card that connects an assistant', () => {
 
   it.each([
     [['learning'], 'Which of my courses are unfinished?'],
-    [['learning', 'courses'], 'Which of my courses are still drafts?'],
+    [['learning', 'courses'], 'Which courses are still drafts?'],
     [['learning', 'courses', 'people'], 'Who is in my team?'],
     [['learning', 'people', 'progress'], 'Who is late in my team?'],
   ] as const)('with the tools for %j suggests a question they can answer', (ids, asked) => {

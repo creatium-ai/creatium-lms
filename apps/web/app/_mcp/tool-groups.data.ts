@@ -31,8 +31,8 @@ export const TOOL_GROUPS: Readonly<Record<McpToolGroup, ToolGroupWords>> = {
     icon: 'bookOpen',
     who: 'Creators and admins',
     line: {
-      company: 'Drafts only. Publishing stays here.',
-      own: 'Your courses. You publish them here.',
+      company: "All courses, including other authors' drafts. Publishing stays here.",
+      own: "Read your organization's courses, including other authors' drafts. You publish them here.",
     },
   },
   people: { name: 'People and teams', icon: 'users', who: PEOPLE_WHO, line: PEOPLE_LINE },

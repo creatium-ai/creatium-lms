@@ -59,12 +59,18 @@ describe('the groups of tools an assistant has', () => {
     expect(screen.queryByText('Creators and admins')).toBeNull();
   });
 
+  it.each(['own', 'company'] as const)('say that courses are not only one’s own (%s)', (view) => {
+    const { [view]: line } = TOOL_GROUPS.courses.line;
+    expect(line).toMatch(/other authors['’] drafts/);
+    expect(line).not.toMatch(/your courses|drafts only/i);
+  });
+
   it('say for a company who uses them, with a place for something to set beside each', () => {
     show({ view: 'company', control: ({ id }) => <input type="checkbox" aria-label={id} /> });
     expect(screen.getByRole('heading', { name: 'What MCP assistants can do' })).toBeTruthy();
     expect(screen.getByText('Learners and everyone')).toBeTruthy();
     expect(screen.getByText('Creators and admins')).toBeTruthy();
-    expect(screen.getByText('Drafts only. Publishing stays here.')).toBeTruthy();
+    expect(screen.getByText(TOOL_GROUPS.courses.line.company)).toBeTruthy();
     const settings = screen.getAllByRole('checkbox').map((one) => one.getAttribute('aria-label'));
     expect(settings).toEqual(['learning', 'courses']);
   });
