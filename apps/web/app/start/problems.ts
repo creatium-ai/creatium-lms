@@ -10,7 +10,7 @@ export const ERROR = {
   email: 'Enter your work email. It has an @ in it.',
   code: 'This code is not right. Check the email and type it again, or send a new code.',
   old: 'That took too long. Press “Send a new code” and use that one.',
-  google: 'That took too long. Continue with Google again.',
+  google: 'Continue with Google again to finish.',
   short: PASSWORD_PROBLEMS.short,
   password: NOT_ACCEPTED,
   full: 'No more companies can sign up here right now.',
