@@ -6,6 +6,7 @@ import { allowLongUploads, UPLOAD_LIMIT_MS } from '../long-uploads';
 
 const USUAL_MS = 150;
 const COURSE = '33333333-3333-4333-8333-333333333301';
+const PART = '33333333-3333-4333-8333-333333333302';
 
 let server: Server;
 const port = () => (server.address() as AddressInfo).port;
@@ -45,6 +46,8 @@ describe('how long a request may take to arrive', () => {
 
   it.each([
     ['a package', `/admin-api/courses/${COURSE}/package/scorm`],
+    ['a package for a module', `/admin-api/courses/${COURSE}/modules/${PART}/package/scorm`],
+    ["a lesson's new package", `/admin-api/courses/${COURSE}/items/${PART}/package/cmi5`],
     ['a part of a video', `/admin-api/video-uploads/${COURSE}/parts/2`],
   ])('is longer for %s, and stays what it was for anything else', async (_what, path) => {
     const upload = stuckAt(path);
