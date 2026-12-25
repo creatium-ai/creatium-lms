@@ -7,6 +7,7 @@ import {
   haveOwnSignIn,
   type Database,
 } from '@open-lms/db';
+import { googleSettings } from '../google-sign-in/settings.js';
 import { addressNotFound, unreadablePath } from '../http/error-handler.js';
 import { type Api } from '../http/route.js';
 
@@ -25,6 +26,10 @@ const PUBLIC_PICTURES = ['logo', 'signIn'] as const;
 // Express rejects invalid percent encoding before the route handler can see the slug.
 const badAddress: ErrorRequestHandler = (err, _req, _res, next) =>
   next(unreadablePath(err) ? addressNotFound() : err);
+
+/** Only the button for Google asks for this, so nobody else is told. */
+const saysOwnSignIn = async (db: Database, id: string): Promise<boolean> =>
+  googleSettings(process.env).on && haveOwnSignIn(db, [id]);
 
 /** The name, colours and optional pictures visible on the company's sign-in page. Off unless COMPANY_ADDRESSES is true. */
 export function registerCompanyRoutes(api: Api, db: () => Database, app: Express): void {
@@ -46,7 +51,7 @@ export function registerCompanyRoutes(api: Api, db: () => Database, app: Express
     response: CompanySignIn,
     handler: async ({ params }) => {
       const { id, name, look, logo, signIn } = await lookup(params.slug);
-      const own = await haveOwnSignIn(db(), [id]);
+      const own = await saysOwnSignIn(db(), id);
       return { name, look, logo, signIn, ...(own ? { ownSignIn: true as const } : {}) };
     },
   });
