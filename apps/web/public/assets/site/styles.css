@@ -344,6 +344,20 @@ body {
   .hosts a:last-child:nth-child(odd) {
     grid-column: 1 / -1;
   }
+  /* the words stand above the photo, not on it */
+  .ours .photo {
+    top: 200px;
+    height: calc(100% - 200px);
+    object-position: 80% 30%;
+  }
+  .ours:before {
+    background: linear-gradient(
+      #0b2f35 200px,
+      rgba(11, 47, 53, 0.72) 250px,
+      rgba(11, 47, 53, 0.08) 330px,
+      rgba(11, 47, 53, 0.4)
+    );
+  }
 }
 .b {
   transition:
@@ -2084,7 +2098,7 @@ h2 {
     gap: 10px !important;
   }
   #site .ours {
-    min-height: 340px !important;
+    min-height: 480px !important;
   }
   #site .way .price {
     font-size: 56px !important;
