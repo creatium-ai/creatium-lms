@@ -51,8 +51,18 @@ const NEEDS: Partial<Record<McpToolGroup, string>> = {
   progress: 'progress.read',
 };
 
-/** The groups of tools for someone who holds these permissions, over a team or everywhere. */
+/** The groups of tools for someone who holds these permissions everywhere. */
 export const groupsFor = (permissions: readonly string[]): McpGroupTools[] =>
   (Object.keys(MCP_TOOLS) as McpToolGroup[])
     .filter((id) => permissions.includes(NEEDS[id] ?? '') || NEEDS[id] === undefined)
     .map((id) => ({ id, tools: MCP_TOOLS[id] }));
+
+/** Closed to who holds the permission over a team only, as the lists they read are. */
+const NOT_FOR_ONE_TEAM = ['list_groups', 'list_group_members'];
+
+/** The same groups for who manages a team and nothing else. */
+export const groupsForTeam = (permissions: readonly string[]): McpGroupTools[] =>
+  groupsFor(permissions).map(({ id, tools }) => ({
+    id,
+    tools: tools.filter(({ name }) => !NOT_FOR_ONE_TEAM.includes(name)),
+  }));

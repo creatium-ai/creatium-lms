@@ -7,7 +7,7 @@ import type {
   UpdateMcpSettings,
 } from '@open-lms/contracts';
 import { failure } from './answers.ts';
-import { groupsFor } from './mcp-tools.ts';
+import { groupsFor, groupsForTeam } from './mcp-tools.ts';
 import { permissionsNow, send, readJson, whoCalls, personaFailure } from './people.ts';
 import { PEOPLE } from './personas.ts';
 
@@ -56,12 +56,14 @@ const FIRST: McpSettings = {
 };
 const settingsNow = (token: string): McpSettings => settings.get(organisationKey(token)) ?? FIRST;
 
-/** The groups of tools a person has: what they may do somewhere, a unit included, and is on. */
+/** The groups of tools a person has: what they may do everywhere or over a team, and is on. */
 function groupsOnFor(token: string, { groups = [] }: McpSettings): McpGroupTools[] {
   const person = PEOPLE[token.split('~')[0] as keyof typeof PEOPLE];
-  const overUnits = 'unitRoles' in person ? person.unitRoles : [];
-  const held = [...permissionsNow(token), ...overUnits.flatMap(({ permissions }) => permissions)];
-  return groupsFor(held).filter(({ id }) => groups.some((group) => group.id === id && group.on));
+  const offered =
+    'unitRoles' in person
+      ? groupsForTeam(person.unitRoles.flatMap(({ permissions }) => permissions))
+      : groupsFor(permissionsNow(token));
+  return offered.filter(({ id }) => groups.some((group) => group.id === id && group.on));
 }
 
 /** What anyone signed in may know to connect an assistant. */
