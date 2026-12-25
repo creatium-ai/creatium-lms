@@ -10,6 +10,7 @@ import {
 import { seedLtiLearner } from '../../__tests__/lti-seeds.js';
 import { seedModule } from '../../__tests__/module-seeds.js';
 import {
+  asWritten,
   openTestDb,
   seedOrganisation,
   seedPerson,
@@ -98,7 +99,8 @@ describe('attaching an uploaded file', () => {
     const [event] = await t.db
       .select()
       .from(auditEvents)
-      .where(eq(auditEvents.targetId, enrolment.courseId));
+      .where(eq(auditEvents.targetId, enrolment.courseId))
+      .orderBy(asWritten);
     expect(event).toMatchObject({
       action: 'course.video_attached',
       targetType: 'course',
@@ -300,7 +302,8 @@ describe('changing a course that plays a file', () => {
     const events = await t.db
       .select()
       .from(auditEvents)
-      .where(eq(auditEvents.targetId, enrolment.courseId));
+      .where(eq(auditEvents.targetId, enrolment.courseId))
+      .orderBy(asWritten);
     expect(events.map((e) => [e.action, e.details])).toEqual([
       ['course.video_detached', { videoId: enrolment.videoId }],
       ['course.updated', { changed: ['content'] }],

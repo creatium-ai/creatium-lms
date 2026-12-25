@@ -1,6 +1,13 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { openTestDb, seedOrganisation, seedPerson, seedUnit, type OpenTestDb } from './test-db.js';
+import {
+  asWritten,
+  openTestDb,
+  seedOrganisation,
+  seedPerson,
+  seedUnit,
+  type OpenTestDb,
+} from './test-db.js';
 import { type AuditActor } from '../audit.js';
 import { addUnitMember, giveUnitRole, removeUnitMember, removeUnitRole } from '../org-unit-held.js';
 import { createUnit, updateUnit } from '../org-units-change.js';
@@ -42,7 +49,8 @@ const recorded = () =>
       requestId: auditEvents.requestId,
     })
     .from(auditEvents)
-    .where(eq(auditEvents.organisationId, org));
+    .where(eq(auditEvents.organisationId, org))
+    .orderBy(asWritten);
 
 const by = () => ({ actorId: actor.id, requestId: 'req-1' });
 const aboutUnit = (action: string, targetId: string, details = {}) => [
