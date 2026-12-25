@@ -6,8 +6,8 @@ import { UNITS_TITLE } from '../../roles/_copy/screen';
 import { TITLE as MAPPINGS_TITLE } from '../../settings/sign-in/_copy/mappings';
 import { peopleCount, sourceName, unitCount } from './org-tree';
 
-/** The result of a change as the screens hold it; `not_sent` is a call that never left. */
-export type ShownResult = UnitChangeResult | { kind: 'not_sent' };
+/** The result of a change as the screens hold it. */
+export type ShownResult = UnitChangeResult;
 
 const REASONS: Readonly<Record<UnitReason, string>> = {
   synced: 'A sync keeps this team. Change it where the sync reads from.',
@@ -84,8 +84,6 @@ export function resultCopy(result: ShownResult): string | null {
       return 'We did not get a clear answer from the server, so this change may or may not have been saved. Reload to see.';
     case 'signed_out':
       return 'Your sign-in has changed. Reload the page to see where you stand.';
-    case 'not_sent':
-      return 'The change could not be sent. Check your connection, then try again.';
     default:
       return result.requestId === null
         ? 'Something went wrong and the change was not saved. Try again.'

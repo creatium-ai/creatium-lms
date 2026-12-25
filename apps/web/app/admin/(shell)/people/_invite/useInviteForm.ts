@@ -25,8 +25,7 @@ interface FormState {
 export const TYPING_PAUSE_MS = 700;
 const CLEAN: FormState = { errors: {}, problem: null };
 
-type Sent = SendResult | { kind: 'not_sent' };
-type NotSent = Exclude<Sent, { kind: 'sent' }>;
+type NotSent = Exclude<SendResult, { kind: 'sent' }>;
 
 /** What is wrong with the addresses before anything is sent; null when they can go. */
 export function emailsProblem(parsed: ParsedEmails): string | null {
@@ -38,9 +37,6 @@ export function emailsProblem(parsed: ParsedEmails): string | null {
 }
 
 function stateOf(result: NotSent): FormState {
-  if (result.kind === 'not_sent') {
-    return { ...CLEAN, problem: C.NOT_SENT };
-  }
   if (result.kind === 'company_limit') {
     return { ...CLEAN, problem: result.message };
   }
@@ -54,11 +50,11 @@ function stateOf(result: NotSent): FormState {
   return { ...CLEAN, problem: C.withReference(C.SEND_REFUSED[result.reason], result.requestId) };
 }
 
-async function send(input: unknown): Promise<Sent> {
+async function send(input: unknown): Promise<SendResult> {
   try {
     return await invitePeopleAction(input);
   } catch {
-    return { kind: 'not_sent' };
+    return { kind: 'refused', reason: 'unreachable', requestId: null };
   }
 }
 
