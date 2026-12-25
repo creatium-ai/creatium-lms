@@ -3,7 +3,15 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const APP = join(__dirname, '../..');
-const AREAS = ['admin/(shell)', 'admin/_ui', 'admin/_look', 'admin/_brand'];
+const AREAS = [
+  'admin/(shell)',
+  'admin/_ui',
+  'admin/_look',
+  'admin/_brand',
+  '(learner)/_course',
+  '(learner)/_themes/atlas',
+  '(learner)/_themes/paper',
+];
 
 const stylesIn = (area: string): string[] =>
   readdirSync(join(APP, area), { recursive: true, encoding: 'utf8' }).filter(

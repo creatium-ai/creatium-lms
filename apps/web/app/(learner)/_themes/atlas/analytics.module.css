@@ -36,8 +36,8 @@
 
 .stats dt {
   margin-top: 2px;
-  font-size: 13px;
-  line-height: 18px;
+  font-size: 14px;
+  line-height: 20px;
   color: var(--ink-soft);
 }
 
@@ -86,9 +86,9 @@
 
 .panel h2,
 .sessions h2 {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 500;
-  line-height: 24px;
+  line-height: 26px;
   letter-spacing: -0.02em;
   color: var(--teal);
 }
@@ -171,21 +171,21 @@
 
 .sessions b {
   overflow-wrap: anywhere;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 500;
-  line-height: 20px;
+  line-height: 22px;
   color: var(--teal);
 }
 
 .course small {
-  font-size: 13px;
-  line-height: 18px;
+  font-size: 14px;
+  line-height: 20px;
   color: var(--ink-soft);
 }
 
 .sessions strong {
   flex: none;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 500;
   color: var(--teal);
 }

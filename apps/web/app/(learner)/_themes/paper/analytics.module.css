@@ -89,9 +89,9 @@
 
 .panel h2,
 .sessions h2 {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 500;
-  line-height: 24px;
+  line-height: 26px;
   letter-spacing: -0.025em;
   color: var(--teal);
 }
@@ -113,7 +113,7 @@
 
 .panel.none h2 {
   margin: 0;
-  font-size: 22px;
+  font-size: 24px;
   line-height: 30px;
 }
 
@@ -123,6 +123,7 @@
 
 .panel.none a {
   min-height: 44px;
+  border-radius: var(--button-large);
   margin-top: 10px;
 }
 
@@ -259,7 +260,7 @@
 }
 
 .sessions strong {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 400;
 }
 
@@ -319,7 +320,7 @@
 
   .stats dt {
     margin-top: 4px;
-    font-size: 15px;
+    font-size: 16px;
   }
 
   .stats dd {
@@ -354,8 +355,8 @@
 
   .panel h2,
   .sessions h2 {
-    font-size: 20px;
-    line-height: 28px;
+    font-size: 24px;
+    line-height: 30px;
   }
 
   .chart {
@@ -389,7 +390,7 @@
   }
 
   .stats dt {
-    font-size: 13px;
+    font-size: 14px;
   }
 
   .chart[data-kind='bars'] {
@@ -416,7 +417,7 @@
 
   .sessions li {
     padding: 12px 0;
-    font-size: 15px;
+    font-size: 16px;
   }
 
   .sessions li b + span,

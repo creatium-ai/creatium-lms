@@ -14,9 +14,9 @@
 }
 
 .about h2 {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 500;
-  line-height: 24px;
+  line-height: 26px;
   letter-spacing: -0.025em;
   color: var(--teal);
 }
@@ -180,8 +180,8 @@
   }
 
   .about h2 {
-    font-size: 20px;
-    line-height: 28px;
+    font-size: 24px;
+    line-height: 30px;
   }
 
   .list {
@@ -193,6 +193,7 @@
     min-height: 44px;
     padding: 0 20px;
     font-size: 15px;
+    border-radius: var(--button-large);
   }
 }
 

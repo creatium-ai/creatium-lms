@@ -3,6 +3,7 @@
 import { ThemeProvider, type ThemeOptions } from '@mui/material/styles';
 import { createMakerTheme, makerAdditiveTokens as extra, type MakerSkin } from '@open-lms/maker-ui';
 import type { JSX, ReactNode } from 'react';
+import { SMALL_TYPE } from '../../../_ui/small-type';
 
 // A dialog is drawn outside the frame, where these variables are not set: hence the second values.
 const TEAL = 'var(--teal, #10454b)';
@@ -13,7 +14,7 @@ const SOFT = 'var(--ink-soft, #565f5e)';
 const GLASS = 'rgb(255 251 245 / 70%)';
 const LINE = 'rgb(16 69 75 / 16%)';
 const CLEAR = 'transparent';
-const TITLE = { fontSize: 30, fontWeight: 500, lineHeight: 1.2, letterSpacing: '-0.04em' };
+const TITLE = { fontSize: 36, fontWeight: 500, lineHeight: 1.2, letterSpacing: '-0.04em' };
 
 const surface = {
   card: '#FFFBF5',
@@ -48,10 +49,16 @@ const noShadow = {
 };
 const notice = { bg: GLASS, bar: TEAL };
 
-/** Buttons are pills here: teal for the main one, warm white for the others. */
+const CORNER = new Map<unknown, number>([
+  ['sm', 8],
+  ['md', 10],
+  ['lg', 12],
+]);
+
+/** Squarish buttons: teal for the main one, warm white for the others. */
 const skin: MakerSkin = {
-  button: (_theme, { variant }) => ({
-    borderRadius: 99,
+  button: (_theme, { variant, size }) => ({
+    borderRadius: CORNER.get(size) ?? 10,
     ...(variant === 'secondary'
       ? {
           color: TEAL,
@@ -92,7 +99,11 @@ const colors = {
       shell: { ...extra.shell, pageTitleCompact: { fontSize: 28 } },
     },
   },
-  typography: { pageTitle: TITLE, sectionTitle: { ...TITLE, fontSize: 22, lineHeight: 1.35 } },
+  typography: {
+    ...SMALL_TYPE,
+    pageTitle: TITLE,
+    sectionTitle: { ...TITLE, fontSize: 24, lineHeight: 1.3 },
+  },
   components: {
     MuiCard: {
       styleOverrides: {

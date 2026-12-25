@@ -19,33 +19,33 @@
 
 .course h2 {
   align-self: end;
-  font-size: 21px;
+  font-size: 22px;
   font-weight: 500;
-  line-height: 27px;
+  line-height: 28px;
   letter-spacing: -0.035em;
   overflow-wrap: anywhere;
 }
 
 .course h2[data-long] {
-  font-size: 18px;
-  line-height: 24px;
+  font-size: 20px;
+  line-height: 26px;
   letter-spacing: -0.02em;
 }
 
 .about {
   grid-column: 1;
   margin-top: 2px;
-  font-size: 14px;
-  line-height: 20px;
+  font-size: 16px;
+  line-height: 22px;
   color: color-mix(in srgb, var(--on-teal) 92%, transparent);
 }
 
 .course .go {
   grid-column: 1 / -1;
-  min-height: 44px;
+  min-height: 48px;
   margin: 24px 0 0;
   padding: 0 24px;
-  font-size: 14.5px;
+  font-size: 15px;
   color: var(--on-gold-on-teal);
   background: var(--gold-on-teal);
   border-color: transparent;
@@ -110,7 +110,7 @@
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 500;
   line-height: 22px;
   letter-spacing: -0.015em;
@@ -121,7 +121,7 @@
 
 .next small {
   flex: none;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 22px;
   color: color-mix(in srgb, var(--on-teal) 80%, transparent);
 }
@@ -198,8 +198,8 @@
 }
 
 .numbers dt {
-  font-size: clamp(11px, 3vw, 11.5px);
-  line-height: 16px;
+  font-size: clamp(11.5px, 3.6vw, 13px);
+  line-height: 18px;
   color: var(--ink-soft);
 }
 
@@ -239,13 +239,13 @@
 
   .course h2 {
     margin-top: -7px;
-    font-size: 30px;
-    line-height: 38px;
+    font-size: 32px;
+    line-height: 40px;
   }
 
   .course h2[data-long] {
     margin-top: -5px;
-    font-size: 22px;
+    font-size: 24px;
     line-height: 30px;
   }
 
@@ -256,9 +256,8 @@
   .course .go {
     grid-area: 3 / 1;
     place-self: end start;
-    min-height: 42px;
     margin: 0;
-    font-size: 14px;
+    font-size: 15px;
   }
 
   .next {
@@ -307,8 +306,8 @@
 
   .numbers dt {
     margin-top: 2px;
-    font-size: 13px;
-    line-height: 18px;
+    font-size: 14px;
+    line-height: 20px;
   }
 
   .numbers dd {

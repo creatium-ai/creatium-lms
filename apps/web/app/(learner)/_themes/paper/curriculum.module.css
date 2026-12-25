@@ -5,9 +5,9 @@
 
 .sheet h2 {
   margin-bottom: 6px;
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 500;
-  line-height: 24px;
+  line-height: 26px;
   letter-spacing: -0.025em;
   color: var(--teal);
 }
@@ -183,7 +183,7 @@
 
   .sheet h2 {
     margin-bottom: 8px;
-    font-size: 20px;
+    font-size: 24px;
   }
 
   .module button,
@@ -215,11 +215,11 @@
 
   .title,
   .name b {
-    font-size: 15px;
+    font-size: 16px;
   }
 
   .module small {
-    font-size: 13px;
+    font-size: 14px;
   }
 
   .lesson {
