@@ -23,6 +23,7 @@ import { loadConnectors } from './modules/connectors/settings.js';
 import { startConnectorSync } from './modules/connectors/sync.js';
 import { savedMail } from './modules/mail-settings/settings.js';
 import { loadAiProviders, resealAiKeys } from './modules/ai-provider/settings.js';
+import { creatiumOf, resealCreatiumKeys } from './modules/creatium/settings.js';
 import { startLaunchSigning } from './modules/context/launch-keys.js';
 import { contextInstallMode } from './modules/context/install-mode.js';
 import { startMoveLimit } from './move/overdue.js';
@@ -100,6 +101,7 @@ if (!lti.ok) {
 
 const connectors = await loadConnectors(process.env, logTo(logger));
 const aiProviders = await loadAiProviders(process.env, logTo(logger));
+const creatium = creatiumOf(process.env, aiProviders, logTo(logger));
 // The same install key opens mail passwords even when AI calls are switched off.
 const mail = { mailer, box: aiProviders.box };
 await mailer.start(savedMail(db, mail.box, logTo(logger)), logTo(logger));
@@ -135,6 +137,7 @@ const app = createApp({
   connectors: connectors.on,
   connectorsBroken: connectors.broken,
   aiProviders,
+  creatium,
   scimBaseUrl: scimBaseUrl(process.env),
   lti: { settings: lti, installMode: contextInstallMode(process.env) },
   media,
@@ -179,6 +182,7 @@ if (connectors.on) {
 startMoveLimit(db, pauseHours, logTo(logger));
 void warnOfAccountsNotKept(db, logTo(logger));
 void resealAiKeys(db, aiProviders, logTo(logger));
+void resealCreatiumKeys(db, creatium, logTo(logger));
 
 if (storage && media) {
   void prepareBucket(() => ensureBucket(storage), logTo(logger)).then(() => {
