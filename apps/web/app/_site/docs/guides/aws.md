@@ -58,7 +58,7 @@ You can also send with Amazon SES. Verify your sender address there and create S
 
 A copy of all data is made every day by itself and kept for 14 days: courses, people, files, settings and keys. The copies are under **Snapshots** in EC2, with the name of your stack.
 
-To go back to one, note its **Snapshot ID**. Then change the stack twice. The LMS is closed for about 15 minutes and keeps its address.
+To go back to one, note its **Snapshot ID**. Then change the stack twice. The LMS is closed for about 10 minutes and keeps its address.
 
 1. In CloudFormation, choose the stack, then **Update** and **Use existing template**. Set **Server** to **Removed with its disk**, leave the rest, go on to the end and tick the box about IAM again. AWS makes a last copy of how it is now, so you can come back to it. That one stays until you [delete it](#delete-it), and so does the newest of the daily copies made before.
 2. Wait for `UPDATE_COMPLETE`. Update the stack again: set **Server** to **Running** and paste the ID in **Start from a copy**. Leave it there afterwards: AWS refuses later changes to the stack if you empty the field.
