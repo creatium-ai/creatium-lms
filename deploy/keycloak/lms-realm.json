@@ -378,6 +378,10 @@
       {
         "name": "lms-signs-in-by-code",
         "description": "Has no password and signs in with an emailed code"
+      },
+      {
+        "name": "lms-invited",
+        "description": "Invited and not in yet: an emailed code lets them in"
       }
     ]
   },
