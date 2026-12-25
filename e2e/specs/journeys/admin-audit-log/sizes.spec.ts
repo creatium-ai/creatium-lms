@@ -6,6 +6,9 @@ import { expectInlineTargets, expectTouchTarget } from '../../../helpers/targets
 const AUDIT_PATH = '/admin/settings/audit-log';
 const CAPTION = 'Audit records';
 
+/** Narrower than any phone the foot is drawn for; there it may take a second line. */
+const TWO_LINES_BELOW = 360;
+
 /** The range, the size, the page and the arrows stand on one line. */
 async function expectOneLine(pages: Locator): Promise<void> {
   const tops = await pages.evaluate((nav) => {
@@ -42,7 +45,9 @@ test.describe('the audit log at every size', () => {
       await expect(filters).toHaveCount(2);
       await next.scrollIntoViewIfNeeded();
       await expect(next).toBeInViewport({ ratio: 0.98 });
-      await expectOneLine(pages);
+      if ((page.viewportSize()?.width ?? 0) >= TWO_LINES_BELOW) {
+        await expectOneLine(pages);
+      }
       if (isMobile) {
         await expectTouchTarget(next, 'the way to older records');
         await expectTouchTarget(filters.first(), 'a filter');
