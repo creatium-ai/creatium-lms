@@ -23,7 +23,7 @@ type Refused = Exclude<TeamResult, SentInvites> | typeof LOST;
 function wordsFor(result: Refused): string {
   switch (result.kind) {
     case 'lost':
-      return W.NOT_SENT;
+      return W.SEND_REFUSED.unreachable;
     case 'other_company':
       return COPY.refused;
     case 'company_limit':

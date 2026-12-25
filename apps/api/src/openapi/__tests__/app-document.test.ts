@@ -82,7 +82,7 @@ describe('the document of the real app', () => {
     expect(overOne.length).toBeGreaterThan(0);
     for (const operation of overOne) {
       expect(operation?.['x-permission-over']).toBe('unit');
-      expect(operation?.description).toContain('held over the organisation or over one unit');
+      expect(operation?.description).toContain('held over the organization or over one unit');
     }
   });
 

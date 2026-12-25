@@ -441,6 +441,7 @@ describe('progress while a video plays', () => {
       launchId: LAUNCH_ID,
       positionSeconds: 30,
       watchedSeconds: 30,
+      seen: [[0, 30]],
     });
     expect(bar().getAttribute('aria-valuenow')).toBe('25');
   });
@@ -602,7 +603,7 @@ describe('a refusal in the middle of a video', () => {
   ])(
     'takes the player away with a clear message when %s',
     async (_name, code, status, title, body) => {
-      vi.mocked(sendProgress).mockResolvedValueOnce(refused(code, status, 'req-8'));
+      vi.mocked(sendProgress).mockResolvedValue(refused(code, status, 'req-8'));
       show();
       await begin();
       await play(30);
@@ -721,6 +722,7 @@ describe('two tabs and leaving', () => {
       launchId: LAUNCH_ID,
       positionSeconds: 10,
       watchedSeconds: 10,
+      seen: [[0, 10]],
     });
     expect(document.querySelector('video')).toBeNull();
     expect(screen.getByText('This course carried on in another tab.')).toBeTruthy();
@@ -736,6 +738,7 @@ describe('two tabs and leaving', () => {
       launchId: LAUNCH_ID,
       positionSeconds: 10,
       watchedSeconds: 10,
+      seen: [[0, 10]],
     });
     await pass(0);
     expect(navigation.refresh).toHaveBeenCalled();

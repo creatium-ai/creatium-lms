@@ -15,6 +15,7 @@ export const WRITE_COPY = {
   close: 'Close',
   notKept: 'Not saved yet. Choose Done again.',
   leave: 'Leave without saving',
+  leaveAsk: 'Your last words are not saved yet. Leave this page?',
   style: 'Text style',
   text: 'Text',
   heading: 'Heading',

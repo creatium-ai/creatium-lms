@@ -1,0 +1,23 @@
+/* A squarer menu and gold initials, for any theme on the frame of Paper: its `frameClass`. */
+.frame {
+  --menu-corner: 16px;
+  --menu-item-corner: 11px;
+  --initials: var(--gold-soft);
+  --initials-ink: var(--on-gold);
+}
+
+/* As wide as the cards above it. */
+@media (width < 700px) {
+  .frame nav[aria-label='Main'] {
+    right: max(16px, env(safe-area-inset-right));
+    left: max(16px, env(safe-area-inset-left));
+    background: var(--teal);
+  }
+}
+
+@media (width >= 700px) {
+  .frame {
+    --menu-corner: 12px;
+    --menu-item-corner: 9px;
+  }
+}

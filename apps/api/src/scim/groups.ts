@@ -52,7 +52,7 @@ function refusal(error: unknown): never {
       throw new ScimError(
         409,
         undefined,
-        'This group is still in use by an enrolment rule or a learning path',
+        'This group is still in use by an enrollment rule or a learning path',
       );
   }
 }
