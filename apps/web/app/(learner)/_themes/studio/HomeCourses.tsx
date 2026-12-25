@@ -2,7 +2,7 @@ import type { JSX } from 'react';
 import { ShellLink } from '../../../admin/_ui/parts';
 import { RetryButton } from '../../../admin/_ui/StateActions';
 import type { CourseCard } from '../../_home/model';
-import { coursePath } from '../../_ui/routes';
+import { coursePath, upskillPath } from '../../_ui/routes';
 import { CardPages } from './CardPages';
 import { EmptyCard, NoCourses } from './parts';
 import styles from './home.module.css';
@@ -39,6 +39,13 @@ function Card({ course }: { course: CourseCard }): JSX.Element {
           aria-label={`${action} ${course.title}`}
         >
           {action}
+        </ShellLink>
+        <ShellLink
+          className={styles.upskill}
+          href={upskillPath(course.id)}
+          aria-label={`Upskill in ${course.title}`}
+        >
+          Upskill
         </ShellLink>
       </div>
     </li>

@@ -51,14 +51,15 @@ describe('the courses, while there are no skills', () => {
     show({ courses });
     const list = within(screen.getByRole('list', { name: 'Your courses' }));
     expect(list.getAllByRole('listitem').map((card) => card.textContent)).toEqual([
-      'Fire safety40%Continue',
-      'First aidStart',
-      'Ladders100%Open',
+      'Fire safety40%ContinueUpskill',
+      'First aidStartUpskill',
+      'Ladders100%OpenUpskill',
     ]);
     expect(screen.getByRole('img', { name: 'In progress' })).toBeTruthy();
     const hrefOf = (name: string) => screen.getByRole('link', { name }).getAttribute('href');
     expect(hrefOf('Continue Fire safety')).toBe('/courses/a');
     expect(hrefOf('Start First aid')).toBe('/courses/b');
+    expect(hrefOf('Upskill in Fire safety')).toBe('/courses/a/upskill');
   });
 
   it.each([
