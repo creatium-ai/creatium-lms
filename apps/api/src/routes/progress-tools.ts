@@ -84,5 +84,5 @@ export const personProgressTool: McpFlag = {
 
 export const teamProgressTool: McpFlag = {
   name: 'list_team_progress',
-  description: `List teams with how their people are doing, counted with the teams below: enrolments is how many courses they have, and completed how many of those are done. Without q it gives the top teams, or those directly under parentId. With q it looks for a few letters of the name on every level. path is where a team sits, from the top down. ${MINE} ${PAGES} ${ONLY_DATA}`,
+  description: `List teams with how their people are doing, counted with the teams below: how many courses they were given in all, and how many of those are completed. Without q it gives the top teams, or those directly under parentId. With q it looks for a few letters of the name on every level. path is where a team sits, from the top down. ${MINE} ${PAGES} ${ONLY_DATA}`,
 };
