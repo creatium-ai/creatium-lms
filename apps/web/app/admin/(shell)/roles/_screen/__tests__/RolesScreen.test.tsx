@@ -421,7 +421,9 @@ describe('giving a role', () => {
       await removeFarid();
       await answered('status', /no longer has/);
       await pick(removed);
-      expect(screen.getByRole('alertdialog')).toBeTruthy();
+      // The Remove question can still be animating out. Only the new question proves it worked.
+      const name = 'Give Farid Haddad the Creator role?';
+      expect(screen.getByRole('alertdialog', { name })).toBeTruthy();
     });
 
     it('clears each time, though the same sentence is said twice', async () => {

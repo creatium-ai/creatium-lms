@@ -481,8 +481,15 @@
     {
       "idx": 68,
       "version": "7",
-      "when": 1798217829458,
-      "tag": "0068_mail_queue",
+      "when": 1798216750220,
+      "tag": "0068_search_in_lessons",
+      "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1798220930839,
+      "tag": "0069_mail_queue",
       "breakpoints": true
     }
   ]

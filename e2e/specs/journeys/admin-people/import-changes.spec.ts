@@ -138,6 +138,13 @@ test('the changes fit every size', async ({ page, signInAs }) => {
   await file.open();
   await file.updateToo.check();
   const long = 'Wolfeschlegelsteinhausenbergerdorff'.repeat(5);
-  await file.choose(`${FILE}\r\nmateo.silva@example.org,${long},Help desk,Manager`);
-  await atEverySize(page, async () => expect(file.lines(CHANGES)).toHaveCount(5));
+  const more = `mateo.silva@example.org,${long},Help desk,Manager\r\nnew.person@example.org,,,\r\nx,,,`;
+  await file.choose(`${FILE}\r\n${more}`);
+  // Too long for one line of the smallest phone, where it was cut.
+  const add = file.button('Add 2 people, change 5, leave out 2 lines');
+  await atEverySize(page, async () => {
+    await expect(file.lines(CHANGES)).toHaveCount(5);
+    const box = await add.boundingBox();
+    expect(box!.x + box!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  });
 });
