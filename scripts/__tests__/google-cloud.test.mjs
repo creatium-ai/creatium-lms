@@ -317,6 +317,13 @@ test('the button opens this repository with the guide beside it', () => {
   assert.match(tutorial, /<walkthrough-project-setup billing="true">/);
 });
 
+test('the website has the same button', () => {
+  const [link] = /https:\/\/shell\.cloud\.google\.com\/[^)]+/.exec(guide);
+  const site = (file) => readFileSync(`apps/web/app/_site/${file}`, 'utf8');
+  assert.ok(site('landing.html').includes(`href="${link.replaceAll('&', '&amp;')}"`));
+  assert.ok(site('docs/guides/google-cloud.md').includes(`(${link})`));
+});
+
 test('the server script downloads files that are there', () => {
   const [, files] = /for file in (.+); do/.exec(server);
   files.split(' ').forEach((file) => readFileSync(file));

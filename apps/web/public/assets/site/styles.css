@@ -2166,4 +2166,10 @@ h2 {
     width: 20px !important;
     height: 20px !important;
   }
+  /* a name of two words stands on two lines */
+  #site .hosts span {
+    width: min-content;
+    white-space: normal;
+    line-height: 1.2;
+  }
 }

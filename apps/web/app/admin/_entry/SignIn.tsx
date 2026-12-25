@@ -94,6 +94,20 @@ function Words(props: WordsProps): JSX.Element {
   );
 }
 
+/**
+ * In the form of the email, so what was typed goes along. Everybody sees it: the page cannot know
+ * who has a password, and must not say so.
+ */
+function PasswordInstead({ ways: asked }: Pick<SignInProps, 'ways'>): JSX.Element | null {
+  const ways = use(asked);
+  const offered = ways.kind === 'known' && ways.emailCode && ways.password && ways.passwordFirst;
+  return offered ? (
+    <Button type="submit" variant="tertiary" name="usePassword" value="1">
+      {C.usePassword}
+    </Button>
+  ) : null;
+}
+
 interface OtherWaysProps extends Omit<SignInProps, 'brand' | 'learner' | 'companies' | 'own'> {
   returnTo: string;
 }
@@ -130,6 +144,9 @@ export function SignIn(props: SignInProps): JSX.Element {
         <Button type="submit" size="lg" fullWidth>
           <Words ways={ways} usual={C.next} code={C.sendCode} />
         </Button>
+        <Suspense fallback={null}>
+          <PasswordInstead ways={ways} />
+        </Suspense>
       </form>
       <Suspense fallback={null}>
         <OtherWays path={path} returnTo={returnTo} ways={ways} />

@@ -13,7 +13,9 @@ export interface Signing {
   issuer?: string;
   typ?: string;
   issuedAt?: number;
-  lifetime?: number;
+  /** Null for a result without `exp`. */
+  lifetime?: number | null;
+  keyId?: string;
 }
 
 export interface FarEnd {
@@ -34,16 +36,18 @@ export async function farEnd(origin: string, setting = origin): Promise<FarEnd> 
     return Response.json(jwks);
   };
   const sign = (what: Signing) => {
-    const { typ = 'lms-result+jwt', issuer = origin, lifetime = 300 } = what;
+    const { typ = 'lms-result+jwt', issuer = origin, lifetime = 300, keyId = KEY_ID } = what;
     const { issuedAt = Math.floor(Date.now() / 1000) } = what;
-    return new SignJWT({ tgt: what.target, score: what.score })
-      .setProtectedHeader({ alg: 'ES256', kid: KEY_ID, typ })
+    const jwt = new SignJWT({ tgt: what.target, score: what.score })
+      .setProtectedHeader({ alg: 'ES256', kid: keyId, typ })
       .setIssuer(issuer)
       .setAudience(what.resultUrl)
       .setJti(what.launchId)
-      .setIssuedAt(issuedAt)
-      .setExpirationTime(issuedAt + lifetime)
-      .sign(privateKey);
+      .setIssuedAt(issuedAt);
+    if (lifetime !== null) {
+      jwt.setExpirationTime(issuedAt + lifetime);
+    }
+    return jwt.sign(privateKey);
   };
   return { senders: resultSenders({ LAUNCH_RESULT_SENDERS: setting }, serve), sign, asked };
 }

@@ -5,29 +5,28 @@ import {
   type FirstPassword,
   type InvitedPerson,
   type IssueSignInPass,
-  type PasswordChosen,
+  type JoinByInvite,
   type SignInAccounts,
 } from '../invites/accounts.js';
-import { adminCalls, type AdminCall } from './admin-api.js';
+import { adminCalls } from './admin-api.js';
 import { openByCode } from './by-code.js';
-import { isInUse } from './by-code-role.js';
 import { codeIsOffered } from './code-page.js';
 import { passForExisting } from './existing.js';
-import { AccountsFault } from './fault.js';
+import { setFirst, waiting } from './first-password.js';
 import { type Http } from './http.js';
+import { joinByInvite } from './join.js';
 import { ownAccounts } from './own.js';
-import { ruleToShow } from './password-words.js';
 import { type AccountSettings } from './settings.js';
 import { signInPass } from './sign-in-pass.js';
 import { tokenSource } from './token.js';
 import {
-  logFault,
+  logged,
   roleAtInvite,
   roleBeforePassword,
   roleLater,
   type RoleGiver,
 } from './second-step.js';
-import { createAccount, createdUserId, findAccount, setPassword, type Account } from './users.js';
+import { createAccount, createdUserId, findAccount } from './users.js';
 
 export interface KeycloakDeps {
   http: Http;
@@ -40,20 +39,9 @@ export interface KeycloakDeps {
 export interface KeycloakAccounts extends SignInAccounts {
   canSignIn(email: string): Promise<boolean>;
   readonly firstPassword: FirstPassword;
+  readonly join: JoinByInvite;
   readonly byCode: ByCode;
   readonly codeLater: CodeLater;
-}
-
-/** Runs one job for one person. A fault is logged by ids, step and status, and thrown on. */
-async function logged<T>(log: Log, { personId }: InvitedPerson, job: () => Promise<T>): Promise<T> {
-  try {
-    return await job();
-  } catch (err) {
-    if (err instanceof AccountsFault) {
-      logFault(log, 'invite account request failed', personId, err);
-    }
-    throw err;
-  }
 }
 
 async function ensure({ call, log }: RoleGiver, person: InvitedPerson) {
@@ -63,23 +51,6 @@ async function ensure({ call, log }: RoleGiver, person: InvitedPerson) {
     : await createAccount(call, person.email, person.name);
   log({ level: 'info', msg: `invite account ${outcome}`, personId: person.personId });
   return { found, location };
-}
-
-/** The account a first password can be set on, or why there is none. */
-async function waiting(
-  call: AdminCall,
-  person: Pick<InvitedPerson, 'email' | 'mailboxProven'>,
-): Promise<Account | 'none' | 'ready'> {
-  const account = await findAccount(call, person.email);
-  if (!account) {
-    return 'none';
-  }
-  return (await isInUse(call, account, person)) ? 'ready' : account;
-}
-
-async function setFirst(call: AdminCall, id: string, password: string): Promise<PasswordChosen> {
-  const set = await setPassword(call, id, password);
-  return set.ok ? set : { ok: false, refused: 'rules', rule: ruleToShow(set.rule, password) };
 }
 
 interface CreatedAccount {
@@ -142,6 +113,7 @@ export function keycloakAccounts(settings: AccountSettings, deps: KeycloakDeps):
     },
     own: ownAccounts(call, settings.adminRole),
     firstPassword: firstPassword(giver),
+    join: (person, password) => joinByInvite(giver, settings, person, password),
     codeLater: { serverRole: giver.role, turnOn: (person) => roleLater(giver, person) },
   };
 }

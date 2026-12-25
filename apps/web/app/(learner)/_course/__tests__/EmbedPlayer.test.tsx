@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ATTEMPT_ID, attemptProgress } from '../../../../test/learning';
 import { resetNavigation } from '../../../../test/next-navigation';
-import { changed, itemAnswer, ITEMS, outline } from '../../../../test/outline';
+import { changed, done, itemAnswer, ITEMS, outline } from '../../../../test/outline';
 import { renderInTheme } from '../../../../test/render';
 import type { MyItem } from '../../../_api/my-outline';
 import { confirmFinished, launchItem, readOutline } from '../../_client/learner-api';
@@ -176,6 +176,17 @@ describe('a lesson shown inside the page, once started', () => {
     await press('Start the video');
     expect(screen.getByText('Item completed')).toBeTruthy();
     expect(screen.queryByRole('button', { name: FINISHED })).toBeNull();
+  });
+
+  it('notices a score that came in when the learner comes back from it', async () => {
+    show('assessment');
+    await press('Start the assessment');
+    const finished = changed(outline(), (item) => (item.id === ITEMS.pricing ? done(item) : item));
+    vi.mocked(readOutline).mockResolvedValue({ ok: true, data: finished });
+    await act(async () => void window.dispatchEvent(new Event('focus')));
+    expect(screen.getByText('Item completed')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: FINISHED })).toBeNull();
+    expect(frame()).toBeTruthy();
   });
 
   it('says so when the finish was not saved', async () => {

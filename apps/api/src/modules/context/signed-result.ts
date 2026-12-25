@@ -22,6 +22,7 @@ export type ResultRefusal =
   | 'bad_signature'
   | 'wrong_launch'
   | 'expired'
+  | 'unknown_key'
   | 'keys_unavailable';
 
 /** `origin` is the site that signed, for the caller to compare with what the launch opened. */
@@ -39,7 +40,8 @@ function claimedOrigin(result: string): string | undefined {
 
 const FAULTS: readonly [new (...args: never[]) => Error, ResultRefusal][] = [
   [errors.JWSSignatureVerificationFailed, 'bad_signature'],
-  [errors.JWKSNoMatchingKey, 'bad_signature'],
+  // A sender that has just changed its key: ours is an older copy of its key set.
+  [errors.JWKSNoMatchingKey, 'unknown_key'],
   [errors.JWKSMultipleMatchingKeys, 'bad_signature'],
   [errors.JOSEAlgNotAllowed, 'bad_signature'],
   [errors.JOSENotSupported, 'bad_signature'],

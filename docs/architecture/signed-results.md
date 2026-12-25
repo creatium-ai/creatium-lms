@@ -53,16 +53,17 @@ other credential. The JWS:
 | `score`      | From 0 to 1. Leave it out, or send null, when the session is over and has no score  |
 
 The public keys are at `<iss>/.well-known/jwks.json`, or at the address after `=` in the setting.
-The LMS keeps them for ten minutes and asks again, at most every 30 seconds, for a `kid` it does not
-know.
+The LMS keeps them for ten minutes and asks again, at most once a minute, for a `kid` it does not
+know. So publish a new key before you sign with it, and send a result that was answered with 502 again.
 
-| Answer                                                              | The sender                             |
-| ------------------------------------------------------------------- | -------------------------------------- |
-| 200 `{ "recorded": true }`                                          | Is done                                |
-| 401 `unauthenticated`: not signed by a trusted site for this launch | Stops, and looks at its key and claims |
-| Other 403, 404, 409: not enrolled, no such launch, unpublished      | Stops                                  |
-| 403 `company_closed`: the company is closed, or is being moved      | Tries again later, signed afresh       |
-| 429, 5xx, no answer                                                 | Tries again later, signed afresh       |
+| Answer                                                                                          | The sender                             |
+| ----------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 200 `{ "recorded": true }`                                                                      | Is done                                |
+| 401 `unauthenticated`: not signed by a trusted site for this launch                             | Stops, and looks at its key and claims |
+| Other 403, 404, 409: not enrolled, no such launch, unpublished                                  | Stops                                  |
+| 403 `company_closed`: the company is closed, or is being moved                                  | Tries again later, signed afresh       |
+| 502 `provider_unavailable`: the LMS could not read the keys, or they do not hold this `kid` yet | Tries again later, signed afresh       |
+| 429, other 5xx, no answer                                                                       | Tries again later, signed afresh       |
 
 Send it before telling the page that the report is ready, so the page can show the score at once.
 The same result may be sent again. For one launch the score with the latest `iat` counts, in whatever

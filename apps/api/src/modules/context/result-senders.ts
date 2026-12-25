@@ -1,5 +1,6 @@
 import { type JWTVerifyGetKey } from 'jose';
 import { webAddress } from '../../config.js';
+import { type Fetch } from '../../lti/tool-fetch.js';
 import { toolKeys } from '../../lti/tool-keys.js';
 import { THIS_MACHINE } from './launch-keys.js';
 
@@ -7,6 +8,10 @@ type Env = Readonly<Record<string, string | undefined>>;
 
 const SENDERS_VAR = 'LAUNCH_RESULT_SENDERS';
 const KEYS_PATH = '/.well-known/jwks.json';
+/** The least time between two reads of a site's keys for a new key id. */
+export const UNKNOWN_KEY_MS = 60_000;
+/** The least time between any two reads of a site's keys. */
+export const PAUSE_MS = 10_000;
 
 /** The sites whose own server may sign results: the origin a learner opens, and its keys. */
 export type ResultSenders = ReadonlyMap<string, JWTVerifyGetKey>;
@@ -36,26 +41,52 @@ function senderOf(entry: string): { origin: string; jwksUrl: string } {
   return { origin, jwksUrl: safeAddress(jwksUrl).href };
 }
 
+/** Reads a set of keys at most once in `PAUSE_MS`. */
+function paced(fetchFn: Fetch): Fetch {
+  let startedAt = -Infinity;
+  return async (url, init) => {
+    const now = Date.now();
+    if (now - startedAt < PAUSE_MS) {
+      throw new Error('the keys of the sender were asked for a moment ago');
+    }
+    startedAt = now;
+    return fetchFn(url, init);
+  };
+}
+
 /** Reads `LAUNCH_RESULT_SENDERS`. Errors name the setting and never hold its value. */
-export function resultSenders(env: Env, fetchFn: typeof fetch = fetch): ResultSenders {
+export function resultSenders(env: Env, fetchFn: Fetch = fetch): ResultSenders {
   const entries = (env[SENDERS_VAR] ?? '')
     .split(',')
     .map((entry) => entry.trim())
     .filter(Boolean);
-  const keysOf = toolKeys(fetchFn);
   return new Map(
     entries.map(senderOf).map(({ origin, jwksUrl }) => {
+      const keysOf = toolKeys(paced(fetchFn), UNKNOWN_KEY_MS);
       return [origin, keysOf({ id: origin, jwksUrl, publicJwk: null })] as const;
     }),
   );
 }
 
-/** The same at start-up: a bad setting takes no scores rather than the whole API down. */
-export function startResultSenders(env: Env, logError: (line: string) => void): ResultSenders {
+const NOT_TAKEN = 'No coach, roleplay or assessment score is taken.';
+
+/**
+ * The same at start-up: a bad setting takes no scores rather than the whole API down. So does one
+ * without the key that signs launches (`canSign`), because no result could be for one.
+ */
+export function startResultSenders(
+  env: Env,
+  canSign: boolean,
+  logError: (line: string) => void,
+): ResultSenders {
   try {
-    return resultSenders(env);
+    const senders = resultSenders(env);
+    if (senders.size > 0 && !canSign) {
+      logError(`${SENDERS_VAR} needs a working CONTEXT_LAUNCH_SIGNING_KEY. ${NOT_TAKEN}`);
+    }
+    return senders;
   } catch (err) {
-    logError(`${(err as Error).message}. No coach, roleplay or assessment score is taken.`);
+    logError(`${(err as Error).message}. ${NOT_TAKEN}`);
     return new Map();
   }
 }

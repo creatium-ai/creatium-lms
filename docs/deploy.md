@@ -980,7 +980,7 @@ docker compose -f deploy/compose/docker-compose.yml --env-file .env run --rm api
 ```
 
 The list shows name, address, people counted toward the limit, storage in bytes, creation
-time in UTC and whether each company is open or closed. A dash means the company has
+time in UTC and whether each company is open or closed, also when it moved to another LMS. A dash means the company has
 no address yet. [Set its address](#company-addresses) before using the command.
 Use the address alone, without a slash. To close, type it again at the prompt or add
 `--yes` for unattended use. Each change and its audit event are saved together.
@@ -1447,6 +1447,8 @@ any other site open as always and send none. [How it works](architecture/signed-
 3. Set the values and restart the API. A setting that does not fit is named in the log at start.
 4. On the other site, turn on LMS launches and trust the address in `LMS_PUBLIC_URL`.
 
+The one-click installs do not ask for these settings. Add them to the API yourself.
+
 ## AI assistants (MCP)
 
 Learners can ask Claude or ChatGPT about their own courses. The assistant can only read, and only
@@ -1670,7 +1672,8 @@ Without them, invites often land in spam.
 ## Sign in with an emailed code
 
 People enter their email address, get a 6-digit code by email and sign in with it. The password stays
-one click away, and the password page has **Email me a code instead**. This is off by default.
+one click away: **Use your password** opens the password page and sends no code. That page has **Email me a
+code instead**. This is off by default.
 
 1. Set up the [mail server on Keycloak](#turn-it-on), as for forgotten passwords.
 2. Set `LMS_EMAIL_CODE=true` on Keycloak. On Compose, also set
@@ -1698,6 +1701,8 @@ With Helm you run Keycloak yourself: use our image, or build the add-on with
 - **To change their password or authenticator** people sign in again first. That code goes only to the
   address of the account they are signed in to.
 - **Keycloak's own administrators** always use their password.
+- **Use your password** stands on the LMS's own sign-in page for everyone, whether they have one or not. It needs
+  our Keycloak image from the same version or later. With an older one it stands only on Keycloak's page.
 - **The page never says** whether an address has an account. If a person gets no email, look for
   `The sign-in code for user` in Keycloak's log.
 

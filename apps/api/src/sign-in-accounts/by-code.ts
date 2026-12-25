@@ -44,7 +44,7 @@ async function accountFor(
 }
 
 // The reply can be lost after the server did its work. What it says now is what counts.
-async function mark(call: AdminCall, id: string): Promise<void> {
+export async function markByCode(call: AdminCall, id: string): Promise<void> {
   try {
     await ensureRole(call, id, BY_CODE_ROLE);
   } catch (err) {
@@ -74,7 +74,7 @@ export async function openByCode(
     if (person.secondStep) {
       await roleBeforePassword(giver, personId, { id, directory: false });
     }
-    await mark(call, id);
+    await markByCode(call, id);
     log({ level: 'info', msg: 'account signs in by emailed code', personId });
     return { ok: true, issueSignInPass };
   } catch (err) {

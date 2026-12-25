@@ -1,4 +1,9 @@
-import { SignedResultBody, SignedResultParams, SignedResultResponse } from '@open-lms/contracts';
+import {
+  SignedResultBody,
+  SignedResultParams,
+  SignedResultResponse,
+  type ErrorCode,
+} from '@open-lms/contracts';
 import { recordSignedResult, type Database, type PlayedContent } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
@@ -6,6 +11,7 @@ import { launchTargetOf } from '../modules/context/launch-target.js';
 import { RESULT_PATH } from '../modules/context/result-url.js';
 import { linkTargetOf, type Scoring } from '../modules/context/scored-link.js';
 import { verifySignedResult, type ResultRefusal } from '../modules/context/signed-result.js';
+import { limitTries } from '../move/from-new-lms.js';
 import { REFUSED } from './learning-refusals.js';
 
 interface Sender {
@@ -31,13 +37,35 @@ const isFrom =
     return opened?.origin === origin && opened.target === target;
   };
 
-const notTaken = (reason: ResultRefusal): ApiError =>
-  reason === 'keys_unavailable'
-    ? new ApiError('provider_unavailable', 'The keys of the sender could not be read. Try again.')
+const TRY_AGAIN: Partial<Record<ResultRefusal, string>> = {
+  keys_unavailable: 'The keys of the sender could not be read. Try again later.',
+  unknown_key: 'The keys of the sender do not hold this key id yet. Try again later.',
+};
+
+function notTaken(reason: ResultRefusal): ApiError {
+  const later = TRY_AGAIN[reason];
+  return later
+    ? new ApiError('provider_unavailable', later)
     : new ApiError('unauthenticated', 'This result is not signed for this launch');
+}
+
+const ERRORS: ErrorCode[] = [
+  'unauthenticated',
+  'company_closed',
+  'not_found',
+  'not_enrolled',
+  'deactivated',
+  'course_not_published',
+  'too_many_requests',
+  'provider_unavailable',
+];
+
+/** From one address in a quarter of an hour. One server may send for everyone in a company. */
+const MOST_RESULTS = 3000;
 
 /** Registered only when the install names who may send results. */
 export function registerSignedResultRoute(api: Api, db: () => Database, scoring: Scoring): void {
+  const slowDown = limitTries(MOST_RESULTS);
   /**
    * The server of a coach, roleplay or assessment says how a session went. The signature is the
    * credential: it is made for one launch, by a site this install trusts. Sending it again is safe.
@@ -48,17 +76,11 @@ export function registerSignedResultRoute(api: Api, db: () => Database, scoring:
     access: 'public',
     params: SignedResultParams,
     body: SignedResultBody,
+    bodySize: 'small',
     response: SignedResultResponse,
-    errors: [
-      'unauthenticated',
-      'company_closed',
-      'not_found',
-      'not_enrolled',
-      'deactivated',
-      'course_not_published',
-      'provider_unavailable',
-    ],
-    handler: async ({ params, body, log }) => {
+    errors: ERRORS,
+    handler: async ({ params, body, clientAddress, log }) => {
+      slowDown(clientAddress);
       const check = { ...scoring, launch: params, now: new Date() };
       const verdict = await verifySignedResult(body.result, check);
       if (!verdict.ok) {
