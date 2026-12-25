@@ -66,6 +66,7 @@ describe('changing a course', () => {
       values: expect.objectContaining({ title: 'Price talks', kind: 'video' }) as unknown,
       rules: { needsLength: false, contentFixed: true },
       shownPhoto: expect.any(String) as unknown,
+      shownCategory: '',
     });
     await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/admin/courses/${ID}?changed=1`));
   });
@@ -85,6 +86,7 @@ describe('changing a course', () => {
     expect(changeCourseAction).toHaveBeenCalledWith(course.id, {
       values,
       rules: { ...rules, contentFixed: true },
+      shownCategory: '',
     });
   });
 
@@ -96,7 +98,21 @@ describe('changing a course', () => {
     expect(changeCourseAction).toHaveBeenCalledWith(ID, {
       values: expect.objectContaining({ url: 'https://m.example.org/b.mp4' }) as unknown,
       rules: { needsLength: false },
+      shownCategory: '',
     });
+  });
+
+  it('tells which category it opened with, so an untouched one is not sent', async () => {
+    vi.mocked(changeCourseAction).mockResolvedValue({ kind: 'saved', id: ID });
+    const course = { ...aCourse(), category: 'Sales' };
+    renderInTheme(
+      <CourseForm course={course} rules={rulesOf(course)} initial={valuesOf(course)} />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(changeCourseAction).toHaveBeenCalledWith(
+      course.id,
+      expect.objectContaining({ shownCategory: 'Sales' }),
+    );
   });
 
   it('names what is wrong, goes to the first field, and sends nothing', async () => {
@@ -143,6 +159,7 @@ describe('changing a course', () => {
     expect(changeCourseAction).toHaveBeenCalledWith(ID, {
       values: expect.objectContaining({ title: 'Price talk', kind: 'link', url: WATCH }) as unknown,
       rules: { needsLength: false },
+      shownCategory: '',
     });
   });
 
@@ -156,6 +173,7 @@ describe('changing a course', () => {
       values: expect.objectContaining({ kind: 'video', url: WATCH }) as unknown,
       rules: { needsLength: false, contentFixed: true },
       shownPhoto: expect.any(String) as unknown,
+      shownCategory: '',
     });
   });
 

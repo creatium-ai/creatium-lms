@@ -58,6 +58,7 @@ const SaveInput = z.strictObject({
   values: Values,
   rules: Rules,
   shownPhoto: CoverPhoto.optional(),
+  shownCategory: Text.optional(),
 });
 const BROKEN = { kind: 'failed', requestId: null } as const;
 
@@ -151,6 +152,13 @@ async function photoToSave(
 }
 
 /**
+ * The category, only when it is not the one the form opened with. Somebody may have renamed that
+ * since, and sending it would bring the old name back.
+ */
+const chosenCategory = ({ values, shownCategory }: z.infer<typeof SaveInput>) =>
+  values.category === shownCategory ? undefined : values.category.trim() || null;
+
+/**
  * Changes a course's details and content. A refusal (409) means people started it, so
  * its kind is fixed, or that it was published meanwhile and now needs its video's length.
  */
@@ -164,7 +172,7 @@ export async function changeCourse(id: unknown, input: unknown): Promise<SaveRes
   if (!checked.ok) {
     return { kind: 'invalid', errors: checked.errors };
   }
-  const { title, description, objectives, category, content } = checked.body;
+  const { title, description, objectives, content } = checked.body;
   const refused = content === undefined ? null : await contentRefused(params.data.courseId);
   if (refused) {
     return refused;
@@ -173,7 +181,7 @@ export async function changeCourse(id: unknown, input: unknown): Promise<SaveRes
     title,
     description,
     objectives,
-    category,
+    category: chosenCategory(given.data),
     content,
     coverPhoto: await photoToSave(params.data.courseId, given.data),
   });

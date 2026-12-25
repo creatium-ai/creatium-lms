@@ -212,6 +212,20 @@ describe('changing a course', () => {
     });
   });
 
+  it.each([
+    ['Sales', 'Sales', undefined],
+    ['', '', undefined],
+    ['Safety', 'Sales', 'Safety'],
+    ['', 'Sales', null],
+  ])(
+    'sends the category (%j) only when it is not the one the form opened with (%j): someone may have renamed that',
+    async (category, shownCategory, sent) => {
+      vi.mocked(updateCourse).mockResolvedValue({ ok: true, data: aCourse() });
+      await changeCourse(COURSE_ID, { values: { ...VALUES, category }, rules: {}, shownCategory });
+      expect(vi.mocked(updateCourse).mock.calls[0]?.[1].category).toBe(sent);
+    },
+  );
+
   it('asks for the length of a published video before sending', async () => {
     expect(await changeCourse(COURSE_ID, { values: VIDEO, rules: { needsLength: true } })).toEqual({
       kind: 'invalid',
