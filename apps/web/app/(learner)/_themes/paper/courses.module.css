@@ -180,12 +180,18 @@ input.find:not(:placeholder-shown) {
   border-radius: 99px;
 }
 
+/* Quiet: the choice works, it may only not be there next time. */
+.doubt {
+  color: var(--ink-soft);
+}
+
 /* The name over both columns; under it what there is to say, with the way to pick it at the end. */
 .text {
   display: grid;
   flex: 1;
   grid-template-columns: minmax(0, 1fr) auto;
   column-gap: 12px;
+  align-content: start;
   align-items: baseline;
   min-width: 0;
 }
@@ -242,15 +248,11 @@ input.find:not(:placeholder-shown) {
   white-space: nowrap;
 }
 
+/* 44px tall to press, more of it below the line than on the name. None of it moves the line. */
 .pick {
+  padding: 8px 8px 16px;
+  margin: -8px -8px -16px;
   color: var(--teal-mid);
-}
-
-/* 44px tall to press, more of it below the line than on the name. */
-.pick::after {
-  position: absolute;
-  inset: -8px -8px -16px;
-  content: '';
 }
 
 .pick:hover {

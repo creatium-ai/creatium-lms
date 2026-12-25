@@ -64,7 +64,7 @@ function Listed(props: CoursesProps & { parts: ListParts }): JSX.Element {
         onMakeActive={active.pick}
         moreToLoad={pages.cursor !== null}
         parts={parts}
-        note={<ChoiceDoubt isUnsure={active.isUnsure} className={ui.empty} />}
+        note={<ChoiceDoubt isUnsure={active.isUnsure} className={styles.doubt} />}
       />
       <MoreCourses pages={pages} more={showMore} />
       <Shown pages={pages} />

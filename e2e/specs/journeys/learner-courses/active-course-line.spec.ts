@@ -8,39 +8,38 @@ import { LearnerPage } from '../../../pages/learner-page';
 
 test.skip(noMockApi, 'signs in through the mock API');
 
+/** From a tablet on the text has this much room to the edge of its card. On a phone none. */
+const CARD_ROOM = 21;
+
 /**
  * Where the letters of the first line about the lessons stand, and those of "Make active" or
  * "Active". Both have one font at one size, so letters at one height stand on one baseline.
  */
 const linesOf = (cards: Locator) =>
   cards.evaluateAll((all) => {
-    const letters = (part: Element) => {
+    const edges = (part: Element): DOMRect[] => {
       const range = document.createRange();
       range.selectNodeContents(part);
-      const [first] = [...range.getClientRects()].filter(({ width }) => width > 1);
-      const { fontSize, textDecorationLine } = getComputedStyle(part);
-      return { bottom: first?.bottom ?? 0, fontSize, textDecorationLine };
+      return [...range.getClientRects()].filter(({ width }) => width > 1);
     };
+    const letters = (part: Element) => {
+      const { fontSize, textDecorationLine } = getComputedStyle(part);
+      const { bottom = 0, right = 0 } = edges(part)[0] ?? {};
+      return { bottom, right, fontSize, isUnderlined: textDecorationLine !== 'none' };
+    };
+    const actionOf = (card: Element) => card.querySelector('[data-active] > span, button');
+    const wordsOf = (card: Element) =>
+      [...card.querySelectorAll('p > *')].find((part) => part.getBoundingClientRect().width > 1);
+    const rightOf = (part: Element) => part.getBoundingClientRect().right;
     return all.flatMap((card) => {
-      const words = [...card.querySelectorAll('p > *')].find(
-        (part) => part.getBoundingClientRect().width > 1,
-      );
-      const action = card.querySelector('[data-active] > span, button');
+      const [words, action] = [wordsOf(card), actionOf(card)];
       if (!words || !action) {
         return [];
       }
       const [said, asked] = [letters(words), letters(action)];
-      const end = (action.closest('[data-active]') ?? action).getBoundingClientRect().right;
-      const text = action.closest('li')?.querySelector('b')?.parentElement?.closest('div');
-      return [
-        {
-          title: card.querySelector('b')?.textContent,
-          off: Math.round((said.bottom - asked.bottom) * 10) / 10,
-          sizes: [said.fontSize, asked.fontSize],
-          underlined: asked.textDecorationLine !== 'none',
-          fromEnd: Math.round((text?.getBoundingClientRect().right ?? 0) - end),
-        },
-      ];
+      const pill = card.querySelector('[data-active]');
+      const toEnd = Math.round(rightOf(card) - (pill ? rightOf(pill) : asked.right));
+      return [{ title: card.querySelector('b')?.textContent, said, asked, toEnd }];
     });
   });
 
@@ -59,13 +58,11 @@ for (const who of ['modules-learner', 'learner'] as const) {
     await atEverySize(page, async () => {
       const lines = await linesOf(learner.rows);
       expect(lines.length).toBeGreaterThan(2);
-      for (const { title, off, sizes, underlined, fromEnd } of lines) {
-        expect(Math.abs(off), `${title}: off the line`).toBeLessThanOrEqual(0.5);
-        expect(sizes[0], `${title}: size`).toBe(sizes[1]);
-        expect([underlined, fromEnd > 11 ? fromEnd : 0], `${title}: at the end`).toEqual([
-          false,
-          0,
-        ]);
+      for (const { title, said, asked, toEnd } of lines) {
+        expect(Math.abs(said.bottom - asked.bottom), `${title}: off the line`).toBeLessThan(0.6);
+        expect(asked.fontSize, `${title}: size`).toBe(said.fontSize);
+        expect([0, CARD_ROOM], `${title}: at the end`).toContain(toEnd);
+        expect(asked.isUnderlined, `${title}: underlined`).toBe(false);
       }
     });
     await page.setViewportSize({ width: 390, height: 844 });

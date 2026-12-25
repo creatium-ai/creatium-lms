@@ -1,4 +1,4 @@
-import type { APIRequestContext, Locator, Page } from '@playwright/test';
+import type { APIRequestContext, Locator, Page, Response } from '@playwright/test';
 import { expect, test } from '../../../fixtures/learner';
 import { atEverySize } from '../../../helpers/every-size';
 import { pickTheme } from '../../../helpers/learner-theme';
@@ -10,7 +10,10 @@ import { LearnerPage } from '../../../pages/learner-page';
 test.skip(noMockApi, 'signs in through the mock API');
 
 const DOUBT = 'Your choice may not be saved. It counts for this visit.';
-const SERVER_ERROR = /^console error: Failed to load resource: .* status of 500 /;
+const NOT_SAVED = [
+  /^HTTP 500: .*\/me\/active-course$/,
+  /^console error: Failed to load resource: .* status of 500 /,
+];
 
 type SignIn = () => Promise<string>;
 
@@ -27,11 +30,15 @@ const activeIn = (page: Page): Locator =>
     .getByRole('region', { name: 'Active course' })
     .or(page.getByRole('main').locator('[data-course][aria-current="true"]'));
 
+/** The answer to a choice that was saved. */
+const saved = (page: Page): Promise<Response> =>
+  page.waitForResponse((answer) => answer.url().endsWith('/me/active-course') && answer.ok());
+
 /** Makes the first course that is not the active one active, and says which one it was. */
 async function pickAnother(page: Page, learner: LearnerPage): Promise<string> {
   const pick = learner.button(/^Make active: /).first();
   const title = ((await pick.getAttribute('aria-label')) ?? '').replace('Make active: ', '');
-  await pick.click();
+  await Promise.all([saved(page), pick.click()]);
   await expect(activeIn(page)).toContainText(title);
   return title;
 }
@@ -67,9 +74,8 @@ test.describe('the active course in the account', () => {
     await signIn();
     await page.goto('/learner');
     await page.getByRole('button', { name: 'Change course' }).click();
-    await activeIn(page)
-      .getByRole('link', { name: /^Your first day/ })
-      .click();
+    const firstDay = activeIn(page).getByRole('link', { name: /^Your first day/ });
+    await Promise.all([saved(page), firstDay.click()]);
     await expect(activeIn(page).getByRole('heading', { name: 'Your first day' })).toBeVisible();
 
     await signInAgain(page, signIn);
@@ -106,8 +112,6 @@ test.describe('the active course in the account', () => {
     const other = await context.newPage();
     const [here, there] = [new LearnerPage(page), new LearnerPage(other)];
     await Promise.all([here.open(), there.open()]);
-    const saved = (tab: Page) =>
-      tab.waitForResponse((answer) => answer.url().endsWith('/me/active-course') && answer.ok());
     await Promise.all([saved(page), here.button('Make active: Lifting safely').click()]);
     await Promise.all([saved(other), there.button('Make active: Code of conduct').click()]);
 
@@ -142,7 +146,7 @@ test.describe('the active course in the account', () => {
     const signIn: SignIn = () => signInAs('learner');
     const token = await signIn();
     await change(request, token, { action: 'fail-choices', count: 1 });
-    const page = await pageExpecting([SERVER_ERROR]);
+    const page = await pageExpecting(NOT_SAVED);
     const learner = new LearnerPage(page);
     await learner.open();
     await learner.button('Make active: Lifting safely').click();
