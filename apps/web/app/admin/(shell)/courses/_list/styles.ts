@@ -35,7 +35,7 @@ export const Find = styled('div')({
 
 export const Status = styled('div')({
   '&&': { flex: '0 0 140px' },
-  '& button': { borderRadius: 999 },
+  '& button': { borderRadius: 10 },
   '@media (max-width: 759.95px)': {
     // Narrow enough for two of them beside each other at 320.
     '&&': { order: 1, flex: '1 1 130px' },
