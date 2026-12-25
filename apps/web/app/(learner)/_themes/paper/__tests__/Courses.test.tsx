@@ -319,3 +319,17 @@ describe('Show more courses', () => {
     expect(more()).toBeTruthy();
   });
 });
+
+it('shows a lesson added to a finished course as something to do, with how far it is now', () => {
+  const grown = {
+    state: 'completed' as const,
+    completedAt: '2026-12-05T10:00:00.000Z',
+    itemCounts: { total: 3, completed: 2 },
+  };
+  show(list([course(2, SECOND, grown)]));
+  fireEvent.click(screen.getByRole('button', { name: 'In progress' }));
+  expect(within(row(SECOND)).getByText('1 new lesson')).toBeTruthy();
+  expect(within(row(SECOND)).getByText('66%')).toBeTruthy();
+  showDone();
+  expect(screen.getByText('Courses you finish show here.')).toBeTruthy();
+});

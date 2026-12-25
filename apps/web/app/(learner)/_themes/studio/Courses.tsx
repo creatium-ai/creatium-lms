@@ -4,7 +4,13 @@ import { useRef, useState, type JSX } from 'react';
 import { VisuallyHidden } from '../../../admin/_ui/parts';
 import type { CourseRow } from '../../_courses/course-row';
 import { hasNoCourses } from '../../_courses/no-courses';
-import { dueOfRow, groupCourses, type Grouped, type PathDue } from '../../_courses/path-groups';
+import {
+  dueOfRow,
+  groupCourses,
+  reopenedIn,
+  type Grouped,
+  type PathDue,
+} from '../../_courses/path-groups';
 import { useActiveCourse } from '../../_courses/use-active-course';
 import { useCoursePages } from '../../_courses/use-course-pages';
 import { MY_COURSES_TITLE } from '../../_ui/routes';
@@ -65,7 +71,8 @@ function Assigned(props: AssignedProps): JSX.Element {
   const { groups, singles, active, dueOf, onMakeActive, moreToLoad } = props;
   const [showFinished, setShowFinished] = useState(false);
   const paths = groups.filter((group) => group.isDone === showFinished);
-  const rows = singles.filter(
+  const others = showFinished ? singles : [...singles, ...reopenedIn(groups)];
+  const rows = others.filter(
     (row) => (row.state === 'completed') === showFinished && (showFinished || row !== active),
   );
   return (
