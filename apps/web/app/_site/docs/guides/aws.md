@@ -10,17 +10,17 @@ One page of settings installs the LMS on one server in your own AWS account, wit
 
 | At AWS you have | Server           | A month in US East (N. Virginia) |
 | --------------- | ---------------- | -------------------------------- |
-| **Free plan**   | `c7i-flex.large` | About 69 US dollars              |
-| **Paid plan**   | `t3.medium`      | About 37 US dollars              |
+| **Free plan**   | `c7i-flex.large` | About 70 US dollars              |
+| **Paid plan**   | `t3.medium`      | About 38 US dollars              |
 
 These are the prices of 24 December 2026, before tax, with the disks and the address. The daily copies cost 5 cents a month for each GB they take. A `t3.medium` that is busy for hours on end costs a little more. So do most other regions.
 
-**The free plan of AWS ends** when its credit is used up, and after six months at the latest. The 100 US dollars you get at the start last about six weeks for this server. AWS then closes the account, and the LMS with it, unless you [upgrade to the paid plan](https://console.aws.amazon.com/billing/home?#/freetier/upgrade). AWS deletes everything 90 days later.
+**The free plan of AWS ends** when its credit is used up, and after six months at the latest. The 100 US dollars you get at the start last about six weeks for this server. AWS then closes the account, and the LMS with it, unless you [upgrade to the paid plan](https://console.aws.amazon.com/billing/home?#/freetier/upgrade) first. You can still upgrade in the 90 days after it closes. Then AWS deletes everything.
 
 ## Install
 
 1. Sign in to AWS and open the [filled-in page](https://us-east-1.console.aws.amazon.com/cloudformation/home?region=us-east-1#/stacks/create/review?templateURL=https://TEMPLATE-BUCKET.s3.us-east-1.amazonaws.com/open-lms.yaml&stackName=open-lms).
-2. To have the LMS closer to your learners, choose another region at the top right. It cannot move later. A few regions, such as Osaka, Melbourne and Calgary, do not have the server for the free plan and do not work.
+2. To have the LMS closer to your learners, choose another region at the top right. If the page is empty or closed after that, open the link again and, in the address bar, write your region in place of `us-east-1` after `region=`. The LMS cannot move later. A few regions, such as Osaka, Melbourne and Calgary, do not have the server for the free plan and do not work.
 3. Choose **Free plan** or **Paid plan**, as in your AWS account. Leave the rest as it is.
 4. Tick the box about IAM resources at the bottom. It is for the role that makes the daily copies. The server gets no rights in your account.
 5. Press **Create stack**, and wait about 10 minutes until the stack says `CREATE_COMPLETE`.
@@ -33,7 +33,7 @@ Only someone with that link can create the account. Everyone who may look at sta
 
 ## If it fails
 
-The stack says `ROLLBACK_COMPLETE`, and what it made is gone again. Open the **Events** tab and look for the first line with `CREATE_FAILED`. It says why.
+The stack says `ROLLBACK_COMPLETE`, and what it made is gone again. Open the **Events** tab and look for the lowest line with `CREATE_FAILED`, because AWS shows the newest first. It says why.
 
 - **Not supported in your requested Availability Zone:** delete the stack and start again. Type one of the zones that the message names in the field **Availability Zone**.
 - **You have requested more vCPU capacity:** your account may not have more servers in this region. Choose another region, or ask AWS for more under **Service Quotas**.
@@ -55,8 +55,8 @@ A copy of all data is made every day by itself and kept for 14 days: courses, pe
 
 To go back to one, note its **Snapshot ID**. Then change the stack twice. The LMS is closed for about 15 minutes and keeps its address.
 
-1. In CloudFormation, choose the stack, then **Update** and **Use existing template**. Set **Server** to **Removed with its disk**, leave the rest, go on to the end and tick the box about IAM again. AWS makes a last copy of how it is now, so you can come back to it. That one stays until you delete it.
-2. Wait for `UPDATE_COMPLETE`. Update the stack again: set **Server** to **Running** and paste the ID in **Start from a copy**.
+1. In CloudFormation, choose the stack, then **Update** and **Use existing template**. Set **Server** to **Removed with its disk**, leave the rest, go on to the end and tick the box about IAM again. AWS makes a last copy of how it is now, so you can come back to it. That one stays until you [delete it](#delete-it), and so does the newest of the daily copies made before.
+2. Wait for `UPDATE_COMPLETE`. Update the stack again: set **Server** to **Running** and paste the ID in **Start from a copy**. Leave it there afterwards: AWS refuses later changes to the stack if you empty the field.
 3. Wait for `UPDATE_COMPLETE` once more and open your LMS.
 
 If the stack is gone, install the LMS again in the same region and paste the ID in **Start from a copy**. It gets a new address, so old links to it stop working. If you had made the disk bigger, enter that size too.
@@ -67,7 +67,7 @@ Each of these is an **Update** of the stack with **Use existing template**.
 
 - **You upgraded to the paid plan at AWS:** choose **Paid plan** here too. The server costs about half as much then. The LMS is closed for a few minutes.
 - **More room:** enter a higher number at **Space for courses, files and people, in GB**, then reboot the server in EC2.
-- **A new server, with the same data and address:** set **Server** to **Removed**, wait, then set it to **Running**. It also gets the newest version of the LMS. While the server is removed you only pay for the disk and the address.
+- **A new server, with the same data and address:** set **Server** to **Removed**, wait, then set it to **Running**. The version of the LMS stays the same. While the server is removed you only pay for the disk and the address.
 - **A terminal on the server:** set **Open a terminal on the server from AWS** to **Yes** and reboot the server. You then find it under **Connect** and **Session Manager** in EC2. The server gets the right to talk to that service, and whoever may use it in your account can do anything on the server.
 
 ## Delete it

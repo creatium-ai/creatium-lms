@@ -3,16 +3,19 @@ import { Buffer } from 'node:buffer';
 import { spawnSync } from 'node:child_process';
 import {
   chmodSync,
+  closeSync,
   cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readdirSync,
   readFileSync,
   rmSync,
   statSync,
   truncateSync,
   writeFileSync,
+  writeSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -84,7 +87,8 @@ ln -s "$from" "$1"`,
 echo "$*" >>"$W/systemctl"
 [[ "$1" != cat || -e "$ROOT/docker" ]]`,
   id: 'echo 0',
-  df: "printf 'Avail\\n17000000\\n'",
+  df: `printf 'Avail\\n%s\\n' "$(cat "$W/free" 2>/dev/null || echo 27000000)"`,
+  blockdev: '[[ "$1" == --getsize64 ]]; stat -c %s "$2"',
   'apt-get': 'exit 0',
   sleep: 'exit 0',
 };
@@ -97,7 +101,7 @@ function folder(name) {
 }
 
 /** A server with a data disk, as the template makes them. Both can be exchanged. */
-function lab({ address = '203.0.113.7' } = {}) {
+function lab({ address = '203.0.113.7', copy = '' } = {}) {
   const work = folder('aws-');
   const at = (...parts) => path.join(work, ...parts);
   for (const part of ['tools', 'disk/files']) {
@@ -118,6 +122,7 @@ function lab({ address = '203.0.113.7' } = {}) {
     Address: ip,
     DataDisk: 'vol-0123456789abcdef0',
     ReadySignal: 'https://signal.example/arn%3Aaws?Expires=1&Signature=ab%2Bc%3D',
+    Copy: copy,
     ...more,
   });
   const userData = () => evaluate(template, made.LmsServer.Properties.UserData, names());
@@ -161,8 +166,9 @@ function lab({ address = '203.0.113.7' } = {}) {
     /** Every later start. The mounts are made again, as from /etc/fstab. */
     again: () => run([boot]),
     /** Another server with the same disk. */
-    replace(newAddress = ip) {
+    replace(newAddress = ip, newCopy = copy) {
       ip = newAddress;
+      copy = newCopy;
       rmSync(root, { recursive: true });
       rmSync(at('signals'), { force: true });
       rmSync(at('docker'), { force: true });
@@ -311,6 +317,28 @@ test('an install that a power cut stopped goes on at the next start', () => {
   );
 });
 
+test('the LMS on the system disk does not count as too little space at the next start', () => {
+  const server = lab();
+  server.set('breaks-at', 'compose up -d --wait');
+  server.set('power-cut', '');
+  server.first();
+  server.set('free', '9000000'); // what the images leave
+  const r = server.again();
+  assert.equal(r.status, 0, r.log);
+  assert.equal(server.signals()[0].Status, 'SUCCESS');
+});
+
+test('a server that is too small says so, also with the disk of another one', () => {
+  const small = lab();
+  small.set('free', '9000000');
+  failsWith(small, /at least 15 GB of free disk space/);
+  const server = lab();
+  server.first();
+  server.replace();
+  server.set('free', '9000000');
+  failsWith(server, /at least 15 GB of free disk space/);
+});
+
 test('a later start of a finished install changes nothing and tells the stack nothing', () => {
   const server = lab();
   server.first();
@@ -367,6 +395,138 @@ test('a copy put back in another stack gets names for its new address', () => {
   assert.equal(server.env('SERVICE_URL_WEB'), 'https://learn.198-51-100-9.sslip.io');
   assert.equal(server.env('SERVICE_URL_AUTH'), 'https://auth.198-51-100-9.sslip.io');
   assert.equal(server.outputs().WebAddress.Value, 'https://learn.198-51-100-9.sslip.io');
+});
+
+test('the address outlives any number of servers that fail', () => {
+  for (const [name, web] of [
+    ['the second choice', 'https://learn.203-0-113-7.nip.io'],
+    ['an own domain', 'https://learn.example.org'],
+  ]) {
+    const server = lab();
+    writeFileSync(
+      server.at('tools/curl'),
+      text(server.at('tools/curl')).replace('https://*.io/*', 'https://*.io/*|https://*.org/*'),
+    );
+    server.set('no-certificate', 'https://learn.203-0-113-7.sslip.io\n');
+    server.first();
+    rmSync(server.at('no-certificate'));
+    const settings = server.at('disk/files/app/.env');
+    writeFileSync(settings, text(settings).replaceAll('https://learn.203-0-113-7.nip.io', web));
+    writeFileSync(server.at('disk/files/app/ready'), `${web}\n`);
+    for (const step of ['compose up -d --no-deps', 'compose pull', 'compose up -d --wait']) {
+      server.replace();
+      server.set('breaks-at', step);
+      failsWith(server, /The install stopped/);
+    }
+    server.replace();
+    const r = server.first();
+    assert.equal(r.status, 0, r.log);
+    assert.equal(server.env('SERVICE_URL_WEB'), web, name);
+    assert.equal(server.outputs().WebAddress.Value, web, name);
+  }
+});
+
+test('a copy gets names for its new address, also after a server that fails', () => {
+  const server = lab();
+  server.first();
+  for (const _ of [1, 2]) {
+    server.replace('198.51.100.9');
+    server.set('breaks-at', 'compose pull');
+    failsWith(server, /The install stopped/);
+  }
+  server.replace();
+  // The second choice is still open: nobody knows this address yet.
+  server.set('no-certificate', 'https://learn.198-51-100-9.sslip.io\n');
+  assert.equal(server.first().status, 0);
+  assert.equal(server.env('SERVICE_URL_WEB'), 'https://learn.198-51-100-9.nip.io');
+});
+
+test('the LMS is of the same commit as its files, also on the disk of an older one', () => {
+  const server = lab();
+  server.first();
+  assert.equal(server.env('OPEN_LMS_VERSION'), COMMIT);
+  const settings = server.at('disk/files/app/.env');
+  writeFileSync(settings, text(settings).replace(COMMIT, 'an-older-one'));
+  server.replace();
+  assert.equal(server.first().status, 0);
+  assert.equal(server.env('OPEN_LMS_VERSION'), COMMIT);
+});
+
+test('without a version server.sh takes the newest LMS, and keeps the one it has', () => {
+  const server = lab();
+  const app = server.at('server/opt/open-lms');
+  mkdirSync(app, { recursive: true });
+  const run = (more) =>
+    server.run(['deploy/one-click/server.sh'], {
+      PUBLIC_IP: '203.0.113.7',
+      SETUP_CODE: 'abcdefgh12345678',
+      OPEN_LMS_DIR: app,
+      OPEN_LMS_REF: COMMIT,
+      ...more,
+    });
+  const version = () => /^OPEN_LMS_VERSION=(.*)$/m.exec(text(path.join(app, '.env')))[1];
+  assert.equal(run().status, 0);
+  assert.equal(version(), 'main');
+  rmSync(path.join(app, 'ready'));
+  const settings = path.join(app, '.env');
+  writeFileSync(settings, text(settings).replace('VERSION=main', 'VERSION=v1.2.3'));
+  assert.equal(run().status, 0);
+  assert.equal(version(), 'v1.2.3');
+});
+
+const COPY = 'snap-0123456789abcdef0';
+test('a copy without an LMS is said to be one, and nothing on it changes', async (t) => {
+  await t.test('an empty one', () => {
+    const server = lab({ copy: COPY });
+    failsWith(server, /^The copy snap-0123456789abcdef0 holds no LMS\./);
+    assert.equal(statSync(server.at('disk/device')).blocks, 0);
+    assert.deepEqual(readdirSync(server.at('disk/files')), []);
+  });
+  await t.test('one of an install that failed early', () => {
+    const server = lab({ copy: COPY });
+    spawnSync('mkfs.ext4', ['-q', server.at('disk/device')], {
+      env: { PATH: `${process.env.PATH}:/usr/sbin:/sbin` },
+    });
+    failsWith(server, /^The copy snap-0123456789abcdef0 holds no LMS\./);
+    assert.deepEqual(readdirSync(server.at('disk/files')), []);
+  });
+});
+
+test('a copy with an LMS goes on with it, at every start', () => {
+  const server = lab();
+  server.first();
+  const password = server.env('SERVICE_PASSWORD_DB');
+  server.replace('198.51.100.9', COPY);
+  const r = server.first();
+  assert.equal(r.status, 0, r.log);
+  assert.equal(server.again().status, 0);
+  assert.equal(server.env('SERVICE_PASSWORD_DB'), password);
+});
+
+test('a disk that only looks empty at its start is not formatted', () => {
+  const MB = 1024 * 1024;
+  for (const [size, at] of [
+    [16 * MB, 5 * MB],
+    [600 * MB, 384 * MB + 1080], // where ext4 has its second spare copy
+    [600 * MB, 600 * MB - 512],
+  ]) {
+    const server = lab();
+    const disk = server.at('disk/device');
+    truncateSync(disk, size);
+    const file = openSync(disk, 'r+');
+    writeSync(file, 'something of theirs', at);
+    closeSync(file);
+    const { blocks } = statSync(disk);
+    failsWith(server, /holds something else than an LMS/);
+    assert.equal(statSync(disk).blocks, blocks);
+  }
+});
+
+test('a big empty disk is formatted', () => {
+  const server = lab();
+  truncateSync(server.at('disk/device'), 600 * 1024 * 1024);
+  const r = server.first();
+  assert.equal(r.status, 0, r.log);
 });
 
 test('a disk with anything on it is never formatted', () => {
@@ -480,6 +640,11 @@ test('the server can go without its data, and the address always stays', () => {
   assert.deepEqual(kept('Removed with its disk'), ['Address', 'NetworkCard']);
 });
 
+test('the system disk has room for the images, and a set copy is left alone', () => {
+  assert.equal(properties('LmsServer').BlockDeviceMappings[0].Ebs.VolumeSize, 30);
+  assert.match(parameters.Copy.Description, /Leave it as it is afterwards/);
+});
+
 test('every region has its own image', () => {
   const images = Object.values(template.Mappings.Regions).map(({ Image }) => Image);
   assert.ok(images.every((image) => /^ami-[0-9a-f]{17}$/.test(image)));
@@ -522,9 +687,11 @@ test('the guide calls the choices what the template calls them', () => {
   );
 });
 
-test('the public copy of the template has the commit in it, and only one that is on main', () => {
+test('the public copy of the template has a commit in it that is on main and has its images', () => {
   const work = folder('pin-');
-  cpSync('deploy/aws', path.join(work, 'deploy/aws'), { recursive: true });
+  for (const part of ['deploy/aws', 'deploy/one-click']) {
+    cpSync(part, path.join(work, part), { recursive: true });
+  }
   const git = (...args) =>
     spawnSync('git', ['-C', work, '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], {
       encoding: 'utf8',
@@ -532,13 +699,59 @@ test('the public copy of the template has the commit in it, and only one that is
   git('init', '-q');
   git('add', '.');
   git('commit', '-qm', 'x');
-  const pin = () => spawnSync('bash', ['deploy/aws/pin.sh'], { cwd: work, encoding: 'utf8' });
+  // The registry: a token for each image, and the images that are there.
+  const tools = folder('pin-tools-');
+  const images = path.join(tools, 'images');
+  writeFileSync(
+    path.join(tools, 'curl'),
+    `#!/bin/bash
+url=\${!#}
+case "$url" in
+  https://ghcr.io/token?scope=repository:creatium-ai/open-lms-*:pull) echo '{"token":"t"}' ;;
+  https://ghcr.io/v2/*) [[ "$*" == *'Bearer t'* ]] && grep -qxF "\${url#https://ghcr.io/v2/}" '${images}' ;;
+  *) exit 6 ;;
+esac
+`,
+  );
+  chmodSync(path.join(tools, 'curl'), 0o755);
+  writeFileSync(images, '');
+  const pin = () => {
+    const r = spawnSync('bash', ['deploy/aws/pin.sh'], {
+      cwd: work,
+      encoding: 'utf8',
+      env: { ...process.env, PATH: `${tools}:${process.env.PATH}` },
+    });
+    assert.equal(r.status === 0, r.stderr === '', r.stderr);
+    assert.equal(r.status === 0, r.stdout !== '', 'a template that must not be used');
+    return r;
+  };
+  const publish = (commit, names) =>
+    writeFileSync(
+      images,
+      names.map((name) => `creatium-ai/open-lms-${name}/manifests/${commit}\n`).join(''),
+    );
+  const all = ['files', 'api', 'keycloak', 'web'];
   assert.match(pin().stderr, /is not on main at GitHub yet/);
   const commit = git('rev-parse', 'HEAD');
   git('update-ref', 'refs/remotes/origin/main', commit);
+  for (const missing of all) {
+    publish(
+      commit,
+      all.filter((name) => name !== missing),
+    );
+    assert.match(pin().stderr, new RegExp(`no open-lms-${missing} image`));
+  }
+  publish(commit, all);
   const pinned = read(pin().stdout);
   assert.equal(pinned.Mappings.Install.Files.Commit, commit);
   assert.deepEqual(pinned.Resources, read(text('deploy/aws/template.yaml')).Resources);
-  writeFileSync(path.join(work, 'deploy/aws/start.sh'), 'changed');
+
+  // Someone writes the line in the template in another way.
+  const file = path.join(work, 'deploy/aws/template.yaml');
+  writeFileSync(file, text(file).replace("Commit: 'main'", 'Commit: main'));
   assert.match(pin().stderr, /has changes that are not in a commit/);
+  git('commit', '-qam', 'y');
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  publish(git('rev-parse', 'HEAD'), all);
+  assert.match(pin().stderr, /commit did not get into the template/);
 });

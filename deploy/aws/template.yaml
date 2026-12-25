@@ -65,12 +65,14 @@ Parameters:
     Default: ''
     AllowedPattern: '^$|^snap-[0-9a-f]{8,17}$'
     ConstraintDescription: Leave it empty, or paste the ID of a snapshot, such as snap-0123456789abcdef0.
-    Description: To go back to a copy, the ID of its snapshot. Empty for a new LMS.
+    Description: >-
+      To go back to a copy, the ID of its snapshot. Empty for a new LMS. Leave it as it is
+      afterwards, because AWS refuses a later change to the stack if it is emptied.
 
 Mappings:
   Install:
     Files:
-      # The commit whose files the server downloads. pin.sh fills it in.
+      # The commit whose files and images the server downloads. pin.sh fills it in.
       Commit: 'main'
   # Ubuntu 24.04 (amd64, gp3) of 18 December 2026, from https://cloud-images.ubuntu.com/locator/ec2/.
   # Fixed, because another image means another server, and the newest one changes every few weeks.
@@ -226,7 +228,7 @@ Resources:
       NetworkInterfaces: [{ DeviceIndex: '0', NetworkInterfaceId: !Ref NetworkCard }]
       BlockDeviceMappings:
         - DeviceName: /dev/sda1
-          Ebs: { VolumeType: gp3, VolumeSize: 20, Encrypted: true, DeleteOnTermination: true }
+          Ebs: { VolumeType: gp3, VolumeSize: 30, Encrypted: true, DeleteOnTermination: true }
       # Named here and not in a VolumeAttachment: that would pull the disk from a running server.
       Volumes: [{ Device: /dev/sdf, VolumeId: !Ref DataDisk }]
       Tags: [{ Key: Name, Value: !Ref AWS::StackName }]
@@ -239,7 +241,7 @@ Resources:
             boot=/var/lib/cloud/scripts/per-boot/open-lms
             cat >$boot <<'BOOT'
             #!/bin/bash
-            export PUBLIC_IP='${Address}' DATA_DISK='${DataDisk}' SIGNAL_URL='${ReadySignal}' OPEN_LMS_REF='${Commit}'
+            export PUBLIC_IP='${Address}' DATA_DISK='${DataDisk}' COPY='${Copy}' SIGNAL_URL='${ReadySignal}' OPEN_LMS_REF='${Commit}'
             start=/var/lib/open-lms/start.sh
             mkdir -p /var/lib/open-lms
             tries=20

@@ -63,7 +63,10 @@ main() {
   [[ "$code" =~ ^[A-Za-z0-9]{16,200}$ ]] || fail "Set SETUP_CODE to 16 or more letters and digits."
   command -v apt-get >/dev/null || fail "This needs Ubuntu or Debian."
   (( $(awk '/^MemTotal:/ {print $2}' /proc/meminfo) > 3500000 )) || fail "The server needs at least 4 GB of memory."
-  (( $(df --output=avail -k / | tail -1) > 15000000 )) || fail "The server needs at least 15 GB of free disk space."
+  # An install that was cut off has taken much of that space itself, and goes on with what is left.
+  if [[ ! -e "$dir/secrets-made" ]] || ! docker compose version >/dev/null 2>&1; then
+    (( $(df --output=avail -k / | tail -1) > 15000000 )) || fail "The server needs at least 15 GB of free disk space."
+  fi
 
   report working "Installing Docker"
   apt-get -qq -o DPkg::Lock::Timeout=600 update
@@ -137,6 +140,8 @@ YAML
     put COMPOSE_PROJECT_NAME open-lms
     touch secrets-made
   fi
+  # The files above are of one commit, so on the disk of an older LMS the images must follow too.
+  if [[ -n "${OPEN_LMS_VERSION:-}" ]]; then put OPEN_LMS_VERSION "$OPEN_LMS_VERSION"; fi
   put SETUP_CODE "$code"
   # Changes of your own go in own.yml, which nothing here writes to.
   local files=docker-compose.yml:server.yml

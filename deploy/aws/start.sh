@@ -5,7 +5,8 @@
 # the LMS as on any other cloud, and the stack is told how that ended: AWS shows it as complete only
 # once the setup page answers. A new server that gets the disk of an old one goes on with its LMS.
 #
-# The template gives it DATA_DISK, PUBLIC_IP, SIGNAL_URL and OPEN_LMS_REF.
+# The template gives it DATA_DISK, COPY (the snapshot the disk was made from, or nothing), PUBLIC_IP,
+# SIGNAL_URL and OPEN_LMS_REF.
 set +x
 # In one function, so a download that breaks off half way runs nothing.
 main() {
@@ -46,10 +47,23 @@ main() {
   done
   [[ -n "$device" ]] || fail "The data disk $DATA_DISK did not appear within 10 minutes."
 
-  # Only a disk that is empty for certain is formatted.
+  # Reading all of a big disk takes too long. So this reads the first 128 MiB, the last MiB, and a bit
+  # every 128 MiB, which is where ext4 keeps its spare copies.
+  is_blank() {
+    local size at part=$((128 * 1024 * 1024))
+    size=$(blockdev --getsize64 "$device")
+    cmp -s -n "$(( size < part ? size : part ))" "$device" /dev/zero || return 1
+    cmp -s -i "$(( size - 1048576 )):0" -n 1048576 "$device" /dev/zero || return 1
+    for (( at = part; at + 65536 <= size; at += part )); do
+      cmp -s -i "$at:0" -n 65536 "$device" /dev/zero || return 1
+    done
+  }
+  no_lms() { fail "The copy $COPY holds no LMS. Choose another one at Start from a copy."; }
+  # Only a new disk is formatted, and only when it is empty.
   local kind status=0
   kind=$(blkid -p -s TYPE -o value "$device") || status=$?
-  if [[ "$status" == 2 ]] && cmp -s -n 1048576 "$device" /dev/zero; then
+  if [[ "$status" == 2 ]] && is_blank; then
+    [[ -z "${COPY:-}" ]] || no_lms
     mkfs.ext4 -q "$device"
   elif [[ "$kind" != ext4 ]]; then
     fail "The data disk $DATA_DISK holds something else than an LMS. Nothing on it was changed."
@@ -70,6 +84,7 @@ RequiresMountsFor=/opt/open-lms /var/lib/docker/volumes
 CONF
   systemctl daemon-reload
   mounted "$data"
+  [[ -z "${COPY:-}" || -e "$data/app/secrets-made" ]] || no_lms
   mkdir -p "$data/app"
   mkdir -p -m 701 "$data/volumes"
   mounted "$app"
@@ -86,21 +101,24 @@ CONF
   fi
 
   value() { sed -n "s/^$1=//p" "$app/.env"; }
-  if [[ -e "$app/ready" && ! -e "$here/finished" ]]; then
-    # The LMS on this disk was installed by another server. Without the mark server.sh installs what
-    # this one lacks, and keeps the data and the passwords.
-    local old
-    old=$(value SERVICE_URL_WEB)
-    # Names made from another address lead nowhere, so only those are made again.
-    if [[ ! "$old" =~ ^https://learn\.[0-9-]+\.(sslip|nip)\.io$ || "$old" == "https://learn.${PUBLIC_IP//./-}."* ]]; then
-      printf '%s\n' "$old" "$(value SERVICE_URL_AUTH)" "$(value SCORM_CONTENT_ORIGIN)" >"$here/names.new"
-      mv "$here/names.new" "$here/names"
+  if [[ ! -e "$here/finished" ]]; then
+    if [[ -e "$app/ready" ]]; then
+      # The LMS on this disk was installed by another server. Without the mark server.sh installs what
+      # this one lacks, and keeps the data and the passwords. The names people know it by stay on the
+      # disk until a server has finished, because this one may fail as well.
+      printf '%s\n' "$(value SERVICE_URL_WEB)" "$(value SERVICE_URL_AUTH)" "$(value SCORM_CONTENT_ORIGIN)" >"$data/names.new"
+      mv "$data/names.new" "$data/names"
+      rm "$app/ready"
     fi
-    rm "$app/ready"
-  fi
-  if [[ -e "$here/names" ]]; then
-    { read -r LMS_WEB_URL; read -r KC_HOSTNAME; read -r SCORM_CONTENT_ORIGIN; } <"$here/names"
-    export LMS_WEB_URL KC_HOSTNAME SCORM_CONTENT_ORIGIN
+    if [[ -e "$data/names" ]]; then
+      { read -r LMS_WEB_URL; read -r KC_HOSTNAME; read -r SCORM_CONTENT_ORIGIN; } <"$data/names"
+      # Names made from another address lead nowhere, so server.sh makes those again.
+      if [[ "$LMS_WEB_URL" =~ ^https://learn\.[0-9-]+\.(sslip|nip)\.io$ && "$LMS_WEB_URL" != "https://learn.${PUBLIC_IP//./-}."* ]]; then
+        unset LMS_WEB_URL KC_HOSTNAME SCORM_CONTENT_ORIGIN
+      else
+        export LMS_WEB_URL KC_HOSTNAME SCORM_CONTENT_ORIGIN
+      fi
+    fi
   fi
 
   if [[ ! -s "$here/server.sh" ]]; then
@@ -109,7 +127,8 @@ CONF
     mv "$here/server.sh.new" "$here/server.sh"
   fi
   SETUP_CODE=$(<"$data/setup-code")
-  export SETUP_CODE PUBLIC_IP OPEN_LMS_DIR=$app REPORT_FILE=$here/status
+  # The images have the full commit as their tag, and pin.sh makes sure that they are there.
+  export SETUP_CODE PUBLIC_IP OPEN_LMS_DIR=$app REPORT_FILE=$here/status OPEN_LMS_VERSION=${OPEN_LMS_REF:-main}
   : >"$REPORT_FILE"
   # Shorter than the stack waits, so that a step that hangs still gets its name into the events.
   timeout -k 30 45m bash "$here/server.sh" || true
@@ -121,6 +140,7 @@ CONF
     *) fail "The install stopped, or took longer than 45 minutes. Its last step was: ${said#working }." ;;
   esac
   touch "$here/finished"
+  rm -f "$data/names"
 
   # The page the customer opens first. Asked on this server itself, as server.sh does.
   local web=${said#ready }

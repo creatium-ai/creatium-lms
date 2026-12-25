@@ -406,8 +406,10 @@ user data. It has no use once the admin account is there. See
 [Create it in the browser](#create-it-in-the-browser).
 
 **To publish the template,** AWS needs it at an S3 address that everyone can read. After a merge to
-main, run `bash deploy/aws/pin.sh >open-lms.yaml` there and upload the file. It names the commit whose
-files a new server downloads. Stacks that are there keep their own template. Before the first time,
+main, wait until the images of that commit are published, run `bash deploy/aws/pin.sh >open-lms.yaml`
+there and upload the file. It names the commit whose files and images a new server downloads, and
+refuses one without images. Stacks that are there keep their own template, so a new server in one has
+the same version of the LMS. Before the first time,
 put the real address in place of `TEMPLATE-BUCKET` in the guide.
 
 **The images** of Ubuntu in the template are fixed, one for each region, because a changed image makes
