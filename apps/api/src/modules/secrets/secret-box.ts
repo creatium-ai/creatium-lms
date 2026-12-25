@@ -11,7 +11,7 @@ export interface SecretOwner {
   organisationId: string;
   provider: string;
   /** What the secret is for: a connector unless it says otherwise. */
-  secretFor?: 'ai-provider' | 'mail';
+  secretFor?: 'ai-provider' | 'mail' | 'move';
   /** The one address it may be sent to, so that changing the address in the database is no use. */
   sentTo?: string;
 }

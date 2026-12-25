@@ -6,7 +6,7 @@ import type { MyItem, MyOutline } from '../../_api/my-outline';
 import type { AuthPaths } from '../../admin/_ui/StateActions';
 import { durationText, itemLabel } from '../_courses/course-row';
 import { AndDueDay } from '../_courses/DueDay';
-import { ownDue } from '../_courses/path-groups';
+import { dueOfCourse } from '../_courses/path-groups';
 import { coursePath, MY_COURSES_PATH, MY_COURSES_TITLE } from '../_ui/routes';
 import { AfterItem, Steps } from './AfterItem';
 import { BackLink, MidwayMessage, OpenFailed } from './CourseParts';
@@ -34,8 +34,8 @@ export interface ItemViewProps {
 }
 
 /** For a course of one lesson: with that done, the course is, also before the server is asked again. */
-const dueOf = ({ dueAt, state }: MyOutline, { item }: Place) =>
-  ownDue(dueAt, [state, item.state].includes('completed'));
+const dueOf = (outline: MyOutline, { item }: Place) =>
+  dueOfCourse(outline, [outline.state, item.state].includes('completed'));
 const linkTo = ({ title, courseId }: MyOutline) => ({ title, href: coursePath(courseId) });
 
 /** Under the title: where it is in the course. Alone, what it is. */
@@ -138,7 +138,7 @@ function OpenItem(props: OpenItemProps): JSX.Element {
       <Opened {...props} />
       <TitleRow>
         {isRead ? <span /> : title}
-        <Steps outline={outline} place={place} />
+        {outline.available ? <Steps outline={outline} place={place} /> : null}
       </TitleRow>
       <AfterItem outline={outline} place={place} />
       {text ? <Description>{text}</Description> : null}
@@ -170,7 +170,7 @@ function ItemPage({ outline, ...open }: ItemPageProps): JSX.Element {
       ) : (
         <Split>
           <OpenItem {...open} />
-          <Beside outline={outline} item={open.place.item} />
+          {outline.available ? <Beside outline={outline} item={open.place.item} /> : null}
         </Split>
       )}
     </PlayedContext>

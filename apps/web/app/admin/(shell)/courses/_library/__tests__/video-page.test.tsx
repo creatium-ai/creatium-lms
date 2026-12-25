@@ -25,7 +25,7 @@ const STATE = { q: null, type: null, after: null, all: false, archived: false };
 const SAVED: LibraryCard = {
   ...{ id: '1', title: 'Talk', description: null, kind: 'video' },
   content: { kind: 'video', url: WATCH, file: null, durationSeconds: 250, completionPercent: 80 },
-  ...{ thumbnailUrl: null, usedInCourses: 1 },
+  ...{ thumbnailUrl: null, usedInCourses: 1, updatedAt: '2026-12-02T10:00:00.000Z' },
 };
 
 const show = () =>
@@ -96,7 +96,10 @@ describe('an item saved with a video page as its file', () => {
     expect(dialog().getByText(P.note)).toBeTruthy();
     await userEvent.type(box(/^Title/), ' 2');
     await press('Save');
-    expect(change.changeItemAction).toHaveBeenCalledWith('1', { title: 'Talk 2' });
+    expect(change.changeItemAction).toHaveBeenCalledWith('1', {
+      title: 'Talk 2',
+      seenUpdatedAt: SAVED.updatedAt,
+    });
   });
 
   it('is made a link by its author', async () => {
@@ -108,6 +111,7 @@ describe('an item saved with a video page as its file', () => {
         ...{ kind: 'link', url: WATCH, completionRule: 'on_confirm' },
         ...{ activity: 'video', openIn: 'frame' },
       },
+      seenUpdatedAt: SAVED.updatedAt,
     });
   });
 });

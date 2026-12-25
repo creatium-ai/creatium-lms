@@ -18,6 +18,11 @@ export const Stack = styled('div')(({ theme }) => ({
   [theme.breakpoints.down(PHONE)]: { '& > div:only-child': { paddingBlock: 12 } },
 }));
 
+/** What came of a change, over the list. It takes no room until there is something to say. */
+export const Outcome = styled('div')(({ theme }) => ({
+  '& > :not(:empty)': { marginBottom: theme.maker.space.md },
+}));
+
 // Both are in the page and the width decides which is drawn, so a phone's first paint is right.
 export const WideOnly = styled('div')(({ theme }) => ({
   minWidth: 0,

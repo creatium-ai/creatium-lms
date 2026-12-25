@@ -2,8 +2,6 @@
 // the same order, and the same rule for how much play time one report can add.
 import { randomUUID } from 'node:crypto';
 import {
-  joinStretches,
-  secondsIn,
   type CourseCover,
   type AttemptProgress,
   type CourseContent,
@@ -20,10 +18,12 @@ import {
   type MockCourse,
   type MockEnrolment,
 } from './courses.ts';
+import { pathDayOf } from './my-paths.ts';
 import { isPackage, openPackage } from './packages.ts';
 import { playbackOf } from './playback.ts';
 import type { MockFailure } from './personas.ts';
 import type { Session } from './sessions.ts';
+import { countedOf } from './video-credit.ts';
 
 export type Answer = { ok: true; body: unknown } | { ok: false; failure: MockFailure };
 
@@ -241,7 +241,7 @@ export function readCourse(session: Session, courseId: string): Answer {
     return NOT_ENROLLED;
   }
   return found.course.published || found.completedAt !== null
-    ? ok(toMyCourse(found))
+    ? ok({ ...toMyCourse(found), ...pathDayOf(session, found) })
     : NOT_PUBLISHED;
 }
 
@@ -386,26 +386,16 @@ function isReport(body: unknown): body is ProgressReportBody {
 
 type Video = Extract<CourseContent, { kind: 'video' }>;
 
-/** How much of the video was seen. Without the parts, from an older page, all play time counts. */
-function seenSoFar(attempt: MockAttempt, { seen }: ProgressReportBody, duration: number): number {
-  if (seen === undefined) {
-    return Number.POSITIVE_INFINITY;
-  }
-  const before = attempt.seen ?? [[0, attempt.timeSpentSeconds]];
-  attempt.seen = joinStretches([...before, ...seen], duration);
-  return secondsIn(attempt.seen);
-}
-
 // The real rule: no more than was claimed, than has really passed since the last report, or
 // than the cap. The body can claim play time, never progress or completion.
 function credit(enrolment: MockEnrolment, attempt: MockAttempt, report: ProgressReportBody): void {
-  const { durationSeconds, completionPercent } = enrolment.course.content as Video;
+  const { durationSeconds, completionPercent, file } = enrolment.course.content as Video;
   const duration = durationSeconds ?? Number.POSITIVE_INFINITY;
   const now = Date.now();
   const passed = Math.max(0, (now - Date.parse(attempt.lastActivityAt)) / 1000);
   const claimed = Math.max(0, report.watchedSeconds - attempt.timeSpentSeconds);
   const credited = attempt.timeSpentSeconds + Math.min(claimed, passed, MAX_CREDIT_SECONDS);
-  const counted = Math.min(credited, seenSoFar(attempt, report, duration));
+  const counted = countedOf(attempt, { report, duration, credited, file });
   // Credit is counted from this clock: a report that adds nothing leaves it.
   if (credited > attempt.timeSpentSeconds) {
     attempt.lastActivityAt = new Date(now).toISOString();

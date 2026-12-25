@@ -3,6 +3,7 @@
 import type { AuditEvent, AuditParty } from '@open-lms/contracts';
 import { Avatar, Lozenge } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
+import { SyncPicture } from '../../../../_ui/SyncPicture';
 import { PersonLink } from '../../../people/_pick/PersonLink';
 import { actionSaid } from '../_copy/actions';
 import { detailLines, type UnitNames } from '../_copy/details';
@@ -58,8 +59,11 @@ function PartyFacts({ party }: PartyProps): JSX.Element {
   );
 }
 
-/** Initials, or an empty round where there is no name to take them from. */
+/** Initials, or an empty round for someone who is gone and has no name to take them from. */
 export function Face({ party }: PartyProps): JSX.Element {
+  if (isUnnamedConnection(party)) {
+    return <SyncPicture name={partyName(party)} />;
+  }
   return party !== null && party.name === null ? (
     <S.NoFace aria-hidden="true" />
   ) : (
