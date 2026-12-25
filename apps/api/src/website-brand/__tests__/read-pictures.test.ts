@@ -54,6 +54,32 @@ describe('the logo', () => {
     expect(sizes).toEqual([300, 400, 180]);
   });
 
+  it('is the picture that leads home, before other icons at the top', async () => {
+    const drawing = (d: string) => `<svg viewBox="0 0 9 3"><path d="${d}"/></svg>`;
+    const { logos } = await pictures(
+      `<header><ul class="brand-menu"><li>${drawing('M1 1h2')}</li></ul>
+       <ul><li><a href="/en-us">English ${drawing('M2 2h2')}</a></li></ul>
+       <a href="/" class="logo">${drawing('M0 0h9')}</a></header>`,
+    );
+    const texts = logos.map(({ data }) => Buffer.from(data, 'base64').toString());
+    const starts = texts.map((text) => /d="(\w+)/.exec(text)?.[1]);
+    expect(starts).toEqual(['M0', 'M2', 'M1']);
+  });
+
+  it('takes one place when the page shows it twice', async () => {
+    const top = '<a href="/"><img src="/top.png"></a>';
+    const { logos, asked } = await pictures(
+      `<header>${top}</header><nav>${top}${top}${top}<img class="logo" src="/other.png"></nav>`,
+      {
+        [`${HOME}top.png`]: file(png(300, 80), 'image/png'),
+        [`${HOME}other.png`]: file(png(200, 80), 'image/png'),
+      },
+    );
+    const sizes = logos.map(({ data }) => measured(Buffer.from(data, 'base64'))?.width);
+    expect(sizes).toEqual([300, 200]);
+    expect(asked.filter((one) => one === `${HOME}top.png`)).toHaveLength(1);
+  });
+
   it('can be a drawing in the page or in a file, made anew from its shapes', async () => {
     const drawing = (id: string) =>
       `<svg id="${id}" viewBox="0 0 9 3" onload="alert(1)"><path d="M0 0h9"/><script>alert(1)</script></svg>`;
@@ -63,8 +89,8 @@ describe('the logo', () => {
     );
     const texts = logos.map(({ data }) => Buffer.from(data, 'base64').toString());
     expect(logos.map(({ contentType }) => contentType)).toEqual(['image/svg+xml', 'image/svg+xml']);
-    expect(texts[0]).toContain('id="one"');
-    expect(texts[1]).toContain('id="two"');
+    expect(texts[0]).toContain('id="two"');
+    expect(texts[1]).toContain('id="one"');
     expect(texts.join('')).not.toContain('alert');
   });
 
@@ -90,6 +116,18 @@ describe('the photos', () => {
     expect(asked).not.toContain(`${HOME}l.jpg`);
     expect(asked).not.toContain(`${HOME}icon.png`);
     expect(asked).not.toContain(`${HOME}map.svg`);
+  });
+
+  it.each([
+    ['100%', [1600]],
+    ['1600px', [1600]],
+    ['240', []],
+    ['240px', []],
+  ])('are asked for by the width they say: %s', async (width, widths) => {
+    const { photos } = await pictures(`<img src="/a.jpg" width="${width}">`, {
+      [`${HOME}a.jpg`]: file(jpeg(1600, 900), 'image/jpeg'),
+    });
+    expect(photos.map((photo) => photo.width)).toEqual(widths);
   });
 
   it('also come from a page about the company, but never from another website', async () => {

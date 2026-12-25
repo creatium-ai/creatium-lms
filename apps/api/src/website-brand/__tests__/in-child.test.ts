@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { inChild, TooBusy } from '../in-child.js';
+import { inChild } from '../in-child.js';
+import { TooBusy } from '../turns.js';
 import { jpeg } from './pictures.js';
 
 const url = 'https://plumfield.example/';

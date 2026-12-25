@@ -31,6 +31,8 @@ describe('a drawing from a website', () => {
     ['a shape from elsewhere', '<use xlink:href="https://alert.example/a.svg#b"/>'],
     ['a fill from elsewhere', '<rect fill="url(https://alert.example/#a)"/>'],
     ['a hidden address', '<rect fill="u\\72l(https://alert.example/)"/>'],
+    ['a mask from a set', `<rect mask='image-set("https://alert.example/a.png" 1x)'/>`],
+    ['a mask from a set without a colon', `<rect mask='image-set("//alert.example/a.png" 1x)'/>`],
     ['a link', '<a href="javascript:alert(1)"><rect/></a>'],
     ['a change over time', '<rect><set attributeName="href" to="javascript:alert(1)"/></rect>'],
     ['a value that breaks out', '<rect id="&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;"/>'],
@@ -38,6 +40,11 @@ describe('a drawing from a website', () => {
     const drawing = cleaned(inside);
     expect(drawing).toContain('<path d="M0 0h9">');
     expect(drawing).not.toMatch(/<script|alert\.example|javascript:|onload|onclick|<a |<set/);
+  });
+
+  it('keeps colors and moves that are written as a call', () => {
+    const inside = '<rect fill="rgb(1 2 3)" transform="translate(1 2) rotate (3)"/>';
+    expect(cleaned(inside)).toContain(inside.replace('/>', '></rect>'));
   });
 
   it('may point at its own parts', () => {

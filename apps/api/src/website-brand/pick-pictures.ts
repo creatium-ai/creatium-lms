@@ -76,6 +76,10 @@ export function pickPictures({ logos, photos }: Fetched): WebsitePictures {
       left -= photo.data.length;
     }
   }
-  const useful = logos.map(logoOf).filter((logo) => logo !== undefined);
+  const useful = logos
+    .map(logoOf)
+    .filter((logo) => logo !== undefined)
+    // A page often has its logo twice, for wide and for narrow screens.
+    .filter(({ data }, at, all) => all.findIndex((other) => other.data === data) === at);
   return { logos: useful.slice(0, MOST_WEBSITE_LOGOS), photos: kept };
 }

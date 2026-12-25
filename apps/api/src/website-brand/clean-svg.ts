@@ -24,7 +24,18 @@ const MOST_STYLE = 50_000;
 const DEEPEST = 40;
 /** The only thing a drawing may point at is a part of itself. */
 const OWN_PART = /^#[\w-]+$/;
-const POINTS_ELSEWHERE = /url\((?!\s*["']?#[\w-]+["']?\s*\))|javascript:|data:|\\/i;
+const OWN_URL = /url\(\s*["']?#[\w-]+["']?\s*\)/gi;
+/** Colors and moves. Any other, such as `image-set("...")`, may load something. */
+const CALLS = new Set([
+  ...['rgb', 'rgba', 'hsl', 'hsla', 'matrix', 'translate', 'scale', 'rotate', 'skewx', 'skewy'],
+]);
+const ADDRESS = /:|\\/;
+
+function staysInside(value: string): boolean {
+  const rest = value.replace(OWN_URL, '');
+  const calls = [...rest.matchAll(/([\w-]*)\s*\(/g)];
+  return !ADDRESS.test(rest) && calls.every(([, name]) => CALLS.has(name.toLowerCase()));
+}
 
 type Paints = Map<string, [string, string][]>;
 
@@ -61,7 +72,7 @@ function attributesOf(element: Element, paints: Paints): string {
   names.forEach((name) => paint(paints.get(`.${name}`) ?? []));
   paint(rulesOf(`a{${attributeOf(element, 'style') ?? ''}}`).flatMap(({ sets }) => sets));
   return [...kept]
-    .filter(([, value]) => !POINTS_ELSEWHERE.test(value))
+    .filter(([, value]) => staysInside(value))
     .map(([name, value]) => ` ${name}="${escaped(value)}"`)
     .join('');
 }

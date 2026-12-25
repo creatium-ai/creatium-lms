@@ -23,10 +23,10 @@ const ADMIN: Principal = {
 };
 
 /** One server, so what one company does is remembered. */
-function server() {
+function server(website = fetch) {
   let caller = ADMIN;
   const { app } = testApp(
-    (api) => registerWebsiteBrandRoutes(api, fetch),
+    (api) => registerWebsiteBrandRoutes(api, website),
     (...given) => signedInAs(caller)(...given),
   );
   return (address: string, principal = ADMIN, path = PATH) => {
@@ -75,6 +75,29 @@ describe('reading a brand from a website', () => {
     const { status, body } = await server()('plumfield.example', ADMIN, `${PATH}/pictures`);
     expect(status).toBe(200);
     expect(WebsitePictures.parse(body)).toEqual({ logos: [], photos: [] });
+  });
+
+  it('reads two websites at a time, and lets only a few wait', async () => {
+    let now = 0;
+    let most = 0;
+    const ask = server(async () => {
+      now += 1;
+      most = Math.max(most, now);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      now -= 1;
+      return new Response(null, { status: 404 });
+    });
+    const answers = await Promise.all(
+      Array.from({ length: 10 }, (_one, at) =>
+        ask('slow.example', ADMIN, at % 2 ? PATH : `${PATH}/pictures`),
+      ),
+    );
+    const statuses = answers.map(({ status }) => status).sort();
+    expect(statuses).toEqual([...Array<number>(6).fill(200), ...Array<number>(4).fill(429)]);
+    expect(most).toBe(2);
+    expect((await ask('plumfield.example', { ...ADMIN, organisationId: ADMIN.id })).status).toBe(
+      200,
+    );
   });
 
   it('refuses what is no website', async () => {

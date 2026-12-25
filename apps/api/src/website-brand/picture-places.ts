@@ -11,6 +11,8 @@ export interface PicturePlaces {
 }
 
 const MOST_LOGOS = 4;
+/** Drawings are made anew to be looked at, so only so many of them. */
+const MOST_DRAWINGS = 12;
 const MOST_PHOTOS = 24;
 /** Of each kind, while a page is read. */
 const MOST_KEPT = 60;
@@ -57,9 +59,11 @@ function addressOf(image: Element): string | undefined {
 const DRAWN = /\.(svg|gif|ico)$/i;
 const LEAST_SAID = 500;
 /** A picture that says itself that it is small needs no asking. */
-const isSmall = (image: Element): boolean =>
-  Number.parseInt(attributeOf(image, 'width') ?? '', 10) < LEAST_SAID &&
-  attributeOf(image, 'srcset') === undefined;
+function isSmall(image: Element): boolean {
+  // `100%` says nothing about its size.
+  const width = /^\s*(\d+)(?:\.\d+)?\s*(?:px)?\s*$/i.exec(attributeOf(image, 'width') ?? '')?.[1];
+  return Number(width ?? LEAST_SAID) < LEAST_SAID && attributeOf(image, 'srcset') === undefined;
+}
 
 const ABOUT = /\b(about|company|who-we-are|our-story|careers|team|people|offices?|locations?)\b/i;
 
@@ -78,7 +82,12 @@ const SAID_LOGO = /"logo"\s*:\s*(?:\{[^{}]{0,500}?"(?:url|contentUrl)"\s*:\s*)?"
 
 /** Reads one page. Each find is kept once. */
 class Places {
-  readonly logos: PicturePlaces['logos'] = [];
+  /**
+   * Best first: in a link to the home page and called a logo or a brand, only the one, only the
+   * other. A menu of languages links home too, and icons may be called a brand.
+   */
+  private readonly ranks: PicturePlaces['logos'][] = [[], [], []];
+  private drawings = 0;
   readonly said: string[] = [];
   readonly icons: string[] = [];
   readonly photos: string[] = [];
@@ -95,25 +104,39 @@ class Places {
     }
   }
 
-  private isLogo(element: Element): boolean {
-    const isAtTop = isWithin(element, isTop);
-    return isAtTop && isWithin(element, (one) => saysLogo(one) || isHomeLink(one, this.base));
+  /** Where a picture belongs when it may be the logo. */
+  private logosFor(element: Element): PicturePlaces['logos'] | undefined {
+    if (!isWithin(element, isTop)) {
+      return undefined;
+    }
+    const isNamed = isWithin(element, saysLogo);
+    if (isWithin(element, (one) => isHomeLink(one, this.base))) {
+      return this.ranks[isNamed ? 0 : 1];
+    }
+    return isNamed ? this.ranks[2] : undefined;
+  }
+
+  get logos(): PicturePlaces['logos'] {
+    return this.ranks.flat();
   }
 
   img(element: Element): void {
-    if (this.isLogo(element)) {
+    const logos = this.logosFor(element);
+    if (logos) {
       const found: string[] = [];
       this.keep(found, attributeOf(element, 'src') ?? attributeOf(element, 'data-src'));
-      this.logos.push(...found.map((url) => ({ url })));
+      logos.push(...found.map((url) => ({ url })));
     } else if (!isSmall(element)) {
       this.keep(this.photos, addressOf(element));
     }
   }
 
   svg(element: Element): void {
-    const drawing = this.logos.length < MOST_LOGOS && this.isLogo(element) && cleanSvg(element);
-    if (drawing) {
-      this.logos.push({ svg: drawing });
+    const logos = this.logosFor(element);
+    if (logos && this.drawings < MOST_DRAWINGS) {
+      this.drawings += 1;
+      const svg = cleanSvg(element);
+      logos.push(...(svg ? [{ svg }] : []));
     }
   }
 
@@ -147,6 +170,12 @@ const READ = ['img', 'svg', 'meta', 'link', 'script', 'a'] as const;
 type Read = (typeof READ)[number];
 const isRead = (name: string): name is Read => (READ as readonly string[]).includes(name);
 
+/** Each once: a page often has its logo twice, for wide and for narrow screens. */
+function onlyOnce(logos: PicturePlaces['logos']): PicturePlaces['logos'] {
+  const keys = logos.map((logo) => ('svg' in logo ? logo.svg : logo.url));
+  return logos.filter((_logo, at) => keys.indexOf(keys[at]) === at);
+}
+
 /** Where the pictures of a page are. Nothing is asked for yet. */
 export function picturePlacesOf({ url, text }: { url: string; text: string }): PicturePlaces {
   const places = new Places(new URL(url));
@@ -157,7 +186,10 @@ export function picturePlacesOf({ url, text }: { url: string; text: string }): P
   }
   const { logos, said, icons, photos, shared, about } = places;
   return {
-    logos: [...logos, ...[...said, ...icons].map((one) => ({ url: one }))].slice(0, MOST_LOGOS),
+    logos: onlyOnce([...logos, ...[...said, ...icons].map((one) => ({ url: one }))]).slice(
+      0,
+      MOST_LOGOS,
+    ),
     photos: [...photos, ...shared]
       .filter((one) => !DRAWN.test(new URL(one).pathname))
       .slice(0, MOST_PHOTOS),
