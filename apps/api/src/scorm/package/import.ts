@@ -9,12 +9,22 @@ import { listZip, type ZipListing } from './zip.js';
 /** What every manifest gives: the file the content starts from, or null when it is not in here. */
 export interface Launchable {
   launchFile: string | null;
+  /** Those of its other lessons, when it has more than one. */
+  otherLaunchFiles?: readonly string[];
 }
 
 /** The file that describes a package of one kind, and how to read it. */
 export interface PackageManifest<L extends Launchable> {
   name: string;
   read: (xml: string, limits: PackageLimits) => L;
+}
+
+/** A package that passed every check on its archive and manifest. */
+export interface FoundPackage<L extends Launchable> {
+  launch: L;
+  fileCount: number;
+  /** Bytes of all its files. */
+  totalBytes: number;
 }
 
 export interface ImportRequest<L extends Launchable> {
@@ -25,8 +35,8 @@ export interface ImportRequest<L extends Launchable> {
   /** Where the files go, ending in `/`; see `packagePrefix`. */
   prefix: string;
   limits?: PackageLimits;
-  /** Check the unpacked size before writing any files to storage. */
-  beforeStore?: (bytes: number) => Promise<void>;
+  /** Check what is in it before writing any files to storage. */
+  beforeStore?: (found: FoundPackage<L>) => Promise<void>;
   /** Told when files stored before a failure could not be removed again. */
   onLeftover?: (err: unknown) => void;
 }
@@ -76,7 +86,7 @@ async function readManifest<L extends Launchable>(
 }
 
 async function storeOrRemove(
-  { store, prefix, onLeftover }: Omit<ImportRequest<Launchable>, 'manifest'>,
+  { store, prefix, onLeftover }: Pick<ImportRequest<Launchable>, 'store' | 'prefix' | 'onLeftover'>,
   listing: ZipListing,
 ): Promise<StoredFile[]> {
   try {
@@ -100,12 +110,13 @@ export async function importPackage<L extends Launchable>(
   const limits = request.limits ?? DEFAULT_LIMITS;
   const listing = await listZip(request.zipPath, limits);
   const launch = await readManifest(request.manifest, listing, limits);
-  const { launchFile } = launch;
-  if (launchFile !== null && !listing.files.some((file) => file.name === launchFile)) {
+  const names = new Set(listing.files.map(({ name }) => name));
+  const starts = [launch.launchFile, ...(launch.otherLaunchFiles ?? [])];
+  if (starts.some((file) => file !== null && !names.has(file))) {
     refuse('launch_file_missing', 'The file the content starts from is not in the package');
   }
   const totalBytes = listing.files.reduce((total, file) => total + file.size, 0);
-  await request.beforeStore?.(totalBytes);
+  await request.beforeStore?.({ launch, fileCount: listing.files.length, totalBytes });
   const files = await storeOrRemove(request, listing);
   return { launch, files, totalBytes };
 }
