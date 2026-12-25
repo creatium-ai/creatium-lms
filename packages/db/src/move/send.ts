@@ -9,6 +9,7 @@ import {
   type MovedFiles,
 } from './files.js';
 import { companyOfKey, type MoveKey } from './key.js';
+import { movedLayout } from './layout.js';
 import { readMovedPage, type MovedPage } from './read.js';
 
 // What the old LMS hands over. A key opens one company, and only that one: no request names it.
@@ -17,6 +18,8 @@ import { readMovedPage, type MovedPage } from './read.js';
 export type NotSent = 'unknown' | 'not_paused';
 
 export interface MovedSize {
+  /** Which tables and columns move. The new LMS copies only when its own are the same. */
+  layout: string;
   /** How many rows each table has, in the order they can be written in. */
   rows: MovedCounts;
   files: number;
@@ -42,7 +45,7 @@ export async function sizeOfMove(db: Database, key: MoveKey): Promise<MovedSize 
     return undefined;
   }
   const rows = await countMovedRows(db, company.organisationId);
-  return { rows, ...(await sizeOfMovedFiles(db, company.organisationId)) };
+  return { layout: movedLayout(), rows, ...(await sizeOfMovedFiles(db, company.organisationId)) };
 }
 
 export const sendMovedPage = (

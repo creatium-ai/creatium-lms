@@ -15,7 +15,7 @@ const FIELDS: Readonly<Record<string, string>> = {
 const UNIT_FIELDS: Readonly<Record<string, string>> = {
   name: 'name',
   kind: 'type',
-  parentId: 'place in the organisation',
+  parentId: 'place in the organization',
 };
 const COURSE_FIELDS: Readonly<Record<string, string>> = {
   title: 'name',
@@ -30,7 +30,7 @@ const LIBRARY_FIELDS: Readonly<Record<string, string>> = { title: 'name', thumbn
 const PATH_FIELDS: Readonly<Record<string, string>> = { title: 'name' };
 // The first setup, what an assistant may connect to, and the AI coach.
 const ORGANISATION_FIELDS: Readonly<Record<string, string>> = {
-  name: 'organisation name',
+  name: 'organization name',
   signIn: 'sign-in',
   enabled: 'access for the organization',
   chatgpt: 'ChatGPT',
@@ -108,7 +108,7 @@ export const isUnitId = (value: unknown): value is string =>
   typeof value === 'string' && value !== ORGANISATION;
 const unitText = ([unit = '']: string[], units: UnitNames): string => {
   if (unit === ORGANISATION) {
-    return 'the whole organisation';
+    return 'the whole organization';
   }
   return (Object.hasOwn(units, unit) ? units[unit] : undefined) ?? 'one team or division';
 };

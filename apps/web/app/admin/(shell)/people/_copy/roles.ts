@@ -15,7 +15,7 @@ import { ROLE_LABELS } from '../../../_menu/access';
 export const ALLOWS: Readonly<Record<Permission, string>> = {
   'people.read': 'see people',
   'people.manage': 'add and change people',
-  'org.manage': 'change the organisation tree',
+  'org.manage': 'change the organization tree',
   'roles.manage': 'give and remove roles',
   'courses.manage': 'manage courses',
   'enrolments.manage': 'enrol people',

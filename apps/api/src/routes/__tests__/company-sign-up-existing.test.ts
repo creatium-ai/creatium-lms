@@ -227,6 +227,20 @@ describe('the right code from an account that is in no LMS', () => {
     expect(await companies()).toBe(before);
   });
 
+  it('warns when that LMS takes the last place', async () => {
+    account();
+    const limit = (await companies()) + 1;
+    vi.stubEnv('COMPANY_SIGN_UP_MAX_COMPANIES', String(limit));
+    await typedTheCode();
+    expect(logs.lines()).toContainEqual(
+      expect.objectContaining({
+        msg: 'company limit reached, no new company can be made',
+        companies: limit,
+        limit,
+      }),
+    );
+  });
+
   it('makes it too where the code alone may not sign them in', async () => {
     keycloak.offersCode = false;
     const { id } = account();
