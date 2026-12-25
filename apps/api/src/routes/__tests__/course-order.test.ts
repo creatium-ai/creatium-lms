@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { AuditEventsPage, Course, ErrorBody, MyOutline } from '@open-lms/contracts';
+import { AuditEventsPage, Course, ErrorBody, FoundLessons, MyOutline } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
 import { seedCourse, seedInModules, type InModules } from '@open-lms/db/testing';
 import { openWorld, type Actor, type World } from '../../__tests__/world.js';
@@ -107,6 +107,17 @@ describe('a learner of a course whose lessons open in order', () => {
     const res = await launchSecond(l);
     expect(res.status).toBe(409);
     expect(ErrorBody.parse(res.body).error.code).toBe('opens_after');
+  });
+
+  // The search shows words of a locked lesson; what it points at must still answer as locked.
+  it('can find a locked lesson by its words, and is refused it as at its address', async () => {
+    const l = await learning(true);
+    const res = await l.learner.call('get', '/me/lesson-search?q=second');
+    const [found] = FoundLessons.parse(res.body).items;
+    expect(found).toMatchObject({ courseId: l.course.courseId, itemId: l.course.items[1] });
+    const launch = `/me/courses/${found.courseId}/items/${found.itemId}/launch`;
+    const refused = await l.learner.call('post', launch);
+    expect(ErrorBody.parse(refused.body).error.code).toBe('opens_after');
   });
 
   it('notices nothing where the switch is off', async () => {
