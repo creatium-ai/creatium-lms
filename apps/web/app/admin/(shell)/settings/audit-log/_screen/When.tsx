@@ -1,7 +1,7 @@
 'use client';
 
 import type { JSX } from 'react';
-import { useIsClient } from './useIsClient';
+import { useIsClient } from '../../../../../_ui/useIsClient';
 
 const TIME = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' } as const;
 const DAY = { ...TIME, day: 'numeric', month: 'short' } as const;
@@ -23,12 +23,13 @@ function shapeFor(moment: Date, now: Date): Intl.DateTimeFormat {
  * A moment on the reader's own clock, without the date when it is today or the year when it is
  * this one. The server does not know that clock, so it says UTC.
  */
-export function When({ at }: { at: string }): JSX.Element {
+export function useWhen(at: string): string {
   const isClient = useIsClient();
   const moment = new Date(at);
-  return (
-    <time dateTime={at}>
-      {isClient ? shapeFor(moment, new Date()).format(moment) : `${utc.format(moment)} UTC`}
-    </time>
-  );
+  return isClient ? shapeFor(moment, new Date()).format(moment) : `${utc.format(moment)} UTC`;
+}
+
+/** The same, for a machine to read too. */
+export function When({ at }: { at: string }): JSX.Element {
+  return <time dateTime={at}>{useWhen(at)}</time>;
 }

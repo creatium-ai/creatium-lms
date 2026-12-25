@@ -404,10 +404,17 @@ describe('the routes', () => {
         over: 'unit',
       },
       'get /library-items': 'courses.manage',
+      'get /library-items/:libraryItemId': 'courses.manage',
       'post /library-items': 'courses.manage',
       'patch /library-items/:libraryItemId': 'courses.manage',
       'post /library-items/:libraryItemId/archive': 'courses.manage',
       'post /library-items/:libraryItemId/restore': 'courses.manage',
+      'post /lesson-pages': 'courses.manage',
+      'get /lesson-pages/:pageId': 'courses.manage',
+      'put /lesson-pages/:pageId': 'courses.manage',
+      'post /lesson-pictures': 'courses.manage',
+      'get /lesson-pictures/:pictureId': 'courses.manage',
+      'get /me/courses/:courseId/items/:itemId/pictures/:pictureId': 'signed-in',
     });
   });
 

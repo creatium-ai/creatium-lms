@@ -1,6 +1,6 @@
-import { eq, sql, type SQLWrapper } from 'drizzle-orm';
+import { and, eq, inArray, sql, type SQLWrapper } from 'drizzle-orm';
 import { type Transaction } from './audit.js';
-import { organisations, users } from './schema.js';
+import { companyArrivals, organisations, users } from './schema.js';
 import { type Database } from './sign-in.js';
 
 /** For credentials and work queues that do not go through an LMS sign-in. */
@@ -37,6 +37,33 @@ export async function holdOpenCompany(
     .for(lock);
   if (row?.closedAt) {
     throw new CompanyClosedError();
+  }
+}
+
+/** The company of another LMS is about to open here, and this empty one goes then. */
+export class MoveFinishingError extends Error {
+  /** `waits`: it does not go on by itself soon, so trying again in a minute is no use. */
+  constructor(readonly waits: boolean) {
+    super('A move to this LMS is finishing');
+  }
+}
+
+/** Whatever is added while the old LMS closes for good would go with the empty company. */
+export async function requireNoMoveFinishing(
+  db: Database | Transaction,
+  organisationId: string,
+): Promise<void> {
+  const [row] = await db
+    .select({ step: companyArrivals.step, trouble: companyArrivals.trouble })
+    .from(companyArrivals)
+    .where(
+      and(
+        eq(companyArrivals.organisationId, organisationId),
+        inArray(companyArrivals.step, ['finishing', 'opening']),
+      ),
+    );
+  if (row?.step) {
+    throw new MoveFinishingError(row.trouble !== null);
   }
 }
 

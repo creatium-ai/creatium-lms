@@ -5,7 +5,8 @@
 An invite gives a person their place in the LMS and mails them a link, but no sign-in account.
 On the bundled sign-in server (Keycloak) someone with server access then has to run
 `scripts/first-admin.sh person@example.org` for them. With this feature, sending an invite also
-makes the account, and the person chooses their first password through their invite link.
+makes the account, and the person joins on the one page behind their invite link: their name if the
+LMS has none, a password if they want one, and they are in. There is no second sign-in.
 
 ## The flow
 
@@ -22,10 +23,10 @@ sequenceDiagram
   Person->>API: GET /invites/open/:token
   API->>SignIn: does the account have a password? Make it now if the invite could not
   API-->>Person: account: needs_password
-  Person->>API: POST /invites/open/:token/password
-  API->>SignIn: the role again if it is missing, then set the first password
-  API-->>Person: account: ready
-  Person->>SignIn: sign in with email and password
+  Person->>API: POST /invites/open/:token/password (name, password)
+  API->>SignIn: the name, the role if it is missing, then the password or the mark for emailed codes
+  API-->>Person: account: ready, with a pass for one sign-in
+  Person->>SignIn: the pass, in the body of a form (and a one-time code when it is on)
   Person->>API: first signed-in request accepts the invite
 ```
 
@@ -33,18 +34,21 @@ sequenceDiagram
    asks the sign-in server for an account with that email, and sends the mail.
 2. The person opens the link, and the page is told the account's state. If the invite could
    not make the account (sign-in server down or slow), opening a working link makes it.
-3. For `needs_password` the page asks for a password and posts it. The API checks the link, then
-   that the account has no password yet, and sets it.
-4. The person signs in on the usual sign-in page. Their first sign-in accepts the invite, as
-   before. The sign-in server asks for their name if it has none.
+3. For `needs_password` the page asks for a name when the LMS has none (`asksName`) and for a
+   password, which may be left empty where a code can be emailed (`passwordOptional`). The API
+   checks the link, then that nobody can sign in to the account yet, and gives the account the
+   name and then the password, or the role `lms-signs-in-by-code` when none was chosen.
+4. The answer carries the same one-use pass a company sign-up ends with. The page posts it on by
+   itself, so the person is signed in. Their first sign-in accepts the invite, as before. Without
+   a pass, because the sign-in server does not support it, they sign in on the usual page.
 5. For someone invited as an admin or auditor, the account gets `lms-admin` as it is made, so
    Keycloak asks them to set up a one-time code at first sign-in and the LMS gives them their role.
    This happens only with `REQUIRE_ADMIN_MFA=true`. Without it, none of the steps about `lms-admin`
-   on this page happen, and an admin turns on two-step sign-in in their own settings.
+   on this page happen, and sign-in asks nobody for a code.
 
 ## Scope
 
-**In:** the account on invite and on every resend; the first password through the invite link;
+**In:** the account on invite and on every resend; joining through the invite link;
 the account's state on the open-invite answer; the "choose your password" step on the invite
 page, which lives in the stacked branch `feat/invite-choose-password`.
 
@@ -60,7 +64,7 @@ its own organisation's sign-in sets none of the settings below and behaves exact
 | `apps/api/src/invites/account-step.ts`  | Calls `accounts.ensureFor` for each invite, in its own time, before the mails    |
 | `apps/api/src/invites/held.ts`          | The invite a link leads to, shared by both link routes                           |
 | `apps/api/src/invites/account-state.ts` | The account's state for the page, finishing an account the invite could not make |
-| `apps/api/src/invites/password.ts`      | Choosing the first password                                                      |
+| `apps/api/src/invites/password.ts`      | Joining: the name, the password or none, and the pass                            |
 | `apps/api/src/invites/attempts.ts`      | The cap on tries per invite                                                      |
 | `packages/contracts/src/invites.ts`     | The shapes and refusal codes below, shared with the web app                      |
 
@@ -81,7 +85,16 @@ account when the invite itself could not; nothing else makes one.
 | Route                                | Who            | Answer                                                          |
 | ------------------------------------ | -------------- | --------------------------------------------------------------- |
 | `GET /invites/open/:token`           | holds the link | `200` with `organisationName`, `email`, `landing` and `account` |
-| `POST /invites/open/:token/password` | holds the link | `200 { "account": "ready" }` for the body `{ "password" }`      |
+| `POST /invites/open/:token/password` | holds the link | `200` with `account: "ready"` and, if it can, `signInPass`      |
+
+For `needs_password` the GET adds `asksName` and `passwordOptional`. The POST takes `name` and
+`password`, each of which may be left out. A name the LMS already has is never changed by it.
+
+With `COMPANY_ADDRESSES=true` and a company that has an address, the mailed link is
+`/<address>/invite/<token>`, the mail has the company's logo and color, and the GET adds `company`,
+the address, for the page to show its name, logo, colors and photo. The page goes by that answer
+and not by the address it was opened at, so nobody can put one company's name over another's
+invite. The link opens without the first part too.
 
 The answers of `POST /invites` and `POST /people/:id/invite/resend` carry `makesAccounts: true`
 on an install that makes the accounts and takes a first password, and leave it out otherwise. It
@@ -97,7 +110,8 @@ install makes no accounts, or the sign-in server did not answer or could not mak
 | 404    | `not_found`         | The person already came in through it: `details` `[{ path: "invite", message: "accepted" }]` | both   |
 | 400    | `validation_failed` | A token over 200 characters (`params.token`)                                                 | both   |
 | 400    | `validation_failed` | `body.password` is not 8 to 128 characters, or the sign-in server's rules refuse it          | POST   |
-| 409    | `conflict`          | The account has a password: `details` `[{ path: "account", message: "ready" }]`              | POST   |
+| 400    | `validation_failed` | `body.password` was left out where no code can be emailed. Or `body.name` cannot be used     | POST   |
+| 409    | `conflict`          | The account can be signed in to already: `details` `[{ path: "account", message: "ready" }]` | POST   |
 | 409    | `conflict`          | No account to set one on: `details` `[{ path: "account", message: "none" }]`                 | POST   |
 | 429    | `too_many_requests` | More than 5 tries with one invite in 15 minutes, or two at the same moment                   | POST   |
 | 503    | `auth_unavailable`  | The role could not be given, so no password was set. Or no answer came in time: see below    | POST   |
@@ -134,6 +148,25 @@ address stops the start, naming the setting and not its value. Compose passes th
 - **The mark for emailed codes counts as a way in.** An account that a company sign-up made without a
   password holds the realm role `lms-signs-in-by-code`. The invite link answers `ready` for it and sets
   nothing, so it cannot give that account a password its owner never chose.
+- **An emailed code before the invite is opened.** The account gets the role `lms-invited` with the invite,
+  and with it the sign-in page mails the person a code. The code goes to the address the invite went to.
+  When it is right, the sign-in server puts `lms-signs-in-by-code` in its place, so the invite link sets no
+  password on an account its owner has used. Where the install requires two-step sign-in
+  (`REQUIRE_ADMIN_MFA`), an admin's account gets it only with `lms-admin` on it. A company with its own
+  sign-in service (`sign_in_services`) never does. A cancelled invite deactivates the
+  person, and the LMS refuses them however they signed in. A wrong code changes nothing. The first sign-in
+  by code asks for their name on the sign-in server's own page.
+- **The mail to someone who can sign in already** says who invited them and to which LMS, and names no
+  account to make. Only that person's mailbox hears it: the answer to whoever invited is the same for everyone.
+- **The pass goes only to someone who could sign in anyway.** Whoever holds a working link can set
+  the first password and sign in with it. The pass saves that step and gives nothing more. It is
+  made for the account that was given its first way in a moment before, by its id, and works once,
+  within 60 seconds. An account that has a password or the mark, is linked to an outside sign-in
+  or comes from a directory answers `ready` and never gets one.
+- **The pass stands for the first step alone.** The sign-in server asks for a one-time code after it
+  as after a password, and the role that makes it ask is on the account before the way in is.
+- **Somebody else signed in with the same browser.** The sign-in server refuses a pass then, so the
+  web app ends that session first. Only a form on our own page can post a pass.
 - **A password is never replaced.** The route sets one only on an account with no credential of
   any kind, no directory link and no outside sign-in linked to it. After the first password the
   answer is `conflict`, so a leaked or replayed link cannot reset it. The link also dies at the
@@ -154,14 +187,13 @@ address stops the start, naming the setting and not its value. Compose passes th
   device, so a person [checks it first](../sign-in-saml.md#two-step-sign-in-after-saml). The answer's
   `signInCode` says how it stands: `asked`, `check_device`, `no_account` or `unconfirmed`. A role held
   over one team is never one of these, and makes no call.
-- **With mail off** whoever invited holds the link and could set the first password: the same
+- **With mail off** whoever invited holds the link and could join with it: the same
   trust as handing over a temporary password by hand.
 - **Never matched to someone else.** The lookup asks for an exact email and then compares the
   address itself. Two accounts with one address is treated as a fault, not a match.
-- **At the same moment.** Only one password is taken at a time per invite in one API process. Two
-  API instances could both read "no password" and both set one: the later stays, and both are
-  told it worked. Both need the same working link. The sign-in server has no "set only if there
-  is none", so this is left as it is.
+- **At the same moment.** One person is let in at a time for an address, also with several API
+  servers: a lock in the database holds it, and a second request is answered 429 meanwhile.
+- **Turned off.** An account that was disabled on the sign-in server stays as it is.
 - **Attempt cap.** Five tries per invite in fifteen minutes and one at a time, counted after
   the link is known to work and the body is valid. A wrong link never reaches the sign-in
   server. The count is kept in the API process, so several instances each count their own.
@@ -185,8 +217,8 @@ address stops the start, naming the setting and not its value. Compose passes th
   `invite account created`, `invite account exists`, `invite account failed`,
   `invite account made on open`,
   `invite account request failed` (with the step and status), `invite account check failed`,
-  `invite account role given`, `invite account role skipped`, `invite account role failed`,
-  `invite password set` and `invite password refused` (with the reason), and for a role given
+  `invite account may use a code`, `invite account code failed`, `invite account role given`, `invite account role skipped`, `invite account role failed`,
+  `invite password set`, `invite joined by code`, `invite joined without its name or pass` and `invite password refused` (with the reason), and for a role given
   later `sign-in code turned on`, `sign-in code request failed` (with the step and status) and
   `sign-in code left to do by hand` (with the state).
 - **The floor of 8 characters** is the API's own. The sign-in server's password policy applies
@@ -194,7 +226,7 @@ address stops the start, naming the setting and not its value. Compose passes th
 
 Calls made, all under `/admin/realms/{realm}`: `GET /users?email=&exact=true`, `POST /users`,
 `GET /users/{id}/credentials`, `GET /users/{id}/federated-identity`,
-`PUT /users/{id}/reset-password`, and for the role `GET /users/{id}/role-mappings/realm`,
+`PUT /users/{id}/reset-password`, for the name `GET` and `PUT /users/{id}`, and for the role `GET /users/{id}/role-mappings/realm`,
 `GET /users/{id}/role-mappings/realm/available` and `POST /users/{id}/role-mappings/realm`.
 
 ## When something fails
@@ -218,7 +250,7 @@ Calls made, all under `/admin/realms/{realm}`: `GET /users?email=&exact=true`, `
 - **Down when the password is posted.** `503`. Each call to the sign-in server gives up after five
   seconds. If the last one, which sets the password, ran out of time or its answer was lost, the
   password may be set all the same, so nobody may take a `503` to mean that there is none. The
-  page says it may not be saved. Trying again is safe: it sets the password, or answers
+  page says they may not have joined yet. Trying again is safe: it sets the password, or answers
   `conflict` with `ready`, and the page then offers sign-in. If the role could not be given, no
   password was set.
 
@@ -239,7 +271,8 @@ Calls made, all under `/admin/realms/{realm}`: `GET /users?email=&exact=true`, `
 
 A script test keeps the settings and the service client's steps in Compose and the deploy guide
 in step with the code. The automated tests run against an in-process stand-in, not a real
-Keycloak: the Docker-based real-install journey does not cover this yet. A by-hand run against a
+Keycloak. The Docker-based real-install journey invites a learner and an admin of a new company and
+joins through both links without a password. A by-hand run against a
 real Keycloak is what found the `kc-admin-api` requirement.
 
 ## Open questions for whoever owns sign-in
@@ -247,4 +280,3 @@ real Keycloak is what found the `kc-admin-api` requirement.
 1. Ship the service client in the bundled realm? That is a realm change and is not made here.
 2. Keep the API's floor of 8 characters, or leave length to the realm's policy alone?
 3. Remove an account nobody used when its invite is cancelled or the address changes?
-4. An emailed one-time code as a later way in, where the sign-in server can send mail?

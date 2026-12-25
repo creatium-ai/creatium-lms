@@ -108,7 +108,12 @@ export interface OpenInvite {
   personId: string;
   organisationId: string;
   organisationName: string;
+  /** The company's own address, when it has one. */
+  organisationSlug: string | null;
   email: string;
+  displayName: string | null;
+  /** They have no name yet, and no directory gives them one. */
+  takesName: boolean;
   roles: RoleHeldAnywhere[];
 }
 

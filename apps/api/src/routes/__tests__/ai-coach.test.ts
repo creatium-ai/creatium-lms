@@ -62,6 +62,14 @@ describe('the coach of an organisation', () => {
     expect((await removePicture(admin)).status).toBe(200);
   });
 
+  it('refuses a control character in the name as other bad input', async () => {
+    const refused = await save(admin, { ...COACH, name: 'A\0da' });
+    expect(refused.status).toBe(400);
+    expect(ErrorBody.parse(refused.body).error.details).toEqual([
+      { path: 'body.name', message: 'Control characters are not allowed' },
+    ]);
+  });
+
   it('belongs to one organisation', async () => {
     const before = await coachOf(learner);
     expect(await coachOf(otherAdmin)).toEqual(UNCHANGED);

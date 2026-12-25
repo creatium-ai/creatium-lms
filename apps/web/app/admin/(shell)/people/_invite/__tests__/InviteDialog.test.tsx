@@ -152,7 +152,9 @@ describe('the invite form', () => {
   it('has one quiet line in place of the team when there are no teams', async () => {
     const dialog = await open({ teams: 'none' });
     expect(dialog.queryByRole('button', { name: TEAM })).toBeNull();
-    expect(dialog.getByText(C.NO_TEAMS)).toBeTruthy();
+    const line = dialog.getByText(C.NO_TEAMS);
+    // Under the role's field. Beside it, the line would start level with the field's name.
+    expect(getComputedStyle(line.parentElement!).gridTemplateColumns).toBe('');
   });
 
   it('says nothing about teams when they could not be read', async () => {
@@ -330,12 +332,12 @@ describe('sending', () => {
     expect(await dialog.findByText(C.FIELD_COPY.emails)).toBeTruthy();
   });
 
-  it('says so when the request never left', async () => {
+  it('says some invites may have been made when no answer comes back', async () => {
     invite.mockRejectedValue(new Error('offline'));
     const dialog = await open();
     type('ana@example.com');
     await send();
-    expect((await dialog.findByRole('alert')).textContent).toBe(C.NOT_SENT);
+    expect((await dialog.findByRole('alert')).textContent).toBe(C.SEND_REFUSED.unreachable);
   });
 
   it('reads the page again when the sign-in changed', async () => {
@@ -393,7 +395,7 @@ describe('the results', () => {
     async (_what, result) => {
       await show(result);
       const line = results().getByText(
-        "New people also need a sign-in account, unless your organisation's own sign-in already knows them.",
+        "New people also need a sign-in account, unless your organization's own sign-in already knows them.",
       );
       const list = results().getByRole('list', { name: C.RESULTS_LIST });
       expect(line.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

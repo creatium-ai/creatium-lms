@@ -5,7 +5,7 @@ import {
   checkCompanyStorage,
   type AuditActor,
   type Database,
-  type PlaceRefusal,
+  type LessonsRefusal,
 } from '@open-lms/db';
 import { ApiError, reasonOf } from '../errors.js';
 import { type Log } from '../http/request-context.js';
@@ -13,6 +13,7 @@ import { type RawBody } from '../http/raw-body.js';
 import { companiesSignUp } from '../my-lms/settings.js';
 import { collisionKey } from '../scorm/package/entry-name.js';
 import {
+  type FoundPackage,
   type ImportedPackage,
   importPackage,
   type Launchable,
@@ -40,11 +41,18 @@ export interface PackageRow {
   fileCount: number;
 }
 
-type Added<R> = { status: 'added'; package: R } | { status: PlaceRefusal };
+/** What an upload became. `itemIds` is there when it holds several lessons, one for each. */
+export interface Taken<R> {
+  package: R;
+  itemIds?: string[];
+}
+
+type Added<R> = ({ status: 'added' } & Taken<R>) | { status: LessonsRefusal };
 
 /** The answer to an upload into a course made of modules. */
 export interface UploadedItem<S> {
   itemId: string;
+  itemIds?: string[];
   package: S;
   course: CourseModules;
 }
@@ -55,6 +63,8 @@ export interface PackageUpload<L extends Launchable, R extends PackageRow, S> {
   /** What people call the kind. */
   label: string;
   manifest: PackageManifest<L>;
+  /** Refuses a package that cannot go there, before any of it is stored. */
+  check?: (found: FoundPackage<L>, place: Place) => void;
   add: (db: Database, actor: AuditActor, stored: StoredPackage, launch: L) => Promise<Added<R>>;
   shape: ZodType<S, S>;
   itemShape: ZodType<UploadedItem<S>, UploadedItem<S>>;
@@ -112,7 +122,7 @@ async function addPackage<L extends Launchable, R extends PackageRow, S>(
   db: Database,
   into: Target,
   body: RawBody,
-): Promise<R> {
+): Promise<Taken<R>> {
   const { actor, courseId, store } = into;
   const id = randomUUID();
   const prefix = packagePrefix(upload.kind, actor.organisationId, courseId, id);
@@ -123,7 +133,10 @@ async function addPackage<L extends Launchable, R extends PackageRow, S>(
   const imported = await importPackage({
     zipPath: received.path,
     manifest: upload.manifest,
-    beforeStore: roomFor,
+    beforeStore: (found) => {
+      upload.check?.(found, into);
+      return roomFor(found.totalBytes);
+    },
     store,
     prefix,
     onLeftover,
@@ -137,7 +150,7 @@ async function addPackage<L extends Launchable, R extends PackageRow, S>(
       throw refusedPlace(result.status);
     }
     kept = true;
-    return result.package;
+    return result;
   } finally {
     if (!kept) {
       await store.deletePrefix(prefix).catch(onLeftover);
@@ -151,15 +164,16 @@ export async function takeIn<L extends Launchable, R extends PackageRow, S>(
   db: Database,
   target: Target,
   body: RawBody,
-): Promise<R> {
+): Promise<Taken<R>> {
   const { log, courseId } = target;
   try {
-    const row = await addPackage(upload, db, target, body);
-    const { id: packageId, itemId, version, fileCount } = row;
+    const taken = await addPackage(upload, db, target, body);
+    const { id: packageId, itemId, version, fileCount } = taken.package;
     const msg = `${upload.kind} package added`;
     const item = itemId === null ? {} : { itemId };
-    log({ level: 'info', msg, courseId, ...item, packageId, version, fileCount });
-    return row;
+    const lessons = taken.itemIds ? { lessons: taken.itemIds.length } : {};
+    log({ level: 'info', msg, courseId, ...item, ...lessons, packageId, version, fileCount });
+    return taken;
   } catch (err) {
     throw told(upload.kind, target, err);
   }

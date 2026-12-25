@@ -32,13 +32,18 @@ interface CoursePicture {
 
 type Replacing = keyof typeof pictures | Document | CoursePicture;
 
+/** The files of an upload are stored once, however many packages play from them. */
+const scormBytes = sql`(select sum(bytes) from (
+  select max(total_bytes) as bytes from scorm_packages
+  where organisation_id = organisations.id group by storage_prefix) as uploads)`;
+
 /**
  * Select alongside organisations. Each version of a package keeps its files. An open video
  * reserves its announced bytes until cancellation or expiry. A detached file awaiting the
  * sweep no longer belongs to the course. LMS-generated launch data is not an uploaded file.
  */
 export const companyStorageBytes = sql<number>`(
-  coalesce((select sum(total_bytes) from scorm_packages where organisation_id = organisations.id), 0)
+  coalesce(${scormBytes}, 0)
   + coalesce((select sum(total_bytes) from cmi5_packages where organisation_id = organisations.id), 0)
   + coalesce((select sum(v.byte_size) from videos v join courses c on c.id = v.course_id
     where v.organisation_id = organisations.id and (
@@ -50,6 +55,7 @@ export const companyStorageBytes = sql<number>`(
   + coalesce(${pictures.adminHome}, 0)
   + coalesce(${pictures.coach}, 0)
   + coalesce((select sum(octet_length(bytes)) from course_pictures where organisation_id = organisations.id), 0)
+  + coalesce((select sum(octet_length(bytes)) from lesson_pictures where organisation_id = organisations.id), 0)
   + coalesce((select sum(octet_length(d.content)) from xapi_documents d
     join users u on u.id = d.user_id where u.organisation_id = organisations.id
     and (d.registration_id is null or d.document_id <> ${LAUNCH_DATA})), 0)

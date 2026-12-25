@@ -70,7 +70,7 @@ export async function beginSignIn(
   db: Database,
   connectors: Connectors,
   person: SignInOwner,
-  provider: PersonalProvider,
+  { provider, coachesMayUse }: { provider: PersonalProvider; coachesMayUse: boolean },
 ): Promise<string | undefined> {
   const app = await appFor(db, connectors, person.organisationId, provider.id);
   if (!app || !connectors.personal) {
@@ -84,7 +84,7 @@ export async function beginSignIn(
     use: 'sign_in',
   });
   const stateHash = sha256(state).digest('hex');
-  await startSignIn(db, person, { provider: provider.id, stateHash, ...sealed });
+  await startSignIn(db, person, { provider: provider.id, stateHash, coachesMayUse, ...sealed });
   return provider.signInUrl({
     clientId: app.clientId,
     returnUrl: connectors.personal.returnUrl,
@@ -95,6 +95,8 @@ export async function beginSignIn(
 
 export interface Finished {
   provider: PersonalProvider;
+  /** They were told that coaches may use what is read, and went on. */
+  coachesMayUse: boolean;
   /** Throws `ConnectorError` when the provider does not give a token that can read. */
   token: () => Promise<string>;
 }
@@ -127,7 +129,7 @@ export async function resumeSignIn(
     await provider.open(app, lasting, renewed).check(signal);
     return lasting;
   };
-  return { provider, token };
+  return { provider, coachesMayUse: taken.coachesMayUse, token };
 }
 
 /** Asks the provider to forget a token. Ours is deleted already, so a failure changes nothing. */

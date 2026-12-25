@@ -6,9 +6,18 @@ export const SERVER = 'Email is set up on the server. Ask whoever runs it to mak
 export const UNREADABLE = 'The email settings could not be read. Reload to try again.';
 
 const KEY_FIRST =
-  'Ask whoever runs this install to set CONNECTOR_SECRETS_KEY before you save email settings.';
+  'Ask whoever runs your server to finish setting it up before you save email settings.';
 export const NEEDS_KEY = `Email can’t be set up here yet. ${KEY_FIRST}`;
 export const PASSWORD_LOST = 'The saved password can no longer be read. Enter it again.';
+
+/** Grey example text in an empty box. The password's is plain words, never a made-up password. */
+export const EXAMPLES: Readonly<Record<Exclude<MailField, 'password'>, string>> = {
+  host: 'smtp.company.com',
+  port: '587',
+  username: 'you@company.com',
+  fromName: 'Your company',
+  fromAddress: 'you@company.com',
+};
 
 export const FIELD_ERRORS: Readonly<Record<MailField, string>> = {
   host: 'Enter the mail server name your provider gave you.',

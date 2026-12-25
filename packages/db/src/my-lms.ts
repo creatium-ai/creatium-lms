@@ -7,7 +7,7 @@ import {
   saveBrandLook,
   saveBrandPicture,
 } from './brand.js';
-import { atCapacity, holdCompanyCount } from './company-sign-up.js';
+import { holdCompanyCount, takePlace } from './company-count.js';
 import { insertRole } from './people/roles.js';
 import { brandLogos, organisations, roleAssignments, users } from './schema.js';
 import { type Database } from './sign-in.js';
@@ -117,7 +117,8 @@ export interface NewLms {
   maxCompanies?: number;
 }
 
-export type MadeLms = { actor: AuditActor } | 'taken' | 'too_many' | 'full';
+/** `companies`: how many there are with this one, where there is a limit. */
+export type MadeLms = { actor: AuditActor; companies?: number } | 'taken' | 'too_many' | 'full';
 
 async function firstPerson(tx: Transaction, organisationId: string, wanted: NewLms) {
   const { account, role, requestId } = wanted;
@@ -142,7 +143,8 @@ export function createLms(db: Database, wanted: NewLms): Promise<MadeLms> {
     if ((await lmsMadeBy(tx, account.subject)) >= maxPerAccount) {
       return 'too_many';
     }
-    if (await atCapacity(tx, maxCompanies)) {
+    const companies = await takePlace(tx, maxCompanies);
+    if (companies === 'full') {
       return 'full';
     }
     const [company] = await tx
@@ -160,6 +162,6 @@ export function createLms(db: Database, wanted: NewLms): Promise<MadeLms> {
     if (logo) {
       await saveBrandPicture(tx, actor, 'logo', logo);
     }
-    return { actor };
+    return companies === undefined ? { actor } : { actor, companies };
   });
 }

@@ -5,51 +5,58 @@ import { renderInTheme } from '../../../../test/render';
 import type { PasswordResult } from '../../_actions/create-password';
 import * as C from '../copy';
 import { InviteScreen } from '../InviteScreen';
+import type { Join } from '../usePasswordForm';
 
 export const INVITE = {
   organisationName: 'Northwind School',
   email: 'ana@example.com',
   landing: '/admin',
   account: 'needs_password',
+  asksName: true,
+  passwordOptional: true,
 } as const;
+export const BRAND = { name: 'Northwind LMS', picture: null };
+export const NAME = 'Ana Silva';
 // Made at run time: a literal that looks like a secret would trip the secrets scan.
 export const TYPED = ['harbour', 'Quay', '2026'].join('-');
 export const SIGN_IN_PATH = '/auth/sign-in';
 
-export type Create = Mock<(password: string) => Promise<PasswordResult>>;
+export type JoinMock = Mock<Join>;
 
 export interface Shown {
   user: UserEvent;
-  create: Create;
+  join: JoinMock;
+  name: () => HTMLInputElement;
   password: () => HTMLInputElement;
-  confirm: () => HTMLInputElement;
-  fill: (password: string, confirm?: string) => Promise<void>;
+  fill: (password: string, name?: string) => Promise<void>;
   send: () => Promise<void>;
 }
 
 const field = (label: string) => (): HTMLInputElement => screen.getByLabelText(label);
 
-/** The page behind a link whose account still needs its first password. */
-export function showCreate(answer: PasswordResult = { kind: 'set' }): Shown {
+/** The page behind a link whose account waits for its person. */
+export function showCreate(answer: PasswordResult = { kind: 'set' }, asks = {}): Shown {
   const user = userEvent.setup();
-  const create: Create = vi.fn(async () => answer);
+  const join: JoinMock = vi.fn(async () => answer);
   renderInTheme(
     <InviteScreen
-      opened={{ kind: 'open', invite: INVITE }}
+      opened={{ kind: 'open', invite: { ...INVITE, ...asks } }}
+      brand={BRAND}
       signInPath={SIGN_IN_PATH}
-      createPassword={create}
+      join={join}
     />,
   );
-  const password = field(C.PASSWORD);
-  const confirm = field(C.CONFIRM);
+  const optional = { ...INVITE, ...asks }.passwordOptional;
+  const name = field(C.NAME);
+  const password = field(optional ? C.PASSWORD_OPTIONAL : C.PASSWORD);
   return {
     user,
-    create,
+    join,
+    name,
     password,
-    confirm,
-    fill: async (typed, again = typed) => {
+    fill: async (typed, called = NAME) => {
+      await user.type(name(), called);
       await user.type(password(), typed);
-      await user.type(confirm(), again);
     },
     send: () => user.click(screen.getByRole('button', { name: C.CREATE })),
   };

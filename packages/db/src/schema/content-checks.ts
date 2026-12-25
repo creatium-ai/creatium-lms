@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, text, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import { boolean, check, foreignKey, index, text, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import { lessonPages } from './lesson-pages.js';
 
 /** What someone does at a link. The same as the API's shapes. */
 export const LINK_ACTIVITIES = ['video', 'assessment', 'roleplay', 'coach', 'simulation'] as const;
@@ -22,9 +23,25 @@ type ContentColumns = Record<
   | 'launchTargetId'
   | 'activity'
   | 'openIn'
-  | 'mayRecord',
+  | 'mayRecord'
+  | 'pageId',
   AnyPgColumn
 >;
+
+/** What is written in an item belongs to the same organisation. It is kept while an item names it. */
+export const pageOfOrganisation = (
+  table: string,
+  t: Record<'pageId' | 'organisationId', AnyPgColumn>,
+) => [
+  foreignKey({
+    name: `${table}_page_organisation_fk`,
+    columns: [t.pageId, t.organisationId],
+    foreignColumns: [lessonPages.id, lessonPages.organisationId],
+  }),
+  index(`${table}_page`)
+    .on(t.pageId)
+    .where(sql`${t.pageId} is not null`),
+];
 
 /** As for a course's own content, which `courses_rule_fits_kind` holds to the same. */
 export const contentChecks = (table: string, t: ContentColumns) => [
@@ -38,8 +55,11 @@ export const contentChecks = (table: string, t: ContentColumns) => [
       and ${t.contentUrl} is not null and ${t.contentUrl} !~ '[?#]'
       and ${t.durationSeconds} is null and ${t.completionPercent} is null)
     or (${t.kind} in ('scorm', 'cmi5') and ${t.completionRule} = 'content_reports'
+      and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)
+    or (${t.kind} = 'page' and ${t.completionRule} = 'on_confirm'
       and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)`,
   ),
+  check(`${table}_page_fits_kind`, sql`(${t.pageId} is not null) = (${t.kind} = 'page')`),
   check(
     `${table}_launch_target_fits_kind`,
     sql`(${t.launchTargetId} is not null) = (${t.kind} in ('coach', 'roleplay'))`,

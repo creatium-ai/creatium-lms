@@ -2,7 +2,7 @@
 
 import { Button, TextField } from '@open-lms/maker-ui';
 import { usePathname } from 'next/navigation';
-import { Suspense, use, type JSX, type ReactNode } from 'react';
+import { Suspense, use, useRef, useState, type JSX, type ReactNode, type SubmitEvent } from 'react';
 import type { SignInProvider, SignInWays } from '../../_auth/sign-in-ways';
 import { keepQuery } from '../_ui/StateActions';
 import { ENTRY_COPY as C, SIGN_UP_PATH } from './copy';
@@ -94,6 +94,20 @@ function Words(props: WordsProps): JSX.Element {
   );
 }
 
+/**
+ * In the form of the email, so what was typed goes along. Everybody sees it: the page cannot know
+ * who has a password, and must not say so.
+ */
+function PasswordInstead({ ways: asked }: Pick<SignInProps, 'ways'>): JSX.Element | null {
+  const ways = use(asked);
+  const offered = ways.kind === 'known' && ways.emailCode && ways.password && ways.passwordFirst;
+  return offered ? (
+    <Button type="submit" variant="tertiary" name="usePassword" value="1">
+      {C.usePassword}
+    </Button>
+  ) : null;
+}
+
 interface OtherWaysProps extends Omit<SignInProps, 'brand' | 'learner' | 'companies' | 'own'> {
   returnTo: string;
 }
@@ -107,6 +121,22 @@ const SetupInstead = ({ companies }: Pick<SignInProps, 'companies'>): JSX.Elemen
   </>
 );
 
+/** Only what is no email at all is stopped. An empty one is asked for on the next page. */
+function useEmailCheck() {
+  const input = useRef<HTMLInputElement>(null);
+  const [isWrong, setWrong] = useState(false);
+  const onSubmit = (event: SubmitEvent<HTMLFormElement>): void => {
+    if (input.current?.validity.typeMismatch) {
+      event.preventDefault();
+      setWrong(true);
+      input.current.focus();
+      return;
+    }
+    keepQuery(event);
+  };
+  return { input, isWrong, onSubmit, forget: () => setWrong(false) };
+}
+
 /**
  * The sign-in page, for a signed-out person on any address of the LMS. It comes back to that
  * address. Keycloak asks for the password or the emailed code, so neither is typed here.
@@ -114,22 +144,29 @@ const SetupInstead = ({ companies }: Pick<SignInProps, 'companies'>): JSX.Elemen
 export function SignIn(props: SignInProps): JSX.Element {
   const { brand, path, learner = false, companies, own = {}, ways } = props;
   const returnTo = usePathname();
+  const { input, isWrong, onSubmit, forget } = useEmailCheck();
   const words = { ...(learner && { lead: C.learnerLead }), ...own };
   return (
     <EntryPage brand={brand} label={C.signIn} {...words}>
-      <form action={path} method="post" onSubmit={keepQuery}>
+      <form action={path} method="post" noValidate onSubmit={onSubmit}>
         <input type="hidden" name="returnTo" value={returnTo} />
         <TextField
+          ref={input}
           size="lg"
           type="email"
           name="email"
           label={<Words ways={ways} usual={C.email} code={C.codeEmail} />}
           placeholder={C.placeholder}
           autoComplete="email"
+          error={isWrong ? <span role="alert">{C.emailWrong}</span> : undefined}
+          onChange={forget}
         />
         <Button type="submit" size="lg" fullWidth>
           <Words ways={ways} usual={C.next} code={C.sendCode} />
         </Button>
+        <Suspense fallback={null}>
+          <PasswordInstead ways={ways} />
+        </Suspense>
       </form>
       <Suspense fallback={null}>
         <OtherWays path={path} returnTo={returnTo} ways={ways} />

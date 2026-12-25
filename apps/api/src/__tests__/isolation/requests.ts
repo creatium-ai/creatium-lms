@@ -10,6 +10,10 @@ const at =
 const LINK = { kind: 'link', url: 'https://learn.example.test/a' };
 const NEW_ITEM = { title: 'New', content: { ...LINK } };
 const PICTURE = { contentType: 'image/png', data: 'iVBORw0KGgo=' };
+const pageWith = (pictureId: string) => ({
+  type: 'doc',
+  content: [{ type: 'image', attrs: { pictureId, alt: '' } }],
+});
 const DUE = { kind: 'none' };
 const CSV = Buffer.from('email,name\nnew@example.test,New\n');
 const FILE = Buffer.from('not a zip');
@@ -244,6 +248,15 @@ const requests: Record<string, With | With[]> = {
         modules: [{ title: 'New', items: [{ libraryItemId: a.libraryItem }] }],
       }),
     ),
+    at(
+      (a) => `/courses/${a.dividedCourse}/modules`,
+      (a) => ({
+        revision: 0,
+        modules: [
+          { title: 'New', items: [{ title: 'New', content: { kind: 'page', pageId: a.page } }] },
+        ],
+      }),
+    ),
   ],
   'PUT /courses/:courseId/scorm-package': at(
     (a) => `/courses/${a.course}/scorm-package`,
@@ -275,15 +288,49 @@ const requests: Record<string, With | With[]> = {
     () => FILE,
     'application/zip',
   ),
+  'POST /lesson-pages': [
+    at(
+      () => '/lesson-pages',
+      () => ({ doc: { type: 'doc', content: [] } }),
+    ),
+    at(
+      () => '/lesson-pages',
+      (a) => ({ doc: pageWith(a.pagePicture) }),
+    ),
+  ],
+  'GET /lesson-pages/:pageId': at((a) => `/lesson-pages/${a.page}`),
+  'PUT /lesson-pages/:pageId': [
+    at(
+      (a) => `/lesson-pages/${a.page}`,
+      () => ({ revision: 1, doc: { type: 'doc', content: [] } }),
+    ),
+    at(
+      (a) => `/lesson-pages/${a.page}`,
+      (a) => ({ revision: 1, doc: pageWith(a.pagePicture) }),
+    ),
+  ],
+  'POST /lesson-pictures': at(
+    () => '/lesson-pictures',
+    () => PICTURE,
+  ),
+  'GET /lesson-pictures/:pictureId': at((a) => `/lesson-pictures/${a.pagePicture}`),
+
   'GET /library-items': [at(() => '/library-items'), at(() => '/library-items?forCourse=true')],
   'POST /library-items': at(
     () => '/library-items',
     () => NEW_ITEM,
   ),
-  'PATCH /library-items/:libraryItemId': at(
-    (a) => `/library-items/${a.libraryItem}`,
-    () => ({ title: 'New' }),
-  ),
+  'GET /library-items/:libraryItemId': at((a) => `/library-items/${a.libraryItem}`),
+  'PATCH /library-items/:libraryItemId': [
+    at(
+      (a) => `/library-items/${a.libraryItem}`,
+      () => ({ title: 'New' }),
+    ),
+    at(
+      (a) => `/library-items/${a.libraryItem}`,
+      (a) => ({ content: { kind: 'page', pageId: a.page } }),
+    ),
+  ],
   'POST /library-items/:libraryItemId/archive': at(
     (a) => `/library-items/${a.libraryItem}/archive`,
   ),
@@ -383,6 +430,9 @@ const requests: Record<string, With | With[]> = {
   'GET /me/courses/:courseId/picture': at((a) => `/me/courses/${a.course}/picture`),
   'GET /me/courses/:courseId/outline': at((a) => `/me/courses/${a.course}/outline`),
   'POST /me/courses/:courseId/launch': at((a) => `/me/courses/${a.course}/launch`),
+  'GET /me/courses/:courseId/items/:itemId/pictures/:pictureId': at(
+    (a) => `/me/courses/${a.dividedCourse}/items/${a.pageItem}/pictures/${a.itemPicture}`,
+  ),
   'POST /me/courses/:courseId/items/:itemId/launch': at(
     (a) => `/me/courses/${a.dividedCourse}/items/${a.item}/launch`,
   ),
@@ -493,6 +543,10 @@ const requests: Record<string, With | With[]> = {
   'DELETE /admin/connector-apps/:provider': at(() => APP),
   'GET /me/connectors': at(() => '/me/connectors'),
   'DELETE /me/connectors/:provider': at(() => '/me/connectors/google_drive'),
+  'PUT /me/connectors/:provider/coaches': at(
+    () => '/me/connectors/google_drive/coaches',
+    () => ({ allowed: true }),
+  ),
 };
 
 /** One entry for each request, some routes having several. */

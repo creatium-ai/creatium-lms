@@ -167,6 +167,9 @@ describe('loading', () => {
       course_items: counts['course items'],
       // None yet: an author adds what the organisation has.
       library_items: 0,
+      // None, as for library items: an author writes a page in the LMS.
+      lesson_pages: 0,
+      lesson_pictures: 0,
       enrolments: counts.enrolments,
       enrolment_rules: 0,
       enrolment_rule_coverage: 0,
@@ -213,6 +216,7 @@ describe('loading', () => {
       organisation_setups: counts['completed setup'],
       // The sample is loaded directly, without a public sign-up or an emailed code.
       company_sign_ups: 0,
+      company_arrivals: 0,
       company_moves: 0,
       // None: an invite ends in a link someone could open.
       person_invites: 0,

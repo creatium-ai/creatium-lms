@@ -138,7 +138,6 @@ describe('the right code from someone who has an account', () => {
   it.each([
     ['is linked to a company or Google', { links: [{ identityProvider: 'company' }] }],
     ['comes from a directory', { federationLink: 'ldap-1' }],
-    ['is an admin who has no authenticator yet', { roles: ['lms-admin'] }],
     ['waits for its first password', { credentials: [] }],
   ])('leads to the usual sign-in when the account %s', async (_why, facts) => {
     account(facts);
@@ -147,6 +146,14 @@ describe('the right code from someone who has an account', () => {
     expect(answer).toMatchObject({ status: 200, body: { existing: true } });
     expect(answer.body).toEqual({ existing: true });
     expect(writes()).toEqual([]);
+  });
+
+  it('asks an admin for an authenticator first only where the install requires one', async () => {
+    account({ roles: ['lms-admin'] });
+    await inTheLms();
+    expect((await typedTheCode()).answer.body).toHaveProperty('signInPass');
+    vi.stubEnv('REQUIRE_ADMIN_MFA', 'true');
+    expect((await typedTheCode()).answer.body).toEqual({ existing: true });
   });
 
   it('leads to the usual sign-in where that page takes no emailed codes', async () => {
@@ -225,6 +232,20 @@ describe('the right code from an account that is in no LMS', () => {
     const app = server();
     expect((await type(app, await mailed(app, 'elm'))).body).toMatchObject({ existing: true });
     expect(await companies()).toBe(before);
+  });
+
+  it('warns when that LMS takes the last place', async () => {
+    account();
+    const limit = (await companies()) + 1;
+    vi.stubEnv('COMPANY_SIGN_UP_MAX_COMPANIES', String(limit));
+    await typedTheCode();
+    expect(logs.lines()).toContainEqual(
+      expect.objectContaining({
+        msg: 'company limit reached, no new company can be made',
+        companies: limit,
+        limit,
+      }),
+    );
   });
 
   it('makes it too where the code alone may not sign them in', async () => {

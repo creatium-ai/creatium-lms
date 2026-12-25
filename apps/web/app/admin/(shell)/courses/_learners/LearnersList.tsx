@@ -1,134 +1,84 @@
 'use client';
 
-import { Button, Lozenge, Menu, RowList, Table, type TableColumn } from '@open-lms/maker-ui';
-import type { JSX, ReactNode } from 'react';
+import { ChevronRightIcon, Meter, RowList, type TableColumn } from '@open-lms/maker-ui';
+import type { JSX } from 'react';
 import { LocalDate } from '../../../../(learner)/_courses/LocalDate';
-import { actionsFor } from '../_assigned/assign-copy';
-import { DUE_COPY } from '../_due/due-copy';
-import { LEARNERS_COPY as C, STATUS_TONE } from './learners-copy';
+import { CalmTable, LastFact, NarrowOnly, Opener, WideOnly } from '../../../_ui/calm-list';
+import { LEARNERS_COPY as C } from './learners-copy';
 import type { LearnerRow } from './model';
+import { isPartWay, standingOf } from './standing';
 import * as S from './styles';
-import type { LearnerActions } from './useLearnerActions';
 
 export interface LearnersListProps {
   rows: LearnerRow[];
   busy: boolean;
-  /** Left out for someone who only reads. */
-  actions?: LearnerActions;
+  /** Opens everything else there is to say of a learner, and what can be changed. */
+  onOpen: (row: LearnerRow) => void;
 }
 
-function RowAction({ row, actions }: { row: LearnerRow; actions: LearnerActions }): JSX.Element {
-  if (row.removed) {
-    return (
-      <Button
-        size="sm"
-        variant="tertiary"
-        aria-disabled={actions.busy || undefined}
-        aria-label={`${C.enrolAgain}: ${row.name}`}
-        onClick={() => actions.start(row)}
-      >
-        {C.enrolAgain}
-      </Button>
-    );
-  }
-  const change = { id: 'due', label: DUE_COPY.change, onSelect: () => actions.changeDue(row) };
-  const remove = {
-    id: 'remove',
-    label: C.remove,
-    danger: true,
-    onSelect: () => actions.start(row),
-  };
-  return <Menu label={actionsFor(row.name)} items={row.own ? [change, remove] : [remove]} />;
-}
-
-const Name = ({ row }: { row: LearnerRow }): JSX.Element => (
-  <S.Name>
-    {row.name}
-    {row.removed ? <Lozenge tone="warning">{C.removed}</Lozenge> : null}
-    {row.overdue ? <Lozenge tone="error">{DUE_COPY.overdue}</Lozenge> : null}
-  </S.Name>
-);
-
-const progressOf = ({ progress, completedAt }: LearnerRow): ReactNode =>
-  completedAt === null ? (
-    progress
-  ) : (
-    <>
-      {progress} <LocalDate iso={completedAt} />
-    </>
+/** The bar is for the eye only: the word beside it says the same. */
+function Progress({ row }: { row: LearnerRow }): JSX.Element {
+  const { word, tone } = standingOf(row);
+  return (
+    <S.Progress>
+      <S.Word data-tone={tone}>{word}</S.Word>
+      {isPartWay(row) ? <Meter value={row.share} /> : null}
+    </S.Progress>
   );
+}
 
-const captionOf = (row: LearnerRow): JSX.Element => (
-  <>
-    {progressOf(row)}
-    {row.due === null ? null : ` • ${row.due}`} • Time spent: {row.watched} • Enrolled{' '}
-    <LocalDate iso={row.enrolledAt} />
-  </>
+const LastActive = ({ row }: { row: LearnerRow }): JSX.Element => (
+  <LastFact>
+    {row.lastActiveAt === null ? C.nothingYet : <LocalDate iso={row.lastActiveAt} />}
+    <ChevronRightIcon size={16} />
+  </LastFact>
 );
 
-const COLUMNS: TableColumn<LearnerRow>[] = [
-  { key: 'name', header: 'Learner', cell: (row) => <Name row={row} />, pinned: true },
-  {
-    key: 'progress',
-    header: 'Progress',
-    cell: (row) => <Lozenge tone={STATUS_TONE[row.status]}>{progressOf(row)}</Lozenge>,
-  },
-  { key: 'due', header: 'Due date', cell: (row) => row.due },
-  { key: 'watched', header: 'Time spent', cell: (row) => row.watched },
-  {
-    key: 'active',
-    header: 'Last active',
-    cell: (row) => (row.lastActiveAt === null ? 'None' : <LocalDate iso={row.lastActiveAt} />),
-  },
-  { key: 'enrolled', header: 'Enrolled', cell: (row) => <LocalDate iso={row.enrolledAt} /> },
-];
+const DUE: TableColumn<LearnerRow> = { key: 'due', header: C.due, cell: (row) => row.due };
 
-// No column for due dates while nobody shown has one.
-const factsFor = (rows: readonly LearnerRow[]): TableColumn<LearnerRow>[] =>
-  COLUMNS.filter(({ key }) => key !== 'due' || rows.some((row) => row.due !== null));
-
+/** Four at the most. Due dates have no column while nobody shown has one. */
 const columnsFor = (
   rows: readonly LearnerRow[],
-  actions?: LearnerActions,
-): TableColumn<LearnerRow>[] =>
-  actions
-    ? [
-        ...factsFor(rows),
-        {
-          key: 'action',
-          header: 'Change',
-          hideHeader: true,
-          width: 130,
-          cell: (row) => <RowAction row={row} actions={actions} />,
-        },
-      ]
-    : factsFor(rows);
+  onOpen: LearnersListProps['onOpen'],
+): TableColumn<LearnerRow>[] => [
+  {
+    key: 'name',
+    header: C.name,
+    cell: (row) => (
+      <Opener type="button" aria-haspopup="dialog" onClick={() => onOpen(row)}>
+        {row.name}
+      </Opener>
+    ),
+  },
+  { key: 'progress', header: C.progress, width: '30%', cell: (row) => <Progress row={row} /> },
+  ...(rows.some(({ due }) => due !== null) ? [DUE] : []),
+  { key: 'active', header: C.lastActive, cell: (row) => <LastActive row={row} /> },
+];
 
-/** The learners: a table where there is room, a list of rows on a phone. */
-export function LearnersList({ rows, busy, actions }: LearnersListProps): JSX.Element {
+/** The learners: a table where there is room, a list of rows on a phone. A row opens the person. */
+export function LearnersList({ rows, busy, onOpen }: LearnersListProps): JSX.Element {
   return (
     <>
-      <S.WideOnly>
-        <Table
+      <WideOnly>
+        <CalmTable
           caption={C.table}
-          columns={columnsFor(rows, actions)}
+          columns={columnsFor(rows, onOpen)}
           rows={rows}
           getRowId={(row) => row.key}
           busy={busy}
         />
-      </S.WideOnly>
-      <S.NarrowOnly aria-busy={busy || undefined}>
+      </WideOnly>
+      <NarrowOnly aria-busy={busy || undefined}>
         <RowList
           aria-label={C.table}
           items={rows.map((row) => ({
             key: row.key,
-            title: <Name row={row} />,
-            caption: captionOf(row),
-            meter: row.share,
-            badge: actions ? <RowAction row={row} actions={actions} /> : undefined,
+            title: row.name,
+            badge: <Progress row={row} />,
+            onClick: () => onOpen(row),
           }))}
         />
-      </S.NarrowOnly>
+      </NarrowOnly>
     </>
   );
 }

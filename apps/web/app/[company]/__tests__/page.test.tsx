@@ -58,11 +58,12 @@ afterEach(() => {
 });
 
 describe('a company sign-in address', () => {
-  it('shows the name, versioned logo and colours on the usual learner sign-in form', async () => {
+  it('shows the versioned logo, which says the name, and colours on the usual learner sign-in form', async () => {
     await act(async () => {
       renderInTheme(await page());
     });
-    expect(screen.getByText(COMPANY.name)).toBeTruthy();
+    // The logo stands for the name: read out once, and not written beside it.
+    expect(screen.queryByText(COMPANY.name)).toBeNull();
     const logo = screen.getByRole('img', { name: COMPANY.name });
     expect(logo.getAttribute('src')).toBe(`/learner-api/companies/north-1/logo?v=${VERSION}`);
     expect(getComputedStyle(screen.getByRole('heading')).color).toBe('rgb(122, 31, 43)');
@@ -149,12 +150,14 @@ describe('a company sign-in address', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it('shows the existing missing-page message for an unknown company', async () => {
+  it('says to check the address of an unknown company, and not to look in My courses', async () => {
     send.mockResolvedValue(Response.json({ error: { code: 'not_found' } }, { status: 404 }));
     await expect(page()).rejects.toThrow('NEXT_NOT_FOUND');
     renderInTheme(<Missing />);
-    expect(screen.getByRole('main')).toBeTruthy();
+    expect(screen.getByRole('main').textContent).toContain('Check the spelling');
     expect(screen.getByRole('heading').textContent).toBe('This page does not exist');
+    const links = screen.getAllByRole('link').map((link) => link.getAttribute('href'));
+    expect(links).toEqual(['/learner']);
   });
 
   it('keeps the learner frame for a signed-in visitor at an unknown address', async () => {

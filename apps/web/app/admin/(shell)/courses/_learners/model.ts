@@ -1,8 +1,10 @@
 import type { DueDate, LearnerProgress } from '@open-lms/contracts';
 import { percentSoFar, shareSoFar } from '../../../_ui/percent';
 import { readableTime } from '../_course/facts';
-import { dueOn, earlierDue } from '../_due/due-copy';
+import { readableDate } from '../_course/model';
+import { earlierDue } from '../_due/due-copy';
 import { dueAtOf } from '../_due/model';
+import { toScores, type Score } from '../_scores/score-words';
 
 export type LearnerStatus = 'completed' | 'in_progress' | 'not_started';
 
@@ -17,21 +19,23 @@ export interface LearnerRow {
   share: number;
   /** "Completed", "34% done", "Started" or "Not started". */
   progress: string;
-  watched: string;
+  /** Null while nothing measured any: a link never does. */
+  watched: string | null;
   /** Keep the instants so the browser can show the reader's calendar day. */
   completedAt: string | null;
   lastActiveAt: string | null;
   enrolledAt: string;
-  /** "Due 12 Jan 2027". Null without a due date. */
+  /** "12 Jan 2027". Null without a due date. */
   due: string | null;
   overdue: boolean;
+  /** Empty while nothing was reported. */
+  scores: Score[];
   /** Left out where the due date is not this person's own: a rule or a learning path has it. */
   own?: { due: DueDate; note?: string };
   removed: boolean;
 }
 
 const NO_NAME = 'Name not given';
-const NOTHING_YET = 'None';
 
 /** An invited person has no name yet, so their email tells them apart. */
 export const shownName = ({
@@ -76,13 +80,14 @@ export function toRow(learner: LearnerProgress): LearnerRow {
     status: statusOf(learner),
     share: learner.completedAt === null ? shareSoFar(attempt?.progress ?? 0) : 1,
     progress: progressOf(learner),
-    watched: watched >= 1 ? readableTime(watched) : NOTHING_YET,
+    watched: watched >= 1 ? readableTime(watched) : null,
     completedAt: learner.completedAt,
     // Someone who completed it before attempts were recorded has no attempt to read a date from.
     lastActiveAt: attempt?.lastActivityAt ?? learner.completedAt,
     enrolledAt: learner.enrolledAt,
-    due: learner.dueAt === null ? null : dueOn(learner.dueAt),
+    due: learner.dueAt === null ? null : readableDate(learner.dueAt),
     overdue: learner.overdue,
+    scores: toScores(learner.scores),
     own: ownOf(learner),
     removed: learner.removedAt !== null,
   };

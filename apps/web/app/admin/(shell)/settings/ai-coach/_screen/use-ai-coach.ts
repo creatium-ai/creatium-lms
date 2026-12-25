@@ -5,6 +5,7 @@ import { useState } from 'react';
 import type { AiCoachView } from '../../../../../_api/ai-coach';
 import type { Message } from '../../../brand/_screen/Outcome';
 import { shrink } from '../../../brand/_screen/shrink';
+import { whyNot } from '../../../brand/_screen/why-not';
 import { changeCoachAction, changeCoachPictureAction } from './actions';
 import type { AiCoachResult } from './change';
 import { COPY, failureOf } from './copy';
@@ -91,7 +92,7 @@ export function useAiCoach(current: AiCoachView) {
     });
   const pick = async (file: File): Promise<void> => {
     const body = await shrink(file, 'coach');
-    setMessage(body ? null : { tone: 'failed', text: COPY.unreadable });
+    setMessage(body ? null : { tone: 'failed', text: COPY[await whyNot(file)] });
     if (body) {
       setPicked(body);
     }

@@ -166,17 +166,17 @@ test('a manager of one team sees the progress of that team, and of nobody else',
   await test.step('a course opens only their people, with nothing to change', async () => {
     await courses.course('Data privacy').click();
     await expect(courses.heading('Data privacy')).toBeVisible();
-    await expect(courses.main.getByText('8 learners on this page')).toBeVisible();
+    await expect(courses.learnerNames).toHaveCount(8);
     await expect(courses.button(/^(Remove|Enroll)/)).toHaveCount(0);
     await atEverySize(page, async () => {
-      await expect(courses.main.getByText('8 learners on this page')).toBeVisible();
+      await expect(courses.learnerNames).toHaveCount(8);
     });
     await expectSound(page);
   });
 
   await test.step('a course nobody in the team has is not there', async () => {
     await courses.open(`${REPORT_PATH}/${COURSES.link}?course=Handling`);
-    await expect(courses.main.getByText(/learners? on this page/)).toHaveCount(0);
+    await expect(courses.learners).toHaveCount(0);
     await expect(courses.main.getByText(/Handling|Grace Mbeki/)).toHaveCount(0);
     await expectSound(page);
   });

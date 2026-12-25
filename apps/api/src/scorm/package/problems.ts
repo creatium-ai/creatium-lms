@@ -16,6 +16,7 @@ export type PackageProblemCode =
   | 'scorm_version_unsupported'
   | 'multi_sco_unsupported'
   | 'multi_au_unsupported'
+  | 'too_many_lessons'
   | 'no_sco'
   | 'launch_file_missing';
 

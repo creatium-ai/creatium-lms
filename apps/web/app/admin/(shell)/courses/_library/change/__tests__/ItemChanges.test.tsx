@@ -9,6 +9,11 @@ import type { LibraryCard, LibraryView } from '../../load';
 const actions = vi.hoisted(() => ({ changeItemAction: vi.fn(), archiveItemAction: vi.fn() }));
 vi.mock('../actions', () => actions);
 vi.mock('../../actions', () => ({ addItemAction: vi.fn() }));
+vi.mock('../../../_write/Writer', () => ({
+  Writer: ({ title, pageId }: { title: string; pageId: string }) => (
+    <p data-testid="writer">{`${title} ${pageId}`}</p>
+  ),
+}));
 vi.mock(
   'next/navigation',
   async () => (await import('../../../../../../../test/next-navigation')).navigationMock,
@@ -25,6 +30,7 @@ const PAGE: LibraryCard = {
   content: { kind: 'link', url: 'https://learn.example.org/price', completionRule: 'on_confirm' },
   thumbnailUrl: null,
   usedInCourses: 2,
+  updatedAt: '2026-12-02T10:00:00.000Z',
 };
 const UPLOAD: LibraryCard = {
   id: 'c1',
@@ -33,6 +39,7 @@ const UPLOAD: LibraryCard = {
   kind: 'video',
   thumbnailUrl: null,
   usedInCourses: 0,
+  updatedAt: '2026-12-02T10:00:00.000Z',
   courseId: 'c1',
 };
 const view = (rows: LibraryCard[], state = NOW, more = {}): LibraryView => ({
@@ -76,6 +83,25 @@ describe('the actions of an item', () => {
   });
 });
 
+describe('a page that was written here', () => {
+  const { content: _, ...rest } = PAGE;
+  const written: LibraryCard = { ...rest, kind: 'page', pageId: 'page-1' };
+  const writer = () => screen.getByTestId('writer').textContent;
+
+  it('opens to be written from its card', async () => {
+    renderInTheme(<LibraryScreen view={view([written])} />);
+    await userEvent.click(screen.getByRole('button', { name: /^Our pricing page/ }));
+    expect(writer()).toBe('Our pricing page page-1');
+  });
+
+  it('opens to be written from Edit, too', async () => {
+    renderInTheme(<LibraryScreen view={view([written])} />);
+    await choose('Edit');
+    expect(writer()).toBe('Our pricing page page-1');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
 describe('editing an item', () => {
   const dialog = () => within(screen.getByRole('dialog', { name: 'Edit Our pricing page' }));
   const title = () => dialog().getByRole<HTMLInputElement>('textbox', { name: /^Title/ });
@@ -92,7 +118,10 @@ describe('editing an item', () => {
     await userEvent.clear(title());
     await userEvent.type(title(), 'Prices');
     await save();
-    expect(actions.changeItemAction).toHaveBeenCalledWith('1', { title: 'Prices' });
+    expect(actions.changeItemAction).toHaveBeenCalledWith('1', {
+      title: 'Prices',
+      seenUpdatedAt: PAGE.updatedAt,
+    });
     expect(await screen.findByText('Prices is saved.')).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(menu()));
@@ -104,6 +133,55 @@ describe('editing an item', () => {
     await save();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(actions.changeItemAction).not.toHaveBeenCalled();
+  });
+
+  it('says so when someone else changed the item since it was opened', async () => {
+    actions.changeItemAction.mockResolvedValue({ kind: 'conflict' });
+    renderInTheme(<LibraryScreen view={view([PAGE])} />);
+    await choose('Edit');
+    await userEvent.type(title(), '!');
+    await save();
+    expect((await dialog().findByRole('alert')).textContent).toContain(
+      'changed since you opened it',
+    );
+    expect(title().value).toBe('Our pricing page!');
+  });
+
+  it('takes the item as it now is around what was typed, and saves on the next press', async () => {
+    const latest: LibraryCard = {
+      ...PAGE,
+      description: 'Their words',
+      updatedAt: '2026-12-03T10:00:00.000Z',
+    };
+    actions.changeItemAction
+      .mockResolvedValueOnce({ kind: 'changed_elsewhere', latest })
+      .mockResolvedValueOnce({ kind: 'changed', title: 'Our pricing page!' });
+    renderInTheme(<LibraryScreen view={view([PAGE])} />);
+    await choose('Edit');
+    await userEvent.type(title(), '!');
+    await save();
+    expect((await dialog().findByRole('alert')).textContent).toContain('save again');
+    expect(title().value).toBe('Our pricing page!');
+    expect(dialog().getByDisplayValue('Their words')).toBeTruthy();
+    expect(actions.changeItemAction).toHaveBeenCalledTimes(1);
+    await save();
+    expect(actions.changeItemAction).toHaveBeenLastCalledWith('1', {
+      title: 'Our pricing page!',
+      seenUpdatedAt: latest.updatedAt,
+    });
+  });
+
+  it('says what the other one saved where both changed the same field', async () => {
+    const latest: LibraryCard = { ...PAGE, title: 'Price list' };
+    actions.changeItemAction.mockResolvedValue({ kind: 'changed_elsewhere', latest });
+    renderInTheme(<LibraryScreen view={view([PAGE])} />);
+    await choose('Edit');
+    await userEvent.type(title(), '!');
+    await save();
+    const dialogNow = within(screen.getByRole('dialog'));
+    expect((await dialogNow.findByRole('alert')).textContent).toContain(
+      'Title (theirs: Price list)',
+    );
   });
 
   it('keeps what was typed when it was refused', async () => {

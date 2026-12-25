@@ -9,6 +9,13 @@ import { hasWayIn, type Account } from './users.js';
  */
 export const BY_CODE_ROLE = 'lms-signs-in-by-code';
 
+/**
+ * The realm role of an invited person who has not come in yet. An emailed code works for them, and
+ * the sign-in server then puts the mark above in its place. Until then nobody has used the account,
+ * so this one does not count as in use and the invite link still works.
+ */
+export const INVITED_ROLE = 'lms-invited';
+
 export const signsInByCode = (call: AdminCall, id: string): Promise<boolean> =>
   holdsRole(call, id, BY_CODE_ROLE);
 
@@ -24,8 +31,8 @@ export async function isInUse(
   account: Account,
   { mailboxProven }: Pick<InvitedPerson, 'mailboxProven'>,
 ): Promise<boolean> {
-  // Company sign-up must leave a disabled account alone, even one without a password.
-  if (mailboxProven && account.disabled) {
+  // An account that was turned off stays as it is, even one without a password.
+  if (account.disabled) {
     return true;
   }
   return (

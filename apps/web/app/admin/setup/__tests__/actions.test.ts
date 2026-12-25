@@ -30,7 +30,9 @@ beforeEach(() => {
 it('checks permission and the organisation again before saving a draft', async () => {
   vi.mocked(loadMe).mockResolvedValueOnce(signedInAs('manager'));
   expect(await saveSetup(organisationId, input)).toEqual({ kind: 'refused' });
-  expect(await saveSetup('different', input)).toEqual({ kind: 'refused' });
+  expect(await saveSetup('different', input)).toEqual({ kind: 'company_changed' });
+  vi.mocked(loadMe).mockResolvedValueOnce({ kind: 'company_changed' });
+  expect(await saveSetup(organisationId, input)).toEqual({ kind: 'company_changed' });
   expect(putSetup).not.toHaveBeenCalled();
 });
 
@@ -77,6 +79,7 @@ it.each<[ApiFailure, string]>([
   [{ kind: 'signed_out' }, 'refused'],
   [{ kind: 'forbidden' }, 'refused'],
   [{ kind: 'account', state: 'deactivated' }, 'refused'],
+  [{ kind: 'account', state: 'company_changed' }, 'company_changed'],
   [{ kind: 'unavailable', reason: 'network' }, 'failed'],
   [{ kind: 'unreadable', requestId: 'req-9' }, 'failed'],
 ])('reports a refusal (%j) without revalidating the draft', async (failure, kind) => {
@@ -118,13 +121,13 @@ it('finishes with the newest name, and asks nothing when someone else saved just
     .mockResolvedValueOnce({ ok: false, kind: 'conflict' })
     .mockResolvedValueOnce({ ok: true, data: FINISHED });
   expect(await finishSetup(organisationId)).toEqual({ kind: 'saved', setup: FINISHED });
-  expect(putSetup).toHaveBeenLastCalledWith({ name: 'West', version: 3 });
+  expect(putSetup).toHaveBeenLastCalledWith({ name: 'West', previousName: 'West', version: 3 });
 });
 
 it('leaves a finished setup alone, and refuses another company', async () => {
   vi.mocked(fetchSetup).mockResolvedValue({ ok: true, data: FINISHED });
   expect(await finishSetup(organisationId)).toEqual({ kind: 'saved', setup: FINISHED });
-  expect(await finishSetup('different')).toEqual({ kind: 'refused' });
+  expect(await finishSetup('different')).toEqual({ kind: 'company_changed' });
   expect(putSetup).not.toHaveBeenCalled();
 });
 

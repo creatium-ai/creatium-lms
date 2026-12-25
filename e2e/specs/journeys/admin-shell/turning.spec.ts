@@ -161,3 +161,44 @@ test.describe('the admin shell on a short screen', () => {
     });
   });
 });
+
+// The page as the server sends it, which is what a slow connection shows for seconds.
+test.describe('the admin shell before its scripts are there', () => {
+  test.skip(noMockApi, 'signs in through the mock API');
+  test.use({ javaScriptEnabled: false });
+
+  for (const { menu, size, wrong } of [
+    { menu: 'rail', size: PORTRAIT, wrong: 'side menu in a narrow window' },
+    { menu: 'phone', size: { width: 1440, height: 900 }, wrong: 'bottom menu in a wide window' },
+  ]) {
+    test(`never shows the ${wrong}, whatever was remembered`, async ({
+      page,
+      context,
+      baseURL,
+      signInAs,
+    }) => {
+      await page.setViewportSize(size);
+      await signInAs('it-admin');
+      await context.addCookies([{ name: 'lms_shell_layout', value: menu, url: baseURL }]);
+      const shell = new AdminShellPage(page);
+      await shell.open();
+      await expect(page.locator(`[data-layout="${menu}"]`).first()).toBeVisible();
+      await expect(shell.main).toBeVisible();
+      await expect(shell.menu).toBeHidden();
+    });
+  }
+
+  test('shows the menu that was remembered when it fits the window', async ({
+    page,
+    context,
+    baseURL,
+    signInAs,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signInAs('it-admin');
+    await context.addCookies([{ name: 'lms_shell_layout', value: 'rail', url: baseURL }]);
+    const shell = new AdminShellPage(page);
+    await shell.open();
+    await expect(shell.menu).toBeVisible();
+  });
+});

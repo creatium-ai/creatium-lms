@@ -10,6 +10,9 @@ export interface FakeUser {
   emailVerified: boolean;
   enabled: boolean;
   federationLink?: string;
+  firstName?: string;
+  lastName?: string;
+  requiredActions: string[];
   credentials: {
     type: string;
     value: string;
@@ -52,6 +55,8 @@ export interface FakeKeycloak {
     roleStatus?: number;
     linksStatus?: number;
     createStatus?: number;
+    /** Only a change to the account itself, such as its name. */
+    changeStatus?: number;
     noAdminScope?: boolean;
   };
   userOf: (email: string) => FakeUser | undefined;
@@ -62,7 +67,13 @@ export interface FakeKeycloak {
 
 const REALM = 'lms';
 const ROLE_MAPPINGS = 'role-mappings/realm';
-const REALM_ROLES = ['default-roles-lms', 'lms-admin', 'lms-signs-in-by-code', 'offline_access'];
+const REALM_ROLES = [
+  'default-roles-lms',
+  'lms-admin',
+  'lms-invited',
+  'lms-signs-in-by-code',
+  'offline_access',
+];
 const CLIENT = { id: 'lms-accounts', secret: 'fake-server-secret' };
 
 interface Asked {
@@ -122,11 +133,23 @@ function createUser({ users, receipts }: FakeKeycloak, body: string): Answer {
     email: given.email.toLowerCase(),
     emailVerified: given.emailVerified ?? false,
     enabled: given.enabled ?? false,
+    ...(given.firstName ? { firstName: given.firstName, lastName: given.lastName } : {}),
+    requiredActions: given.requiredActions ?? [],
     credentials: [],
     links: [],
     roles: ['default-roles-lms'],
   });
   return [201, undefined, receipts ? { location: `/admin/realms/${REALM}/users/${id}` } : {}];
+}
+
+// As the real server: what a full account leaves out is emptied, so all of it has to be sent.
+function changeUser(fake: FakeKeycloak, user: FakeUser, body: string): Answer {
+  if (fake.failing.changeStatus !== undefined) {
+    return [fake.failing.changeStatus, { error: 'unknown_error' }];
+  }
+  const { email, firstName, lastName, requiredActions = [] } = JSON.parse(body) as FakeUser;
+  Object.assign(user, { email, firstName, lastName, requiredActions });
+  return [204];
 }
 
 function resetPassword(user: FakeUser, body: string, minLength: number): Answer {
@@ -213,6 +236,9 @@ function aboutUser(fake: FakeKeycloak, asked: Asked, id: string, what: string): 
   }
   if (asked.method === 'PUT' && what === 'reset-password') {
     return resetPassword(user, asked.body, fake.rules.minLength);
+  }
+  if (asked.method === 'PUT' && what === '') {
+    return changeUser(fake, user, asked.body);
   }
   if (asked.method === 'DELETE' && what.startsWith('credentials/')) {
     const id = what.slice('credentials/'.length);

@@ -9,10 +9,16 @@ import { useActiveCourse } from '../../_courses/use-active-course';
 import { useCoursePages } from '../../_courses/use-course-pages';
 import { MY_COURSES_TITLE } from '../../_ui/routes';
 import { Shown, useFocusAdded } from '../_shared/added-courses';
+import { useCoach } from '../_shared/CoachTalk';
 import type { CoursesProps } from '../types';
 import { AssignedCourses } from './AssignedCourses';
+import { CourseFilters } from './CourseFilters';
+import { CourseList } from './CourseList';
 import styles from './courses.module.css';
-import { MoreCourses, NoCourses } from './parts';
+import type { ListParts } from './list-parts';
+import { NoCourses } from './NoCourses';
+import { MoreCourses } from './parts';
+import { PathCourse } from './PathCourse';
 import ui from './ui.module.css';
 
 type Root = RefObject<HTMLElement | null>;
@@ -27,13 +33,13 @@ function useFocusPicked(root: Root, picked: string | null): void {
 }
 
 /** The active course first, then the rest. */
-function Listed(props: CoursesProps): JSX.Element {
-  const { first, due, paths, next, asked = null, askedCourse } = props;
+function Listed(props: CoursesProps & { parts: ListParts }): JSX.Element {
+  const { first, due, paths, next, asked = null, askedCourse, parts } = props;
   const { pages, more } = useCoursePages(first);
   const root = useRef<HTMLDivElement>(null);
   useFocusAdded(root, pages);
   const grouped = groupCourses([...pages.items, next, askedCourse], paths);
-  const active = useActiveCourse(first, grouped, asked);
+  const active = useActiveCourse(first, { ...grouped, bySoonest: parts.bySoonest }, asked);
   useFocusPicked(root, active.pickedHere);
   const showMore = (): void => {
     active.hold();
@@ -44,7 +50,7 @@ function Listed(props: CoursesProps): JSX.Element {
     return day === undefined ? dueOfRow(grouped.groups, row) : { at: day, overdue: false };
   };
   return (
-    <div ref={root} className={styles.listed}>
+    <div ref={root} className={parts.styles.listed}>
       {paths === null ? (
         <p className={ui.empty} role="status">
           Your learning paths could not load. Your courses are all here.
@@ -56,6 +62,7 @@ function Listed(props: CoursesProps): JSX.Element {
         dueOf={dueOf}
         onMakeActive={active.pick}
         moreToLoad={pages.cursor !== null}
+        parts={parts}
       />
       <MoreCourses pages={pages} more={showMore} />
       <Shown pages={pages} />
@@ -63,19 +70,40 @@ function Listed(props: CoursesProps): JSX.Element {
   );
 }
 
-export function Courses(props: CoursesProps): JSX.Element {
+interface CourseScreenProps extends CoursesProps {
+  title: string;
+  className: string | undefined;
+  parts: ListParts;
+}
+
+/** All the person's courses, or the welcome while there are none. */
+export function CourseScreen({ title, className, ...props }: CourseScreenProps): JSX.Element {
+  const coach = useCoach();
   if (hasNoCourses(props.first)) {
     return (
       <>
-        <VisuallyHidden as="h1">{MY_COURSES_TITLE}</VisuallyHidden>
-        <NoCourses />
+        <VisuallyHidden as="h1">{title}</VisuallyHidden>
+        <NoCourses coach={coach} />
       </>
     );
   }
   return (
-    <div className={`${ui.pane} ${styles.courses}`}>
-      <h1 className={ui.title}>{MY_COURSES_TITLE}</h1>
+    <div className={`${ui.pane} ${className}`}>
+      <h1 className={ui.title}>{title}</h1>
       <Listed {...props} />
     </div>
   );
 }
+
+const PARTS: ListParts = {
+  styles,
+  cards: styles.cards,
+  shownFirst: 6,
+  Filters: CourseFilters,
+  List: CourseList,
+  Step: PathCourse,
+};
+
+export const Courses = (props: CoursesProps): JSX.Element => (
+  <CourseScreen {...props} title={MY_COURSES_TITLE} className={styles.courses} parts={PARTS} />
+);

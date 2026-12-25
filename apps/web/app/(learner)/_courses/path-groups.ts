@@ -76,18 +76,33 @@ export function groupCourses(
   };
 }
 
-/** The course's own date. A finished course is never late. */
-function ownDue({ dueAt, state }: CourseRow): PathDue[] {
-  if (dueAt === null || state === 'completed') {
-    return [];
-  }
-  return [{ at: dueAt, overdue: Date.parse(dueAt) < Date.now() }];
+/** Courses of finished paths that have lessons added since: something to do again. Each once. */
+export function reopenedIn(groups: readonly PathGroup[]): CourseRow[] {
+  const rows = groups
+    .filter(({ isDone }) => isDone)
+    .flatMap(({ steps }) => steps.flatMap(({ row }) => (row !== null && row.added > 0 ? row : [])));
+  return [...new Set(rows)];
 }
+
+const soonest = (dues: readonly PathDue[]): PathDue | undefined =>
+  dues.toSorted((one, other) => one.at.localeCompare(other.at))[0];
+
+/** A course's own date. A finished course is never late, also when a lesson was added since. */
+export const ownDue = (dueAt: string | null, isFinished: boolean): PathDue | null =>
+  dueAt === null || isFinished ? null : { at: dueAt, overdue: Date.parse(dueAt) < Date.now() };
+
+/** The same for a course read by itself, which says what its learning paths ask for too. */
+export const dueOfCourse = (
+  { dueAt, pathDueAt }: Pick<MyCourse, 'dueAt' | 'pathDueAt'>,
+  isFinished: boolean,
+): PathDue | null =>
+  soonest([dueAt, pathDueAt ?? null].flatMap((day) => ownDue(day, isFinished) ?? [])) ?? null;
 
 /** When the course has to be done: its own date or that of a path that holds it, the soonest. */
 export const dueOfRow = (groups: readonly PathGroup[], row: CourseRow): PathDue | undefined =>
-  groups
-    .filter((group) => group.steps.some((step) => step.row?.key === row.key))
-    .flatMap(({ isDone, due }) => (isDone || due === null ? [] : [due]))
-    .concat(ownDue(row))
-    .sort((one, other) => one.at.localeCompare(other.at))[0];
+  soonest(
+    groups
+      .filter((group) => group.steps.some((step) => step.row?.key === row.key))
+      .flatMap(({ isDone, due }) => (isDone || due === null ? [] : [due]))
+      .concat(ownDue(row.dueAt, row.state === 'completed' || row.added > 0) ?? []),
+  );

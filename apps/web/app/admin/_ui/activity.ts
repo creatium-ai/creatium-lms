@@ -1,6 +1,14 @@
 import { ROLES, type AuditEvent, type Permission } from '@open-lms/contracts';
 import { ROLE_LABELS } from '../_menu/access';
-import { actorName, isAutomatic, markOf, pageOf, type ActivityMark } from './activity-view';
+import { CONNECTION_MADE, type ConnectionTimes } from '../(shell)/settings/audit-log/_copy/party';
+import {
+  actorName,
+  isAutomatic,
+  madeAtOf,
+  markOf,
+  pageOf,
+  type ActivityMark,
+} from './activity-view';
 import { BRAND_DID } from './brand-words';
 import {
   countedPeople,
@@ -11,6 +19,7 @@ import {
 import { ORGANISATION_DID } from './organisation-words';
 import { changedThemselves, OWN_SIGN_IN_DID } from './own-account-words';
 import { providerLabel } from './providers';
+import { KIND, NAMELESS } from './subject-words';
 
 /** One change as a sentence: who, did what, to whom, and what follows the name. */
 export interface ActivityRow {
@@ -18,8 +27,12 @@ export interface ActivityRow {
   /** UTC, as the audit log keeps it. */
   at: string;
   who: string;
+  /** Said after `who`: when a directory connection with no name was made. Else null. */
+  whoMadeAt: string | null;
   did: string;
   to: string;
+  /** The same, said after `to`. */
+  toMadeAt: string | null;
   after: string;
   /** The page of `to`, or null when there is none for this reader. */
   href: string | null;
@@ -102,31 +115,6 @@ const DID: Readonly<Record<string, string>> = {
 // An API newer than this build can record a kind of change it has no words for.
 const DID_SOMETHING = 'made a change to';
 
-// Said before a name that does not show what it belongs to.
-const KIND: Readonly<Record<string, string>> = {
-  group: 'the group',
-  group_role_mapping: 'the sign-in group',
-  scim_token: 'the directory key',
-  unit: 'the team or division',
-  video: 'the video',
-  lti_tool: 'the outside tool',
-  learning_path: 'the learning path',
-};
-
-const NAMELESS: Readonly<Record<string, string>> = {
-  organisation: 'this organisation',
-  person: 'a person',
-  group: 'a group',
-  group_role_mapping: 'a sign-in group',
-  scim_token: 'a directory key',
-  unit: 'a team or division',
-  video: 'a video',
-  course: 'a course',
-  library_item: 'an item',
-  lti_tool: 'an outside tool',
-  lti_platform_key: 'the key that signs launches of outside tools',
-  learning_path: 'a learning path',
-};
 // The sign-in group and the company system are still there when the rule or connection is gone.
 const OUTLIVES = new Set(['group_role_mapping', 'connector', 'connector_app']);
 // These lines say themselves that it is gone.
@@ -205,17 +193,28 @@ function subjectOf(event: AuditEvent, name: string | undefined): Pick<ActivityRo
   return { to: name ?? NAMELESS[event.subject.type] ?? 'something', after: since(event) };
 }
 
-/** An audit record in plain words, with links to what this reader may open. */
-export function toActivity(event: AuditEvent, permissions: readonly Permission[]): ActivityRow {
+/**
+ * An audit record in plain words, with links to what this reader may open. `known` says when the
+ * directory connections with no name were made.
+ */
+export function toActivity(
+  event: AuditEvent,
+  permissions: readonly Permission[],
+  known: ConnectionTimes = {},
+): ActivityRow {
   const { id, at } = event;
-  const name = knownName(event);
+  const whoMadeAt = madeAtOf(event.actor, known);
+  const toMadeAt = madeAtOf(event.subject, known);
+  const name = toMadeAt ? 'made' : knownName(event);
   const { to, after } = subjectOf(event, name);
   return {
     id,
     at,
-    who: actorName(event),
+    who: whoMadeAt ? CONNECTION_MADE : actorName(event),
+    whoMadeAt,
     did: didWhat(event, name !== undefined),
     to,
+    toMadeAt,
     after: joined(after, afterName(event)),
     href: pageOf(event.subject, permissions),
     mark: markOf(event.action),

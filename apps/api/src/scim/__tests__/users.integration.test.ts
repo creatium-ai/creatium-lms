@@ -373,6 +373,19 @@ describe('SCIM people', () => {
     expect(await auditAbout(t, body.id)).toHaveLength(1);
   });
 
+  it.each(['invited', 'active', 'deactivated'] as const)(
+    'leaves a person who is %s as they are when a PATCH removes active, and audits nothing',
+    async (status) => {
+      const deactivatedAt = status === 'deactivated' ? new Date() : null;
+      const id = await seedSignedIn(t, org, { status, deactivatedAt });
+      const before = await personRow(t, id);
+      const res = await patch(id, { op: 'remove', path: 'active' }).expect(200);
+      expect(res.body.active).toBe(status !== 'deactivated');
+      expect(await personRow(t, id)).toEqual(before);
+      expect(await auditAbout(t, id)).toEqual([]);
+    },
+  );
+
   it('can deactivate a person whose UUID also identifies the calling token', async () => {
     const id = await seedSignedIn(t, org, { id: client.tokenId });
     await patch(id, { op: 'replace', path: 'active', value: false }).expect(200);

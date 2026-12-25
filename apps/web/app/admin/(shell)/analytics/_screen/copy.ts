@@ -29,7 +29,8 @@ export const NOTICES = {
 export const FIGURES = 'Learning in numbers';
 /** Why the two can differ: what happened in the period, beside what is there now. */
 export const WHAT_COUNTS = `Enrolled and Completed include enrollments removed since. Completion rate leaves out ${NOT_CURRENT}.`;
-export const LOW_NOTE = `Gold is under ${LOW_PERCENT}%`;
+/** Not the name of a color: the bars have the company's own. */
+export const LOW_NOTE = `Lighter bars are under ${LOW_PERCENT}%`;
 
 export const ACTIVITY = {
   title: 'Learning activity',

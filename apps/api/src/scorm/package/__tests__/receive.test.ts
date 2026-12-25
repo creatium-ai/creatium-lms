@@ -1,7 +1,7 @@
 import { mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { PassThrough, Readable } from 'node:stream';
+import { PassThrough, Readable, type Transform } from 'node:stream';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { type RawBody } from '../../../http/raw-body.js';
@@ -81,6 +81,16 @@ describe('receiving an upload', () => {
     await keep();
     await keep();
     await keep();
+  });
+
+  it('stops waiting for an upload that never came through', async () => {
+    let watched: Transform | undefined;
+    const open = (via?: Transform) => {
+      watched = via;
+      return new PassThrough().destroy(new Error('gone'));
+    };
+    await expect(receiveUpload({ length: undefined, open }, upTo(100))).rejects.toThrow('gone');
+    expect(watched?.destroyed).toBe(true);
   });
 
   it('takes a slow upload that goes on arriving', async () => {

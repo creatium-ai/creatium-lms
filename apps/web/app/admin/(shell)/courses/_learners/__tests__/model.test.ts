@@ -24,7 +24,7 @@ describe('a learner in the report', () => {
       status: 'not_started',
       progress: 'Not started',
       share: 0,
-      watched: 'None',
+      watched: null,
       lastActiveAt: null,
     });
   });
@@ -56,7 +56,7 @@ describe('a learner in the report', () => {
     expect(toRow(aLearner({ attempt: opened }))).toMatchObject({
       status: 'in_progress',
       progress: 'Started',
-      watched: 'None',
+      watched: null,
     });
   });
 
@@ -75,7 +75,7 @@ describe('a learner in the report', () => {
     expect(toRow(aLearner())).toMatchObject({ due: null, own: { due: { kind: 'none' } } });
     const row = toRow(aLearner({ ownDueAt: own, dueAt, overdue: true }));
     expect(row).toMatchObject({
-      due: 'Due 12 Jan 2027',
+      due: '12 Jan 2027',
       overdue: true,
       own: { due: { kind: 'fixed', at: own }, note: expect.stringContaining('12 Jan 2027') },
     });

@@ -2,7 +2,7 @@
 // packages/contracts/src/invites.ts), or the journeys through that page prove nothing.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { INVITE_ACCEPTED, INVITE_PASSWORD_PATHS } from '@open-lms/contracts';
+import { CompanySignInPass, INVITE_ACCEPTED, INVITE_PASSWORD_PATHS } from '@open-lms/contracts';
 import { INVITE_TOKENS } from '../../mock-api/invite-tokens.ts';
 import { answerInviteOpen } from '../../mock-api/invites.ts';
 import {
@@ -53,14 +53,22 @@ test('only the path of the password route is taken for it', () => {
 });
 
 test('a first password is taken, and the account is ready', () => {
-  assert.deepEqual(send(INVITE_TOKENS.password), { status: 200, body: { account: 'ready' } });
+  const { status, body } = send(INVITE_TOKENS.password);
+  assert.deepEqual([status, body.account], [200, 'ready']);
+  assert.equal(CompanySignInPass.safeParse(body.signInPass).success, true);
+});
+
+test('no password is fine where a code can be emailed, and only there', () => {
+  assert.equal(send(INVITE_TOKENS.password, { name: 'Mira Costa' }).status, 200);
+  const refused = send(INVITE_TOKENS.passwordRequired, {});
+  assert.equal(refused.status, 400);
+  assert.equal(details(refused)[0].path, INVITE_PASSWORD_PATHS.password);
 });
 
 for (const [what, body] of [
   ['shorter than 8', { password: 'a1'.repeat(3) }],
   ['longer than 128', { password: 'a1'.repeat(65) }],
   ['not text', { password: 12345678 }],
-  ['missing', {}],
   ['next to a field the shape does not know', { password: GOOD, again: GOOD }],
 ]) {
   test(`a password that is ${what} is refused as the shape refuses it`, () => {

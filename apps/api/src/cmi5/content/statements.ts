@@ -1,4 +1,4 @@
-import { type RequestHandler, type Response } from 'express';
+import { type Request, type RequestHandler, type Response } from 'express';
 import { type Database, findXapiStatements } from '@open-lms/db';
 import { xapi } from '@open-lms/standards';
 import { ApiError } from '../../errors.js';
@@ -11,6 +11,8 @@ import { changesOf, readStatements, StatementsRefused } from './statement-store.
 import { CONSISTENT } from './xapi-headers.js';
 
 const STATEMENT_ID = 'statementId';
+/** What xAPI allows beside the id of one statement (1.0.3, part three, 2.1.3). */
+const WITH_ID = new Set([STATEMENT_ID, 'attachments', 'format']);
 
 interface StoreOptions {
   log: Log;
@@ -72,6 +74,14 @@ export const putStatement =
     res.status(204).end();
   };
 
+/** xAPI has any other parameter refused: a filter that does nothing would look obeyed. */
+function refuseFilters({ query }: Request): void {
+  const others = Object.keys(query).filter((name) => !WITH_ID.has(name));
+  if (others.length > 0) {
+    throw notValid(others[0], `It cannot be used together with ${STATEMENT_ID}`);
+  }
+}
+
 /** One statement of the launch's own registration, by its id. */
 export const getStatement =
   (db: Database): RequestHandler =>
@@ -80,6 +90,7 @@ export const getStatement =
     if (parameter(req, STATEMENT_ID) === undefined) {
       throw notValid(STATEMENT_ID, 'Statements can be read one at a time, by id');
     }
+    refuseFilters(req);
     const id = statementId(neededParameter(req, STATEMENT_ID));
     const [found] = await findXapiStatements(db, session.organisationId, [id]);
     if (found?.registrationId !== session.registrationId) {

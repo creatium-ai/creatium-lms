@@ -9,7 +9,9 @@ export const ENTRY_COPY = {
   /** When Keycloak emails a code instead. */
   codeEmail: 'Enter your email and we’ll send a code.',
   sendCode: 'Send code',
+  usePassword: 'Use your password',
   placeholder: 'you@company.com',
+  emailWrong: 'This is not an email address. Check it and try again.',
   or: 'or',
   google: 'Google',
   sso: 'SSO',
@@ -20,7 +22,7 @@ export const ENTRY_COPY = {
   learnerNoAccount: 'No account yet? Ask your administrator.',
   signUpTitle: 'Set up your LMS',
   signUpBody:
-    'Whoever installed this LMS has the first admin account. Sign in with it to name your organisation and choose how people get in.',
+    'Whoever installed this LMS has the first admin account. Sign in with it to name your organization and choose how people get in.',
   startSetup: 'Start setup',
   invited: 'Joining a team that is already here? Ask your administrator for an invite.',
   haveAccount: 'Already have an account?',

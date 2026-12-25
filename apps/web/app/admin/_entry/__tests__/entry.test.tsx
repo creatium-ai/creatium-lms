@@ -1,4 +1,4 @@
-import { act, cleanup, screen } from '@testing-library/react';
+import { act, cleanup, createEvent, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { signedInAs } from '../../../../test/me';
 import { resetNavigation } from '../../../../test/next-navigation';
@@ -90,6 +90,26 @@ describe('the admin sign-in page', () => {
     });
   });
 
+  it('says it under the field when what was typed is no email, and sends nothing', async () => {
+    await openSignIn({ kind: 'known', password: true, providers: [] });
+    const email = screen.getByLabelText<HTMLInputElement>('Work email');
+    const form = email.form!;
+    const goesOn = (): boolean => {
+      const submit = createEvent.submit(form);
+      fireEvent(form, submit);
+      return !submit.defaultPrevented;
+    };
+    // The browser's own message would lie over the button.
+    expect(form.noValidate).toBe(true);
+    fireEvent.change(email, { target: { value: 'not-an-email' } });
+    expect(goesOn()).toBe(false);
+    expect(screen.getByRole('alert').textContent).toMatch(/not an email address/);
+    expect(document.activeElement).toBe(email);
+    fireEvent.change(email, { target: { value: 'asha@example.com' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(goesOn()).toBe(true);
+  });
+
   it('goes straight to Google or the company sign-in, and leaves a typed email out', async () => {
     await openSignIn({ kind: 'known', password: true, providers: [GOOGLE, COMPANY] });
     screen.getByLabelText<HTMLInputElement>('Work email').value = 'asha@example.com';
@@ -112,6 +132,28 @@ describe('the admin sign-in page', () => {
     email.value = 'asha@example.com';
     expect(pressed('Send code', 'post').searchParams.get('email')).toBe('asha@example.com');
     expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
+  });
+
+  it('lets anybody use their password before a code is sent, with the email they typed', async () => {
+    const codes = { password: true, emailCode: true, passwordFirst: true } as const;
+    await openSignIn({ kind: 'known', providers: [], ...codes });
+    screen.getByLabelText<HTMLInputElement>(/we’ll send a code/).value = 'asha@example.com';
+    expect(Object.fromEntries(pressed('Use your password', 'post').searchParams)).toEqual({
+      returnTo: '/admin/people',
+      email: 'asha@example.com',
+      usePassword: '1',
+    });
+    // Enter in the email field presses the first button of the form.
+    expect(screen.getAllByRole('button')[0]?.textContent).toBe('Send code');
+  });
+
+  it.each([
+    ['a server that would mail a code all the same', { password: true, emailCode: true }],
+    ['a server without passwords', { password: false, emailCode: true, passwordFirst: true }],
+    ['a server that mails no codes', { password: true, passwordFirst: true }],
+  ] as const)('offers no password first on %s', async (_why, ways) => {
+    await openSignIn({ kind: 'known', providers: [], ...ways });
+    expect(screen.queryByRole('button', { name: 'Use your password' })).toBeNull();
   });
 
   it('shows the email field while Keycloak has not answered', async () => {

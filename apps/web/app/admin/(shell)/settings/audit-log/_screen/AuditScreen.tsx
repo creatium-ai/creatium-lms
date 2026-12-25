@@ -56,7 +56,7 @@ function Nothing({ state, onLeave }: NothingProps): JSX.Element {
 }
 
 function Shown({ view, nav }: { view: RecordsView; nav: AuditNavigation }): JSX.Element {
-  const { records, units, recovered, state, next } = view;
+  const { records, units, connections, recovered, state, next } = view;
   const { pending, paging, previous } = nav;
   useCleanAddress(recovered, auditHref(state));
   return (
@@ -68,7 +68,7 @@ function Shown({ view, nav }: { view: RecordsView; nav: AuditNavigation }): JSX.
       ) : null}
       <S.Results ref={paging.results} tabIndex={-1} role="region" aria-label={C.CAPTION}>
         {records.length > 0 ? (
-          <RecordList records={records} units={units} busy={pending} />
+          <RecordList records={records} known={{ units, connections }} busy={pending} />
         ) : (
           <Card>
             <Nothing state={state} onLeave={nav.focusNext} />

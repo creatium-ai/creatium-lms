@@ -56,7 +56,7 @@ export interface CourseCard {
   /** How many modules it is made of. Left out for a course that is not divided. */
   modules?: number;
   state: CourseState;
-  /** When it last changed, as a date people read. Null where the API does not say. */
+  /** When it last changed. Null where the API does not say. */
   changed: string | null;
   /** The picture it has of its own. Null when it has none, or the API does not say. */
   thumbnailUrl: string | null;
@@ -83,7 +83,7 @@ export const toCard = (course: Course): CourseCard => ({
   kind: course.content?.kind ?? null,
   modules: course.moduleCounts?.modules,
   state: stateOf(course),
-  changed: readableDate(course.updatedAt),
+  changed: course.updatedAt,
   thumbnailUrl: course.thumbnailUrl,
   coverPhoto: course.coverPhoto,
   coverVersion: course.coverVersion,
@@ -118,5 +118,9 @@ export const mayReadPath = (id: string): string => `${coursePath(id)}/may-read`;
 
 export const coursePath = (id: string): string => `/admin/courses/${encodeURIComponent(id)}`;
 
-/** The page learners open the course on. */
-export const learnerPath = (id: string): string => `/courses/${encodeURIComponent(id)}`;
+/**
+ * The page learners open the course on. Where a company has its own address, the link has it too,
+ * so that sign-in shows its look.
+ */
+export const learnerPath = (id: string, address: string | null = null): string =>
+  `${address === null ? '' : `/${address}`}/courses/${encodeURIComponent(id)}`;

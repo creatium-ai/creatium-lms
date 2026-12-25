@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { companyCount } from '../company-count.js';
 import { createLms, lmsMadeBy, lmsOfAccount, type NewLms } from '../my-lms.js';
 import { auditEvents, organisations, organisationSetups, users } from '../schema.js';
 import { openTestDb, type OpenTestDb } from './test-db.js';
@@ -93,4 +94,13 @@ it('stops at the most one account may make, and counts only open ones', async ()
 
 it('respects the most companies the whole install takes', async () => {
   expect(await createLms(t.db, wanted({ maxCompanies: 1 }))).toBe('full');
+});
+
+it('says how many companies there are with the new one, only where there is a limit', async () => {
+  const before = await companyCount(t.db);
+  expect(await createLms(t.db, wanted({ maxCompanies: 1000 }))).toMatchObject({
+    companies: before + 1,
+  });
+  expect(await companyCount(t.db)).toBe(before + 1);
+  expect(await createLms(t.db, wanted())).not.toHaveProperty('companies');
 });
