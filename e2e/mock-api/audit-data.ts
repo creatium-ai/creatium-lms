@@ -4,6 +4,7 @@ import type { AuditEvent, AuditParty } from '@open-lms/contracts';
 import { GROUP_FIXTURES } from './groups-data.ts';
 import { UNITS } from './org-tree-data.ts';
 import { PEOPLE, type PersonKey } from './personas.ts';
+import { UNNAMED_TOKENS } from './sign-in-data.ts';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -40,6 +41,8 @@ const MARIA = signedIn('admin');
 const DANIEL = signedIn('manager');
 const DIRECTORY = party('scim_token', PARTIES.token, 'Head office directory', 'active');
 const OLD_DIRECTORY = party('scim_token', PARTIES.oldToken, 'Trial directory', 'revoked');
+const UNNAMED = party('scim_token', UNNAMED_TOKENS.first, null, 'revoked');
+const ALSO_UNNAMED = party('scim_token', UNNAMED_TOKENS.second, null, 'revoked');
 const REMOVED = party('person', PARTIES.removed, 'Ines Moreau', 'removed');
 const DEACTIVATED = party('person', PARTIES.deactivated, 'Elena Petrova', 'deactivated');
 const DELETED = party('person', PARTIES.deleted, null, 'deleted');
@@ -128,8 +131,10 @@ const NOTABLE: Seed[] = [
     subject: party('course', PARTIES.coach, 'Discovery call coach', 'active'),
     details: { allowedFields: ['role', 'team', 'skills'], previousAllowedFields: ['role'] },
   },
+  { ago: 10 * DAY, action: 'scim_token.revoked', actor: ASHA, subject: UNNAMED },
+  { ago: 11 * DAY, action: 'person.created', actor: ALSO_UNNAMED, subject: DANIEL },
   {
-    ago: 10 * DAY,
+    ago: 12 * DAY,
     action: 'lti_tool.removed',
     actor: ASHA,
     subject: party('lti_tool', PARTIES.tool, 'Practice coach', 'removed'),

@@ -280,7 +280,11 @@ describe('what a context launch logs', () => {
 
     await issued(courseId);
 
-    expect(logged.map((line) => line.msg)).toEqual(['context packet built', 'launch issued']);
+    expect(logged.map((line) => line.msg)).toEqual([
+      'attempt started',
+      'context packet built',
+      'launch issued',
+    ]);
   });
 
   it('writes one line for a launch it refused, with the reason', async () => {

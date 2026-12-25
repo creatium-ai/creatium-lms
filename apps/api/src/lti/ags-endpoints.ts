@@ -10,6 +10,8 @@ import {
   type ToolAccess,
 } from '@open-lms/db';
 import { lti } from '@open-lms/standards';
+import { requestLog } from '../http/request-context.js';
+import { logLearned } from '../learning/log-events.js';
 import { type LtiContext } from './context.js';
 import { bearerOf, hashOf, UUID } from './http.js';
 import { logScoreRefused, logScoreResult } from './log-lines.js';
@@ -129,7 +131,9 @@ async function postScore(ctx: LtiContext, req: Request, res: Response): Promise<
     res.status(400).json({ error: 'timestamp is in the future' });
     return;
   }
-  const result = await recordLtiScore(ctx.db(), accessOf(res), recordOf(id, score));
+  const result = await recordLtiScore(ctx.db(), accessOf(res), recordOf(id, score), (events) =>
+    logLearned(requestLog(ctx.log, res), events),
+  );
   const [status, error] = SCORE_ANSWER[result];
   logScoreResult(ctx, req, res, { result, subject: score.userId });
   if (error) {

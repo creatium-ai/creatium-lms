@@ -16,7 +16,9 @@ import {
   OPENED_ITEM_KINDS,
 } from '@open-lms/db';
 import { cmi5Launch } from '../cmi5/launch.js';
+import { type Log } from '../http/request-context.js';
 import { type Api } from '../http/route.js';
+import { logLearned } from '../learning/log-events.js';
 import { type LtiContext } from '../lti/context.js';
 import { startLti } from '../lti/open-launch.js';
 import { type ScormContent, scormLaunch } from '../scorm/launch.js';
@@ -35,7 +37,7 @@ interface Servers {
 
 /** Runs a launch with what its kind of content needs, and says what to open. */
 async function launched(
-  servers: Servers,
+  servers: Servers & { log: Log },
   request: LaunchRequest,
   launch: (alongside: Alongside) => Promise<LaunchResult>,
 ): Promise<ItemLaunchResponse> {
@@ -52,6 +54,7 @@ async function launched(
   if (result.status !== 'launched') {
     throw result.status === 'not_found' ? noSuchCourse() : REFUSED[result.status]();
   }
+  logLearned(servers.log, result.attempt.events);
   const answer = await launchAnswer(servers.db(), request, result);
   if (!answer) {
     throw REFUSED.changed();
@@ -82,10 +85,10 @@ export function registerLaunch(
     access: 'signed-in',
     params: CourseParams,
     response: LaunchResponse,
-    handler: async ({ principal, params }) => {
+    handler: async ({ principal, params, log }) => {
       const { organisationId, id: userId } = principal;
       const request = { organisationId, userId, ...params, kinds: PLAYED_KINDS };
-      const { item: _item, ...answer } = await launched(servers, request, (alongside) =>
+      const { item: _item, ...answer } = await launched({ ...servers, log }, request, (alongside) =>
         launchCourse(db(), request, alongside),
       );
       return answer;
@@ -100,10 +103,12 @@ export function registerLaunch(
     params: ItemParams,
     query: ItemLaunchQuery,
     response: ItemLaunchResponse,
-    handler: ({ principal, params, query }) => {
+    handler: ({ principal, params, query, log }) => {
       const { organisationId, id: userId } = principal;
       const request = { organisationId, userId, ...params, ...query, kinds: PLAYED_KINDS };
-      return launched(servers, request, (alongside) => launchItem(db(), request, alongside));
+      return launched({ ...servers, log }, request, (alongside) =>
+        launchItem(db(), request, alongside),
+      );
     },
   });
 }
