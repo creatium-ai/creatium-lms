@@ -5,6 +5,7 @@ import { Button, IconButton, Menu, MoreIcon, PageHeader } from '@open-lms/maker-
 import { useRouter } from 'next/navigation';
 import type { JSX } from 'react';
 import { PageStack } from '../../../_ui/parts';
+import type { May } from '../_choose/useChoice';
 import { IMPORT_CSV } from '../_copy/import';
 import { PEOPLE_INTRO, TEAMS_PEOPLE_INTRO } from '../_copy/people';
 import { InviteButton } from '../_invite/InviteDialog';
@@ -29,6 +30,7 @@ export interface PeopleScreenProps {
   teamsOnly?: boolean;
   /** The address asked for a search the API would refuse. */
   refusedSearch?: boolean;
+  may?: May;
 }
 
 /** A phone leaves out the line under a title, but whose people these are must be said there too. */
@@ -63,7 +65,7 @@ function AddingPeople({ setup }: { setup: InviteSetup }): JSX.Element {
 
 /** The People page: its heading, then the list. */
 export function PeopleScreen(props: PeopleScreenProps): JSX.Element {
-  const { title, view, invite, teamsOnly = false, refusedSearch } = props;
+  const { title, view, invite, teamsOnly = false, refusedSearch, may } = props;
   const head = (
     <PageHeader
       tabs={<SectionNav current="people" everyone={!teamsOnly} />}
@@ -75,7 +77,7 @@ export function PeopleScreen(props: PeopleScreenProps): JSX.Element {
   return (
     <PageStack>
       {teamsOnly ? <TeamsHead>{head}</TeamsHead> : head}
-      <PeopleList view={view} refusedSearch={refusedSearch} />
+      <PeopleList view={view} refusedSearch={refusedSearch} may={may} />
     </PageStack>
   );
 }

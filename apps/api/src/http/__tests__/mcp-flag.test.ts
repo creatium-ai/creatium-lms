@@ -1,4 +1,4 @@
-import { CourseParams } from '@open-lms/contracts';
+import { CourseParams, PageParams } from '@open-lms/contracts';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { testApp } from '../../__tests__/test-app.js';
@@ -119,6 +119,44 @@ describe('the mcp flag', () => {
       ),
     ).toThrow(/path param/);
   });
+
+  const ALLOWED = [
+    ['/me/courses/:courseId', 'signed-in', CourseParams],
+    ['/courses/:courseId/content', 'courses.manage', CourseParams],
+    ['/lesson-pages/:pageId/markdown', 'courses.manage', PageParams],
+  ] as const;
+  const read = (path: string, access: Access, params?: z.ZodType, query?: z.ZodType) => () =>
+    testApp((api) => {
+      const input = { params, query };
+      api.route({ method: 'get', path, access, ...input, response: Ok, handler: ok, mcp: FLAG });
+    });
+
+  it.each(ALLOWED)('is allowed on %s, with its own access and ids', (path, access, params) => {
+    expect(read(path, access, params)).not.toThrow();
+    expect(read(path, access, params, z.object({ from: z.string() }))).not.toThrow();
+  });
+
+  it.each(ALLOWED)('is refused on %s with anything else', (path, access, params) => {
+    const other = access === 'signed-in' ? 'courses.manage' : 'signed-in';
+    const [name] = Object.keys(params.shape);
+    for (const declared of [
+      read(path, other, params),
+      read(path, access),
+      read(path, access, z.object({ [name]: z.string() })),
+      read(path, access, params, z.object({ [name]: z.string() })),
+      read(path, access, params, z.string()),
+      read(`${path}/more`, access, params),
+    ]) {
+      expect(declared).toThrow(/path param/);
+    }
+  });
+
+  it.each(['/courses/:courseId', '/courses/:courseId/modules'])(
+    'is refused on %s, which nobody allowed, even with the ids of a course',
+    (path) => {
+      expect(read(path, 'courses.manage', CourseParams)).toThrow(/path param/);
+    },
+  );
 
   it('refuses a tool name two routes share', () => {
     const twice = declareAll({ path: '/one' }, { path: '/two' });
