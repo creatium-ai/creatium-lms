@@ -59,11 +59,17 @@ export const ADD_LABEL: Readonly<Record<LinkedKind, string>> = {
 };
 
 /** "Coach, link". */
+/** The button for what is chosen in the library. */
+export const addChosen = (count: number): string =>
+  count > 1 ? `Add ${count} lessons` : 'Add lesson';
+
 export const RECEIPT = {
   of: (kind: LinkedKind, format: 'link' | 'embed'): string =>
     `${kind === 'link' ? 'Web page' : TILE[kind].name}, ${format === 'link' ? 'link' : 'embed code'}`,
   package: 'Package, zip file',
   allLessons: 'All its lessons',
+  choose: 'Choose one or more',
+  chosen: (count: number): string => `${count} chosen`,
   place: (name: string, module: string): string =>
     name ? `${name}, in ${module}` : `In ${module}`,
 } as const;

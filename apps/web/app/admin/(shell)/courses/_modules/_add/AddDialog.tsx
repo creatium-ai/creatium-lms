@@ -1,18 +1,17 @@
 'use client';
 
-import { ChevronLeftIcon, IconButton } from '@open-lms/maker-ui';
 import { useId, type FormEvent, type JSX, type RefObject } from 'react';
 import { Form } from '../../_form/styles';
 import { FromLibrary } from '../../_library/pick/FromLibrary';
 import type { PackageUpload } from '../../_package/usePackageUpload';
-import { isCourseFull, isModuleFull } from '../changes';
+import { isCourseFull, isModuleFull, roomIn } from '../changes';
 import { draftOf, type Draft, type DraftItem, type DraftModule } from '../draft';
 import { LIMIT_COPY } from '../editor-copy';
 import { ModuleField } from '../ModuleField';
 import { useClosing } from '../PackagePart';
 import { inModule, usePackageItem, type PackageHost } from '../usePackageItem';
 import { Actions } from './Actions';
-import { ADD_COPY as C, TITLE } from './add-copy';
+import { Back, Title } from './AddHead';
 import * as S from './add-styles';
 import { ChooseStep } from './ChooseStep';
 import { isLinked, type Choice } from './choices';
@@ -77,19 +76,22 @@ interface BodyProps extends AddDialogProps {
   onChoose: (choice: Choice) => void;
 }
 
-/** What belongs to the step that is open. */
+/** Which module, when there is more than one. */
+const intoOf = ({ draft, module, onInto }: BodyProps): JSX.Element | null =>
+  draft.length > 1 ? <ModuleField draft={draft} value={module.key} onChange={onInto} /> : null;
+
+/** What belongs to the step that is open. The library is beside it. */
 function Step(props: BodyProps): JSX.Element | null {
-  const { draft, module, packages, onInto, steps, form, upload, limit } = props;
+  const { packages, steps, form, upload, limit } = props;
   const { choice } = steps;
-  const into =
-    draft.length > 1 ? <ModuleField draft={draft} value={module.key} onChange={onInto} /> : null;
+  const into = intoOf(props);
   if (choice === null) {
     return <ChooseStep limit={limit} onChoose={props.onChoose} />;
   }
   if (choice === 'package') {
     return <PackageStep {...{ upload, into }} note={packages.note} isFull={limit !== null} />;
   }
-  return isLinked(choice) ? <LessonFields form={form} into={into} /> : into;
+  return isLinked(choice) ? <LessonFields form={form} into={into} /> : null;
 }
 
 function Body(props: BodyProps): JSX.Element {
@@ -101,28 +103,19 @@ function Body(props: BodyProps): JSX.Element {
       <Step {...props} />
       {/* Only hidden, so the search is still there after a look at another step. */}
       {steps.wasInLibrary ? (
-        <div hidden={steps.choice !== 'library'}>
-          <FromLibrary onAdd={picking.pick} added={picking.added} isFull={limit !== null} />
+        <div data-library hidden={steps.choice !== 'library'}>
+          <FromLibrary
+            chosen={picking.chosen}
+            added={picking.added}
+            isFull={picking.isFull}
+            onToggle={picking.toggle}
+            into={intoOf(props)}
+          />
         </div>
       ) : null}
     </>
   );
 }
-
-const titleOf = (choice: Choice | null): string =>
-  choice === null || choice === 'page' ? C.ask : TITLE[choice];
-
-const Title = ({ steps: { title, choice } }: { steps: Steps }): JSX.Element => (
-  <S.Title ref={title} tabIndex={-1}>
-    {titleOf(choice)}
-  </S.Title>
-);
-
-const Back = ({ onClick }: { onClick: () => void }): JSX.Element => (
-  <IconButton size="md" variant="secondary" aria-label={C.back} onClick={onClick}>
-    <ChevronLeftIcon size={18} />
-  </IconButton>
-);
 
 interface MovesProps {
   form: AddForm;
@@ -163,7 +156,7 @@ function useAdding(props: AddDialogProps) {
   const closing = useClosing(upload, props.onClose);
   const save = (item: DraftItem) => props.onSave(item, module);
   const form = useAddForm({ draft, start, into: module.title, onSave: save });
-  const picking = usePicking({ draft, form, onSave: save });
+  const picking = usePicking({ draft, room: roomIn(draft, module), form, onSave: save });
   const steps = useSteps(start);
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();

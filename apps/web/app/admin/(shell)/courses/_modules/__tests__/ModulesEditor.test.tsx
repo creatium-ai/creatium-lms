@@ -33,7 +33,6 @@ const GUIDE: LibraryPick = {
   title: 'Sales guide',
   description: 'Read this first.',
   content: { kind: 'link', url: 'https://example.org/guide', completionRule: 'on_confirm' },
-  thumbnailUrl: null,
 };
 let latest: Draft = [];
 
@@ -251,15 +250,17 @@ describe('a link labelled Video that is there', () => {
 });
 
 describe('items from the library', () => {
+  const choose = async (title: string) =>
+    userEvent.click(await screen.findByRole('button', { name: `${title}, Web page` }));
   const sent = () => savedOf(latest, FIRST_DRAFT)[0]?.items;
 
   it('go in as they are, say so, and leave the dialog open for the next', async () => {
     show(FIRST_DRAFT);
     await openNew('Untitled', 'library');
-    await userEvent.click(await screen.findByRole('button', { name: 'Add Sales guide' }));
-    const added = button('Added Sales guide');
+    await choose('Sales guide');
+    await press('Add lesson');
     // The second press of a double click.
-    await userEvent.click(added);
+    await press(C.added);
     expect(outline()).toEqual(['Untitled: Sales guide']);
     expect(screen.getByRole('dialog').textContent).toContain('Sales guide added to Untitled.');
     expect(sent()).toEqual([
@@ -269,10 +270,29 @@ describe('items from the library', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
+  it('go in several at a time, in the order they were chosen', async () => {
+    const TIPS: LibraryPick = { ...GUIDE, id: 'library-2', title: 'Phone tips' };
+    library.findItemsAction.mockResolvedValue({ kind: 'found', items: [GUIDE, TIPS], next: null });
+    show(FIRST_DRAFT);
+    await openNew('Untitled', 'library');
+    // Nothing is chosen yet, so it goes to where that is done.
+    await press('Add lesson');
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Sales guide, Web page');
+    await choose('Phone tips');
+    await choose('Sales guide');
+    expect(screen.getByRole('dialog').textContent).toContain('2 chosen');
+    await press('Add 2 lessons');
+    expect(outline()).toEqual(['Untitled: Phone tips, Sales guide']);
+    expect(new Set(latest[0]?.items.map(({ key }) => key)).size).toBe(2);
+    expect(screen.getByRole('dialog').textContent).toContain('2 lessons added.');
+    expect(button('Phone tips, Web page, added').getAttribute('aria-pressed')).toBe('false');
+  });
+
   it('are said to be in the module they went to, also when another is chosen after', async () => {
     show();
     await openNew('Practice', 'library');
-    await userEvent.click(await screen.findByRole('button', { name: 'Add Sales guide' }));
+    await choose('Sales guide');
+    await press('Add lesson');
     await userEvent.click(screen.getByRole('combobox', { name: C.into }));
     await userEvent.click(screen.getByRole('option', { name: /The basics/ }));
     expect(screen.getByRole('dialog').textContent).toContain('Sales guide added to Practice.');
@@ -281,7 +301,8 @@ describe('items from the library', () => {
   it('are still copied with another title, and not with another address', async () => {
     show(FIRST_DRAFT);
     await openNew('Untitled', 'library');
-    await userEvent.click(await screen.findByRole('button', { name: 'Add Sales guide' }));
+    await choose('Sales guide');
+    await press('Add lesson');
     await press(C.done);
     await fromMenu(C.itemActions('Sales guide'), C.change);
     type(/^Title/, 'Our guide');

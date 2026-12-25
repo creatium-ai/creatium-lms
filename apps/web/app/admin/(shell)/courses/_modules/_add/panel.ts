@@ -2,6 +2,7 @@
 
 import { alpha, styled, type CSSObject, type Theme } from '@mui/material/styles';
 import { Dialog, SHORT_SCREEN } from '@open-lms/maker-ui';
+import { IN_LIBRARY, inLibrary } from './library-panel';
 
 const part = (name: string): string => `& [data-overlay="${name}"]`;
 
@@ -77,5 +78,6 @@ export const AddPanel = styled(Dialog)(({ theme }) => ({
   width: 'min(760px, 100%)',
   borderRadius: 28,
   [theme.breakpoints.down('sm')]: phone,
+  [IN_LIBRARY]: inLibrary(theme),
   [SHORT_SCREEN]: onItsSide,
 }));

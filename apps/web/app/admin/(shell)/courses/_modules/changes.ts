@@ -37,8 +37,12 @@ const inside = <T>(list: readonly T[], at: number, one: T): T[] => [
 
 export const canAddModule = (draft: Draft): boolean => draft.length < MAX_COURSE_MODULES;
 export const isModuleFull = ({ items }: DraftModule): boolean => items.length >= MAX_MODULE_ITEMS;
-export const isCourseFull = (draft: Draft): boolean =>
-  draft.reduce((count, { items }) => count + items.length, 0) >= MAX_COURSE_ITEMS;
+const itemsIn = (draft: Draft): number =>
+  draft.reduce((count, { items }) => count + items.length, 0);
+export const isCourseFull = (draft: Draft): boolean => itemsIn(draft) >= MAX_COURSE_ITEMS;
+/** How many more items this module takes. */
+export const roomIn = (draft: Draft, { items }: DraftModule): number =>
+  Math.max(0, Math.min(MAX_MODULE_ITEMS - items.length, MAX_COURSE_ITEMS - itemsIn(draft)));
 
 /** Where an item is now, or null when it is in none of the modules. */
 export function placeOf(draft: Draft, key: string): Place | null {
