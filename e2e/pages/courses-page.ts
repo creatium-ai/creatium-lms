@@ -77,14 +77,29 @@ export class CoursesPage {
     await this.details.getByText(name, { exact: true }).click();
   }
 
+  /** Asks for a lesson of a module. A new course with nothing in it has only the library's button. */
+  addItemTo(module = 'Untitled'): Locator {
+    return this.button(`Add lesson to ${module}`).or(this.button('Pick from library'));
+  }
+
   /** What is asked first of a new lesson: a tile with the name of each kind. */
   tile(kind: LessonKind): Locator {
     return this.dialog.getByRole('button', { name: new RegExp(`^${kind}`) });
   }
 
+  /** Opens the dialog for a new lesson of a module, where it asks what is added. */
+  async askForItem(module = 'Untitled'): Promise<void> {
+    await this.addItemTo(module).click();
+    await expect(this.dialog).toBeVisible();
+    // The library's button of an empty course is one step further.
+    if ((await this.tile('Video').count()) === 0) {
+      await this.dialogButton('Back').click();
+    }
+  }
+
   /** Opens the dialog for a new lesson of a module, at the fields of its kind. */
   async startItem(module = 'Untitled', kind: LessonKind = 'Web page or PDF'): Promise<void> {
-    await this.button(`Add lesson to ${module}`).click();
+    await this.askForItem(module);
     await this.tile(kind).click();
   }
 

@@ -33,7 +33,7 @@ test('an author puts an item in the library, and from there in a course', async 
 
   await test.step('it is first in the list of a new item, and goes in the module', async () => {
     await courses.startCourse('Selling by phone');
-    await courses.startItem('Untitled', 'From the library');
+    await courses.button('Pick from library').click();
     const rows = courses.dialog.getByRole('listitem');
     await expect(rows.first()).toContainText(TITLE);
     await expect(courses.dialog.getByText('Coach', { exact: true })).toHaveCount(0);
@@ -69,7 +69,7 @@ test('the search is still there after a look at another step', async ({ page, si
   const search = dialog.getByRole('searchbox', { name: 'Search the library' });
   await signInAs('author');
   await courses.startCourse('Selling by phone');
-  await courses.startItem('Untitled', 'From the library');
+  await courses.button('Pick from library').click();
   await search.fill('Our pricing page');
   await expect(dialog.getByRole('listitem')).toHaveCount(1);
 
@@ -94,7 +94,7 @@ test('a library that cannot be loaded says so, and an item can still be typed', 
   const token = await signInAs('admin');
   await controlLibrary(request, token, { op: 'fail', on: true });
   await courses.startCourse('Selling by phone');
-  await courses.startItem('Untitled', 'From the library');
+  await courses.button('Pick from library').click();
   await expect(courses.dialog.getByRole('alert')).toContainText('could not be loaded');
   await expectSound(page);
   await courses.dialogButton('Back').click();
