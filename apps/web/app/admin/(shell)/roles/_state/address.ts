@@ -1,4 +1,4 @@
-import { NO_ROLE, PeopleQuery, ROLES, type Role } from '@open-lms/contracts';
+import { type NO_ROLE, PeopleQuery, ROLES, type Role } from '@open-lms/contracts';
 import { z } from 'zod';
 import { readParam, type AddressParams } from '../../../_list/search-state';
 import { asShown, SHOWN_ADMIN } from '../../../../_api/one-admin';
