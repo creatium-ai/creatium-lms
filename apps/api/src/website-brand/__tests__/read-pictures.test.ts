@@ -1,9 +1,12 @@
 import { WebsitePictures } from '@open-lms/contracts';
 import { describe, expect, it } from 'vitest';
+import { type RunJob } from '../jobs.js';
 import { measured } from '../picture-size.js';
+import { readBrand } from '../read-brand.js';
 import { readPictures } from '../read-pictures.js';
 import { here } from './here.js';
 import { jpeg, png, webp } from './pictures.js';
+import { TookTooLong } from '../turns.js';
 import { websiteWith, type Answers } from './website.js';
 
 const HOME = 'https://plumfield.example/';
@@ -34,6 +37,28 @@ describe('how large a picture is', () => {
     ],
   ])('is unknown for %s', (_what, bytes) => {
     expect(measured(bytes)).toBeUndefined();
+  });
+});
+
+describe('a reading that ran out of time', () => {
+  const { fetch } = websiteWith({ [HOME]: '<a href="/about">About us</a>', [`${HOME}about`]: '' });
+  const read = (run: RunJob, signal?: AbortSignal) =>
+    readPictures(fetch, new URL(HOME), run, signal);
+
+  it('is not taken for a website without pictures', async () => {
+    await expect(read(here, AbortSignal.abort())).rejects.toBeInstanceOf(TookTooLong);
+    await expect(readBrand(fetch, new URL(HOME), here, AbortSignal.abort())).rejects.toBeInstanceOf(
+      TookTooLong,
+    );
+    expect(await read(here)).toEqual({ logos: [], photos: [] });
+  });
+
+  it('is told too when only a second page took too long', async () => {
+    const run: RunJob = (job, given) =>
+      'url' in given && given.url.endsWith('about')
+        ? Promise.reject(new TookTooLong())
+        : here(job, given);
+    await expect(read(run)).rejects.toBeInstanceOf(TookTooLong);
   });
 });
 

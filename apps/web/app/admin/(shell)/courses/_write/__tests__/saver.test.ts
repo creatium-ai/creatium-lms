@@ -1,4 +1,4 @@
-import type { PageDoc } from '@open-lms/contracts';
+import { MAX_PAGE_EMBEDS, type PageDoc } from '@open-lms/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PageCalls } from '../pages-client';
 import { RETRY_AFTER_MS, SAVE_AFTER_MS, Saver, TRIES_AFTER_LEAVING } from '../saver';
@@ -127,6 +127,21 @@ describe('saving while someone writes', () => {
     expect(await saver.flush()).toBe(false);
     expect(states.at(-1)).toBe('changed');
     expect(calls.save).toHaveBeenCalledTimes(2);
+  });
+
+  it('names the embed limit and saves once the extra embed is gone', async () => {
+    const saver = saverFor(null);
+    const content = Array.from({ length: MAX_PAGE_EMBEDS + 1 }, () => ({
+      type: 'embed' as const,
+      attrs: { url: 'https://example.org/chart', title: 'Chart' },
+    }));
+    saver.write({ type: 'doc', content });
+    expect(await saver.flush()).toBe(false);
+    expect(states.at(-1)).toBe('too_many_embeds');
+    expect(calls.add).not.toHaveBeenCalled();
+    saver.write({ type: 'doc', content: content.slice(1) });
+    expect(await saver.flush()).toBe(true);
+    expect(calls.add).toHaveBeenCalledTimes(1);
   });
 
   it('says when a page is too long, and sends nothing', async () => {

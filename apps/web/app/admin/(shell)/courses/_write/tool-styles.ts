@@ -16,7 +16,7 @@ export const Toolbar = styled('div')(({ theme }) => ({
   overflowX: 'auto',
   scrollbarWidth: 'none',
   '&::-webkit-scrollbar': { display: 'none' },
-  [NARROW]: { flexWrap: 'wrap' },
+  flexWrap: 'wrap',
   // As wide as its tools, over the middle of the page.
   [WIDE]: { justifySelf: 'center' },
 }));
@@ -25,25 +25,32 @@ export const Tools = styled('div')(({ theme }) => ({
   display: 'flex',
   flex: 'none',
   gap: 2,
-  '& + &, [data-more] + &': {
+  '& + &': {
     paddingInlineStart: 8,
     marginInlineStart: 2,
     borderInlineStart: `1px solid ${theme.maker.border.default}`,
+  },
+  '&[data-extra="closed"]': { display: 'none' },
+  '&[data-extra="open"]': {
+    flex: '1 0 100%',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    paddingTop: 5,
+    borderTop: `1px solid ${theme.maker.border.default}`,
   },
   [NARROW]: {
     '&[data-rest="closed"]': { display: 'none' },
     // On a row of their own: as wide as the row, with a line between the groups only.
     '&[data-rest]': { flex: '1 1 auto' },
     '&[data-rest] > button': { flex: '1 1 32px', width: 'auto', minWidth: 32 },
-    '[data-more] + &': { paddingInlineStart: 0, marginInlineStart: 0, borderInlineStart: 0 },
   },
 }));
 
 /** Opens the rest of the tools, where they have no room. */
 export const More = styled('div')({
-  display: 'none',
   marginInlineStart: 'auto',
-  [NARROW]: { display: 'block' },
+  // Beside the everyday tools, and what it opens under them.
+  [NARROW]: { order: -1, marginInlineStart: 0 },
 });
 
 export const Tool = styled('button')(({ theme }) => ({

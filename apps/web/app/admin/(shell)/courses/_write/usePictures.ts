@@ -54,5 +54,7 @@ export function usePictures() {
       return now === C.leftOut ? null : now;
     });
   }, []);
-  return { isAdding, problem, add, leaveOut };
+  const [tableProblem, setTableProblem] = useState<string | null>(null);
+  const message = [problem, tableProblem].filter(Boolean).join(' ') || null;
+  return { isAdding, problem: message, add, leaveOut, setTableProblem };
 }

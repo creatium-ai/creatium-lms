@@ -3,7 +3,7 @@ import { Editor } from '@tiptap/core';
 import { describe, expect, it } from 'vitest';
 import { cleanDoc } from '../clean-doc';
 import { EXTENSIONS } from '../extensions';
-import { cleanPaste, losesPictures } from '../paste';
+import { cleanPaste, losesPictures, preparePaste } from '../paste';
 
 /** What is kept of something that was pasted, by the real editor. */
 function pasted(html: string) {
@@ -92,19 +92,15 @@ describe('a paste from Word', () => {
   });
 });
 
-describe('a paste of a table', () => {
-  it('makes one line of each row of a spreadsheet', () => {
-    // As Excel and Google Sheets write it: a cell holds words only, and the rows have line breaks.
-    const html = `<table border="0" cellpadding="0"><colgroup><col width="64" span="3"></colgroup><tbody>
-      <tr height="20"><td class="xl65">One</td><td><b>Two</b></td><td></td></tr>
-      <tr height="20"><td> </td><td></td><td></td></tr>
-      <tr height="20"><td>Three</td><td></td><td align="right">4</td></tr>
-      </tbody></table>`;
-    expect(pasted(html)).toEqual([
-      line(words('One | '), words('Two', { type: 'bold' })),
-      line(words('Three | 4')),
-    ]);
-  });
+describe('a pasted table', () => {
+  const rowsOf = (html: string) =>
+    pasted(html).flatMap((block) =>
+      block.type === 'table'
+        ? block.content.map(({ content }) =>
+            content.map((cell) => JSON.stringify(cell).match(/"text":"([^"]*)"/)?.[1] ?? ''),
+          )
+        : [],
+    );
 
   it('puts no empty line between the rows, with everything Excel writes around them', () => {
     const html = `<html xmlns:x="urn:schemas-microsoft-com:office:excel">
@@ -128,22 +124,101 @@ describe('a paste of a table', () => {
 <!--EndFragment-->
 </table>
 </body></html>`;
-    expect(pasted(html)).toEqual(
-      ['One | Two', 'Three | Four', 'Five | Six'].map((row) => line(words(row))),
-    );
-  });
-
-  it('keeps the lines that cells have of their own', () => {
-    const cell = (text: string) => `<td><p class="MsoNormal">${text}</p></td>`;
-    const html = `<table><tr>${cell('One')}${cell('Two')}</tr></table>`;
-    expect(pasted(html)).toEqual([line(words('One')), line(words('Two'))]);
+    expect(rowsOf(html)).toEqual([
+      ['One', 'Two'],
+      ['Three', 'Four'],
+      ['Five', 'Six'],
+    ]);
   });
 
   it('puts no empty line between the lines of cells either, as Word writes them', () => {
     const cell = (text: string) => `\n  <td>\n  <p class=MsoNormal>${text}</p>\n  </td>`;
     const row = (a: string, b: string) => `\n <tr>${cell(a)}${cell(b)}\n </tr>`;
     const html = `<table>${row('One', 'Two')}${row('Three', 'Four')}\n</table>`;
-    expect(pasted(html)).toEqual(['One', 'Two', 'Three', 'Four'].map((text) => line(words(text))));
+    expect(rowsOf(html)).toEqual([
+      ['One', 'Two'],
+      ['Three', 'Four'],
+    ]);
+    expect(JSON.stringify(pasted(html)).match(/"type":"paragraph"/g)).toHaveLength(4);
+  });
+
+  it('is even, with an empty cell where one reached over more places', () => {
+    const html = `<table><thead><tr><th colspan="2">Plan</th><th>Why</th></tr></thead><tbody>
+      <tr><td rowspan="2">Before</td><td>Read</td><td>Know</td></tr>
+      <tr><td>Ask</td><td>Hear</td></tr></tbody></table>`;
+    expect(rowsOf(html)).toEqual([
+      ['Plan', '', 'Why'],
+      ['Before', 'Read', 'Know'],
+      ['', 'Ask', 'Hear'],
+    ]);
+  });
+
+  it('keeps the words of lists, headings and tables in a cell', () => {
+    const html = `<table><tr><td><h2>Top</h2><ul><li>One</li></ul></td>
+      <td><table><tr><td>In</td><td>side</td></tr></table></td></tr></table>`;
+    const kept = JSON.stringify(pasted(html));
+    for (const word of ['Top', 'One', 'In | side']) {
+      expect(kept).toContain(word);
+    }
+  });
+
+  it('becomes lines when it is larger than a page takes', () => {
+    const row = `<tr>${'<td>x</td>'.repeat(13)}</tr>`;
+    expect(pasted(`<table>${row}</table>`)).toEqual([line(words(Array(13).fill('x').join(' | ')))]);
+  });
+
+  it('unwraps a layout cell and keeps the heading, lines and link of a nested table', () => {
+    const inner = '<h2>Welcome</h2><p>First</p><p><a href="https://example.org/">Next</a></p>';
+    const table = (cell: string) => '<table><tr><td>' + cell + '</td></tr></table>';
+    expect(pasted(table(table(inner)))).toEqual(pasted(inner));
+    expect(pasted(table(inner))).toEqual(pasted(inner));
+  });
+
+  it('keeps lists, headings and links as paragraphs inside their own cell', () => {
+    const cell =
+      '<h3>Heading</h3><ul><li>First</li><li><a href="https://example.org/">Next</a></li></ul>';
+    const html = `<table><tr><th>${cell}</th><th>B</th></tr><tr><td>C</td><td>D</td></tr></table>`;
+    const blocks = pasted(html);
+    expect(blocks).toHaveLength(1);
+    expect(rowsOf(html)).toEqual([
+      ['Heading', 'B'],
+      ['C', 'D'],
+    ]);
+    expect(JSON.stringify(blocks)).toContain('First');
+    expect(JSON.stringify(blocks)).toContain('https://example.org/');
+  });
+
+  it('keeps captions when flattening nested or oversized tables', () => {
+    const caption = '<caption><a href="https://example.org/">Totals</a></caption>';
+    const large = '<table>' + caption + '<tr>' + '<td>X</td>'.repeat(13) + '</tr></table>';
+    for (const table of [large, '<table><tr><td>' + large + '</td></tr></table>']) {
+      const kept = JSON.stringify(pasted(table));
+      expect(kept).toContain('Totals');
+      expect(kept).toContain('https://example.org/');
+    }
+  });
+
+  it('retains rich links beyond either table limit', () => {
+    const link = '<td><a href="https://example.org/">Next</a></td>';
+    const wide = '<tr>' + link.repeat(13) + '</tr>';
+    const tall = ('<tr>' + link + '</tr>').repeat(101);
+    for (const rows of [wide, tall]) {
+      const html = '<table>' + rows + '</table>';
+      expect(JSON.stringify(pasted(html))).toContain('https://example.org/');
+      expect(preparePaste(html).converted).toBe(true);
+    }
+  });
+
+  it('comes from a spreadsheet with its rows, and with the look of its words', () => {
+    // As Excel and Google Sheets write it: a cell holds words only, and the rows have line breaks.
+    const html = `<table border="0" cellpadding="0"><colgroup><col width="64" span="2"></colgroup><tbody>
+      <tr height="20"><td class="xl65">One</td><td><b>Two</b></td></tr>
+      <tr height="20"><td>Three</td><td align="right">4</td></tr></tbody></table>`;
+    expect(rowsOf(html)).toEqual([
+      ['One', 'Two'],
+      ['Three', '4'],
+    ]);
+    expect(JSON.stringify(pasted(html))).toContain('"marks":[{"type":"bold"}]');
   });
 });
 
