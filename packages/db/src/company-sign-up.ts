@@ -1,6 +1,7 @@
-import { and, count, eq, gt, isNull, lt, lte, ne, or, sql, type SQLWrapper } from 'drizzle-orm';
+import { and, eq, gt, isNull, lt, lte, ne, or, sql, type SQLWrapper } from 'drizzle-orm';
 import { type Transaction } from './audit.js';
 import { closedCompanyEmail, openOrganisation } from './company-access.js';
+import { takePlace } from './company-count.js';
 import { countWrongCode, forgetOldWrongCodes, guessedTooOften } from './company-sign-up-guesses.js';
 import { insertRole } from './people/roles.js';
 import { companySignUps as signUps, organisations, users } from './schema.js';
@@ -27,6 +28,8 @@ interface NewAdmin {
   personId: string;
   organisationId: string;
   email: string;
+  /** How many companies there are with this one. Only where there is a limit. */
+  companies?: number;
 }
 
 interface Account {
@@ -145,23 +148,6 @@ export function checkCompanySignUp(
   });
 }
 
-/** Creations wait for each other here. Only an install with a cap on companies needs it. */
-export async function holdCompanyCount(tx: Transaction): Promise<void> {
-  await tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended('company_sign_ups.capacity', 0))`,
-  );
-}
-
-/** Holds the count until the end of the transaction, so the last place is given out once. */
-export async function atCapacity(tx: Transaction, max: number | undefined): Promise<boolean> {
-  if (max === undefined) {
-    return false;
-  }
-  await holdCompanyCount(tx);
-  const [row] = await tx.select({ total: count() }).from(organisations);
-  return row.total >= max;
-}
-
 /** A direct grant in this company only. No bootstrap or recovery of other administrators. */
 async function createCompany(
   tx: Transaction,
@@ -213,14 +199,15 @@ export function confirmCompanySignUp(
       if (!pending || (await companyEmailKnown(tx, pending.email))) {
         return 'invalid';
       }
-      if (await atCapacity(tx, request.maxCompanies)) {
+      const companies = await takePlace(tx, request.maxCompanies);
+      if (companies === 'full') {
         return 'full';
       }
       const person = await createCompany(tx, pending, request);
       if (!person) {
         return { taken: pending.slug };
       }
-      await account.provision(person);
+      await account.provision({ ...person, companies });
       // An invite or directory update can commit while we wait for the sign-in server. Two
       // people waiting with one email would prevent either of them from signing in.
       if (await companyEmailKnown(tx, pending.email, person.personId)) {

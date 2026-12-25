@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { type Database, type ScimActor } from '@open-lms/db';
+
+export type { ScimApi, ScimContext } from './context.js';
 
 export const USER_SCHEMA = 'urn:ietf:params:scim:schemas:core:2.0:User';
 export const GROUP_SCHEMA = 'urn:ietf:params:scim:schemas:core:2.0:Group';
@@ -11,25 +12,6 @@ export const ExternalId = z
   .min(1)
   .max(512)
   .regex(/^[^\p{Cc}]*$/u);
-
-export interface ScimContext {
-  db: Database;
-  actor: ScimActor;
-  baseUrl: string;
-  params: Record<string, string>;
-  body: unknown;
-  query: unknown;
-  ifMatch?: string;
-}
-
-export interface ScimApi {
-  route(
-    method: 'get' | 'post' | 'put' | 'patch' | 'delete',
-    path: string,
-    handler: (context: ScimContext) => unknown,
-    status?: number,
-  ): void;
-}
 
 export class ScimError extends Error {
   constructor(
