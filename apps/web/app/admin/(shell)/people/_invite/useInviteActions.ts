@@ -118,9 +118,3 @@ export function useInviteActions() {
 }
 
 export type InviteActions = ReturnType<typeof useInviteActions>;
-
-/** The actions for a list, and the same again only for a viewer they are offered to. */
-export function useListInvites(offered: boolean | undefined) {
-  const actions = useInviteActions();
-  return { actions, offered: offered ? actions : null };
-}

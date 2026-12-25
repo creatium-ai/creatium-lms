@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { aReportCourse } from '../../../../../../test/progress';
 import { aCourse, aVideo } from '../../../../../../test/courses';
 import { cardText } from '../../_copy/courses';
-import { canPublish, coursePath, readableDate, stateOf, toCard, toReportCard } from '../model';
+import {
+  canPublish,
+  coursePath,
+  mainStepOf,
+  readableDate,
+  stateOf,
+  toCard,
+  toReportCard,
+} from '../model';
 
 const video = aVideo().content;
 
@@ -30,6 +38,16 @@ describe('where a course stands', () => {
     expect(stateOf(aCourse({ published: false, content: null }))).toBe('no_content');
     expect(canPublish('no_content')).toBe(false);
     expect(canPublish('published')).toBe(false);
+  });
+});
+
+describe('what a draft asks for in its last step', () => {
+  it.each([
+    ['ready', 'publish'],
+    ['no_content', 'content'],
+    ['needs_length', 'draft'],
+  ] as const)('for a course that is %s: %s', (state, step) => {
+    expect(mainStepOf(state)).toBe(step);
   });
 });
 

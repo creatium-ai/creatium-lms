@@ -7,19 +7,22 @@ import { readArrival, schema } from '@open-lms/db';
 import { seedPerson } from '@open-lms/db/testing';
 import { loggedApp } from '../../__tests__/logged-app.js';
 import { startSignIn, type SignIn } from '../../__tests__/sign-in.js';
+import { fakeMailer, type FakeMailer, type MailResult } from '../../mail/mailer.js';
 import { secretBox } from '../../modules/secrets/secret-box.js';
 import { moveInDeps } from '../../move-in/settings.js';
 import { lookForArrival } from '../../move-in/worker.js';
 import { otherVersion, twoLmses, type TwoLmses } from '../../move-in/__tests__/two-lmses.js';
 import { memoryMediaStore } from '../../storage/memory-multipart.js';
 
-const { companyArrivals, companyMoves, organisations } = schema;
+const { auditEvents, companyArrivals, companyMoves, organisations } = schema;
 const PATH = '/admin/move-in';
 const { signal } = new AbortController();
 
 let lmses: TwoLmses;
 let signIn: SignIn;
 let world: ReturnType<typeof loggedApp>;
+let mailer: FakeMailer;
+let mailResult: MailResult;
 let deps: NonNullable<ReturnType<typeof moveInDeps>>;
 
 beforeEach(async () => {
@@ -27,7 +30,10 @@ beforeEach(async () => {
   lmses = await twoLmses({ codeUsed: false });
   signIn = await startSignIn(lmses.to.db);
   const aiProviders = { box: secretBox(randomBytes(32)) };
-  const given = { db: lmses.to.db, aiProviders, media: memoryMediaStore(), log: () => undefined };
+  mailer = fakeMailer(() => mailResult);
+  mailResult = { outcome: 'sent' };
+  const own = { db: lmses.to.db, media: memoryMediaStore() };
+  const given = { ...own, aiProviders, mailer, log: () => undefined };
   const found = moveInDeps({ MOVE_IN: 'true' }, given);
   // Both LMSs of the test are on this machine.
   deps = { ...(found as typeof deps), rules: { allowThisMachine: true }, firstWaitMs: 1 };
@@ -75,6 +81,9 @@ describe('the first admin of a new LMS', () => {
       .from(organisations)
       .where(eq(organisations.id, lmses.id));
     expect(company.closedAt).toBeNull();
+    const events = await lmses.to.db.select().from(auditEvents);
+    const [here] = events.filter(({ action }) => action === 'organisation.moved_here');
+    expect(here).toMatchObject({ organisationId: lmses.id, targetId: lmses.id });
     expect((await ask('get')).body.step).toBe('none');
   });
 
@@ -108,6 +117,14 @@ describe('the first admin of a new LMS', () => {
     await seedPerson(lmses.to.db, lmses.ownId);
     expect((await connect()).body.error.code).toBe('conflict');
     expect((await moveThere()).connectedAt).toBeNull();
+  });
+
+  it('keeps the code for another try when its own storage does not work', async () => {
+    const down = vi.spyOn(deps.store, 'put').mockRejectedValue(new Error('storage is down'));
+    expect((await connect()).body.error.code).toBe('storage_unavailable');
+    expect((await moveThere()).connectedAt).toBeNull();
+    down.mockRestore();
+    expect((await connect()).status).toBe(200);
   });
 
   it('lets people back into an old LMS of another version, which cannot come here', async () => {
@@ -207,6 +224,25 @@ describe('the first admin of a new LMS', () => {
     expect(oldStore.keys().sort()).toEqual(files.map(({ key }) => key).sort());
   });
 
+  it('starts only when an email reaches the mail server, and pauses nothing before', async () => {
+    await connect();
+    const answers = [{ outcome: 'not_configured' }, { outcome: 'failed', reason: 'EAUTH 535' }];
+    for (const answer of answers as MailResult[]) {
+      mailResult = answer;
+      expect((await ask('post', '/start')).body.error).toMatchObject({
+        code: 'conflict',
+        details: [{ path: 'mail' }],
+      });
+    }
+    await lookForArrival(deps, signal);
+    expect((await ask('get')).body.step).toBe('connected');
+    expect(await lmses.isClosed()).toBe(false);
+    mailResult = { outcome: 'sent' };
+    expect((await ask('post', '/start')).status).toBe(204);
+    expect(mailer.sent).toHaveLength(3);
+    expect(JSON.stringify(mailer.sent)).not.toContain(lmses.code);
+  });
+
   it('is an admin: nobody else sees or starts it', async () => {
     const subject = 'learner-here';
     await seedPerson(lmses.to.db, lmses.ownId, { externalId: subject, status: 'active' });
@@ -223,6 +259,7 @@ describe('the setting for moving in', () => {
       db: lmses.to.db,
       aiProviders: { box },
       media: memoryMediaStore(),
+      mailer,
       log: () => undefined,
     };
     expect(moveInDeps({}, all)).toBeUndefined();

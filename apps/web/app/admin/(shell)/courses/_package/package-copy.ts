@@ -8,7 +8,6 @@ export const PACKAGE_COPY = {
   lead: 'Choose the zip your course tool made. It is kept on this LMS.',
   replaceLead:
     'People in the middle of the course finish on the package they started with. Everyone else gets the new one.',
-  itemAdd: 'Choose the zip your course tool made. All its lessons are added.',
   itemLead: (item: string): string =>
     `“${item}” keeps its name and its place. People in the middle of it finish on the package they started with. Everyone else gets the new one.`,
   overLink: 'This replaces the link the course opens now.',

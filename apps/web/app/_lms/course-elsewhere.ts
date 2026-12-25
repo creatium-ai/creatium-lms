@@ -9,11 +9,16 @@ import { openLmsPath } from './paths';
 const MOST = 10;
 
 /**
- * Where a course opens that the open LMS does not have, but another one of the person's own does.
+ * Where a course, or an item in it, opens that the open LMS does not have, but another one of the
+ * person's own does.
  * Null for any other course, whether it exists or not: only their own LMSs are asked, each as
  * themselves, and only one that would show them the course counts.
  */
-export async function courseElsewhere({ manyLms }: Me, courseId: string): Promise<string | null> {
+export async function courseElsewhere(
+  { manyLms }: Me,
+  courseId: string,
+  itemId?: string,
+): Promise<string | null> {
   const mine = manyLms ? await readMyLms() : null;
   if (!mine?.ok) {
     return null;
@@ -28,5 +33,7 @@ export async function courseElsewhere({ manyLms }: Me, courseId: string): Promis
     ),
   );
   const address = others[answers.findIndex(({ ok }) => ok)]?.slug;
-  return address ? openLmsPath({ address, course: courseId }) : null;
+  return address
+    ? openLmsPath({ address, course: courseId, ...(itemId ? { item: itemId } : {}) })
+    : null;
 }

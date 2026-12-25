@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type JSX, type RefObject } from 'react';
 import { VisuallyHidden } from '../../../_ui/parts';
+import { mainStepOf } from '../_course/model';
 import { DetailFields } from '../_form/CourseFields';
 import { ContentHead } from './ContentHead';
 import { ContentStep } from './ContentStep';
@@ -111,6 +112,7 @@ export function NewCourse({ owner, categories }: NewCourseProps): JSX.Element {
   const { save, saving, failed } = saved;
   const title = useFocusOnStep(step);
   const guard = useDoubleTapGuard(step);
+  const main = mainStepOf(stateOfDraft(draft));
   // While it is being saved, what was sent stays as it is.
   const go = (next: Step) => {
     if (saving === null) {
@@ -121,7 +123,7 @@ export function NewCourse({ owner, categories }: NewCourseProps): JSX.Element {
     <F.Frame data-step={step} onClickCapture={guard}>
       <LeaveNew {...course} corner disabled={saving !== null} />
       <F.StepsCell>
-        <Steps current={step} onGo={go} />
+        <Steps current={step} onGo={go} isEmpty={main === 'content'} />
       </F.StepsCell>
       <NoticedBody course={course} heading={title} saving={saving !== null}>
         {step === 'details' ? (
@@ -134,11 +136,7 @@ export function NewCourse({ owner, categories }: NewCourseProps): JSX.Element {
           <PreviewStep {...{ values, picture, reading, draft, failed, go }} />
         ) : null}
       </NoticedBody>
-      <StepButtons
-        {...course}
-        {...{ go, saving, save }}
-        canPublish={stateOfDraft(draft) === 'ready'}
-      />
+      <StepButtons {...course} {...{ go, saving, save, main }} />
     </F.Frame>
   );
 }

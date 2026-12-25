@@ -51,14 +51,33 @@ export const ConnectorAppSeen = z.strictObject({
 });
 export type ConnectorAppSeen = z.infer<typeof ConnectorAppSeen>;
 
+/**
+ * The providers that whoever runs the server can set up a ready-made app for. HubSpot and Salesforce
+ * limit an app that other companies use, so there each company makes its own.
+ */
+export const READY_MADE_PROVIDERS = [
+  'google_drive',
+  'onedrive',
+  'notion',
+  'google_calendar',
+  'outlook_calendar',
+  'jira',
+  'linear',
+  'github',
+] as const;
+
 /** A provider people can sign in to once its app is saved. Never holds the secret. */
 export const ConnectorAppState = z.object({
   provider: z.string(),
   name: z.string(),
   /** What the admin enters at the provider as the redirect address. */
   returnUrl: z.string(),
-  /** Null until an app is saved. */
+  /** The organisation's own app. Null when it has none. */
   clientId: z.string().nullable(),
+  /** The server has a ready-made app for it, so turning it on needs no details. */
+  readyMade: z.boolean(),
+  /** Whose app people sign in through; null while it is off. */
+  uses: z.enum(['own', 'ready_made']).nullable(),
   savedAt: z.iso.datetime().nullable(),
   /** How many people connected their account. */
   people: z.number().int(),
