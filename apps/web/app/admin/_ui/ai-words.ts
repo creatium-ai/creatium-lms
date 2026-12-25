@@ -5,4 +5,5 @@ export const AI_DID: Readonly<Record<string, string>> = {
   'ai_provider.chosen': 'chose the AI provider',
   'creatium.key_saved': 'saved the Creatium key for',
   'creatium.key_removed': 'removed the Creatium key for',
+  'creatium.course_asked': 'asked Creatium for a course for',
 };
