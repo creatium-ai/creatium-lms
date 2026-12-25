@@ -19,7 +19,11 @@ export type McpGroupTools = z.infer<typeof McpGroupTools>;
 export const McpGroupSetting = McpGroupTools.extend({ on: z.boolean() });
 export type McpGroupSetting = z.infer<typeof McpGroupSetting>;
 
-/** Every group that is off, of those the admin was shown. Any other keeps the state it has. */
-export const McpGroupsOff = z
-  .array(McpToolGroup)
-  .refine((groups) => new Set(groups).size === groups.length, 'Name each group once');
+/** The groups to turn off or on, each once. One that isn't named keeps the state it has. */
+export const McpGroupMoves = z
+  .array(McpGroupSetting.pick({ id: true, on: true }))
+  .refine(
+    (groups) => new Set(groups.map(({ id }) => id)).size === groups.length,
+    'Name each group once',
+  );
+export type McpGroupMoves = z.infer<typeof McpGroupMoves>;

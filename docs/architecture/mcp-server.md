@@ -264,7 +264,7 @@ the server is off or its configuration is invalid, no organization can enable th
 | Route                    | Caller             | Behavior                                                                                                                                                |
 | ------------------------ | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /admin/mcp`         | `platform.manage`  | Returns the installation state and URL, the saved organization and client switches and version, and `groups`: each with its tools and whether it is on. |
-| `PATCH /admin/mcp`       | `platform.manage`  | Accepts only `enabled`, `chatgpt`, `claude`, `groupsOff` and the current `version`. A stale write returns 409. An unavailable server returns 403.       |
+| `PATCH /admin/mcp`       | `platform.manage`  | Accepts only `enabled`, `chatgpt`, `claude`, `groups` and the current `version`. A stale write returns 409. An unavailable server returns 403.          |
 | `GET /me/mcp-connection` | Signed-in web user | Returns a URL only if the server, organization and at least one provider are enabled, with the groups and tools this person is offered now.             |
 
 Only the signed-in admin's organization is editable. The database rechecks permission
@@ -278,12 +278,14 @@ organisation, also for one that had assistants on before there were groups: they
 other people's names and results, so an admin turns them on. `MCP_GROUPS_OFF_AT_FIRST` in
 `packages/db/src/schema/mcp-settings.ts` is the one place that says so.
 
-`groupsOff` names every group that is off. Left out, as an older web app does, the groups stay as
-they are. A group that has no tool on this server isn't in the answer, so a save can't name it: it
-keeps the state it had, and is never turned on unseen. A tool of a group that is off isn't listed, and a call by name is "not found",
-the same as for a tool that doesn't exist. It works from the next request, with the token the assistant
-already has. The pages of the LMS don't change. The audit event names the groups turned off and on, and
-the line `mcp settings saved` in the log has the ids of those that are off.
+`PATCH /admin/mcp` takes `groups: [{ id, on }]`, with only the groups to move. One that isn't named
+keeps the state it has, so a page that was opened before an update can't turn on a group it never
+showed. The same group twice, or a group that has no tool on this server, is refused with 400.
+
+A tool of a group that is off isn't listed, and a call by name is "not found", the same as for a tool
+that doesn't exist. It works from the next request, with the token the assistant already has. The
+pages of the LMS don't change. The audit event names the groups turned off and on, and the line
+`mcp settings saved` in the log has the ids of those that are off.
 
 Every assistant request checks the verified client and current policy, including requests
 using a previously issued token. A denied request cannot link a first-time account.

@@ -40,18 +40,26 @@ describe('the groups of tools an assistant gets', () => {
   );
 });
 
-describe('turning groups off', () => {
-  it('names every group that is off, or leaves them all as they are', () => {
+describe('turning groups off and on', () => {
+  it('names the groups to move, or none', () => {
     expect(UpdateMcpSettings.parse(SAVED)).toEqual(SAVED);
-    for (const groupsOff of [[], ['people', 'progress']]) {
-      expect(UpdateMcpSettings.parse({ ...SAVED, groupsOff }).groupsOff).toEqual(groupsOff);
+    const moved = [
+      { id: 'people', on: true },
+      { id: 'courses', on: false },
+    ];
+    for (const groups of [[], moved]) {
+      expect(UpdateMcpSettings.parse({ ...SAVED, groups }).groups).toEqual(groups);
     }
   });
 
-  it.each([{ groupsOff: ['other'] }, { groupsOff: ['people', 'people'] }, { groupsOff: null }])(
-    'refuses %j',
-    (change) => {
-      expect(UpdateMcpSettings.safeParse({ ...SAVED, ...change }).success).toBe(false);
-    },
-  );
+  const PEOPLE = { id: 'people', on: true };
+  it.each([
+    ['an unknown group', { groups: [{ id: 'other', on: true }] }],
+    ['a group without its state', { groups: [{ id: 'people' }] }],
+    ['the same group twice', { groups: [PEOPLE, { ...PEOPLE, on: false }] }],
+    ['nothing in place of the list', { groups: null }],
+    ['a list of those that are off', { groupsOff: ['people'] }],
+  ])('refuses %s', (_what, change) => {
+    expect(UpdateMcpSettings.safeParse({ ...SAVED, ...change }).success).toBe(false);
+  });
 });

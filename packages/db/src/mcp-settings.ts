@@ -14,10 +14,8 @@ import type { Database } from './sign-in.js';
 
 type Settings = Omit<typeof mcpSettings.$inferSelect, 'organisationId'>;
 export type McpSettingsInput = Omit<Settings, 'groupsOff'> & {
-  /** Every group that is off. Left out, the groups stay as they are. */
-  groupsOff?: readonly McpToolGroupName[];
-  /** The groups the admin could see. Only these can move; left out, none can. */
-  groupsShown?: readonly McpToolGroupName[];
+  /** Only the groups to move. Any other keeps the state it has. */
+  groups?: readonly { id: McpToolGroupName; on: boolean }[];
 };
 
 const columns = {
@@ -70,15 +68,10 @@ function changeOf(before: Settings, after: Settings): McpSettingsChange {
   return { changed: [...fields, ...tools], toolsOff, toolsOn };
 }
 
-/**
- * The groups that will be off, in one order. One the admin was not shown keeps the state it had:
- * the save doesn't name it, which would else read as "turn it on".
- */
-function groupsOffAfter(before: Settings, { groupsOff, groupsShown = [] }: McpSettingsInput) {
-  const asked = groupsOff ?? before.groupsOff;
-  return MCP_TOOL_GROUPS.filter((group) =>
-    (groupsShown.includes(group) ? asked : before.groupsOff).includes(group),
-  );
+/** The groups that will be off, in one order. */
+function groupsOffAfter(before: Settings, { groups = [] }: McpSettingsInput): McpToolGroupName[] {
+  const asked = new Map(groups.map(({ id, on }) => [id, on]));
+  return MCP_TOOL_GROUPS.filter((id) => !(asked.get(id) ?? !before.groupsOff.includes(id)));
 }
 
 /** Everything as it will stand. */
