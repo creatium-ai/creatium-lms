@@ -55,6 +55,13 @@ describe('changing a library item', () => {
     expect(UpdateLibraryItemBody.parse({ title: 'New' })).toEqual({ title: 'New' });
   });
 
+  it('takes when the sender read the item, which alone changes nothing', () => {
+    const seenUpdatedAt = '2026-12-02T10:00:00.000Z';
+    const body = { title: 'New', seenUpdatedAt };
+    expect(UpdateLibraryItemBody.parse(body)).toEqual(body);
+    expect(UpdateLibraryItemBody.safeParse({ seenUpdatedAt }).success).toBe(false);
+  });
+
   it.each([[{}], [{ title: '' }], [{ archivedAt: null }], [{ content: null }]])(
     'refuses %j',
     (body) => {
