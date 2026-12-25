@@ -95,7 +95,11 @@ export function LearnersSection(props: LearnersSectionProps): JSX.Element {
     <SectionCard
       title={C.title}
       description={everyone ? C.intro : C.introTeams}
-      actions={abilities.enrol ? <EnrolPeople course={course} startOpen={enrolNow} /> : undefined}
+      actions={
+        abilities.enrol ? (
+          <EnrolPeople course={course} startOpen={enrolNow} onSaid={actions.say} />
+        ) : undefined
+      }
     >
       <ChangeMessage message={actions.message} />
       {view.kind === 'problem' ? (
