@@ -23,7 +23,7 @@
      approved: that starts the suites it needs, once. Main runs six of them every four hours, and all
      of them once a day.
 4. Never commit customer names, keys, internal URLs, or assets under a paid licence.
-5. New dependencies must have a AGPL-compatible licence on the allow-list in `scripts/allowed-licenses.mjs`.
+5. New dependencies must have an AGPL-compatible licence on the allow-list in `scripts/allowed-licenses.mjs`.
 6. A database change edits `packages/db/src/schema.ts` and adds a migration with
    `pnpm --filter @open-lms/db db:generate`; never edit a migration that has already shipped.
 
