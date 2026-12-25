@@ -19,7 +19,7 @@ import { keyOwner, type MoveInDeps } from '../deps.js';
 import { lookForArrival, startMovingIn } from '../worker.js';
 import { bytesOf, otherVersion, ROLE, twoLmses, type TwoLmses } from './two-lmses.js';
 
-const { companyMoves, organisations, roleAssignments, users, videos } = schema;
+const { brandLogos, companyMoves, organisations, roleAssignments, users, videos } = schema;
 
 let lmses: TwoLmses;
 let deps: MoveInDeps;
@@ -131,7 +131,7 @@ describe('a whole move from one LMS to another', () => {
       await seedOrganisation(to.db);
       const renamed = { email: 'renamed@example.test' };
       await to.db.update(users).set(renamed).where(eq(users.id, adminId));
-      await to.db.delete(schema.auditEvents).where(eq(schema.auditEvents.organisationId, id));
+      await to.db.delete(brandLogos).where(eq(brandLogos.organisationId, id));
     });
     await look();
     expect(await lmses.isClosed()).toBe(true);
