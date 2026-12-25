@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import type { JSX, ReactNode } from 'react';
 import { doneCopy, FAILED, REASON_COPY, SIGNED_OUT, UNREACHABLE } from '../_copy/reasons';
 import { isLeftToDo } from '../_copy/sign-in-code';
+import { BroughtIntoView } from '../../../_ui/BroughtIntoView';
 import type { PersonAction, Reason } from './rules';
 import type { Outcome, PersonChanges } from './usePersonChanges';
 
@@ -79,7 +80,11 @@ export interface ActionMessageProps {
 export function ActionMessage({ changes, place }: ActionMessageProps): JSX.Element | null {
   const { outcome, pending, clear } = changes;
   if (pending && placeOf(pending) === place) {
-    return status('Saving.');
+    return <BroughtIntoView message={pending}>{status('Saving.')}</BroughtIntoView>;
   }
-  return outcome && placeOf(outcome.action) === place ? messageOf(outcome, clear) : null;
+  if (!outcome || placeOf(outcome.action) !== place) {
+    return null;
+  }
+  const said = messageOf(outcome, clear);
+  return said ? <BroughtIntoView message={outcome}>{said}</BroughtIntoView> : null;
 }

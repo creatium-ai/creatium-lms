@@ -46,12 +46,12 @@ function useKeeping({ courseId, owner }: ContentOptions, edit: Edit) {
     if (isDirty(edit)) {
       keepEdit(owner, courseId, edit);
     } else {
-      forgetEdit();
+      forgetEdit(owner, courseId);
     }
   }, [owner, courseId, edit]);
   return () => {
     isOver.current = true;
-    forgetEdit();
+    forgetEdit(owner, courseId);
   };
 }
 
