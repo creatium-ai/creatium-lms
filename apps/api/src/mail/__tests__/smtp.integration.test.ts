@@ -89,6 +89,21 @@ describe('smtpMailer', () => {
     expect(JSON.stringify(result)).not.toContain('ada@example.com');
   });
 
+  // The catcher's own certificate is an example: out of date, and from no authority.
+  it.each([
+    ['from the first byte', true],
+    ['after STARTTLS', false],
+  ])(
+    'says the encryption failed when the certificate is not trusted, %s',
+    async (_when, secure) => {
+      catcher = await startCatcher(PORT, { secure, disabledCommands: [] });
+      mailer = smtpMailer(settings({ secure }));
+
+      expect(await mailer.send(mail)).toEqual({ outcome: 'failed', reason: 'ETLS' });
+      expect(catcher.mails).toEqual([]);
+    },
+  );
+
   it('does not send a password over a connection that cannot be encrypted', async () => {
     let logins = 0;
     catcher = await startCatcher(PORT, {

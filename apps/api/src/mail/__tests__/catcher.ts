@@ -91,6 +91,8 @@ export async function startCatcher(port = 0, options: SMTPServerOptions = {}): P
     server.once('error', reject);
     server.listen(port, '127.0.0.1', resolve);
   });
+  // A client that hangs up during the handshake is what some tests are about.
+  server.on('error', () => undefined);
   return {
     port: (server.server.address() as AddressInfo).port,
     mails,
