@@ -14,7 +14,7 @@ const TABS_ROOM = `calc(${TABS_HEIGHT + 50}px + ${TABS_BOTTOM})`;
 const PAGE_WIDTH = 'clamp(1008px, 66vw, 1280px)';
 const ON_PHONE = '[data-layout="phone"] > &';
 const BESIDE_BARS = '[data-layout="phone"]:not([data-chrome="none"]) > &';
-const CONTROLS = '& :is(a, button, input, select, textarea, [tabindex])';
+const CONTROLS = '& :is(a, button, input, select, textarea, [tabindex], [data-brought-into-view])';
 const CURRENT = '[aria-current="page"] > &, [data-active="true"] > &';
 
 /** The menu, the bars and the page's frame. */

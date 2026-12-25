@@ -3,6 +3,7 @@
 import { Button, Notice } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import type { JSX, ReactNode } from 'react';
+import { BroughtIntoView } from '../../../_ui/BroughtIntoView';
 import { doneCopy, FAILED, NOT_SENT, REASON_COPY, SIGNED_OUT, UNREACHABLE } from '../_copy/reasons';
 import { isLeftToDo } from '../_copy/sign-in-code';
 import type { PersonAction, Reason } from './rules';
@@ -85,7 +86,11 @@ export interface ActionMessageProps {
 export function ActionMessage({ changes, place }: ActionMessageProps): JSX.Element | null {
   const { outcome, pending, clear } = changes;
   if (pending && placeOf(pending) === place) {
-    return status('Saving.');
+    return <BroughtIntoView message={pending}>{status('Saving.')}</BroughtIntoView>;
   }
-  return outcome && placeOf(outcome.action) === place ? messageOf(outcome, clear) : null;
+  if (!outcome || placeOf(outcome.action) !== place) {
+    return null;
+  }
+  const said = messageOf(outcome, clear);
+  return said ? <BroughtIntoView message={outcome}>{said}</BroughtIntoView> : null;
 }
