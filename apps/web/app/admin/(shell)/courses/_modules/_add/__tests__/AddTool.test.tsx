@@ -128,11 +128,25 @@ describe('where there is no tool to choose', () => {
   it('leads to Settings, in a tab of its own, for who may add one', async () => {
     answers({ kind: 'none', settings: SETTINGS });
     await openTool();
-    const link = await screen.findByRole('link', { name: T.toSettings });
+    const link = await screen.findByRole('link', { name: `${T.toSettings} (opens in a new tab)` });
     expect(link.getAttribute('href')).toBe(SETTINGS);
     expect(link.getAttribute('target')).toBe('_blank');
     expect(told()).toContain(T.noneYet);
     expect(screen.queryByRole('button', { name: ADD_TOOL })).toBeNull();
+    // Nothing is about to be added, so the bar at the bottom has no picture of it.
+    expect(document.querySelectorAll('[data-sign]')).toHaveLength(0);
+  });
+
+  it('looks again when somebody comes back from Settings', async () => {
+    answers({ kind: 'none', settings: SETTINGS });
+    await openTool();
+    await screen.findByText(T.noneYet);
+    answers({ kind: 'list', tools: [COACH] });
+    fireEvent.focus(window);
+    expect((await chosen()).textContent).toContain(COACH.name);
+    expect(document.querySelectorAll('[data-sign]')).toHaveLength(1);
+    fireEvent.focus(window);
+    expect(api.lessonToolsAction).toHaveBeenCalledTimes(2);
   });
 
   it('says who can add one to somebody who may not', async () => {

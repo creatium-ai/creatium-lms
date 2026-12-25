@@ -24,5 +24,15 @@ export function useLessonTools(isWanted: boolean) {
       void load();
     }
   }, [isWanted, load]);
+  const isNone = view?.kind === 'none';
+  useEffect(() => {
+    if (!isWanted || !isNone) {
+      return undefined;
+    }
+    // Back from Settings, in the other tab: there may be one now.
+    const lookAgain = () => void load();
+    window.addEventListener('focus', lookAgain);
+    return () => window.removeEventListener('focus', lookAgain);
+  }, [isWanted, isNone, load]);
   return { view, retry: () => void load() };
 }

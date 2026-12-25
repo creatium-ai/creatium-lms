@@ -51,7 +51,7 @@ function Sign({ choice }: Pick<ReceiptProps, 'choice'>): JSX.Element | null {
     return null;
   }
   return (
-    <S.Round data-tone={isPractice(choice) ? 'gold' : undefined}>
+    <S.Round data-sign data-tone={isPractice(choice) ? 'gold' : undefined}>
       {choice === 'tool' ? <KindIcon kind="lti" /> : <LessonIcon kind={choice} />}
     </S.Round>
   );
@@ -64,7 +64,7 @@ export function Receipt(props: ReceiptProps): JSX.Element {
   const said = saidOf(props);
   return (
     <S.Receipt>
-      <Sign choice={choice} />
+      {what ? <Sign choice={choice} /> : null}
       <div>
         {what ? <S.What>{what}</S.What> : null}
         {said ? null : <S.Where>{where}</S.Where>}
