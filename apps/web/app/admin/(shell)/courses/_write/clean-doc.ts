@@ -9,6 +9,8 @@ import {
   type PageMark,
   type PageParagraph,
 } from '@open-lms/contracts';
+import { mediaOf, textOf, UNKEPT } from './clean-media';
+import { tableOf } from './clean-table';
 
 /** A part of what the editor holds. It adds things of its own, which are not kept. */
 export interface EditorNode {
@@ -20,7 +22,6 @@ export interface EditorNode {
 }
 
 const PLAIN_MARKS = ['bold', 'italic', 'underline'] as const;
-const UNKEPT = /[\0\p{Cs}]/gu;
 
 function markOf({ type, attrs }: NonNullable<EditorNode['marks']>[number]): PageMark[] {
   if (type === 'link') {
@@ -78,30 +79,44 @@ const listOf = (node: EditorNode, depth: number): PageList => ({
   content: itemsOf(node, depth),
 });
 
-function mediaOf({ type, attrs = {} }: EditorNode): PageBlock[] {
-  if (type === 'image' && typeof attrs.pictureId === 'string') {
-    const alt = typeof attrs.alt === 'string' ? attrs.alt.replace(UNKEPT, '') : '';
-    return [{ type, attrs: { pictureId: attrs.pictureId, alt } }];
-  }
-  return type === 'video' && typeof attrs.url === 'string'
-    ? [{ type, attrs: { url: attrs.url } }]
-    : [];
-}
-
 const headingOf = (node: EditorNode): PageBlock => ({
   type: 'heading',
   attrs: { level: node.attrs?.level === 3 ? 3 : 2 },
   ...wordsOf(node),
 });
 
-/** A list or a quote. One with nothing in it is left out. */
+/** The lines and lists in a part that holds only those. */
+const partsOf = (content: EditorNode[]) =>
+  content.map((part) => (isList(part) ? listOf(part, MAX_LIST_DEPTH) : paragraphOf(part)));
+
+const EMPTY_LINE: PageParagraph = { type: 'paragraph' };
+
+/** A title with no look of its own, and what opens under it. */
+function foldOf({ content = [] }: EditorNode): PageBlock {
+  const [title, body] = content;
+  const text = (title?.content ?? []).map((part) => textOf(part.text, Infinity)).join('');
+  const parts = partsOf(body?.content ?? []);
+  return {
+    type: 'details',
+    content: [
+      { type: 'detailsSummary', ...(text ? { content: [{ type: 'text', text }] } : {}) },
+      { type: 'detailsContent', content: parts.length > 0 ? parts : [EMPTY_LINE] },
+    ],
+  };
+}
+
+/** A list, a quote or a note. One with nothing in it is left out. */
 function groupOf(node: EditorNode): PageBlock[] {
-  if (!node.content?.length) {
+  const { type, content } = node;
+  if (!content?.length) {
     return [];
+  }
+  if (type === 'note') {
+    return [{ type, content: partsOf(content) }];
   }
   return isList(node)
     ? [listOf(node, MAX_LIST_DEPTH)]
-    : [{ type: 'blockquote', content: node.content.map(paragraphOf) }];
+    : [{ type: 'blockquote', content: content.map(paragraphOf) }];
 }
 
 function blockOf(node: EditorNode): PageBlock[] {
@@ -113,7 +128,12 @@ function blockOf(node: EditorNode): PageBlock[] {
     case 'bulletList':
     case 'orderedList':
     case 'blockquote':
+    case 'note':
       return groupOf(node);
+    case 'table':
+      return tableOf(node, paragraphOf);
+    case 'details':
+      return [foldOf(node)];
     case 'horizontalRule':
       return [{ type: 'horizontalRule' }];
     default:

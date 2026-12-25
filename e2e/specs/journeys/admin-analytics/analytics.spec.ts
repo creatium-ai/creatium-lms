@@ -43,7 +43,7 @@ test('an admin reads the figures for a period and opens the learners of a course
   await expect(courses.cards).toHaveCount(PREVIEW_SIZE);
 
   await test.step('what is counted is said when it is asked for, on a phone too', async () => {
-    const whatCounts = courses.main.getByText(/^Enrolled and Completed include/);
+    const whatCounts = courses.main.getByText(/^Enrolled and Completed also count/);
     const fold = courses.main.getByText('What is counted', { exact: true });
     await expect(whatCounts).toBeHidden();
     if (isMobile) {

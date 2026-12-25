@@ -32,3 +32,17 @@ it('asks for the learners of every course as a file, of one team where one is ch
     'http://api.test/progress/learners/export?status=all',
   ]);
 });
+
+it('gives up on a page of units that takes longer than it may', async () => {
+  const never = vi.fn(
+    (_url: unknown, request?: RequestInit) =>
+      new Promise<Response>((_, reject) => {
+        request?.signal?.addEventListener('abort', () => reject(new Error('too slow')));
+      }),
+  );
+  const session = { token: 't', baseUrl: 'http://api.test', fetch: never as typeof fetch };
+  expect(await fetchUnitProgress('limit=8', session, 5)).toMatchObject({
+    ok: false,
+    kind: 'unavailable',
+  });
+});

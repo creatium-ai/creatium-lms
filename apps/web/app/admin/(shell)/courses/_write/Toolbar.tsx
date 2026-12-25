@@ -9,12 +9,12 @@ import { WRITE_COPY as C } from './write-copy';
 import * as S from './tool-styles';
 
 /** What a tool asks for under the toolbar. */
-export type Panel = 'link' | 'video';
+export type Panel = 'link' | 'video' | 'embed' | 'button';
 
 const STYLES = [
   { value: 'text', label: C.text },
   { value: 'heading', label: C.heading },
-  { value: 'small', label: C.small },
+  { value: 'small', label: C.smallHeading },
 ] as const;
 type Style = (typeof STYLES)[number]['value'];
 
@@ -56,7 +56,7 @@ interface ToolProps {
   disabled?: boolean;
 }
 
-const Tool = ({ name, onClick, isOn, isOpen, disabled }: ToolProps): JSX.Element => (
+export const Tool = ({ name, onClick, isOn, isOpen, disabled }: ToolProps): JSX.Element => (
   <S.Tool
     type="button"
     aria-label={C[name]}
