@@ -1,7 +1,14 @@
 import { eq, sql } from 'drizzle-orm';
 import { getTableConfig } from 'drizzle-orm/pg-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { openTestDb, reasonOf, seedOrganisation, seedPerson, type OpenTestDb } from './test-db.js';
+import {
+  asWritten,
+  openTestDb,
+  reasonOf,
+  seedOrganisation,
+  seedPerson,
+  type OpenTestDb,
+} from './test-db.js';
 import {
   recordAudit,
   RECORDED_ACTIONS,
@@ -53,7 +60,7 @@ afterAll(async () => {
 const record = (event: AuditEvent, by: AuditActor = actor) =>
   t.db.transaction((tx) => recordAudit(tx, by, event));
 const eventsAbout = (targetId: string) =>
-  t.db.select().from(auditEvents).where(eq(auditEvents.targetId, targetId));
+  t.db.select().from(auditEvents).where(eq(auditEvents.targetId, targetId)).orderBy(asWritten);
 
 describe('recordAudit', () => {
   it('writes who did what to whom, in which organisation and request, and when', async () => {

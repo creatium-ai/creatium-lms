@@ -2,6 +2,7 @@ import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedGroup, seedMember } from '../../__tests__/groups.js';
 import {
+  asWritten,
   openTestDb,
   seedOrganisation,
   seedPerson,
@@ -45,7 +46,8 @@ afterAll(async () => {
   await t.close();
 });
 
-const events = (id: string) => t.db.select().from(auditEvents).where(eq(auditEvents.targetId, id));
+const events = (id: string) =>
+  t.db.select().from(auditEvents).where(eq(auditEvents.targetId, id)).orderBy(asWritten);
 
 const holds = (id: string) => t.db.select().from(groupMembers).where(eq(groupMembers.groupId, id));
 

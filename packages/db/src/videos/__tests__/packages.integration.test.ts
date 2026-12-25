@@ -4,6 +4,7 @@ import { seedCmi5Package } from '../../__tests__/cmi5-seeds.js';
 import { seedCourse, seedEnrolment } from '../../__tests__/course-seeds.js';
 import { launchScorm, newPackage, seedScormPackage } from '../../__tests__/scorm-seeds.js';
 import {
+  asWritten,
   openTestDb,
   seedOrganisation,
   seedPerson,
@@ -40,7 +41,11 @@ it('lets the uploaded video go for a SCORM package, and records both', async () 
     status: 'added',
     course: { kind: 'scorm', videoId: null, durationSeconds: null, completionPercent: null },
   });
-  const events = await t.db.select().from(auditEvents).where(eq(auditEvents.targetId, courseId));
+  const events = await t.db
+    .select()
+    .from(auditEvents)
+    .where(eq(auditEvents.targetId, courseId))
+    .orderBy(asWritten);
   expect(events.map((event) => [event.action, event.details])).toEqual([
     ['course.video_detached', { videoId: file.id }],
     ['course.scorm_package_added', { version: '1', scormVersion: '1.2' }],
@@ -53,7 +58,11 @@ it('lets the uploaded video go for a cmi5 package, and records who did it', asyn
   await seedCmi5Package(t.db, org, courseId);
   const [course] = await t.db.select().from(courses).where(eq(courses.id, courseId));
   expect(course).toMatchObject({ kind: 'cmi5', videoId: null, durationSeconds: null });
-  const events = await t.db.select().from(auditEvents).where(eq(auditEvents.targetId, courseId));
+  const events = await t.db
+    .select()
+    .from(auditEvents)
+    .where(eq(auditEvents.targetId, courseId))
+    .orderBy(asWritten);
   expect(events.map((event) => [event.action, event.details])).toEqual([
     ['course.video_detached', { videoId: file.id }],
     ['course.cmi5_package_added', { version: '1' }],

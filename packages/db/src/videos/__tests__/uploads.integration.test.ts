@@ -2,6 +2,7 @@ import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { COACH_CONTENT, seedCourse, seedEnrolment } from '../../__tests__/course-seeds.js';
 import {
+  asWritten,
   openTestDb,
   seedOrganisation,
   seedPerson,
@@ -65,7 +66,7 @@ async function started(courseId: string, byteSize = 20 * MiB, by = actor, limits
 }
 
 const auditOf = (targetId: string) =>
-  t.db.select().from(auditEvents).where(eq(auditEvents.targetId, targetId));
+  t.db.select().from(auditEvents).where(eq(auditEvents.targetId, targetId)).orderBy(asWritten);
 
 describe('starting an upload', () => {
   it('writes an open row with a key of its own and records who started it', async () => {
