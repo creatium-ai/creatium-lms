@@ -1,12 +1,12 @@
 'use client';
 
-import { CheckIcon } from '@open-lms/maker-ui';
+import { CheckIcon, LockIcon } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import type { LinkShown } from '../../_api/link-activity';
 import type { MyItem } from '../../_api/my-outline';
 import { VisuallyHidden } from '../../admin/_ui/parts';
 import { durationText, itemLabel, percentOf } from '../_courses/course-row';
-import { Aside, Facts, KindBox, Name, Row, Tick, Words } from './Curriculum.styles';
+import { Aside, Facts, KindBox, Name, Row, Tick, Waiting, Words } from './Curriculum.styles';
 import { iconOf } from './LessonMark';
 import { shareOf } from './use-course';
 
@@ -14,7 +14,8 @@ const ICON = 20;
 const CHECK = 18;
 
 export type Lesson = Pick<MyItem, 'title' | 'kind' | 'state' | 'attempt' | 'durationSeconds'> &
-  Pick<LinkShown, 'activity'>;
+  Pick<LinkShown, 'activity'> &
+  Pick<MyItem, 'opensAfter'>;
 
 const kindOf = (lesson: Lesson, between: string): string =>
   [itemLabel(lesson), durationText(lesson.durationSeconds)].filter(Boolean).join(between);
@@ -52,10 +53,30 @@ interface CurriculumRowProps {
   isOnly?: boolean;
 }
 
-/** One lesson of the list: done, open now, started or still to do. */
+/** A lesson still locked: no link, and what it waits for, said as well as drawn. */
+function LockedRow({ lesson, isCurrent }: Omit<CurriculumRowProps, 'href'>): JSX.Element {
+  return (
+    <li>
+      <Waiting aria-current={isCurrent ? 'true' : undefined}>
+        <KindBox aria-hidden="true">
+          <LockIcon size={ICON} />
+        </KindBox>
+        <Words>
+          <Name>{lesson.title}</Name> <VisuallyHidden>Locked.</VisuallyHidden>{' '}
+          <Facts>Opens after {lesson.opensAfter?.title}</Facts>
+        </Words>
+      </Waiting>
+    </li>
+  );
+}
+
+/** One lesson of the list: done, open now, started, locked or still to do. */
 export function CurriculumRow(props: CurriculumRowProps): JSX.Element {
   const { lesson, href, isCurrent, isOnly = false } = props;
   const Icon = iconOf(lesson);
+  if (lesson.opensAfter) {
+    return <LockedRow lesson={lesson} isCurrent={isCurrent} />;
+  }
   return (
     <li>
       <Row href={href} aria-current={isCurrent ? 'true' : undefined}>

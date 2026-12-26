@@ -202,6 +202,10 @@ const linesOf = (details: AuditEvent['details'], units: UnitNames = {}, type = '
   detailLines({ details, subject: { type, id: ID, name: null, status: 'active' } }, units);
 
 describe('the details of a record', () => {
+  it('names the order of the lessons of a course as a change', () => {
+    expect(linesOf({ changed: ['inOrder'] }, {}, 'course')).toEqual(['Changed: lesson order']);
+  });
+
   it('names changed fields, roles and statuses in plain words', () => {
     expect(linesOf({ changed: ['displayName', 'email'] })).toEqual(['Changed: name, email']);
     expect(linesOf({ role: 'it_admin' })).toEqual(['Role: Admin']);
@@ -218,7 +222,7 @@ describe('the details of a record', () => {
     const details = { changed: ['tools'], toolsOff: ['people', 'progress'], toolsOn: ['courses'] };
     expect(linesOf(details, {}, 'organisation')).toEqual([
       'Changed: what assistants can do',
-      'Turned off: People, groups and teams; Progress and reports',
+      'Turned off: People and teams; Progress and reports',
       'Turned on: Courses',
     ]);
     expect(linesOf({ toolsOff: ['something_new'] })).toEqual(['Turned off: something_new']);

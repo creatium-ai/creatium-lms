@@ -84,6 +84,44 @@ export function changeOwnDue(
   return moved;
 }
 
+interface NewDates extends DueSent {
+  endsAt?: string | null;
+  endsAtWas?: string | null;
+}
+
+// Asking for the end that is there already is a retry, whatever the sender last saw.
+const endMoved = ({ endsAt: held = null }: Enrolled, { endsAt, endsAtWas }: NewDates): boolean =>
+  endsAtWas !== held && endsAt !== held;
+
+// The end may be set for anyone enrolled. A day that has passed, or falls before a due date, is not one.
+function endRefusal(row: Enrolled, { due, endsAt = null, endsAtWas }: NewDates): Answer | null {
+  if (endMoved(row, { endsAt, endsAtWas })) {
+    return failure('conflict');
+  }
+  const dueAt = due ? ownDueOf(due) : row.ownDueAt;
+  const tooEarly = endsAt !== null && (Date.parse(endsAt) <= Date.now() || (dueAt ?? '') > endsAt);
+  return tooEarly ? notValid(due ? 'body.due.at' : 'body.endsAt') : null;
+}
+
+/** PATCH of one enrolment: its own due date, the day access ends, or both at once. */
+export function changeDates(
+  book: RuleBook,
+  row: Enrolled | undefined,
+  dates: NewDates,
+): Answer | null {
+  if (dates.endsAt === undefined) {
+    return changeOwnDue(book, row, dates);
+  }
+  if (!row || row.removedAt !== null) {
+    return failure('not_found');
+  }
+  const refused = endRefusal(row, dates) ?? (dates.due ? changeOwnDue(book, row, dates) : null);
+  if (refused === null) {
+    row.endsAt = dates.endsAt;
+  }
+  return refused;
+}
+
 /** PATCH of a rule: another due date, or none, for everyone it covers. */
 export function changeRuleDue(
   book: RuleBook,

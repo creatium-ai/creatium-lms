@@ -1,29 +1,45 @@
 'use client';
 
-import type { McpSettings, UpdateMcpSettings } from '@open-lms/contracts';
-import { useRef, useState } from 'react';
+import type { McpSettings, McpToolGroup, UpdateMcpSettings } from '@open-lms/contracts';
+import { useId, useRef, useState } from 'react';
+import { TOOL_GROUPS } from '../../../../_mcp/tool-groups.data';
 import { saveMcp } from './actions';
 
 export const LABELS = { enabled: 'Assistants', chatgpt: 'ChatGPT', claude: 'Claude' };
+/** An assistant, or all of them. */
 export type Setting = keyof typeof LABELS;
+/** Whatever has a switch on this page. */
+export type Switched = Setting | McpToolGroup;
+
+export const isSetting = (key: Switched): key is Setting => key in LABELS;
+export const labelOf = (key: Switched): string =>
+  isSetting(key) ? LABELS[key] : TOOL_GROUPS[key].name;
+export const isOn = (settings: McpSettings, key: Switched): boolean =>
+  isSetting(key)
+    ? settings[key]
+    : (settings.groups?.some((group) => group.id === key && group.on) ?? false);
+
 const ERRORS = {
   conflict: 'Another admin changed these settings. Reload to see the latest version.',
   refused: 'Access has changed. Reload to check your permissions and server settings.',
   failed: 'We could not confirm the change. Reload to check the current settings.',
 };
-function changes(
-  { enabled, chatgpt, claude, version }: McpSettings,
-  key: Setting,
-): UpdateMcpSettings {
-  return { enabled, chatgpt, claude, version, [key]: !{ enabled, chatgpt, claude }[key] };
+/** Names only the group that is turned: the server can have others that this page doesn't show. */
+function changes(settings: McpSettings, key: Switched): UpdateMcpSettings {
+  const { enabled, chatgpt, claude, version } = settings;
+  const kept = { enabled, chatgpt, claude, version };
+  return isSetting(key)
+    ? { ...kept, [key]: !kept[key] }
+    : { ...kept, groups: [{ id: key, on: !isOn(settings, key) }] };
 }
 
 export function usePreferences(settings: McpSettings) {
   const [current, setCurrent] = useState(settings);
-  const [asked, setAsked] = useState<Setting | null>(null);
+  const [asked, setAsked] = useState<Switched | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const sending = useRef(false);
+  const reasonId = useId();
   async function confirm() {
     if (!asked || sending.current) {
       return;
@@ -45,6 +61,7 @@ export function usePreferences(settings: McpSettings) {
       setAsked(null);
     }
   }
-  return { current, asked, setAsked, busy, error, confirm };
+  /** `reasonId`: the line that says why the other switches are blocked while all assistants are off. */
+  return { current, asked, setAsked, busy, error, confirm, reasonId };
 }
 export type Preferences = ReturnType<typeof usePreferences>;

@@ -3,7 +3,7 @@ import type { LtiToolChange, LtiToolList } from '@open-lms/contracts';
 import type { LtiToolsControl } from '../mock-api/lti-tools';
 import { MOCK_API_PORT } from '../mock-api/personas';
 
-/** Sets how the mock install stands for one test: outside tools off, or told nothing of people. */
+/** Sets how the mock install stands for one test: outside tools off, told nothing of people, or none set up. */
 export async function controlOutsideTools(
   request: APIRequestContext,
   token: string,

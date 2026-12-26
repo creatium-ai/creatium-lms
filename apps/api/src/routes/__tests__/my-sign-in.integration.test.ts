@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
-import { ErrorBody, MySignIn } from '@open-lms/contracts';
+import { CHANGE_CUT_OFF, ErrorBody, MySignIn } from '@open-lms/contracts';
 import { linkGoogle } from '@open-lms/db';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '@open-lms/db/testing';
 import { loggedApp } from '../../__tests__/logged-app.js';
@@ -12,12 +12,14 @@ import {
   type FakeKeycloak,
   type FakeUser,
 } from '../../sign-in-accounts/__tests__/fake-server.js';
+import { AccountsFault } from '../../sign-in-accounts/fault.js';
 import { fetchHttp, type HttpRequest } from '../../sign-in-accounts/http.js';
 import { keycloakAccounts } from '../../sign-in-accounts/keycloak.js';
 
 const MARK = 'lms-signs-in-by-code';
 const PASSWORD = 'a sample passphrase';
 const OLD = { type: 'password', value: 'the old one', temporary: false };
+const CUT_OFF_MESSAGE = 'The change was cut off. It may have been made.';
 const LONG_AGO = Date.now() - 30 * 86_400_000;
 const otp = (createdDate = LONG_AGO) => ({
   type: 'otp',
@@ -75,6 +77,20 @@ function failsAfter(isLast: (asked: HttpRequest) => boolean) {
   });
 }
 
+const isPasswordSave = ({ url }: HttpRequest) => url.endsWith('/reset-password');
+
+/** The sign-in server does this one thing, and its answer never arrives. */
+function cutOffAt(isLast: (asked: HttpRequest) => boolean) {
+  const send = fetchHttp();
+  return appWith(true, async (asked) => {
+    const answer = await send(asked);
+    if (isLast(asked)) {
+      throw new AccountsFault('timeout');
+    }
+    return answer;
+  });
+}
+
 /** Someone who signed in `ago` seconds ago, with an account at the sign-in server. */
 async function someone(
   facts: Partial<FakeUser> = {},
@@ -106,6 +122,7 @@ const save = (token: string, password: unknown = PASSWORD) =>
   ask('put', '/me/password', token).send({ password });
 const turnOff = (token: string) => ask('delete', '/me/two-step', token);
 const codeOf = (body: unknown) => ErrorBody.parse(body).error.code;
+const detailsOf = (body: unknown) => ErrorBody.parse(body).error.details;
 const actions = async (userId: string) => (await auditAbout(t, userId)).map((row) => row.action);
 const subjects = () => mailer.sent.map((mail) => mail.subject);
 
@@ -211,7 +228,7 @@ describe('a person’s own password', () => {
     ['created', { credentials: [], roles: [MARK] }],
     ['changed', {}],
   ])('is saved when it was %s and the sign-in server fails after that', async (done, facts) => {
-    world = failsAfter(({ url }) => url.endsWith('/reset-password'));
+    world = failsAfter(isPasswordSave);
     const me = await someone(facts);
 
     const res = await save(me.token);
@@ -223,6 +240,53 @@ describe('a person’s own password', () => {
     expect(me.account.credentials).toEqual([{ ...OLD, value: PASSWORD }]);
     expect(await actions(me.userId)).toEqual([`person.password_${done}`]);
     expect(mailer.sent).toHaveLength(1);
+  });
+
+  it('says it was cut off, and no more, when the save got no answer', async () => {
+    world = cutOffAt(isPasswordSave);
+    const me = await someone();
+
+    const res = await save(me.token);
+
+    expect([res.status, codeOf(res.body)]).toEqual([503, 'auth_unavailable']);
+    expect(detailsOf(res.body)).toEqual([{ path: CHANGE_CUT_OFF, message: CUT_OFF_MESSAGE }]);
+    expect(me.account.credentials).toEqual([{ ...OLD, value: PASSWORD }]);
+    expect(world.lines()).toContainEqual(expect.objectContaining({ cutOff: true }));
+    const written = JSON.stringify([res.body, world.lines()]);
+    for (const secret of [PASSWORD, me.account.email, me.account.id]) {
+      expect(written).not.toContain(secret);
+    }
+  });
+
+  it('answers the same whoever is cut off', async () => {
+    world = cutOffAt(isPasswordSave);
+    const answers = [];
+    for (const facts of [{}, { credentials: [], roles: [MARK] }]) {
+      const { body } = await save((await someone(facts)).token);
+      answers.push({ ...ErrorBody.parse(body).error, requestId: '' });
+    }
+    expect(answers[1]).toEqual(answers[0]);
+  });
+
+  it.each([
+    [500, true],
+    [404, false],
+  ])('after a %i to the save itself, says it was cut off: %s', async (status, isCutOff) => {
+    const send = fetchHttp();
+    world = appWith(true, (asked) =>
+      isPasswordSave(asked) ? Promise.resolve({ status, body: undefined }) : send(asked),
+    );
+    const { body } = await save((await someone()).token);
+    expect([codeOf(body), detailsOf(body) !== undefined]).toEqual(['auth_unavailable', isCutOff]);
+  });
+
+  it.each([
+    ['a server that was silent before it', undefined, 503],
+    ['someone who is not signed in', '', 401],
+  ])('does not speak of a change to %s', async (_who, noToken, status) => {
+    world = cutOffAt(({ method }) => method === 'GET');
+    const { body, status: answered } = await save(noToken ?? (await someone()).token);
+    expect([answered, detailsOf(body)]).toEqual([status, undefined]);
   });
 
   it('needs a sign-in, and takes nobody else’s id', async () => {
@@ -348,6 +412,14 @@ describe('two-step sign-in, where the install requires it of every admin', () =>
     ]);
     expect(me.account.credentials).toEqual([OLD]);
     expect(await actions(me.userId)).toEqual(['person.two_step_off']);
+  });
+
+  it('may be off when the answer to turning it off never came', async () => {
+    world = cutOffAt(({ method, url }) => method === 'DELETE' && url.includes('/credentials/'));
+    const me = await someone({ credentials: [OLD, otp()] }, { role: 'manager' });
+    const { body } = await turnOff(me.token);
+    expect(detailsOf(body)?.map(({ path }) => path)).toEqual([CHANGE_CUT_OFF]);
+    expect(me.account.credentials).toEqual([OLD]);
   });
 
   it('stays on with an old sign-in', async () => {
