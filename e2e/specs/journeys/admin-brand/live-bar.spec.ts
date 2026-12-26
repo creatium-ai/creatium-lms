@@ -1,8 +1,9 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
 import { setColor } from '../../../helpers/brand';
-import { atEverySize } from '../../../helpers/every-size';
+import { atSize, type Size } from '../../../helpers/every-size';
 import { noMockApi } from '../../../helpers/mock-api';
+import { EDGE_SIZES, SIZES } from '../../../helpers/sizes';
 import { expectSound } from '../../../helpers/sound';
 import { BrandPage } from '../../../pages/brand-page';
 
@@ -10,9 +11,9 @@ test.skip(noMockApi, 'signs in through the mock API');
 
 const ONE = '1 change is not live yet: Learner theme';
 /** A small phone, and a window of 1280 × 720 at 200% zoom. */
-const TIGHT = [
-  { width: 360, height: 640 },
-  { width: 640, height: 360 },
+const TIGHT: readonly Size[] = [
+  { name: 'small phone', width: 360, height: 640, shell: 'phone' },
+  { name: '200% zoom', width: 640, height: 360, shell: 'phone' },
 ];
 
 async function boxOf(part: Locator): Promise<{ top: number; bottom: number }> {
@@ -55,17 +56,18 @@ async function expectCalmBar(brand: BrandPage, page: Page): Promise<void> {
   expect(await brand.cardTops(), 'nothing jumps as the bar goes').toEqual(before);
 }
 
-test('the bar comes and goes in its own place, and stays in view', async ({ page, signInAs }) => {
-  test.slow();
-  const brand = new BrandPage(page);
-  await signInAs('it-admin');
-  await brand.open();
-  await atEverySize(page, () => expectCalmBar(brand, page));
-  for (const size of TIGHT) {
-    await page.setViewportSize(size);
-    await expectCalmBar(brand, page);
-  }
-});
+// One test for each size: all of them together take longer than a slow machine gives one test.
+for (const size of [...EDGE_SIZES, ...SIZES, ...TIGHT]) {
+  test(`the bar comes and goes in its own place, and stays in view, at ${size.width} x ${size.height}`, async ({
+    page,
+    signInAs,
+  }) => {
+    const brand = new BrandPage(page);
+    await signInAs('it-admin');
+    await brand.open();
+    await atSize(page, size, () => expectCalmBar(brand, page));
+  });
+}
 
 for (const size of [...TIGHT, { width: 1280, height: 720 }]) {
   test(`no control is under the bar when the keyboard gets to it, at ${size.width}`, async ({
