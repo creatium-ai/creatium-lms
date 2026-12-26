@@ -1,5 +1,6 @@
 import type { APIRequestContext, Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
+import { expectClearOfTabs } from '../../../helpers/clear-of-tabs';
 import { changeElsewhere } from '../../../helpers/courses-api';
 import { atEverySize } from '../../../helpers/every-size';
 import { noMockApi } from '../../../helpers/mock-api';
@@ -36,7 +37,7 @@ test('a new name someone else gave stays when only the description was changed',
   await courses.button('Save changes').click();
   await expect(courses.heading(THEIRS)).toBeVisible();
   await courses.openTab('Details');
-  await expect(courses.main.getByText('How to talk about price')).toBeVisible();
+  await expect(courses.details.getByText('How to talk about price')).toBeVisible();
 });
 
 test('two new names: the second person is told, and saves on purpose', async ({
@@ -44,13 +45,13 @@ test('two new names: the second person is told, and saves on purpose', async ({
   request,
   signInAs,
 }) => {
-  const courses = await openThenRename({ page, request }, await signInAs('admin'));
+  const courses = await openThenRename({ page, request }, await signInAs('admin'), LONG);
   await courses.field('Course name').fill('My price talks');
   await courses.button('Save changes').click();
   const message = courses.main.getByRole('alert');
   await expect(message).toContainText('Someone else changed this course meanwhile');
-  await expect(message).toContainText(`Course name is now “${THEIRS}”`);
-  await expect(message).toBeInViewport();
+  await expect(message).toContainText('Course name is now “Donau');
+  await expectClearOfTabs(message);
   await expect(courses.field('Course name')).toHaveValue('My price talks');
   await expectSound(page);
 
