@@ -2,7 +2,17 @@
 
 import { MailSettingsBody, type MailSettings } from '@open-lms/contracts';
 import { useRef, useState } from 'react';
-import { bodyOf, canReuse, draftOf, OTHER, PROVIDERS, seenOf, type MailDraft } from './account';
+import { useLostSaves } from '../../../../_form/useLostSaves';
+import {
+  bodyOf,
+  canReuse,
+  draftOf,
+  OTHER,
+  PROVIDERS,
+  seenOf,
+  type MailDraft,
+  type Values,
+} from './account';
 import { mailAction } from './actions';
 import type { MailAction, MailAnswer, MailFailure, MailField } from './change';
 import { MEANWHILE, type MailNews } from './copy';
@@ -14,14 +24,21 @@ type Doing = MailAction['do'];
 function useAccount(initial: MailSettings, company: string, clear: () => void) {
   const [draft, setDraft] = useState(() => draftOf(initial, company));
   const { settings, provider, values } = draft;
+  const { lost, lose, forget } = useLostSaves<Values>();
   const show = (next: MailSettings, picked?: MailDraft['provider']) =>
     setDraft(draftOf(next, company, picked));
+  /** The form goes on from what is known to be there now. */
+  const settle = (next: MailSettings) => {
+    forget();
+    show(next);
+  };
   /** Someone else saved first. The form goes on from there, and answers what to say about it. */
   const meet = (now: MailSettings | null, what: Doing): string => {
     if (!now) {
       return `${MEANWHILE.lead('changed', what)} ${MEANWHILE.notRead}`;
     }
-    const { message, ...kept } = withTheirs(draft, now, what, company);
+    const { message, ...kept } = withTheirs(draft, now, what, company, lost);
+    forget();
     setDraft(kept);
     return message;
   };
@@ -41,7 +58,10 @@ function useAccount(initial: MailSettings, company: string, clear: () => void) {
       );
     }
   };
-  return { ...draft, show, meet, type, pick, reuse: canReuse(settings.settings, values) };
+  /** No answer came. The password is not kept: what is stored never tells it. */
+  const doubt = () => lose({ ...values, password: '' });
+  const reuse = canReuse(settings.settings, values);
+  return { ...draft, settle, doubt, meet, type, pick, reuse };
 }
 
 type Account = ReturnType<typeof useAccount>;
@@ -52,9 +72,11 @@ function hear(account: Account, said: MailAnswer, what: Doing): MailNews {
     return { kind: 'meanwhile', message: account.meet(said.now, what) };
   }
   if (said.kind === 'saved') {
-    account.show(said.settings);
+    account.settle(said.settings);
   } else if (said.kind === 'server') {
-    account.show({ source: 'server' });
+    account.settle({ source: 'server' });
+  } else if (said.kind === 'unreachable' && what === 'save') {
+    account.doubt();
   }
   return said;
 }

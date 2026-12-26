@@ -1,5 +1,5 @@
 import type { MailSettings } from '@open-lms/contracts';
-import { differs, keepParts, type Clash, type Part } from '../../../courses/_form/keep-parts';
+import { isChanged, keepParts, type Clash, type Part } from '../../../courses/_form/keep-parts';
 import { providerOf, valuesOf, type MailDraft, type Values } from './account';
 import type { MailAction } from './change';
 import { MEANWHILE as C } from './copy';
@@ -9,37 +9,57 @@ export interface Meanwhile extends MailDraft {
   message: string;
 }
 
+/** Spaces around what was typed are not stored, but for those of a password. */
+const stored = (values: Values, field: keyof Values): string =>
+  field === 'password' ? values[field] : values[field].trim();
+const sameOnceStored = (fields: readonly (keyof Values)[]) => (one: Values, other: Values) =>
+  fields.every((field) => stored(one, field) === stored(other, field));
+
+const part = (fields: Part<Values>['fields'], rest: Pick<Part<Values>, 'label' | 'say'>) => ({
+  ...rest,
+  fields,
+  isSame: sameOnceStored(fields),
+});
+
 /** One thing on the form: a password typed for one server must never go to another. */
-const ACCOUNT: Part<Values> = {
+const ACCOUNT = part(['host', 'port', 'username', 'password'], {
   label: 'Account',
-  fields: ['host', 'port', 'username', 'password'],
   say: ({ host, port, username }) => C.account(`${host}, port ${port}`, username),
-};
+});
 const PARTS: readonly Part<Values>[] = [
   ACCOUNT,
-  { label: 'Sender name', fields: ['fromName'], say: ({ fromName }) => C.quoted(fromName) },
-  { label: 'Sender address', fields: ['fromAddress'], say: ({ fromAddress }) => fromAddress },
+  part(['fromName'], { label: 'Sender name', say: ({ fromName }) => C.quoted(fromName) }),
+  part(['fromAddress'], { label: 'Sender address', say: ({ fromAddress }) => fromAddress }),
 ];
 
 /** What is new in the settings, and what that means for the form. */
-function sayChanges(was: Values, typed: Values, now: Values, clashes: Clash[]): string[] {
+function sayChanges(
+  before: readonly Values[],
+  typed: Values,
+  now: Values,
+  clashes: Clash[],
+): string[] {
   const password = typed.password ? [C.password] : [];
   if (clashes.length === 0) {
     return [...password, C.look];
   }
   const hasOthers = PARTS.some(
-    ({ fields }) => !differs(was, typed, fields) && differs(was, now, fields),
+    (one) => !isChanged(before, typed, one) && isChanged(before, now, one),
   );
   const named = clashes.map(({ label, theirs }) => `${label} is now ${theirs}.`);
   return [...named, ...(hasOthers ? [C.others] : []), ...password, C.decide];
 }
 
-/** Puts what was typed on the settings as they are `now`. Nothing is saved by it. */
+/**
+ * Puts what was typed on the settings as they are `now`. Nothing is saved by it. Each `lost` save
+ * may have been stored, so an old value put back after one was typed as well.
+ */
 export function withTheirs(
   { settings, provider, values }: MailDraft,
   now: MailSettings,
   what: MailAction['do'],
   company: string,
+  lost: readonly Values[],
 ): Meanwhile {
   if (!now.settings) {
     const message = `${C.lead('removed', what)} ${C.setUpAgain}`;
@@ -47,11 +67,14 @@ export function withTheirs(
   }
   const was = valuesOf(settings.settings, undefined, company);
   const theirs = valuesOf(now.settings, undefined, company);
-  const kept = keepParts(was, values, theirs, PARTS);
+  const before = [was, ...lost];
+  const kept = keepParts(was, values, theirs, PARTS, lost);
   return {
     settings: now,
-    provider: differs(was, values, ACCOUNT.fields) ? provider : providerOf(now.settings),
+    provider: isChanged(before, values, ACCOUNT) ? provider : providerOf(now.settings),
     values: kept.values,
-    message: [C.lead('changed', what), ...sayChanges(was, values, theirs, kept.clashes)].join(' '),
+    message: [C.lead('changed', what), ...sayChanges(before, values, theirs, kept.clashes)].join(
+      ' ',
+    ),
   };
 }

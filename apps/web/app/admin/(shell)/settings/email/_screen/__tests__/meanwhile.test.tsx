@@ -181,3 +181,87 @@ describe('settings that were changed since the page was opened', () => {
     expect(sent(1)).toMatchObject({ savedAt: OPENED });
   });
 });
+
+describe('a save that got no answer, and may have been stored', () => {
+  const lostOnce = () => action.mockResolvedValueOnce({ kind: 'unreachable' });
+  const again = async () => {
+    await press('Save');
+    await warning();
+  };
+
+  it.each<[string, object, boolean]>([
+    ['is there now', { fromName: 'Mine' }, false],
+    ['is there, beside a new address', { fromName: 'Mine', fromAddress: 'new@example.org' }, false],
+    ['was typed over', { fromName: 'Theirs' }, true],
+  ])('keeps the old name that is put back when the new one %s', async (_, now, isTheirs) => {
+    lostOnce();
+    refusedOnce(saved(now));
+    show();
+    type('Sender name', 'Mine');
+    await again();
+    type('Sender name', 'Courses');
+    await press('Save');
+    // My own unanswered save is nobody else's change.
+    expect((await warning())?.includes('Sender name is now “Theirs”.')).toBe(isTheirs);
+    expect((await warning())?.includes('is now')).toBe(isTheirs);
+    expect(field('Sender name').value).toBe('Courses');
+    await press('Save');
+    expect(sent(2)).toMatchObject({ body: { ...fields, ...now, fromName: 'Courses' } });
+  });
+
+  it('names the old name that someone put back over mine', async () => {
+    lostOnce();
+    refusedOnce(saved());
+    show();
+    type('Sender name', 'Mine');
+    await again();
+    await press('Save');
+    expect(await warning()).toContain('Sender name is now “Courses”.');
+    expect(field('Sender name').value).toBe('Mine');
+  });
+
+  it('keeps the old account that is put back, with its provider', async () => {
+    lostOnce();
+    refusedOnce(saved({ username: 'mine@example.org' }));
+    show();
+    type('Email address', 'mine@example.org');
+    type('App password', 'for mine');
+    await again();
+    type('Email address', fields.username);
+    type('App password', '');
+    await press('Save');
+    expect(await warning()).not.toContain('is now');
+    expect(field('Email address').value).toBe(fields.username);
+    expect(screen.getByRole('radio', { name: /Google/ }).getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('is forgotten once an answer comes', async () => {
+    lostOnce();
+    action.mockResolvedValueOnce({ kind: 'saved', settings: saved({ fromName: 'Mine' }) });
+    refusedOnce(saved({ fromName: 'Theirs' }));
+    show();
+    type('Sender name', 'Mine');
+    await again();
+    await press('Save');
+    await press('Save');
+    expect(await warning()).not.toContain('is now');
+    expect(field('Sender name').value).toBe('Theirs');
+  });
+});
+
+it('names no change where a space around the name is the only difference', async () => {
+  refusedOnce(saved({ fromName: 'Mine', fromAddress: 'new@example.org' }));
+  show();
+  type('Sender name', 'Mine ');
+  await press('Save');
+  expect(await warning()).not.toContain('is now');
+});
+
+it('keeps a password of spaces only, as those of a password are stored', async () => {
+  refusedOnce(saved({ fromName: 'Theirs' }));
+  show();
+  type('App password', '  ');
+  await press('Save');
+  await warning();
+  expect(field('App password').value).toBe('  ');
+});
