@@ -36,6 +36,14 @@ function CourseState({ course }: { course: CourseCard }): JSX.Element {
   );
 }
 
+/** In the words of the page with all courses. */
+const Ended = ({ closed }: Pick<CourseCard, 'closed'>): JSX.Element | null =>
+  closed ? (
+    <p className={styles.ended}>
+      <AccessLine access={closed} />
+    </p>
+  ) : null;
+
 function Card({ course }: { course: CourseCard }): JSX.Element {
   const action = ACTION[course.state];
   const name = useCardTitle<HTMLHeadingElement>(course.title);
@@ -43,11 +51,7 @@ function Card({ course }: { course: CourseCard }): JSX.Element {
     <li className={styles.card}>
       {name.onTitle(<h2 {...name.title}>{course.title}</h2>)}
       <CourseState course={course} />
-      {course.closed ? (
-        <p className={styles.ended}>
-          <AccessLine access={course.closed} />
-        </p>
-      ) : null}
+      <Ended closed={course.closed} />
       <Score score={course.percent} none="Not started yet" />
       <div className={styles.actions}>
         {course.closed === null ? (
