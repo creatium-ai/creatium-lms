@@ -30,7 +30,7 @@ export { type AuditActor, type ScimActor };
 export type { OwnSignInAction } from './audit-own-sign-in.js';
 export type { UnitField } from './audit-units.js';
 
-const { mapping, mappingUpdate, oneOf, role, roleName, unitRole } = roles;
+const { MAPPING, oneOf, role, roleName, unitRole } = roles;
 const PERSON_FIELDS = ['displayName', 'email', 'userName', 'name', 'externalId', 'invite'] as const;
 export type PersonField = (typeof PERSON_FIELDS)[number];
 const REACTIVATED_AS = ['active', 'invited'] as const;
@@ -50,6 +50,7 @@ export interface AuditDetails
     GroupAuditDetails,
     LibraryAudit,
     LtiAuditDetails,
+    roles.MappingAudit,
     organisation.OrganisationAudit,
     own.OwnAudit,
     PathAuditDetails,
@@ -61,9 +62,6 @@ export interface AuditDetails
   'mcp.settings_updated': McpSettingsChange;
   'scim_token.created': Record<string, never>;
   'scim_token.revoked': Record<string, never>;
-  'group_role_mapping.created': roles.MappingDetails;
-  'group_role_mapping.updated': roles.MappingUpdate;
-  'group_role_mapping.deleted': roles.MappingDetails;
   'person.removed': Record<string, never>;
   'person.restored': Record<string, never>;
   'person.created': Record<string, never>;
@@ -99,9 +97,7 @@ const DETAILS: { [A in AuditAction]: (given: AuditDetails[A]) => AuditDetails[A]
   'mcp.settings_updated': mcpSettingsChange,
   'scim_token.created': none,
   'scim_token.revoked': none,
-  'group_role_mapping.created': mapping,
-  'group_role_mapping.updated': mappingUpdate,
-  'group_role_mapping.deleted': mapping,
+  ...roles.MAPPING_DETAILS,
   'person.removed': none,
   'person.restored': none,
   'person.created': none,
@@ -131,7 +127,6 @@ const DETAILS: { [A in AuditAction]: (given: AuditDetails[A]) => AuditDetails[A]
   ...creatium.CREATIUM_DETAILS,
 };
 
-const MAPPING = 'group_role_mapping';
 const TARGET_TYPE: Record<AuditAction, string> = {
   // The coach or roleplay the policy is for.
   'context_policy.updated': 'course',
@@ -140,9 +135,7 @@ const TARGET_TYPE: Record<AuditAction, string> = {
   'mcp.settings_updated': 'organisation',
   'scim_token.created': 'scim_token',
   'scim_token.revoked': 'scim_token',
-  'group_role_mapping.created': MAPPING,
-  'group_role_mapping.updated': MAPPING,
-  'group_role_mapping.deleted': MAPPING,
+  ...roles.MAPPING_TARGETS,
   'person.removed': 'person',
   'person.restored': 'person',
   'person.created': 'person',
