@@ -85,7 +85,11 @@ describe('a change that did not go through', () => {
 });
 
 describe('two admins who change what one item may read', () => {
-  const OUTDATED = { ok: false, kind: 'conflict', paths: ['allowedFields'] } as const;
+  const OUTDATED = {
+    ok: false as const,
+    kind: 'conflict' as const,
+    paths: ['allowedFields'],
+  };
   const STOP_DEALS = { ...ALLOW_TEAM, field: 'deals', allow: false };
 
   /** An API that, as the real one, compares what was seen. The first two reads end together. */
