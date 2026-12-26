@@ -71,7 +71,8 @@ test('a creator connects an assistant from their picture', async ({
   });
 });
 
-// Who manages one team only may not see the groups of people, so has two tools less.
+// A manager of the whole company reads what an auditor does: the page of settings says so too. Who
+// manages one team only may not see the groups of people, so has two tools less.
 for (const [who, name, tools] of [
   ['manager', 'Daniel Okafor', '6 tools'],
   ['auditor', 'Helga Brandt', '6 tools'],

@@ -82,6 +82,11 @@ export const courses = pgTable(
      * `course_items`, and `kind` and what follows it above stay empty.
      */
     hasModules: boolean('has_modules').notNull().default(false),
+    /**
+     * Whether a lesson opens only once every lesson before it is completed. It says nothing about
+     * a course that is one thing of its own.
+     */
+    inOrder: boolean('in_order').notNull().default(false),
     /** One more after each change of its modules: a save from an older one is refused. */
     modulesRevision: integer('modules_revision').notNull().default(0),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -145,6 +150,11 @@ export const videos = pgTable(
      */
     moduleId: uuid('module_id'),
     itemId: uuid('item_id'),
+    /**
+     * What that item held when the upload began, as `contentHeld` writes it. When it holds something
+     * else by the end, the upload is refused: it would undo a change its author never saw.
+     */
+    replaces: text('replaces'),
     uploadedBy: uuid('uploaded_by').references(() => users.id, { onDelete: 'set null' }),
     state: text('state', { enum: VIDEO_STATES }).notNull().default('uploading'),
     storageKey: text('storage_key').notNull().unique(),

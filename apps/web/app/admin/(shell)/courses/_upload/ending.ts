@@ -9,7 +9,7 @@ export type RunEnd =
   | { kind: 'left' };
 
 // After any other code the upload stays on the list, to carry on or cancel.
-const ENDED = new Set(['not_found', 'unsupported_video', 'video_unreadable']);
+const ENDED = new Set(['not_found', 'unsupported_video', 'video_unreadable', 'item_changed']);
 export const hasEnded = ({ code, isOver }: Extract<RunEnd, { kind: 'stopped' }>): boolean =>
   isOver === true || ENDED.has(code);
 

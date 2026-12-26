@@ -1,5 +1,5 @@
 {
-  "id": "d869d45c-3cd3-4595-8537-802ddcf5f90f",
+  "id": "3cc9c0b1-defa-4965-b755-7fdb99e3540d",
   "prevId": "194df6ef-b218-46bc-91bb-2aa429ece43d",
   "version": "7",
   "dialect": "postgresql",
@@ -2791,6 +2791,13 @@
           "notNull": true,
           "default": false
         },
+        "in_order": {
+          "name": "in_order",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "modules_revision": {
           "name": "modules_revision",
           "type": "integer",
@@ -3346,18 +3353,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "module_id": {
-          "name": "module_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "item_id": {
-          "name": "item_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "uploaded_by": {
           "name": "uploaded_by",
           "type": "uuid",
@@ -3541,10 +3536,6 @@
         "videos_state_known": {
           "name": "videos_state_known",
           "value": "\"videos\".\"state\" in ('uploading', 'completing', 'ready', 'deleting')"
-        },
-        "videos_one_place": {
-          "name": "videos_one_place",
-          "value": "\"videos\".\"module_id\" is null or \"videos\".\"item_id\" is null"
         },
         "videos_type_known": {
           "name": "videos_type_known",
@@ -4270,12 +4261,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "video_id": {
-          "name": "video_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "duration_seconds": {
           "name": "duration_seconds",
           "type": "integer",
@@ -4403,22 +4388,6 @@
           "method": "btree",
           "with": {}
         },
-        "course_items_video": {
-          "name": "course_items_video",
-          "columns": [
-            {
-              "expression": "video_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"course_items\".\"video_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "course_items_page": {
           "name": "course_items_page",
           "columns": [
@@ -4511,21 +4480,6 @@
           "onDelete": "set null",
           "onUpdate": "no action"
         },
-        "course_items_video_organisation_fk": {
-          "name": "course_items_video_organisation_fk",
-          "tableFrom": "course_items",
-          "tableTo": "videos",
-          "columnsFrom": [
-            "video_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
         "course_items_page_organisation_fk": {
           "name": "course_items_page_organisation_fk",
           "tableFrom": "course_items",
@@ -4570,10 +4524,6 @@
       },
       "policies": {},
       "checkConstraints": {
-        "course_items_video_fits_kind": {
-          "name": "course_items_video_fits_kind",
-          "value": "\"course_items\".\"video_id\" is null or \"course_items\".\"kind\" = 'video'"
-        },
         "course_items_title_length": {
           "name": "course_items_title_length",
           "value": "char_length(\"course_items\".\"title\") between 1 and 200"
@@ -4608,7 +4558,7 @@
         },
         "course_items_rule_fits_kind": {
           "name": "course_items_rule_fits_kind",
-          "value": "(\"course_items\".\"kind\" = 'link' and \"course_items\".\"completion_rule\" in ('on_open', 'on_confirm')\n      and \"course_items\".\"content_url\" is not null and \"course_items\".\"duration_seconds\" is null and \"course_items\".\"completion_percent\" is null)\n    or (\"course_items\".\"kind\" = 'video' and \"course_items\".\"completion_rule\" = 'watched_share'\n      and (\"course_items\".\"content_url\" is null or \"course_items\".\"video_id\" is null)\n      and (\"course_items\".\"content_url\" is not null or \"course_items\".\"video_id\" is not null or \"course_items\".\"removed_at\" is not null) and \"course_items\".\"completion_percent\" is not null and \"course_items\".\"completion_percent\" between 1 and 100)\n    or (\"course_items\".\"kind\" in ('coach', 'roleplay') and \"course_items\".\"completion_rule\" = 'on_result'\n      and \"course_items\".\"content_url\" is not null and \"course_items\".\"content_url\" !~ '[?#]'\n      and \"course_items\".\"duration_seconds\" is null and \"course_items\".\"completion_percent\" is null)\n    or (\"course_items\".\"kind\" in ('scorm', 'cmi5') and \"course_items\".\"completion_rule\" = 'content_reports'\n      and \"course_items\".\"content_url\" is null and \"course_items\".\"duration_seconds\" is null and \"course_items\".\"completion_percent\" is null)\n    or (\"course_items\".\"kind\" = 'lti' and \"course_items\".\"completion_rule\" = 'tool_reports'\n      and \"course_items\".\"content_url\" is not null and \"course_items\".\"duration_seconds\" is null and \"course_items\".\"completion_percent\" is null)\n    or (\"course_items\".\"kind\" = 'page' and \"course_items\".\"completion_rule\" = 'on_confirm'\n      and \"course_items\".\"content_url\" is null and \"course_items\".\"duration_seconds\" is null and \"course_items\".\"completion_percent\" is null)"
+          "value": "(\"course_items\".\"kind\" = 'link' and \"course_items\".\"completion_rule\" in ('on_open', 'on_confirm')\n      and \"course_items\".\"content_url\" is not null and \"course_items\".\"duration_seconds\" is null and \"course_items\".\"completion_percent\" is null)\n    or (\"course_items\".\"kind\" = 'video' and \"course_items\".\"completion_rule\" = 'watched_share'\n      and \"course_items\".\"content_url\" is not null and \"course_items\".\"completion_percent\" is not null and \"course_items\".\"completion_percent\" between 1 and 100)\n    or (\"course_items\".\"kind\" in ('coach', 'roleplay') and \"course_items\".\"completion_rule\" = 'on_result'\n      and \"course_items\".\"content_url\" is not null and \"course_items\".\"content_url\" !~ '[?#]'\n      and \"course_items\".\"duration_seconds\" is null and \"course_items\".\"completion_percent\" is null)\n    or (\"course_items\".\"kind\" in ('scorm', 'cmi5') and \"course_items\".\"completion_rule\" = 'content_reports'\n      and \"course_items\".\"content_url\" is null and \"course_items\".\"duration_seconds\" is null and \"course_items\".\"completion_percent\" is null)\n    or (\"course_items\".\"kind\" = 'lti' and \"course_items\".\"completion_rule\" = 'tool_reports'\n      and \"course_items\".\"content_url\" is not null and \"course_items\".\"duration_seconds\" is null and \"course_items\".\"completion_percent\" is null)\n    or (\"course_items\".\"kind\" = 'page' and \"course_items\".\"completion_rule\" = 'on_confirm'\n      and \"course_items\".\"content_url\" is null and \"course_items\".\"duration_seconds\" is null and \"course_items\".\"completion_percent\" is null)"
         },
         "course_items_page_fits_kind": {
           "name": "course_items_page_fits_kind",

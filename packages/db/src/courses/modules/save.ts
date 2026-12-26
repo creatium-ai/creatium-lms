@@ -17,7 +17,6 @@ import {
   canBeItem,
   canBePublished,
   closedItem,
-  DRAFT_ITEM_KINDS,
   type IncomingModule,
   type NamedItem,
 } from './values.js';
@@ -113,7 +112,7 @@ function refusalBefore(
 
 // One that was there before stays while the course is unpublished: its author can take it out.
 const closedIn = ({ published }: CourseRow, { plan, modules }: Ready): NamedItem | undefined =>
-  published ? closedItem(modules) : closedItem([{ items: plan.items.added }], DRAFT_ITEM_KINDS);
+  published ? closedItem(modules) : closedItem([{ items: plan.items.added }]);
 
 /** What is wrong with the modules as they would be, or nothing. */
 async function refusalToWrite(

@@ -35,7 +35,8 @@ function hrefOf(courseId: string, part: Part): string {
   if (part.opensAfter !== null) {
     return coursePath(courseId);
   }
-  const item = nextItemOf({ modules: [part] }) ?? part.items[0];
+  const [first] = part.items;
+  const item = nextItemOf({ modules: [part] }) ?? (first?.opensAfter ? undefined : first);
   return item?.href ?? coursePath(courseId);
 }
 

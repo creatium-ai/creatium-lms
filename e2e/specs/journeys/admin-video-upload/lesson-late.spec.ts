@@ -88,6 +88,43 @@ test('canceling an upload that is a lesson by now says so, and keeps the lesson'
   await expect(video.modules.moduleRow(2)).toContainText('Lifting a box');
 });
 
+test('a video that was replaced again meanwhile keeps the newer file', async ({
+  context,
+  pageExpecting,
+  signInAs,
+}, testInfo) => {
+  await signInAs('author');
+  const page = await pageExpecting([STOPPED, /HTTP 409: .*video-uploads/, /status of 409/]);
+  const video = new VideoLessonPage(page);
+  const { modules } = video;
+  await modules.open(COURSES.divided);
+  await modules.addFromLibrary('Warehouse safety', 'Practice');
+  await modules.next.click();
+  await expect(modules.courses.heading('Review and publish')).toBeVisible();
+  const replace = async (on: VideoLessonPage, name: string) => {
+    await on.modules.open(COURSES.divided);
+    await on.modules.choose(on.modules.itemMenu('Warehouse safety'), 'Replace the video');
+    await on.choose(await aFile(testInfo, name));
+  };
+
+  // Every part is there, and only the check is still to come.
+  await page.route(/\/complete$/, async (route) => {
+    const other = new VideoLessonPage(await context.newPage());
+    await replace(other, 'newer.mp4');
+    await expect(other.done).toBeVisible();
+    await route.continue();
+  });
+  await replace(video, 'older.mp4');
+  await expect(video.dialog.getByText(/This lesson was changed after the upload/)).toBeVisible({
+    timeout: 20_000,
+  });
+  await expectSound(page);
+  await video.button('Cancel').click();
+  await expect(video.dialog).toHaveCount(0);
+  await expect(video.notFinished).toHaveCount(0);
+  await expect(modules.item('Warehouse safety')).toContainText('Uploaded video');
+});
+
 test('the question whether to cancel goes away once the video is in the course', async ({
   page,
   request,

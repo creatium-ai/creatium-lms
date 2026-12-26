@@ -12,7 +12,7 @@ import {
 } from '@open-lms/contracts';
 import { failure, type Answer } from './answers.ts';
 import { libraryContent } from './library.ts';
-import { withAddress } from './lti-tools.ts';
+import { hasTool, withAddress } from './lti-tools.ts';
 import { seedModules } from './modules-data.ts';
 
 interface Divided {
@@ -100,7 +100,7 @@ export function counted(token: string, course: Course): Course {
   }
   const { modules } = divided;
   const moduleCounts = { modules: modules.length, items: itemsOf(modules).length };
-  return { ...course, content: null, moduleCounts };
+  return { ...course, content: null, moduleCounts, inOrder: course.inOrder ?? false };
 }
 
 /** A course that was never divided is one module with one item, and both have the course's id. */
@@ -150,6 +150,16 @@ function withoutAddress(now: CourseModules, sent: readonly SavedModule[]): strin
   );
   return paths[0];
 }
+
+/** Where the first lesson is whose tool is gone. */
+const goneTool = (token: string, sent: readonly SavedModule[]): string | undefined =>
+  sent.flatMap(({ items }, at) =>
+    items.flatMap(({ content }, place) =>
+      content?.kind === 'lti' && !hasTool(token, content.toolId)
+        ? [`modules.${at}.items.${place}.content.toolId`]
+        : [],
+    ),
+  )[0];
 
 /** The item as it is stored after a save. Null for an id the course does not have. */
 function storedItem(
@@ -218,6 +228,10 @@ export function saveModules(
   const noAddress = withoutAddress(now, read.data.modules);
   if (noAddress) {
     return failure('validation_failed', [{ path: noAddress, message: 'mock: no address' }]);
+  }
+  const gone = goneTool(token, read.data.modules);
+  if (gone) {
+    return failure('validation_failed', [{ path: gone, message: 'mock: no such tool' }]);
   }
   const next = storedModules(token, now, read.data.modules);
   if (next === null) {

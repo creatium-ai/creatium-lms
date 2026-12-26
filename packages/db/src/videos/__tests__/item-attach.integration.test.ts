@@ -26,7 +26,8 @@ import { addScormPackage } from '../../courses/scorm/index.js';
 import { newPackage } from '../../__tests__/scorm-seeds.js';
 import * as schema from '../../schema.js';
 import { attachVideo, findAttachedItem, type ProbedVideo } from '../attach.js';
-import { listVideoUploads, startVideoUpload } from '../uploads.js';
+import { claimVideoGarbage } from '../sweep.js';
+import { claimCompletion, endVideoUpload, listVideoUploads, startVideoUpload } from '../uploads.js';
 
 const { attempts, auditEvents, courseItems, courseModules, courses, videos } = schema;
 const { MAX_COURSE_ITEMS, MAX_MODULE_ITEMS } = schema;
@@ -45,16 +46,28 @@ beforeAll(async () => {
 
 afterAll(() => t.close());
 
-const start = (courseId: string, target?: PackageTarget, organisationId = org) =>
+const start = (
+  courseId: string,
+  target?: PackageTarget,
+  organisationId = org,
+  fileName = 'Lesson 1.mp4',
+) =>
   startVideoUpload(
     t.db,
     unnamed(organisationId),
-    { courseId, target, fileName: 'Lesson 1.mp4', byteSize: 10 },
+    { courseId, target, fileName, byteSize: 10 },
     LIMITS,
   );
 const attach = (videoId: string) => attachVideo(t.db, unnamed(org), videoId, PROBED);
-const completing = (courseId: string, target: PackageTarget, fileName = 'Lesson 1.mp4') =>
-  seedVideo(t.db, org, courseId, { state: 'completing', fileName, ...target });
+/** An upload that was started now, and has all its parts. */
+async function completing(courseId: string, target: PackageTarget, fileName?: string) {
+  const started = await start(courseId, target, org, fileName);
+  if (started.status !== 'started') {
+    throw new Error(started.status);
+  }
+  await claimCompletion(t.db, org, started.video.id);
+  return started.video;
+}
 const itemRow = async (id: string) =>
   (await t.db.select().from(courseItems).where(eq(courseItems.id, id)))[0];
 
@@ -127,7 +140,13 @@ describe('starting an upload for a place in a course', () => {
     const [link, video] = who.items;
     expect(await start(who.courseId, { itemId: link })).toEqual({ status: 'kind_in_use' });
     expect((await start(who.courseId, { itemId: video })).status).toBe('started');
-    const upload = await completing(who.courseId, { itemId: link });
+  });
+
+  it('refuses an item of another kind that people started since', async () => {
+    const who = await seedInModules(t.db, org, [LINK_ITEM]);
+    const [itemId] = who.items;
+    const upload = await completing(who.courseId, { itemId });
+    await launchItem(t.db, { ...who, itemId });
     expect(await attach(upload.id)).toEqual({ status: 'kind_in_use' });
   });
 });
@@ -263,6 +282,106 @@ describe('a completed upload for an item', () => {
     });
     expect((await attach(upload.id)).status).toBe('attached');
     expect(await itemRow(divided)).toMatchObject({ videoId: upload.id, title: 'A' });
+  });
+});
+
+describe('an item that was given other content while an upload for it came in', () => {
+  const videoRow = async (id: string) =>
+    (await t.db.select().from(videos).where(eq(videos.id, id)))[0];
+
+  it('keeps the newer of two uploads when that is complete first', async () => {
+    const { courseId, ids } = await aModule([VIDEO_ITEM]);
+    const target = { itemId: ids[0] };
+    const older = await completing(courseId, target);
+    const newer = await completing(courseId, target);
+    expect(await attach(newer.id)).toMatchObject({ status: 'attached' });
+    const before = await findCourseModules(t.db, org, courseId);
+
+    expect(await attach(older.id)).toEqual({ status: 'item_changed' });
+    expect(await findCourseModules(t.db, org, courseId)).toEqual(before);
+    expect(await itemRow(ids[0])).toMatchObject({ videoId: newer.id });
+    const attachings = and(
+      eq(auditEvents.targetId, courseId),
+      eq(auditEvents.action, 'course.video_attached'),
+    );
+    expect(await t.db.$count(auditEvents, attachings)).toBe(1);
+
+    // Ended as the API does, it holds no room, and the sweep takes its file.
+    const refused = { refused: 'item_changed' } as const;
+    expect(await endVideoUpload(t.db, unnamed(org), older.id, refused)).toBe(true);
+    expect(await listVideoUploads(t.db, org, courseId)).toEqual([]);
+    expect((await claimVideoGarbage(t.db, 100)).map(({ id }) => id)).toContain(older.id);
+    expect((await videoRow(newer.id)).state).toBe('ready');
+  });
+
+  const url = 'https://example.test/other';
+  it.each<[string, (courseId: string, itemId: string) => Promise<unknown>]>([
+    [
+      'another address',
+      (_, id) => t.db.update(courseItems).set({ contentUrl: url }).where(eq(courseItems.id, id)),
+    ],
+    [
+      'a link',
+      (_, id) =>
+        t.db
+          .update(courseItems)
+          .set({ ...LINK_ITEM, durationSeconds: null, completionPercent: null })
+          .where(eq(courseItems.id, id)),
+    ],
+    [
+      'a package',
+      (courseId, itemId) =>
+        addScormPackage(t.db, unnamed(org), { ...newPackage(courseId), target: { itemId } }),
+    ],
+  ])('keeps %s', async (_, change) => {
+    const { courseId, ids } = await aModule([VIDEO_ITEM]);
+    const upload = await completing(courseId, { itemId: ids[0] });
+    await change(courseId, ids[0]);
+    const before = await itemRow(ids[0]);
+    expect(await attach(upload.id)).toEqual({ status: 'item_changed' });
+    expect(await itemRow(ids[0])).toEqual(before);
+  });
+
+  it('keeps a newer version of the package it had', async () => {
+    const { courseId, ids } = await aModule([SCORM_ITEM]);
+    const target = { itemId: ids[0] };
+    const addPackage = () =>
+      addScormPackage(t.db, unnamed(org), { ...newPackage(courseId), target });
+    await addPackage();
+    const early = await completing(courseId, target);
+    await addPackage();
+    expect(await attach(early.id)).toEqual({ status: 'item_changed' });
+    const late = await completing(courseId, target);
+    expect(await attach(late.id)).toMatchObject({ status: 'attached' });
+  });
+
+  it('is replaced all the same when only its title, its place or another item changed', async () => {
+    const { courseId, module, ids } = await aModule([VIDEO_ITEM, VIDEO_ITEM]);
+    const upload = await completing(courseId, { itemId: ids[0] });
+    await attached(courseId, { itemId: ids[1] });
+    const saved = await saveCourseModules(t.db, unnamed(org), {
+      courseId,
+      revision: 1,
+      modules: [
+        {
+          id: module.id,
+          title: 'One',
+          items: [
+            { id: ids[1], title: 'First', description: null },
+            { id: ids[0], title: 'Renamed', description: null },
+          ],
+        },
+      ],
+    });
+    expect(saved.status).toBe('saved');
+    expect(await attach(upload.id)).toMatchObject({ status: 'attached' });
+    expect(await itemRow(ids[0])).toMatchObject({ title: 'Renamed', videoId: upload.id });
+  });
+
+  it('is not replaced by an upload that does not know what the item held', async () => {
+    const { courseId, ids } = await aModule([VIDEO_ITEM]);
+    const upload = await seedVideo(t.db, org, courseId, { state: 'completing', itemId: ids[0] });
+    expect(await attach(upload.id)).toEqual({ status: 'item_changed' });
   });
 });
 

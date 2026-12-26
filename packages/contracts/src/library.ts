@@ -18,13 +18,13 @@ export const LibraryKind = z.enum(LIBRARY_KINDS);
 export type LibraryKind = z.infer<typeof LibraryKind>;
 
 /**
- * What learners can open inside a course today. A coach or roleplay only opens as a whole course,
- * and an outside tool as a lesson not yet.
+ * What learners can open inside a course today. A coach or roleplay only opens as a whole course.
  */
 export const LIBRARY_KINDS_FOR_COURSES = [
   'link',
   'video',
   'page',
+  'lti',
 ] as const satisfies readonly LibraryKind[];
 
 /** It becomes one segment of the launch address, so nothing in it can change the path. */

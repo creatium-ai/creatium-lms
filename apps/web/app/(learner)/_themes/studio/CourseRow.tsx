@@ -1,8 +1,8 @@
 'use client';
 
-import { PlayIcon } from '@open-lms/maker-ui';
+import { LockIcon, PlayIcon } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
-import { ShellLink } from '../../../admin/_ui/parts';
+import { ShellLink, VisuallyHidden } from '../../../admin/_ui/parts';
 import { ITEM_KIND_LABEL } from '../../_courses/course-row';
 import type { CourseItem } from '../../_learning/model';
 import styles from './course.module.css';
@@ -19,8 +19,9 @@ export interface RowData {
   isClosed?: boolean;
 }
 
+/** What opens it. A lesson that waits for another one says so under its name. */
 function Way({ item, opensAfter, isClosed }: Omit<RowData, 'number' | 'module'>) {
-  if (isClosed) {
+  if (isClosed || (item.opensAfter && !item.done)) {
     return null;
   }
   return opensAfter !== null && !item.done ? (
@@ -54,6 +55,15 @@ function Go({ item }: { item: CourseItem }): JSX.Element {
   );
 }
 
+/** Under the name, which a long title beside it would leave no room. */
+function LockedAfter({ lesson }: { lesson: string }): JSX.Element {
+  return (
+    <span className={styles.after}>
+      <LockIcon size={14} /> <VisuallyHidden>Locked. </VisuallyHidden>Opens after {lesson}
+    </span>
+  );
+}
+
 /** One lesson: its number, its name, whether it is done, and what opens it. */
 export function CourseRow({ item, number, module, ...way }: RowData): JSX.Element {
   return (
@@ -61,7 +71,10 @@ export function CourseRow({ item, number, module, ...way }: RowData): JSX.Elemen
       {module === null ? null : <h2>{module}</h2>}
       <div className={styles.row}>
         <span className={styles.number}>{number}</span>
-        <span className={styles.title}>{item.title}</span>
+        <span className={styles.title}>
+          {item.title}
+          {item.opensAfter && !item.done ? <LockedAfter lesson={item.opensAfter} /> : null}
+        </span>
         {item.done ? <span className={styles.note}>Done</span> : null}
         <Way item={item} {...way} />
       </div>

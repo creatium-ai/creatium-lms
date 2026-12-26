@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Course, CourseModules, ErrorBody, LibraryItem } from '@open-lms/contracts';
+import { Course, CourseModules, ErrorBody, LibraryItem, LibraryList } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
 import { seedLibraryItem, seedLtiTool, toolItem } from '@open-lms/db/testing';
 import { ltiOptions } from '../../__tests__/lti-tool.js';
@@ -100,11 +100,10 @@ describe('a lesson that opens an outside tool', () => {
     expect((await save(elsewhere, id, lesson(toolId))).status).toBe(404);
   });
 
-  it('keeps its course from being published until learners can open it', async () => {
+  it('can be published with its course', async () => {
     const id = await newCourse();
     await save(author, id, lesson(toolId));
-    const res = await author.call('post', `/courses/${id}/publish`);
-    expect([res.status, errorOf(res).code]).toEqual([409, 'item_not_openable']);
+    expect((await author.call('post', `/courses/${id}/publish`)).status).toBe(200);
   });
 });
 
@@ -115,6 +114,12 @@ describe('a library item that opens an outside tool', () => {
     const res = await add(toolId, URL);
     expect(res.status).toBe(201);
     expect(LibraryItem.parse(res.body).content).toEqual({ kind: 'lti', toolId, url: URL });
+  });
+
+  it('is offered where a lesson is picked for a course', async () => {
+    const { id } = LibraryItem.parse((await add(toolId, URL)).body);
+    const res = await author.call('get', '/library-items?forCourse=true&kind=lti');
+    expect(LibraryList.parse(res.body).items.map((item) => item.id)).toContain(id);
   });
 
   it('is refused with a tool that is not there, or at an http address', async () => {

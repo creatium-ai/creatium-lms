@@ -26,7 +26,15 @@ openssl rand -base64 32
 3. Copy **Our addresses** back to them.
 4. Choose **Test connection**.
 
-A course opens the tool, and the tool sends back when a learner is done. To use one, open **Library**, choose **Add to library**, then **Assessment**, and choose the tool. It is assigned on its own for now.
+## Use it in a course
+
+1. In the course's content, choose **Add lesson**, then **Outside tool**.
+2. Choose the tool. A name and a link in the tool are optional.
+3. Choose **Add tool**, then save the course.
+
+The lesson opens in a new tab. It is done when the tool sends back a result.
+
+To assign a tool on its own, open **Library**, choose **Add to library**, then **Assessment**, and choose the tool.
 
 ## What a tool learns about people
 

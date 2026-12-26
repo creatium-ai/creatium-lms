@@ -6,6 +6,7 @@ import { type PackageTarget } from '../courses/modules/packages.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { givingWay, holdCompanyLast, holdCourseOfUpload } from './give-way.js';
+import { contentHeld } from './held.js';
 import { refusalOfPlace, type UploadPlaceRefusal } from './place.js';
 
 const { videos } = schema;
@@ -62,12 +63,12 @@ async function openCount(db: Database | Transaction, organisationId: string, cou
   return row.n;
 }
 
-async function refusalToStart(
+async function placeToStart(
   tx: Transaction,
   actor: AuditActor,
   upload: NewUpload,
   limits: UploadLimits,
-): Promise<StartRefusal | undefined> {
+): Promise<StartRefusal | { replaces: string | null }> {
   // Held to the end, so two starts for one course are counted one after the other.
   const course = await holdCourseOfUpload(tx, actor.organisationId, upload.courseId);
   if (!course) {
@@ -83,7 +84,7 @@ async function refusalToStart(
   const full =
     (await openCount(tx, actor.organisationId, upload.courseId)) >= limits.openPerCourse ||
     (await openCount(tx, actor.organisationId)) >= limits.openPerOrganisation;
-  return full ? 'too_many_uploads' : undefined;
+  return full ? 'too_many_uploads' : { replaces: await contentHeld(tx, course, upload.target) };
 }
 
 /** Writes the row before storage hears of the upload, so every stored file has had a row. */
@@ -94,9 +95,9 @@ export function startVideoUpload(
   limits: UploadLimits,
 ): Promise<StartResult> {
   return givingWay(db, async (tx) => {
-    const refusal = await refusalToStart(tx, actor, upload, limits);
-    if (refusal) {
-      return { status: refusal };
+    const place = await placeToStart(tx, actor, upload, limits);
+    if (typeof place === 'string') {
+      return { status: place };
     }
     await holdCompanyLast(tx, actor.organisationId, upload.byteSize);
     const id = randomUUID();
@@ -107,6 +108,7 @@ export function startVideoUpload(
         organisationId: actor.organisationId,
         courseId: upload.courseId,
         ...upload.target,
+        replaces: place.replaces,
         uploadedBy: actor.type === 'scim_token' ? null : actor.id,
         storageKey: `videos/${actor.organisationId}/${id}`,
         fileName: upload.fileName,

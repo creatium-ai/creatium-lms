@@ -37,7 +37,16 @@ export const TOOL_GROUPS: Readonly<Record<McpToolGroup, ToolGroupWords>> = {
     },
   },
   people: { name: 'People and teams', icon: 'users', who: PEOPLE_WHO, line: PEOPLE_LINE },
-  progress: { name: 'Progress and reports', icon: 'bars', who: PEOPLE_WHO, line: PEOPLE_LINE },
+  progress: {
+    name: 'Progress and reports',
+    icon: 'bars',
+    who: PEOPLE_WHO,
+    line: {
+      ...PEOPLE_LINE,
+      // Results name the person even while the group of people is off.
+      company: `Shows each person's name or email. ${PEOPLE_LINE.company}`,
+    },
+  },
 };
 
 export const TOOL_GROUPS_TITLE: Record<ToolGroupsView, string> = {

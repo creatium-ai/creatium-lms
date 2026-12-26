@@ -99,6 +99,8 @@ export const VIDEO_WORDS: Readonly<Record<string, string>> = {
   course_full: LIMIT_COPY.course,
   not_found:
     'This upload has ended: it was canceled, or its module or lesson was removed. Load this page again to see what is there.',
+  item_changed:
+    'This lesson was changed after the upload started, so it keeps what it has now. Upload the video again to replace that.',
   conflict:
     'This video cannot be added now. Too many uploads may be open, or the lesson may have changed. Cancel an open upload, or load this page again.',
 };

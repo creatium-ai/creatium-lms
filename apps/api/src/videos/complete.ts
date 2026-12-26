@@ -25,12 +25,19 @@ import { noPlace, noSuchUpload, openVideo, type OpenVideo, type UploadContext } 
 
 /** The place will never take this upload, so there is nothing to complete it for again. */
 class PlaceGone extends Error {
-  constructor(readonly answer: ApiError) {
+  constructor(
+    readonly answer: ApiError,
+    readonly reason: 'no_place' | 'item_changed' = 'no_place',
+  ) {
     super(answer.message);
   }
 }
 
 const gone = (message: string) => new PlaceGone(new ApiError('not_found', message));
+const itemChanged = () => {
+  const why = 'This item was given other content after the upload began, so nothing was replaced';
+  return new PlaceGone(new ApiError('item_changed', why), 'item_changed');
+};
 const courseGone = () => gone('The course of this upload is no longer there');
 
 // A course stays divided, and what people started keeps its kind. A module or course that is full
@@ -47,6 +54,9 @@ function notAttached(status: AttachRefusal, video: OpenVideo): Error {
   if (status === 'no_place') {
     const what = video.moduleId === null ? 'item' : 'module';
     return gone(`The ${what} this video was for is no longer in the course`);
+  }
+  if (status === 'item_changed') {
+    return itemChanged();
   }
   const refused = noPlace(status, targetOf(video));
   return NEVER.includes(status) ? new PlaceGone(refused) : refused;
@@ -165,7 +175,7 @@ export async function completeUpload(
       throw new ApiError('video_unreadable', err.message);
     }
     if (err instanceof PlaceGone) {
-      await endVideoUpload(db, actor, uploadId, { refused: 'no_place' });
+      await endVideoUpload(db, actor, uploadId, { refused: err.reason });
       throw err.answer;
     }
     await reopenUpload(db, uploadId);

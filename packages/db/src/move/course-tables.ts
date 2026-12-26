@@ -23,7 +23,7 @@ export const COURSE_TABLES: readonly MovedTable[] = [
       `id organisation_id course_id module_id item_id uploaded_by state storage_key file_name
        byte_size part_size content_type codecs duration_seconds created_at expires_at ready_at`,
     ),
-    leaves: columns('storage_upload_id'),
+    leaves: columns('storage_upload_id replaces'),
     // A course points at its video, and a video at the course it was uploaded for.
     later: columns('course_id'),
     // An upload that is not finished has no file yet. It is started again on the new LMS.
@@ -44,7 +44,8 @@ export const COURSE_TABLES: readonly MovedTable[] = [
     moves: columns(
       `id organisation_id title description objectives category published kind content_url
        duration_seconds completion_rule completion_percent launch_target_id lti_tool_id video_id
-       thumbnail_url cover_photo cover_version has_modules modules_revision created_at updated_at`,
+       thumbnail_url cover_photo cover_version has_modules in_order modules_revision created_at
+       updated_at`,
     ),
   },
   {

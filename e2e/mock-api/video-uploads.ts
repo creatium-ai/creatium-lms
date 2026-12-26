@@ -32,6 +32,8 @@ interface State {
   uploads: VideoUpload[];
   /** What completing answered: asked again, it answers the same. */
   finished: Map<string, Answer>;
+  /** What the lesson of each upload played when that started. */
+  replaces: Map<string, string>;
   hold: number | null;
   failure: Extract<UploadsControl, { op: 'fail' }>['mode'];
   limit: number;
@@ -57,6 +59,7 @@ const STATUS = {
   validation_failed: 400,
   unauthenticated: 401,
   conflict: 409,
+  item_changed: 409,
   payload_too_large: 413,
   unsupported_video: 415,
   video_unreadable: 422,
@@ -73,6 +76,7 @@ function stateFor(token: string): State {
   const fresh: State = {
     uploads: [],
     finished: new Map(),
+    replaces: new Map(),
     hold: null,
     failure: null,
     limit: NO_LIMIT,
@@ -104,10 +108,25 @@ function placeOf({ moduleId, itemId }: VideoUpload): Place | null {
   return itemId === undefined ? null : { kind: 'items', id: itemId };
 }
 
-function start(state: State, { courseId, place }: Target, body: Partial<VideoUpload>): Answer {
+/** What a lesson plays, to tell whether it was given something else. */
+function playedAt(token: string, course: Course, place: Place | null): string {
+  const content = place && contentAt(token, course, place);
+  if (!content) {
+    return '';
+  }
+  const file = content.kind === 'video' ? content.file?.videoId : undefined;
+  return [content.kind, 'url' in content ? content.url : '', file].join(' ');
+}
+
+/** Null for a file over the limit. */
+function start(
+  state: State,
+  { courseId, place }: Target,
+  body: Partial<VideoUpload>,
+): VideoUpload | null {
   const { fileName = '', byteSize = 0 } = body;
   if (byteSize > state.limit) {
-    return no('payload_too_large');
+    return null;
   }
   const upload: VideoUpload = {
     uploadId: randomUUID(),
@@ -122,7 +141,7 @@ function start(state: State, { courseId, place }: Target, body: Partial<VideoUpl
     expiresAt: inADay(),
   };
   state.uploads.push(upload);
-  return ok(upload, 201);
+  return upload;
 }
 
 /** Waits while a test holds the parts back. False when the browser gave up meanwhile. */
@@ -188,7 +207,7 @@ const videoOf = (upload: VideoUpload, before: CourseContent | null | undefined):
 function endNowhere(
   state: State,
   upload: VideoUpload,
-  why: 'not_found' | 'conflict' = 'not_found',
+  why: 'not_found' | 'conflict' | 'item_changed' = 'not_found',
 ): Answer {
   state.uploads = state.uploads.filter((other) => other !== upload);
   return no(why);
@@ -206,19 +225,36 @@ function putIn(token: string, course: Course, upload: VideoUpload): Answer {
   return ok(course);
 }
 
+/** Why a file that is all there still goes nowhere, for good. Null when it goes in. */
+function refusedFor(
+  token: string,
+  state: State,
+  course: Course,
+  upload: VideoUpload,
+): 'not_found' | 'conflict' | 'item_changed' | null {
+  const place = placeOf(upload);
+  if (!place) {
+    return isDivided(token, course.id) ? 'conflict' : null;
+  }
+  const refusal = placeRefusal(token, course, place, 'video');
+  if (refusal || place.kind === 'modules') {
+    return refusal;
+  }
+  const isSame = state.replaces.get(upload.uploadId) === playedAt(token, course, place);
+  return isSame ? null : 'item_changed';
+}
+
 function complete(token: string, state: State, upload: VideoUpload): Answer {
   const course = courseNow(token, upload.courseId);
-  const isWhole = upload.receivedParts.length === upload.partCount;
-  const place = placeOf(upload);
-  const refusal = course && place && placeRefusal(token, course, place, 'video');
+  const refusal = course ? refusedFor(token, state, course, upload) : 'not_found';
   if (!course || refusal === 'not_found') {
     return endNowhere(state, upload);
   }
-  if (!isWhole) {
+  if (upload.receivedParts.length < upload.partCount) {
     return no('conflict');
   }
-  if (refusal || (!place && isDivided(token, course.id))) {
-    return endNowhere(state, upload, 'conflict');
+  if (refusal) {
+    return endNowhere(state, upload, refusal);
   }
   state.uploads = state.uploads.filter((other) => other !== upload);
   if (state.unreadable) {
@@ -285,9 +321,15 @@ async function answerCourse(
   const refusal = place
     ? placeRefusal(token, course, place, 'video')
     : isDivided(token, courseId) && 'conflict';
-  return refusal
-    ? no(refusal)
-    : start(state, target, (await readJson(req)) as Partial<VideoUpload>);
+  if (refusal) {
+    return no(refusal);
+  }
+  const upload = start(state, target, (await readJson(req)) as Partial<VideoUpload>);
+  if (!upload) {
+    return no('payload_too_large');
+  }
+  state.replaces.set(upload.uploadId, playedAt(token, course, place));
+  return ok(upload, 201);
 }
 
 const FAILED = { storage: 'storage_unavailable', signed_out: 'unauthenticated' } as const;

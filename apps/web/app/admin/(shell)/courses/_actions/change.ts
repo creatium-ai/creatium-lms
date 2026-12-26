@@ -48,6 +48,7 @@ const Values = z.strictObject({
   minutes: Text,
   seconds: Text,
   percent: Text,
+  inOrder: z.boolean().optional(),
 });
 const Rules = z.strictObject({
   needsLength: z.boolean().optional(),
@@ -168,7 +169,7 @@ export async function changeCourse(id: unknown, input: unknown): Promise<SaveRes
   if (!checked.ok) {
     return { kind: 'invalid', errors: checked.errors };
   }
-  const { title, description, objectives, content } = checked.body;
+  const { title, description, objectives, content, inOrder } = checked.body;
   const refused = content === undefined ? null : await contentRefused(params.data.courseId);
   if (refused) {
     return refused;
@@ -183,6 +184,7 @@ export async function changeCourse(id: unknown, input: unknown): Promise<SaveRes
     objectives,
     category: category.category,
     content,
+    inOrder,
     coverPhoto: await photoToSave(params.data.courseId, given.data),
   });
   if (answer.ok) {

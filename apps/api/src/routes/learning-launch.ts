@@ -7,10 +7,10 @@ import {
 } from '@open-lms/contracts';
 import {
   type Alongside,
-  type CourseKindName,
   type Database,
   launchCourse,
   launchItem,
+  type Launched,
   type LaunchRequest,
   type LaunchResult,
   OPENED_ITEM_KINDS,
@@ -27,7 +27,10 @@ import { launchAnswer } from './launch-answer.js';
 import { REFUSED } from './learning-refusals.js';
 
 // A coach or roleplay opens through its own launch, which hands it the learner's context.
-const PLAYED_KINDS: readonly CourseKindName[] = [...OPENED_ITEM_KINDS, 'lti'];
+const PLAYED_KINDS = OPENED_ITEM_KINDS;
+
+const isTool = ({ course, item }: Pick<Launched, 'course' | 'item'>): boolean =>
+  (item ?? course).kind === 'lti';
 
 interface Servers {
   db: () => Database;
@@ -45,7 +48,7 @@ async function launched(
   const cmi5 = cmi5Launch(servers.scorm, request.userId);
   const result = await launch(async (tx, started) => {
     // Refused before anything is kept: without the LTI settings the course must not count as begun.
-    if (started.course.kind === 'lti') {
+    if (isTool(started)) {
       servers.lti();
     }
     await scorm.open(tx, started);
@@ -60,8 +63,7 @@ async function launched(
     throw REFUSED.changed();
   }
   const learner = { organisationId: request.organisationId, id: request.userId };
-  const start =
-    result.course.kind === 'lti' ? await startLti(servers.lti(), learner, result) : undefined;
+  const start = isTool(result) ? await startLti(servers.lti(), learner, result) : undefined;
   return {
     ...(start && { lti: start }),
     ...answer,

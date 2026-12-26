@@ -47,6 +47,7 @@ import {
   type CallName,
   type Session,
 } from './sessions.ts';
+import { answerTool } from './tool-page.ts';
 import { uploadedFile } from './uploaded-file.ts';
 
 const ID = '([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})';
@@ -320,6 +321,9 @@ const CONTROLS: Record<string, (session: Session, control: Control) => void> = {
         course.content = { ...course.content, file: uploadedFile(randomUUID()) };
       }
     }),
+  // An admin turns on that the lessons of a course open in order.
+  'in-order': (session, { courseId }) =>
+    heldIn(session, courseId).forEach((held) => void (held.course.inOrder = true)),
   unpublish: (session, { courseId }) =>
     heldIn(session, courseId).forEach((held) => void (held.course.published = false)),
   remove: (session, { courseId }) =>
@@ -403,6 +407,7 @@ export function answerLearner(req: IncomingMessage, res: ServerResponse, url: UR
     answerUploaded(req, res, url) ||
     answerPreview(req, res, url, sessionFor(tokenOf(req.headers.authorization))) ||
     answerPackage(req, res, url) ||
+    answerTool(req, res, url) ||
     answerMedia(req, res, url)
   );
 }

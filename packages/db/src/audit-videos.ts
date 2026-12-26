@@ -8,6 +8,8 @@ export const VIDEO_REFUSALS = [
   'unreadable',
   // Not about the file: the course, module or item it was for is gone.
   'no_place',
+  // Nor this: the item it was for was given other content meanwhile.
+  'item_changed',
 ] as const;
 export type VideoRefusal = (typeof VIDEO_REFUSALS)[number];
 const VIDEO_TYPES = ['video/mp4', 'video/webm'] as const;
