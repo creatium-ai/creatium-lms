@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { pageOf, PageQuery } from '../courses/paging.js';
-import { DueDate } from '../due-date.js';
+import { ChangeDueBody, DueDate } from '../due-date.js';
 import { EnrolmentRule, EnrolmentRuleTarget } from '../enrolment-rules.js';
 
 const Id = z.guid();
@@ -26,7 +26,7 @@ export const NewAssignmentBody = z.strictObject({ target: AssignmentTarget, due:
 export type NewAssignmentBody = z.infer<typeof NewAssignmentBody>;
 
 /** A new due date for everyone the assignment gives the path to. */
-export const ChangeAssignmentBody = z.strictObject({ due: DueDate });
+export const ChangeAssignmentBody = ChangeDueBody;
 export type ChangeAssignmentBody = z.infer<typeof ChangeAssignmentBody>;
 
 export const Assignment = z.object({

@@ -4,7 +4,7 @@ import { haveAllPages } from '../../lesson-pages/read.js';
 import { type CourseRow } from '../authoring.js';
 import { type ModulePlan } from './plan.js';
 import { type Ready, type SaveModulesResult } from './save.js';
-import { canBePublished, closedItem } from './values.js';
+import { canBePublished, closedItem, DRAFT_ITEM_KINDS } from './values.js';
 
 const pagesOf = ({ items }: ModulePlan): string[] =>
   [...items.added, ...items.changed].flatMap(({ pageId }) => pageId ?? []);
@@ -18,7 +18,9 @@ export function refusalOfItems(
   { plan, modules }: Ready,
 ): SaveModulesResult | undefined {
   // One that was there before stays while the course is unpublished: its author can take it out.
-  const closed = closedItem(published ? modules : [{ items: plan.items.added }]);
+  const closed = published
+    ? closedItem(modules)
+    : closedItem([{ items: plan.items.added }], DRAFT_ITEM_KINDS);
   if (closed) {
     return { status: 'not_openable', item: closed };
   }

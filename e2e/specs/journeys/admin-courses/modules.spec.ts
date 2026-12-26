@@ -137,9 +137,13 @@ test('what people have opened goes only after a word about their progress', asyn
   await signInAs('author');
   await modules.open(COURSES.divided);
   await modules.choose(modules.moduleMenu(1, D.basics), 'Remove');
+  const behind = courses.main.locator('[inert] [data-module]');
+  await expect(behind.first()).toBeAttached();
   await expect(question).toContainText('People who finished a lesson in it may see their progress');
   await courses.confirm('Cancel').click();
+  await expect(behind).toHaveCount(0);
   await modules.choose(modules.itemMenu(D.welcome), 'Remove');
+  await expect(behind.first()).toBeAttached();
   await expect(question).toContainText('People who finished it may see their progress go down.');
   await expectSound(page);
   await courses.confirm('Remove').click();

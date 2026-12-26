@@ -25,11 +25,14 @@ import {
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { logFinished } from '../learning/log-events.js';
+import { type LtiContext } from '../lti/context.js';
 import { actorOf } from '../people/answer.js';
+import { mayOpenAt } from './course-content.js';
 import { noSuchCourse, notOpenable, toContent, toContentValues } from './course-shapes.js';
 import { noSuchLessonFile, toFileValues } from './file-values.js';
 import { toPageValues } from './page-values.js';
 import { linkShown } from './link-shown.js';
+import { openedOverHttp, toolGone } from './tool-lesson-refusals.js';
 
 const ACCESS = 'courses.manage';
 const PATH = '/courses/:courseId/modules';
@@ -107,11 +110,13 @@ function toItemContent(content: ItemContentInput): ItemContentValues | KeptFile 
   if (content.kind === 'file') {
     return toFileValues(content);
   }
-  const { kind, url: contentUrl = null } = content;
-  // Only a video may leave its address out: it then keeps the file it has.
-  return kind === 'video' && contentUrl === null
-    ? { kind, completionPercent: content.completionPercent }
-    : { ...toContentValues(content), ...linkShown(content), kind, contentUrl };
+  const { kind, url } = content;
+  // Only a video may leave its address out to keep something: the file it has.
+  if (kind === 'video' && (url ?? null) === null) {
+    return { kind, completionPercent: content.completionPercent };
+  }
+  // A tool without an address takes that of the tool.
+  return { ...toContentValues(content), ...linkShown(content), kind, contentUrl: url ?? '' };
 }
 
 const toSentItem = ({ id, title = '', description, content }: SavedItem): SentItem => ({
@@ -165,12 +170,16 @@ function refusalOf(result: Refused, sent: readonly SavedModule[]): ApiError {
       return noVideo(result.at);
     case 'no_such_file':
       return fileGone(sent, result.fileId);
+    case 'no_such_tool':
+      return toolGone(result.at);
+    case 'tool_not_openable':
+      return openedOverHttp(sent, result.at);
     default:
       return REFUSALS[result.status]();
   }
 }
 
-function registerSave(api: Api, db: () => Database): void {
+function registerSave(api: Api, db: () => Database, lti: () => LtiContext): void {
   api.route({
     method: 'put',
     path: PATH,
@@ -190,6 +199,7 @@ function registerSave(api: Api, db: () => Database): void {
         courseId: params.courseId,
         revision: body.revision,
         modules: body.modules.map(toSentModule),
+        mayOpenAt: mayOpenAt(lti),
       });
       if (result.status !== 'saved') {
         throw refusalOf(result, body.modules);
@@ -205,7 +215,11 @@ function registerSave(api: Api, db: () => Database): void {
 }
 
 /** The modules of a course with the items in them, read and saved as one list. */
-export function registerCourseModuleRoutes(api: Api, db: () => Database): void {
+export function registerCourseModuleRoutes(
+  api: Api,
+  db: () => Database,
+  lti: () => LtiContext,
+): void {
   registerRead(api, db);
-  registerSave(api, db);
+  registerSave(api, db, lti);
 }

@@ -22,7 +22,9 @@ import {
 import { decodeCursor, encodeCursor } from '../cursor.js';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
+import { type LtiContext } from '../lti/context.js';
 import { actorOf } from '../people/answer.js';
+import { noSuchTool, requireHttps } from './course-content.js';
 import { EnrolmentListKey, toContentValues } from './course-shapes.js';
 import { noSuchLessonFile, toFileValues } from './file-values.js';
 import { found, toEntry } from './library-shapes.js';
@@ -44,7 +46,13 @@ function toValues(content: LibraryContentInput): LibraryContentValues {
   if (kind === 'coach' || kind === 'roleplay') {
     return { kind, contentUrl, completionRule: 'on_result', launchTargetId: content.targetId };
   }
-  return { ...toContentValues(content), ...linkShown(content), kind, contentUrl };
+  // A tool without an address takes that of the tool.
+  return {
+    ...toContentValues(content),
+    ...linkShown(content),
+    kind,
+    contentUrl: contentUrl ?? '',
+  };
 }
 
 /** A page of another organisation is answered like one that is not there. */
@@ -58,12 +66,15 @@ async function requirePage(
   }
 }
 
-/** The same for an uploaded file, which was looked for as the item was saved. */
-function withFile<T>(item: T | 'no_such_file'): T {
+/** What an item names is looked for as it is saved: its tool, or its uploaded file. */
+function withItsParts<Item>(item: Item | 'no_such_tool' | 'no_such_file'): Item {
+  if (item === 'no_such_tool') {
+    throw noSuchTool();
+  }
   if (item === 'no_such_file') {
     throw noSuchLessonFile('content.fileId');
   }
-  return item as T;
+  return item as Item;
 }
 
 /** An uploaded video cannot be put away. */
@@ -109,7 +120,7 @@ function registerRead(api: Api, db: () => Database): void {
   });
 }
 
-function registerAdd(api: Api, db: () => Database): void {
+function registerAdd(api: Api, db: () => Database, lti: () => LtiContext): void {
   api.route({
     method: 'post',
     path: LIBRARY,
@@ -121,12 +132,13 @@ function registerAdd(api: Api, db: () => Database): void {
     handler: async ({ principal, body, requestId }) => {
       const { content, description, ...rest } = body;
       await requirePage(db(), principal.organisationId, content);
+      await requireHttps(db, principal, content, lti);
       const item = await addLibraryItem(db(), actorOf(principal, requestId), {
         ...rest,
         description: description || null,
         content: toValues(content),
       });
-      return found(withFile(item));
+      return found(withItsParts(item));
     },
   });
 }
@@ -147,7 +159,7 @@ function change(
   return updateLibraryItem(db, actor, id, changes, seen);
 }
 
-function registerChange(api: Api, db: () => Database): void {
+function registerChange(api: Api, db: () => Database, lti: () => LtiContext): void {
   /** Changes the library alone. Courses that have the item keep the copy they took. */
   api.route({
     method: 'patch',
@@ -159,15 +171,18 @@ function registerChange(api: Api, db: () => Database): void {
     errors: ['not_found', 'conflict'],
     handler: async ({ principal, params, body, requestId }) => {
       await requirePage(db(), principal.organisationId, body.content);
+      await requireHttps(db, principal, body.content, lti);
       const actor = actorOf(principal, requestId);
       const item = await change(db(), actor, params.libraryItemId, body);
       if (item === 'changed_elsewhere') {
         throw new ApiError('conflict', 'This item was changed since it was read');
       }
-      return found(withFile(item));
+      return found(withItsParts(item));
     },
   });
+}
 
+function registerArchive(api: Api, db: () => Database): void {
   for (const [action, archived] of [
     ['archive', true],
     ['restore', false],
@@ -179,20 +194,24 @@ function registerChange(api: Api, db: () => Database): void {
       access: ACCESS,
       params: LibraryItemParams,
       response: LibraryItem,
-      errors: ['not_found'],
+      errors: ['not_found', 'conflict'],
       handler: async ({ principal, params, requestId }) => {
         const actor = actorOf(principal, requestId);
         const item = await setLibraryItemArchived(db(), actor, params.libraryItemId, archived);
+        if (item === 'no_such_tool') {
+          throw new ApiError('conflict', 'The tool this item opens was removed');
+        }
         return found(item);
       },
     });
   }
 }
 
-/** What authors can add to any course: links, videos, pages, files, coaches and roleplays. */
-export function registerLibraryRoutes(api: Api, db: () => Database): void {
+/** What authors can add to any course: links, videos, pages, files, coaches, roleplays and tools. */
+export function registerLibraryRoutes(api: Api, db: () => Database, lti: () => LtiContext): void {
   registerList(api, db);
   registerRead(api, db);
-  registerAdd(api, db);
-  registerChange(api, db);
+  registerAdd(api, db, lti);
+  registerChange(api, db, lti);
+  registerArchive(api, db);
 }

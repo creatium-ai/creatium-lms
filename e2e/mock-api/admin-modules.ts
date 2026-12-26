@@ -13,6 +13,7 @@ import {
 import { failure, type Answer } from './answers.ts';
 import { withFile } from './lesson-files.ts';
 import { libraryContent } from './library.ts';
+import { withAddress } from './lti-tools.ts';
 import { seedModules } from './modules-data.ts';
 
 interface Divided {
@@ -44,12 +45,6 @@ const itemsOf = (modules: readonly CourseModule[]): CourseItem[] =>
   modules.flatMap(({ items }) => items);
 const opens = (content: CourseContent | null): boolean =>
   content !== null && (content.kind !== 'video' || content.durationSeconds !== null);
-
-/** Without an address of the course the real API fills in the tool's own. */
-const withAddress = (content: Extract<CourseContent, { kind: 'lti' }>): CourseContent => ({
-  ...content,
-  url: content.url || 'https://coach.example.org/lti/launch',
-});
 
 type Video = Extract<CourseContent, { kind: 'video' }>;
 

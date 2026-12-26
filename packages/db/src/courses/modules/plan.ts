@@ -65,6 +65,7 @@ const ITEM_FIELDS = [
   'completionPercent',
   'durationSeconds',
   'launchTargetId',
+  'ltiToolId',
   'activity',
   'openIn',
   'mayRecord',

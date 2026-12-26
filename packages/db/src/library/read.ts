@@ -50,7 +50,7 @@ const LABELLED = ['video', 'coach', 'roleplay'] as const;
 /** A link counts as what it is labelled; one with a label no kind has stays with the links. */
 function isShownAs(kind: LibraryKindName) {
   const isKind = eq(libraryItems.kind, kind);
-  if (kind === 'page' || kind === 'file') {
+  if (kind === 'page' || kind === 'file' || kind === 'lti') {
     return isKind;
   }
   return kind === 'link'

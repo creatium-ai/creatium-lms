@@ -13,6 +13,7 @@ import { memoryMediaStore } from '../../storage/memory-multipart.js';
 import { memoryStore } from '../../storage/memory-store.js';
 import { testLaunchKey } from '../launch-key.js';
 import { ltiOptions } from '../lti-tool.js';
+import { asBytes, readZip } from '../read-zip.js';
 import { signedInAs } from '../test-app.js';
 import {
   openUpload,
@@ -52,14 +53,20 @@ export interface Swapped {
 
 export const isRead = ({ route }: Ask): boolean => route.startsWith('GET');
 /** Reads that the audit log keeps a record of. */
-const RECORDED = new Set(['GET /progress/courses/:courseId/learners/export']);
+const RECORDED = new Set([
+  'GET /progress/courses/:courseId/learners/export',
+  'GET /people/:id/data-export',
+  'GET /me/data-export',
+  'GET /progress/learners/export',
+]);
 export const writesRows = (ask: Ask): boolean => !isRead(ask) || RECORDED.has(ask.route);
 
 class Undo extends Error {}
 
 const INSTALL_KEY = Buffer.alloc(32, 7);
 /** Different in every answer, whoever asks. */
-const CHANGES = /"(requestId|asOf|from|to|updatedAt|lastModified|created)":"[^"]*"/g;
+const CHANGES =
+  /"(requestId|asOf|from|to|updatedAt|lastModified|created)":"[^"]*"|, as of [^.]*\./g;
 /** They refuse an update. None of them holds a setting that is read as one row. */
 const FIXED = new Set(['audit_events', 'consent_events', 'org_unit_ancestors']);
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
@@ -149,6 +156,12 @@ async function rowsOf(db: Db, tables: string[], org: string): Promise<string[]> 
   return found.rows.map(({ line }) => line);
 }
 
+/** An answer without a text of its own: what is in the files of a ZIP, or a picture. */
+const textOf = async (file: unknown): Promise<string> =>
+  Buffer.isBuffer(file) && file.toString('latin1', 0, 2) === 'PK'
+    ? JSON.stringify(await readZip(file))
+    : String(file);
+
 async function send(server: Server, ask: Ask, things: Things): Promise<Reply> {
   const { path, body, type } = ask.with(things);
   const method = ask.route.split(' ')[0].toLowerCase() as 'get';
@@ -157,9 +170,11 @@ async function send(server: Server, ask: Ask, things: Things): Promise<Reply> {
   if (body) {
     call.set('content-type', type ?? 'application/json').send(body);
   }
+  if (path.endsWith('/data-export')) {
+    call.buffer(true).parse(asBytes);
+  }
   const { status, text, body: file } = await call;
-  // A picture has no text.
-  return { status, text: (text ?? String(file)).replace(CHANGES, '') };
+  return { status, text: (text ?? (await textOf(file))).replace(CHANGES, '') };
 }
 
 /** The ids a request names, found by watching which ones it reads. */

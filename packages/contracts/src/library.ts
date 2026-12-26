@@ -6,6 +6,7 @@ import {
   FileContent,
   FileInput,
   ItemLinkInput,
+  LtiInput,
   PageInput,
 } from './courses/content.js';
 import { CourseListQuery, Title } from './courses/course.js';
@@ -14,11 +15,14 @@ import { ItemDescription } from './courses/modules.js';
 import { pageOf } from './courses/paging.js';
 
 /** A SCORM or cmi5 package is not here: its files belong to the course it was uploaded to. */
-export const LIBRARY_KINDS = ['link', 'video', 'coach', 'roleplay', 'page', 'file'] as const;
+export const LIBRARY_KINDS = ['link', 'video', 'coach', 'roleplay', 'page', 'file', 'lti'] as const;
 export const LibraryKind = z.enum(LIBRARY_KINDS);
 export type LibraryKind = z.infer<typeof LibraryKind>;
 
-/** What learners can open inside a course today. A coach or roleplay only opens as a whole course. */
+/**
+ * What learners can open inside a course today. A coach or roleplay only opens as a whole course,
+ * and an outside tool as a lesson not yet.
+ */
 export const LIBRARY_KINDS_FOR_COURSES = [
   'link',
   'video',
@@ -53,10 +57,11 @@ export const LibraryContentInput = z.discriminatedUnion('kind', [
   launchedInput('roleplay'),
   PageInput,
   FileInput,
+  LtiInput,
 ]);
 export type LibraryContentInput = z.infer<typeof LibraryContentInput>;
 
-const [Link, Video, Coach, Roleplay] = CourseContent.options;
+const [Link, Video, Coach, Roleplay, Lti] = CourseContent.options;
 const Page = z.object({ kind: z.literal('page'), pageId: z.guid() });
 export const LibraryContent = z.discriminatedUnion('kind', [
   Link,
@@ -65,6 +70,7 @@ export const LibraryContent = z.discriminatedUnion('kind', [
   Roleplay,
   Page,
   FileContent,
+  Lti,
 ]);
 export type LibraryContent = z.infer<typeof LibraryContent>;
 

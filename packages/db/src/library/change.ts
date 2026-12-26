@@ -1,8 +1,9 @@
 import { eq, sql } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
 import { type LibraryField } from '../audit-library.js';
-import { linkColumns, placedColumns } from '../courses/content-values.js';
+import { linkColumns, placedColumns, withLiveTool } from '../courses/content-values.js';
 import { holdLessonFiles } from '../lesson-files/read.js';
+import { holdLiveLtiTool } from '../lti/tools.js';
 import { libraryItems } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { findLibraryItem, inLibrary } from './read.js';
@@ -15,8 +16,8 @@ import {
 } from './types.js';
 
 function columnsOf(content: LibraryContentValues) {
-  // The library has no LTI tools and no uploaded videos, and its table has no column for either.
-  const { ltiToolId: _tool, videoId: _file, ...columns } = placedColumns(content);
+  // The library has no uploaded videos, and its table has no column for one.
+  const { videoId: _file, ...columns } = placedColumns(content);
   const { kind, contentUrl, pageId = null, fileId = null } = content;
   return { ...columns, ...linkColumns(content), kind, contentUrl, pageId, fileId };
 }
@@ -27,13 +28,20 @@ async function hasFile(tx: Transaction, actor: AuditActor, content?: LibraryCont
   return (await holdLessonFiles(tx, actor.organisationId, ids)).length === 0;
 }
 
-/** `no_such_file`: the uploaded file is not the organisation's, or not there any more. */
+/**
+ * `no_such_tool`: it opens a tool that is not registered, or was removed. `no_such_file`: the
+ * uploaded file is not the organisation's, or not there any more.
+ */
 export const addLibraryItem = (
   db: Database,
   actor: AuditActor,
-  { content, ...values }: NewLibraryItem,
-): Promise<LibraryItemRecord | 'no_such_file'> =>
+  { content: sent, ...values }: NewLibraryItem,
+): Promise<LibraryItemRecord | 'no_such_tool' | 'no_such_file'> =>
   db.transaction(async (tx) => {
+    const content = await withLiveTool(tx, actor.organisationId, sent);
+    if (!content) {
+      return 'no_such_tool';
+    }
     if (!(await hasFile(tx, actor, content))) {
       return 'no_such_file';
     }
@@ -80,6 +88,37 @@ function changedFields(item: LibraryItemRow, changes: LibraryItemChanges): Libra
 const isStale = (item: LibraryItemRow, seen: Date | undefined): boolean =>
   seen !== undefined && item.updatedAt.getTime() !== seen.getTime();
 
+/** The changes with the tool they name held, or undefined when that tool is not there. */
+async function withTool(
+  tx: Transaction,
+  organisationId: string,
+  changes: LibraryItemChanges,
+): Promise<LibraryItemChanges | undefined> {
+  if (!changes.content) {
+    return changes;
+  }
+  const content = await withLiveTool(tx, organisationId, changes.content);
+  return content && { ...changes, content };
+}
+
+async function writeChanges(
+  tx: Transaction,
+  actor: AuditActor,
+  id: string,
+  { content, ...rest }: LibraryItemChanges,
+  changed: LibraryField[],
+): Promise<void> {
+  await tx
+    .update(libraryItems)
+    .set({ ...rest, ...(content ? columnsOf(content) : {}), updatedAt: sql`now()` })
+    .where(eq(libraryItems.id, id));
+  await recordAudit(tx, actor, {
+    action: 'library_item.updated',
+    targetId: id,
+    details: { changed },
+  });
+}
+
 /**
  * Changes the library alone: courses keep the copy they have. Undefined when there is no such item.
  * Nothing is changed for a sender who saw it as it was before someone else's change, unless what
@@ -89,32 +128,37 @@ export const updateLibraryItem = (
   db: Database,
   actor: AuditActor,
   id: string,
-  changes: LibraryItemChanges,
+  sent: LibraryItemChanges,
   seenUpdatedAt?: Date,
-): Promise<LibraryItemRecord | 'changed_elsewhere' | 'no_such_file' | undefined> =>
+): Promise<LibraryItemRecord | 'changed_elsewhere' | 'no_such_tool' | 'no_such_file' | undefined> =>
   db.transaction(async (tx) => {
     const item = await held(tx, actor, id);
-    const changed = item ? changedFields(item, changes) : [];
-    if (item && changed.length > 0 && isStale(item, seenUpdatedAt)) {
-      return 'changed_elsewhere';
+    if (!item) {
+      return undefined;
     }
+    const changes = await withTool(tx, actor.organisationId, sent);
+    if (!changes) {
+      return 'no_such_tool';
+    }
+    const changed = changedFields(item, changes);
     if (changed.length > 0) {
-      const { content, ...rest } = changes;
-      if (!(await hasFile(tx, actor, content))) {
+      if (isStale(item, seenUpdatedAt)) {
+        return 'changed_elsewhere';
+      }
+      if (!(await hasFile(tx, actor, changes.content))) {
         return 'no_such_file';
       }
-      await tx
-        .update(libraryItems)
-        .set({ ...rest, ...(content ? columnsOf(content) : {}), updatedAt: sql`now()` })
-        .where(eq(libraryItems.id, id));
-      await recordAudit(tx, actor, {
-        action: 'library_item.updated',
-        targetId: id,
-        details: { changed },
-      });
+      await writeChanges(tx, actor, id, changes, changed);
     }
     return findLibraryItem(tx, actor.organisationId, id);
   });
+
+/** Whether an item that was put away can be offered again: one of a removed tool opens nothing. */
+const hasItsTool = async (
+  tx: Transaction,
+  { organisationId, ltiToolId }: LibraryItemRow,
+): Promise<boolean> =>
+  ltiToolId === null || (await holdLiveLtiTool(tx, organisationId, ltiToolId)) !== undefined;
 
 /** Puts an item away, or offers it again. Doing it twice changes nothing the second time. */
 export const setLibraryItemArchived = (
@@ -122,10 +166,13 @@ export const setLibraryItemArchived = (
   actor: AuditActor,
   id: string,
   archived: boolean,
-): Promise<LibraryItemRecord | undefined> =>
+): Promise<LibraryItemRecord | 'no_such_tool' | undefined> =>
   db.transaction(async (tx) => {
     const item = await held(tx, actor, id);
     if (item && (item.archivedAt !== null) !== archived) {
+      if (!archived && !(await hasItsTool(tx, item))) {
+        return 'no_such_tool';
+      }
       await tx
         .update(libraryItems)
         .set({ archivedAt: archived ? sql`now()` : null, updatedAt: sql`now()` })

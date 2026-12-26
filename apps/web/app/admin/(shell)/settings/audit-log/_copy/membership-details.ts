@@ -22,6 +22,7 @@ export const MEMBERSHIP_DETAILS: Readonly<Record<string, (value: string[]) => st
   members: ([count = '']) => `Had ${counted(count, 'person', 'people')} in it`,
   filter: ([filter = '']) => FILE_OF[filter] ?? `Only: ${filter}`,
   rows: ([count = '']) => `${counted(count, 'person', 'people')} in the file`,
+  lines: ([count = '']) => `${counted(count, 'line', 'lines')} in the file`,
   existing: ([count = '']) => `${counted(count, 'person was', 'people were')} already here`,
 };
 

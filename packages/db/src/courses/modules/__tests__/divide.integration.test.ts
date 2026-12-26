@@ -62,6 +62,7 @@ describe('a course from before modules', () => {
               title: 'Film',
               description: null,
               launchTargetId: null,
+              ltiToolId: null,
               activity: null,
               openIn: 'tab',
               mayRecord: false,

@@ -42,7 +42,7 @@ ALTER TABLE "course_items" ADD CONSTRAINT "course_items_file_organisation_fk" FO
 CREATE INDEX "library_items_file" ON "library_items" USING btree ("file_id") WHERE "library_items"."file_id" is not null;--> statement-breakpoint
 CREATE INDEX "course_items_file" ON "course_items" USING btree ("file_id") WHERE "course_items"."file_id" is not null;--> statement-breakpoint
 ALTER TABLE "library_items" ADD CONSTRAINT "library_items_file_fits_kind" CHECK (("library_items"."file_id" is not null) = ("library_items"."kind" = 'file'));--> statement-breakpoint
-ALTER TABLE "library_items" ADD CONSTRAINT "library_items_kind_known" CHECK ("library_items"."kind" in ('link', 'video', 'coach', 'roleplay', 'page', 'file'));--> statement-breakpoint
+ALTER TABLE "library_items" ADD CONSTRAINT "library_items_kind_known" CHECK ("library_items"."kind" in ('link', 'video', 'coach', 'roleplay', 'page', 'file', 'lti'));--> statement-breakpoint
 ALTER TABLE "library_items" ADD CONSTRAINT "library_items_rule_fits_kind" CHECK (("library_items"."kind" = 'link' and "library_items"."completion_rule" in ('on_open', 'on_confirm')
       and "library_items"."content_url" is not null and "library_items"."duration_seconds" is null and "library_items"."completion_percent" is null)
     or ("library_items"."kind" = 'video' and "library_items"."completion_rule" = 'watched_share'
@@ -52,11 +52,13 @@ ALTER TABLE "library_items" ADD CONSTRAINT "library_items_rule_fits_kind" CHECK 
       and "library_items"."duration_seconds" is null and "library_items"."completion_percent" is null)
     or ("library_items"."kind" in ('scorm', 'cmi5') and "library_items"."completion_rule" = 'content_reports'
       and "library_items"."content_url" is null and "library_items"."duration_seconds" is null and "library_items"."completion_percent" is null)
+    or ("library_items"."kind" = 'lti' and "library_items"."completion_rule" = 'tool_reports'
+      and "library_items"."content_url" is not null and "library_items"."duration_seconds" is null and "library_items"."completion_percent" is null)
     or ("library_items"."kind" in ('page', 'file') and "library_items"."completion_rule" = 'on_confirm'
       and "library_items"."content_url" is null and "library_items"."duration_seconds" is null and "library_items"."completion_percent" is null));--> statement-breakpoint
 ALTER TABLE "course_items" ADD CONSTRAINT "course_items_file_fits_kind" CHECK (("course_items"."file_id" is null or "course_items"."kind" = 'file')
       and ("course_items"."file_id" is not null or "course_items"."kind" <> 'file' or "course_items"."removed_at" is not null));--> statement-breakpoint
-ALTER TABLE "course_items" ADD CONSTRAINT "course_items_kind_known" CHECK ("course_items"."kind" in ('link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5', 'page', 'file'));--> statement-breakpoint
+ALTER TABLE "course_items" ADD CONSTRAINT "course_items_kind_known" CHECK ("course_items"."kind" in ('link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5', 'page', 'file', 'lti'));--> statement-breakpoint
 ALTER TABLE "course_items" ADD CONSTRAINT "course_items_rule_fits_kind" CHECK (("course_items"."kind" = 'link' and "course_items"."completion_rule" in ('on_open', 'on_confirm')
       and "course_items"."content_url" is not null and "course_items"."duration_seconds" is null and "course_items"."completion_percent" is null)
     or ("course_items"."kind" = 'video' and "course_items"."completion_rule" = 'watched_share'
@@ -67,6 +69,8 @@ ALTER TABLE "course_items" ADD CONSTRAINT "course_items_rule_fits_kind" CHECK ((
       and "course_items"."duration_seconds" is null and "course_items"."completion_percent" is null)
     or ("course_items"."kind" in ('scorm', 'cmi5') and "course_items"."completion_rule" = 'content_reports'
       and "course_items"."content_url" is null and "course_items"."duration_seconds" is null and "course_items"."completion_percent" is null)
+    or ("course_items"."kind" = 'lti' and "course_items"."completion_rule" = 'tool_reports'
+      and "course_items"."content_url" is not null and "course_items"."duration_seconds" is null and "course_items"."completion_percent" is null)
     or ("course_items"."kind" in ('page', 'file') and "course_items"."completion_rule" = 'on_confirm'
       and "course_items"."content_url" is null and "course_items"."duration_seconds" is null and "course_items"."completion_percent" is null));--> statement-breakpoint
 SET LOCAL lock_timeout TO DEFAULT;

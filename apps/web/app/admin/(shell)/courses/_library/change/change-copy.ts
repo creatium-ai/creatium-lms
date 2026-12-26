@@ -46,3 +46,9 @@ export const notChanged = (failure: Failure, clashes: readonly Clash[] | null = 
   failure.kind === 'gone'
     ? 'This item is no longer in the library. Reload the page to see what is.'
     : failureText(failure, changedElsewhere(clashes));
+
+/** Archiving always works, and restoring is refused (409) only for a tool that is gone. */
+export const notArchived = (failure: Failure): string =>
+  failure.kind === 'conflict'
+    ? 'This item was not restored, because its tool was removed.'
+    : notChanged(failure);

@@ -29,8 +29,11 @@ export async function pickLogo(page: Page, shape: LogoShape): Promise<void> {
 
 export async function setColor(page: Page, value: string): Promise<void> {
   await page.getByRole('button', { name: /^Your own color/ }).click();
-  await page.getByRole('dialog').getByRole('textbox').first().fill(value);
-  await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
+  const picker = page.getByRole('dialog', { name: 'Your own color' });
+  // On phones the sheet grows into place. Done can move between pointer down and up.
+  await expect(picker).toHaveCSS('transform', 'none');
+  await picker.getByRole('textbox', { name: 'Color code' }).fill(value);
+  await picker.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 

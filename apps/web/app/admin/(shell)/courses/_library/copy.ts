@@ -4,9 +4,9 @@ import { ACTIVITY_LABEL, type LinkShown } from '../../../../_api/link-activity';
 import { LINK_COPY } from '../_form/link-shown';
 import type { ShownLibraryKind } from './load';
 
-/** What is added with a form. A page is written instead. */
-export type FormKind = Exclude<LibraryKind, 'page'>;
-export type FormContent = Exclude<LibraryContent, { kind: 'page' }>;
+/** What is added with a form. A page is written instead, and an outside tool comes over the API. */
+export type FormKind = Exclude<LibraryKind, 'page' | 'lti'>;
+export type FormContent = Extract<LibraryContent, { kind: FormKind }>;
 /** What is added by its address. A file is uploaded instead. */
 export type LinkedKind = Exclude<FormKind, 'file'>;
 
@@ -19,6 +19,7 @@ const LINKED_LABEL: Readonly<Record<LinkedKind, string>> = {
 const KIND_LABEL: Readonly<Record<LibraryKind, string>> = {
   page: 'Page',
   file: 'File',
+  lti: 'Outside tool',
   ...LINKED_LABEL,
 };
 
@@ -135,7 +136,7 @@ export const ITEM_COPY = {
   minutes: 'Minutes',
   seconds: 'Seconds',
   add: 'Add to library',
-  adding: 'Addingâ€¦',
+  adding: 'Adding…',
 } as const;
 
 /** The title of the form, by what is added. */

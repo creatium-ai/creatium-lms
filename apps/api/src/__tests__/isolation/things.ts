@@ -13,6 +13,7 @@ import {
 } from '@open-lms/db/testing';
 import { type MultipartStore } from '../../storage/multipart-store.js';
 import { type ObjectStore } from '../../storage/object-store.js';
+import { keepRealCmi5Records } from './played-package.js';
 
 type Row = Record<string, unknown> & { id: string };
 
@@ -218,6 +219,7 @@ export async function seedThings(db: Db, organisationId: string): Promise<Things
   const things = await thingsOf(db, organisationId);
   await join(db, organisationId, things);
   const { lead } = things;
+  await keepRealCmi5Records(db, organisationId, lead);
   return {
     ...things,
     ...(await videoToWatch(db, organisationId, lead)),

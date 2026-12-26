@@ -13,10 +13,12 @@ export {
   ROLEPLAY_ITEM,
   seedItem,
   seedModule,
+  toolItem,
   VIDEO_ITEM,
 } from './__tests__/module-seeds.js';
 export { seedEveryTable } from './__tests__/every-table-seeds.js';
 export { DAYS_AGO, FILE_ITEM, seedLessonFile } from './__tests__/file-seeds.js';
+export { seedPersonData, type SeededPersonData } from './__tests__/person-data-seeds.js';
 export { PAGE_ITEM, pageDoc, seedPage, seedPicture } from './__tests__/page-seeds.js';
 export { seedCmi5Package } from './__tests__/cmi5-seeds.js';
 export { seedLtiLearner, seedLtiTool, startedLaunch } from './__tests__/lti-seeds.js';

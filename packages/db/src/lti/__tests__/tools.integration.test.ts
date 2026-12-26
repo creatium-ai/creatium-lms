@@ -155,7 +155,10 @@ describe('removing an LTI tool', () => {
   it('is refused while a course launches it', async () => {
     const actor = await itAdmin();
     const learner = await seedLtiLearner(t.db, org);
-    expect(await removeLtiTool(t.db, actor, ltiPolicy, learner.toolId)).toBe('in_use');
+    expect(await removeLtiTool(t.db, actor, ltiPolicy, learner.toolId)).toEqual({
+      courses: 1,
+      libraryItems: 0,
+    });
     expect((await toolRow(t.db, learner.toolId)).removedAt).toBeNull();
   });
 

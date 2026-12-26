@@ -32,7 +32,7 @@ export const ACTION_GROUPS = {
   connectors: startingWith('connector.', 'connector_app.'),
   tools: startingWith('lti_'),
   organisation: startingWith('organisation.'),
-  email: startingWith('mail_settings.'),
+  email: startingWith('mail_settings.', 'course_emails.'),
   mcp: startingWith('mcp.'),
   ai: startingWith('context_policy.', 'ai_provider.'),
 } as const;
@@ -73,6 +73,6 @@ export const GROUP_LABELS: Readonly<Record<ActionGroup, string>> = {
   tools: 'Outside tools',
   organisation: 'Organization',
   email: 'Email',
-  mcp: 'MCP',
+  mcp: 'Claude and ChatGPT',
   ai: 'AI and data',
 };

@@ -13,7 +13,7 @@ export type AddItemResult =
 const Text = z.string().max(20_000);
 // A server action can be called with anything, so what arrives is read like any other input.
 const Values = z.strictObject({
-  kind: LibraryKind.exclude(['page']),
+  kind: LibraryKind.exclude(['page', 'lti']),
   url: Text,
   // A form that was opened before files could be added sends none.
   fileId: Text.default(''),

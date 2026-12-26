@@ -11,6 +11,7 @@ import type {
 import { failure, type Answer } from './answers.ts';
 import { withFile } from './lesson-files.ts';
 import { LIBRARY_ITEMS, manyLinks } from './library-data.ts';
+import { withAddress } from './lti-tools.ts';
 import { permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
 
 /** What a test can make the library do for one token (see helpers/library-api.ts). */
@@ -113,10 +114,14 @@ export const libraryContent = (token: string, id: string): LibraryItem['content'
 
 type NewContent = AddLibraryItemBody['content'];
 /** Undefined for a file this company does not have. */
-const stored = (token: string, content: NewContent): LibraryItem['content'] | undefined =>
-  content.kind === 'video'
+function stored(token: string, content: NewContent): LibraryItem['content'] | undefined {
+  if (content.kind === 'lti') {
+    return withAddress(content);
+  }
+  return content.kind === 'video'
     ? { ...content, file: null }
     : (withFile(token, content) as LibraryItem['content'] | undefined);
+}
 const goneFile = (): Answer =>
   failure('not_found', [{ path: 'content.fileId', message: 'mock: no such file' }]);
 

@@ -21,7 +21,7 @@ export interface LibraryCard {
   kind: ShownLibraryKind;
   /** What is written in it, for a page: the card opens it to go on writing. */
   pageId?: string;
-  /** What it opens. Missing for a page, and for a type newer than this build. */
+  /** What it opens. Missing for a page, an outside tool, and a type newer than this build. */
   content?: FormContent;
   /** What a link is, when it is more than a page. */
   activity?: LinkShown['activity'];
@@ -50,7 +50,8 @@ const courseOf = ({ courseId, coverPhoto, coverVersion }: LibraryItem) =>
   courseId ? { courseId, coverPhoto, coverVersion } : {};
 
 const contentOf = ({ content }: LibraryItem) => {
-  if (content.kind === 'other') {
+  // There is no form for an outside tool here.
+  if (content.kind === 'other' || content.kind === 'lti') {
     return {};
   }
   return content.kind === 'page' ? { pageId: content.pageId } : { content };
