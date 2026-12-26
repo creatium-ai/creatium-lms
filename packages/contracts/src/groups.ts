@@ -61,6 +61,16 @@ export type GroupParams = z.infer<typeof GroupParams>;
 export const GroupsOfPersonParams = IdParams;
 export type GroupsOfPersonParams = z.infer<typeof GroupsOfPersonParams>;
 
+/** Stands for exactly the people in a group: it is another one as soon as one of them is. */
+const MembersHash = z.string().regex(/^[0-9a-f]{64}$/);
+
+/**
+ * The `membersHash` of the group as the sender saw it. A deletion is refused when it is no longer
+ * so. Left out, nothing is compared.
+ */
+export const GroupSeen = z.strictObject({ seenMembersHash: MembersHash.optional() });
+export type GroupSeen = z.infer<typeof GroupSeen>;
+
 export const NewGroupBody = z.strictObject({
   name: GroupName,
   description: GroupDescription.optional(),
@@ -120,6 +130,8 @@ export const Group = z.object({
   source: z.string(),
   /** Each person once, deactivated people included: the number of rows the member list has. */
   memberCount: z.number().int().nonnegative(),
+  /** Stands for exactly these people. Only when one group is asked for. */
+  membersHash: MembersHash.optional(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
