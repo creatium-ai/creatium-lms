@@ -6,6 +6,7 @@ import { type Express } from 'express';
 import { schema } from '@open-lms/db';
 import {
   COACH_CONTENT,
+  seedCaptions,
   seedCourseFile,
   VIDEO_CONTENT,
   type OpenTestDb,
@@ -44,6 +45,8 @@ export interface Things {
   attempt: string;
   /** The caller's, playing a file that is in storage. */
   playedCourse: string;
+  /** The file it plays, which has captions in English. */
+  playedVideo: string;
   /** The caller's, of a coach. */
   launch: string;
   video: string;
@@ -53,7 +56,7 @@ export interface Things {
 }
 
 /** What `seedEveryTable` leaves to be found. */
-type Found = Omit<Things, 'launch' | 'playedCourse'>;
+type Found = Omit<Things, 'launch' | 'playedCourse' | 'playedVideo'>;
 
 export type Db = OpenTestDb['db'];
 export type Server = Express;
@@ -158,14 +161,19 @@ async function launchCoach(db: Db, organisationId: string, userId: string): Prom
 }
 
 /** An uploaded video the person may watch. */
-async function videoToWatch(db: Db, organisationId: string, userId: string): Promise<string> {
+async function videoToWatch(
+  db: Db,
+  organisationId: string,
+  userId: string,
+): Promise<Pick<Things, 'playedCourse' | 'playedVideo'>> {
   const values = { organisationId, title: 'Real video', ...VIDEO_CONTENT, published: false };
   const [course] = await db.insert(schema.courses).values(values).returning();
-  await seedCourseFile(db, organisationId, course.id);
+  const video = await seedCourseFile(db, organisationId, course.id);
+  await seedCaptions(db, organisationId, video.id);
   const isIt = eq(schema.courses.id, course.id);
   await db.update(schema.courses).set({ published: true }).where(isIt);
   await db.insert(schema.enrolments).values({ organisationId, userId, courseId: course.id });
-  return course.id;
+  return { playedCourse: course.id, playedVideo: video.id };
 }
 
 /** Puts the bytes of `playedCourse` in storage. */
@@ -192,7 +200,7 @@ export async function seedThings(db: Db, organisationId: string): Promise<Things
   await keepRealCmi5Records(db, organisationId, lead);
   return {
     ...things,
-    playedCourse: await videoToWatch(db, organisationId, lead),
+    ...(await videoToWatch(db, organisationId, lead)),
     launch: await launchCoach(db, organisationId, lead),
   };
 }

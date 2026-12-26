@@ -2,6 +2,7 @@
 
 import { usePathname } from 'next/navigation';
 import type { CSSProperties, JSX } from 'react';
+import { hasCompanyLook } from '../../../_brand/palette';
 import { learnerStyle } from '../../../_brand/learner-colors';
 import { ShellLink } from '../../../admin/_ui/parts';
 import { SkipLink, useFocusMainOnNavigate } from '../../_ui/main-focus';
@@ -84,6 +85,7 @@ export function Shell({
     <div
       className={`${styles.shell} ${frameClass}`.trim()}
       data-menu={person === null ? 'off' : 'on'}
+      data-company-look={hasCompanyLook(look) || undefined}
       data-picture={background === null ? undefined : 'own'}
       style={{ ...learnerStyle(look), ...pictureStyle(background) }}
     >
