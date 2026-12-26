@@ -77,7 +77,8 @@ describe('adding a cmi5 package', () => {
     const courseId = await seedCourse(t.db, org, UNSET);
     await seedCmi5Package(t.db, org, courseId);
     await deleteCourse(t.db, unnamed(org), courseId);
-    expect(await deleteCourseForGood(t.db, unnamed(org), courseId)).toBe('deleted');
+    const deletion = await stored.deletion(t.db, courseId);
+    expect(await deleteCourseForGood(t.db, unnamed(org), courseId, deletion)).toBe('deleted');
     const left = await t.db.select().from(cmi5Packages).where(eq(cmi5Packages.courseId, courseId));
     expect(left).toEqual([]);
   });

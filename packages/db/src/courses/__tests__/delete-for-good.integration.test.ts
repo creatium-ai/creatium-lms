@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { eq, inArray, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { seedCourse, seedEnrolment } from '../../__tests__/course-seeds.js';
+import { seedCourse, seedEnrolment, stored } from '../../__tests__/course-seeds.js';
 import { seedItem, seedModule } from '../../__tests__/module-seeds.js';
 import { PAGE_ITEM, seedPage } from '../../__tests__/page-seeds.js';
 import { auditAbout, seedActor } from '../../__tests__/people.js';
@@ -15,6 +15,7 @@ import { sweepPages } from '../../lesson-pages/sweep.js';
 import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { claimVideoGarbage } from '../../videos/sweep.js';
+import { updateCourse } from '../authoring.js';
 import { deleteCourse } from '../delete.js';
 import { deleteCourseForGood, deleteOldCourses, type OldCourse } from '../delete-for-good.js';
 import { NO_CONTENT } from '../content-values.js';
@@ -38,6 +39,8 @@ beforeEach(async () => {
   failed = [];
 });
 
+const goneForGood = async (id: string) =>
+  (await auditAbout(t.db, id)).filter(({ action }) => action === 'course.deleted_for_good').length;
 const isThere = async (id: string) => (await t.db.$count(courses, eq(courses.id, id))) === 1;
 /** A course that was deleted so many days ago. */
 async function deletedCourse(days: number, title = 'Old'): Promise<string> {
@@ -51,35 +54,70 @@ const ago = (id: string, days: number) =>
     .update(courses)
     .set({ deletedAt: sql`now() - make_interval(days => ${days}) - interval '1 minute'` })
     .where(eq(courses.id, id));
+/** Deletes it now, as someone who sees the deletion there is. */
+const deleteNow = async (id: string, actor = author, seen?: string) =>
+  deleteCourseForGood(t.db, actor, id, seen ?? (await stored.deletion(t.db, id)));
 const cleanUp = (limit?: number) => deleteOldCourses(t.db, (course) => failed.push(course), limit);
 
 describe('deleting now', () => {
   it('takes a deleted course for good, and says who did', async () => {
     const id = await deletedCourse(0, 'Fire safety');
-    expect(await deleteCourseForGood(t.db, author, id)).toBe('deleted');
+    expect(await deleteNow(id)).toBe('deleted');
     expect(await isThere(id)).toBe(false);
     expect((await auditAbout(t.db, id)).at(-1)).toMatchObject({
       action: 'course.deleted_for_good',
       actorId: author.id,
       details: { name: 'Fire safety' },
     });
-    expect(await deleteCourseForGood(t.db, author, id)).toBe('not_found');
+    expect(await deleteNow(id)).toBe('not_found');
   });
 
   it('does not find a course that was never deleted, or one of others', async () => {
     const id = await seedCourse(t.db, org);
-    expect(await deleteCourseForGood(t.db, author, id)).toBe('not_found');
+    expect(await deleteNow(id)).toBe('not_found');
     const stranger = await seedActor(t.db, await seedOrganisation(t.db), 'author');
     await deleteCourse(t.db, author, id);
-    expect(await deleteCourseForGood(t.db, stranger, id)).toBe('not_found');
+    expect(await deleteNow(id, stranger)).toBe('not_found');
     expect(await isThere(id)).toBe(true);
+  });
+
+  it('keeps a course that was restored, changed and deleted again since it was seen', async () => {
+    const id = await deletedCourse(0, 'Original');
+    const seen = await stored.deletion(t.db, id);
+    await restoreCourse(t.db, author, id);
+    await updateCourse(t.db, author, id, { title: 'Edited' });
+    await deleteCourse(t.db, author, id);
+
+    expect(await deleteNow(id, author, seen)).toBe('deleted_again');
+    expect(await stored.course(t.db, id)).toMatchObject({ title: 'Edited' });
+    expect(await goneForGood(id)).toBe(0);
+
+    expect(await deleteNow(id)).toBe('deleted');
+    expect(await goneForGood(id)).toBe(1);
+    // Someone who gets no answer asks again.
+    expect(await deleteNow(id, author, seen)).toBe('not_found');
+    expect(await goneForGood(id)).toBe(1);
+  });
+
+  it('knows two deletions apart that are a millionth of a second from each other', async () => {
+    const id = await deletedCourse(0);
+    const at = (micros: string) =>
+      t.db
+        .update(courses)
+        .set({ deletedAt: sql`${`2026-03-01T10:00:00.123${micros}Z`}::timestamptz` })
+        .where(eq(courses.id, id));
+    await at('456');
+    const seen = await stored.deletion(t.db, id);
+    await at('457');
+    expect(await deleteNow(id, author, seen)).toBe('deleted_again');
+    expect(await deleteNow(id)).toBe('deleted');
   });
 
   it('keeps one that a server from before enrolled someone in', async () => {
     const id = await deletedCourse(0);
     const { userId } = await seedEnrolment(t.db, org);
     await t.db.insert(enrolments).values({ organisationId: org, userId, courseId: id });
-    expect(await deleteCourseForGood(t.db, author, id)).toBe('has_enrolments');
+    expect(await deleteNow(id)).toBe('has_enrolments');
     await ago(id, 31);
     expect(await cleanUp()).toBe(0);
     expect(failed).toEqual([]);

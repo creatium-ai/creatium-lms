@@ -14,6 +14,7 @@ import { deleteCourse } from '../delete.js';
 import { deleteCourseForGood, deleteOldCourses } from '../delete-for-good.js';
 import { enrol } from '../enrolments.js';
 import { saveCourseModules } from '../modules/index.js';
+import { timeText } from '../raw.js';
 import { restoreCourse } from '../restore.js';
 
 const { auditEvents, courseItems, courses, enrolmentRules, enrolments } = schema;
@@ -159,6 +160,13 @@ describe.skipIf(!url)(
         await db.update(courses).set({ deletedAt }).where(inArray(courses.id, ids));
         return ids;
       };
+      const deletionsOf = async (ids: string[]) => {
+        const at = timeText(sql`${courses.deletedAt}`);
+        const rows = db.select({ id: courses.id, at }).from(courses);
+        return new Map((await rows.where(inArray(courses.id, ids))).map(({ id, at }) => [id, at]));
+      };
+      const deleteNow = (id: string, seen: Map<string, string>) =>
+        deleteCourseForGood(db, actor, id, seen.get(id) ?? '');
       const thrown: unknown[] = [];
       const cleanUp = () => deleteOldCourses(db, (_course, error) => thrown.push(error));
       const goneForGood = (ids: string[]) =>
@@ -181,8 +189,9 @@ describe.skipIf(!url)(
 
       it('is restored whole or gone, beside a clean-up and someone who deletes it now', async () => {
         const ids = await deletedLongAgo();
+        const seen = await deletionsOf(ids);
         const restoring = ids.map((id) => restoreCourse(db, actor, id));
-        const now = ids.slice(0, ROUNDS / 2).map((id) => deleteCourseForGood(db, actor, id));
+        const now = ids.slice(0, ROUNDS / 2).map((id) => deleteNow(id, seen));
         await Promise.all([...now, cleanUp(), ...restoring]);
         expect(thrown).toEqual([]);
         const restored = (await Promise.all(restoring)).filter(
@@ -191,6 +200,35 @@ describe.skipIf(!url)(
         const live = await db.select().from(courses).where(inArray(courses.id, ids));
         expect(live.filter(({ deletedAt }) => deletedAt === null)).toHaveLength(restored);
         expect(await goneForGood(ids)).toBe(ROUNDS - live.length);
+      });
+
+      it('goes once when two people confirm at the same moment', async () => {
+        const ids = await deletedLongAgo();
+        const seen = await deletionsOf(ids);
+        const answers = await Promise.all([...ids, ...ids].map((id) => deleteNow(id, seen)));
+        expect(answers.filter((one) => one === 'deleted')).toHaveLength(ROUNDS);
+        expect(answers.filter((one) => one === 'not_found')).toHaveLength(ROUNDS);
+        expect(await goneForGood(ids)).toBe(ROUNDS);
+      });
+
+      it('stays when it is deleted again while someone confirms the deletion before', async () => {
+        const ids = await deletedLongAgo();
+        const seen = await deletionsOf(ids);
+        const again = async (id: string) => {
+          await restoreCourse(db, actor, id);
+          return deleteCourse(db, actor, id);
+        };
+        const work = ids.map((id) => Promise.all([again(id), deleteNow(id, seen)]));
+        const answers = (await Promise.all(work)).map(([, answer]) => answer);
+        // Gone means that it was confirmed before anybody restored it.
+        const gone = answers.filter((one) => one === 'deleted').length;
+        expect(await db.$count(courses, inArray(courses.id, ids))).toBe(ROUNDS - gone);
+        expect(await goneForGood(ids)).toBe(gone);
+        // Afterwards the old one never fits.
+        const left = await deletionsOf(ids);
+        const late = await Promise.all([...left.keys()].map((id) => deleteNow(id, seen)));
+        expect(new Set(late)).toEqual(new Set(['deleted_again']));
+        expect(await goneForGood(ids)).toBe(gone);
       });
     });
   },

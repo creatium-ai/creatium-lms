@@ -192,9 +192,14 @@ export async function storeVideo(db: Db, media: ObjectStore, things: Things): Pr
   await media.put(storageKey, Readable.from([bytes]), { length: bytes.length, contentType });
 }
 
+/** Which deletion that is, for a request that has to say so. */
+export const DELETION = '2026-03-01T10:00:00.000000Z';
+
 async function deletedCourse(db: Db, organisationId: string): Promise<string> {
   const id = await seedCourse(db, organisationId, { published: false });
   await deleteCourse(db, unnamed(organisationId), id);
+  const deletedAt = new Date(DELETION);
+  await db.update(schema.courses).set({ deletedAt }).where(eq(schema.courses.id, id));
   return id;
 }
 

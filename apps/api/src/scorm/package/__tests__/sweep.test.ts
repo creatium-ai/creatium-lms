@@ -11,6 +11,7 @@ import {
   seedModule,
   seedOrganisation,
   seedScormPackage,
+  stored,
   type OpenTestDb,
 } from '@open-lms/db/testing';
 import { type LogEntry } from '../../../http/request-context.js';
@@ -61,7 +62,7 @@ async function upload(
 async function remove(courseId: string, organisationId = org) {
   const install = { organisationId, id: null, requestId: null };
   await deleteCourse(t.db, install, courseId);
-  return deleteCourseForGood(t.db, install, courseId);
+  return deleteCourseForGood(t.db, install, courseId, await stored.deletion(t.db, courseId));
 }
 
 const close = (organisationId: string, closedAt: Date | null = new Date()) =>
