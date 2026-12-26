@@ -1,6 +1,7 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
 import { disconnectGoogleAction } from './actions';
 
 export const GOOGLE_COPY = {
@@ -18,10 +19,17 @@ export const GOOGLE_COPY = {
 
 /** The link between Google and the person's account, and the question before it ends. */
 export function useGoogleLink() {
+  const router = useRouter();
+  const status = useRef<HTMLSpanElement>(null);
   const sending = useRef(false);
   const [state, setState] = useState<'connected' | 'asked' | 'busy' | 'failed' | 'gone'>(
     'connected',
   );
+  useEffect(() => {
+    if (state === 'gone') {
+      status.current?.focus();
+    }
+  }, [state]);
   const leave = async (): Promise<void> => {
     if (sending.current) {
       return;
@@ -31,8 +39,12 @@ export function useGoogleLink() {
     const isGone = await disconnectGoogleAction().catch(() => false);
     sending.current = false;
     setState(isGone ? 'gone' : 'failed');
+    if (isGone) {
+      router.refresh();
+    }
   };
   return {
+    status,
     connected: state !== 'gone',
     asked: state === 'asked' || state === 'busy',
     busy: state === 'busy',

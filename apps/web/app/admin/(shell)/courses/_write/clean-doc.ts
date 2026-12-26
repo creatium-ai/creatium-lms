@@ -1,4 +1,5 @@
 import {
+  MAX_EQUATION_LENGTH,
   type PageBlock,
   type PageDoc,
   type PageInline,
@@ -22,6 +23,10 @@ export interface EditorNode {
 function inlineOf(node: EditorNode): PageInline[] {
   if (node.type === 'hardBreak') {
     return [{ type: 'hardBreak' }];
+  }
+  if (node.type === 'math') {
+    const tex = textOf(node.attrs?.tex, MAX_EQUATION_LENGTH).trim();
+    return tex ? [{ type: 'math', attrs: { tex } }] : [];
   }
   const text = node.text?.replace(UNKEPT, '');
   if (node.type !== 'text' || !text) {

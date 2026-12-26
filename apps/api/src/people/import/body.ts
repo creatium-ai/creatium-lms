@@ -4,8 +4,8 @@ import { type RawBody } from '../../http/raw-body.js';
 
 const WITHIN = 5 * 60 * 1000;
 
-const tooLarge = () =>
-  new ApiError('payload_too_large', `The file can be at most ${IMPORT_LIMITS.bytes} bytes`);
+const tooLarge = (limit: number) =>
+  new ApiError('payload_too_large', `The file can be at most ${limit} bytes`);
 
 /**
  * The whole file, or a refusal once more than the limit has come. A length that says so at once is
@@ -23,7 +23,7 @@ export async function readUpload(raw: RawBody, limit: number = IMPORT_LIMITS.byt
     for await (const chunk of body as AsyncIterable<Buffer>) {
       length += chunk.length;
       if (length > limit) {
-        throw tooLarge();
+        throw tooLarge(limit);
       }
       chunks.push(chunk);
     }

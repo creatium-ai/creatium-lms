@@ -17,7 +17,7 @@ export function registerLaunchResultRoute(api: Api, db: () => Database): void {
     params: LaunchParams,
     body: LaunchResultBody,
     response: LaunchResultResponse,
-    errors: ['not_found', 'not_enrolled', 'course_not_published'],
+    errors: ['not_found', 'not_enrolled', 'course_not_published', 'access_ended'],
     handler: async ({ principal, params, body, log }) => {
       const result = await recordLaunchResult(db(), {
         organisationId: principal.organisationId,

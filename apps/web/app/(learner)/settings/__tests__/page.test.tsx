@@ -89,6 +89,7 @@ it('shows a connected Google account, and disconnects it', async () => {
   ).toBeTruthy();
   fireEvent.click(await screen.findByRole('button', { name: 'Disconnect' }));
   await waitFor(() => expect(screen.getByText('Not connected')).toBeTruthy());
+  expect(document.activeElement).toBe(screen.getByText('Not connected'));
 });
 
 it('says nothing about Google when no account is connected, or nobody could say', async () => {

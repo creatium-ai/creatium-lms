@@ -1,5 +1,9 @@
 import { sql, type SQL } from 'drizzle-orm';
+import { stillOpen } from '../courses/access.js';
 import { type Learner, visibleTo } from '../courses/my-course.js';
+
+const openTo = (learner: Learner): SQL => sql`${visibleTo(learner)} and courses.published
+  and ${stillOpen(sql`enrolments`)}`;
 
 /**
  * The lessons a search looks in, and the only place that says which. For now: every lesson of every
@@ -19,11 +23,11 @@ export const lessonsSearched = (learner: Learner): SQL => sql`
   join courses on courses.id = enrolments.course_id
   join course_items i on i.course_id = courses.id and i.removed_at is null
   join course_modules m on m.id = i.module_id
-  where ${visibleTo(learner)} and courses.published and courses.has_modules
+  where ${openTo(learner)} and courses.has_modules
   union all
   select courses.id, courses.title, null, courses.kind, null, courses.description, null,
     enrolments.created_at, 0, 0
   from enrolments
   join courses on courses.id = enrolments.course_id
-  where ${visibleTo(learner)} and courses.published and not courses.has_modules
+  where ${openTo(learner)} and not courses.has_modules
     and courses.kind is not null`;

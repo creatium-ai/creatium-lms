@@ -18,6 +18,7 @@ import {
   itemCounts,
   toMyCourse,
   visibleTo,
+  accessOfEnrolment,
   type Learner,
   type MyCourse,
 } from './my-course.js';
@@ -60,6 +61,7 @@ export async function listMyCourses(
       attempt: attempts,
       itemCounts,
       due: dueOfEnrolment,
+      access: accessOfEnrolment,
       at: enrolledAtText,
     })
     .from(enrolments)

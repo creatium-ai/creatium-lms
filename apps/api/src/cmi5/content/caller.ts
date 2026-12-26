@@ -31,6 +31,7 @@ const REFUSED: Record<Cmi5Refusal, () => ApiError> = {
   not_published: () =>
     new ApiError('course_not_published', 'This course is not available right now'),
   deactivated: () => new ApiError('deactivated', 'This account is deactivated'),
+  access_ended: () => new ApiError('access_ended', 'Your access to this course has ended'),
 };
 
 /** Whether the launch is still its registration's newest, and its content has not finished. */

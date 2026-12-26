@@ -1,5 +1,5 @@
 {
-  "id": "a6fbe283-bbb0-4aa1-bf5f-3aa2fe6b7e3f",
+  "id": "e5bf8583-ab55-4d4a-8501-ffc838adbc8f",
   "prevId": "87797959-da42-4b44-a017-b217e6485e3b",
   "version": "7",
   "dialect": "postgresql",
@@ -3046,6 +3046,12 @@
         },
         "due_at": {
           "name": "due_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ends_at": {
+          "name": "ends_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
@@ -9125,12 +9131,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "after_course_id": {
-          "name": "after_course_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "include_descendants": {
           "name": "include_descendants",
           "type": "boolean",
@@ -9216,22 +9216,6 @@
           "method": "btree",
           "with": {}
         },
-        "enrolment_rules_after_course": {
-          "name": "enrolment_rules_after_course",
-          "columns": [
-            {
-              "expression": "after_course_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"enrolment_rules\".\"after_course_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "enrolment_rules_org_kind": {
           "name": "enrolment_rules_org_kind",
           "columns": [
@@ -9312,21 +9296,6 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
-        },
-        "enrolment_rules_after_course_organisation_fk": {
-          "name": "enrolment_rules_after_course_organisation_fk",
-          "tableFrom": "enrolment_rules",
-          "tableTo": "courses",
-          "columnsFrom": [
-            "after_course_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -9339,8 +9308,7 @@
             "kind",
             "group_id",
             "org_unit_id",
-            "include_descendants",
-            "after_course_id"
+            "include_descendants"
           ]
         }
       },
@@ -9348,15 +9316,11 @@
       "checkConstraints": {
         "enrolment_rules_kind_known": {
           "name": "enrolment_rules_kind_known",
-          "value": "\"enrolment_rules\".\"kind\" in ('group', 'unit', 'organisation', 'course')"
+          "value": "\"enrolment_rules\".\"kind\" in ('group', 'unit', 'organisation')"
         },
         "enrolment_rules_target_fits_kind": {
           "name": "enrolment_rules_target_fits_kind",
-          "value": "(\"enrolment_rules\".\"kind\" = 'group') = (\"enrolment_rules\".\"group_id\" is not null)\n      and (\"enrolment_rules\".\"kind\" = 'unit') = (\"enrolment_rules\".\"org_unit_id\" is not null)\n      and (\"enrolment_rules\".\"kind\" = 'course') = (\"enrolment_rules\".\"after_course_id\" is not null)"
-        },
-        "enrolment_rules_not_after_itself": {
-          "name": "enrolment_rules_not_after_itself",
-          "value": "\"enrolment_rules\".\"after_course_id\" <> \"enrolment_rules\".\"course_id\""
+          "value": "(\"enrolment_rules\".\"kind\" = 'group') = (\"enrolment_rules\".\"group_id\" is not null) and (\"enrolment_rules\".\"kind\" = 'unit') = (\"enrolment_rules\".\"org_unit_id\" is not null)"
         },
         "enrolment_rules_descendants_only_of_unit": {
           "name": "enrolment_rules_descendants_only_of_unit",

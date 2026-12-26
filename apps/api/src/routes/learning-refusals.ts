@@ -8,6 +8,7 @@ export const REFUSED: Record<LaunchRefusal | AttemptRefusal, () => ApiError> = {
   not_published: () =>
     new ApiError('course_not_published', 'This course is not available right now'),
   deactivated: () => new ApiError('deactivated', 'This account is deactivated'),
+  access_ended: () => new ApiError('access_ended', 'Your access to this course has ended'),
   wrong_rule: () => new ApiError('conflict', 'This course is not completed this way'),
   changed: () => new ApiError('conflict', 'The course changed just now. Try again.'),
   item_not_found: () => new ApiError('not_found', 'There is no such item in this course'),

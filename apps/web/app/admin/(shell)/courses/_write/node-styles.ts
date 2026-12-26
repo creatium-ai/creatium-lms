@@ -16,10 +16,13 @@ export const Chosen = styled('div')({
 export const Sizes = styled('div')(({ theme }) => ({
   ...glass(theme),
   display: 'flex',
+  flexWrap: 'wrap',
+  maxWidth: '100%',
   gap: 2,
   padding: 3,
   '& button': {
     ...theme.typography.label,
+    whiteSpace: 'nowrap',
     minHeight: 32,
     paddingInline: 12,
     border: 0,
