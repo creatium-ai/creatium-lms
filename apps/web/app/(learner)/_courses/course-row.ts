@@ -23,6 +23,8 @@ export interface CourseRow {
   kind: string | null;
   duration: string | null;
   state: CourseState;
+  /** The access ended before it was completed: no state's filter shows it, as no figure counts it. */
+  isOver?: true;
   /** How far, 0 to 100, while in progress. */
   percent: number | null;
   /** Kept from the first time every lesson was done, also when one is added later. */
@@ -137,5 +139,6 @@ export function toCourseRow(item: MyCourse): CourseRow {
     duration: durationText(item.course.durationSeconds),
     dueAt: item.ended ? null : item.dueAt,
     ...standing,
+    ...(item.countedAs === 'ended' ? { isOver: true } : {}),
   };
 }

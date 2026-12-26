@@ -143,6 +143,12 @@ export const coverOf = ({ coverPhoto }: MockCourse): CourseCover => ({
   coverVersion: null,
 });
 
+/** Which figure counts it: one that closed before it was completed is `ended`, whatever its state. */
+export const countedAs = (enrolment: MockEnrolment): NonNullable<MyCourse['countedAs']> => {
+  const state = stateOf(enrolment);
+  return state !== 'completed' && accessOf(enrolment).ended ? 'ended' : state;
+};
+
 function toMyCourse(enrolment: MockEnrolment): MyCourse {
   const { course } = enrolment;
   const { content } = course;
@@ -155,6 +161,7 @@ function toMyCourse(enrolment: MockEnrolment): MyCourse {
     completedAt: enrolment.completedAt,
     dueAt: enrolment.dueAt,
     state,
+    countedAs: countedAs(enrolment),
     ...accessOf(enrolment),
     course: {
       id: course.id,

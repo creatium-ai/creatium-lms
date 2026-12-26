@@ -110,8 +110,7 @@ function Totals({ courses }: { courses: CourseTotals }): JSX.Element {
 /** What all the person's courses add up to. A theme can draw the figures its own way. */
 export function CourseProgress({ courses }: { courses: CourseTotals }): JSX.Element {
   const { analytics: styles, CourseFigures = Totals } = useLook();
-  const { finished, inProgress, notStarted } = courses;
-  if (finished + inProgress + notStarted === 0) {
+  if (courses.all === 0) {
     return (
       <section className={`${styles.panel} ${styles.none}`}>
         <h2>No courses yet</h2>

@@ -101,6 +101,12 @@ export const MyCourse = z.object({
   ended: z.boolean().optional(),
   state: z.enum(['not_started', 'in_progress', 'completed']),
   /**
+   * Which figure of `MyLearningSummary` and `MyProgress` counts it, and so which filter of a list
+   * shows it: `ended` for a course whose access ended before it was completed. An API from before
+   * this leaves it out: then it is the `state`.
+   */
+  countedAs: z.enum(['not_started', 'in_progress', 'completed', 'ended']).optional(),
+  /**
    * Whether it can be launched now. False once unpublished, when it is shown because it was
    * completed, and once the person's access ended (`ended`).
    */
@@ -132,8 +138,22 @@ export const MyCourse = z.object({
 export type MyCourse = z.infer<typeof MyCourse>;
 
 const count = z.int().nonnegative();
+/**
+ * How many courses the person has, by `countedAs`. `total` is all of them. Never work it out from
+ * the others: they add up to it only together with `ended`, which an older API leaves out.
+ */
+export const MyCourseFigures = z.object({
+  total: count,
+  notStarted: count,
+  inProgress: count,
+  completed: count,
+  /** Their access ended before they completed it. */
+  ended: count.optional(),
+});
+export type MyCourseFigures = z.infer<typeof MyCourseFigures>;
+
 export const MyProgress = z.union([
-  z.object({ total: count, notStarted: count, inProgress: count, completed: count }),
+  MyCourseFigures,
   MyCourse.pick({ state: true, completedAt: true, attempt: true, itemCounts: true }).extend({
     courseId: z.guid(),
   }),

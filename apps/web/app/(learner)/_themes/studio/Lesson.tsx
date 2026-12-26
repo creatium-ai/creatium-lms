@@ -7,7 +7,7 @@ import { UnderFrame, type LessonFrameProps } from '../../_course/look';
 import { shareOf } from '../../_course/use-course';
 import { percentOf } from '../../_courses/course-row';
 import { accessOf } from '../../_courses/access';
-import { AndAccess } from '../../_courses/AccessLine';
+import { AccessLine, AndAccess } from '../../_courses/AccessLine';
 import { AndDueDay, DueDay } from '../../_courses/DueDay';
 import { LocalDate } from '../../_courses/LocalDate';
 import styles from './lesson.module.css';
@@ -25,26 +25,35 @@ function CompletedOn({ at }: { at: string | null }): JSX.Element {
   );
 }
 
-/** One quiet line: how it is completed, how far it is and its day. Once it is done, when that was. */
-function Standing({ lesson, due = null }: Pick<LessonFrameProps, 'lesson' | 'due'>): JSX.Element {
+type StandingProps = Pick<LessonFrameProps, 'lesson' | 'due'>;
+
+/** How it is completed, how far it is, and its days, with a dot between two of them. */
+function ToDo({ lesson, due = null }: StandingProps): JSX.Element {
   const { completion } = lesson.course;
   const percent = percentOf(shareOf(lesson));
-  const done = lesson.state === 'completed';
   const rule =
     completion?.rule === 'watched_share' ? `Watch ${completion.percent}% to complete` : null;
   const far = percent > 0 ? `${percent}% done` : null;
   const facts = [rule, far].filter(Boolean).join(' · ');
   const Due = facts === '' ? DueDay : AndDueDay;
+  const Access = facts === '' && due === null ? AccessLine : AndAccess;
+  return (
+    <p>
+      {facts}
+      {due === null ? null : <Due due={due} />}
+      {/* Once it closed, the notice in place of the player says so. */}
+      <Access access={lesson.ended ? null : accessOf(lesson)} />
+    </p>
+  );
+}
+
+/** One quiet line under the player. Once it is done, when that was. */
+function Standing({ lesson, due }: StandingProps): JSX.Element {
+  const done = lesson.state === 'completed';
   return (
     <div className={styles.standing}>
       <p role="status">{done ? <CompletedOn at={lesson.completedAt} /> : null}</p>
-      {done ? null : (
-        <p>
-          {facts}
-          {due === null ? null : <Due due={due} />}
-          <AndAccess access={accessOf(lesson)} />
-        </p>
-      )}
+      {done ? null : <ToDo lesson={lesson} due={due} />}
     </div>
   );
 }

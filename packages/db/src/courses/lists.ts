@@ -1,7 +1,8 @@
-import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq } from 'drizzle-orm';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { type UnitScope } from '../unit-scope.js';
+import { countedAs, figuresOf, type CourseFigures } from './counted-as.js';
 import { courseInScope, enrolledAmong, type Among } from './course-scope.js';
 import { dueOfEnrolment, isLate } from './due.js';
 import {
@@ -31,19 +32,14 @@ export interface MyCoursesRequest extends Learner {
   limit: number;
 }
 
-/** One row per enrolment. Retries count once and completion takes precedence. */
-export async function summariseMyCourses(db: Database, learner: Learner) {
-  const [counts] = await db
-    .select({
-      total: sql<number>`count(*)::int`,
-      completed: sql<number>`count(${enrolments.completedAt})::int`,
-      inProgress: sql<number>`count(*) filter (where ${enrolments.completedAt} is null and exists (select 1 from ${attempts} where ${attempts.enrolmentId} = ${enrolments.id}))::int`,
-    })
+/** What the person's courses add up to. Retries count once. */
+export async function summariseMyCourses(db: Database, learner: Learner): Promise<CourseFigures> {
+  const rows = await db
+    .select({ countedAs })
     .from(enrolments)
     .innerJoin(courses, eq(courses.id, enrolments.courseId))
     .where(visibleTo(learner));
-  const { total, completed, inProgress } = counts!;
-  return { total, completed, inProgress, notStarted: total - completed - inProgress };
+  return figuresOf(rows);
 }
 
 /**
@@ -62,6 +58,7 @@ export async function listMyCourses(
       itemCounts,
       due: dueOfEnrolment,
       access: accessOfEnrolment,
+      countedAs,
       at: enrolledAtText,
     })
     .from(enrolments)

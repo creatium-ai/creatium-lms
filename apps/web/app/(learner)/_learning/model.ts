@@ -108,6 +108,8 @@ export interface RecentCourse {
 
 /** What the person's own courses add up to. */
 export interface CourseTotals {
+  /** Every course they have, one that closed unfinished too. No sum of the others gives it. */
+  all: number;
   finished: number;
   inProgress: number;
   notStarted: number;

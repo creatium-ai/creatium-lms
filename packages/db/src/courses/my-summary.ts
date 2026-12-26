@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { countedAs, figuresOf, type CourseFigures } from './counted-as.js';
 import { dueOfEnrolment, toDue } from './due.js';
 import {
   accessOfEnrolment,
@@ -21,7 +22,7 @@ export interface MySummaryRequest extends Learner {
 }
 
 export interface MySummary {
-  courses: { total: number; notStarted: number; inProgress: number; completed: number };
+  courses: CourseFigures;
   /** How many of the completed ones have lessons added since. */
   reopened: number;
   dueSoon: number;
@@ -57,6 +58,7 @@ const mine = (db: Database, learner: Learner) =>
       lastActivityAt: attempts.lastActivityAt,
       due: dueOfEnrolment,
       access: accessOfEnrolment,
+      countedAs,
     })
     .from(enrolments)
     .innerJoin(courses, eq(courses.id, enrolments.courseId))
@@ -128,15 +130,8 @@ export async function readMySummary(db: Database, request: MySummaryRequest): Pr
   const rows = await mine(db, request);
   const visits = rows.flatMap(recentlyIn).sort(latestFirst);
   const lastOpen = visits.find((visit) => visit.state === 'in_progress' || (visit.added ?? 0) > 0);
-  const completed = rows.filter((row) => row.completedAt).length;
-  const inProgress = rows.filter((row) => !row.completedAt && row.lastActivityAt).length;
   return {
-    courses: {
-      total: rows.length,
-      notStarted: rows.length - completed - inProgress,
-      inProgress,
-      completed,
-    },
+    courses: figuresOf(rows),
     reopened: rows.filter((row) => addedTo(row) > 0).length,
     dueSoon: rows.filter((row) => isDueSoon(row, request)).length,
     timeSpentSeconds: rows.reduce((sum, row) => sum + (row.timeSpentSeconds ?? 0), 0),
