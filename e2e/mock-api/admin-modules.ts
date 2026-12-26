@@ -13,7 +13,7 @@ import {
 import { failure, type Answer } from './answers.ts';
 import { withFile } from './lesson-files.ts';
 import { libraryContent } from './library.ts';
-import { withAddress } from './lti-tools.ts';
+import { hasTool, withAddress } from './lti-tools.ts';
 import { seedModules } from './modules-data.ts';
 
 interface Divided {
@@ -101,7 +101,7 @@ export function counted(token: string, course: Course): Course {
   }
   const { modules } = divided;
   const moduleCounts = { modules: modules.length, items: itemsOf(modules).length };
-  return { ...course, content: null, moduleCounts };
+  return { ...course, content: null, moduleCounts, inOrder: course.inOrder ?? false };
 }
 
 /** A course that was never divided is one module with one item, and both have the course's id. */
@@ -164,6 +164,16 @@ function withoutAddress(now: CourseModules, sent: readonly SavedModule[]): strin
   return paths[0];
 }
 
+/** Where the first lesson is whose tool is gone. */
+const goneTool = (token: string, sent: readonly SavedModule[]): string | undefined =>
+  sent.flatMap(({ items }, at) =>
+    items.flatMap(({ content }, place) =>
+      content?.kind === 'lti' && !hasTool(token, content.toolId)
+        ? [`modules.${at}.items.${place}.content.toolId`]
+        : [],
+    ),
+  )[0];
+
 /** Why what the lessons open cannot be saved, or null. */
 function contentRefusal(
   token: string,
@@ -177,6 +187,10 @@ function contentRefusal(
   const gone = goneFile(token, sent);
   if (gone) {
     return failure('not_found', [{ path: gone, message: 'mock: no such file' }]);
+  }
+  const lostTool = goneTool(token, sent);
+  if (lostTool) {
+    return failure('validation_failed', [{ path: lostTool, message: 'mock: no such tool' }]);
   }
   const noAddress = withoutAddress(now, sent);
   return noAddress

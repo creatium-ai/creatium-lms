@@ -110,10 +110,10 @@ export function LessonFields(props: LessonFieldsProps): JSX.Element {
   return (
     <S.Steps>
       {isSending ? null : (
-        <S.Address>
+        <S.Rows>
           <WayField form={form} />
           {form.isUpload ? null : <AddressField form={form} />}
-        </S.Address>
+        </S.Rows>
       )}
       {form.isUpload ? upload : <TypedFields {...props} />}
     </S.Steps>

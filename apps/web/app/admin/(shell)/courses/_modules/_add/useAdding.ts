@@ -9,6 +9,7 @@ import type { VideoItem } from '../useVideoItem';
 import type { AddDialogProps } from './AddDialog';
 import { isLinked, type Choice } from './choices';
 import { useAddForm, type AddForm } from './useAddForm';
+import { useAddTool } from './useAddTool';
 import { useNewFile, type NewFile } from './useNewFile';
 import { useNewFiles, type NewFiles } from './useNewFiles';
 import { usePicking } from './usePicking';
@@ -74,6 +75,7 @@ export function useAdding(props: AddDialogProps) {
   const picking = usePicking({ draft, form, onSave: save });
   const file = useNewFile({ draft, form, onSave: save, onClose: props.onClose });
   const steps = useSteps(start);
+  const tool = useAddTool({ draft, form, isWanted: steps.choice === 'tool', onSave: save });
   const limit = limitOf(draft, module);
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -81,6 +83,8 @@ export function useAdding(props: AddDialogProps) {
       form.submit();
     } else if (steps.choice === 'file' && limit === null) {
       file.submit();
+    } else if (steps.choice === 'tool') {
+      tool.submit();
     }
   };
   return {
@@ -90,6 +94,7 @@ export function useAdding(props: AddDialogProps) {
     video,
     closing: closingOf(steps.choice, uploads, file),
     form,
+    tool,
     picking,
     steps,
     limit,

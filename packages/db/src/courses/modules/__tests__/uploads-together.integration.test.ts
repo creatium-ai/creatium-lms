@@ -5,11 +5,22 @@ import { LINK_CONTENT, seedCourse, unnamed } from '../../../__tests__/course-see
 import { DAYS_AGO, FILE_ITEM, seedLessonFile } from '../../../__tests__/file-seeds.js';
 import { seedLibraryItem } from '../../../__tests__/library-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../../__tests__/test-db.js';
-import { fileItem, READY, seedCourseFile, seedVideo } from '../../../__tests__/video-seeds.js';
+import {
+  fileItem,
+  PART,
+  READY,
+  seedCourseFile,
+  seedVideo,
+} from '../../../__tests__/video-seeds.js';
 import { companyStorageBytes } from '../../../company-storage.js';
 import { claimLessonFileGarbage } from '../../../lesson-files/index.js';
 import * as schema from '../../../schema.js';
-import { attachVideo, claimVideoGarbage } from '../../../videos/index.js';
+import {
+  attachVideo,
+  claimCompletion,
+  claimVideoGarbage,
+  startVideoUpload,
+} from '../../../videos/index.js';
 import { copyCourse } from '../../copy/index.js';
 import { saveCourseModules, type SentModule } from '../index.js';
 
@@ -28,6 +39,7 @@ beforeEach(async () => {
 afterAll(() => t.close());
 
 const OLD_VIDEO = { ...READY, byteSize: 500, readyAt: DAYS_AGO as unknown as Date };
+const LIMITS = { maxBytes: 100, partSize: PART, openPerCourse: 5, openPerOrganisation: 5 };
 const PROBED = { contentType: 'video/mp4', codecs: 'avc1.64001f', durationSeconds: 300 } as const;
 
 /** A video and a document added more than a day ago. */
@@ -139,8 +151,13 @@ describe('a course with an uploaded video and a document', () => {
     ]);
     expect(await used()).toBe(1000);
 
-    const state = { state: 'completing', itemId: items[0] } as const;
-    const { id } = await seedVideo(t.db, org, courseId, state);
+    const film = { courseId, target: { itemId: items[0] }, fileName: 'Film.mp4', byteSize: 10 };
+    const started = await startVideoUpload(t.db, unnamed(org), film, LIMITS);
+    if (started.status !== 'started') {
+      throw new Error(`the upload was refused: ${started.status}`);
+    }
+    const { id } = started.video;
+    await claimCompletion(t.db, org, id);
     expect(await attachVideo(t.db, unnamed(org), id, PROBED)).toMatchObject({ status: 'attached' });
     expect(await shownIn(courseId)).toMatchObject([
       { id: items[0], kind: 'video', videoId: id, fileId: null },

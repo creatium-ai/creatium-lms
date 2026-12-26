@@ -14,6 +14,8 @@ export type Failure =
   | { kind: 'not_in_library'; title: string | null }
   /** An uploaded file is no longer kept. Null: which lesson it is of is not known. */
   | { kind: 'file_gone'; title: string | null }
+  /** A lesson, by its title, opens a tool that is gone, or at an address that is not allowed. */
+  | { kind: 'tool_refused'; title: string | null }
   /** Everything was saved but the picture of the course. `why` when trying again cannot help. */
   | { kind: 'no_picture'; why?: string }
   /** After a lost answer: the course has another category by now, and nothing was saved. */
@@ -22,7 +24,8 @@ export type Failure =
   | { kind: 'unreachable' }
   | { kind: 'failed'; requestId: string | null };
 
-type OfOneScreen = 'not_in_library' | 'file_gone' | 'no_picture' | 'category_moved';
+type OfOneScreen =
+  'not_in_library' | 'file_gone' | 'tool_refused' | 'no_picture' | 'category_moved';
 
 /** The path of the uploaded file the API no longer has, when that is why a save was refused. */
 export const goneFile = (failure: ApiFailure): string | undefined =>

@@ -99,9 +99,11 @@ describe('a learner in a course with packages as items', () => {
   });
 });
 
-describe('a course with one item, for every kind an item can be', () => {
+describe('a course with one item, for every kind that needs no outside tool', () => {
   const { courses, enrolments, ITEM_KINDS } = schema;
-  type Kind = (typeof ITEM_KINDS)[number];
+  type Kind = Exclude<(typeof ITEM_KINDS)[number], 'lti'>;
+  // A tool needs a server of its own to open: lti/__tests__/lesson.e2e.test.ts has that one.
+  const KINDS = ITEM_KINDS.filter((kind): kind is Kind => kind !== 'lti');
   const VALUES: Record<Kind, object | Buffer> = {
     link: {},
     video: VIDEO_ITEM,
@@ -135,7 +137,7 @@ describe('a course with one item, for every kind an item can be', () => {
     return { courseId, itemId: (res.body as { itemId: string }).itemId };
   }
 
-  it.each(ITEM_KINDS)('publishes a %s exactly when a learner can open it', async (kind) => {
+  it.each(KINDS)('publishes a %s exactly when a learner can open it', async (kind) => {
     const { courseId, itemId } = await courseOf(kind);
     const learner = await w.actor();
     const enrolment = { organisationId: w.org, userId: learner.id, courseId };

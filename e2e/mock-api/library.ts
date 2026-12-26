@@ -95,7 +95,7 @@ function list({ items, empty }: State, token: string, query: URLSearchParams): A
     ({ title, content }) =>
       title.toLowerCase().includes(search) &&
       (kind === null || shownAs(content) === kind) &&
-      (!forCourse || ['link', 'video', 'file'].includes(content.kind)),
+      (!forCourse || ['link', 'video', 'file', 'lti'].includes(content.kind)),
   );
   const start = Number(query.get('cursor') ?? 0);
   const end = start + Number(query.get('limit') ?? DEFAULT_LIMIT);

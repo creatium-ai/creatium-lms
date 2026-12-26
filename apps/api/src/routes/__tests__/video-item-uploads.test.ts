@@ -217,6 +217,26 @@ describe('uploading a video for an item', () => {
     });
   });
 
+  it('is refused once a newer upload took its place, and ends', async () => {
+    const older = await sent(intoItem());
+    const newer = await sent(intoItem());
+    const done = await finished(newer);
+    const res = await complete(older);
+    expect(seen(res)).toEqual([409, 'item_changed']);
+    expect(said(res)).toBe(
+      'This item was given other content after the upload began, so nothing was replaced',
+    );
+    const now = await author.call('get', `/courses/${courseId}/modules`);
+    expect(now.body).toEqual(done.uploaded?.course);
+    expect(modules.modules[0].items[1].content).toMatchObject({ file: { videoId: newer } });
+    // It is not offered to be finished, asking again finds nothing, and its file is swept.
+    expect(await openUploads()).toEqual([]);
+    expect(seen(await complete(older))).toEqual([404, 'not_found']);
+    expect(await stateOf(older)).toBe('deleting');
+    // The one that took its place is still answered as done.
+    expect((await complete(newer)).status).toBe(200);
+  });
+
   it('saves another share to watch without an address, and refuses that without a file', async () => {
     await finished(await sent(intoItem()));
     const content = { kind: 'video', completionPercent: 40 };

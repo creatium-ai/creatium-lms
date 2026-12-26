@@ -1,14 +1,35 @@
 import { type Request, type Response } from 'express';
-import { type AuthenticatedLaunch, type ScoreRecordResult, type ToolAccess } from '@open-lms/db';
+import {
+  type AuthenticatedLaunch,
+  type PendingLaunch,
+  type ScoreRecordResult,
+  type StartedLaunch,
+  type ToolAccess,
+} from '@open-lms/db';
 import { requestLog } from '../http/request-context.js';
 import { type LtiContext } from './context.js';
 import { UUID } from './http.js';
 
 /** One line for each learner a tool was told of. Ids only, never what the tool may learn. */
 export function logLaunched(ctx: LtiContext, res: Response, launch: AuthenticatedLaunch): void {
-  const { launchId, organisationId, userId, courseId, attemptId, toolId } = launch;
-  const ids = { organisationId, userId, courseId, attemptId, toolId, launchId };
+  const { launchId, organisationId, userId, courseId, itemId, attemptId, toolId } = launch;
+  const lesson = itemId === null ? {} : { itemId };
+  const ids = { organisationId, userId, courseId, ...lesson, attemptId, toolId, launchId };
   requestLog(ctx.log, res)({ level: 'info', msg: 'lti tool launched', ...ids });
+}
+
+/** A lesson from when tools could be opened over http, which this install no longer allows. */
+export function logOverHttp(ctx: LtiContext, res: Response, launch: StartedLaunch): void {
+  const { organisationId, itemId, toolId, launchId } = launch;
+  const ids = { organisationId, itemId, toolId, launchId };
+  const line = { level: 'info', msg: 'lti launch refused', reason: 'http_address' } as const;
+  requestLog(ctx.log, res)({ ...line, ...ids });
+}
+
+/** The tool asked for its signed launch at an http address, which this install no longer allows. */
+export function logHttpRedirect(ctx: LtiContext, res: Response, { launchId }: PendingLaunch): void {
+  const line = { level: 'info', msg: 'lti launch refused', reason: 'http_redirect' } as const;
+  requestLog(ctx.log, res)({ ...line, launchId });
 }
 
 const REFUSED = 'lti score refused';

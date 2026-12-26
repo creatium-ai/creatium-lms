@@ -1,6 +1,5 @@
 'use client';
 
-import { ChevronLeftIcon, IconButton } from '@open-lms/maker-ui';
 import type { JSX, RefObject } from 'react';
 import { Form } from '../../_form/styles';
 import { FromLibrary } from '../../_library/pick/FromLibrary';
@@ -10,17 +9,19 @@ import { ModuleField } from '../ModuleField';
 import type { PackageHost } from '../usePackageItem';
 import type { VideoItem } from '../useVideoItem';
 import { Actions } from './Actions';
-import { ADD_COPY as C, TITLE } from './add-copy';
+import { Back, Title } from './AddHead';
 import * as S from './add-styles';
 import { ChooseStep } from './ChooseStep';
 import { FileStep } from './FileStep';
 import { isLinked, type Choice } from './choices';
 import { LessonFields } from './LessonFields';
 import { PackageStep } from './PackageStep';
+import { ToolLessonFields } from '../ToolLessonFields';
 import { AddPanel } from './panel';
 import { UploadStep } from './UploadStep';
 import type { AddForm } from './useAddForm';
 import { useAdding } from './useAdding';
+import type { AddTool } from './useAddTool';
 import type { NewFile } from './useNewFile';
 import type { Picking } from './usePicking';
 import type { Steps } from './useSteps';
@@ -49,6 +50,7 @@ interface BodyProps extends AddDialogProps {
   upload: PackageUpload;
   file: NewFile;
   video: VideoItem;
+  tool: AddTool;
   picking: Picking;
   limit: string | null;
   onChoose: (choice: Choice) => void;
@@ -69,6 +71,9 @@ function Step(props: BodyProps): JSX.Element | null {
   }
   if (choice === 'file') {
     return <FileStep adding={props.file} into={into} isFull={limit !== null} />;
+  }
+  if (choice === 'tool') {
+    return <ToolLessonFields lesson={props.tool} into={into} />;
   }
   return isLinked(choice) ? (
     <LessonFields
@@ -97,21 +102,6 @@ function Body(props: BodyProps): JSX.Element {
     </>
   );
 }
-
-const titleOf = (choice: Choice | null): string =>
-  choice === null || choice === 'page' ? C.ask : TITLE[choice];
-
-const Title = ({ steps: { title, choice } }: { steps: Steps }): JSX.Element => (
-  <S.Title ref={title} tabIndex={-1}>
-    {titleOf(choice)}
-  </S.Title>
-);
-
-const Back = ({ onClick }: { onClick: () => void }): JSX.Element => (
-  <IconButton size="md" variant="secondary" aria-label={C.back} onClick={onClick}>
-    <ChevronLeftIcon size={18} />
-  </IconButton>
-);
 
 /** Asks what is added, then only what that kind of lesson needs. It stays open for the next one. */
 export function AddDialog(props: AddDialogProps): JSX.Element {

@@ -24,7 +24,8 @@ import { STRETCH_BYTES } from '../../videos/range.js';
 import { toCourseModules } from '../course-modules.js';
 import { found } from '../library-shapes.js';
 
-const { auditEvents, courseItems, enrolments, lessonFiles, roleAssignments, users } = schema;
+const { auditEvents, courseItems, courses, enrolments, lessonFiles, roleAssignments, users } =
+  schema;
 const MAX_BYTES = 200_000;
 const MiB = 1024 ** 2;
 
@@ -386,6 +387,41 @@ describe('reading the file', () => {
       itemId = item.id;
       await brokenOff(learner, `${at}/file`);
       expect(asked).toHaveBeenCalledTimes(1);
+    });
+
+    it('ends for a learner once the lesson waits for another', async () => {
+      let courseId = '';
+      let itemId = '';
+      const { file, asked } = await whileReading(async () => {
+        const [{ moduleId }] = await w.db
+          .update(courseItems)
+          .set({ position: 1 })
+          .where(eq(courseItems.id, itemId))
+          .returning();
+        await w.db.insert(courseItems).values({
+          organisationId: w.org,
+          courseId,
+          moduleId,
+          position: 0,
+          kind: 'link',
+          title: 'First',
+          contentUrl: 'https://example.test/first',
+          completionRule: 'on_confirm',
+        });
+        await w.db.update(courses).set({ inOrder: true }).where(eq(courses.id, courseId));
+      });
+      const { learner, at, ...made } = await readable(file);
+      courseId = made.courseId;
+      itemId = made.item.id;
+      await brokenOff(learner, `${at}/file`);
+      expect(asked).toHaveBeenCalledTimes(1);
+      // From the start it is refused too, and once the lesson was launched it stays open.
+      expect((await get(learner, `${at}/file`)).status).toBe(404);
+      expect((await learner.call('post', `${at}/launch`)).status).toBe(409);
+      await w.db.update(courses).set({ inOrder: false }).where(eq(courses.id, courseId));
+      expect((await learner.call('post', `${at}/launch`)).status).toBe(200);
+      await w.db.update(courses).set({ inOrder: true }).where(eq(courses.id, courseId));
+      expect((await get(learner, `${at}/file`)).status).toBe(200);
     });
 
     it.each([

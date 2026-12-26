@@ -206,7 +206,8 @@ describe('dividing a course of each kind', () => {
     return { id, canChange, result };
   };
 
-  const whole = OPENED_ITEM_KINDS.filter((kind) => kind !== 'page' && kind !== 'file');
+  // A page or a document is never a whole course, and one that is a tool stays that.
+  const whole = OPENED_ITEM_KINDS.filter((kind) => !['page', 'file', 'lti'].includes(kind));
   it.each(whole)('makes %s its first item', async (kind) => {
     const { id, canChange, result } = await divided(kind);
     expect(canChange).toBe(true);
@@ -224,7 +225,7 @@ describe('dividing a course of each kind', () => {
     },
   );
 
-  it('refuses what is not an item yet, and still shows it', async () => {
+  it('refuses a course that is a tool, and still shows it', async () => {
     const { id, canChange, result } = await divided('lti');
     expect([canChange, result]).toEqual([false, { status: 'not_an_item' }]);
     const [module] = (await read(id)).modules;

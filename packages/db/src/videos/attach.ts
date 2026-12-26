@@ -7,6 +7,7 @@ import { itemColumns } from '../courses/modules/values.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { givingWay, holdCompanyLast, holdCourseOfUpload } from './give-way.js';
+import { changedSince } from './held.js';
 import { isForCourse, refusalOfPlace, targetOf, type UploadPlaceRefusal } from './place.js';
 import { type VideoRow } from './uploads.js';
 
@@ -23,9 +24,10 @@ export interface ProbedVideo {
 
 /**
  * `has_modules`: it was divided into modules while the file came in. `no_place`: the module or the
- * item it was for is no longer in the course.
+ * item it was for is no longer in the course. `item_changed`: the item holds something else than
+ * when the upload began, such as a newer upload.
  */
-export type AttachRefusal = 'not_found' | 'not_completing' | UploadPlaceRefusal;
+export type AttachRefusal = 'not_found' | 'not_completing' | 'item_changed' | UploadPlaceRefusal;
 export type AttachResult =
   | {
       status: 'attached';
@@ -171,7 +173,8 @@ export function attachVideo(
       return { status: 'not_found' };
     }
     const target = targetOf(video);
-    const refused = await refusalOfPlace(tx, course, target);
+    const refused =
+      (await refusalOfPlace(tx, course, target)) ?? (await changedSince(tx, course, video));
     if (refused) {
       return { status: refused };
     }

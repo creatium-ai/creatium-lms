@@ -19,6 +19,7 @@ import { ItemDialog } from './ItemDialog';
 import { ReplaceFileDialog } from '../_lesson-file/ReplaceFileDialog';
 import { MoveDialog } from './MoveDialog';
 import { ReplaceDialog } from './ReplaceDialog';
+import { ToolItemDialog } from './ToolItemDialog';
 import { VideoDialog } from './VideoDialog';
 import { Writer } from '../_write/Writer';
 import type { Editor } from './useEditor';
@@ -123,7 +124,11 @@ function AboutItem(props: ItemProps): JSX.Element {
   const dialog = { draft, item, module, onClose: editor.close, returnFocus: editor.back };
   switch (editor.asking?.kind) {
     case 'change':
-      return <ItemDialog {...dialog} onSave={editor.changeItem} />;
+      return item.content.kind === 'lti' ? (
+        <ToolItemDialog {...dialog} onSave={editor.changeItem} />
+      ) : (
+        <ItemDialog {...dialog} onSave={editor.changeItem} />
+      );
     case 'move':
       return (
         <MoveDialog

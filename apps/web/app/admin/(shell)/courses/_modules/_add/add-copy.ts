@@ -50,8 +50,12 @@ export const TITLE: Readonly<Record<Exclude<Choice, 'page'>, string>> = {
   roleplay: 'Add a roleplay',
   assessment: 'Add an assessment',
   simulation: 'Add a simulation',
+  tool: 'Add an outside tool',
   library: 'From the library',
 };
+
+/** The steps that have a row to themselves under the tiles. */
+export const ROW = { tool: 'Outside tool', library: TITLE.library } as const;
 
 export const ADD_LABEL: Readonly<Record<LinkedKind, string>> = {
   video: 'Add video',
@@ -62,6 +66,8 @@ export const ADD_LABEL: Readonly<Record<LinkedKind, string>> = {
   simulation: 'Add simulation',
 };
 
+export const ADD_TOOL = 'Add tool';
+
 /** "Coach, link". */
 export const RECEIPT = {
   of: (kind: LinkedKind, format: 'link' | 'embed'): string =>
@@ -69,6 +75,7 @@ export const RECEIPT = {
   file: 'File',
   package: 'Package, zip file',
   upload: 'Video, file',
+  tool: ROW.tool,
   allLessons: 'All its lessons',
   place: (name: string, module: string): string =>
     name ? `${name}, in ${module}` : `In ${module}`,
@@ -88,4 +95,5 @@ export const SETTINGS_TEXT = {
   tab: 'Opens in a new tab.',
   onConfirm: 'Done when the learner says so.',
   onOpen: 'Done when the learner opens it.',
+  onResult: 'Done when the tool sends back a result.',
 } as const;

@@ -31,6 +31,14 @@ import {
 
 const ACCESS = 'courses.manage';
 const FILE_ERRORS = ['not_found', 'company_storage_limit', 'storage_unavailable'] as const;
+const COMPLETE_ERRORS = [
+  ...FILE_ERRORS,
+  'conflict',
+  'item_changed',
+  'module_full',
+  'course_full',
+  'video_unreadable',
+] as const;
 const ONE = '/video-uploads/:uploadId';
 
 export interface VideoOptions {
@@ -143,7 +151,7 @@ function registerForUpload(api: Api, options: VideoOptions): void {
     access: ACCESS,
     params: VideoUploadParams,
     response: CompletedVideoUpload,
-    errors: [...FILE_ERRORS, 'conflict', 'module_full', 'course_full', 'video_unreadable'],
+    errors: COMPLETE_ERRORS,
     handler: (input) => completeUpload(contextOf(options, input), input.params.uploadId),
   });
 

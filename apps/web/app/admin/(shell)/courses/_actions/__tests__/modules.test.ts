@@ -6,7 +6,7 @@ import { theModules } from '../../../../../../test/modules';
 import type { Course } from '../../../../../_api/course-shape';
 import { saveModules } from '../../../../../_api/course-modules';
 import { fetchCourses } from '../../../../../_api/courses';
-import { fileGone, notInLibrary } from '../../_copy/reasons';
+import { fileGone, notInLibrary, toolRefused } from '../../_copy/reasons';
 import { findUnanswered, saveCourseModules } from '../modules';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
@@ -61,6 +61,25 @@ describe('saving the modules', () => {
     vi.mocked(saveModules).mockResolvedValue({ ok: false, kind: 'not_found' });
     const result = await saveCourseModules(COURSE_ID, { revision: 4, modules: [] });
     expect(result).toEqual({ kind: 'gone' });
+  });
+
+  it.each([
+    ['content.toolId', { content: { kind: 'lti', toolId: COURSE_ID } }],
+    ['content.url', { content: { kind: 'lti', toolId: COURSE_ID, url: 'http://t.example/' } }],
+    ['libraryItemId', { libraryItemId: COURSE_ID }],
+  ] as const)('names the lesson whose tool was refused at %s', async (field, opens) => {
+    const paths = [`modules.0.items.1.${field}`];
+    vi.mocked(saveModules).mockResolvedValue({ ok: false, kind: 'invalid', paths });
+    const items = [
+      { title: 'Guide', libraryItemId: COURSE_ID },
+      { title: 'First call', ...opens },
+    ];
+    const result = await saveCourseModules(COURSE_ID, {
+      revision: 4,
+      modules: [{ title: 'One', items }],
+    });
+    expect(result).toEqual({ kind: 'tool_refused', title: 'First call' });
+    expect(toolRefused('First call')).toContain('“First call”');
   });
 
   it('passes on that someone else was first, and drops nothing', async () => {

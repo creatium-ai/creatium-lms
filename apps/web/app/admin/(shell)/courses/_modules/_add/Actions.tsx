@@ -3,11 +3,12 @@
 import { Button } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { EDITOR_COPY as C } from '../editor-copy';
-import { ADD_COPY, ADD_LABEL } from './add-copy';
+import { ADD_COPY, ADD_LABEL, ADD_TOOL } from './add-copy';
 import * as S from './add-styles';
 import { isLinked, type Choice } from './choices';
 import { Receipt } from './Receipt';
 import type { AddForm } from './useAddForm';
+import type { AddTool } from './useAddTool';
 import type { NewFile } from './useNewFile';
 
 export interface ActionsProps {
@@ -15,6 +16,7 @@ export interface ActionsProps {
   choice: Choice | null;
   form: AddForm;
   file: NewFile;
+  tool: AddTool;
   /** A file went in with its upload: a package, or a video. */
   isStored: boolean;
   into: string;
@@ -34,9 +36,23 @@ const FileDone = ({ onClose, onAnother }: ActionsProps): JSX.Element => (
   </S.Foot>
 );
 
+/** What the button that adds says. Null for a step without one. */
+function addLabelOf({ choice, form, tool }: ActionsProps): string | null {
+  if (choice === 'tool') {
+    return tool.view?.kind === 'list' ? ADD_TOOL : null;
+  }
+  if (choice === 'file') {
+    return ADD_COPY.addFile;
+  }
+  // A package or a video goes in by itself once it is chosen.
+  return isLinked(choice) && !form.isUpload ? ADD_LABEL[choice] : null;
+}
+
 /** The bottom bar: what is about to be added, and the buttons for that. */
 export function Actions(props: ActionsProps): JSX.Element {
   const { formId, choice, form, file, isStored, limit, onClose } = props;
+  const addLabel = addLabelOf(props);
+  const isUnready = choice === 'file' && file.file === null;
   if (isStored) {
     return <FileDone {...props} />;
   }
@@ -46,14 +62,9 @@ export function Actions(props: ActionsProps): JSX.Element {
       <Button variant="tertiary" onClick={onClose}>
         {form.added.length > 0 ? C.done : C.cancel}
       </Button>
-      {isLinked(choice) && !form.isUpload ? (
-        <Button type="submit" form={formId} disabled={limit !== null}>
-          {form.isFresh ? C.added : ADD_LABEL[choice]}
-        </Button>
-      ) : null}
-      {choice === 'file' ? (
-        <Button type="submit" form={formId} disabled={limit !== null || file.file === null}>
-          {form.isFresh ? C.added : ADD_COPY.addFile}
+      {addLabel ? (
+        <Button type="submit" form={formId} disabled={limit !== null || isUnready}>
+          {form.isFresh ? C.added : addLabel}
         </Button>
       ) : null}
     </S.Foot>

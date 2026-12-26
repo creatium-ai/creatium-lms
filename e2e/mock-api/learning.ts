@@ -24,6 +24,7 @@ import { isPackage, openPackage } from './packages.ts';
 import { playbackOf } from './playback.ts';
 import type { MockFailure } from './personas.ts';
 import type { Session } from './sessions.ts';
+import { openTool } from './tool-launch.ts';
 import { countedOf, isOfFile } from './video-credit.ts';
 
 export type Answer = { ok: true; body: unknown } | { ok: false; failure: MockFailure };
@@ -311,7 +312,7 @@ export function startLaunch(found: MockEnrolment, launchId: string): MockAttempt
 
 // This launch plays these kinds. The real API refuses any other kind, and writes nothing.
 const isPlayedHere = (content: CourseContent): boolean =>
-  ['link', 'video', 'file'].includes(content.kind) || isPackage(content);
+  ['link', 'video', 'file', 'lti'].includes(content.kind) || isPackage(content);
 
 type Opened = { refused: Answer } | { found: MockEnrolment; content: CourseContent };
 
@@ -366,6 +367,7 @@ export function launchFound(session: Session, found: MockEnrolment): Answer {
     reportEverySeconds: session.reportEverySeconds,
     playback,
     ...openPackage(found.course, launchId, session.launchLastsSeconds),
+    ...openTool(content, launchId),
   };
   return ok(body);
 }

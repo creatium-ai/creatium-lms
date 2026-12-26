@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { openOrganisation } from '../company-access.js';
+import { opensLater } from '../courses/items/in-order.js';
 import { mayStart, type LaunchRequest } from '../courses/launch.js';
 import { rowsOf } from '../courses/raw.js';
 import { lessonFiles } from '../schema.js';
@@ -61,17 +62,18 @@ export interface LessonFileRequest extends LaunchRequest {
 }
 
 /**
- * The file of an item, for someone who may open that item right now: the rule of a launch. It
- * starts nothing. Undefined for every reason why not.
+ * The file of an item, for someone who may open that item right now: the rule of a launch, also in a
+ * course that opens in order. It starts nothing. Undefined for every reason why not.
  */
 export async function lessonFileFor(
   db: Database,
   request: LessonFileRequest,
 ): Promise<StoredLessonFile | undefined> {
-  const [file] = await rowsOf<StoredLessonFile & { byteSize: number | string }>(
+  type Found = StoredLessonFile & { byteSize: number | string; isInOrder: boolean };
+  const [found] = await rowsOf<Found>(
     db,
     sql`select f.id::text as "id", f.storage_key as "storageKey", f.byte_size::float8 as "byteSize",
-          f.content_type as "contentType", f.file_name as "fileName"
+          f.content_type as "contentType", f.file_name as "fileName", c.in_order as "isInOrder"
         from enrolments e
         join courses c on c.id = e.course_id
         join users u on u.id = e.user_id and u.organisation_id = e.organisation_id
@@ -80,5 +82,10 @@ export async function lessonFileFor(
         where ${mayStart(request)} and i.id = ${request.itemId} and f.state = 'ready'
           and ${openOrganisation(sql`e.organisation_id`)}`,
   );
-  return file && { ...file, byteSize: Number(file.byteSize) };
+  if (!found) {
+    return undefined;
+  }
+  const { isInOrder, ...file } = found;
+  const waits = isInOrder && (await db.transaction((tx) => opensLater(tx, request)));
+  return waits ? undefined : { ...file, byteSize: Number(file.byteSize) };
 }

@@ -48,6 +48,7 @@ import {
   type CallName,
   type Session,
 } from './sessions.ts';
+import { answerTool } from './tool-page.ts';
 import { uploadedFile } from './uploaded-file.ts';
 
 const ID = '([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})';
@@ -324,6 +325,9 @@ const CONTROLS: Record<string, (session: Session, control: Control) => void> = {
         course.content = { kind: 'file', file: LESSON_FILES.slides.file };
       }
     }),
+  // An admin turns on that the lessons of a course open in order.
+  'in-order': (session, { courseId }) =>
+    heldIn(session, courseId).forEach((held) => void (held.course.inOrder = true)),
   unpublish: (session, { courseId }) =>
     heldIn(session, courseId).forEach((held) => void (held.course.published = false)),
   remove: (session, { courseId }) =>
@@ -382,6 +386,22 @@ function answerStoppedMe(req: IncomingMessage, res: ServerResponse): boolean {
   return failure !== null;
 }
 
+/** What a lesson plays or shows. False when the address is none of it. */
+function answerContent(req: IncomingMessage, res: ServerResponse, url: URL): boolean {
+  const session = sessionFor(tokenOf(req.headers.authorization));
+  return (
+    answerCoach(res, url) ||
+    answerUploaded(req, res, url) ||
+    answerPreview(req, res, url, session) ||
+    answerLearnerFile(req, res, url, (courseId, itemId) =>
+      contentToRead(session, courseId, itemId),
+    ) ||
+    answerPackage(req, res, url) ||
+    answerTool(req, res, url) ||
+    answerMedia(req, res, url)
+  );
+}
+
 /** Answers a learner route, test address or content address. False when it is none of them. */
 export function answerLearner(req: IncomingMessage, res: ServerResponse, url: URL): boolean {
   if (url.pathname === '/me') {
@@ -402,14 +422,5 @@ export function answerLearner(req: IncomingMessage, res: ServerResponse, url: UR
     void answerRoute(req, res, url, route);
     return true;
   }
-  return (
-    answerCoach(res, url) ||
-    answerUploaded(req, res, url) ||
-    answerPreview(req, res, url, sessionFor(tokenOf(req.headers.authorization))) ||
-    answerLearnerFile(req, res, url, (courseId, itemId) =>
-      contentToRead(sessionFor(tokenOf(req.headers.authorization)), courseId, itemId),
-    ) ||
-    answerPackage(req, res, url) ||
-    answerMedia(req, res, url)
-  );
+  return answerContent(req, res, url);
 }

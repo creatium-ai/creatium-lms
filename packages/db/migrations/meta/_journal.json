@@ -537,15 +537,29 @@
     {
       "idx": 76,
       "version": "7",
-      "when": 1798287785621,
-      "tag": "0076_module_videos",
+      "when": 1798282173000,
+      "tag": "0076_lessons_open_in_order",
       "breakpoints": true
     },
     {
       "idx": 77,
       "version": "7",
-      "when": 1798288005174,
-      "tag": "0077_lesson_files",
+      "when": 1798287930924,
+      "tag": "0077_search_checklists",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1798291104024,
+      "tag": "0078_module_videos",
+      "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1798293123967,
+      "tag": "0079_lesson_files",
       "breakpoints": true
     }
   ]

@@ -363,6 +363,19 @@ describe('a lesson that has an uploaded video', () => {
     });
   });
 
+  it('keeps the newer content when it was changed while the file was sent', async () => {
+    vi.mocked(browserApi.complete).mockResolvedValue({ ok: false, code: 'item_changed' });
+    show();
+    await fromMenu(U.replace);
+    choose();
+    expect(await screen.findByText(VIDEO_WORDS.item_changed!)).toBeTruthy();
+    // That upload is over: the same file goes up once more.
+    vi.mocked(browserApi.complete).mockResolvedValue({ ok: true, data: withNew() });
+    choose();
+    await isDone();
+    expect(startUpload).toHaveBeenCalledTimes(2);
+  });
+
   it('is changed without an address, share to watch included', async () => {
     show();
     await fromMenu(E.change);

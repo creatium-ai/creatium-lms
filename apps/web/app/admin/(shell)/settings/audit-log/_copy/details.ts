@@ -28,6 +28,7 @@ const COURSE_FIELDS: Readonly<Record<string, string>> = {
   category: 'category',
   thumbnailUrl: 'picture',
   content: 'content',
+  inOrder: 'lesson order',
 };
 const GROUP_FIELDS: Readonly<Record<string, string>> = { name: 'name', externalId: 'directory id' };
 const LIBRARY_FIELDS: Readonly<Record<string, string>> = { title: 'name', thumbnail: 'picture' };
@@ -104,6 +105,7 @@ const VIDEO_REFUSED: Readonly<Record<string, string>> = {
   too_long: 'it is longer than a day',
   unreadable: 'the file is damaged',
   no_place: 'its module, lesson or course was removed',
+  item_changed: 'its lesson was changed after the upload started',
 };
 const ORGANISATION = 'organisation';
 /** Today's names of the teams and divisions the records are about, by id. */

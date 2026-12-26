@@ -1,6 +1,12 @@
 export * from './access-tokens.js';
 export * from './launch-auth.js';
 export * from './launches.js';
+export {
+  findLtiLineItem,
+  listLtiLineItems,
+  type LineItemRow,
+  type ToolScope,
+} from './line-items.js';
 export * from './platform-keys.js';
 export * from './scores.js';
 export { type LtiToolUse } from './tool-use.js';

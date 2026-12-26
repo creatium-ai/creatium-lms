@@ -237,6 +237,13 @@ describe('coming back after the tab was closed', () => {
   });
 });
 
+it('leaves out an upload that ended because its lesson was changed meanwhile', async () => {
+  const { desk } = deskWith({ complete: async () => no('item_changed') });
+  await desk.choose(file());
+  expect(desk.state().problem).not.toBeNull();
+  expect(desk.state().open).toEqual([]);
+});
+
 it('leaves out an upload that ended when its place took no video', async () => {
   const complete = vi.fn<DeskTools['complete']>(async () => no('not_found'));
   complete.mockResolvedValueOnce(no('conflict'));

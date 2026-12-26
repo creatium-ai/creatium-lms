@@ -133,16 +133,16 @@ describe('a tool that is not there', () => {
   });
 });
 
-describe('until learners can open one', () => {
-  it('its course cannot be published, and it cannot come into a published course', async () => {
-    const { courseId, item } = await withLesson();
-    const closed = { status: 'not_openable', item: { id: item.id, title: 'Practice' } };
-    expect(await setPublished(t.db, unnamed(org), courseId, true)).toEqual(closed);
+describe('a course with a tool lesson', () => {
+  it('can be published, and a published course can get one', async () => {
+    const { courseId } = await withLesson();
+    const published = await setPublished(t.db, unnamed(org), courseId, true);
+    expect(published).toMatchObject({ status: 'updated', course: { published: true } });
 
     const open = await draft();
     await save(open, [page]);
     await setPublished(t.db, unnamed(org), open, true);
-    expect(await save(open, [page, lesson(toolId)], 1)).toMatchObject({ status: 'not_openable' });
+    expect(await save(open, [page, lesson(toolId)], 1)).toMatchObject({ status: 'saved' });
   });
 });
 

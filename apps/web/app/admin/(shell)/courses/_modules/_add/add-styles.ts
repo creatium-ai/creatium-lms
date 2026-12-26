@@ -60,7 +60,7 @@ export const Format = styled('span')(({ theme }) => ({
   [theme.breakpoints.down('sm')]: { display: 'none' },
 }));
 
-/** What is in the library already, whatever it is. */
+/** What is not one kind of lesson: an outside tool, or what is in the library already. */
 export const Wide = styled(Tile)(({ theme }) => ({
   '&&': {
     flexDirection: 'row',
@@ -87,7 +87,7 @@ export const Limit = styled(Note)({
   [SHORT_SCREEN]: { display: 'block' },
 });
 
-export const Address = styled('div')({ display: 'grid', gap: 12, minWidth: 0 });
+export const Rows = styled('div')({ display: 'grid', gap: 12, minWidth: 0 });
 
 export const Recognized = styled('p')(({ theme }) => ({
   ...theme.typography.bodySm,

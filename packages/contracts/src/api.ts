@@ -24,6 +24,8 @@ export const ERROR_CODES = [
   'conflict',
   'modules_changed',
   'page_changed',
+  /** An item was given other content while an upload to replace it came in. Nothing was replaced. */
+  'item_changed',
   'module_full',
   'course_full',
   'item_not_openable',
@@ -31,6 +33,8 @@ export const ERROR_CODES = [
   'notice_outdated',
   'not_enrolled',
   'course_not_published',
+  /** Its lessons open in order, and one before this lesson is not completed yet. */
+  'opens_after',
   /** The day the person's access to the course ends has passed. Nothing of it opens or saves. */
   'access_ended',
   'launch_superseded',

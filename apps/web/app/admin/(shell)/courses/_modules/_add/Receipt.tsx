@@ -4,16 +4,19 @@ import type { JSX } from 'react';
 import { RECEIPT as R } from './add-copy';
 import * as S from './add-styles';
 import { isBlank, nameOfNew } from './adding';
+import { KindIcon } from '../../_outline/KindIcon';
 import { LessonIcon } from './ChooseStep';
 import { isLinked, TO_PRACTICE, type Choice, type Tiled } from './choices';
 import { aboutFile } from '../../_lesson-file/file-copy';
 import type { AddForm } from './useAddForm';
+import type { AddTool } from './useAddTool';
 import type { NewFile } from './useNewFile';
 
 interface ReceiptProps {
   choice: Choice | null;
   form: AddForm;
   file: NewFile;
+  tool: AddTool;
   /** The module it goes to. */
   into: string;
   /** Why nothing more fits, or null. */
@@ -21,12 +24,15 @@ interface ReceiptProps {
 }
 
 /** What is about to be added, and where. */
-function about({ choice, form, file, into }: ReceiptProps): { what: string; where: string } {
+function about({ choice, form, file, tool, into }: ReceiptProps): { what: string; where: string } {
   if (choice === 'package') {
     return { what: R.package, where: R.place(R.allLessons, into) };
   }
   if (choice === 'file') {
     return { what: file.file ? aboutFile(file.file) : R.file, where: R.place(file.title, into) };
+  }
+  if (choice === 'tool' && tool.view?.kind === 'list') {
+    return { what: R.tool, where: R.place(tool.name, into) };
   }
   if (form.isUpload && choice === 'video') {
     return { what: R.upload, where: R.place('', into) };
@@ -37,18 +43,35 @@ function about({ choice, form, file, into }: ReceiptProps): { what: string; wher
   return { what: '', where: '' };
 }
 
-const isTiled = (choice: Choice | null): choice is Tiled => choice !== null && choice !== 'library';
+const isTiled = (choice: Choice | null): choice is Tiled =>
+  choice !== null && choice !== 'tool' && choice !== 'library';
 
 const isPractice = (choice: Choice | null): boolean =>
   TO_PRACTICE.some((practice) => practice === choice);
 
+/** Whether something of the next one is there already. */
+function isTypingIn({ choice, form, file, tool }: ReceiptProps): boolean {
+  if (choice === 'file') {
+    return file.upload.stage.kind !== 'choosing';
+  }
+  return choice === 'tool' ? tool.isTyped : isLinked(choice) && !isBlank(form.values);
+}
+
 /** What the last press did, while there is nothing new to tell about. */
-function saidOf({ choice, form, file, limit }: ReceiptProps): string {
-  const isTyping =
-    choice === 'file'
-      ? file.upload.stage.kind !== 'choosing'
-      : isLinked(choice) && !isBlank(form.values);
-  return limit ?? (isTyping ? '' : (form.added.at(-1) ?? ''));
+function saidOf(props: ReceiptProps): string {
+  const { form, limit } = props;
+  return limit ?? (isTypingIn(props) ? '' : (form.added.at(-1) ?? ''));
+}
+
+function Sign({ choice }: Pick<ReceiptProps, 'choice'>): JSX.Element | null {
+  if (choice !== 'tool' && !isTiled(choice)) {
+    return null;
+  }
+  return (
+    <S.Round data-sign data-tone={isPractice(choice) ? 'gold' : undefined}>
+      {choice === 'tool' ? <KindIcon kind="lti" /> : <LessonIcon kind={choice} />}
+    </S.Round>
+  );
 }
 
 /** The start of the bottom bar: what is added and where, or what just was. */
@@ -58,11 +81,7 @@ export function Receipt(props: ReceiptProps): JSX.Element {
   const said = saidOf(props);
   return (
     <S.Receipt>
-      {isTiled(choice) ? (
-        <S.Round data-tone={isPractice(choice) ? 'gold' : undefined}>
-          <LessonIcon kind={choice} />
-        </S.Round>
-      ) : null}
+      {what ? <Sign choice={choice} /> : null}
       <div>
         {what ? <S.What>{what}</S.What> : null}
         {said ? null : <S.Where>{where}</S.Where>}

@@ -22,6 +22,8 @@ const isDone = async (page: Page, token: string, place: number): Promise<boolean
 
 // The viewer is a part of the browser that asks for the file a second time by itself.
 const VIEWER = /^request failed: chrome-extension:\/\/\S+ \(net::ERR_ABORTED\)$/;
+// Whoever goes on before the PDF has all come in stops the rest of it.
+const LEFT_EARLY = /^request failed: \S+\/items\/\S+\/file\?\S+ \(net::ERR_ABORTED\)$/;
 
 test('a PDF is read in the lesson, and done when the learner says so', async ({
   pageExpecting,
@@ -184,6 +186,38 @@ test('a tab for a file that was replaced shows the lesson as it is now', async (
   await expect(new LearnerModulesPage(tab).main.getByText(fileName)).toBeVisible();
   await expect(learner.main.getByText(fileName)).toBeVisible();
   await expect(learner.frame).toHaveCount(0);
+});
+
+test('a file lesson that waits for another is locked, and its file is not given', async ({
+  pageExpecting,
+  request,
+  signInAs,
+}) => {
+  const page = await pageExpecting([VIEWER, LEFT_EARLY]);
+  const learner = new LearnerModulesPage(page);
+  const token = await signInAs('files-learner');
+  await change(request, token, { action: 'in-order', courseId: MODULE_COURSES.files });
+  const waiting = `/learner-api${at(2).replace('/courses', '/me/courses')}/file`;
+
+  await test.step('it says what it waits for, and has no way to the file', async () => {
+    await learner.open(at(2));
+    await expect(learner.main.getByText('This lesson is not open yet')).toBeVisible();
+    await expect(learner.main).toContainText('Opens after Price list 2027');
+    await expect(learner.button(/^(Download|Open|I have finished)/)).toHaveCount(0);
+    await expect(learner.main.getByText(LESSON_FILES.word.file.fileName)).toHaveCount(0);
+    await expect(learner.frame).toHaveCount(0);
+    expect((await page.request.get(waiting)).status()).toBe(404);
+    await expectSound(page);
+  });
+
+  await test.step('it opens once the PDF before it is finished', async () => {
+    await learner.link('Go to Price list 2027').click();
+    await learner.button('I have finished').click();
+    await expect(learner.next).toHaveAccessibleName('Next lesson: Call notes template');
+    await learner.next.click();
+    await expect(learner.button('Download')).toBeVisible();
+    expect((await page.request.get(waiting)).status()).toBe(200);
+  });
 });
 
 test('only who may open the lesson gets its file', async ({ page, signInAs }) => {
