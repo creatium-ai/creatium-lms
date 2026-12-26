@@ -3,7 +3,7 @@ import { Editor } from '@tiptap/core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanDoc } from '../clean-doc';
 import { EXTENSIONS } from '../extensions';
-import { putNote, putPart, putQuote } from '../put';
+import { putFold, putNote, putPart, putQuote, putTable } from '../put';
 
 const PICTURE: PageBlock = {
   type: 'image',
@@ -36,6 +36,8 @@ const PUTS: [string, PageBlock['type'], () => void][] = [
   ['a divider', 'horizontalRule', () => putPart(editor, { type: 'horizontalRule' })],
   ['a button', 'button', () => putPart(editor, BUTTON)],
   ['a note', 'note', () => putNote(editor)],
+  ['a table', 'table', () => putTable(editor)],
+  ['a fold-out', 'details', () => putFold(editor)],
   ['a quote', 'blockquote', () => putQuote(editor)],
 ];
 const isPart = (type: string) => ['image', 'video', 'button', 'horizontalRule'].includes(type);

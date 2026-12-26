@@ -2,7 +2,10 @@ import type { AuditEvent, AuditParty } from '@open-lms/contracts';
 import { placeName } from '../../../../_ui/place-name';
 import { providerDetail } from '../../../../_ui/providers';
 import { roleLabel } from '../../../people/_copy/roles';
-import { counted, MEMBERSHIP_DETAILS, PEOPLE_COUNTS } from './membership-details';
+import { CATEGORY_DETAILS } from './category-details';
+import { languageName } from './language-name';
+import { MEMBERSHIP_DETAILS, PEOPLE_COUNTS } from './membership-details';
+import { MODULE_COUNTS, moduleLines } from './module-details';
 
 const FIELDS: Readonly<Record<string, string>> = {
   displayName: 'name',
@@ -116,7 +119,12 @@ const unitText = ([unit = '']: string[], units: UnitNames): string => {
 const roleNames = (roles: string[]): string => roles.map(roleLabel).join(', ');
 const list = (value: string | string[]): string[] => (Array.isArray(value) ? value : [value]);
 
-/** One line per detail. They are names only: which field, role or status, never a value. */
+const DAY = { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' } as const;
+/** The day access ends, as recorded: a UTC day, or `none`. */
+const endDay = (day: string): string =>
+  day === 'none' ? 'no end' : new Intl.DateTimeFormat('en-GB', DAY).format(new Date(day));
+
+/** One line per detail. They are names only: which field, role or status, and for an end its days. */
 const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => string>> = {
   role: (roles) => `Role: ${roleNames(roles)}`,
   unitId: (unit, units) => `Where: ${unitText(unit, units)}`,
@@ -133,36 +141,19 @@ const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => st
   allowedFields: (fields) => `May read: ${learnerFields(fields)}`,
   previousAllowedFields: (fields) => `Could read before: ${learnerFields(fields)}`,
   due: ([due = '']) => DUE[due] ?? `Due: ${due}`,
+  language: ([language = '']) => `Language: ${languageName(language)}`,
+  from: ([day = '']) => `Before: ${endDay(day)}`,
+  to: ([day = '']) => `Access ends: ${endDay(day)}`,
   reason: ([reason = '']) => `Why: ${VIDEO_REFUSED[reason] ?? reason}`,
   version: ([version]) => `Package version ${version}`,
   scormVersion: ([version]) => `SCORM ${version}`,
   account: ([account = '']) => `Sign-in account ${account}`,
   itemId: () => 'For one item of the course',
+  ...CATEGORY_DETAILS,
   ...MEMBERSHIP_DETAILS,
 };
 
-const MODULE_CHANGES = [
-  ['modulesAdded', 'itemsAdded', 'added'],
-  ['modulesChanged', 'itemsChanged', 'changed'],
-  ['modulesRemoved', 'itemsRemoved', 'removed'],
-] as const;
-const MODULE_COUNTS: ReadonlySet<string> = new Set(
-  MODULE_CHANGES.flatMap(([modules, items]) => [modules, items]),
-);
 const NONE = '0';
-
-/** "1 module and 2 items added", a line for each way the modules changed. */
-function moduleLines(details: AuditEvent['details']): string[] {
-  const said = (key: string, one: string, many: string): string[] => {
-    const [count = NONE] = list(details[key] ?? NONE);
-    return count === NONE ? [] : [counted(count, one, many)];
-  };
-  return MODULE_CHANGES.flatMap(([modules, items, how]) => {
-    const parts = [...said(modules, 'module', 'modules'), ...said(items, 'item', 'items')];
-    return parts.length > 0 ? [`${parts.join(' and ')} ${how}`] : [];
-  });
-}
-
 const BEFORE = /^previous([A-Z])/;
 /** `previousRole` and `role` are both sent even when only something else changed. */
 function isUnchanged(details: AuditEvent['details'], key: string): boolean {
@@ -201,6 +192,9 @@ export function detailLines(
     }
     if (key === 'courseId') {
       return `Course: ${placeName('course', within)}`;
+    }
+    if (key === 'copiedFrom') {
+      return `Copied from: ${placeName('course', within)}`;
     }
     if (key === 'groupId') {
       return `Group: ${placeName('group', within)}`;
