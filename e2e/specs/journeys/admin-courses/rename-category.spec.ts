@@ -99,8 +99,14 @@ test('a rename pressed again after a lost answer is not put on somebody else', a
   await expect(courses.dialog.getByText(/^This changes/)).toBeVisible();
   await courses.dialogField('Name').fill('Coaching');
   const answerAgain = await loseAnswers(page, COURSES_PATH);
+  // The rename and then the drawing anew of the list: both are answered by a page of their own.
+  let posts = 0;
+  const redrawn = page.waitForResponse(
+    (response) => response.request().method() === 'POST' && ++posts === 2,
+  );
   await courses.dialogButton('Rename').click();
   await expect(courses.dialog.getByText(/could not be reached/)).toBeVisible();
+  await (await redrawn).finished();
   await answerAgain();
 
   await courses.dialogButton('Rename').click();
