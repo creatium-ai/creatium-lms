@@ -14,5 +14,5 @@ export const courseTool: McpFlag = {
 export const progressTool: McpFlag = {
   name: 'get_my_progress',
   description:
-    'Count my courses by status, or give a courseId from list_my_courses for one course’s status, attempt, completion date and lesson counts. A completed course with fewer lessons completed than its total has new lessons.',
+    'Count my courses by status (ended: my access ended before I completed them), or give a courseId from list_my_courses for one course’s status, attempt, completion date and lesson counts. A completed course with fewer lessons completed than its total has new lessons.',
 };

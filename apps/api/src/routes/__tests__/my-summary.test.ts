@@ -30,14 +30,20 @@ describe('GET /me/progress/summary', () => {
     const courseId = await enrol(learner, 'Fire safety');
     await enrol(learner, 'Not yet');
     expect(await summaryOf(learner)).toMatchObject({
-      courses: { total: 2, notStarted: 2, inProgress: 0, completed: 0 },
+      courses: { total: 2, notStarted: 2, inProgress: 0, completed: 0, ended: 0 },
       recent: [],
     });
 
     await learner.call('post', `/me/courses/${courseId}/launch`);
 
     const summary = await summaryOf(learner);
-    expect(summary.courses).toEqual({ total: 2, notStarted: 1, inProgress: 0, completed: 1 });
+    expect(summary.courses).toEqual({
+      total: 2,
+      notStarted: 1,
+      inProgress: 0,
+      completed: 1,
+      ended: 0,
+    });
     expect(summary.months.at(-1)).toEqual({ month: summary.asOf.slice(0, 7), completed: 1 });
     expect(summary.recent).toMatchObject([{ courseId, state: 'completed', progress: 1 }]);
   });

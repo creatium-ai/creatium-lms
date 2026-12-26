@@ -351,6 +351,32 @@ describe.skipIf(!url)('two requests at once, on real Postgres', { timeout: 120_0
     });
   });
 
+  it('keeps the later of two sign-ins that arrive at once', async () => {
+    const organisationId = await newOrganisation();
+    const subject = unique();
+    await db.insert(users).values({
+      organisationId,
+      email: `${subject}@example.test`,
+      externalId: subject,
+      status: 'active',
+    });
+    await db
+      .insert(schema.groupRoleMappings)
+      .values({ organisationId, groupPath: '/Authors', role: 'author' });
+    let hour = 0;
+    await rounds(async () => {
+      const [earlier, later] = [new Date(++hour * 3_600_000), new Date(++hour * 3_600_000)];
+      const visit = (signIn: Date) =>
+        findPersonForSignIn(db, subject, ['/Authors'], 'first', signIn);
+      await Promise.all([visit(later), visit(earlier)]);
+      const [held] = await db
+        .select({ signedInAt: schema.roleAssignments.signedInAt })
+        .from(schema.roleAssignments)
+        .where(eq(schema.roleAssignments.organisationId, organisationId));
+      expect(held.signedInAt).toEqual(later);
+    });
+  });
+
   it('cannot grant a role from a mapping being deleted while signing in', async () => {
     const organisationId = await newOrganisation();
     const subject = unique();
