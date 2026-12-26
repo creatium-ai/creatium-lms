@@ -1,6 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { eq, sql } from 'drizzle-orm';
-import { drizzle } from 'drizzle-orm/node-postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ENDED, OPEN, setEnd } from '../../__tests__/access-end.js';
 import { launchCmi5, seedCmi5Package } from '../../__tests__/cmi5-seeds.js';
@@ -11,6 +10,7 @@ import {
   unnamed,
   type SeededEnrolment,
 } from '../../__tests__/course-seeds.js';
+import { scoreFor, seedToolLessons, startedLesson } from '../../__tests__/lti-lesson-seeds.js';
 import { seedLtiLearner, startedLaunch } from '../../__tests__/lti-seeds.js';
 import { LINK_ITEM } from '../../__tests__/module-seeds.js';
 import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
@@ -73,6 +73,13 @@ describe.runIf(url)('access taken away between a write’s check and its write',
     return { who, write: () => recordLtiScore(db, scope, score) };
   };
 
+  const aLessonScore = async () => {
+    const who = await seedToolLessons(db, org);
+    const started = await startedLesson(db, who, who.items[0]);
+    const scope = { toolId: who.toolId, organisationId: org };
+    return { who, write: () => recordLtiScore(db, scope, scoreFor(started)) };
+  };
+
   const WRITES: [string, Write, refused: string][] = [
     [
       'launching a lesson',
@@ -117,6 +124,7 @@ describe.runIf(url)('access taken away between a write’s check and its write',
       'refused',
     ],
     ['a score of an outside tool', aScore, 'refused'],
+    ['a score of a lesson that is an outside tool', aLessonScore, 'refused'],
   ];
 
   const isWaiting = async (): Promise<boolean> => {
@@ -129,25 +137,23 @@ describe.runIf(url)('access taken away between a write’s check and its write',
 
   /**
    * Makes a change and keeps it uncommitted until the write is waiting for it. What `meanwhile`
-   * does then is part of the change.
+   * does then is part of the change. The change may open a transaction of its own: inside this one
+   * it is a savepoint, and commits nothing yet.
    */
   async function whileChanging(change: Change, write: () => unknown, meanwhile?: Change) {
-    const client = await real.pool.connect();
-    try {
-      await client.query('begin');
-      const other = drizzle(client, { schema }) as unknown as TestDb;
+    let answer: Promise<unknown> | undefined;
+    let done = false;
+    await db.transaction(async (tx) => {
+      const other = tx as unknown as TestDb;
       await change(other);
-      let done = false;
-      const answer = Promise.resolve(write()).finally(() => (done = true));
+      answer = Promise.resolve(write()).finally(() => (done = true));
       while (!done && !(await isWaiting())) {
         await sleep(20);
       }
+      expect(done, 'the write did not wait for the change').toBe(false);
       await meanwhile?.(other);
-      await client.query('commit');
-      return await answer;
-    } finally {
-      client.release();
-    }
+    });
+    return answer;
   }
 
   /** Everything a write could leave behind: the attempts, the course's own among them. */
