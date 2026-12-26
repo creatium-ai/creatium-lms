@@ -1,4 +1,4 @@
-import { cleanup, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LearnerThemeId } from '@open-lms/contracts';
 import { learningSummary, myCourse } from '../../../test/learning';
@@ -76,6 +76,59 @@ beforeEach(() => {
   });
 });
 afterEach(cleanup);
+
+const ended = { available: false, ended: true, endsAt: '2026-01-14T23:59:59.000Z' };
+const unfinished = myCourse({ ...BEGUN, ...ended, countedAs: 'ended' });
+
+it.each(['paper', 'atlas'] as const)(
+  '%s keeps the way to past courses when none can open',
+  async (theme) => {
+    const done = myCourse({ ...ended, state: 'completed', countedAs: 'completed' });
+    vi.mocked(listMyCourses).mockResolvedValue({
+      ok: true,
+      data: { items: [done, unfinished], nextCursor: null },
+    });
+    await show(theme);
+    expect(screen.queryByText('Your first course will show up here.')).toBeNull();
+    expect(screen.getByRole('link', { name: 'View my courses' }).getAttribute('href')).toBe(
+      '/courses',
+    );
+    expect(readMyOutline).not.toHaveBeenCalled();
+    if (theme === 'atlas') {
+      fireEvent.click(screen.getByRole('button', { name: 'Completed' }));
+      expect(screen.getByRole('link', { name: done.course.title }).getAttribute('href')).toBe(
+        `/courses/${done.course.id}`,
+      );
+    }
+  },
+);
+
+it('remembers a closed course even when no one finished it', async () => {
+  vi.mocked(listMyCourses).mockResolvedValue({
+    ok: true,
+    data: { items: [unfinished], nextCursor: null },
+  });
+  await show('paper');
+  expect(screen.getByText('No courses are open right now.')).toBeTruthy();
+});
+
+it.each(['atlas', 'studio'] as const)(
+  '%s shows a completed offline course without offering to open it',
+  async (theme) => {
+    const offline = myCourse({ available: false, state: 'completed', countedAs: 'completed' });
+    vi.mocked(listMyCourses).mockResolvedValue({
+      ok: true,
+      data: { items: [offline], nextCursor: null },
+    });
+    await show(theme);
+    if (theme === 'atlas') {
+      fireEvent.click(screen.getByRole('button', { name: 'Completed' }));
+    }
+    expect(screen.getByText(offline.course.title)).toBeTruthy();
+    expect(screen.getByText(/no longer available/i)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: new RegExp(offline.course.title) })).toBeNull();
+  },
+);
 
 it('opens on the started course, with the lesson that comes next', async () => {
   const active = await open('atlas');
