@@ -34,7 +34,6 @@ import {
   type ShellData,
   type ShellGroup,
 } from './shell-model';
-import { useWay } from './use-way';
 import makerGround from './maker-ground.webp';
 
 /** A logo of any shape, inside the mark's tile. */
@@ -153,10 +152,7 @@ export function AdminShell(props: AdminShellProps): JSX.Element {
   const { person, signOutPath } = data;
   const entries = [...data.groups.flatMap((group) => [...group.entries]), ...FROM_PICTURE];
   const activeKey = activeKeyFor(pathname, entries);
-  const way = useWay(connect);
-  const found = entries.find((entry) => entry.key === activeKey)?.label;
-  // Their own page is named after those that are on only.
-  const section = activeKey === 'connect' && way ? way.names : found;
+  const section = entries.find((entry) => entry.key === activeKey)?.label;
   return (
     <AppShell
       nav={data.groups.map(toNavGroup)}
