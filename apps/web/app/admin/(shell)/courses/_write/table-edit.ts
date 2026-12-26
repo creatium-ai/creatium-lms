@@ -29,7 +29,14 @@ const isHead = (row: Node): boolean => {
 
 // Only interpret a whole number or decimal, with optional sign and grouped thousands.
 const NUMERAL = /^[+-]?(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)$/;
-const valueOfCell = (text: string) => (NUMERAL.test(text) ? Number(text.replaceAll(',', '')) : NaN);
+
+/** Sort the amount as printed, without converting currencies or guessing locale-specific separators. */
+function valueOfCell(text: string): number {
+  const amount = text.endsWith('%')
+    ? text.slice(0, -1).trimEnd()
+    : text.replace(/^([+-]?)\p{Sc}\s*/u, '$1');
+  return NUMERAL.test(amount) ? Number(amount.replaceAll(',', '')) : NaN;
+}
 
 /** Removing a selection spanning the whole table is a separate button. */
 export function canRemove({ state }: Editor) {

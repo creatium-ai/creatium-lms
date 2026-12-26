@@ -1,6 +1,7 @@
 'use client';
 
 import type { Editor } from '@tiptap/core';
+import { TextSelection } from '@tiptap/pm/state';
 import type { JSX } from 'react';
 import { Sign, Symbols } from './find-styles';
 import { Panel, Quiet } from './write-styles';
@@ -21,6 +22,15 @@ interface SymbolPanelProps {
   onClose: () => void;
 }
 
+/** Inserting a sign should never replace a selected block or a range of table cells. */
+export function insertSign(editor: Editor, sign: string): boolean {
+  const selection = editor.state.selection;
+  if (!(selection instanceof TextSelection) || !selection.$from.sameParent(selection.$to)) {
+    return false;
+  }
+  return editor.commands.command(({ tr }) => Boolean(tr.insertText(sign)));
+}
+
 /** Puts a sign at the cursor. It stays open, as one is often not enough. */
 export function SymbolPanel({ editor, onClose }: SymbolPanelProps): JSX.Element {
   return (
@@ -31,12 +41,7 @@ export function SymbolPanel({ editor, onClose }: SymbolPanelProps): JSX.Element 
             key={sign}
             type="button"
             onMouseDown={(event) => event.preventDefault()}
-            onClick={() =>
-              editor
-                .chain()
-                .command(({ tr }) => Boolean(tr.insertText(sign)))
-                .run()
-            }
+            onClick={() => insertSign(editor, sign)}
           >
             {sign}
           </Sign>
