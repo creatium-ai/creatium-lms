@@ -1,0 +1,153 @@
+import type { Course, UpdateCourseBody } from '@open-lms/contracts';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { aCourse } from '../../../../../../test/courses';
+import { renderInTheme } from '../../../../../../test/render';
+import { fetchCourse, updateCourse } from '../../../../../_api/courses';
+import { CourseForm } from '../CourseForm';
+import { seenFormOf } from '../seen-form';
+
+const router = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() };
+vi.mock('next/navigation', () => ({
+  useRouter: () => router,
+  usePathname: () => '/admin/courses/1/edit',
+}));
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+// The form and the server action as they are. Only the API behind them is a stand-in.
+vi.mock('../../_actions/actions', async () => {
+  const { changeCourse } = await import('../../_actions/change');
+  return { changeCourseAction: changeCourse, sendPictureAction: vi.fn() };
+});
+const api = vi.hoisted(() => ({ course: undefined as unknown, isLost: false }));
+vi.mock('../../../../../_api/courses', () => ({
+  createCourse: vi.fn(),
+  setCoursePublished: vi.fn(),
+  fetchCourse: vi.fn(),
+  // By the rule of the real one: a field that is neither what it was nor the new value is refused.
+  updateCourse: vi.fn(async (_id: string, { was = {}, ...changes }: UpdateCourseBody) => {
+    const now = api.course as Record<string, unknown>;
+    const sent = Object.entries(changes).filter(([, value]) => value !== undefined);
+    const same = (one: unknown, other: unknown) =>
+      JSON.stringify(one || null) === JSON.stringify(other || null);
+    const paths = sent.flatMap(([field, value]) =>
+      field in was && !same(was[field as keyof typeof was], now[field]) && !same(value, now[field])
+        ? [field]
+        : [],
+    );
+    if (paths.length > 0) {
+      return { ok: false, kind: 'conflict', paths };
+    }
+    api.course = { ...now, ...Object.fromEntries(sent) };
+    return api.isLost
+      ? { ok: false, kind: 'unavailable', reason: 'network' }
+      : { ok: true, data: api.course };
+  }),
+}));
+
+const stored = () => api.course as Course;
+const elsewhere = (changes: Partial<Course>) => {
+  api.course = { ...stored(), ...changes };
+};
+const field = (name: string) => screen.getByRole('textbox', { name: new RegExp(`^${name}`) });
+const type = (name: string, value: string) => fireEvent.change(field(name), { target: { value } });
+const value = (name: string) => (field(name) as HTMLInputElement).value;
+const message = () => screen.getByRole('alert').textContent;
+const save = () => userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+function open(course: Course): void {
+  api.course = course;
+  renderInTheme(<CourseForm {...seenFormOf(course)} />);
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(fetchCourse).mockImplementation(async () => ({ ok: true, data: stored() }));
+  api.isLost = false;
+});
+afterEach(cleanup);
+
+describe('a course somebody else changed while its form was open', () => {
+  it('keeps their new name when only the description was changed here', async () => {
+    open(aCourse({ title: 'Price talk' }));
+    elsewhere({ title: 'Price talk, second edition' });
+    type('Description', 'How to talk about price');
+    await save();
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(stored()).toMatchObject({
+      title: 'Price talk, second edition',
+      description: 'How to talk about price',
+    });
+  });
+
+  it('saves nothing when both changed the name, and says what it is now', async () => {
+    open(aCourse({ title: 'Price talk', category: null }));
+    elsewhere({ title: 'Price talk, second edition', category: 'Sales' });
+    type('Course name', 'Talking about price');
+    type('Description', 'Mine');
+    await save();
+    await waitFor(() => expect(message()).toContain('so nothing was saved.'));
+    expect(message()).toContain('Course name is now “Price talk, second edition”.');
+    expect(message()).toContain('Their other changes are in the form too.');
+    expect(stored()).toMatchObject({ title: 'Price talk, second edition', category: 'Sales' });
+    expect(stored().description).not.toBe('Mine');
+    expect(value('Course name')).toBe('Talking about price');
+    expect(value('Description')).toBe('Mine');
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('puts what was typed in place of theirs once it is saved again', async () => {
+    open(aCourse({ title: 'Price talk' }));
+    elsewhere({ title: 'Theirs', category: 'Sales' });
+    type('Course name', 'Mine');
+    await save();
+    await waitFor(() => expect(message()).toContain('Course name is now “Theirs”.'));
+    await save();
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(stored()).toMatchObject({ title: 'Mine', category: 'Sales' });
+  });
+
+  it('asks again when it was changed once more in between', async () => {
+    open(aCourse({ title: 'Price talk' }));
+    elsewhere({ title: 'Theirs' });
+    type('Course name', 'Mine');
+    await save();
+    await waitFor(() => expect(message()).toContain('“Theirs”'));
+    elsewhere({ title: 'Theirs, again' });
+    await save();
+    await waitFor(() => expect(message()).toContain('“Theirs, again”'));
+    expect(stored().title).toBe('Theirs, again');
+  });
+
+  it('is not named after a save of its own whose answer was lost', async () => {
+    open(aCourse({ title: 'Price talk' }));
+    api.isLost = true;
+    type('Course name', 'Mine');
+    await save();
+    await waitFor(() => expect(message()).toContain('could not be reached'));
+    api.isLost = false;
+    await save();
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(message()).toBe('');
+    expect(stored().title).toBe('Mine');
+  });
+
+  it('keeps what was typed when the course cannot be read again', async () => {
+    open(aCourse({ title: 'Price talk' }));
+    elsewhere({ title: 'Theirs' });
+    vi.mocked(fetchCourse).mockResolvedValue({ ok: false, kind: 'unavailable', reason: 'network' });
+    type('Course name', 'Mine');
+    await save();
+    await waitFor(() => expect(message()).toContain('Save again in a moment.'));
+    expect(value('Course name')).toBe('Mine');
+    expect(stored().title).toBe('Theirs');
+  });
+
+  it('is gone when somebody deleted it', async () => {
+    open(aCourse({ title: 'Price talk' }));
+    vi.mocked(updateCourse).mockResolvedValueOnce({ ok: false, kind: 'not_found' });
+    type('Course name', 'Mine');
+    await save();
+    await waitFor(() => expect(message()).toContain('no longer exists'));
+  });
+});

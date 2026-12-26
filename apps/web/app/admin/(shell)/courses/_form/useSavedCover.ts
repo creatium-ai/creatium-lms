@@ -32,6 +32,7 @@ export function useSavedCover(course: SavedCourse, rules: FormRules, initial: Fo
       values,
       rules: rulesToSave(rules, initial, values),
       shownPhoto: shownPhoto(course, values),
+      was: initial,
     });
     if (result.kind !== 'saved' || upload === null || values.coverPhoto !== '') {
       return result;

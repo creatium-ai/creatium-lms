@@ -141,11 +141,21 @@ export const hasChanges = (was: FormValues, now: FormValues): boolean =>
 export const isKeepingFile = (values: FormValues, { keepsFile = false }: FormRules): boolean =>
   keepsFile && values.kind === 'video' && values.url.trim() === '';
 
-const CONTENT = ['url', 'kind', 'completionRule', 'minutes', 'seconds', 'percent'] as const;
+/** What a course opens, which is saved as one thing. */
+export const CONTENT_FIELDS = [
+  'url',
+  'kind',
+  'completionRule',
+  'minutes',
+  'seconds',
+  'percent',
+] as const;
 
 /** Content nobody touched is not sent, so a package added meanwhile is not replaced by it. */
 export const rulesToSave = (rules: FormRules, was: FormValues, now: FormValues): FormRules =>
-  CONTENT.every((field) => was[field] === now[field]) ? { ...rules, contentFixed: true } : rules;
+  CONTENT_FIELDS.every((field) => was[field] === now[field])
+    ? { ...rules, contentFixed: true }
+    : rules;
 
 interface Issue {
   code: string;

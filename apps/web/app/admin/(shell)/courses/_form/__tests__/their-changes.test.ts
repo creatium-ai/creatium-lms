@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest';
+import { EMPTY_FORM, type FormValues } from '../course-form';
+import { withTheirs } from '../their-changes';
+
+const WAS: FormValues = { ...EMPTY_FORM, title: 'Price talk', url: 'https://a.example.org/' };
+const over = (typed: Partial<FormValues>, now: Partial<FormValues>) =>
+  withTheirs(WAS, { ...WAS, ...typed }, { ...WAS, ...now });
+const said = (typed: Partial<FormValues>, now: Partial<FormValues>) =>
+  over(typed, now).clashes.map(({ label, theirs }) => `${label} is now ${theirs}`);
+
+describe('what someone else saved while a course form was open', () => {
+  it('comes into the form beside what was typed', () => {
+    const kept = over({ title: 'Mine', coverPhoto: 'desk' }, { description: 'Theirs' });
+    expect(kept.values).toEqual({
+      ...WAS,
+      title: 'Mine',
+      coverPhoto: 'desk',
+      description: 'Theirs',
+    });
+    expect(kept).toMatchObject({ clashes: [], hasOthers: true });
+  });
+
+  it('is named where both changed the same, and what was typed stays', () => {
+    const kept = over({ title: 'Mine' }, { title: 'Theirs' });
+    expect(kept.values.title).toBe('Mine');
+    expect(kept.clashes).toEqual([{ label: 'Course name', theirs: '“Theirs”' }]);
+    expect(kept.hasOthers).toBe(false);
+  });
+
+  it('is no difference where both typed the same', () => {
+    expect(said({ title: 'Same' }, { title: 'Same' })).toEqual([]);
+  });
+
+  it('is told on one line, cut when it is long, and called empty when it is', () => {
+    const [long] = said({ description: 'Mine' }, { description: `One\ntwo ${'x'.repeat(200)}` });
+    expect(long).toBe(`Description is now “One two ${'x'.repeat(72)}…”`);
+    expect(said({ title: 'Mine' }, { title: '🧯'.repeat(81) })).toEqual([
+      `Course name is now “${'🧯'.repeat(80)}…”`,
+    ]);
+    const objectives = said({ objectives: 'Mine' }, { objectives: '' });
+    expect(objectives).toEqual(['What people learn is now empty']);
+  });
+
+  it('takes what the course opens from one of the two, never half of each', () => {
+    const video = { kind: 'video', url: 'https://b.example.org/v.mp4', minutes: '3', seconds: '5' };
+    const theirs = video as Partial<FormValues>;
+    const kept = over({ url: 'https://mine.example.org/' }, theirs);
+    expect(kept.values).toMatchObject({ kind: 'link', url: 'https://mine.example.org/' });
+    expect(kept.values).toMatchObject({ minutes: '', seconds: '' });
+    expect(kept.clashes).toEqual([
+      {
+        label: 'What it opens',
+        theirs: '“https://b.example.org/v.mp4”, a video of 3:05, done at 90%',
+      },
+    ]);
+  });
+
+  it.each([
+    [
+      { completionRule: 'on_open' },
+      '“https://a.example.org/”, a page or PDF, done once it is opened',
+    ],
+    [{ kind: 'video', url: '', percent: '70' }, 'an uploaded video, done at 70%'],
+    [{ url: '' }, 'empty'],
+  ] as const)('says what it opens now: %o', (now, words) => {
+    expect(said({ url: 'https://mine.example.org/' }, now)).toEqual([
+      `What it opens is now ${words}`,
+    ]);
+  });
+});

@@ -4,8 +4,8 @@ import { abilitiesOf } from '../../_course/abilities';
 import { CourseScreen } from '../../_course/CourseScreen';
 import { loadCourseView } from '../../_course/load';
 import { courseName } from '../../_course/title';
-import { rulesOf, valuesOf } from '../../_form/course-form';
 import { CourseForm } from '../../_form/CourseForm';
+import { seenFormOf } from '../../_form/seen-form';
 
 interface PageProps {
   params?: Promise<{ id?: string }>;
@@ -19,19 +19,5 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
     const abilities = abilitiesOf(me.permissions);
     return <CourseScreen view={view} learners={null} abilities={abilities} mark={null} />;
   }
-  const { course } = view;
-  return (
-    <CourseForm
-      course={{
-        id: course.id,
-        title: course.title,
-        thumbnailUrl: course.thumbnailUrl,
-        coverPhoto: course.coverPhoto,
-        coverVersion: course.coverVersion,
-      }}
-      rules={rulesOf(course)}
-      initial={valuesOf(course)}
-      categories={await loadCategoryNames()}
-    />
-  );
+  return <CourseForm {...seenFormOf(view.course)} categories={await loadCategoryNames()} />;
 });

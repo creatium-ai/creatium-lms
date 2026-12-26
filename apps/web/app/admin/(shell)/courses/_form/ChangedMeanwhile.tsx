@@ -1,0 +1,18 @@
+import type { JSX } from 'react';
+import { MEANWHILE_COPY as C } from './form-copy';
+import * as S from './styles';
+import type { TheirChanges } from './their-changes';
+
+/** Someone else saved the same field first. Null: what they saved could not be read. */
+export function ChangedMeanwhile({ theirs }: { theirs: TheirChanges | null }): JSX.Element {
+  return (
+    <>
+      {C.notSaved}
+      {theirs?.clashes.map((clash) => (
+        <S.Theirs key={clash.label}>{C.isNow(clash.label, clash.theirs)}</S.Theirs>
+      ))}
+      <S.Theirs>{theirs === null ? C.notRead : C.decide}</S.Theirs>
+      {theirs?.hasOthers ? <S.Theirs>{C.others}</S.Theirs> : null}
+    </>
+  );
+}

@@ -8,12 +8,7 @@ import {
 } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
-import {
-  createCourse,
-  fetchCourse,
-  setCoursePublished,
-  updateCourse,
-} from '../../../../_api/courses';
+import { createCourse, fetchCourse, setCoursePublished } from '../../../../_api/courses';
 import { saveCoursePicture } from '../../../../_api/course-pictures';
 import { coursePath, stateOf, type CourseState } from '../_course/model';
 import { defaultPhotoOf, loadedPictureOf } from '../_cover/picture';
@@ -26,10 +21,14 @@ import {
   type FormValues,
 } from '../_form/course-form';
 import { COURSES_PATH } from '../_list/list-state';
+import { refusalOf, sendChange, type ChangedMeanwhile } from './changes-since';
 import { failureOf, type Failure } from './outcome';
 
 export type SaveResult =
-  { kind: 'saved'; id: string } | { kind: 'invalid'; errors: FieldErrors } | Failure;
+  | { kind: 'saved'; id: string }
+  | { kind: 'invalid'; errors: FieldErrors }
+  | ChangedMeanwhile
+  | Failure;
 
 export type PublishResult = { kind: 'done'; state: CourseState } | Failure;
 
@@ -58,6 +57,8 @@ const SaveInput = z.strictObject({
   values: Values,
   rules: Rules,
   shownPhoto: CoverPhoto.optional(),
+  /** What the form opened with. Left out, every detail is saved as it is on the form. */
+  was: Values.optional(),
 });
 const BROKEN = { kind: 'failed', requestId: null } as const;
 
@@ -169,20 +170,16 @@ export async function changeCourse(id: unknown, input: unknown): Promise<SaveRes
   if (refused) {
     return refused;
   }
-  const answer = await updateCourse(params.data.courseId, {
-    title,
-    description,
-    objectives,
-    category,
-    content,
-    coverPhoto: await photoToSave(params.data.courseId, given.data),
-  });
-  if (answer.ok) {
-    return done(answer.data.id);
+  const { courseId } = params.data;
+  const coverPhoto = await photoToSave(courseId, given.data);
+  const body = { title, description, objectives, category, content, coverPhoto };
+  const answer = await sendChange(courseId, body, given.data);
+  if (answer === null || answer.ok) {
+    return done(courseId);
   }
   return answer.kind === 'invalid'
     ? { kind: 'invalid', errors: errorsOfPaths(answer.paths) }
-    : failureOf(answer);
+    : refusalOf(courseId, answer);
 }
 
 /** Sets the person's own picture for a course that is there. */

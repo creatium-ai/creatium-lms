@@ -62,3 +62,10 @@ export const Buttons = styled('div')(({ theme }) => ({
   borderTop: `1px solid ${theme.maker.border.default}`,
   [theme.breakpoints.down('sm')]: { '& > button': { flexGrow: 1 } },
 }));
+
+/** A line of its own in a message. A long name or address breaks where it must. */
+export const Theirs = styled('span')(({ theme }) => ({
+  display: 'block',
+  marginTop: theme.maker.space.xs,
+  overflowWrap: 'anywhere',
+}));
