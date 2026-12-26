@@ -96,10 +96,29 @@ describe.each(SCORED)('an answer of %s', (_name, { description, select }) => {
     expect(page(limit, scores, 'x'.repeat(4000))).not.toHaveProperty('leftOut');
   });
 
-  it.each([1, 2])('says where to look when the first of %d is too long alone', (rows) => {
-    const { leftOut } = page(rows, manyScores(1000, QUIZ));
-    expect(leftOut).toMatch(/^The scores: those of the first one here are too long/);
+  it('says limit 1 when the first fits alone, but not with the longest cursor', () => {
+    const fits = (lessons: number) => !('leftOut' in (page(1, manyScores(lessons, QUIZ)) ?? {}));
+    let lessons = 1;
+    while (fits(lessons + 1)) {
+      lessons += 1;
+    }
+    const { leftOut } = page(2, manyScores(lessons, QUIZ));
+    expect(leftOut).toMatch(/the same cursor and limit 1 to get them/);
+    expect(leftOut).not.toContain('in the LMS');
+  });
+
+  it('says where to look, and to go on, when the scores of one are too long alone', () => {
+    const { leftOut } = page(1, manyScores(1000, QUIZ));
+    expect(leftOut).toMatch(/too long for an answer even alone/);
     expect(leftOut).toContain('on the course’s page in the LMS');
+    expect(leftOut).toMatch(/Go on from nextCursor\.$/);
+  });
+
+  // The cursor of this page leads past all ten, so going on from it would miss nine of them.
+  it('says limit 1 when the first of ten is too long alone', () => {
+    const { leftOut } = page(10, manyScores(1000, QUIZ));
+    expect(leftOut).toMatch(/the same cursor and limit 1 to get them/);
+    expect(leftOut).not.toContain('in the LMS');
   });
 
   it('has room for one with as many lessons as a course can hold, and the longest titles', () => {

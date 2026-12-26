@@ -151,6 +151,25 @@ describe('saving again after a save whose answer was lost', () => {
     expect(sent()[2]?.unansweredSince).toBeUndefined();
   });
 
+  it('still looks from when the form opened, after someone else changed the name', async () => {
+    lose();
+    await chooseSafety();
+    const now = { ...OPENED, title: 'Theirs', category: 'Safety', updatedAt: RENAMED.updatedAt };
+    const refused = { kind: 'changed_meanwhile', now: seenFormOf(now) } as const;
+    vi.mocked(changeCourseAction).mockResolvedValueOnce(refused);
+    fireEvent.change(field('Course name'), { target: { value: 'Mine' } });
+    await save();
+    await screen.findByText(/Course name is now “Theirs”/);
+    // With the newer time it would pass for a category that nobody touched, and be called saved.
+    await userEvent.click(chip('Sales'));
+    await save();
+    expect(sent()[2]).toMatchObject({
+      shownCategory: 'Sales',
+      unansweredSince: OPENED.updatedAt,
+      values: { category: 'Sales' },
+    });
+  });
+
   it('does not look when the lost save left the category alone', async () => {
     lose();
     renderInTheme(formOf(OPENED));

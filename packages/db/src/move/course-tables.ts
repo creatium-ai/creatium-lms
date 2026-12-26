@@ -64,7 +64,9 @@ export const COURSE_TABLES: readonly MovedTable[] = [
   },
   {
     table: schema.lessonPages,
-    moves: columns('id organisation_id doc picture_ids revision created_at updated_at'),
+    moves: columns(
+      'id organisation_id doc picture_ids revision course_gone_at created_at updated_at',
+    ),
     // The new LMS makes them of `doc` by itself.
     leaves: columns('words'),
     atATime: LARGE,

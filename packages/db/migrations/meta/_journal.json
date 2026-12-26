@@ -565,8 +565,22 @@
     {
       "idx": 80,
       "version": "7",
-      "when": 1798298158419,
-      "tag": "0080_removed_lessons",
+      "when": 1798297359448,
+      "tag": "0080_calendar_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1798313165992,
+      "tag": "0081_page_of_gone_course",
+      "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1798317747842,
+      "tag": "0085_removed_lessons",
       "breakpoints": true
     }
   ]

@@ -208,5 +208,10 @@ export async function setPublished(
   if (found?.published === published) {
     return { status: 'updated', course: found };
   }
+  // It can be back, or changed, since the first look: what is in its way is asked of it as it is.
+  const late = found && (await turn(db, actor, id, published));
+  if (late) {
+    return { status: 'updated', course: late };
+  }
   return { status: found ? 'not_launchable' : 'not_found' };
 }

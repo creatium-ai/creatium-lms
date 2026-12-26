@@ -6,6 +6,7 @@ export * from './authoring.js';
 export { type CourseSeen } from './changed-meanwhile.js';
 export { copyCourse } from './copy/index.js';
 export { deleteCourse, type CourseDeleteResult } from './delete.js';
+export { type DueCourse } from './due-courses.js';
 export * from './delete-for-good.js';
 export * from './deleted-list.js';
 export { lastDeletionOf } from './last-deletion.js';

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { recordAudit } from '../audit.js';
+import { saveCalendarLink } from '../calendar-links.js';
 import { recordConsent } from '../consents.js';
 import * as schema from '../schema.js';
 import { mappingSource } from '../sign-in-groups.js';
@@ -148,7 +149,16 @@ async function openTools(db: TestDb, around: Around, { courseId, attemptId }: At
     invitedBy: admin.id,
     expiresAt: new Date(),
   });
-  return [sealedKey, tokenHash];
+  return [sealedKey, tokenHash, ...(await followDueDates(db, around))];
+}
+
+/** A link for their calendar app: the key itself, and what is kept of it. */
+async function followDueDates(db: TestDb, { organisationId, person }: Around) {
+  const key = secret();
+  const keyHash = digest(key);
+  const self = { id: person.id, organisationId, requestId: null };
+  await saveCalendarLink(db, self, { keyHash, replaces: null });
+  return [key, keyHash];
 }
 
 async function enrolled(db: TestDb, { organisationId, person }: Around, title: string) {
