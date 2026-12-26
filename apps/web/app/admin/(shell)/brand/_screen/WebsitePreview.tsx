@@ -2,12 +2,11 @@
 
 import type { WebsiteBrandAnswer } from '@open-lms/contracts';
 import { Button, TextField } from '@open-lms/maker-ui';
-import type { JSX } from 'react';
+import { useState, type JSX } from 'react';
 import { websiteColors } from './site-choice';
-import { Rows } from './styles';
 import type { BrandDraft } from './use-brand';
 import { useWebsite } from './use-website';
-import { Choices, Panel, Row } from './website-styles';
+import { Choices, Panel, Row, Rows } from './website-styles';
 import { PictureOptions } from './PictureOptions';
 
 interface Props {
@@ -87,34 +86,37 @@ function Address({ site }: { site: ReturnType<typeof useWebsite> }): JSX.Element
 
 export function WebsitePreview({ brand, ownAddress }: Props): JSX.Element {
   const site = useWebsite();
+  const [open, setOpen] = useState(false);
   const disabled = !site.address.trim() || brand.busy;
   return (
-    <Panel>
+    <Panel onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary>Use your company website</summary>
-      <Rows>
-        <Address site={site} />
-        <Row>
-          <Button
-            variant="secondary"
-            disabled={disabled}
-            loading={site.look.kind === 'loading'}
-            busyLabel="Finding colors"
-            onClick={() => void site.findLook()}
-          >
-            Find colors
-          </Button>
-          <Button
-            variant="secondary"
-            disabled={disabled}
-            loading={site.pictures.kind === 'loading'}
-            busyLabel="Finding pictures"
-            onClick={() => void site.findPictures()}
-          >
-            Find pictures
-          </Button>
-        </Row>
-        <Reports site={site} brand={brand} ownAddress={ownAddress} />
-      </Rows>
+      {open && (
+        <Rows>
+          <Address site={site} />
+          <Row>
+            <Button
+              variant="secondary"
+              disabled={disabled}
+              loading={site.look.kind === 'loading'}
+              busyLabel="Finding colors"
+              onClick={() => void site.findLook()}
+            >
+              Find colors
+            </Button>
+            <Button
+              variant="secondary"
+              disabled={disabled}
+              loading={site.pictures.kind === 'loading'}
+              busyLabel="Finding pictures"
+              onClick={() => void site.findPictures()}
+            >
+              Find pictures
+            </Button>
+          </Row>
+          <Reports site={site} brand={brand} ownAddress={ownAddress} />
+        </Rows>
+      )}
     </Panel>
   );
 }

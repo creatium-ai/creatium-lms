@@ -38,7 +38,7 @@ const show = async (ownAddress = false) => {
     />,
   );
   await userEvent.click(screen.getByText('Use your company website'));
-  fireEvent.change(screen.getByLabelText('Company website'), {
+  fireEvent.change(await screen.findByLabelText('Company website'), {
     target: { value: 'sample.example' },
   });
 };
@@ -56,6 +56,16 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('a website on the Brand page', () => {
+  it('keeps lookup controls out of the closed panel and retains the address when reopened', async () => {
+    await show();
+    const toggle = screen.getByText('Use your company website');
+    await userEvent.click(toggle);
+    await waitFor(() => expect(screen.queryByLabelText('Company website')).toBeNull());
+    await userEvent.click(toggle);
+    expect(await screen.findByDisplayValue('sample.example')).toBeTruthy();
+    expect(suggestBrand).not.toHaveBeenCalled();
+    expect(suggestPictures).not.toHaveBeenCalled();
+  });
   it('lets an admin select a suggested color without publishing', async () => {
     vi.mocked(suggestBrand).mockResolvedValue({
       kind: 'ready',

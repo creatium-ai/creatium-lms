@@ -54,3 +54,5 @@ export const Choices = styled('div')(({ theme }) => ({
   '& img[data-logo]': { objectFit: 'contain' },
   '& i': { height: 34, boxShadow: 'inset 0 0 0 1px ' + theme.maker.border.input },
 }));
+
+export const Rows = styled('div')({ display: 'grid', gap: 18, minWidth: 0 });

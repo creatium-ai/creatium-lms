@@ -10,7 +10,6 @@ import { LiveState } from './LiveState';
 import * as S from './styles';
 import type { ThemeChoice } from './ThemeField';
 import { useBrand } from './use-brand';
-import { WebsitePreview } from './WebsitePreview';
 
 export interface BrandScreenProps {
   current: BrandView;
@@ -35,7 +34,6 @@ export function BrandScreen({
     <S.Column>
       <PageHeader title={COPY.title} description={COPY.about} />
       <LiveState brand={brand} />
-      <WebsitePreview brand={brand} ownAddress={ownAddress} />
       <BrandFields brand={brand} themes={themes} logo={logo} ownAddress={ownAddress} />
     </S.Column>
   );

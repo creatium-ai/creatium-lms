@@ -15,6 +15,7 @@ import * as S from './styles';
 import { ThemeField, type ThemeChoice } from './ThemeField';
 import type { PartOf } from './unpublished';
 import type { BrandDraft } from './use-brand';
+import { WebsitePreview } from './WebsitePreview';
 
 const PICTURES = ['background', 'adminHome'] as const;
 const ADMIN_HOME_PHOTO = (adminHome as StaticImageData).src;
@@ -90,11 +91,14 @@ function LogoAndColor({ brand, logo }: Pick<BrandFieldsProps, 'brand' | 'logo'>)
   );
 }
 
-/** One column: the learner theme, the logo and the color, and the pictures. */
+/** Keep website suggestions and the manual choices in one column. */
 export function BrandFields({ logo, ...rest }: BrandFieldsProps): JSX.Element {
   const { brand, themes } = rest;
   return (
     <S.Groups>
+      <section aria-label="Website suggestions">
+        <WebsitePreview brand={brand} ownAddress={rest.ownAddress} />
+      </section>
       <ThemeField
         themes={themes}
         look={brand.look}

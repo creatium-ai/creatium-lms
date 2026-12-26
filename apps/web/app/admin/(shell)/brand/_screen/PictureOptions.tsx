@@ -6,9 +6,8 @@ import { useState, type JSX } from 'react';
 import type { PictureKind } from '../../../../_api/brand';
 import { PICTURE_NAMES } from './copy';
 import { websiteFile } from './site-choice';
-import { Rows } from './styles';
 import type { BrandDraft } from './use-brand';
-import { Choices, Row } from './website-styles';
+import { Choices, Row, Rows } from './website-styles';
 
 type Place = Exclude<PictureKind, 'logo'>;
 interface Props {
