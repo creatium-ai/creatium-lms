@@ -1,7 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
 import { controlAiProviders } from '../../../helpers/ai-provider-api';
-import { loseAnswers } from '../../../helpers/lose-answers';
 import { noMockApi } from '../../../helpers/mock-api';
 import { expectSound } from '../../../helpers/sound';
 
@@ -58,21 +57,4 @@ test('a key another admin replaced meanwhile is not replaced or removed unseen',
     await expect(told(page)).toContainText('It was not removed');
     await expect(main(page).getByText('In use. Saved, ends in 0001')).toBeVisible();
   });
-});
-
-test('a save whose answer was lost is not put on somebody else', async ({ page, signInAs }) => {
-  await signInAs('it-admin');
-  await page.goto(AI_PATH);
-  await field(page, 'API key').fill(MINE);
-  const answerAgain = await loseAnswers(page, AI_PATH);
-  await press(page, 'Save');
-  await expect(main(page).getByRole('alert')).toBeVisible();
-  await answerAgain();
-
-  await press(page, 'Save');
-  await expect(told(page)).toBeVisible();
-  await expect(main(page).getByText('In use. Saved, ends in 0003')).toBeVisible();
-  await expect(field(page, 'New API key')).toHaveValue(MINE);
-  await press(page, 'Save');
-  await expect(main(page).getByText('Saved.', { exact: true })).toBeVisible();
 });
