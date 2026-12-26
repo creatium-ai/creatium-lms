@@ -81,7 +81,7 @@ describe('a mark, from the list of learners', () => {
     await press('Undo completion');
     const question = screen.getByRole('alertdialog');
     expect(question.textContent).toContain(
-      'Their progress goes back to what they did in the lessons.',
+      'Their progress goes back to what they did in the lessons. If completing it gave them another course, that one goes too, unless something else gives it. What they did in it is kept.',
     );
     expect(unmarkLearnerAction).not.toHaveBeenCalled();
     await press('Undo completion');

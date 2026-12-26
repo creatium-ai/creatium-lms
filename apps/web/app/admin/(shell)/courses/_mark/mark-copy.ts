@@ -15,7 +15,9 @@ export const MARK_COPY = {
   reasonExample: 'Attended the class on site',
   reasonWrong: 'Say why, in one line.',
   undo: 'Undo completion',
-  undoBody: 'Their progress goes back to what they did in the lessons.',
+  // The page doesn't know whether a course comes after this one, so this is true without one too.
+  undoBody:
+    'Their progress goes back to what they did in the lessons. If completing it gave them another course, that one goes too, unless something else gives it. What they did in it is kept.',
   /** The names of two facts in the person's dialog. */
   markedBy: 'Marked by',
   why: 'Reason',
