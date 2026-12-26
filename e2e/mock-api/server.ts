@@ -49,6 +49,7 @@ type Handler = (req: IncomingMessage, res: ServerResponse, url: URL) => unknown;
 const FIXED_ROUTES = new Map<string, Handler>([
   ['/admin/mcp', answerMcp],
   ['/__mcp/control', controlMcp],
+  ['/me/google', answerMySignIn],
   ['/me/mcp-connection', answerMcpConnection],
   ['/me/password', answerMySignIn],
   ['/me/sign-in', answerMySignIn],

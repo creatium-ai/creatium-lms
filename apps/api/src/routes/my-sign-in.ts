@@ -3,7 +3,13 @@ import { type Database } from '@open-lms/db';
 import { type Api } from '../http/route.js';
 import { attemptCap } from '../invites/attempts.js';
 import { type InviteSetup } from '../invites/setup.js';
-import { readMine, savePassword, turnOffTwoStep, countMyCode } from '../my-sign-in/service.js';
+import {
+  countMyCode,
+  disconnectGoogle,
+  readMine,
+  savePassword,
+  turnOffTwoStep,
+} from '../my-sign-in/service.js';
 
 const CHANGES = { most: 5, windowMs: 15 * 60_000 };
 const mine = { access: 'signed-in', response: MySignIn } as const;
@@ -49,5 +55,14 @@ export function registerMySignInRoutes(api: Api, db: () => Database, invites: In
     path: '/me/two-step',
     errors: [...refusals],
     handler: (me) => turnOffTwoStep(deps, me),
+  });
+
+  /** A Google account no longer opens the caller's account. */
+  api.route({
+    ...mine,
+    method: 'delete',
+    path: '/me/google',
+    errors: ['conflict', 'auth_unavailable'],
+    handler: (me) => disconnectGoogle(deps, me),
   });
 }
