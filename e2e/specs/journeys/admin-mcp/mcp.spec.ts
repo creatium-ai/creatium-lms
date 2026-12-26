@@ -4,7 +4,7 @@ import { expectNoHorizontalOverflow } from '../../../helpers/layout';
 import { noMockApi } from '../../../helpers/mock-api';
 import { AdminShellPage } from '../../../pages/admin-shell-page';
 
-test('an IT admin controls MCP access without losing provider choices', async ({
+test('an IT admin controls Claude and ChatGPT without losing provider choices', async ({
   page,
   signInAs,
 }) => {
@@ -20,7 +20,7 @@ test('an IT admin controls MCP access without losing provider choices', async ({
     await dialog.getByRole('button', { name: /^Turn (on|off)$/ }).click();
     await expect(dialog).toBeHidden({ timeout: 20_000 });
   };
-  await expect(shell.heading('MCP')).toBeVisible();
+  await expect(shell.heading('Claude and ChatGPT')).toBeVisible();
   const viewport = page.viewportSize();
   if (viewport && viewport.width > 768) {
     for (const width of [320, 768, 1366, 1920, 2560]) {

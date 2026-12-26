@@ -50,8 +50,8 @@ export const TOOL_GROUPS: Readonly<Record<McpToolGroup, ToolGroupWords>> = {
 };
 
 export const TOOL_GROUPS_TITLE: Record<ToolGroupsView, string> = {
-  company: 'What MCP assistants can do',
-  own: 'What MCP assistants can do for you',
+  company: 'What Claude and ChatGPT can do',
+  own: 'What Claude and ChatGPT can do for you',
 };
 
 /** In place of the groups when an admin has turned off each one this person's role opens. */

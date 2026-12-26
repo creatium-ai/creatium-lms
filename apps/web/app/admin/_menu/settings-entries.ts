@@ -105,13 +105,13 @@ export const SETTINGS_ENTRIES: readonly AdminMenuEntry[] = [
   },
   {
     key: 'mcp',
-    label: 'MCP',
+    label: 'Claude and ChatGPT',
     path: '/admin/settings/mcp',
     icon: 'chip',
     permission: PLATFORM,
     section: 'settings',
     tab: 'connections',
-    summary: 'Manage how learners connect external tools to their learning data.',
+    summary: 'Choose which of them people may connect to this LMS.',
   },
   {
     key: 'outside-tools',

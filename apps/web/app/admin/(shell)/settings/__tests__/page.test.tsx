@@ -70,7 +70,7 @@ describe('the Settings address', () => {
       'connections',
       [
         ['Connectors', '/admin/settings/connectors'],
-        ['MCP', '/admin/settings/mcp'],
+        ['Claude and ChatGPT', '/admin/settings/mcp'],
         ['Outside tools', '/admin/settings/outside-tools'],
       ],
     ],

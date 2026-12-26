@@ -44,7 +44,7 @@ describe('the page where a person connects an assistant of their own', () => {
     await open();
     expect(title()).toBe('Claude and ChatGPT');
     expect(screen.getByText('Ask them about your learning and your work here.')).toBeTruthy();
-    expect(cards()).toEqual(['Connect once', 'What MCP assistants can do for you']);
+    expect(cards()).toEqual(['Connect once', 'What Claude and ChatGPT can do for you']);
     expect(screen.getByText('Own learning')).toBeTruthy();
     expect(screen.getByText('Courses')).toBeTruthy();
     expect(screen.queryByText('People and teams')).toBeNull();
@@ -80,7 +80,7 @@ describe('the page where a person connects an assistant of their own', () => {
   it('says plainly that the company has turned off every group of theirs', async () => {
     answer({ groups: [] });
     await open();
-    expect(cards()).toEqual(['Connect once', 'What MCP assistants can do for you']);
+    expect(cards()).toEqual(['Connect once', 'What Claude and ChatGPT can do for you']);
     expect(screen.getByText(ALL_OFF)).toBeTruthy();
     expect(screen.queryAllByRole('list', { name: /tools/ })).toEqual([]);
   });

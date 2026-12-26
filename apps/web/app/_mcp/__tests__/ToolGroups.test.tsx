@@ -53,7 +53,7 @@ describe('the groups of tools an assistant has', () => {
   it('say on a page of the person what they mean for them, and not who else uses them', () => {
     show();
     expect(
-      screen.getByRole('heading', { name: 'What MCP assistants can do for you' }),
+      screen.getByRole('heading', { name: 'What Claude and ChatGPT can do for you' }),
     ).toBeTruthy();
     expect(screen.getByText('About yourself')).toBeTruthy();
     expect(screen.queryByText('Creators and admins')).toBeNull();
@@ -67,7 +67,7 @@ describe('the groups of tools an assistant has', () => {
 
   it('say for a company who uses them, with a place for something to set beside each', () => {
     show({ view: 'company', control: ({ id }) => <input type="checkbox" aria-label={id} /> });
-    expect(screen.getByRole('heading', { name: 'What MCP assistants can do' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'What Claude and ChatGPT can do' })).toBeTruthy();
     expect(screen.getByText('Learners and everyone')).toBeTruthy();
     expect(screen.getByText('Creators and admins')).toBeTruthy();
     expect(screen.getByText(TOOL_GROUPS.courses.line.company)).toBeTruthy();

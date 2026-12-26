@@ -8,7 +8,7 @@ function nameOf(id: string): string {
 }
 const named = (groups: string[]): string => groups.map(nameOf).join('; ');
 
-/** Which groups an admin turned off and on in the MCP settings. */
+/** Which groups an admin turned off and on in the settings of Claude and ChatGPT. */
 export const TOOL_GROUP_DETAILS: Readonly<Record<string, (value: string[]) => string>> = {
   toolsOff: (groups) => `Turned off: ${named(groups)}`,
   toolsOn: (groups) => `Turned on: ${named(groups)}`,
