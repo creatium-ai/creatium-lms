@@ -10,6 +10,10 @@ type Seen = Pick<MarkCompleteBody, 'day' | 'reason'> | null;
 const isSame = (one: Seen, other: Seen): boolean =>
   one?.day === other?.day && one?.reason === other?.reason;
 
+// Today where clocks are furthest ahead of UTC, as in the real API: there it can be tomorrow's date.
+const AHEAD_MS = 14 * 60 * 60 * 1000;
+const latestDay = (): string => new Date(Date.now() + AHEAD_MS).toISOString().slice(0, 10);
+
 const moved = (): Answer =>
   failure('conflict', [{ path: 'body.was', message: 'mock: changed meanwhile' }]);
 
@@ -27,7 +31,7 @@ export function mark(row: Enrolled | undefined, sent: MarkCompleteBody): Answer 
     return moved();
   }
   const at = `${day}T10:00:00.000Z`;
-  if (Date.parse(`${day}T00:00:00.000Z`) > Date.now()) {
+  if (day > latestDay()) {
     return failure('validation_failed', [{ path: 'body.day', message: 'mock: a day to come' }]);
   }
   row.completedAt = at;
