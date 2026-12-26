@@ -23,7 +23,7 @@ test('a refused password looks the same at sign-up, on an invite and on "Your ac
   const line = page.getByText(SHORTEST);
 
   await page.goto('/sign-up');
-  await page.getByLabel('Company name').fill('River Mill');
+  await page.getByLabel('Company name').fill('Cedar Works');
   await page.getByLabel('Work email').fill('lea@example.org');
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByLabel('Code', { exact: true }).fill('015237');
