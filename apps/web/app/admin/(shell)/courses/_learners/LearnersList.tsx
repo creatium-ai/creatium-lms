@@ -12,6 +12,7 @@ import {
 import type { JSX } from 'react';
 import { LocalDate } from '../../../../(learner)/_courses/LocalDate';
 import { CalmTable, LastFact, NarrowOnly, Opener, WideOnly } from '../../../_ui/calm-list';
+import { endWords } from './dates-copy';
 import { LEARNERS_COPY as C } from './learners-copy';
 import type { LearnerRow } from './model';
 import { isPartWay, standingOf } from './standing';
@@ -50,6 +51,19 @@ const LastActive = ({ row }: { row: LearnerRow }): JSX.Element => (
 
 const DUE: TableColumn<LearnerRow> = { key: 'due', header: C.due, cell: (row) => row.dueInList };
 
+/** "Access ends 14 Jan 2027", for who has an end. */
+const endLine = ({ end }: LearnerRow): string | undefined =>
+  end?.at ? endWords(end.at, end.ended) : undefined;
+
+const Name = ({ row, onOpen }: { row: LearnerRow; onOpen: LearnersListProps['onOpen'] }) => (
+  <>
+    <Opener type="button" aria-haspopup="dialog" onClick={() => onOpen(row)}>
+      {row.name}
+    </Opener>
+    {endLine(row) === undefined ? null : <S.End>{endLine(row)}</S.End>}
+  </>
+);
+
 /** Four at the most. Due dates have no column while nobody shown has one. */
 const columnsFor = (
   rows: readonly LearnerRow[],
@@ -59,11 +73,7 @@ const columnsFor = (
     key: 'name',
     header: C.name,
     width: '36%',
-    cell: (row) => (
-      <Opener type="button" aria-haspopup="dialog" onClick={() => onOpen(row)}>
-        {row.name}
-      </Opener>
-    ),
+    cell: (row) => <Name row={row} onOpen={onOpen} />,
   },
   { key: 'progress', header: C.progress, width: '26%', cell: (row) => <Progress row={row} /> },
   ...(rows.some(({ due }) => due !== null) ? [DUE] : []),
@@ -91,6 +101,7 @@ export function LearnersList({ rows, busy, onOpen }: LearnersListProps): JSX.Ele
           items={rows.map((row) => ({
             key: row.key,
             title: row.name,
+            caption: endLine(row),
             badge: <Progress row={row} />,
             onClick: () => onOpen(row),
           }))}
