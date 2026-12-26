@@ -1,4 +1,4 @@
-import { inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { recordAudit, type Transaction } from '../audit.js';
 import { changeByHand, isBusy } from '../change-by-hand.js';
 import { holdOpenCompany } from '../company-access.js';
@@ -9,6 +9,7 @@ import { type Database } from '../sign-in.js';
 import { holdAnyCategory } from './category-lock.js';
 import { type LinkedCourse, rowsOf } from './linked-modules.js';
 import { notDeleted } from './not-deleted.js';
+import { sameText } from './same-text.js';
 import { sameId } from './sample.js';
 
 export interface DraftImport {
@@ -29,24 +30,18 @@ export type DraftImportResult =
   | { status: 'already_made'; courses: number }
   | { status: 'not_allowed' | 'changed_since' | 'busy' };
 
-/** Which of these titles a course of the company has, in the order given. Letter case is no matter. */
+/** Which of these titles a course of the company has, in the order given. See `sameText`. */
 export async function titlesHere(
   db: Database | Transaction,
   organisationId: string,
   titles: readonly string[],
 ): Promise<string[]> {
-  const given = sql`jsonb_array_elements_text(${JSON.stringify(titles)}::jsonb)`;
   const rows = await db
-    .select({ title: sql<string>`given.title` })
-    .from(sql`${given} with ordinality as given (title, place)`)
-    .where(
-      sql`exists (select 1 from ${courses}
-        where ${courses.organisationId} = ${organisationId}
-          and lower(${courses.title}) = lower(given.title)
-          and ${notDeleted})`,
-    )
-    .orderBy(sql`given.place`);
-  return rows.map(({ title }) => title);
+    .select({ title: courses.title })
+    .from(courses)
+    .where(and(eq(courses.organisationId, organisationId), notDeleted));
+  const here = new Set(rows.map(({ title }) => sameText(title)));
+  return titles.filter((title) => here.has(sameText(title)));
 }
 
 type Draft = LinkedCourse & { id: string };

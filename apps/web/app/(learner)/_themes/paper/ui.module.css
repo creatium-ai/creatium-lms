@@ -86,7 +86,7 @@
   color: var(--ink-soft);
   background: none;
   border: 1px solid transparent;
-  border-radius: 40px;
+  border-radius: 10px;
 }
 
 .pill:hover {
