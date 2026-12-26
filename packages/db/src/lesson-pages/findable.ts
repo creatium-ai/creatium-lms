@@ -11,7 +11,7 @@ const IS_IN_LIBRARY = sql`exists (
 
 /**
  * For every read of `lesson_pages`: the page of a deleted course is kept with it, and nobody may
- * find it, also once the course is gone for good. One that no lesson names yet is still being
+ * find it, also once its lesson is gone for good. One that no lesson names yet is still being
  * written.
  */
 export const pageCanBeFound: SQL = sql`(${isInCourse(notDeleted)} or ${IS_IN_LIBRARY}

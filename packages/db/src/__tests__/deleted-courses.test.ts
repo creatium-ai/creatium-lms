@@ -76,6 +76,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/modules/removed.ts deleteOldItems',
     'courses/import-drafts.ts importAll',
     'courses/delete-for-good.ts removeHeld',
+    'lesson-pages/gone.ts pagesAreGone',
     'videos/captions.ts isPlayedBy',
     // One can come back, and be published, before the page of it is written.
     'lesson-pages/change.ts holdCourseOf',

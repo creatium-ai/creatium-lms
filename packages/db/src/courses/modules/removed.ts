@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, exists, notExists, sql } from 'drizzle-orm';
 import { isHeldOpen, openOrganisation } from '../../company-access.js';
+import { pagesAreGone } from '../../lesson-pages/gone.js';
 import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { type EnrolmentKey } from '../enrolment-page.js';
@@ -99,7 +100,9 @@ export async function deleteOldItems(
       const gone = await tx
         .delete(courseItems)
         .where(and(eq(itemId, one.itemId), isOld))
-        .returning({ id: itemId });
+        .returning({ pageId: courseItems.pageId });
+      const pages = gone.flatMap(({ pageId }) => pageId ?? []);
+      await pagesAreGone(tx, pages);
       return gone.length > 0;
     });
   return oneByOne(old, remove, onFailed);
