@@ -35,6 +35,7 @@ import { registerConsentRoutes } from './routes/consents.js';
 import { registerContextLaunchRoutes } from './routes/context-launch.js';
 import { registerConnectorAppRoutes } from './routes/connector-apps.js';
 import { registerContextPolicyRoutes } from './routes/context-policy.js';
+import { registerDataExportRoutes } from './routes/data-export.js';
 import { registerFirstAdminRoutes } from './routes/first-admin.js';
 import { registerGroupRoleMappingRoutes } from './routes/group-role-mappings.js';
 import { registerGroupRoutes } from './routes/groups.js';
@@ -148,6 +149,7 @@ function registerDataRoutes(
   }
   registerProfileRoutes(api, db);
   registerMyAccountRoutes(api, db, invites);
+  registerDataExportRoutes(api, db);
   registerContextPolicyRoutes(api, db);
   registerBrandRoutes(api, db);
   registerWebsiteBrandRoutes(api);
