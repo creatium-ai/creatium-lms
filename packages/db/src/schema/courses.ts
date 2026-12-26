@@ -106,6 +106,10 @@ export const courses = pgTable(
     index('courses_deleted')
       .on(t.deletedAt)
       .where(sql`${t.deletedAt} is not null`),
+    // For the person who goes: the database takes them out of what they deleted.
+    index('courses_deleted_by')
+      .on(t.deletedBy)
+      .where(sql`${t.deletedBy} is not null`),
     // A server from before knows nothing of `deleted_at`: this keeps it from publishing one.
     check('courses_deleted_is_draft', sql`${t.deletedAt} is null or not ${t.published}`),
     check('courses_objectives_count', sql`cardinality(${t.objectives}) <= 8`),

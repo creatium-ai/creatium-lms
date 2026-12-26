@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ENDED, OPEN, setEnd } from '../../__tests__/access-end.js';
 import { LINK_CONTENT, seedCourse, seedEnrolment } from '../../__tests__/course-seeds.js';
@@ -252,6 +252,16 @@ describe('the list of deleted courses', () => {
     expect(items[0]).toMatchObject({ deletedBy: name, moduleCounts: { modules: 1, items: 2 } });
     const days = (items[0].keptUntil.getTime() - items[0].deletedAt.getTime()) / 86_400_000;
     expect(days).toBe(30);
+  });
+
+  // Each person who goes is taken out of the courses they deleted, by the database.
+  it('finds the courses that someone deleted without a look at all of them', async () => {
+    const plan = await t.db.transaction(async (tx) => {
+      await tx.execute(sql`set local enable_seqscan = off`);
+      return tx.execute(sql`explain update courses set deleted_by = null
+        where deleted_by = ${author.id}`);
+    });
+    expect(JSON.stringify(plan.rows)).toContain('courses_deleted_by');
   });
 
   it('goes on page by page, and finds words of a title', async () => {
