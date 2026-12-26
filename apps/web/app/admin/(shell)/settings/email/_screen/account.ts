@@ -49,6 +49,10 @@ export function valuesOf(saved: Stored, provider = providerOf(saved), company = 
   };
 }
 
+/** Only a server of one's own can go without a login. */
+export const hasNoLogin = (provider: MailDraft['provider'], { username }: Values): boolean =>
+  provider === OTHER && !username.trim();
+
 /** What the form shows, and the settings it was made from. */
 export interface MailDraft {
   settings: MailSettings;
