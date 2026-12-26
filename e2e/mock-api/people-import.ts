@@ -35,7 +35,7 @@ const ROLE_NAMES: Readonly<Record<string, Role>> = {
 const NO_ROLE = ['', 'learner'];
 
 /** The cells of one line. Quotes may hold the separator; a line break in them is not read. */
-function cellsOf(line: string, separator: string): string[] {
+export function cellsOf(line: string, separator: string): string[] {
   const cells: string[] = [];
   let cell = '';
   let quoted = false;

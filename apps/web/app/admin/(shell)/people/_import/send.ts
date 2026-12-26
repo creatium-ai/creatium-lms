@@ -20,7 +20,22 @@ export const refusal = (code: string, problems: string[] = []): Refused => ({
   problems,
 });
 
-const sender =
+// Another try with the same file cannot end differently for these.
+export const FOR_GOOD = new Set(['validation_failed', 'payload_too_large', 'file_unreadable']);
+// The import may have gone through all the same: only its answer is missing.
+export const NO_ANSWER = new Set(['unreachable', 'unexpected']);
+
+/** The file as it is now, so that what is sent later is what was looked at. */
+export async function bytesOf(file: File): Promise<Blob | null> {
+  try {
+    return new Blob([await file.arrayBuffer()]);
+  } catch {
+    return null;
+  }
+}
+
+/** Sends a file to one of the web's own routes, and reads the answer or why there is none. */
+export const sender =
   <T>(url: string, shape: z.ZodType<T>): Send<T> =>
   async (bytes, signal) => {
     const end = await putFile({ url, type: IMPORT_MEDIA_TYPE, bytes }, () => undefined, signal);

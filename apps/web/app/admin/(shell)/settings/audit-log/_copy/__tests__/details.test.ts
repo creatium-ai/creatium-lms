@@ -114,6 +114,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
       itemsRemoved: '3',
     },
   ],
+  'course.learners_exported': ['course', { filter: 'late', rows: '3' }],
   'course.category_renamed': [
     'organisation',
     { category: 'Field sales', previousCategory: 'Sales', courses: '5' },
@@ -122,6 +123,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'enrolment.removed': ['person', { courseId: ID, keptBy: 'rule' }],
   'enrolment.due_changed': ['person', { courseId: ID, due: 'fixed' }],
   'enrolment.end_changed': ['person', { courseId: ID, from: 'none', to: '2027-01-14' }],
+  'enrolment.exported': ['organisation', { filter: 'late', lines: '3', unitId: ID }],
   'enrolment_rule.created': ['course', RULE],
   'enrolment_rule.deleted': ['course', RULE],
   'enrolment_rule.due_changed': ['course', { ...RULE, due: 'relative' }],
@@ -324,6 +326,29 @@ describe('the details of a record', () => {
       'Changed: name, type, place in the organization',
     ]);
     expect(linesOf({ changed: ['name'] })).toEqual(['Changed: full name']);
+  });
+
+  it.each([
+    ['all', '1', ['Everyone, now or before', '1 person in the file']],
+    ['finished', '12', ['Only people who are done', '12 people in the file']],
+    ['late', '0', ['Only people who are overdue', '0 people in the file']],
+    ['not_finished', '2', ['Only people who are not done', '2 people in the file']],
+    ['newer', '2', ['Only: newer', '2 people in the file']],
+  ])('says which learners were saved as a file (%s)', (filter, rows, lines) => {
+    expect(linesOf({ filter, rows }, {}, 'course')).toEqual(lines);
+  });
+
+  it('says which learners of every course were saved as a file, and of which team', () => {
+    expect(linesOf({ filter: 'late', lines: '1' }, {}, 'organisation')).toEqual([
+      'Only people who are overdue',
+      '1 line in the file',
+    ]);
+    const ofOneTeam = { filter: 'all', lines: '12', unitId: 'u1' };
+    expect(linesOf(ofOneTeam, { u1: 'Sales' }, 'organisation')).toEqual([
+      'Everyone, now or before',
+      '12 lines in the file',
+      'Where: Sales',
+    ]);
   });
 
   it('says what changed about a course in its own words', () => {

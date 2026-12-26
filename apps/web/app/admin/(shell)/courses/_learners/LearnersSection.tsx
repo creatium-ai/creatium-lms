@@ -1,7 +1,8 @@
 'use client';
 
-import { ConfirmDialog, EmptyState, UsersIcon } from '@open-lms/maker-ui';
-import { useState, type JSX } from 'react';
+import type { LearnerStatus } from '@open-lms/contracts';
+import { Button, ConfirmDialog, EmptyState, UsersIcon } from '@open-lms/maker-ui';
+import { useState, type JSX, type ReactNode } from 'react';
 import type { Abilities } from '../_course/abilities';
 import { ChangeMessage, SectionProblem, useLast } from '../_course/section-parts';
 import { changeDatesAction } from '../_actions/actions';
@@ -9,8 +10,17 @@ import { dueChanged } from '../_due/due-copy';
 import { EnrolPeople } from '../_enrol/EnrolPeople';
 import { PastEnd } from '../../../_list/PastEnd';
 import { Card } from '../../../_ui/parts';
+import type { FileExport } from '../../../_ui/useFileExport';
 import { Pager } from '../_list/Pager';
-import { LEARNERS_COPY as C, learnersCount, learnersProblem, removeTitle } from './learners-copy';
+import {
+  LEARNERS_COPY as C,
+  learnersCount,
+  learnersProblem,
+  NOBODY,
+  removeTitle,
+  SHOW_ALL,
+} from './learners-copy';
+import { LearnersBar } from './LearnersBar';
 import { LearnerDialog } from './LearnerDialog';
 import { ChangeDates } from './ChangeDates';
 import { datesSaved } from './dates-copy';
@@ -18,46 +28,50 @@ import { LearnersList } from './LearnersList';
 import type { LearnersView } from './load';
 import * as S from './styles';
 import { useLearnerActions, type LearnerActions } from './useLearnerActions';
-import { pageHref, usePages } from './usePages';
+import { useLearnerList } from './useLearnerList';
+import { pageHref } from './usePages';
+
+type Listed = Extract<LearnersView, { kind: 'learners' }>;
+type LearnerList = ReturnType<typeof useLearnerList>;
 
 interface LearnersProps {
-  view: Extract<LearnersView, { kind: 'learners' }>;
-  base: string;
+  view: Listed;
+  list: LearnerList;
   actions?: LearnerActions;
 }
 
-interface NothingProps {
-  after: string | null;
-  base: string;
-  canEnrol: boolean;
-}
+type NothingProps = Pick<LearnersProps, 'view' | 'list'> & { canEnrol: boolean };
 
-function Nothing({ after, base, canEnrol }: NothingProps): JSX.Element {
-  return (
-    <Card>
-      {after === null ? (
-        <EmptyState
-          icon={<UsersIcon />}
-          title={C.emptyTitle}
-          body={canEnrol ? C.emptyCanEnrol : C.emptyReadOnly}
-        />
-      ) : (
-        <PastEnd icon={<UsersIcon />} href={pageHref(base, null)} />
-      )}
-    </Card>
+/** Nobody is on this page, among those the filter leaves, or in the course at all. */
+function Nothing({ view, list, canEnrol }: NothingProps): JSX.Element {
+  const icon = <UsersIcon />;
+  if (view.after !== null) {
+    return <PastEnd icon={icon} href={pageHref(list.address, null)} />;
+  }
+  if (view.status === 'all') {
+    const body = canEnrol ? C.emptyCanEnrol : C.emptyReadOnly;
+    return <EmptyState icon={icon} title={C.emptyTitle} body={body} />;
+  }
+  const everyone = (
+    <Button variant="secondary" onClick={list.everyone}>
+      {SHOW_ALL}
+    </Button>
   );
+  return <EmptyState icon={icon} title={NOBODY[view.status]} action={everyone} />;
 }
 
-function Learners({ view, base, actions }: LearnersProps): JSX.Element {
-  const { pending, list, go } = usePages(base, view.after);
+function Learners({ view, list, actions }: LearnersProps): JSX.Element {
+  const { pending, list: rows, go } = list.pages;
   const none = view.rows.length === 0;
   const [seen, setSeen] = useState<string | null>(null);
   // By its key, so the dialog shows what a change made of it.
   const open = view.rows.find(({ key }) => key === seen);
   return (
-    <S.Stack ref={list} tabIndex={-1}>
+    <S.Stack ref={rows} tabIndex={-1}>
       {none ? (
-        <Nothing after={view.after} base={base} canEnrol={actions !== undefined} />
+        <Card>
+          <Nothing {...{ view, list }} canEnrol={actions !== undefined} />
+        </Card>
       ) : (
         <LearnersList rows={view.rows} busy={pending} onOpen={({ key }) => setSeen(key)} />
       )}
@@ -66,7 +80,7 @@ function Learners({ view, base, actions }: LearnersProps): JSX.Element {
         <Pager
           label={C.pages}
           count={learnersCount(view.rows.length)}
-          filters={base}
+          filters={list.address}
           after={view.after}
           next={view.next}
           pending={pending}
@@ -104,7 +118,7 @@ function PersonDates({ courseId, actions }: PersonDatesProps): JSX.Element | nul
 export interface LearnersSectionProps {
   course: { id: string; title: string };
   view: Exclude<LearnersView, { kind: 'missing' }>;
-  /** The page's own address, without the position in the list. */
+  /** The page's own address, without the filter and the position in the list. */
   base: string;
   abilities: Abilities;
   /** Opens the enrol dialog with the page. */
@@ -113,26 +127,48 @@ export interface LearnersSectionProps {
   everyone?: boolean;
 }
 
+/** The filter and the file are there once anyone was ever enrolled. */
+const hasBar = ({ status, rows, after }: Listed): boolean =>
+  rows.length > 0 || after !== null || status !== 'all';
+
+interface TopProps extends Pick<LearnersSectionProps, 'view'> {
+  file: FileExport;
+  everyone?: boolean;
+  onFilter: (status: LearnerStatus) => void;
+  /** Enrolling, for who may and where the page has no picture to offer it on. */
+  children: ReactNode;
+}
+
+function Top({ file, view, everyone, onFilter, children }: TopProps): JSX.Element | null {
+  if (view.kind === 'learners' && hasBar(view)) {
+    const nobody = view.rows.length === 0;
+    return (
+      <LearnersBar {...{ file, nobody, everyone, onFilter }} status={view.status}>
+        {children}
+      </LearnersBar>
+    );
+  }
+  return children ? <S.Head>{children}</S.Head> : null;
+}
+
 /** Who is enrolled and how far they are, with enrolling and removing for those who may. */
 export function LearnersSection(props: LearnersSectionProps): JSX.Element {
-  const { course, view, base, abilities, enrolNow = false, everyone = true } = props;
+  const { course, view, base, abilities, enrolNow = false, everyone } = props;
   const actions = useLearnerActions(course.id);
   const name = useLast(actions.asking?.name);
+  const list = useLearnerList(course, view, base);
   return (
     <S.Section aria-label={C.title}>
-      <S.Head>
-        {view.kind === 'learners' && view.rows.length > 0 ? (
-          <S.Lead>{everyone ? C.everyone : C.teams}</S.Lead>
-        ) : null}
+      <Top view={view} file={list.file} everyone={everyone} onFilter={list.filter}>
         {abilities.enrol ? (
           <EnrolPeople course={course} startOpen={enrolNow} onSaid={actions.say} />
         ) : null}
-      </S.Head>
-      <ChangeMessage message={actions.message} />
+      </Top>
+      <ChangeMessage message={list.refused ?? actions.message} />
       {view.kind === 'problem' ? (
         <SectionProblem text={learnersProblem(view.problem)} />
       ) : (
-        <Learners view={view} base={base} actions={abilities.remove ? actions : undefined} />
+        <Learners {...{ view, list }} actions={abilities.remove ? actions : undefined} />
       )}
       <PersonDates courseId={course.id} actions={actions} />
       <ConfirmDialog

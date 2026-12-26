@@ -23,6 +23,22 @@ function mainColor(brand: EntryBrand): string | null {
 
 afterEach(cleanup);
 
+it('adjusts the shared sign-in photograph only for a custom look', () => {
+  const look = { mainColor: '#7A1F5C', accentColor: '#F2B134' };
+  const card = (brand: EntryBrand) => (
+    <EntryPage brand={brand} label="Sign in">
+      <Probe />
+    </EntryPage>
+  );
+  const { rerender } = renderInTheme(card(BRAND));
+  const tinted = () => screen.getByRole('main').hasAttribute('data-shared-entry');
+  expect(tinted()).toBe(false);
+  rerender(card({ ...BRAND, look }));
+  expect(tinted()).toBe(true);
+  rerender(card({ ...BRAND, look, photo: '/company.webp' }));
+  expect(tinted()).toBe(false);
+});
+
 it("wears the organisation's own colors, and the usual ones without any", () => {
   const usual = mainColor(BRAND);
   expect(mainColor({ ...BRAND, look: null })).toBe(usual);

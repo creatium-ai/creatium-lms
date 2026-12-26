@@ -1,7 +1,7 @@
 import { and, eq, sql, type SQL } from 'drizzle-orm';
 import { type PgColumn } from 'drizzle-orm/pg-core';
 import { enrolments } from '../schema.js';
-import { personInScope, type UnitScope } from '../unit-scope.js';
+import { personInScope, unitInScope, type UnitScope } from '../unit-scope.js';
 
 /**
  * True for a course the scope covers: any course, or for someone who reads only some units, one
@@ -16,4 +16,20 @@ export function courseInScope(scope: UnitScope, courseId: PgColumn): SQL | undef
     eq(enrolments.organisationId, scope.organisationId),
     personInScope(scope, enrolments.userId),
   )})`;
+}
+
+/**
+ * Whose enrolments: everyone's the scope covers, or those of one unit and the units below it. The
+ * unit narrows the scope and never widens it: one that has left the scope has nobody in it. For a
+ * read of `enrolments`.
+ */
+export function enrolledIn(scope: UnitScope, unitId?: string): SQL | undefined {
+  if (unitId === undefined) {
+    return personInScope(scope, enrolments.userId);
+  }
+  const { organisationId } = scope;
+  return and(
+    personInScope({ organisationId, units: [unitId] }, enrolments.userId),
+    unitInScope(scope, sql`${unitId}::uuid`),
+  );
 }
