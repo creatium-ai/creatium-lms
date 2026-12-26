@@ -53,7 +53,7 @@ describe('a mark, from the list of learners', () => {
     expect(markLearnerAction).toHaveBeenCalledWith(
       'c1',
       LEARNER_ID,
-      expect.objectContaining({ reason: 'On site' }),
+      expect.objectContaining({ reason: 'On site', was: null }),
     );
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByText('Grace Mbeki is marked as complete.')).toBeTruthy();
@@ -70,6 +70,10 @@ describe('a mark, from the list of learners', () => {
       { kind: 'conflict' } as const,
       'Grace Mbeki has no completion by hand any more. Reload the page.',
     ],
+    [
+      { kind: 'moved' } as const,
+      'The completion of Grace Mbeki was changed after you opened this. Nothing was undone.',
+    ],
   ])('is undone once that is confirmed', async (answer, words) => {
     vi.mocked(unmarkLearnerAction).mockResolvedValue(answer);
     show(aLearner(MARKED));
@@ -81,8 +85,9 @@ describe('a mark, from the list of learners', () => {
     );
     expect(unmarkLearnerAction).not.toHaveBeenCalled();
     await press('Undo completion');
-    expect(unmarkLearnerAction).toHaveBeenCalledWith('c1', LEARNER_ID);
-    expect(screen.getByText(words)).toBeTruthy();
+    const { day, reason } = MARKED.completionMark;
+    expect(unmarkLearnerAction).toHaveBeenCalledWith('c1', LEARNER_ID, { day, reason });
+    expect(screen.getByText(words, { exact: false })).toBeTruthy();
     expect(refresh).toHaveBeenCalled();
   });
 });

@@ -1,42 +1,26 @@
 'use client';
 
-import { MAX_MARK_REASON, type MarkCompleteBody } from '@open-lms/contracts';
+import { MAX_MARK_REASON } from '@open-lms/contracts';
 import { Button, Dialog, Notice, TextField } from '@open-lms/maker-ui';
 import { useState, type JSX } from 'react';
-import type { MarkResult } from '../_actions/mark';
 import { Stack } from '../_assigned/styles';
-import { MARK_COPY as C, markFailed, markTitle } from './mark-copy';
+import { MARK_COPY as C, markTitle } from './mark-copy';
 import { checkMark, dayOf, type MarkDraft } from './model';
+import { useSaveMark, type SaveMarkProps } from './useSaveMark';
 
-export interface MarkCompleteProps {
-  /** Who is marked. */
-  name: string;
-  send: (mark: MarkCompleteBody) => Promise<MarkResult>;
-  onMarked: () => void;
+export interface MarkCompleteProps extends SaveMarkProps {
   onClose: () => void;
 }
 
-const UNREACHABLE = { kind: 'unreachable' } as const;
-
-function useMark({ name, send, onMarked }: MarkCompleteProps) {
+function useMark(props: MarkCompleteProps) {
   const [draft, change] = useState<MarkDraft>(() => ({ day: dayOf(new Date()), reason: '' }));
   const [tried, setTried] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const { saving, problem, save: send } = useSaveMark(props);
   const { mark, wrong } = checkMark(draft);
   const save = async (): Promise<void> => {
     setTried(true);
-    if (mark === null || saving) {
-      return;
-    }
-    setSaving(true);
-    setProblem(null);
-    const result = await send(mark).catch(() => UNREACHABLE);
-    setSaving(false);
-    if (result.kind === 'done') {
-      onMarked();
-    } else {
-      setProblem(markFailed(result, name));
+    if (mark !== null && !saving) {
+      await send(mark);
     }
   };
   const shown = { day: tried && wrong.day, reason: tried && wrong.reason };

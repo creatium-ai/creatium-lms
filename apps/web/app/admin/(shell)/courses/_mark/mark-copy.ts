@@ -1,3 +1,4 @@
+import type { CompletionMark } from '@open-lms/contracts';
 import { UNSURE_MESSAGE } from '../../../_ui/state-copy';
 import type { MarkResult } from '../_actions/mark';
 import { failureText } from '../_copy/reasons';
@@ -31,7 +32,20 @@ export const undone = (name: string, completedAt: string | null): string =>
     ? `The completion of ${name} is undone.`
     : `The completion by hand is undone. ${name} finished the course on ${readableDate(completedAt)}.`;
 
-type NotDone = Exclude<MarkResult, { kind: 'done' }>;
+/** `now`: how it is marked by then. Null when that was undone, undefined when it is not known. */
+export function markMoved(name: string, now: CompletionMark | null | undefined): string {
+  if (now === undefined) {
+    return 'This was changed after you opened it. Your change is not saved. Reload the page to see what it is now.';
+  }
+  if (now === null) {
+    return `The completion of ${name} was undone after you opened this. Your change is not saved. Press ${MARK_COPY.mark} to save it.`;
+  }
+  const { byName, day, reason } = now;
+  const marking = `${byName ?? 'Somebody'} marked ${name} as complete after you opened this`;
+  return `${marking}, for ${readableDate(day)}: “${reason}”. Your change is not saved. Press ${MARK_COPY.mark} to use yours instead.`;
+}
+
+type NotDone = Exclude<MarkResult, { kind: 'done' | 'moved' }>;
 
 const failed = (result: NotDone, conflict: string): string => {
   switch (result.kind) {
@@ -49,5 +63,7 @@ const failed = (result: NotDone, conflict: string): string => {
 export const markFailed = (result: NotDone, name: string): string =>
   failed(result, `${name} has completed the course by themselves. Nothing was changed.`);
 
-export const undoFailed = (result: NotDone, name: string): string =>
-  failed(result, `${name} has no completion by hand any more. Reload the page.`);
+export const undoFailed = (result: Exclude<MarkResult, { kind: 'done' }>, name: string): string =>
+  result.kind === 'moved'
+    ? `The completion of ${name} was changed after you opened this. Nothing was undone. Look at it again.`
+    : failed(result, `${name} has no completion by hand any more. Reload the page.`);

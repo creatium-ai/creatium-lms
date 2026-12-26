@@ -120,8 +120,12 @@ export async function markLearnerAction(
   return markLearner(courseId, userId, mark);
 }
 
-export async function unmarkLearnerAction(courseId: string, userId: string): Promise<MarkResult> {
-  return unmarkLearner(courseId, userId);
+export async function unmarkLearnerAction(
+  courseId: string,
+  userId: string,
+  was: unknown,
+): Promise<MarkResult> {
+  return unmarkLearner(courseId, userId, was);
 }
 
 export async function changeRuleDueAction(

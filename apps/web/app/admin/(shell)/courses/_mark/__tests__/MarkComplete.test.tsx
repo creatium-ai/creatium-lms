@@ -5,6 +5,8 @@ import type { MarkResult } from '../../_actions/mark';
 import { MarkComplete } from '../MarkComplete';
 import { dayOf } from '../model';
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+
 const REASON = 'Attended the class on site';
 const onMarked = vi.fn();
 const onClose = vi.fn();
@@ -14,7 +16,13 @@ const show = (answer: MarkResult | Error) => {
     answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer),
   );
   renderInTheme(
-    <MarkComplete name="Grace Mbeki" send={send} onMarked={onMarked} onClose={onClose} />,
+    <MarkComplete
+      name="Grace Mbeki"
+      now={null}
+      send={send}
+      onMarked={onMarked}
+      onClose={onClose}
+    />,
   );
   return send;
 };
@@ -37,7 +45,7 @@ describe('marking somebody as complete', () => {
     expect(screen.getByRole('dialog', { name: 'Mark Grace Mbeki as complete?' })).toBeTruthy();
     type('Reason', REASON);
     await save();
-    expect(send).toHaveBeenCalledWith({ day: dayOf(new Date()), reason: REASON });
+    expect(send).toHaveBeenCalledWith({ day: dayOf(new Date()), reason: REASON }, null);
     expect(onMarked).toHaveBeenCalledOnce();
   });
 

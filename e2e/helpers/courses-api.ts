@@ -1,4 +1,4 @@
-import type { DueDate } from '@open-lms/contracts';
+import type { DueDate, MarkCompleteBody } from '@open-lms/contracts';
 import { expect, type APIRequestContext } from '@playwright/test';
 import type { CoursesControl } from '../mock-api/admin-courses';
 import { MOCK_API_PORT } from '../mock-api/personas';
@@ -42,6 +42,20 @@ export async function redateElsewhere(
     data: { due },
   });
   expect(response.ok(), 'mock API saved the due date').toBe(true);
+}
+
+/** Someone else marks a course as completed for a person, whatever is there. */
+export async function markElsewhere(
+  request: APIRequestContext,
+  token: string,
+  { course, person, mark }: { course: string; person: string; mark: MarkCompleteBody },
+): Promise<void> {
+  const path = `/courses/${course}/enrolments/${person}/completion`;
+  const response = await request.put(`${MOCK_API_URL}${path}`, {
+    headers: { authorization: `Bearer ${token}` },
+    data: mark,
+  });
+  expect(response.ok(), 'mock API marked it').toBe(true);
 }
 
 /** Every course request the web app has made for one token, as "METHOD path?query". */

@@ -1,17 +1,30 @@
 // A course marked as completed by hand, as the real API does it: never over what the person did.
-import type { MarkCompleteBody } from '@open-lms/contracts';
+import type { MarkCompleteBody, UndoCompletionBody } from '@open-lms/contracts';
 import { failure, type Answer } from './answers.ts';
 import type { Enrolled } from './courses-data.ts';
 
 const MARKED_BY = 'Priya Shah';
 
+type Seen = Pick<MarkCompleteBody, 'day' | 'reason'> | null;
+
+const isSame = (one: Seen, other: Seen): boolean =>
+  one?.day === other?.day && one?.reason === other?.reason;
+
+const moved = (): Answer =>
+  failure('conflict', [{ path: 'body.was', message: 'mock: changed meanwhile' }]);
+
 /** What stops the change, or null once it is made. */
-export function mark(row: Enrolled | undefined, { day, reason }: MarkCompleteBody): Answer | null {
+export function mark(row: Enrolled | undefined, sent: MarkCompleteBody): Answer | null {
+  const { day, reason, was } = sent;
   if (!row || row.removedAt !== null) {
     return failure('not_found');
   }
   if (row.completedAt !== null && !row.completionMark) {
     return failure('conflict');
+  }
+  const now = row.completionMark ?? null;
+  if (was !== undefined && !isSame(was, now) && !isSame(sent, now)) {
+    return moved();
   }
   const at = `${day}T10:00:00.000Z`;
   if (Date.parse(`${day}T00:00:00.000Z`) > Date.now()) {
@@ -22,12 +35,15 @@ export function mark(row: Enrolled | undefined, { day, reason }: MarkCompleteBod
   return null;
 }
 
-export function takeBack(row: Enrolled | undefined): Answer | null {
+export function takeBack(row: Enrolled | undefined, { was }: UndoCompletionBody): Answer | null {
   if (!row || row.removedAt !== null) {
     return failure('not_found');
   }
   if (!row.completionMark) {
-    return failure('conflict');
+    return was ? null : failure('conflict');
+  }
+  if (was && !isSame(was, row.completionMark)) {
+    return moved();
   }
   delete row.completionMark;
   row.completedAt = row.attempt?.completedAt ?? null;

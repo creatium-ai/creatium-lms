@@ -9,7 +9,6 @@ import type {
   CourseCover,
   Enrolment,
   EnrolmentRule,
-  MarkCompleteBody,
   Permission,
   PictureBody,
   Person,
@@ -403,11 +402,11 @@ function redate(call: Call, course: Course, userId: string | undefined): Answer 
 
 /** A change of the mark on one enrolment, and the enrolment after it. */
 const marking =
-  (change: (row: Enrolled | undefined, body: MarkCompleteBody) => Answer | null) =>
+  <Sent>(change: (row: Enrolled | undefined, body: Sent) => Answer | null) =>
   (call: Call, [id, userId]: string[]): Answer =>
     withCourse(call, id, (course) => {
       const row = rowOf(call, course, userId);
-      const refused = change(row, call.body as unknown as MarkCompleteBody);
+      const refused = change(row, call.body as unknown as Sent);
       return refused || !row
         ? (refused ?? failure('not_found'))
         : ok(enrolmentOf(shown(call, row)));

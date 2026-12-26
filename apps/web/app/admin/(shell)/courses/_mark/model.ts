@@ -1,4 +1,13 @@
-import { MarkCompleteBody } from '@open-lms/contracts';
+import { MarkCompleteBody, type CompletionMark } from '@open-lms/contracts';
+
+/** The day and the reason, which is what tells one mark from another. */
+export type Mark = Pick<CompletionMark, 'day' | 'reason'>;
+
+export const seenOf = (mark: CompletionMark | null): Mark | null =>
+  mark && { day: mark.day, reason: mark.reason };
+
+export const sameMark = (one: Mark | null, other: Mark | null): boolean =>
+  one?.day === other?.day && one?.reason === other?.reason;
 
 /** What the fields hold while someone fills them in. */
 export interface MarkDraft {
@@ -15,7 +24,7 @@ export const dayOf = (at: Date): string =>
 
 export interface CheckedMark {
   /** What to send, or null while something is wrong. */
-  mark: MarkCompleteBody | null;
+  mark: Mark | null;
   wrong: { day: boolean; reason: boolean };
 }
 

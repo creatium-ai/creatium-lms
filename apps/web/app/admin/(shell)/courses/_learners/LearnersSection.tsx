@@ -140,7 +140,7 @@ export function LearnersSection(props: LearnersSectionProps): JSX.Element {
         <Learners {...{ view, list }} actions={abilities.remove ? actions : undefined} />
       )}
       <OwnDue courseId={course.id} view={view} actions={actions} />
-      <MarkDialogs marks={actions.marks} />
+      <MarkDialogs marks={actions.marks} rows={view.kind === 'learners' ? view.rows : []} />
       <ConfirmDialog
         open={actions.asking !== null}
         onClose={actions.cancel}

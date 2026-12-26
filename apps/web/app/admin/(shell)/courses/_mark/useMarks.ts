@@ -1,12 +1,13 @@
-import type { EnrolmentParams, MarkCompleteBody } from '@open-lms/contracts';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { markLearnerAction, unmarkLearnerAction } from '../_actions/actions';
 import type { MarkResult } from '../_actions/mark';
+import type { LearnerRow } from '../_learners/model';
 import { marked, undoFailed, undone } from './mark-copy';
+import { seenOf, type Mark } from './model';
 
-/** Somebody in the list of learners. */
-export type Markable = Pick<EnrolmentParams, 'userId'> & { name: string };
+/** Somebody in the list of learners, and how their course was marked when it was shown. */
+export type Markable = Pick<LearnerRow, 'key' | 'userId' | 'name' | 'mark'>;
 
 type Say = (message: { text: string; ok: boolean }) => void;
 
@@ -22,10 +23,12 @@ export function useMarks(courseId: string, say: Say) {
   const [undoing, setUndoing] = useState<Markable | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const takeBack = async ({ userId, name }: Markable): Promise<void> => {
+  const takeBack = async ({ userId, name, mark }: Markable): Promise<void> => {
     setBusy(true);
     const unreachable = { kind: 'unreachable' } as const;
-    const result = await unmarkLearnerAction(courseId, userId).catch(() => unreachable);
+    const result = await unmarkLearnerAction(courseId, userId, seenOf(mark)).catch(
+      () => unreachable,
+    );
     say(said(result, name));
     setBusy(false);
     setUndoing(null);
@@ -42,8 +45,8 @@ export function useMarks(courseId: string, say: Say) {
       setMarking(null);
       setUndoing(null);
     },
-    send: ({ userId }: Markable, mark: MarkCompleteBody) =>
-      markLearnerAction(courseId, userId, mark),
+    send: ({ userId }: Markable, mark: Mark, was: Mark | null) =>
+      markLearnerAction(courseId, userId, { ...mark, was }),
     onMarked: ({ name }: Markable) => {
       say({ ok: true, text: marked(name) });
       setMarking(null);
