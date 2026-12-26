@@ -31,9 +31,6 @@ export default learnerPage<Props>(async ({ me }, { searchParams }) => {
   if (!own.ok) {
     return learnerFailure(own.failure);
   }
-  if (!calendar.ok) {
-    return learnerFailure(calendar.failure);
-  }
   const { Settings } = await currentTheme();
   const { connected: provider } = await searchParams;
   // Anyone can write the address, so it is believed only when the account really is connected.
@@ -44,7 +41,7 @@ export default learnerPage<Props>(async ({ me }, { searchParams }) => {
       justConnected={fresh?.name}
       google={google}
       lms={lms}
-      calendar={calendar.data}
+      calendar={calendar.ok ? calendar.data : 'failed'}
     />
   );
 });

@@ -25,8 +25,16 @@ function forget(session: Session): void {
   }
 }
 
-export const readCalendarLink = ({ calendarSince }: Session): Answer =>
+const readCalendarLink = ({ calendarSince }: Session): Answer =>
   ok<CalendarLink>({ since: calendarSince });
+
+export function answerCalendarLink(session: Session): Answer {
+  if (session.failCalendar > 0) {
+    session.failCalendar -= 1;
+    return { ok: false, failure: { status: 500, code: 'internal' } };
+  }
+  return readCalendarLink(session);
+}
 
 export function makeCalendarLink(session: Session, input: unknown): Answer {
   const body = NewCalendarLinkBody.safeParse(input);

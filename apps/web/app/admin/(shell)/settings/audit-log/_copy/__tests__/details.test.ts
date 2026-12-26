@@ -121,6 +121,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
       itemsRemoved: '3',
     },
   ],
+  'course.exported': ['course', { modules: '2', lessons: '12' }],
   'course.learners_exported': ['course', { filter: 'late', rows: '3' }],
   'course.category_renamed': [
     'organisation',
@@ -129,6 +130,8 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'enrolment.added': ['person', { courseId: ID }],
   'enrolment.removed': ['person', { courseId: ID, keptBy: 'rule' }],
   'enrolment.due_changed': ['person', { courseId: ID, due: 'fixed' }],
+  'enrolment.marked_complete': ['person', { courseId: ID, day: '2026-12-01', reason: 'On site' }],
+  'enrolment.mark_removed': ['person', { courseId: ID }],
   'enrolment.end_changed': ['person', { courseId: ID, from: 'none', to: '2027-01-14' }],
   'enrolment.exported': ['organisation', { filter: 'late', lines: '3', unitId: ID }],
   'enrolment_rule.created': ['course', RULE],
@@ -234,8 +237,9 @@ describe('the details of a record', () => {
   });
 
   it('says why a video was refused, and keeps the ids of videos to itself', () => {
-    expect(linesOf({ reason: 'codec' })).toEqual(['Why: browsers cannot play it']);
-    expect(linesOf({ reason: 'something_new' })).toEqual(['Why: something_new']);
+    const refused = (reason: string) => linesOf({ reason }, {}, 'video');
+    expect(refused('codec')).toEqual(['Why: browsers cannot play it']);
+    expect(refused('something_new')).toEqual(['Why: something_new']);
     const attached = { videoId: 'v2', replacedVideoId: 'v1', contentType: 'video/mp4' };
     expect(linesOf(attached)).toEqual([]);
   });
@@ -247,6 +251,13 @@ describe('the details of a record', () => {
   ])('says who an enrolment rule for a %s covers, without its id', (kind, words) => {
     const ruleId = '11111111-1111-4111-8111-111111111109';
     expect(linesOf({ ruleId, kind })).toEqual([words]);
+  });
+
+  it('says that a rule is for whoever finishes another course, without the ids', () => {
+    const afterCourseId = '11111111-1111-4111-8111-111111111107';
+    expect(linesOf({ ...RULE, kind: 'course', afterCourseId })).toEqual([
+      'Enrolls: whoever finishes another course',
+    ]);
   });
 
   it.each([
@@ -294,6 +305,16 @@ describe('the details of a record', () => {
     ]);
   });
 
+  it('says the day and the reason of a course marked as completed, word for word', () => {
+    // The last is also the code of a video that was refused.
+    for (const reason of ['Attended the class on site', 'codec']) {
+      expect(linesOf({ day: '2026-12-01', reason })).toEqual([
+        'Completed on 1 December 2026',
+        `Why: ${reason}`,
+      ]);
+    }
+  });
+
   it('says both names of a category and how many courses it is on, also when only a capital changed', () => {
     const details = { category: 'Sales', previousCategory: 'sales', courses: '1' };
     expect(linesOf(details, {}, 'organisation')).toEqual([
@@ -315,6 +336,13 @@ describe('the details of a record', () => {
     expect(detailLines({ details: { copiedFrom: ID }, subject, within })).toEqual([
       'Copied from: Fire safety',
     ]);
+  });
+
+  it('says how much was in the file of a course, taken along or brought in', () => {
+    expect(linesOf({ modules: '2', lessons: '12' }, {}, 'course')).toEqual([
+      '2 modules and 12 items in the file',
+    ]);
+    expect(linesOf({ modules: '0', lessons: '1' }, {}, 'course')).toEqual(['1 item in the file']);
   });
 
   it('says how many people a group change was about, and which group for one person', () => {

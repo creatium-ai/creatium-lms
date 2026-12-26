@@ -1,5 +1,5 @@
 import { formatTimestamp } from '../../xapi/formats/timestamp.js';
-import { type Cmi5Course } from '../course/types.js';
+import { type Cmi5CourseOutline } from '../course/types.js';
 import { refuse } from '../launch/input.js';
 import { idSource } from './ids.js';
 import { waivedStatement } from './lms-statements.js';
@@ -21,7 +21,7 @@ export const CMI5_WAIVE_REASONS = [
  */
 export function waiveCmi5Au(
   registration: Cmi5Registration,
-  course: Cmi5Course,
+  course: Cmi5CourseOutline,
   { publisherId, reason }: { publisherId: string; reason: string },
   clock: Cmi5Clock,
 ): Cmi5LmsResult {

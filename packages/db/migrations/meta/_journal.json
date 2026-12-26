@@ -575,6 +575,20 @@
       "when": 1798313165992,
       "tag": "0081_page_of_gone_course",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1798316325419,
+      "tag": "0082_course_after_a_course",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1798316541594,
+      "tag": "0083_completion_marks",
+      "breakpoints": true
     }
   ]
 }

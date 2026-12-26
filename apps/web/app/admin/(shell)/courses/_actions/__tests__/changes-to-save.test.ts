@@ -207,6 +207,11 @@ describe('a change after a save that got no answer', () => {
     expect(sent()).toEqual(body);
   });
 
+  it('answers with when it was stored once nothing is left to send', async () => {
+    stored(landed);
+    expect(await change(lost, lost)).toEqual({ ...SAVED, updatedAt: LATER });
+  });
+
   it('takes nobody else for its own later save, when a try found all of it stored', async () => {
     stored(landed);
     const found = await change(lost, lost);
