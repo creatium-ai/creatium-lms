@@ -6,8 +6,10 @@ import { courseItems, courses, enrolments } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { type CourseRow } from './content-values.js';
 import { type CourseDeleteResult, wasEnrolledIn } from './delete.js';
+import { type EnrolmentKey } from './enrolment-page.js';
 import { isDeleted } from './not-deleted.js';
-import { A_RUN, oneByOne, type OnFailed } from './one-by-one.js';
+import { A_RUN, allOf, isAfter, oneByOne, type OnFailed } from './one-by-one.js';
+import { timeText } from './raw.js';
 import { holdDeleted } from './restore.js';
 
 /** How many days a deleted course can be brought back. */
@@ -66,13 +68,15 @@ const isOld = (db: Database | Transaction) =>
     ),
   );
 
-const oldOnes = (db: Database, limit: number) =>
-  db
-    .select({ courseId: courses.id, organisationId: courses.organisationId })
+function oldOnes(db: Database, limit: number, after?: EnrolmentKey) {
+  const { id, organisationId, deletedAt } = courses;
+  return db
+    .select({ one: { courseId: id, organisationId }, id, at: timeText(sql`${deletedAt}`) })
     .from(courses)
-    .where(isOld(db))
-    .orderBy(asc(courses.deletedAt), asc(courses.id))
+    .where(and(isOld(db), isAfter(deletedAt, id, after)))
+    .orderBy(asc(deletedAt), asc(id))
     .limit(limit);
+}
 
 export interface OldCourse {
   courseId: string;
@@ -112,5 +116,6 @@ export async function deleteOldCourses(
       const nobody = { organisationId, id: null, requestId: null };
       return course !== undefined && (await removeHeld(tx, nobody, course)) === 'deleted';
     });
-  return oneByOne(await oldOnes(db, limit), remove, onFailed);
+  const all = allOf((batch, after) => oldOnes(db, batch, after), limit);
+  return oneByOne(all, remove, onFailed, limit);
 }

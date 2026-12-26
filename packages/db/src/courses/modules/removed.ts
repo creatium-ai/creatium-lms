@@ -1,11 +1,12 @@
 import { and, asc, desc, eq, exists, notExists, sql } from 'drizzle-orm';
+import { type Transaction } from '../../audit.js';
 import { isHeldOpen, openOrganisation } from '../../company-access.js';
 import { pagesAreGone } from '../../lesson-pages/gone.js';
 import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { type EnrolmentKey } from '../enrolment-page.js';
 import { notDeleted } from '../not-deleted.js';
-import { A_RUN, oneByOne, type OnFailed } from '../one-by-one.js';
+import { A_RUN, allOf, isAfter, oneByOne, type OnFailed } from '../one-by-one.js';
 import { type Page, toPage } from '../paging.js';
 import { timeText } from '../raw.js';
 import { type CourseItemRow } from './values.js';
@@ -19,7 +20,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const keptSince = sql`now() - make_interval(days => ${REMOVED_ITEM_DAYS})`;
 export const canComeBack = sql`${courseItems.removedAt} >= ${keptSince}`;
 
-const startedBy = (db: Database) =>
+const startedBy = (db: Database | Transaction) =>
   db.select({ id: attempts.id }).from(attempts).where(eq(attempts.itemId, courseItems.id));
 
 export interface RemovedItemRow extends Pick<CourseItemRow, 'id' | 'title' | 'kind'> {
@@ -74,6 +75,20 @@ export interface OldItem {
   organisationId: string;
 }
 
+/** What the clean-up may take. It is asked for the list, and again for each when it goes. */
+const isOld = (db: Database | Transaction) =>
+  and(sql`${courseItems.removedAt} < ${keptSince}`, notExists(startedBy(db)));
+
+function oldOnes(db: Database, limit: number, after?: EnrolmentKey) {
+  const { id, courseId, organisationId, removedAt } = courseItems;
+  return db
+    .select({ one: { itemId: id, courseId, organisationId }, id, at: timeText(sql`${removedAt}`) })
+    .from(courseItems)
+    .where(and(isOld(db), openOrganisation(organisationId), isAfter(removedAt, id, after)))
+    .orderBy(asc(removedAt), asc(id))
+    .limit(limit);
+}
+
 /**
  * Deletes what was taken out a month ago and nobody had started. One that somebody did stays
  * hidden, with their work. Safe on several servers at once. Answers how many went.
@@ -83,14 +98,6 @@ export async function deleteOldItems(
   onFailed: OnFailed<OldItem>,
   limit = A_RUN,
 ): Promise<number> {
-  const { id: itemId, courseId, organisationId } = courseItems;
-  const isOld = and(sql`${courseItems.removedAt} < ${keptSince}`, notExists(startedBy(db)));
-  const old = await db
-    .select({ itemId, courseId, organisationId })
-    .from(courseItems)
-    .where(and(isOld, openOrganisation(organisationId)))
-    .orderBy(asc(courseItems.removedAt), asc(itemId))
-    .limit(limit);
   const remove = (one: OldItem) =>
     db.transaction(async (tx) => {
       // It can close since the list was read, and keeps everything then.
@@ -99,11 +106,12 @@ export async function deleteOldItems(
       }
       const gone = await tx
         .delete(courseItems)
-        .where(and(eq(itemId, one.itemId), isOld))
+        .where(and(eq(courseItems.id, one.itemId), isOld(tx)))
         .returning({ pageId: courseItems.pageId });
       const pages = gone.flatMap(({ pageId }) => pageId ?? []);
       await pagesAreGone(tx, pages);
       return gone.length > 0;
     });
-  return oneByOne(old, remove, onFailed);
+  const all = allOf((batch, after) => oldOnes(db, batch, after), limit);
+  return oneByOne(all, remove, onFailed, limit);
 }

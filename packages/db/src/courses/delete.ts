@@ -57,6 +57,8 @@ export const deleteCourse = (
       .set({ published: false, deletedAt: sql`now()`, deletedBy })
       .where(eq(courses.id, id));
     const details = { name: course.title, ...gone };
-    await recordAudit(tx, actor, { action: 'course.deleted', targetId: id, details });
+    // The time now: a deletion that began before another may still get the course after it.
+    const at = sql<Date>`clock_timestamp()`;
+    await recordAudit(tx, actor, { action: 'course.deleted', targetId: id, details }, at);
     return 'deleted';
   });

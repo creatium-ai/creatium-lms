@@ -99,7 +99,7 @@ test('captions added with the answer lost are shown as the video has them', asyn
   await courses.link('Captions').click();
   await expect(courses.main.getByText('No captions yet')).toBeVisible();
   // The captions arrive and are kept, and the browser never hears of it.
-  await page.route('**/admin-api/videos/*/captions/de', async (route) => {
+  await page.route('**/admin-api/videos/*/captions/de*', async (route) => {
     await route.fetch();
     await route.abort();
   });
