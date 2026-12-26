@@ -121,14 +121,18 @@ describe('the filter of the learners', () => {
 });
 
 describe('Export CSV', () => {
-  it('saves everyone the filter leaves, named after the course and the day', async () => {
+  it.each([
+    ['late', 'Overdue, Fire safety'],
+    ['finished', 'Done, Fire safety'],
+    ['not_finished', 'Not done, Fire safety'],
+    ['all', 'All learners, Fire safety'],
+  ] as const)('saves everyone that "%s" leaves, as "%s" and the day', async (status, name) => {
     send.mockResolvedValue(new Response('a'));
-    show({ status: 'late', after: 'c9' });
+    show({ status, after: 'c9' });
     await userEvent.click(exporting()!);
-    await waitFor(() =>
-      expect(saved).toEqual([expect.stringMatching(/^Fire safety-\d{4}-\d{2}-\d{2}\.csv$/)]),
-    );
-    expect(send.mock.calls).toEqual([['/admin/analytics/c1/export?status=late']]);
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0].replace(/-\d{4}-\d{2}-\d{2}\.csv$/, '')).toBe(name);
+    expect(send.mock.calls).toEqual([[`/admin/analytics/c1/export?status=${status}`]]);
   });
 
   it('says that it is being made, and is not asked for twice', async () => {
