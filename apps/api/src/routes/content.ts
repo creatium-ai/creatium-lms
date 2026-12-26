@@ -41,7 +41,7 @@ export function registerContentRoutes(
   registerCourseRoutes(api, db, lti, sample.webOrigin);
   registerCoursePictureRoutes(api, db);
   registerCourseFileRoutes(api, db, { packages: scorm?.store, videos: media });
-  registerCourseModuleRoutes(api, db);
+  registerCourseModuleRoutes(api, db, lti);
   registerCourseForAssistants(api, db, sample.webOrigin);
   registerLessonPageRoutes(api, db);
   registerLessonPageMarkdown(api, db);

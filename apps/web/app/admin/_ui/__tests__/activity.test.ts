@@ -51,6 +51,13 @@ describe('an audit record as a sentence', () => {
     );
   });
 
+  it('names the assistants whose settings were changed', () => {
+    const subject = { ...PERSON, type: 'organisation', name: 'Northwind' };
+    expect(sentence(event({ action: 'mcp.settings_updated', subject }))).toBe(
+      'Asha Rao changed the Claude and ChatGPT settings for Northwind',
+    );
+  });
+
   it.each([
     ['role.given', 'Asha Rao gave Li Wei the Manager role'],
     ['role.removed', 'Asha Rao removed Li Wei from the Manager role'],

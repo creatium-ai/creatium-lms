@@ -15,11 +15,12 @@ import { ApiError } from '../errors.js';
 import { type Log } from '../http/request-context.js';
 import { type OwnAccount, type OwnAccounts } from '../invites/accounts.js';
 import { type AttemptCap } from '../invites/attempts.js';
-import { passwordRefused, signInServerDown } from '../invites/refusals.js';
+import { passwordRefused } from '../invites/refusals.js';
 import { ownSignInMessage } from '../mail/own-sign-in.js';
 import { type Mailer } from '../mail/mailer.js';
 import { actorOf } from '../people/answer.js';
 import { accountsShareLms } from '../my-lms/settings.js';
+import { ask, askToChange } from './ask.js';
 import { stateOf, type CodeNeed } from './state.js';
 
 export interface MySignInDeps {
@@ -43,20 +44,6 @@ const signInAgain = () =>
 const notHere = () =>
   new ApiError('conflict', 'This cannot be changed here. Ask your administrator.');
 const tooMany = () => new ApiError('too_many_requests', 'Too many tries. Wait a few minutes.');
-
-/** What the sign-in server said stays in its own log line, by ids and never by what was typed. */
-async function ask<T>(log: Log, job: () => Promise<T>): Promise<T> {
-  try {
-    return await job();
-  } catch (err) {
-    if (err instanceof ApiError) {
-      throw err;
-    }
-    const reason = err instanceof Error ? err.message : 'unknown';
-    log({ level: 'warn', msg: 'own sign-in: the sign-in server failed', reason });
-    throw signInServerDown();
-  }
-}
 
 // The change stands whether or not the mail arrives, and the answer does not wait for it.
 function tell({ mailer }: MySignInDeps, { principal, log }: Me, action: OwnSignInAction): void {
@@ -144,7 +131,7 @@ async function change(deps: MySignInDeps, me: Me, what: Change): Promise<MySignI
   }
   const action = what.action(state);
   const actor = actorOf(me.principal, me.requestId);
-  const run = () => ask(me.log, () => what.run(own, moment.subject));
+  const run = () => askToChange(me.log, () => what.run(own, moment.subject));
   if (!(await changeOwnSignIn(deps.db(), actor, action, run))) {
     throw notHere();
   }
