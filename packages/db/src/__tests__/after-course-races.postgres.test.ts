@@ -159,10 +159,10 @@ describe.skipIf(!url)(
       const done = await atOnce(confirmCompletion(db, { organisationId: org, userId, attemptId }));
       expect(done.status).toBe('ok');
       expect(await atOnce(nudge(userId))).toEqual({ status: 'busy' });
-      expect(await atOnce(look())).toBe(0);
+      expect(await atOnce(look())).toEqual({ status: 'busy' });
       await busy.end();
 
-      expect(await look()).toBe(1);
+      expect(await look()).toEqual({ status: 'applied', given: 1 });
       expect(await standing()).toEqual([userId]);
     });
 
@@ -177,7 +177,9 @@ describe.skipIf(!url)(
 
         const given = await Promise.all([look(), look(), look()]);
 
-        expect(given.reduce((all, one) => all + one, 0)).toBe(5);
+        expect(
+          given.reduce((all, one) => all + (one.status === 'applied' ? one.given : 0), 0),
+        ).toBe(5);
         expect(await standing(after)).toEqual(learners.sort());
       }
     });
@@ -193,14 +195,13 @@ describe.skipIf(!url)(
       );
 
       expect(await atOnce(nudge(userId))).toEqual({ status: 'busy' });
-      expect(await atOnce(look())).toBe(0);
+      expect(await atOnce(look())).toEqual({ status: 'busy' });
       await closing.end();
-      expect(await look()).toBe(0);
-      expect(await companiesOwedCourses(db, { all: true })).not.toContain(org);
+      expect(await look()).toEqual({ status: 'closed' });
       expect(await standing()).toEqual([]);
 
       await setCompanyClosed(db, slug, false);
-      expect(await look()).toBe(1);
+      expect(await look()).toEqual({ status: 'applied', given: 1 });
     });
 
     it('lets the first course be deleted while a rule for it is saved, without a deadlock', async () => {
