@@ -156,12 +156,13 @@ describe('list_course_progress', () => {
 describe('list_course_learners', () => {
   it('gives who has the course and how far they are, and an email only for want of a name', async () => {
     const { items } = await read(manager, 'list_course_learners', { courseId: everyone });
-    const dates = { enrolledAt: expect.any(String) as string, removedAt: null };
+    const dates = { enrolledAt: expect.any(String) as string, removedAt: null, endsAt: null };
     expect(items.find(({ id }) => id === ada)).toEqual({
       ...dates,
       id: ada,
       name: 'Ada',
       email: null,
+      status: 'active',
       completedAt: DONE.toISOString(),
       dueAt: DUE.toISOString(),
       overdue: false,
@@ -178,6 +179,7 @@ describe('list_course_learners', () => {
       id: bo,
       name: null,
       email: 'bo@example.test',
+      status: 'active',
       completedAt: null,
       dueAt: DUE.toISOString(),
       overdue: true,
@@ -196,6 +198,7 @@ describe('get_person_progress', () => {
       course: { id: everyone, title: 'Fire safety', published: true },
       enrolledAt: expect.any(String) as string,
       removedAt: null,
+      endsAt: null,
       completedAt: DONE.toISOString(),
       dueAt: DUE.toISOString(),
       overdue: false,

@@ -144,7 +144,7 @@ auditors, and the manager of a team for that team and those below it.
 | ---------------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------- |
 | `get_progress_summary` | `GET /progress/summary`                    | Active learners, courses given and completed over 7, 30 or 90 days, each day, the period before |
 | `list_course_progress` | `GET /progress/courses`                    | ID, title, published or not, how many have it and completed it                                  |
-| `list_course_learners` | `GET /progress/courses/:courseId/learners` | ID, name (or email without one), dates, progress, time spent and scores of each person          |
+| `list_course_learners` | `GET /progress/courses/:courseId/learners` | ID, name (or email without one), status, dates, progress, time spent and scores of each person  |
 | `get_person_progress`  | `GET /progress/people/:id/courses`         | The same facts for each course of one person                                                    |
 | `list_team_progress`   | `GET /progress/units`                      | ID, name, the teams above it, courses given and completed                                       |
 
@@ -208,6 +208,9 @@ completion threshold below 100%. These reads neither launch a course nor change 
   "not found".
 - **What is left out:** the picture of a course, the ids of enrolments and attempts, and whether
   somebody was given a course by hand. An email comes only for a person without a name, as on the page.
+- **Who can't open it:** `overdue` counts somebody whose access has ended too, as the page does.
+  `endsAt` is when it ended or ends. The `status` in `list_course_learners` marks somebody
+  deactivated, who is never overdue and whom the counts of `list_course_progress` leave out.
 - **Scores** name the lesson they belong to.
 - **Pages and logs** are as above.
 

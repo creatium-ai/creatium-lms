@@ -58,6 +58,7 @@ const toProgress = <T extends EnrolmentProgress>(item: T) => ({
   removedAt: isoOrNull(item.removedAt),
   completedAt: isoOrNull(item.completedAt),
   dueAt: isoOrNull(item.dueAt),
+  endsAt: isoOrNull(item.endsAt),
   attempt: toAttemptProgressOrNull(item.attempt),
 });
 
@@ -108,7 +109,6 @@ function registerCourseReports(api: Api, db: () => Database): void {
       const items = page.items.map((item) => ({
         ...item,
         ownDueAt: isoOrNull(item.ownDueAt),
-        endsAt: isoOrNull(item.endsAt),
       }));
       return progressPage(db(), scope, { ...page, items });
     },

@@ -1,7 +1,7 @@
 import {
   type CourseProgress,
-  type LearnerProgress,
   type LearningSummary,
+  type PersonCourse,
   type PersonCourseList,
   type ReportCourse,
   type ReportCourseList,
@@ -15,7 +15,7 @@ const ONLY_DATA =
 const MINE =
   'A manager of teams sees only the people of those teams, and counts only them. A manager of the whole company sees and counts everyone.';
 const HOW_FAR =
-  'attempt is null when they have not started, and its progress goes from 0 to 1. dueAt, overdue and completedAt are about the whole course, and removedAt is set for someone who no longer has it. scores is what the content reported, where scaled 1 is 100%, and lesson is null for a score of the whole course.';
+  'attempt is null when they have not started, and its progress goes from 0 to 1. dueAt, overdue and completedAt are about the whole course, and removedAt is set for someone who no longer has it. endsAt is when their access ends, or null for no end: once that has passed, somebody can be overdue and no longer able to open the course. scores is what the content reported, where scaled 1 is 100%, and lesson is null for a score of the whole course.';
 
 const courseOf = ({ id, title, published }: Pick<ReportCourse, 'id' | 'title' | 'published'>) => ({
   id,
@@ -25,7 +25,7 @@ const courseOf = ({ id, title, published }: Pick<ReportCourse, 'id' | 'title' | 
 
 const stepOf = ({ id, name }: { id: string; name: string }) => ({ id, name });
 
-type HowFar = Omit<LearnerProgress, 'userId' | 'displayName' | 'email' | 'byHand' | 'ownDueAt'>;
+type HowFar = Omit<PersonCourse, 'course'>;
 
 /** How far someone is in one course, as the reports show it. */
 const howFar = ({ attempt, scores, ...item }: HowFar) => ({
@@ -34,6 +34,7 @@ const howFar = ({ attempt, scores, ...item }: HowFar) => ({
   completedAt: item.completedAt,
   dueAt: item.dueAt,
   overdue: item.overdue,
+  endsAt: item.endsAt,
   attempt: attempt && {
     progress: attempt.progress,
     timeSpentSeconds: attempt.timeSpentSeconds,
@@ -88,12 +89,13 @@ export const courseProgressTool: McpFlag = {
 
 export const courseLearnersTool: McpFlag = {
   name: 'list_course_learners',
-  description: `List the people who have or had one course and how far each is, by the id of a course from list_course_progress as courseId. ${HOW_FAR} An email comes only for someone without a name. ${MINE} ${PAGES} ${ONLY_DATA}`,
+  description: `List the people who have or had one course and how far each is, by the id of a course from list_course_progress as courseId. ${HOW_FAR} An email comes only for someone without a name. status is invited, active or deactivated, and list_course_progress does not count someone deactivated. ${MINE} ${PAGES} ${ONLY_DATA}`,
   select: (body) =>
-    pageOf(body as CourseProgress, ({ userId, displayName, email, ...item }) => ({
+    pageOf(body as CourseProgress, ({ userId, displayName, email, status, ...item }) => ({
       id: userId,
       name: displayName,
       email,
+      status,
       ...howFar(item),
     })),
 };
