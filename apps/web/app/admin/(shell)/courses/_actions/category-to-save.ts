@@ -13,9 +13,13 @@ export interface AskedCategory {
   unansweredSince?: string;
 }
 
-/** `category` is undefined when it stays as it is. */
+/**
+ * `category` is undefined when it stays as it is. `readAt`: when the course was last changed, if a
+ * lost save turned out to be stored.
+ */
 export type CategoryToSave =
-  { ok: true; category: string | null | undefined } | { ok: false; failure: Failure };
+  | { ok: true; category: string | null | undefined; readAt?: string }
+  | { ok: false; failure: Failure };
 
 /**
  * The category, only when it is not the one the form opened with: somebody may have renamed that
@@ -35,7 +39,7 @@ export async function categoryToSave(id: string, asked: AskedCategory): Promise<
   }
   const stored = now.data.category;
   if (stored === wanted) {
-    return { ok: true, category: undefined };
+    return { ok: true, category: undefined, readAt: now.data.updatedAt };
   }
   return now.data.updatedAt === asked.unansweredSince
     ? { ok: true, category: chosen }

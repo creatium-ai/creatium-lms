@@ -1,15 +1,17 @@
 import { type AuditActor, type Transaction } from '../../audit.js';
 import { type CourseRow } from '../content-values.js';
 import { madeBefore as courseMadeBefore } from '../made-once.js';
-import { sameId } from '../sample.js';
+import { inSmallLetters, sameId } from '../sample.js';
 
 /**
  * The id the copy of one press has: the same person asking again for the same course with the same
  * key names the same copy. The company and the person are part of it, so a key sent by anybody
  * else finds nothing.
  */
-export const copyIdOf = (actor: AuditActor, courseId: string, key: string): string =>
-  sameId('course-copy', actor.organisationId, actor.id ?? '', courseId, key);
+export const copyIdOf = (actor: AuditActor, courseId: string, key: string): string => {
+  const sent = [courseId, key].map(inSmallLetters);
+  return sameId('course-copy', actor.organisationId, actor.id ?? '', ...sent);
+};
 
 /** `isNew` is false when the copy was there already: a retry, which records and logs nothing. */
 export type CopyResult = { course: CourseRow; isNew: boolean } | 'copy_deleted' | undefined;
