@@ -17,13 +17,15 @@ export interface DeletedCourseRow {
   deletedAt: Date;
   /** Tells this deletion from an earlier or later one of the same course. */
   deletion: string;
-  /** Their name, or the address of someone without one, as in the audit log. */
+  /** Their name. Without one it is their address, or null for who may not see addresses. */
   deletedBy: string | null;
   keptUntil: Date;
 }
 
 export interface DeletedCourseFilter {
   organisationId: string;
+  /** Whether the reader may see people, and so the address of someone without a name. */
+  mayReadPeople: boolean;
   search?: string;
   after?: EnrolmentKey;
   limit: number;
@@ -43,6 +45,11 @@ const askedFor = ({ organisationId, search, after }: DeletedCourseFilter) =>
       : undefined,
   );
 
+const nameFor = (mayReadPeople: boolean) =>
+  mayReadPeople
+    ? sql<string | null>`coalesce(${users.displayName}, ${users.email})`
+    : users.displayName;
+
 /** The deleted courses that can still be brought back, the last one deleted first. */
 export async function listDeletedCourses(
   db: Database,
@@ -54,7 +61,7 @@ export async function listDeletedCourses(
       course: { id, title, category, hasModules },
       deletedAt: sql<Date>`${courses.deletedAt}`.mapWith(courses.deletedAt),
       at: timeText(sql`${courses.deletedAt}`),
-      deletedBy: sql<string | null>`coalesce(${users.displayName}, ${users.email})`,
+      deletedBy: nameFor(filter.mayReadPeople),
     })
     .from(courses)
     .leftJoin(users, eq(users.id, courses.deletedBy))

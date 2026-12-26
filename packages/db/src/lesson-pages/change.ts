@@ -1,7 +1,6 @@
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { holdOpenCompany } from '../company-access.js';
-import { notDeleted } from '../courses/not-deleted.js';
 import { courseItems, courses, lessonPages, lessonPictures } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { pictureCanBeFound } from './findable.js';
@@ -53,7 +52,8 @@ async function holdCourseOf(tx: Transaction, organisationId: string, pageId: str
     .select({ id: courses.id })
     .from(courses)
     .where(
-      and(eq(courses.organisationId, organisationId), inArray(courses.id, itsCourse), notDeleted),
+      // A deleted one too: it can be restored, and then published, before the page is written.
+      and(eq(courses.organisationId, organisationId), inArray(courses.id, itsCourse)),
     )
     .for('share');
 }
