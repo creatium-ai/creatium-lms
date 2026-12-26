@@ -24,7 +24,7 @@ import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { type LtiContext } from '../lti/context.js';
 import { actorOf } from '../people/answer.js';
-import { noSuchTool, requireHttps } from './course-content.js';
+import { noSuchTool, requireOpenTool } from './course-content.js';
 import { EnrolmentListKey, toContentValues } from './course-shapes.js';
 import { found, toLibraryItem, toUploadedItem } from './library-shapes.js';
 import { toPageValues } from './page-values.js';
@@ -122,11 +122,11 @@ function registerAdd(api: Api, db: () => Database, lti: () => LtiContext): void 
     body: AddLibraryItemBody,
     response: LibraryItem,
     status: 201,
-    errors: ['not_found'],
+    errors: ['not_found', 'lti_unavailable'],
     handler: async ({ principal, body, requestId }) => {
       const { content, description, ...rest } = body;
       await requirePage(db(), principal.organisationId, content);
-      await requireHttps(db, principal, content, lti);
+      await requireOpenTool(db, principal, content, lti);
       const item = await addLibraryItem(db(), actorOf(principal, requestId), {
         ...rest,
         description: description || null,
@@ -162,10 +162,10 @@ function registerChange(api: Api, db: () => Database, lti: () => LtiContext): vo
     params: LibraryItemParams,
     body: UpdateLibraryItemBody,
     response: LibraryItem,
-    errors: ['not_found', 'conflict'],
+    errors: ['not_found', 'conflict', 'lti_unavailable'],
     handler: async ({ principal, params, body, requestId }) => {
       await requirePage(db(), principal.organisationId, body.content);
-      await requireHttps(db, principal, body.content, lti);
+      await requireOpenTool(db, principal, body.content, lti);
       const actor = actorOf(principal, requestId);
       const item = await change(db(), actor, params.libraryItemId, body);
       if (item === 'changed_elsewhere') {
