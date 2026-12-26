@@ -31,17 +31,20 @@ function resultOf(answer: ApiResult<unknown>): DueResult {
   return isPast(answer) ? { kind: 'past' } : failureOf(answer);
 }
 
-/** Another due date, or none, for a group or team that has the course. */
+/** Another due date, or none, for a group or team. `was` is the one the sender saw. */
 export async function setRuleDue(
   courseId: unknown,
   ruleId: unknown,
   due: unknown,
+  was: unknown,
 ): Promise<DueResult> {
   const params = EnrolmentRuleParams.safeParse({ courseId, ruleId });
-  const body = ChangeEnrolmentRuleBody.safeParse({ due });
-  return params.success && body.success
-    ? resultOf(await changeRuleDue(params.data.courseId, params.data.ruleId, body.data.due))
-    : BROKEN;
+  const body = ChangeEnrolmentRuleBody.safeParse({ due, dueWas: was });
+  if (!params.success || !body.data?.dueWas) {
+    return BROKEN;
+  }
+  const { courseId: course, ruleId: rule } = params.data;
+  return resultOf(await changeRuleDue(course, rule, body.data.due, body.data.dueWas));
 }
 
 /** Another due date, or none, for one person enrolled by hand. `was` is the one the sender saw. */
