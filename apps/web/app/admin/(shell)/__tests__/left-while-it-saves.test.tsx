@@ -115,7 +115,7 @@ const captions: Screen = {
     <CaptionsScreen
       course={{ id: COURSE_ID, title: 'Renewals' }}
       videoId={VIDEO}
-      languages={['de']}
+      captions={{ languages: ['de'], savedAt: { de: '2026-12-01T09:00:00.000Z' } }}
     />
   ),
   press: async () => {
@@ -125,7 +125,7 @@ const captions: Screen = {
   },
   save: answers(send.change),
   after: answers(send.read),
-  saved: () => Response.json({ languages: [] }),
+  saved: () => Response.json({ languages: [], savedAt: {} }),
   refused: () => Response.json({ error: { code: 'forbidden' } }, { status: 403 }),
 };
 

@@ -23,6 +23,7 @@ export type CallName =
   | 'playback'
   | 'profile'
   | 'summary'
+  | 'calendarLink'
   | 'readName'
   | 'saveName'
   | 'ownSignIn'
@@ -38,6 +39,8 @@ export interface Session {
   choice: MockChoice;
   profile: LearnerProfile;
   displayName: string | null;
+  /** When their calendar link was made. */
+  calendarSince: string | null;
   /** True for someone a directory added: only the directory changes their name. */
   nameFromDirectory: boolean;
   expired: boolean;
@@ -93,6 +96,7 @@ function newSession(person: PersonKey): Session {
     pathsDown: false,
     profile: profileOf(person),
     displayName: PEOPLE[person].displayName,
+    calendarSince: null,
     nameFromDirectory: person === 'directory-learner',
     expired: false,
     deactivated: false,
@@ -123,6 +127,7 @@ function newSession(person: PersonKey): Session {
       playback: 0,
       profile: 0,
       summary: 0,
+      calendarLink: 0,
       readName: 0,
       ownSignIn: 0,
       saveName: 0,
