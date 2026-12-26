@@ -3,6 +3,7 @@ import { type ReportedScore } from '@open-lms/contracts';
 import { learnersCsv, type LearnerOfFile } from '../learners-csv.js';
 
 const ID = '11111111-1111-4111-8111-111111111111';
+const GONE = { status: 'deactivated' } as const;
 const learner = (is: Partial<LearnerOfFile> = {}): LearnerOfFile => ({
   enrolmentId: ID,
   userId: ID,
@@ -13,7 +14,7 @@ const learner = (is: Partial<LearnerOfFile> = {}): LearnerOfFile => ({
   completedAt: null,
   dueAt: null,
   overdue: false,
-  deactivated: false,
+  status: 'active',
   byHand: true,
   attempt: null,
   scores: [],
@@ -42,15 +43,15 @@ describe('one learner of the file', () => {
     ['In progress', { attempt: {} as LearnerOfFile['attempt'] }],
     ['Finished', { completedAt: '2026-03-02T00:00:00.000Z' }],
     ['Removed', { completedAt: '2026-03-02T00:00:00.000Z', removedAt: '2026-03-03T00:00:00.000Z' }],
-    ['Removed', { deactivated: true, removedAt: '2026-03-03T00:00:00.000Z' }],
-    ['Deactivated', { deactivated: true }],
-    ['Deactivated', { deactivated: true, attempt: {} as LearnerOfFile['attempt'] }],
+    ['Removed', { ...GONE, removedAt: '2026-03-03T00:00:00.000Z' }],
+    ['Deactivated', GONE],
+    ['Deactivated', { ...GONE, attempt: {} as LearnerOfFile['attempt'] }],
   ])('is "%s"', (status, is) => {
     expect(cellsOf(is)[STATUS]).toBe(status);
   });
 
   it('keeps the day a deactivated person finished', () => {
-    const cells = cellsOf({ deactivated: true, completedAt: '2026-03-02T00:00:00.000Z' });
+    const cells = cellsOf({ ...GONE, completedAt: '2026-03-02T00:00:00.000Z' });
     expect([cells[STATUS], cells[FINISHED]]).toEqual(['Deactivated', '2026-03-02']);
   });
 
