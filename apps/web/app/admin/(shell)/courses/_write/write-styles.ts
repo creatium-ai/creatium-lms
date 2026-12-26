@@ -148,7 +148,7 @@ export const Title = styled('textarea')(({ theme }) => ({
   fontSize: 36,
   fontWeight: 500,
   lineHeight: 1.2,
-  letterSpacing: '-0.04em',
+  letterSpacing: '-0.03em',
   color: theme.maker.scale.teal['700'],
   '&::placeholder': { color: theme.maker.text.secondary, opacity: 0.6 },
   [theme.breakpoints.down('sm')]: { fontSize: 28 },

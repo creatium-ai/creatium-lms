@@ -46,13 +46,13 @@ test('a new course with nothing in it asks for content first', async ({ page, si
   await signInAs('author');
   await courses.startCourse(NAME);
   // Between two presses, as the second of a quick pair counts as a double tap.
-  await courses.heading(NAME).click();
-  await courses.toPreview(NAME);
+  await courses.heading('What comes first?').click();
+  await courses.button('Review and publish').click();
   await expectAddFirst(page, courses);
 
   await courses.details.getByText(NAME, { exact: true }).click();
   await courses.button('Add content').click();
-  await expect(courses.heading(NAME)).toBeFocused();
+  await expect(courses.heading('What comes first?')).toBeFocused();
   await courses.addPage('https://learn.example.org/tour');
   await courses.toPreview(NAME);
   await expect(stepsOf(page)).toHaveText(['Details', 'Content', '3Review and publish']);

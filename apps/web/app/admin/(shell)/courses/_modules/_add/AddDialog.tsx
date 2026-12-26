@@ -27,6 +27,8 @@ export interface AddDialogProps {
   draft: Draft;
   /** The module it goes to. */
   module: DraftModule;
+  /** The step it opens at, where the page asked already what is added. */
+  start?: Choice;
   onSave: (item: DraftItem, module: DraftModule) => void;
   packages: PackageHost;
   /** Another module was chosen, or this one got its id. */
@@ -155,14 +157,14 @@ function movesOf({ form, steps, upload, onWrite }: MovesProps) {
 
 /** Everything the dialog is made of, and what its buttons do. */
 function useAdding(props: AddDialogProps) {
-  const { draft, module, onWrite } = props;
+  const { draft, module, start = null, onWrite } = props;
   const formId = useId();
   const upload = useNewPackage(props);
   const closing = useClosing(upload, props.onClose);
   const save = (item: DraftItem) => props.onSave(item, module);
-  const form = useAddForm({ draft, into: module.title, onSave: save });
+  const form = useAddForm({ draft, start, into: module.title, onSave: save });
   const picking = usePicking({ draft, form, onSave: save });
-  const steps = useSteps();
+  const steps = useSteps(start);
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (isLinked(steps.choice)) {
@@ -187,7 +189,7 @@ function useAdding(props: AddDialogProps) {
 export function AddDialog(props: AddDialogProps): JSX.Element {
   const adding = useAdding(props);
   const { formId, upload, closing, form, steps } = adding;
-  const { title, choice } = steps;
+  const { choice } = steps;
   const canGoBack = choice !== null && upload.stage.kind === 'choosing';
   const hasFoot = closing.isIdle && (choice !== null || form.added.length > 0);
   return (
@@ -200,7 +202,7 @@ export function AddDialog(props: AddDialogProps): JSX.Element {
         title={<Title steps={steps} />}
         headerActions={canGoBack ? <Back onClick={adding.toStart} /> : undefined}
         onClose={closing.close}
-        initialFocus={title}
+        initialFocus={steps.first}
         returnFocus={props.returnFocus}
         actions={
           hasFoot ? (

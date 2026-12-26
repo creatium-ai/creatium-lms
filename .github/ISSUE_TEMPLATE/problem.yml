@@ -1,0 +1,41 @@
+name: Something is wrong
+description: It doesn't do what it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Please leave out names, email addresses, passwords and keys, in pictures too.
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened?
+      description: What you did, and what you saw. A picture helps.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where does your LMS run?
+      options:
+        - lms.creatium.com
+        - Our own server, with Docker
+        - Kubernetes
+        - Render
+        - Google Cloud
+        - Railway
+        - Coolify or Dokploy
+        - Somewhere else
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Which browser and device?
+      placeholder: Chrome on a laptop

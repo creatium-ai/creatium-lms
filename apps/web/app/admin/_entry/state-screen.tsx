@@ -5,6 +5,7 @@ import { companySignUp } from '../../_api/company';
 import { firstAdminState } from '../../_api/first-admin';
 import { loadMe } from '../../_api/me';
 import { readMySignIn } from '../../_api/my-sign-in';
+import { offersGoogle } from '../../_auth/google';
 import { keptSignInWays } from '../../_auth/kept-sign-in-ways';
 import { SIGN_IN_PATH, SIGN_OUT_PATH } from '../../_auth/session';
 import { createFirstAdminAction } from '../_first-admin/create-action';
@@ -36,7 +37,11 @@ export async function firstAdminScreen(): Promise<ReactNode> {
 }
 
 /** The page a signed-out person gets in place of any other: the learner's, or the admin's. */
-export async function signInPage(learner: boolean, brand = entryBrand()): Promise<ReactNode> {
+export async function signInPage(
+  learner: boolean,
+  brand = entryBrand(),
+  { ownSignIn = false }: { ownSignIn?: boolean } = {},
+): Promise<ReactNode> {
   const first = await firstAdminScreen();
   if (first !== null) {
     return first;
@@ -51,6 +56,7 @@ export async function signInPage(learner: boolean, brand = entryBrand()): Promis
       companies={companySignUp()}
       own={signInWords()}
       ways={ways}
+      google={ownSignIn ? Promise.resolve(false) : offersGoogle()}
     />
   );
 }

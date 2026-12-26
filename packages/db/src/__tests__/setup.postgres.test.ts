@@ -15,7 +15,7 @@ it.skipIf(!url)(
     try {
       const [{ id: organisationId }] = await db
         .insert(organisations)
-        .values({ name: 'My organisation' })
+        .values({ name: 'My organization' })
         .returning();
       const people = await db
         .insert(users)

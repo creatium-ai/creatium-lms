@@ -1,7 +1,9 @@
 'use client';
 
 import { styled } from '@mui/material/styles';
+import { Pagination } from '@open-lms/maker-ui';
 import { ShellLink } from '../_ui/parts';
+import { MIN_TOUCH_TARGET } from '../_ui/touch';
 
 /**
  * How wide the page's own content is, whatever the window or the menu takes. Under `phone` a
@@ -27,11 +29,24 @@ export const PagerRoot = styled('nav')(({ theme }) => ({
   minWidth: 0,
 }));
 
+/** On a phone its two arrows are drawn as large as a thumb needs, not only made easy to hit. */
+export const NumberedPages = styled(Pagination)({
+  [PHONE_CONTENT]: {
+    '& [data-pager-step]': {
+      width: MIN_TOUCH_TARGET,
+      height: MIN_TOUCH_TARGET,
+    },
+  },
+});
+
 export const PagerCount = styled('p')(({ theme }) => ({
   ...theme.typography.bodySm,
   margin: 0,
   color: theme.maker.text.secondary,
 }));
+
+/** Left out on a phone, where the pager has one short line. */
+export const WideWord = styled('span')({ [PHONE_CONTENT]: { display: 'none' } });
 
 export const PagerButtons = styled('div')(({ theme }) => ({
   display: 'flex',
