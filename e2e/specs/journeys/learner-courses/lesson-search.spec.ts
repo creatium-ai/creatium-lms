@@ -22,7 +22,12 @@ for (const theme of ['atlas', 'paper'] as const) {
     await expect(lessons.getByRole('listitem')).toHaveCount(1);
     await expect(lessons.locator('mark')).toHaveText('discount');
     await expect(learner.main.getByText('No course or lesson found.')).toHaveCount(0);
-    await atEverySize(page, () => expect(lessons.getByRole('link')).toBeVisible());
+    await atEverySize(page, async () => {
+      await expect(lessons.getByRole('link')).toBeVisible();
+      const course = lessons.getByText('Sales onboarding', { exact: true });
+      await expect(course).toBeVisible();
+      await expect(course).toHaveCSS('clip-path', 'none');
+    });
     await expectNoA11yViolations(page);
     await lessons.getByRole('link', { name: 'Our pricing page' }).press('Enter');
     await expect(page).toHaveURL(/\/courses\/[^/]+\/items\/[^/]+$/);

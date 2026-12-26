@@ -52,9 +52,14 @@
   background: none;
 }
 
-/* On a phone the title says enough. The rest stays for a screen reader. */
+.lesson p {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+
+/* Keep the course name to distinguish lessons with the same title. */
 @media (width < 700px) {
-  .lesson p {
+  .lesson .piece {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -66,10 +71,6 @@
 @media (width >= 700px) {
   .lesson {
     padding: 18px 24px;
-  }
-
-  .lesson p {
-    margin: 2px 0 0;
   }
 
   .lesson .piece {
