@@ -20,7 +20,7 @@ import { recordLtiScore } from '../../lti/scores.js';
 import * as schema from '../../schema.js';
 import { setPublished } from '../authoring.js';
 import { changeCmi5Session } from '../cmi5/session.js';
-import { changeByHand } from '../enrol-by-hand.js';
+import { changeByHand, enrolByHand } from '../enrol-by-hand.js';
 import { removeEnrolment } from '../enrolments.js';
 import { launchItem } from '../items/launch.js';
 import { recordLaunchResult } from '../launch-result.js';
@@ -178,6 +178,15 @@ describe.runIf(url)('access taken away between a write’s check and its write',
     const end = { at: new Date('2990-05-10T23:59:59.000Z'), was: null };
     const write = async () =>
       (await changeByHand(db, unnamed(org), { courseId, userId, end })).status;
+    expect(await whileChanging((other) => setEnd(other, who, OPEN), write)).toBe('end_moved');
+  });
+
+  it('makes a second admin who enrolls them again wait and be refused the same way', async () => {
+    const who = await seedEnrolment(db, org, COACH_CONTENT);
+    const { courseId, userId } = who;
+    const end = { at: new Date('2990-05-10T23:59:59.000Z'), was: null };
+    const write = async () =>
+      (await enrolByHand(db, unnamed(org), { courseId, userId, end })).status;
     expect(await whileChanging((other) => setEnd(other, who, OPEN), write)).toBe('end_moved');
   });
 
