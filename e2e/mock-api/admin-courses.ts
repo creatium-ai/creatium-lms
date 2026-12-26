@@ -110,7 +110,7 @@ interface Call {
   query: URLSearchParams;
   body: Partial<Course> & { due?: DueDate };
   /** The body when it is a file. */
-  text: string;
+  text?: string;
 }
 interface Route {
   method: string;
@@ -445,7 +445,7 @@ const titlesOf = ({ state }: Call): string[] => state.courses.map(({ title }) =>
 
 /** Null when the answer is to be lost: the courses are there all the same. */
 function importFile(call: Call): Answer | null {
-  const { token, state, query, text } = call;
+  const { token, state, query, text = '' } = call;
   const make = ({ modules, ...body }: GivenCourse): void => {
     const { id } = create({ ...call, body }).body as Course;
     const course = state.courses.find((one) => one.id === id)!;
@@ -578,7 +578,7 @@ const ROUTES: readonly Route[] = [
     method: 'POST',
     pattern: at('/courses/spreadsheet/check'),
     access: MANAGE,
-    run: (call) => checkSpreadsheet(call.text, titlesOf(call)),
+    run: (call) => checkSpreadsheet(call.text ?? '', titlesOf(call)),
   },
   { method: 'POST', pattern: at('/courses/spreadsheet'), access: MANAGE, run: importFile },
   { method: 'GET', pattern: at('/course-categories'), access: MANAGE, run: byCategory },
@@ -777,6 +777,12 @@ function reachOf(token: string, { access, overUnits }: Route): Pick<Call, 'mine'
   return mine && { mine };
 }
 
+async function given(req: IncomingMessage): Promise<Pick<Call, 'body' | 'text'>> {
+  return req.headers['content-type'] === IMPORT_MEDIA_TYPE
+    ? { body: {}, text: await readText(req) }
+    : { body: (await readJson(req)) as Partial<Course> };
+}
+
 async function answer(req: IncomingMessage, url: URL): Promise<Answer | null> {
   const caller = whoCalls(req);
   if ('status' in caller) {
@@ -795,15 +801,17 @@ async function answer(req: IncomingMessage, url: URL): Promise<Answer | null> {
       if (reach === null) {
         return failure('forbidden');
       }
-      const isFile = req.headers['content-type'] === IMPORT_MEDIA_TYPE;
-      const text = isFile ? await readText(req) : '';
-      const body = isFile ? {} : ((await readJson(req)) as Partial<Course>);
-      const call = { token, ...reach, state, query: url.searchParams, body, text };
+      const call = { token, ...reach, state, query: url.searchParams, ...(await given(req)) };
       return route.run(call, parts.slice(1));
     }
   }
   return failure('not_found');
 }
+
+/** The commands that change one answer only, and where that is kept. */
+const ONCE = { refuse_enrolment: 'refuseNext', lose_import: 'loseNext' } as const;
+type Once = Extract<CoursesControl, { op: keyof typeof ONCE }>;
+const isOnce = (command: CoursesControl): command is Once => Object.hasOwn(ONCE, command.op);
 
 async function answerControl(req: IncomingMessage, url: URL): Promise<Answer> {
   const token = url.searchParams.get('token') ?? '';
@@ -818,10 +826,8 @@ async function answerControl(req: IncomingMessage, url: URL): Promise<Answer> {
     fileCourses(state.courses);
   } else if (command.op === 'draft') {
     state.courses.push({ ...newCourse({ title: command.title }), id: command.id });
-  } else if (command.op === 'refuse_enrolment') {
-    state.refuseNext = true;
-  } else if (command.op === 'lose_import') {
-    state.loseNext = true;
+  } else if (isOnce(command)) {
+    state[ONCE[command.op]] = true;
   } else if (command.op === 'score') {
     state.enrolments.push(...scoredClasses([GRACE, ...peopleNow(token).slice(-CROWD)]));
   } else if (command.op === 'add_module') {

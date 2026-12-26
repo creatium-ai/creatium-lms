@@ -64,9 +64,11 @@ function faultsOf({ line, cells }: FileLine): SpreadsheetFault[] {
 const contentOf = ({ kind, address }: Cells): CourseContent =>
   ({ kind: kind || 'link', url: address, completionRule: 'on_confirm' }) as CourseContent;
 
-const grouped = <Item>(items: readonly Item[], nameOf: (item: Item) => string) => [
-  ...Map.groupBy(items, nameOf),
-];
+/** The items by name, in the order in which the names come. */
+const grouped = <Item>(items: readonly Item[], nameOf: (item: Item) => string) =>
+  [...new Set(items.map(nameOf))].map(
+    (name) => [name, items.filter((item) => nameOf(item) === name)] as const,
+  );
 
 const coursesOf = (lines: readonly FileLine[]): GivenCourse[] =>
   grouped(lines, ({ cells }) => cells.course).map(([title, own]) => ({
