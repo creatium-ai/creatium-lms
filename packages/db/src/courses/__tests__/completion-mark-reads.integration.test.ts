@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { saveItems, seedInModules, type InModules } from '../../__tests__/course-item-seeds.js';
 import { seedEnrolment, type SeededEnrolment } from '../../__tests__/course-seeds.js';
+import { applyAllPaths, seedAssignment, seedPath } from '../../__tests__/learning-paths.js';
 import { seedItem } from '../../__tests__/module-seeds.js';
 import {
   openTestDb,
@@ -9,6 +10,7 @@ import {
   type OpenTestDb,
 } from '../../__tests__/test-db.js';
 import { type AuditActor } from '../../audit.js';
+import { findMyPath } from '../../learning-paths/mine.js';
 import { wholeOrganisation } from '../../unit-scope.js';
 import { findActiveCourse, pickActiveCourse } from '../active-course.js';
 import { markComplete, takeBackMark } from '../completion-mark.js';
@@ -22,6 +24,7 @@ import { confirmCompletion } from '../progress.js';
 
 const REASON = 'Attended the class on site';
 const TRAINER = 'Robin Vale';
+const DAY = '2026-12-01';
 
 let t: OpenTestDb;
 let org: string;
@@ -40,7 +43,7 @@ beforeEach(async () => {
 });
 
 const mark = (who: SeededEnrolment, by = actor) =>
-  markComplete(t.db, by, { ...who, day: '2026-12-01', reason: REASON });
+  markComplete(t.db, by, { ...who, day: DAY, reason: REASON });
 
 async function finish(who: InModules, itemId: string): Promise<void> {
   const launched = await launchItem(t.db, { ...who, itemId });
@@ -134,6 +137,28 @@ describe('a course marked as completed, for its learner', () => {
     });
   });
 
+  it('has the day of the mark while the mark stands, also once they did every lesson', async () => {
+    const who = await begun();
+    const pathId = await seedPath(t.db, org, [who.courseId]);
+    await seedAssignment(t.db, org, pathId, { kind: 'person', userId: who.userId });
+    await applyAllPaths(t.db, org);
+    const days = async () => {
+      const mine = await findMyCourse(t.db, who);
+      const outline = await findMyOutline(t.db, who);
+      const onPath = await findMyPath(t.db, who, pathId);
+      return [
+        mine.status === 'found' && mine.course.completedDay,
+        outline.status === 'found' && outline.outline.course.completedDay,
+        onPath?.courses[0].completedDay ?? undefined,
+      ];
+    };
+    expect(await days()).toEqual([undefined, undefined, undefined]);
+    await mark(who);
+    expect(await days()).toEqual([DAY, DAY, DAY]);
+    await finish(who, who.items[1]);
+    expect(await days()).toEqual([DAY, DAY, DAY]);
+  });
+
   it('never tells them who marked it or why', async () => {
     const who = await begun();
     await mark(who);
@@ -163,7 +188,7 @@ describe('a course marked as completed, in the reports', () => {
     for (const item of await inReports(who)) {
       expect(item).toMatchObject({
         completedAt: new Date('2026-12-01T10:00:00.000Z'),
-        completionMark: { byName: TRAINER, reason: REASON },
+        completionMark: { byName: TRAINER, reason: REASON, day: DAY },
         attempt: null,
       });
     }
@@ -174,7 +199,7 @@ describe('a course marked as completed, in the reports', () => {
     const nameless = await seedPerson(t.db, org, { displayName: null });
     await mark(who, { ...actor, id: nameless });
     for (const item of await inReports(who)) {
-      expect(item?.completionMark).toEqual({ byName: null, reason: REASON });
+      expect(item?.completionMark).toEqual({ byName: null, reason: REASON, day: DAY });
     }
   });
 

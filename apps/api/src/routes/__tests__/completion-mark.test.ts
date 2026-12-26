@@ -124,7 +124,7 @@ describe('what others see of a mark', () => {
     const { who, courseId, at } = await learner();
     await admin.call('put', at, MARK);
     const manager = await w.actor(['manager']);
-    const mark = { completionMark: { byName: 'Robin Vale', reason: REASON } };
+    const mark = { completionMark: { byName: 'Robin Vale', reason: REASON, day: DAY } };
     const inCourse = await manager.call('get', `/progress/courses/${courseId}/learners`);
     expect(CourseProgress.parse(inCourse.body).items).toMatchObject([mark]);
     const ofPerson = await manager.call('get', `/progress/people/${who.id}/courses`);
@@ -139,7 +139,12 @@ describe('what others see of a mark', () => {
     const outline = await who.call('get', `/me/courses/${courseId}/outline`);
     const progress = await who.call('get', `/me/progress?courseId=${courseId}`);
     const summary = await who.call('get', '/me/progress/summary');
-    const byHand = { completedByHand: true, state: 'completed', completedAt: COMPLETED_AT };
+    const byHand = {
+      completedByHand: true,
+      completedDay: DAY,
+      state: 'completed',
+      completedAt: COMPLETED_AT,
+    };
     expect(MyCourse.parse(own.body)).toMatchObject(byHand);
     expect(MyCourseList.parse(list.body).items).toMatchObject([byHand]);
     expect(MyOutline.parse(outline.body)).toMatchObject(byHand);

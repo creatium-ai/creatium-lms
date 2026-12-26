@@ -23,11 +23,15 @@ export type TakeBackResult =
 const isToCome = (day: string) =>
   sql<boolean>`${day}::date > ((now() + interval '14 hours') at time zone 'UTC')::date`;
 
-// An hour that is on the same day from Honolulu to Auckland, and never one still to come.
+// For the reports: an hour that is on the same day from Honolulu to Auckland, and never one still
+// to come. Shortly after midnight far east that is the date before in UTC, so the day is kept too.
 const atDay = (day: string) => sql`least((${day}::date + time '10:00') at time zone 'UTC', now())`;
 
-const isOn = (day: string) =>
-  sql<boolean>`coalesce((${enrolments.completedAt} at time zone 'UTC')::date = ${day}::date, false)`;
+const toColumns = ({ day, reason }: Mark) => ({
+  completedAt: atDay(day),
+  completedReason: reason,
+  completedDay: day,
+});
 
 // Whoever would write the row waits, and a new attempt that only points at it does not.
 const HOLD = 'no key update';
@@ -53,7 +57,7 @@ export const markComplete = (
 ): Promise<MarkResult> =>
   db.transaction(async (tx) => {
     const [held] = await tx
-      .select({ enrolment: enrolments, isToCome: isToCome(day), isSameDay: isOn(day) })
+      .select({ enrolment: enrolments, isToCome: isToCome(day) })
       .from(enrolments)
       .where(standing(actor, { courseId, userId }))
       .for(HOLD);
@@ -67,12 +71,12 @@ export const markComplete = (
     if (held.isToCome) {
       return { status: 'day_to_come' };
     }
-    if (held.isSameDay && before.completedReason === reason) {
+    if (before.completedDay === day && before.completedReason === reason) {
       return { status: 'marked', enrolment: before, changed: false };
     }
     const [enrolment] = await tx
       .update(enrolments)
-      .set({ completedAt: atDay(day), completedReason: reason, completedBy: actor.id })
+      .set({ ...toColumns({ day, reason }), completedBy: actor.id })
       .where(eq(enrolments.id, before.id))
       .returning();
     const details = { courseId, day, reason };
@@ -118,7 +122,12 @@ export const takeBackMark = (
       where a.enrolment_id = ${held.id} and a.item_id is null)`;
     const [enrolment] = await tx
       .update(enrolments)
-      .set({ completedAt: byThemselves, completedReason: null, completedBy: null })
+      .set({
+        completedAt: byThemselves,
+        completedReason: null,
+        completedDay: null,
+        completedBy: null,
+      })
       .where(eq(enrolments.id, held.id))
       .returning();
     const details = { courseId };

@@ -41,9 +41,10 @@ export function registerMyPathRoutes(api: Api, db: () => Database): void {
       if (!found) {
         throw noSuchPath();
       }
-      const courses = found.courses.map((course) => ({
+      const courses = found.courses.map(({ completedDay, ...course }) => ({
         ...course,
         completedAt: isoText(course.completedAt),
+        ...(completedDay ? { completedDay } : {}),
       }));
       return { ...toMyPath(found), courses };
     },

@@ -3037,6 +3037,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "completed_day": {
+          "name": "completed_day",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
         "completed_by": {
           "name": "completed_by",
           "type": "uuid",
@@ -3349,9 +3355,13 @@
       },
       "policies": {},
       "checkConstraints": {
+        "enrolments_mark_is_completed": {
+          "name": "enrolments_mark_is_completed",
+          "value": "\"enrolments\".\"completed_reason\" is null or \"enrolments\".\"completed_at\" is not null"
+        },
         "enrolments_mark_has_day": {
           "name": "enrolments_mark_has_day",
-          "value": "\"enrolments\".\"completed_reason\" is null or \"enrolments\".\"completed_at\" is not null"
+          "value": "(\"enrolments\".\"completed_reason\" is null) = (\"enrolments\".\"completed_day\" is null)"
         },
         "enrolments_mark_has_reason": {
           "name": "enrolments_mark_has_reason",

@@ -78,7 +78,8 @@ courses, no file is made and the page says so.
 `PUT /courses/<id>/enrolments/<user>/completion` marks a course as completed for one person, with
 `{ "day": "2026-12-01", "reason": "Attended the class" }`, and `DELETE` takes the mark back. Both need
 `enrolments.manage`. Neither touches what the person completed themselves. The lists of learners and
-of a person's courses then have `completionMark`, with the reason and who marked it.
+of a person's courses then have `completionMark`, with the day, the reason and who marked it. Show that
+`day`: `completedAt` is a time near it, which can be on the date before.
 
 Someone with `progress.read` over some teams only gets the courses the people in those teams have,
 and counts of those people alone. The lists of the learners of a course and of a learning path give an

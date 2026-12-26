@@ -34,10 +34,11 @@ describe('MarkCompleteBody', () => {
 
 const ID = '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a01';
 const AT = '2026-12-01T10:00:00.000Z';
-const mark = { byName: 'A trainer', reason: REASON };
+const DAY = '2026-12-01';
+const mark = { byName: 'A trainer', reason: REASON, day: DAY };
 
 describe('a mark in the answers', () => {
-  it('says who and why to a progress reader', () => {
+  it('says who, why and for which day to a progress reader', () => {
     const item = LearnerProgress.parse({
       enrolmentId: ID,
       userId: ID,
@@ -57,7 +58,7 @@ describe('a mark in the answers', () => {
     expect(item.completionMark).toEqual(mark);
   });
 
-  it('keeps who and why from the learner, who hears only that it was by hand', () => {
+  it('keeps who and why from the learner, who hears only that it was by hand, and the day', () => {
     const course = {
       id: ID,
       title: 'Safety',
@@ -74,6 +75,7 @@ describe('a mark in the answers', () => {
       state: 'completed',
       completedAt: AT,
       completedByHand: true,
+      completedDay: DAY,
       completionMark: mark,
       attempt: null,
     };
@@ -87,7 +89,7 @@ describe('a mark in the answers', () => {
     });
     const progress = MyProgress.parse({ ...own, courseId: ID });
     for (const answer of [mine, progress]) {
-      expect(answer).toMatchObject({ completedByHand: true });
+      expect(answer).toMatchObject({ completedByHand: true, completedDay: DAY });
       expect(JSON.stringify(answer)).not.toContain(REASON);
       expect(JSON.stringify(answer)).not.toContain(mark.byName);
     }
