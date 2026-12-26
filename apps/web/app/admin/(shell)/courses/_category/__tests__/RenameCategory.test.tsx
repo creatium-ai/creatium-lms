@@ -7,7 +7,11 @@ import { parseListState } from '../../_list/list-state';
 import type { CourseSection, ListView } from '../../_list/load';
 
 const { inUse, rename } = vi.hoisted(() => ({ inUse: vi.fn(), rename: vi.fn() }));
-vi.mock('../actions', () => ({ categoriesInUseAction: inUse, renameCategoryAction: rename }));
+vi.mock('../actions', () => ({
+  categoriesInUseAction: inUse,
+  renameCategoryAction: rename,
+  redrawCategoriesAction: vi.fn(async () => undefined),
+}));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
   usePathname: () => '/admin/courses',

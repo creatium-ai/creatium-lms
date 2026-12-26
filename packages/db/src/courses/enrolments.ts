@@ -37,7 +37,11 @@ async function whyNotEnrolled(db: Database, target: EnrolmentTarget): Promise<En
     .select({ status: users.status })
     .from(users)
     .where(and(eq(users.id, target.userId), eq(users.organisationId, target.organisationId)));
-  return { status: person ? 'person_deactivated' : 'person_not_found' };
+  if (!person) {
+    return { status: 'person_not_found' };
+  }
+  // With an active person, the course came back only after the enrolment looked for it.
+  return { status: person.status === 'deactivated' ? 'person_deactivated' : 'course_not_found' };
 }
 
 const isEnrolment = ({ organisationId, courseId, userId }: EnrolmentTarget) =>
