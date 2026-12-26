@@ -22,9 +22,19 @@ const LONGEST = pictureName(99_999, 'image/webp');
 const COVER = pictureName(1, 'image/webp');
 const ANY_PAGE = pageName(1);
 
-/** At least as large as what goes in: the text of a page here is never shorter than in the file. */
+/** The text of all pages is counted with the first: only the sum of it is known. */
+const writtenFiles = ({ written: { pages, pictures, bytes } }: CourseContents): Sized[] =>
+  Array.from({ length: pages + pictures }, (_, at) => ({
+    name: LONGEST,
+    size: at === 0 ? bytes : 0,
+  }));
+
+/**
+ * One entry for each file that goes in, `course.json` first. At least as large as what goes in: the
+ * text of a page here is never shorter than in the file.
+ */
 function sizesOf(contents: CourseContents): Sized[] {
-  const { played, video, uploads, written } = contents;
+  const { played, video, uploads } = contents;
   const folders = foldersOf(uploads);
   const course = JSON.stringify(
     describe(contents, { cover: contents.course.coverVersion ? COVER : undefined }),
@@ -32,8 +42,7 @@ function sizesOf(contents: CourseContents): Sized[] {
   return [
     // Which lessons they are is read later, from the packages.
     { name: COURSE_JSON, size: Buffer.byteLength(course) + played.length * MAX_IDENTIFIER_BYTES },
-    { name: LONGEST, size: written.bytes },
-    ...Array.from({ length: written.pages + written.pictures }, () => ({ name: LONGEST, size: 0 })),
+    ...writtenFiles(contents),
     ...(video ? [{ name: videoName(video.contentType), size: video.byteSize }] : []),
     ...(video?.captions ?? []).map(({ language, bytes }) => ({
       name: captionsName(language),
@@ -82,12 +91,14 @@ export function checkSize(contents: CourseContents): void {
   checkManifests(contents);
   const sizes = sizesOf(contents);
   const { maxFiles, maxUploadBytes, maxFileBytes } = COURSE_FILE_LIMITS;
-  const [course, , ...files] = sizes;
+  const [course] = sizes;
+  // Not the written files: the first of them stands for the text of every page.
+  const stored = sizes.slice(1 + writtenFiles(contents).length);
   if (
     course.size > MAX_COURSE_JSON ||
     sizes.length > maxFiles ||
     zipBytes(sizes) > maxUploadBytes ||
-    files.some(({ size }) => size > maxFileBytes) ||
+    stored.some(({ size }) => size > maxFileBytes) ||
     isListedTooOften(listsOf(contents)) ||
     hasMoreFolders([ANY_PAGE, ...sizes.map(({ name }) => name)], maxFiles)
   ) {
