@@ -23,6 +23,7 @@ const FIRE: RestorableCourse = {
   category: 'Safety',
   moduleCounts: { modules: 2, items: 5 },
   deletedAt: '2024-11-05T10:00:00.000Z',
+  deletion: '2024-11-05T10:00:00.000123Z',
   deletedBy: 'Mara Voss',
   keptUntil: '2024-12-05T10:00:00.000Z',
 };
@@ -31,6 +32,7 @@ const LONE: RestorableCourse = {
   title: 'Welcome video',
   category: null,
   deletedAt: '2024-11-04T10:00:00.000Z',
+  deletion: '2024-11-04T10:00:00.000456Z',
   deletedBy: null,
   keptUntil: '2024-12-04T10:00:00.000Z',
 };
@@ -145,7 +147,8 @@ describe('restoring one', () => {
 });
 
 describe('deleting one now', () => {
-  const question = () => screen.findByRole('alertdialog', { name: 'Delete Fire safety for good?' });
+  const question = (title = 'Fire safety') =>
+    screen.findByRole('alertdialog', { name: `Delete ${title} for good?` });
 
   it('asks first, says it cannot be undone, and starts on Cancel', async () => {
     show();
@@ -162,7 +165,7 @@ describe('deleting one now', () => {
     show();
     await userEvent.click(button('Delete now: Fire safety'));
     await userEvent.click(within(await question()).getByRole('button', { name: 'Delete now' }));
-    expect(actions.deleteForGoodAction).toHaveBeenCalledWith('fire');
+    expect(actions.deleteForGoodAction).toHaveBeenCalledWith('fire', FIRE.deletion);
     expect(await screen.findByText('“Fire safety” is deleted for good.')).toBeTruthy();
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
@@ -175,6 +178,40 @@ describe('deleting one now', () => {
     await screen.findByText(/no longer here/);
     rerender(<DeletedScreen view={view([LONE])} refusedSearch={false} />);
     await waitFor(() => expect(document.activeElement?.textContent).toMatch(/^This course is no/));
+  });
+
+  it('that was deleted again since stays, and is asked about afresh as it is now', async () => {
+    actions.deleteForGoodAction.mockResolvedValueOnce({ kind: 'deleted_again' });
+    const { rerender } = show();
+    await userEvent.click(button('Delete now: Fire safety'));
+    await userEvent.click(within(await question()).getByRole('button', { name: 'Delete now' }));
+    const said = await screen.findByRole('alert');
+    expect(said.textContent).toContain('“Fire safety” was restored and deleted again');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    const edited = { ...FIRE, title: 'Fire drill', deletion: '2024-11-06T10:00:00.000789Z' };
+    rerender(<DeletedScreen view={view([edited, LONE])} refusedSearch={false} />);
+    await waitFor(() => expect(document.activeElement).toBe(button('Delete now: Fire drill')));
+
+    actions.deleteForGoodAction.mockResolvedValueOnce({ kind: 'gone_for_good' });
+    await userEvent.click(button('Delete now: Fire drill'));
+    expect(screen.queryByRole('alert')).toBeNull();
+    const again = await question('Fire drill');
+    await userEvent.click(within(again).getByRole('button', { name: 'Delete now' }));
+    await screen.findByText('“Fire drill” is deleted for good.');
+    expect(actions.deleteForGoodAction.mock.calls).toEqual([
+      ['fire', FIRE.deletion],
+      ['fire', edited.deletion],
+    ]);
+  });
+
+  it('that was deleted again and is on another page now leaves the focus to the message', async () => {
+    actions.deleteForGoodAction.mockResolvedValueOnce({ kind: 'deleted_again' });
+    const { rerender } = show();
+    await userEvent.click(button('Delete now: Fire safety'));
+    await userEvent.click(within(await question()).getByRole('button', { name: 'Delete now' }));
+    await screen.findByRole('alert');
+    rerender(<DeletedScreen view={view([LONE])} refusedSearch={false} />);
+    await waitFor(() => expect(document.activeElement?.textContent).toMatch(/^“Fire safety” was/));
   });
 
   it('goes on asking when the answer about another course comes', async () => {

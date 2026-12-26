@@ -693,7 +693,7 @@ const ROUTES: readonly Route[] = [
     method: 'DELETE',
     pattern: at('/deleted-courses/([^/]+)'),
     access: MANAGE,
-    run: ({ state }, [id]) => dropDeleted(state, id),
+    run: ({ state, query }, [id]) => dropDeleted(state, id, query.get('deletion')),
   },
   {
     method: 'GET',

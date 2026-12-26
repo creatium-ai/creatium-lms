@@ -25,6 +25,9 @@ export const deletedOf = (course: Course, rules: number): DeletedOne => ({
   paths: 0,
 });
 
+/** The API says it to the microsecond, which a Date does not have. */
+const deletionOf = ({ deletedAt }: DeletedOne): string => deletedAt.replace(/Z$/, '000Z');
+
 const daysAfter = (iso: string, days: number): string =>
   new Date(Date.parse(iso) + days * 86_400_000).toISOString();
 
@@ -35,15 +38,16 @@ export const listDeleted = (
   deleted
     .filter(({ course }) => course.title.toLowerCase().includes(search?.toLowerCase() ?? ''))
     .sort((one, other) => other.deletedAt.localeCompare(one.deletedAt))
-    .map(({ course: { id, title, category, moduleCounts }, deletedAt }) => ({
-      id,
-      title,
-      category,
-      moduleCounts,
-      deletedAt,
-      deletedBy: SOMEONE,
-      keptUntil: daysAfter(deletedAt, DELETED_COURSE_DAYS),
-    }));
+    .map((one) => {
+      const { id, title, category, moduleCounts } = one.course;
+      const { deletedAt } = one;
+      return {
+        ...{ id, title, category, moduleCounts, deletedAt },
+        deletion: deletionOf(one),
+        deletedBy: SOMEONE,
+        keptUntil: daysAfter(deletedAt, DELETED_COURSE_DAYS),
+      };
+    });
 
 function take(state: Courses, id: string | undefined): DeletedOne | undefined {
   const one = state.deleted.find(({ course }) => course.id === id);
@@ -61,24 +65,33 @@ export function restoreDeleted(state: Courses, id: string | undefined): Answer {
   return { status: 200, body: { course: one.course, lost } };
 }
 
-export const dropDeleted = (state: Courses, id: string | undefined): Answer =>
-  take(state, id) ? { status: 200, body: { id } } : failure('not_found');
+/** Only the deletion that was seen: one that was restored and deleted again since has another. */
+export function dropDeleted(state: Courses, id: string | undefined, seen: string | null): Answer {
+  const one = state.deleted.find(({ course }) => course.id === id);
+  if (one && deletionOf(one) !== seen) {
+    return failure('conflict', [{ path: 'query.deletion', message: 'not its latest deletion' }]);
+  }
+  return take(state, id) ? { status: 200, body: { id } } : failure('not_found');
+}
 
 /** What a test makes of a deleted course. Null: it is gone for good. */
 export interface DeletedChange {
   daysAgo: number | null;
   /** In how many learning paths it was. */
   paths?: number;
+  /** What it is called since someone restored it, changed it and deleted it again. */
+  title?: string;
 }
 
 export const withDeleted = (
   deleted: readonly DeletedOne[],
   id: string,
-  { daysAgo, paths = 0 }: DeletedChange,
+  { daysAgo, paths = 0, title }: DeletedChange,
 ): DeletedOne[] =>
   deleted.flatMap((one) => {
     if (one.course.id !== id) {
       return [one];
     }
-    return daysAgo === null ? [] : [{ ...one, deletedAt: daysFromNow(-daysAgo), paths }];
+    const course = { ...one.course, title: title ?? one.course.title };
+    return daysAgo === null ? [] : [{ ...one, course, deletedAt: daysFromNow(-daysAgo), paths }];
   });

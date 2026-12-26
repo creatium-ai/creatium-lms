@@ -20,9 +20,20 @@ export const fetchDeletedCourses = (
 export const restoreCourse = (id: string, session?: ApiSession): Promise<ApiResult<Restored>> =>
   callAdminApi({ method: 'POST', path: `${one(id)}/restore`, shape: Restored }, session);
 
-/** For good. The API refuses (409) when someone was enrolled in it since. */
+/**
+ * For good. `deletion` is the one that was on the screen. The API refuses (409) when someone was
+ * enrolled in it since, and with the path `query.deletion` when it was deleted again since.
+ */
 export const deleteCourseForGood = (
   id: string,
+  deletion: string,
   session?: ApiSession,
 ): Promise<ApiResult<DeletedCourse>> =>
-  callAdminApi({ method: 'DELETE', path: one(id), shape: DeletedCourse }, session);
+  callAdminApi(
+    {
+      method: 'DELETE',
+      path: `${one(id)}?${new URLSearchParams({ deletion }).toString()}`,
+      shape: DeletedCourse,
+    },
+    session,
+  );

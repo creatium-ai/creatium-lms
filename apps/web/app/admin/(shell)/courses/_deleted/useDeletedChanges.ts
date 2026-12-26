@@ -6,7 +6,7 @@ import { isFocusLost } from '../../../_ui/focus-lost';
 import type { Failure } from '../_actions/outcome';
 import type { SectionMessage } from '../_course/section-parts';
 import { deleteForGoodAction, restoreDeletedAction } from './actions';
-import { goneText, notDoneText, restoredText } from './copy';
+import { deletedAgainText, goneText, notDoneText, restoredText } from './copy';
 import type { DeletedView } from './load';
 
 const UNREACHABLE = { kind: 'unreachable' } as const;
@@ -14,7 +14,7 @@ const UNREACHABLE = { kind: 'unreachable' } as const;
 export interface DeletedSaid extends SectionMessage {
   /** The course that is back, to open it. */
   restoredId?: string;
-  /** Its row leaves the list: it was changed, or somebody else did that before. */
+  /** The row it was about leaves the list, or is that of a newer deletion now. */
   hasLeft: boolean;
 }
 
@@ -46,8 +46,11 @@ async function restored({ id, title }: RestorableCourse): Promise<DeletedSaid> {
     : notDone(result);
 }
 
-async function deletedForGood({ id, title }: RestorableCourse): Promise<DeletedSaid> {
-  const result = await deleteForGoodAction(id).catch(() => UNREACHABLE);
+async function deletedForGood({ id, deletion, title }: RestorableCourse): Promise<DeletedSaid> {
+  const result = await deleteForGoodAction(id, deletion).catch(() => UNREACHABLE);
+  if (result.kind === 'deleted_again') {
+    return { ok: false, text: deletedAgainText(title), hasLeft: true };
+  }
   return result.kind === 'gone_for_good'
     ? { ok: true, text: goneText(title), hasLeft: true }
     : notDone(result);

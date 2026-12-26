@@ -66,6 +66,10 @@ export const restoredText = (course: string, lost: RestoredCourse['lost']): stri
 
 export const goneText = (course: string): string => `“${course}” is deleted for good.`;
 
+/** Nobody saw what is in it now, so it is not deleted for good before someone looked. */
+export const deletedAgainText = (course: string): string =>
+  `“${course}” was restored and deleted again since you opened this list, so it was not deleted for good. It may have changed. Look at it again first.`;
+
 const ENROLLED_SINCE =
   'Someone was enrolled in this course after it was deleted, so it cannot be deleted for good. Restore it instead.';
 

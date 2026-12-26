@@ -7,6 +7,6 @@ export async function restoreDeletedAction(id: string): Promise<RestoreResult> {
   return restoreDeleted(id);
 }
 
-export async function deleteForGoodAction(id: string): Promise<ForGoodResult> {
-  return deleteForGood(id);
+export async function deleteForGoodAction(id: string, deletion: string): Promise<ForGoodResult> {
+  return deleteForGood(id, deletion);
 }

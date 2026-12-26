@@ -83,6 +83,37 @@ test('one can be deleted for good before its time, after a question', async ({
   await expectSound(page);
 });
 
+test('one that was deleted again since is not deleted for good before someone looked', async ({
+  page,
+  signInAs,
+  request,
+}) => {
+  const deleted = new DeletedCoursesPage(page);
+  const token = await signInAs('admin');
+  const id = await deletedCourse(request, token, FORKLIFT);
+  await deletedCourse(request, token, FIRE);
+  await deleted.open();
+  await deleted.deleteNow(FORKLIFT).click();
+
+  const edited = 'Forklift basics, edited';
+  await controlCourses(request, token, { op: 'deleted', id, daysAgo: 0, title: edited });
+  await deleted.courses.confirm('Delete now').click();
+  const said = deleted.courses.main.getByRole('alert');
+  await expect(said).toContainText(`“${FORKLIFT}” was restored and deleted again`);
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await expect(deleted.row(edited)).toBeVisible();
+  await expect(deleted.row(FORKLIFT)).toHaveCount(0);
+  await expect(deleted.deleteNow(edited)).toBeFocused();
+  await expectSound(page);
+
+  await deleted.deleteNow(edited).click();
+  await expect(page.getByRole('alertdialog', { name: `Delete ${edited} for good?` })).toBeVisible();
+  await deleted.courses.confirm('Delete now').click();
+  await expect(deleted.said(`“${edited}” is deleted for good.`)).toBeVisible();
+  await expect(deleted.row(edited)).toHaveCount(0);
+  await expect(deleted.row(FIRE)).toBeVisible();
+});
+
 test('one that went for good meanwhile is not restored, and the page says so', async ({
   page,
   signInAs,
