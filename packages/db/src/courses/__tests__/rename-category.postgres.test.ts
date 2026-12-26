@@ -10,6 +10,7 @@ import { type Database } from '../../sign-in.js';
 import { createCourse, updateCourse } from '../authoring.js';
 import { listCourseCategories } from '../categories.js';
 import { copyCourse } from '../copy/index.js';
+import { giveReadyCourses } from '../give-ready-courses.js';
 import { renameCourseCategory } from '../rename-category.js';
 
 const { courses, organisations } = schema;
@@ -108,6 +109,20 @@ describe.skipIf(!url)('a rename beside someone else, on real Postgres', { timeou
     const id = await add('Sales');
     const [, renamed] = await inOrder(
       (tx) => copyCourse(tx, unnamed(org), id),
+      () => rename('Sales', 'Field sales'),
+    );
+    expect(renamed).toMatchObject({ courses: 2 });
+    expect(await names()).toEqual([['Field sales', 2]]);
+  });
+
+  it('finds the ready courses that are being given to the company', async () => {
+    await add('Sales');
+    const items = [
+      { type: 'link' as const, title: 'Read', description: null, url: 'https://example.com/a' },
+    ];
+    const about = { title: 'Ready', description: null, category: 'Sales', objectives: [] };
+    const [, renamed] = await inOrder(
+      (tx) => giveReadyCourses(tx, unnamed(org), [{ ...about, modules: [{ title: 'Start', items }] }]),
       () => rename('Sales', 'Field sales'),
     );
     expect(renamed).toMatchObject({ courses: 2 });
