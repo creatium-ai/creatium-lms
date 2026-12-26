@@ -11,6 +11,7 @@ import { Outcome } from './Outcome';
 import * as S from './styles';
 import type { ThemeChoice } from './ThemeField';
 import { useBrand } from './use-brand';
+import { WebsitePreview } from './WebsitePreview';
 
 export interface BrandScreenProps {
   current: BrandView;
@@ -51,6 +52,7 @@ export function BrandScreen({
       {/* A phone shows no description, so Publish stays where it is; this is still read out. */}
       <VisuallyHidden role="status">{brand.changed ? COPY.unpublished : ''}</VisuallyHidden>
       <Outcome message={brand.message} />
+      <WebsitePreview brand={brand} ownAddress={ownAddress} />
       <BrandFields brand={brand} themes={themes} logo={logo} ownAddress={ownAddress} />
     </S.Column>
   );

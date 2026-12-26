@@ -1,0 +1,120 @@
+'use client';
+
+import type { WebsiteBrandAnswer } from '@open-lms/contracts';
+import { Button, TextField } from '@open-lms/maker-ui';
+import type { JSX } from 'react';
+import { websiteColors } from './site-choice';
+import { Rows } from './styles';
+import type { BrandDraft } from './use-brand';
+import { useWebsite } from './use-website';
+import { Choices, Panel, Row } from './website-styles';
+import { PictureOptions } from './PictureOptions';
+
+interface Props {
+  brand: BrandDraft;
+  ownAddress?: boolean;
+}
+
+const problems = {
+  idle: '',
+  loading: 'Reading the website…',
+  invalid: 'Check the website address and try again.',
+  busy: 'Please wait a moment before trying again.',
+  refused: 'Ask an administrator for permission to read website suggestions.',
+  signed_out: 'Sign in again to look up a website.',
+  failed: 'We couldn’t read this website. Try again or choose your own colors and pictures below.',
+};
+
+function Colors({ answer, brand }: { answer: WebsiteBrandAnswer; brand: BrandDraft }): JSX.Element {
+  const colors = websiteColors(answer.brand);
+  if (!colors.length) {
+    return <p role="status">No colors found. You can choose a color below.</p>;
+  }
+  return (
+    <Choices role="group" aria-label="Website colors">
+      {colors.map((color) => (
+        <button
+          type="button"
+          key={color}
+          disabled={brand.busy}
+          onClick={() => brand.setColor(color)}
+          aria-pressed={brand.look.mainColor === color}
+        >
+          <i style={{ backgroundColor: color }} />
+          {color}
+        </button>
+      ))}
+    </Choices>
+  );
+}
+
+function Reports({
+  site,
+  brand,
+  ownAddress,
+}: Props & { site: ReturnType<typeof useWebsite> }): JSX.Element {
+  const { look, pictures } = site;
+  return (
+    <>
+      {look.kind === 'ready' ? (
+        <Colors answer={look.value} brand={brand} />
+      ) : (
+        problems[look.kind] && <p role="status">{problems[look.kind]}</p>
+      )}
+      {pictures.kind === 'ready' ? (
+        <PictureOptions pictures={pictures.value} brand={brand} ownAddress={ownAddress} />
+      ) : (
+        problems[pictures.kind] && <p role="status">{problems[pictures.kind]}</p>
+      )}
+    </>
+  );
+}
+
+function Address({ site }: { site: ReturnType<typeof useWebsite> }): JSX.Element {
+  return (
+    <TextField
+      label="Company website"
+      placeholder="example.com"
+      inputMode="url"
+      autoCapitalize="none"
+      value={site.address}
+      maxLength={300}
+      onChange={(event) => site.edit(event.target.value)}
+      hint="Choose what to use. Your changes stay private until you publish."
+    />
+  );
+}
+
+export function WebsitePreview({ brand, ownAddress }: Props): JSX.Element {
+  const site = useWebsite();
+  const disabled = !site.address.trim() || brand.busy;
+  return (
+    <Panel>
+      <summary>Use your company website</summary>
+      <Rows>
+        <Address site={site} />
+        <Row>
+          <Button
+            variant="secondary"
+            disabled={disabled}
+            loading={site.look.kind === 'loading'}
+            busyLabel="Finding colors"
+            onClick={() => void site.findLook()}
+          >
+            Find colors
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={disabled}
+            loading={site.pictures.kind === 'loading'}
+            busyLabel="Finding pictures"
+            onClick={() => void site.findPictures()}
+          >
+            Find pictures
+          </Button>
+        </Row>
+        <Reports site={site} brand={brand} ownAddress={ownAddress} />
+      </Rows>
+    </Panel>
+  );
+}
