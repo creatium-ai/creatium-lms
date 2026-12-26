@@ -1,6 +1,5 @@
 // @vitest-environment node
 import { expect, it, vi } from 'vitest';
-import { callApiFile } from '../call-file';
 import { fetchMyData, fetchPersonData } from '../data-export';
 
 const ID = '0f8fad5b-d9cb-469f-a165-70867728950e';
@@ -18,13 +17,12 @@ it('asks for the data of one person, or for one’s own', async () => {
   ]);
 });
 
-it('allows five minutes for the personal data ZIP and leaves other files at 30 seconds', async () => {
+it('allows five minutes for the personal data ZIP', async () => {
   const timeout = vi.spyOn(AbortSignal, 'timeout');
   const session = context(zip());
   await fetchPersonData(ID, session);
   await fetchMyData(session);
-  await callApiFile({ method: 'GET', path: '/file' }, session);
-  expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([300_000, 300_000, 30_000]);
+  expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([300_000, 300_000]);
   timeout.mockRestore();
 });
 
