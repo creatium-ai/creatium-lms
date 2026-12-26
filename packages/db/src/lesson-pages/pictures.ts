@@ -4,6 +4,7 @@ import { opensLater } from '../courses/items/in-order.js';
 import { findMyCourse } from '../courses/my-course.js';
 import { courseItems, courses, lessonPages, lessonPictures } from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { pictureCanBeFound } from './findable.js';
 
 export type LessonPictureRow = Pick<
   typeof lessonPictures.$inferSelect,
@@ -31,17 +32,17 @@ export const addLessonPicture = (
 const isPicture = (organisationId: string, pictureId: string) =>
   and(eq(lessonPictures.id, pictureId), eq(lessonPictures.organisationId, organisationId));
 
-/** For its authors. Undefined for a picture of another organisation too. */
+/** For its authors. Undefined for a picture of another organisation, or a deleted course, too. */
 export async function findLessonPicture(
   db: Database,
   organisationId: string,
   pictureId: string,
 ): Promise<LessonPictureRow | undefined> {
-  const [row] = await db
+  const [forAuthors] = await db
     .select(picture)
     .from(lessonPictures)
-    .where(isPicture(organisationId, pictureId));
-  return row;
+    .where(and(isPicture(organisationId, pictureId), pictureCanBeFound));
+  return forAuthors;
 }
 
 export interface PictureRequest {

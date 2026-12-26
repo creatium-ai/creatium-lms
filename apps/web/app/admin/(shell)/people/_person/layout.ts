@@ -47,7 +47,8 @@ export const HeadText = styled('div')({
   minWidth: 0,
   [PHONE]: {
     flexBasis: 'min-content',
-    maxWidth: `calc(100% - ${PHONE_FACE + 10}px)`,
+    // Beside a face. A group has none, and its name takes the whole line.
+    'span ~ &': { maxWidth: `calc(100% - ${PHONE_FACE + 10}px)` },
     // Unlike "anywhere", this counts a whole word in the width asked for.
     '& > h1, & > p': { overflowWrap: 'break-word' },
   },

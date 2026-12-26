@@ -24,11 +24,24 @@ import { ApiError } from '../errors.js';
 export const noSuchCourse = (): ApiError => new ApiError('not_found', 'There is no such course');
 
 /** An item that learners cannot open yet: its course cannot be published with it. */
-export const notOpenable = ({ id, title }: NamedItem): ApiError =>
+const inTheWay = ({ id, title }: NamedItem, message: string): ApiError =>
   new ApiError(
     'item_not_openable',
-    `"${title}" cannot be opened as part of a course with modules yet, so nobody could finish it`,
+    message,
     id === undefined ? undefined : [{ path: id, message: title }],
+  );
+
+export const notOpenable = (item: NamedItem): ApiError =>
+  inTheWay(
+    item,
+    `"${item.title}" cannot be opened as part of a course with modules yet, so nobody could finish it`,
+  );
+
+/** The tool was removed while the course was deleted. */
+export const toolRemoved = (item: NamedItem): ApiError =>
+  inTheWay(
+    item,
+    `The outside tool of "${item.title}" was removed, so nobody could finish this course`,
   );
 
 export const iso = (time: Date): string => time.toISOString();
@@ -183,18 +196,6 @@ export function toMyCourse(item: MyCourseRow): MyCourse {
     ...(item.itemCounts ? { itemCounts: item.itemCounts } : {}),
   };
 }
-
-/** A due date later than now is all a person or a rule can be given. */
-export const duePassed = (): ApiError =>
-  new ApiError('validation_failed', 'Some of the input is not valid', [
-    { path: 'body.due.at', message: 'The due date has to be later than now' },
-  ]);
-
-/** `whose` begins the sentence, as "This person’s due date". */
-export const dueMoved = (whose = 'This due date'): ApiError =>
-  new ApiError('conflict', `${whose} was changed meanwhile. Look at it again.`, [
-    { path: 'body.dueWas', message: 'This is not the due date any more' },
-  ]);
 
 /** Where a page of the course list starts: the last title, as the database lower-cased it. */
 export const CourseListKey = z.strictObject({
