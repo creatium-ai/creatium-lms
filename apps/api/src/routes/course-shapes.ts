@@ -176,6 +176,7 @@ export function toMyCourse(item: MyCourseRow): MyCourse {
     ...toPathDay(item),
     ...toAccessDay(item),
     state: item.state,
+    countedAs: item.countedAs,
     available: item.available,
     course: item.course,
     attempt: toAttemptProgressOrNull(item.attempt),

@@ -24,38 +24,50 @@ const ACTION: Readonly<Record<CourseCard['state'], string>> = {
   completed: 'Open',
 };
 
+function CourseState({ course }: { course: CourseCard }): JSX.Element {
+  return (
+    <span
+      className={styles.dot}
+      data-level={course.state}
+      role="img"
+      aria-label={course.added ? addedText(course.added) : STATE[course.state]}
+    />
+  );
+}
+
 function Card({ course }: { course: CourseCard }): JSX.Element {
   const action = ACTION[course.state];
   const name = useCardTitle<HTMLHeadingElement>(course.title);
   return (
     <li className={styles.card}>
       {name.onTitle(<h2 {...name.title}>{course.title}</h2>)}
-      <span
-        className={styles.dot}
-        data-level={course.state}
-        role="img"
-        aria-label={course.added ? addedText(course.added) : STATE[course.state]}
-      />
+      <CourseState course={course} />
       <Score score={course.percent} none="Not started yet" />
       <div className={styles.actions}>
-        {name.onLink(
-          <ShellLink
-            className={styles.upskill}
-            href={coursePath(course.id)}
-            aria-label={`${action} ${course.title}`}
-          >
-            {action}
-          </ShellLink>,
+        {course.closed === null ? (
+          <span>No longer available</span>
+        ) : (
+          name.onLink(
+            <ShellLink
+              className={styles.upskill}
+              href={coursePath(course.id)}
+              aria-label={`${action} ${course.title}`}
+            >
+              {action}
+            </ShellLink>,
+          )
         )}
-        {name.onLink(
-          <ShellLink
-            className={styles.upskill}
-            href={upskillPath(course.id)}
-            aria-label={`Upskill in ${course.title}`}
-          >
-            Upskill
-          </ShellLink>,
-        )}
+        {course.closed !== undefined
+          ? null
+          : name.onLink(
+              <ShellLink
+                className={styles.upskill}
+                href={upskillPath(course.id)}
+                aria-label={`Upskill in ${course.title}`}
+              >
+                Upskill
+              </ShellLink>,
+            )}
       </div>
     </li>
   );

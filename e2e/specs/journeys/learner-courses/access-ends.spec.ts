@@ -3,7 +3,7 @@ import { expectNoA11yViolations } from '../../../helpers/a11y';
 import { pickTheme } from '../../../helpers/learner-theme';
 import { change } from '../../../helpers/learning';
 import { COURSE_IDS } from '../../../mock-api/courses';
-import { MODULE_COURSES } from '../../../mock-api/module-courses';
+import { itemId, MODULE_COURSES } from '../../../mock-api/module-courses';
 import { LearnerPage } from '../../../pages/learner-page';
 
 const AHEAD = '2099-01-14T23:59:59.000Z';
@@ -52,6 +52,11 @@ for (const theme of THEMES) {
       const [done, other] = await names.all();
       expect((await done!.boundingBox())!.x).toBe((await other!.boundingBox())!.x);
     }
+
+    // A lesson of it says so once too, wherever the look puts what stands under a title.
+    await page.goto(`/courses/${courseId}/items/${itemId('onboarding', 3)}`);
+    await expect(learner.main.getByText(ENDED)).toHaveCount(1);
+    await expectNoA11yViolations(page);
 
     await page.goto('/courses');
     await expect(learner.main).toContainText(ENDED);

@@ -27,9 +27,24 @@ const isHead = (row: Node): boolean => {
   return cells.length > 0 && cells.every(({ type }) => type.name === 'tableHeader');
 };
 
-// Only interpret a whole number or decimal, with optional sign and grouped thousands.
+// Keep comma grouping in 1,200 and 1,200%. A leading zero or a spaced percent
+// sign suggests decimal-comma formatting instead (0,125 or 3,125 %).
+const FRACTION = /^[+-]?0,\d+$/;
+const SPACED_PERCENT = /^[+-]?\d+,\d+\s+%$/;
+const DECIMAL_COMMA = /^[+-]?(?:\d{1,3}(?:\.\d{3})+|\d+),\d{1,2}$/;
 const NUMERAL = /^[+-]?(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)$/;
-const valueOfCell = (text: string) => (NUMERAL.test(text) ? Number(text.replaceAll(',', '')) : NaN);
+
+/** Sort the printed amount, without currency conversion or rescaling percentages. */
+function valueOfCell(text: string): number {
+  const signed = text.replace('−', '-');
+  const amount = /[%\p{Sc}]$/u.test(signed)
+    ? signed.replace(/[%\p{Sc}]$/u, '').trimEnd()
+    : signed.replace(/^([+-])\p{Sc}\s*(?=[\d.])|^\p{Sc}\s*/u, '$1');
+  if (DECIMAL_COMMA.test(amount) || FRACTION.test(amount) || SPACED_PERCENT.test(signed)) {
+    return Number(amount.replaceAll('.', '').replace(',', '.'));
+  }
+  return NUMERAL.test(amount) ? Number(amount.replaceAll(',', '')) : NaN;
+}
 
 /** Removing a selection spanning the whole table is a separate button. */
 export function canRemove({ state }: Editor) {
