@@ -77,6 +77,20 @@ describe('finding words', () => {
   });
 });
 
+it('puts consecutive symbols after a selected divider without replacing the next paragraph', () => {
+  open('<hr><p>Next</p>');
+  editor.commands.setNodeSelection(0);
+  expect(insertSign(editor, '€')).toBe(true);
+  expect(insertSign(editor, '±')).toBe(true);
+  expect(editor.getJSON().content?.map(({ type }) => type)).toEqual([
+    'horizontalRule',
+    'paragraph',
+    'paragraph',
+  ]);
+  expect(editor.state.doc.child(1).textContent).toBe('€±');
+  expect(editor.state.doc.child(2).textContent).toBe('Next');
+});
+
 it('keeps a selected table intact and inserts a sign in text', () => {
   open('<table><tr><td>First</td><td>Second</td></tr></table>');
   editor.commands.setNodeSelection(0);

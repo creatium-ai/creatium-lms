@@ -106,7 +106,7 @@ describe('a page as it is read', () => {
     expect(page.querySelector('[data-cell="main"]')?.textContent).toBe('One');
   });
 
-  it('opens a shared heading after the lesson arrives', () => {
+  it('follows a shared heading through late pictures until the reader moves on', () => {
     const before = window.location.href;
     const original = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
     const scroll = vi.fn();
@@ -117,12 +117,20 @@ describe('a page as it is read', () => {
     try {
       window.history.replaceState(null, '', '#page-part-2');
       const page = show(
-        { type: 'contents' },
-        { type: 'heading', attrs: { level: 2 }, content: [text('First')] },
+        { type: 'image', attrs: { pictureId: 'one', alt: 'One' } },
+        { type: 'image', attrs: { pictureId: 'two', alt: 'Two' } },
         { type: 'heading', attrs: { level: 2 }, content: [text('Second')] },
+        { type: 'image', attrs: { pictureId: 'three', alt: 'Three' } },
       );
       expect(scroll.mock.contexts[0]).toBe(page.querySelector('#page-part-2'));
       expect(scroll).toHaveBeenCalledWith({ block: 'start' });
+      screen.getByRole('img', { name: 'Three' }).dispatchEvent(new Event('load'));
+      expect(scroll).toHaveBeenCalledTimes(1);
+      screen.getByRole('img', { name: 'One' }).dispatchEvent(new Event('load'));
+      expect(scroll).toHaveBeenCalledTimes(2);
+      window.dispatchEvent(new Event('wheel'));
+      screen.getByRole('img', { name: 'Two' }).dispatchEvent(new Event('load'));
+      expect(scroll).toHaveBeenCalledTimes(2);
     } finally {
       window.history.replaceState(null, '', before);
       if (original) {

@@ -27,14 +27,19 @@ const isHead = (row: Node): boolean => {
   return cells.length > 0 && cells.every(({ type }) => type.name === 'tableHeader');
 };
 
-// Only interpret a whole number or decimal, with optional sign and grouped thousands.
+// A comma followed by three digits still groups thousands, as in 1,200.
+const DECIMAL_COMMA = /^[+-]?(?:\d{1,3}(?:\.\d{3})+|\d+),\d{1,2}$/;
 const NUMERAL = /^[+-]?(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)$/;
 
-/** Sort the amount as printed, without converting currencies or guessing locale-specific separators. */
+/** Sort the printed amount, without currency conversion or rescaling percentages. */
 function valueOfCell(text: string): number {
-  const amount = text.endsWith('%')
-    ? text.slice(0, -1).trimEnd()
-    : text.replace(/^([+-]?)\p{Sc}\s*/u, '$1');
+  const signed = text.replace('−', '-');
+  const amount = /[%\p{Sc}]$/u.test(signed)
+    ? signed.replace(/[%\p{Sc}]$/u, '').trimEnd()
+    : signed.replace(/^([+-])\p{Sc}\s*(?=[\d.])|^\p{Sc}\s*/u, '$1');
+  if (DECIMAL_COMMA.test(amount)) {
+    return Number(amount.replaceAll('.', '').replace(',', '.'));
+  }
   return NUMERAL.test(amount) ? Number(amount.replaceAll(',', '')) : NaN;
 }
 

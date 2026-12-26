@@ -114,19 +114,47 @@ function Contents({ doc }: Pick<PageBodyProps, 'doc'>): JSX.Element | null {
   return headings.length > 0 ? <PageContents headings={headings} /> : null;
 }
 
+// Late pictures above a shared heading can push it out of view. Stop following as soon as
+// the reader takes over, navigates to another fragment, or leaves the page.
+function followHeading(page: HTMLElement | null) {
+  const hash = window.location.hash;
+  if (!page || !/^#page-part-[0-9]+$/.test(hash)) {
+    return;
+  }
+  const heading = page.querySelector(hash);
+  if (!heading) {
+    return;
+  }
+  const align = () => {
+    if (window.location.hash === hash) {
+      heading.scrollIntoView({ block: 'start' });
+    }
+  };
+  align();
+  const pending = [...page.querySelectorAll('img')].filter(
+    (image) =>
+      !image.complete &&
+      (image.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+  );
+  if (!pending.length) {
+    return;
+  }
+  const controller = new AbortController();
+  const stop = () => controller.abort();
+  const options = { signal: controller.signal, once: true, passive: true };
+  for (const event of ['wheel', 'touchstart', 'pointerdown', 'keydown', 'hashchange']) {
+    window.addEventListener(event, stop, options);
+  }
+  for (const image of pending) {
+    image.addEventListener('load', align, options);
+  }
+  return stop;
+}
+
 /** What someone wrote as a lesson, drawn part by part. Nothing in it is ever read as HTML. */
 export function PageBody({ doc, pictureAt }: PageBodyProps): JSX.Element {
   const page = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    // On a shared link or reload, the browser looks for the heading before the lesson arrives.
-    const id = window.location.hash.slice(1);
-    if (/^page-part-[0-9]+$/.test(id)) {
-      const heading = document.getElementById(id);
-      if (heading && page.current?.contains(heading)) {
-        heading.scrollIntoView({ block: 'start' });
-      }
-    }
-  }, []);
+  useEffect(() => followHeading(page.current), []);
   return (
     <NotesHere value={footnotesOf(doc)}>
       <S.PageText ref={page}>
