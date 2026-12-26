@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { columns } from '../move/types.js';
 import * as schema from '../schema.js';
-import { groupName, teamName, toolName } from './names.js';
+import { courseTitle, groupName, teamName, toolName } from './names.js';
 import { type GivenTable, type PersonKey } from './types.js';
 
 export const own = ({ userId }: PersonKey) => sql`user_id = ${userId}`;
@@ -130,6 +130,20 @@ export const PERSON_TABLES: readonly GivenTable[] = [
     reads: {
       by: sql`case when coalesce(actor_id, user_id) = user_id then 'the person' else 'an admin' end`,
     },
+    whose: own,
+  },
+  {
+    table: schema.mailQueue,
+    time: schema.mailQueue.createdAt,
+    file: 'person',
+    as: 'emails',
+    why: 'emails the LMS sends them by itself',
+    gives: columns('kind state created_at ended_at'),
+    leaves: columns(
+      `id organisation_id user_id course_id key held send_at tries refusals give_up_at claim
+       failure`,
+    ),
+    reads: { course: courseTitle(sql`course_id`) },
     whose: own,
   },
 ];

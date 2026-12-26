@@ -12,7 +12,7 @@ const escaped = (text: string): string => text.replace(/[&<>"']/g, (one) => ESCA
 
 const TIME = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})[\d:.]*(?:Z|\+00:00)$/;
 /** Values that are codes, not words somebody typed. */
-const CODES = new Set(['action', 'provider', 'role', 'source', 'status']);
+const CODES = new Set(['action', 'kind', 'state', 'provider', 'role', 'source', 'status']);
 
 function asCode(code: string): string {
   if (code === 'connector.own_connected') {

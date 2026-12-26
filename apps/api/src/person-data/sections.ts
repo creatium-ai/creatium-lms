@@ -118,6 +118,16 @@ export const SECTIONS: Readonly<Record<string, Section>> = {
     title: 'Consent answers',
     columns: [SERVICE, ANSWER, ['by', 'By'], ['recorded_at', 'When']],
   },
+  emails: {
+    title: 'Emails the LMS sends by itself',
+    columns: [
+      ['kind', 'About'],
+      COURSE,
+      ['state', 'Status'],
+      ['created_at', 'Added'],
+      ['ended_at', 'Done'],
+    ],
+  },
   log: {
     title: 'Log',
     columns: [

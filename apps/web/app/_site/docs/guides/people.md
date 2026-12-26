@@ -56,13 +56,13 @@ Both can be given a course, and people who join later get it too.
 
 You get one ZIP file. `index.html` is a page to read, and the JSON files hold the same in full for other programs.
 
-| In the file                                        | Not in the file                          |
-| -------------------------------------------------- | ---------------------------------------- |
-| Details, teams, groups and roles                   | Passwords and how they sign in           |
-| Enrollments, attempts, scores and skill levels     | Names and emails of other people         |
-| What lessons saved about them                      | What is in the courses                   |
-| Connected services by name, and consents           | Keys of those services, and what is read |
-| Last activity, and what the audit log says of them | Notes of an AI coach                     |
+| In the file                                                                       | Not in the file                          |
+| --------------------------------------------------------------------------------- | ---------------------------------------- |
+| Details, teams, groups and roles                                                  | Passwords and how they sign in           |
+| Enrollments, attempts, scores and skill levels                                    | Names and emails of other people         |
+| What lessons saved about them                                                     | What is in the courses                   |
+| Connected services by name, and consents                                          | Keys of those services, and what is read |
+| Last activity, emails the LMS sent by itself, and what the audit log says of them | Notes of an AI coach                     |
 
 The audit log in the file includes what the person did with their own connected services. It leaves out changes they made to courses, settings and other people.
 

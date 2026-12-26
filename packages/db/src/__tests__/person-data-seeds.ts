@@ -86,6 +86,10 @@ async function giveCourses(db: TestDb, { organisationId, person }: Around, group
     .set({ dueDays: 30 })
     .where(eq(schema.enrolmentRules.id, rule));
   await db.insert(schema.activeCourses).values({ ...place, courseId });
+  // What it tells and the key can name others, so only its kind, course and times are given.
+  await db
+    .insert(schema.mailQueue)
+    .values({ ...place, courseId, kind: 'news', key: `req-of-the-admin ${counter}` });
   const path = await seedPath(db, organisationId, [courseId]);
   await seedAssignment(db, organisationId, path, { kind: 'person', userId: person.id });
   const [enrolment] = await db

@@ -24,6 +24,8 @@ const NAMES_A_PERSON = [
 const NO_PERSON = new Set([
   // The setup step "People", as the first admin answered it.
   'organisation_setups.people',
+  // The transaction that wrote the row.
+  'mail_queue_look.written_by',
 ]);
 
 interface Link {
