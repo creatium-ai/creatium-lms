@@ -32,12 +32,27 @@ const isOther = <T>(one: T, other: T, { fields, isSame }: Compared<T>): boolean 
 export const isChanged = <T>(before: readonly T[], value: T, part: Compared<T>): boolean =>
   before.some((one) => isOther(one, value, part));
 
-function keepPart<T>(before: readonly T[], typed: T, now: T, part: Part<T>): Kept<T> {
-  const isTyped = isChanged(before, typed, part);
-  const isClash = isTyped && isChanged(before, now, part) && isOther(typed, now, part);
+/** The thing before mine: as it opened, and as each save without an answer may have left it. */
+interface Before<T> {
+  was: T;
+  unanswered: readonly T[];
+}
+
+/** They changed it too. What a save of my own may have stored is no change of theirs. */
+function isClash<T>({ was, unanswered }: Before<T>, typed: T, now: T, part: Part<T>): boolean {
+  const isMine = unanswered.some((one) => !isOther(one, now, part));
+  return !isMine && isChanged([was, ...unanswered], now, part) && isOther(typed, now, part);
+}
+
+function keepPart<T>(before: Before<T>, typed: T, now: T, part: Part<T>): Kept<T> {
+  if (!isChanged([before.was, ...before.unanswered], typed, part)) {
+    return { values: now, clashes: [] };
+  }
   return {
-    values: { ...now, ...(isTyped ? taken(typed, part.fields) : {}) },
-    clashes: isClash ? [{ label: part.label, theirs: part.say(now) }] : [],
+    values: { ...now, ...taken(typed, part.fields) },
+    clashes: isClash(before, typed, now, part)
+      ? [{ label: part.label, theirs: part.say(now) }]
+      : [],
   };
 }
 
@@ -54,7 +69,7 @@ export const keepParts = <T>(
 ): Kept<T> =>
   parts.reduce<Kept<T>>(
     (kept, part) => {
-      const next = keepPart([was, ...unanswered], typed, kept.values, part);
+      const next = keepPart({ was, unanswered }, typed, kept.values, part);
       return { values: next.values, clashes: [...kept.clashes, ...next.clashes] };
     },
     { values: now, clashes: [] },

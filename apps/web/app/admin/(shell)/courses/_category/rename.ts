@@ -48,6 +48,11 @@ function drawAnew(): void {
   revalidatePath(OWN_PATH);
 }
 
+/** For after a lost answer: the browser drops the lists it drew before the rename. */
+export function redrawCategories(): void {
+  drawAnew();
+}
+
 /** Gives a category another name on all its courses. Two become one only when `merge` says so. */
 export async function renameCategory(input: unknown): Promise<RenameResult> {
   const given = Input.safeParse(input);

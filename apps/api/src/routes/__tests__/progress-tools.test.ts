@@ -51,9 +51,9 @@ const SCORED = [
 describe.each(SCORED)('an answer of %s', (_name, { description, select }) => {
   const manyScores = (lessons: number, title: string) =>
     Array.from({ length: lessons }, () => ({ ...score, item: { id: ID, title } }));
-  const page = (rows: number, scores: ReportedScore[]) => {
+  const page = (rows: number, scores: ReportedScore[], nextCursor = 'next') => {
     const items = Array.from({ length: rows }, () => ({ ...learner, course, scores }));
-    return select?.({ items, nextCursor: 'next' }) as {
+    return select?.({ items, nextCursor }) as {
       items: { scores?: unknown[] }[];
       nextCursor: string;
       leftOut?: string;
@@ -64,17 +64,61 @@ describe.each(SCORED)('an answer of %s', (_name, { description, select }) => {
   it('leaves the scores out, and says so, where they make it too long', () => {
     const answer = page(100, manyScores(40, QUIZ));
     expect(JSON.stringify(answer).length).toBeLessThanOrEqual(MAX_PART_LENGTH);
-    expect(answer.leftOut).toMatch(/^The scores: .* smaller limit than now, down to 1/);
+    expect(answer.leftOut).toMatch(/^The scores: .* the same cursor and limit \d+/);
     expect(answer.items).toHaveLength(100);
     expect(answer.items.filter((item) => 'scores' in item)).toEqual([]);
     expect(answer.nextCursor).toBe('next');
     expect(description).toContain('leftOut');
   });
 
-  it('has them all with a smaller limit', () => {
-    const answer = page(10, manyScores(40, QUIZ));
-    expect(answer).not.toHaveProperty('leftOut');
-    expect(answer.items.map(({ scores }) => scores?.length)).toEqual(Array(10).fill(40));
+  it.each([
+    ['100', 100, 40],
+    ['10', 10, 120],
+    ['5', 5, 200],
+    ['2', 2, 500],
+  ])(
+    'names a limit that has them all, and not far too small a one, when asked with %s',
+    (_asked, rows, lessons) => {
+      const scores = manyScores(lessons, QUIZ);
+      const limit = Number(/limit (\d+)/.exec(page(rows, scores).leftOut ?? '')?.[1]);
+      expect(limit).toBeLessThan(rows);
+      const answer = page(limit, scores);
+      expect(answer).not.toHaveProperty('leftOut');
+      expect(answer.items.map((item) => item.scores?.length)).toEqual(Array(limit).fill(lessons));
+      // One row may go to the room that is kept for a longer cursor.
+      expect(page(limit + 2, scores)).toHaveProperty('leftOut');
+    },
+  );
+
+  it('counts with the longest cursor a shorter page can end with', () => {
+    const scores = manyScores(40, QUIZ);
+    const limit = Number(/limit (\d+)/.exec(page(100, scores).leftOut ?? '')?.[1]);
+    expect(page(limit, scores, 'x'.repeat(4000))).not.toHaveProperty('leftOut');
+  });
+
+  it('says limit 1 when the first fits alone, but not with the longest cursor', () => {
+    const fits = (lessons: number) => !('leftOut' in (page(1, manyScores(lessons, QUIZ)) ?? {}));
+    let lessons = 1;
+    while (fits(lessons + 1)) {
+      lessons += 1;
+    }
+    const { leftOut } = page(2, manyScores(lessons, QUIZ));
+    expect(leftOut).toMatch(/the same cursor and limit 1 to get them/);
+    expect(leftOut).not.toContain('in the LMS');
+  });
+
+  it('says where to look, and to go on, when the scores of one are too long alone', () => {
+    const { leftOut } = page(1, manyScores(1000, QUIZ));
+    expect(leftOut).toMatch(/too long for an answer even alone/);
+    expect(leftOut).toContain('on the course’s page in the LMS');
+    expect(leftOut).toMatch(/Go on from nextCursor\.$/);
+  });
+
+  // The cursor of this page leads past all ten, so going on from it would miss nine of them.
+  it('says limit 1 when the first of ten is too long alone', () => {
+    const { leftOut } = page(10, manyScores(1000, QUIZ));
+    expect(leftOut).toMatch(/the same cursor and limit 1 to get them/);
+    expect(leftOut).not.toContain('in the LMS');
   });
 
   it('has room for one with as many lessons as a course can hold, and the longest titles', () => {

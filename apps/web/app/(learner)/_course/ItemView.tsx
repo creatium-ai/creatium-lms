@@ -12,7 +12,7 @@ import { dueOfCourse } from '../_courses/path-groups';
 import { coursePath, MY_COURSES_PATH, MY_COURSES_TITLE } from '../_ui/routes';
 import { AfterItem, Steps } from './AfterItem';
 import { ClosedNotice } from './ClosedNotice';
-import { BackLink, MidwayMessage, OpenFailed } from './CourseParts';
+import { BackLink, canTryAgain, MidwayMessage, OpenFailed } from './CourseParts';
 import { Description, Title, TitleRow } from './CourseView.styles';
 import { LockedLesson } from './LockedLesson';
 import { useLessonFrame } from './look';
@@ -105,6 +105,10 @@ function Stage({ live, place, paths }: StageProps): JSX.Element {
   return <Player live={played} paths={paths} />;
 }
 
+/** A closed course or a locked lesson says why in place of the player: another try cannot help. */
+const canRetry = (outline: MyOutline, item: MyItem): boolean =>
+  canTryAgain(outline) && !item.opensAfter;
+
 /** The player and what has to be said before it, in the frame of a theme that has one. */
 function Opened({ live, place, paths, openFailed }: OpenItemProps): JSX.Element {
   const Frame = useLessonFrame();
@@ -114,7 +118,7 @@ function Opened({ live, place, paths, openFailed }: OpenItemProps): JSX.Element 
   const player = (
     <>
       <AddedLater outline={outline} place={place} />
-      {openFailed && !outline.ended ? <OpenFailed /> : null}
+      {openFailed && canRetry(outline, item) ? <OpenFailed /> : null}
       <Stage live={live} place={place} paths={paths} />
     </>
   );

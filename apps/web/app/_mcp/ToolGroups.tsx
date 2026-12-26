@@ -34,6 +34,8 @@ function Tool({ tool, isOff }: ToolProps): JSX.Element {
 export interface ToolGroupsProps<Group extends McpGroupTools = McpGroupTools> {
   groups: readonly Group[];
   view: ToolGroupsView;
+  /** In place of the view's own heading, which names both assistants. */
+  title?: string;
   /** What stands at the end of a group's row, such as its switch. */
   control?: (group: Group) => ReactNode;
   /** A tool the group has, that cannot be used for now. */
@@ -59,7 +61,7 @@ function Words({ id, nameId, view }: WordsProps): JSX.Element {
   );
 }
 
-type GroupProps<Group extends McpGroupTools> = Omit<ToolGroupsProps<Group>, 'groups'> & {
+type GroupProps<Group extends McpGroupTools> = Omit<ToolGroupsProps<Group>, 'groups' | 'title'> & {
   group: Group;
 };
 
@@ -104,10 +106,10 @@ function ToolGroup<Group extends McpGroupTools>(props: GroupProps<Group>): JSX.E
 export function ToolGroups<Group extends McpGroupTools>(
   props: ToolGroupsProps<Group>,
 ): JSX.Element {
-  const { groups, ...rest } = props;
+  const { groups, title, ...rest } = props;
   return (
     <SectionCard
-      title={TOOL_GROUPS_TITLE[rest.view]}
+      title={title ?? TOOL_GROUPS_TITLE[rest.view]}
       description={groups.length > 0 ? null : NO_GROUPS}
     >
       {groups.length > 0 ? (
