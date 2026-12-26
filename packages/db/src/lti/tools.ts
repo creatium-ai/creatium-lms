@@ -7,6 +7,7 @@ import { openScene } from '../people/change.js';
 import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { changedMeanwhile, type LtiToolChangedMeanwhile, type LtiToolSeen } from './tool-seen.js';
 import { ltiToolUse, type LtiToolUse } from './tool-use.js';
 
 const { ltiAccessTokens, ltiTools } = schema;
@@ -125,14 +126,20 @@ async function dropTokens(tx: Transaction, toolId: string): Promise<void> {
 }
 
 export type LtiToolChange =
-  { status: 'changed'; tool: LtiToolRow } | { status: 'not_allowed' } | { status: 'not_found' };
+  | { status: 'changed'; tool: LtiToolRow }
+  | { status: 'not_allowed' }
+  | { status: 'not_found' }
+  | LtiToolChangedMeanwhile;
+
+/** `was` left out: nothing is compared. */
+export type LtiToolEdit = Partial<LtiToolValues> & { was?: LtiToolSeen };
 
 export function changeLtiTool(
   db: Database,
   actor: PeopleActor,
   policy: PeoplePolicy,
   id: string,
-  changes: Partial<LtiToolValues>,
+  { was, ...changes }: LtiToolEdit,
 ): Promise<LtiToolChange> {
   return db.transaction(async (tx) => {
     if (!(await openScene(tx, actor, policy))) {
@@ -145,6 +152,10 @@ export function changeLtiTool(
       .for('update');
     if (!before) {
       return { status: 'not_found' };
+    }
+    const clash = changedMeanwhile(before, changes.allowedFields, was);
+    if (clash) {
+      return clash;
     }
     const changed = changedFields(before, changes);
     if (changed.length === 0) {
