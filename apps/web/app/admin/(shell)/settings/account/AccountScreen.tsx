@@ -130,6 +130,16 @@ export interface AccountScreenProps {
   children?: ReactNode;
 }
 
+/** The button of the row, or what was said once the row and its button are gone. */
+const orElse = (
+  button: RefObject<HTMLElement | null>,
+  said: RefObject<HTMLElement | null>,
+): RefObject<HTMLElement | null> => ({
+  get current() {
+    return button.current ?? said.current;
+  },
+});
+
 /** One card: the password, and the second step where the install has one. */
 export function AccountScreen(props: AccountScreenProps): JSX.Element {
   const { entry, initial, addresses, openPassword } = props;
@@ -138,12 +148,13 @@ export function AccountScreen(props: AccountScreenProps): JSX.Element {
   useCleanAddress(true, entry.path);
   const { password, fresh } = signIn;
   const buttons: Buttons = { password: useRef(null), off: useRef(null) };
+  const outcome = useRef<HTMLDivElement>(null);
   const dialog = { fresh, onClose: close };
   return (
     <SettingsStack>
       <SettingsPageTop entry={entry} />
       <S.Cards>
-        <Outcome message={said} />
+        <Outcome message={said} place={outcome} />
         <Settings signIn={signIn} turnOnHref={addresses.turnOn} buttons={buttons} onAsk={ask} />
       </S.Cards>
       {props.children}
@@ -160,7 +171,7 @@ export function AccountScreen(props: AccountScreenProps): JSX.Element {
         <TurnOffDialog
           {...dialog}
           againHref={addresses.again}
-          returnFocus={buttons.off}
+          returnFocus={orElse(buttons.off, outcome)}
           onSaved={saved(C.isOff)}
         />
       ) : null}
