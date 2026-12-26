@@ -13,7 +13,7 @@ import { type Files } from './files.js';
 import { type CourseFile, lessonsOf } from './format.js';
 import { Room } from './kept.js';
 import { MAX_MANIFEST_BYTES } from './limits.js';
-import { isListedTooOften } from './listed.js';
+import { listedOver } from './listed.js';
 import { MANIFEST_NAMES } from './manifests.js';
 import { refusedFile, withPackage } from './refused.js';
 
@@ -182,7 +182,7 @@ export async function checkPackages(files: Files, course: CourseFile): Promise<C
     paths: listing.files.map(({ name }) => name),
     lessons: played.length,
   }));
-  if (isListedTooOften(lists)) {
+  if (listedOver(lists)) {
     throw refusedFile('The packages have too many lessons and files for one course', 'packages');
   }
   return checked;

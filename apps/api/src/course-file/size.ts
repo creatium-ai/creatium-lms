@@ -6,10 +6,12 @@ import {
   COURSE_FILE_LIMITS,
   MAX_COURSE_JSON,
   MAX_IDENTIFIER_BYTES,
+  MAX_LISTED_BYTES,
+  MAX_LISTED_FILES,
   MAX_MANIFEST_BYTES,
 } from './limits.js';
 import { Room } from './kept.js';
-import { isListedTooOften } from './listed.js';
+import { listedOver } from './listed.js';
 import { MANIFEST_NAMES } from './manifests.js';
 import { hasMoreFolders } from './folders.js';
 import { captionsName, foldersOf, pageName, pictureName, videoName } from './names.js';
@@ -60,15 +62,29 @@ const listsOf = ({ played, uploads }: CourseContents) =>
     lessons: played.filter((one) => one.storagePrefix === storagePrefix).length,
   }));
 
+const refused = (why: string): ApiError =>
+  new ApiError('payload_too_large', `This course is too large for one file: ${why}`);
+const mib = (bytes: number): string => `${bytes / 1024 ** 2} MiB`;
+const inDigits = (count: number): string => count.toLocaleString('en-US');
+
 const tooLarge = (): ApiError => {
   const { maxFiles, maxUploadBytes } = COURSE_FILE_LIMITS;
-  const count = maxFiles.toLocaleString('en-US');
-  const most = `${maxUploadBytes / 1024 ** 2} MiB, ${count} files and ${count} folders`;
-  return new ApiError(
-    'payload_too_large',
-    `This course is too large for one file: ${most} at most`,
-  );
+  const count = inDigits(maxFiles);
+  return refused(`${mib(maxUploadBytes)}, ${count} files and ${count} folders at most`);
 };
+
+const EACH_LESSON = 'each counted once for every lesson that plays its package';
+const LISTED = {
+  files: `its packages list more than ${inDigits(MAX_LISTED_FILES)} files, ${EACH_LESSON}`,
+  names: `the names of the files of its packages take more than ${mib(MAX_LISTED_BYTES)}, ${EACH_LESSON}`,
+};
+
+function checkLists(contents: CourseContents): void {
+  const over = listedOver(listsOf(contents));
+  if (over) {
+    throw refused(LISTED[over]);
+  }
+}
 
 const manifestsTooLarge = (): ApiError => {
   const most = `${MAX_MANIFEST_BYTES / 1024 ** 2} MiB`;
@@ -92,18 +108,20 @@ export function checkSize(contents: CourseContents): void {
   const sizes = sizesOf(contents);
   const { maxFiles, maxUploadBytes, maxFileBytes } = COURSE_FILE_LIMITS;
   const [course] = sizes;
+  if (course.size > MAX_COURSE_JSON) {
+    throw refused(`its titles, texts and addresses take more than ${mib(MAX_COURSE_JSON)}`);
+  }
   // Not the written files: the first of them stands for the text of every page.
   const stored = sizes.slice(1 + writtenFiles(contents).length);
   if (
-    course.size > MAX_COURSE_JSON ||
     sizes.length > maxFiles ||
     zipBytes(sizes) > maxUploadBytes ||
     stored.some(({ size }) => size > maxFileBytes) ||
-    isListedTooOften(listsOf(contents)) ||
     hasMoreFolders([ANY_PAGE, ...sizes.map(({ name }) => name)], maxFiles)
   ) {
     throw tooLarge();
   }
+  checkLists(contents);
 }
 
 /** Counts while the lessons are read, so that no more is read of a course that is too large. */
