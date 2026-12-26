@@ -5,7 +5,7 @@ const MINUTE_MS = 60_000;
 /** A calendar app asks a few times a day, and a person may have several. */
 const READS = { most: 60, windowMs: 60 * MINUTE_MS };
 /**
- * Only addresses that open nothing are counted, and generously: a calendar service asks for many
+ * Only links that open nothing are counted, and generously: a calendar service asks for many
  * people from one address, and goes on asking for links that were turned off.
  */
 const MISSES = { most: 300, windowMs: 15 * MINUTE_MS };
@@ -20,13 +20,12 @@ export function calendarLimits(now?: () => number) {
   const reads = attemptCap(READS, now);
   const misses = attemptCap(MISSES, now);
   return {
-    /** Before anything is looked up. */
-    mayAsk(address: string): void {
-      if (misses.isSpent(address)) {
+    /** Asked once a link has opened nothing: people who share an address keep the links that work. */
+    missed(address: string): void {
+      if (!misses.take(address)) {
         throw slowDown(misses.waitMs(address));
       }
     },
-    missed: (address: string): void => void misses.take(address),
     read(keyHash: string): void {
       if (!reads.take(keyHash)) {
         throw slowDown(reads.waitMs(keyHash));

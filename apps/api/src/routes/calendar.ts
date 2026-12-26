@@ -24,7 +24,6 @@ async function ownerOf(
   limits: CalendarLimits,
   asked: Asked,
 ): Promise<{ owner: CalendarOwner; keyHash: string }> {
-  limits.mayAsk(asked.address);
   const keyHash = hashOf(asked.key);
   const owner = await calendarOwner(db, keyHash);
   if (!owner) {
