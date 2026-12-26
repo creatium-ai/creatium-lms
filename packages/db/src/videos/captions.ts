@@ -94,7 +94,11 @@ export function saveCaptions(
       .values({ videoId, organisationId, language, vtt })
       .onConflictDoUpdate({
         target: [videoCaptions.videoId, videoCaptions.language],
-        set: { vtt, updatedAt: sql`now()` },
+        // A later time than the last, also when both are saved in one moment: it says which was seen.
+        set: {
+          vtt,
+          updatedAt: sql`greatest(now(), ${videoCaptions.updatedAt} + interval '1 millisecond')`,
+        },
       });
     await recordAudit(tx, actor, {
       action: isThere ? 'video_captions.replaced' : 'video_captions.added',
