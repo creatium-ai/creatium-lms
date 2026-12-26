@@ -80,7 +80,9 @@ test.describe('the outside tools settings', () => {
     await open(page);
     const dialog = await choose(page, 'Practice coach', 'Remove');
     await dialog.getByRole('button', { name: 'Remove tool' }).click();
-    await expect(page.getByRole('main').getByRole('alert')).toContainText('a course opens it');
+    await expect(page.getByRole('main').getByRole('alert')).toContainText(
+      'a course or the library opens it',
+    );
     await expect(tool(page, 'Practice coach')).toHaveCount(1);
   });
 

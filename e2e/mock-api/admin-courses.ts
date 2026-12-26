@@ -29,7 +29,7 @@ import {
 import { failure, type Answer, type SentCode } from './answers.ts';
 import { changedMeanwhile, type SeenBefore } from './changed-meanwhile.ts';
 import {
-  changeOwnDue,
+  changeDates,
   changeRuleDue,
   daysFromNow,
   dueRefused,
@@ -125,7 +125,7 @@ interface Call {
   mine: ReadonlySet<string> | null;
   state: State;
   query: URLSearchParams;
-  body: Partial<Course> & DueSent;
+  body: Partial<Course> & DueSent & { endsAt?: string | null; endsAtWas?: string | null };
   /** The body when it is a file. */
   text?: string;
 }
@@ -401,7 +401,7 @@ function remove(call: Call, course: Course, userId: string | undefined): Answer 
 
 function redate(call: Call, course: Course, userId: string | undefined): Answer {
   const row = rowOf(call, course, userId);
-  const refused = changeOwnDue(bookOf(call), row, call.body);
+  const refused = changeDates(bookOf(call), row, call.body);
   return refused || !row ? (refused ?? failure('not_found')) : ok(enrolmentOf(shown(call, row)));
 }
 

@@ -10,6 +10,7 @@ import type {
 } from '@open-lms/contracts';
 import { failure, type Answer } from './answers.ts';
 import { LIBRARY_ITEMS, manyLinks } from './library-data.ts';
+import { withAddress } from './lti-tools.ts';
 import { permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
 
 /** What a test can make the library do for one token (see helpers/library-api.ts). */
@@ -104,8 +105,12 @@ export const libraryContent = (token: string, id: string): LibraryItem['content'
   stateFor(token).items.find((item) => item.id === id && item.archivedAt === null)?.content;
 
 type NewContent = AddLibraryItemBody['content'];
-const stored = (content: NewContent): LibraryItem['content'] =>
-  content.kind === 'video' ? { ...content, file: null } : content;
+function stored(content: NewContent): LibraryItem['content'] {
+  if (content.kind === 'lti') {
+    return withAddress(content);
+  }
+  return content.kind === 'video' ? { ...content, file: null } : content;
+}
 
 function add({ items }: State, body: AddLibraryItemBody): Answer {
   const now = new Date().toISOString();

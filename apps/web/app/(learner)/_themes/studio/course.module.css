@@ -218,7 +218,9 @@
     grid-column: 3;
   }
 
-  .title:nth-last-child(2) {
+  /* A name with nothing under it: only a way in after it, or nothing at all. */
+  .title:has(+ :is(.start, .play)),
+  .title:last-child {
     grid-row: 1 / span 2;
   }
 
