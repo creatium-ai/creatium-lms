@@ -103,14 +103,21 @@ it.each(['paper', 'atlas'] as const)(
   },
 );
 
-it('remembers a closed course even when no one finished it', async () => {
-  vi.mocked(listMyCourses).mockResolvedValue({
-    ok: true,
-    data: { items: [unfinished], nextCursor: null },
-  });
-  await show('paper');
-  expect(screen.getByText('No courses are open right now.')).toBeTruthy();
-});
+it.each(['paper', 'atlas', 'studio'] as const)(
+  '%s remembers a course that closed before completion',
+  async (theme) => {
+    vi.mocked(listMyCourses).mockResolvedValue({
+      ok: true,
+      data: { items: [unfinished], nextCursor: null },
+    });
+    await show(theme);
+    expect(screen.getByText('No courses are open right now.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'View my courses' }).getAttribute('href')).toBe(
+      '/courses',
+    );
+    expect(screen.queryByText('No courses yet')).toBeNull();
+  },
+);
 
 it.each(['atlas', 'studio'] as const)(
   '%s shows a completed offline course without offering to open it',
