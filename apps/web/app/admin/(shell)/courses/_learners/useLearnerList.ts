@@ -4,7 +4,7 @@ import type { LearnerStatus } from '@open-lms/contracts';
 import { useRef } from 'react';
 import { useFileExport } from '../../../_ui/useFileExport';
 import { fileNameOf, learnersFileHref, withAmong, withStatus, type Among } from './learner-filter';
-import { EXPORT_PROBLEMS } from './learners-copy';
+import { EXPORT_PROBLEMS, STATUS_WORDS } from './learners-copy';
 import type { LearnersView, Listed } from './load';
 import { usePages } from './usePages';
 
@@ -37,7 +37,8 @@ export function useLearnerList(
   const address = at({ among, status });
   const next = useAsked(view, { among, status });
   const pages = usePages(address, after);
-  const file = useFileExport(learnersFileHref(course.id, status, among), fileNameOf(course.title));
+  const words = [STATUS_WORDS[status], among?.name, course.title].filter(Boolean).join(', ');
+  const file = useFileExport(learnersFileHref(course.id, status, among), fileNameOf(words));
   return {
     address,
     pages,

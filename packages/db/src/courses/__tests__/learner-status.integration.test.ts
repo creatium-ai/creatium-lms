@@ -13,6 +13,7 @@ import { type UnitScope, wholeOrganisation } from '../../unit-scope.js';
 import { type EnrolmentKey } from '../enrolment-page.js';
 import { type LearnerStatus } from '../learner-status.js';
 import { listCourseLearners, type LearnerProgress } from '../lists.js';
+import { countCourseProgress } from '../progress-counts.js';
 
 const PAST = new Date('2026-01-10T00:00:00Z');
 const FAR = new Date('2099-01-10T00:00:00Z');
@@ -144,6 +145,32 @@ describe('the learners of a course by how they stand', () => {
     expect(await found('late')).toEqual(['late in Leeds']);
     expect(await found('finished')).toEqual(['done in time']);
     expect(await found('not_finished')).toEqual(['late in Leeds']);
+  });
+
+  it('are the same after their access ended, and as many as the counts say', async () => {
+    const { organisationId } = everyone;
+    const courseId = await seedCourse(t.db, organisationId);
+    const people = [
+      ['done', { completedAt: PAST }],
+      ['late', { dueAt: PAST }],
+      ['no day', {}],
+    ] as const;
+    for (const [displayName, is] of people) {
+      const userId = await seedPerson(t.db, organisationId, { displayName, status: 'active' });
+      const row = { organisationId, userId, courseId, endsAt: PAST, ...is };
+      await t.db.insert(schema.enrolments).values(row);
+    }
+    const found = async (status: LearnerStatus) => names(await listed(status, { courseId }));
+    expect(await found('finished')).toEqual(['done']);
+    expect(await found('late')).toEqual(['late']);
+    expect(await found('not_finished')).toEqual(['late', 'no day']);
+    const countsOf = await countCourseProgress(t.db, everyone, [courseId]);
+    expect(countsOf(courseId)).toEqual({ learners: 3, completed: 1 });
+  });
+
+  it('say whose account is deactivated', async () => {
+    const marked = (await listed('all')).filter(({ deactivated }) => deactivated);
+    expect(names(marked)).toEqual(['late but deactivated']);
   });
 
   it('are found late by a rule too, not only by a day of their own', async () => {

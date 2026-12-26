@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aLearner } from '../../../../../../test/courses';
 import { renderInTheme } from '../../../../../../test/render';
 import { LearnersSection } from '../LearnersSection';
+import type { ChosenAmong } from '../learner-filter';
 import type { LearnersView } from '../load';
 import { toRow } from '../model';
 
@@ -21,10 +22,12 @@ interface Shown {
   nobody?: boolean;
   enrol?: boolean;
   problem?: boolean;
+  among?: ChosenAmong;
 }
-function section({ status = 'all', after = null, nobody, enrol = false, problem }: Shown = {}) {
+function section(shown: Shown = {}) {
+  const { status = 'all', after = null, nobody, enrol = false, problem, among } = shown;
   const rows = nobody ? [] : [toRow(aLearner())];
-  const learners = { kind: 'learners', status, rows, after, next: null } as const;
+  const learners = { kind: 'learners', status, among, rows, after, next: null } as const;
   const failed = { kind: 'problem', problem: { kind: 'forbidden' } } as const;
   const view: LearnersView = problem ? failed : learners;
   return (
@@ -121,14 +124,26 @@ describe('the filter of the learners', () => {
 });
 
 describe('Export CSV', () => {
-  it('saves everyone the filter leaves, named after the course and the day', async () => {
+  it.each([
+    ['late', 'Overdue, Fire safety'],
+    ['finished', 'Done, Fire safety'],
+    ['not_finished', 'Not done, Fire safety'],
+    ['all', 'All learners, Fire safety'],
+  ] as const)('saves everyone that "%s" leaves, as "%s" and the day', async (status, name) => {
     send.mockResolvedValue(new Response('a'));
-    show({ status: 'late', after: 'c9' });
+    show({ status, after: 'c9' });
     await userEvent.click(exporting()!);
-    await waitFor(() =>
-      expect(saved).toEqual([expect.stringMatching(/^Fire safety-\d{4}-\d{2}-\d{2}\.csv$/)]),
-    );
-    expect(send.mock.calls).toEqual([['/admin/analytics/c1/export?status=late']]);
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0]?.replace(/-\d{4}-\d{2}-\d{2}\.csv$/, '')).toBe(name);
+    expect(send.mock.calls).toEqual([[`/admin/analytics/c1/export?status=${status}`]]);
+  });
+
+  it('names the team or group too', async () => {
+    send.mockResolvedValue(new Response('a'));
+    show({ status: 'late', among: { kind: 'team', id: 't1', name: 'Leeds / Night' } });
+    await userEvent.click(exporting()!);
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0]).toMatch(/^Overdue, Leeds Night, Fire safety-/);
   });
 
   it('says that it is being made, and is not asked for twice', async () => {

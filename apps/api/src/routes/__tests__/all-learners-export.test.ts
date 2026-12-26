@@ -130,6 +130,23 @@ describe('the learners of every course as a CSV file', () => {
   });
 });
 
+describe('people whose account is deactivated', () => {
+  it('are in the file, marked, so that nobody writes to them by mistake', async () => {
+    const userId = await person('Gone', tree.support);
+    await enrol(userId, fire, { due: PAST });
+    await enrol(userId, formula, { done: PAST });
+    const { users } = schema;
+    const left = { status: 'deactivated', deactivatedAt: PAST } as const;
+    await w.db.update(users).set(left).where(eq(users.id, userId));
+    const lines = linesOf((await take()).text).filter((line) => line.startsWith('"Gone"'));
+    expect(lines).toEqual([
+      `"Gone","Support","'@SUM(A1)","Deactivated","2025-12-01","","No","2026-01-10",""`,
+      '"Gone","Support","Fire safety","Deactivated","2025-12-01","2026-01-10","No","",""',
+    ]);
+    await w.db.delete(users).where(eq(users.id, userId));
+  });
+});
+
 describe('the file of one team', () => {
   const namesOf = async (unit: string, caller = admin) =>
     linesOf((await take({ unit }, caller)).text).map((line) => line.split('","')[0].slice(1));
