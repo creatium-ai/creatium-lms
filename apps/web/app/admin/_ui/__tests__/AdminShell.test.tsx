@@ -179,6 +179,28 @@ describe('the frame', () => {
     expect(shell?.style.getPropertyValue('--maker-ground-image')).toBe('url("/maker-ground.webp")');
   });
 
+  it.each([
+    [null, '/company.webp', '/maker-ground.webp', false],
+    [
+      { mainColor: '#10515A', accentColor: '#D9A73E' },
+      '/company.webp',
+      '/maker-ground.webp',
+      false,
+    ],
+    [{ mainColor: '#203A80', accentColor: '#DBE0FF' }, null, '/maker-ground.webp', true],
+    [{ mainColor: '#203A80', accentColor: '#DBE0FF' }, '/picture?v=2', '/picture?v=2', true],
+  ] as const)('paints the right ground for %o and %s', (look, background, picture, own) => {
+    renderInTheme(
+      <AdminShell data={MANAGER} look={look} background={background}>
+        <h1>Page</h1>
+      </AdminShell>,
+    );
+    const shell = screen.getByRole('main').closest<HTMLElement>('[data-layout]');
+    expect(shell?.hasAttribute('data-company-look')).toBe(own);
+    expect(shell?.hasAttribute('data-company-photo')).toBe(own && !!background);
+    expect(shell?.style.getPropertyValue('--maker-ground-image')).toBe(`url("${picture}")`);
+  });
+
   it('leaves focus alone when the shell first appears', () => {
     renderShell(MANAGER);
     expect(document.activeElement).toBe(document.body);
