@@ -29,7 +29,7 @@ export const Head = styled('div')(({ theme }) => ({
   alignItems: 'stretch',
   gap: theme.maker.space.sm,
   // Enrolling stands at the end where there is no list to filter.
-  '& > button:first-child': { marginInlineStart: 'auto' },
+  '& > button': { marginInlineStart: 'auto' },
   [theme.breakpoints.down('sm')]: { '& > button': { flex: '1 1 100%', minHeight: 44 } },
 }));
 
