@@ -48,6 +48,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'learning-paths/mine.ts findMyPath',
     'learning-paths/standing.ts PROGRESS',
     'lesson-pages/change.ts isLive',
+    'mail-queue/sendable.ts mayBeTold',
   ],
   'files are kept, and counted, for as long as the course can come back': [
     'company-storage.ts companyStorageBytes',
