@@ -3,7 +3,8 @@ import type { UpdateCourseBody } from '@open-lms/contracts';
 import { z } from 'zod';
 import { fetchCourse } from '../../../../_api/courses';
 import type { ApiFailure } from '../../../../_api/admin-call';
-import { contentIn, DETAILS, fieldsOf, isSame, type Known } from '../_form/as-stored';
+import type { Course } from '../../../../_api/course-shape';
+import { contentIn, DETAILS, fieldsOf, isSame, isTidied, type Known } from '../_form/as-stored';
 import { rulesOf, type FormValues } from '../_form/course-form';
 import { taken } from '../_form/keep-parts';
 import { linesOf } from '../_form/objectives';
@@ -19,6 +20,8 @@ interface Opened {
   updatedAt: string;
   /** Earlier saves that got no answer: each of them may have been stored. */
   unanswered: readonly FormValues[];
+  /** Its uploaded picture before another was sent, when that got no answer. */
+  coverBefore?: string | null;
 }
 
 export const openedWith = <Values extends z.ZodType>(values: Values) =>
@@ -27,7 +30,13 @@ export const openedWith = <Values extends z.ZodType>(values: Values) =>
     videoId: z.guid().nullable(),
     updatedAt: z.string().max(40),
     unanswered: z.array(values).max(MOST_UNANSWERED),
+    coverBefore: z.string().max(100).nullable().optional(),
   });
+
+/** Nothing was saved since the form opened, but for its own picture whose answer was lost. */
+const isAsOpened = (now: Course, { updatedAt, coverBefore }: Opened): boolean =>
+  now.updatedAt === updatedAt ||
+  (coverBefore !== undefined && (now.coverVersion ?? null) !== coverBefore);
 
 /**
  * What the course had before this change, as far as the form can know. Fields of a save that got
@@ -52,7 +61,7 @@ async function knownNow(
   const { initial, file } = seenFormOf(now.data);
   const stored = { values: initial, videoId: file?.videoId ?? null };
   const own = [{ values, videoId }, ...unanswered];
-  const mine = now.data.updatedAt === opened.updatedAt ? [...own, opened] : own;
+  const mine = isAsOpened(now.data, opened) ? [...own, opened] : own;
   return unsure.every((field) => mine.some((one) => isSame(one, stored, field)))
     ? {
         ok: true,
@@ -72,7 +81,8 @@ function changesSince(
   const was = { ...before, objectives: linesOf(before.objectives), content: contentIn(known) };
   const now = { ...known, values };
   const changed = DETAILS.filter(
-    (field) => details[field] !== undefined && !isSame(now, known, field),
+    (field) =>
+      details[field] !== undefined && (!isSame(now, known, field) || isTidied(now, known, field)),
   );
   return {
     ...rest,

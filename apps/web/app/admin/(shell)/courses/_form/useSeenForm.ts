@@ -4,7 +4,8 @@ import type { FormValues } from './course-form';
 import { fileIn, MOST_UNANSWERED, type SeenForm } from './seen-form';
 import { withTheirs, type TheirChanges } from './their-changes';
 
-const isUncertain = ({ kind }: SaveResult): boolean => kind === 'unreachable' || kind === 'failed';
+export const isUncertain = ({ kind }: SaveResult): boolean =>
+  kind === 'unreachable' || kind === 'failed';
 
 /**
  * The course the form changes, as it opened, however often the page is drawn since. When someone

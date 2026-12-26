@@ -3,6 +3,8 @@ import { reasonOf } from '../errors.js';
 import { type Log } from '../http/request-context.js';
 
 const EVERY_MS = 60 * 1000;
+/** One look in so many is over everyone: with a minute between them, one an hour. */
+const EVERYONE_EACH = 60;
 
 /** Gives one company what it is owed. False when its rules were busy, it is closed or it failed. */
 async function giveMissed(
@@ -36,13 +38,15 @@ async function giveMissed(
 
 /**
  * Each call looks once for people who finished a course and were not given the next one. The first
- * look is over everyone, the later ones over the last day. A company that could not be given its
- * courses gets the look over everyone again each time until it could, however long that takes.
+ * look is over everyone and then one an hour, the others over the last day: someone can come to be
+ * owed a course for one they finished long ago, as by coming back to it. A company that could not be
+ * given its courses gets the look over everyone each time until it could, however long that takes.
  */
 export function looksIn(db: Database, log: Log): () => Promise<void> {
-  let everywhere = true;
+  let untilEveryone = 0;
   let unfinished: ReadonlySet<string> = new Set();
   return async () => {
+    const everywhere = untilEveryone === 0;
     try {
       const found = await companiesOwedCourses(db, { all: everywhere });
       const left = new Set<string>();
@@ -53,10 +57,10 @@ export function looksIn(db: Database, log: Log): () => Promise<void> {
         }
       }
       unfinished = left;
-      everywhere = false;
+      untilEveryone = (everywhere ? EVERYONE_EACH : untilEveryone) - 1;
     } catch (error) {
       // Who was missed meanwhile is not known, and this may last longer than a day.
-      everywhere = true;
+      untilEveryone = 0;
       log({
         level: 'error',
         msg: 'people without their next course could not be looked for',

@@ -93,6 +93,21 @@ describe('the look for people who were not given the next course', () => {
     }
   });
 
+  it('looks at everyone again once an hour, and at the last day in between', async () => {
+    const look = looksIn(t.db, log);
+    await look();
+    const old = await missed(longAgo());
+
+    // The looks are a minute apart.
+    for (let minute = 1; minute < 60; minute += 1) {
+      await look();
+    }
+    expect(await standing(t.db, old.next)).toEqual([]);
+    await look();
+
+    expect(await standing(t.db, old.next)).toEqual([old.userId]);
+  });
+
   it('looks at everyone again after the companies could not be found', async () => {
     let broken = false;
     const db = withDb('execute', (run) => (broken ? Promise.reject(AWAY) : run()));
