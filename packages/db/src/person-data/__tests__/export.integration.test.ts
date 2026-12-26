@@ -94,10 +94,10 @@ describe("one person's data", () => {
     expect(data.consent_history.map(({ by }) => by).sort()).toEqual(['an admin', 'the person']);
   });
 
-  it('says when and why a course was marked as completed, and not by whom', async () => {
+  it('says for which day a course was marked as completed, and not why or by whom', async () => {
     const day = '2026-12-01';
     const reason = 'Took the course at another site';
-    await t.db
+    const [marked] = await t.db
       .update(schema.enrolments)
       .set({
         completedAt: new Date(`${day}T12:00:00Z`),
@@ -105,11 +105,21 @@ describe("one person's data", () => {
         completedReason: reason,
         completedBy: seeded.others[1].id,
       })
-      .where(eq(schema.enrolments.userId, seeded.person.id));
-    const { data } = await readAs(admin, seeded.person.id);
-    expect(data.enrollments).toContainEqual(
-      expect.objectContaining({ completed_day: day, completed_reason: reason }),
+      .where(eq(schema.enrolments.userId, seeded.person.id))
+      .returning();
+    await t.db.transaction((tx) =>
+      recordAudit(tx, admin, {
+        action: 'enrolment.marked_complete',
+        targetId: seeded.person.id,
+        details: { courseId: marked.courseId, day, reason },
+      }),
     );
+    const { data } = await readAs(admin, seeded.person.id);
+    expect(data.enrollments).toContainEqual(expect.objectContaining({ completed_day: day }));
+    expect(data.log).toContainEqual(
+      expect.objectContaining({ action: 'enrolment.marked_complete', details: { day } }),
+    );
+    expect(JSON.stringify(data)).not.toContain(reason);
     expect(JSON.stringify(data)).not.toContain(seeded.others[1].id);
   });
 
