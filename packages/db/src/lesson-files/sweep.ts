@@ -15,6 +15,9 @@ export interface LessonFileGarbage {
  * Marks up to `limit` files that are not wanted and returns them: ones nothing named for a day,
  * uploads that never ended, and ones an earlier sweep marked but could not finish.
  *
+ * Ones that failed before come last and in no order, so a few that storage never lets go of do not
+ * keep the others waiting.
+ *
  * In two steps. The rows are locked first, which waits for nobody: a file that is being saved to a
  * lesson is held by that save, and is passed over. Only then is it asked, by a statement that sees
  * every save that has ended, whether something names them. A save that comes later waits for this
@@ -29,7 +32,8 @@ export const claimLessonFileGarbage = (db: Database, limit = 50): Promise<Lesson
             and (f.state = 'deleting'
               or (f.state = 'storing' and f.created_at < ${AWAITED_SINCE})
               or (f.state = 'ready' and f.ready_at < ${AWAITED_SINCE} and not ${NAMED}))
-          order by f.created_at
+          order by f.state = 'deleting', case when f.state = 'deleting' then random() end,
+            f.created_at
           limit ${limit}
           for update skip locked`,
     );

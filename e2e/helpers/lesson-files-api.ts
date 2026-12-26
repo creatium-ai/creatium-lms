@@ -1,6 +1,7 @@
 import { writeFile } from 'node:fs/promises';
 import { expect, type APIRequestContext, type TestInfo } from '@playwright/test';
 import type { LessonFilesControl } from '../mock-api/lesson-files';
+import { anOfficeFile, type OfficeKind } from '../mock-api/office';
 import { aPdf } from '../mock-api/pdf';
 import { MOCK_API_PORT } from '../mock-api/personas';
 
@@ -33,5 +34,16 @@ export async function lessonFilesLog(
 export async function aPdfFile(testInfo: TestInfo, name: string, padding = 0): Promise<string> {
   const path = testInfo.outputPath(name);
   await writeFile(path, Buffer.concat([aPdf('Price list'), Buffer.alloc(padding, ' ')]));
+  return path;
+}
+
+/** Writes a Word file or a slide deck, and returns its path. */
+export async function anOfficePath(
+  testInfo: TestInfo,
+  name: string,
+  kind: OfficeKind,
+): Promise<string> {
+  const path = testInfo.outputPath(name);
+  await writeFile(path, anOfficeFile(kind));
   return path;
 }

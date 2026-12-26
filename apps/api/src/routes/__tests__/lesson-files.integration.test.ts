@@ -1,10 +1,12 @@
 import { request as httpRequest, type Server } from 'node:http';
 import { type AddressInfo } from 'node:net';
+import { Readable } from 'node:stream';
 import { eq } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { CourseModules, LaunchResponse, LessonFile, LibraryItem } from '@open-lms/contracts';
-import { schema } from '@open-lms/db';
+import { findCourseModules, findLibraryItem, schema } from '@open-lms/db';
+import { seedLessonFile } from '@open-lms/db/testing';
 import { openWorld, type Actor, type World } from '../../__tests__/world.js';
 import {
   docm,
@@ -18,8 +20,11 @@ import {
 } from '../../lesson-files/__tests__/file-bytes.js';
 import { buildZip } from '../../scorm/package/__tests__/zip-builder.js';
 import { memoryMediaStore } from '../../storage/memory-multipart.js';
+import { STRETCH_BYTES } from '../../videos/range.js';
+import { toCourseModules } from '../course-modules.js';
+import { found } from '../library-shapes.js';
 
-const { auditEvents, enrolments, lessonFiles } = schema;
+const { auditEvents, courseItems, enrolments, lessonFiles, roleAssignments, users } = schema;
 const MAX_BYTES = 200_000;
 const MiB = 1024 ** 2;
 
@@ -139,11 +144,10 @@ describe('uploading a file for a lesson', () => {
     vi.stubEnv('COMPANY_MAX_STORAGE_MB', '1');
     const before = await left();
     const full = await w.actor(['author']);
-    const waiting = { organisationId: w.org, storageKey: 'lesson-files/full', fileName: 'x' };
-    await w.db.insert(lessonFiles).values({ ...waiting, byteSize: MiB });
+    const waiting = await seedLessonFile(w.db, w.org, { byteSize: MiB });
     const res = await upload(pdf(), undefined, full);
     expect([res.status, codeOf(res)]).toEqual([409, 'company_storage_limit']);
-    await w.db.delete(lessonFiles).where(eq(lessonFiles.storageKey, waiting.storageKey));
+    await w.db.delete(lessonFiles).where(eq(lessonFiles.id, waiting));
     expect(await left()).toEqual(before);
   });
 
@@ -325,6 +329,98 @@ describe('reading the file', () => {
       403,
     );
     expect((await get(stranger, `/lesson-files/${fileId}/file`)).status).toBe(404);
+  });
+
+  it('says so when it is not the file the page was opened with', async () => {
+    const file = await uploaded();
+    const { learner, at } = await readable(file);
+    const other = await uploaded();
+    expect((await get(learner, `${at}/file?fileId=${file.fileId.toUpperCase()}`)).status).toBe(200);
+    const changed = await get(learner, `${at}/file?fileId=${other.fileId}`);
+    expect(changed.status).toBe(409);
+    expect(JSON.parse((changed.body as Buffer).toString())).toMatchObject({
+      error: { code: 'conflict' },
+    });
+    // Whoever may not open the lesson learns nothing of it.
+    const outside = await get(await w.actor(), `${at}/file?fileId=${other.fileId}`);
+    expect(outside.status).toBe(404);
+    expect((await get(learner, `${at}/file?fileId=nothing`)).status).toBe(400);
+  });
+
+  describe('that is large', () => {
+    /** A file of two stretches. Once the first is read, `change` happens. */
+    async function whileReading(change: () => Promise<unknown>) {
+      const byteSize = STRETCH_BYTES + 1000;
+      const fileId = await seedLessonFile(w.db, w.org, { byteSize });
+      const kept = await uploaded();
+      const key = `lesson-files/${w.org}/${fileId}`;
+      const contentType = PDF_TYPE;
+      await store.put(key, Readable.from([Buffer.alloc(byteSize)]), {
+        length: byteSize,
+        contentType,
+      });
+      const { get: read } = store;
+      const asked = vi.spyOn(store, 'get').mockImplementationOnce(async (...args) => {
+        const found = await read(...args);
+        await change();
+        return found;
+      });
+      return { file: { ...kept, fileId }, asked };
+    }
+    const brokenOff = (as: Actor, path: string) =>
+      expect(get(as, path).then(({ status }) => status)).rejects.toThrow(/aborted|hang up/);
+
+    it('ends for a learner once the lesson has another file', async () => {
+      const other = await uploaded();
+      let itemId = '';
+      const { file, asked } = await whileReading(() =>
+        w.db.update(courseItems).set({ fileId: other.fileId }).where(eq(courseItems.id, itemId)),
+      );
+      const { learner, at, item } = await readable(file);
+      itemId = item.id;
+      await brokenOff(learner, `${at}/file`);
+      expect(asked).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      [
+        'may not make courses any more',
+        (id: string) => w.db.delete(roleAssignments).where(eq(roleAssignments.userId, id)),
+      ],
+      [
+        'is deactivated',
+        (id: string) => {
+          const gone = { status: 'deactivated', deactivatedAt: new Date() } as const;
+          return w.db.update(users).set(gone).where(eq(users.id, id));
+        },
+      ],
+    ])('ends for an author who %s', async (_, change) => {
+      const reader = await w.actor(['author']);
+      const { file, asked } = await whileReading(() => change(reader.id));
+      await brokenOff(reader, `/lesson-files/${file.fileId}/file`);
+      expect(asked).toHaveBeenCalledTimes(1);
+    });
+
+    it('goes on to the end when nothing changed', async () => {
+      const { file, asked } = await whileReading(() => Promise.resolve());
+      const res = await get(author, `/lesson-files/${file.fileId}/file`);
+      expect((res.body as Buffer).length).toBe(STRETCH_BYTES + 1000);
+      expect(asked).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('is told of as it was when the lessons were read, though the clean-up took it since', async () => {
+    const file = await uploaded();
+    const { courseId } = await readable(file);
+    const content = { kind: 'file', fileId: file.fileId };
+    const added = await author.call('post', '/library-items', { title: 'Rules', content });
+    const { id } = LibraryItem.parse(added.body);
+    const course = await findCourseModules(w.db, w.org, courseId);
+    const item = await findLibraryItem(w.db, w.org, id);
+    const mine = eq(lessonFiles.id, file.fileId);
+    await w.db.update(lessonFiles).set({ state: 'deleting' }).where(mine);
+    expect(toCourseModules(course!).modules[0].items[0].content).toMatchObject({ file });
+    expect(found(item).content).toMatchObject({ file });
   });
 
   it('is not there for anyone who does not have the course right now', async () => {

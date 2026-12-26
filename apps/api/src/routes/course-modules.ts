@@ -10,9 +10,9 @@ import {
   type Database,
   findCourseModules,
   type ItemContentValues,
-  type LessonFileRow,
-  lessonFilesById,
-  type NotOffered,
+  type ItemFiles,
+  type ItemAt,
+  type KeptFile,
   type ReadModules,
   saveCourseModules,
   type SaveModulesResult,
@@ -21,8 +21,6 @@ import {
   type SentItem,
   type SentModule,
   type ShownItem,
-  videoFiles,
-  type VideoRow,
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
@@ -50,7 +48,7 @@ const REFUSALS: Record<SaveRefusal, () => ApiError> = {
   not_launchable: conflict('A published course needs an item, and every video needs its length'),
 };
 
-const notOffered = ({ module, item }: NotOffered): ApiError =>
+const notOffered = ({ module, item }: ItemAt): ApiError =>
   new ApiError(
     'library_item_unavailable',
     'An item is no longer offered in the library, so nothing was saved',
@@ -71,12 +69,16 @@ function fileGone(modules: readonly SavedModule[], fileId: string): ApiError {
   return noSuchLessonFile(`modules.${module}.items.${item}.content.fileId`);
 }
 
-interface Files {
-  videos: ReadonlyMap<string, VideoRow>;
-  lessonFiles: ReadonlyMap<string, LessonFileRow>;
-}
+/** An item was sent to keep an uploaded video that it does not have. */
+const noVideo = ({ module, item }: ItemAt): ApiError =>
+  new ApiError('validation_failed', 'Some of the input is not valid', [
+    {
+      path: `body.modules.${module}.items.${item}.content.url`,
+      message: 'This item has no uploaded video to keep. Give an address, or upload the video.',
+    },
+  ]);
 
-function toItem({ id, title, description, started, ...columns }: ShownItem, files: Files) {
+function toItem({ id, title, description, started, ...columns }: ShownItem, files: ItemFiles) {
   const video = files.videos.get(columns.videoId ?? '');
   const content = toContent(columns, video, files.lessonFiles.get(columns.fileId ?? ''));
   if (content === null) {
@@ -85,18 +87,7 @@ function toItem({ id, title, description, started, ...columns }: ShownItem, file
   return { id, title, description, content, started };
 }
 
-export async function toCourseModules(
-  db: Database,
-  organisationId: string,
-  { modules, ...course }: ReadModules,
-): Promise<CourseModules> {
-  const items = modules.flatMap((module) => module.items);
-  const ids = items.flatMap(({ videoId }) => videoId ?? []);
-  const fileIds = items.flatMap(({ fileId }) => fileId ?? []);
-  const files = {
-    videos: await videoFiles(db, organisationId, ids),
-    lessonFiles: await lessonFilesById(db, organisationId, fileIds),
-  };
+export function toCourseModules({ modules, files, ...course }: ReadModules): CourseModules {
   return {
     ...course,
     modules: modules.map((module) => ({
@@ -109,20 +100,18 @@ export async function toCourseModules(
 // The database writes ids in lower case, and here they are compared as text.
 const known = (id: string | undefined) => (id === undefined ? {} : { id: id.toLowerCase() });
 
-function toItemContent(content: ItemContentInput): ItemContentValues {
+function toItemContent(content: ItemContentInput): ItemContentValues | KeptFile {
   if (content.kind === 'page') {
     return toPageValues(content);
   }
   if (content.kind === 'file') {
     return toFileValues(content);
   }
-  const { kind, url: contentUrl } = content;
-  return {
-    ...toContentValues(content),
-    ...linkShown(content),
-    kind,
-    contentUrl: contentUrl ?? null,
-  };
+  const { kind, url: contentUrl = null } = content;
+  // Only a video may leave its address out: it then keeps the file it has.
+  return kind === 'video' && contentUrl === null
+    ? { kind, completionPercent: content.completionPercent }
+    : { ...toContentValues(content), ...linkShown(content), kind, contentUrl };
 }
 
 const toSentItem = ({ id, title = '', description, content }: SavedItem): SentItem => ({
@@ -159,7 +148,7 @@ function registerRead(api: Api, db: () => Database): void {
       if (!found) {
         throw noSuchCourse();
       }
-      return toCourseModules(db(), principal.organisationId, found);
+      return toCourseModules(found);
     },
   });
 }
@@ -172,6 +161,8 @@ function refusalOf(result: Refused, sent: readonly SavedModule[]): ApiError {
       return notOpenable(result.item);
     case 'not_offered':
       return notOffered(result.at);
+    case 'no_file':
+      return noVideo(result.at);
     case 'no_such_file':
       return fileGone(sent, result.fileId);
     default:
@@ -208,7 +199,7 @@ function registerSave(api: Api, db: () => Database): void {
         log({ level: 'info', msg: 'course modules changed', courseId, revision, ...result.counts });
         logFinished(log, principal.organisationId, courseId, result.finished);
       }
-      return toCourseModules(db(), principal.organisationId, result.course);
+      return toCourseModules(result.course);
     },
   });
 }

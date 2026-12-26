@@ -2,15 +2,9 @@
 
 import { useEffect, useRef, type JSX } from 'react';
 import { failureText } from '../_copy/reasons';
-import { FILE_COPY as F } from '../_lesson-file/file-copy';
 import { FilePart } from '../_lesson-file/FilePart';
-import {
-  isOnItsWay,
-  titleFrom,
-  useFileUpload,
-  type FileUpload,
-} from '../_lesson-file/useFileUpload';
-import { useClosing } from '../_upload/useClosing';
+import { useFileClosing } from '../_lesson-file/useFileClosing';
+import { titleFrom, useFileUpload, type FileUpload } from '../_lesson-file/useFileUpload';
 import type { AddItemDialogProps } from './AddItemDialog';
 import { ITEM_COPY as C, ITEM_TITLE, NOT_ADDED } from './copy';
 import { ItemFormDialog } from './ItemFormDialog';
@@ -39,8 +33,7 @@ export function AddFileDialog(props: Omit<AddItemDialogProps, 'kind'>): JSX.Elem
   const { onAdded, onClose, returnFocus } = props;
   const form = useAddItem('file', onAdded);
   const upload = useFileOf(form);
-  const isSending = isOnItsWay(upload.stage);
-  const closing = useClosing({ isSending, words: F.closing, cancel: upload.cancel, onClose });
+  const closing = useFileClosing(upload, onClose);
   return (
     <>
       <ItemFormDialog

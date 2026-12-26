@@ -25,7 +25,7 @@ import { type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
 import { EnrolmentListKey, toContentValues } from './course-shapes.js';
 import { noSuchLessonFile, toFileValues } from './file-values.js';
-import { found, toLibraryItems } from './library-shapes.js';
+import { found, toEntry } from './library-shapes.js';
 import { toPageValues } from './page-values.js';
 import { linkShown } from './link-shown.js';
 
@@ -66,9 +66,9 @@ function withFile<T>(item: T | 'no_such_file'): T {
   return item as T;
 }
 
-/** An uploaded video cannot be put away, nor go into another course. */
-const holdsUploads = ({ kind, forCourse, archived }: LibraryListQuery): boolean =>
-  !forCourse && !archived && (kind === undefined || kind === 'video');
+/** An uploaded video cannot be put away. */
+const holdsUploads = ({ kind, archived }: LibraryListQuery): boolean =>
+  !archived && (kind === undefined || kind === 'video');
 
 function registerList(api: Api, db: () => Database): void {
   api.route({
@@ -88,7 +88,7 @@ function registerList(api: Api, db: () => Database): void {
         after: decodeCursor(EnrolmentListKey, cursor),
       });
       return {
-        items: await toLibraryItems(db(), principal.organisationId, page.items),
+        items: page.items.map(toEntry),
         nextCursor: encodeCursor(page.next),
         total: page.total,
       };
@@ -105,7 +105,7 @@ function registerRead(api: Api, db: () => Database): void {
     response: LibraryItem,
     errors: ['not_found'],
     handler: async ({ principal, params }) =>
-      found(db(), await findLibraryItem(db(), principal.organisationId, params.libraryItemId)),
+      found(await findLibraryItem(db(), principal.organisationId, params.libraryItemId)),
   });
 }
 
@@ -126,7 +126,7 @@ function registerAdd(api: Api, db: () => Database): void {
         description: description || null,
         content: toValues(content),
       });
-      return found(db(), withFile(item));
+      return found(withFile(item));
     },
   });
 }
@@ -164,7 +164,7 @@ function registerChange(api: Api, db: () => Database): void {
       if (item === 'changed_elsewhere') {
         throw new ApiError('conflict', 'This item was changed since it was read');
       }
-      return found(db(), withFile(item));
+      return found(withFile(item));
     },
   });
 
@@ -183,7 +183,7 @@ function registerChange(api: Api, db: () => Database): void {
       handler: async ({ principal, params, requestId }) => {
         const actor = actorOf(principal, requestId);
         const item = await setLibraryItemArchived(db(), actor, params.libraryItemId, archived);
-        return found(db(), item);
+        return found(item);
       },
     });
   }

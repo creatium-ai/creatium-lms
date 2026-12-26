@@ -4,7 +4,7 @@ import { MAX_TITLE_LENGTH, type LessonFile } from '@open-lms/contracts';
 import { oneLine } from '../_modules/draft';
 import { useOneUpload, type OneUpload } from '../_upload/useOneUpload';
 import { FILE_COPY } from './file-copy';
-import { NO_FILE, runFile, type FileStage, type FileState } from './run';
+import { NO_FILE, runFile, type FileState } from './run';
 import { sendFile } from './send';
 
 export type FileUpload = FileState &
@@ -23,10 +23,6 @@ export function useFileUpload(): FileUpload {
   const file = state.stage.kind === 'ready' ? state.stage.file : null;
   return { ...state, ...upload, file };
 }
-
-/** On its way: closing its window would stop it. */
-export const isOnItsWay = ({ kind }: FileStage): boolean =>
-  kind === 'sending' || kind === 'checking';
 
 /** What a lesson is called until someone names it: its file, without what comes after the dot. */
 export const titleFrom = (fileName: string): string =>

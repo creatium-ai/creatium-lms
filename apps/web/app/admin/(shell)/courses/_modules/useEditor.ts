@@ -5,7 +5,7 @@ import type { Choice } from './_add/choices';
 import { isModuleFull, itemAt, placeOf, type Change, type Place } from './changes';
 import {
   emptyModule,
-  isPackage,
+  needsUpload,
   nextKey,
   type Draft,
   type DraftItem,
@@ -120,7 +120,7 @@ function itemActions({ draft, act, tell, ask, close }: Desk) {
     },
     /** The module the next item goes to. */
     addInto: (moduleKey: string) => ask({ kind: 'add', moduleKey }),
-    /** Its package went in with the upload, so it is in the draft already. */
+    /** Its file went in with the upload, so it is in the draft already. */
     uploaded: (item: DraftItem, { title }: DraftModule, count: number) =>
       tell(count > 1 ? SAID.addedAll(count) : SAID.added(item.title, title), menuOf(item.key)),
     replaced: ({ key, title }: DraftItem) => tell(SAID.changed(title), menuOf(key)),
@@ -137,9 +137,9 @@ function itemActions({ draft, act, tell, ask, close }: Desk) {
       close();
     },
     removeItem,
-    /** Asks first for a package, as its file goes with it, and for what people have opened. */
+    /** Asks first for what was uploaded, as its file goes with it, and for what people have opened. */
     startRemoveItem: (item: DraftItem) =>
-      isPackage(item.content) || item.started
+      needsUpload(item) || item.started
         ? ask({ kind: 'remove_item', key: item.key })
         : removeItem(item),
   };

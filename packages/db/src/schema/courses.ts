@@ -126,8 +126,8 @@ export const courses = pgTable(
 );
 
 /**
- * An uploaded video file and the upload that brings it in. A file is in use while a course
- * points at it; any other row that is not uploading is removed with its file by the sweep.
+ * An uploaded video file and the upload that brings it in. A file is in use while a course or an
+ * item points at it; any other row that is not uploading is removed with its file by the sweep.
  */
 export const videos = pgTable(
   'videos',

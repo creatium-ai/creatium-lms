@@ -23,8 +23,7 @@ import {
   reportProgress,
   type Answer,
 } from './learning.ts';
-import { uploadedFile } from './courses.ts';
-import { answerLearnerFile } from './lesson-files.ts';
+import { answerLearnerFile, LESSON_FILES } from './lesson-files.ts';
 import { searchLessons } from './lesson-search.ts';
 import { answerMedia } from './media.ts';
 import { listPaths, readPath } from './my-paths.ts';
@@ -49,6 +48,7 @@ import {
   type CallName,
   type Session,
 } from './sessions.ts';
+import { uploadedFile } from './uploaded-file.ts';
 
 const ID = '([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})';
 const ANY = '([^/]+)';
@@ -313,10 +313,14 @@ const CONTROLS: Record<string, (session: Session, control: Control) => void> = {
   'slow-answers': (session, { count }) => void (session.answerAfterMs = count ?? 0),
   // Addresses given from now on work this long.
   'short-playback': (session, { count }) => void (session.playbackSeconds = count ?? 1),
+  // The file of a course, or of one lesson by its own id.
   'replace-file': (session, { courseId }) =>
-    session.enrolments.forEach(({ course }) => {
+    withItems(session.enrolments).forEach(({ course }) => {
       if (course.id === courseId && course.content?.kind === 'video') {
         course.content = { ...course.content, file: uploadedFile(randomUUID()) };
+      }
+      if (course.id === courseId && course.content?.kind === 'file') {
+        course.content = { kind: 'file', file: LESSON_FILES.slides.file };
       }
     }),
   unpublish: (session, { courseId }) =>
@@ -396,8 +400,8 @@ export function answerLearner(req: IncomingMessage, res: ServerResponse, url: UR
     answerCoach(res, url) ||
     answerUploaded(req, res, url) ||
     answerPreview(req, res, url, sessionFor(tokenOf(req.headers.authorization))) ||
-    answerLearnerFile(req, res, url, (itemId) =>
-      contentToRead(sessionFor(tokenOf(req.headers.authorization)), itemId),
+    answerLearnerFile(req, res, url, (courseId, itemId) =>
+      contentToRead(sessionFor(tokenOf(req.headers.authorization)), courseId, itemId),
     ) ||
     answerPackage(req, res, url) ||
     answerMedia(req, res, url)

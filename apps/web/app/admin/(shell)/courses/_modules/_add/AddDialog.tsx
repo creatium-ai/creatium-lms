@@ -1,16 +1,14 @@
 'use client';
 
 import { ChevronLeftIcon, IconButton } from '@open-lms/maker-ui';
-import { useId, type FormEvent, type JSX, type RefObject } from 'react';
+import type { JSX, RefObject } from 'react';
 import { Form } from '../../_form/styles';
 import { FromLibrary } from '../../_library/pick/FromLibrary';
 import type { PackageUpload } from '../../_package/usePackageUpload';
-import { isCourseFull, isModuleFull } from '../changes';
 import type { Draft, DraftItem, DraftModule } from '../draft';
-import { LIMIT_COPY } from '../editor-copy';
 import { ModuleField } from '../ModuleField';
-import { usePackageClosing } from '../PackagePart';
 import type { PackageHost } from '../usePackageItem';
+import type { VideoItem } from '../useVideoItem';
 import { Actions } from './Actions';
 import { ADD_COPY as C, TITLE } from './add-copy';
 import * as S from './add-styles';
@@ -20,11 +18,12 @@ import { isLinked, type Choice } from './choices';
 import { LessonFields } from './LessonFields';
 import { PackageStep } from './PackageStep';
 import { AddPanel } from './panel';
-import { useAddForm, type AddForm } from './useAddForm';
-import { useNewFile, type NewFile } from './useNewFile';
-import { useNewPackage } from './useNewPackage';
-import { usePicking, type Picking } from './usePicking';
-import { useSteps, type Steps } from './useSteps';
+import { UploadStep } from './UploadStep';
+import type { AddForm } from './useAddForm';
+import { useAdding } from './useAdding';
+import type { NewFile } from './useNewFile';
+import type { Picking } from './usePicking';
+import type { Steps } from './useSteps';
 
 export interface AddDialogProps {
   draft: Draft;
@@ -36,7 +35,7 @@ export interface AddDialogProps {
   packages: PackageHost;
   /** Another module was chosen, or this one got its id. */
   onInto: (moduleKey: string) => void;
-  /** A package was uploaded, and is stored as this item, or as so many of which this is the first. */
+  /** A file was uploaded, and is stored as this item, or as so many of which this is the first. */
   onUploaded: (item: DraftItem, module: DraftModule, count: number) => void;
   /** A page is written on a screen of its own. */
   onWrite: () => void;
@@ -44,19 +43,12 @@ export interface AddDialogProps {
   returnFocus: RefObject<HTMLElement | null>;
 }
 
-/** Why nothing more goes into this module, or null. */
-function limitOf(draft: Draft, module: DraftModule): string | null {
-  if (isCourseFull(draft)) {
-    return LIMIT_COPY.course;
-  }
-  return isModuleFull(module) ? LIMIT_COPY.module : null;
-}
-
 interface BodyProps extends AddDialogProps {
   steps: Steps;
   form: AddForm;
   upload: PackageUpload;
   file: NewFile;
+  video: VideoItem;
   picking: Picking;
   limit: string | null;
   onChoose: (choice: Choice) => void;
@@ -64,20 +56,29 @@ interface BodyProps extends AddDialogProps {
 
 /** What belongs to the step that is open. */
 function Step(props: BodyProps): JSX.Element | null {
-  const { draft, module, packages, onInto, steps, form, upload, limit } = props;
+  const { draft, module, packages, onInto, steps, form, upload, video, limit } = props;
   const { choice } = steps;
   const into =
     draft.length > 1 ? <ModuleField draft={draft} value={module.key} onChange={onInto} /> : null;
   if (choice === null) {
     return <ChooseStep limit={limit} onChoose={props.onChoose} />;
   }
+  const uploading = { into, note: packages.note, isFull: limit !== null };
   if (choice === 'package') {
-    return <PackageStep {...{ upload, into }} note={packages.note} isFull={limit !== null} />;
+    return <PackageStep {...uploading} upload={upload} />;
   }
   if (choice === 'file') {
     return <FileStep adding={props.file} into={into} isFull={limit !== null} />;
   }
-  return isLinked(choice) ? <LessonFields form={form} into={into} /> : into;
+  return isLinked(choice) ? (
+    <LessonFields
+      {...{ form, into }}
+      upload={<UploadStep {...uploading} video={video} />}
+      isSending={video.state.stage.kind !== 'choosing'}
+    />
+  ) : (
+    into
+  );
 }
 
 function Body(props: BodyProps): JSX.Element {
@@ -112,79 +113,14 @@ const Back = ({ onClick }: { onClick: () => void }): JSX.Element => (
   </IconButton>
 );
 
-interface MovesProps {
-  form: AddForm;
-  steps: Steps;
-  upload: PackageUpload;
-  onWrite: () => void;
-}
-
-/** What the tiles and buttons do that lead from one step to another. */
-function movesOf({ form, steps, upload, onWrite }: MovesProps) {
-  const onChoose = (choice: Choice) => {
-    if (choice === 'page') {
-      onWrite();
-      return;
-    }
-    if (isLinked(choice)) {
-      form.choose(choice);
-    }
-    steps.go(choice);
-  };
-  const toStart = () => {
-    // "Added" on a button is about the step it was pressed in.
-    form.settle();
-    steps.go(null);
-  };
-  const onAnother = () => {
-    upload.again();
-    toStart();
-  };
-  return { onChoose, toStart, onAnother };
-}
-
-/** Everything the dialog is made of, and what its buttons do. */
-function useAdding(props: AddDialogProps) {
-  const { draft, module, start = null, onWrite } = props;
-  const formId = useId();
-  const upload = useNewPackage(props);
-  const packageClosing = usePackageClosing(upload, props.onClose);
-  const save = (item: DraftItem) => props.onSave(item, module);
-  const form = useAddForm({ draft, start, into: module.title, onSave: save });
-  const picking = usePicking({ draft, form, onSave: save });
-  const file = useNewFile({ draft, form, onSave: save, onClose: props.onClose });
-  // Only one of the two can be on its way: there is no way to another step meanwhile.
-  const closing = file.isSending ? { ...packageClosing, ...file.closing } : packageClosing;
-  const steps = useSteps(start);
-  const limit = limitOf(draft, module);
-  const onSubmit = (event: FormEvent) => {
-    event.preventDefault();
-    if (isLinked(steps.choice)) {
-      form.submit();
-    } else if (steps.choice === 'file' && limit === null) {
-      file.submit();
-    }
-  };
-  return {
-    formId,
-    upload,
-    file,
-    closing,
-    form,
-    picking,
-    steps,
-    limit,
-    onSubmit,
-    ...movesOf({ form, steps, upload, onWrite }),
-  };
-}
-
 /** Asks what is added, then only what that kind of lesson needs. It stays open for the next one. */
 export function AddDialog(props: AddDialogProps): JSX.Element {
   const adding = useAdding(props);
-  const { formId, upload, file, closing, form, steps } = adding;
+  const { formId, upload, video, file, closing, form, steps } = adding;
   const { choice } = steps;
-  const canGoBack = choice !== null && upload.stage.kind === 'choosing' && !file.isSending;
+  const uploads = [upload.stage.kind, video.state.stage.kind];
+  const canGoBack =
+    choice !== null && !file.isSending && uploads.every((kind) => kind === 'choosing');
   const hasFoot = closing.isIdle && (choice !== null || form.added.length > 0);
   return (
     <>
@@ -203,6 +139,7 @@ export function AddDialog(props: AddDialogProps): JSX.Element {
             <Actions
               {...adding}
               choice={choice}
+              isStored={uploads.includes('done')}
               into={props.module.title}
               onClose={closing.close}
             />

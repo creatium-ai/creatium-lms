@@ -49,5 +49,5 @@ export function useArrival<Opened>(
       void again();
     }
   }, [again]);
-  return { opened, failed, again: () => void again() };
+  return { opened, failed, again: useCallback(() => void again(), [again]) };
 }

@@ -8,6 +8,9 @@ import type { LinkedKind } from './choices';
 
 export type Format = 'link' | 'embed';
 
+/** The ways the first field offers. A video can be a file too, which is sent and not typed. */
+export type Way = Format | 'upload';
+
 /** What was typed for a new lesson, and what the author chose about it. */
 export interface Adding {
   kind: LinkedKind;

@@ -119,6 +119,8 @@ function packagesOf(course: NewCourseState, { run, over }: ReturnType<typeof use
     },
     take: (stored) => course.markEdit(editOf(stored)),
     read: readStored,
+    // What is left half sent is on the course's own content page, and not on this one.
+    refresh: NOTHING,
   };
   return packages;
 }

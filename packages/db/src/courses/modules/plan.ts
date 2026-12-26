@@ -70,6 +70,7 @@ const ITEM_FIELDS = [
   'mayRecord',
   'pageId',
   'fileId',
+  'videoId',
 ] as const;
 
 const itemValues = ({ id: _id, ...values }: StoredItem | (ItemValues & { id?: string })) => values;

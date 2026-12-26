@@ -24,7 +24,7 @@ const WATCH = 'https://www.youtube.com/watch?v=abcDEF123_-';
 const FILE = 'https://files.example.org/talk.mp4';
 const CALL = 'https://coach.example.org/call';
 const CODE = `<iframe\nsrc="${CALL}?a=1&amp;b=2"\nonload="x()"></iframe>`;
-const packages = { note: null, ready: vi.fn(), take: vi.fn(), read: vi.fn() };
+const packages = { note: null, ready: vi.fn(), take: vi.fn(), read: vi.fn(), refresh: vi.fn() };
 let latest: Draft = [];
 
 function Held({ start }: { start: Draft }) {

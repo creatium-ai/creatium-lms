@@ -3,6 +3,7 @@ import { CHANGED_MESSAGE, CLOSED_MESSAGE } from '../../../_ui/state-copy';
 import { lookText } from '../_package/refusals';
 
 const TOO_LARGE = 'It is larger than this LMS takes. Make it smaller, then choose it again.';
+const LOST = 'The connection was lost. Check it, then try again.';
 const NO_ROOM = 'The LMS has no room for it right now. Ask an admin to make room, then try again.';
 
 /** By the API's code, or one of our own for what never got that far. */
@@ -17,7 +18,8 @@ const REASONS: Readonly<Record<string, string>> = {
   company_storage_limit: NO_ROOM,
   storage_unavailable: NO_ROOM,
   validation_failed: 'Its name cannot be used here. Rename it, then choose it again.',
-  unreachable: 'The connection was lost. Check it, then try again.',
+  interrupted: LOST,
+  unreachable: LOST,
   unauthenticated: 'Your session has ended. Sign in again in another tab, then try again here.',
   auth_unavailable: 'Your sign-in could not be checked just now. Try again in a minute.',
   company_closed: CLOSED_MESSAGE,

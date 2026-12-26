@@ -1,9 +1,8 @@
 import { expect, test } from '../../../fixtures/test';
-import { aPdfFile } from '../../../helpers/lesson-files-api';
+import { anOfficePath, aPdfFile } from '../../../helpers/lesson-files-api';
 import { noMockApi } from '../../../helpers/mock-api';
 import { expectSound } from '../../../helpers/sound';
 import { expectTouchTarget } from '../../../helpers/targets';
-import { aZip } from '../../../helpers/zip-files';
 import { COURSES } from '../../../mock-api/courses-data';
 import { DIVIDED as D } from '../../../mock-api/modules-data';
 import { LessonFilePage } from '../../../pages/lesson-file-page';
@@ -12,7 +11,6 @@ import { ModulesPage } from '../../../pages/modules-page';
 
 const FILE = 'File PDF, Word or slides';
 const TITLE = 'Call notes template';
-const DOCUMENT = ['[Content_Types].xml', 'word/document.xml'];
 
 test.skip(noMockApi, 'signs in through the mock API');
 
@@ -37,7 +35,7 @@ test('a Word file goes in the library, and from there in a course', async ({
     await library.choice(FILE).click();
     await expect(library.dialogButton('Add to library')).toBeDisabled();
     await expectSound(page);
-    await upload.choose(await aZip(testInfo, `${TITLE}.docx`, DOCUMENT));
+    await upload.choose(await anOfficePath(testInfo, `${TITLE}.docx`, 'docx'));
     await expect(library.field('Title')).toHaveValue(TITLE);
     // The name is there at once, the file when the LMS has it.
     await expect(library.dialogButton('Add to library')).toBeEnabled();

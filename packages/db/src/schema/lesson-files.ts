@@ -47,6 +47,11 @@ export const lessonFiles = pgTable(
         'application/vnd.openxmlformats-officedocument.presentationml.presentation')`,
     ),
     check('lesson_files_file_name_length', sql`char_length(${t.fileName}) between 1 and 255`),
+    // The clean-up removes what is at this place, so it can only be the file's own.
+    check(
+      'lesson_files_storage_key_own',
+      sql`${t.storageKey} = 'lesson-files/' || ${t.organisationId}::text || '/' || ${t.id}::text`,
+    ),
     check('lesson_files_byte_size_positive', sql`${t.byteSize} >= 1`),
     check(
       'lesson_files_ready_is_known',

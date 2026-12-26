@@ -15,7 +15,8 @@ const Text = z.string().max(20_000);
 const Values = z.strictObject({
   kind: LibraryKind.exclude(['page']),
   url: Text,
-  fileId: Text,
+  // A form that was opened before files could be added sends none.
+  fileId: Text.default(''),
   targetId: Text,
   minutes: Text,
   seconds: Text,

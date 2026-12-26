@@ -5,15 +5,24 @@ import type { JSX } from 'react';
 import { useTakesPackages } from '../_package/PackagesStatus';
 import { AddDialog } from './_add/AddDialog';
 import { itemAt, placeOf } from './changes';
-import { changedTo, isPackage, type Draft, type DraftItem, type DraftModule } from './draft';
+import {
+  changedTo,
+  isPackage,
+  isUploadedVideo,
+  needsUpload,
+  type Draft,
+  type DraftItem,
+  type DraftModule,
+} from './draft';
 import { EDITOR_COPY as C } from './editor-copy';
 import { ItemDialog } from './ItemDialog';
 import { ReplaceFileDialog } from '../_lesson-file/ReplaceFileDialog';
 import { MoveDialog } from './MoveDialog';
 import { ReplaceDialog } from './ReplaceDialog';
+import { VideoDialog } from './VideoDialog';
 import { Writer } from '../_write/Writer';
 import type { Editor } from './useEditor';
-import type { PackageHost } from './usePackageItem';
+import { atItem, type PackageHost } from './usePackageItem';
 
 export interface AskedProps {
   draft: Draft;
@@ -59,6 +68,7 @@ function AskRemoveItem({ editor, item }: ItemProps): JSX.Element {
       message={inOneLine([
         started && C.openedItem,
         isPackage(content) && C.removePackage(takesPackages),
+        needsUpload(item) && isUploadedVideo(content) && C.removeVideo,
       ])}
       confirmLabel={C.remove}
       onClose={editor.close}
@@ -87,13 +97,15 @@ function AskRemoveModule({ editor, module }: ModuleProps): JSX.Element {
   );
 }
 
-/** Puts another package or file in the place of the one the lesson has. */
+/** Puts another package, video or file in the place of the one the lesson has. */
 function Replace({ editor, item, module, packages }: ItemProps): JSX.Element {
   const dialog = { onClose: editor.close, returnFocus: editor.back };
+  const onReplaced = () => editor.replaced(item);
+  if (isUploadedVideo(item.content)) {
+    return <VideoDialog {...{ packages, ...dialog }} place={atItem(item)} onAdded={onReplaced} />;
+  }
   if (item.content.kind !== 'file') {
-    return (
-      <ReplaceDialog {...{ item, packages, ...dialog }} onReplaced={() => editor.replaced(item)} />
-    );
+    return <ReplaceDialog {...{ item, packages, onReplaced, ...dialog }} />;
   }
   return (
     <ReplaceFileDialog

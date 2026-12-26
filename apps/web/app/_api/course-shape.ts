@@ -7,6 +7,7 @@ import {
   CourseList,
   CourseModule,
   CourseModules as ApiCourseModules,
+  UploadedVideoItem,
 } from '@open-lms/contracts';
 import { z } from 'zod';
 
@@ -46,3 +47,9 @@ export const CourseModules = ApiCourseModules.extend({
   ),
 });
 export type CourseModules = z.infer<typeof CourseModules>;
+
+/** The course after a video upload, and the lesson that plays it when it was sent to one. */
+export const CompletedUpload = Course.extend({
+  uploaded: UploadedVideoItem.extend({ course: CourseModules }).optional(),
+});
+export type CompletedUpload = z.infer<typeof CompletedUpload>;

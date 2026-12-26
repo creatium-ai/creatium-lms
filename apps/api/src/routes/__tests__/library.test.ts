@@ -161,7 +161,11 @@ describe('GET /library-items', () => {
       content: { kind: 'video', url: null, file: { videoId: file.id } },
     });
     expect((await list('?search=filmed')).total).toBe(2);
-    for (const without of ['kind=link', 'forCourse=true', 'archived=true']) {
+    for (const having of ['forCourse=true', 'forCourse=true&kind=video']) {
+      const page = await list(`?search=filmed&${having}`);
+      expect([page.total, page.items[1]?.courseId]).toEqual([2, id]);
+    }
+    for (const without of ['kind=link', 'forCourse=true&kind=link', 'archived=true']) {
       const page = await list(`?search=filmed&${without}`);
       expect(page.items.map((item) => item.courseId ?? null)).not.toContain(id);
     }

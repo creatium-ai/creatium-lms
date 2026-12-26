@@ -11,6 +11,7 @@ import {
   PDF_TYPE,
   pptx,
   SLIDES_TYPE,
+  WORD_PART,
   WORD_TYPE,
   wordParts,
 } from './file-bytes.js';
@@ -29,6 +30,8 @@ const cut = (bytes: Buffer, left: number) => bytes.subarray(0, bytes.length - le
 const HTML = '<!doctype html><script>alert(1)</script>';
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>';
 const [list, rels, main] = wordParts();
+const WORD_MAIN = `${WORD_TYPE}.main+xml`;
+const listed = (data: string) => ({ ...list, data });
 
 describe('what a file is, by its bytes', () => {
   it.each([
@@ -37,6 +40,29 @@ describe('what a file is, by its bytes', () => {
     ['a Word file', docx(), WORD_TYPE],
     ['a slide deck', pptx(), SLIDES_TYPE],
     ['a Word file packed without compression', buildZip([{ ...list, method: 0 }, main]), WORD_TYPE],
+    [
+      'a Word file whose list is written with single quotes',
+      buildZip([{ ...list, data: String(list.data).replaceAll('"', "'") }, rels, main]),
+      WORD_TYPE,
+    ],
+    [
+      'a Word file whose list has names in another case, and prefixes',
+      buildZip([
+        listed(
+          `<t:Types xmlns:t="x"><t:Override PartName="/Word/Document.xml" ContentType="${WORD_MAIN}"/></t:Types>`,
+        ),
+        main,
+      ]),
+      WORD_TYPE,
+    ],
+    [
+      'a Word file whose main part has the type of its ending',
+      buildZip([
+        listed(`<Types><Default Extension="XML" ContentType="${WORD_MAIN}"/></Types>`),
+        main,
+      ]),
+      WORD_TYPE,
+    ],
   ])('knows %s', async (_, bytes, type) => {
     expect(await typeOf(bytes)).toBe(type);
   });
@@ -63,12 +89,13 @@ describe('what a file is, by its bytes', () => {
     ['macros in a folder of another name', docx([{ name: 'x\\vbaProject.bin', data: 'x' }])],
     [
       'a type with macros and no macro part',
-      buildZip([listOf('application/vnd.ms-word.document.macroEnabled.main+xml'), main]),
+      buildZip([listOf(WORD_PART, 'application/vnd.ms-word.document.macroEnabled.main+xml'), main]),
     ],
     [
       'a part with macros in the list',
       buildZip([
         listOf(
+          WORD_PART,
           `${WORD_TYPE}.main+xml`,
           '<Override ContentType="application/vnd.ms-office.vbaProject"/>',
         ),
@@ -78,15 +105,52 @@ describe('what a file is, by its bytes', () => {
     [
       'a type that is spelled so that it hides',
       buildZip([
-        listOf(`${WORD_TYPE}.main+xml`, '<Override ContentType="macro&#69;nabled"/>'),
+        listOf(WORD_PART, `${WORD_TYPE}.main+xml`, '<Override ContentType="macro&#69;nabled"/>'),
         main,
       ]),
     ],
     [
       'a template',
-      buildZip([listOf(`${WORD_TYPE.replace('.document', '.template')}.main+xml`), main]),
+      buildZip([
+        listOf(WORD_PART, `${WORD_TYPE.replace('.document', '.template')}.main+xml`),
+        main,
+      ]),
     ],
-    ['a list that names the other type', buildZip([listOf(`${SLIDES_TYPE}.main+xml`), main])],
+    [
+      'a list that names the other type',
+      buildZip([listOf(WORD_PART, `${SLIDES_TYPE}.main+xml`), main]),
+    ],
+    [
+      'the type of a Word file on another part',
+      buildZip([listOf('word/other.xml', WORD_MAIN), rels, main]),
+    ],
+    [
+      'the type of a Word file in a remark',
+      buildZip([
+        listOf(WORD_PART, 'application/xml', `<!-- PartName="/${WORD_PART}" "${WORD_MAIN}" -->`),
+        main,
+      ]),
+    ],
+    [
+      'its main part listed twice',
+      buildZip([
+        listOf(
+          WORD_PART,
+          WORD_MAIN,
+          `<Override PartName="/${WORD_PART}" ContentType="application/xml"/>`,
+        ),
+        main,
+      ]),
+    ],
+    ['a list that is not XML', buildZip([listed(`"${WORD_MAIN}"`), main])],
+    [
+      'a list with a document type',
+      buildZip([listed(`<!DOCTYPE Types []>${String(list.data).split('?>')[1]}`), main]),
+    ],
+    [
+      'a list of far more than parts',
+      buildZip([listOf(WORD_PART, WORD_MAIN, '<a/>'.repeat(30_000)), rels, main]),
+    ],
     ['no main part', buildZip([list, rels])],
     ['no list of parts', buildZip([rels, main])],
     ['two main parts', docx([{ name: 'ppt/presentation.xml', data: '<main/>' }])],

@@ -38,7 +38,7 @@ const showing = (status: Status, page: ReactNode) =>
       <PackagesStatus takesPackages={status === 'on'}>{page}</PackagesStatus>
     ),
   );
-const host = { note: null, ready: vi.fn(), take: vi.fn(), read: vi.fn() };
+const host = { note: null, ready: vi.fn(), take: vi.fn(), read: vi.fn(), refresh: vi.fn() };
 const editor = (draft: Draft) => (
   <ModulesEditor draft={draft} apply={vi.fn()} packages={host} busy={false} />
 );

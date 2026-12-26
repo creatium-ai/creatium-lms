@@ -20,8 +20,8 @@ export const COURSE_TABLES: readonly MovedTable[] = [
   {
     table: schema.videos,
     moves: columns(
-      `id organisation_id course_id uploaded_by state storage_key file_name byte_size part_size
-       content_type codecs duration_seconds created_at expires_at ready_at`,
+      `id organisation_id course_id module_id item_id uploaded_by state storage_key file_name
+       byte_size part_size content_type codecs duration_seconds created_at expires_at ready_at`,
     ),
     leaves: columns('storage_upload_id'),
     // A course points at its video, and a video at the course it was uploaded for.
@@ -91,7 +91,7 @@ export const COURSE_TABLES: readonly MovedTable[] = [
     moves: columns(
       `id organisation_id course_id module_id kind title description position content_url
        duration_seconds completion_rule completion_percent launch_target_id activity open_in
-       may_record page_id file_id library_item_id removed_at created_at updated_at`,
+       may_record page_id file_id video_id library_item_id removed_at created_at updated_at`,
     ),
   },
   {

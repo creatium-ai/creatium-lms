@@ -4,9 +4,8 @@ import type { LaunchResponse, LessonFile } from '@open-lms/contracts';
 import { Button, DownloadIcon, formatBytes, Notice } from '@open-lms/maker-ui';
 import { useState, type JSX } from 'react';
 import { FILE_LABEL } from '../../_api/lesson-file';
-import { pageLms } from '../../_lms/page-lms';
-import { forLms } from '../../_lms/page-param';
 import { VisuallyHidden } from '../../admin/_ui/parts';
+import { fileAddress, type FileThere } from '../_client/lesson-file';
 import { Stage } from '../_practice/Practice.styles';
 import { Actions, Lines, Panel } from './CourseView.styles';
 import { useNextFocus } from './EmbedPlayer';
@@ -19,6 +18,7 @@ import type { PlayerProps } from './players';
 import { showsPdf } from './shows-pdf';
 import { useArrival } from './use-arrival';
 import type { LivePlayable } from './use-course';
+import { useFileThere, useLook } from './use-file-there';
 import { NewTabLink } from './Video.styles';
 
 const PDF = 'application/pdf';
@@ -27,10 +27,6 @@ const NO_LIST = '#navpanes=0';
 
 const fileOf = ({ content }: LaunchResponse): LessonFile | undefined =>
   content.kind === 'file' ? content.file : undefined;
-
-/** A frame, a link and a download send no header of ours, so their address names the LMS. */
-const addressOf = ({ at }: LivePlayable, query = ''): string =>
-  forLms(`/learner-api/me/courses/${at}/file${query}`, pageLms());
 
 /** The browser saves it, and stays on this page also when the file does not come. */
 function download(address: string): void {
@@ -67,10 +63,21 @@ function Finish({ live, quiet = false }: FinishProps): JSX.Element {
   );
 }
 
-/** A PDF in the browser's own viewer. */
-function Framed({ live, file }: { live: LivePlayable; file: LessonFile }): JSX.Element {
+interface OpenedProps {
+  live: LivePlayable;
+  file: LessonFile;
+  /** Opens the lesson again. */
+  renew: () => void;
+}
+
+/** A PDF in the browser's own viewer, once it is known to come: a frame would show a refusal as it is. */
+function Framed({ live, file, renew }: OpenedProps): JSX.Element {
+  const { there, look } = useFileThere({ file, at: live.at, renew });
   const next = useNextFocus(live.course.state === 'in_progress');
-  const address = addressOf(live);
+  if (there !== 'there') {
+    return <NotOpen what="file" failed={there === 'failed'} again={renew} />;
+  }
+  const address = fileAddress(live.at, file.fileId);
   return (
     <Stage>
       {/* No `sandbox`: with one, no browser starts its viewer. The file has a policy of its own. */}
@@ -78,7 +85,13 @@ function Framed({ live, file }: { live: LivePlayable; file: LessonFile }): JSX.E
       <Under>
         <Row>
           <Finish live={live} />
-          <NewTabLink ref={next} href={address} target="_blank" rel="noopener noreferrer">
+          <NewTabLink
+            ref={next}
+            href={address}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={look}
+          >
             Open in a new tab
           </NewTabLink>
         </Row>
@@ -87,18 +100,28 @@ function Framed({ live, file }: { live: LivePlayable; file: LessonFile }): JSX.E
   );
 }
 
-/** A file that opens outside the page: what it is, and the way to it. */
-function Outside({ live, file }: { live: LivePlayable; file: LessonFile }): JSX.Element {
-  const [wasOpened, setOpened] = useState(false);
-  const isPdf = file.contentType === PDF;
-  const open = () => {
-    setOpened(true);
+/** Opens a PDF in a tab, or saves another file, unless the lesson has a new one by now. */
+function useOpening({ live, file, renew }: OpenedProps, isPdf: boolean) {
+  const look = useLook({ file, at: live.at, renew });
+  const [there, setThere] = useState<FileThere | null>(null);
+  const open = async () => {
     if (isPdf) {
-      window.open(addressOf(live), '_blank', 'noopener');
-    } else {
-      download(addressOf(live, '?download=true'));
+      // At once: a browser stops a tab that opens some time after the press.
+      window.open(fileAddress(live.at, file.fileId), '_blank', 'noopener');
+    }
+    const found = await look();
+    setThere(found);
+    if (found === 'there' && !isPdf) {
+      download(fileAddress(live.at, file.fileId, true));
     }
   };
+  return { open, failed: there === 'failed', wasOpened: there === 'there' };
+}
+
+/** A file that opens outside the page: what it is, and the way to it. */
+function Outside({ live, file, renew }: OpenedProps): JSX.Element {
+  const isPdf = file.contentType === PDF;
+  const { open, failed, wasOpened } = useOpening({ live, file, renew }, isPdf);
   const isNext = wasOpened && live.course.state === 'in_progress';
   return (
     <Panel>
@@ -112,11 +135,12 @@ function Outside({ live, file }: { live: LivePlayable; file: LessonFile }): JSX.
           size="lg"
           variant={isNext ? 'secondary' : 'primary'}
           startIcon={isPdf ? undefined : <DownloadIcon />}
-          onClick={open}
+          onClick={() => void open()}
         >
           {isPdf ? 'Open' : 'Download'}
           {isPdf ? <VisuallyHidden> (opens in a new tab)</VisuallyHidden> : null}
         </Button>
+        {failed ? <Notice tone="warning">The file could not be opened. Try again.</Notice> : null}
         <Under>
           <Finish live={live} quiet={!isNext} />
         </Under>
@@ -128,12 +152,9 @@ function Outside({ live, file }: { live: LivePlayable; file: LessonFile }): JSX.
 /** A lesson that is a PDF, a Word file or slides. It is done when the learner says so. */
 export function FilePlayer({ live }: PlayerProps): JSX.Element {
   const { opened: file, failed, again } = useArrival(live, fileOf);
-  if (file === null) {
+  if (file === null || failed) {
     return <NotOpen what="file" failed={failed} again={again} />;
   }
-  return file.contentType === PDF && showsPdf() ? (
-    <Framed live={live} file={file} />
-  ) : (
-    <Outside live={live} file={file} />
-  );
+  const Opened = file.contentType === PDF && showsPdf() ? Framed : Outside;
+  return <Opened live={live} file={file} renew={again} />;
 }

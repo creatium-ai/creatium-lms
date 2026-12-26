@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { type PgColumn } from 'drizzle-orm/pg-core';
 import { type Express } from 'express';
 import { schema } from '@open-lms/db';
@@ -44,6 +44,8 @@ export interface Things {
   /** A page in the divided course, and the picture in it. */
   pageItem: string;
   itemPicture: string;
+  /** An item of the divided course that plays a file in storage. */
+  videoItem: string;
   attempt: string;
   /** The caller's, playing a file that is in storage. */
   playedCourse: string;
@@ -105,6 +107,7 @@ async function thingsOf(db: Db, org: string): Promise<Found> {
     fileItem: fileItem.id,
     pageItem: pageItem.id,
     itemPicture: ((await pageOf(pageItem)).pictureIds as string[])[0],
+    videoItem: (await first(schema.courseItems, ({ videoId }) => videoId !== null)).id,
     page: kept.pageId as string,
     pagePicture: ((await pageOf(kept)).pictureIds as string[])[0],
     rule: (await first(schema.enrolmentRules)).id,
@@ -181,17 +184,18 @@ async function videoToWatch(
   return { playedCourse: course.id, playedVideo: video.id };
 }
 
-/** Puts the bytes of `playedCourse` in storage. */
+/** Puts the bytes of `playedCourse` and `videoItem` in storage. */
 export async function storeVideo(db: Db, media: ObjectStore, things: Things): Promise<void> {
-  const isIts = eq(schema.videos.courseId, things.playedCourse);
   const bytes = Buffer.from('video');
-  const [{ storageKey }] = await db
+  const files = await db
     .update(schema.videos)
     .set({ byteSize: bytes.length })
-    .where(isIts)
+    .where(inArray(schema.videos.courseId, [things.playedCourse, things.dividedCourse]))
     .returning();
   const contentType = 'application/octet-stream';
-  await media.put(storageKey, Readable.from([bytes]), { length: bytes.length, contentType });
+  for (const { storageKey } of files) {
+    await media.put(storageKey, Readable.from([bytes]), { length: bytes.length, contentType });
+  }
 }
 
 /** Puts the bytes of `file` in storage. */

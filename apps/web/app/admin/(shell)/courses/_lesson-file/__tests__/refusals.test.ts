@@ -9,6 +9,8 @@ describe('why a file was not taken', () => {
     ['company_storage_limit', /no room/, true],
     ['storage_unavailable', /no room/, true],
     ['unreachable', /connection was lost/, true],
+    ['validation_failed', /Rename it/, false],
+    ['interrupted', /connection was lost/, true],
     ['a_new_code', /our side/, true],
     ['constructor', /our side/, true],
   ])('%s is said in one line, and can be tried again only when that helps', (code, text, retry) => {

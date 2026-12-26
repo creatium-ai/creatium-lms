@@ -46,6 +46,7 @@ const ANSWER_WITHIN_MS = 15_000;
 const PARTIAL = 206;
 const NOT_THAT_RANGE = 416;
 const PLAYABLE = new Set([200, PARTIAL, NOT_THAT_RANGE]);
+const BAD_REQUEST = 400;
 const BAD_GATEWAY = 502;
 const GATEWAY_TIMEOUT = 504;
 const SERVER_ERROR = 500;
@@ -105,7 +106,13 @@ async function ask(
   }
 }
 
-async function refusalOf(answer: Response): Promise<Response> {
+/** The API's refusal, without its words. The answer to a HEAD has none, so its status is all there is. */
+async function refusalOf(answer: Response, method: string): Promise<Response> {
+  if (method === 'HEAD') {
+    const isRefusal = answer.status >= BAD_REQUEST && answer.status < SERVER_ERROR;
+    const status = isRefusal ? answer.status : BAD_GATEWAY;
+    return new Response(null, { status, headers: OWN_HEADERS });
+  }
   const body = (await answer.json().catch(() => null)) as {
     error?: { code?: unknown; requestId?: unknown };
   } | null;
@@ -114,9 +121,13 @@ async function refusalOf(answer: Response): Promise<Response> {
   return refuse(status, code ?? 'unexpected', toSafeReference(body?.error?.requestId));
 }
 
-async function passOn(answer: Response, { typeOf, own, passedOn }: Rules): Promise<Response> {
+async function passOn(
+  answer: Response,
+  method: string,
+  { typeOf, own, passedOn }: Rules,
+): Promise<Response> {
   if (!PLAYABLE.has(answer.status)) {
-    return refusalOf(answer);
+    return refusalOf(answer, method);
   }
   const headers = { ...own, ...chosen(answer.headers, passedOn) };
   if (answer.status === NOT_THAT_RANGE) {
@@ -151,5 +162,5 @@ export async function sendFrom(
   } catch {
     return refuse(GATEWAY_TIMEOUT, 'unreachable');
   }
-  return passOn(answer, rules);
+  return passOn(answer, request.method, rules);
 }

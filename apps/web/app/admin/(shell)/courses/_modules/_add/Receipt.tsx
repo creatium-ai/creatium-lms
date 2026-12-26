@@ -28,6 +28,9 @@ function about({ choice, form, file, into }: ReceiptProps): { what: string; wher
   if (choice === 'file') {
     return { what: file.file ? aboutFile(file.file) : R.file, where: R.place(file.title, into) };
   }
+  if (form.isUpload && choice === 'video') {
+    return { what: R.upload, where: R.place('', into) };
+  }
   if (isLinked(choice)) {
     return { what: R.of(choice, form.format), where: R.place(nameOfNew(form.values), into) };
   }

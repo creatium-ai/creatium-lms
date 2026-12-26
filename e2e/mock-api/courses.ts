@@ -2,9 +2,16 @@
  * The courses the mock API knows and who starts out enrolled in what. The shapes come from the
  * shared contracts, so a mock that drifts from the real API fails type-check.
  */
-import type { AttemptProgress, CourseContent, Stretch, VideoFile } from '@open-lms/contracts';
-import { fileCourses, linkedCourses, moduleCourses, pathModuleCourses } from './module-courses.ts';
+import type { AttemptProgress, CourseContent, Stretch } from '@open-lms/contracts';
+import {
+  fileCourses,
+  filmedCourses,
+  linkedCourses,
+  moduleCourses,
+  pathModuleCourses,
+} from './module-courses.ts';
 import { MOCK_API_PORT, type PersonKey } from './personas.ts';
+import { uploadedFile } from './uploaded-file.ts';
 
 const MOCK = `http://localhost:${MOCK_API_PORT}`;
 
@@ -67,16 +74,6 @@ const video = (url: string, durationSeconds: number, completionPercent: number):
   file: null,
   durationSeconds,
   completionPercent,
-});
-
-/** An uploaded file: a real one minute WebM, whatever its id. */
-export const uploadedFile = (videoId: string): VideoFile => ({
-  videoId,
-  fileName: 'using-a-ladder.webm',
-  byteSize: 4940,
-  contentType: 'video/webm',
-  durationSeconds: 60,
-  uploadedAt: '2026-12-01T09:00:00.000Z',
 });
 
 export const COURSE_IDS = {
@@ -376,7 +373,7 @@ const STARTS: Partial<Record<PersonKey, () => MockEnrolment[]>> = {
   'busy-learner': many,
   'path-learner': onPaths,
   'long-path-learner': many,
-  'video-learner': () => [enrolled(1, COURSES.stepladder)],
+  'video-learner': () => [enrolled(1, COURSES.stepladder), ...filmedCourses()],
   'package-learner': packages,
   'modules-learner': moduleCourses,
   'linked-learner': linkedCourses,

@@ -51,7 +51,7 @@ export const addLibraryItem = (
       targetId: item.id,
       details: {},
     });
-    return { ...item, usedInCourses: 0 };
+    return (await findLibraryItem(tx, actor.organisationId, item.id)) as LibraryItemRecord;
   });
 
 /** The item as it is, held until the transaction ends. */

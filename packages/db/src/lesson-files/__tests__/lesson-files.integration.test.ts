@@ -97,9 +97,27 @@ describe('uploading a file', () => {
     ]);
   });
 
+  it('can only be kept under its own place in storage', async () => {
+    const { id } = await startLessonFile(t.db, unnamed(org), file);
+    const place = `lesson-files/${org}/${id}`;
+    for (const storageKey of [place.slice(0, -1), `lesson-files/${other}/${id}`, `x/${place}`]) {
+      const moved = t.db.update(lessonFiles).set({ storageKey }).where(eq(lessonFiles.id, id));
+      await expect(moved).rejects.toMatchObject({
+        cause: { constraint: 'lesson_files_storage_key_own' },
+      });
+    }
+  });
+
+  it('says whether it was dropped: one that is ready stays', async () => {
+    const { id } = await startLessonFile(t.db, unnamed(org), file);
+    await finishLessonFile(t.db, unnamed(org), id, PDF);
+    expect(await dropLessonFile(t.db, unnamed(org), id, { refused: false })).toBe(false);
+    expect(await rowOf(id)).toMatchObject({ state: 'ready' });
+  });
+
   it('is handed to the clean-up when it was refused, and never comes back', async () => {
     const { id } = await startLessonFile(t.db, unnamed(org), file);
-    await dropLessonFile(t.db, unnamed(org), id, { refused: true });
+    expect(await dropLessonFile(t.db, unnamed(org), id, { refused: true })).toBe(true);
     expect(await finishLessonFile(t.db, unnamed(org), id, PDF)).toBeUndefined();
     const records = await t.db.select().from(auditEvents).where(eq(auditEvents.targetId, id));
     expect(records.map(({ action }) => action)).toEqual(['lesson_file.refused']);
@@ -121,7 +139,6 @@ describe('uploading a file', () => {
 describe('the bytes that count for a company', () => {
   it('has each file once, however many lessons share it', async () => {
     const fileId = await seedLessonFile(t.db, org, { ...OLD, byteSize: 700 });
-    expect(await used()).toBe(0);
     const courseId = await seedCourse(t.db, org, EMPTY);
     await save(courseId, [lesson(fileId), lesson(fileId)]);
     await seedLibraryItem(t.db, org, { ...FILE_ITEM, fileId });
@@ -129,12 +146,15 @@ describe('the bytes that count for a company', () => {
     expect(await used(other)).toBe(0);
   });
 
-  it('has files that arrive or wait for a lesson, for a day', async () => {
+  it('has every file that is stored, named or not, until the clean-up takes it', async () => {
     const arriving = { state: 'storing', contentType: null, readyAt: null } as const;
     await seedLessonFile(t.db, org, { byteSize: 1 });
     await seedLessonFile(t.db, org, { ...arriving, byteSize: 20 });
-    await seedLessonFile(t.db, org, { ...OLD, byteSize: 300 });
-    await seedLessonFile(t.db, org, { ...OLD, ...arriving, byteSize: 4000 });
+    const forgotten = await seedLessonFile(t.db, org, { ...OLD, byteSize: 300 });
+    const broken = await seedLessonFile(t.db, org, { ...OLD, ...arriving, byteSize: 4000 });
+    // An old one can still be put in a lesson, so its room is not given to another file.
+    expect(await used()).toBe(4321);
+    expect(await swept(forgotten, broken)).toEqual([forgotten, broken]);
     expect(await used()).toBe(21);
   });
 });
@@ -260,6 +280,20 @@ describe('the clean-up', () => {
     expect(await swept(fileId)).toEqual([fileId]);
   });
 
+  it('takes files it did not try yet before those storage would not remove', async () => {
+    await t.db.execute(sql`delete from lesson_files where state = 'deleting'`);
+    const stuck = [];
+    for (let at = 0; at < 3; at += 1) {
+      stuck.push(await seedLessonFile(t.db, org, { ...OLD, state: 'deleting' }));
+    }
+    const later = { createdAt: new Date(Date.now() - 1000), readyAt: DAYS_AGO as unknown as Date };
+    const fresh = await seedLessonFile(t.db, org, later);
+    const first = await claimLessonFileGarbage(t.db, 2);
+    expect(first).toHaveLength(2);
+    expect(first.map(({ id }) => id)).toContain(fresh);
+    expect(await swept(...stuck)).toEqual(stuck);
+  });
+
   it('leaves the files of a company that is closed', async () => {
     const fileId = await seedLessonFile(t.db, org, OLD);
     await t.db.execute(sql`update organisations set closed_at = now() where id = ${org}`);
@@ -279,6 +313,7 @@ describe('the file of a lesson, for a learner', () => {
   it('is there for someone who has the course', async () => {
     const { asked, fileId } = await enrolled();
     expect(await lessonFileFor(t.db, asked)).toEqual({
+      id: fileId,
       storageKey: `lesson-files/${org}/${fileId}`,
       byteSize: 1000,
       contentType: 'application/pdf',

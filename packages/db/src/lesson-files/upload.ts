@@ -45,13 +45,14 @@ export const finishLessonFile = (
   contentType: LessonFileTypeName,
 ): Promise<LessonFileRow | undefined> =>
   db.transaction(async (tx) => {
-    // Its room is reserved. This finds a limit that was lowered since, and a company that closed.
-    await holdCompanyStorage(tx, actor.organisationId, 0);
     const [file] = await tx
       .update(lessonFiles)
       .set({ state: 'ready', contentType, readyAt: sql`now()` })
       .where(and(eq(lessonFiles.id, id), eq(lessonFiles.state, 'storing')))
       .returning();
+    // Its room is reserved. This finds a limit that was lowered since, and a company that closed.
+    // The company is held last, as everywhere.
+    await holdCompanyStorage(tx, actor.organisationId, 0);
     if (file) {
       const details = { contentType };
       await recordAudit(tx, actor, { action: 'lesson_file.uploaded', targetId: id, details });
@@ -61,14 +62,15 @@ export const finishLessonFile = (
 
 /**
  * Hands an upload that will not be a lesson to the clean-up. `refused`: it was no file we take,
- * which is recorded. Otherwise it broke off.
+ * which is recorded. Otherwise it broke off. False when it was not on its way any more: a file that
+ * was kept stays, and what is in storage must stay with it.
  */
 export const dropLessonFile = (
   db: Database,
   actor: AuditActor,
   id: string,
   { refused }: { refused: boolean },
-): Promise<void> =>
+): Promise<boolean> =>
   db.transaction(async (tx) => {
     const dropped = await tx
       .update(lessonFiles)
@@ -78,4 +80,5 @@ export const dropLessonFile = (
     if (refused && dropped.length > 0) {
       await recordAudit(tx, actor, { action: 'lesson_file.refused', targetId: id, details: {} });
     }
+    return dropped.length > 0;
   });

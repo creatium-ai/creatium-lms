@@ -53,7 +53,7 @@ export async function lessonFilesById(
 /** What it takes to send a file. */
 export type StoredLessonFile = Pick<
   LessonFileRow,
-  'storageKey' | 'byteSize' | 'contentType' | 'fileName'
+  'id' | 'storageKey' | 'byteSize' | 'contentType' | 'fileName'
 >;
 
 export interface LessonFileRequest extends LaunchRequest {
@@ -70,7 +70,7 @@ export async function lessonFileFor(
 ): Promise<StoredLessonFile | undefined> {
   const [file] = await rowsOf<StoredLessonFile & { byteSize: number | string }>(
     db,
-    sql`select f.storage_key as "storageKey", f.byte_size::float8 as "byteSize",
+    sql`select f.id::text as "id", f.storage_key as "storageKey", f.byte_size::float8 as "byteSize",
           f.content_type as "contentType", f.file_name as "fileName"
         from enrolments e
         join courses c on c.id = e.course_id

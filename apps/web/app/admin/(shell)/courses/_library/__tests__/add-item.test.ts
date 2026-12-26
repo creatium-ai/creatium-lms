@@ -104,6 +104,14 @@ describe('adding to the library', () => {
     expect(addLibraryItem).not.toHaveBeenCalled();
   });
 
+  it('still takes a form that was opened before files could be added', async () => {
+    const { fileId: _none, ...before } = PAGE;
+    expect(await addItem(before)).toMatchObject({ kind: 'added' });
+    const file = { ...before, kind: 'file' };
+    expect(await addItem(file)).toMatchObject({ kind: 'invalid' });
+    expect(addLibraryItem).toHaveBeenCalledOnce();
+  });
+
   it('refuses input that is not the form', async () => {
     expect(await addItem({ ...PAGE, owner: 'me' })).toEqual({ kind: 'failed', requestId: null });
     expect(await addItem({ ...PAGE, kind: 'scorm' })).toEqual({ kind: 'failed', requestId: null });

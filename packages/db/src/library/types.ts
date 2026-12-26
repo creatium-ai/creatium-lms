@@ -1,5 +1,6 @@
 import { type CourseContentValues } from '../courses/authoring.js';
 import { type LinkShown } from '../courses/content-values.js';
+import { type LessonFileRow } from '../lesson-files/upload.js';
 import { type libraryItems } from '../schema.js';
 
 export type LibraryItemRow = typeof libraryItems.$inferSelect;
@@ -8,6 +9,8 @@ export type LibraryKindName = LibraryItemRow['kind'];
 export interface LibraryItemRecord extends LibraryItemRow {
   /** How many courses have it now. One that has it twice counts once. */
   usedInCourses: number;
+  /** The PDF, Word file or slide deck it is, read together with it. */
+  file: LessonFileRow | null;
 }
 
 export interface LibraryContentValues extends CourseContentValues, LinkShown {

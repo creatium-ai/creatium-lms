@@ -1,7 +1,8 @@
 import 'server-only';
 import {
   CancelledVideoUpload,
-  Course,
+  ItemParams,
+  ModuleParams,
   CourseParams,
   CreateVideoUploadBody,
   VideoUpload,
@@ -9,6 +10,7 @@ import {
   VideoUploadParams,
 } from '@open-lms/contracts';
 import { callApi, type ApiCallContext, type ApiResult } from './call';
+import { CompletedUpload } from './course-shape';
 
 // Completing joins the parts and reads the file back, which takes a while for a big one.
 const COMPLETE_TIMEOUT_MS = 120_000;
@@ -19,22 +21,41 @@ const invalid = {
   failure: { code: 'validation_failed', status: INVALID, requestId: null },
 } as const;
 
+/** What a video is sent to: a module, as a new lesson, a lesson, or else the course itself. */
+export interface UploadTarget {
+  courseId: string;
+  moduleId?: string;
+  itemId?: string;
+}
+
+function pathTo(target: UploadTarget): string | null {
+  if (target.moduleId !== undefined) {
+    const { data } = ModuleParams.safeParse(target);
+    return data ? `/courses/${data.courseId}/modules/${data.moduleId}/video-uploads` : null;
+  }
+  if (target.itemId !== undefined) {
+    const { data } = ItemParams.safeParse(target);
+    return data ? `/courses/${data.courseId}/items/${data.itemId}/video-uploads` : null;
+  }
+  const { data } = CourseParams.safeParse(target);
+  return data ? `/courses/${data.courseId}/video-uploads` : null;
+}
+
 /** Starts an upload. The API refuses a file over the install's limit here, before any byte. */
 export async function startVideoUpload(
-  courseId: string,
+  target: UploadTarget,
   input: unknown,
   context?: ApiCallContext,
 ): Promise<ApiResult<VideoUpload>> {
-  const params = CourseParams.safeParse({ courseId });
+  const path = pathTo(target);
   const body = CreateVideoUploadBody.safeParse(input);
-  if (!params.success || !body.success) {
+  if (path === null || !body.success) {
     return invalid;
   }
-  const path = `/courses/${params.data.courseId}/video-uploads`;
   return callApi({ method: 'POST', path, body: body.data, shape: VideoUpload }, context);
 }
 
-/** Every upload still open for a course. */
+/** Every upload still open for a course, its modules and its lessons. */
 export async function listVideoUploads(
   courseId: string,
   context?: ApiCallContext,
@@ -61,14 +82,14 @@ export const readVideoUpload = (id: string, context?: ApiCallContext) =>
 export const cancelVideoUpload = (id: string, context?: ApiCallContext) =>
   onUpload(id, (path) => callApi({ method: 'DELETE', path, shape: CancelledVideoUpload }, context));
 
-/** Makes the file the course's video. Asking again after a lost answer is safe. */
+/** Makes the file the video of what it was sent to. Asking again after a lost answer is safe. */
 export const completeVideoUpload = (id: string, context?: ApiCallContext) =>
   onUpload(id, (path) =>
     callApi(
       {
         method: 'POST',
         path: `${path}/complete`,
-        shape: Course,
+        shape: CompletedUpload,
         timeoutMs: COMPLETE_TIMEOUT_MS,
       },
       context,

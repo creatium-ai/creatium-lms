@@ -61,8 +61,10 @@ The address of a YouTube or Vimeo page is not a video file. The form says so, an
 changes it to a link and keeps what you typed.
 
 A video you **upload** is in the list too, with the videos. It is a course of its own, so choosing it
-opens that course, where you publish it, assign it, add captions and replace the file. It can't be part of another
-course yet.
+opens that course, where you publish it, assign it, add captions and replace the file. You can also
+add it to another course, as a lesson in a module. Both then play the same stored file, which takes
+up room once and stays until nothing plays it. Replacing the file in one of them does not change the
+other.
 
 SCORM and cmi5 packages are not in the library. You upload them to the course that uses them. A SCORM
 package with several lessons goes into a module: each lesson is added on its own, and each folder at
@@ -81,8 +83,10 @@ so a link that opens a new tab is the safer choice.
 If an item was archived after you picked it, the save is refused and names it. Take the item out of
 the course and save again.
 
-The popup shows only what can be part of a course, so coaches, roleplays and uploaded videos are not
-in it yet.
+The popup shows only what can be part of a course, so coaches and roleplays are not in it yet.
+
+A video for one course only does not have to go through the library: upload it to a module of the
+course, and it becomes a new lesson at the end.
 
 ## What happens when an item changes
 

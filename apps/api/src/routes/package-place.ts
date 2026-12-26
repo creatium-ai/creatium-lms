@@ -50,7 +50,7 @@ export async function modulesNow(
   if (!found) {
     throw noSuchCourse();
   }
-  return toCourseModules(db, organisationId, found);
+  return toCourseModules(found);
 }
 
 /** Asked before an upload is read: nobody waits for one that has nowhere to go. */

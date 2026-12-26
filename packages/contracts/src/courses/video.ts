@@ -63,7 +63,10 @@ export type CancelledVideoUpload = z.infer<typeof CancelledVideoUpload>;
 
 /** What a learner sees of a video before opening it. It starts nothing and is no address. */
 export const VideoBefore = z.object({
-  /** An uploaded file, so `GET /me/courses/{courseId}/video-preview` can show a picture of it. */
+  /**
+   * An uploaded file, so `GET /me/courses/{courseId}/video-preview` can show a picture of it. For an
+   * item it is `GET /me/courses/{courseId}/items/{itemId}/video-preview`.
+   */
   uploaded: z.boolean(),
   /** Where a launch would carry on from. 0 at the start, and once it is completed. */
   resumeAtSeconds: z.number().min(0),

@@ -28,6 +28,7 @@ code. For a tool that uses LTI, see [Coaches and tools](outside-tools.md).
 ## Good to know
 
 - A course gets its own copy. A later change in the library does not touch courses people are taking.
-- An uploaded video or package, and an assessment, are assigned on their own for now. To put a package inside a course, upload it there.
+- You can assign an uploaded video on its own, or add it to a course from the library. The file is stored once.
+- An uploaded package and an assessment are assigned on their own for now. To put a package inside a course, upload it there.
 - To change an item or put it away, open its menu and choose **Edit** or **Archive**. Courses that already have it keep their copy.
 - To bring an item back, show the **Archived** items and choose **Restore**.

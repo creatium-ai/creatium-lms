@@ -25,15 +25,27 @@ const LESSON_FILE: Rules = {
 };
 
 /** An item of a course as its learner opens it, or a file as its author does. */
-export type FileAt = { courseId: string; itemId: string } | { fileId: string };
+export type FileAt = LearnersFile | { fileId: string };
+export interface LearnersFile {
+  courseId: string;
+  itemId: string;
+  /** The file the lesson had when it was opened: the API refuses if it has another by now. */
+  opened?: string;
+}
 
-function pathOf(at: FileAt): string | null {
+function pathOf(at: FileAt, download: boolean): string | null {
   if (!Object.values(at).every((id) => ID.test(id))) {
     return null;
   }
-  return 'fileId' in at
-    ? `/lesson-files/${at.fileId}/file`
-    : `/me/courses/${at.courseId}/items/${at.itemId}/file`;
+  const path =
+    'courseId' in at
+      ? `/me/courses/${at.courseId}/items/${at.itemId}/file`
+      : `/lesson-files/${at.fileId}/file`;
+  const query = new URLSearchParams({
+    ...('opened' in at && at.opened !== undefined ? { fileId: at.opened } : {}),
+    ...(download ? { download: 'true' } : {}),
+  }).toString();
+  return query ? `${path}?${query}` : path;
 }
 
 /** The PDF, Word file or slide deck of a lesson. */
@@ -43,13 +55,12 @@ export async function sendLessonFile(
   { signIn, ...lms }: Asker,
   source?: FileSource,
 ): Promise<Response> {
-  const path = pathOf(at);
+  const path = pathOf(at, download);
   if (path === null) {
     return refuse(NOT_FOUND, 'not_found');
   }
   if (signIn === null) {
     return refuse(UNAUTHENTICATED, 'unauthenticated');
   }
-  const place = { path: download ? `${path}?download=true` : path, signIn, ...lms };
-  return sendFrom(request, place, LESSON_FILE, source);
+  return sendFrom(request, { path, signIn, ...lms }, LESSON_FILE, source);
 }

@@ -6,9 +6,10 @@ import { ApiError } from '../errors.js';
 import { toApiError } from '../http/error-handler.js';
 import { type MediaStore } from '../storage/media-store.js';
 import { type ByteRange } from '../storage/object-store.js';
+import { openRange } from '../storage/read-range.js';
 import { limitStreams } from '../storage/stream-limits.js';
 import { rangeFor, STRETCH_BYTES } from './range.js';
-import { fromStorage, storageUnavailable } from './storage-errors.js';
+import { storageUnavailable } from './storage-errors.js';
 
 /** A player that takes nothing for this long is cut off; it asks again when it plays on. */
 const IDLE_MS = 60_000;
@@ -57,11 +58,7 @@ async function stretchAt(
   { end }: ByteRange,
 ): Promise<Readable> {
   const last = Math.min(end, start + STRETCH_BYTES - 1);
-  const found = await fromStorage(() => store.get(file.storageKey, { start, end: last }, signal));
-  if (!found) {
-    throw storageUnavailable(new Error('a file that is ready is missing from storage'));
-  }
-  return found.body;
+  return (await openRange(store, file.storageKey, { start, end: last }, signal)).body;
 }
 
 async function stillAllowed({ check }: Sending): Promise<void> {

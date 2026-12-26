@@ -14,7 +14,6 @@ import {
   type ByteRange,
   type ObjectStore,
   type PutOptions,
-  servableRange,
   type StoredObject,
 } from './object-store.js';
 import { notStored } from './storage-errors.js';
@@ -91,6 +90,12 @@ function totalOf(contentRange: string | undefined, length: number): number {
   return Number.isFinite(total) ? total : length;
 }
 
+/** What storage says it sent, which need not be what was asked for. */
+function rangeIn(contentRange: string | undefined): ByteRange | undefined {
+  const [, start, end] = /^bytes (\d+)-(\d+)\//.exec(contentRange ?? '') ?? [];
+  return start === undefined ? undefined : { start: Number(start), end: Number(end) };
+}
+
 interface Target {
   client: S3Client;
   Bucket: string;
@@ -107,7 +112,7 @@ async function fetchObject(
   const answer = await client.send(command, { abortSignal });
   const length = answer.ContentLength ?? 0;
   const totalLength = totalOf(answer.ContentRange, length);
-  const served = range && answer.ContentRange ? servableRange(range, totalLength) : undefined;
+  const served = range && rangeIn(answer.ContentRange);
   return {
     body: answer.Body as Readable,
     length,

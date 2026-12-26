@@ -33,7 +33,7 @@ export async function launchAnswer(
   { attempt, course, item, launchId }: Launched,
   log: Log,
 ): Promise<Omit<ItemLaunchResponse, 'scorm' | 'cmi5' | 'lti'> | undefined> {
-  const { videoId } = course;
+  const { videoId } = item ?? course;
   const files = videoId ? await videoFiles(db, owner.organisationId, [videoId]) : undefined;
   const lessonFile = await fileOf(db, owner, item);
   const content = toContent({ ...course, ...item }, files?.get(videoId ?? ''), lessonFile);

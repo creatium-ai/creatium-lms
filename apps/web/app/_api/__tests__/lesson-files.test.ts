@@ -105,4 +105,11 @@ describe('passing the file of a lesson on to the API', () => {
     });
     expect(seen.url).toBe('');
   });
+
+  it('says that it is the name, where it is', async () => {
+    const file = upload(CHUNK, '');
+    const { context } = await api(file.given);
+    const failure = { paths: ['query.fileName'] };
+    expect(await forwardLessonFile(file.request, context)).toMatchObject({ failure });
+  });
 });

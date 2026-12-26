@@ -138,3 +138,72 @@ test('a lesson that did not open can be tried again', async ({
   await learner.button('Try again').click();
   await expect(learner.button('Download')).toBeVisible();
 });
+
+test('a file that was replaced meanwhile is never sent in place of the one shown', async ({
+  pageExpecting,
+  request,
+  signInAs,
+}) => {
+  const page = await pageExpecting([/409/]);
+  const learner = new LearnerModulesPage(page);
+  const token = await signInAs('files-learner');
+  await learner.open(at(2));
+  await expect(learner.main.getByText(LESSON_FILES.word.file.fileName)).toBeVisible();
+  await change(request, token, { action: 'replace-file', courseId: itemId('files', 2) });
+
+  let downloads = 0;
+  page.on('download', () => (downloads += 1));
+  await learner.button('Download').click();
+  const { fileName } = LESSON_FILES.slides.file;
+  await expect(learner.main.getByText(fileName)).toBeVisible();
+  expect(downloads).toBe(0);
+  const [saved] = await Promise.all([
+    page.waitForEvent('download'),
+    learner.button('Download').click(),
+  ]);
+  expect(saved.suggestedFilename()).toBe(fileName);
+});
+
+test('a tab for a file that was replaced shows the lesson as it is now', async ({
+  pageExpecting,
+  context,
+  request,
+  signInAs,
+  isMobile,
+}) => {
+  const page = await pageExpecting([VIEWER, /409/]);
+  const learner = new LearnerModulesPage(page);
+  const token = await signInAs('files-learner');
+  await learner.open(at(1));
+  const opener = isMobile ? learner.button(/^Open/) : learner.link(/^Open in a new tab/);
+  await expect(opener).toBeVisible();
+  await change(request, token, { action: 'replace-file', courseId: itemId('files', 1) });
+  const [tab] = await Promise.all([context.waitForEvent('page'), opener.click()]);
+  await tab.waitForURL(`**${at(1)}`);
+  const { fileName } = LESSON_FILES.slides.file;
+  await expect(new LearnerModulesPage(tab).main.getByText(fileName)).toBeVisible();
+  await expect(learner.main.getByText(fileName)).toBeVisible();
+  await expect(learner.frame).toHaveCount(0);
+});
+
+test('only who may open the lesson gets its file', async ({ page, signInAs }) => {
+  const { fileId } = LESSON_FILES.pdf.file;
+  const inCourse = (courseId: string) =>
+    `/learner-api/me/courses/${courseId}/items/${itemId('files', 1)}/file`;
+  const status = async (address: string) => (await page.request.get(address)).status();
+  const asAuthor = `/admin-api/lesson-files/${fileId}/file`;
+
+  await signInAs('files-learner');
+  expect(await status(FILE)).toBe(200);
+  expect(await status(inCourse(MODULE_COURSES.onboarding))).toBe(404);
+  expect(await status(asAuthor)).toBe(403);
+  expect((await page.request.head(inCourse(MODULE_COURSES.onboarding))).status()).toBe(404);
+
+  await signInAs('modules-learner');
+  expect(await status(FILE)).toBe(404);
+  await signInAs('author');
+  expect(await status(asAuthor)).toBe(200);
+  // An admin of another company.
+  await signInAs('new-admin');
+  expect(await status(asAuthor)).toBe(404);
+});

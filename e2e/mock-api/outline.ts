@@ -88,10 +88,12 @@ export function readOutline(session: Session, courseId: string): Answer {
 }
 
 /** What an item holds, for a learner who may open it. Reading a file starts nothing. */
-export function contentToRead(session: Session | null, itemId: string): CourseContent | null {
-  const course = session?.enrolments.find((held) =>
-    itemsOf(held).some((item) => item.course.id === itemId),
-  );
+export function contentToRead(
+  session: Session | null,
+  courseId: string,
+  itemId: string,
+): CourseContent | null {
+  const course = session ? byCourse(session, courseId) : undefined;
   const item = course && itemsOf(course).find((held) => held.course.id === itemId);
   return courseRefusal(course) || !item ? null : item.course.content;
 }

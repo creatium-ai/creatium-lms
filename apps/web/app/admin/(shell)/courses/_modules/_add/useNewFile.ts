@@ -1,9 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { FILE_COPY } from '../../_lesson-file/file-copy';
-import { isOnItsWay, titleFrom, useFileUpload } from '../../_lesson-file/useFileUpload';
-import { useClosing } from '../../_upload/useClosing';
+import { useFileClosing } from '../../_lesson-file/useFileClosing';
+import { titleFrom, useFileUpload } from '../../_lesson-file/useFileUpload';
 import { nextKey, oneLine, type Draft, type DraftItem } from '../draft';
 import type { AddForm } from './useAddForm';
 
@@ -20,9 +19,7 @@ export function useNewFile({ draft, form, onSave, onClose }: NewFileOptions) {
   // Null until someone types: it is then called what its file is.
   const [typed, setTyped] = useState<string | null>(null);
   const { stage, file } = upload;
-  const isSending = isOnItsWay(stage);
-  const words = FILE_COPY.closing;
-  const closing = useClosing({ isSending, words, cancel: upload.cancel, onClose });
+  const { isSending, ...closing } = useFileClosing(upload, onClose);
   const fileName = 'fileName' in stage ? stage.fileName : (file?.fileName ?? '');
   const title = typed ?? titleFrom(fileName);
 

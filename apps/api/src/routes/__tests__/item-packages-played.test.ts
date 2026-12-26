@@ -9,10 +9,14 @@ import {
 import { schema } from '@open-lms/db';
 import {
   COACH_ITEM,
+  FILE_ITEM,
+  PAGE_ITEM,
   ROLEPLAY_ITEM,
   seedCourse,
   seedItem,
+  seedLessonFile,
   seedModule,
+  seedPage,
   VIDEO_ITEM,
 } from '@open-lms/db/testing';
 import { type Actor } from '../../__tests__/world.js';
@@ -105,7 +109,17 @@ describe('a course with one item, for every kind an item can be', () => {
     roleplay: ROLEPLAY_ITEM,
     scorm: packageZip(),
     cmi5: cmi5Zip(),
+    page: PAGE_ITEM,
+    file: FILE_ITEM,
   };
+
+  /** What a page and a file have in place of an address. */
+  async function partOf(kind: Kind) {
+    if (kind === 'page') {
+      return { pageId: (await seedPage(w.db, w.org)).pageId };
+    }
+    return kind === 'file' ? { fileId: await seedLessonFile(w.db, w.org) } : {};
+  }
 
   async function courseOf(kind: Kind) {
     const nothing = { published: false, kind: null, contentUrl: null, completionRule: null };
@@ -113,7 +127,8 @@ describe('a course with one item, for every kind an item can be', () => {
     const module = await seedModule(w.db, { organisationId: w.org, courseId });
     const values = VALUES[kind];
     if (!Buffer.isBuffer(values)) {
-      return { courseId, itemId: await seedItem(w.db, module, 0, values) };
+      const own = await partOf(kind);
+      return { courseId, itemId: await seedItem(w.db, module, 0, { ...values, ...own }) };
     }
     const path = `/courses/${courseId}/modules/${module.id}/${kind}-package`;
     const res = await w.author.upload(path, values, undefined, 'post');
@@ -130,9 +145,12 @@ describe('a course with one item, for every kind an item can be', () => {
     // As if it had been published all the same.
     await w.db.update(courses).set({ published: true }).where(eq(courses.id, courseId));
     const path = `/me/courses/${courseId}/items/${itemId}/launch`;
-    const opened = (await learner.call('post', path)).status;
+    const { status: opened, body } = await learner.call('post', path);
 
     const canBeOpened = kind !== 'coach' && kind !== 'roleplay';
     expect([published, opened]).toEqual(canBeOpened ? [200, 200] : [409, 409]);
+    if (canBeOpened) {
+      expect(ItemLaunchResponse.parse(body).content.kind).toBe(kind);
+    }
   });
 });

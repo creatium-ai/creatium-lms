@@ -228,19 +228,19 @@ describe('uploading a package into a module', () => {
   it('always says that learners of a published course get it right away', async () => {
     show();
     await openPackage('Practice');
-    expect(said()).toContain(P.published);
+    expect(said()).toContain(E.uploadLive);
     await press(E.cancel);
     rename('Before you start');
     await openPackage('Practice');
     expect(said()).toContain(E.packageSavesLive);
-    expect(said()).not.toContain(P.published);
+    expect(said()).not.toContain(E.uploadLive);
   });
 
   it('says so too when it replaces a package', async () => {
     show();
     await userEvent.click(button(E.itemActions('Data safety')));
     await userEvent.click(await screen.findByRole('menuitem', { name: E.replace }));
-    expect(said()).toContain(P.published);
+    expect(said()).toContain(E.uploadLive);
   });
 
   it('says nothing about learners while the course is a draft', async () => {

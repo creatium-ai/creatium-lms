@@ -1,3 +1,8 @@
+-- Reads of a course queue behind this change while it waits, so it gives up after five seconds.
+SET LOCAL lock_timeout = '5s';--> statement-breakpoint
+-- The items of courses first, as a save of a course reads them before it copies from the library.
+-- The other way round, each could wait for the other.
+LOCK TABLE "course_items", "library_items" IN ACCESS EXCLUSIVE MODE;--> statement-breakpoint
 CREATE TABLE "lesson_files" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"organisation_id" uuid NOT NULL,
@@ -16,6 +21,7 @@ CREATE TABLE "lesson_files" (
         'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         'application/vnd.openxmlformats-officedocument.presentationml.presentation')),
 	CONSTRAINT "lesson_files_file_name_length" CHECK (char_length("lesson_files"."file_name") between 1 and 255),
+	CONSTRAINT "lesson_files_storage_key_own" CHECK ("lesson_files"."storage_key" = 'lesson-files/' || "lesson_files"."organisation_id"::text || '/' || "lesson_files"."id"::text),
 	CONSTRAINT "lesson_files_byte_size_positive" CHECK ("lesson_files"."byte_size" >= 1),
 	CONSTRAINT "lesson_files_ready_is_known" CHECK ("lesson_files"."state" <> 'ready' or ("lesson_files"."content_type" is not null and "lesson_files"."ready_at" is not null))
 );
@@ -61,4 +67,5 @@ ALTER TABLE "course_items" ADD CONSTRAINT "course_items_rule_fits_kind" CHECK ((
     or ("course_items"."kind" in ('scorm', 'cmi5') and "course_items"."completion_rule" = 'content_reports'
       and "course_items"."content_url" is null and "course_items"."duration_seconds" is null and "course_items"."completion_percent" is null)
     or ("course_items"."kind" in ('page', 'file') and "course_items"."completion_rule" = 'on_confirm'
-      and "course_items"."content_url" is null and "course_items"."duration_seconds" is null and "course_items"."completion_percent" is null));
+      and "course_items"."content_url" is null and "course_items"."duration_seconds" is null and "course_items"."completion_percent" is null));--> statement-breakpoint
+SET LOCAL lock_timeout TO DEFAULT;

@@ -22,6 +22,7 @@ import {
   canOpen,
   copyModules,
   counted,
+  coursesPlaying,
   isDivided,
   readModules,
   saveModules,
@@ -252,7 +253,9 @@ export const courseNow = (token: string, id: string): Course | undefined =>
 
 // The courses that play an uploaded video are in the library too.
 readUploadsWith((token) =>
-  stateFor(token).courses.filter(({ content }) => content?.kind === 'video' && content.file),
+  stateFor(token)
+    .courses.filter(({ content }) => content?.kind === 'video' && content.file)
+    .map((course) => ({ course, usedInCourses: coursesPlaying(token, course.content) })),
 );
 
 const isStarted = ({ state }: Call, { id }: Course): boolean =>

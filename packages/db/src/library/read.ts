@@ -13,7 +13,7 @@ import {
 import { hasText } from '../search-text.js';
 import { toPage, type Page } from '../courses/paging.js';
 import { timeText } from '../courses/raw.js';
-import { libraryItems } from '../schema.js';
+import { lessonFiles, libraryItems } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { type LibraryItemRecord, type LibraryKindName } from './types.js';
 
@@ -43,6 +43,7 @@ const usedInCourses = sql<number>`(
   where used.library_item_id = library_items.id and used.removed_at is null)`;
 
 const record = { ...getTableColumns(libraryItems), usedInCourses };
+const itsFile = eq(lessonFiles.id, libraryItems.fileId);
 
 const LABELLED = ['video', 'coach', 'roleplay'] as const;
 
@@ -68,8 +69,12 @@ export async function findLibraryItem(
   organisationId: string,
   id: string,
 ): Promise<LibraryItemRecord | undefined> {
-  const [item] = await db.select(record).from(libraryItems).where(inLibrary(organisationId, id));
-  return item;
+  const [found] = await db
+    .select({ item: record, file: lessonFiles })
+    .from(libraryItems)
+    .leftJoin(lessonFiles, itsFile)
+    .where(inLibrary(organisationId, id));
+  return found && { ...found.item, file: found.file };
 }
 
 export interface LibraryPage extends Page<LibraryItemRecord, LibraryListKey> {
@@ -92,12 +97,13 @@ export async function libraryRows(db: Database, filter: LibraryFilter) {
     : undefined;
   const total = await db.$count(libraryItems, fits);
   const rows = await db
-    .select({ item: record, at: timeText(sql`${libraryItems.createdAt}`) })
+    .select({ item: record, file: lessonFiles, at: timeText(sql`${libraryItems.createdAt}`) })
     .from(libraryItems)
+    .leftJoin(lessonFiles, itsFile)
     .where(and(fits, further))
     .orderBy(desc(libraryItems.createdAt), desc(libraryItems.id))
     .limit(filter.limit + 1);
-  return { rows, total };
+  return { rows: rows.map(({ item, file, at }) => ({ item: { ...item, file }, at })), total };
 }
 
 /** Newest first, searched by title. */

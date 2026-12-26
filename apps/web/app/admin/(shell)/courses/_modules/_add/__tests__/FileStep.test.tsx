@@ -17,7 +17,7 @@ vi.mock('../../../_lesson-file/send', () => ({ sendFile }));
 vi.mock('../../../_library/pick/actions', () => ({ findItemsAction: vi.fn() }));
 vi.mock('../../../_cover/defaults', () => ({ DEFAULT_PICTURES: [] }));
 
-const packages = { note: null, ready: vi.fn(), take: vi.fn(), read: vi.fn() };
+const packages = { note: null, refresh: vi.fn(), ready: vi.fn(), take: vi.fn(), read: vi.fn() };
 let latest: Draft = [];
 
 function Held() {
@@ -131,11 +131,25 @@ describe('a lesson that is a file', () => {
     expect(screen.getAllByText(F.cancelled)).toBeTruthy();
   });
 
+  it('is not said to leave nothing once all of it was sent', async () => {
+    let end: (value: FileEnd) => void = () => undefined;
+    sendFile.mockImplementationOnce((file, onSent) => {
+      onSent(file.size);
+      return new Promise((resolve) => (end = resolve));
+    });
+    await choose(PDF);
+    await press(EDITOR_COPY.cancel);
+    const question = screen.getByRole('alertdialog').textContent;
+    expect(question).toContain('Close before the check is done?');
+    expect(question).not.toContain('Nothing of it is kept');
+    await act(async () => end({ ok: true, file: aLessonFile() }));
+  });
+
   it('asks before the window closes over it, and then stops it', async () => {
     const upload = held();
     await choose(PDF);
     await press(EDITOR_COPY.cancel);
-    expect(screen.getByRole('alertdialog').textContent).toContain(F.closing.title);
+    expect(screen.getByRole('alertdialog').textContent).toContain(F.closing.sending.title);
     expect(upload.stopped()).toBe(false);
     await press('Close anyway');
     expect(upload.stopped()).toBe(true);

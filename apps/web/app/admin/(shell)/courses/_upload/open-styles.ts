@@ -13,4 +13,6 @@ export const OpenRow = styled('li')(({ theme }) => ({
   padding: `${theme.maker.space.sm}px 0`,
   '& + &': { borderTop: `1px solid ${theme.maker.border.default}` },
   '& > div': { flex: '1 1 220px', minWidth: 0 },
+  // The buttons are at the end of the row, below what they are for on a phone.
+  [theme.breakpoints.up('sm')]: { '& > div + div': { flex: '0 0 auto' } },
 }));

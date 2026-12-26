@@ -162,6 +162,13 @@ Check each release you skipped and apply its listed changes by hand.
   comes by itself where Keycloak starts with our script and `LMS_WEB_URL`. Otherwise set **Clients →
   lms-web → Home URL** to the web app's address.
 
+## Files as lessons
+
+The API shows lessons that are a PDF, Word file or slide deck from this release on. If you run several
+API servers and update them one after the other, a course with such a lesson fails to open on the ones
+you have not updated yet. Finish the update before authors add files, and don't go back to an older
+release once they have.
+
 ## If an upgrade fails
 
 Before a completed backup, the script exits without changing the stack. After a completed backup,

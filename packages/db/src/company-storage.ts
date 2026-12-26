@@ -5,6 +5,7 @@ import { CompanyLimitError, companyLimits } from './company-limits.js';
 import { lessonFileBytes } from './lesson-files/in-use.js';
 import { organisations, users } from './schema.js';
 import { type Database } from './sign-in.js';
+import { isInUse } from './videos/in-use.js';
 
 const MIB = 1024 ** 2;
 const LAUNCH_DATA = 'LMS.LaunchData';
@@ -44,18 +45,18 @@ const packageBytes = (table: 'scorm_packages' | 'cmi5_packages') => sql`(select 
   select max(total_bytes) as bytes from ${sql.identifier(table)}
   where organisation_id = organisations.id group by storage_prefix) as uploads)`;
 
-/** A file counts once while any course plays it: a copied course plays that of the first. */
+/** A file counts once while any course or item plays it: a copied course plays that of the first. */
 const videoBytes = sql`(select sum(v.byte_size) from videos v
   where v.organisation_id = organisations.id and (
-    (v.state = 'ready' and exists (select 1 from courses c where c.video_id = v.id))
+    (v.state = 'ready' and ${isInUse(sql`v.id`)})
     or (v.state in ('uploading', 'completing') and v.expires_at > now()
       and v.course_id is not null)))`;
 
 /**
  * Select alongside organisations. Each version of a package keeps its files. An open video
  * reserves its announced bytes until cancellation or expiry. A detached file awaiting the
- * sweep no longer belongs to the course. A lesson's PDF, Word file or slide deck counts while it
- * comes in, waits a day for its lesson, or is in one. LMS-generated launch data is not an uploaded file.
+ * sweep no longer belongs to any course. A lesson's PDF, Word file or slide deck counts from its
+ * first byte until the sweep takes it. LMS-generated launch data is not an uploaded file.
  */
 export const companyStorageBytes = sql<number>`(
   coalesce(${packageBytes('scorm_packages')}, 0)
@@ -64,7 +65,7 @@ export const companyStorageBytes = sql<number>`(
   + coalesce(${lessonFileBytes}, 0)
   + coalesce((select sum(octet_length(t.vtt)) from video_captions t
     where t.organisation_id = organisations.id
-      and exists (select 1 from courses c where c.video_id = t.video_id)), 0)
+      and ${isInUse(sql`t.video_id`)}), 0)
   + coalesce(${pictures.logo}, 0)
   + coalesce(${pictures.background}, 0)
   + coalesce(${pictures.signIn}, 0)

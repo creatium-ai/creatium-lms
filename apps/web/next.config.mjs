@@ -46,6 +46,10 @@ export default {
       destination: '/api/media/courses/:courseId/preview',
     },
     {
+      source: '/learner-api/media/courses/:courseId/items/:itemId/preview',
+      destination: '/api/media/courses/:courseId/items/:itemId/preview',
+    },
+    {
       source: '/learner-api/me/courses/:courseId/items/:itemId/file',
       destination: '/api/media/courses/:courseId/items/:itemId/file',
     },

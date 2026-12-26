@@ -18,8 +18,12 @@ export const FILE_COPY = {
   next: 'Ready for another file.',
   another: 'Choose another',
   closing: {
-    title: 'Stop sending the file?',
-    message: 'Nothing of it is kept.',
+    sending: { title: 'Stop sending the file?', message: 'Nothing of it is kept.' },
+    /** All of it is there by then, whatever becomes of the answer. */
+    checking: {
+      title: 'Close before the check is done?',
+      message: 'The file is not added. The LMS may keep it for a day.',
+    },
   },
   open: 'Open the file',
   replace: 'Replace the file',

@@ -1,7 +1,8 @@
 'use client';
 
 import { Breadcrumbs, Button, EmptyState, AlertIcon, Notice, PageHeader } from '@open-lms/maker-ui';
-import { useRef, type JSX } from 'react';
+import { useRef, type JSX, type RefObject } from 'react';
+import type { VideoUpload } from '@open-lms/contracts';
 import type { CourseModules } from '../../../../_api/course-shape';
 import { ActionLink, Card, PageStack, ShellLink } from '../../../_ui/parts';
 import type { ListProblem } from '../../../_list/problem';
@@ -19,6 +20,7 @@ import {
   type ContentCourse,
   type HeaderProps,
 } from './ContentSteps';
+import { LessonUploads } from './LessonUploads';
 import { ModulesEditor } from './ModulesEditor';
 import { useAlertFocus } from './useAlertFocus';
 import { useContent, type ContentState } from './useContent';
@@ -31,6 +33,8 @@ export interface ContentScreenProps {
   /** Whose changes these are, so nobody else gets them back in the same tab. */
   owner: string;
   view: ContentView;
+  /** Videos for its modules and lessons that are not all sent. */
+  uploads?: readonly VideoUpload[];
 }
 
 function Header({ course, at }: HeaderProps): JSX.Element {
@@ -89,16 +93,34 @@ function Notices({ isLive, problem, undo, ...kept }: NoticesProps): JSX.Element 
   );
 }
 
+interface ModulesProps {
+  content: ContentState;
+  uploads: readonly VideoUpload[];
+  heading: RefObject<HTMLElement | null>;
+}
+
+/** The modules, and over them the videos that are not all there yet. */
+function Modules({ content, uploads, heading }: ModulesProps): JSX.Element {
+  const { edit, apply, packages, isSaving } = content;
+  const shared = { draft: edit.draft, packages };
+  return (
+    <>
+      <LessonUploads {...shared} uploads={uploads} heading={heading} />
+      <ModulesEditor {...shared} apply={apply} busy={isSaving} />
+    </>
+  );
+}
+
 type EditingProps = Omit<ContentScreenProps, 'view'> & { modules: CourseModules };
 
-function Editing({ course, owner, modules }: EditingProps): JSX.Element {
+function Editing({ course, owner, modules, uploads = [] }: EditingProps): JSX.Element {
   const content = useContent({
     courseId: course.id,
     owner,
     modules,
     isLive: course.published,
   });
-  const { edit, isDirty, isSaving } = content;
+  const { isDirty, isSaving } = content;
   const title = useRef<HTMLHeadingElement>(null);
   // Focus was on the button, which goes with its notice.
   const undo = () => {
@@ -115,12 +137,7 @@ function Editing({ course, owner, modules }: EditingProps): JSX.Element {
       )}
       <S.Body>
         <Notices {...content} undo={undo} isLive={course.published} />
-        <ModulesEditor
-          draft={edit.draft}
-          apply={content.apply}
-          packages={content.packages}
-          busy={isSaving}
-        />
+        <Modules {...{ content, uploads }} heading={title} />
       </S.Body>
       <S.Bar>
         <Leave course={course} isDirty={isDirty} />
@@ -132,9 +149,9 @@ function Editing({ course, owner, modules }: EditingProps): JSX.Element {
 }
 
 /** Changes what a saved course is made of. */
-export function ContentScreen({ course, owner, view }: ContentScreenProps): JSX.Element {
+export function ContentScreen({ course, owner, view, uploads }: ContentScreenProps): JSX.Element {
   if (view.kind === 'modules' && view.modules.canChange) {
-    return <Editing course={course} owner={owner} modules={view.modules} />;
+    return <Editing {...{ course, owner, uploads }} modules={view.modules} />;
   }
   return (
     <PageStack>

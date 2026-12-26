@@ -47,7 +47,12 @@ function stateFor(token: string): State {
   return fresh;
 }
 
-let uploadedNow: (token: string) => Course[] = () => [];
+/** An uploaded video, and how many courses have it in a module. */
+interface UploadedCourse {
+  course: Course;
+  usedInCourses: number;
+}
+let uploadedNow: (token: string) => UploadedCourse[] = () => [];
 /** The courses hand over how to read them: they already import from here. */
 export const readUploadsWith = (read: typeof uploadedNow): void => {
   uploadedNow = read;
@@ -55,7 +60,7 @@ export const readUploadsWith = (read: typeof uploadedNow): void => {
 
 /** The uploaded videos as the real list has them: each is a course of its own. */
 const uploads = (token: string): LibraryItem[] =>
-  uploadedNow(token).map((course) => ({
+  uploadedNow(token).map(({ course, usedInCourses }) => ({
     id: course.id,
     courseId: course.id,
     title: course.title,
@@ -64,7 +69,7 @@ const uploads = (token: string): LibraryItem[] =>
     thumbnailUrl: course.thumbnailUrl,
     coverPhoto: course.coverPhoto,
     coverVersion: course.coverVersion,
-    usedInCourses: 0,
+    usedInCourses,
     archivedAt: null,
     createdAt: course.createdAt,
     updatedAt: course.updatedAt,
@@ -83,7 +88,7 @@ function list({ items, empty }: State, token: string, query: URLSearchParams): A
   const forCourse = query.get('forCourse') === 'true';
   const archived = query.get('archived') === 'true';
   const kept = items.filter((item) => (item.archivedAt !== null) === archived);
-  const listed = [...kept, ...(forCourse || archived || empty ? [] : uploads(token))];
+  const listed = [...kept, ...(archived || empty ? [] : uploads(token))];
   const newest = listed.sort((one, other) => other.createdAt.localeCompare(one.createdAt));
   const found = newest.filter(
     ({ title, content }) =>
@@ -102,7 +107,9 @@ function list({ items, empty }: State, token: string, query: URLSearchParams): A
 
 /** What an item of a course copies from the library, or undefined when it is not there. */
 export const libraryContent = (token: string, id: string): LibraryItem['content'] | undefined =>
-  stateFor(token).items.find((item) => item.id === id && item.archivedAt === null)?.content;
+  [...stateFor(token).items, ...uploads(token)].find(
+    (item) => item.id === id && item.archivedAt === null,
+  )?.content;
 
 type NewContent = AddLibraryItemBody['content'];
 /** Undefined for a file this company does not have. */

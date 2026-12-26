@@ -8,6 +8,16 @@ it('answers for an uploaded video beside the other learner addresses', async () 
   });
 });
 
+it.each(['courses/:courseId', 'courses/:courseId/items/:itemId'])(
+  'answers for the still picture of %s',
+  async (of) => {
+    expect(await config.rewrites?.()).toContainEqual({
+      source: `/learner-api/media/${of}/preview`,
+      destination: `/api/media/${of}/preview`,
+    });
+  },
+);
+
 it.each([
   [
     '/learner-api/me/courses/:courseId/items/:itemId/file',

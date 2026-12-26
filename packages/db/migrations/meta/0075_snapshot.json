@@ -4035,6 +4035,10 @@
           "name": "lesson_files_file_name_length",
           "value": "char_length(\"lesson_files\".\"file_name\") between 1 and 255"
         },
+        "lesson_files_storage_key_own": {
+          "name": "lesson_files_storage_key_own",
+          "value": "\"lesson_files\".\"storage_key\" = 'lesson-files/' || \"lesson_files\".\"organisation_id\"::text || '/' || \"lesson_files\".\"id\"::text"
+        },
         "lesson_files_byte_size_positive": {
           "name": "lesson_files_byte_size_positive",
           "value": "\"lesson_files\".\"byte_size\" >= 1"

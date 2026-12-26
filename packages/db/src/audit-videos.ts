@@ -13,10 +13,10 @@ const VIDEO_TYPES = ['video/mp4', 'video/webm'] as const;
 type VideoRefused = { reason: VideoRefusal };
 /** The code of the language only, never what is said. */
 type CaptionsDetails = { language: string };
-type VideoDetached = { videoId: string };
-type VideoAttached = {
-  videoId: string;
-  /** Left out when the course had no file before. */
+/** `itemId`: the item of the course that plays it. Left out when the course itself does. */
+type VideoDetached = { videoId: string; itemId?: string };
+type VideoAttached = VideoDetached & {
+  /** Left out when there was no file before. */
   replacedVideoId?: string;
   contentType: (typeof VIDEO_TYPES)[number];
 };
@@ -45,10 +45,13 @@ function captions({ language }: CaptionsDetails): CaptionsDetails {
   return { language };
 }
 
-const detached = (given: VideoDetached): VideoDetached => ({ videoId: id(given.videoId) });
+const detached = (given: VideoDetached): VideoDetached => ({
+  videoId: id(given.videoId),
+  ...(given.itemId !== undefined && { itemId: id(given.itemId) }),
+});
 
 const attached = (given: VideoAttached): VideoAttached => ({
-  videoId: id(given.videoId),
+  ...detached(given),
   ...(given.replacedVideoId !== undefined && { replacedVideoId: id(given.replacedVideoId) }),
   contentType: oneOf(VIDEO_TYPES, given.contentType, 'a video type'),
 });

@@ -5,8 +5,10 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { CourseContent, ErrorBody, ErrorCode, LessonFile } from '@open-lms/contracts';
 import type { Answer } from './answers.ts';
 import { sendFile } from './media.ts';
-import { permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
+import { anOfficeFile, officeKindOf } from './office.ts';
+import { companyOf, permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
 import { aPdf } from './pdf.ts';
+import { PEOPLE } from './personas.ts';
 
 const OFFICE = 'application/vnd.openxmlformats-officedocument';
 const TYPES = {
@@ -17,6 +19,7 @@ const TYPES = {
 const STATUS = {
   forbidden: 403,
   not_found: 404,
+  conflict: 409,
   company_storage_limit: 409,
   payload_too_large: 413,
   unsupported_file: 415,
@@ -45,7 +48,7 @@ const CONTROL_PATH = '/__lesson-files/control';
 const LOG_PATH = '/__lesson-files/log';
 const UPLOAD_PATH = '/lesson-files';
 const READ = /^\/lesson-files\/([\w-]+)\/file$/;
-const LEARNER_READ = /^\/me\/courses\/[\w-]+\/items\/([\w-]+)\/file$/;
+const LEARNER_READ = /^\/me\/courses\/([\w-]+)\/items\/([\w-]+)\/file$/;
 const LOOK_AGAIN_MS = 50;
 const CREATED = 201;
 const FILE_HEADERS = {
@@ -80,17 +83,26 @@ const seeded = (type: keyof typeof TYPES, place: number, name: string, body: Buf
 });
 
 const PRICES = ['Read this before a renewal call.', 'Say the price once, then stop talking.'];
-const NOTHING_INSIDE = Buffer.alloc(240 * 1024, 'x');
+const PICTURE_BYTES = 240 * 1024;
 /** Files that are there from the start: the lessons of one course. */
 export const LESSON_FILES = {
   pdf: seeded('pdf', 1, 'Price list 2027', aPdf('Price list 2027', PRICES)),
-  word: seeded('docx', 2, 'Call notes template', NOTHING_INSIDE),
-  slides: seeded('pptx', 3, 'Renewal calls, the whole deck for new colleagues', NOTHING_INSIDE),
+  word: seeded('docx', 2, 'Call notes template', anOfficeFile('docx', PICTURE_BYTES)),
+  slides: seeded(
+    'pptx',
+    3,
+    'Renewal calls, the whole deck for new colleagues',
+    anOfficeFile('pptx', PICTURE_BYTES),
+  ),
 } as const;
 
+const seededFile = (id: string): Kept | undefined =>
+  Object.values(LESSON_FILES).find(({ file }) => file.fileId === id);
+
+/** What is there from the start belongs to the company of the learner who reads it. */
 const keptFile = (token: string, id: string): Kept | undefined =>
   stateFor(token).kept.get(id) ??
-  Object.values(LESSON_FILES).find(({ file }) => file.fileId === id);
+  (companyOf(token) === PEOPLE['files-learner'].organisationId ? seededFile(id) : undefined);
 
 /** What is stored for what was sent: a file is named by its id. Undefined when it is gone. */
 export function withFile(
@@ -126,14 +138,13 @@ async function bytesOf(req: IncomingMessage): Promise<Buffer> {
   return Buffer.concat(chunks);
 }
 
-/** The real one looks inside. Here a PDF has its first letters, and the rest goes by its name. */
-function typeOf(fileName: string, body: Buffer): LessonFile['contentType'] | null {
+/** By what is inside, as the real one does: the name says nothing. */
+function typeOf(body: Buffer): LessonFile['contentType'] | null {
   if (body.subarray(0, 5).toString('latin1') === '%PDF-') {
     return TYPES.pdf;
   }
-  const isZip = body.subarray(0, 2).toString('latin1') === 'PK';
-  const known = (['docx', 'pptx'] as const).find((end) => fileName.endsWith(`.${end}`));
-  return isZip && known ? TYPES[known] : null;
+  const kind = officeKindOf(body);
+  return kind && TYPES[kind];
 }
 
 async function take(req: IncomingMessage, token: string, fileName: string): Promise<Answer | null> {
@@ -148,7 +159,7 @@ async function take(req: IncomingMessage, token: string, fileName: string): Prom
   if (state.refuse) {
     return no(state.refuse);
   }
-  const contentType = typeOf(fileName, body);
+  const contentType = typeOf(body);
   if (contentType === null) {
     return no('unsupported_file');
   }
@@ -190,20 +201,20 @@ export function answerLearnerFile(
   req: IncomingMessage,
   res: ServerResponse,
   url: URL,
-  contentOf: (itemId: string) => CourseContent | null,
+  contentOf: (courseId: string, itemId: string) => CourseContent | null,
 ): boolean {
-  const itemId = LEARNER_READ.exec(url.pathname)?.[1];
-  if (itemId === undefined) {
+  const [, courseId, itemId] = LEARNER_READ.exec(url.pathname) ?? [];
+  if (courseId === undefined || itemId === undefined) {
     return false;
   }
-  const content = contentOf(itemId);
-  const id = content?.kind === 'file' ? content.file.fileId : '';
-  sendKept(
-    req,
-    res,
-    url,
-    Object.values(LESSON_FILES).find(({ file }) => file.fileId === id),
-  );
+  const content = contentOf(courseId, itemId);
+  const id = content?.kind === 'file' ? content.file.fileId : null;
+  const opened = url.searchParams.get('fileId');
+  if (id !== null && opened !== null && opened !== id) {
+    send(res, no('conflict'));
+  } else {
+    sendKept(req, res, url, id === null ? undefined : seededFile(id));
+  }
   return true;
 }
 
@@ -243,6 +254,10 @@ export async function answerLessonFiles(
   }
   const { token } = caller;
   const id = READ.exec(url.pathname)?.[1];
+  if (id !== undefined && !permissionsNow(token).includes('courses.manage')) {
+    send(res, no('forbidden'));
+    return;
+  }
   if (id !== undefined) {
     sendKept(req, res, url, keptFile(token, id));
     return;

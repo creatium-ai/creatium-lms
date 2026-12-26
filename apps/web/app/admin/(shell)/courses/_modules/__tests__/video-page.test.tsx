@@ -18,7 +18,7 @@ vi.mock('../../_cover/defaults', () => ({ DEFAULT_PICTURES: [] }));
 
 const WATCH = 'https://www.youtube.com/watch?v=abcDEF123_-';
 const FILE = 'https://files.example.org/talk.mp4?signature=ab12';
-const packages = { note: null, ready: vi.fn(), take: vi.fn(), read: vi.fn() };
+const packages = { note: null, ready: vi.fn(), take: vi.fn(), read: vi.fn(), refresh: vi.fn() };
 const saved: ShownContent = {
   ...{ kind: 'video', url: WATCH, file: null, durationSeconds: 250, completionPercent: 90 },
 };

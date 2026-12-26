@@ -5,7 +5,12 @@ import { type LearningEvent } from '../courses/events.js';
 import { playsAnother, STARTED_OVER } from '../courses/played-file.js';
 import { rowsOf } from '../courses/raw.js';
 import { type Database } from '../sign-in.js';
-import { WATCHABLE } from './watchable.js';
+import {
+  FILE_OF_ATTEMPT,
+  WATCHABLE_IN_ATTEMPT,
+  WATCHABLE_IN_COURSE,
+  watchableInItem,
+} from './watchable.js';
 
 /** Long enough to watch with pauses; each range request is checked anyway, so this only bounds a leaked address. */
 const LIFETIME_SECONDS = sql`least(greatest(2 * v.duration_seconds, 1800), 14400)`;
@@ -20,9 +25,13 @@ export interface PlaybackRequest {
   launchId: string;
 }
 
-/** `no_file`: the course plays an address, not an uploaded file. */
+/**
+ * `no_file`: the course or item plays an address, not an uploaded file. `item_not_found`: the item
+ * was taken out of the course.
+ */
 export type PlaybackRefusal =
   | 'not_found'
+  | 'item_not_found'
   | 'not_enrolled'
   | 'not_published'
   | 'deactivated'
@@ -41,7 +50,7 @@ export type PlaybackResult =
   | { status: PlaybackRefusal };
 
 const MAY_WATCH = sql`e.id = a.enrolment_id and e.organisation_id = a.organisation_id
-  and ${WATCHABLE}`;
+  and ${WATCHABLE_IN_ATTEMPT}`;
 
 interface Granted {
   videoId: string;
@@ -114,6 +123,7 @@ interface Standing {
   active: boolean;
   open: boolean;
   current: boolean;
+  there: boolean;
   file: boolean;
 }
 
@@ -123,7 +133,9 @@ async function whyNoPlayback(db: Database, request: PlaybackRequest): Promise<Pl
     sql`select e.removed_at is not null as "removed", c.published as "published",
                u.status = 'active' as "active", ${stillOpen()} as "open",
                coalesce(a.state->>'launchId' = ${request.launchId}::text, false) as "current",
-               c.video_id is not null as "file"
+               a.item_id is null or exists (select 1 from course_items i
+                 where i.id = a.item_id and i.removed_at is null) as "there",
+               ${FILE_OF_ATTEMPT} is not null as "file"
         from attempts a
         join enrolments e on e.id = a.enrolment_id
         join courses c on c.id = e.course_id
@@ -139,6 +151,7 @@ async function whyNoPlayback(db: Database, request: PlaybackRequest): Promise<Pl
     [!found.active, 'deactivated'],
     [!found.published, 'not_published'],
     [!found.open, 'access_ended'],
+    [!found.there, 'item_not_found'],
     [!found.file, 'no_file'],
     [!found.current, 'superseded'],
   ];
@@ -175,19 +188,22 @@ export interface PreviewRequest {
   organisationId: string;
   userId: string;
   courseId: string;
+  /** Left out for the video that is the whole course. */
+  itemId?: string;
 }
 
 /** The file a picture of the video is drawn from, for whoever may watch it. It starts no attempt. */
 export async function previewFor(
   db: Database,
-  { organisationId, userId, courseId }: PreviewRequest,
+  { organisationId, userId, courseId, itemId }: PreviewRequest,
 ): Promise<MediaFile | undefined> {
+  const watchable = itemId ? watchableInItem(sql`${itemId}::uuid`) : WATCHABLE_IN_COURSE;
   const [file] = await rowsOf<MediaFile>(
     db,
     sql`select ${MEDIA_FILE}
         from enrolments e, courses c, users u, videos v
         where e.course_id = ${courseId} and e.user_id = ${userId}
-          and e.organisation_id = ${organisationId} and ${WATCHABLE}`,
+          and e.organisation_id = ${organisationId} and ${watchable}`,
   );
   return toMediaFile(file);
 }

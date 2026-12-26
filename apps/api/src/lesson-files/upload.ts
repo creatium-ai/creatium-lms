@@ -13,8 +13,8 @@ import { type RawBody } from '../http/raw-body.js';
 import { type Log } from '../http/request-context.js';
 import { watchedUpload } from '../http/watched-upload.js';
 import { type MediaStore } from '../storage/media-store.js';
+import { storedFile } from '../storage/read-range.js';
 import { notStored } from '../storage/storage-errors.js';
-import { storedFile } from '../videos/complete.js';
 import { toLessonFile } from './shape.js';
 import { lessonFileTypeOf } from './type-of.js';
 
@@ -96,12 +96,34 @@ async function undo(
   refused: boolean,
 ): Promise<void> {
   try {
-    await dropLessonFile(db, actor, id, { refused });
+    // Nothing dropped: it was kept after all and only the answer was lost, or the sweep has it.
+    if (!(await dropLessonFile(db, actor, id, { refused }))) {
+      return;
+    }
     // The key ends in a whole id, so no other file's key starts with it.
     await store.deletePrefix(storageKey);
     await forgetLessonFiles(db, [id]);
   } catch (err) {
     log({ level: 'error', msg: 'lesson file left behind', fileId: id, error: reasonOf(err) });
+  }
+}
+
+async function storeOrUndo(
+  upload: LessonFileUpload,
+  row: LessonFileRow,
+  body: RawBody,
+): Promise<LessonFileRow> {
+  try {
+    await storeBody(upload, row, body);
+    return await checkAndKeep(upload, row);
+  } catch (err) {
+    const refused = err instanceof ApiError && err.code === 'unsupported_file';
+    await undo(upload, row, refused);
+    if (refused) {
+      const { id: fileId, byteSize } = row;
+      upload.log({ level: 'info', msg: 'lesson file refused', fileId, byteSize });
+    }
+    throw err;
   }
 }
 
@@ -118,18 +140,8 @@ export async function uploadLessonFile(
   const { db, actor, log } = upload;
   const byteSize = announced(body, upload.maxBytes);
   const row = await startLessonFile(db, actor, { fileName, byteSize });
-  try {
-    await storeBody(upload, row, body);
-    const kept = await checkAndKeep(upload, row);
-    const { contentType } = kept;
-    log({ level: 'info', msg: 'lesson file uploaded', fileId: row.id, byteSize, contentType });
-    return toLessonFile(kept);
-  } catch (err) {
-    const refused = err instanceof ApiError && err.code === 'unsupported_file';
-    await undo(upload, row, refused);
-    if (refused) {
-      log({ level: 'info', msg: 'lesson file refused', fileId: row.id, byteSize });
-    }
-    throw err;
-  }
+  const kept = await storeOrUndo(upload, row, body);
+  const { contentType } = kept;
+  log({ level: 'info', msg: 'lesson file uploaded', fileId: row.id, byteSize, contentType });
+  return toLessonFile(kept);
 }

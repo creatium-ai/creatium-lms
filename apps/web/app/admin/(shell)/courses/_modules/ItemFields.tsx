@@ -6,10 +6,11 @@ import type { JSX } from 'react';
 import { DoneFields, UrlField } from '../_form/CourseFields';
 import { LINK_COPY } from '../_form/link-shown';
 import { LinkFields } from '../_form/LinkFields';
+import { PercentField } from '../_form/VideoFields';
 import { fieldId } from '../_form/useCourseForm';
 import type { DraftItem } from './draft';
 import { EDITOR_COPY as C } from './editor-copy';
-import { hasAddress } from './item-form';
+import { hasAddress, hasFile } from './item-form';
 import type { ItemForm } from './useItemForm';
 
 const KINDS = [
@@ -68,7 +69,12 @@ export function ItemFields(props: ItemFieldsProps): JSX.Element {
   const { values, errors, set } = form;
   const fields = { values, errors, set, disabled: false };
   if (!hasAddress(item)) {
-    return <NameFields {...props} />;
+    return (
+      <>
+        <NameFields {...props} />
+        {hasFile(item) ? <PercentField {...fields} /> : null}
+      </>
+    );
   }
   return (
     <>

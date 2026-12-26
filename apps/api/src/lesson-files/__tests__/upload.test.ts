@@ -13,6 +13,49 @@ beforeAll(async () => {
 });
 afterAll(() => t.close());
 
+/** An upload that arrives whole. */
+const arriving = (bytes: Buffer): RawBody => ({
+  length: bytes.length,
+  open: (via) => Readable.from([bytes]).pipe(via!),
+});
+
+/** The database, but the answer to the end of the upload is lost after it was written. */
+function losingTheAnswer(): OpenTestDb['db'] {
+  let calls = 0;
+  const transaction = async (work: Parameters<OpenTestDb['db']['transaction']>[0]) => {
+    calls += 1;
+    const done = await t.db.transaction(work);
+    if (calls === 2) {
+      throw new Error('connection lost');
+    }
+    return done;
+  };
+  return Object.assign(Object.create(t.db) as OpenTestDb['db'], { transaction });
+}
+
+it('keeps the bytes of a file that was kept, though the answer was lost', async () => {
+  const organisationId = await seedOrganisation(t.db);
+  const store = memoryMediaStore();
+  const actor = { id: null, organisationId, requestId: null };
+  const upload = { store, actor, maxBytes: 10_000, log: () => undefined };
+  const lost = uploadLessonFile({ ...upload, db: losingTheAnswer() }, 'a.pdf', arriving(pdf()));
+  await expect(lost).rejects.toThrow('connection lost');
+  const failing = () => {
+    throw new Error('no room for the log');
+  };
+  const unlogged = uploadLessonFile(
+    { ...upload, db: t.db, log: failing },
+    'b.pdf',
+    arriving(pdf()),
+  );
+  await expect(unlogged).rejects.toThrow('no room');
+
+  const kept = await t.db.select().from(schema.lessonFiles);
+  expect(kept.map(({ state }) => state)).toEqual(['ready', 'ready']);
+  expect(store.keys().sort()).toEqual(kept.map(({ storageKey }) => storageKey).sort());
+  await t.db.delete(schema.lessonFiles);
+});
+
 it('gives up an upload that sends nothing any more, and leaves nothing of it', async () => {
   const organisationId = await seedOrganisation(t.db);
   const store = memoryMediaStore();

@@ -15,12 +15,15 @@ import {
   type AuditActor,
   type Database,
   type NewUpload,
+  type PackageTarget,
   type StartRefusal,
   type UploadLimits,
+  type UploadPlaceRefusal,
   type VideoRow,
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { type RawBody } from '../http/raw-body.js';
+import { refusedPlace } from '../routes/package-place.js';
 import { type MediaStore } from '../storage/media-store.js';
 import { notStored } from '../storage/storage-errors.js';
 import { firstLook } from './first-look.js';
@@ -35,16 +38,21 @@ export interface UploadContext {
 export const noSuchUpload = (): ApiError =>
   new ApiError('not_found', 'There is no such upload, or it was given up. Start it again.');
 
-const NOT_STARTED: Record<StartRefusal, () => ApiError> = {
+/** Why a video has nowhere to go, asked when an upload starts and again when it is complete. */
+export const noPlace = (status: UploadPlaceRefusal, target?: PackageTarget): ApiError =>
+  status === 'kind_in_use' && target
+    ? new ApiError('conflict', 'People have started this item, so its kind cannot change')
+    : refusedPlace(status);
+
+const NOT_STARTED: Record<Exclude<StartRefusal, UploadPlaceRefusal>, () => ApiError> = {
   not_found: () => new ApiError('not_found', 'There is no such course'),
-  kind_in_use: () =>
-    new ApiError('conflict', 'People have started this course, so its kind cannot change'),
-  has_modules: () =>
-    new ApiError('conflict', 'This course is made of modules, so its content is changed there'),
   too_large: () => new ApiError('payload_too_large', 'The video is larger than this LMS takes'),
   too_many_uploads: () =>
     new ApiError('conflict', 'Too many uploads are open. Finish or cancel one first.'),
 };
+
+const isOfUpload = (status: StartRefusal): status is keyof typeof NOT_STARTED =>
+  status in NOT_STARTED;
 
 /** The upload with storage's id for it, which it has from the first answer on. */
 export type OpenVideo = VideoRow & { storageUploadId: string };
@@ -58,6 +66,8 @@ export function openVideo(video: VideoRow | undefined): OpenVideo {
 const toUpload = (video: VideoRow, receivedParts: number[]): VideoUpload => ({
   uploadId: video.id,
   courseId: video.courseId as string,
+  ...(video.moduleId !== null && { moduleId: video.moduleId }),
+  ...(video.itemId !== null && { itemId: video.itemId }),
   fileName: video.fileName,
   byteSize: video.byteSize,
   partSize: video.partSize,
@@ -74,7 +84,8 @@ export async function startUpload(
 ): Promise<VideoUpload> {
   const started = await startVideoUpload(db, actor, upload, limits);
   if (started.status !== 'started') {
-    throw NOT_STARTED[started.status]();
+    const { status } = started;
+    throw isOfUpload(status) ? NOT_STARTED[status]() : noPlace(status, upload.target);
   }
   const { video } = started;
   try {

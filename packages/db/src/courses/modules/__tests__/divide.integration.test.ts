@@ -50,6 +50,7 @@ describe('a course from before modules', () => {
       courseId: id,
       revision: 0,
       canChange: true,
+      files: { videos: new Map(), lessonFiles: new Map() },
       modules: [
         {
           id,
@@ -66,6 +67,7 @@ describe('a course from before modules', () => {
               mayRecord: false,
               pageId: null,
               fileId: null,
+              videoId: null,
               started: false,
             },
           ],

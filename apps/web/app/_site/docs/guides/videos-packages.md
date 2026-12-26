@@ -4,11 +4,16 @@ Upload videos, documents and courses made in other tools. They are kept in your 
 
 ## Videos
 
-Open **Library**, choose **Add to library**, then **Upload a video**. It is assigned on its own. Inside a module, a video needs an address instead.
+You can upload a video in two places:
+
+- **Library**: choose **Add to library**, then **Upload a video**. It is assigned on its own, and you can add it to any course.
+- **A module of a course**: the video becomes a new lesson at the end of the module, named after the file. You can also upload a video in place of what a lesson has now.
 
 - Use **MP4 (H.264)** or **WebM**. Export a `.mov` file as MP4 first.
 - An upload can pause and carry on. What was sent is kept for 24 hours.
 - The largest file is 20 GiB, unless you change `VIDEO_MAX_BYTES`.
+- A video used in several courses is stored once. It is removed when nothing uses it any more.
+- When you replace a video, people in the middle of it start the new one from the beginning. People who finished stay finished.
 
 If your own proxy sits in front of the LMS, let it take uploads of 9 MB at a time. For nginx:
 

@@ -4,10 +4,12 @@ import {
   ItemParams,
   LessonFile,
   LessonFileType,
+  permissionsOf,
   UploadLessonFileQuery,
   type ErrorCode,
 } from '@open-lms/contracts';
 import {
+  findPerson,
   lessonFileFor,
   lessonFilesById,
   requireOpenCompany,
@@ -30,7 +32,11 @@ const FileParams = z.object({ fileId: z.guid() });
 /** A PDF opens in the browser unless this is `true`. The other types are always saved. */
 const FileQuery = z.object({ download: z.enum(['true', 'false']).optional() });
 
+/** `fileId` is the file the page was opened with: another one by now is not sent in its place. */
+const LearnerFileQuery = FileQuery.extend({ fileId: z.guid().optional() });
+
 const FileToSend = z.object({
+  id: z.string(),
   organisationId: z.string(),
   userId: z.string(),
   storageKey: z.string(),
@@ -111,6 +117,15 @@ async function ownFile(
   return { ...file, organisationId, userId, contentType: LessonFileType.parse(file.contentType) };
 }
 
+/** For a long answer: the roles are asked for again, as they are stored now. */
+async function requireAuthor(db: Database, organisationId: string, userId: string): Promise<void> {
+  const person = await findPerson(db, { organisationId, units: 'all' }, userId);
+  const roles = person?.status === 'active' ? person.roles.map(({ role }) => role) : [];
+  if (!permissionsOf(roles).includes(ACCESS)) {
+    throw noSuchFile();
+  }
+}
+
 function registerAuthorFile(api: Api, context: Context): void {
   const { db, store } = context;
   /** An uploaded file, for the people who make courses to look at. */
@@ -131,6 +146,7 @@ function registerAuthorFile(api: Api, context: Context): void {
       const { organisationId, userId } = file;
       const check = async () => {
         await requireOpenCompany(db(), organisationId);
+        await requireAuthor(db(), organisationId, userId);
         await ownFile(db(), { organisationId, userId, ...FileParams.parse(req.params) });
       };
       return send(context, file, check, [req, res]);
@@ -138,11 +154,18 @@ function registerAuthorFile(api: Api, context: Context): void {
   });
 }
 
-async function learnersFile(db: Database, asked: LessonFileRequest): Promise<FileToSend> {
+async function learnersFile(
+  db: Database,
+  asked: LessonFileRequest,
+  fileId?: string,
+): Promise<FileToSend> {
   const file = await lessonFileFor(db, asked);
   // One answer for every reason, so it tells nobody which courses or lessons there are.
   if (!file) {
     throw noSuchFile();
+  }
+  if (fileId !== undefined && file.id !== fileId.toLowerCase()) {
+    throw new ApiError('conflict', 'This lesson has another file now. Load it again.');
   }
   const { organisationId, userId } = asked;
   return { ...file, organisationId, userId, contentType: LessonFileType.parse(file.contentType) };
@@ -152,25 +175,27 @@ function registerLearnerFile(api: Api, context: Context): void {
   const { db, store } = context;
   /**
    * The file of a lesson I may open right now. It is no launch: no attempt starts, and the lesson
-   * is done only when I say so.
+   * is done only when I say so. With `fileId` it answers `conflict` when the lesson has another
+   * file by now, so the page can load the lesson again.
    */
   api.route({
     ...sending,
     method: 'get',
     path: '/me/courses/:courseId/items/:itemId/file',
     access: 'signed-in',
+    errors: [...sending.errors, 'conflict'],
     params: ItemParams,
-    query: FileQuery,
+    query: LearnerFileQuery,
     response: FileToSend,
-    handler: ({ principal, params }) => {
+    handler: ({ principal, params, query }) => {
       store();
       const { organisationId, id: userId } = principal;
-      return learnersFile(db(), { organisationId, userId, ...params });
+      return learnersFile(db(), { organisationId, userId, ...params }, query.fileId);
     },
     send: (file, req, res) => {
       const { organisationId, userId } = file;
       const asked = { organisationId, userId, ...ItemParams.parse(req.params) };
-      return send(context, file, () => learnersFile(db(), asked), [req, res]);
+      return send(context, file, () => learnersFile(db(), asked, file.id), [req, res]);
     },
   });
 }

@@ -27,6 +27,7 @@ const packages: PackageHost = {
   ready: vi.fn(),
   take: vi.fn(),
   read: vi.fn(),
+  refresh: vi.fn(),
 };
 const GUIDE: LibraryPick = {
   id: 'library-1',

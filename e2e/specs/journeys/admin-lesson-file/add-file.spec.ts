@@ -1,6 +1,11 @@
 import { writeFile } from 'node:fs/promises';
 import { expect, test } from '../../../fixtures/learner';
-import { aPdfFile, controlLessonFiles, lessonFilesLog } from '../../../helpers/lesson-files-api';
+import {
+  anOfficePath,
+  aPdfFile,
+  controlLessonFiles,
+  lessonFilesLog,
+} from '../../../helpers/lesson-files-api';
 import { noMockApi } from '../../../helpers/mock-api';
 import { expectSound } from '../../../helpers/sound';
 import { expectTouchTarget } from '../../../helpers/targets';
@@ -16,7 +21,6 @@ const answered = (status: number): RegExp[] => [
   new RegExp(`status of ${status}`),
 ];
 const STOPPED = new RegExp(String.raw`request failed: .*${UPLOAD}\S* \(net::ERR_ABORTED\)`);
-const DECK = ['[Content_Types].xml', 'ppt/presentation.xml'];
 
 test.skip(noMockApi, 'signs in through the mock API');
 
@@ -80,7 +84,7 @@ test('an author adds a PDF to a module, opens it and puts slides in its place', 
     await modules.choose(modules.itemMenu('What our plans cost'), 'Replace the file');
     await expect(upload.dialog).toHaveAccessibleName('Replace the file');
     await expectSound(page);
-    await upload.choose(await aZip(testInfo, 'Plans.pptx', DECK));
+    await upload.choose(await anOfficePath(testInfo, 'Plans.pptx', 'pptx'));
     await upload.button('Replace').click();
     await expect(upload.dialog).toHaveCount(0);
     await expect(modules.item('What our plans cost')).toContainText('Slides');
@@ -118,10 +122,16 @@ test('a file that is no PDF, Word file or slides is refused, and says why', asyn
     await expectSound(page);
   });
 
+  await test.step('also a zip that only has the name of a Word file', async () => {
+    await upload.choose(await aZip(testInfo, 'notes.docx', ['notes.txt', '[Content_Types].xml']));
+    await expect(upload.refused('notes.docx')).toBeFocused();
+    expect(await lessonFilesLog(request, token)).toEqual({ kept: 0, cut: 0 });
+  });
+
   await test.step('and a better one can follow', async () => {
     await upload.choose(await aPdfFile(testInfo, 'notes.pdf'));
     await expect(upload.button('Add file')).toBeEnabled();
-    await expect(upload.refused('notes.pdf')).toHaveCount(0);
+    await expect(upload.refused('notes.docx')).toHaveCount(0);
   });
 });
 

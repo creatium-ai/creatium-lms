@@ -19,7 +19,7 @@ import {
 export type { FileRequest as VideoRequest, FileSource as VideoSource } from './pass-on';
 
 const TOKEN = /^[\w-]{1,200}$/;
-const COURSE_ID = /^[\da-f-]{36}$/i;
+const ID = /^[\da-f-]{36}$/i;
 const UNAUTHENTICATED = 401;
 const FORBIDDEN = 403;
 const NOT_FOUND = 404;
@@ -42,17 +42,24 @@ export async function sendVideo(
     : refuse(FORBIDDEN, 'playback_expired');
 }
 
-/** The video of a course nobody started yet, to draw a still picture from. It counts for nothing. */
+/** What a still picture is asked of: a course that plays one video, or a lesson of a course. */
+export interface Previewed {
+  courseId: string;
+  itemId?: string;
+}
+
+/** The video of a course or a lesson nobody started yet, to draw a still picture from. It counts for nothing. */
 export async function sendPreview(
   request: FileRequest,
-  courseId: string,
+  { courseId, itemId }: Previewed,
   { signIn, lms }: Asker,
   source?: FileSource,
 ): Promise<Response> {
-  if (!COURSE_ID.test(courseId)) {
+  if (!ID.test(courseId) || (itemId !== undefined && !ID.test(itemId))) {
     return refuse(NOT_FOUND, 'not_found');
   }
-  const path = `/me/courses/${courseId}/video-preview`;
+  const at = itemId === undefined ? courseId : `${courseId}/items/${itemId}`;
+  const path = `/me/courses/${at}/video-preview`;
   return signIn === null
     ? refuse(UNAUTHENTICATED, 'unauthenticated')
     : sendFrom(request, { path, signIn, lms }, VIDEO, source);

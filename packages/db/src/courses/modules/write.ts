@@ -34,6 +34,7 @@ const CONTENT = [
   courseItems.mayRecord,
   courseItems.pageId,
   courseItems.fileId,
+  courseItems.videoId,
 ];
 
 // With other content it is no longer the one copied from the library. The editor says the same of
@@ -116,6 +117,7 @@ async function writeItems(tx: Transaction, course: Owner, plan: ModulePlan): Pro
         mayRecord: sent(courseItems.mayRecord),
         pageId: sent(courseItems.pageId),
         fileId: sent(courseItems.fileId),
+        videoId: sent(courseItems.videoId),
         libraryItemId: stillCopied,
         updatedAt: sql`now()`,
       },
@@ -132,10 +134,10 @@ async function removeItems(
   const hidden = removed.filter((id) => started.has(id));
   const gone = removed.filter((id) => !started.has(id));
   if (hidden.length > 0) {
+    // Nobody opens it again, so it lets go of its uploaded video: the sweep can then remove it.
     await tx
       .update(courseItems)
-      // Nobody can open it any more, so its file may go when nothing else names it.
-      .set({ moduleId: null, removedAt: sql`now()`, fileId: null })
+      .set({ moduleId: null, videoId: null, fileId: null, removedAt: sql`now()` })
       .where(and(ofCourse, inArray(courseItems.id, hidden)));
   }
   if (gone.length > 0) {

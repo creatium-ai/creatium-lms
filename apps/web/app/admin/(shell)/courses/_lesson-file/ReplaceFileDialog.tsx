@@ -5,10 +5,10 @@ import { Button, Dialog } from '@open-lms/maker-ui';
 import type { JSX, RefObject } from 'react';
 import { Problem } from '../_form/CourseForm';
 import { Soft } from '../_upload/styles';
-import { useClosing } from '../_upload/useClosing';
 import { FILE_COPY as C } from './file-copy';
 import { FilePart } from './FilePart';
-import { isOnItsWay, useFileUpload } from './useFileUpload';
+import { useFileClosing } from './useFileClosing';
+import { useFileUpload } from './useFileUpload';
 
 export interface ReplaceFileDialogProps {
   /** What stays, and who gets the new file. */
@@ -26,8 +26,7 @@ export function ReplaceFileDialog(props: ReplaceFileDialogProps): JSX.Element {
   const { lead, busy = false, problem = null, onReplace, onClose, returnFocus } = props;
   const upload = useFileUpload();
   const { file } = upload;
-  const isSending = isOnItsWay(upload.stage);
-  const closing = useClosing({ isSending, words: C.closing, cancel: upload.cancel, onClose });
+  const closing = useFileClosing(upload, onClose);
   return (
     <>
       <Dialog

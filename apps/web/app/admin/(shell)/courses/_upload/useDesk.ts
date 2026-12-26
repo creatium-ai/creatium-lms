@@ -2,13 +2,13 @@
 
 import type { VideoUpload } from '@open-lms/contracts';
 import { useState, useSyncExternalStore } from 'react';
-import { browserApi, cancelUpload, startUpload } from './api';
+import { browserApi, cancelUpload } from './api';
 import { aloneWith, waitOrWake } from './waiting';
-import { UploadDesk, type DeskState } from './desk';
+import { UploadDesk, type DeskState, type DeskTools } from './desk';
 
-/** This page's uploads, in this browser. */
+/** This page's uploads, in this browser. What it is made with stays: a later render changes nothing. */
 export function useDesk(
-  courseId: string,
+  own: Pick<DeskTools, 'start' | 'words'>,
   found: readonly VideoUpload[],
 ): { desk: UploadDesk; state: DeskState } {
   const [desk] = useState(
@@ -16,7 +16,7 @@ export function useDesk(
       new UploadDesk(
         {
           ...browserApi,
-          start: (body) => startUpload(courseId, body),
+          ...own,
           cancel: cancelUpload,
           alone: aloneWith,
           wait: waitOrWake,

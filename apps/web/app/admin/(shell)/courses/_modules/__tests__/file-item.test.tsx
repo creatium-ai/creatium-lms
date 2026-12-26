@@ -17,7 +17,7 @@ vi.mock('../../_lesson-file/send', () => ({ sendFile }));
 vi.mock('../../_library/pick/actions', () => ({ findItemsAction: vi.fn() }));
 vi.mock('../../_cover/defaults', () => ({ DEFAULT_PICTURES: [] }));
 
-const packages = { note: null, ready: vi.fn(), take: vi.fn(), read: vi.fn() };
+const packages = { note: null, refresh: vi.fn(), ready: vi.fn(), take: vi.fn(), read: vi.fn() };
 const OTHER = '99999999-9999-4999-8999-999999999902';
 const START = draftOf({
   modules: [

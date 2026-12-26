@@ -56,6 +56,16 @@ export const isUntouched = (draft: Draft): boolean =>
 
 export const isPackage = ({ kind }: ShownContent): boolean => kind === 'scorm' || kind === 'cmi5';
 
+/** Whether it plays a file of this LMS, which has no address. */
+export const isUploadedVideo = (
+  content: ShownContent,
+): content is Extract<ShownContent, { kind: 'video' }> =>
+  content.kind === 'video' && content.url === null;
+
+/** Whether only another upload can put it back once it is gone. A pick from the library can be made again. */
+export const needsUpload = ({ content, libraryItemId }: DraftItem): boolean =>
+  libraryItemId === undefined && (isPackage(content) || isUploadedVideo(content));
+
 /** The saved modules, to change them. A course with nothing in it starts with an empty one. */
 export function draftOf({ modules }: Pick<CourseModules, 'modules'>): Draft {
   if (modules.length === 0) {
@@ -138,7 +148,7 @@ export function changedTo(
   return { ...item, title, description, content, ...(isCopy ? { libraryItemId } : {}) };
 }
 
-/** What an item opens as it is sent. Nothing for a video file or a package, which go in by an upload. */
+/** What an item opens as it is sent. Nothing for a package: it changes by an upload. */
 function sentContent(content: ShownContent): ItemContentInput | undefined {
   if (content.kind === 'link' || content.kind === 'page') {
     return content;
@@ -146,16 +156,20 @@ function sentContent(content: ShownContent): ItemContentInput | undefined {
   if (content.kind === 'file') {
     return { kind: 'file', fileId: content.file.fileId };
   }
-  if (content.kind !== 'video' || content.url === null) {
+  if (content.kind !== 'video') {
     return undefined;
   }
   const { file: _file, url, ...video } = content;
-  return { ...video, url };
+  // Without an address the file stays, and its length was read from it.
+  return url === null
+    ? { kind: 'video', completionPercent: content.completionPercent, durationSeconds: null }
+    : { ...video, url };
 }
 
 /** An item as it is sent. What it opens is left out when it did not change, or was uploaded. */
 function savedItem(item: DraftItem, was: DraftItem | undefined): SavedItem {
-  const content = sentContent(item.content);
+  const isNewFile = item.id === null && isUploadedVideo(item.content);
+  const content = isNewFile ? undefined : sentContent(item.content);
   const saved = {
     ...(item.id === null ? {} : { id: item.id }),
     title: item.title,

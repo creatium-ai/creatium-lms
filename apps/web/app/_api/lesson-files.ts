@@ -11,7 +11,11 @@ export async function forwardLessonFile(
 ): Promise<ApiResult<LessonFile>> {
   const fileName = new URL(request.url).searchParams.get('fileName');
   const query = UploadLessonFileQuery.safeParse({ fileName });
-  if (!query.success || request.body === null) {
+  if (!query.success) {
+    const { failure } = failed('validation_failed', 400);
+    return { ok: false, failure: { ...failure, paths: ['query.fileName'] } };
+  }
+  if (request.body === null) {
     return failed('validation_failed', 400);
   }
   const target = {

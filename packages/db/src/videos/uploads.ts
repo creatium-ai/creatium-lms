@@ -3,10 +3,10 @@ import { and, asc, count, eq, inArray, or, sql } from 'drizzle-orm';
 import { holdCompanyStorage } from '../company-storage.js';
 import { type VideoRefusal } from '../audit-videos.js';
 import { recordAudit, type AuditActor, type Transaction } from '../audit.js';
-import { isCourseStarted } from '../courses/started.js';
+import { type PackageTarget } from '../courses/modules/packages.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { changesKind } from './started.js';
+import { refusalOfPlace, type UploadPlaceRefusal } from './place.js';
 
 const { courses, videos } = schema;
 
@@ -21,16 +21,13 @@ export interface UploadLimits {
 
 export interface NewUpload {
   courseId: string;
+  /** Where in the course it goes. Left out, it is the course's own content. */
+  target?: PackageTarget;
   fileName: string;
   byteSize: number;
 }
 
-/**
- * `kind_in_use`: a course of another kind that people have started cannot turn into a video.
- * `has_modules`: a course made of modules plays nothing itself.
- */
-export type StartRefusal =
-  'not_found' | 'kind_in_use' | 'has_modules' | 'too_large' | 'too_many_uploads';
+export type StartRefusal = 'not_found' | UploadPlaceRefusal | 'too_large' | 'too_many_uploads';
 export type StartResult = { status: 'started'; video: VideoRow } | { status: StartRefusal };
 
 const OPEN = ['uploading', 'completing'] as const;
@@ -73,18 +70,16 @@ async function refusalToStart(
 ): Promise<StartRefusal | undefined> {
   // Held to the end, so two starts for one course are counted one after the other.
   const [course] = await tx
-    .select({ kind: courses.kind, hasModules: courses.hasModules })
+    .select({ id: courses.id, kind: courses.kind, hasModules: courses.hasModules })
     .from(courses)
     .where(and(eq(courses.id, upload.courseId), eq(courses.organisationId, actor.organisationId)))
     .for('update');
   if (!course) {
     return 'not_found';
   }
-  if (course.hasModules) {
-    return 'has_modules';
-  }
-  if (changesKind(course.kind) && (await isCourseStarted(tx, upload.courseId))) {
-    return 'kind_in_use';
+  const nowhere = await refusalOfPlace(tx, course, upload.target);
+  if (nowhere) {
+    return nowhere;
   }
   if (upload.byteSize > limits.maxBytes) {
     return 'too_large';
@@ -115,6 +110,7 @@ export function startVideoUpload(
         id,
         organisationId: actor.organisationId,
         courseId: upload.courseId,
+        ...upload.target,
         uploadedBy: actor.type === 'scim_token' ? null : actor.id,
         storageKey: `videos/${actor.organisationId}/${id}`,
         fileName: upload.fileName,

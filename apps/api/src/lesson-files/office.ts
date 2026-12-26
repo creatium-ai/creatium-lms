@@ -1,6 +1,7 @@
 import { crc32, inflateRawSync } from 'node:zlib';
 import { type Entry } from 'yauzl';
 import { type LessonFileType } from '@open-lms/contracts';
+import { parseXml } from '@open-lms/standards';
 import { isDeflated } from '../scorm/package/zip-entry.js';
 import { directoryOf } from '../scorm/package/zip-file.js';
 import { type ByteSource } from '../videos/probe/source.js';
@@ -10,7 +11,9 @@ const LOCAL_SIGNATURE = 0x04034b50;
 /** A deck with a thousand slides has some thousand parts. */
 const MAX_PARTS = 10_000;
 /** The list of parts, packed and unpacked. That of a very large deck is under one MiB. */
-const MAX_LIST_BYTES = 4 * 1024 ** 2;
+const MAX_LIST_BYTES = 2 * 1024 ** 2;
+/** Each part is named once, by one tag or two. Reading many more would hold up everyone else. */
+const MAX_TAGS = 2.5 * MAX_PARTS;
 
 const LIST = '[content_types].xml';
 const OPEN_XML = 'application/vnd.openxmlformats-officedocument.';
@@ -23,8 +26,8 @@ const MAIN_PARTS: ReadonlyMap<string, LessonFileType> = new Map([
 
 const MACROS = /macroenabled|vbaproject/i;
 const MACRO_PART = /(^|\/)vbaproject\.bin$/;
-/** Neither is in a real list, and either could hide a type from the look below. */
-const HIDING = /<!doctype|&#/i;
+/** A list is three elements deep at most. */
+const MAX_DEPTH = 8;
 
 const refuse = (why: string): never => {
   throw new Error(why);
@@ -61,10 +64,10 @@ class Parts {
     return this.found.get(LIST) ?? refuse('no list of parts');
   }
 
-  get main(): { entry: Entry; type: LessonFileType } {
+  get main(): { entry: Entry; name: string; type: LessonFileType } {
     const mains = [...MAIN_PARTS].flatMap(([name, type]) => {
       const entry = this.found.get(name);
-      return entry ? [{ entry, type }] : [];
+      return entry ? [{ entry, name, type }] : [];
     });
     return mains.length === 1 ? mains[0] : refuse('not one main part');
   }
@@ -108,15 +111,47 @@ async function readList(file: ByteSource, entry: Entry): Promise<string> {
   return bytes.toString('utf8');
 }
 
+/** The type of one part, or of every part with an ending that has no type of its own. */
+interface TypeOf {
+  part?: string;
+  ending?: string;
+  is: string;
+}
+
+/** Names and types are compared without case, as readers do. */
+const lower = (value: string | undefined) => value?.toLowerCase();
+
+function typesIn(list: string): TypeOf[] {
+  if (list.split('<', MAX_TAGS + 2).length > MAX_TAGS + 1) {
+    refuse('a list with far more than parts');
+  }
+  const read = parseXml(list, { maxLength: MAX_LIST_BYTES, maxDepth: MAX_DEPTH });
+  if (!read.ok) {
+    return refuse('a list of parts that cannot be read');
+  }
+  return read.root.children.map(({ name, attributes }) => ({
+    ...(name === 'Override' && { part: lower(attributes.get('PartName')) }),
+    ...(name === 'Default' && { ending: lower(attributes.get('Extension')) }),
+    is: lower(attributes.get('ContentType')) ?? '',
+  }));
+}
+
+/** Undefined for a part with no type, or with two: which of them a reader takes cannot be known. */
+function typeOfPart(types: readonly TypeOf[], name: string): string | undefined {
+  const own = types.filter(({ part }) => part === `/${name}`);
+  const found = own.length > 0 ? own : types.filter(({ ending }) => ending === 'xml');
+  return found.length === 1 ? found[0].is : undefined;
+}
+
 /**
  * Whether a zip is a Word file or a slide deck: it has the main part of one of the two, and its own
  * list of parts says the same. Throws for every other archive.
  */
 export async function officeType(file: ByteSource): Promise<LessonFileType> {
   const parts = await partsOf(file);
-  const { entry, type } = parts.main;
-  const list = await readList(file, parts.list);
-  if (MACROS.test(list) || HIDING.test(list) || !list.includes(`"${type}.main+xml"`)) {
+  const { entry, name, type } = parts.main;
+  const types = typesIn(await readList(file, parts.list));
+  if (types.some(({ is }) => MACROS.test(is)) || typeOfPart(types, name) !== `${type}.main+xml`) {
     refuse('its list of parts says that it is something else');
   }
   const start = await startOf(file, entry);

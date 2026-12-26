@@ -6,5 +6,5 @@ export const config = { api: { bodyParser: false, responseLimit: false } };
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse): Promise<void> {
   const { courseId } = req.query;
-  await answerPreview(req, res, typeof courseId === 'string' ? courseId : '');
+  await answerPreview(req, res, { courseId: String(courseId) });
 }

@@ -12,6 +12,7 @@ export type SendFile = (
 ) => Promise<FileEnd>;
 
 const TOO_LARGE = 413;
+const NAME = 'query.fileName';
 
 function endOf({ good, status, json }: Extract<PutEnd, { kind: 'answered' }>): FileEnd {
   if (good) {
@@ -20,8 +21,10 @@ function endOf({ good, status, json }: Extract<PutEnd, { kind: 'answered' }>): F
   }
   const refusal = UploadRefusal.safeParse(json);
   if (refusal.success) {
-    const { code, limit } = refusal.data.error;
-    return { ok: false, code, limit };
+    const { code, limit, paths } = refusal.data.error;
+    // The API says it of a name it does not take, and also of a file that stopped arriving.
+    const isCut = code === 'validation_failed' && !paths?.includes(NAME);
+    return { ok: false, code: isCut ? 'interrupted' : code, limit };
   }
   return { ok: false, code: status === TOO_LARGE ? 'over_limit' : 'unexpected' };
 }
