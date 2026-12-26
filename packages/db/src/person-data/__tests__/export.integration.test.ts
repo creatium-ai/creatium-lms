@@ -80,7 +80,12 @@ describe("one person's data", () => {
     expect(data.roles).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ role: 'manager', team: expect.stringMatching(/^Bakery/) }),
-        expect.objectContaining({ role: 'author', source: 'idp-group', team: null }),
+        expect.objectContaining({
+          role: 'author',
+          source: 'idp-group',
+          team: null,
+          signed_in_at: null,
+        }),
       ]),
     );
     const added = data.log.filter(({ action }) => action !== 'person.data_exported');

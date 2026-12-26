@@ -8,6 +8,7 @@ export { deleteCourse, type CourseDeleteResult } from './delete.js';
 export { type DueCourse } from './due-courses.js';
 export * from './delete-for-good.js';
 export * from './deleted-list.js';
+export { lastDeletionOf } from './last-deletion.js';
 export { restoreCourse, type CourseRestoreResult, type NotRestored } from './restore.js';
 export * from './categories.js';
 export * from './rename-category.js';

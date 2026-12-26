@@ -25,6 +25,9 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/modules/write.ts writePlan',
     'courses/cmi5/packages.ts nextVersion',
     'courses/scorm/insert.ts nextVersion',
+    'lesson-pages/change.ts holdCourseOf',
+    'lesson-pages/change.ts savePage',
+    'lesson-pages/copy.ts copyPage',
   ],
   'part of a launch, which holds the course and needs an enrolment': [
     'courses/attempt-content.ts AN_ITEM',
@@ -42,6 +45,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/items/outline.ts modulesOf',
     'courses/my-course.ts itemCounts',
     'lesson-pages/pictures.ts findMyLessonPicture',
+    'lesson-search/search.ts found',
   ],
   'only published courses, and the database lets no deleted one be published': [
     'learning-paths/mine.ts NEXT_COURSE',
@@ -57,6 +61,10 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'lesson-pages/copy.ts isPageTaken',
     'lesson-pages/sweep.ts sweepPages',
     'videos/sweep.ts claimVideoGarbage',
+  ],
+  'it is the condition for pages and pictures itself': [
+    'lesson-pages/findable.ts isInCourse',
+    'lesson-pages/findable.ts isOnPage',
   ],
   'it is about deleted courses, too': [
     'courses/import-drafts.ts importAll',
