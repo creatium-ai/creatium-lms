@@ -1,7 +1,7 @@
 /* A squarer menu and gold initials, for any theme on the frame of Paper: its `frameClass`. */
 .frame {
-  --menu-corner: 16px;
-  --menu-item-corner: 11px;
+  --menu-corner: 12px;
+  --menu-item-corner: 8px;
   --initials: var(--gold-soft);
   --initials-ink: var(--on-gold);
 }
@@ -17,7 +17,7 @@
 
 @media (width >= 700px) {
   .frame {
-    --menu-corner: 12px;
-    --menu-item-corner: 9px;
+    --menu-corner: 10px;
+    --menu-item-corner: 10px;
   }
 }

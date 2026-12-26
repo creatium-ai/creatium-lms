@@ -65,7 +65,7 @@ export const Pills = styled(ToggleGroup)(({ theme }) => ({
     color: theme.maker.text.primary,
     background: theme.maker.surface.card,
     border: `1px solid ${theme.maker.border.default}`,
-    borderRadius: 999,
+    borderRadius: 10,
     '@media (pointer: coarse)': { minHeight: 44, padding: '0 16px' },
     [TABLET]: { padding: '0 10px' },
   },
@@ -87,7 +87,7 @@ export const MoreCategories = styled('div')({
   maxWidth: 220,
   '& button': {
     minHeight: 32,
-    borderRadius: 999,
+    borderRadius: 10,
     '@media (pointer: coarse)': { minHeight: 44 },
   },
 });
