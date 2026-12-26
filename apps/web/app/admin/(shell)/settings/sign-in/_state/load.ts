@@ -12,6 +12,8 @@ import { scimAddress } from './scim-address';
 
 /** A mapping, with the name of the team its role is held over when there is one. */
 export interface MappingRow extends GroupRoleMapping {
+  /** The role as the API has it. `role` is the one shown: there are two admin roles behind Admin. */
+  savedRole: Role;
   /** Null across the organisation, and for a team that could not be read. */
   unitName: string | null;
 }
@@ -68,6 +70,7 @@ async function loadMappings(permissions: readonly Permission[]): Promise<Mapping
     items.map((mapping) => ({
       ...mapping,
       role: asShown(mapping.role),
+      savedRole: mapping.role,
       unitName: names.get(mapping.orgUnitId ?? '') ?? null,
     })),
   );

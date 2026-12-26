@@ -8,7 +8,7 @@ import type { Refused } from '../_actions/outcome';
 import { DONE, FIELDS } from '../_copy/mappings';
 import { reasonText } from '../_copy/reasons';
 import type { MappingRow } from '../_state/load';
-import type { Changes } from './useChanges';
+import { movedOf, type Changes } from './useChanges';
 
 type Errors = Partial<Record<MappingField, string>>;
 
@@ -78,6 +78,11 @@ export function useMappingForm({ row, changes, onDone }: MappingFormOptions): Ma
       onDone();
       return;
     }
+    if (row && result.kind === 'refused' && result.reason === 'moved') {
+      changes.say(movedOf(row.groupPath));
+      onDone();
+      return;
+    }
     setState(stateOf(result));
   };
   const submit = (event: FormEvent): void => {
@@ -93,7 +98,7 @@ export function useMappingForm({ row, changes, onDone }: MappingFormOptions): Ma
     }
     setState(CLEAN);
     const send = row
-      ? () => changeMappingRoleAction(row.id, role)
+      ? () => changeMappingRoleAction(row.id, role, row.savedRole)
       : () => addMappingAction({ groupPath, role });
     void changes.run<AddResult | ChangeResult>(send).then(show);
   };

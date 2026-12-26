@@ -4,6 +4,7 @@ import {
   GroupRoleMappingList,
   type GroupRoleMappingChangesBody,
   type NewGroupRoleMappingBody,
+  type Role,
 } from '@open-lms/contracts';
 import { z } from 'zod';
 import { callAdminApi, type ApiResult, type ApiSession } from './admin-call';
@@ -23,7 +24,7 @@ export const createGroupRoleMapping = (
 ): Promise<ApiResult<GroupRoleMapping>> =>
   callAdminApi({ method: 'POST', path: MAPPINGS, body, shape: GroupRoleMapping }, session);
 
-/** Changes a mapping: send only what changes. */
+/** Changes a mapping: send only what changes, and the role that was seen. */
 export const updateGroupRoleMapping = (
   id: string,
   changes: GroupRoleMappingChangesBody,
@@ -31,9 +32,14 @@ export const updateGroupRoleMapping = (
 ): Promise<ApiResult<GroupRoleMapping>> =>
   callAdminApi({ method: 'PATCH', path: one(id), body: changes, shape: GroupRoleMapping }, session);
 
-// The API answers a delete with no body, which reads as null.
+/** Removes a mapping that still gives the role that was seen. */
 export const deleteGroupRoleMapping = (
   id: string,
+  seenRole: Role,
   session?: ApiSession,
 ): Promise<ApiResult<null>> =>
-  callAdminApi({ method: 'DELETE', path: one(id), shape: z.null() }, session);
+  // The API answers a delete with no body, which reads as null.
+  callAdminApi(
+    { method: 'DELETE', path: `${one(id)}?seenRole=${seenRole}`, shape: z.null() },
+    session,
+  );
