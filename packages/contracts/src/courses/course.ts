@@ -51,6 +51,10 @@ const ThumbnailUrl = ContentUrl.nullable();
 export const CourseParams = z.object({ courseId: z.guid() });
 export type CourseParams = z.infer<typeof CourseParams>;
 
+/** `key` stands for one press: asked again with it, the answer is the copy already made. */
+export const CopyCourseBody = z.strictObject({ key: z.guid().optional() });
+export type CopyCourseBody = z.infer<typeof CopyCourseBody>;
+
 const oneCover = (body: { thumbnailUrl?: string | null; coverPhoto?: string | null }): boolean =>
   !(body.thumbnailUrl && body.coverPhoto);
 const ONE_COVER = 'A course has one picture: a photo or an address';

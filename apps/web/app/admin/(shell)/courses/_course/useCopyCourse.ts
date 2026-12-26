@@ -17,8 +17,12 @@ export interface Copying {
   start: () => Promise<void>;
 }
 
-const whyNot = (result: Exclude<CopyResult, { kind: 'copied' }>): string =>
-  result.kind === 'no_room' ? result.why : failureText(result, C.refused);
+function whyNot(result: Exclude<CopyResult, { kind: 'copied' }>): string {
+  if (result.kind === 'copy_deleted') {
+    return C.deleted;
+  }
+  return result.kind === 'no_room' ? result.why : failureText(result, C.refused);
+}
 
 /** Copies one course, then opens the copy, which is a draft. */
 export function useCopyCourse({ id, title }: Pick<Course, 'id' | 'title'>): Copying {
@@ -26,6 +30,8 @@ export function useCopyCourse({ id, title }: Pick<Course, 'id' | 'title'>): Copy
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
   const sending = useRef(false);
+  // Kept until a copy answers: a press after a lost answer then makes no second one.
+  const key = useRef<string | null>(null);
   const start = async () => {
     if (sending.current) {
       return;
@@ -33,9 +39,13 @@ export function useCopyCourse({ id, title }: Pick<Course, 'id' | 'title'>): Copy
     sending.current = true;
     setBusy(true);
     setRefused(null);
-    const result = await copyCourseAction(id, defaultPhotoOf(title)?.name).catch(
+    key.current ??= crypto.randomUUID();
+    const result = await copyCourseAction(id, defaultPhotoOf(title)?.name, key.current).catch(
       (): CopyResult => ({ kind: 'unreachable' }),
     );
+    if (result.kind === 'copied' || result.kind === 'copy_deleted') {
+      key.current = null;
+    }
     if (result.kind === 'copied') {
       // Busy until the copy is there: pressed again, it would make another one.
       router.push(`${coursePath(result.id)}?copied=1`);

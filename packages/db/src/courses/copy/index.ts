@@ -7,6 +7,7 @@ import { type Database } from '../../sign-in.js';
 import { holdAnyCategory } from '../category-lock.js';
 import { type CourseRow } from '../content-values.js';
 import { copyModules } from './modules.js';
+import { copyIdOf, type CopyResult, madeBefore } from './once.js';
 import { copyPackages } from './packages.js';
 import { copyTitle } from './title.js';
 
@@ -45,13 +46,22 @@ async function copyPicture(tx: Transaction, from: CourseRow, to: CourseRow): Pro
  *
  * Uploaded files are not stored twice: both courses name the same ones, and the sweeps keep a file
  * for as long as any course has it. Undefined when the company has no such course.
+ *
+ * With a `key`, asking again answers with the copy made the first time, as it is by now, and makes
+ * and records nothing. `copy_deleted` when that copy has been deleted since.
  */
 export const copyCourse = (
   db: Database,
   actor: AuditActor,
   id: string,
-): Promise<CourseRow | undefined> =>
+  key?: string,
+): Promise<CopyResult> =>
   db.transaction(async (tx) => {
+    const copyId = key === undefined ? undefined : copyIdOf(actor, id, key);
+    const before = copyId === undefined ? undefined : await madeBefore(tx, actor, copyId);
+    if (before) {
+      return before;
+    }
     // Before the course is read: a rename of its category would not find a copy that is not final.
     await holdAnyCategory(tx, actor.organisationId);
     // Held to the end: a delete or another change waits, so its files and lessons are all there.
@@ -63,7 +73,15 @@ export const copyCourse = (
     if (!course) {
       return undefined;
     }
-    const [copy] = await tx.insert(courses).values(columnsToCopy(course)).returning();
+    // A first try that is still running is waited for here: the id is taken once it ends.
+    const [copy] = await tx
+      .insert(courses)
+      .values({ ...columnsToCopy(course), id: copyId })
+      .onConflictDoNothing({ target: courses.id })
+      .returning();
+    if (!copy) {
+      return copyId === undefined ? undefined : madeBefore(tx, actor, copyId);
+    }
     await copyPicture(tx, course, copy);
     const items = await copyModules(tx, course.id, copy);
     await copyPackages(tx, actor, { from: course, to: copy, items });
@@ -72,5 +90,5 @@ export const copyCourse = (
       targetId: copy.id,
       details: { copiedFrom: course.id },
     });
-    return copy;
+    return { course: copy, isNew: true };
   });

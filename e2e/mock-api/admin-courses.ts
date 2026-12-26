@@ -423,9 +423,18 @@ function create({ state, body }: Call): Answer {
   return ok(course, CREATED);
 }
 
+// The copy each key made, so that asking again with it makes no second one.
+const copiesMade = new Map<string, Course>();
+
 /** A draft with the same words, picture and modules, under ids of its own. */
 function copyCourse(call: Call, course: Course): Answer {
   const { token, state } = call;
+  const { key } = call.body as { key?: string };
+  const asked = key && `${token} ${course.id} ${key}`;
+  const before = asked ? copiesMade.get(asked) : undefined;
+  if (before) {
+    return ok(counted(token, before), CREATED);
+  }
   const made = create({ ...call, body: { ...course, content: undefined } }).body as Course;
   const copy = Object.assign(made, { title: `Copy of ${course.title}`, content: course.content });
   const picture = state.pictures.get(course.id);
@@ -435,6 +444,9 @@ function copyCourse(call: Call, course: Course): Answer {
     copy.coverVersion = version;
   }
   copyModules(token, course, copy);
+  if (asked) {
+    copiesMade.set(asked, copy);
+  }
   return ok(counted(token, copy), CREATED);
 }
 
