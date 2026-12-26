@@ -28,6 +28,7 @@ export const KEPT_BACK_TABLES: readonly KeptBackTable[] = [
   { table: schema.aiProviderKeys, is: 'company', why: 'a key of the company, and who changed it' },
   { table: schema.mailSettings, is: 'company', why: 'the mail server, and who changed it' },
   { table: schema.videos, is: 'company', why: MADE_IT },
+  { table: schema.lessonFiles, is: 'company', why: MADE_IT },
   { table: schema.libraryItems, is: 'company', why: MADE_IT },
   { table: schema.scormPackages, is: 'company', why: MADE_IT },
   { table: schema.cmi5Packages, is: 'company', why: MADE_IT },

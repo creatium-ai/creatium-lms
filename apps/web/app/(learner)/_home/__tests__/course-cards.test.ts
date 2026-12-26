@@ -74,3 +74,18 @@ it('starts a new learner with the course due soonest, where the theme asks for i
   expect(firstOf([undated, later, sooner])?.enrolmentId).toBe('undated');
   expect(firstOf([undated, sooner, begun], true)?.enrolmentId).toBe('begun');
 });
+
+it('keeps a finished course whose access ended, with that day, and leaves out an unfinished one', () => {
+  const access = { endsAt: '2026-01-14T23:59:59.000Z', ended: true };
+  const closed = { ...access, available: false };
+  const cards = courseCards([
+    course('done', { ...closed, state: 'completed', countedAs: 'completed' }),
+    course('begun', { ...closed, state: 'in_progress', countedAs: 'ended' }),
+    course('new', { ...closed, countedAs: 'ended' }),
+    course('open', { endsAt: '2099-01-14T23:59:59.000Z' }),
+  ]);
+  expect(cards.map(({ title, closed: day }) => [title, day])).toEqual([
+    ['open', undefined],
+    ['done', access],
+  ]);
+});
