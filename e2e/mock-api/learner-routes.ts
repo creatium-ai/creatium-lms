@@ -24,6 +24,7 @@ import {
   type Answer,
 } from './learning.ts';
 import { uploadedFile } from './courses.ts';
+import { searchLessons } from './lesson-search.ts';
 import { answerMedia } from './media.ts';
 import { listPaths, readPath } from './my-paths.ts';
 import { readSummary } from './my-summary.ts';
@@ -153,6 +154,12 @@ const ROUTES: readonly Route[] = [
     path: /^\/me\/active-course$/,
     name: 'choice',
     run: (c) => pickCourse(c.session, c.body),
+  },
+  {
+    method: 'GET',
+    path: /^\/me\/lesson-search$/,
+    name: 'lessonSearch',
+    run: (c) => searchLessons(c.session, c.url),
   },
   {
     method: 'GET',

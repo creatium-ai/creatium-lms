@@ -13,6 +13,7 @@ export type CallName =
   | 'list'
   | 'read'
   | 'outline'
+  | 'lessonSearch'
   | 'launch'
   | 'progress'
   | 'complete'
@@ -116,6 +117,7 @@ function newSession(person: PersonKey): Session {
       list: 0,
       read: 0,
       outline: 0,
+      lessonSearch: 0,
       launch: 0,
       progress: 0,
       complete: 0,
