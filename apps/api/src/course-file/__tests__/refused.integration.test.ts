@@ -274,6 +274,19 @@ describe('the file of a course is refused, and nothing of it stays', () => {
     expect(line).toMatchObject({ code: 'manifest_invalid' });
   });
 
+  it('one that plays a package of two lessons as a whole course, as an upload of it is', async () => {
+    const files = [...whole].filter(([name]) => name.startsWith('packages/1/'));
+    const about = JSON.parse((whole.get(COURSE) as Buffer).toString());
+    const [{ content }] = about.modules[1].lessons;
+    const course = { ...about, cover: null, modules: null, content };
+    const zip = buildZip(specs(new Map([[COURSE, Buffer.from(JSON.stringify(course))], ...files])));
+    expect(await refusedWith(zip)).toMatchObject({
+      status: 422,
+      message: expect.stringContaining('The package has 2 lessons'),
+      details: [{ path: 'packages/1' }],
+    });
+  });
+
   it('one with a damaged picture, and says which', async () => {
     const damaged = specs(whole).map((entry) =>
       entry.name === PICTURE

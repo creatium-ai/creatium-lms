@@ -8,6 +8,7 @@ import {
   type PackageLaunch,
   SCORM_MANIFEST,
 } from '../scorm/package/manifest.js';
+import { refuseSeveral } from '../routes/scorm-packages.js';
 import { type ZipListing } from '../scorm/package/zip.js';
 import { type Files } from './files.js';
 import { type CourseFile, lessonsOf } from './format.js';
@@ -67,9 +68,12 @@ function lessonAt(all: readonly ScormLesson[], { launch, identifier }: PlayingSc
     : same.find(({ itemIdentifier }) => itemIdentifier === identifier);
 }
 
-function scormPlayed(launch: PackageLaunch, playing: readonly PlayingScorm[]) {
+function scormPlayed(launch: PackageLaunch, playing: readonly PlayingScorm[], isWhole: boolean) {
   const { warnings } = launch;
   const all = lessonsIn(launch);
+  if (isWhole && all.length > 1) {
+    refuseSeveral(all.length);
+  }
   return playing.map((content, at) => {
     // Two lessons of a package can have one address: they come in the order of the package.
     const turn = playing.slice(0, at).filter((one) => one.launch === content.launch).length;
@@ -105,11 +109,11 @@ class Room {
 }
 
 /** What a manifest says of the lessons that play, in copies: a part of a text would keep it all. */
-async function readPackage(listing: ZipListing, playing: readonly Playing[], room: Room) {
+async function readPackage(listing: ZipListing, { playing, isWhole }: Package, room: Room) {
   const scorm = playing.filter((one) => one.kind === 'scorm');
   if (scorm.length > 0) {
     const { launch, ...sizes } = await checkPackage(SCORM_MANIFEST, listing, DEFAULT_LIMITS);
-    const played = scormPlayed(launch, scorm);
+    const played = scormPlayed(launch, scorm, isWhole);
     room.take(played);
     return { ...sizes, played: structuredClone(played) };
   }
@@ -121,13 +125,16 @@ interface Package {
   title: string;
   folder: string;
   playing: Playing[];
+  /** Whether the course is what it plays, without modules. */
+  isWhole: boolean;
 }
 
-async function checkOne(files: Files, { title, folder, playing }: Package, room: Room) {
+async function checkOne(files: Files, all: Package, room: Room) {
+  const { title, folder, playing } = all;
   const listing = within(files, folder);
   const one = { title, folder, listing };
   checkLimits(listing, folder);
-  const read = await withPackage(one, () => readPackage(listing, playing, room));
+  const read = await withPackage(one, () => readPackage(listing, all, room));
   return { ...one, kind: playing[0].kind, ...read };
 }
 
@@ -136,7 +143,7 @@ function packagesOf(course: CourseFile): Package[] {
   const all = new Map<string, Package>();
   for (const { title, content } of lessonsOf(course).filter(isPlaying)) {
     const { package: folder, kind } = content;
-    const one = all.get(folder) ?? { title, folder, playing: [] };
+    const one = all.get(folder) ?? { title, folder, playing: [], isWhole: course.modules === null };
     if (one.playing.some((other) => other.kind !== kind)) {
       throw refusedFile('A package is named as SCORM and as cmi5', 'course.json');
     }
