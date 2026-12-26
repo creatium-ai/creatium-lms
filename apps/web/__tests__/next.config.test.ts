@@ -9,6 +9,16 @@ it('answers for an uploaded video beside the other learner addresses', async () 
 });
 
 it.each([
+  [
+    '/learner-api/me/courses/:courseId/items/:itemId/file',
+    '/api/media/courses/:courseId/items/:itemId/file',
+  ],
+  ['/admin-api/lesson-files/:fileId/file', '/api/media/lesson-files/:fileId'],
+])('answers for the file of a lesson at %s', async (source, destination) => {
+  expect(await config.rewrites?.()).toContainEqual({ source, destination });
+});
+
+it.each([
   ['the learning paths', '/admin/courses/paths/:path*', '/admin/courses'],
   ['their reports', '/admin/analytics/paths/:path*', '/admin/analytics'],
   ['a course from a tool', '/admin/courses/new/tool', '/admin/courses/library/tool'],

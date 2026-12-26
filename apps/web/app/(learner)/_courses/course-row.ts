@@ -31,6 +31,7 @@ export interface CourseRow {
 export const KIND_LABEL: Readonly<Record<MyCourseKind, string>> = {
   link: 'Web page',
   page: 'Page',
+  file: 'File',
   video: 'Video',
   coach: 'Coach',
   roleplay: 'Roleplay',

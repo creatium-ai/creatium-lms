@@ -2,7 +2,7 @@
 import type { LibraryContent, LibraryItem } from '@open-lms/contracts';
 
 // What is added by its address. A page is written instead.
-type Kind = Exclude<LibraryContent['kind'], 'page'>;
+type Kind = Exclude<LibraryContent['kind'], 'page' | 'file'>;
 
 const TITLES: readonly (readonly [Kind, string])[] = [
   ['video', 'Why price objections happen'],

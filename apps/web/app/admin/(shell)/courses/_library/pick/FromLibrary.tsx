@@ -5,6 +5,7 @@ import { Button, Notice, SearchField } from '@open-lms/maker-ui';
 import { useEffect, useRef, type JSX, type Ref } from 'react';
 import { VisuallyHidden } from '../../../../_ui/parts';
 import { useCoursePicture } from '../../_cover/useCoursePicture';
+import { fileShownOf } from '../../../../../_api/lesson-file';
 import { itemsText, libraryLabel } from '../copy';
 import type { LibraryPick } from './find-items';
 import { findFailed, PICK_COPY as C } from './pick-copy';
@@ -29,7 +30,7 @@ function Row(props: FromLibraryProps & { item: LibraryPick }): JSX.Element {
       <img src={useCoursePicture(item)} alt="" />
       <S.Words>
         <S.Name>{item.title}</S.Name>
-        <S.Quiet>{libraryLabel(item.content)}</S.Quiet>
+        <S.Quiet>{libraryLabel({ ...item.content, ...fileShownOf(item.content) })}</S.Quiet>
       </S.Words>
       <Button
         size="sm"

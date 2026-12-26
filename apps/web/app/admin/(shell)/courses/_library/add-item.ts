@@ -3,7 +3,7 @@ import { LibraryKind, LinkActivity, LinkOpening, MAX_TITLE_LENGTH } from '@open-
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { addLibraryItem, changeLibraryItem } from '../../../../_api/library';
-import { failureOf, type Failure } from '../_actions/outcome';
+import { failureOf, goneFile, type Failure } from '../_actions/outcome';
 import { checkItem, errorsOfPaths, type ItemErrors } from './item-form';
 import { LIBRARY_PATH } from './library-state';
 
@@ -15,6 +15,7 @@ const Text = z.string().max(20_000);
 const Values = z.strictObject({
   kind: LibraryKind.exclude(['page']),
   url: Text,
+  fileId: Text,
   targetId: Text,
   minutes: Text,
   seconds: Text,
@@ -67,6 +68,9 @@ export async function addItem(input: unknown): Promise<AddItemResult> {
   if (answer.ok) {
     revalidatePath(LIBRARY_PATH);
     return { kind: 'added', title: answer.data.title };
+  }
+  if (goneFile(answer) !== undefined) {
+    return { kind: 'file_gone', title: null };
   }
   return answer.kind === 'invalid'
     ? { kind: 'invalid', errors: errorsOfPaths(answer.paths, values.data.kind) }

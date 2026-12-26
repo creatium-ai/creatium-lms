@@ -5,9 +5,10 @@ import type { JSX } from 'react';
 import { useTakesPackages } from '../_package/PackagesStatus';
 import { AddDialog } from './_add/AddDialog';
 import { itemAt, placeOf } from './changes';
-import { isPackage, type Draft, type DraftItem, type DraftModule } from './draft';
+import { changedTo, isPackage, type Draft, type DraftItem, type DraftModule } from './draft';
 import { EDITOR_COPY as C } from './editor-copy';
 import { ItemDialog } from './ItemDialog';
+import { ReplaceFileDialog } from '../_lesson-file/ReplaceFileDialog';
 import { MoveDialog } from './MoveDialog';
 import { ReplaceDialog } from './ReplaceDialog';
 import { Writer } from '../_write/Writer';
@@ -86,8 +87,27 @@ function AskRemoveModule({ editor, module }: ModuleProps): JSX.Element {
   );
 }
 
+/** Puts another package or file in the place of the one the lesson has. */
+function Replace({ editor, item, module, packages }: ItemProps): JSX.Element {
+  const dialog = { onClose: editor.close, returnFocus: editor.back };
+  if (item.content.kind !== 'file') {
+    return (
+      <ReplaceDialog {...{ item, packages, ...dialog }} onReplaced={() => editor.replaced(item)} />
+    );
+  }
+  return (
+    <ReplaceFileDialog
+      lead={C.replaceFileLead(item.title)}
+      onReplace={(file) =>
+        editor.changeItem(changedTo(item, { ...item, content: { kind: 'file', file } }), module)
+      }
+      {...dialog}
+    />
+  );
+}
+
 function AboutItem(props: ItemProps): JSX.Element {
-  const { draft, editor, item, module, packages } = props;
+  const { draft, editor, item, module } = props;
   const dialog = { draft, item, module, onClose: editor.close, returnFocus: editor.back };
   switch (editor.asking?.kind) {
     case 'change':
@@ -102,14 +122,7 @@ function AboutItem(props: ItemProps): JSX.Element {
     case 'remove_item':
       return <AskRemoveItem {...props} />;
     default:
-      return (
-        <ReplaceDialog
-          {...{ item, packages }}
-          onReplaced={() => editor.replaced(item)}
-          onClose={editor.close}
-          returnFocus={editor.back}
-        />
-      );
+      return <Replace {...props} />;
   }
 }
 

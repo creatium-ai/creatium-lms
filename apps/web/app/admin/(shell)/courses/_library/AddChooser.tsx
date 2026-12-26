@@ -7,9 +7,9 @@ import { KindIcon } from '../_outline/KindIcon';
 import { newFilePath } from '../_own/paths';
 import { useTakesPackages } from '../_package/PackagesStatus';
 import { TOOL_COURSE_PATH } from '../_tool/paths';
-import { WriteTile } from '../_write/WriteTile';
+import { WideTile, WriteTile } from '../_write/WriteTile';
 import * as S from './add-styles';
-import { ADD_COPY as C, KIND_CHOICES, type LinkedKind } from './copy';
+import { ADD_COPY as C, KIND_CHOICES, type FormKind } from './copy';
 
 type Icon = Parameters<typeof KindIcon>[0]['kind'];
 
@@ -37,8 +37,26 @@ const Tile = ({ icon, label, onClick }: TileProps): JSX.Element => (
   </li>
 );
 
+/** What is made or uploaded in this window. */
+const Here = ({ onWrite, onFile }: { onWrite: () => void; onFile: () => void }): JSX.Element => (
+  <S.Group>
+    <S.Pair>
+      <WriteTile onClick={onWrite} />
+      <WideTile type="button" onClick={onFile}>
+        <S.Round>
+          <KindIcon kind="file" />
+        </S.Round>
+        <span>
+          {C.file}
+          <S.Note as="span">{C.fileNote}</S.Note>
+        </span>
+      </WideTile>
+    </S.Pair>
+  </S.Group>
+);
+
 export interface AddChooserProps {
-  onKind: (kind: LinkedKind) => void;
+  onKind: (kind: FormKind) => void;
   onWrite: () => void;
   onClose: () => void;
   returnFocus: RefObject<HTMLElement | null>;
@@ -53,9 +71,7 @@ export function AddChooser(props: AddChooserProps): JSX.Element {
   const [byLink, alone, note] = [useId(), useId(), useId()];
   return (
     <Dialog open size="lg" title={C.title} onClose={onClose} returnFocus={returnFocus}>
-      <S.Group>
-        <WriteTile onClick={onWrite} />
-      </S.Group>
+      <Here onWrite={onWrite} onFile={() => onKind('file')} />
       <S.Group>
         <S.GroupTitle id={byLink}>{C.byLink}</S.GroupTitle>
         <S.Tiles aria-labelledby={byLink} data-across={4}>

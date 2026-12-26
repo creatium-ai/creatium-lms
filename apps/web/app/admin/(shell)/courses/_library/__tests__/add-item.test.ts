@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { revalidatePath } from 'next/cache';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { FILE_ID } from '../../../../../../test/lesson-files';
 import { aLibraryItem } from '../../../../../../test/library';
 import { addLibraryItem } from '../../../../../_api/library';
 import { FIELD_ERRORS } from '../../_form/form-copy';
@@ -58,6 +59,18 @@ describe('adding to the library', () => {
       url: 'https://coach.example.org/',
       targetId: 'sales-1',
     });
+  });
+
+  it('sends a file by its id', async () => {
+    await addItem({ ...PAGE, kind: 'file', fileId: FILE_ID });
+    expect(sent()?.content).toEqual({ kind: 'file', fileId: FILE_ID });
+  });
+
+  it('says when the file is no longer kept', async () => {
+    const paths = ['content.fileId'];
+    vi.mocked(addLibraryItem).mockResolvedValue({ ok: false, kind: 'not_found', paths });
+    const result = await addItem({ ...PAGE, kind: 'file', fileId: FILE_ID });
+    expect(result).toEqual({ kind: 'file_gone', title: null });
   });
 
   it('leaves out what was typed for another type', async () => {

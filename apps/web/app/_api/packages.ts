@@ -8,16 +8,13 @@ import {
   UploadedCmi5Item,
   UploadedScormItem,
 } from '@open-lms/contracts';
-import type { z } from 'zod';
-import { readAnswer, type ApiCallContext, type ApiFailure, type ApiResult } from './call';
+import type { ApiCallContext, ApiResult } from './call';
 import { CourseModules } from './course-shape';
+import { failed, forwardUpload } from './forward-upload';
 import { isPackageKind, MAX_PACKAGE_BYTES } from './package-kind';
-import { putStream } from './put-stream';
-import { contextOfStream } from './stream-context';
 
-const WHOLE = /^\d{1,15}$/;
-/** As long as the API itself waits for an upload. */
-const HOUR_MS = 60 * 60 * 1000;
+/** What every package is sent as. */
+const ZIP = { type: 'application/zip', maxBytes: MAX_PACKAGE_BYTES } as const;
 const SHAPES = { scorm: ScormPackage, cmi5: Cmi5Package } as const;
 /** The page goes on from the course in the answer, so items of a newer type stay in it. */
 const COURSE = { course: CourseModules } as const;
@@ -68,63 +65,6 @@ function targetOf(to: PackageTo): Target | null {
   return params.success ? { path: `/courses/${params.data.courseId}`, method: 'PUT' } : null;
 }
 
-const failed = (code: ApiFailure['code'], status: number) =>
-  ({ ok: false, failure: { code, status, requestId: null } }) as const;
-
-const notSignedIn = (renewalPending = false) =>
-  renewalPending ? failed('auth_unavailable', 503) : failed('unauthenticated', 401);
-
-/** The size the browser announced, or why it cannot be a package. */
-function lengthOf(request: Request): number | 'validation_failed' | 'payload_too_large' {
-  const given = request.headers.get('content-length') ?? '';
-  const length = WHOLE.test(given) ? Number(given) : 0;
-  if (length === 0) {
-    return 'validation_failed';
-  }
-  return length > MAX_PACKAGE_BYTES ? 'payload_too_large' : length;
-}
-
-const headersOf = (token: string, length: number, company: ApiCallContext['company']) => ({
-  ...company,
-  authorization: `Bearer ${token}`,
-  accept: 'application/json',
-  'content-type': 'application/zip',
-  'content-length': String(length),
-});
-
-/**
- * Passes a package on to the API as it arrives, and waits while the API unpacks it. A browser
- * that goes away before the last byte ends the call to the API too.
- */
-async function forward<T>(
-  request: Request,
-  { path, method }: Target,
-  shape: z.ZodType<T>,
-  context?: ApiCallContext,
-): Promise<ApiResult<T>> {
-  const length = lengthOf(request);
-  if (typeof length === 'string') {
-    return failed(length, length === 'payload_too_large' ? 413 : 400);
-  }
-  const { token, renewalPending, baseUrl, company } = context ?? (await contextOfStream());
-  if (token === null) {
-    return notSignedIn(renewalPending);
-  }
-  if (baseUrl === null || request.body === null) {
-    console.error('API_BASE_URL is not set, so the web app cannot reach the API.');
-    return failed('unexpected', 0);
-  }
-  const signal = AbortSignal.any([request.signal, AbortSignal.timeout(HOUR_MS)]);
-  const url = `${baseUrl}${path}`;
-  const headers = headersOf(token, length, company);
-  try {
-    const answer = await putStream({ url, method, headers, body: request.body, signal });
-    return await readAnswer<T>(answer, shape);
-  } catch {
-    return failed('unreachable', 0);
-  }
-}
-
 type Given = PackageTo & { kind: string };
 
 const REFUSED = failed('validation_failed', 400);
@@ -140,8 +80,8 @@ export async function forwardPackage(
   if (!target || !isPackageKind(kind) || request.body === null) {
     return REFUSED;
   }
-  const to = { ...target, path: `${target.path}/${kind}-package` };
-  return forward<AddedPackage>(request, to, SHAPES[kind], context);
+  const to = { ...target, ...ZIP, path: `${target.path}/${kind}-package` };
+  return forwardUpload<AddedPackage>(request, { ...to, shape: SHAPES[kind] }, context);
 }
 
 /** A package for a place in a course: a module gets a new item, an item a new version. */
@@ -155,6 +95,6 @@ export async function forwardItemPackage(
   if (!target || !isPackageKind(kind) || request.body === null) {
     return REFUSED;
   }
-  const to = { ...target, path: `${target.path}/${kind}-package` };
-  return forward<AddedItem>(request, to, PLACED_SHAPES[kind], context);
+  const to = { ...target, ...ZIP, path: `${target.path}/${kind}-package` };
+  return forwardUpload<AddedItem>(request, { ...to, shape: PLACED_SHAPES[kind] }, context);
 }

@@ -3,11 +3,18 @@ import type { NextRequest } from 'next/server';
 
 export const LMS_PARAM = 'lms';
 /** What a page asks for with a form or an address of its own, and not with `fetch`. */
-const ASKED_PLAINLY = ['/learner-api/', '/admin/analytics/export', '/admin-api/lesson-pictures/'];
+const ASKED_PLAINLY = [
+  '/learner-api/',
+  '/admin/analytics/export',
+  '/admin-api/lesson-pictures/',
+  '/admin-api/lesson-files/',
+];
 
 /** A plain form sends no header, so its address says which LMS its page was made for. */
 export const forLms = (address: string, id: string | null): string =>
-  id === null ? address : `${address}?${LMS_PARAM}=${encodeURIComponent(id)}`;
+  id === null
+    ? address
+    : `${address}${address.includes('?') ? '&' : '?'}${LMS_PARAM}=${encodeURIComponent(id)}`;
 
 /** Turns that address into the header the other calls of the page send. */
 export function markPageLms(request: NextRequest): void {

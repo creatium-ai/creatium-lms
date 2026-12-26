@@ -1,0 +1,12 @@
+import type { NextApiRequest, NextApiResponse } from 'next';
+import {
+  answerLessonFile,
+  itemIn,
+} from '../../../../../../../app/learner-api/media/answer-lesson-file';
+
+// The answer is a file, passed on as it comes: Next has nothing to read or to limit.
+export const config = { api: { bodyParser: false, responseLimit: false } };
+
+export default async function handler(req: NextApiRequest, res: NextApiResponse): Promise<void> {
+  await answerLessonFile(req, res, itemIn(req.query));
+}

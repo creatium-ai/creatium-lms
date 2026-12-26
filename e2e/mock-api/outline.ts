@@ -87,6 +87,15 @@ export function readOutline(session: Session, courseId: string): Answer {
   return { ok: true, body };
 }
 
+/** What an item holds, for a learner who may open it. Reading a file starts nothing. */
+export function contentToRead(session: Session | null, itemId: string): CourseContent | null {
+  const course = session?.enrolments.find((held) =>
+    itemsOf(held).some((item) => item.course.id === itemId),
+  );
+  const item = course && itemsOf(course).find((held) => held.course.id === itemId);
+  return courseRefusal(course) || !item ? null : item.course.content;
+}
+
 export function launchItem(session: Session, courseId: string, itemId: string): Answer {
   const course = byCourse(session, courseId);
   const refused = courseRefusal(course, courseId);

@@ -207,6 +207,14 @@ describe('an audit record as a sentence', () => {
     expect(sentence(event({ action, subject }))).toBe(expected);
   });
 
+  it.each([
+    ['lesson_file.uploaded', 'Asha Rao uploaded the file handbook.pdf'],
+    ['lesson_file.refused', 'Asha Rao could not upload the file handbook.pdf'],
+  ])('names the file for a lesson (%s)', (action, expected) => {
+    const subject = { ...PERSON, type: 'lesson_file', name: 'handbook.pdf' };
+    expect(sentence(event({ action, subject }))).toBe(expected);
+  });
+
   it('has words for an upload that is gone', () => {
     const subject = { ...PERSON, type: 'video', name: null };
     expect(sentence(event({ action: 'video_upload.cancelled', subject }))).toBe(
@@ -277,6 +285,8 @@ describe('an audit record as a sentence', () => {
     ['course', 'course.published', 'published a course (deleted since)'],
     ['video', 'video_upload.started', 'started to upload a video (deleted since)'],
     ['video', 'video_upload.refused', 'could not upload a video'],
+    ['lesson_file', 'lesson_file.uploaded', 'uploaded a file (deleted since)'],
+    ['lesson_file', 'lesson_file.refused', 'could not upload a file'],
     ['lti_tool', 'lti_tool.registered', 'added an outside tool (deleted since)'],
     ['scim_token', 'scim_token.created', 'created a directory connection (deleted since)'],
     ['library_item', 'library_item.created', 'added an item (deleted since) to the library'],

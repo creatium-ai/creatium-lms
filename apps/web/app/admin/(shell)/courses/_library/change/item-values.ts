@@ -1,18 +1,20 @@
 import type { UpdateLibraryItemBody } from '@open-lms/contracts';
 import { typedLength } from '../../_form/course-form';
 import { linkValuesOf, ruleOf } from '../../_form/link-shown';
-import type { LinkedContent } from '../copy';
+import type { FormContent } from '../copy';
 import { checkItem, EMPTY_ITEM, type ItemErrors, type ItemValues } from '../item-form';
 
 /** An item of a type this build knows, as it is in the library. */
 export interface EditableItem {
   title: string;
   description: string | null;
-  content: LinkedContent;
+  content: FormContent;
 }
 
-function contentValues(content: LinkedContent): Partial<ItemValues> {
+function contentValues(content: FormContent): Partial<ItemValues> {
   switch (content.kind) {
+    case 'file':
+      return { fileId: content.file.fileId };
     case 'link':
       return linkValuesOf(content);
     case 'video':
@@ -28,14 +30,14 @@ export const itemValuesOf = ({ title, description, content }: EditableItem): Ite
   kind: content.kind,
   title,
   description: description ?? '',
-  url: content.url ?? '',
+  url: 'url' in content ? (content.url ?? '') : '',
   ...contentValues(content),
 });
 
 type NewContent = NonNullable<UpdateLibraryItemBody['content']>;
 
 /** Content is replaced as a whole, so what the form does not ask is sent as it was. */
-function withKept(was: LinkedContent, next: NewContent): NewContent {
+function withKept(was: FormContent, next: NewContent): NewContent {
   if (was.kind === 'link' && next.kind === 'link') {
     const { completionRule } = was;
     return { ...next, completionRule: ruleOf({ openIn: next.openIn ?? 'tab', completionRule }) };
@@ -48,6 +50,7 @@ function withKept(was: LinkedContent, next: NewContent): NewContent {
 const CONTENT_FIELDS = [
   'kind',
   'url',
+  'fileId',
   'targetId',
   'minutes',
   'seconds',

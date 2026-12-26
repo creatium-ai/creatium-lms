@@ -6,7 +6,7 @@ import { theModules } from '../../../../../../test/modules';
 import type { Course } from '../../../../../_api/course-shape';
 import { saveModules } from '../../../../../_api/course-modules';
 import { fetchCourses } from '../../../../../_api/courses';
-import { notInLibrary } from '../../_copy/reasons';
+import { fileGone, notInLibrary } from '../../_copy/reasons';
 import { findUnanswered, saveCourseModules } from '../modules';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
@@ -44,6 +44,23 @@ describe('saving the modules', () => {
     const result = await saveCourseModules(COURSE_ID, sent);
     expect(result).toEqual({ kind: 'not_in_library', title: 'Old talk' });
     expect(notInLibrary('Old talk')).toContain('“Old talk” is no longer in the library');
+  });
+
+  it('names the lesson whose file is no longer kept', async () => {
+    const paths = ['modules.0.items.1.content.fileId'];
+    vi.mocked(saveModules).mockResolvedValue({ ok: false, kind: 'not_found', paths });
+    const content = { kind: 'file', fileId: COURSE_ID };
+    const items = ['Guide', 'Price list'].map((title) => ({ title, content }));
+    const sent = { revision: 4, modules: [{ title: 'One', items }] };
+    const result = await saveCourseModules(COURSE_ID, sent);
+    expect(result).toEqual({ kind: 'file_gone', title: 'Price list' });
+    expect(fileGone('Price list')).toContain('“Price list”');
+  });
+
+  it('says that the course is gone when nothing else is named', async () => {
+    vi.mocked(saveModules).mockResolvedValue({ ok: false, kind: 'not_found' });
+    const result = await saveCourseModules(COURSE_ID, { revision: 4, modules: [] });
+    expect(result).toEqual({ kind: 'gone' });
   });
 
   it('passes on that someone else was first, and drops nothing', async () => {

@@ -4,11 +4,18 @@ import type { Failure } from '../_actions/outcome';
 export const notInLibrary = (title: string | null): string =>
   `${title ? `“${title}”` : 'A lesson you added'} is no longer in the library.`;
 
+/** An uploaded file is kept for a day until something that has it is saved. */
+export const fileGone = (title: string | null): string =>
+  `The file of ${title ? `“${title}”` : 'this lesson'} is no longer there. Upload it again.`;
+
 const noPicture = (why = 'Save again to try it once more, or choose another one.'): string =>
   `Your other changes are saved, but not the picture. ${why}`;
 
 const categoryMoved = (category: string): string =>
   `This course ${category ? `is in “${category}”` : 'has no category'} now, so nothing was saved yet. If that is wrong, choose its category again. Then save.`;
+
+const ourSide = (requestId: string | null): string =>
+  `Something went wrong on our side. Try again.${requestId ? ` Reference ${requestId}.` : ''}`;
 
 /** Why an action did not happen, as one plain sentence. `conflict` is worded per action. */
 export function failureText(failure: Failure, conflict: string): string {
@@ -23,6 +30,8 @@ export function failureText(failure: Failure, conflict: string): string {
       return conflict;
     case 'not_in_library':
       return `${notInLibrary(failure.title)} Take it out of the course, then try again.`;
+    case 'file_gone':
+      return fileGone(failure.title);
     case 'no_picture':
       return noPicture(failure.why);
     case 'category_moved':
@@ -30,9 +39,7 @@ export function failureText(failure: Failure, conflict: string): string {
     case 'unreachable':
       return 'The LMS could not be reached, so this may not have been saved. Check, then try again.';
     default:
-      return failure.requestId
-        ? `Something went wrong on our side. Try again. Reference ${failure.requestId}.`
-        : 'Something went wrong on our side. Try again.';
+      return ourSide(failure.requestId);
   }
 }
 

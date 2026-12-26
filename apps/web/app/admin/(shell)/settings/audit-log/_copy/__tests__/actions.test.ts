@@ -41,6 +41,14 @@ describe('what the log calls each change', () => {
     ]);
   });
 
+  it('keeps the files of lessons in their own filter', () => {
+    expect(GROUP_LABELS.files).toBe('Files for lessons');
+    expect([...ACTION_GROUPS.files].sort()).toEqual([
+      'lesson_file.refused',
+      'lesson_file.uploaded',
+    ]);
+  });
+
   it('puts people enrolled by hand and enrollment rules in one filter', () => {
     const enrolling = ACTION_GROUPS.enrolment.filter((action) => action.startsWith('enrolment'));
     expect(enrolling.sort()).toEqual([

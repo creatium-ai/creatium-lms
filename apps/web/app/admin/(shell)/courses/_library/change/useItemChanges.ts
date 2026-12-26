@@ -12,7 +12,7 @@ import type { AskItem } from './ItemMenu';
 const UNREACHABLE = { kind: 'unreachable' } as const;
 
 interface Asked {
-  kind: 'edit' | 'archive';
+  kind: 'edit' | 'replace' | 'archive';
   item: LibraryCard;
 }
 

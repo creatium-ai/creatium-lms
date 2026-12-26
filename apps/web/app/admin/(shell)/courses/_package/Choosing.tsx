@@ -1,16 +1,21 @@
 'use client';
 
 import { FileDrop, Notice } from '@open-lms/maker-ui';
-import { useEffect, useRef, type JSX } from 'react';
-import { percentOf } from '../_upload/amounts';
+import { useEffect, useRef, type JSX, type ReactNode } from 'react';
+import { tenthsText } from '../_upload/amounts';
 import { PACKAGE_COPY as C } from './package-copy';
 import type { PackageState, Stage } from './run';
 import * as S from './styles';
 
 const ACCEPT = '.zip,application/zip,application/x-zip-compressed';
 
+export type RefusedProps = NonNullable<PackageState['refused']> & {
+  /** What can be done about it right here. */
+  action?: ReactNode;
+};
+
 /** Why the last file was not added. Focus comes here, since what had it is gone. */
-export function Refused({ fileName, reasons }: NonNullable<PackageState['refused']>): JSX.Element {
+export function Refused({ fileName, reasons, action }: RefusedProps): JSX.Element {
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => title.current?.focus(), []);
   return (
@@ -27,6 +32,7 @@ export function Refused({ fileName, reasons }: NonNullable<PackageState['refused
           ))}
         </S.Reasons>
       )}
+      {action}
     </Notice>
   );
 }
@@ -62,7 +68,6 @@ export function Choosing({ onChoose, hint = C.hint, takeFocus }: ChoosingProps):
   );
 }
 
-const TENTH = 10;
 /** What a screen reader hears: each tenth of the way, and every change of state. Not each percent. */
 export function saidOf(stage: Stage, said: string): string {
   switch (stage.kind) {
@@ -70,13 +75,8 @@ export function saidOf(stage: Stage, said: string): string {
       return C.looking;
     case 'saving':
       return C.saving;
-    case 'sending': {
-      if (stage.isStalled) {
-        return C.stalled;
-      }
-      const percent = percentOf(stage.sent);
-      return `${percent - (percent % TENTH)}% sent`;
-    }
+    case 'sending':
+      return stage.isStalled ? C.stalled : tenthsText(stage.sent);
     case 'checking':
       return C.checkingTitle;
     default:

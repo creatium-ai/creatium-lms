@@ -2,6 +2,9 @@
 
 import { Menu, type MenuEntry } from '@open-lms/maker-ui';
 import type { ComponentProps, JSX } from 'react';
+import { fileShownOf } from '../../../../_api/lesson-file';
+import { FILE_COPY } from '../_lesson-file/file-copy';
+import { openFile } from '../_lesson-file/open-file';
 import { itemLabel } from '../_copy/courses';
 import { readableTime } from '../_course/facts';
 import { KindIcon } from '../_outline/KindIcon';
@@ -63,6 +66,24 @@ interface ItemRowProps extends RowProps {
   module: DraftModule;
 }
 
+/** For what came from an upload: another one in its place. A file can be looked at here too. */
+function uploadEntries(
+  { content }: DraftItem,
+  takesPackages: boolean,
+  askReplace: () => void,
+): MenuEntry[] {
+  if (content.kind === 'file') {
+    const { fileId } = content.file;
+    return [
+      { id: 'open', label: FILE_COPY.open, onSelect: () => openFile(fileId) },
+      { id: 'replace', label: FILE_COPY.replace, onSelect: askReplace },
+    ];
+  }
+  return takesPackages && isPackage(content)
+    ? [{ id: 'replace', label: C.replace, onSelect: askReplace }]
+    : [];
+}
+
 function entriesOf(
   { item, module, editor, hasOthers }: ItemRowProps,
   takesPackages: boolean,
@@ -70,10 +91,7 @@ function entriesOf(
   const at = module.items.indexOf(item);
   const move = (index: number) => editor.moveItem(item, { moduleKey: module.key, index });
   const askReplace = () => editor.ask({ kind: 'replace', key: item.key });
-  const replace: MenuEntry[] =
-    takesPackages && isPackage(item.content)
-      ? [{ id: 'replace', label: C.replace, onSelect: askReplace }]
-      : [];
+  const uploaded = uploadEntries(item, takesPackages, askReplace);
   const isLast = at === module.items.length - 1;
   return [
     {
@@ -84,7 +102,7 @@ function entriesOf(
           ? editor.write(module.key, item)
           : editor.ask({ kind: 'change', key: item.key }),
     },
-    ...replace,
+    ...uploaded,
     { kind: 'divider', id: 'moving' },
     { id: 'up', label: C.up, disabled: at === 0, onSelect: () => move(at - 1) },
     { id: 'down', label: C.down, disabled: isLast, onSelect: () => move(at + 1) },
@@ -109,7 +127,7 @@ export function ItemRow(props: ItemRowProps): JSX.Element {
   const { item, start, drag, mark, busy } = props;
   const entries = entriesOf(props, useTakesPackages());
   const about = aboutItem(item);
-  const type = itemLabel(item.content);
+  const type = itemLabel({ ...item.content, ...fileShownOf(item.content) });
   return (
     <S.Item data-item={item.key} {...liftOf(drag, item.key)} {...dropOf(mark, item.key)}>
       <Grip of="item" onGrab={(event) => start(event, { of: 'item', key: item.key })} />

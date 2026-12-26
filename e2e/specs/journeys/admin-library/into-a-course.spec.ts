@@ -98,7 +98,7 @@ test('a library that cannot be loaded says so, and an item can still be typed', 
   await expect(courses.dialog.getByRole('alert')).toContainText('could not be loaded');
   await expectSound(page);
   await courses.dialogButton('Back').click();
-  await courses.tile('Web page or PDF').click();
+  await courses.tile('Web page').click();
   await expect(courses.dialogField('Link')).toBeVisible();
 });
 

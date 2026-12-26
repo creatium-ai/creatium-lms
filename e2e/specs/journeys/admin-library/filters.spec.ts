@@ -26,7 +26,7 @@ test('what is assigned on its own is one more filter of the library', async ({
   const courses = new CoursesPage(page);
   await signInAs('admin');
   await library.open();
-  await expect(library.main.getByText('Videos, pages, coaches and roleplays')).toBeVisible({
+  await expect(library.main.getByText('Videos, pages, files, coaches and roleplays')).toBeVisible({
     visible: !isMobile,
   });
   await expect(library.main.getByRole('link', { name: /on their own/i })).toHaveCount(0);

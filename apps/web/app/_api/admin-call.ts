@@ -17,7 +17,8 @@ export type ApiFailure =
   | { kind: 'signed_out' }
   | { kind: 'account'; state: AccountState }
   | { kind: 'forbidden' }
-  | { kind: 'not_found' }
+  /** `paths` names what is gone, when that is not what the call is about. */
+  | { kind: 'not_found'; paths?: string[] }
   /** Refused as things stand; `paths` names what, as `body.name` or `children`, when the API says. */
   | { kind: 'conflict'; paths?: string[]; companyLimit?: CompanyLimit }
   /** The API refused the input; `paths` names what, as `body.email` or `query.cursor`. */
@@ -84,7 +85,11 @@ const REFUSALS: Partial<Record<ErrorCode, Refusal>> = {
   company_storage_limit: companyLimit('storage'),
   move_finishing: duringMove(MOVE_FINISHING_MESSAGE),
   move_waiting: duringMove(MOVE_WAITING_MESSAGE),
-  not_found: { status: 404, failure: () => ({ kind: 'not_found' }) },
+  not_found: {
+    status: 404,
+    failure: ({ paths = [] }) =>
+      paths.length > 0 ? { kind: 'not_found', paths } : { kind: 'not_found' },
+  },
   conflict: {
     status: 409,
     failure: ({ paths = [] }) =>

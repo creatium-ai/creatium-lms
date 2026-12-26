@@ -1,4 +1,4 @@
-import { notInLibrary } from '../_copy/reasons';
+import { fileGone, notInLibrary } from '../_copy/reasons';
 import type { Step } from './steps';
 import type { SaveProblem } from './useSaveCourse';
 
@@ -74,6 +74,8 @@ function contentFailed(failed: NotSaved): string {
       return 'The course is saved as a draft, but not what is in it: you can no longer change courses. Your roles may have changed.';
     case 'not_in_library':
       return `The course is saved as a draft, but not what is in it. ${notInLibrary(failed.problem.title)} Go back, take it out, then try again.`;
+    case 'file_gone':
+      return `The course is saved as a draft, but not what is in it. ${fileGone(failed.problem.title)} Go back, replace the file, then try again.`;
     case 'no_picture':
       return `The course is saved as a draft, but not its picture. ${failed.problem.why ?? 'Try again, or choose another picture under Details.'}`;
     default:

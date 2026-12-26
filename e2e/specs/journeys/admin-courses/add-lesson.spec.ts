@@ -11,7 +11,7 @@ import { ModulesPage } from '../../../pages/modules-page';
 const CALL = 'https://coach.example.org/first-call';
 const CODE = `<iframe src="${CALL}" allow="microphone"></iframe>`;
 const KINDS: readonly LessonKind[] = [
-  ...(['Page', 'Video', 'Web page or PDF', 'SCORM or cmi5'] as const),
+  ...(['Page', 'Video', 'File', 'Web page', 'SCORM or cmi5'] as const),
   ...(['Coach', 'Roleplay', 'Assessment', 'Simulation', 'From the library'] as const),
 ];
 

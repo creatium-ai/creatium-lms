@@ -7,7 +7,7 @@ import {
   fetchLibraryItem,
   setLibraryItemArchived,
 } from '../../../../../_api/library';
-import { failureOf, type Failure } from '../../_actions/outcome';
+import { failureOf, goneFile, type Failure } from '../../_actions/outcome';
 import { errorsOfPaths, type ItemErrors } from '../item-form';
 import { LIBRARY_PATH } from '../library-state';
 import { toLibraryCard, type LibraryCard } from '../load';
@@ -48,6 +48,9 @@ export async function changeItem(id: unknown, body: unknown): Promise<ChangeItem
   }
   if (answer.kind === 'conflict') {
     return newestOf(data.id);
+  }
+  if (goneFile(answer) !== undefined) {
+    return { kind: 'file_gone', title: null };
   }
   const kind = data.body.content?.kind ?? 'link';
   // A page is not changed by this form, so nothing in it has a field to show an error at.

@@ -17,6 +17,7 @@ export const ADD_COPY = {
   recognized: 'Embed code recognized.',
   keeps: 'We keep only its link.',
   videoHint: 'YouTube, Vimeo or any video page.',
+  addFile: 'Add file',
   change: 'Change',
   hide: 'Hide',
   isFile: 'This is the link of a video file',
@@ -30,7 +31,8 @@ export const ADD_COPY = {
 export const TILE: Readonly<Record<Tiled, { name: string; format: string }>> = {
   page: { name: 'Page', format: 'Write it here' },
   video: { name: 'Video', format: LINKED },
-  link: { name: 'Web page or PDF', format: LINKED },
+  file: { name: 'File', format: 'PDF, Word or slides' },
+  link: { name: 'Web page', format: LINKED },
   package: { name: 'SCORM or cmi5', format: 'Zip file' },
   coach: { name: 'Coach', format: LINKED },
   roleplay: { name: 'Roleplay', format: LINKED },
@@ -40,7 +42,8 @@ export const TILE: Readonly<Record<Tiled, { name: string; format: string }>> = {
 
 export const TITLE: Readonly<Record<Exclude<Choice, 'page'>, string>> = {
   video: 'Add a video',
-  link: 'Add a web page or PDF',
+  file: 'Add a file',
+  link: 'Add a web page',
   package: 'Add a package',
   coach: 'Add a coach',
   roleplay: 'Add a roleplay',
@@ -62,6 +65,7 @@ export const ADD_LABEL: Readonly<Record<LinkedKind, string>> = {
 export const RECEIPT = {
   of: (kind: LinkedKind, format: 'link' | 'embed'): string =>
     `${kind === 'link' ? 'Web page' : TILE[kind].name}, ${format === 'link' ? 'link' : 'embed code'}`,
+  file: 'File',
   package: 'Package, zip file',
   allLessons: 'All its lessons',
   place: (name: string, module: string): string =>

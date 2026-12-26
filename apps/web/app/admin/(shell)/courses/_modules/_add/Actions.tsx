@@ -4,17 +4,19 @@ import { Button } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import type { PackageUpload } from '../../_package/usePackageUpload';
 import { EDITOR_COPY as C } from '../editor-copy';
-import { ADD_LABEL } from './add-copy';
+import { ADD_COPY, ADD_LABEL } from './add-copy';
 import * as S from './add-styles';
 import { isLinked, type Choice } from './choices';
 import { Receipt } from './Receipt';
 import type { AddForm } from './useAddForm';
+import type { NewFile } from './useNewFile';
 
 export interface ActionsProps {
   formId: string;
   choice: Choice | null;
   form: AddForm;
   upload: PackageUpload;
+  file: NewFile;
   into: string;
   limit: string | null;
   onClose: () => void;
@@ -34,7 +36,7 @@ const PackageDone = ({ onClose, onAnother }: ActionsProps): JSX.Element => (
 
 /** The bottom bar: what is about to be added, and the buttons for that. */
 export function Actions(props: ActionsProps): JSX.Element {
-  const { formId, choice, form, upload, limit, onClose } = props;
+  const { formId, choice, form, upload, file, limit, onClose } = props;
   if (upload.stage.kind === 'done') {
     return <PackageDone {...props} />;
   }
@@ -47,6 +49,11 @@ export function Actions(props: ActionsProps): JSX.Element {
       {isLinked(choice) ? (
         <Button type="submit" form={formId} disabled={limit !== null}>
           {form.isFresh ? C.added : ADD_LABEL[choice]}
+        </Button>
+      ) : null}
+      {choice === 'file' ? (
+        <Button type="submit" form={formId} disabled={limit !== null || file.file === null}>
+          {form.isFresh ? C.added : ADD_COPY.addFile}
         </Button>
       ) : null}
     </S.Foot>

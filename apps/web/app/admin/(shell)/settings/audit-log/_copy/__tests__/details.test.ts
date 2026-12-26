@@ -66,6 +66,8 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   ],
   'lti_tool.removed': ['lti_tool', {}],
   'lti_key.rotated': ['lti_platform_key', {}],
+  'lesson_file.uploaded': ['lesson_file', { contentType: 'application/pdf' }],
+  'lesson_file.refused': ['lesson_file', {}],
   'video_upload.started': ['video', {}],
   'video_upload.cancelled': ['video', {}],
   'video_upload.refused': ['video', { reason: 'not_a_video' }],
