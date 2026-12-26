@@ -1,0 +1,104 @@
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import type { CaptionLanguage } from '@open-lms/contracts';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { COURSE_ID } from '../../../../../../test/courses';
+import { renderInTheme } from '../../../../../../test/render';
+import { CAPTIONS_COPY as C } from '../captions-copy';
+import { CaptionsScreen } from '../CaptionsScreen';
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+
+const VIDEO = '55555555-5555-4555-8555-555555555501';
+const LIST = `/admin-api/videos/${VIDEO}/captions`;
+const FILE = new File(['WEBVTT'], 'a.vtt');
+
+const send = vi.fn<typeof fetch>();
+/** The change gets no answer; asked afterwards, the video has `languages`, or nothing answers. */
+function loses(languages: string[] | null, how: 'cut' | 'gateway' = 'cut'): void {
+  send.mockImplementation(async (path) => {
+    if (path === LIST && languages !== null) {
+      return Response.json({ languages });
+    }
+    if (path !== LIST && how === 'gateway') {
+      return new Response('<html>timeout</html>', { status: 504 });
+    }
+    throw new TypeError('connection lost');
+  });
+}
+const show = (languages: CaptionLanguage[]) =>
+  renderInTheme(
+    <CaptionsScreen
+      course={{ id: COURSE_ID, title: 'Renewals' }}
+      videoId={VIDEO}
+      languages={languages}
+    />,
+  );
+const choose = (label: string) =>
+  fireEvent.change(screen.getByLabelText(label, { selector: 'input' }), {
+    target: { files: [FILE] },
+  });
+async function add(): Promise<void> {
+  fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${C.language}`) }));
+  fireEvent.click(await screen.findByRole('option', { name: 'German' }));
+  const form = screen.getByRole('form', { name: C.add });
+  const input = form.querySelector('input[type="file"]')!;
+  fireEvent.change(input, { target: { files: [FILE] } });
+  fireEvent.click(screen.getByRole('button', { name: C.add }));
+}
+const listed = () => screen.queryByRole('button', { name: `${C.remove}: German` });
+
+beforeEach(() => {
+  send.mockReset();
+  vi.stubGlobal('fetch', send);
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('captions added with the answer lost', () => {
+  it.each(['cut', 'gateway'] as const)(
+    'are shown as added when they are there: %s',
+    async (how) => {
+      loses(['de'], how);
+      show([]);
+      await add();
+      expect(await screen.findByText('German added.')).toBeTruthy();
+      expect(listed()).not.toBeNull();
+    },
+  );
+
+  it('are said not to be there when the video has none', async () => {
+    loses([]);
+    show([]);
+    await add();
+    expect(await screen.findByText(C.notThere)).toBeTruthy();
+    expect(listed()).toBeNull();
+  });
+
+  it('are not claimed either way when the video cannot be asked', async () => {
+    loses(null);
+    show([]);
+    await add();
+    expect(await screen.findByText(C.unknown)).toBeTruthy();
+  });
+});
+
+describe('other changes of captions with the answer lost', () => {
+  it('cannot tell a replaced file from the old one', async () => {
+    loses(['de']);
+    show(['de']);
+    choose(`${C.file}: German`);
+    expect(await screen.findByText(C.eitherFile)).toBeTruthy();
+  });
+
+  it('are shown as removed when the language is gone', async () => {
+    loses([]);
+    show(['de']);
+    fireEvent.click(screen.getByRole('button', { name: `${C.remove}: German` }));
+    const question = await screen.findByRole('alertdialog');
+    fireEvent.click(within(question).getByRole('button', { name: C.remove }));
+    expect(await screen.findByText('German removed.')).toBeTruthy();
+    expect(listed()).toBeNull();
+  });
+});

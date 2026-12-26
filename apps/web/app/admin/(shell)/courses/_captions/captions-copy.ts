@@ -28,6 +28,10 @@ export const CAPTIONS_COPY = {
   keep: 'Keep them',
   full: 'This video has captions in 10 languages, which is the most it can have.',
   unread: 'The captions could not be read. Try again in a moment.',
+  notThere: 'No answer came back. The list shows what the video has now.',
+  eitherFile:
+    'No answer came back, so the video may have the old file or the new one. Choose the file again to be sure.',
+  unknown: 'No answer came back, so whether this was saved is not known. Reload to see.',
 } as const;
 
 export const FILE_MESSAGES = { size: () => TOO_LARGE, type: () => NOT_CAPTIONS };
