@@ -4,13 +4,14 @@ import type { JSX } from 'react';
 import { ShellLink } from '../../../admin/_ui/parts';
 import { RetryButton } from '../../../admin/_ui/StateActions';
 import { addedText } from '../../_courses/course-row';
-import type { CourseCard } from '../../_home/model';
-import { coursePath, upskillPath } from '../../_ui/routes';
+import type { CourseCard, HomeCourses as HomeData } from '../../_home/model';
+import { coursePath, MY_COURSES_PATH, upskillPath } from '../../_ui/routes';
 import { useCardTitle } from '../../_ui/useCardTitle';
 import { CardPages } from './CardPages';
 import { EmptyCard, NoCourses } from './parts';
 import styles from './home.module.css';
 import { Score } from './Score';
+import ui from './ui.module.css';
 
 const STATE: Readonly<Record<CourseCard['state'], string>> = {
   not_started: 'Not started',
@@ -73,13 +74,27 @@ function Card({ course }: { course: CourseCard }): JSX.Element {
   );
 }
 
-interface HomeCoursesProps {
-  courses: readonly CourseCard[] | null;
-  hasFinishedAll: boolean;
+type HomeCoursesProps = Pick<HomeData, 'courses' | 'hasFinishedAll' | 'hasHistory'>;
+
+function NoOpenCourses({ hasFinishedAll, hasHistory }: HomeCoursesProps): JSX.Element {
+  if (!hasHistory && !hasFinishedAll) {
+    return <NoCourses />;
+  }
+  const title = hasFinishedAll
+    ? 'You have finished all your courses.'
+    : 'No courses are open right now.';
+  return (
+    <EmptyCard icon="courses" title={title}>
+      <ShellLink href={MY_COURSES_PATH} className={ui.button}>
+        View my courses
+      </ShellLink>
+    </EmptyCard>
+  );
 }
 
 /** The person's courses in the place of the skills, while no skills are connected. */
-export function HomeCourses({ courses, hasFinishedAll }: HomeCoursesProps): JSX.Element {
+export function HomeCourses(props: HomeCoursesProps): JSX.Element {
+  const { courses } = props;
   if (courses === null) {
     return (
       <div className={styles.none}>
@@ -92,11 +107,7 @@ export function HomeCourses({ courses, hasFinishedAll }: HomeCoursesProps): JSX.
   if (courses.length === 0) {
     return (
       <div className={styles.none}>
-        {hasFinishedAll ? (
-          <EmptyCard icon="courses" title="You have finished all your courses." />
-        ) : (
-          <NoCourses />
-        )}
+        <NoOpenCourses {...props} />
       </div>
     );
   }
