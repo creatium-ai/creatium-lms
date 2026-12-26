@@ -1,4 +1,4 @@
-import { AiCoach, AiCoachBody, AiCoachPicture } from '@open-lms/contracts';
+import { AiCoach, AiCoachChange, AiCoachPicture } from '@open-lms/contracts';
 import {
   findAiCoach,
   findAiCoachPicture,
@@ -14,6 +14,14 @@ import { pictureOf, pictureUpload } from './picture.js';
 const MANAGE = 'org.manage';
 const PATH = '/admin/ai-coach';
 const PICTURE_PATH = '/admin/ai-coach/picture';
+
+/** Names the fields, not what is in them now. */
+const changedMeanwhile = (fields: readonly string[]) =>
+  new ApiError(
+    'conflict',
+    'Someone else changed the coach, so nothing was saved',
+    fields.map((path) => ({ path, message: 'Someone else changed this' })),
+  );
 
 function registerReadRoutes(api: Api, db: () => Database): void {
   /** The coach of the caller's organisation. Null in it: what the install has. */
@@ -52,10 +60,14 @@ export function registerAiCoachRoutes(api: Api, db: () => Database): void {
     method: 'put',
     path: PATH,
     access: MANAGE,
-    body: AiCoachBody,
+    body: AiCoachChange,
     response: AiCoach,
-    handler: async ({ principal, requestId, body, log }) => {
-      await saveAiCoach(db(), actorOf(principal, requestId), body);
+    errors: ['conflict'],
+    handler: async ({ principal, requestId, body: { was, ...body }, log }) => {
+      const result = await saveAiCoach(db(), actorOf(principal, requestId), body, was);
+      if (result.status === 'changed_meanwhile') {
+        throw changedMeanwhile(result.fields);
+      }
       log({ level: 'info', msg: 'ai coach saved', isOn: body.isOn });
       return findAiCoach(db(), principal.organisationId);
     },
