@@ -1,5 +1,6 @@
 'use server';
 
+import type { GroupSeen } from '@open-lms/contracts';
 import { changeGroup, makeGroup, removeGroup } from './change';
 import type { CreateResult, DeleteResult, EditResult } from './change';
 import { addMembers, removeMembers } from './members';
@@ -17,8 +18,8 @@ export async function changeGroupAction(id: string, changes: unknown): Promise<E
   return changeGroup(id, changes);
 }
 
-export async function deleteGroupAction(id: string): Promise<DeleteResult> {
-  return removeGroup(id);
+export async function deleteGroupAction(id: string, seen: GroupSeen): Promise<DeleteResult> {
+  return removeGroup(id, seen);
 }
 
 export async function addMembersAction(id: string, personIds: string[]): Promise<AddResult> {

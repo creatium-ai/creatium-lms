@@ -7,6 +7,7 @@ import {
   GroupsOfPersonPage,
   GroupsPage,
   type GroupChangesBody,
+  type GroupSeen,
   type NewGroupBody,
 } from '@open-lms/contracts';
 import { cache } from 'react';
@@ -55,8 +56,15 @@ export const updateGroup = (
 ): Promise<ApiResult<Group>> =>
   callAdminApi({ method: 'PATCH', path: one(id), body: changes, shape: Group }, session);
 
-export const deleteGroup = (id: string, session?: ApiSession): Promise<ApiResult<null>> =>
-  callAdminApi({ method: 'DELETE', path: one(id), shape: z.null() }, session);
+/** Deletes the group with the people in it that were seen, and not with others. */
+export const deleteGroup = (
+  id: string,
+  { seenMembers, seenLastAddedAt }: Required<GroupSeen>,
+  session?: ApiSession,
+): Promise<ApiResult<null>> => {
+  const seen = new URLSearchParams({ seenMembers: String(seenMembers), seenLastAddedAt });
+  return callAdminApi({ method: 'DELETE', path: `${one(id)}?${seen}`, shape: z.null() }, session);
+};
 
 export const addGroupMembers = (
   id: string,
