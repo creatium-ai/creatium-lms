@@ -8,6 +8,7 @@ const address = 'https://addresses.example.test/hidden';
 
 export const EVERY_BLOCK = page(
   line('paragraphword'),
+  { type: 'paragraph', content: [{ type: 'footnote', attrs: { text: 'footnoteword' } }] },
   { type: 'heading', attrs: { level: 2 }, content: [text('headingword')] },
   { type: 'blockquote', content: [line('quoteword')] },
   { type: 'horizontalRule' },
@@ -53,6 +54,7 @@ export const EVERY_BLOCK = page(
 
 export const EVERY_WORD = [
   'paragraphword',
+  'footnoteword',
   'headingword',
   'quoteword',
   'listword',
@@ -70,6 +72,10 @@ export const EVERY_WORD = [
 ];
 /** Each has one good line, which is found whatever stands around it. */
 export const BROKEN: readonly unknown[] = [
+  page(
+    { type: 'paragraph', content: [{ type: 'footnote', attrs: { text: 42 } }] },
+    line('goodword'),
+  ),
   page({ type: 'hologram', content: [line('unknownword')] }, line('goodword')),
   page(null, 7, 'x', [], [line('nestedword')], {}, { type: 5 }, line('goodword')),
   page(

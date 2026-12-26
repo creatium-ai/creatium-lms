@@ -10,9 +10,11 @@ describe('what the log calls each change', () => {
 
   it('lets the log be filtered by what was done to courses', () => {
     expect([...ACTION_GROUPS.courses].sort()).toEqual([
+      'course.category_renamed',
       'course.cmi5_package_added',
       'course.created',
       'course.deleted',
+      'course.learners_exported',
       'course.modules_changed',
       'course.published',
       'course.scorm_package_added',
@@ -30,11 +32,22 @@ describe('what the log calls each change', () => {
     ]);
   });
 
+  it('keeps video captions in their own filter', () => {
+    expect(GROUP_LABELS.captions).toBe('Video captions');
+    expect([...ACTION_GROUPS.captions].sort()).toEqual([
+      'video_captions.added',
+      'video_captions.removed',
+      'video_captions.replaced',
+    ]);
+  });
+
   it('puts people enrolled by hand and enrollment rules in one filter', () => {
     const enrolling = ACTION_GROUPS.enrolment.filter((action) => action.startsWith('enrolment'));
     expect(enrolling.sort()).toEqual([
       'enrolment.added',
       'enrolment.due_changed',
+      'enrolment.end_changed',
+      'enrolment.exported',
       'enrolment.removed',
       'enrolment_rule.created',
       'enrolment_rule.deleted',
@@ -43,9 +56,9 @@ describe('what the log calls each change', () => {
     expect(GROUP_LABELS.enrolment).toBe('Enrollment');
   });
 
-  it('lets the log be filtered by MCP settings changes', () => {
+  it('lets the log be filtered by changes to the settings of Claude and ChatGPT', () => {
     expect(ACTION_GROUPS.mcp).toContain('mcp.settings_updated');
-    expect(GROUP_LABELS.mcp).toBe('MCP');
+    expect(GROUP_LABELS.mcp).toBe('Claude and ChatGPT');
   });
 
   it('keeps what was done to learning paths, with who got which courses', () => {
@@ -64,8 +77,12 @@ describe('what the log calls each change', () => {
     expect(GROUP_LABELS.ai).toBe('AI and data');
   });
 
-  it('lets the log be filtered by changes to the mail server', () => {
-    expect(ACTION_GROUPS.email).toEqual(['mail_settings.saved', 'mail_settings.removed']);
+  it('lets the log be filtered by changes to the emails', () => {
+    expect(ACTION_GROUPS.email).toEqual([
+      'mail_settings.saved',
+      'mail_settings.removed',
+      'course_emails.changed',
+    ]);
     expect(GROUP_LABELS.email).toBe('Email');
   });
 

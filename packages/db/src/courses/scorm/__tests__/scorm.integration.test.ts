@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ENDED, setEnd } from '../../../__tests__/access-end.js';
 import {
   deactivate,
   seedCourse,
@@ -181,6 +182,7 @@ describe('a session', () => {
         removeEnrolment(t.db, { organisationId: org, courseId: e.courseId, userId: e.userId }),
     ],
     ['deactivated', (e: { userId: string }) => deactivate(t.db, e.userId)],
+    ['access_ended', (e: { courseId: string; userId: string }) => setEnd(t.db, e, ENDED)],
   ] as const)('ends when the learner may not go on: %s', async (status, change) => {
     const e = await enrolled();
     const { tokenHash, packageId } = await launchScorm(t.db, e);

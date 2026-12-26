@@ -12,6 +12,7 @@ import {
 } from '@open-lms/contracts';
 import { failure, type Answer } from './answers.ts';
 import { libraryContent } from './library.ts';
+import { hasTool, withAddress } from './lti-tools.ts';
 import { seedModules } from './modules-data.ts';
 
 interface Divided {
@@ -43,12 +44,6 @@ const itemsOf = (modules: readonly CourseModule[]): CourseItem[] =>
   modules.flatMap(({ items }) => items);
 const opens = (content: CourseContent | null): boolean =>
   content !== null && (content.kind !== 'video' || content.durationSeconds !== null);
-
-/** Without an address of the course the real API fills in the tool's own. */
-const withAddress = (content: Extract<CourseContent, { kind: 'lti' }>): CourseContent => ({
-  ...content,
-  url: content.url || 'https://coach.example.org/lti/launch',
-});
 
 /** The API always says whether a video is a file. One sent without an address keeps its file. */
 export function stored(
@@ -87,7 +82,7 @@ export function counted(token: string, course: Course): Course {
   }
   const { modules } = divided;
   const moduleCounts = { modules: modules.length, items: itemsOf(modules).length };
-  return { ...course, content: null, moduleCounts };
+  return { ...course, content: null, moduleCounts, inOrder: course.inOrder ?? false };
 }
 
 /** A course that was never divided is one module with one item, and both have the course's id. */
@@ -122,6 +117,16 @@ function notInLibrary(token: string, sent: readonly SavedModule[]): string | und
   );
   return paths[0];
 }
+
+/** Where the first lesson is whose tool is gone. */
+const goneTool = (token: string, sent: readonly SavedModule[]): string | undefined =>
+  sent.flatMap(({ items }, at) =>
+    items.flatMap(({ content }, place) =>
+      content?.kind === 'lti' && !hasTool(token, content.toolId)
+        ? [`modules.${at}.items.${place}.content.toolId`]
+        : [],
+    ),
+  )[0];
 
 /** The item as it is stored after a save. Null for an id the course does not have. */
 function storedItem(
@@ -186,6 +191,10 @@ export function saveModules(
   const path = notInLibrary(token, read.data.modules);
   if (path) {
     return failure('library_item_unavailable', [{ path, message: 'mock: not offered' }]);
+  }
+  const gone = goneTool(token, read.data.modules);
+  if (gone) {
+    return failure('validation_failed', [{ path: gone, message: 'mock: no such tool' }]);
   }
   const next = storedModules(token, now, read.data.modules);
   if (next === null) {
@@ -280,4 +289,18 @@ export function putLessons(
   keep(token, course, { revision: revision + 1, modules });
   const itemIds = itemsOf(packed).map(({ id }) => id);
   return { itemId: itemIds[0] ?? '', itemIds, course: readModules(token, course, false) };
+}
+
+/** Gives a copied course the same modules and lessons, which nobody has started. */
+export function copyModules(token: string, from: Course, to: Course): void {
+  const divided = dividedFor(token).get(from.id);
+  if (!divided) {
+    return;
+  }
+  const modules = structuredClone(divided.modules).map((module) => ({
+    ...module,
+    id: randomUUID(),
+    items: module.items.map((item) => ({ ...item, id: randomUUID(), started: false })),
+  }));
+  dividedFor(token).set(to.id, { revision: 0, modules });
 }

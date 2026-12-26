@@ -1,5 +1,6 @@
 import type { JSX } from 'react';
 import { VisuallyHidden } from '../../../admin/_ui/parts';
+import { AccessLine } from '../../_courses/AccessLine';
 import { addedText, type CourseRow } from '../../_courses/course-row';
 import { LocalDate } from '../../_courses/LocalDate';
 import type { PathDue } from '../../_courses/path-groups';
@@ -28,6 +29,7 @@ export function CourseStatus({ row, due }: { row: CourseRow; due?: PathDue }): J
       <>
         <Completed row={row} />
         {row.added > 0 ? <strong>{addedText(row.added)}</strong> : null}
+        <AccessLine access={row.access} />
         {row.href === null ? <span>no longer available</span> : null}
       </>
     );
@@ -40,6 +42,7 @@ export function CourseStatus({ row, due }: { row: CourseRow; due?: PathDue }): J
         <span key={fact}>{fact}</span>
       ))}
       {due === undefined ? null : <Due due={due} />}
+      <AccessLine access={row.access} />
       {row.href === null ? <span>no longer available</span> : null}
     </>
   );

@@ -131,7 +131,7 @@ it.each(['', 'company', 'company&new=1'])('has no company step for who signed up
 
 it('shows the color that was chosen when it goes back to the company', async () => {
   openWizard(`brand&new=${COMPANY}`);
-  fireEvent.click(radio('Ink'));
+  fireEvent.click(radio('Black'));
   const colorOf = () =>
     document.querySelector<HTMLElement>('[style*="--brand"]')?.style.getPropertyValue('--brand');
   const chosen = colorOf();

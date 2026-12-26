@@ -2,9 +2,11 @@ import { and, eq, inArray, isNotNull, ne, or, sql } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { holdCategories } from './category-lock.js';
 import { recordChange, recordDetached } from './change-records.js';
 import {
   contentColumns,
+  isLaunchable,
   newContent,
   withLiveTool,
   type CourseContentValues,
@@ -28,6 +30,7 @@ export interface NewCourse {
   content: CourseContentValues | null;
   thumbnailUrl?: string | null;
   coverPhoto?: string | null;
+  inOrder?: boolean;
 }
 
 const inOrganisation = (organisationId: string, id: string) =>
@@ -42,6 +45,7 @@ export function createCourse(
   const { content, ...rest } = values;
   const { organisationId } = actor;
   return db.transaction(async (tx) => {
+    await holdCategories(tx, organisationId, rest);
     const held = content && (await withLiveTool(tx, organisationId, content));
     if (content && !held) {
       return undefined;
@@ -74,6 +78,7 @@ export interface CourseChanges {
   /** Null takes the picture away. Setting this or the photo replaces any other picture. */
   thumbnailUrl?: string | null;
   coverPhoto?: string | null;
+  inOrder?: boolean;
 }
 
 /**
@@ -92,11 +97,6 @@ const launchable = or(
   and(eq(courses.kind, 'video'), isNotNull(courses.durationSeconds)),
 );
 
-const isLaunchable = (content: CourseContentValues): boolean =>
-  content.kind !== 'video' ||
-  content.contentUrl === undefined ||
-  (content.durationSeconds ?? null) !== null;
-
 /** What an author changed. A save that leaves the course as it was is no change. */
 export const updateCourse = (
   db: Database,
@@ -105,6 +105,7 @@ export const updateCourse = (
   changes: CourseChanges,
 ): Promise<CourseChangeResult> =>
   db.transaction(async (tx) => {
+    await holdCategories(tx, actor.organisationId, changes);
     const mine = inOrganisation(actor.organisationId, id);
     const [before] = await tx.select().from(courses).where(mine).for('update');
     const result = await changeCourse(tx, actor.organisationId, id, changes, actor);

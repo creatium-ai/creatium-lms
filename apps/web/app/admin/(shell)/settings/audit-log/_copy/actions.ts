@@ -22,6 +22,7 @@ export const ACTION_GROUPS = {
   units: startingWith('unit.created', 'unit.updated', 'unit.deleted', 'unit.member_'),
   groups: startingWith('group.'),
   courses: startingWith('course.', 'library_item.', 'video_upload.'),
+  captions: startingWith('video_captions.'),
   // Learning paths have no pages any more. What was done to them gave people courses.
   enrolment: startingWith('enrolment.', 'enrolment_rule.', 'learning_path.'),
   directory: startingWith('scim_token.'),
@@ -30,7 +31,7 @@ export const ACTION_GROUPS = {
   connectors: startingWith('connector.', 'connector_app.'),
   tools: startingWith('lti_'),
   organisation: startingWith('organisation.'),
-  email: startingWith('mail_settings.'),
+  email: startingWith('mail_settings.', 'course_emails.'),
   mcp: startingWith('mcp.'),
   ai: startingWith('context_policy.', 'ai_provider.'),
 } as const;
@@ -41,6 +42,7 @@ export const GROUP_KEYS = [
   'units',
   'groups',
   'courses',
+  'captions',
   'enrolment',
   'directory',
   'coach',
@@ -59,6 +61,7 @@ export const GROUP_LABELS: Readonly<Record<ActionGroup, string>> = {
   units: 'Teams and divisions',
   groups: 'Groups',
   courses: 'Courses',
+  captions: 'Video captions',
   enrolment: 'Enrollment',
   directory: 'Directory connections',
   coach: 'AI coach',
@@ -67,6 +70,6 @@ export const GROUP_LABELS: Readonly<Record<ActionGroup, string>> = {
   tools: 'Outside tools',
   organisation: 'Organization',
   email: 'Email',
-  mcp: 'MCP',
+  mcp: 'Claude and ChatGPT',
   ai: 'AI and data',
 };

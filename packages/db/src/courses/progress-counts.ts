@@ -1,7 +1,8 @@
-import { and, count, eq, inArray, isNull, ne, sql, type SQL } from 'drizzle-orm';
+import { and, count, eq, inArray, isNull, ne } from 'drizzle-orm';
 import { enrolments, users } from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { personInScope, unitInScope, type UnitScope } from '../unit-scope.js';
+import { type UnitScope } from '../unit-scope.js';
+import { enrolledIn } from './course-scope.js';
 
 export interface CourseProgressCounts {
   learners: number;
@@ -9,18 +10,6 @@ export interface CourseProgressCounts {
 }
 
 const NOBODY: CourseProgressCounts = { learners: 0, completed: 0 };
-
-// One unit narrows a scope and never widens it: a unit that has left the scope has nobody in it.
-function countedIn(scope: UnitScope, unitId?: string): SQL | undefined {
-  if (unitId === undefined) {
-    return personInScope(scope, enrolments.userId);
-  }
-  const { organisationId } = scope;
-  return and(
-    personInScope({ organisationId, units: [unitId] }, enrolments.userId),
-    unitInScope(scope, sql`${unitId}::uuid`),
-  );
-}
 
 /**
  * How many people in scope, or in one unit of it, are enrolled in each course now, and how many
@@ -52,7 +41,7 @@ export async function countCourseProgress(
         inArray(enrolments.courseId, [...courseIds]),
         isNull(enrolments.removedAt),
         ne(users.status, 'deactivated'),
-        countedIn(scope, unitId),
+        enrolledIn(scope, unitId),
       ),
     )
     .groupBy(enrolments.courseId);

@@ -2,7 +2,9 @@ import { and, eq, isNull, sql } from 'drizzle-orm';
 import { type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
+import { holdAccessOrRefuse, unlessRefused } from '../access.js';
 import { changeAttempt, RETURNING_ATTEMPT, type AttemptState } from '../attempt-state.js';
+import { type CourseRow } from '../authoring.js';
 import {
   fitsKinds,
   holdCourse,
@@ -18,6 +20,7 @@ import {
 } from '../launch.js';
 import { type CourseItemRow } from '../modules/values.js';
 import { rowsOf } from '../raw.js';
+import { opensLater } from './in-order.js';
 
 const { courseItems, courses } = schema;
 
@@ -87,7 +90,20 @@ function writeAttempt(
   );
 }
 
-type Refused = 'item_not_found' | 'wrong_kind';
+type Refused = 'item_not_found' | 'wrong_kind' | 'opens_after';
+
+/** Why the item is not opened now and in this way. Undefined when it is. */
+async function whyNotOpened(
+  tx: Transaction,
+  request: ItemLaunchRequest,
+  { course, item }: { course: CourseRow; item: CourseItemRow },
+): Promise<Refused | undefined> {
+  const isElsewhere = request.openIn !== undefined && request.openIn !== item.openIn;
+  if (isElsewhere || !fitsKinds(item, request.kinds)) {
+    return 'wrong_kind';
+  }
+  return course.inOrder && (await opensLater(tx, request)) ? 'opens_after' : undefined;
+}
 
 // The item is said last: someone with no standing learns only what any other launch tells them.
 async function whyRefused(
@@ -119,19 +135,25 @@ export async function launchItem(
   }
   const launchId = crypto.randomUUID();
   let refused: Refused | undefined;
-  const launched = await db.transaction(async (tx) => {
+  const launched = await unlessRefused(db, async (tx) => {
     const course = await holdCourse(tx, request);
     const item = course && (await findItem(tx, request));
     if (!item) {
       refused = 'item_not_found';
       return undefined;
     }
-    const isElsewhere = request.openIn !== undefined && request.openIn !== item.openIn;
-    if (isElsewhere || !fitsKinds(item, request.kinds)) {
-      refused = 'wrong_kind';
+    // Before anything is written: a lesson refused here leaves the course as not begun.
+    refused = await whyNotOpened(tx, request, { course, item });
+    if (refused) {
       return undefined;
     }
     const enrolmentId = await holdEnrolment(tx, request);
+    // Asked again and held, as the item's row is written by a second statement. A change that
+    // came first takes back the course's own row too. The enrolment is held after the attempts'
+    // rows, as every writer does, so the check cannot come before the first write.
+    if (enrolmentId) {
+      await holdAccessOrRefuse(tx, sql`${enrolmentId}::uuid`);
+    }
     const attempt = enrolmentId && (await writeAttempt(tx, enrolmentId, item, launchId));
     if (!attempt) {
       return undefined;

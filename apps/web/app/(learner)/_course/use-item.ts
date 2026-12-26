@@ -11,6 +11,7 @@ import { useLive, type Live, type Refusal } from './use-live';
 
 const NOT_FOUND = 'not_found';
 const GONE = 'item_not_found';
+const LOCKED = 'opens_after';
 
 const stateOf = (outline: MyOutline): string =>
   [outline, ...itemsOf(outline)].map(({ state }) => state).join();
@@ -50,8 +51,15 @@ export function useItem(live: Live<MyOutline>, item: MyItem): LivePlayable {
     [change, itemId],
   );
   const failed = useCallback(
-    (failure: Refusal) => fail(failure.code === NOT_FOUND ? { ...failure, code: GONE } : failure),
-    [fail],
+    (failure: Refusal) => {
+      // The order was set, or changed, while this page stood open: read what is locked now.
+      if (failure.code === LOCKED) {
+        void refresh();
+        return;
+      }
+      fail(failure.code === NOT_FOUND ? { ...failure, code: GONE } : failure);
+    },
+    [fail, refresh],
   );
   const at = `${courseId}/items/${itemId}`;
   const picture = coverOf({ ...now, id: courseId });

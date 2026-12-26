@@ -3,6 +3,8 @@
 import type { Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
 import { useState, type JSX, type ReactNode } from 'react';
+import { EditTools } from './EditTools';
+import { LineTools } from './LineTools';
 import { Tool } from './Tool';
 import type { AddMenuState } from './useAddMenu';
 import { MoreWordTools } from './WordTools';
@@ -10,7 +12,17 @@ import { WRITE_COPY as C } from './write-copy';
 import * as S from './tool-styles';
 
 /** What a tool asks for under the toolbar. */
-export type Panel = 'link' | 'video' | 'embed' | 'button' | 'color' | 'highlight';
+export type Panel =
+  | 'link'
+  | 'video'
+  | 'embed'
+  | 'button'
+  | 'color'
+  | 'highlight'
+  | 'find'
+  | 'symbol'
+  | 'math'
+  | 'footnote';
 
 const STYLES = [
   { value: 'text', label: C.text },
@@ -33,6 +45,7 @@ const read = ({ editor }: { editor: Editor }) => ({
   underline: editor.isActive('underline'),
   bullets: editor.isActive('bulletList'),
   numbers: editor.isActive('orderedList'),
+  checks: editor.isActive('taskList'),
   link: editor.isActive('link'),
   color: editor.isActive('color'),
   highlight: editor.isActive('highlight'),
@@ -107,6 +120,7 @@ function RestTools({ editor, panel, onPanel, on, rest }: RestToolsProps): JSX.El
       <Group rest={rest}>
         <Tool name="bullets" isOn={on.bullets} onClick={() => go().toggleBulletList().run()} />
         <Tool name="numbers" isOn={on.numbers} onClick={() => go().toggleOrderedList().run()} />
+        <Tool name="checks" isOn={on.checks} onClick={() => go().toggleTaskList().run()} />
         <Tool name="link" isOn={on.link || panel === 'link'} onClick={() => onPanel('link')} />
       </Group>
       <Group rest={rest}>
@@ -133,7 +147,7 @@ const StyleChoice = ({ editor, on }: WordToolsProps): JSX.Element => (
 
 /** One slim row over the page. The rest waits behind a button: on a phone, that is most of it. */
 export function Toolbar(props: ToolbarProps): JSX.Element {
-  const { editor, menu, isAdding } = props;
+  const { editor, menu, isAdding, panel, onPanel } = props;
   const on = useEditorState({ editor, selector: read });
   const [isOpen, setOpen] = useState(false);
   const rest = isOpen ? 'open' : 'closed';
@@ -150,6 +164,19 @@ export function Toolbar(props: ToolbarProps): JSX.Element {
       </S.More>
       <Group extra={rest}>
         <MoreWordTools editor={editor} />
+        <LineTools editor={editor} />
+        {isOpen ? (
+          <EditTools
+            editor={editor}
+            panel={panel}
+            onPanel={(next) => {
+              if (next === 'find') {
+                setOpen(false);
+              }
+              onPanel(next);
+            }}
+          />
+        ) : null}
       </Group>
     </S.Toolbar>
   );

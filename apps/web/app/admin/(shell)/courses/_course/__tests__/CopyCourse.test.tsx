@@ -1,0 +1,79 @@
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { aCoach, aCourse, COURSE_ID } from '../../../../../../test/courses';
+import { renderInTheme } from '../../../../../../test/render';
+import { copyCourseAction } from '../../_actions/actions';
+import type { CopyResult } from '../../_actions/copy';
+import { defaultPhotoOf } from '../../_cover/picture';
+import { abilitiesOf } from '../abilities';
+import { CourseScreen, type Mark } from '../CourseScreen';
+
+const COPY_ID = '22222222-2222-4222-8222-222222222299';
+const router = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() };
+vi.mock('next/navigation', () => ({ useRouter: () => router, usePathname: () => '/' }));
+vi.mock('../../_actions/actions', () => ({ copyCourseAction: vi.fn() }));
+
+const COURSE = aCourse({ content: null, moduleCounts: { modules: 1, items: 1 } });
+const show = (mark: Mark = null, course = COURSE) => {
+  renderInTheme(
+    <CourseScreen
+      view={{ kind: 'course', course }}
+      assigned={null}
+      learners={null}
+      abilities={abilitiesOf(['courses.manage'])}
+      mark={mark}
+    />,
+  );
+  fireEvent.click(screen.getByRole('tab', { name: /^Details/ }));
+};
+const copyButton = () =>
+  within(screen.getByRole('group', { name: 'Course details' })).getByRole('button', {
+    name: /Copy course/,
+  });
+
+beforeEach(() => {
+  vi.mocked(copyCourseAction).mockReset().mockResolvedValue({ kind: 'copied', id: COPY_ID });
+  router.push.mockReset();
+  Element.prototype.scrollIntoView = vi.fn();
+});
+afterEach(cleanup);
+
+describe('copying a course from its page', () => {
+  it('opens the copy, and sends one request however often it is pressed', async () => {
+    let answer: (result: CopyResult) => void = () => undefined;
+    vi.mocked(copyCourseAction).mockReturnValue(new Promise((done) => (answer = done)));
+    show();
+    fireEvent.click(copyButton());
+    fireEvent.click(copyButton());
+    answer({ kind: 'copied', id: COPY_ID });
+    await waitFor(() =>
+      expect(router.push).toHaveBeenCalledWith(`/admin/courses/${COPY_ID}?copied=1`),
+    );
+    fireEvent.click(copyButton());
+    expect(copyCourseAction).toHaveBeenCalledTimes(1);
+    expect(copyCourseAction).toHaveBeenCalledWith(COURSE_ID, defaultPhotoOf(COURSE.title)?.name);
+  });
+
+  it.each<[CopyResult, RegExp]>([
+    [{ kind: 'no_room', why: 'No room is left.' }, /No room is left/],
+    [{ kind: 'gone' }, /no longer exists/],
+  ])('says why there is no copy, and can be tried again: %o', async (result, words) => {
+    vi.mocked(copyCourseAction).mockResolvedValueOnce(result);
+    show();
+    fireEvent.click(copyButton());
+    expect((await screen.findByText(words)).closest('[role="alert"]')).not.toBeNull();
+    expect(router.push).not.toHaveBeenCalled();
+    fireEvent.click(copyButton());
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+  });
+
+  it('says on the new page that it is the copy', () => {
+    show('copied');
+    expect(screen.getByText(/This is your copy/).textContent).not.toMatch(/may not read/);
+  });
+
+  it('says of a copied coach that it may read nothing about a learner yet', () => {
+    show('copied', aCoach({ published: false }));
+    expect(screen.getByText(/It may not read anything about a learner until/)).toBeTruthy();
+  });
+});

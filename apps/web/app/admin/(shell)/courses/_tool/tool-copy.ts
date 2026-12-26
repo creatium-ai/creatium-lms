@@ -16,4 +16,12 @@ export const TOOL_COPY = {
   noneTitle: 'There is no outside tool to choose',
   noneBody: 'An admin first adds one in Settings, under Outside tools.',
   back: 'Back to the library',
+  loading: 'Loading the tools.',
+  noList: 'The list of tools could not be loaded.',
+  retry: 'Try again',
+  noneYet: 'No outside tool is set up yet.',
+  askAdmin: 'Ask an admin to set up an outside tool first.',
+  toSettings: 'Open Settings',
+  link: 'Link in the tool',
+  linkHint: 'Optional. Leave it empty to open the tool’s start page.',
 } as const;
