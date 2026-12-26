@@ -31,7 +31,7 @@ for (const theme of LEARNER_THEMES) {
 
     await learner.openCourse(MODULE_COURSES.onboarding);
     await expect(learner.heading(COURSE)).toBeVisible();
-    await expect(learner.main).not.toContainText(/new lesson/);
+    await expect(learner.main).not.toContainText(/new lesson|added since/);
     await expectNoA11yViolations(page);
   });
 }

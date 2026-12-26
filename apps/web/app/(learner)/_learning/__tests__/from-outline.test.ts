@@ -81,6 +81,7 @@ describe('a course of the API on the course screen', () => {
     expect(toCourse(outline({ ...marked, itemCounts }), null)).toMatchObject({
       percent: 100,
       finishedOn,
+      marked: true,
     });
   });
 

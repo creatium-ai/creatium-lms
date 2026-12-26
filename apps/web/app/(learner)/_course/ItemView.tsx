@@ -60,7 +60,8 @@ function Where({ outline, place }: { outline: MyOutline; place: Place }): JSX.El
 
 /** For someone who had finished the course before this item was put in it. */
 function AddedLater({ outline, place }: { outline: MyOutline; place: Place }): JSX.Element | null {
-  return outline.state === 'completed' && place.item.state !== 'completed' ? (
+  const isFinished = outline.state === 'completed' && !outline.completedByHand;
+  return isFinished && place.item.state !== 'completed' ? (
     <Notice tone="info">
       You have completed this course. This item was added later, and your course stays completed.
     </Notice>

@@ -64,6 +64,7 @@ export function toCourse(outline: MyOutline, summary: string | null): Course {
     overdue: due?.overdue,
     certificateAt: null,
     finishedOn: completedOn(outline),
+    marked: outline.completedByHand,
     percent: percentOf(outline),
     // Items open in any order, so no module waits for another.
     modules: visibleModules(modules).map(({ id, title: name, items }) => ({
