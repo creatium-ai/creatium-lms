@@ -21,7 +21,6 @@ export const GRACE_SECONDS = 60;
 export interface Caller {
   session: Cmi5LaunchSession;
   registration: cmi5.Cmi5Registration;
-  course: cmi5.Cmi5Course;
   grant: cmi5.Cmi5FetchGrant;
   now: number;
 }
@@ -63,7 +62,6 @@ async function permit(
   return {
     session,
     registration: session.record as cmi5.Cmi5Registration,
-    course: session.structure as cmi5.Cmi5Course,
     grant: checked.grant,
     now,
   };
