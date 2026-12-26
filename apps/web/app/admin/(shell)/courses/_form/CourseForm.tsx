@@ -2,6 +2,7 @@
 
 import { Breadcrumbs, Button, Notice, PageHeader } from '@open-lms/maker-ui';
 import type { FormEvent, JSX, ReactNode } from 'react';
+import { BroughtIntoView } from '../../../_ui/BroughtIntoView';
 import { ActionLink, Fact, ShellLink } from '../../../_ui/parts';
 import { CONFLICTS, failureText } from '../_copy/reasons';
 import type { SaveResult } from '../_actions/change';
@@ -77,7 +78,9 @@ interface WhyNotProps {
 
 const WhyNot = ({ problem, theirs }: WhyNotProps): JSX.Element =>
   problem.kind === 'changed_meanwhile' ? (
-    <ChangedMeanwhile theirs={theirs} />
+    <BroughtIntoView message={problem}>
+      <ChangedMeanwhile theirs={theirs} />
+    </BroughtIntoView>
   ) : (
     <>{failureText(problem, CONFLICTS.change)}</>
   );

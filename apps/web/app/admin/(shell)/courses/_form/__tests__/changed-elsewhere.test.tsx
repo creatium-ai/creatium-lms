@@ -116,6 +116,21 @@ describe('a course somebody else changed while its form was open', () => {
     expect(stored()).toMatchObject({ title: 'Mine', category: 'Sales' });
   });
 
+  it('brings the message into view each time, as it may start below the window', async () => {
+    const seen: (string | null)[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      seen.push(this.textContent);
+    };
+    open(aCourse({ title: 'Price talk' }));
+    type('Course name', 'Mine');
+    for (const title of ['Theirs', 'Theirs, again']) {
+      elsewhere({ title });
+      await save();
+      await waitFor(() => expect(seen.at(-1)).toContain(`Course name is now “${title}”.`));
+    }
+    expect(seen).toHaveLength(2);
+  });
+
   it('asks again when it was changed once more in between', async () => {
     open(aCourse({ title: 'Price talk' }));
     elsewhere({ title: 'Theirs' });
