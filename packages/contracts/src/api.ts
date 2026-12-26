@@ -70,8 +70,11 @@ export function companyLimitMessage(
   const size =
     kind === 'people' ? `${limit} ${limit === 1 ? 'person' : 'people'}` : `${limit} MB of storage`;
   const count = refused ? ` ${refused} ${refused === 1 ? 'person' : 'people'} did not fit.` : '';
-  const deleted = kind === 'storage' ? ` ${DELETED_COURSES_COUNT}` : '';
-  return `This LMS has a limit of ${size}.${count}${deleted} Ask the person who runs this LMS.`;
+  const next =
+    kind === 'people'
+      ? 'Ask the person who runs this LMS.'
+      : `${DELETED_COURSES_COUNT} For more space, ask the person who runs this LMS.`;
+  return `This LMS has a limit of ${size}.${count} ${next}`;
 }
 
 export const ErrorDetail = z.object({ path: z.string(), message: z.string() });
