@@ -1,9 +1,14 @@
+import {
+  type ItemRestored,
+  itemRestored,
+  type ModulesChanged,
+  modulesChanged,
+} from './audit-course-modules.js';
 import { type Deleted, deleted } from './audit-names.js';
 import { count as countOf } from './audit-people.js';
 import { id, oneOf } from './audit-roles.js';
 import { type Among } from './courses/course-scope.js';
 import { LEARNER_STATUSES, type LearnerStatus } from './courses/learner-status.js';
-import { type ModuleCounts } from './courses/modules/plan.js';
 import { SCORM_VERSIONS } from './schema.js';
 import { ENROLMENT_RULE_KINDS } from './schema/enrolment-rules.js';
 
@@ -44,30 +49,6 @@ export const ruleOnCourse = (given: RuleOnCourse): RuleOnCourse => ({
   kind: oneOf(ENROLMENT_RULE_KINDS, given.kind, 'a rule kind'),
   ...dueKind(given.due),
 });
-
-const MODULE_COUNTS = [
-  'modulesAdded',
-  'modulesChanged',
-  'modulesRemoved',
-  'itemsAdded',
-  'itemsChanged',
-  'itemsRemoved',
-] as const satisfies (keyof ModuleCounts)[];
-
-export type ModulesChanged = Record<(typeof MODULE_COUNTS)[number], string>;
-
-function count(value: unknown): string {
-  if (typeof value !== 'string' || !/^\d{1,4}$/.test(value)) {
-    throw new Error('audit: a change of modules is recorded by its counts only');
-  }
-  return value;
-}
-
-export const modulesChanged = (given: ModulesChanged): ModulesChanged =>
-  Object.fromEntries(MODULE_COUNTS.map((name) => [name, count(given[name])])) as ModulesChanged;
-
-export const countsToRecord = (counts: ModuleCounts): ModulesChanged =>
-  Object.fromEntries(MODULE_COUNTS.map((name) => [name, String(counts[name])])) as ModulesChanged;
 
 /** `content` is all that a course without modules plays: its kind, address and completion rule. */
 export const COURSE_FIELDS = [
@@ -185,7 +166,7 @@ export interface CourseAudit {
   'course.scorm_package_added': ScormPackage;
   'course.cmi5_package_added': Cmi5Package;
   'course.modules_changed': ModulesChanged;
-  'course.item_restored': { itemId: string };
+  'course.item_restored': ItemRestored;
   'course.learners_exported': LearnersExported;
   'course.category_renamed': CategoryRenamed;
   'enrolment.added': EnrolmentGiven;
@@ -209,7 +190,7 @@ export const COURSE_DETAILS = {
   'course.scorm_package_added': scormPackage,
   'course.cmi5_package_added': cmi5Package,
   'course.modules_changed': modulesChanged,
-  'course.item_restored': ({ itemId }: { itemId: string }) => ({ itemId: id(itemId) }),
+  'course.item_restored': itemRestored,
   'course.learners_exported': learnersExported,
   'course.category_renamed': categoryRenamed,
   'enrolment.added': enrolmentGiven,

@@ -23,7 +23,14 @@ function Main({ home }: { home: LearnerHome }): JSX.Element {
     );
   }
   if (active === null) {
-    return <NoCourses coach={coach} hasFinishedAll={hasFinishedAll} />;
+    return (
+      <>
+        <NoCourses coach={coach} hasFinishedAll={hasFinishedAll} hasHistory={home.hasHistory} />
+        {courses.length > 0 ? (
+          <BoardCourses courses={courses} hasMore={hasMore} totals={totals} />
+        ) : null}
+      </>
+    );
   }
   return (
     <>

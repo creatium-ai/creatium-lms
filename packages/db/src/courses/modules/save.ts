@@ -1,5 +1,5 @@
 import { type AuditActor, recordAudit, type Transaction } from '../../audit.js';
-import { countsToRecord } from '../../audit-courses.js';
+import { countsToRecord } from '../../audit-course-modules.js';
 import { type Database } from '../../sign-in.js';
 import { type CourseRow } from '../authoring.js';
 import { settleCourse } from '../items/total.js';

@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  type AnyPgColumn,
   check,
   foreignKey,
   index,
@@ -74,10 +75,18 @@ export const courseModules = pgTable(
   ],
 );
 
+/** An item that was taken out is in no module, and the clean-up finds it by when that was. */
+const removedItems = (t: Record<'removedAt' | 'moduleId', AnyPgColumn>) => [
+  index('course_items_removed')
+    .on(t.removedAt)
+    .where(sql`${t.removedAt} is not null`),
+  check('course_items_removed_leaves', sql`(${t.removedAt} is null) = (${t.moduleId} is not null)`),
+];
+
 /**
  * One thing to do in a module, with the columns a course has for its own content. Its id stays the
- * same for as long as it is kept. One that people have started is not deleted: it leaves its
- * module, so what they did stays.
+ * same for as long as it is kept. One that is taken out leaves its module. It can come back for a
+ * month, and what people did in it stays.
  */
 export const courseItems = pgTable(
   'course_items',
@@ -134,20 +143,13 @@ export const courseItems = pgTable(
     index('course_items_library_item')
       .on(t.libraryItemId, t.courseId)
       .where(sql`${t.libraryItemId} is not null`),
-    // For the clean-up of what was taken out.
-    index('course_items_removed')
-      .on(t.removedAt)
-      .where(sql`${t.removedAt} is not null`),
     check('course_items_title_length', sql`char_length(${t.title}) between 1 and 200`),
     check('course_items_description_length', sql`char_length(${t.description}) <= 500`),
     check(
       'course_items_kind_known',
       sql`${t.kind} in ('link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5', 'page', 'lti')`,
     ),
-    check(
-      'course_items_removed_leaves',
-      sql`(${t.removedAt} is null) = (${t.moduleId} is not null)`,
-    ),
+    ...removedItems(t),
     check(
       'course_items_position_in_range',
       sql`${t.position} between 0 and ${lastPlace(MAX_MODULE_ITEMS)}`,

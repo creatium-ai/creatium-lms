@@ -1,3 +1,4 @@
+import { DELETED_COURSES_COUNT } from '@open-lms/contracts';
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,7 +7,8 @@ import { renderInTheme } from '../../../../../../test/render';
 import { changeCourseAction, sendPictureAction } from '../../_actions/actions';
 import type { SaveResult } from '../../_actions/change';
 import { CONTENT_COPY as LEAVE } from '../../_modules/content-copy';
-import { EMPTY_FORM, rulesOf, valuesOf } from '../course-form';
+import { EMPTY_FORM } from '../course-form';
+import { seenFormOf } from '../seen-form';
 import { CourseForm } from '../CourseForm';
 import { FIELD_ERRORS } from '../form-copy';
 import type { SavedCourse } from '../useSavedCover';
@@ -42,6 +44,7 @@ describe('changing a course', () => {
       <CourseForm
         course={{ id: ID, title: 'Price talk', thumbnailUrl: null, updatedAt: SAVED }}
         rules={{ needsLength: published }}
+        file={null}
         initial={{
           ...EMPTY_FORM,
           title: 'Price talk',
@@ -68,6 +71,7 @@ describe('changing a course', () => {
       rules: { needsLength: false, contentFixed: true },
       shownPhoto: expect.any(String) as unknown,
       shownCategory: '',
+      opened: expect.any(Object) as unknown,
     });
     await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/admin/courses/${ID}?changed=1`));
   });
@@ -75,9 +79,7 @@ describe('changing a course', () => {
   it('asks for no length while an uploaded file stays, and for one once an address replaces it', async () => {
     vi.mocked(changeCourseAction).mockResolvedValue({ kind: 'saved', id: ID });
     const course = anUploadedVideo();
-    const rules = rulesOf(course);
-    const initial = valuesOf(course);
-    renderInTheme(<CourseForm course={course} rules={rules} initial={initial} />);
+    renderInTheme(<CourseForm {...seenFormOf(course)} />);
     expect(screen.queryByRole('textbox', { name: 'Minutes' })).toBeNull();
     fill(field('Address'), 'https://m.example.org/b.mp4');
     expect(field('Minutes')).toBeTruthy();
@@ -86,8 +88,9 @@ describe('changing a course', () => {
     const values = expect.objectContaining({ url: '', kind: 'video' }) as unknown;
     expect(changeCourseAction).toHaveBeenCalledWith(course.id, {
       values,
-      rules: { ...rules, contentFixed: true },
+      rules: { ...seenFormOf(course).rules, contentFixed: true },
       shownCategory: '',
+      opened: expect.any(Object) as unknown,
     });
   });
 
@@ -100,15 +103,14 @@ describe('changing a course', () => {
       values: expect.objectContaining({ url: 'https://m.example.org/b.mp4' }) as unknown,
       rules: { needsLength: false },
       shownCategory: '',
+      opened: expect.any(Object) as unknown,
     });
   });
 
   it('tells which category it opened with, so an untouched one is not sent', async () => {
     vi.mocked(changeCourseAction).mockResolvedValue({ kind: 'saved', id: ID });
     const course = { ...aCourse(), category: 'Sales' };
-    renderInTheme(
-      <CourseForm course={course} rules={rulesOf(course)} initial={valuesOf(course)} />,
-    );
+    renderInTheme(<CourseForm {...seenFormOf(course)} />);
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(changeCourseAction).toHaveBeenCalledWith(
       course.id,
@@ -161,6 +163,7 @@ describe('changing a course', () => {
       values: expect.objectContaining({ title: 'Price talk', kind: 'link', url: WATCH }) as unknown,
       rules: { needsLength: false },
       shownCategory: '',
+      opened: expect.any(Object) as unknown,
     });
   });
 
@@ -175,7 +178,18 @@ describe('changing a course', () => {
       rules: { needsLength: false, contentFixed: true },
       shownPhoto: expect.any(String) as unknown,
       shownCategory: '',
+      opened: expect.any(Object) as unknown,
     });
+  });
+
+  it('has the way to the deleted courses when the storage is full', async () => {
+    const why = `Your storage is full. ${DELETED_COURSES_COUNT}`;
+    vi.mocked(changeCourseAction).mockResolvedValue({ kind: 'no_picture', why });
+    change(false);
+    fill(field('Course name'), 'Price talks');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    const link = await screen.findByRole('link', { name: 'See deleted courses' });
+    expect(link.closest('[role="alert"]')?.textContent).toContain(why);
   });
 
   it('says why a change of type was refused', async () => {
@@ -193,6 +207,7 @@ describe('changing a course', () => {
       <CourseForm
         course={{ id: ID, title: 'Data safety', thumbnailUrl: null, updatedAt: SAVED }}
         rules={{ contentFixed: true, needsLength: true }}
+        file={null}
         initial={{ ...EMPTY_FORM, title: 'Data safety' }}
       />,
     );
@@ -210,6 +225,7 @@ describe('leaving the form', () => {
       <CourseForm
         course={{ id: ID, title: 'Price talk', thumbnailUrl: null, updatedAt: SAVED }}
         rules={{ contentFixed: true }}
+        file={null}
         initial={{ ...EMPTY_FORM, title: 'Price talk', description: 'How to talk about price.' }}
       />,
     );
@@ -313,6 +329,7 @@ describe('changing the picture of a course', () => {
       <CourseForm
         course={course}
         rules={{ contentOptional: true }}
+        file={null}
         initial={{ ...EMPTY_FORM, title: course.title }}
       />,
     );

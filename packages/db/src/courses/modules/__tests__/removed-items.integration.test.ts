@@ -20,6 +20,7 @@ import {
   type OpenTestDb,
 } from '../../../__tests__/test-db.js';
 import { type AuditActor } from '../../../audit.js';
+import { sweepPages } from '../../../lesson-pages/sweep.js';
 import * as schema from '../../../schema.js';
 import { deleteCourse } from '../../delete.js';
 import {
@@ -318,6 +319,24 @@ describe('the clean-up of lessons', () => {
     const left = await Promise.all([a, b, c].map((id) => isThere(courseId, id)));
     expect(left).toEqual([true, false, true]);
     expect(failed).toEqual([]);
+  });
+
+  it('keeps the page of a lesson for as long as the lesson can come back', async () => {
+    const { courseId, basics } = await seeded();
+    const { pageId } = await seedPage(t.db, org);
+    const id = await seedItem(t.db, basics, 2, { ...PAGE_ITEM, pageId });
+    await takeOut(courseId, id);
+    const { lessonPages } = schema;
+    const updatedAt = sql`now() - interval '90 days'`;
+    await t.db.update(lessonPages).set({ updatedAt }).where(eq(lessonPages.id, pageId));
+    const pages = async () => {
+      await sweepPages(t.db);
+      return t.db.$count(lessonPages, eq(lessonPages.id, pageId));
+    };
+    await ago(id, 29);
+    expect([await cleanUp(), await pages()]).toEqual([0, 1]);
+    await ago(id, 31);
+    expect([await cleanUp(), await pages()]).toEqual([1, 0]);
   });
 
   it('keeps what a closed company took out, and stops at the bound of one run', async () => {
