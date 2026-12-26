@@ -2,7 +2,7 @@
 
 import { styled, type CSSObject, type Theme } from '@mui/material/styles';
 import { SHORT_SCREEN } from '@open-lms/maker-ui';
-import { GROUND_SIZE } from '../../../_look/ground';
+import { paperGround } from '../../../_look/ground';
 import { desk } from '../_outline/desk';
 
 const ROW = 60;
@@ -45,7 +45,7 @@ export const fadingBar = (theme: Theme): CSSObject => ({
     position: 'absolute',
     inset: `0 -${GLOW}px`,
     zIndex: -1,
-    background: `${theme.maker.surface.page} var(--maker-ground-image) center top / ${GROUND_SIZE} fixed`,
+    background: `${paperGround(theme.maker.surface.page, 'var(--maker-ground-image)')} fixed`,
     maskImage: FADE,
     WebkitMaskImage: FADE,
   },
