@@ -1,0 +1,37 @@
+// @vitest-environment node
+import type { WebsiteBrand } from '@open-lms/contracts';
+import { describe, expect, it } from 'vitest';
+import { websiteColors, websiteFile } from '../site-choice';
+
+const empty: WebsiteBrand = {
+  colors: { main: null, second: null, accent: null, page: null, card: null, text: null },
+  strongest: [],
+  corners: null,
+  headingFont: null,
+  bodyFont: null,
+};
+
+describe('a website proposal', () => {
+  it('leaves missing colors out and keeps the main color first', () => {
+    expect(websiteColors(null)).toEqual([]);
+    expect(websiteColors(empty)).toEqual([]);
+    expect(
+      websiteColors({
+        ...empty,
+        colors: { ...empty.colors, main: '#112233', accent: '#EE8822' },
+        strongest: ['#EE8822', '#112233', '#663377'],
+      }),
+    ).toEqual(['#112233', '#EE8822', '#663377']);
+  });
+  it('leaves room for six colors on a phone', () => {
+    const strongest = ['#111111', '#222222', '#333333', '#444444', '#555555', '#666666'];
+    expect(
+      websiteColors({ ...empty, colors: { ...empty.colors, second: '#000000' }, strongest }),
+    ).toEqual(['#000000', ...strongest.slice(0, 5)]);
+  });
+  it('passes the picture bytes to the upload flow', async () => {
+    const picture = websiteFile({ contentType: 'image/png', data: 'AP+A' });
+    expect(picture.type).toBe('image/png');
+    expect(new Uint8Array(await picture.arrayBuffer())).toEqual(new Uint8Array([0, 255, 128]));
+  });
+});

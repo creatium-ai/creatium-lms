@@ -1,0 +1,63 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { WebsiteBrandAnswer, WebsitePictures } from '@open-lms/contracts';
+import { callApi } from '../../../../../_api/call';
+import { suggestBrand, suggestPictures } from '../website';
+
+vi.mock('../../../../../_api/call', () => ({ callApi: vi.fn() }));
+const address = 'sample.example';
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+describe('company website suggestions', () => {
+  it.each([
+    null,
+    {},
+    { address: '  ' },
+    { address: 'x'.repeat(301) },
+    { address, organisationId: 'other' },
+  ])('refuses invalid input before making either request', async (input) => {
+    expect(await suggestBrand(input)).toEqual({ kind: 'invalid' });
+    expect(await suggestPictures(input)).toEqual({ kind: 'invalid' });
+    expect(callApi).not.toHaveBeenCalled();
+  });
+  it('returns a color proposal separately from pictures and never saves it', async () => {
+    const value = { brand: null };
+    vi.mocked(callApi).mockResolvedValue({ ok: true, data: value });
+    expect(await suggestBrand({ address: '  sample.example ' })).toEqual({ kind: 'ready', value });
+    expect(callApi).toHaveBeenCalledExactlyOnceWith({
+      path: '/admin/brand/website',
+      method: 'POST',
+      body: { address },
+      shape: WebsiteBrandAnswer,
+      timeoutMs: 25_000,
+    });
+  });
+  it('only reads pictures on request', async () => {
+    const value = { logos: [], photos: [] };
+    vi.mocked(callApi).mockResolvedValue({ ok: true, data: value });
+    expect(await suggestPictures({ address })).toEqual({ kind: 'ready', value });
+    expect(callApi).toHaveBeenCalledExactlyOnceWith({
+      path: '/admin/brand/website/pictures',
+      method: 'POST',
+      body: { address },
+      shape: WebsitePictures,
+      timeoutMs: 25_000,
+    });
+  });
+  it.each([
+    [400, 'invalid'],
+    [422, 'invalid'],
+    [401, 'signed_out'],
+    [403, 'refused'],
+    [429, 'busy'],
+    [503, 'failed'],
+  ] as const)('turns status %i into a safe reply', async (status, kind) => {
+    vi.mocked(callApi).mockResolvedValue({
+      ok: false,
+      failure: { status, code: 'unexpected', requestId: 'fixture' },
+    });
+    expect(await suggestBrand({ address })).toEqual({ kind });
+  });
+});
