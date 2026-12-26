@@ -82,7 +82,12 @@ it.each([
   ['₹-2', '₹.5', '₹ 3', '₹12', '₹700', '₹1,400'],
 ])('orders amounts starting at %s in both directions', (...values) => {
   editor.commands.setContent(
-    '<table>' + [...values].reverse().map((v) => '<tr><td>' + v + '</td></tr>').join('') + '</table>',
+    '<table>' +
+      [...values]
+        .reverse()
+        .map((v) => '<tr><td>' + v + '</td></tr>')
+        .join('') +
+      '</table>',
   );
   into(values[0] ?? '');
   sortRows(editor, 1);
