@@ -34,6 +34,8 @@ export {
   type LaunchResult,
 } from './launch.js';
 export * from './launch-result.js';
+export * from './learners-file.js';
+export { type LearnerStatus } from './learner-status.js';
 export * from './lists.js';
 export * from './modules/index.js';
 export { findMyCourse, type MyCourse, type MyCourseResult } from './my-course.js';
@@ -48,5 +50,6 @@ export { type KeptResult, listKeptResults } from './scores.js';
 export * from './give-ready-courses.js';
 export { addReadyCourses, type ReadyCourse } from './ready-courses.js';
 export { type DraftImportResult, importDrafts, titlesHere } from './import-drafts.js';
+export { sameText } from './same-text.js';
 export { addSampleCourse, sampleCourseId } from './sample.js';
 export * from './scorm/index.js';

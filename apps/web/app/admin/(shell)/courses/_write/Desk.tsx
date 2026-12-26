@@ -40,6 +40,13 @@ function usePicturePicker({ editor, pictures }: DeskOptions) {
   return { picker, pick: () => input.current?.click() };
 }
 
+// Add beside a selected equation or footnote instead of reopening its edit panel.
+function leaveSelectedPart(editor: Editor, name: AddName): void {
+  if ((name === 'math' || name === 'footnote') && chosenPart(editor)) {
+    editor.commands.setTextSelection(editor.state.selection.to);
+  }
+}
+
 /** What the toolbar and the menu over the page can both ask for. */
 export function useDesk({ editor, pictures }: DeskOptions) {
   const [panel, setPanel] = useState<Panel | null>(null);
@@ -69,6 +76,7 @@ export function useDesk({ editor, pictures }: DeskOptions) {
         putPart(editor, { type: 'horizontalRule' });
         break;
       default:
+        leaveSelectedPart(editor, name);
         setPanel(name);
     }
   };

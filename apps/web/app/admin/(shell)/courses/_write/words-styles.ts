@@ -15,10 +15,8 @@ const roomForColors = (theme: Theme): CSSObject => ({
 });
 
 const footnoteNumbers = (theme: Theme): CSSObject => ({
-  counterReset: 'footnote',
   '& [data-footnote]::before': {
-    counterIncrement: 'footnote',
-    content: 'counter(footnote)',
+    content: 'var(--footnote-number)',
     fontWeight: 600,
     color: theme.maker.scale.teal['700'],
   },
