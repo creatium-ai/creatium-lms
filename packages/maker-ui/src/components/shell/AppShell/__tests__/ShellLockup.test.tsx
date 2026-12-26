@@ -28,7 +28,7 @@ describe('ShellLockup', () => {
 
   it('is 44px to a thumb, and drawn as small as before', () => {
     renderMaker(<ShellLockup href="/" label="Home" word="" mark="◆" />);
-    const area = ruleWithin(screen.getByRole('link'), '@media (pointer: coarse)');
+    const area = ruleWithin(screen.getByRole('link'), '@media (pointer: coarse)', '::after');
     expect(area).toContain('inset:-2px');
     expect(screen.getByText('◆')).toHaveStyle({ width: '40px', height: '40px' });
   });
