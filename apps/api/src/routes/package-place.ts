@@ -8,6 +8,7 @@ import {
   type Database,
   findCourse,
   findCourseModules,
+  lastDeletionOf,
   type LessonsRefusal,
   type PackageTarget,
 } from '@open-lms/db';
@@ -20,6 +21,11 @@ import { refusedChange } from './courses.js';
 export interface Place {
   courseId: string;
   target?: PackageTarget;
+}
+
+/** With the last time the course was deleted before the upload, so that one meanwhile is noticed. */
+export interface AskedPlace extends Place {
+  deletionSeen: string | null;
 }
 
 const REFUSED = {
@@ -54,7 +60,19 @@ export async function modulesNow(
 }
 
 /** Asked before an upload is read: nobody waits for one that has nowhere to go. */
-export async function assertPlace(
+export async function askPlace(
+  db: Database,
+  organisationId: string,
+  place: Place,
+): Promise<AskedPlace> {
+  // Before the course is looked for: a deletion between the two is then a later one, too.
+  const { courseId } = place;
+  const deletionSeen = await lastDeletionOf(db, { organisationId, courseId });
+  await assertPlace(db, organisationId, place);
+  return { ...place, deletionSeen };
+}
+
+async function assertPlace(
   db: Database,
   organisationId: string,
   { courseId, target }: Place,

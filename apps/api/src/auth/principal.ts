@@ -41,6 +41,11 @@ export interface Principal {
   adminNeedsCode?: AdminNeedsCode;
   /** Set when the same sign-in account is a person in another organisation they may open. Never answered. */
   elsewhere?: true;
+  /**
+   * For an AI assistant: a role from a sign-in group is left out, as the person did not sign in and
+   * open this LMS in a browser in the last day, or nobody can tell.
+   */
+  rolesNeedSignIn?: true;
   /** For an AI assistant: the groups of tools the organisation turned off. Never answered. */
   toolsOff?: readonly McpToolGroup[];
 }
@@ -157,6 +162,10 @@ function principalOf(person: SignedInPerson, claims: TokenClaims): Principal {
   };
 }
 
+/** Never in the future: the sign-in server's clock may be ahead of ours. */
+const signInTime = (authTime: number | undefined): Date | undefined =>
+  authTime === undefined ? undefined : new Date(Math.min(authTime * 1000, Date.now()));
+
 /** Nobody is linked, invited or changed on the way: whoever is not in the company yet stays out. */
 async function pausedPrincipal(
   db: Database,
@@ -190,15 +199,18 @@ export async function loadPrincipal(
     return pausedPrincipal(db, claims, reach, asked);
   }
   const which = await whichOrganisation(db, claims, reach, { asked, log });
-  const find: FindPerson = (store, { subject, groups }) =>
-    findPersonForSignIn(store, subject, groups, which);
+  const find: FindPerson = (store, { subject, groups, authTime }) =>
+    findPersonForSignIn(store, subject, groups, which, signInTime(authTime));
   const principal = await principalFor(db, claims, { reach, find }, log);
   await checkInvite(db, principal, asked);
   checkPage(principal, asked);
   return principal;
 }
 
-/** For an assistant token: the roles already stored, and never a sign-in group sync. */
+/**
+ * For an assistant token: the roles already stored, and never a sign-in group sync. A role from a
+ * group counts for a day after the person last signed in to the LMS itself.
+ */
 export async function loadAssistantPrincipal(
   db: Database,
   claims: TokenClaims,

@@ -27,6 +27,11 @@ export const roleAssignments = pgTable(
     orgUnitId: uuid('org_unit_id'),
     /** Who gave the role (`manual`, a sign-in group mapping), so each removes only its own. */
     source: text('source').notNull().default('manual'),
+    /**
+     * For a role from a sign-in group: when the person last signed in and was still in the group.
+     * Empty when nobody can tell, and for every other role.
+     */
+    signedInAt: timestamp('signed_in_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

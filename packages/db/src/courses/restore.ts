@@ -1,11 +1,13 @@
-import { and, desc, eq, getTableColumns, sql } from 'drizzle-orm';
+import { and, eq, getTableColumns, sql } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
 import { type CourseDeleted } from '../audit-courses.js';
+import { lockRules } from '../enrolment-rules/due.js';
 import { holdLiveLtiTool } from '../lti/tools.js';
-import { auditEvents, courses } from '../schema.js';
+import { courses } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { setPublished } from './authoring.js';
 import { type CourseRow, NO_CONTENT } from './content-values.js';
+import { lastDeletion } from './last-deletion.js';
 import { isDeleted } from './not-deleted.js';
 import { timeText } from './raw.js';
 
@@ -37,19 +39,7 @@ export async function holdDeleted(
 }
 
 async function lostWith(tx: Transaction, course: CourseRow): Promise<NotRestored | undefined> {
-  const [event] = await tx
-    .select({ details: auditEvents.details })
-    .from(auditEvents)
-    .where(
-      and(
-        eq(auditEvents.organisationId, course.organisationId),
-        eq(auditEvents.targetType, 'course'),
-        eq(auditEvents.targetId, course.id),
-        eq(auditEvents.action, 'course.deleted'),
-      ),
-    )
-    .orderBy(desc(auditEvents.createdAt))
-    .limit(1);
+  const event = await lastDeletion(tx, { ...course, courseId: course.id });
   const { ruleIds, pathIds } = (event?.details ?? {}) as Partial<CourseDeleted>;
   return ruleIds && pathIds
     ? { enrolmentRules: ruleIds.length, learningPaths: pathIds.length }
@@ -84,9 +74,15 @@ export const restoreCourse = (
     return { status: 'restored', course, lost: await lostWith(tx, course) };
   });
 
-/** For a course the LMS gives under a fixed id: a deleted one is back for people, as it was left. */
-export async function bringBack(db: Database, actor: AuditActor, id: string): Promise<void> {
-  if ((await restoreCourse(db, actor, id)).status === 'restored') {
-    await setPublished(db, actor, id, true);
-  }
-}
+/**
+ * For a course the LMS gives under a fixed id: a deleted one is back for people, as it was left.
+ * At once, so that nobody who asks at the same moment is given the draft in between.
+ */
+export const bringBack = (db: Database, actor: AuditActor, id: string): Promise<void> =>
+  db.transaction(async (tx) => {
+    // Publishing asks for it, and it comes before the course.
+    await lockRules(tx, actor.organisationId);
+    if ((await restoreCourse(tx, actor, id)).status === 'restored') {
+      await setPublished(tx, actor, id, true);
+    }
+  });
