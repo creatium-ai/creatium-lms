@@ -151,6 +151,12 @@ function wrongFields(
   return fields.filter((field) => !(copied && field === 'redirectUris'));
 }
 
+/** The API takes no empty change, and the form may have none. */
+const readChange = (body: object) =>
+  Object.keys(body).length === 0
+    ? { success: true as const, data: {}, error: undefined }
+    : LtiToolChange.safeParse(body);
+
 /** The form by the rules the API uses. Of a tool that is there only the changes; empty for none. */
 export function checkTool(
   values: ToolValues,
@@ -159,10 +165,7 @@ export function checkTool(
 ): ToolCheck {
   const body = tool ? changedOf(values, tool, tried) : bodyOf(values);
   const isCustomRight = readCustom(values.custom).ok;
-  if (isCustomRight && Object.keys(body).length === 0) {
-    return { ok: true, body: {} };
-  }
-  const checked = (tool ? LtiToolChange : LtiToolInput).safeParse(body);
+  const checked = tool ? readChange(body) : LtiToolInput.safeParse(body);
   if (checked.success && isCustomRight) {
     return { ok: true, body: checked.data };
   }
