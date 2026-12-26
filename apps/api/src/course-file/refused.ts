@@ -6,6 +6,14 @@ import { type ZipListing } from '../scorm/package/zip.js';
 export const refusedFile = (message: string, path = 'file'): ApiError =>
   new ApiError('package_refused', message, [{ path, message }]);
 
+/** The zip itself is refused: a file in it, or all of it. */
+export const refusedZip = ({ code, problems }: PackageRefused): ApiError =>
+  new ApiError(
+    code === 'too_large' ? 'payload_too_large' : 'package_refused',
+    problems[0].message,
+    problems.map(({ path = 'file', message }) => ({ path, message })),
+  );
+
 /** One package in the file is refused. `problem` is the rule it breaks, which the log can say. */
 export class InnerPackageRefused extends ApiError {
   readonly problem: PackageProblemCode;

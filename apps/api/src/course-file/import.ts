@@ -2,7 +2,7 @@ import { type AuditActor, checkCompanyStorage, type CourseRow, type Database } f
 import { ApiError } from '../errors.js';
 import { type RawBody } from '../http/raw-body.js';
 import { type Log } from '../http/request-context.js';
-import { refusal, uploadRules } from '../routes/package-import.js';
+import { uploadRules } from '../routes/package-import.js';
 import { PackageRefused } from '../scorm/package/problems.js';
 import { receiveUpload } from '../scorm/package/receive.js';
 import { listZip } from '../scorm/package/zip.js';
@@ -13,7 +13,7 @@ import { Files } from './files.js';
 import { toolsIn } from './format.js';
 import { COURSE_FILE_LIMITS } from './limits.js';
 import { idOfTry } from './once.js';
-import { InnerPackageRefused } from './refused.js';
+import { InnerPackageRefused, refusedZip } from './refused.js';
 import { requireStores } from './store-uploads.js';
 
 export interface ImportContext {
@@ -25,7 +25,7 @@ export interface ImportContext {
 }
 
 function told(log: Log, err: unknown): unknown {
-  const refused = err instanceof PackageRefused ? refusal(err) : err;
+  const refused = err instanceof PackageRefused ? refusedZip(err) : err;
   if (refused instanceof ApiError && refused.code === 'package_refused') {
     // Where in the file is for whoever sent it: the names in it are not for the log.
     const code = err instanceof InnerPackageRefused ? err.problem : 'course';

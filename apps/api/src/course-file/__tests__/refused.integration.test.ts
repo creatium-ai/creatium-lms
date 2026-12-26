@@ -235,7 +235,8 @@ describe('the file of a course is refused, and nothing of it stays', () => {
     ['the same file twice', { name: 'COURSE.json', data: '{}' }],
   ])('one with %s', async (_what, entry) => {
     const refused = await refusedWith(buildZip([...specs(whole), entry]));
-    expect(refused).toMatchObject({ status: 422, code: 'package_refused' });
+    const details = [{ path: entry.name }];
+    expect(refused).toMatchObject({ status: 422, code: 'package_refused', details });
   });
 
   it('one with a file that turns out damaged while the others are stored already', async () => {
@@ -290,7 +291,8 @@ describe('the file of a course is refused, and nothing of it stays', () => {
   });
 
   it('something that is not a zip', async () => {
-    expect(await refusedWith(Buffer.from('words'))).toMatchObject({ status: 422 });
+    const refused = await refusedWith(Buffer.from('words'));
+    expect(refused).toMatchObject({ status: 422, details: [{ path: 'file' }] });
   });
 });
 
