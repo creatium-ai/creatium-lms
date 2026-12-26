@@ -41,9 +41,19 @@ export function dueText(due: DueDate): string | null {
   }
 }
 
+/** `now`: what it was changed to. Null when that is not known. */
+export function dueMoved(now: DueDate | null): string {
+  const changed = 'This due date was changed after you opened it';
+  if (now === null) {
+    return `${changed}. Your change is not saved. Reload the page to see what it is now.`;
+  }
+  const is = now.kind === 'fixed' ? `it is ${readableDate(now.at)} now` : 'there is none now';
+  return `${changed}: ${is}. Your change is not saved. Press Save to use it instead.`;
+}
+
 const CONFLICT = 'Something else was changed at that moment. Reload the page, then try again.';
 
-export function dueFailed(result: Exclude<DueResult, { kind: 'done' }>): string {
+export function dueFailed(result: Exclude<DueResult, { kind: 'done' | 'moved' }>): string {
   switch (result.kind) {
     case 'past':
       return DUE_COPY.dateWrong;

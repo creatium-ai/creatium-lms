@@ -78,18 +78,22 @@ function Learners({ view, base, actions }: LearnersProps): JSX.Element {
 
 interface OwnDueProps {
   courseId: string;
+  view: LearnersSectionProps['view'];
   actions: LearnerActions;
 }
 
-function OwnDue({ courseId, actions }: OwnDueProps): JSX.Element | null {
+function OwnDue({ courseId, view, actions }: OwnDueProps): JSX.Element | null {
   const { dating: row, changeDue, say } = actions;
   const close = () => changeDue(null);
-  return row?.own ? (
+  const rows = view.kind === 'learners' ? view.rows : [];
+  // As the list has it now, or else as it was when this was opened.
+  const own = rows.find(({ key }) => key === row?.key)?.own ?? row?.own;
+  return row && own ? (
     <ChangeDue
       name={row.name}
-      due={row.own.due}
-      note={row.own.note}
-      send={(due) => changeOwnDueAction(courseId, row.userId, due)}
+      due={own.due}
+      note={own.note}
+      send={(due, was) => changeOwnDueAction(courseId, row.userId, due, was)}
       onSaved={() => {
         say(dueChanged(row.name));
         close();
@@ -132,7 +136,7 @@ export function LearnersSection(props: LearnersSectionProps): JSX.Element {
       ) : (
         <Learners view={view} base={base} actions={abilities.remove ? actions : undefined} />
       )}
-      <OwnDue courseId={course.id} actions={actions} />
+      <OwnDue courseId={course.id} view={view} actions={actions} />
       <ConfirmDialog
         open={actions.asking !== null}
         onClose={actions.cancel}
