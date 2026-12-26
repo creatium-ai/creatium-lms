@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm';
+import { stillOpen } from '../courses/access.js';
 import { dueOfEnrolment, pathDayOfEnrolment, type DueJson } from '../courses/due.js';
 import { rowsOf } from '../courses/raw.js';
 import { putBackEmails, type TakenEmail } from '../mail-queue/index.js';
@@ -58,13 +59,14 @@ const readRows = (db: Database, { claim, userId }: TakenEmail): Promise<Row[]> =
         join course_email_settings s on s.organisation_id = o.id
         where enrolments.user_id = ${userId}
           and enrolments.removed_at is null and enrolments.completed_at is null
+          and ${stillOpen(sql`enrolments`)}
           and enrolments.course_id in (select q.course_id from mail_queue q where q.claim = ${claim})`,
   );
 
 /**
  * Who the email goes to and the courses in it, or nothing when there is nothing left to say. Asked
- * right before sending: they still have the course, did not complete it and are not deactivated, and
- * the company still has these emails on. A course that is not published any more goes back to the
+ * right before sending: they still have the course, their access has not ended, they did not
+ * complete it and are not deactivated, and the company still has these emails on. A course that is not published any more goes back to the
  * queue first, and has an email of its own once it is.
  *
  * Both see the same moment, so each course is either told of as it was then, or waits. When the rows

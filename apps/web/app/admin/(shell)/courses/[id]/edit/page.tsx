@@ -24,6 +24,7 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
     <CourseForm
       course={{
         id: course.id,
+        updatedAt: course.updatedAt,
         title: course.title,
         thumbnailUrl: course.thumbnailUrl,
         coverPhoto: course.coverPhoto,

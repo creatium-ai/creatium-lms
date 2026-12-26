@@ -96,8 +96,11 @@ test('an admin sees each change before it is made, and the same file then change
     await file.choose('email,team\ngrace.mbeki@example.org,Support');
     await expect(file.lines(CHANGES)).toHaveText([/Team: Sales.*Support/]);
     await expect(file.main.getByText(/loses the courses they have only through/)).toBeVisible();
+    // The result reads the people again. Leaving before that is done would cut it off.
+    const isRead = page.waitForEvent('requestfinished', (sent) => /[?&]_rsc=/.test(sent.url()));
     await file.button('Change 1 person').click();
     await expect(file.heading('1 person changed')).toBeFocused();
+    await isRead;
   });
 
   await test.step('the list shows the new name and role', async () => {

@@ -10,6 +10,7 @@ describe('what the log calls each change', () => {
 
   it('lets the log be filtered by what was done to courses', () => {
     expect([...ACTION_GROUPS.courses].sort()).toEqual([
+      'course.category_renamed',
       'course.cmi5_package_added',
       'course.created',
       'course.deleted',
@@ -30,11 +31,21 @@ describe('what the log calls each change', () => {
     ]);
   });
 
+  it('keeps video captions in their own filter', () => {
+    expect(GROUP_LABELS.captions).toBe('Video captions');
+    expect([...ACTION_GROUPS.captions].sort()).toEqual([
+      'video_captions.added',
+      'video_captions.removed',
+      'video_captions.replaced',
+    ]);
+  });
+
   it('puts people enrolled by hand and enrollment rules in one filter', () => {
     const enrolling = ACTION_GROUPS.enrolment.filter((action) => action.startsWith('enrolment'));
     expect(enrolling.sort()).toEqual([
       'enrolment.added',
       'enrolment.due_changed',
+      'enrolment.end_changed',
       'enrolment.removed',
       'enrolment_rule.created',
       'enrolment_rule.deleted',

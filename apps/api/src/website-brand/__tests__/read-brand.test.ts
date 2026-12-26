@@ -144,6 +144,14 @@ describe('the words on a page', () => {
   });
 });
 
+describe('white words on a dark gradient', () => {
+  it.each(['background: #fff; ', ''])('are left out, for the page is white (%s)', async (plain) => {
+    const ground = `${plain}background: linear-gradient(#111, #222)`;
+    const css = `:root { --primary: #0a7d55 } body { ${ground}; color: #fff }`;
+    expect(await colorsFrom(css)).toMatchObject({ text: null });
+  });
+});
+
 describe('fonts', () => {
   it.each([
     ['body { font: 400 1rem/1.5 "Open Sans", sans-serif }', 'Open Sans', true],

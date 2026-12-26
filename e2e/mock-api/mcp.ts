@@ -53,6 +53,15 @@ export function answerMcpConnection(req: IncomingMessage, res: ServerResponse) {
   send(res, { status: 200, body });
 }
 
+/** A group that a change doesn't name stays as it is. */
+function changed(current: McpSettings, { groups: named, ...rest }: UpdateMcpSettings): McpSettings {
+  const groups = current.groups?.map((group) => ({
+    ...group,
+    on: named?.find(({ id }) => id === group.id)?.on ?? group.on,
+  }));
+  return { ...current, ...rest, groups, version: current.version + 1 };
+}
+
 export async function answerMcp(req: IncomingMessage, res: ServerResponse) {
   const caller = whoCalls(req);
   if ('status' in caller) {
@@ -67,11 +76,7 @@ export async function answerMcp(req: IncomingMessage, res: ServerResponse) {
     if (update.version !== current.version) {
       return send(res, failure('conflict'));
     }
-    settings.set(organisationKey(caller.token), {
-      ...current,
-      ...update,
-      version: current.version + 1,
-    });
+    settings.set(organisationKey(caller.token), changed(current, update));
   }
   send(res, { status: 200, body: onServer(settingsNow(caller.token), caller.token) });
 }

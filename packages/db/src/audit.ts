@@ -13,6 +13,7 @@ import { LTI_DETAILS, LTI_TARGETS, type LtiAuditDetails } from './audit-lti.js';
 import { COURSE_DETAILS, COURSE_TARGETS, type CourseAudit } from './audit-courses.js';
 import { type ImportCounts, importCounts } from './audit-people.js';
 import { mailDetails, type MailDetails } from './audit-mail-settings.js';
+import { mcpSettingsChange, type McpSettingsChange } from './audit-mcp.js';
 import * as roles from './audit-roles.js';
 import { type AuditActor, type ScimActor } from './audit-actor.js';
 import { PATH_DETAILS, PATH_TARGETS, type PathAuditDetails } from './audit-learning-paths.js';
@@ -40,8 +41,8 @@ const PERSON_FIELDS = ['displayName', 'email', 'userName', 'name', 'externalId',
 export type PersonField = (typeof PERSON_FIELDS)[number];
 const REACTIVATED_AS = ['active', 'invited'] as const;
 
-// Normally only field names and ids. Deletions can retain names, and mail changes record
-// the server and public sender address. Credentials never belong in audit details.
+// Normally only field names and ids. Deletions can retain names, a renamed category keeps both of
+// its names, and mail changes record the server and public sender address. Credentials never belong in audit details.
 export interface AuditDetails
   extends
     AiCoachAudit,
@@ -61,7 +62,7 @@ export interface AuditDetails
   'context_policy.updated': ContextPolicyChange;
   'mail_settings.saved': MailDetails;
   'mail_settings.removed': MailDetails;
-  'mcp.settings_updated': { changed: (typeof schema.MCP_FIELDS)[number][] };
+  'mcp.settings_updated': McpSettingsChange;
   'scim_token.created': Record<string, never>;
   'scim_token.revoked': Record<string, never>;
   'group_role_mapping.created': roles.MappingDetails;
@@ -98,7 +99,7 @@ const DETAILS: { [A in AuditAction]: (given: AuditDetails[A]) => AuditDetails[A]
   'context_policy.updated': contextPolicyChange,
   'mail_settings.saved': mailDetails,
   'mail_settings.removed': mailDetails,
-  'mcp.settings_updated': fieldsOf(schema.MCP_FIELDS),
+  'mcp.settings_updated': mcpSettingsChange,
   'scim_token.created': none,
   'scim_token.revoked': none,
   'group_role_mapping.created': mapping,

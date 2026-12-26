@@ -70,7 +70,13 @@ export interface ByCode {
  */
 export type Standing =
   | { state: 'none' | 'unproven' | 'waiting' | 'closed' }
-  | { state: 'ready'; signInId: string; email: string; signInPass?: string };
+  | {
+      state: 'ready';
+      signInId: string;
+      email: string;
+      signInPass?: string;
+      passwordSince?: number;
+    };
 
 /** Reads only. Each throws when the sign-in server cannot tell. */
 export interface ProvenAccounts {
@@ -81,6 +87,8 @@ export interface ProvenAccounts {
 /** The signed-in person's own account, as far as they may change it themselves. */
 export interface OwnAccount {
   password: boolean;
+  /** When the password was made, changed or reset, in milliseconds, where the server says so. */
+  passwordSince?: number;
   /** False when a school, a company or a directory looks after it. */
   managedHere: boolean;
   /** When their authenticator was set up, in milliseconds. Left out when there is none. */

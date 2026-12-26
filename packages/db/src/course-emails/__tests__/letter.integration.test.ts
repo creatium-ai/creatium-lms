@@ -67,6 +67,24 @@ describe('what an email about new courses says', () => {
     });
   });
 
+  it('leaves a course out once access to it has ended', async () => {
+    const [ended, open] = [await give(t.db, org, someone), await give(t.db, org, someone)];
+    const endsAt = (days: number, courseId: string) =>
+      t.db
+        .update(enrolments)
+        .set({ endsAt: new Date(Date.now() + days * DAY) })
+        .where(eq(enrolments.courseId, courseId));
+    await endsAt(-1, ended);
+    await endsAt(1, open);
+    expect((await read())?.courses).toMatchObject([{ id: open }]);
+  });
+
+  it('says nothing when access to every course has ended', async () => {
+    await give(t.db, org, someone);
+    await t.db.update(enrolments).set({ endsAt: new Date(Date.now() - DAY) });
+    expect(await read()).toBeUndefined();
+  });
+
   it('has the day of a learning path when that is sooner', async () => {
     const course = await seedCourse(t.db, org);
     const dueAt = new Date(Date.now() + 5 * DAY);

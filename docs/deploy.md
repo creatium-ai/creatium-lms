@@ -1044,7 +1044,9 @@ What to know:
   company's page.
 - **Two-step sign-in still applies.** An admin who has a password and still has to set up an
   authenticator gets the usual sign-in.
-- For now nobody can see or undo that tie on a page. A new LMS password does not end it.
+- **People see and end that tie** under **Your account** in the admin area, or under **Settings** as a
+  learner. A new or reset LMS password ends it too. The next time, Google has to prove the email
+  again.
 - With half of the settings the button stays hidden, and the API log names the one that is missing.
 - If Google is [set up in Keycloak](sign-in-providers.md) already, that button stays the only one.
 
@@ -1380,6 +1382,10 @@ either has to let these requests through:
   video for whoever holds the address, for a few hours at most. Keep both paths out of the proxy's
   access log, and out of any cache.
 
+Captions are `.vtt` or `.srt` files of up to 1 MB, in up to 10 languages for each video. They are kept
+in the database, not in the bucket, and count toward the storage of a company. They belong to the
+uploaded file, so they move and are deleted with it, and a new file in its place starts without any.
+
 Leave room on the storage disk for the videos: the 10 GB disk of a Render trial fills quickly.
 
 ## SCORM and cmi5 courses
@@ -1516,6 +1522,7 @@ stop once the old one is gone.
 
 Learners can ask Claude or ChatGPT about their own courses. The assistant can only read, and only
 what the learner who signed in and agreed can see: their profile, skills, courses and progress.
+People who make courses can also have it read the courses of your company, drafts too.
 That data goes to the assistant's provider, so this is off until you turn it on. Leave it off
 where data must not leave your network. [How it works](architecture/mcp-server.md).
 
@@ -1557,6 +1564,9 @@ where data must not leave your network. [How it works](architecture/mcp-server.m
    along with what to enter in the assistant. With the two extra addresses in step 2, the URL is
    enough. Otherwise a new connector needs the client ID, `lms-claude` or `lms-chatgpt`: with the
    URL alone it tries to register itself, which Keycloak refuses.
+   If you registered them with an earlier version,
+   [update the consent text](architecture/mcp-server.md#update-the-consent-text), so that people who
+   manage courses read what they share.
 4. **Choose what your organisation allows.** An admin opens **Settings → Connections → MCP** in the LMS. Once the
    server allows MCP, **Assistants**, **ChatGPT** and **Claude** all start on. Switch off
    what you don't want. The address to enter in the assistant is on the same page, under

@@ -17,7 +17,10 @@ const OVER_UNITS = overUnits('progress.read');
 const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['post', '/courses/sample', 'courses.manage'],
   ['post', '/courses', 'courses.manage'],
+  ['post', '/courses/spreadsheet/check', 'courses.manage'],
+  ['post', '/courses/spreadsheet', 'courses.manage'],
   ['get', '/courses', 'courses.manage'],
+  ['post', '/courses/:courseId/copy', 'courses.manage'],
   ['get', '/courses/:courseId', 'courses.manage'],
   ['patch', '/courses/:courseId', 'courses.manage'],
   ['post', '/courses/:courseId/publish', 'courses.manage'],
@@ -30,6 +33,7 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['delete', '/courses/:courseId/picture', 'courses.manage'],
   ['get', '/courses/:courseId/modules', 'courses.manage'],
   ['put', '/courses/:courseId/modules', 'courses.manage'],
+  ['get', '/courses/:courseId/content', 'courses.manage'],
   // A picture in a page that the learner reads.
   ['get', '/me/courses/:courseId/items/:itemId/pictures/:pictureId', 'signed-in'],
   ['patch', '/courses/:courseId/enrolments/:userId', 'enrolments.manage'],

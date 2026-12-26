@@ -3,6 +3,7 @@
 Learners can use their LMS from AI assistants such as Claude and ChatGPT. The API serves the
 [Model Context Protocol](https://modelcontextprotocol.io) at `POST /mcp`, so an assistant can
 ask who the learner is, read their profile, and check their enrolled courses and progress.
+People who make courses can also have it read the courses of their company, drafts too.
 
 The tools are not written separately. They are the API's own read routes, flagged with one line.
 Each tool call runs through the same route steps as the HTTP request, so a tool can't skip
@@ -22,7 +23,7 @@ sign-in or an access rule.
         ▼
  McpServer (SDK; stateless, one per request)
         │
-        ├─ tools/list → flagged routes the caller's access allows
+        ├─ tools/list → flagged routes the caller's access allows, less the groups that are off
         │
         └─ tools/call → the route's own steps, run as the caller:
                  verified learner → access rule → params/query (zod) → handler → response shape
@@ -100,6 +101,10 @@ The install administrator registers each client once. Every learner grants acces
 
 ## Tools
 
+`apps/api/src/mcp/catalog.ts` is the list for people: each tool's group, a short label and whether it
+reads or changes. The groups are `learning`, `courses`, `people` and `progress`. A group shows once it
+has a tool. An organisation can turn each one off: see [Organization access](#organization-access).
+
 | Tool                      | Route                       | What the assistant gets                                               |
 | ------------------------- | --------------------------- | --------------------------------------------------------------------- |
 | `get_current_user`        | `GET /me`                   | The learner's name, email, organisation, roles, permissions           |
@@ -107,6 +112,15 @@ The install administrator registers each client once. Every learner grants acces
 | `list_my_courses`         | `GET /me/courses`           | Enrolled courses, availability, status and a cursor for the next page |
 | `get_course`              | `GET /me/courses/:courseId` | One course, its completion rule and attempt, without a launch URL     |
 | `get_my_progress`         | `GET /me/progress`          | Counts by status or a single course with `?courseId=<uuid>`           |
+
+Three more are only for people with `courses.manage`. For anybody else they aren't in the list,
+and a call by name is "not found".
+
+| Tool                    | Route                                | What the assistant gets                                                         |
+| ----------------------- | ------------------------------------ | ------------------------------------------------------------------------------- |
+| `list_courses_i_manage` | `GET /courses`                       | ID, title, published or not, and a link to open it; the search of the API list  |
+| `get_course_content`    | `GET /courses/:courseId/content`     | Details, modules and lessons in order, and the revision of the course and pages |
+| `get_lesson_page`       | `GET /lesson-pages/:pageId/markdown` | One written page as Markdown, with its revision                                 |
 
 **Breaking change.** Refresh `tools/list` and update saved calls from `whoami` to
 `get_current_user` and from `my_profile` to `get_my_learning_profile`. The old names have
@@ -128,6 +142,47 @@ lower than `total`. An unstarted course has a null attempt. An attempt includes 
 1 and time spent in seconds. Use the course state for completion because a video can meet its
 completion threshold below 100%. These reads neither launch a course nor change its progress.
 
+### Reading the courses of a company
+
+- **Which courses:** those the course pages show the same person: every course of their own company,
+  drafts of other authors too. The company comes from the token, never from an argument.
+- **Revisions:** `revision` is the one that saving the modules needs, and `pageRevision` (or the
+  `revision` of `get_lesson_page`) the one that saving a page needs. `detailsRevision` stands for
+  the title, description, objectives and category, and changes only when one of them does. `canChange` is false while
+  the modules can't be saved.
+- **Links stay links:** a coach, a role-play and an outside tool are answered by their address. An
+  uploaded video or package only by its kind.
+- **Length:** an answer holds up to 100,000 characters. A longer page comes in parts of whole
+  blocks: `nextBlock` is where the next one starts, and it goes back as `from`. Each part carries
+  the `revision`, so an assistant that sees another one starts again. A course that is too long
+  keeps every lesson and leaves out their descriptions and addresses, and `leftOut` says so.
+- **What authors wrote is data.** It comes as the content of a field, and each tool's description
+  tells the assistant not to take it as instructions.
+- **Logs:** `course content read` and `lesson page read as markdown`, with ids, revisions and counts.
+
+### A page as Markdown
+
+`apps/api/src/lesson-pages/markdown/` writes it, and `__tests__/forms.ts` there is the one list of
+every form. Blocks are an empty line apart. A sign in the text that means something in Markdown has
+a backslash before it, so a sign without one is always ours. There is never HTML in it.
+
+| On the page                    | In Markdown                                                     |
+| ------------------------------ | --------------------------------------------------------------- |
+| Heading 2 and 3                | `##` and `###`                                                  |
+| Bold, italic, underline        | `**bold**`, `*italic*`, `++underline++`                         |
+| Link                           | `[words](https://…)`                                            |
+| Hard break                     | A backslash at the end of the line, also in a heading           |
+| List, numbered list, quote     | `-`, `1.`, `>`; what is in a list item is indented to its words |
+| Two lists of one kind in a row | The second has the other mark, `*` or `1)`, and so on in turn   |
+| Line                           | `---`                                                           |
+| Picture                        | `![description](picture:<pictureId>)`                           |
+| Video                          | `@[video](https://…)`                                           |
+| Empty paragraph                | `[empty line]`                                                  |
+| Anything else, such as a table | `[a table: not shown here, kept as it is]`, in its place        |
+
+`GET /lesson-pages/:pageId` refuses a stored page that this version doesn't know in full.
+The Markdown route doesn't: a page saved by a newer version still answers, with a note.
+
 ## Simulated assistant sign-in (8.3 and 8.4)
 
 Run `pnpm --filter @open-lms/api test src/mcp/__tests__/assistant-oauth.test.ts`.
@@ -137,7 +192,7 @@ to each pre-registered client. It checks the redirect, scope and S256 proof befo
 a single-use code for a signed access token. The LMS verifies that token with the test issuer's
 public keys over HTTP.
 
-The suite lists and calls all five tools, denies access to courses belonging to a peer and
+The suite lists and calls all five tools of a learner, denies access to courses belonging to a peer and
 another organisation, and checks enrolment and attempt rows in a migrated PGlite database.
 It also exercises anonymous calls, web and assistant token boundaries and the disabled
 endpoint. Live sign-in, consent and callback handling in each real connector still require
@@ -145,7 +200,7 @@ manual verification.
 
 ## Adding a tool
 
-Add `mcp` to a read route. Nothing else is needed:
+Add `mcp` to a read route, and a line for people to `mcp/catalog.ts`:
 
 ```ts
 api.route({
@@ -168,12 +223,14 @@ api.route({
 - Write the description for the assistant: say what the tool returns and when it helps.
 - The tool's arguments are the route's `params` and `query`, which must be `z.object`s so the
   SDK can list their fields.
-- The tool shows only to callers the route's `access` allows.
+- The tool shows only to callers the route's `access` allows, and only while its group is on.
+- The line in the catalog has its group and a label that says what it does, such as `reads('courses', 'Read a written lesson')`.
+  A flagged route without one fails `mcp/__tests__/catalog.test.ts`.
 - The app refuses to start when a flag breaks a rule:
   - only `get` routes may carry `mcp`;
   - `access` must not be `public`;
-  - the only parameterised path allowed is the signed-in course read above, with the shared
-    `CourseParams` schema and no query fields that could shadow the ID;
+  - a path with an ID is allowed only when it is in the short list in `http/mcp-flag.ts`, with the
+    access and the ID schema written there, and no query field that could shadow the ID;
   - tool names match `^[a-z][a-z0-9_]{2,63}$` and are unique;
   - with MCP on, `params` and `query` are `z.object`s.
 - `apps/api/src/__tests__/app.test.ts` lists the tools, so adding one is a deliberate change there too.
@@ -204,17 +261,31 @@ The installation switch is the upper limit. A missing organization policy preser
 previous behavior for an enabled installation. It permits both registered clients. When
 the server is off or its configuration is invalid, no organization can enable the endpoint.
 
-| Route                    | Caller             | Behavior                                                                                                                             |
-| ------------------------ | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `GET /admin/mcp`         | `platform.manage`  | Returns the installation state and URL, plus the saved organization and client switches and version.                                 |
-| `PATCH /admin/mcp`       | `platform.manage`  | Accepts only `enabled`, `chatgpt`, `claude` and the current `version`. A stale write returns 409. An unavailable server returns 403. |
-| `GET /me/mcp-connection` | Signed-in web user | Returns a URL only if the server, organization and at least one provider are enabled.                                                |
+| Route                    | Caller             | Behavior                                                                                                                                                |
+| ------------------------ | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /admin/mcp`         | `platform.manage`  | Returns the installation state and URL, the saved organization and client switches and version, and `groups`: each with its tools and whether it is on. |
+| `PATCH /admin/mcp`       | `platform.manage`  | Accepts only `enabled`, `chatgpt`, `claude`, `groups` and the current `version`. A stale write returns 409. An unavailable server returns 403.          |
+| `GET /me/mcp-connection` | Signed-in web user | Returns a URL only if the server, organization and at least one provider are enabled, with the groups and tools this person is offered now.             |
 
 Only the signed-in admin's organization is editable. The database rechecks permission
 and writes the policy and audit event together. The audit event names changed fields.
 Clients keep their saved preferences when the organization switch is off.
 Saving the same preferences at the current version leaves the version and audit log unchanged.
 During rolling upgrades, wait until every API replica enforces the policy before changing access.
+
+**Groups of tools.** `learning` and `courses` start on. `people` and `progress` start off for every
+organisation, also for one that had assistants on before there were groups: they show an assistant
+other people's names and results, so an admin turns them on. `MCP_GROUPS_OFF_AT_FIRST` in
+`packages/db/src/schema/mcp-settings.ts` is the one place that says so.
+
+`PATCH /admin/mcp` takes `groups: [{ id, on }]`, with only the groups to move. One that isn't named
+keeps the state it has, so a page that was opened before an update can't turn on a group it never
+showed. The same group twice, or a group that has no tool on this server, is refused with 400.
+
+A tool of a group that is off isn't listed, and a call by name is "not found", the same as for a tool
+that doesn't exist. It works from the next request, with the token the assistant already has. The
+pages of the LMS don't change. The audit event names the groups turned off and on, and the line
+`mcp settings saved` in the log has the ids of those that are off.
 
 Every assistant request checks the verified client and current policy, including requests
 using a previously issued token. A denied request cannot link a first-time account.
@@ -226,8 +297,10 @@ data already shared. Discovery remains public on an enabled installation.
 - **What reaches the assistant:** whatever the learner's assistant asks for, its provider
   receives. Through `get_current_user` and `get_my_learning_profile` that is the learner's name, email, organisation,
   roles, job role, teams, and skill levels, targets and gaps. Course tools also share enrolments,
-  course metadata, link host, attempt IDs, timestamps and progress. Turn MCP on only where that may
-  leave the install for the assistants learners use.
+  course metadata, link host, attempt IDs, timestamps and progress. For people who make courses it is
+  also the courses of their company: titles, descriptions, lesson addresses and whole written pages,
+  published or not. An admin can turn that off on its own, as each group of tools has a switch. Turn
+  MCP on only where the rest may leave the install for the assistants people use.
 - **Token isolation.** The assistant receives a bearer token for the exact MCP resource.
   A normal web token is refused here. The API rejects assistant grants on normal signed-in
   routes, even when a token also names the web audience. Existing web clients retain their
@@ -259,6 +332,8 @@ not host a sign-in page, accept passwords or issue tokens.
    scopes. Offline sessions keep the realm's limits
    ([session length](../deploy.md#session-length)).
    A different existing configuration stops registration for administrator review.
+   After an upgrade that is often the text of the consent screen:
+   [update the consent text](#update-the-consent-text).
    The web client must never be granted this scope.
 3. Route the MCP endpoint and its discovery URL to the API. Set `MCP_ENABLED=true`.
    A request without credentials receives a 401 Bearer challenge pointing at
@@ -280,6 +355,28 @@ not host a sign-in page, accept passwords or issue tokens.
    different principal. Callers of the existing manual token flow must switch to an
    assistant token before upgrading an enabled deployment.
 
+### Update the consent text
+
+The consent screen names what an assistant can read. For people who manage courses that includes
+their organization's courses, with other authors' unpublished drafts. An `mcp:read` scope that was
+registered before this says only "Read my LMS account, skills, courses and progress". The script
+never changes a scope that exists, so do this once, before you turn on the new version:
+
+1. In the Keycloak console, choose the realm, then **Client scopes**, then **mcp:read**.
+2. Put this in **Consent screen text**, exactly, and choose **Save**:
+
+   ```text
+   Read my LMS account, skills, courses and progress. If I manage courses, also read my organization's courses, including other authors' unpublished drafts.
+   ```
+
+3. Run the registration command again for each assistant. It ends without an error when the scope
+   and the client are as they should be.
+
+New connections show the new text. Keycloak doesn't ask people again who agreed before. To ask
+everyone again, delete the clients `lms-claude` and `lms-chatgpt` under **Clients** and register
+them again: that also takes back what people agreed to, so each of them has to connect again. For
+one person, open **Users**, the person, then **Consents**, and choose **Revoke**.
+
 ### Roles and sign-in groups
 
 An assistant sign-in reads the roles already stored for the person. It never syncs
@@ -300,10 +397,12 @@ An assistant sign-in reads the roles already stored for the person. It never syn
   their next web sign-in. Someone whose first sign-in is from an assistant holds no mapped
   roles until then. Editing or deleting a mapping still withdraws its roles at once.
 
-The signed-in learner reads `GET /me/mcp-connection` to get `{enabled, url, providers}`.
+The signed-in learner reads `GET /me/mcp-connection` to get `{enabled, url, providers, groups}`.
 The list contains only providers allowed by the learner's organization, in the order
 `claude`, `chatgpt`. Both use the same URL. When the installation or organization disables
-MCP, or neither provider is allowed, the result is `{enabled: false, url: null, providers: []}`.
+MCP, or neither provider is allowed, the result is `{enabled: false, url: null, providers: [], groups: []}`.
+`groups` has only the tools this person's role opens and the organization left on, and says nothing of
+the switches themselves.
 The web app does not show it to learners, so an admin passes the address on. The API still checks access on every MCP request.
 With MCP off at installation, discovery and the MCP endpoint are absent and the API requires
 no connector configuration.

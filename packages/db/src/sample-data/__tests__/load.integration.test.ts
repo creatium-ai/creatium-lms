@@ -76,7 +76,7 @@ describe('loading', () => {
       .select()
       .from(schema.organisations)
       .where(eq(schema.organisations.id, SAMPLE_ORGANISATION_ID));
-    expect(org.name).toBe('Sample organisation');
+    expect(org.name).toBe('Sample organization');
     expect(org.createdAt).toEqual(new Date('2026-05-25T09:00:00Z'));
     expect(await t.db.select().from(schema.organisationSetups)).toEqual([
       {
@@ -135,6 +135,7 @@ describe('loading', () => {
       // None: no course of the sample plays an uploaded file.
       videos: 0,
       video_playback_grants: 0,
+      video_captions: 0,
       // None: a load is not something someone did.
       audit_events: 0,
       // None: a token is the digest of a secret, and an invented one would be a credential.

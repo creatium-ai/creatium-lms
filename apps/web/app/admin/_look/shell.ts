@@ -1,7 +1,7 @@
 import type { CSSObject, Theme } from '@mui/material/styles';
 import { SHORT_SCREEN, type MakerSkin } from '@open-lms/maker-ui';
 import { firstMain, firstShell } from './first-paint';
-import { GROUND_SIZE } from './ground';
+import { companyGround, companyPhoto, paperGround } from './ground';
 
 /** The bar along the bottom of a phone, with what is under it: Maker's own numbers for it. */
 const TABS_HEIGHT = 62;
@@ -32,11 +32,14 @@ const shellMain = (theme: Theme): CSSObject => {
     // A message brought into view does not end at the very edge of the screen: it would look cut off.
     [MESSAGE]: { scrollMarginBlock: maker.space.xl },
     // The room a browser leaves around what it brings into view, a focused control or a message, so
-    // that neither bar lies over it.
+    // that neither bar lies over it. The bar at the top has its own room: see `clearOfTopBar`.
     [BESIDE_BARS]: {
       [BROUGHT_INTO_VIEW]: {
-        scrollMarginTop: maker.additive.shell.phoneBarHeight + maker.space.sm,
+        scrollMarginTop: maker.space.sm,
         scrollMarginBottom: TABS_ROOM,
+        [SHORT_SCREEN]: {
+          scrollMarginTop: maker.additive.shell.phoneBarHeight + maker.space.sm,
+        },
       },
     },
     paddingInline: sides,
@@ -57,14 +60,27 @@ const shellMain = (theme: Theme): CSSObject => {
   };
 };
 
+/**
+ * The window counts what is behind the bar at the top as out of sight. A page change needs that: the
+ * router leaves the window where it is while the top of the new page is in sight, and the focus on
+ * the page then brings that top to the edge of the window. Without this its title is behind the bar.
+ */
+const clearOfTopBar = ({ maker }: Theme): CSSObject => ({
+  'html:has(&[data-layout="phone"]:not([data-chrome="none"]))': {
+    scrollPaddingTop: `calc(${maker.additive.shell.phoneBarHeight}px + env(safe-area-inset-top, 0px))`,
+    // On its side the bar scrolls away with the page.
+    [SHORT_SCREEN]: { scrollPaddingTop: 0 },
+  },
+});
+
 /** The menu, the bars and the page's frame. */
 export const shellSkin: MakerSkin = {
-  // One picture, still behind every page, with no light or tint over it.
+  // Keep the texture stationary behind the page and its bottom bar.
   shell: (theme) => ({
+    ...clearOfTopBar(theme),
     '&[data-ground="pattern"]::before': {
       position: 'fixed',
-      backgroundSize: GROUND_SIZE,
-      backgroundPosition: 'center top',
+      background: paperGround(theme.maker.surface.page, 'var(--maker-ground-image)'),
     },
     // This picture needs no second copy to hide where it repeats.
     '&[data-ground="pattern"]::after': { content: 'none' },
@@ -74,13 +90,16 @@ export const shellSkin: MakerSkin = {
       content: '""',
       position: 'fixed',
       zIndex: theme.zIndex.appBar - 1,
-      backgroundColor: theme.maker.surface.page,
-      backgroundSize: GROUND_SIZE,
-      backgroundPosition: 'center top',
+      background: paperGround(theme.maker.surface.page, 'var(--maker-ground-image)'),
       transform: 'none',
       maskImage: `linear-gradient(to top, #000 ${FADED}, transparent ${FADE})`,
       WebkitMaskImage: `linear-gradient(to top, #000 ${FADED}, transparent ${FADE})`,
     },
+    // Paint both layers alike so the picture stays in place under the fading phone bar.
+    '&[data-company-look]::before, &[data-company-look]:has(> [data-phone-tabs])::after':
+      companyGround,
+    '&[data-company-photo]::before, &[data-company-photo]:has(> [data-phone-tabs])::after':
+      companyPhoto,
     ...firstShell(theme),
   }),
   shellMain,
@@ -120,6 +139,8 @@ export const shellSkin: MakerSkin = {
   // The page's own title is right under the bar.
   topbarTitle: () => ({ '[data-layout="phone"] &': { visibility: 'hidden' } }),
   phoneTabs: ({ maker }) => ({
+    // As large as five words beside each other fit on the phone.
+    '&& > *': { fontSize: 'clamp(11px, 3.5vw, 13px)' },
     background: `linear-gradient(120deg, ${maker.additive.shell.rail.barTop}, ${maker.additive.shell.rail.barBottom})`,
     '& [aria-current="page"], & [data-here]': { fontWeight: 600 },
     '& [aria-current="page"] > :first-of-type, & [data-here] > :first-of-type': {

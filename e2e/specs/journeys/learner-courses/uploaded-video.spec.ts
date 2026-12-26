@@ -52,6 +52,34 @@ test.describe('a course that plays an uploaded video', () => {
     });
   });
 
+  test('has its captions in the player, off until the learner turns them on', async ({
+    page,
+    signInAs,
+  }) => {
+    const learner = new LearnerPage(page);
+    await signInAs('video-learner');
+    await learner.openCourse(COURSE);
+    await learner.button('Play video').click();
+    await expect.poll(() => learner.position()).toBeGreaterThan(0);
+    const tracks = () =>
+      page.locator('video').evaluate((video: HTMLVideoElement) =>
+        [...video.textTracks].map(({ label, language, mode, cues }) => ({
+          label,
+          language,
+          isShown: mode === 'showing',
+          cues: cues?.length ?? 0,
+        })),
+      );
+    await expect.poll(tracks).toEqual([
+      { label: 'Deutsch', language: 'de', isShown: false, cues: 0 },
+      { label: 'English', language: 'en', isShown: false, cues: 0 },
+    ]);
+    await page.locator('video').evaluate((video: HTMLVideoElement) => {
+      video.textTracks[1].mode = 'showing';
+    });
+    await expect.poll(async () => (await tracks())[1].cues).toBe(2);
+  });
+
   test('shows a frame of the file before the press, which starts and counts nothing', async ({
     page,
     request,

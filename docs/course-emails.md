@@ -26,7 +26,7 @@ This is checked again right before sending.
 
 - Anyone whose account is turned off, or whose company is closed. When that is undone within a day, the
   email still goes out.
-- People who completed the course, or lost it before the email went out.
+- People who completed the course, lost it, or whose access to it ended before the email went out.
 - Anyone, for a course they got while this was off. So turning it on, or upgrading, sends nothing
   about the past.
 - Anyone, for the courses that come with sample data or with a company that
