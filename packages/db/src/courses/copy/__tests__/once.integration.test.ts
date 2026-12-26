@@ -1,13 +1,16 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { seedCourse, unnamed } from '../../../__tests__/course-seeds.js';
+import { seedCourse, stored, unnamed } from '../../../__tests__/course-seeds.js';
 import { seedItem, seedModule, storedModules } from '../../../__tests__/module-seeds.js';
 import { openTestDb, type OpenTestDb, seedOrganisation } from '../../../__tests__/test-db.js';
-import { type AuditActor, type Transaction } from '../../../audit.js';
+import { type AuditActor } from '../../../audit.js';
 import { auditEvents, courses } from '../../../schema.js';
 import { deleteCourse } from '../../delete.js';
+import { deleteCourseForGood } from '../../delete-for-good.js';
+import { restoreCourse } from '../../restore.js';
 import { copyCourse } from '../index.js';
 import { copyIdOf, madeBefore } from '../once.js';
+import { pausedBeforeSecondRead } from './paused-read.js';
 
 const KEY = crypto.randomUUID();
 
@@ -48,33 +51,15 @@ const copiesIn = (organisationId: string) =>
   t.db.$count(courses, eq(courses.organisationId, organisationId));
 const recordsOf = (id: string) => t.db.$count(auditEvents, eq(auditEvents.targetId, id));
 
-/** The query as it is, run only after `first`. */
-const after = (query: object, first: () => Promise<unknown>): object =>
-  new Proxy(query, {
-    get(target, key) {
-      if (key === 'then') {
-        return (done: () => void, failed: () => void) =>
-          first()
-            .then(() => target)
-            .then(done, failed);
-      }
-      const value: unknown = Reflect.get(target, key);
-      return typeof value === 'function'
-        ? (...args: unknown[]) => after(value.apply(target, args) as object, first)
-        : value;
-    },
-  });
-
-/** A connection on which `meanwhile` happens between the first read and the second. */
-function pausedBeforeSecondRead(meanwhile: () => Promise<unknown>): Transaction {
-  let reads = 0;
-  const select = (...args: Parameters<typeof t.db.select>) => {
-    const query = t.db.select(...args);
-    reads += 1;
-    return reads === 2 ? after(query, meanwhile) : query;
-  };
-  return { select } as unknown as Transaction;
+const remove = async (id: string) =>
+  expect(await deleteCourse(t.db, unnamed(org), id)).toBe('deleted');
+async function removeForGood(id: string) {
+  await remove(id);
+  const deletion = await stored.deletion(t.db, id);
+  expect(await deleteCourseForGood(t.db, unnamed(org), id, deletion)).toBe('deleted');
 }
+const restore = async (id: string) =>
+  expect(await restoreCourse(t.db, unnamed(org), id)).toMatchObject({ status: 'restored' });
 
 describe('a copy asked for with a key', () => {
   it('is made once: asking again answers with it and records nothing more', async () => {
@@ -102,14 +87,49 @@ describe('a copy asked for with a key', () => {
     });
   });
 
-  it('is not made again when it was deleted meanwhile', async () => {
+  it.each([
+    ['and can still be restored', remove],
+    ['for good', removeForGood],
+  ])('is not made again when it was deleted meanwhile, %s', async (_how, deleted) => {
     const id = await divided();
     const first = await copied(person(org, ANN), id, KEY);
-    await deleteCourse(t.db, unnamed(org), first.id);
+    await deleted(first.id);
     const before = await copiesIn(org);
 
     expect(await copyCourse(t.db, person(org, ANN), id, KEY)).toBe('copy_deleted');
     expect(await copiesIn(org)).toBe(before);
+  });
+
+  it('is the copy again once it is restored', async () => {
+    const id = await divided();
+    const first = await copied(person(org, ANN), id, KEY);
+    await remove(first.id);
+    await restore(first.id);
+
+    expect(await copyCourse(t.db, person(org, ANN), id, KEY)).toMatchObject({
+      isNew: false,
+      course: { id: first.id, deletedAt: null },
+    });
+  });
+
+  it('goes through copy, delete, retry, restore, retry as the one copy it is', async () => {
+    const id = await divided();
+    const retry = () => copyCourse(t.db, person(org, ANN), id, KEY);
+    const first = await copied(person(org, ANN), id, KEY);
+    const before = await copiesIn(org);
+    await remove(first.id);
+    expect(await retry()).toBe('copy_deleted');
+    await restore(first.id);
+
+    expect(await retry()).toMatchObject({ isNew: false, course: { id: first.id } });
+    expect(await copiesIn(org)).toBe(before);
+    // Made once: the other records are of its deletion and its restore.
+    const made = t.db.$count(
+      auditEvents,
+      and(eq(auditEvents.targetId, first.id), eq(auditEvents.action, 'course.created')),
+    );
+    expect(await made).toBe(1);
+    expect(await recordsOf(first.id)).toBe(3);
   });
 
   it('is another copy for another person, another course, another key and no key', async () => {
@@ -129,11 +149,28 @@ describe('a copy asked for with a key', () => {
     const id = await divided();
     const ann = person(org, ANN);
     // The first press commits once the look-up has read one of its two tables.
-    const paused = pausedBeforeSecondRead(() => copied(ann, id, KEY));
+    const paused = pausedBeforeSecondRead(t.db, () => copied(ann, id, KEY));
 
     const found = await madeBefore(paused, ann, copyIdOf(ann, id, KEY));
 
     expect(found).toMatchObject({ isNew: false, course: { id: copyIdOf(ann, id, KEY) } });
+  });
+
+  it.each([
+    ['deleted', remove, undefined],
+    ['restored', restore, remove],
+  ])('answers as it is by then when it is %s between the two reads', async (_what, change, was) => {
+    const id = await divided();
+    const ann = person(org, ANN);
+    const first = await copied(ann, id, KEY);
+    await was?.(first.id);
+    const paused = pausedBeforeSecondRead(t.db, () => change(first.id));
+
+    const found = await madeBefore(paused, ann, first.id);
+
+    expect(found).toEqual(
+      change === remove ? 'copy_deleted' : expect.objectContaining({ isNew: false }),
+    );
   });
 
   it('tells another company nothing about the first', async () => {

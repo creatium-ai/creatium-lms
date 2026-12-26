@@ -2,6 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import { type AuditActor, type Transaction } from '../../audit.js';
 import { auditEvents, courses } from '../../schema.js';
 import { type CourseRow } from '../content-values.js';
+import { notDeleted } from '../not-deleted.js';
 import { sameId } from '../sample.js';
 
 /**
@@ -15,7 +16,10 @@ export const copyIdOf = (actor: AuditActor, courseId: string, key: string): stri
 /** `isNew` is false when the copy was there already: a retry, which records and logs nothing. */
 export type CopyResult = { course: CourseRow; isNew: boolean } | 'copy_deleted' | undefined;
 
-/** The copy that has this id already, or that it was made and is gone. Undefined before that. */
+/**
+ * The copy that has this id already, or that it was made and has been deleted, whether or not it can
+ * still be restored. Undefined before it was made.
+ */
 export async function madeBefore(
   tx: Transaction,
   { organisationId }: AuditActor,
@@ -38,7 +42,7 @@ export async function madeBefore(
   const [copy] = await tx
     .select()
     .from(courses)
-    .where(and(eq(courses.id, id), eq(courses.organisationId, organisationId)));
+    .where(and(eq(courses.id, id), eq(courses.organisationId, organisationId), notDeleted));
   if (copy) {
     return { course: copy, isNew: false };
   }
