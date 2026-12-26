@@ -91,7 +91,7 @@ const DID: Readonly<Record<string, string>> = {
   'connector_app.saved': 'let people connect to',
   'connector_app.removed': 'stopped people connecting to',
   'video_upload.started': 'started to upload',
-  'video_upload.cancelled': 'cancelled the upload of',
+  'video_upload.cancelled': 'canceled the upload of',
   'video_upload.refused': 'could not upload',
   'video_captions.added': 'added captions to',
   'video_captions.replaced': 'replaced the captions of',

@@ -59,10 +59,11 @@ export const afterPosition = (sortName: SQL, id: SQL, after: GroupFilter['after'
   after ? [sql`(${sortName}, ${id}) > (${after.sortName}, ${after.id}::uuid)`] : [];
 
 // The organisation always comes from the caller. A position only says where in it to start.
-function matching(organisationId: string, { search, after }: Omit<GroupFilter, 'limit'>) {
+function matching(organisationId: string, { search, source, after }: Omit<GroupFilter, 'limit'>) {
   return and(
     eq(groups.organisationId, organisationId),
     search === undefined ? undefined : hasText(groups.name, search),
+    source === undefined ? undefined : eq(groups.source, source),
     ...afterPosition(groupSortName, sql`${groups.id}`, after),
   );
 }
@@ -71,8 +72,8 @@ function matching(organisationId: string, { search, after }: Omit<GroupFilter, '
 export const countGroups = (
   db: Database,
   organisationId: string,
-  search?: string,
-): Promise<number> => db.$count(groups, matching(organisationId, { search }));
+  { search, source }: Pick<GroupFilter, 'search' | 'source'> = {},
+): Promise<number> => db.$count(groups, matching(organisationId, { search, source }));
 
 export async function listGroups(
   db: Database,

@@ -2,7 +2,7 @@
 export const SAMPLE_ID_PREFIX = '5eed5eed-';
 
 export const SAMPLE_ORGANISATION_ID = `${SAMPLE_ID_PREFIX}0000-4000-8000-000000000000`;
-export const SAMPLE_ORGANISATION_NAME = 'Sample organisation';
+export const SAMPLE_ORGANISATION_NAME = 'Sample organization';
 
 const KINDS = {
   person: 1,

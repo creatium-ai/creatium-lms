@@ -6,6 +6,7 @@ import { seriousAxeViolations } from '../../../../test/axe';
 import { renderMaker } from '../../../../test/render';
 import { Lozenge } from '../../Lozenge';
 import { RowList } from '../RowList';
+import type { RowListTick } from '../RowList.types';
 
 describe('RowList', () => {
   it('lists every row with its title, caption, badge and value', () => {
@@ -98,5 +99,35 @@ describe('RowList', () => {
       />,
     );
     expect(await seriousAxeViolations(container)).toEqual([]);
+  });
+});
+
+describe('RowList rows with a tick', () => {
+  const row = (select: Partial<RowListTick> = {}) => ({
+    key: 'maya',
+    title: 'Maya Ruiz',
+    href: '/people/maya',
+    select: { label: 'Select Maya Ruiz', checked: false, onChange: vi.fn(), ...select },
+  });
+
+  it('has the tick beside the link, not inside it', async () => {
+    const item = row();
+    renderMaker(<RowList items={[item]} />);
+    const box = screen.getByRole('checkbox', { name: 'Select Maya Ruiz' });
+    expect(screen.getByRole('link', { name: /Maya Ruiz/ })).not.toContainElement(box);
+    await userEvent.click(box);
+    expect(item.select.onChange).toHaveBeenCalledWith(true);
+  });
+
+  it('marks a ticked row', () => {
+    renderMaker(<RowList items={[row({ checked: true })]} />);
+    expect(screen.getByRole('listitem')).toHaveAttribute('data-selected');
+  });
+
+  it('has a tick that says why it cannot be used', () => {
+    renderMaker(<RowList items={[row({ unavailable: 'Deactivated' })]} />);
+    const box = screen.getByRole('checkbox', { name: 'Select Maya Ruiz' });
+    expect(box).toBeDisabled();
+    expect(box).toHaveAccessibleDescription('Deactivated');
   });
 });

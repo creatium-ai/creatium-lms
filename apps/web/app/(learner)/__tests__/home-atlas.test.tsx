@@ -139,6 +139,23 @@ describe('the course they were in last', () => {
     expect(active.getByRole('heading', { name: 'Two' })).toBeTruthy();
   });
 
+  it('resumes a reopened course with an older API', async () => {
+    const recent = [{ ...lastIn('far', 'completed'), added: 1 }, lastIn('one')];
+    vi.mocked(readMySummary).mockResolvedValue({ ok: true, data: learningSummary({ recent }) });
+    vi.mocked(readMyCourse).mockResolvedValue({ ok: true, data: begun('far', 'Far') });
+    expect((await open('atlas')).getByRole('heading', { name: 'Far' })).toBeTruthy();
+  });
+
+  it('resumes the latest unfinished course even outside the recent list', async () => {
+    const data = {
+      ...learningSummary({ recent: [lastIn('done', 'completed')] }),
+      lastUnfinishedCourseId: 'far',
+    };
+    vi.mocked(readMySummary).mockResolvedValue({ ok: true, data });
+    vi.mocked(readMyCourse).mockResolvedValue({ ok: true, data: begun('far', 'Far') });
+    expect((await open('atlas')).getByRole('heading', { name: 'Far' })).toBeTruthy();
+  });
+
   it('is read when it is on a later page, and skipped when it no longer opens', async () => {
     const recent = [lastIn('far')];
     vi.mocked(readMySummary).mockResolvedValue({ ok: true, data: learningSummary({ recent }) });
