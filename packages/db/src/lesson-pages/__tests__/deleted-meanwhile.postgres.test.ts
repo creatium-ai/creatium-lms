@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { seedCourse, unnamed } from '../../__tests__/course-seeds.js';
+import { seedCourse, stored, unnamed } from '../../__tests__/course-seeds.js';
 import { seedItem, seedModule } from '../../__tests__/module-seeds.js';
 import { PAGE_ITEM, pageDoc, seedPage } from '../../__tests__/page-seeds.js';
 import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
@@ -8,6 +8,7 @@ import { seedOrganisation } from '../../__tests__/test-db.js';
 import { setPublished } from '../../courses/authoring.js';
 import { saveCoursePicture } from '../../courses/cover.js';
 import { deleteCourse } from '../../courses/delete.js';
+import { deleteCourseForGood } from '../../courses/delete-for-good.js';
 import { restoreCourse } from '../../courses/restore.js';
 import { type Database } from '../../sign-in.js';
 import { findPage, savePage } from '../index.js';
@@ -77,6 +78,15 @@ describe.skipIf(!url)(
       expect(await inTurn(write, remove)).toBe('deleted');
       await restoreCourse(db, unnamed(org), courseId);
       expect(await revisionOf(pageId)).toBe(2);
+    });
+
+    it('finds no page of a course that is being deleted for good', async () => {
+      const { courseId, pageId } = await courseWithPage();
+      await deleteCourse(db, unnamed(org), courseId);
+      const deletion = await stored.deletion(db, courseId);
+      const remove = (on: Database) => deleteCourseForGood(on, unnamed(org), courseId, deletion);
+      expect(await inTurn(remove, () => save(pageId))).toBe('not_found');
+      expect(await revisionOf(pageId)).toBeUndefined();
     });
 
     it('waits for a course that is being restored, so that nobody publishes it meanwhile', async () => {

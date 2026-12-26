@@ -21,13 +21,14 @@ test('no lesson with a tool can be added while tools are off, and the step says 
   await controlOutsideTools(request, await signInAs('admin'), 'off');
   const modules = new ModulesPage(page);
   await modules.open(COURSES.divided);
-  await modules.courses.startItem(D.practice, 'Outside tool');
-  const { dialog, dialogButton } = modules.courses;
+  const { courses } = modules;
+  await courses.startItem(D.practice, 'Outside tool');
+  const { dialog } = courses;
   await atEverySize(page, async () => {
     await expect(dialog.getByText(OFF)).toBeVisible();
     await expect(dialog.getByText('Whoever runs your server can switch them on.')).toBeVisible();
   });
-  await expect(dialogButton('Add tool')).toHaveCount(0);
+  await expect(courses.dialogButton('Add tool')).toHaveCount(0);
 });
 
 test('a lesson added just before is named when it is not saved, and stays', async ({
