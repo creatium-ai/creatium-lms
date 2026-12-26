@@ -15,7 +15,6 @@ const learner = (is: Partial<LearnerOfFile> = {}): LearnerOfFile => ({
   overdue: false,
   deactivated: false,
   byHand: true,
-  ownDueAt: null,
   attempt: null,
   scores: [],
   teams: [],

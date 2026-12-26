@@ -60,6 +60,7 @@ const contentOf = (row: LibraryRow): ItemContentValues => ({
   completionPercent: row.completionPercent,
   durationSeconds: row.durationSeconds,
   launchTargetId: row.launchTargetId,
+  ltiToolId: row.ltiToolId,
   activity: row.activity,
   openIn: row.openIn,
   mayRecord: row.mayRecord,

@@ -26,6 +26,7 @@ export const EXPORT = 'Export CSV';
 export const EXPORT_PROBLEMS = {
   too_broad: `That is too much for one file. There are more than ${AUDIT_LIMITS.exportRows.toLocaleString('en-US')} records, or the search takes too long. Choose a shorter time, one kind of action, or one person.`,
   refused: 'You can no longer export these records. Reload the page to see why.',
+  gone: 'There is no file. Reload the page.',
   failed: 'The file could not be made just now. Try again.',
 } as const satisfies Record<FileProblem, string>;
 

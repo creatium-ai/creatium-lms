@@ -1567,10 +1567,9 @@ where data must not leave your network. [How it works](architecture/mcp-server.m
    If you registered them with an earlier version,
    [update the consent text](architecture/mcp-server.md#update-the-consent-text), so that people who
    manage courses read what they share.
-4. **Choose what your organisation allows.** An admin opens **Settings → Connections → MCP** in the LMS. Once the
-   server allows MCP, **Assistants**, **ChatGPT** and **Claude** all start on. Switch off
-   what you don't want. The address to enter in the assistant is on the same page, under
-   **Connection link**.
+4. **Choose what your organisation allows.** An admin opens **Settings → Connections → Claude and ChatGPT**
+   in the LMS. Once the server allows them, **Assistants**, **ChatGPT** and **Claude** all start on. Switch off
+   what you don't want. The link for the assistant and the steps to connect it are on the same page.
 
 After that each learner connects and agrees on their own. The learner app does not show the
 address or the steps, so pass them on yourself.
@@ -1608,6 +1607,8 @@ clear those variables on the API and restart it. Any settings saved in the LMS a
 **Forgot password?** and [emailed sign-in codes](#sign-in-with-an-emailed-code) come from
 Keycloak. They still need `SMTP_*` and `MAIL_FROM` on the `auth` service. See
 [Forgotten passwords](#forgotten-passwords).
+
+With email set up, an admin can also [email learners about new courses](course-emails.md).
 
 An invite gives a person their place in the LMS. It makes their sign-in account too only when
 [that is set up](#accounts-made-by-an-invite). Otherwise, unless your organisation's own sign-in

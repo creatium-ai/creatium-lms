@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { boolean, check, foreignKey, index, text, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import { lessonPages } from './lesson-pages.js';
+import { ltiTools } from './lti-tools.js';
 
 /** What someone does at a link. The same as the API's shapes. */
 export const LINK_ACTIVITIES = ['video', 'assessment', 'roleplay', 'coach', 'simulation'] as const;
@@ -41,10 +42,7 @@ const videoSource = ({ contentUrl, videoId, removedAt }: ContentColumns) =>
     : sql`${contentUrl} is not null`;
 
 /** What is written in an item belongs to the same organisation. It is kept while an item names it. */
-export const pageOfOrganisation = (
-  table: string,
-  t: Record<'pageId' | 'organisationId', AnyPgColumn>,
-) => [
+const pageOfOrganisation = (table: string, t: Record<'pageId' | 'organisationId', AnyPgColumn>) => [
   foreignKey({
     name: `${table}_page_organisation_fk`,
     columns: [t.pageId, t.organisationId],
@@ -54,6 +52,28 @@ export const pageOfOrganisation = (
     .on(t.pageId)
     .where(sql`${t.pageId} is not null`),
 ];
+
+/** The tool an item opens is of the same organisation, and no other kind of item names one. */
+const toolOfOrganisation = (
+  table: string,
+  t: Record<'kind' | 'ltiToolId' | 'organisationId', AnyPgColumn>,
+) => [
+  check(`${table}_lti_tool_fits_kind`, sql`(${t.ltiToolId} is not null) = (${t.kind} = 'lti')`),
+  foreignKey({
+    name: `${table}_lti_tool_fk`,
+    columns: [t.ltiToolId, t.organisationId],
+    foreignColumns: [ltiTools.id, ltiTools.organisationId],
+  }),
+  index(`${table}_lti_tool`)
+    .on(t.ltiToolId)
+    .where(sql`${t.ltiToolId} is not null`),
+];
+
+/** What an item names besides an address. */
+export const namedByItem = (
+  table: string,
+  t: Record<'kind' | 'pageId' | 'ltiToolId' | 'organisationId', AnyPgColumn>,
+) => [...pageOfOrganisation(table, t), ...toolOfOrganisation(table, t)];
 
 /** As for a course's own content, which `courses_rule_fits_kind` holds to the same. */
 export const contentChecks = (table: string, t: ContentColumns) => [
@@ -68,6 +88,8 @@ export const contentChecks = (table: string, t: ContentColumns) => [
       and ${t.durationSeconds} is null and ${t.completionPercent} is null)
     or (${t.kind} in ('scorm', 'cmi5') and ${t.completionRule} = 'content_reports'
       and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)
+    or (${t.kind} = 'lti' and ${t.completionRule} = 'tool_reports'
+      and ${t.contentUrl} is not null and ${t.durationSeconds} is null and ${t.completionPercent} is null)
     or (${t.kind} = 'page' and ${t.completionRule} = 'on_confirm'
       and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)`,
   ),

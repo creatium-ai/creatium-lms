@@ -1,10 +1,24 @@
 // @vitest-environment node
 import { GroupsQuery } from '@open-lms/contracts';
 import { describe, expect, it } from 'vitest';
-import { parseSearchState, refusedSearch, searchApiQuery, searchHref } from '../search-state';
+import {
+  paramsOf,
+  parseSearchState,
+  refusedSearch,
+  searchApiQuery,
+  searchHref,
+} from '../search-state';
 
 const SHAPES = GroupsQuery.shape;
 const PATH = '/admin/people/groups';
+
+describe('the query of a request', () => {
+  it('is as a page is given it: a list for what is there twice, and empty for what is empty', () => {
+    const query = new URLSearchParams('team=&group=a&group=b&status=late');
+    expect(paramsOf(query)).toEqual({ team: '', group: ['a', 'b'], status: 'late' });
+    expect(paramsOf(new URLSearchParams())).toEqual({});
+  });
+});
 
 describe('a search-only list in the address', () => {
   it('reads the search and the page', () => {

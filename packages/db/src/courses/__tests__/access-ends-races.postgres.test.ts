@@ -1,6 +1,4 @@
-import { setTimeout as sleep } from 'node:timers/promises';
 import { eq, sql } from 'drizzle-orm';
-import { drizzle } from 'drizzle-orm/node-postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ENDED, OPEN, setEnd } from '../../__tests__/access-end.js';
 import { launchCmi5, seedCmi5Package } from '../../__tests__/cmi5-seeds.js';
@@ -16,6 +14,7 @@ import { LINK_ITEM } from '../../__tests__/module-seeds.js';
 import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
 import { commitCounting, launchScorm, seedScormPackage } from '../../__tests__/scorm-seeds.js';
 import { seedOrganisation, type TestDb } from '../../__tests__/test-db.js';
+import { type Change, whileChanging as changeUnderWay } from '../../__tests__/while-changing.js';
 import { recordLtiScore } from '../../lti/scores.js';
 import * as schema from '../../schema.js';
 import { setPublished } from '../authoring.js';
@@ -119,36 +118,8 @@ describe.runIf(url)('access taken away between a write’s check and its write',
     ['a score of an outside tool', aScore, 'refused'],
   ];
 
-  const isWaiting = async (): Promise<boolean> => {
-    const { rows } = await real.pool.query(`select 1 from pg_stat_activity
-      where datname = current_database() and wait_event_type = 'Lock'`);
-    return rows.length > 0;
-  };
-
-  type Change = (other: TestDb) => Promise<unknown>;
-
-  /**
-   * Makes a change and keeps it uncommitted until the write is waiting for it. What `meanwhile`
-   * does then is part of the change.
-   */
-  async function whileChanging(change: Change, write: () => unknown, meanwhile?: Change) {
-    const client = await real.pool.connect();
-    try {
-      await client.query('begin');
-      const other = drizzle(client, { schema }) as unknown as TestDb;
-      await change(other);
-      let done = false;
-      const answer = Promise.resolve(write()).finally(() => (done = true));
-      while (!done && !(await isWaiting())) {
-        await sleep(20);
-      }
-      await meanwhile?.(other);
-      await client.query('commit');
-      return await answer;
-    } finally {
-      client.release();
-    }
-  }
+  const whileChanging = (change: Change, write: () => unknown, meanwhile?: Change) =>
+    changeUnderWay(real, change, write, meanwhile);
 
   /** Everything a write could leave behind: the attempts, the course's own among them. */
   const written = async (who: SeededEnrolment) => {

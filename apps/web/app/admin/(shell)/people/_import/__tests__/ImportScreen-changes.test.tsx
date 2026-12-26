@@ -3,7 +3,7 @@ import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
 import * as C from '../../_copy/import';
-import { CHANGED_TITLE, COURSES_END, INVITES_END, NO_EMAILS } from '../../_copy/import-change';
+import { CHANGED_TITLE, COURSES_END, INVITES_END, NO_INVITES } from '../../_copy/import-change';
 import { ImportScreen } from '../ImportScreen';
 import { refusal, sendCheck, sendImport } from '../send';
 
@@ -88,7 +88,7 @@ describe('people a file changes', () => {
       'Line 3person3@example.orgRole: Learner → becomes Manager',
     ]);
     expect(screen.getAllByText('→')[0]?.getAttribute('aria-hidden')).toBe('true');
-    expect(screen.getByText(NO_EMAILS)).toBeTruthy();
+    expect(screen.getByText(NO_INVITES)).toBeTruthy();
   });
 
   it('tells a screen reader all four counts', async () => {

@@ -36,10 +36,25 @@ describe('an audit record as a sentence', () => {
     expect(sentence(event(another))).toBe('Asha Rao changed the details of Asha Rao');
   });
 
+  it('says whose data was downloaded, and when it was their own', () => {
+    const subject = { ...PERSON, id: 'another', name: 'Li Wei' };
+    const made = event({ action: 'person.data_exported', subject });
+    expect(sentence(made)).toBe('Asha Rao downloaded the data of Li Wei');
+    const own = event({ action: 'person.data_exported' });
+    expect(sentence(own)).toBe('Asha Rao downloaded the data of their own account');
+  });
+
   it('says who completed setup without needing the organisation name', () => {
     const subject = { ...PERSON, type: 'organisation', name: null };
     expect(sentence(event({ action: 'organisation.setup_completed', subject }))).toBe(
       'Asha Rao completed setup for this organization',
+    );
+  });
+
+  it('names the assistants whose settings were changed', () => {
+    const subject = { ...PERSON, type: 'organisation', name: 'Northwind' };
+    expect(sentence(event({ action: 'mcp.settings_updated', subject }))).toBe(
+      'Asha Rao changed the Claude and ChatGPT settings for Northwind',
     );
   });
 
@@ -226,6 +241,13 @@ describe('an audit record as a sentence', () => {
   ])('names the course that was changed (%s)', (action, expected) => {
     const subject = { ...PERSON, type: 'course', name: 'Safety basics' };
     expect(sentence(event({ action, subject }))).toBe(expected);
+  });
+
+  it('says that someone took the learners of every course along', () => {
+    const subject = { ...PERSON, type: 'organisation', name: null };
+    expect(sentence(event({ action: 'enrolment.exported', subject }))).toBe(
+      'Asha Rao exported the learners of every course in this organization',
+    );
   });
 
   it('says that a category of courses got another name', () => {

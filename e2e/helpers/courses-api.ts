@@ -1,4 +1,4 @@
-import type { Course } from '@open-lms/contracts';
+import type { Course, DueDate, EnrolmentRulesPage } from '@open-lms/contracts';
 import { expect, type APIRequestContext } from '@playwright/test';
 import type { CoursesControl } from '../mock-api/admin-courses';
 import { MOCK_API_PORT } from '../mock-api/personas';
@@ -43,6 +43,36 @@ export async function renameElsewhere(
     data: names,
   });
   expect(response.ok(), 'mock API renamed it').toBe(true);
+}
+
+/** Someone else gives a person another due date in a course, or takes it away. */
+export async function redateElsewhere(
+  request: APIRequestContext,
+  token: string,
+  { course, person, due }: { course: string; person: string; due: DueDate },
+): Promise<void> {
+  const response = await request.patch(`${MOCK_API_URL}/courses/${course}/enrolments/${person}`, {
+    headers: { authorization: `Bearer ${token}` },
+    data: { due },
+  });
+  expect(response.ok(), 'mock API saved the due date').toBe(true);
+}
+
+/** Someone else gives the one group or team that has a course another due date. */
+export async function redateRuleElsewhere(
+  request: APIRequestContext,
+  token: string,
+  { course, due }: { course: string; due: DueDate },
+): Promise<void> {
+  const rules = `${MOCK_API_URL}/courses/${course}/enrolment-rules`;
+  const headers = { authorization: `Bearer ${token}` };
+  const listed = (await (await request.get(rules, { headers })).json()) as EnrolmentRulesPage;
+  expect(listed.items, 'the course has one rule').toHaveLength(1);
+  const response = await request.patch(`${rules}/${listed.items[0]?.id}`, {
+    headers,
+    data: { due },
+  });
+  expect(response.ok(), 'mock API saved the due date').toBe(true);
 }
 
 /** Every course request the web app has made for one token, as "METHOD path?query". */

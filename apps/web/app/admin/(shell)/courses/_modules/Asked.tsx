@@ -149,7 +149,7 @@ function AboutModule(props: ModuleProps): JSX.Element {
 }
 
 /** The dialog that is open over the list, if one is. */
-export function Asked(props: AskedProps): JSX.Element | null {
+export function dialogFor(props: AskedProps): JSX.Element | null {
   const { draft, editor } = props;
   const { asking } = editor;
   if (asking === null) {

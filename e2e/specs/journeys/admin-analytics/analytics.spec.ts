@@ -165,9 +165,10 @@ test('an admin narrows the page to one team and takes its numbers along', async 
     await expect(teams).toHaveCount(0);
   });
 
-  await test.step('Export saves the same team and period as a file', async () => {
+  await test.step('Export saves the totals of the same team and period as a file', async () => {
     const saved = page.waitForEvent('download');
     await courses.button('Export').click();
+    await page.getByRole('menuitem', { name: 'Totals, last 30 days' }).click();
     const file = await saved;
     expect(file.suggestedFilename()).toMatch(/^learning-30-days-\d{4}-\d\d-\d\d\.csv$/);
     const text = await readFile(await file.path(), 'utf8');
@@ -227,6 +228,7 @@ test('a manager of one team takes only their own numbers along, and opens no oth
 
   const saved = page.waitForEvent('download');
   await courses.button('Export').click();
+  await page.getByRole('menuitem', { name: 'Totals, last 30 days' }).click();
   const text = await readFile(await (await saved).path(), 'utf8');
   expect(text).toContain('"Your teams"');
   expect(text).toContain('"Now, by course","Data privacy",8,6,75');

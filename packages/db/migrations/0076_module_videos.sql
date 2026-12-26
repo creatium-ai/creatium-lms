@@ -16,6 +16,8 @@ ALTER TABLE "course_items" ADD CONSTRAINT "course_items_rule_fits_kind" CHECK ((
       and "course_items"."duration_seconds" is null and "course_items"."completion_percent" is null)
     or ("course_items"."kind" in ('scorm', 'cmi5') and "course_items"."completion_rule" = 'content_reports'
       and "course_items"."content_url" is null and "course_items"."duration_seconds" is null and "course_items"."completion_percent" is null)
+    or ("course_items"."kind" = 'lti' and "course_items"."completion_rule" = 'tool_reports'
+      and "course_items"."content_url" is not null and "course_items"."duration_seconds" is null and "course_items"."completion_percent" is null)
     or ("course_items"."kind" = 'page' and "course_items"."completion_rule" = 'on_confirm'
       and "course_items"."content_url" is null and "course_items"."duration_seconds" is null and "course_items"."completion_percent" is null));--> statement-breakpoint
 -- Written by hand from here on: drizzle-kit does not generate functions or triggers.

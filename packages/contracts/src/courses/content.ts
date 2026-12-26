@@ -122,11 +122,11 @@ const VideoInput = z.strictObject({
   completionPercent: Percent.default(DEFAULT_WATCHED_PERCENT),
 });
 
-const LtiInput = z.strictObject({
+export const LtiInput = z.strictObject({
   kind: z.literal('lti'),
-  /** A registered LTI tool; the tool reports completion. */
+  /** A registered LTI tool of the organisation; the tool reports completion. */
   toolId: z.guid(),
-  /** Where in the tool this course starts. Unset: the tool's own target link. */
+  /** Where in the tool this course or lesson starts. Unset: the tool's own target link. */
   url: ContentUrl.optional(),
 });
 
@@ -149,12 +149,13 @@ export type CourseContentInput = z.infer<typeof CourseContentInput>;
 /** A page written in the LMS. `pageId` is that of a `LessonPage`. */
 export const PageInput = z.strictObject({ kind: z.literal('page'), pageId: z.guid() });
 
-/** For one item of a course made of modules. An LTI tool is still a whole course only. */
+/** For one item of a course made of modules. */
 export const ItemContentInput = z.discriminatedUnion('kind', [
   ItemLinkInput,
   // Without an address the item keeps its uploaded file, as a course does.
   CourseVideoInput,
   PageInput,
+  LtiInput,
 ]);
 export type ItemContentInput = z.infer<typeof ItemContentInput>;
 

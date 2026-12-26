@@ -14,13 +14,15 @@ const KINDS = [
 ];
 
 export interface DueFieldProps {
-  due: DueForm;
+  due: Pick<DueForm, 'draft' | 'wrong' | 'change'>;
   disabled?: boolean;
   /** Days make sense for a group or team, whose people come at different times. */
   withDays?: boolean;
+  /** Says why, instead of the usual words for a date that cannot be saved. */
+  error?: string;
 }
 
-function When({ due, disabled }: DueFieldProps): JSX.Element {
+function When({ due, disabled, error }: DueFieldProps): JSX.Element {
   const { draft, wrong, change: onChange } = due;
   return draft.kind === 'fixed' ? (
     <TextField
@@ -28,7 +30,7 @@ function When({ due, disabled }: DueFieldProps): JSX.Element {
       label={C.date}
       value={draft.date}
       disabled={disabled}
-      error={wrong ? C.dateWrong : undefined}
+      error={error ?? (wrong ? C.dateWrong : undefined)}
       onChange={(event) => onChange({ ...draft, date: event.target.value })}
     />
   ) : (
