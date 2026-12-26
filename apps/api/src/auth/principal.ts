@@ -20,7 +20,7 @@ import {
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { silentLog, type Log } from '../http/request-context.js';
-import { type ActingAssistant } from './assistant-grant.js';
+import { actingAs, type ActingAssistant } from './assistant-grant.js';
 import { checkInvite, checkPage, whichOrganisation, type Asked } from './asked.js';
 import { forAssistant, reachOf, tiesOf, type Reach } from './reach.js';
 import { adminMfaRequired } from './settings.js';
@@ -230,10 +230,8 @@ export async function loadAssistantPrincipal(
     if (!settings.enabled || !settings[client]) {
       throw denied();
     }
-    const mayWrite = settings.write && claims.assistantWrites === true;
-    const assistant = { client, mayWrite };
     // Added to the same object, which is what the sign-in is remembered by.
-    return Object.assign(principal, { toolsOff: settings.groupsOff, assistant });
+    return Object.assign(principal, actingAs(client, settings, claims.assistantWrites));
   };
   // Read fresh settings even for an existing token. Active learners need no write transaction.
   const way = asStored(await reachOf(db, claims, tiedTo));

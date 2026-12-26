@@ -1,3 +1,4 @@
+import type { McpToolGroup } from '@open-lms/contracts';
 import type { JWTPayload } from 'jose';
 
 export interface ActingAssistant {
@@ -5,6 +6,16 @@ export interface ActingAssistant {
   /** The person agreed to changes, and their organisation and this installation allow them. */
   mayWrite: boolean;
 }
+
+/** What a request carries when an assistant makes it: which one, and what it may use and change. */
+export const actingAs = (
+  client: ActingAssistant['client'],
+  settings: { write: boolean; groupsOff: readonly McpToolGroup[] },
+  agreed: boolean | undefined,
+): { toolsOff: readonly McpToolGroup[]; assistant: ActingAssistant } => ({
+  toolsOff: settings.groupsOff,
+  assistant: { client, mayWrite: settings.write && agreed === true },
+});
 
 export const ASSISTANT_SCOPE = 'mcp:read';
 /** Asked for beside the first, never instead of it. Alone it opens nothing. */
