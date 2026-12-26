@@ -7,6 +7,12 @@ export const STANDARD_LOOK: BrandLook = { mainColor: '#10515A', accentColor: '#D
 export const sameLook = (one: BrandLook, other: BrandLook): boolean =>
   one.mainColor === other.mainColor && one.accentColor === other.accentColor;
 
+export const hasCompanyLook = (look: BrandLook | null): look is BrandLook =>
+  look !== null && !sameLook(look, STANDARD_LOOK);
+
+/** Leave 14% of the photo behind the words, even for a company with a bright yellow accent. */
+export const COMPANY_VEIL = 'rgb(255 255 255 / 86%)';
+
 /** Light enough to be told from the main color beside it. */
 const OWN_TINT = 0.7;
 
