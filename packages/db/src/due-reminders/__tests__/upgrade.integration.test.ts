@@ -1,0 +1,26 @@
+import { sql } from 'drizzle-orm';
+import { migrate } from 'drizzle-orm/pglite/migrator';
+import { afterAll, expect, it } from 'vitest';
+import { migrationsUpTo, removeMigrationFolders } from '../../__tests__/migrations-up-to.js';
+import { MIGRATIONS_FOLDER, openTestDb, seedOrganisation } from '../../__tests__/test-db.js';
+import { findReminderSettings } from '../settings.js';
+
+afterAll(removeMigrationFolders);
+
+it('keeps learner reminders on without opting existing companies into manager emails', async () => {
+  const { db, close } = await openTestDb(migrationsUpTo('0075_due_reminders'));
+  try {
+    const org = await seedOrganisation(db);
+    await db.execute(sql`insert into due_reminder_settings
+      (organisation_id, enabled, days_before, days_after) values (${org}, true, '{14}', '{3}')`);
+    await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+    expect(await findReminderSettings(db, org)).toEqual({
+      enabled: true,
+      managers: false,
+      daysBefore: [14],
+      daysAfter: [3],
+    });
+  } finally {
+    await close();
+  }
+});

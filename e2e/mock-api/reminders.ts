@@ -6,7 +6,7 @@ const pattern = /^\/admin\/reminders$/;
 const access = 'platform.manage';
 
 const view = ({ mail, reminders }: State): Reminders => ({
-  ...(reminders ?? { enabled: false, daysBefore: [7, 1], daysAfter: [1, 7] }),
+  ...(reminders ?? { enabled: false, managers: false, daysBefore: [7, 1], daysAfter: [1, 7] }),
   problem: mail === 'not_configured' ? 'no_email' : null,
   notSent: 0,
   unsure: 0,
@@ -17,7 +17,9 @@ function change({ body, state }: Call): Answer {
   if (!input.success) {
     return failure('validation_failed');
   }
-  if (input.data.enabled && state.mail === 'not_configured') {
+  const before = state.reminders;
+  const stoppingManagers = before?.enabled && before.managers && !input.data.managers;
+  if (input.data.enabled && !stoppingManagers && state.mail === 'not_configured') {
     return failure('conflict', [{ path: 'problem', message: 'no_email' }]);
   }
   state.reminders = input.data;

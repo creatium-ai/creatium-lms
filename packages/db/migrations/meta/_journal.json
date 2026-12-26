@@ -533,6 +533,13 @@
       "when": 1798266528444,
       "tag": "0075_due_reminders",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1798270583428,
+      "tag": "0076_manager_emails",
+      "breakpoints": true
     }
   ]
 }

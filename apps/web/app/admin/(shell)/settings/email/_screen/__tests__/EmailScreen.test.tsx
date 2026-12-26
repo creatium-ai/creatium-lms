@@ -30,7 +30,7 @@ const show = (settings: MailSettings | null = { source: 'none' }) =>
     <EmailScreen
       settings={settings}
       courseEmails={NOTHING}
-      reminders={{ ...NOTHING, daysBefore: [7, 1], daysAfter: [1, 7] }}
+      reminders={{ ...NOTHING, managers: false, daysBefore: [7, 1], daysAfter: [1, 7] }}
     />,
   );
 const pick = (name: string) => userEvent.click(screen.getByRole('radio', { name }));

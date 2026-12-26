@@ -3,8 +3,9 @@
 import type { Reminders, RemindersBody } from '@open-lms/contracts';
 import { Checkbox } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
+import { Stack } from '../../_shared/provider-styles';
 import { EmailsCard, UnreadableCard } from '../_course-emails/EmailsCard';
-import { dayLabel, LEGENDS, NOTE, TITLE } from './copy';
+import { dayLabel, LEGENDS, MANAGERS, MANAGERS_NOTE, NOTE, TITLE } from './copy';
 import { choicesOf, withDay, type DaysKey } from './days';
 import * as S from './styles';
 import { useReminders } from './useReminders';
@@ -46,14 +47,22 @@ function Card({ current }: { current: Reminders }): JSX.Element {
       onTurn={(enabled) => onChange({ ...shown, enabled })}
       failure={failure}
     >
-      <S.Days>
-        <Days of="daysBefore" settings={shown} onChange={onChange} />
-        <Days of="daysAfter" settings={shown} onChange={onChange} />
-      </S.Days>
+      <Stack>
+        <S.Days>
+          <Days of="daysBefore" settings={shown} onChange={onChange} />
+          <Days of="daysAfter" settings={shown} onChange={onChange} />
+        </S.Days>
+        <Checkbox
+          label={MANAGERS}
+          description={MANAGERS_NOTE}
+          checked={shown.managers}
+          onChange={(managers) => onChange({ ...shown, managers })}
+        />
+      </Stack>
     </EmailsCard>
   );
 }
 
-/** Whether and when learners are reminded of a due date. Null when that could not be read. */
+/** Who gets reminders and when. Null when that could not be read. */
 export const RemindersCard = ({ current }: { current: Reminders | null }): JSX.Element =>
   current ? <Card current={current} /> : <UnreadableCard title={TITLE} />;

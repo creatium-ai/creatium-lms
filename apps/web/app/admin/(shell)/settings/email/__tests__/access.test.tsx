@@ -39,8 +39,8 @@ function answer(me = personWith('admin'), status = 200) {
       return Response.json({ enabled: false, problem: null, notSent: 0, unsure: 0 });
     }
     if (url.endsWith('/admin/reminders')) {
-      const days = { daysBefore: [7, 1], daysAfter: [1, 7] };
-      return Response.json({ enabled: false, ...days, problem: null, notSent: 0, unsure: 0 });
+      const reminders = { enabled: false, managers: false, daysBefore: [7, 1], daysAfter: [1, 7] };
+      return Response.json({ ...reminders, problem: null, notSent: 0, unsure: 0 });
     }
     return Response.json({ error: { code: 'not_found' } }, { status: 404 });
   });
@@ -116,7 +116,7 @@ it('leaves the invite form alone once mail works', async () => {
   expect(link()).toBeNull();
 });
 
-it('has only the emails to learners where companies share a mail server', async () => {
+it('has only course emails and reminders where companies share a mail server', async () => {
   answer(personWith('admin'), 403);
   const page = await import('../page');
   renderInTheme(await page.default());

@@ -4,8 +4,11 @@ import { failureText } from '../_course-emails/copy';
 import { changeRemindersAction } from './actions';
 import type { RemindersResult } from './change';
 
-const bodyOf = ({ enabled, daysBefore, daysAfter }: Reminders): RemindersBody => ({
-  ...{ enabled, daysBefore, daysAfter },
+const bodyOf = ({ enabled, managers, daysBefore, daysAfter }: Reminders): RemindersBody => ({
+  enabled,
+  managers,
+  daysBefore,
+  daysAfter,
 });
 
 // A call that never left throws; the person needs the same words as for no answer.

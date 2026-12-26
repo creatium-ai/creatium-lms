@@ -4,6 +4,7 @@ import {
   countNotEmailed,
   findReminderSettings,
   saveReminderSettings,
+  TEAM_LATE,
   type Database,
 } from '@open-lms/db';
 import { checkCanSend, sendProblem, type SendSetup } from '../course-emails/can-send.js';
@@ -15,12 +16,12 @@ const access = 'platform.manage';
 const path = '/admin/reminders';
 const policy = peoplePolicy(access);
 
-/** Whether and when learners get an email about the due date of a course. */
+/** Whether and when learners and managers get emails about due dates. */
 export function registerReminderRoutes(api: Api, db: () => Database, setup: SendSetup): void {
   const describe = async (organisationId: string): Promise<Reminders> => ({
     ...(await findReminderSettings(db(), organisationId)),
     problem: sendProblem(setup),
-    ...(await countNotEmailed(db(), organisationId, COURSE_DUE)),
+    ...(await countNotEmailed(db(), organisationId, COURSE_DUE, TEAM_LATE)),
   });
 
   api.route({
@@ -39,12 +40,15 @@ export function registerReminderRoutes(api: Api, db: () => Database, setup: Send
     response: Reminders,
     errors: ['conflict'],
     handler: async ({ principal, requestId, body }) => {
-      // Turning them off always works.
-      if (body.enabled) {
-        checkCanSend(setup);
-      }
       const actor = actorOf(principal, requestId);
-      if ((await saveReminderSettings(db(), actor, policy, body)) === 'not_allowed') {
+      const result = await saveReminderSettings(db(), actor, policy, body, (before) => {
+        // Either switch can be turned off even when mail is no longer set up.
+        const stoppingManagers = before.enabled && before.managers && !body.managers;
+        if (body.enabled && !stoppingManagers) {
+          checkCanSend(setup);
+        }
+      });
+      if (result === 'not_allowed') {
         throw refusalOf('not_allowed');
       }
       return describe(principal.organisationId);

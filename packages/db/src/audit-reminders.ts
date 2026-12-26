@@ -5,6 +5,8 @@ const ON_OFF = ['on', 'off'] as const;
 /** When a company reminds learners of a due date, as it is after the change. */
 export interface RemindersChange {
   reminders: (typeof ON_OFF)[number];
+  /** Absent from entries made before manager emails were introduced. */
+  managerEmails?: (typeof ON_OFF)[number];
   daysBefore: string[];
   daysAfter: string[];
 }
@@ -20,8 +22,11 @@ function aDay(day: string): string {
 }
 
 export const REMINDERS_DETAILS = {
-  'reminders.changed': ({ reminders, daysBefore, daysAfter }: RemindersChange) => ({
+  'reminders.changed': ({ reminders, managerEmails, daysBefore, daysAfter }: RemindersChange) => ({
     reminders: oneOf(ON_OFF, reminders, 'on or off'),
+    ...(managerEmails !== undefined && {
+      managerEmails: oneOf(ON_OFF, managerEmails, 'on or off'),
+    }),
     daysBefore: daysBefore.map(aDay),
     daysAfter: daysAfter.map(aDay),
   }),

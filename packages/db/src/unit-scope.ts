@@ -17,6 +17,8 @@ export const wholeOrganisation = (organisationId: string): UnitScope => ({
   units: 'all',
 });
 
+const ancestorOf = (unitId: PgColumn | SQL) => eq(orgUnitAncestors.descendantId, unitId);
+
 /**
  * True for a unit the scope covers. The ancestors table is read in the same statement, so a
  * unit that moves in or out of a covered unit is seen or hidden from that moment.
@@ -29,10 +31,17 @@ export function unitInScope(scope: UnitScope, unitId: PgColumn | SQL): SQL | und
     return sql`false`;
   }
   return sql`exists (select 1 from ${orgUnitAncestors} where ${and(
-    eq(orgUnitAncestors.descendantId, unitId),
+    ancestorOf(unitId),
     inArray(orgUnitAncestors.ancestorId, [...scope.units]),
   )})`;
 }
+
+/** The same scope for many units at once. A person can appear more than once in a unit. */
+export const peopleByUnit = (organisationId: string) => sql`(
+  select ${orgUnitMembers.userId}, ${orgUnitAncestors.ancestorId}
+  from ${orgUnitMembers}
+  join ${orgUnitAncestors} on ${ancestorOf(orgUnitMembers.orgUnitId)}
+  where ${eq(orgUnitMembers.organisationId, organisationId)})`;
 
 /**
  * True for a person the scope covers: anyone in the organisation, or a member of a covered unit.
@@ -43,9 +52,8 @@ export function personInScope(scope: UnitScope, userId: PgColumn | SQL): SQL | u
   if (scope.units === 'all') {
     return undefined;
   }
-  return sql`exists (select 1 from ${orgUnitMembers} where ${and(
-    eq(orgUnitMembers.userId, userId),
-    eq(orgUnitMembers.organisationId, scope.organisationId),
-    unitInScope(scope, orgUnitMembers.orgUnitId),
+  return sql`exists (select 1 from ${peopleByUnit(scope.organisationId)} covered where ${and(
+    eq(sql`covered.user_id`, userId),
+    inArray(sql`covered.ancestor_id`, [...scope.units]),
   )})`;
 }

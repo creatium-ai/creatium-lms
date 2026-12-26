@@ -1,0 +1,1 @@
+ALTER TABLE "due_reminder_settings" ADD COLUMN "managers_since" timestamp with time zone;

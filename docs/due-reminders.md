@@ -8,11 +8,11 @@ each change. Where companies sign up themselves, each company has its own switch
 It needs [email](deploy.md#email-invites) and `LMS_WEB_URL` on the API. Without them the page says
 what is missing.
 
-## When a reminder is sent
+## When a learner reminder is sent
 
 - **A day begins and ends at midnight UTC**, as for the due date itself. Within an hour the LMS
   starts adding that day's reminders to the queue.
-- **One email a person a day**, at most. It names all of their courses that are due soon or late, the
+- **One learner reminder a day**, at most. It names all of their courses that are due soon or late, the
   soonest first, each with a button. "Soon or late" goes by the days the company chose: with 7 before
   and 7 after, these are the courses due in the next 7 days or the last 7.
 - **It begins with the day it is turned on.** Nobody hears about reminders of days before that. A course
@@ -29,6 +29,20 @@ what is missing.
   that time is lost. The next reminder goes out on its own day.
 
 A course email and a reminder can come on the same day. They are two emails.
+
+## Weekly emails to team managers
+
+While reminders are on, an admin can check **Also email team managers once a week**. It starts off
+unchecked, even for companies that already send reminders. Only managers assigned to a team get
+this email. It covers all their teams and the teams below them, leaving out the manager.
+
+The first check on or after Monday at midnight UTC covers that week, even if the LMS was down
+on Monday. Both switches must have been on when the week began. An email still waiting when the
+week ends is dropped.
+
+Right before sending, the LMS checks who is still on those teams and late. If nobody is late,
+there is no email. Otherwise it lists up to 20 people, the most days late first, with their
+courses and a link to **Analytics**.
 
 ## Who gets none
 
@@ -51,7 +65,8 @@ may arrive. The LMS does not retry it while reminders are off.
 
 ## In the API
 
-`GET` and `PUT /admin/reminders` take and answer `enabled`, `daysBefore` and `daysAfter`. Each day is
+`GET` and `PUT /admin/reminders` return `enabled`, `managers`, `daysBefore` and `daysAfter`.
+`PUT` requires all four. Turning reminders off keeps the choice of `managers` and the days. Each day is
 a whole number from 1 to 60. There are at most 3 before and 3 after, each once, and at least one in
 all.
 
@@ -61,8 +76,8 @@ Reminders and [course emails](course-emails.md) share the [mail queue](mail-queu
 server sends up to 30 emails a minute in all. With one server and no other mail, reminders to
 20,000 people take about 11 hours.
 
-- **After a dump of the database is put back** the reminders begin again the next day, because those
-  of today may have been sent already.
+- **After a dump of the database is put back** learner reminders begin again the next day and
+  manager emails the next Monday. Earlier emails may have been sent already.
 - **After a copy of the disk is put back** the newest reminder of each course can go out a second
   time. That looks the same as days in which the LMS did not run.
 
@@ -79,3 +94,6 @@ The `key` in the queue is the enrollment, the UTC due day and the number of days
 so each reminder is added once.
 `looked_at` in `due_reminder_settings` says until when it was looked. The next look begins with that
 day. `readDueLetter` reads what the email says when it is sent.
+
+The `team_late` key holds the manager's ID and the Monday in UTC. The queue stores no course
+or learner details for it. `readManagerLetter` reads them within the manager's current team scope.

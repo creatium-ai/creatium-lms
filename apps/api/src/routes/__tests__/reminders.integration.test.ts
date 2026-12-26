@@ -5,7 +5,7 @@ import { schema } from '@open-lms/db';
 import { openWorld, type Actor, type World } from '../../__tests__/world.js';
 
 const PATH = '/admin/reminders';
-const BODY = { enabled: false, daysBefore: [7, 1], daysAfter: [1, 7] };
+const BODY = { enabled: false, managers: false, daysBefore: [7, 1], daysAfter: [1, 7] };
 const OFF = { ...BODY, problem: null, notSent: 0, unsure: 0 };
 const mailer = { configured: true, send: vi.fn() } as const;
 
@@ -30,19 +30,23 @@ describe('the settings of the reminders', () => {
 
   it('are off until turned on, for one company', async () => {
     expect((await admin.call('get', PATH)).body).toEqual(OFF);
-    const wanted = { enabled: true, daysBefore: [1, 14], daysAfter: [] };
-    const on = { ...OFF, enabled: true, daysBefore: [14, 1], daysAfter: [] };
+    const wanted = { enabled: true, managers: true, daysBefore: [1, 14], daysAfter: [] };
+    const on = { ...OFF, ...wanted, daysBefore: [14, 1] };
     expect((await admin.call('put', PATH, wanted)).body).toEqual(on);
     expect((await admin.call('get', PATH)).body).toEqual(on);
     const other = await world.actor(['it_admin'], world.otherOrg);
     expect((await other.call('get', PATH)).body).toEqual(OFF);
   });
+});
 
+describe('the reminder fields', () => {
   it('take the days from 1 to 60, three before and three after, each once', async () => {
     const wrong = [
       {},
       { enabled: true },
       { ...BODY, enabled: 'yes' },
+      { ...BODY, managers: 'yes' },
+      { enabled: true, daysBefore: [7], daysAfter: [] },
       { ...BODY, organisationId: world.otherOrg },
       { ...BODY, daysBefore: [0] },
       { ...BODY, daysBefore: [1.5] },
@@ -61,14 +65,22 @@ describe('the settings of the reminders', () => {
       reminders: schema.MAX_REMINDERS,
     });
   });
+});
 
-  it('come with how many people did not get their reminder', async () => {
+describe('reminder delivery', () => {
+  it('counts each person once per outcome across learner and manager reminders', async () => {
     const row = { organisationId: world.org, userId: admin.id, endedAt: new Date() };
+    const manager = await world.actor(['manager']);
+    const learner = await world.actor();
     await world.db.insert(schema.mailQueue).values([
       { ...row, kind: 'course_due', key: 'one', state: 'failed' },
       { ...row, kind: 'course_assigned', key: 'two', state: 'unsure' },
+      { ...row, kind: 'team_late', key: 'three', state: 'failed' },
+      { ...row, kind: 'team_late', key: 'four', userId: manager.id, state: 'failed' },
+      { ...row, kind: 'team_late', key: 'five', userId: manager.id, state: 'unsure' },
+      { ...row, kind: 'course_due', key: 'six', userId: learner.id, state: 'failed' },
     ]);
-    expect((await admin.call('get', PATH)).body).toMatchObject({ notSent: 1, unsure: 0 });
+    expect((await admin.call('get', PATH)).body).toMatchObject({ notSent: 3, unsure: 1 });
   });
 
   it('cannot be turned on without email, but can be turned off', async () => {
@@ -81,6 +93,15 @@ describe('the settings of the reminders', () => {
       expect((refused.body as { error: unknown }).error).toMatchObject({
         details: [{ path: 'problem', message: 'no_email' }],
       });
+      await without.db.insert(schema.dueReminderSettings).values({
+        organisationId: without.org,
+        enabled: true,
+        managersSince: new Date(),
+        daysBefore: [7, 1],
+        daysAfter: [1, 7],
+      });
+      const off = await caller.call('put', PATH, { ...BODY, enabled: true });
+      expect(off.body).toMatchObject({ enabled: true, managers: false, problem: 'no_email' });
       expect((await caller.call('put', PATH, BODY)).status).toBe(200);
     } finally {
       await without.close();

@@ -62,11 +62,13 @@ Learners can also get an email before and after the due date of a course.
 2. Turn on **Due date reminders**.
 3. Choose the days. At first these are 7 days and 1 day before, and 1 day and 7 days after.
 
-Each change is saved at once. Everybody gets one email a day at most. It has all of their courses that are due soon or late, with a button for each.
+Each change is saved at once. Learners get one reminder a day at most. It has all of their courses that are due soon or late, with a button for each.
 
 Nobody gets a reminder about days before you turned it on, or about a course they completed.
 
 A day ends at midnight UTC, so an email can arrive in the evening of the day before in America.
+
+For a weekly summary, check **Also email team managers once a week**. Starting the next Monday at midnight UTC, each team manager gets one email covering all their teams and the teams below them. It lists up to 20 people with late courses and links to **Analytics**. If nobody is late, the manager gets no email.
 
 ## If an email does not arrive
 
