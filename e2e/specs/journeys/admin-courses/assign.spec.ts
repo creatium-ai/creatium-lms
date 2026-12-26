@@ -8,7 +8,8 @@ import { expectTouchTarget } from '../../../helpers/targets';
 import { COURSES } from '../../../mock-api/courses-data';
 import { CoursesPage } from '../../../pages/courses-page';
 
-const LONG_NAME = 'Donaudampfschifffahrtsgesellschaft'.repeat(5);
+const LONG_WORD = 'Donaudampfschifffahrtsgesellschaft';
+const LONG_NAME = LONG_WORD.repeat(5);
 const OPEN = { name: 'Assign', exact: true } as const;
 
 test.skip(noMockApi, 'signs in through the mock API');
@@ -132,7 +133,7 @@ test('a very long name is whole in the messages at every size', async ({ page, s
   };
 
   await courses.assigned.getByRole('button', OPEN).click();
-  await courses.chooseAudience(LONG_NAME);
+  await courses.chooseAudience(LONG_NAME, LONG_WORD);
   await courses.dialogButton('Assign').click();
   await expectWhole(`${LONG_NAME} now has this course.`);
 
