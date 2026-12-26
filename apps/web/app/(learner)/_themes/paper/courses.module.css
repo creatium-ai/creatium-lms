@@ -36,7 +36,7 @@
   flex: auto;
   min-height: 38px;
   padding: 0 6px;
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--ink-soft);
   white-space: nowrap;
   border-radius: 99px;
@@ -77,7 +77,7 @@
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23565f5e' stroke-width='1.7' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6'/%3E%3Cpath d='m15.5 15.5 4 4'/%3E%3C/svg%3E")
     center / 20px no-repeat;
   border: 1px solid var(--glass-edge);
-  border-radius: 99px;
+  border-radius: var(--button-medium);
 }
 
 .find::placeholder {
@@ -118,10 +118,10 @@ input.find:not(:placeholder-shown) {
 
 .groupHead h2 {
   overflow-wrap: anywhere;
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 500;
-  line-height: 24px;
-  letter-spacing: -0.025em;
+  line-height: 26px;
+  letter-spacing: -0.02em;
   color: var(--teal);
 }
 
@@ -177,7 +177,7 @@ input.find:not(:placeholder-shown) {
   min-width: 22px;
   height: 22px;
   padding: 0 5px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--on-gold);
   background: var(--gold-soft);
@@ -335,7 +335,7 @@ input.find:not(:placeholder-shown) {
     flex: none;
     min-height: 44px;
     padding: 0 18px;
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 500;
   }
 
@@ -362,7 +362,7 @@ input.find:not(:placeholder-shown) {
     min-width: 0;
     height: 46px;
     padding: 0 20px;
-    font-size: 15px;
+    font-size: 16px;
     color: var(--ink);
     cursor: text;
     background-image: none;
@@ -381,13 +381,13 @@ input.find:not(:placeholder-shown) {
   }
 
   .groupHead h2 {
-    font-size: 20px;
-    line-height: 26px;
+    font-size: 24px;
+    line-height: 30px;
   }
 
   .status,
   .progress {
-    font-size: 15px;
+    font-size: 16px;
     line-height: 22px;
   }
 
@@ -435,8 +435,8 @@ input.find:not(:placeholder-shown) {
   }
 
   .text b {
-    font-size: 18px;
-    line-height: 24px;
+    font-size: 20px;
+    line-height: 26px;
     letter-spacing: -0.02em;
   }
 
@@ -478,7 +478,7 @@ input.find:not(:placeholder-shown) {
 
   .pick,
   .now {
-    font-size: 15px;
+    font-size: 16px;
     line-height: 22px;
   }
 }

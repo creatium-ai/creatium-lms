@@ -169,7 +169,7 @@ it.each([
 });
 
 it('keeps the name typed on an install that has none', () => {
-  const initial = { ...FRESH, slug: null, name: 'My organisation' };
+  const initial = { ...FRESH, slug: null, name: 'My organization' };
   const field = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Company name' });
   openWizard('', { initial });
   fireEvent.change(field(), { target: { value: 'Oak Hill' } });

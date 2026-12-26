@@ -1,7 +1,7 @@
 'use client';
 
 import { keyframes, styled, type Theme } from '@mui/material/styles';
-import { GLASS_EDGE } from './tones';
+import { BUTTON_CORNER, GLASS_EDGE } from './tones';
 
 /** Its lessons are one line each. On a short screen the player needs all of the width. */
 export const CURRICULUM_BESIDE = '@media (min-width: 1000px) and (min-height: 500px)';
@@ -36,7 +36,7 @@ export const Column = styled('div')(({ theme }) => ({
   gridTemplateColumns: ONE_COLUMN,
   gap: theme.maker.space.md,
   minWidth: 0,
-  '& button': { borderRadius: 99 },
+  '& button': { borderRadius: BUTTON_CORNER },
   // Keep navigation below the player and its fallback link, including during rotation.
   '@media (width < 700px)': {
     '&:has(iframe, video, [data-film]) [data-in-reach]': {
