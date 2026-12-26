@@ -5,6 +5,8 @@ import {
   deleteGroupRoleMapping,
   updateGroupRoleMapping,
 } from '../../../../../_api/group-role-mappings';
+import type { ApiFailure } from '../../../../../_api/admin-call';
+import type { ChangeReason } from '../_copy/reasons';
 import { changed, FAILED, reasonOf, type Refused } from './outcome';
 
 export type MappingField = 'groupPath' | 'role';
@@ -42,30 +44,44 @@ export async function addMapping(input: unknown): Promise<AddResult> {
   return { kind: 'added', id: answer.data.id };
 }
 
+/** The group gives another role by now than the page showed. */
+const isMoved = (failure: ApiFailure): boolean =>
+  failure.kind === 'conflict' && (failure.paths ?? []).includes('seenRole');
+
+const whyKept = (failure: ApiFailure, conflict: ChangeReason): Refused =>
+  reasonOf(failure, isMoved(failure) ? 'moved' : conflict);
+
 /** Changes the role a group gives. Every argument is read again as untrusted input. */
-export async function changeMappingRole(id: unknown, role: unknown): Promise<ChangeResult> {
+export async function changeMappingRole(
+  id: unknown,
+  role: unknown,
+  seenRole: unknown,
+): Promise<ChangeResult> {
   const params = GroupRoleMappingParams.safeParse({ id });
   const asked = Role.safeParse(role);
-  if (!params.success || !asked.success) {
+  const seen = Role.safeParse(seenRole);
+  if (!params.success || !asked.success || !seen.success) {
     return FAILED;
   }
-  const answer = await updateGroupRoleMapping(params.data.id, { role: asked.data });
+  const changes = { role: asked.data, seenRole: seen.data };
+  const answer = await updateGroupRoleMapping(params.data.id, changes);
   if (!answer.ok) {
-    return reasonOf(answer, 'change_refused');
+    return whyKept(answer, 'change_refused');
   }
   changed('group mapping changed', params.data.id);
   return { kind: 'changed' };
 }
 
 /** Removes a mapping. People keep the role until they next sign in, or hold it another way. */
-export async function removeMapping(id: unknown): Promise<RemoveResult> {
+export async function removeMapping(id: unknown, seenRole: unknown): Promise<RemoveResult> {
   const params = GroupRoleMappingParams.safeParse({ id });
-  if (!params.success) {
+  const seen = Role.safeParse(seenRole);
+  if (!params.success || !seen.success) {
     return FAILED;
   }
-  const answer = await deleteGroupRoleMapping(params.data.id);
+  const answer = await deleteGroupRoleMapping(params.data.id, seen.data);
   if (!answer.ok) {
-    return reasonOf(answer, 'last_admin');
+    return whyKept(answer, 'last_admin');
   }
   changed('group mapping removed', params.data.id);
   return { kind: 'removed' };

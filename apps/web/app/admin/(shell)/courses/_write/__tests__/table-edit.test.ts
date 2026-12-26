@@ -76,6 +76,30 @@ it('compares signed decimals and thousands by value', () => {
   expect(words()).toEqual(['-10', '-5', '2', '3.125', '3.25', '3.5', '900', '1,200']);
 });
 
+it.each([
+  ['-0,125', '0,125 %', '0,250', '3,125 %', '4 %', '5 %'],
+  ['€3', '€4,50', '€5', '€12', '€100', '€1.200,50'],
+  ['−$5', '3,5 %', '4 %', '12 %', '100 %', '€1,200'],
+  ['−3,5 €', '4,50 €', '20 €', '1.200,40 €', '1.200,50 €', '1,201 €'],
+  ['-$5', '$3.25', '$3.5', '$20', '$900', '$1,200'],
+  ['-10%', '-5%', '3.25%', '3.5%', '100%', '1,200%'],
+  ['₹-2', '₹.5', '₹ 3', '₹12', '₹700', '₹1,400'],
+])('orders amounts starting at %s in both directions', (...values) => {
+  editor.commands.setContent(
+    '<table>' +
+      [...values]
+        .reverse()
+        .map((v) => '<tr><td>' + v + '</td></tr>')
+        .join('') +
+      '</table>',
+  );
+  into(values[0] ?? '');
+  sortRows(editor, 1);
+  expect(words()).toEqual(values);
+  sortRows(editor, -1);
+  expect(words()).toEqual([...values].reverse());
+});
+
 it('keeps later edits savable after an oversized column is pasted or dragged', () => {
   editor.commands.setContent('<table><tr><td colwidth="1500">First</td></tr></table>');
   expect(kept()[0]?.content[0]?.attrs?.colwidth).toEqual([1200]);
