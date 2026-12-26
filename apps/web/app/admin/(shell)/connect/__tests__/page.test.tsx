@@ -70,6 +70,7 @@ describe('the page where a person connects an assistant of their own', () => {
     answer({ providers: ['chatgpt'] });
     await open();
     expect(title()).toBe('ChatGPT');
+    expect(screen.getByText('Ask ChatGPT about your learning and your work here.')).toBeTruthy();
     expect(cards()).toEqual(['Connect once', 'What ChatGPT can do for you']);
     expect((await generateMetadata()).title).toMatch(/^ChatGPT(?! and)/);
   });

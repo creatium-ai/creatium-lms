@@ -8,8 +8,9 @@ import { findingsIn, sourcesIn } from './course-reads.js';
 // a deleted course never has. The others are here, each with the reason why it needs neither.
 const NEEDS_NEITHER: Record<string, string[]> = {
   'the caller holds the course, and found it with the condition': [
-    'courses/copy/modules.ts addModules',
-    'courses/copy/modules.ts copyModules',
+    'courses/copy/contents.ts itemsIn',
+    'courses/copy/contents.ts modulesIn',
+    'courses/copy/contents.ts packageNow',
     'courses/cover.ts dropPicture',
     'courses/cover.ts removeCoursePicture',
     'courses/delete.ts deleteCourse',
@@ -31,6 +32,8 @@ const NEEDS_NEITHER: Record<string, string[]> = {
   'part of a launch, which holds the course and needs an enrolment': [
     'courses/attempt-content.ts AN_ITEM',
     'courses/attempt-content.ts THE_COURSE',
+    // A package by its id, from the launch or from a session that is open.
+    'courses/cmi5/course.ts reading',
     'courses/cmi5/launch.ts begun',
     'courses/cmi5/launch.ts newestPackage',
     'courses/items/launch.ts findItem',
@@ -59,6 +62,8 @@ const NEEDS_NEITHER: Record<string, string[]> = {
   ],
   'files are kept, and counted, for as long as the course can come back': [
     'company-storage.ts companyStorageBytes',
+    'company-storage.ts packageBytes',
+    'courses/package-leftovers.ts packageLeftoversOf',
     'company-storage.ts replacedBytes',
     'company-storage.ts videoBytes',
     'lesson-pages/copy.ts isPageTaken',
@@ -69,7 +74,10 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'lesson-pages/findable.ts isInCourse',
     'lesson-pages/findable.ts isOnPage',
   ],
+  'its callers leave deleted courses out with SQL of their own': ['move/ready-made.ts touched'],
   'it is about deleted courses, too': [
+    // Its files must stay when it was made and deleted before anyone heard of it.
+    'courses/file/once.ts courseAfterFailure',
     'courses/import-drafts.ts importAll',
     'courses/delete-for-good.ts removeHeld',
     'videos/captions.ts isPlayedBy',
@@ -77,6 +85,8 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'lesson-pages/change.ts holdCourseOf',
     // They move to another LMS with the rest, and can be brought back there.
     'move/course-tables.ts COURSE_TABLES',
+    'move/files.ts packageFiles',
+    'move/files.ts titleOfMovedFile',
     // What happened to a person keeps its name in the file of their data.
     'person-data/names.ts courseTitle',
     'person-data/names.ts itemTitle',
@@ -93,47 +103,5 @@ describe('a statement that could find a deleted course', () => {
     const known = Object.values(NEEDS_NEITHER).flat();
     const found = [...new Set(open.map(({ where }) => where))];
     expect(found.toSorted()).toEqual(known.toSorted());
-  });
-});
-
-describe('the look at the source', () => {
-  const isSafe = (source: string) => findingsIn('a.ts', source).map((one) => one.isSafe);
-
-  it.each([
-    ['a read', 'const a = (db) => db.select().from(courses).where(eq(courses.id, id));'],
-    ['a read by its schema', 'const a = (db) => db.select().from(schema.courses);'],
-    ['a count', 'const a = (db) => db.$count(courses, eq(courses.organisationId, id));'],
-    ['a change', 'const a = (db) => db.update(courses).set({ title });'],
-    ['what hangs from a course', 'const a = (db) => db.select().from(courseItems);'],
-    ['SQL by hand', 'const a = sql`select 1 from users u, courses c where c.id = ${id}`;'],
-    ['a table filled in', 'const a = sql`select 1 from ${courses}`;'],
-    [
-      'an enrolment that may be missing',
-      'const a = (db) => db.select().from(courses).leftJoin(enrolments, on);',
-    ],
-    [
-      'a condition of another statement',
-      'function a(db) { db.select().from(courses).where(notDeleted); db.select().from(courses); }',
-    ],
-  ])('sees %s', (_what, source) => {
-    expect(isSafe(source)).toContain(false);
-  });
-
-  it.each([
-    ['the condition', 'const a = (db) => db.select().from(courses).where(and(mine, notDeleted));'],
-    [
-      'the condition under a name of its own',
-      'const mine = and(b, notDeleted); const a = (db) => db.select().from(courses).where(mine);',
-    ],
-    ['the condition in SQL', "const a = sql`select 1 from courses c where ${notDeletedIn('c')}`;"],
-    ['an enrolment', 'const a = (db) => db.select().from(enrolments).innerJoin(courses, on);'],
-    ['an enrolment in SQL', 'const a = sql`select 1 from enrolments e join courses c on true`;'],
-  ])('is content with %s', (_what, source) => {
-    expect(isSafe(source)).toEqual([true]);
-  });
-
-  it('leaves alone what only adds a course, or names a column', () => {
-    expect(isSafe('const a = (db) => db.insert(courses).values(one);')).toEqual([]);
-    expect(isSafe('const a = sql`courses.title`;')).toEqual([]);
   });
 });

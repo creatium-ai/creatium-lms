@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
 import type { SectionMessage } from '../_course/section-parts';
 import { goneText, renamedText } from './category-copy';
 import { redrawCategoriesAction } from './actions';
@@ -13,6 +14,7 @@ export function useRenaming() {
   const [said, setSaid] = useState<SectionMessage | null>(null);
   // Kept here, so that they are known also after the dialog is closed and opened again.
   const tries = useRef<Tried[]>([]);
+  const leaveStale = useFreshAfterLeaving();
   const gone = async (category: string) => {
     const tried = tries.current.filter(({ from }) => from === category);
     setSaid(
@@ -29,8 +31,8 @@ export function useRenaming() {
     close: () => setAsked(null),
     lose: (tried: Tried) => {
       tries.current.push(tried);
-      // It may have been saved. Where this cannot be sent either, the next press does it.
-      void redrawCategoriesAction().catch(() => undefined);
+      // It may have been saved. Where this gets no answer either, leaving the page does it.
+      void redrawCategoriesAction().catch(leaveStale);
     },
     end: (category: string, end: RenameEnd) => {
       setAsked(null);

@@ -119,7 +119,14 @@ export type LtiToolCheck = z.infer<typeof LtiToolCheck>;
  * the names are only for what is in a course already. An older API leaves it out.
  */
 export const LtiToolChoices = z.object({
-  items: z.array(z.object({ id: z.guid(), name: z.string() })),
+  items: z.array(
+    z.object({
+      id: z.guid(),
+      name: z.string(),
+      /** Whether it ever sent this company a finished result. An older API leaves it out. */
+      hasResults: z.boolean().optional(),
+    }),
+  ),
   isOff: z.boolean().optional(),
 });
 export type LtiToolChoices = z.infer<typeof LtiToolChoices>;

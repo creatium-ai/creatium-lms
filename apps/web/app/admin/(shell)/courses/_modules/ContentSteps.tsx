@@ -16,6 +16,7 @@ export interface ContentCourse {
   id: string;
   title: string;
   published: boolean;
+  inOrder?: boolean;
 }
 
 export interface HeaderProps {
