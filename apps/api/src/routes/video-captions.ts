@@ -15,17 +15,7 @@ import { captionsOf, dropCaptions, myCaptions, putCaptions } from '../videos/cap
 const ACCESS = 'courses.manage';
 const ONE = '/videos/:videoId/captions/:language';
 
-function registerForAuthors(api: Api, db: () => Database): void {
-  api.route({
-    method: 'get',
-    path: '/videos/:videoId/captions',
-    access: ACCESS,
-    params: VideoParams,
-    response: CaptionsList,
-    errors: ['not_found'],
-    handler: ({ principal, params }) => captionsOf(db(), principal.organisationId, params.videoId),
-  });
-
+function registerChanges(api: Api, db: () => Database): void {
   /** The .vtt or .srt file as the raw body. It replaces what the video has in that language. */
   api.route({
     method: 'put',
@@ -63,7 +53,17 @@ function registerForAuthors(api: Api, db: () => Database): void {
 
 /** Captions of an uploaded video. They belong to the file, whatever course or lesson plays it. */
 export function registerVideoCaptionRoutes(api: Api, db: () => Database): void {
-  registerForAuthors(api, db);
+  api.route({
+    method: 'get',
+    path: '/videos/:videoId/captions',
+    access: ACCESS,
+    params: VideoParams,
+    response: CaptionsList,
+    errors: ['not_found'],
+    handler: ({ principal, params }) => captionsOf(db(), principal.organisationId, params.videoId),
+  });
+
+  registerChanges(api, db);
 
   /** The captions of a video I may watch, by the same rule as the video itself. */
   api.route({
