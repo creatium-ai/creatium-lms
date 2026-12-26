@@ -13,6 +13,19 @@ export const mappingSource = (id: string): string => PREFIX + id;
 export const fromMapping = (source: string | null): source is string =>
   source?.startsWith(PREFIX) ?? false;
 
+const ASSISTANT_HOURS = 24;
+
+/**
+ * Whether a role still counts for an AI assistant. Its token names no groups, so nothing tells it
+ * that the person left one: a role from a group is good for a day after they last signed in.
+ */
+export function countsForAssistant({ source, signedInAt }: Held, now = Date.now()): boolean {
+  if (!fromMapping(source)) {
+    return true;
+  }
+  return signedInAt !== null && now - signedInAt.getTime() < ASSISTANT_HOURS * 60 * 60 * 1000;
+}
+
 type Mapping = typeof mappings.$inferSelect;
 
 interface Person {
@@ -24,6 +37,7 @@ interface Held {
   source: string | null;
   role: string | null;
   orgUnitId: string | null;
+  signedInAt: Date | null;
 }
 
 async function wanted(db: Database, person: Person, groups: string[], lock: boolean) {
@@ -47,6 +61,7 @@ async function wanted(db: Database, person: Person, groups: string[], lock: bool
 
 function difference<T extends Held>(missing: Awaited<ReturnType<typeof wanted>>, held: T[]) {
   const remove: T[] = [];
+  const keep: T[] = [];
   for (const row of held) {
     if (!fromMapping(row.source)) {
       continue;
@@ -54,19 +69,31 @@ function difference<T extends Held>(missing: Awaited<ReturnType<typeof wanted>>,
     const grant = missing.get(row.source);
     if (grant && grant.role === row.role && grant.orgUnitId === row.orgUnitId) {
       missing.delete(row.source);
+      keep.push(row);
     } else {
       remove.push(row);
     }
   }
-  return { remove, add: [...missing.values()] };
+  return { remove, keep, add: [...missing.values()] };
 }
 
-export async function grantsMatch(db: Database, person: Person, groups: string[], held: Held[]) {
+/** From before this sign-in. An older token that is still good never takes the time back. */
+const isOlder = ({ signedInAt }: Held, signIn: Date | undefined): boolean =>
+  signIn !== undefined && (signedInAt === null || signedInAt < signIn);
+
+/** `signIn`: when the person signed in. Left out, the times of their roles are not looked at. */
+export async function grantsMatch(
+  db: Database,
+  person: Person,
+  groups: string[],
+  held: Held[],
+  signIn?: Date,
+) {
   if (groups.length === 0) {
     return !held.some((row) => fromMapping(row.source));
   }
-  const { remove, add } = difference(await wanted(db, person, groups, false), held);
-  return remove.length === 0 && add.length === 0;
+  const { remove, keep, add } = difference(await wanted(db, person, groups, false), held);
+  return remove.length === 0 && add.length === 0 && !keep.some((row) => isOlder(row, signIn));
 }
 
 async function recordMappedGrants(
@@ -92,6 +119,7 @@ export async function syncGroupRoles(
   tx: Transaction,
   person: Person,
   groups: string[],
+  signIn?: Date,
 ): Promise<void> {
   const desired = await wanted(tx, person, groups, true);
   const mine = and(
@@ -100,7 +128,7 @@ export async function syncGroupRoles(
     like(grants.source, mappingSource('%')),
   );
   const held = await tx.select().from(grants).where(mine);
-  const { remove, add } = difference(desired, held);
+  const { remove, keep, add } = difference(desired, held);
   const system = { organisationId: person.organisationId, id: null, requestId: null };
   if (remove.length > 0) {
     const ids = remove.map((row) => row.id);
@@ -111,8 +139,16 @@ export async function syncGroupRoles(
     await recordMappedGrants(tx, system, 'removed', removed);
   }
   if (add.length > 0) {
-    const added = await tx.insert(grants).values(add).onConflictDoNothing().returning();
+    const rows = add.map((grant) => ({ ...grant, signedInAt: signIn }));
+    const added = await tx.insert(grants).values(rows).onConflictDoNothing().returning();
     await recordMappedGrants(tx, system, 'given', added);
+  }
+  const older = keep.filter((row) => isOlder(row, signIn)).map((row) => row.id);
+  if (older.length > 0) {
+    await tx
+      .update(grants)
+      .set({ signedInAt: signIn })
+      .where(and(mine, inArray(grants.id, older)));
   }
 }
 

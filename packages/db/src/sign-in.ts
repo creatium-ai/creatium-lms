@@ -2,7 +2,7 @@ import { and, asc, eq, sql } from 'drizzle-orm';
 import { type PgDatabase, type PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import { CompanyClosedError, openOrganisation } from './company-access.js';
 import * as schema from './schema.js';
-import { grantsMatch, syncGroupRoles } from './sign-in-groups.js';
+import { countsForAssistant, grantsMatch, syncGroupRoles } from './sign-in-groups.js';
 
 const { organisations, roleAssignments, users } = schema;
 
@@ -21,6 +21,8 @@ export interface SignedInPerson {
   unitRoles?: UnitRoleRow[];
   /** Set when the same account may use another organisation too. */
   elsewhere?: true;
+  /** For an assistant: a role from a sign-in group is left out until they sign in to the LMS again. */
+  rolesNeedSignIn?: true;
 }
 
 export interface UnitRoleRow {
@@ -57,6 +59,7 @@ export async function signInRows(db: Database, subject: string) {
       role: roleAssignments.role,
       orgUnitId: roleAssignments.orgUnitId,
       source: roleAssignments.source,
+      signedInAt: roleAssignments.signedInAt,
     })
     .from(users)
     .innerJoin(organisations, eq(organisations.id, users.organisationId))
@@ -129,6 +132,7 @@ export function personIn(all: Rows, rows: Rows): SignedInPerson | undefined {
     role: _role,
     orgUnitId: _orgUnitId,
     source: _source,
+    signedInAt: _signedInAt,
     ...person
   } = rows[0];
   const wide = rows.flatMap((row) =>
@@ -144,27 +148,42 @@ export function personIn(all: Rows, rows: Rows): SignedInPerson | undefined {
   };
 }
 
-/** The person as stored. It never syncs sign-in groups, which an assistant sign-in relies on. */
+/**
+ * The person as stored, for an assistant. It never syncs sign-in groups, as its token names none,
+ * so a role from one counts only for a while after the person signed in to the LMS itself.
+ */
 export async function findPersonBySubject(
   db: Database,
   subject: string,
   which: WhichOrganisation = 'first',
 ): Promise<SignedInPerson | undefined> {
   const all = await signInRows(db, subject);
-  return personIn(all, rowsOfOne(all, which));
+  const rows = rowsOfOne(all, which);
+  const counted = rows.map((row) => (countsForAssistant(row) ? row : { ...row, role: null }));
+  const person = personIn(all, counted);
+  const isLess = rows.some(({ role }, at) => role !== counted[at].role);
+  return person && isLess ? { ...person, rolesNeedSignIn: true } : person;
 }
 
-/** Use the token on this request. Missing groups also withdraw earlier mapped grants. */
+/**
+ * Use the token on this request. Missing groups also withdraw earlier mapped grants. `signIn` is
+ * when the person signed in, as the token says.
+ */
 export async function findPersonForSignIn(
   db: Database,
   subject: string,
   groups: string[] = [],
   which: WhichOrganisation = 'first',
+  signIn?: Date,
 ): Promise<SignedInPerson | undefined> {
   const all = await signInRows(db, subject);
   const rows = rowsOfOne(all, which);
   const person = rows[0];
-  if (!person || person.status === 'deactivated' || (await grantsMatch(db, person, groups, rows))) {
+  if (
+    !person ||
+    person.status === 'deactivated' ||
+    (await grantsMatch(db, person, groups, rows, signIn))
+  ) {
     return personIn(all, rows);
   }
   const { id, organisationId } = person;
@@ -179,7 +198,7 @@ export async function findPersonForSignIn(
       return undefined;
     }
     if (held.status !== 'deactivated') {
-      await syncGroupRoles(tx, held, groups);
+      await syncGroupRoles(tx, held, groups, signIn);
     }
     // Asked for by name: another of the account's organisations must not take its place here.
     const now = await signInRows(tx, subject);
