@@ -69,6 +69,7 @@ interface WrittenEnrolment {
   completedAt: string | null;
   removedAt: string | null;
   dueAt: string | null;
+  endsAt: string | null;
   createdAt: string;
 }
 
@@ -88,13 +89,16 @@ export async function enrol(db: Database, target: EnrolmentTarget): Promise<Enro
           and u.status <> 'deactivated'
           and c.id = ${target.courseId} and c.organisation_id = ${target.organisationId}
         for key share of u, c -- a delete of either waits, instead of failing this on the key
-        on conflict (user_id, course_id) do update set removed_at = null, by_hand = true, due_at = null
+        on conflict (user_id, course_id) do update set removed_at = null, by_hand = true, due_at = null,
+          -- A removed row comes back without the end it had; one a rule keeps holds on to it.
+          ends_at = case when enrolments.removed_at is null then enrolments.ends_at end
           where enrolments.removed_at is not null or not enrolments.by_hand
         returning id::text as "id", user_id::text as "userId", course_id::text as "courseId",
           organisation_id::text as "organisationId", by_hand as "byHand",
           ${timeText(sql`enrolments.completed_at`)} as "completedAt",
           ${timeText(sql`enrolments.removed_at`)} as "removedAt",
           ${timeText(sql`enrolments.due_at`)} as "dueAt",
+          ${timeText(sql`enrolments.ends_at`)} as "endsAt",
           ${timeText(sql`enrolments.created_at`)} as "createdAt"`,
   );
   if (written.length === 0) {
@@ -109,6 +113,7 @@ export async function enrol(db: Database, target: EnrolmentTarget): Promise<Enro
     completedAt: at(row.completedAt),
     removedAt: at(row.removedAt),
     dueAt: at(row.dueAt),
+    endsAt: at(row.endsAt),
     createdAt: new Date(row.createdAt),
   };
   return { status: 'enrolled', enrolment, changed: true };

@@ -41,22 +41,47 @@ function Lesson({ lesson }: { lesson: FoundLesson }): JSX.Element {
   );
 }
 
-/** The pressed button may go away, so the focus moves to the first lesson that was added. */
-function useFocusFirstAdded(list: RefObject<HTMLUListElement | null>, firstAdded: number): void {
-  useEffect(() => {
-    if (firstAdded >= 0) {
-      list.current?.children[firstAdded]?.querySelector('a')?.focus();
-    }
-  }, [firstAdded, list]);
+interface ResultsProps {
+  found: LessonsFound;
+  search: RefObject<HTMLInputElement | null>;
 }
 
-function More({ found }: { found: LessonsFound }): JSX.Element | null {
+/** Only move focus for a requested page, and only if the learner has not moved on. */
+function useResultFocus({ found, search }: ResultsProps) {
+  const list = useRef<HTMLUListElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const requested = useRef(false);
+  const more = () => {
+    requested.current = true;
+    found.more();
+  };
+  useEffect(() => {
+    if (!requested.current || found.status === 'loading') {
+      return;
+    }
+    requested.current = false;
+    if (document.activeElement !== document.body && document.activeElement !== button.current) {
+      return;
+    }
+    const added = list.current?.children[found.firstAdded]?.querySelector('a');
+    (added ?? button.current ?? search.current)?.focus();
+  }, [found, search]);
+  return { list, button, more };
+}
+
+interface MoreProps {
+  found: LessonsFound;
+  button: RefObject<HTMLButtonElement | null>;
+  more: () => void;
+}
+
+function More({ found, button, more }: MoreProps): JSX.Element | null {
   const { courses, ui } = useLook();
   if (found.status === 'failed') {
     return (
       <div className={courses.more} role="alert">
         <p>Lessons could not be searched.</p>
-        <button type="button" className={ui.button} onClick={found.more}>
+        <button type="button" className={ui.button} ref={button} onClick={more}>
           Try again
         </button>
       </div>
@@ -68,7 +93,8 @@ function More({ found }: { found: LessonsFound }): JSX.Element | null {
         type="button"
         className={ui.button}
         aria-busy={found.status === 'loading'}
-        onClick={found.more}
+        ref={button}
+        onClick={more}
       >
         Show more lessons
       </button>
@@ -80,10 +106,9 @@ const countOf = ({ items }: LessonsFound): string =>
   `${items.length} ${items.length === 1 ? 'lesson' : 'lessons'} found.`;
 
 /** Under the courses with that name: the lessons with those words in them. Nothing while none. */
-export function FoundLessons({ found }: { found: LessonsFound }): JSX.Element {
+export function FoundLessons({ found, search }: ResultsProps): JSX.Element {
   const { courses } = useLook();
-  const list = useRef<HTMLUListElement>(null);
-  useFocusFirstAdded(list, found.firstAdded);
+  const { list, button, more } = useResultFocus({ found, search });
   const hasLessons = found.items.length > 0;
   return (
     <>
@@ -92,7 +117,7 @@ export function FoundLessons({ found }: { found: LessonsFound }): JSX.Element {
         <VisuallyHidden role="status">{hasLessons ? countOf(found) : ''}</VisuallyHidden>
       ) : null}
       {hasLessons ? (
-        <section className={courses.group} aria-labelledby={HEADING}>
+        <section className={courses.group} aria-labelledby={HEADING} aria-busy={found.isSearching}>
           <div className={courses.groupHead}>
             <h2 id={HEADING}>In lessons</h2>
           </div>
@@ -103,7 +128,7 @@ export function FoundLessons({ found }: { found: LessonsFound }): JSX.Element {
           </ul>
         </section>
       ) : null}
-      <More found={found} />
+      <More found={found} button={button} more={more} />
     </>
   );
 }

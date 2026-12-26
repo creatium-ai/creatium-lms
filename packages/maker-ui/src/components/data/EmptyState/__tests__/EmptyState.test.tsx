@@ -41,6 +41,13 @@ describe('EmptyState', () => {
     expect(onClick).toHaveBeenCalledOnce();
   });
 
+  it('breaks a very long name, in the title and in the body, and stays inside its card', () => {
+    renderMaker(<EmptyState title="Nobody in Donaudampfschiff" body="Not Donaudampfschiff" />);
+    for (const text of ['Nobody in Donaudampfschiff', 'Not Donaudampfschiff']) {
+      expect(getComputedStyle(screen.getByText(text)).overflowWrap).toBe('anywhere');
+    }
+  });
+
   it('can announce itself as a status', () => {
     renderMaker(<EmptyState title="No matches" role="status" />);
     expect(screen.getByRole('status')).toHaveTextContent('No matches');

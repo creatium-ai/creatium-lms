@@ -1,5 +1,6 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { type Database } from '../sign-in.js';
+import { stillOpen } from './access.js';
 import { AN_ITEM, THE_COURSE, type Content } from './attempt-content.js';
 import {
   ATTEMPT_COLUMNS,
@@ -51,6 +52,7 @@ export type AttemptRefusal =
   | 'not_enrolled'
   | 'not_published'
   | 'item_not_found'
+  | 'access_ended'
   | 'wrong_rule'
   | 'changed'
   | 'superseded';
@@ -61,7 +63,7 @@ const isOpenAndMine = (owner: AttemptOwner, content: Content): SQL => sql`
   attempts.id = ${owner.attemptId} and attempts.organisation_id = ${owner.organisationId}
     and attempts.completed_at is null
     and e.id = attempts.enrolment_id and e.user_id = ${owner.userId} and e.removed_at is null
-    and ${content.isIt} and ${content.isThere}`;
+    and ${stillOpen()} and ${content.isIt} and ${content.isThere}`;
 
 // The attempt must be the caller's, open, with a standing enrolment in a published course.
 const mine = (owner: AttemptOwner, content: Content, rule: SQL): SQL => sql`
@@ -71,6 +73,7 @@ const mine = (owner: AttemptOwner, content: Content, rule: SQL): SQL => sql`
 interface Standing extends AttemptRow {
   removed: boolean;
   published: boolean;
+  open: boolean;
   there: boolean;
   fits: boolean;
   current: boolean;
@@ -94,7 +97,7 @@ async function unchangedOrWhy(
   const [found] = await rowsOf<Standing>(
     db,
     sql`select ${ATTEMPT_COLUMNS}, e.removed_at is not null as "removed",
-               c.published as "published", ${content.isThere} as "there", coalesce(${fits(content)}, false) as "fits",
+               ${stillOpen()} as "open", c.published as "published", ${content.isThere} as "there", coalesce(${fits(content)}, false) as "fits",
                coalesce(${launch}, false) as "current"
         from attempts, enrolments e, ${content.tables}
         where attempts.id = ${owner.attemptId} and e.id = attempts.enrolment_id
@@ -109,6 +112,9 @@ async function unchangedOrWhy(
   }
   if (!found.published) {
     return { status: 'not_published' };
+  }
+  if (!found.open) {
+    return { status: 'access_ended' };
   }
   if (!found.there) {
     return { status: 'item_not_found' };

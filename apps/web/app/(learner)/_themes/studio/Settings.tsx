@@ -14,7 +14,7 @@ export function Settings({ lms, google, ...own }: SettingsProps): JSX.Element {
         <p className={ui.lead}>Connect your work so practice matches your day</p>
       </div>
       <Connectors {...own} />
-      {google ? <GoogleSignIn /> : null}
+      <GoogleSignIn linked={Boolean(google)} />
       {lms ? <MyLms items={lms} /> : null}
       <RememberEmpty screen="settings" isEmpty={!lms && !google && own.connectors.length === 0} />
     </div>
