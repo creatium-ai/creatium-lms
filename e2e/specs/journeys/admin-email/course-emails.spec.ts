@@ -107,7 +107,7 @@ for (const isAnswered of [true, false]) {
       const response = await route.fetch();
       arrived();
       await hasLeft;
-      return isAnswered ? route.fulfill({ response }) : route.abort();
+      return route.fulfill(isAnswered ? { response } : { contentType: 'text/html', body: '' });
     });
     await toggle.click();
     await isSaved;
