@@ -133,6 +133,14 @@ describe('copying a course from its page', () => {
     expect(said).not.toMatch(/may not read/);
   });
 
+  // A press after a lost answer opens the copy as it is by now.
+  it('says nothing of a draft when the copy has been published meanwhile', () => {
+    show('copied', { ...COURSE, published: true });
+    const said = screen.getByText(/This is your copy/).textContent;
+    expect(said).toMatch(/published since it was made/);
+    expect(said).not.toMatch(/draft|nobody/);
+  });
+
   it('says of a copied coach that it may read nothing about a learner yet', () => {
     show('copied', aCoach({ published: false }));
     expect(screen.getByText(/It may not read anything about a learner until/)).toBeTruthy();

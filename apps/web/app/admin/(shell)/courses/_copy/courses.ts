@@ -212,6 +212,8 @@ export const MARK_COPY = {
   kept: 'The course is saved as a draft, but it could not be published. Try again.',
   changed: 'Changes saved.',
   copied: 'This is your copy. It is a draft, and nobody is enrolled.',
+  /** A press after a lost answer opens the copy as it is by now. */
+  copiedLive: 'This is your copy. It has been published since it was made.',
 } as const;
 
 export const MISSING_COPY = {
