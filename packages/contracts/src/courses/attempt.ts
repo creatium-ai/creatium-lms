@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Cmi5Launch } from './cmi5.js';
-import { CompletionMark } from './completion-mark.js';
+import { CompletedDay, CompletionMark } from './completion-mark.js';
 import { CourseContent, CourseKind, MAX_VIDEO_SECONDS } from './content.js';
 import { CourseCover } from './cover.js';
 import { PageDoc } from './page.js';
@@ -95,6 +95,7 @@ export const MyCourse = z.object({
   enrolledAt: Timestamp,
   completedAt: Timestamp.nullable(),
   completedByHand: CompletedByHand,
+  completedDay: CompletedDay,
   /** The earliest due date of what gives them the course. Kept once completed; then never late. */
   dueAt: Timestamp.nullable(),
   /**
@@ -138,6 +139,7 @@ export const MyProgress = z.union([
     state: true,
     completedAt: true,
     completedByHand: true,
+    completedDay: true,
     attempt: true,
     itemCounts: true,
   }).extend({ courseId: z.guid() }),

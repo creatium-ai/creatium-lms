@@ -147,6 +147,7 @@ describe('learner course reads over MCP', () => {
     expect(JSON.parse(text)).toMatchObject({
       state: 'completed',
       completedByHand: true,
+      completedDay: '2026-12-01',
       itemCounts: { total: 1, completed: 0 },
     });
     expect(text).not.toContain(reason);

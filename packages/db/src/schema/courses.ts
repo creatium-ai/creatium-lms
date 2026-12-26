@@ -4,6 +4,7 @@ import {
   bigint,
   boolean,
   check,
+  date,
   foreignKey,
   index,
   integer,
@@ -14,7 +15,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { addressChecks, contentChecks, ltiCourseRules } from './course-rules.js';
+import { addressChecks, contentChecks, ltiCourseRules, markChecks } from './course-rules.js';
 import { organisations } from './organisations.js';
 import { users } from './people.js';
 
@@ -194,6 +195,8 @@ export const enrolments = pgTable(
     completedAt: timestamp('completed_at', { withTimezone: true }),
     /** Why somebody marked it as completed by hand. Null when nobody did. */
     completedReason: text('completed_reason'),
+    /** The day they chose. `completedAt` is a time near it, which can be on another date in UTC. */
+    completedDay: date('completed_day'),
     /** Who marked it. Goes when that person does, so it does not tell whether it was marked. */
     completedBy: uuid('completed_by').references(() => users.id, { onDelete: 'set null' }),
     /** Set when the enrolment is taken away. The row and its attempts stay for reports. */
@@ -223,15 +226,7 @@ export const enrolments = pgTable(
     index('enrolments_completed_by')
       .on(t.completedBy)
       .where(sql`${t.completedBy} is not null`),
-    check(
-      'enrolments_mark_has_day',
-      sql`${t.completedReason} is null or ${t.completedAt} is not null`,
-    ),
-    check(
-      'enrolments_mark_has_reason',
-      sql`${t.completedBy} is null or ${t.completedReason} is not null`,
-    ),
-    check('enrolments_reason_length', sql`char_length(${t.completedReason}) between 1 and 200`),
+    ...markChecks(t),
     foreignKey({
       name: 'enrolments_user_organisation_fk',
       columns: [t.userId, t.organisationId],

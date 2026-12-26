@@ -20,6 +20,8 @@ export interface MyCourseRow {
   id: string;
   title: string;
   completedAt: string | null;
+  /** The day of a mark by hand. */
+  completedDay: string | null;
 }
 
 /** The last path of a page: its due date as text (`infinity` for none) and its learner row. */
@@ -84,7 +86,8 @@ export async function findMyPath(
     db,
     sql`select c.id::text as "id", c.title,
           case when e.completed_at is null then null
-            else ${timeText(sql`e.completed_at`)} end as "completedAt"
+            else ${timeText(sql`e.completed_at`)} end as "completedAt",
+          e.completed_day::text as "completedDay"
         from learning_path_courses pc
         join courses c on c.id = pc.course_id and c.published
         left join enrolments e on e.user_id = ${learner.userId} and e.course_id = pc.course_id

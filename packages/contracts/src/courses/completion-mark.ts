@@ -15,10 +15,15 @@ const Day = z.iso
 export const MarkCompleteBody = z.strictObject({ day: Day, reason: Reason });
 export type MarkCompleteBody = z.infer<typeof MarkCompleteBody>;
 
+/** For the learner: the day of the mark while it stands, to show instead of `completedAt`. */
+export const CompletedDay = z.iso.date().optional();
+
 /** Who marked a course as completed by hand, and why. Never in an answer to the learner. */
 export const CompletionMark = z.object({
   /** Null when that person has no name, or is no longer there. */
   byName: z.string().nullable(),
   reason: z.string(),
+  /** The day they chose. Show it instead of the date of `completedAt`, which can be another one. */
+  day: z.iso.date(),
 });
 export type CompletionMark = z.infer<typeof CompletionMark>;

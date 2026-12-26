@@ -27,6 +27,7 @@ const DAY = '2026-12-01';
 const REASON = 'Attended the class on site';
 const MARK = { day: DAY, reason: REASON };
 const AT_DAY = new Date('2026-12-01T10:00:00.000Z');
+const KEPT = { completedAt: AT_DAY, completedDay: DAY };
 const HOUR = 3_600_000;
 
 let t: OpenTestDb;
@@ -87,6 +88,7 @@ describe('marking somebody as completed', () => {
     expect(await rowOf(who)).toMatchObject({
       completedAt: AT_DAY,
       completedReason: REASON,
+      completedDay: DAY,
       completedBy: actor.id,
     });
     expect(await stored.attemptsOf(t.db, who.id)).toEqual([]);
@@ -228,7 +230,12 @@ describe('a mark on its enrolment', () => {
     await removeByHand(t.db, actor, who);
     expect(await rowOf(who)).toMatchObject({ completedAt: AT_DAY, completedReason: REASON });
     const again = await enrolByHand(t.db, actor, who);
-    const kept = { completedAt: AT_DAY, completedReason: REASON, completedBy: actor.id };
+    const kept = {
+      completedAt: AT_DAY,
+      completedReason: REASON,
+      completedDay: DAY,
+      completedBy: actor.id,
+    };
     expect(again).toMatchObject({ enrolment: { removedAt: null, ...kept } });
     expect(await rowOf(who)).toMatchObject(kept);
   });
@@ -244,9 +251,11 @@ describe('a mark on its enrolment', () => {
   });
 
   it.each([
-    ['a reason without a day', { completedReason: REASON }],
-    ['an empty reason', { completedReason: '', completedAt: AT_DAY }],
-    ['a reason that is too long', { completedReason: 'a'.repeat(201), completedAt: AT_DAY }],
+    ['a mark without a completion', { completedReason: REASON, completedDay: DAY }],
+    ['a reason without a day', { completedReason: REASON, completedAt: AT_DAY }],
+    ['a day without a reason', { completedDay: DAY, completedAt: AT_DAY }],
+    ['an empty reason', { ...KEPT, completedReason: '' }],
+    ['a reason that is too long', { ...KEPT, completedReason: 'a'.repeat(201) }],
   ])('cannot be %s', async (_what, values) => {
     const userId = await seedPerson(t.db, org);
     const courseId = await seedCourse(t.db, org);

@@ -72,3 +72,25 @@ export const contentChecks = (t: ContentColumns) => [
           and ${t.durationSeconds} is null and ${t.completionPercent} is null)`,
   ),
 ];
+
+type MarkColumns = Record<
+  'completedAt' | 'completedReason' | 'completedDay' | 'completedBy',
+  AnyPgColumn
+>;
+
+/** An enrolment marked as completed by hand has a day and a reason, and is completed. */
+export const markChecks = (t: MarkColumns) => [
+  check(
+    'enrolments_mark_is_completed',
+    sql`${t.completedReason} is null or ${t.completedAt} is not null`,
+  ),
+  check(
+    'enrolments_mark_has_day',
+    sql`(${t.completedReason} is null) = (${t.completedDay} is null)`,
+  ),
+  check(
+    'enrolments_mark_has_reason',
+    sql`${t.completedBy} is null or ${t.completedReason} is not null`,
+  ),
+  check('enrolments_reason_length', sql`char_length(${t.completedReason}) between 1 and 200`),
+];

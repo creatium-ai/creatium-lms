@@ -6,6 +6,7 @@ import {
   LaunchResponse,
   LearnerCompletion,
 } from './attempt.js';
+import { CompletedDay } from './completion-mark.js';
 import { CourseKind, LinkActivity, LinkOpening } from './content.js';
 import { CourseCover } from './cover.js';
 import { VideoBefore } from './video.js';
@@ -57,6 +58,7 @@ export const MyOutline = z.object({
   /** Kept from the first time every item was done, also when an item is added later. */
   completedAt: z.iso.datetime().nullable(),
   completedByHand: CompletedByHand,
+  completedDay: CompletedDay,
   /** As in `MyCourse`. */
   dueAt: z.iso.datetime().nullable(),
   pathDueAt: z.iso.datetime().optional(),
