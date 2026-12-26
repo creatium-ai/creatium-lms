@@ -74,6 +74,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
   'it is about deleted courses, too': [
     // A lesson taken out of a course that was deleted since does not wait for the course.
     'courses/modules/removed.ts deleteOldItems',
+    'courses/modules/removed.ts oldOnes',
     'courses/import-drafts.ts importAll',
     'courses/delete-for-good.ts removeHeld',
     'lesson-pages/gone.ts pagesAreGone',

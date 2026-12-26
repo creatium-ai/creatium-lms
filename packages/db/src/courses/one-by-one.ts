@@ -33,7 +33,7 @@ export async function* allOf<T>(
  * Answers how many did.
  */
 export async function oneByOne<T>(
-  all: AsyncIterable<T> | Iterable<T>,
+  all: AsyncIterable<T>,
   remove: (one: T) => Promise<boolean>,
   onFailed: OnFailed<T>,
   limit: number,
