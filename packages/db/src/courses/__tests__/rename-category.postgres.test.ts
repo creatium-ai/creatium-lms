@@ -9,6 +9,7 @@ import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { createCourse, updateCourse } from '../authoring.js';
 import { listCourseCategories } from '../categories.js';
+import { copyCourse } from '../copy/index.js';
 import { renameCourseCategory } from '../rename-category.js';
 
 const { courses, organisations } = schema;
@@ -100,6 +101,26 @@ describe.skipIf(!url)('a rename beside someone else, on real Postgres', { timeou
       () => rename('Sales', 'Field sales'),
     );
     expect(renamed).toMatchObject({ courses: 2 });
+    expect(await names()).toEqual([['Field sales', 2]]);
+  });
+
+  it('finds a copy that is being made of one of its courses', async () => {
+    const id = await add('Sales');
+    const [, renamed] = await inOrder(
+      (tx) => copyCourse(tx, unnamed(org), id),
+      () => rename('Sales', 'Field sales'),
+    );
+    expect(renamed).toMatchObject({ courses: 2 });
+    expect(await names()).toEqual([['Field sales', 2]]);
+  });
+
+  it('comes first: a copy that waited has the new name', async () => {
+    const id = await add('Sales');
+    const [, copy] = await inOrder(
+      (tx) => renameCourseCategory(tx, unnamed(org), { from: 'Sales', to: 'Field sales' }),
+      () => copyCourse(db, unnamed(org), id),
+    );
+    expect(copy).toMatchObject({ category: 'Field sales' });
     expect(await names()).toEqual([['Field sales', 2]]);
   });
 
