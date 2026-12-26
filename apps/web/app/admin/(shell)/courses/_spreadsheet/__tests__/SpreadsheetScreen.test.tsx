@@ -241,7 +241,28 @@ describe('when the answer is lost', () => {
     await importWith([lost, refusal('unauthenticated')]);
     await act(() => vi.advanceTimersByTimeAsync(60_000));
     expect(screen.getByRole('alert').textContent).toMatch(/session has ended/);
+    expect(screen.getByRole('alert').textContent).toContain(C.UNSURE);
     expect(sendImport).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(['conflict', 'auth_unavailable'])(
+    'cannot tell either when every later answer is only "%s"',
+    async (code) => {
+      vi.mocked(sendImport).mockResolvedValue(refusal(code));
+      await importWith([lost]);
+      await act(() => vi.advanceTimersByTimeAsync(4 * 60_000));
+      const said = screen.getByRole('alert').textContent;
+      expect(said).toContain(C.UNSURE);
+      expect(said).not.toMatch(/nothing was saved/i);
+    },
+  );
+
+  it('says that nothing was saved once an answer settles it', async () => {
+    await importWith([lost, refusal('conflict'), refusal('conflict', [IMPORT_CHANGED_SINCE])]);
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    const said = screen.getByRole('alert').textContent;
+    expect(said).toMatch(/nothing was saved/);
+    expect(said).not.toContain(C.UNSURE);
   });
 
   it('says after three minutes that it cannot tell, and where to look', async () => {

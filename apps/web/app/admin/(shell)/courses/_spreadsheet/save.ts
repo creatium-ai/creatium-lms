@@ -12,7 +12,7 @@ const EVERY_MS = 10_000;
 const UNTIL_MS = 3 * 60_000;
 
 /** Whether the first import may still be running, or be saved without this page knowing. */
-const mayBeSaved = ({ code, problems }: Refused): boolean =>
+export const mayBeSaved = ({ code, problems }: Refused): boolean =>
   NO_ANSWER.has(code) ||
   code === 'auth_unavailable' ||
   (code === 'conflict' && !problems.includes(IMPORT_CHANGED_SINCE));
@@ -25,27 +25,39 @@ export interface Saving {
   onLost: () => void;
 }
 
+export interface Saved {
+  end: SendEnd<SpreadsheetImportResponse>;
+  /** An answer was lost, and nothing since says whether the courses are there. */
+  unsure: boolean;
+}
+
+/** Only these two say what became of an import whose answer was lost. */
+const settles = (end: Saved['end']): boolean =>
+  end.ok || end.problems.includes(IMPORT_CHANGED_SINCE);
+
 /**
  * Saves the courses. When the answer is lost the very same import is sent again: the API says what
  * is there, and makes nothing twice.
  */
-export async function save(saving: Saving): Promise<SendEnd<SpreadsheetImportResponse>> {
+export async function save(saving: Saving): Promise<Saved> {
   const { bytes, checked, signal, onLost } = saving;
   let end = await sendImport(bytes, checked);
-  if (end.ok || !NO_ANSWER.has(end.code) || signal.aborted) {
-    return end;
+  if (end.ok || !NO_ANSWER.has(end.code)) {
+    return { end, unsure: false };
   }
-  onLost();
+  if (!signal.aborted) {
+    onLost();
+  }
   const until = Date.now() + UNTIL_MS;
-  for (let wait = FIRST_MS; Date.now() < until; wait = EVERY_MS) {
+  for (let wait = FIRST_MS; !signal.aborted && Date.now() < until; wait = EVERY_MS) {
     await pause(wait, signal);
     if (signal.aborted) {
-      return end;
+      break;
     }
     end = await sendImport(bytes, checked);
     if (end.ok || !mayBeSaved(end)) {
-      return end;
+      break;
     }
   }
-  return end;
+  return { end, unsure: !settles(end) };
 }

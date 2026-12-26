@@ -3,9 +3,9 @@
 import type { SpreadsheetCheckResponse } from '@open-lms/contracts';
 import { useEffect, useRef, useState } from 'react';
 import type { FileProblemProps } from '../../people/_import/FileParts';
-import { bytesOf, FOR_GOOD, NO_ANSWER, refusal, type Refused } from '../../people/_import/send';
+import { bytesOf, FOR_GOOD, refusal, type Refused } from '../../people/_import/send';
 import * as C from '../_copy/spreadsheet';
-import { save } from './save';
+import { mayBeSaved, save } from './save';
 import { sendCheck } from './send';
 
 /** The file as it was when it was chosen, so what is saved is what was checked. */
@@ -48,10 +48,15 @@ const refused = (file: string, why: Refused): Shown => ({
     again: !FOR_GOOD.has(why.code),
   },
 });
-const UNSURE: Shown = {
+/** Another check would make a second set of drafts, so the way to the courses is said first. */
+const unsureOf = (why: Refused): Shown => ({
   stage: START,
-  problem: { title: C.UNSURE_TITLE, text: C.UNSURE, again: true },
-};
+  problem: {
+    title: C.UNSURE_TITLE,
+    text: mayBeSaved(why) ? C.UNSURE : `${C.refusalText(why)} ${C.UNSURE}`,
+    again: true,
+  },
+});
 
 /** What the file would make. A file with nothing in it is not sent. */
 async function look({ name, bytes }: Chosen, signal: AbortSignal): Promise<Shown> {
@@ -102,12 +107,12 @@ function useSave(show: Show) {
     const { signal } = (page.current = new AbortController());
     show(at({ kind: 'saving', courses: check.courses.length }));
     const onLost = () => show(at({ kind: 'finding' }));
-    const end = await save({ bytes, checked: check.checked, signal, onLost });
+    const { end, unsure } = await save({ bytes, checked: check.checked, signal, onLost });
     busy.current = false;
     if (end.ok) {
       show(at({ kind: 'done', courses: end.answer.courses }));
     } else {
-      show(NO_ANSWER.has(end.code) ? UNSURE : refused(name, end));
+      show(unsure ? unsureOf(end) : refused(name, end));
     }
   };
 }

@@ -107,7 +107,7 @@ export const FINDING_ABOUT =
   'The connection was cut. This page asks again every few seconds, for up to 3 minutes. No course is made twice.';
 export const UNSURE_TITLE = 'We cannot tell yet what was saved';
 export const UNSURE =
-  'The connection was cut, and the LMS has not answered since. Look at your courses first: if these are there, all of them were saved.';
+  'The connection was cut before the answer came. Look at your courses first: if these are there, all of them were saved.';
 
 export const savedTitle = (count: number): string =>
   `${courses(count)} saved as ${count === 1 ? 'a draft' : 'drafts'}`;
