@@ -25,7 +25,7 @@ const form = (props: Partial<ChangeDatesProps> = {}) => (
   />
 );
 const show = (props?: Partial<ChangeDatesProps>) => renderInTheme(form(props));
-const theSwitch = () => screen.getByRole('switch', { name: 'Access ends' });
+const theEnd = () => screen.getByRole('checkbox', { name: 'Access ends' });
 const lastDay = () => screen.getByLabelText('Last day of access');
 const fill = (field: HTMLElement, value: string) => fireEvent.change(field, { target: { value } });
 const save = () => fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -41,7 +41,7 @@ afterEach(() => {
 describe('the dates of one person', () => {
   it('sends the end alone when only the end is set', async () => {
     show();
-    fireEvent.click(theSwitch());
+    fireEvent.click(theEnd());
     expect(screen.getByText('They can open lessons until the end of this day.')).toBeTruthy();
     fill(lastDay(), '2999-01-14');
     save();
@@ -68,7 +68,7 @@ describe('the dates of one person', () => {
   it('says that the end was changed meanwhile, stays open and fetches the page again', async () => {
     send.mockResolvedValue({ kind: 'moved' });
     show({ endsAt: JAN });
-    fireEvent.click(theSwitch());
+    fireEvent.click(theEnd());
     save();
     expect(await screen.findByText(/Someone else changed when access ends/)).toBeTruthy();
     expect(router.refresh).toHaveBeenCalled();
@@ -88,12 +88,12 @@ describe('the dates of one person', () => {
     show({ due: undefined });
     expect(screen.getByRole('dialog', { name: 'Access for Grace Mbeki' })).toBeTruthy();
     expect(screen.queryByRole('checkbox', { name: 'Set a due date' })).toBeNull();
-    expect(theSwitch()).toBeTruthy();
+    expect(theEnd()).toBeTruthy();
   });
 
   it('is the due date dialog of before with a server that has no end of access', () => {
     show({ endsAt: undefined });
     expect(screen.getByRole('dialog', { name: 'Due date for Grace Mbeki' })).toBeTruthy();
-    expect(screen.queryByRole('switch')).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: 'Access ends' })).toBeNull();
   });
 });

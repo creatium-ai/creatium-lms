@@ -20,7 +20,7 @@ test('an admin sets the day access ends, and is told when it was changed meanwhi
   await courses.openTab('People');
   const change = async (dates: CoursesPage, day: string) => {
     await dates.dialogButton('Change dates').click();
-    const end = dates.dialog.getByRole('switch', { name: 'Access ends' });
+    const end = dates.dialog.getByRole('checkbox', { name: 'Access ends' });
     if (!(await end.isChecked())) {
       await end.click();
     }

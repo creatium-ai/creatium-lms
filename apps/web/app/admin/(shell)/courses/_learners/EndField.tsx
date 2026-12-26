@@ -1,6 +1,6 @@
 'use client';
 
-import { Switch, TextField } from '@open-lms/maker-ui';
+import { Checkbox, TextField } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { Field } from '../_due/styles';
 import { DATES_COPY as C } from './dates-copy';
@@ -14,13 +14,12 @@ export interface EndFieldProps {
   onChange: (draft: EndDraft) => void;
 }
 
-/** When access ends: a switch until it is wanted. */
+/** When access ends: one checkbox until it is wanted, as the due date is. */
 export function EndField({ draft, disabled, error, onChange }: EndFieldProps): JSX.Element {
   return (
     <Field>
-      <Switch
+      <Checkbox
         label={C.ends}
-        description={C.endsHint}
         checked={draft.on}
         disabled={disabled}
         onChange={(on) => onChange({ ...draft, on })}
@@ -29,6 +28,7 @@ export function EndField({ draft, disabled, error, onChange }: EndFieldProps): J
         <TextField
           type="date"
           label={C.lastDay}
+          hint={C.endsHint}
           value={draft.date}
           disabled={disabled}
           error={error}
