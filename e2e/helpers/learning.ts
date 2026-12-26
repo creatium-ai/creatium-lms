@@ -6,6 +6,7 @@ import type { CallName } from '../mock-api/sessions';
 const MOCK_API_URL = `http://localhost:${MOCK_API_PORT}`;
 
 export type Control =
+  | { action: 'in-order'; courseId: string }
   | {
       action:
         | 'expire'
