@@ -113,7 +113,7 @@ test('an admin connects beside the switches, and the way there follows them', as
   await connect.menuOf('Asha Rao');
   await expect(connect.way).toHaveText('Connect ChatGPT');
   await connect.way.click();
-  await expect(connect.shell.heading('MCP')).toBeVisible();
+  await expect(connect.shell.heading('Claude and ChatGPT')).toBeVisible();
   await expect(connect.card('Connect ChatGPT').getByText(LINK)).toBeVisible();
 
   await test.step('all assistants off: neither the link nor the item', async () => {
