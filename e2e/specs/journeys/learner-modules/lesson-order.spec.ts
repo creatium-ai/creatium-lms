@@ -40,11 +40,14 @@ test.describe('a course whose lessons open in order', () => {
     const learner = new LearnerModulesPage(page);
     const token = await signInAs('modules-learner');
     await change(request, token, IN_ORDER);
-    await learner.open(lesson(3));
+    // As the new tab of "Open the page" comes back, when the lesson was locked meanwhile.
+    await learner.open(`${lesson(3)}?open=failed`);
 
-    await test.step('the locked lesson starts nothing', async () => {
+    await test.step('the locked lesson starts nothing, and says only why', async () => {
       await expect(learner.main.getByText('This lesson is not open yet')).toBeVisible();
       await expect(learner.main).toContainText(AFTER);
+      await expect(learner.main).not.toContainText('could not be opened');
+      await page.screenshot({});
       await learner.showItems();
       await expect(learner.inOutline('Our pricing page')).toHaveCount(0);
       expect((await stored(request, token, ONBOARDING)).calls.launch).toBe(0);
@@ -53,13 +56,6 @@ test.describe('a course whose lessons open in order', () => {
       const go = learner.link('Go to Why price objections happen');
       await expectTouchTarget(go, 'Go to the lesson');
       await go.click();
-    });
-
-    await test.step('a page that could not be opened adds nothing to a locked lesson', async () => {
-      await learner.open(`${lesson(3)}?open=failed`);
-      await expect(learner.main.getByText('This lesson is not open yet')).toBeVisible();
-      await expect(learner.main).not.toContainText('could not be opened');
-      await learner.open(lesson(2));
     });
 
     await test.step('finishing it opens the next one, without a reload', async () => {
@@ -155,6 +151,7 @@ test('finishing a lesson begun ahead offers nothing that is still locked', async
   await expect(learner.next).toHaveCount(0);
   const onwards = learner.link(/^See the .*still to do$/);
   await expect(onwards).toBeVisible();
+  await onwards.scrollIntoViewIfNeeded();
   await expectNoHorizontalOverflow(page);
   await expectNoA11yViolations(page);
   await learner.showItems();

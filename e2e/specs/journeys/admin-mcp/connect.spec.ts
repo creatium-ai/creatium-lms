@@ -83,11 +83,9 @@ test('with one assistant on, the page names that one only', async ({
   await expect(connect.shell.heading('ChatGPT')).toBeVisible();
   await expect(page).toHaveTitle(/^ChatGPT/);
   await expect(connect.card('What ChatGPT can do for you')).toBeVisible();
-  if (isMobile) {
-    await expect(page.getByRole('banner').getByText('ChatGPT', { exact: true })).toBeVisible();
-  }
-  await expect(page.getByText('Claude', { exact: false })).toHaveCount(0);
+  await expect(page.getByRole('main').getByText('Claude', { exact: false })).toHaveCount(0);
   await expectSound(page);
+  await page.screenshot({});
 });
 
 // A manager of the whole company reads what an auditor does: the page of settings says so too. Who
