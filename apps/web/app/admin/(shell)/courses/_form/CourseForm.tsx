@@ -44,9 +44,20 @@ function FormHeader({ course }: Pick<CourseFormProps, 'course'>): JSX.Element {
   );
 }
 
+interface ProblemProps {
+  text: ReactNode;
+  /** What was answered: each new one is brought into view. */
+  answer?: object | null;
+}
+
 // Always in the page, so a screen reader hears the text when it arrives.
-export function Problem({ text }: { text: ReactNode }): JSX.Element {
-  return <div role="alert">{text ? <Notice tone="warning">{text}</Notice> : null}</div>;
+export function Problem({ text, answer }: ProblemProps): JSX.Element {
+  const notice = text ? <Notice tone="warning">{text}</Notice> : null;
+  return (
+    <div role="alert">
+      {answer ? <BroughtIntoView message={answer}>{notice}</BroughtIntoView> : notice}
+    </div>
+  );
 }
 
 interface SavedCoverProps {
@@ -78,9 +89,7 @@ interface WhyNotProps {
 
 const WhyNot = ({ problem, theirs }: WhyNotProps): JSX.Element =>
   problem.kind === 'changed_meanwhile' ? (
-    <BroughtIntoView message={problem}>
-      <ChangedMeanwhile theirs={theirs} />
-    </BroughtIntoView>
+    <ChangedMeanwhile theirs={theirs} />
   ) : (
     <>{failureText(problem, CONFLICTS.change)}</>
   );
@@ -134,7 +143,10 @@ export function CourseForm(props: CourseFormProps): JSX.Element {
             rules={rules}
           />
           <SavedCover title={course.title} {...{ cover, reading, form }} />
-          <Problem text={form.problem && <WhyNot problem={form.problem} theirs={theirs} />} />
+          <Problem
+            answer={form.problem}
+            text={form.problem && <WhyNot problem={form.problem} theirs={theirs} />}
+          />
           <S.Buttons>
             <ActionLink href={coursePath(course.id)}>Cancel</ActionLink>
             <Button id={SUBMIT_ID} type="submit" size="lg" loading={form.busy || isReading}>
