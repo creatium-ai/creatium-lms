@@ -66,6 +66,17 @@ export const Word = styled('span')(({ theme }) => ({
     fontWeight: theme.typography.fontWeightMedium,
   },
   '&[data-tone="bad"]': { color: WARNING.words, fontWeight: 600 },
+  '& > svg': { display: 'none' },
+  // The company's accent may itself be yellow, red or green.
+  '[data-company-look] &[data-signal]': {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: 4,
+    '& > svg': { display: 'block', flexShrink: 0 },
+    '&[data-signal="done"]': { color: '#17643E' },
+    '&[data-signal="overdue"]': { color: '#8B500C' },
+    '&[data-signal="failed"]': { color: '#AB2939' },
+  },
 }));
 
 /** Under a name: when this person's access ends or ended. */

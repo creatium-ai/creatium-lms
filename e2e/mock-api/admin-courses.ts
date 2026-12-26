@@ -13,6 +13,7 @@ import type {
   PictureBody,
   Person,
   PersonCourse,
+  RenameCategoryBody,
   ReportCourse,
 } from '@open-lms/contracts';
 import {
@@ -60,6 +61,7 @@ import {
 import { learningIn, readLearningWith } from './person-learning.ts';
 import { UNREACHABLE } from './personas.ts';
 import { progressReach } from './progress-reach.ts';
+import { renameCategory } from './rename-category.ts';
 import { scoredClasses } from './scored-class.ts';
 import { teamClasses } from './team-classes.ts';
 
@@ -545,6 +547,12 @@ const ROUTES: readonly Route[] = [
   { method: 'POST', pattern: at('/courses'), access: MANAGE, run: create },
   { method: 'POST', pattern: at('/courses/sample'), access: MANAGE, run: addSample },
   { method: 'GET', pattern: at('/course-categories'), access: MANAGE, run: byCategory },
+  {
+    method: 'PATCH',
+    pattern: at('/course-categories'),
+    access: MANAGE,
+    run: ({ state, body }) => renameCategory(state.courses, body as Partial<RenameCategoryBody>),
+  },
   {
     method: 'GET',
     pattern: at(ONE),

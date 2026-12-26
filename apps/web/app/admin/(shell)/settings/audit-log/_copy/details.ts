@@ -2,8 +2,11 @@ import type { AuditEvent, AuditParty } from '@open-lms/contracts';
 import { placeName } from '../../../../_ui/place-name';
 import { providerDetail } from '../../../../_ui/providers';
 import { roleLabel } from '../../../people/_copy/roles';
+import { CATEGORY_DETAILS } from './category-details';
+import { languageName } from './language-name';
 import { MEMBERSHIP_DETAILS, PEOPLE_COUNTS } from './membership-details';
 import { MODULE_COUNTS, moduleLines } from './module-details';
+import { TOOL_GROUP_DETAILS } from './tool-group-details';
 
 const FIELDS: Readonly<Record<string, string>> = {
   displayName: 'name',
@@ -36,6 +39,7 @@ const ORGANISATION_FIELDS: Readonly<Record<string, string>> = {
   enabled: 'access for the organization',
   chatgpt: 'ChatGPT',
   claude: 'Claude',
+  tools: 'what assistants can do',
   coachOn: 'on or off',
   coachName: 'name',
   coachLink: 'link',
@@ -139,6 +143,7 @@ const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => st
   allowedFields: (fields) => `May read: ${learnerFields(fields)}`,
   previousAllowedFields: (fields) => `Could read before: ${learnerFields(fields)}`,
   due: ([due = '']) => DUE[due] ?? `Due: ${due}`,
+  language: ([language = '']) => `Language: ${languageName(language)}`,
   from: ([day = '']) => `Before: ${endDay(day)}`,
   to: ([day = '']) => `Access ends: ${endDay(day)}`,
   reason: ([reason = '']) => `Why: ${VIDEO_REFUSED[reason] ?? reason}`,
@@ -146,7 +151,9 @@ const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => st
   scormVersion: ([version]) => `SCORM ${version}`,
   account: ([account = '']) => `Sign-in account ${account}`,
   itemId: () => 'For one item of the course',
+  ...CATEGORY_DETAILS,
   ...MEMBERSHIP_DETAILS,
+  ...TOOL_GROUP_DETAILS,
 };
 
 const NONE = '0';

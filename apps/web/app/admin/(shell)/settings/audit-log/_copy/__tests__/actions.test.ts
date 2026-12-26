@@ -10,6 +10,7 @@ describe('what the log calls each change', () => {
 
   it('lets the log be filtered by what was done to courses', () => {
     expect([...ACTION_GROUPS.courses].sort()).toEqual([
+      'course.category_renamed',
       'course.cmi5_package_added',
       'course.created',
       'course.deleted',
@@ -27,6 +28,15 @@ describe('what the log calls each change', () => {
       'video_upload.cancelled',
       'video_upload.refused',
       'video_upload.started',
+    ]);
+  });
+
+  it('keeps video captions in their own filter', () => {
+    expect(GROUP_LABELS.captions).toBe('Video captions');
+    expect([...ACTION_GROUPS.captions].sort()).toEqual([
+      'video_captions.added',
+      'video_captions.removed',
+      'video_captions.replaced',
     ]);
   });
 

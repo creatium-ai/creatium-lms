@@ -18,27 +18,22 @@
   --warning-soft: #f3d084;
   --on-warning: #10454b;
   --warning-ink: #7e5f2c;
-  --paper: #fcf5ea;
+  --paper: #fefbf6;
   --veil: color-mix(in srgb, var(--paper) 90%, transparent);
   --cream: #f8ebd0;
   /* Large cards. A brand's own are almost white: a tint of some colors is too strong there. */
-  --surface: var(--cream);
+  --surface: #fffcf8;
   --surface-hover: var(--warm);
   --ink: #1d2424;
   --ink-soft: #565f5e;
-  --glass: linear-gradient(
-    140deg,
-    rgb(255 251 243 / 72%),
-    rgb(255 246 229 / 42%) 55%,
-    rgb(255 249 238 / 58%)
-  );
-  --glass-solid: #fffaf2;
+  --glass: linear-gradient(140deg, rgb(255 255 255 / 90%), rgb(255 255 255 / 78%));
+  --glass-solid: #fff;
   /* A card that fades from top to bottom. */
   --sheet: linear-gradient(rgb(255 255 255 / 92%), rgb(255 255 255 / 28%));
   --warm: color-mix(in srgb, var(--gold-soft) 26%, var(--glass-solid));
   --glass-edge: rgb(234 217 186 / 60%);
   --hover: rgb(255 252 245 / 80%);
-  --white: #fffbf5;
+  --white: #fff;
   --line: rgb(16 69 75 / 10%);
   --track: rgb(16 69 75 / 12%);
   --corner: 24px;
@@ -69,7 +64,7 @@
   background: var(--paper);
 }
 
-/* The page's own picture, as it is: no light or tint over it. */
+/* Keep the same faint texture behind the page and its phone menu. */
 .shell::before,
 .main::after {
   position: fixed;
@@ -77,8 +72,15 @@
   z-index: -1;
   content: '';
   background:
+    linear-gradient(var(--veil), var(--veil)),
     url('../../../admin/_ui/maker-ground.webp') center top / 1000px,
     var(--paper);
+}
+
+/* Keep the standard sketch for a company without a photo, with the same light paper over it. */
+.shell[data-company-look]::before,
+.shell[data-company-look] .main::after {
+  filter: grayscale(1) brightness(1.03);
 }
 
 /* An organization's own picture can be any color: paper over it, so dark words still read well.
@@ -217,7 +219,7 @@
   padding: 5px;
   background: var(--teal-glow);
   border: 1px solid rgb(255 255 255 / 25%);
-  border-radius: var(--menu-corner, 99px);
+  border-radius: var(--menu-corner, 12px);
 }
 
 .nav a {
@@ -231,7 +233,7 @@
   font-weight: 500;
   line-height: 16px;
   color: rgb(255 255 255 / 80%);
-  border-radius: var(--menu-item-corner, 99px);
+  border-radius: var(--menu-item-corner, 8px);
 }
 
 .nav a:hover,
@@ -440,6 +442,7 @@
   .shell::before,
   .main::after {
     background:
+      linear-gradient(var(--veil), var(--veil)),
       url('../../../admin/_ui/maker-ground.webp') center top / max(100%, 1440px) auto,
       var(--paper);
   }
@@ -476,6 +479,7 @@
     background: rgb(255 251 245 / 60%);
     backdrop-filter: blur(18px);
     border-color: var(--glass-edge);
+    border-radius: var(--menu-corner, 10px);
   }
 
   .nav a {
@@ -484,6 +488,7 @@
     font-size: 15px;
     line-height: 22px;
     color: var(--ink-soft);
+    border-radius: var(--menu-item-corner, 10px);
   }
 
   .nav a:hover {

@@ -1,6 +1,14 @@
 'use client';
 
-import { ChevronRightIcon, Meter, RowList, type TableColumn } from '@open-lms/maker-ui';
+import {
+  AlertIcon,
+  ClockIcon,
+  CheckIcon,
+  ChevronRightIcon,
+  Meter,
+  RowList,
+  type TableColumn,
+} from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { LocalDate } from '../../../../(learner)/_courses/LocalDate';
 import { CalmTable, LastFact, NarrowOnly, Opener, WideOnly } from '../../../_ui/calm-list';
@@ -17,12 +25,18 @@ export interface LearnersListProps {
   onOpen: (row: LearnerRow) => void;
 }
 
+const SIGNAL = { done: CheckIcon, overdue: ClockIcon, failed: AlertIcon };
+
 /** The bar is for the eye only: the word beside it says the same. */
 function Progress({ row }: { row: LearnerRow }): JSX.Element {
-  const { word, tone } = standingOf(row);
+  const { word, tone, signal } = standingOf(row);
+  const Icon = signal && SIGNAL[signal];
   return (
     <S.Progress>
-      <S.Word data-tone={tone}>{word}</S.Word>
+      <S.Word data-tone={tone} data-signal={signal}>
+        {Icon ? <Icon size={14} aria-hidden="true" /> : null}
+        {word}
+      </S.Word>
       {isPartWay(row) ? <Meter value={row.share} /> : null}
     </S.Progress>
   );

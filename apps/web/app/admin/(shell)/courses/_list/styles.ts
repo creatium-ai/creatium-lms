@@ -1,7 +1,7 @@
 'use client';
 
 import { styled } from '@mui/material/styles';
-import { MEDIA_CARD_CELL, SHORT_SCREEN, ToggleGroup } from '@open-lms/maker-ui';
+import { Button, MEDIA_CARD_CELL, SHORT_SCREEN, ToggleGroup } from '@open-lms/maker-ui';
 import { ShellLink } from '../../../_ui/parts';
 
 /** The categories on the left and the search on the right, as in Maker's course library. */
@@ -65,7 +65,7 @@ export const Pills = styled(ToggleGroup)(({ theme }) => ({
     color: theme.maker.text.primary,
     background: theme.maker.surface.card,
     border: `1px solid ${theme.maker.border.default}`,
-    borderRadius: 999,
+    borderRadius: 10,
     '@media (pointer: coarse)': { minHeight: 44, padding: '0 16px' },
     [TABLET]: { padding: '0 10px' },
   },
@@ -87,7 +87,7 @@ export const MoreCategories = styled('div')({
   maxWidth: 220,
   '& button': {
     minHeight: 32,
-    borderRadius: 999,
+    borderRadius: 10,
     '@media (pointer: coarse)': { minHeight: 44 },
   },
 });
@@ -108,7 +108,9 @@ export const Sections = styled('div')(({ theme }) => ({
 
 export const Section = styled('section')({ display: 'grid', gap: 20, minWidth: 0 });
 
+/** It gives way to "See all", which stays beside it on a phone. */
 export const SectionName = styled('div')({
+  flex: '1 1 0',
   display: 'flex',
   flexWrap: 'wrap',
   alignItems: 'baseline',
@@ -135,6 +137,9 @@ export const WIDE_COLUMNS = 3;
 const PHONE = '@media (max-width: 559.95px)';
 const WIDE = '@media (min-width: 880px)';
 const SMALL_CARDS = '@media (min-width: 1080px)';
+
+/** On a phone it can stand under the name, so its word starts where the name does. */
+export const Rename = styled(Button)({ [PHONE]: { marginInlineStart: -12 } });
 
 /** The courses. It takes focus after a page change, so it has no outline of its own. */
 export const Grid = styled('ul')(({ theme }) => ({
