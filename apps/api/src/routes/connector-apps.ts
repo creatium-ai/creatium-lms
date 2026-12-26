@@ -8,6 +8,7 @@ import {
 import { listApps, removeApp, saveApp, type ConnectorApp, type Database } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
+import { seenOf } from '../http/seen.js';
 import { isUnknownApp, personalProvider } from '../modules/connectors/personal.js';
 import { type Connectors } from '../modules/connectors/settings.js';
 import { actorOf } from '../people/answer.js';
@@ -26,13 +27,6 @@ const unknownApp = (name: string) =>
   new ApiError('validation_failed', `${name} does not know this app`, [
     { path: 'app', message: 'Check the client ID and the client secret' },
   ]);
-
-function seenOf({ savedAt }: ConnectorAppSeen): Date | null | undefined {
-  if (savedAt === undefined) {
-    return undefined;
-  }
-  return savedAt === 'none' ? null : new Date(savedAt);
-}
 
 const usedBy = (app: ConnectorApp | undefined): ConnectorAppState['uses'] => {
   if (!app) {

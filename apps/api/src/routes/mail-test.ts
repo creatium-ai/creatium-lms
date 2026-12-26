@@ -1,7 +1,8 @@
-import { MailSettingsBody, MailTestResult } from '@open-lms/contracts';
+import { MailSettingsBody, MailSettingsSeen, MailTestResult } from '@open-lms/contracts';
 import { takeMailTest, type Database } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
+import { seenOf } from '../http/seen.js';
 import { type MailResult } from '../mail/mailer.js';
 import { type SmtpSettings } from '../mail/settings.js';
 import { smtpMailer } from '../mail/smtp.js';
@@ -58,11 +59,12 @@ export function registerMailTest(
     path: '/admin/mail/test',
     access: 'platform.manage',
     beforeBody,
+    query: MailSettingsSeen,
     body: MailSettingsBody,
     response: MailTestResult,
     errors: ['conflict', 'too_many_requests'],
-    handler: async ({ body, principal }) => {
-      const { settings } = await settingsFor(db(), mail, body);
+    handler: async ({ query, body, principal }) => {
+      const { settings } = await settingsFor(db(), mail, { body, seen: seenOf(query) });
       if (!(await takeMailTest(db(), principal.id))) {
         throw new ApiError(
           'too_many_requests',
