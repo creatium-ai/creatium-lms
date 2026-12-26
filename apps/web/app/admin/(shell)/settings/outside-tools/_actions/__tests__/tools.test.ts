@@ -1,5 +1,5 @@
 // @vitest-environment node
-import type { LtiField } from '@open-lms/contracts';
+import type { LtiField, LtiToolChange } from '@open-lms/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   anLtiTool,
@@ -95,7 +95,10 @@ describe('changing a tool', () => {
     api.changeLtiTool.mockResolvedValue(ok(anLtiTool()));
     const ticked = { allowedFields: ['name', 'email', 'roles'] };
     expect(await changeTool(TOOL_ID, ticked, ['name', 'email'])).toEqual({ kind: 'changed' });
-    expect(api.changeLtiTool).toHaveBeenCalledWith(TOOL_ID, { allowedFields: ['name', 'roles'] });
+    expect(api.changeLtiTool).toHaveBeenCalledWith(TOOL_ID, {
+      allowedFields: ['name', 'roles'],
+      was: { allowedFields: ['name'] },
+    });
   });
 
   it.each([
@@ -118,6 +121,53 @@ describe('changing a tool', () => {
   ])('asks the API for nothing about %s with %j', async (id, input) => {
     expect(await changeTool(id, input, undefined)).toEqual(refused('failed'));
     expect(api.changeLtiTool).not.toHaveBeenCalled();
+  });
+});
+
+describe('two admins who change what a tool is told', () => {
+  /** An API that has one tool and, as the real one, compares what was seen. */
+  function anApi(allowedFields: LtiField[]) {
+    const stored = { allowedFields };
+    const plain = (list: readonly LtiField[]) => [...list].sort().join();
+    api.fetchLtiTools.mockImplementation(() =>
+      Promise.resolve(ok({ items: [anLtiTool({ allowedFields: stored.allowedFields })] })),
+    );
+    api.changeLtiTool.mockImplementation(
+      (_id: string, { allowedFields: next, was }: Required<LtiToolChange>) => {
+        const isKnown = [was.allowedFields, next].map(plain).includes(plain(stored.allowedFields));
+        if (!isKnown) {
+          return Promise.resolve(no('conflict', { paths: ['allowedFields'] }));
+        }
+        stored.allowedFields = next;
+        return Promise.resolve(ok(anLtiTool(stored)));
+      },
+    );
+    return stored;
+  }
+  const save = (allowedFields: LtiField[]) => changeTool(TOOL_ID, { allowedFields }, ['email']);
+
+  it.each<[string, LtiField[][]]>([
+    ['takes the email away', [[], ['email', 'roles']]],
+    ['adds the roles', [['email', 'roles'], []]],
+  ])('both keep their ticks when the one who %s is first', async (_, lists) => {
+    const stored = anApi(['email']);
+    expect(await Promise.all(lists.map(save))).toEqual([{ kind: 'changed' }, { kind: 'changed' }]);
+    expect(stored.allowedFields).toEqual(['roles']);
+    expect(api.changeLtiTool).toHaveBeenCalledTimes(3);
+  });
+
+  it('gives up after three tries, and says no more than that it failed', async () => {
+    anApi(['email']);
+    api.changeLtiTool.mockResolvedValue(no('conflict', { paths: ['allowedFields'] }));
+    expect(await save([])).toEqual(refused('failed'));
+    expect(api.changeLtiTool).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not send again what got no answer', async () => {
+    anApi(['email']);
+    api.changeLtiTool.mockResolvedValue(no('unavailable', { reason: 'network' }));
+    expect(await save([])).toEqual(refused('unreachable'));
+    expect(api.changeLtiTool).toHaveBeenCalledTimes(1);
   });
 });
 

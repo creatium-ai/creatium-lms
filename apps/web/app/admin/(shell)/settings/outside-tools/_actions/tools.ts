@@ -4,6 +4,7 @@ import {
   LtiToolChange,
   LtiToolInput,
   LtiToolParams,
+  type LtiTool,
   type LtiToolCheck,
 } from '@open-lms/contracts';
 import { z } from 'zod';
@@ -13,11 +14,11 @@ import {
   removeLtiTool,
   testLtiTool,
 } from '../../../../../_api/lti-tools';
-import type { ApiFailure } from '../../../../../_api/admin-call';
+import type { ApiFailure, ApiResult } from '../../../../../_api/admin-call';
 import { fieldsOf, type ToolField } from '../_state/form';
 import { toOutsideTool, type OutsideTool } from '../_state/tool';
 import { changed, reasonOf, refused, type Refused } from './outcome';
-import { fieldsToAllow } from './personal-fields';
+import { changeWithMyTicks } from './personal-fields';
 
 export type Invalid = { kind: 'invalid'; fields: ToolField[] };
 export type AddResult = { kind: 'added'; tool: OutsideTool } | Invalid | Refused;
@@ -51,21 +52,17 @@ export async function addTool(input: unknown): Promise<AddResult> {
   return { kind: 'added', tool: toOutsideTool(answer.data) };
 }
 
-/** The change to send, with the personal fields as they are now and my ticks on them. */
-async function changeToSend(
+/** Sends the change, with my ticks on the personal fields as they are now. */
+async function sendChange(
   toolId: string,
-  change: LtiToolChange,
+  { allowedFields, ...change }: LtiToolChange,
   openedWith: unknown,
-): Promise<LtiToolChange | Refused> {
-  if (change.allowedFields === undefined) {
-    return change;
+): Promise<ApiResult<LtiTool> | Refused> {
+  if (allowedFields === undefined) {
+    return changeLtiTool(toolId, change);
   }
   const was = PersonalFields.safeParse(openedWith);
-  if (!was.success) {
-    return FAILED;
-  }
-  const allowedFields = await fieldsToAllow(toolId, was.data, change.allowedFields);
-  return 'kind' in allowedFields ? allowedFields : { ...change, allowedFields };
+  return was.success ? changeWithMyTicks(toolId, { ...change, allowedFields }, was.data) : FAILED;
 }
 
 /** `openedWith`: the personal fields the tool was allowed when the form opened. */
@@ -79,13 +76,13 @@ export async function changeTool(
   if (toolId === null || !body.success) {
     return FAILED;
   }
-  const change = await changeToSend(toolId, body.data, openedWith);
-  if ('kind' in change) {
-    return change;
+  const answer = await sendChange(toolId, body.data, openedWith);
+  if (!('ok' in answer)) {
+    return answer;
   }
-  const answer = await changeLtiTool(toolId, change);
   if (!answer.ok) {
-    return notSaved(answer);
+    // A conflict here is about the personal fields, not about a course that opens the tool.
+    return answer.kind === 'conflict' ? FAILED : notSaved(answer);
   }
   changed('changed', toolId);
   return { kind: 'changed' };

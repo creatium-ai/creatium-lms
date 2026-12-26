@@ -91,6 +91,17 @@ function onList(
   return { status: 201, body: tool };
 }
 
+/** The rule of the real API: neither what was seen, nor already what is asked for. */
+function isChangedMeanwhile(
+  tool: LtiTool,
+  { allowedFields }: LtiToolChange,
+  was: LtiToolChange['was'],
+): boolean {
+  const plain = (fields: readonly string[]) => [...fields].sort().join();
+  const known = allowedFields && was && [allowedFields, was.allowedFields].map(plain);
+  return known !== undefined && !known.includes(plain(tool.allowedFields));
+}
+
 function onOne(tools: LtiTool[], tool: LtiTool, method: string, body: LtiToolChange): Answer {
   if (method === 'DELETE') {
     if (tool.id === USED_TOOL_ID) {
@@ -102,7 +113,10 @@ function onOne(tools: LtiTool[], tool: LtiTool, method: string, body: LtiToolCha
   if (isPlain(body)) {
     return plainRefused();
   }
-  const { key: _key, ...rest } = body;
+  const { key: _key, was, ...rest } = body;
+  if (isChangedMeanwhile(tool, rest, was)) {
+    return failure('conflict', [{ path: 'allowedFields', message: 'changed meanwhile' }]);
+  }
   Object.assign(tool, rest);
   return { status: 200, body: tool };
 }
