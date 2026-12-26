@@ -272,8 +272,11 @@ const ROUTES: Route[] = [
 ];
 
 export function send(res: ServerResponse, { status, body }: Answer): void {
-  res.writeHead(status, { 'content-type': 'application/json', 'x-request-id': BROKEN_REQUEST_ID });
-  res.end(status === 204 ? undefined : JSON.stringify(body));
+  const isFile = typeof body === 'string';
+  const type = isFile ? 'text/csv; charset=utf-8' : 'application/json';
+  res.writeHead(status, { 'content-type': type, 'x-request-id': BROKEN_REQUEST_ID });
+  const text = isFile ? body : JSON.stringify(body);
+  res.end(status === 204 ? undefined : text);
 }
 
 export async function readText(req: IncomingMessage): Promise<string> {

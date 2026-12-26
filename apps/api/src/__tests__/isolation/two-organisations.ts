@@ -36,7 +36,7 @@ export interface Reply {
   status: number;
   text: string;
 }
-/** What came of one request: the answer, and for a write both organisations' rows after it. */
+/** What came of one request: the answer, and when it writes both organisations' rows after it. */
 interface Outcome {
   reply: Reply;
   mine: string[];
@@ -51,6 +51,13 @@ export interface Swapped {
 }
 
 export const isRead = ({ route }: Ask): boolean => route.startsWith('GET');
+/** Reads that the audit log keeps a record of. */
+const RECORDED = new Set([
+  'GET /progress/courses/:courseId/learners/export',
+  'GET /people/:id/data-export',
+  'GET /me/data-export',
+]);
+export const writesRows = (ask: Ask): boolean => !isRead(ask) || RECORDED.has(ask.route);
 
 class Undo extends Error {}
 
@@ -203,12 +210,13 @@ export async function openTwoOrganisations(
   const before = await start();
   await openUpload(t.db, media, mine);
   await storeVideo(t.db, media, mine);
-  /** Does something with the database, and undoes it. A read can write too: into the audit log. */
-  async function undone<T>(work: () => Promise<T>): Promise<T> {
-    let done: { with: T } | undefined;
+
+  /** Sends one request, reads what is asked of the rows after it, and undoes it. */
+  async function undone<T>(server: Server, one: Ask, things: Things, after: (r: Reply) => T) {
+    let seen: Awaited<T> | undefined;
     const running = t.db.transaction(async (tx) => {
       current = tx as unknown as Db;
-      done = { with: await work() };
+      seen = await after(await send(server, one, things));
       throw new Undo();
     });
     await running
@@ -220,9 +228,9 @@ export async function openTwoOrganisations(
       .finally(() => {
         current = t.db;
       });
-    return done!.with;
+    return seen!;
   }
-  await whileAlone((one) => undone(() => send(before, one, mine)), t.db, mineOrg);
+  await whileAlone((one) => undone(before, one, mine, (reply) => reply), t.db, mineOrg);
 
   // A new one, because the API keeps some answers for a while.
   const server = await start();
@@ -240,11 +248,9 @@ export async function openTwoOrganisations(
   const theirRows = await rowsOf(t.db, tables, theirOrg);
   const theirIds = new Set(theirRows.join('\n').match(UUID));
 
-  /** Sends one request and undoes it. */
   const ask = (one: Ask, things: Things = mine): Promise<Outcome> =>
-    undone(async () => {
-      const reply = await send(server, one, things);
-      const rows = (org: string) => (isRead(one) ? [] : rowsOf(current, tables, org));
+    undone(server, one, things, async (reply) => {
+      const rows = (org: string) => (writesRows(one) ? rowsOf(current, tables, org) : []);
       return { reply, mine: await rows(mineOrg), theirs: await rows(theirOrg) };
     });
 
