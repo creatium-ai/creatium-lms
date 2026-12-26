@@ -128,10 +128,33 @@ describe('coming back after the tab was closed', () => {
     expect(stage().kind).toBe('done');
   });
 
-  it('carries on in another browser too, which has no note of the file', async () => {
-    const { desk, tools } = deskWith({}, [half]);
+  it('starts anew in another browser, which has no note of the file: it may be another one', async () => {
+    const { desk, tools, sent } = deskWith({}, [half]);
     await desk.choose(file());
+    expect(tools.start).toHaveBeenCalledTimes(1);
+    expect(sent.sort()).toEqual([1, 2, 3]);
+  });
+
+  it('carries on there when the person says which one it is', async () => {
+    const read = async () => ({ ok: true, data: half }) as const;
+    const { desk, tools, sent, stage } = deskWith({ read }, [half]);
+    await desk.choose(file(), half);
     expect(tools.start).not.toHaveBeenCalled();
+    expect(sent).toEqual([2]);
+    expect(stage().kind).toBe('done');
+  });
+
+  it.each([
+    ['with another name', file('other.mp4')],
+    ['of another size', file('talk.mp4', 1000, `${MP4}longer than it was`)],
+    ['changed since this browser sent it', file('talk.mp4', 2000)],
+  ])('refuses a file %s for the one that was named', async (_name, chosen) => {
+    const { desk, tools, sent } = deskWith({}, [half]);
+    remember(half.uploadId, file());
+    await desk.choose(chosen, half);
+    expect(desk.state().problem).toMatch(/not the same file/);
+    expect(tools.start).not.toHaveBeenCalled();
+    expect(sent).toEqual([]);
   });
 
   it.each([
@@ -148,6 +171,7 @@ describe('coming back after the tab was closed', () => {
   it('says so when a day passed and the upload is gone', async () => {
     const gone = async () => no('not_found');
     const { desk } = deskWith({ read: gone, complete: gone }, [half]);
+    remember(half.uploadId, file());
     await desk.choose(file());
     expect(desk.state().problem).toMatch(/no longer there/);
     expect(desk.state().open).toEqual([]);
@@ -155,6 +179,7 @@ describe('coming back after the tab was closed', () => {
 
   it('is done when another browser finished it meanwhile', async () => {
     const { desk, sent, stage } = deskWith({ read: async () => no('not_found') }, [half]);
+    remember(half.uploadId, file());
     await desk.choose(file());
     expect(stage().kind).toBe('done');
     expect([sent, desk.state().open]).toEqual([[], []]);
@@ -168,6 +193,7 @@ describe('coming back after the tab was closed', () => {
       { read: async () => no('not_found'), complete: async () => no(code) },
       [half],
     );
+    remember(half.uploadId, file());
     await desk.choose(file());
     expect(desk.state().problem).toMatch(why);
     expect(stage().kind).toBe('choosing');
@@ -177,6 +203,7 @@ describe('coming back after the tab was closed', () => {
   it('says that the course may be made of modules now', async () => {
     const all = { ...half, receivedParts: [1, 2, 3] };
     const { desk } = deskWith({ complete: async () => no('conflict') }, [all]);
+    remember(all.uploadId, file());
     await desk.choose(file());
     expect(desk.state().problem).toMatch(/divided into modules/);
     expect(desk.state().open).toHaveLength(1);
@@ -189,9 +216,39 @@ describe('coming back after the tab was closed', () => {
   });
 });
 
+describe('a file for a lesson', () => {
+  it('goes through the look at its place each time, also after a refusal', async () => {
+    let send: DeskTools['send'] = async () => no('company_storage_limit');
+    const { desk, tools, stage } = deskWith({
+      looksItself: true,
+      send: (...args) => send(...args),
+    });
+    await desk.choose(file());
+    expect(desk.state().open).toHaveLength(1);
+    send = async () => ({ ok: true, data: null });
+    await desk.choose(file());
+    expect(tools.start).toHaveBeenCalledTimes(2);
+    expect(stage().kind).toBe('done');
+    expect(desk.state().open).toEqual([]);
+  });
+
+  it('can be tried again when nobody could say what is open there', async () => {
+    const start = vi.fn<DeskTools['start']>();
+    start.mockResolvedValueOnce({ ...no('unreachable'), canRetry: true });
+    start.mockResolvedValue({ ok: true, data: upload() });
+    const { desk, stage } = deskWith({ looksItself: true, start });
+    await desk.choose(file());
+    expect(desk.state()).toMatchObject({ canRetry: true, stage: { kind: 'choosing' } });
+    expect(desk.state().problem).toMatch(/could not be reached/);
+    await desk.retry();
+    expect(stage().kind).toBe('done');
+  });
+});
+
 describe('two uploads at once', () => {
   it('does not send what another tab is sending', async () => {
     const { desk, sent, stage } = deskWith({ alone: async () => null }, [upload()]);
+    remember(upload().uploadId, file());
     await desk.choose(file());
     expect(desk.state().problem).toBe(C.elsewhere);
     expect([sent, stage().kind]).toEqual([[], 'choosing']);

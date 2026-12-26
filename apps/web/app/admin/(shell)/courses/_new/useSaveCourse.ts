@@ -28,6 +28,8 @@ export type SaveProblem =
       problem: Problem;
       /** The course is there as a draft, and only what is in it is not saved. */
       made: boolean;
+      /** Lessons that have to be uploaded again, by name. */
+      lost?: readonly string[];
     };
 
 const LOST = { kind: 'unreachable' } as const;
@@ -53,7 +55,7 @@ const problemOf = (end: Exclude<CourseEnd, Saved>): SaveProblem => {
   }
   return end.kind === 'invalid'
     ? { kind: 'refused', problem: CONFLICT, made: false }
-    : { kind: 'refused', problem: end.failure, made: end.made };
+    : { kind: 'refused', problem: end.failure, made: end.made, lost: end.lost };
 };
 
 const NOTHING = () => undefined;

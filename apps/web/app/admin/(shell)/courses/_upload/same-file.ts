@@ -20,17 +20,26 @@ export const forget = (uploadId: string): void => {
   quietly(() => window.localStorage.removeItem(keyOf(uploadId)));
 };
 
+const notedOf = ({ uploadId }: VideoUpload): string | null =>
+  quietly(() => window.localStorage.getItem(keyOf(uploadId)));
+
+const looksAlike = (file: File, { fileName, byteSize }: VideoUpload): boolean =>
+  fileName === file.name.trim() && byteSize === file.size;
+
 /**
- * The open upload this file belongs to. Name and size must match, and the date too when this
- * browser started the upload: parts of two different files would make one broken video.
+ * Whether this can be the file of an upload that a person chose to go on with. Without a note of
+ * its date, as in another browser, their word is taken for it.
  */
-export function uploadOf(file: File, open: readonly VideoUpload[]): VideoUpload | null {
-  const name = file.name.trim();
-  return (
-    open.find((upload) => {
-      const noted = quietly(() => window.localStorage.getItem(keyOf(upload.uploadId)));
-      const sameDate = noted === null || noted === String(file.lastModified);
-      return upload.fileName === name && upload.byteSize === file.size && sameDate;
-    }) ?? null
-  );
+export function canBeFileOf(file: File, upload: VideoUpload): boolean {
+  const noted = notedOf(upload);
+  return looksAlike(file, upload) && (noted === null || noted === String(file.lastModified));
 }
+
+/**
+ * The open upload this file belongs to, to go on with unasked. Only one that this browser noted
+ * the date of: two files can share a name and a size, and parts of both would make a broken video.
+ */
+export const uploadOf = (file: File, open: readonly VideoUpload[]): VideoUpload | null =>
+  open.find(
+    (upload) => looksAlike(file, upload) && notedOf(upload) === String(file.lastModified),
+  ) ?? null;

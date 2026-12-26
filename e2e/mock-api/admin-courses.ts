@@ -23,6 +23,7 @@ import {
   copyModules,
   counted,
   coursesPlaying,
+  deleteModules,
   isDivided,
   readModules,
   saveModules,
@@ -307,11 +308,12 @@ function change(call: Call, course: Course): Answer {
 }
 
 /** As in the real API: a course that anyone was ever enrolled in stays, also after they left it. */
-function deleteCourse({ state }: Call, { id }: Course): Answer {
+function deleteCourse({ token, state }: Call, { id }: Course): Answer {
   if (state.enrolments.some((row) => row.courseId === id)) {
     return failure('conflict');
   }
   state.courses = state.courses.filter((course) => course.id !== id);
+  deleteModules(token, id);
   return ok({ id });
 }
 
@@ -882,6 +884,7 @@ async function answerControl(req: IncomingMessage, url: URL): Promise<Answer> {
     }
   } else {
     state.courses = state.courses.filter((course) => course.id !== command.id);
+    deleteModules(token, command.id);
   }
   return ok({ status: 'ok' });
 }

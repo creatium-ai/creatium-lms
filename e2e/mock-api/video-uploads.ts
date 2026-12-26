@@ -2,7 +2,7 @@
 // one, with small parts so that a small file has many. It keeps no bytes, only how many came.
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { CourseContent, ErrorCode, VideoUpload } from '@open-lms/contracts';
+import type { Course, CourseContent, ErrorCode, VideoUpload } from '@open-lms/contracts';
 import { courseNow } from './admin-courses.ts';
 import { contentAt, isDivided, placeRefusal, putPackage, type Place } from './admin-modules.ts';
 import type { Answer } from './answers.ts';
@@ -175,24 +175,15 @@ const videoOf = (upload: VideoUpload, before: CourseContent | null | undefined):
   completionPercent: before?.kind === 'video' ? before.completionPercent : 90,
 });
 
-function complete(token: string, state: State, upload: VideoUpload): Answer {
-  const course = courseNow(token, upload.courseId);
-  if (!course) {
-    return no('not_found');
-  }
-  const isWhole = upload.receivedParts.length === upload.partCount;
-  const place = placeOf(upload);
-  const refusal = place && placeRefusal(token, course, place, 'video');
-  if (refusal) {
-    return no(refusal);
-  }
-  if (!isWhole || (!place && isDivided(token, course.id))) {
-    return no('conflict');
-  }
+/** Its module, lesson or course is gone: nothing can go on with it, so it is over. */
+function endNowhere(state: State, upload: VideoUpload): Answer {
   state.uploads = state.uploads.filter((other) => other !== upload);
-  if (state.unreadable) {
-    return no('video_unreadable');
-  }
+  return no('not_found');
+}
+
+/** Puts a file that can be played where it is for. */
+function putIn(token: string, course: Course, upload: VideoUpload): Answer {
+  const place = placeOf(upload);
   if (place) {
     const title = upload.fileName.replace(/\.[^.]+$/, '');
     const content = videoOf(upload, contentAt(token, course, place));
@@ -200,6 +191,24 @@ function complete(token: string, state: State, upload: VideoUpload): Answer {
   }
   course.content = videoOf(upload, course.content);
   return ok(course);
+}
+
+function complete(token: string, state: State, upload: VideoUpload): Answer {
+  const course = courseNow(token, upload.courseId);
+  const isWhole = upload.receivedParts.length === upload.partCount;
+  const place = placeOf(upload);
+  const refusal = course && place && placeRefusal(token, course, place, 'video');
+  if (!course || refusal === 'not_found') {
+    return endNowhere(state, upload);
+  }
+  if (refusal) {
+    return no(refusal);
+  }
+  if (!isWhole || (!place && isDivided(token, course.id))) {
+    return no('conflict');
+  }
+  state.uploads = state.uploads.filter((other) => other !== upload);
+  return state.unreadable ? no('video_unreadable') : putIn(token, course, upload);
 }
 
 async function answerOne(

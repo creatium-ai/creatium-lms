@@ -1,7 +1,7 @@
 import type { CourseModules } from '../../../../_api/course-shape';
 import { applyChange, logged, type Change } from './changes';
 import { asCopied } from './copied';
-import { draftOf, FIRST_DRAFT, isWhatWasSent, sameDraft, type Draft } from './draft';
+import { draftOf, FIRST_DRAFT, isWhatWasSent, needsUpload, sameDraft, type Draft } from './draft';
 import { clashesOf, idsOfArrived, NO_CLASHES, redo, type Clashes } from './merge';
 
 /** A save that was never answered: it may have arrived, or still be on its way. */
@@ -58,7 +58,14 @@ export const asSent = (edit: Edit): Edit =>
     ? edit
     : { ...edit, sent: [...edit.sent, { draft: edit.draft, since: [] }] };
 
-/** The same modules for another course, when the one they were for is gone. */
+/** What does not come along to another course, by name: its files went with the one it was in. */
+export const lostWith = ({ draft }: Edit): string[] =>
+  draft.flatMap(({ items }) => items.filter(needsUpload).map(({ title }) => title));
+
+/**
+ * The same modules for another course, when the one they were for is gone. What only an upload can
+ * put back is left out, as a save would be refused for it.
+ */
 export function asNew({ draft }: Edit): Edit {
   let count = 0;
   const fresh = () => {
@@ -68,7 +75,9 @@ export function asNew({ draft }: Edit): Edit {
   const again = draft.map((module) => ({
     ...module,
     ...fresh(),
-    items: module.items.map((item) => ({ ...item, ...fresh(), started: false })),
+    items: module.items
+      .filter((item) => !needsUpload(item))
+      .map((item) => ({ ...item, ...fresh(), started: false })),
   }));
   const log = again.flatMap(({ items, ...module }): Change[] => [
     { do: 'add_module', module: { ...module, items: [] } },

@@ -94,11 +94,10 @@ export const LIMIT_COPY = {
 
 /** Why an uploaded video did not get to its module or lesson, where a course has other reasons. */
 export const VIDEO_WORDS: Readonly<Record<string, string>> = {
-  other_file: 'This is not the same file. Choose the one you started with.',
   module_full: `${LIMIT_COPY.module} Add the video to another one.`,
   course_full: LIMIT_COPY.course,
   not_found:
-    'This upload has ended, or its module or lesson was removed. Load this page again to see what is there.',
+    'This upload has ended: it was canceled, or its module or lesson was removed. Load this page again to see what is there.',
   conflict:
     'This video cannot be added now. Too many uploads may be open, or the lesson may have changed. Cancel an open upload, or load this page again.',
 };

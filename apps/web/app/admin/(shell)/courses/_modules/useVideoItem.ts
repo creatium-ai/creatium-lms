@@ -7,7 +7,7 @@ import type { StoredItem } from '../_package/send';
 import { openUploads, startUpload, type Answer } from '../_upload/api';
 import type { DeskState, UploadDesk } from '../_upload/desk';
 import { isSamePlace, type VideoPlace } from '../_upload/place';
-import { uploadOf } from '../_upload/same-file';
+import { canBeFileOf, uploadOf } from '../_upload/same-file';
 import { useDesk } from '../_upload/useDesk';
 import { VIDEO_WORDS } from './editor-copy';
 import type { PackageHost, Place } from './usePackageItem';
@@ -17,6 +17,8 @@ export interface VideoItemOptions {
   place: Place;
   /** The upload to go on with. No other file will do then. */
   only?: VideoUpload;
+  /** The upload was thrown away while it was on its way. */
+  onCancelled?: () => void;
   /** The place has an id of its own from here on. */
   onPlaced?: (id: string) => void;
   onAdded: (stored: StoredItem) => void;
@@ -26,8 +28,9 @@ export interface VideoItemOptions {
 export interface VideoItem {
   desk: UploadDesk;
   state: DeskState;
-  /** Shows on the page what was left open here. */
-  refresh: () => void;
+  cancel: (uploadId: string) => Promise<void>;
+  /** On closing: shows on the page what was left open here, or is no longer. */
+  settle: () => void;
 }
 
 /** The place with its id. What was changed is saved first, which may be what gives it one. */
@@ -55,7 +58,7 @@ async function startIn(
   file: File,
 ): Promise<Answer<VideoUpload> | null> {
   const { only } = options;
-  if (only && !uploadOf(file, [only])) {
+  if (only && !canBeFileOf(file, only)) {
     return { ok: false, code: 'other_file' };
   }
   const place = await placeNow(options);
@@ -64,24 +67,24 @@ async function startIn(
   }
   // Asked now and not when the page was loaded: another tab or a closed dialog may have left one.
   const open = await openUploads(place.courseId);
-  const known = open.ok
-    ? uploadOf(
+  if (!open.ok) {
+    // One may be open for this very file, and a second would send all of it again.
+    return { ...open, canRetry: true };
+  }
+  const { items } = open.data;
+  const known = only
+    ? items.find(({ uploadId }) => uploadId === only.uploadId)
+    : uploadOf(
         file,
-        open.data.items.filter((one) =>
-          only ? one.uploadId === only.uploadId : isSamePlace(one, place),
-        ),
-      )
-    : null;
+        items.filter((one) => isSamePlace(one, place)),
+      );
   if (known) {
     return { ok: true, data: known };
   }
-  if (only) {
-    return open.ok ? { ok: false, code: 'not_found' } : open;
-  }
-  return startUpload(place, body);
+  return only ? { ok: false, code: 'not_found' } : startUpload(place, body);
 }
 
-async function settle({ host, onAdded }: VideoItemOptions, course: CompletedUpload): Promise<void> {
+async function takeIn({ host, onAdded }: VideoItemOptions, course: CompletedUpload): Promise<void> {
   if (course.uploaded) {
     host.take(course.uploaded.course);
     onAdded(course.uploaded);
@@ -100,14 +103,31 @@ export function useVideoItem(options: VideoItemOptions): VideoItem {
     latest.current = options;
   });
   const { desk, state } = useDesk(
-    { start: (body, file) => startIn(latest.current, body, file), words: VIDEO_WORDS },
+    {
+      start: (body, file) => startIn(latest.current, body, file),
+      looksItself: true,
+      words: VIDEO_WORDS,
+    },
     [],
   );
+  const hasCancelled = useRef(false);
   const { stage } = state;
   useEffect(() => {
     if (stage.kind === 'done') {
-      void settle(latest.current, stage.course);
+      void takeIn(latest.current, stage.course);
     }
   }, [stage]);
-  return { desk, state, refresh: options.host.refresh };
+  const cancel = async (uploadId: string) => {
+    if (await desk.cancel(uploadId)) {
+      hasCancelled.current = true;
+      latest.current.onCancelled?.();
+    }
+  };
+  const settle = () => {
+    // One that was refused may be open still, or have ended with the place it was for.
+    if (state.open.length > 0 || state.problem !== null || hasCancelled.current) {
+      options.host.refresh();
+    }
+  };
+  return { desk, state, cancel, settle };
 }

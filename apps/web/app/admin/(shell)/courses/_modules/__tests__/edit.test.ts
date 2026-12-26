@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { CourseModules } from '../../../../../_api/course-shape';
+import { aFilm } from '../../../../../../test/modules';
 import type { Change } from '../changes';
-import type { DraftItem } from '../draft';
+import { savedOf, type DraftItem } from '../draft';
 import {
   asNew,
   asSent,
   editOf,
   isChanged,
+  lostWith,
   NEW_EDIT,
   reconcile,
   withChange,
@@ -146,6 +148,17 @@ describe('a save whose answer was lost', () => {
     );
     expect(reconcile(mine, stored(6, BASICS)).isMerged).toBe(true);
   });
+});
+
+it('leaves out what only an upload can put back when the course is made again', () => {
+  const film = { ...saved('film'), content: aFilm() };
+  const before = editOf(stored(4, { ...BASICS, items: [saved('a'), film] }));
+  const picked = { ...typed('new-7', 'picked'), content: aFilm(), libraryItemId: 'in the library' };
+  const again = asNew(withChange(before, add('m1', picked)));
+  expect(names(again)).toEqual(['The basics: a, picked']);
+  expect(lostWith(before)).toEqual(['film']);
+  const [module] = savedOf(again.draft, []);
+  expect(module?.items.every((item) => item.content ?? item.libraryItemId)).toBe(true);
 });
 
 it('keeps all of a course that is made again when someone changes the new one', () => {

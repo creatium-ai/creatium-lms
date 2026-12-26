@@ -103,6 +103,7 @@ const VIDEO_REFUSED: Readonly<Record<string, string>> = {
   duration: 'its length cannot be read',
   too_long: 'it is longer than a day',
   unreadable: 'the file is damaged',
+  no_place: 'its module, lesson or course was removed',
 };
 const ORGANISATION = 'organisation';
 /** Today's names of the teams and divisions the records are about, by id. */

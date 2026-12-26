@@ -148,6 +148,13 @@ describe('a video session', () => {
     });
   });
 
+  it('names no file for a video at an address', async () => {
+    const player = await open();
+    await player.loaded();
+    await player.play(30);
+    expect(lastBody()).not.toHaveProperty('videoId');
+  });
+
   it('names its own launch in every report, so the server can tell an older player apart', async () => {
     const player = await open(launchAnswer({ launchId: OTHER_LAUNCH }));
     await player.loaded();

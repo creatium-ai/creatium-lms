@@ -223,6 +223,9 @@ describe('the details of a record', () => {
 
   it('says why a video was refused, and keeps the ids of videos to itself', () => {
     expect(linesOf({ reason: 'codec' })).toEqual(['Why: browsers cannot play it']);
+    expect(linesOf({ reason: 'no_place' })).toEqual([
+      'Why: its module, lesson or course was removed',
+    ]);
     expect(linesOf({ reason: 'something_new' })).toEqual(['Why: something_new']);
     const attached = { videoId: 'v2', replacedVideoId: 'v1', contentType: 'video/mp4' };
     expect(linesOf(attached)).toEqual([]);
