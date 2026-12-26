@@ -30,6 +30,9 @@ describe.each(THEMES)('due dates in your calendar, in $name', ({ Settings }) => 
   const card = () => within(screen.getByRole('region', { name: 'Due dates in your calendar' }));
   const button = (name: string) => card().queryByRole('button', { name });
   const press = (name: string) => user.click(card().getByRole('button', { name }));
+  // The focus moves right after the card is drawn, not with it.
+  const hasKeyboard = (part: HTMLElement | null) =>
+    waitFor(() => expect(document.activeElement).toBe(part));
   const field = () => card().queryByRole<HTMLInputElement>('textbox', { name: /calendar link/ });
   const agree = async (name: string) =>
     user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name }));
@@ -70,7 +73,7 @@ describe.each(THEMES)('due dates in your calendar, in $name', ({ Settings }) => 
     expect(field()?.value).toBe(linkTo('one'));
     expect(field()?.readOnly).toBe(true);
     expect(card().getByRole('status').textContent).toBe('Your calendar link is ready.');
-    expect(document.activeElement).toBe(button('Copy link'));
+    await hasKeyboard(button('Copy link'));
     expect(card().getByText(/shown only this once/)).toBeTruthy();
     // Only what is of use now: a new one again, and since when, come once this one is copied.
     expect(button('Make a new link')).toBeNull();
@@ -123,7 +126,7 @@ describe.each(THEMES)('due dates in your calendar, in $name', ({ Settings }) => 
     await agree('Make a new link');
     expect(field()?.value).toBe(linkTo('two'));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-    expect(document.activeElement).toBe(button('Copy link'));
+    await hasKeyboard(button('Copy link'));
   });
 
   it('turns it off after a question, and offers a new one', async () => {
@@ -134,7 +137,7 @@ describe.each(THEMES)('due dates in your calendar, in $name', ({ Settings }) => 
     await agree('Turn off');
     expect(card().getByRole('status').textContent).toBe('Calendar link turned off.');
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-    expect(document.activeElement).toBe(button('Make a link'));
+    await hasKeyboard(button('Make a link'));
   });
 
   it('changes nothing when the person says no', async () => {
