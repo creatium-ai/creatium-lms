@@ -148,6 +148,9 @@ rest, keep a separate off-site copy and test a restore before expiring older cop
    curl -fsS http://localhost:4000/ready
    ```
 
+Emails that waited in the backup are [not sent](mail-queue.md): they may have gone out since it was
+made.
+
 ## Rehearse recovery
 
 Run `scripts/__tests__/backup-restore-test.sh` with Docker Compose 2.24.4 or later, Python 3 and OpenSSL. It builds
