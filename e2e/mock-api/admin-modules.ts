@@ -82,7 +82,7 @@ export function counted(token: string, course: Course): Course {
   }
   const { modules } = divided;
   const moduleCounts = { modules: modules.length, items: itemsOf(modules).length };
-  return { ...course, content: null, moduleCounts };
+  return { ...course, content: null, moduleCounts, inOrder: course.inOrder ?? false };
 }
 
 /** A course that was never divided is one module with one item, and both have the course's id. */

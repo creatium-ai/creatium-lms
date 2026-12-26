@@ -70,16 +70,42 @@ export const changesOf = ({
   objectives,
   title,
   thumbnailUrl,
+  inOrder,
 }: UpdateCourseBody) => ({
   ...(title === undefined ? {} : { title }),
   ...(description === undefined ? {} : { description: description || null }),
   ...(objectives === undefined ? {} : { objectives }),
   ...(category === undefined ? {} : { category: category || null }),
   ...pictureChange({ thumbnailUrl, coverPhoto }),
+  ...(inOrder === undefined ? {} : { inOrder }),
 });
 
 // Whether it has one now, not the address: where an author keeps pictures is not for the logs.
-export function logThumbnail(log: Log, course: CourseRow): void {
+function logThumbnail(log: Log, course: CourseRow): void {
   const set = course.thumbnailUrl !== null;
   log({ level: 'info', msg: 'course thumbnail changed', courseId: course.id, set });
+}
+
+function logLessonOrder(log: Log, { id, inOrder }: CourseRow): void {
+  log({ level: 'info', msg: 'course lesson order changed', courseId: id, inOrder });
+}
+
+/** What a new course was given that is worth a line. */
+export function logCreated(log: Log, course: CourseRow): void {
+  if (course.thumbnailUrl !== null) {
+    logThumbnail(log, course);
+  }
+  if (course.inOrder) {
+    logLessonOrder(log, course);
+  }
+}
+
+/** As `logCreated`, for what a change asked for. */
+export function logChanged(log: Log, course: CourseRow, asked: UpdateCourseBody): void {
+  if (asked.thumbnailUrl !== undefined) {
+    logThumbnail(log, course);
+  }
+  if (asked.inOrder !== undefined) {
+    logLessonOrder(log, course);
+  }
 }

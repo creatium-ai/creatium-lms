@@ -60,18 +60,62 @@ function itemAfter(item: MyItem, attempt: AttemptProgress): MyItem {
   return { ...movedOn(item), attempt, state: done ? 'completed' : 'in_progress' };
 }
 
+type Ordered = Pick<MyItem, 'id' | 'title' | 'state'>;
+
+/**
+ * What each lesson that cannot be opened yet opens after: the last one before it that is still to
+ * be completed. The server's rule (packages/db, in-order.ts), held to the same table of cases.
+ */
+export function opensAfterIn(
+  lessons: readonly Ordered[],
+): Map<string, Pick<MyItem, 'id' | 'title'>> {
+  const waiting = new Map<string, Pick<MyItem, 'id' | 'title'>>();
+  let toDo: Pick<MyItem, 'id' | 'title'> | undefined;
+  for (const { id, title, state } of lessons) {
+    if (toDo && state === 'not_started') {
+      waiting.set(id, toDo);
+    }
+    if (state !== 'completed') {
+      toDo = { id, title };
+    }
+  }
+  return waiting;
+}
+
+// Only those that waited for the finished one move: to another still to do before them, or to
+// none. A course that is not in order has none of them.
+function unlockedBy(outline: MyOutline, finishedId: string): MyOutline {
+  const waiting = opensAfterIn(itemsOf(outline));
+  return mapItems(outline, (item) => {
+    if (item.opensAfter?.id !== finishedId) {
+      return item;
+    }
+    const { opensAfter: _gone, ...open } = item;
+    const after = waiting.get(item.id);
+    return (after ? { ...open, opensAfter: after } : open) as MyItem;
+  });
+}
+
+const mapItems = (outline: MyOutline, change: (item: MyItem) => MyItem): MyOutline => ({
+  ...outline,
+  modules: outline.modules.map((module) => ({ ...module, items: module.items.map(change) })),
+});
+
 /** The outline with the server's answer about one item in it. The course itself is read again. */
-export const withAttemptAt = (
+export function withAttemptAt(
   outline: MyOutline,
   itemId: string,
   attempt: AttemptProgress,
-): MyOutline => ({
-  ...outline,
-  modules: outline.modules.map((module) => ({
-    ...module,
-    items: module.items.map((item) => (item.id === itemId ? itemAfter(item, attempt) : item)),
-  })),
-});
+): MyOutline {
+  const answered = mapItems(outline, (item) =>
+    item.id === itemId ? itemAfter(item, attempt) : item,
+  );
+  return attempt.completedAt === null ? answered : unlockedBy(answered, itemId);
+}
+
+/** Where to send someone who came to a locked lesson: the first still to do that opens. */
+export const openNext = (outline: MyOutline): MyItem | undefined =>
+  itemsOf(outline).find((item) => item.state !== 'completed' && !item.opensAfter);
 
 export const doneIn = (items: readonly Pick<MyItem, 'state'>[]): number =>
   items.filter(({ state }) => state === 'completed').length;

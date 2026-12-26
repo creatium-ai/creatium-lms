@@ -388,3 +388,11 @@ describe('publishing', () => {
     expect(setCoursePublished).not.toHaveBeenCalled();
   });
 });
+
+it('passes on whether the lessons open in order, and says nothing where the form does not', async () => {
+  vi.mocked(updateCourse).mockReset().mockResolvedValue({ ok: true, data: aCourse() });
+  await changeCourse(COURSE_ID, { values: { ...VALUES, inOrder: true }, rules: {} });
+  await changeCourse(COURSE_ID, { values: VALUES, rules: {} });
+  const sent = vi.mocked(updateCourse).mock.calls.map(([, body]) => body.inOrder);
+  expect(sent).toEqual([true, undefined]);
+});

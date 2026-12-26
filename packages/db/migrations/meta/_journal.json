@@ -533,6 +533,13 @@
       "when": 1798282144308,
       "tag": "0075_tool_lessons",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1798282173000,
+      "tag": "0076_lessons_open_in_order",
+      "breakpoints": true
     }
   ]
 }
