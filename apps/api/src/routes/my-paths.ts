@@ -1,8 +1,9 @@
 import { MyPathDetail, MyPaths, MyPathsQuery, PathParams } from '@open-lms/contracts';
-import { findMyPath, listMyPaths, type Database } from '@open-lms/db';
+import { findMyPath, listMyPaths, toAccess, type Database } from '@open-lms/db';
 import { type Principal } from '../auth/principal.js';
 import { decodeCursor, encodeCursor } from '../cursor.js';
 import { type Api } from '../http/route.js';
+import { toAccessDay } from './course-days.js';
 import { DueListKey, isoText, noSuchPath, toMyPath } from './path-shapes.js';
 
 const me = ({ organisationId, id }: Principal) => ({ organisationId, userId: id });
@@ -41,9 +42,10 @@ export function registerMyPathRoutes(api: Api, db: () => Database): void {
       if (!found) {
         throw noSuchPath();
       }
-      const courses = found.courses.map((course) => ({
+      const courses = found.courses.map(({ access, ...course }) => ({
         ...course,
         completedAt: isoText(course.completedAt),
+        ...toAccessDay(toAccess(access)),
       }));
       return { ...toMyPath(found), courses };
     },

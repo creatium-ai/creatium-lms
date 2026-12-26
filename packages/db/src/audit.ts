@@ -36,8 +36,8 @@ const PERSON_FIELDS = ['displayName', 'email', 'userName', 'name', 'externalId',
 export type PersonField = (typeof PERSON_FIELDS)[number];
 const REACTIVATED_AS = ['active', 'invited'] as const;
 
-// Normally only field names and ids. Deletions can retain names, and mail changes record
-// the server and public sender address. Credentials never belong in audit details.
+// Normally only field names and ids. Deletions can retain names, a renamed category keeps both of
+// its names, and mail changes record the server and public sender address. Credentials never belong in audit details.
 export interface AuditDetails
   extends
     AiCoachAudit,

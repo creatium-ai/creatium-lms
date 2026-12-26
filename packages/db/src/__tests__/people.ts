@@ -15,7 +15,7 @@ const can = (roles: string[]): string[] => roles.flatMap((role) => CAN[role] ?? 
 const within = (wanted: string[], held: string[]): boolean =>
   wanted.every((permission) => held.includes(permission));
 
-export function policy(needs: 'people' | 'roles'): PeoplePolicy {
+export function policy(needs: 'people' | 'roles' | 'courses'): PeoplePolicy {
   return {
     mayAct: (actorRoles) => can(actorRoles).includes(needs),
     mayManage: (actorRoles, targetRoles) => within(can(targetRoles), can(actorRoles)),

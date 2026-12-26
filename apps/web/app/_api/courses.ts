@@ -4,9 +4,11 @@ import {
   DeletedCourse,
   EnrolledByHand,
   Enrolment,
+  RenamedCategory,
   ReportCourseList,
   type CreateCourseBody,
   type OwnDueDate,
+  type RenameCategoryBody,
   type UpdateCourseBody,
 } from '@open-lms/contracts';
 import { cache } from 'react';
@@ -34,6 +36,16 @@ export const loadCourseCategories = cache(
   },
 );
 
+/** Another name for a category on all its courses. A 409 says that it is in use, without `merge`. */
+export const renameCourseCategory = (
+  body: RenameCategoryBody,
+  session?: ApiSession,
+): Promise<ApiResult<RenamedCategory>> =>
+  callAdminApi(
+    { method: 'PATCH', path: '/course-categories', body, shape: RenamedCategory },
+    session,
+  );
+
 /** The names in use, to offer them in the course form. */
 export const loadCategoryNames = async (): Promise<string[]> =>
   ((await loadCourseCategories()) ?? []).flatMap(({ category }) => category ?? []);
@@ -53,6 +65,10 @@ export const createCourse = (
 /** The one sample course of the organisation, made the first time it is asked for. */
 export const addSample = (session?: ApiSession): Promise<ApiResult<Course>> =>
   callAdminApi({ method: 'POST', path: `${COURSES}/sample`, shape: Course }, session);
+
+/** A draft with all that is in the course, and nothing of its learners. */
+export const copyCourse = (id: string, session?: ApiSession): Promise<ApiResult<Course>> =>
+  callAdminApi({ method: 'POST', path: `${one(id)}/copy`, shape: Course }, session);
 
 export const updateCourse = (
   id: string,
