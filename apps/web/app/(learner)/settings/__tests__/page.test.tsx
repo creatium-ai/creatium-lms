@@ -88,8 +88,8 @@ it('shows a connected Google account, and disconnects it', async () => {
     await screen.findByText(/“Continue with Google” reconnects your Google account/),
   ).toBeTruthy();
   fireEvent.click(await screen.findByRole('button', { name: 'Disconnect' }));
-  await waitFor(() => expect(screen.getByText('Not connected')).toBeTruthy());
-  expect(document.activeElement).toBe(screen.getByText('Not connected'));
+  // The focus moves after the words are drawn, so it is waited for with them.
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByText('Not connected')));
 });
 
 it('says nothing about Google when no account is connected, or nobody could say', async () => {

@@ -14,8 +14,9 @@ export interface RealPostgres {
   close: () => Promise<void>;
 }
 
-// A closed connection takes a moment to leave the server, so the drop waits for it.
-async function dropOnceFree(server: pg.Pool, database: string): Promise<void> {
+// A closed connection takes a moment to leave the server, so the drop waits for it. By force it
+// would end that connection with an error nobody listens for.
+export async function dropOnceFree(server: pg.Pool, database: string): Promise<void> {
   for (let tries = 0; ; tries += 1) {
     try {
       await server.query(`drop database if exists "${database}"`);

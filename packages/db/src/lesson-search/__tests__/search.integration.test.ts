@@ -65,6 +65,22 @@ describe('what a search in lessons finds', () => {
     expect((await search(who, 'a page')).items[0].piece).toBeNull();
   });
 
+  it('finds and highlights words in a top-level checklist', async () => {
+    const who = await withPage('Before');
+    const [item] = await t.db.select().from(courseItems).where(eq(courseItems.id, who.items[0]));
+    const paragraph = { type: 'paragraph', content: [{ type: 'text', text: 'Wear gloves' }] };
+    const task = { type: 'taskItem', attrs: { checked: false }, content: [paragraph] };
+    const list = { type: 'taskList', content: [task] };
+    await t.db
+      .update(lessonPages)
+      .set({ doc: { type: 'doc', content: [list] } })
+      .where(eq(lessonPages.id, item.pageId as string));
+    expect((await search(who, 'gloves')).items).toMatchObject([
+      { title: 'A page', piece: { text: 'Wear gloves', marks: [[5, 11]] } },
+    ]);
+    expect(await titles(who, 'before')).toEqual([]);
+  });
+
   it('is the same with and without accents, in any script', async () => {
     const who = await withPage('Straße Łódź café Привет नमस्ते 안녕하세요 İstanbul');
     for (const typed of ['lodz', 'CAFÉ', 'cafe\u0301', 'приве', 'नमस्ते', '안녕', 'istanbul']) {
