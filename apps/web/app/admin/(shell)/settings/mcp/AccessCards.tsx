@@ -1,10 +1,10 @@
 'use client';
 
+import { McpProvider, type McpSettings } from '@open-lms/contracts';
 import { SectionCard, Switch } from '@open-lms/maker-ui';
-import { useId, useState, type JSX } from 'react';
-import { Fold, Folds, Lead } from '../../../_ui/Fold';
+import { useId, type JSX } from 'react';
 import { ProviderLogo } from '../ai/_provider/ProviderLogo';
-import { Copyable } from '../../../../_ui/Copyable';
+import { ConnectCard } from '../../../../_mcp/ConnectCard';
 import * as S from './AccessCards.styles';
 import { LABELS, type Preferences, type Setting } from './preferences';
 
@@ -14,25 +14,14 @@ const TOOLS = [
   { tool: 'claude', maker: 'anthropic' },
 ] as const;
 
-function ConnectionLink({ url }: { url: string }): JSX.Element {
-  const [failed, setFailed] = useState(false);
-  return (
-    <Folds>
-      <Fold title="Connection link">
-        <Lead>Give this to learners. Assistants can read their learning, never change it.</Lead>
-        <div>
-          <Copyable
-            label="Link"
-            value={url}
-            copy="Copy link"
-            onError={() => setFailed(true)}
-            onCopied={() => setFailed(false)}
-          />
-          {failed ? <S.Small role="alert">Select the link and copy it manually.</S.Small> : null}
-        </div>
-      </Fold>
-    </Folds>
-  );
+/** The link stands where nothing hides it, and goes with the last assistant that is on. */
+function Connect({ current }: { current: McpSettings }): JSX.Element | null {
+  const { enabled, url } = current;
+  const assistants = McpProvider.options.filter((one) => current[one]);
+  const groups = current.groups?.filter(({ on }) => on);
+  return enabled && url && assistants.length > 0 ? (
+    <ConnectCard view="company" url={url} assistants={assistants} groups={groups} />
+  ) : null;
 }
 
 interface ToggleProps {
@@ -81,7 +70,7 @@ export function AccessCards(state: Preferences): JSX.Element {
           ))}
         </S.Tools>
       </SectionCard>
-      {current.enabled && !error && current.url ? <ConnectionLink url={current.url} /> : null}
+      {error ? null : <Connect current={current} />}
     </S.Access>
   );
 }

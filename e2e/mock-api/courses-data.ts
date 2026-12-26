@@ -214,6 +214,7 @@ export const enrolled = (courseId: string, person: Named, enrolmentId: string): 
   enrolledAt: ADDED,
   removedAt: null,
   completedAt: null,
+  endsAt: null,
   dueAt: null,
   overdue: false,
   byHand: true,

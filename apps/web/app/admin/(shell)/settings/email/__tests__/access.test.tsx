@@ -35,6 +35,9 @@ function answer(me = personWith('admin'), status = 200) {
         ? Response.json({ source: 'none' })
         : Response.json({ error: { code: 'forbidden' } }, { status });
     }
+    if (url.endsWith('/admin/course-emails')) {
+      return Response.json({ enabled: false, problem: null, notSent: 0, unsure: 0 });
+    }
     return Response.json({ error: { code: 'not_found' } }, { status: 404 });
   });
   vi.stubGlobal('fetch', send);
@@ -73,10 +76,10 @@ it('offers Email in Settings and in the no-mail notice when this install permits
   expect(link()?.getAttribute('href')).toBe(PATH);
 });
 
-it('hides both entries when the API refuses this install', async () => {
+it('does not lead an admin who invites to a mail server they cannot change', async () => {
   answer(personWith('admin'), 403);
   await open();
-  expect(row()).toBeNull();
+  expect(row()).toBeTruthy();
   await userEvent.click(screen.getByRole('button', { name: 'Invite people' }));
   expect(link()).toBeNull();
 });
@@ -96,7 +99,7 @@ it('skips the mail lookup in the shell and on People when the account can use se
   await open(me);
   const people = await import('../../../people/page');
   await people.default();
-  expect(row()).toBeNull();
+  expect(row()).toBeTruthy();
   await userEvent.click(screen.getByRole('button', { name: 'Invite people' }));
   expect(link()).toBeNull();
   expect(send.mock.calls.map(([url]) => url)).not.toContain('https://api.example.org/admin/mail');
@@ -109,13 +112,13 @@ it('leaves the invite form alone once mail works', async () => {
   expect(link()).toBeNull();
 });
 
-it('refuses a direct visit even for a platform admin when the install disallows it', async () => {
+it('has only the course emails where companies share a mail server', async () => {
   answer(personWith('admin'), 403);
   const page = await import('../page');
   renderInTheme(await page.default());
-  expect(screen.getByRole('heading', { name: 'You do not have access to this page' })).toBeTruthy();
+  expect(screen.getByRole('switch', { name: 'Course emails' })).toBeTruthy();
   expect(screen.queryByRole('radio')).toBeNull();
-  expect((await page.generateMetadata()).title).toMatch(/^No access/);
+  expect((await page.generateMetadata()).title).toMatch(/^Email/);
 });
 
 it('checks the permission before fetching a directly opened Email page', async () => {
@@ -127,12 +130,11 @@ it('checks the permission before fetching a directly opened Email page', async (
   expect(send.mock.calls.map(([url]) => url)).not.toContain('https://api.example.org/admin/mail');
 });
 
-it('refuses a direct visit without asking for mail settings on a known shared install', async () => {
+it('does not even ask for mail settings on a known shared install', async () => {
   const send = answer({ ...personWith('admin'), manyLms: true }, 403);
   const page = await import('../page');
   renderInTheme(await page.default());
-  expect(screen.getByRole('heading', { name: 'You do not have access to this page' })).toBeTruthy();
-  expect((await page.generateMetadata()).title).toMatch(/^No access/);
+  expect(screen.getByRole('switch', { name: 'Course emails' })).toBeTruthy();
   expect(send.mock.calls.map(([url]) => url)).not.toContain('https://api.example.org/admin/mail');
 });
 
@@ -142,10 +144,11 @@ it('opens Email directly for a permitted admin', async () => {
   renderInTheme(await page.default());
   expect(screen.getByRole('heading', { name: 'Email' })).toBeTruthy();
   expect(screen.getByRole('radiogroup', { name: 'Who sends your email?' })).toBeTruthy();
+  expect(screen.getByRole('switch', { name: 'Course emails' })).toBeTruthy();
   expect((await page.generateMetadata()).title).toMatch(/^Email/);
 });
 
-it('bounds the mail lookup while drawing the shell', async () => {
+it('bounds the mail lookup', async () => {
   answer();
   const timeout = vi.spyOn(AbortSignal, 'timeout');
   await open();
@@ -159,7 +162,6 @@ it('keeps other settings and invites usable when reading mail settings throws', 
     request.path === '/admin/mail' ? Promise.reject(new Error('no answer')) : call(request),
   );
   await open();
-  expect(row()).toBeNull();
   expect(screen.getByRole('link', { name: 'Audit log' })).toBeTruthy();
   await userEvent.click(screen.getByRole('button', { name: 'Invite people' }));
   expect(screen.getByRole('textbox', { name: 'Emails' })).toBeTruthy();

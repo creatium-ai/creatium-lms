@@ -1,4 +1,4 @@
-import type { MySignIn } from '@open-lms/contracts';
+import { CHANGE_CUT_OFF, type MySignIn } from '@open-lms/contracts';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -87,6 +87,7 @@ it.each([
   ['conflict', /cannot be changed here/],
   ['too_many_requests', /Wait a minute/],
   ['internal', /could not be saved/],
+  ['auth_unavailable', /could not be saved/],
 ] as const)('keeps the form open and says what to do after %s', async (code, words) => {
   vi.mocked(putMyPassword).mockResolvedValue(refused(code));
   await open(ON);
@@ -110,8 +111,12 @@ const UNREADABLE = {
   failure: { code: 'unexpected', status: 200, requestId: null },
 } as const;
 
+const DOWN = refused('auth_unavailable', 503);
+const CUT_OFF = { ...DOWN, failure: { ...DOWN.failure, paths: [CHANGE_CUT_OFF] } };
+
 it.each([
   ['no answer came', () => Promise.resolve(LOST)],
+  ['the sign-in server went silent during the change', () => Promise.resolve(CUT_OFF)],
   ['the answer could not be read', () => Promise.resolve(UNREADABLE)],
   ['the browser got none', () => Promise.reject(new Error('private'))],
 ])('says that the new password may already work when %s', async (_why, answer) => {
@@ -129,8 +134,11 @@ it.each([
   expect({ ...sessionStorage, ...localStorage }).toEqual({});
 });
 
-it('says that two-step sign-in may be off already when no answer came', async () => {
-  vi.mocked(deleteMyTwoStep).mockResolvedValue(LOST);
+it.each([
+  ['no answer came', LOST],
+  ['the sign-in server went silent during the change', CUT_OFF],
+])('says that two-step sign-in may be off already when %s', async (_why, answer) => {
+  vi.mocked(deleteMyTwoStep).mockResolvedValue(answer);
   await open(ON);
   await click('Turn off');
   const asked = within(screen.getByRole('alertdialog'));

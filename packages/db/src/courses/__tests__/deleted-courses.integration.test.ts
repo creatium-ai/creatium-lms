@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { ENDED, OPEN, setEnd } from '../../__tests__/access-end.js';
 import { LINK_CONTENT, seedCourse, seedEnrolment } from '../../__tests__/course-seeds.js';
 import { seedRule } from '../../__tests__/enrolment-rules.js';
 import { seedGroup } from '../../__tests__/groups.js';
@@ -8,7 +9,12 @@ import { seedItem, seedModule } from '../../__tests__/module-seeds.js';
 import { PAGE_ITEM, seedPage } from '../../__tests__/page-seeds.js';
 import { auditAbout, seedActor } from '../../__tests__/people.js';
 import { seedScormPackage } from '../../__tests__/scorm-seeds.js';
-import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
+import {
+  openTestDb,
+  seedOrganisation,
+  seedPerson,
+  type OpenTestDb,
+} from '../../__tests__/test-db.js';
 import { seedCourseFile, seedVideo } from '../../__tests__/video-seeds.js';
 import { type AuditActor } from '../../audit.js';
 import * as schema from '../../schema.js';
@@ -20,7 +26,15 @@ import { listDeletedCourses } from '../deleted-list.js';
 import { enrol } from '../enrolments.js';
 import { restoreCourse } from '../restore.js';
 
-const { courses, enrolmentRules, learningPathCourses, learningPaths, ltiTools, videos } = schema;
+const {
+  courses,
+  enrolmentRules,
+  enrolments,
+  learningPathCourses,
+  learningPaths,
+  ltiTools,
+  videos,
+} = schema;
 
 let t: OpenTestDb;
 let org: string;
@@ -95,6 +109,13 @@ describe('a deleted course', () => {
     });
   });
 
+  it('is not one that somebody is in, also when their access has ended', async () => {
+    const { userId, courseId } = await seedEnrolment(t.db, org);
+    await setEnd(t.db, { userId, courseId }, ENDED);
+    expect(await remove(courseId)).toBe('has_enrolments');
+    expect(await rowOf(courseId)).toMatchObject({ deletedAt: null });
+  });
+
   it('stays a draft whatever is written to it, also by a server from before', async () => {
     const id = await seeded();
     await remove(id);
@@ -166,6 +187,23 @@ describe('a restored course', () => {
       'course.deleted',
       'course.restored',
     ]);
+  });
+
+  // Only an API older than this enrolls someone in a deleted course.
+  it.each([
+    ['that is over', ENDED],
+    ['that is still to come', OPEN],
+    ['that nobody set', null],
+  ])('keeps the end of access of each person in it, one %s', async (_what, minutes) => {
+    const id = await seeded();
+    const userId = await seedPerson(t.db, org);
+    await remove(id);
+    await t.db.insert(enrolments).values({ organisationId: org, userId, courseId: id });
+    await setEnd(t.db, { userId, courseId: id }, minutes);
+    const theirs = () => t.db.select().from(enrolments).where(eq(enrolments.courseId, id));
+    const before = await theirs();
+    expect(await restore(id)).toMatchObject({ status: 'restored' });
+    expect(await theirs()).toEqual(before);
   });
 
   it('is there only once: a second restore finds no deleted course', async () => {

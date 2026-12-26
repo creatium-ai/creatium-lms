@@ -138,6 +138,18 @@ describe('a due date for a rule', () => {
     expect(await myDue()).toBeNull();
   });
 
+  it('is refused for a sender who saw an older one, and says which field moved', async () => {
+    const { id } = EnrolmentRuleSaved.parse((await save()).body);
+    const change = (body: object) => admin.call('patch', `${rules()}/${id}`, body);
+    expect((await change({ due: FIXED, dueWas: NONE })).status).toBe(200);
+    expect((await change({ due: FIXED, dueWas: NONE })).status).toBe(200);
+    const res = await change({ due: { kind: 'relative', days: 14 }, dueWas: NONE });
+    expect(res.status).toBe(409);
+    expect(errorOf(res)).toMatchObject({ code: 'conflict', details: [{ path: 'body.dueWas' }] });
+    expect(await myDue()).toBe(AT);
+    expect((await change({ due: NONE, dueWas: FIXED })).status).toBe(200);
+  });
+
   it('refuses a date that has passed, a rule of another course, and a learner', async () => {
     expect((await save(PAST)).status).toBe(400);
     const { id } = EnrolmentRuleSaved.parse((await save()).body);

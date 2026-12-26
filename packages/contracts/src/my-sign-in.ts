@@ -37,6 +37,12 @@ export const MySignIn = z.object({
 });
 export type MySignIn = z.infer<typeof MySignIn>;
 
+/**
+ * The `path` of a detail beside `auth_unavailable`: the sign-in server went silent during the
+ * change itself, so it may have been made. Without it, nothing was changed.
+ */
+export const CHANGE_CUT_OFF = 'change.cut_off';
+
 /** The first password, or a new one. The old one is not asked for: a fresh sign-in is. */
 export const MyPasswordBody = InvitePasswordBody;
 export type MyPasswordBody = z.infer<typeof MyPasswordBody>;

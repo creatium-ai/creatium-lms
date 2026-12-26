@@ -39,14 +39,16 @@ export interface LaunchAddresses {
   lineItem: string;
 }
 
-/** The launch as the id_token states it. The course is both the context and the resource link. */
+/**
+ * The launch as the id_token states it. The course is the context. What was opened in it is the
+ * resource link: the lesson, or the course itself when that is the tool as a whole.
+ */
 export function launchFor(
   launch: AuthenticatedLaunch,
   nonce: string,
   addresses: LaunchAddresses,
   mode: InstallMode,
 ): lti.ResourceLinkLaunch {
-  const course = { id: launch.courseId, title: launch.courseTitle };
   return {
     issuer: addresses.issuer,
     clientId: launch.clientId,
@@ -55,8 +57,8 @@ export function launchFor(
     nonce,
     jti: crypto.randomUUID(),
     targetLinkUri: launch.targetLinkUri,
-    resourceLink: course,
-    context: course,
+    resourceLink: { id: launch.itemId ?? launch.courseId, title: launch.resourceTitle },
+    context: { id: launch.courseId, title: launch.courseTitle },
     roles: rolesFor(launch, mode),
     person: personFor(launch, mode),
     custom: launch.custom,

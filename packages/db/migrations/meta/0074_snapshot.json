@@ -1,5 +1,5 @@
 {
-  "id": "e13886c1-3474-43bf-bcdf-5114246071a2",
+  "id": "b37abe83-9597-4c1f-b07a-5145ac702581",
   "prevId": "9880febd-077f-4579-b3d2-b110fe93761b",
   "version": "7",
   "dialect": "postgresql",
@@ -83,7 +83,9 @@
         "organisations_slug_unique": {
           "name": "organisations_slug_unique",
           "nullsNotDistinct": false,
-          "columns": ["slug"]
+          "columns": [
+            "slug"
+          ]
         }
       },
       "policies": {},
@@ -144,8 +146,12 @@
           "name": "organisation_setups_organisation_id_organisations_id_fk",
           "tableFrom": "organisation_setups",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -221,8 +227,12 @@
           "name": "mcp_settings_organisation_id_organisations_id_fk",
           "tableFrom": "mcp_settings",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -312,8 +322,12 @@
           "name": "mail_settings_updated_by_users_id_fk",
           "tableFrom": "mail_settings",
           "tableTo": "users",
-          "columnsFrom": ["updated_by"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "updated_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -392,8 +406,12 @@
           "name": "mail_test_attempts_user_id_users_id_fk",
           "tableFrom": "mail_test_attempts",
           "tableTo": "users",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -682,8 +700,12 @@
           "name": "users_organisation_id_organisations_id_fk",
           "tableFrom": "users",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -693,7 +715,10 @@
         "users_id_organisation_id_unique": {
           "name": "users_id_organisation_id_unique",
           "nullsNotDistinct": false,
-          "columns": ["id", "organisation_id"]
+          "columns": [
+            "id",
+            "organisation_id"
+          ]
         }
       },
       "policies": {},
@@ -832,8 +857,12 @@
           "name": "person_invites_organisation_id_organisations_id_fk",
           "tableFrom": "person_invites",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -841,8 +870,12 @@
           "name": "person_invites_invited_by_users_id_fk",
           "tableFrom": "person_invites",
           "tableTo": "users",
-          "columnsFrom": ["invited_by"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "invited_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -850,8 +883,14 @@
           "name": "person_invites_user_organisation_fk",
           "tableFrom": "person_invites",
           "tableTo": "users",
-          "columnsFrom": ["user_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "user_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1042,8 +1081,14 @@
           "name": "company_sign_ups_person_organisation_fk",
           "tableFrom": "company_sign_ups",
           "tableTo": "users",
-          "columnsFrom": ["person_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "person_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1202,8 +1247,12 @@
           "name": "company_arrivals_organisation_id_organisations_id_fk",
           "tableFrom": "company_arrivals",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1211,8 +1260,14 @@
           "name": "company_arrivals_admin_organisation_fk",
           "tableFrom": "company_arrivals",
           "tableTo": "users",
-          "columnsFrom": ["admin_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "admin_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1343,8 +1398,12 @@
           "name": "company_moves_organisation_id_organisations_id_fk",
           "tableFrom": "company_moves",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1352,8 +1411,14 @@
           "name": "company_moves_started_by_organisation_fk",
           "tableFrom": "company_moves",
           "tableTo": "users",
-          "columnsFrom": ["started_by", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "started_by",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1363,12 +1428,16 @@
         "company_moves_code_hash_unique": {
           "name": "company_moves_code_hash_unique",
           "nullsNotDistinct": false,
-          "columns": ["code_hash"]
+          "columns": [
+            "code_hash"
+          ]
         },
         "company_moves_key_hash_unique": {
           "name": "company_moves_key_hash_unique",
           "nullsNotDistinct": false,
-          "columns": ["key_hash"]
+          "columns": [
+            "key_hash"
+          ]
         }
       },
       "policies": {},
@@ -1440,8 +1509,12 @@
           "name": "sign_in_services_organisation_id_organisations_id_fk",
           "tableFrom": "sign_in_services",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1562,7 +1635,9 @@
         "google_accounts_subject_unique": {
           "name": "google_accounts_subject_unique",
           "nullsNotDistinct": false,
-          "columns": ["subject"]
+          "columns": [
+            "subject"
+          ]
         }
       },
       "policies": {},
@@ -1628,8 +1703,12 @@
           "name": "org_unit_members_organisation_id_organisations_id_fk",
           "tableFrom": "org_unit_members",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1637,8 +1716,14 @@
           "name": "org_unit_members_unit_organisation_fk",
           "tableFrom": "org_unit_members",
           "tableTo": "org_units",
-          "columnsFrom": ["org_unit_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "org_unit_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1646,8 +1731,14 @@
           "name": "org_unit_members_user_organisation_fk",
           "tableFrom": "org_unit_members",
           "tableTo": "users",
-          "columnsFrom": ["user_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "user_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1655,7 +1746,11 @@
       "compositePrimaryKeys": {
         "org_unit_members_pk": {
           "name": "org_unit_members_pk",
-          "columns": ["org_unit_id", "user_id", "source"]
+          "columns": [
+            "org_unit_id",
+            "user_id",
+            "source"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -1837,8 +1932,12 @@
           "name": "org_units_organisation_id_organisations_id_fk",
           "tableFrom": "org_units",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1846,8 +1945,14 @@
           "name": "org_units_parent_organisation_fk",
           "tableFrom": "org_units",
           "tableTo": "org_units",
-          "columnsFrom": ["parent_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "parent_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1857,7 +1962,10 @@
         "org_units_id_organisation_id_unique": {
           "name": "org_units_id_organisation_id_unique",
           "nullsNotDistinct": false,
-          "columns": ["id", "organisation_id"]
+          "columns": [
+            "id",
+            "organisation_id"
+          ]
         }
       },
       "policies": {},
@@ -1934,8 +2042,14 @@
           "name": "org_unit_ancestors_ancestor_organisation_fk",
           "tableFrom": "org_unit_ancestors",
           "tableTo": "org_units",
-          "columnsFrom": ["ancestor_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "ancestor_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1943,8 +2057,14 @@
           "name": "org_unit_ancestors_descendant_organisation_fk",
           "tableFrom": "org_unit_ancestors",
           "tableTo": "org_units",
-          "columnsFrom": ["descendant_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "descendant_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1952,14 +2072,20 @@
       "compositePrimaryKeys": {
         "org_unit_ancestors_pk": {
           "name": "org_unit_ancestors_pk",
-          "columns": ["descendant_id", "ancestor_id"]
+          "columns": [
+            "descendant_id",
+            "ancestor_id"
+          ]
         }
       },
       "uniqueConstraints": {
         "org_unit_ancestors_one_per_depth": {
           "name": "org_unit_ancestors_one_per_depth",
           "nullsNotDistinct": false,
-          "columns": ["descendant_id", "depth"]
+          "columns": [
+            "descendant_id",
+            "depth"
+          ]
         }
       },
       "policies": {},
@@ -1998,8 +2124,12 @@
           "name": "org_unit_tree_versions_organisation_id_organisations_id_fk",
           "tableFrom": "org_unit_tree_versions",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2103,8 +2233,12 @@
           "name": "role_assignments_organisation_id_organisations_id_fk",
           "tableFrom": "role_assignments",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2112,8 +2246,14 @@
           "name": "role_assignments_user_organisation_fk",
           "tableFrom": "role_assignments",
           "tableTo": "users",
-          "columnsFrom": ["user_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "user_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2121,8 +2261,14 @@
           "name": "role_assignments_unit_organisation_fk",
           "tableFrom": "role_assignments",
           "tableTo": "org_units",
-          "columnsFrom": ["org_unit_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "org_unit_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2132,7 +2278,12 @@
         "role_assignments_user_role_scope_source": {
           "name": "role_assignments_user_role_scope_source",
           "nullsNotDistinct": true,
-          "columns": ["user_id", "role", "org_unit_id", "source"]
+          "columns": [
+            "user_id",
+            "role",
+            "org_unit_id",
+            "source"
+          ]
         }
       },
       "policies": {},
@@ -2209,8 +2360,12 @@
           "name": "group_role_mappings_organisation_id_organisations_id_fk",
           "tableFrom": "group_role_mappings",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2218,8 +2373,14 @@
           "name": "group_role_mappings_unit_organisation_fk",
           "tableFrom": "group_role_mappings",
           "tableTo": "org_units",
-          "columnsFrom": ["org_unit_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "org_unit_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2229,7 +2390,12 @@
         "group_role_mappings_grant_unique": {
           "name": "group_role_mappings_grant_unique",
           "nullsNotDistinct": true,
-          "columns": ["organisation_id", "group_path", "role", "org_unit_id"]
+          "columns": [
+            "organisation_id",
+            "group_path",
+            "role",
+            "org_unit_id"
+          ]
         }
       },
       "policies": {},
@@ -2482,8 +2648,12 @@
           "name": "audit_events_organisation_id_organisations_id_fk",
           "tableFrom": "audit_events",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2628,18 +2798,6 @@
           "notNull": true,
           "default": 0
         },
-        "deleted_at": {
-          "name": "deleted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "deleted_by": {
-          "name": "deleted_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -2704,22 +2862,6 @@
           "method": "btree",
           "with": {}
         },
-        "courses_deleted": {
-          "name": "courses_deleted",
-          "columns": [
-            {
-              "expression": "deleted_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"courses\".\"deleted_at\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "courses_lti_tool": {
           "name": "courses_lti_tool",
           "columns": [
@@ -2741,26 +2883,27 @@
           "name": "courses_organisation_id_organisations_id_fk",
           "tableFrom": "courses",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "courses_deleted_by_users_id_fk": {
-          "name": "courses_deleted_by_users_id_fk",
-          "tableFrom": "courses",
-          "tableTo": "users",
-          "columnsFrom": ["deleted_by"],
-          "columnsTo": ["id"],
-          "onDelete": "set null",
           "onUpdate": "no action"
         },
         "courses_video_organisation_fk": {
           "name": "courses_video_organisation_fk",
           "tableFrom": "courses",
           "tableTo": "videos",
-          "columnsFrom": ["video_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "video_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2768,8 +2911,14 @@
           "name": "courses_lti_tool_fk",
           "tableFrom": "courses",
           "tableTo": "lti_tools",
-          "columnsFrom": ["lti_tool_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "lti_tool_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2779,7 +2928,10 @@
         "courses_id_organisation_id_unique": {
           "name": "courses_id_organisation_id_unique",
           "nullsNotDistinct": false,
-          "columns": ["id", "organisation_id"]
+          "columns": [
+            "id",
+            "organisation_id"
+          ]
         }
       },
       "policies": {},
@@ -2787,10 +2939,6 @@
         "courses_title_length": {
           "name": "courses_title_length",
           "value": "char_length(\"courses\".\"title\") between 1 and 200"
-        },
-        "courses_deleted_is_draft": {
-          "name": "courses_deleted_is_draft",
-          "value": "\"courses\".\"deleted_at\" is null or not \"courses\".\"published\""
         },
         "courses_objectives_count": {
           "name": "courses_objectives_count",
@@ -3094,8 +3242,12 @@
           "name": "enrolments_user_id_users_id_fk",
           "tableFrom": "enrolments",
           "tableTo": "users",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -3103,8 +3255,12 @@
           "name": "enrolments_course_id_courses_id_fk",
           "tableFrom": "enrolments",
           "tableTo": "courses",
-          "columnsFrom": ["course_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "course_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3112,8 +3268,12 @@
           "name": "enrolments_organisation_id_organisations_id_fk",
           "tableFrom": "enrolments",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -3121,8 +3281,14 @@
           "name": "enrolments_user_organisation_fk",
           "tableFrom": "enrolments",
           "tableTo": "users",
-          "columnsFrom": ["user_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "user_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -3130,8 +3296,14 @@
           "name": "enrolments_course_organisation_fk",
           "tableFrom": "enrolments",
           "tableTo": "courses",
-          "columnsFrom": ["course_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "course_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -3141,7 +3313,10 @@
         "enrolments_id_organisation_id_unique": {
           "name": "enrolments_id_organisation_id_unique",
           "nullsNotDistinct": false,
-          "columns": ["id", "organisation_id"]
+          "columns": [
+            "id",
+            "organisation_id"
+          ]
         }
       },
       "policies": {},
@@ -3295,8 +3470,12 @@
           "name": "videos_organisation_id_organisations_id_fk",
           "tableFrom": "videos",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -3304,8 +3483,12 @@
           "name": "videos_course_id_courses_id_fk",
           "tableFrom": "videos",
           "tableTo": "courses",
-          "columnsFrom": ["course_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "course_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -3313,8 +3496,12 @@
           "name": "videos_uploaded_by_users_id_fk",
           "tableFrom": "videos",
           "tableTo": "users",
-          "columnsFrom": ["uploaded_by"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "uploaded_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -3324,12 +3511,17 @@
         "videos_storage_key_unique": {
           "name": "videos_storage_key_unique",
           "nullsNotDistinct": false,
-          "columns": ["storage_key"]
+          "columns": [
+            "storage_key"
+          ]
         },
         "videos_id_organisation_id_unique": {
           "name": "videos_id_organisation_id_unique",
           "nullsNotDistinct": false,
-          "columns": ["id", "organisation_id"]
+          "columns": [
+            "id",
+            "organisation_id"
+          ]
         }
       },
       "policies": {},
@@ -3417,8 +3609,12 @@
           "name": "active_courses_organisation_id_organisations_id_fk",
           "tableFrom": "active_courses",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -3426,8 +3622,14 @@
           "name": "active_courses_user_organisation_fk",
           "tableFrom": "active_courses",
           "tableTo": "users",
-          "columnsFrom": ["user_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "user_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -3435,8 +3637,14 @@
           "name": "active_courses_course_organisation_fk",
           "tableFrom": "active_courses",
           "tableTo": "courses",
-          "columnsFrom": ["course_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "course_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3531,8 +3739,12 @@
           "name": "lesson_pages_organisation_id_organisations_id_fk",
           "tableFrom": "lesson_pages",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3542,7 +3754,10 @@
         "lesson_pages_id_organisation_id_unique": {
           "name": "lesson_pages_id_organisation_id_unique",
           "nullsNotDistinct": false,
-          "columns": ["id", "organisation_id"]
+          "columns": [
+            "id",
+            "organisation_id"
+          ]
         }
       },
       "policies": {},
@@ -3613,8 +3828,12 @@
           "name": "lesson_pictures_organisation_id_organisations_id_fk",
           "tableFrom": "lesson_pictures",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3823,8 +4042,12 @@
           "name": "library_items_organisation_id_organisations_id_fk",
           "tableFrom": "library_items",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -3832,8 +4055,12 @@
           "name": "library_items_added_by_users_id_fk",
           "tableFrom": "library_items",
           "tableTo": "users",
-          "columnsFrom": ["added_by"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "added_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -3841,8 +4068,14 @@
           "name": "library_items_page_organisation_fk",
           "tableFrom": "library_items",
           "tableTo": "lesson_pages",
-          "columnsFrom": ["page_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "page_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -3852,7 +4085,10 @@
         "library_items_id_organisation_id_unique": {
           "name": "library_items_id_organisation_id_unique",
           "nullsNotDistinct": false,
-          "columns": ["id", "organisation_id"]
+          "columns": [
+            "id",
+            "organisation_id"
+          ]
         }
       },
       "policies": {},
@@ -4120,8 +4356,12 @@
           "name": "course_items_organisation_id_organisations_id_fk",
           "tableFrom": "course_items",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -4129,8 +4369,14 @@
           "name": "course_items_course_organisation_fk",
           "tableFrom": "course_items",
           "tableTo": "courses",
-          "columnsFrom": ["course_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "course_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -4138,8 +4384,14 @@
           "name": "course_items_module_course_fk",
           "tableFrom": "course_items",
           "tableTo": "course_modules",
-          "columnsFrom": ["module_id", "course_id"],
-          "columnsTo": ["id", "course_id"],
+          "columnsFrom": [
+            "module_id",
+            "course_id"
+          ],
+          "columnsTo": [
+            "id",
+            "course_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -4147,8 +4399,14 @@
           "name": "course_items_library_item_organisation_fk",
           "tableFrom": "course_items",
           "tableTo": "library_items",
-          "columnsFrom": ["library_item_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "library_item_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -4156,8 +4414,14 @@
           "name": "course_items_page_organisation_fk",
           "tableFrom": "course_items",
           "tableTo": "lesson_pages",
-          "columnsFrom": ["page_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "page_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -4167,7 +4431,10 @@
         "course_items_id_organisation_id_unique": {
           "name": "course_items_id_organisation_id_unique",
           "nullsNotDistinct": false,
-          "columns": ["id", "organisation_id"]
+          "columns": [
+            "id",
+            "organisation_id"
+          ]
         }
       },
       "policies": {},
@@ -4309,8 +4576,12 @@
           "name": "course_modules_organisation_id_organisations_id_fk",
           "tableFrom": "course_modules",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -4318,8 +4589,14 @@
           "name": "course_modules_course_organisation_fk",
           "tableFrom": "course_modules",
           "tableTo": "courses",
-          "columnsFrom": ["course_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "course_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4329,7 +4606,10 @@
         "course_modules_id_course_id_unique": {
           "name": "course_modules_id_course_id_unique",
           "nullsNotDistinct": false,
-          "columns": ["id", "course_id"]
+          "columns": [
+            "id",
+            "course_id"
+          ]
         }
       },
       "policies": {},
@@ -4402,8 +4682,12 @@
           "name": "learner_activity_organisation_id_organisations_id_fk",
           "tableFrom": "learner_activity",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -4411,8 +4695,14 @@
           "name": "learner_activity_user_organisation_fk",
           "tableFrom": "learner_activity",
           "tableTo": "users",
-          "columnsFrom": ["user_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "user_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4529,8 +4819,12 @@
           "name": "job_roles_organisation_id_organisations_id_fk",
           "tableFrom": "job_roles",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4540,7 +4834,10 @@
         "job_roles_id_organisation_id_unique": {
           "name": "job_roles_id_organisation_id_unique",
           "nullsNotDistinct": false,
-          "columns": ["id", "organisation_id"]
+          "columns": [
+            "id",
+            "organisation_id"
+          ]
         }
       },
       "policies": {},
@@ -4612,8 +4909,12 @@
           "name": "role_skill_targets_organisation_id_organisations_id_fk",
           "tableFrom": "role_skill_targets",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -4621,8 +4922,14 @@
           "name": "role_skill_targets_job_role_organisation_fk",
           "tableFrom": "role_skill_targets",
           "tableTo": "job_roles",
-          "columnsFrom": ["job_role_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "job_role_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4630,8 +4937,14 @@
           "name": "role_skill_targets_skill_organisation_fk",
           "tableFrom": "role_skill_targets",
           "tableTo": "skills",
-          "columnsFrom": ["skill_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "skill_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4639,7 +4952,10 @@
       "compositePrimaryKeys": {
         "role_skill_targets_pk": {
           "name": "role_skill_targets_pk",
-          "columns": ["job_role_id", "skill_id"]
+          "columns": [
+            "job_role_id",
+            "skill_id"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -4724,8 +5040,12 @@
           "name": "skills_organisation_id_organisations_id_fk",
           "tableFrom": "skills",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4735,7 +5055,10 @@
         "skills_id_organisation_id_unique": {
           "name": "skills_id_organisation_id_unique",
           "nullsNotDistinct": false,
-          "columns": ["id", "organisation_id"]
+          "columns": [
+            "id",
+            "organisation_id"
+          ]
         }
       },
       "policies": {},
@@ -4801,8 +5124,12 @@
           "name": "learner_profiles_organisation_id_organisations_id_fk",
           "tableFrom": "learner_profiles",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -4810,8 +5137,14 @@
           "name": "learner_profiles_user_organisation_fk",
           "tableFrom": "learner_profiles",
           "tableTo": "users",
-          "columnsFrom": ["user_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "user_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -4819,8 +5152,14 @@
           "name": "learner_profiles_job_role_organisation_fk",
           "tableFrom": "learner_profiles",
           "tableTo": "job_roles",
-          "columnsFrom": ["job_role_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "job_role_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -4895,8 +5234,12 @@
           "name": "learner_skill_levels_organisation_id_organisations_id_fk",
           "tableFrom": "learner_skill_levels",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -4904,8 +5247,14 @@
           "name": "learner_skill_levels_user_organisation_fk",
           "tableFrom": "learner_skill_levels",
           "tableTo": "users",
-          "columnsFrom": ["user_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "user_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -4913,8 +5262,14 @@
           "name": "learner_skill_levels_skill_organisation_fk",
           "tableFrom": "learner_skill_levels",
           "tableTo": "skills",
-          "columnsFrom": ["skill_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "skill_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4922,7 +5277,10 @@
       "compositePrimaryKeys": {
         "learner_skill_levels_pk": {
           "name": "learner_skill_levels_pk",
-          "columns": ["user_id", "skill_id"]
+          "columns": [
+            "user_id",
+            "skill_id"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -5034,8 +5392,12 @@
           "name": "consent_events_organisation_id_organisations_id_fk",
           "tableFrom": "consent_events",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5093,8 +5455,12 @@
           "name": "consents_organisation_id_organisations_id_fk",
           "tableFrom": "consents",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -5102,8 +5468,14 @@
           "name": "consents_user_organisation_fk",
           "tableFrom": "consents",
           "tableTo": "users",
-          "columnsFrom": ["user_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "user_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5111,7 +5483,10 @@
       "compositePrimaryKeys": {
         "consents_pk": {
           "name": "consents_pk",
-          "columns": ["user_id", "source"]
+          "columns": [
+            "user_id",
+            "source"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -5167,8 +5542,12 @@
           "name": "context_policies_organisation_id_organisations_id_fk",
           "tableFrom": "context_policies",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5176,7 +5555,10 @@
       "compositePrimaryKeys": {
         "context_policies_pk": {
           "name": "context_policies_pk",
-          "columns": ["organisation_id", "item_id"]
+          "columns": [
+            "organisation_id",
+            "item_id"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -5316,8 +5698,12 @@
           "name": "attempts_organisation_id_organisations_id_fk",
           "tableFrom": "attempts",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -5325,8 +5711,14 @@
           "name": "attempts_item_organisation_fk",
           "tableFrom": "attempts",
           "tableTo": "course_items",
-          "columnsFrom": ["item_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "item_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -5334,8 +5726,14 @@
           "name": "attempts_enrolment_organisation_fk",
           "tableFrom": "attempts",
           "tableTo": "enrolments",
-          "columnsFrom": ["enrolment_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "enrolment_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5345,12 +5743,18 @@
         "attempts_enrolment_number_unique": {
           "name": "attempts_enrolment_number_unique",
           "nullsNotDistinct": false,
-          "columns": ["enrolment_id", "number"]
+          "columns": [
+            "enrolment_id",
+            "number"
+          ]
         },
         "attempts_id_organisation_id_unique": {
           "name": "attempts_id_organisation_id_unique",
           "nullsNotDistinct": false,
-          "columns": ["id", "organisation_id"]
+          "columns": [
+            "id",
+            "organisation_id"
+          ]
         }
       },
       "policies": {},
@@ -5438,8 +5842,12 @@
           "name": "launch_results_organisation_id_organisations_id_fk",
           "tableFrom": "launch_results",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -5447,8 +5855,14 @@
           "name": "launch_results_attempt_organisation_fk",
           "tableFrom": "launch_results",
           "tableTo": "attempts",
-          "columnsFrom": ["attempt_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "attempt_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5588,8 +6002,14 @@
           "name": "scorm_attempts_attempt_organisation_fk",
           "tableFrom": "scorm_attempts",
           "tableTo": "attempts",
-          "columnsFrom": ["attempt_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "attempt_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -5597,8 +6017,14 @@
           "name": "scorm_attempts_package_organisation_fk",
           "tableFrom": "scorm_attempts",
           "tableTo": "scorm_packages",
-          "columnsFrom": ["package_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "package_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5697,8 +6123,12 @@
           "name": "scorm_launches_attempt_id_scorm_attempts_attempt_id_fk",
           "tableFrom": "scorm_launches",
           "tableTo": "scorm_attempts",
-          "columnsFrom": ["attempt_id"],
-          "columnsTo": ["attempt_id"],
+          "columnsFrom": [
+            "attempt_id"
+          ],
+          "columnsTo": [
+            "attempt_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -5706,8 +6136,12 @@
           "name": "scorm_launches_package_id_scorm_packages_id_fk",
           "tableFrom": "scorm_launches",
           "tableTo": "scorm_packages",
-          "columnsFrom": ["package_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "package_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5717,7 +6151,9 @@
         "scorm_launches_token_hash_unique": {
           "name": "scorm_launches_token_hash_unique",
           "nullsNotDistinct": false,
-          "columns": ["token_hash"]
+          "columns": [
+            "token_hash"
+          ]
         }
       },
       "policies": {},
@@ -5770,8 +6206,12 @@
           "name": "scorm_package_files_package_id_scorm_packages_id_fk",
           "tableFrom": "scorm_package_files",
           "tableTo": "scorm_packages",
-          "columnsFrom": ["package_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "package_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5779,7 +6219,10 @@
       "compositePrimaryKeys": {
         "scorm_package_files_package_id_path_key_pk": {
           "name": "scorm_package_files_package_id_path_key_pk",
-          "columns": ["package_id", "path_key"]
+          "columns": [
+            "package_id",
+            "path_key"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -5965,8 +6408,12 @@
           "name": "scorm_packages_organisation_id_organisations_id_fk",
           "tableFrom": "scorm_packages",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -5974,8 +6421,12 @@
           "name": "scorm_packages_uploaded_by_users_id_fk",
           "tableFrom": "scorm_packages",
           "tableTo": "users",
-          "columnsFrom": ["uploaded_by"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "uploaded_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -5983,8 +6434,14 @@
           "name": "scorm_packages_item_organisation_fk",
           "tableFrom": "scorm_packages",
           "tableTo": "course_items",
-          "columnsFrom": ["item_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "item_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -5992,8 +6449,14 @@
           "name": "scorm_packages_course_organisation_fk",
           "tableFrom": "scorm_packages",
           "tableTo": "courses",
-          "columnsFrom": ["course_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "course_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6003,7 +6466,10 @@
         "scorm_packages_id_organisation_id_unique": {
           "name": "scorm_packages_id_organisation_id_unique",
           "nullsNotDistinct": false,
-          "columns": ["id", "organisation_id"]
+          "columns": [
+            "id",
+            "organisation_id"
+          ]
         }
       },
       "policies": {},
@@ -6089,8 +6555,12 @@
           "name": "cmi5_launches_registration_id_cmi5_registrations_id_fk",
           "tableFrom": "cmi5_launches",
           "tableTo": "cmi5_registrations",
-          "columnsFrom": ["registration_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "registration_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6100,12 +6570,16 @@
         "cmi5_launches_token_hash_unique": {
           "name": "cmi5_launches_token_hash_unique",
           "nullsNotDistinct": false,
-          "columns": ["token_hash"]
+          "columns": [
+            "token_hash"
+          ]
         },
         "cmi5_launches_grant_id_unique": {
           "name": "cmi5_launches_grant_id_unique",
           "nullsNotDistinct": false,
-          "columns": ["grant_id"]
+          "columns": [
+            "grant_id"
+          ]
         }
       },
       "policies": {},
@@ -6158,8 +6632,12 @@
           "name": "cmi5_package_files_package_id_cmi5_packages_id_fk",
           "tableFrom": "cmi5_package_files",
           "tableTo": "cmi5_packages",
-          "columnsFrom": ["package_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "package_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6167,7 +6645,10 @@
       "compositePrimaryKeys": {
         "cmi5_package_files_package_id_path_key_pk": {
           "name": "cmi5_package_files_package_id_path_key_pk",
-          "columns": ["package_id", "path_key"]
+          "columns": [
+            "package_id",
+            "path_key"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -6341,8 +6822,12 @@
           "name": "cmi5_packages_organisation_id_organisations_id_fk",
           "tableFrom": "cmi5_packages",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -6350,8 +6835,12 @@
           "name": "cmi5_packages_uploaded_by_users_id_fk",
           "tableFrom": "cmi5_packages",
           "tableTo": "users",
-          "columnsFrom": ["uploaded_by"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "uploaded_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -6359,8 +6848,14 @@
           "name": "cmi5_packages_item_organisation_fk",
           "tableFrom": "cmi5_packages",
           "tableTo": "course_items",
-          "columnsFrom": ["item_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "item_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -6368,8 +6863,14 @@
           "name": "cmi5_packages_course_organisation_fk",
           "tableFrom": "cmi5_packages",
           "tableTo": "courses",
-          "columnsFrom": ["course_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "course_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6379,7 +6880,10 @@
         "cmi5_packages_id_organisation_id_unique": {
           "name": "cmi5_packages_id_organisation_id_unique",
           "nullsNotDistinct": false,
-          "columns": ["id", "organisation_id"]
+          "columns": [
+            "id",
+            "organisation_id"
+          ]
         }
       },
       "policies": {},
@@ -6455,8 +6959,14 @@
           "name": "cmi5_registrations_attempt_organisation_fk",
           "tableFrom": "cmi5_registrations",
           "tableTo": "attempts",
-          "columnsFrom": ["attempt_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "attempt_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -6464,8 +6974,14 @@
           "name": "cmi5_registrations_package_organisation_fk",
           "tableFrom": "cmi5_registrations",
           "tableTo": "cmi5_packages",
-          "columnsFrom": ["package_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "package_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6475,12 +6991,17 @@
         "cmi5_registrations_attempt_unique": {
           "name": "cmi5_registrations_attempt_unique",
           "nullsNotDistinct": false,
-          "columns": ["attempt_id"]
+          "columns": [
+            "attempt_id"
+          ]
         },
         "cmi5_registrations_id_organisation_id_unique": {
           "name": "cmi5_registrations_id_organisation_id_unique",
           "nullsNotDistinct": false,
-          "columns": ["id", "organisation_id"]
+          "columns": [
+            "id",
+            "organisation_id"
+          ]
         }
       },
       "policies": {},
@@ -6548,8 +7069,12 @@
           "name": "package_leftovers_organisation_id_organisations_id_fk",
           "tableFrom": "package_leftovers",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6618,8 +7143,14 @@
           "name": "video_captions_video_organisation_fk",
           "tableFrom": "video_captions",
           "tableTo": "videos",
-          "columnsFrom": ["video_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "video_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6627,7 +7158,10 @@
       "compositePrimaryKeys": {
         "video_captions_pk": {
           "name": "video_captions_pk",
-          "columns": ["video_id", "language"]
+          "columns": [
+            "video_id",
+            "language"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -6708,8 +7242,12 @@
           "name": "video_playback_grants_organisation_id_organisations_id_fk",
           "tableFrom": "video_playback_grants",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -6717,8 +7255,14 @@
           "name": "video_playback_grants_attempt_fk",
           "tableFrom": "video_playback_grants",
           "tableTo": "attempts",
-          "columnsFrom": ["attempt_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "attempt_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -6726,8 +7270,14 @@
           "name": "video_playback_grants_video_fk",
           "tableFrom": "video_playback_grants",
           "tableTo": "videos",
-          "columnsFrom": ["video_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "video_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6820,8 +7370,12 @@
           "name": "xapi_documents_user_id_users_id_fk",
           "tableFrom": "xapi_documents",
           "tableTo": "users",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -6829,8 +7383,12 @@
           "name": "xapi_documents_registration_id_cmi5_registrations_id_fk",
           "tableFrom": "xapi_documents",
           "tableTo": "cmi5_registrations",
-          "columnsFrom": ["registration_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "registration_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6840,7 +7398,11 @@
         "xapi_documents_owner_document_unique": {
           "name": "xapi_documents_owner_document_unique",
           "nullsNotDistinct": true,
-          "columns": ["user_id", "registration_id", "document_id"]
+          "columns": [
+            "user_id",
+            "registration_id",
+            "document_id"
+          ]
         }
       },
       "policies": {},
@@ -6915,8 +7477,14 @@
           "name": "xapi_statements_registration_organisation_fk",
           "tableFrom": "xapi_statements",
           "tableTo": "cmi5_registrations",
-          "columnsFrom": ["registration_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "registration_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6924,7 +7492,10 @@
       "compositePrimaryKeys": {
         "xapi_statements_organisation_id_id_pk": {
           "name": "xapi_statements_organisation_id_id_pk",
-          "columns": ["organisation_id", "id"]
+          "columns": [
+            "organisation_id",
+            "id"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -7004,8 +7575,12 @@
           "name": "group_members_organisation_id_organisations_id_fk",
           "tableFrom": "group_members",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -7013,8 +7588,14 @@
           "name": "group_members_group_organisation_fk",
           "tableFrom": "group_members",
           "tableTo": "groups",
-          "columnsFrom": ["group_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "group_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -7022,8 +7603,14 @@
           "name": "group_members_user_organisation_fk",
           "tableFrom": "group_members",
           "tableTo": "users",
-          "columnsFrom": ["user_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "user_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -7031,7 +7618,12 @@
       "compositePrimaryKeys": {
         "group_members_pk": {
           "name": "group_members_pk",
-          "columns": ["group_id", "user_id", "source", "source_id"]
+          "columns": [
+            "group_id",
+            "user_id",
+            "source",
+            "source_id"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -7156,8 +7748,12 @@
           "name": "groups_organisation_id_organisations_id_fk",
           "tableFrom": "groups",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -7167,7 +7763,10 @@
         "groups_id_organisation_id_unique": {
           "name": "groups_id_organisation_id_unique",
           "nullsNotDistinct": false,
-          "columns": ["id", "organisation_id"]
+          "columns": [
+            "id",
+            "organisation_id"
+          ]
         }
       },
       "policies": {},
@@ -7258,8 +7857,12 @@
           "name": "scim_tokens_organisation_id_organisations_id_fk",
           "tableFrom": "scim_tokens",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -7443,8 +8046,14 @@
           "name": "lti_subjects_tool_fk",
           "tableFrom": "lti_subjects",
           "tableTo": "lti_tools",
-          "columnsFrom": ["tool_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "tool_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -7452,8 +8061,14 @@
           "name": "lti_subjects_user_fk",
           "tableFrom": "lti_subjects",
           "tableTo": "users",
-          "columnsFrom": ["user_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "user_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -7461,7 +8076,10 @@
       "compositePrimaryKeys": {
         "lti_subjects_pk": {
           "name": "lti_subjects_pk",
-          "columns": ["tool_id", "user_id"]
+          "columns": [
+            "tool_id",
+            "user_id"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -7620,8 +8238,12 @@
           "name": "lti_tools_organisation_id_organisations_id_fk",
           "tableFrom": "lti_tools",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -7631,7 +8253,10 @@
         "lti_tools_id_organisation_id_unique": {
           "name": "lti_tools_id_organisation_id_unique",
           "nullsNotDistinct": false,
-          "columns": ["id", "organisation_id"]
+          "columns": [
+            "id",
+            "organisation_id"
+          ]
         }
       },
       "policies": {},
@@ -7778,8 +8403,14 @@
           "name": "lti_access_tokens_tool_fk",
           "tableFrom": "lti_access_tokens",
           "tableTo": "lti_tools",
-          "columnsFrom": ["tool_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "tool_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -7840,8 +8471,12 @@
           "name": "lti_assertions_tool_id_lti_tools_id_fk",
           "tableFrom": "lti_assertions",
           "tableTo": "lti_tools",
-          "columnsFrom": ["tool_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "tool_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -7849,7 +8484,10 @@
       "compositePrimaryKeys": {
         "lti_assertions_pk": {
           "name": "lti_assertions_pk",
-          "columns": ["tool_id", "jti"]
+          "columns": [
+            "tool_id",
+            "jti"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -8009,8 +8647,14 @@
           "name": "lti_launches_tool_fk",
           "tableFrom": "lti_launches",
           "tableTo": "lti_tools",
-          "columnsFrom": ["tool_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "tool_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -8018,8 +8662,14 @@
           "name": "lti_launches_user_fk",
           "tableFrom": "lti_launches",
           "tableTo": "users",
-          "columnsFrom": ["user_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "user_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -8027,8 +8677,14 @@
           "name": "lti_launches_course_fk",
           "tableFrom": "lti_launches",
           "tableTo": "courses",
-          "columnsFrom": ["course_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "course_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -8036,8 +8692,14 @@
           "name": "lti_launches_attempt_fk",
           "tableFrom": "lti_launches",
           "tableTo": "attempts",
-          "columnsFrom": ["attempt_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "attempt_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -8148,8 +8810,12 @@
           "name": "lti_line_items_organisation_id_organisations_id_fk",
           "tableFrom": "lti_line_items",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -8157,8 +8823,12 @@
           "name": "lti_line_items_course_id_courses_id_fk",
           "tableFrom": "lti_line_items",
           "tableTo": "courses",
-          "columnsFrom": ["course_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "course_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -8166,8 +8836,14 @@
           "name": "lti_line_items_tool_fk",
           "tableFrom": "lti_line_items",
           "tableTo": "lti_tools",
-          "columnsFrom": ["tool_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "tool_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -8177,7 +8853,10 @@
         "lti_line_items_id_organisation_id_unique": {
           "name": "lti_line_items_id_organisation_id_unique",
           "nullsNotDistinct": false,
-          "columns": ["id", "organisation_id"]
+          "columns": [
+            "id",
+            "organisation_id"
+          ]
         }
       },
       "policies": {},
@@ -8298,8 +8977,14 @@
           "name": "lti_results_line_item_fk",
           "tableFrom": "lti_results",
           "tableTo": "lti_line_items",
-          "columnsFrom": ["line_item_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "line_item_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -8307,8 +8992,14 @@
           "name": "lti_results_user_fk",
           "tableFrom": "lti_results",
           "tableTo": "users",
-          "columnsFrom": ["user_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "user_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -8316,8 +9007,14 @@
           "name": "lti_results_attempt_fk",
           "tableFrom": "lti_results",
           "tableTo": "attempts",
-          "columnsFrom": ["attempt_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "attempt_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -8325,7 +9022,10 @@
       "compositePrimaryKeys": {
         "lti_results_pk": {
           "name": "lti_results_pk",
-          "columns": ["line_item_id", "user_id"]
+          "columns": [
+            "line_item_id",
+            "user_id"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -8399,8 +9099,12 @@
           "name": "enrolment_rule_coverage_rule_id_enrolment_rules_id_fk",
           "tableFrom": "enrolment_rule_coverage",
           "tableTo": "enrolment_rules",
-          "columnsFrom": ["rule_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "rule_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -8408,8 +9112,12 @@
           "name": "enrolment_rule_coverage_organisation_id_organisations_id_fk",
           "tableFrom": "enrolment_rule_coverage",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -8417,8 +9125,14 @@
           "name": "enrolment_rule_coverage_user_organisation_fk",
           "tableFrom": "enrolment_rule_coverage",
           "tableTo": "users",
-          "columnsFrom": ["user_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "user_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -8426,7 +9140,10 @@
       "compositePrimaryKeys": {
         "enrolment_rule_coverage_pk": {
           "name": "enrolment_rule_coverage_pk",
-          "columns": ["rule_id", "user_id"]
+          "columns": [
+            "rule_id",
+            "user_id"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -8457,8 +9174,12 @@
           "name": "enrolment_rule_versions_organisation_id_organisations_id_fk",
           "tableFrom": "enrolment_rule_versions",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -8622,8 +9343,12 @@
           "name": "enrolment_rules_organisation_id_organisations_id_fk",
           "tableFrom": "enrolment_rules",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -8631,8 +9356,14 @@
           "name": "enrolment_rules_course_organisation_fk",
           "tableFrom": "enrolment_rules",
           "tableTo": "courses",
-          "columnsFrom": ["course_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "course_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -8640,8 +9371,14 @@
           "name": "enrolment_rules_group_organisation_fk",
           "tableFrom": "enrolment_rules",
           "tableTo": "groups",
-          "columnsFrom": ["group_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "group_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -8649,8 +9386,14 @@
           "name": "enrolment_rules_unit_organisation_fk",
           "tableFrom": "enrolment_rules",
           "tableTo": "org_units",
-          "columnsFrom": ["org_unit_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "org_unit_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -8660,7 +9403,13 @@
         "enrolment_rules_one_per_target": {
           "name": "enrolment_rules_one_per_target",
           "nullsNotDistinct": true,
-          "columns": ["course_id", "kind", "group_id", "org_unit_id", "include_descendants"]
+          "columns": [
+            "course_id",
+            "kind",
+            "group_id",
+            "org_unit_id",
+            "include_descendants"
+          ]
         }
       },
       "policies": {},
@@ -8749,8 +9498,12 @@
           "name": "ai_coaches_organisation_id_organisations_id_fk",
           "tableFrom": "ai_coaches",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -8825,8 +9578,12 @@
           "name": "admin_home_pictures_organisation_id_organisations_id_fk",
           "tableFrom": "admin_home_pictures",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -8889,8 +9646,12 @@
           "name": "brand_logos_organisation_id_organisations_id_fk",
           "tableFrom": "brand_logos",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -8946,8 +9707,12 @@
           "name": "brand_looks_organisation_id_organisations_id_fk",
           "tableFrom": "brand_looks",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -9006,8 +9771,12 @@
           "name": "learner_backgrounds_organisation_id_organisations_id_fk",
           "tableFrom": "learner_backgrounds",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -9070,8 +9839,12 @@
           "name": "sign_in_pictures_organisation_id_organisations_id_fk",
           "tableFrom": "sign_in_pictures",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -9155,8 +9928,14 @@
           "name": "course_pictures_course_organisation_fk",
           "tableFrom": "course_pictures",
           "tableTo": "courses",
-          "columnsFrom": ["course_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "course_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -9231,8 +10010,12 @@
           "name": "connector_apps_organisation_id_organisations_id_fk",
           "tableFrom": "connector_apps",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -9242,7 +10025,10 @@
         "connector_apps_org_provider": {
           "name": "connector_apps_org_provider",
           "nullsNotDistinct": false,
-          "columns": ["organisation_id", "provider"]
+          "columns": [
+            "organisation_id",
+            "provider"
+          ]
         }
       },
       "policies": {},
@@ -9372,8 +10158,12 @@
           "name": "connector_connections_organisation_id_organisations_id_fk",
           "tableFrom": "connector_connections",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -9381,8 +10171,14 @@
           "name": "connector_connections_user_fk",
           "tableFrom": "connector_connections",
           "tableTo": "users",
-          "columnsFrom": ["user_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "user_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -9392,12 +10188,19 @@
         "connector_connections_one_each": {
           "name": "connector_connections_one_each",
           "nullsNotDistinct": true,
-          "columns": ["organisation_id", "provider", "user_id"]
+          "columns": [
+            "organisation_id",
+            "provider",
+            "user_id"
+          ]
         },
         "connector_connections_id_org": {
           "name": "connector_connections_id_org",
           "nullsNotDistinct": false,
-          "columns": ["id", "organisation_id"]
+          "columns": [
+            "id",
+            "organisation_id"
+          ]
         }
       },
       "policies": {},
@@ -9489,8 +10292,14 @@
           "name": "connector_records_connection_fk",
           "tableFrom": "connector_records",
           "tableTo": "connector_connections",
-          "columnsFrom": ["connection_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "connection_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -9498,7 +10307,11 @@
       "compositePrimaryKeys": {
         "connector_records_pk": {
           "name": "connector_records_pk",
-          "columns": ["connection_id", "kind", "external_id"]
+          "columns": [
+            "connection_id",
+            "kind",
+            "external_id"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -9581,8 +10394,14 @@
           "name": "connector_sign_ins_user_fk",
           "tableFrom": "connector_sign_ins",
           "tableTo": "users",
-          "columnsFrom": ["user_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "user_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -9590,7 +10409,10 @@
       "compositePrimaryKeys": {
         "connector_sign_ins_pk": {
           "name": "connector_sign_ins_pk",
-          "columns": ["user_id", "provider"]
+          "columns": [
+            "user_id",
+            "provider"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -9699,8 +10521,12 @@
           "name": "ai_provider_keys_organisation_id_organisations_id_fk",
           "tableFrom": "ai_provider_keys",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -9708,8 +10534,12 @@
           "name": "ai_provider_keys_changed_by_users_id_fk",
           "tableFrom": "ai_provider_keys",
           "tableTo": "users",
-          "columnsFrom": ["changed_by"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "changed_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -9719,7 +10549,10 @@
         "ai_provider_keys_org_provider": {
           "name": "ai_provider_keys_org_provider",
           "nullsNotDistinct": false,
-          "columns": ["organisation_id", "provider"]
+          "columns": [
+            "organisation_id",
+            "provider"
+          ]
         }
       },
       "policies": {},
@@ -9790,8 +10623,12 @@
           "name": "learning_path_courses_organisation_id_organisations_id_fk",
           "tableFrom": "learning_path_courses",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -9799,8 +10636,14 @@
           "name": "learning_path_courses_path_organisation_fk",
           "tableFrom": "learning_path_courses",
           "tableTo": "learning_paths",
-          "columnsFrom": ["path_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "path_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -9808,8 +10651,14 @@
           "name": "learning_path_courses_course_organisation_fk",
           "tableFrom": "learning_path_courses",
           "tableTo": "courses",
-          "columnsFrom": ["course_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "course_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -9817,7 +10666,10 @@
       "compositePrimaryKeys": {
         "learning_path_courses_pk": {
           "name": "learning_path_courses_pk",
-          "columns": ["path_id", "course_id"]
+          "columns": [
+            "path_id",
+            "course_id"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -9908,8 +10760,12 @@
           "name": "learning_paths_organisation_id_organisations_id_fk",
           "tableFrom": "learning_paths",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -9919,7 +10775,10 @@
         "learning_paths_id_organisation_id_unique": {
           "name": "learning_paths_id_organisation_id_unique",
           "nullsNotDistinct": false,
-          "columns": ["id", "organisation_id"]
+          "columns": [
+            "id",
+            "organisation_id"
+          ]
         }
       },
       "policies": {},
@@ -10109,8 +10968,12 @@
           "name": "learning_path_assignments_organisation_id_organisations_id_fk",
           "tableFrom": "learning_path_assignments",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -10118,8 +10981,14 @@
           "name": "learning_path_assignments_path_organisation_fk",
           "tableFrom": "learning_path_assignments",
           "tableTo": "learning_paths",
-          "columnsFrom": ["path_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "path_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -10127,8 +10996,14 @@
           "name": "learning_path_assignments_user_organisation_fk",
           "tableFrom": "learning_path_assignments",
           "tableTo": "users",
-          "columnsFrom": ["user_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "user_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -10136,8 +11011,14 @@
           "name": "learning_path_assignments_group_organisation_fk",
           "tableFrom": "learning_path_assignments",
           "tableTo": "groups",
-          "columnsFrom": ["group_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "group_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -10145,8 +11026,14 @@
           "name": "learning_path_assignments_unit_organisation_fk",
           "tableFrom": "learning_path_assignments",
           "tableTo": "org_units",
-          "columnsFrom": ["org_unit_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "org_unit_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -10248,8 +11135,12 @@
           "name": "learning_path_coverage_assignment_id_learning_path_assignments_id_fk",
           "tableFrom": "learning_path_coverage",
           "tableTo": "learning_path_assignments",
-          "columnsFrom": ["assignment_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "assignment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -10257,8 +11148,12 @@
           "name": "learning_path_coverage_organisation_id_organisations_id_fk",
           "tableFrom": "learning_path_coverage",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -10266,8 +11161,14 @@
           "name": "learning_path_coverage_user_organisation_fk",
           "tableFrom": "learning_path_coverage",
           "tableTo": "users",
-          "columnsFrom": ["user_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "user_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -10275,7 +11176,10 @@
       "compositePrimaryKeys": {
         "learning_path_coverage_pk": {
           "name": "learning_path_coverage_pk",
-          "columns": ["assignment_id", "user_id"]
+          "columns": [
+            "assignment_id",
+            "user_id"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -10382,8 +11286,12 @@
           "name": "learning_path_learners_organisation_id_organisations_id_fk",
           "tableFrom": "learning_path_learners",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -10391,8 +11299,14 @@
           "name": "learning_path_learners_path_organisation_fk",
           "tableFrom": "learning_path_learners",
           "tableTo": "learning_paths",
-          "columnsFrom": ["path_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "path_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -10400,8 +11314,14 @@
           "name": "learning_path_learners_user_organisation_fk",
           "tableFrom": "learning_path_learners",
           "tableTo": "users",
-          "columnsFrom": ["user_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "user_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -10411,7 +11331,10 @@
         "learning_path_learners_path_user": {
           "name": "learning_path_learners_path_user",
           "nullsNotDistinct": false,
-          "columns": ["path_id", "user_id"]
+          "columns": [
+            "path_id",
+            "user_id"
+          ]
         }
       },
       "policies": {},
@@ -10606,8 +11529,12 @@
           "name": "mail_queue_organisation_id_organisations_id_fk",
           "tableFrom": "mail_queue",
           "tableTo": "organisations",
-          "columnsFrom": ["organisation_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -10615,8 +11542,14 @@
           "name": "mail_queue_user_organisation_fk",
           "tableFrom": "mail_queue",
           "tableTo": "users",
-          "columnsFrom": ["user_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "user_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -10624,8 +11557,14 @@
           "name": "mail_queue_course_organisation_fk",
           "tableFrom": "mail_queue",
           "tableTo": "courses",
-          "columnsFrom": ["course_id", "organisation_id"],
-          "columnsTo": ["id", "organisation_id"],
+          "columnsFrom": [
+            "course_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -10635,7 +11574,10 @@
         "mail_queue_key": {
           "name": "mail_queue_key",
           "nullsNotDistinct": false,
-          "columns": ["organisation_id", "key"]
+          "columns": [
+            "organisation_id",
+            "key"
+          ]
         }
       },
       "policies": {},
@@ -10745,6 +11687,46 @@
           "value": "\"mail_queue_turn\".\"id\" = 1"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.course_email_settings": {
+      "name": "course_email_settings",
+      "schema": "",
+      "columns": {
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "course_email_settings_organisation_id_organisations_id_fk": {
+          "name": "course_email_settings_organisation_id_organisations_id_fk",
+          "tableFrom": "course_email_settings",
+          "tableTo": "organisations",
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },

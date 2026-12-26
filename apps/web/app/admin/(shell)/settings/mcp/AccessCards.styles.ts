@@ -42,9 +42,3 @@ export const Name = styled('span')(({ theme }) => ({
   color: theme.maker.text.primary,
   overflowWrap: 'anywhere',
 }));
-
-export const Small = styled('p')(({ theme }) => ({
-  ...theme.typography.bodySm,
-  margin: `${theme.maker.space.xxs}px 0 0`,
-  color: theme.maker.text.secondary,
-}));

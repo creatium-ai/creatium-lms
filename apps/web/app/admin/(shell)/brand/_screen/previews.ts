@@ -1,64 +1,56 @@
 import type { LearnerThemeId } from '@open-lms/contracts';
 import type { Zone } from './preview-colors';
+import atlasBoxes from './previews/atlas.json';
 import atlas from './previews/atlas.webp';
+import paperBoxes from './previews/paper.json';
 import paper from './previews/paper.webp';
+import studioBoxes from './previews/studio.json';
 import studio from './previews/studio.webp';
 
 /** Of every sample picture. */
 export const SIZE = { width: 960, height: 600 } as const;
 
-type Box = readonly [x: number, y: number, width: number, height: number, radius?: number];
-const boxOf = ([x, y, width, height, r = 0]: Box): string => {
+/** Left, top, width, height and corner. */
+type Box = readonly number[];
+const boxOf = ([x = 0, y = 0, width = 0, height = 0, r = 0]: Box): string => {
   const [across, down] = [width - 2 * r, height - 2 * r];
   const turn = (dx: number, dy: number) => `a${r} ${r} 0 0 1 ${dx} ${dy}`;
   return `M${x + r} ${y}h${across}${turn(r, r)}v${down}${turn(-r, r)}h${-across}${turn(-r, -r)}v${-down}${turn(r, -r)}z`;
 };
-const boxes = (...all: readonly Box[]): string => all.map(boxOf).join('');
-/** All of the picture but its photos: people keep the colors they wear. */
-const around = (...photos: readonly Box[]): string =>
-  boxes([0, 0, SIZE.width, SIZE.height], ...photos);
+const pathOf = (boxes: readonly Box[]): string => boxes.map(boxOf).join('');
 
+/** A photo has a light of its own, as on the learner pages. */
+export type PreviewZone = Zone | 'photo';
 interface PreviewPicture {
   src: string;
   /** Where it takes the company's colors, as SVG paths. A later one lies on those before it. */
-  zones: readonly { zone: Zone; path: string }[];
+  zones: readonly { zone: PreviewZone; path: string }[];
+}
+
+/** What the script that takes the pictures measured in each: see docs/learner-themes.md. */
+type Boxes = Readonly<Record<'photo' | 'main' | 'gold' | 'glass', readonly Box[]>>;
+
+/** Of a dark theme only the glass takes a color. A light one takes it everywhere. */
+function pictureOf({ src }: { src: string }, boxes: Boxes): PreviewPicture {
+  const { photo, main, gold, glass } = boxes;
+  if (glass.length > 0) {
+    return { src, zones: [{ zone: 'glass', path: pathOf(glass) }] };
+  }
+  const all: Box = [0, 0, SIZE.width, SIZE.height];
+  return {
+    src,
+    zones: [
+      { zone: 'page', path: pathOf([all, ...photo]) },
+      { zone: 'photo', path: pathOf(photo) },
+      { zone: 'main', path: pathOf(main) },
+      { zone: 'gold', path: pathOf(gold) },
+    ],
+  };
 }
 
 /** Each theme's own home, with sample courses. */
 export const PREVIEWS: Readonly<Record<LearnerThemeId, PreviewPicture>> = {
-  paper: {
-    src: paper.src,
-    zones: [
-      { zone: 'page', path: around([80, 87, 280, 198, 16]) },
-      {
-        zone: 'card',
-        path: boxes([80, 285, 280, 120], [633, 87, 247, 183, 16], [373, 284, 247, 183, 16]),
-      },
-      { zone: 'main', path: boxes([373, 87, 247, 183, 16]) },
-      {
-        zone: 'gold',
-        path: boxes([850, 12, 31, 31, 15], [98, 337, 41, 6, 3], [92, 427, 31, 31, 15]),
-      },
-    ],
-  },
-  studio: { src: studio.src, zones: [{ zone: 'glass', path: boxes([500, 192, 324, 328, 12]) }] },
-  atlas: {
-    src: atlas.src,
-    zones: [
-      {
-        zone: 'page',
-        path: around(
-          [87, 386, 174, 86, 10],
-          [291, 386, 174, 86, 10],
-          [495, 386, 174, 86, 10],
-          [699, 386, 174, 86, 10],
-        ),
-      },
-      { zone: 'main', path: boxes([80, 114, 528, 198, 16]) },
-      {
-        zone: 'gold',
-        path: boxes([850, 12, 31, 31, 15], [727, 17, 22, 22, 11], [92, 502, 47, 17, 7]),
-      },
-    ],
-  },
+  paper: pictureOf(paper, paperBoxes),
+  studio: pictureOf(studio, studioBoxes),
+  atlas: pictureOf(atlas, atlasBoxes),
 };

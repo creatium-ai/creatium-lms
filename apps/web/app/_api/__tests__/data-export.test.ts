@@ -17,12 +17,12 @@ it('asks for the data of one person, or for one’s own', async () => {
   ]);
 });
 
-it('allows five minutes for the personal data ZIP', async () => {
+it('waits less than a proxy does, so people see our words and not its error page', async () => {
   const timeout = vi.spyOn(AbortSignal, 'timeout');
   const session = context(zip());
   await fetchPersonData(ID, session);
   await fetchMyData(session);
-  expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([300_000, 300_000]);
+  expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([180_000, 180_000]);
   timeout.mockRestore();
 });
 

@@ -236,6 +236,14 @@ describe('archiving and restoring', () => {
     expect(actions.archiveItemAction).toHaveBeenCalledWith('1', false);
     expect(await screen.findByText('Our pricing page is back in the library.')).toBeTruthy();
   });
+
+  it('says why an outside tool stays archived once its tool was removed', async () => {
+    actions.archiveItemAction.mockResolvedValue({ kind: 'conflict' });
+    const { content: _, ...tool } = { ...PAGE, kind: 'lti' as const };
+    renderInTheme(<LibraryScreen view={view([tool], PUT_AWAY)} />);
+    await choose('Restore');
+    expect((await screen.findByRole('alert')).textContent).toContain('its tool was removed');
+  });
 });
 
 describe('finding what was archived', () => {

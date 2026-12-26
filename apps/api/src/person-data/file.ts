@@ -40,8 +40,8 @@ interface Open {
 }
 
 /** The ZIP of one person's data: a page to read, and the same in full as JSON. */
-export function personFile(at: Date) {
-  const zip = zipWriter(at);
+export function personFile(at: Date, most?: number) {
+  const zip = zipWriter(at, most);
   const page = zip.file(PAGE_NAME);
   const files = new Map(PERSON_FILES.map((name) => [name, jsonFile(zip.file(nameOf(name)))]));
   let open: Open | undefined;

@@ -13,6 +13,7 @@ export {
   ROLEPLAY_ITEM,
   seedItem,
   seedModule,
+  toolItem,
   VIDEO_ITEM,
 } from './__tests__/module-seeds.js';
 export { seedEveryTable } from './__tests__/every-table-seeds.js';

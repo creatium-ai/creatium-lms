@@ -36,7 +36,7 @@ export interface CopiedModule extends Omit<SentModule, 'items'> {
   items: CopiedItem[];
 }
 
-/** Which item was sent with an id the library does not offer, both counted from 0. */
+/** Which item was sent with an id that is not to be had, both counted from 0. */
 export interface NotOffered {
   module: number;
   item: number;
@@ -53,6 +53,7 @@ const contentOf = (row: LibraryRow): ItemContentValues => ({
   completionPercent: row.completionPercent,
   durationSeconds: row.durationSeconds,
   launchTargetId: row.launchTargetId,
+  ltiToolId: row.ltiToolId,
   activity: row.activity,
   openIn: row.openIn,
   mayRecord: row.mayRecord,

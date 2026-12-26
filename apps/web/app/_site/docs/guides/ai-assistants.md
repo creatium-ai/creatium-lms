@@ -20,7 +20,7 @@ node scripts/register-mcp-client.mjs --client lms-claude --redirect https://clau
 |           | Claude                                         | ChatGPT                                     |
 | --------- | ---------------------------------------------- | ------------------------------------------- |
 | Where     | **Organization settings**, then **Connectors** | **Plugins**, then **Add custom MCP server** |
-| Address   | Your MCP address, ending in `/mcp`             | The same                                    |
+| Address   | The address of your LMS, ending in `/mcp`      | The same                                    |
 | Client ID | `lms-claude`, no secret                        | `lms-chatgpt`, no secret                    |
 
 For ChatGPT, copy the redirect address it shows and register `lms-chatgpt` with that one.

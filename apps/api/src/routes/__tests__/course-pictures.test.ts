@@ -160,7 +160,8 @@ describe('a course that is deleted', () => {
     expect((await put(author, id)).status).toBe(404);
     expect((await author.call('delete', at(id))).status).toBe(404);
     expect(await filesOf(id)).toHaveLength(1);
-    expect((await author.call('delete', `/deleted-courses/${id}`)).status).toBe(200);
+    const gone = `/deleted-courses/${id}?deletion=${await rows.deletion(w.db, id)}`;
+    expect((await author.call('delete', gone)).status).toBe(200);
     expect(await filesOf(id)).toEqual([]);
   });
 });

@@ -6,6 +6,7 @@ import type { Course } from '../../../../_api/course-shape';
 import { changeToolAction } from '../_actions/actions';
 import type { ChangeToolResult } from '../_actions/tool';
 import { refusalOf, type Refusal } from './refusal';
+import { linkFor } from './tool-link';
 
 /** How many people are enrolled. Undefined when that is not known to this person. */
 export type Learners = number | undefined | Promise<number | undefined>;
@@ -58,9 +59,7 @@ export function useChangeTool(course: Course, learners: Learners) {
     setChosen(now);
     setStep('form');
   };
-  // A link belongs to one tool: another tool starts at its own, and the first gets its link back.
-  const choose = (toolId: string) =>
-    setChosen({ toolId, url: toolId === now.toolId ? now.url : '' });
+  const choose = (toolId: string) => setChosen({ toolId, url: linkFor(toolId, chosen, now) });
   const confirm = async () => setStep((await send(chosen)) ? null : 'form');
 
   /** Scores stay with the tool that sent them, so only another tool hides them from anybody. */

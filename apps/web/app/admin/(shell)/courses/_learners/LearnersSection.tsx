@@ -4,7 +4,7 @@ import { ConfirmDialog } from '@open-lms/maker-ui';
 import { useState, type JSX, type ReactNode } from 'react';
 import type { Abilities } from '../_course/abilities';
 import { ChangeMessage, SectionProblem, useLast } from '../_course/section-parts';
-import { changeOwnDueAction } from '../_actions/actions';
+import { changeDatesAction, changeOwnDueAction } from '../_actions/actions';
 import { ChangeDue } from '../_due/ChangeDue';
 import { dueChanged } from '../_due/due-copy';
 import { EnrolPeople } from '../_enrol/EnrolPeople';
@@ -13,8 +13,11 @@ import { Pager } from '../_list/Pager';
 import { LEARNERS_COPY as C, learnersCount, learnersProblem, removeTitle } from './learners-copy';
 import { LearnersBar } from './LearnersBar';
 import { LearnerDialog } from './LearnerDialog';
+import { ChangeDates } from './ChangeDates';
+import { datesSaved } from './dates-copy';
 import { LearnersList } from './LearnersList';
 import type { LearnersView, Listed } from './load';
+import type { LearnerRow } from './model';
 import { NoLearners } from './NoLearners';
 import * as S from './styles';
 import { useLearnerActions, type LearnerActions } from './useLearnerActions';
@@ -59,28 +62,50 @@ function Learners({ view, list, actions }: LearnersProps): JSX.Element {
   );
 }
 
-interface OwnDueProps {
+interface PersonDatesProps {
   courseId: string;
   view: LearnersSectionProps['view'];
   actions: LearnerActions;
 }
 
-function OwnDue({ courseId, view, actions }: OwnDueProps): JSX.Element | null {
+/** The person's row as the list has it now, or else as it was when the dialog was opened. */
+function freshOf(view: LearnersSectionProps['view'], row: LearnerRow) {
+  const now = view.kind === 'learners' ? view.rows.find(({ key }) => key === row.key) : undefined;
+  return { own: now?.own ?? row.own, end: now?.end ?? row.end };
+}
+
+function PersonDates({ courseId, view, actions }: PersonDatesProps): JSX.Element | null {
   const { dating: row, changeDue, say } = actions;
   const close = () => changeDue(null);
-  const rows = view.kind === 'learners' ? view.rows : [];
-  // As the list has it now, or else as it was when this was opened.
-  const own = rows.find(({ key }) => key === row?.key)?.own ?? row?.own;
-  return row && own ? (
+  if (!row) {
+    return null;
+  }
+  const { own, end } = freshOf(view, row);
+  const saved = (words: string) => () => {
+    say(words);
+    close();
+  };
+  if (end) {
+    return (
+      <ChangeDates
+        name={row.name}
+        due={own?.due}
+        note={own?.note}
+        endsAt={end.at}
+        send={(change) => changeDatesAction(courseId, row.userId, change)}
+        onSaved={saved(datesSaved(row.name))}
+        onClose={close}
+      />
+    );
+  }
+  // A server from before there was an end of access has only the due date to change.
+  return own ? (
     <ChangeDue
       name={row.name}
       due={own.due}
       note={own.note}
       send={(due, was) => changeOwnDueAction(courseId, row.userId, due, was)}
-      onSaved={() => {
-        say(dueChanged(row.name));
-        close();
-      }}
+      onSaved={saved(dueChanged(row.name))}
       onClose={close}
     />
   ) : null;
@@ -138,7 +163,7 @@ export function LearnersSection(props: LearnersSectionProps): JSX.Element {
       ) : (
         <Learners {...{ view, list }} actions={abilities.remove ? actions : undefined} />
       )}
-      <OwnDue courseId={course.id} view={view} actions={actions} />
+      <PersonDates courseId={course.id} view={view} actions={actions} />
       <ConfirmDialog
         open={actions.asking !== null}
         onClose={actions.cancel}

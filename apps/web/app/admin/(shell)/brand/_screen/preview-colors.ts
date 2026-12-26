@@ -8,17 +8,20 @@ import { solve } from './solve';
 export type Matrix = readonly number[];
 
 /** The parts of a sample picture. Each has few colors, and takes the company's in its own way. */
-export type Zone = 'page' | 'card' | 'main' | 'gold' | 'glass';
+export type Zone = 'page' | 'main' | 'gold' | 'glass';
 
 const [WHITE, BLACK] = ['#FFFFFF', '#000000'] as const;
 /** The learner pages' own colors, in which the pictures were taken. */
-const [TEAL, LIGHT_TEAL, GOLD, CREAM] = ['#10454B', '#1C6469', '#F3D084', '#F8EBD0'] as const;
+const [TEAL, LIGHT_TEAL, GOLD] = ['#10454B', '#1C6469', '#F3D084'] as const;
+
+/** A little more than white, so all paper ends white and the edges of cards are still seen. */
+const LIGHTER = 1.03;
 
 /** Four colors of a zone, each with what takes its place: its own name here, or itself. */
-type Anchors = readonly [string, string?][];
+type Anchors = readonly [color: string, name?: string, light?: number][];
 const ANCHORS: Readonly<Record<Exclude<Zone, 'glass'>, Anchors>> = {
-  page: [[WHITE], [BLACK], [GOLD], [TEAL, '--teal']],
-  card: [[WHITE], [BLACK], [TEAL, '--teal'], [CREAM, '--surface']],
+  // Paper is white with a little gold in it. In a company's colors learners see none of that.
+  page: [[WHITE, '--white', LIGHTER], [BLACK], [TEAL, '--teal'], [GOLD, '--glass-edge']],
   main: [[WHITE], [TEAL, '--teal'], [LIGHT_TEAL, '--teal-mid'], [GOLD, '--gold-on-teal']],
   gold: [[WHITE], [BLACK], [TEAL, '--teal'], [GOLD, '--gold-soft']],
 };
@@ -27,20 +30,16 @@ const ANCHORS: Readonly<Record<Exclude<Zone, 'glass'>, Anchors>> = {
 const GLASS = [10, 8, 7] as const;
 const GLASS_SHARE = 0.8;
 
-/** On the page only what has teal in it is drawn again: paper is too large to be a shade off. */
-const TEAL_COVERS_FROM = 1 / 4;
-const NO_TEAL = 0.05;
-
 const partsOf = (hex: string): number[] => hexToRgb(hex).map((part) => part / 255);
 
 /**
  * Red, green and blue of the one matrix that takes four colors to four others, and with them all
  * colors between them.
  */
-function matrixFrom(pairs: readonly (readonly [from: string, to: string])[]): number[] {
+function matrixFrom(pairs: readonly (readonly [from: string, to: number[]])[]): number[] {
   const from = pairs.map(([color]) => [...partsOf(color), 1]);
   const rows = [0, 1, 2].map((channel) => {
-    const to = pairs.map(([, color]) => partsOf(color)[channel] ?? 0);
+    const to = pairs.map(([, color]) => color[channel] ?? 0);
     const [r = 0, g = 0, b = 0, fixed = 0] = solve(from, to);
     return [r, g, b, 0, fixed];
   });
@@ -48,16 +47,6 @@ function matrixFrom(pairs: readonly (readonly [from: string, to: string])[]): nu
 }
 
 const ALL_SEEN = [0, 0, 0, 1, 0];
-
-/** How much of a color is seen: none without teal, and all from a part of it on, for soft edges. */
-function seenWithTeal(anchors: Anchors): number[] {
-  const from = anchors.map(([color]) => [...partsOf(color), 1]);
-  const [r = 0, g = 0, b = 0, fixed = 0] = solve(
-    from,
-    anchors.map(([color]) => (color === TEAL ? 1 / TEAL_COVERS_FROM : 0)),
-  );
-  return [r, g, b, 0, fixed - NO_TEAL / TEAL_COVERS_FROM];
-}
 
 /** More or less light in all of a zone, as another color of glass before it gives. */
 function matrixOfGlass(look: BrandLook): Matrix | null {
@@ -83,9 +72,11 @@ export function recolorFor(zone: Zone, look: BrandLook): Matrix | null {
   if (!('--teal' in style)) {
     return null;
   }
-  const anchors = ANCHORS[zone];
   const colors = matrixFrom(
-    anchors.map(([color, name]) => [color, (name && style[name]) || color]),
+    ANCHORS[zone].map(([color, name, light = 1]) => {
+      const to = partsOf((name && style[name]) || color);
+      return [color, to.map((part) => part * light)];
+    }),
   );
-  return [...colors, ...(zone === 'page' ? seenWithTeal(anchors) : ALL_SEEN)];
+  return [...colors, ...ALL_SEEN];
 }

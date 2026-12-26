@@ -17,7 +17,11 @@ export function Screen({ entry, view }: { entry: ShellEntry; view: View }) {
       {'settings' in view ? (
         <Controls key={JSON.stringify(view.settings)} settings={view.settings} />
       ) : (
-        <ProblemCard rows="MCP settings" clearHref={entry.path} problem={view.problem} />
+        <ProblemCard
+          rows="Claude and ChatGPT settings"
+          clearHref={entry.path}
+          problem={view.problem}
+        />
       )}
     </SettingsStack>
   );

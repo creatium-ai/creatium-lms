@@ -22,11 +22,11 @@ import { type Api } from '../http/route.js';
 import { logPublished } from '../learning/log-events.js';
 import { type LtiContext } from '../lti/context.js';
 import { describeCourse } from './course-answers.js';
-import { changesOf, logThumbnail, noSuchTool, valuesOf } from './course-content.js';
+import { changesOf, logChanged, logCreated, noSuchTool, valuesOf } from './course-content.js';
 import { registerCourseCopyRoute } from './course-copy.js';
 import { registerCourseLists } from './course-lists.js';
 import { registerCourseSpreadsheet } from './course-spreadsheet.js';
-import { noSuchCourse, notOpenable } from './course-shapes.js';
+import { noSuchCourse, notOpenable, toolRemoved } from './course-shapes.js';
 import { registerDeletedCourses } from './deleted-courses.js';
 
 const ACCESS = 'courses.manage';
@@ -55,6 +55,9 @@ function changed(result: PublishResult): CourseRow {
   if (result.status === 'not_openable') {
     throw notOpenable(result.item);
   }
+  if (result.status === 'tool_removed') {
+    throw toolRemoved(result.item);
+  }
   throw refusedChange(result.status);
 }
 
@@ -78,13 +81,12 @@ function registerCreate(api: Api, db: () => Database, lti: () => LtiContext): vo
         content: body.content ? await valuesOf(db, principal, body.content, lti) : null,
         thumbnailUrl: body.thumbnailUrl,
         coverPhoto: body.coverPhoto,
+        inOrder: body.inOrder,
       });
       if (!course) {
         throw noSuchTool();
       }
-      if (course.thumbnailUrl !== null) {
-        logThumbnail(log, course);
-      }
+      logCreated(log, course);
       return describeCourse(db(), course);
     },
   });
@@ -123,9 +125,7 @@ function registerChange(api: Api, db: () => Database, lti: () => LtiContext): vo
       };
       const actor = actorOf(principal, requestId);
       const course = changed(await updateCourse(db(), actor, params.courseId, changes));
-      if (body.thumbnailUrl !== undefined) {
-        logThumbnail(log, course);
-      }
+      logChanged(log, course, body);
       return describeCourse(db(), course);
     },
   });

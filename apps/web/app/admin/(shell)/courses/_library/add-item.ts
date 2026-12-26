@@ -13,7 +13,7 @@ export type AddItemResult =
 const Text = z.string().max(20_000);
 // A server action can be called with anything, so what arrives is read like any other input.
 const Values = z.strictObject({
-  kind: LibraryKind.exclude(['page']),
+  kind: LibraryKind.exclude(['page', 'lti']),
   url: Text,
   targetId: Text,
   minutes: Text,

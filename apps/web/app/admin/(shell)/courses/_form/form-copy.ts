@@ -28,6 +28,8 @@ export const objectiveError = (line: number): string =>
   `Line ${line} is too long. Keep each line to 160 characters or fewer.`;
 
 export const FORM_COPY = {
+  inOrder: 'Lessons open in order',
+  inOrderHint: 'Each lesson opens once the ones before it are done.',
   title: 'Course name',
   titleExample: 'Handling price objections',
   description: 'Description',

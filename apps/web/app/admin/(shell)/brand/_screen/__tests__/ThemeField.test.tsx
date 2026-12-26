@@ -1,8 +1,9 @@
 import { MakerProvider } from '@open-lms/maker-ui';
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import { afterEach, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
+import { CoverLight } from '../../../../../_brand/CoverLight';
 import { STANDARD_LOOK } from '../../../../../_brand/palette';
 import { THEME_LINES } from '../copy';
 import { ThemeField } from '../ThemeField';
@@ -55,7 +56,7 @@ const picturesOf = (name: string) =>
 
 it.each([
   { name: 'Paper', layers: 4 },
-  { name: 'Atlas', layers: 3 },
+  { name: 'Atlas', layers: 4 },
   { name: 'Room', layers: 1 },
 ])('draws $name in the chosen color, over its own picture', ({ name, layers }) => {
   renderInTheme(field(vi.fn(), '#7A1F2B'));
@@ -65,9 +66,19 @@ it.each([
   for (const layer of colored) {
     const filter = /^url\(#(.+)\)$/.exec(layer.getAttribute('filter') ?? '')?.[1] ?? '';
     expect(document.getElementById(filter)?.querySelector('feColorMatrix')).toBeTruthy();
-    // Photos of people, and the room around the glass, keep their own colors.
+    // Each part takes the colors in its own way, and the room around the glass keeps its own.
     expect(layer.parentElement?.getAttribute('clip-path')).toMatch(/^url\(#.+\)$/);
   }
+});
+
+it.each(['Paper', 'Atlas'])('puts photos in %s in the light learners see them in', (name) => {
+  renderInTheme(field(vi.fn(), '#7A1F2B'));
+  const tile = screen.getByRole('radio', { name }).closest('label');
+  const light = tile?.querySelectorAll('filter feBlend') ?? [];
+  expect(light).toHaveLength(1);
+  // The same steps as on the learner pages.
+  const { container } = render(<CoverLight look={{ ...STANDARD_LOOK, mainColor: '#7A1F2B' }} />);
+  expect(light[0]?.parentElement?.innerHTML).toBe(container.querySelector('filter')?.innerHTML);
 });
 
 it('leaves the pictures alone in the standard look', () => {

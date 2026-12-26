@@ -128,3 +128,10 @@ export const Word = styled('span')(({ theme }) => ({
     '&[data-signal="failed"]': { color: '#AB2939' },
   },
 }));
+
+/** Under a name: when this person's access ends or ended. */
+export const End = styled('span')(({ theme }) => ({
+  ...theme.typography.bodySm,
+  display: 'block',
+  color: theme.maker.text.secondary,
+}));

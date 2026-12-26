@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { auditExampleSet } from '../../../../test/examples';
 import { renderMaker } from '../../../../test/render';
+import { ruleOf, ruleWithin } from '../../TextArea/__tests__/css';
 import { FileDrop } from '../FileDrop';
 import { fileDropExamples } from '../FileDrop.examples';
 import { formatBytes, matchesAccept } from '../fileRules';
@@ -114,6 +115,14 @@ describe('FileDrop', () => {
     fireEvent.drop(zone(), { dataTransfer: { files: [png()] } });
     expect(onChange).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Upload' })).toBeDisabled();
+  });
+
+  it('speaks of dragging only where there is a mouse, and keeps the button on a touch screen', () => {
+    renderMaker(<FileDrop label="School logo" buttonLabel="Choose a file" />);
+    const drag = screen.getByText('Drag a file here');
+    expect(ruleWithin(drag, '@media (pointer: coarse)')).toContain('display:none');
+    expect(ruleOf(drag)).not.toContain('display:none');
+    expect(screen.getByRole('button', { name: 'Choose a file' })).toBeVisible();
   });
 
   it('has no serious axe violations in its examples', async () => {
