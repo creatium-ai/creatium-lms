@@ -95,9 +95,14 @@ const tooLargeTogether = () =>
   refusedFile('The manifests of its packages are too large together', 'packages');
 
 type Playable = Pick<Package, 'playing' | 'isWhole'>;
-// Both give a copy of what is kept: a part of a text would keep the whole manifest in memory.
+/** `played` is a copy: a part of a text would keep the whole manifest in memory. */
+type ReadPackage = (
+  listing: ZipListing,
+  all: Playable,
+  room: Room,
+) => Promise<Pick<CheckedPackage, 'fileCount' | 'totalBytes' | 'played'>>;
 
-async function readScorm(listing: ZipListing, { playing, isWhole }: Playable, room: Room) {
+const readScorm: ReadPackage = async (listing, { playing, isWhole }, room) => {
   const { launch, ...sizes } = await checkPackage(SCORM_MANIFEST, listing, DEFAULT_LIMITS);
   const all = lessonsIn(launch);
   if (isWhole && all.length > 1) {
@@ -109,16 +114,16 @@ async function readScorm(listing: ZipListing, { playing, isWhole }: Playable, ro
   const played = lessons.map((lesson) => rows.get(lesson) as ReturnType<typeof scormRow>);
   room.take(played);
   return { ...sizes, played: structuredClone(played) };
-}
+};
 
-async function readCmi5(listing: ZipListing, { playing }: Playable, room: Room) {
+const readCmi5: ReadPackage = async (listing, { playing }, room) => {
   const { launch, ...sizes } = await checkPackage(CMI5_MANIFEST, listing, DEFAULT_LIMITS);
   const { title, course, warnings } = launch;
   const row = { title, structure: course, warnings };
   room.take(playing.map(() => row));
   const one = { ...row, kind: 'cmi5', structure: JSON.stringify(course) } as const;
   return { ...sizes, played: structuredClone(playing.map(() => one)) };
-}
+};
 
 interface Package {
   title: string;
