@@ -5,7 +5,7 @@ import {
 } from '@open-lms/contracts';
 import type { Course } from '../../../../_api/course-shape';
 import { FIELD_ERRORS, objectiveError, type Field } from './form-copy';
-import { lengthOf, WHOLE } from './length';
+import { lengthOf, secondsOf, typedLength, WHOLE } from './length';
 import { linesOf, textOf } from './objectives';
 
 export type { Field };
@@ -107,11 +107,6 @@ function lengthRefused(values: FormValues, needsLength: boolean): FormCheck | nu
   const error = length.ok ? FIELD_ERRORS.lengthNeeded : FIELD_ERRORS.length;
   return { ok: false, errors: { ...(rest.ok ? {} : rest.errors), length: error } };
 }
-
-export const secondsOf = (values: FormValues): number | null => {
-  const length = lengthOf(values.minutes, values.seconds);
-  return length.ok ? length.seconds : null;
-};
 
 export interface FormRules {
   /** A published video must keep its length. */
@@ -218,12 +213,6 @@ export function checkForm(values: FormValues, rules: FormRules = {}): FormCheck 
 /** The API refused fields by path, as `body.content.url`: the same errors, on the form's fields. */
 export const errorsOfPaths = (paths: readonly string[]): FieldErrors =>
   firstPerField(paths.map((path) => path.split('.').slice(1)));
-
-/** A length as it is typed. No length yet: both left empty. */
-export const typedLength = (total: number | null): Pick<FormValues, 'minutes' | 'seconds'> =>
-  total === null
-    ? { minutes: '', seconds: '' }
-    : { minutes: String(Math.floor(total / 60)), seconds: String(total % 60) };
 
 /** Something with a name that opens something: a course, or an item of one. */
 type Named = Pick<Course, 'title' | 'description' | 'content'> &
