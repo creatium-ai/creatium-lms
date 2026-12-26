@@ -41,7 +41,7 @@ export default async function AdminShellLayout({ children }: { children: ReactNo
   await openSetupFirst(decision.me);
   // Not waited for: the shell opens without the way to connect an assistant, which follows.
   const connect = connectWay(decision.me);
-  const [preferences, { look, logo }, mailAvailable] = await Promise.all([
+  const [preferences, { look, logo, background }, mailAvailable] = await Promise.all([
     readPreferences(),
     loadBrand(),
     mayOpenEmail(decision.me),
@@ -55,7 +55,14 @@ export default async function AdminShellLayout({ children }: { children: ReactNo
     <AdminTheme look={look}>
       <LmsTab id={decision.me.organisationId} />
       <OrganizationIcon logo={logo} />
-      <AdminShell data={data} logo={logo} brand={entryBrand()} connect={connect}>
+      <AdminShell
+        data={data}
+        logo={logo}
+        brand={entryBrand()}
+        look={look}
+        background={background}
+        connect={connect}
+      >
         {twoStep === 'notice' ? (
           <TwoStepNotice signInPath={SIGN_IN_PATH} account={decision.me.adminNeedsCode} />
         ) : null}
