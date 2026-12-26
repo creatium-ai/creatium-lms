@@ -140,8 +140,8 @@ async function placeInCourse(tx: Transaction, place: PackagePlace): Promise<Plac
     eq(courses.organisationId, organisationId),
     notDeleted,
   );
-  await tx.select({ id: courses.id }).from(courses).where(theCourse).for('update');
-  if (await isDeletedSince(tx, place)) {
+  const [held] = await tx.select({ id: courses.id }).from(courses).where(theCourse).for('update');
+  if (!held || (await isDeletedSince(tx, place))) {
     return { status: 'not_found' };
   }
   const content = { kind, contentUrl: null, completionRule: 'content_reports' } as const;

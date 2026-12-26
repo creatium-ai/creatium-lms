@@ -4,9 +4,9 @@ import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { holdCategories } from './category-lock.js';
 import { recordChange, recordDetached } from './change-records.js';
+import { contentRefused, type ContentRefusal } from './content-refused.js';
 import {
   contentColumns,
-  isLaunchable,
   launchable,
   newContent,
   withLiveTool,
@@ -18,7 +18,6 @@ import {
 import { dropPicture, inPlaceOfOthers } from './cover.js';
 import { publishModules, type PublishResult } from './modules/publish.js';
 import { notDeleted } from './not-deleted.js';
-import { isCourseStarted } from './started.js';
 
 export { type CourseContentValues, type CourseKindName, type CourseRow, type LinkShown };
 
@@ -92,8 +91,6 @@ export type CourseChangeResult =
   | { status: 'updated'; course: CourseRow }
   | { status: 'not_found' | 'no_such_tool' | ContentRefusal };
 
-type ContentRefusal = 'kind_in_use' | 'not_launchable' | 'no_file' | 'has_modules';
-
 /** What an author changed. A save that leaves the course as it was is no change. */
 export const updateCourse = (
   db: Database,
@@ -105,33 +102,16 @@ export const updateCourse = (
     await holdCategories(tx, actor.organisationId, changes);
     const mine = inOrganisation(actor.organisationId, id);
     const [before] = await tx.select().from(courses).where(mine).for('update');
+    // `changeCourse` looks again, and would find a course that was restored since.
+    if (!before) {
+      return { status: 'not_found' };
+    }
     const result = await changeCourse(tx, actor.organisationId, id, changes, actor);
     if (result.status === 'updated') {
       await recordChange(tx, actor, before, result.course);
     }
     return result;
   });
-
-type CurrentCourse = Pick<CourseRow, 'kind' | 'published' | 'hasModules' | 'videoId'>;
-
-async function contentRefused(
-  tx: Transaction,
-  id: string,
-  current: CurrentCourse,
-  content: CourseContentValues,
-): Promise<ContentRefusal | undefined> {
-  if (current.hasModules) {
-    return 'has_modules';
-  }
-  if (content.contentUrl === undefined && current.videoId === null) {
-    return 'no_file';
-  }
-  if (current.published && !isLaunchable(content)) {
-    return 'not_launchable';
-  }
-  const newKind = current.kind !== null && current.kind !== content.kind;
-  return newKind && (await isCourseStarted(tx, id)) ? 'kind_in_use' : undefined;
-}
 
 const changed = (
   { content: _content, ...rest }: CourseChanges,
