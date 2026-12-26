@@ -388,6 +388,10 @@ describe('the routes', () => {
       'get /media/videos/:token': 'public',
       'get /progress/courses': { permission: 'progress.read', over: 'unit' },
       'get /progress/courses/:courseId/learners': { permission: 'progress.read', over: 'unit' },
+      'get /progress/courses/:courseId/learners/export': {
+        permission: 'progress.read',
+        over: 'unit',
+      },
       'get /progress/people/:id/courses': { permission: 'progress.read', over: 'unit' },
       'get /progress/summary': { permission: 'progress.read', over: 'unit' },
       'get /progress/units': { permission: 'progress.read', over: 'unit' },

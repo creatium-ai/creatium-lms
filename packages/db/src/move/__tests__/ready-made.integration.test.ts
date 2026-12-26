@@ -5,6 +5,7 @@ import { updateCourse } from '../../courses/authoring.js';
 import { deleteCourse } from '../../courses/delete.js';
 import { restoreCourse } from '../../courses/restore.js';
 import { giveReadyCourses } from '../../courses/give-ready-courses.js';
+import { recordLearnersFile } from '../../courses/learners-file.js';
 import { type ReadyCourse } from '../../courses/ready-courses.js';
 import { setLibraryItemArchived } from '../../library/change.js';
 import * as schema from '../../schema.js';
@@ -81,6 +82,12 @@ describe('moving into an LMS that was given ready-made courses', () => {
     await start();
     expect(await cancelMoveIn(t.db, adminId)).toBe('canceled');
     expect(await ownCourses()).toHaveLength(2);
+  });
+
+  it('takes them as nothing after a person only took the list of who has one', async () => {
+    const [course] = await ownCourses();
+    await recordLearnersFile(t.db, admin(), course.id, { filter: 'all', rows: '0' });
+    expect(await start()).toBe('started');
   });
 
   it('refuses when a person changed one, and does not touch it', async () => {

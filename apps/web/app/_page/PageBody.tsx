@@ -6,6 +6,7 @@ import { EmbedHere } from './EmbedHere';
 import { FoldOut, Note, TableHere } from './PageBoxes';
 import * as S from './page-styles';
 import { PageVideo } from './PageVideo';
+import { Footnotes, footnotesOf, NotesHere } from './Footnotes';
 import { headingId, headingsOf } from './headings';
 import { placed } from './line-look';
 import { PageContents } from './PageContents';
@@ -115,13 +116,16 @@ function Contents({ doc }: Pick<PageBodyProps, 'doc'>): JSX.Element | null {
 
 /** What someone wrote as a lesson, drawn part by part. Nothing in it is ever read as HTML. */
 export const PageBody = ({ doc, pictureAt }: PageBodyProps): JSX.Element => (
-  <S.PageText>
-    {doc.content.map((block, at) =>
-      block.type === 'contents' ? (
-        <Contents key={at} doc={doc} />
-      ) : (
-        <Block key={at} at={at} block={block} pictureAt={pictureAt} />
-      ),
-    )}
-  </S.PageText>
+  <NotesHere value={footnotesOf(doc)}>
+    <S.PageText>
+      {doc.content.map((block, at) =>
+        block.type === 'contents' ? (
+          <Contents key={at} doc={doc} />
+        ) : (
+          <Block key={at} at={at} block={block} pictureAt={pictureAt} />
+        ),
+      )}
+      <Footnotes />
+    </S.PageText>
+  </NotesHere>
 );
