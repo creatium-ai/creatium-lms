@@ -46,7 +46,7 @@ function withPage(now: Found, words: string, before: readonly FoundLesson[], pag
     items: [...before, ...page.data.items],
     cursor: page.data.nextCursor,
     status: 'idle',
-    firstAdded: before.length > 0 && page.data.items.length > 0 ? before.length : -1,
+    firstAdded: now.status === 'loading' && page.data.items.length > 0 ? before.length : -1,
   };
 }
 
@@ -54,24 +54,24 @@ function withPage(now: Found, words: string, before: readonly FoundLesson[], pag
 export function useFoundLessons(filter: CourseFilter): LessonsFound {
   const words = wordsOf(filter);
   const [found, setFound] = useState(NONE);
-  const wanted = useRef(words);
+  const generation = useRef(0);
   const ask = async (cursor: string | null): Promise<void> => {
+    const requested = generation.current;
     const page = await findLessons(words, cursor);
     // They typed on, or left: this answer is to a question nobody asks any more.
-    if (wanted.current === words) {
+    if (requested === generation.current) {
       setFound((now) => withPage(now, words, cursor === null ? [] : now.items, page));
     }
   };
   useEffect(() => {
-    wanted.current = words;
+    setFound(NONE);
     if (words === '') {
-      setFound(NONE);
       return undefined;
     }
     const pause = setTimeout(() => void ask(null), PAUSE_MS);
     return () => {
       clearTimeout(pause);
-      wanted.current = '';
+      generation.current += 1;
     };
     // Only other words are another search.
   }, [words]);
@@ -82,8 +82,8 @@ export function useFoundLessons(filter: CourseFilter): LessonsFound {
     }
   };
   return {
-    ...(words === '' ? NONE : found),
-    isSearching: words !== '' && found.words !== words,
+    ...(words === '' || words !== found.words ? NONE : found),
+    isSearching: words !== '' && (found.words !== words || found.status === 'loading'),
     more,
   };
 }
