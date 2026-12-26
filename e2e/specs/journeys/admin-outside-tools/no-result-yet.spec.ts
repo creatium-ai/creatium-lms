@@ -43,7 +43,9 @@ test('an author hears that a tool without a result can lock the next lesson', as
   await expect(courses.heading('Review and publish')).toBeVisible();
 
   await page.goto(EDIT);
-  const told = page.getByText(`No result has come from Quiz tool yet. ${WHY}`);
+  // While the page still comes in, its text can be there twice: only the form that is shown counts.
+  const form = page.getByRole('form', { name: 'Change Joining the team' });
+  const told = form.getByText(`No result has come from Quiz tool yet. ${WHY}`);
   await atEverySize(page, () => expect(told).toBeVisible());
   await order.click();
   await expect(told).toHaveCount(0);
