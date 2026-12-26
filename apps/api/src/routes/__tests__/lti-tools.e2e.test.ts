@@ -113,6 +113,40 @@ describe('registering an LTI tool', () => {
   });
 });
 
+describe('changing what a tool is told, with what was seen', () => {
+  const change = async (now: string[], body: object) => {
+    const made = await admin.call(
+      'post',
+      '/admin/lti/tools',
+      tool.registration({ allowedFields: now }),
+    );
+    const path = `/admin/lti/tools/${(made.body as { id: string }).id}`;
+    const res = await admin.call('patch', path, body);
+    return { res, saved: (await admin.call('get', path)).body };
+  };
+  const mine = { name: 'Mine', allowedFields: ['email', 'roles'] };
+
+  it('is refused by name, and writes nothing, when someone else changed it first', async () => {
+    const { res, saved } = await change([], { ...mine, was: { allowedFields: ['email'] } });
+    expect(res.status).toBe(409);
+    expect(res.body).toMatchObject({
+      error: { code: 'conflict', details: [{ path: 'allowedFields' }] },
+    });
+    expect(saved).toMatchObject({ allowedFields: [] });
+    expect(saved).not.toMatchObject({ name: 'Mine' });
+  });
+
+  it.each([
+    ['nobody did', ['email'], { was: { allowedFields: ['email'] } }],
+    ['it is asked again after a lost answer', mine.allowedFields, { was: { allowedFields: [] } }],
+    ['the caller does not say what it saw', ['name'], {}],
+  ])('is saved when %s', async (_, now, seen) => {
+    const { res, saved } = await change(now, { ...mine, ...seen });
+    expect(res.status).toBe(200);
+    expect(saved).toMatchObject(mine);
+  });
+});
+
 describe('a registered tool', () => {
   it('is offered to course authors by name only', async () => {
     await admin.call('post', '/admin/lti/tools', tool.registration({ name: 'Roleplay studio' }));
