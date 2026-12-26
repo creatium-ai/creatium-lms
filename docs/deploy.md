@@ -1401,8 +1401,9 @@ up besides `LMS_WEB_URL`, but:
   the Compose file does this with a `log` of its own, so `CADDY_GLOBAL_OPTIONS` must not hold another
   unnamed one: the proxy may not start with two. The API leaves the key out of its logs and traces.
 - Do not put a sign-in of your own in front of it, or the calendar app gets a page in place of the file.
-- One link may be read 60 times an hour. An address that asks for 300 links that open nothing waits
-  up to 15 minutes. Each API replica counts for itself.
+- One link may be read 60 times an hour. An address that asks for 300 links that open nothing is
+  refused further ones for up to 15 minutes; a link that works opens for it all the while. Each API
+  replica counts for itself.
 
 ## SCORM and cmi5 courses
 
