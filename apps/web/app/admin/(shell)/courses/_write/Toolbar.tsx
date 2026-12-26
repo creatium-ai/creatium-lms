@@ -156,7 +156,18 @@ export function Toolbar(props: ToolbarProps): JSX.Element {
       <Group extra={rest}>
         <MoreWordTools editor={editor} />
         <LineTools editor={editor} />
-        {isOpen ? <EditTools editor={editor} panel={panel} onPanel={onPanel} /> : null}
+        {isOpen ? (
+          <EditTools
+            editor={editor}
+            panel={panel}
+            onPanel={(next) => {
+              if (next === 'find') {
+                setOpen(false);
+              }
+              onPanel(next);
+            }}
+          />
+        ) : null}
       </Group>
     </S.Toolbar>
   );
