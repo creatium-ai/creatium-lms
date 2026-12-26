@@ -17,7 +17,6 @@ import {
   listPersonCourses,
   recordAllLearnersFile,
   recordLearnersFile,
-  unitVisible,
   type Database,
   type UnitScope,
 } from '@open-lms/db';
@@ -28,19 +27,13 @@ import { overUnits, type Api } from '../http/route.js';
 import { actorOf, NO_SUCH_PERSON } from '../people/answer.js';
 import { allLearnersFile, learnersFile } from '../progress/learners-file.js';
 import { learnersPage, progressPage } from '../progress/learners-page.js';
+import { mustSee, mustSeeAmong } from '../progress/must-see.js';
 import { coursePage } from './course-page.js';
 import { EnrolmentListKey } from './course-shapes.js';
-import { noUnit } from './org-tree-answers.js';
 
 // Someone who holds it over a unit reads about the people in it and below it, and nobody else:
 // no name, no count and no course that only others have.
 const ACCESS = overUnits('progress.read');
-
-async function mustSee(db: Database, scope: UnitScope, unit: string | undefined): Promise<void> {
-  if (unit !== undefined && !(await unitVisible(db, scope, unit))) {
-    throw noUnit();
-  }
-}
 
 async function reportPage(
   db: Database,
@@ -71,7 +64,8 @@ function registerCourseReports(api: Api, db: () => Database): void {
 
   /**
    * The people of a course and how far they are: everyone ever enrolled, or only those who
-   * finished, did not, or are late. Reports and certificates read it.
+   * finished, did not, or are late, and only those of one team or one group. Reports and
+   * certificates read it.
    */
   api.route({
     method: 'get',
@@ -80,14 +74,11 @@ function registerCourseReports(api: Api, db: () => Database): void {
     params: CourseParams,
     query: CourseLearnersQuery,
     response: CourseProgress,
-    handler: ({ scope, params, query }) =>
-      learnersPage(db(), {
-        scope,
-        courseId: params.courseId,
-        status: query.status,
-        after: decodeCursor(EnrolmentListKey, query.cursor),
-        limit: query.limit,
-      }),
+    handler: async ({ principal, scope, params, query: { cursor, ...query } }) => {
+      await mustSeeAmong(db(), { principal, scope }, query);
+      const after = decodeCursor(EnrolmentListKey, cursor);
+      return learnersPage(db(), { scope, courseId: params.courseId, ...query, after });
+    },
   });
 }
 
@@ -111,8 +102,10 @@ function registerLearnersFile(api: Api, db: () => Database): void {
     ...A_FILE,
     errors: ['not_found'],
     handler: async ({ principal, scope, params: { courseId }, query, requestId }) => {
-      const { csv, rows } = await learnersFile(db(), { scope, courseId, status: query.status });
-      const details = { filter: query.status, rows: String(rows) };
+      await mustSeeAmong(db(), { principal, scope }, query);
+      const { csv, rows } = await learnersFile(db(), { scope, courseId, ...query });
+      const { status: filter, ...among } = query;
+      const details = { filter, rows: String(rows), ...among };
       await recordLearnersFile(db(), actorOf(principal, requestId), courseId, details);
       return csv;
     },

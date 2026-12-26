@@ -1,6 +1,13 @@
+import {
+  type MarkedComplete,
+  markedComplete,
+  type MarkRemoved,
+  markRemoved,
+} from './audit-completion-marks.js';
 import { type Deleted, deleted } from './audit-names.js';
 import { count as countOf } from './audit-people.js';
 import { id, oneOf } from './audit-roles.js';
+import { type Among } from './courses/course-scope.js';
 import { LEARNER_STATUSES, type LearnerStatus } from './courses/learner-status.js';
 import { type ModuleCounts } from './courses/modules/plan.js';
 import { SCORM_VERSIONS } from './schema.js';
@@ -129,28 +136,18 @@ const enrolmentTaken = ({ courseId, keptBy }: EnrolmentTaken): EnrolmentTaken =>
   ...(keptBy === undefined ? {} : { keptBy: oneOf(KEEPERS, keptBy, 'what keeps them') }),
 });
 
-/** `reason` is what the person who marked wrote: the only free text of a change that is kept. */
-export type MarkedComplete = { courseId: string; day: string; reason: string };
-export type MarkRemoved = { courseId: string };
-
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const MAX_REASON = 200;
-
-function markedComplete({ courseId, day, reason }: MarkedComplete): MarkedComplete {
-  if (!DAY.test(day) || reason === '' || reason.length > MAX_REASON) {
-    throw new Error('audit: a mark is recorded with its day and a short reason');
-  }
-  return { courseId: id(courseId), day, reason };
-}
-
-const markRemoved = ({ courseId }: MarkRemoved): MarkRemoved => ({ courseId: id(courseId) });
-
 /** Which people of the course a file was asked for, and how many it held. Never who. */
-export type LearnersExported = { filter: LearnerStatus; rows: string };
+export type LearnersExported = { filter: LearnerStatus; rows: string } & Among;
 
-const learnersExported = ({ filter, rows }: LearnersExported): LearnersExported => ({
+const among = ({ unitId, groupId }: Among): Among => ({
+  ...(unitId === undefined ? {} : { unitId: id(unitId) }),
+  ...(groupId === undefined ? {} : { groupId: id(groupId) }),
+});
+
+const learnersExported = ({ filter, rows, ...of }: LearnersExported): LearnersExported => ({
   filter: oneOf(LEARNER_STATUSES, filter, 'a filter of learners'),
   rows: countOf(rows),
+  ...among(of),
 });
 
 /**

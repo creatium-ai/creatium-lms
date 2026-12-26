@@ -4,6 +4,7 @@ import { COURSE_ID } from '../../../../../../../test/courses';
 import { managerOfATeam, personWith } from '../../../../../../../test/me';
 import { fetchLearnersCsv } from '../../../../../../_api/courses';
 import { loadMe, type Me } from '../../../../../../_api/me';
+import { statusOf } from '../../../../courses/_learners/learner-filter';
 import { GET } from '../route';
 
 vi.mock('../../../../../../_api/me', () => ({ loadMe: vi.fn() }));
@@ -40,9 +41,47 @@ describe('the learners of a course as a file', () => {
     await get('?status=late&after=c1&course=x');
     await get('?status=overdue');
     expect(api.mock.calls).toEqual([
-      [COURSE_ID, 'late'],
-      [COURSE_ID, 'all'],
+      [COURSE_ID, { status: 'late' }],
+      [COURSE_ID, { status: 'all' }],
     ]);
+  });
+
+  it('is asked for with the one team or group of the page', async () => {
+    await get(`?status=late&team=${COURSE_ID}`);
+    await get(`?group=${COURSE_ID}`);
+    expect(api.mock.calls).toEqual([
+      [COURSE_ID, { status: 'late', unitId: COURSE_ID }],
+      [COURSE_ID, { status: 'all', groupId: COURSE_ID }],
+    ]);
+  });
+
+  it('is never everyone for an address whose team or group was cut short', async () => {
+    await get(`?team=${COURSE_ID.slice(0, 20)}`);
+    await get('?group=x');
+    const nobodys = '00000000-0000-0000-0000-000000000000';
+    expect(api.mock.calls).toEqual([
+      [COURSE_ID, { status: 'all', unitId: nobodys }],
+      [COURSE_ID, { status: 'all', groupId: nobodys }],
+    ]);
+  });
+
+  it.each([
+    ['?team=', 'unitId'],
+    ['?group=', 'groupId'],
+    [`?team=&team=${COURSE_ID}`, 'unitId'],
+    [`?group=${COURSE_ID}&group=${COURSE_ID}`, 'groupId'],
+    [`?team=${COURSE_ID}&group=${COURSE_ID}`, 'unitId'],
+    [`?team=&group=${COURSE_ID}`, 'unitId'],
+  ])('is of nobody for %s, which names no one team or group', async (query, name) => {
+    await get(query);
+    const nobodys = '00000000-0000-0000-0000-000000000000';
+    expect(api.mock.calls).toEqual([[COURSE_ID, { status: 'all', [name]: nobodys }]]);
+  });
+
+  it('reads a status that is there twice as the page does', async () => {
+    const twice = '?status=late&status=finished';
+    await get(twice);
+    expect(api.mock.calls).toEqual([[COURSE_ID, { status: statusOf(['late', 'finished']) }]]);
   });
 
   it('is refused, unread, to someone who may not open the page', async () => {

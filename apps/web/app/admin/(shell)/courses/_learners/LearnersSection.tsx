@@ -1,7 +1,6 @@
 'use client';
 
-import type { LearnerStatus } from '@open-lms/contracts';
-import { Button, ConfirmDialog, EmptyState, UsersIcon } from '@open-lms/maker-ui';
+import { ConfirmDialog } from '@open-lms/maker-ui';
 import { useState, type JSX, type ReactNode } from 'react';
 import type { Abilities } from '../_course/abilities';
 import { ChangeMessage, SectionProblem, useLast } from '../_course/section-parts';
@@ -10,54 +9,24 @@ import { ChangeDue } from '../_due/ChangeDue';
 import { dueChanged } from '../_due/due-copy';
 import { EnrolPeople } from '../_enrol/EnrolPeople';
 import { MarkDialogs } from '../_mark/MarkDialogs';
-import { PastEnd } from '../../../_list/PastEnd';
 import { Card } from '../../../_ui/parts';
-import type { FileExport } from '../../../_ui/useFileExport';
 import { Pager } from '../_list/Pager';
-import {
-  LEARNERS_COPY as C,
-  learnersCount,
-  learnersProblem,
-  NOBODY,
-  removeTitle,
-  SHOW_ALL,
-} from './learners-copy';
+import { LEARNERS_COPY as C, learnersCount, learnersProblem, removeTitle } from './learners-copy';
 import { LearnersBar } from './LearnersBar';
 import { LearnerDialog } from './LearnerDialog';
 import { LearnersList } from './LearnersList';
-import type { LearnersView } from './load';
+import type { LearnersView, Listed } from './load';
+import { NoLearners } from './NoLearners';
 import * as S from './styles';
 import { useLearnerActions, type LearnerActions } from './useLearnerActions';
 import { useLearnerList } from './useLearnerList';
-import { pageHref } from './usePages';
 
-type Listed = Extract<LearnersView, { kind: 'learners' }>;
 type LearnerList = ReturnType<typeof useLearnerList>;
 
 interface LearnersProps {
   view: Listed;
   list: LearnerList;
   actions?: LearnerActions;
-}
-
-type NothingProps = Pick<LearnersProps, 'view' | 'list'> & { canEnrol: boolean };
-
-/** Nobody is on this page, among those the filter leaves, or in the course at all. */
-function Nothing({ view, list, canEnrol }: NothingProps): JSX.Element {
-  const icon = <UsersIcon />;
-  if (view.after !== null) {
-    return <PastEnd icon={icon} href={pageHref(list.address, null)} />;
-  }
-  if (view.status === 'all') {
-    const body = canEnrol ? C.emptyCanEnrol : C.emptyReadOnly;
-    return <EmptyState icon={icon} title={C.emptyTitle} body={body} />;
-  }
-  const everyone = (
-    <Button variant="secondary" onClick={list.everyone}>
-      {SHOW_ALL}
-    </Button>
-  );
-  return <EmptyState icon={icon} title={NOBODY[view.status]} action={everyone} />;
 }
 
 function Learners({ view, list, actions }: LearnersProps): JSX.Element {
@@ -70,7 +39,7 @@ function Learners({ view, list, actions }: LearnersProps): JSX.Element {
     <S.Stack ref={rows} tabIndex={-1}>
       {none ? (
         <Card>
-          <Nothing {...{ view, list }} canEnrol={actions !== undefined} />
+          <NoLearners {...{ view, list }} canEnrol={actions !== undefined} />
         </Card>
       ) : (
         <LearnersList rows={view.rows} busy={pending} onOpen={({ key }) => setSeen(key)} />
@@ -93,18 +62,22 @@ function Learners({ view, list, actions }: LearnersProps): JSX.Element {
 
 interface OwnDueProps {
   courseId: string;
+  view: LearnersSectionProps['view'];
   actions: LearnerActions;
 }
 
-function OwnDue({ courseId, actions }: OwnDueProps): JSX.Element | null {
+function OwnDue({ courseId, view, actions }: OwnDueProps): JSX.Element | null {
   const { dating: row, changeDue, say } = actions;
   const close = () => changeDue(null);
-  return row?.own ? (
+  const rows = view.kind === 'learners' ? view.rows : [];
+  // As the list has it now, or else as it was when this was opened.
+  const own = rows.find(({ key }) => key === row?.key)?.own ?? row?.own;
+  return row && own ? (
     <ChangeDue
       name={row.name}
-      due={row.own.due}
-      note={row.own.note}
-      send={(due) => changeOwnDueAction(courseId, row.userId, due)}
+      due={own.due}
+      note={own.note}
+      send={(due, was) => changeOwnDueAction(courseId, row.userId, due, was)}
       onSaved={() => {
         say(dueChanged(row.name));
         close();
@@ -127,22 +100,19 @@ export interface LearnersSectionProps {
 }
 
 /** The filter and the file are there once anyone was ever enrolled. */
-const hasBar = ({ status, rows, after }: Listed): boolean =>
-  rows.length > 0 || after !== null || status !== 'all';
+const hasBar = ({ status, among, rows, after }: Listed): boolean =>
+  rows.length > 0 || after !== null || status !== 'all' || Boolean(among);
 
-interface TopProps extends Pick<LearnersSectionProps, 'view'> {
-  file: FileExport;
-  everyone?: boolean;
-  onFilter: (status: LearnerStatus) => void;
+interface TopProps extends Pick<LearnersSectionProps, 'view' | 'abilities' | 'everyone'> {
+  list: LearnerList;
   /** Enrolling, for who may and where the page has no picture to offer it on. */
   children: ReactNode;
 }
 
-function Top({ file, view, everyone, onFilter, children }: TopProps): JSX.Element | null {
+function Top({ list, view, abilities, everyone, children }: TopProps): JSX.Element | null {
   if (view.kind === 'learners' && hasBar(view)) {
-    const nobody = view.rows.length === 0;
     return (
-      <LearnersBar {...{ file, nobody, everyone, onFilter }} status={view.status}>
+      <LearnersBar {...{ list, view, everyone }} groups={abilities.readGroups}>
         {children}
       </LearnersBar>
     );
@@ -158,7 +128,7 @@ export function LearnersSection(props: LearnersSectionProps): JSX.Element {
   const list = useLearnerList(course, view, base);
   return (
     <S.Section aria-label={C.title}>
-      <Top view={view} file={list.file} everyone={everyone} onFilter={list.filter}>
+      <Top {...{ list, view, abilities, everyone }}>
         {abilities.enrol ? (
           <EnrolPeople course={course} startOpen={enrolNow} onSaid={actions.say} />
         ) : null}
@@ -169,7 +139,7 @@ export function LearnersSection(props: LearnersSectionProps): JSX.Element {
       ) : (
         <Learners {...{ view, list }} actions={abilities.remove ? actions : undefined} />
       )}
-      <OwnDue courseId={course.id} actions={actions} />
+      <OwnDue courseId={course.id} view={view} actions={actions} />
       <MarkDialogs marks={actions.marks} />
       <ConfirmDialog
         open={actions.asking !== null}

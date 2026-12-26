@@ -60,13 +60,19 @@ The menu above the list shows all of them, or only who is done, overdue or not d
 overdue while the due date is past and the course is not done, so a person whose score says
 `Failed` can be among them. Only "All learners" has the people who were removed.
 
-**Export CSV** saves everyone the menu leaves, not only the page on screen: name, team, status,
-enrolled, due, late, finished and score. Someone who manages some teams gets the people of those
-teams, and no other team's name. Days are in UTC. An email stands only in place of a name that is
-missing. Somebody whose account is deactivated has the status "Deactivated", also when they
-finished; the numbers of a course leave them out. The name of the file says what the menu showed.
-One file holds up to 10,000 people; with more, no file is made and the page says so. Each export is
-in the audit log, with the course, the filter and how many people the file holds.
+The search beside it narrows the list to one team or one group. Type part of a name to find it. A
+team includes the teams under it. The address of the page keeps both choices, so a link opens the
+same people. Someone who manages some teams finds those teams only, and no groups, and never sees
+anyone from another team. An address that does not name exactly one team or group, such as one with
+an empty `team`, shows nobody, and no file is made for it.
+
+**Export CSV** saves everyone the two choices leave, not only the page on screen: name, team,
+status, enrolled, due, late, finished and score. Someone who manages some teams gets the people of
+those teams, and no other team's name. Days are in UTC. An email stands only in place of a name that
+is missing. Somebody whose account is deactivated has the status "Deactivated", also when they
+finished; the numbers of a course leave them out. The name of the file says both choices. One file
+holds up to 10,000 people; with more, no file is made and the page says so. Each export is in the
+audit log, with the course, the status, the team or group and how many people the file holds.
 
 ## Export
 
@@ -101,6 +107,11 @@ Overdue. Each export is in the audit log, with the filter, the team and how many
 | `GET /progress/courses/<id>/learners?status=late`        | The learners of a course: `all`, `finished`, `late` or `not_finished` |
 | `GET /progress/courses/<id>/learners/export?status=late` | The same people as a CSV file                                         |
 | `GET /progress/learners/export?status=late&unit=<id>`    | The people of every course as a CSV file                              |
+
+The two addresses for the learners of one course also take `unitId=<id>`, for one team with the
+teams under it, or `groupId=<id>`, for one group. Both at once are refused with a 400. A team the
+caller may not see is a 404, like one that does not exist, and so is a group for anyone who may not
+see all people.
 
 `PUT /courses/<id>/enrolments/<user>/completion` marks a course as completed for one person, with
 `{ "day": "2026-12-01", "reason": "Attended the class" }`, and `DELETE` undoes the completion. Both need

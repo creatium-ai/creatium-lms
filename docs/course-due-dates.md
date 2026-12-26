@@ -21,6 +21,9 @@ assigning (`enrolments.manage`), and the audit log keeps each change.
 - **Leaving and coming back** starts the days again. Someone back within 24 hours never left.
 - **Overdue** means the date has passed and the person has not completed the course. A course that is
   not published, and a deactivated account, are never overdue.
+- **Two people at once:** the page sends the date it showed with the new one. If somebody changed it
+  in between, nothing is saved. The page says what it is now, keeps what was typed, and saves over
+  it only when asked again. This is for the date of one person, not yet for a group or a team.
 - **Removing a person** also removes the date given to them. If a group still gives them the course,
   the date of the group stays.
 
@@ -37,6 +40,11 @@ assigning (`enrolments.manage`), and the audit log keeps each change.
 
 `due` is `{ "kind": "none" }`, `{ "kind": "fixed", "at": "2027-01-12T23:59:59Z" }` or, for a rule,
 `{ "kind": "relative", "days": 14 }`.
+
+For one person, `dueWas` can come with `due`: the `ownDueAt` the sender saw, in the same shape. If
+it is no longer that, the answer is 409 `conflict` with `body.dueWas` in `details`, and nothing is
+saved or written to the audit log. Sending a change that is saved already is no conflict. Without
+`dueWas`, `due` is saved over whatever is there.
 
 `GET /me/courses` lists the late courses first, then the others, each part newest first.
 

@@ -107,8 +107,9 @@ export async function changeOwnDueAction(
   courseId: string,
   userId: string,
   due: unknown,
+  was: unknown,
 ): Promise<DueResult> {
-  return setOwnDue(courseId, userId, due);
+  return setOwnDue(courseId, userId, due, was);
 }
 
 export async function markLearnerAction(
