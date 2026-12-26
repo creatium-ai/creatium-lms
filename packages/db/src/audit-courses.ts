@@ -79,6 +79,8 @@ export const COURSE_FIELDS = [
 ] as const;
 export type CourseField = (typeof COURSE_FIELDS)[number];
 type CourseChange = { changed: CourseField[] };
+/** `copiedFrom` is there when it was made as a copy of another course. */
+type CourseCreated = { copiedFrom?: string };
 
 const KEEPERS = ['rule', 'path'] as const;
 export type EnrolmentGiven = { courseId: string; due?: DueKind };
@@ -103,13 +105,16 @@ const learnersExported = ({ filter, rows }: LearnersExported): LearnersExported 
   rows: countOf(rows),
 });
 
+const courseCreated = ({ copiedFrom }: CourseCreated): CourseCreated =>
+  copiedFrom === undefined ? {} : { copiedFrom: id(copiedFrom) };
+
 const none = (): Record<string, never> => ({});
 const courseChange = ({ changed }: CourseChange): CourseChange => ({
   changed: changed.map((field) => oneOf(COURSE_FIELDS, field, 'a changed field')),
 });
 
 export interface CourseAudit {
-  'course.created': Record<string, never>;
+  'course.created': CourseCreated;
   'course.updated': CourseChange;
   'course.published': Record<string, never>;
   'course.unpublished': Record<string, never>;
@@ -127,7 +132,7 @@ export interface CourseAudit {
 }
 
 export const COURSE_DETAILS = {
-  'course.created': none,
+  'course.created': courseCreated,
   'course.updated': courseChange,
   'course.published': none,
   'course.unpublished': none,

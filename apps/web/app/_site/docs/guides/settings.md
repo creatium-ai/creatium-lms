@@ -42,6 +42,7 @@ See [Name, logo and coach](brand.md) for where each one shows.
 | ------------------------------------------ | --------------------------------------------------- |
 | `SMTP_HOST`, `SMTP_PORT`, `MAIL_FROM`      | [Emails](email.md) and password resets              |
 | `SIGN_IN_ACCOUNTS_URL` and two more        | [Sign-in accounts from invites](people.md)          |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | [Continue with Google](google.md)                   |
 | `LMS_PUBLIC_URL`, `LTI_KEY_ENCRYPTION_KEY` | [Coaches and outside tools](outside-tools.md)       |
 | `MCP_ENABLED`                              | [Claude and ChatGPT for learners](ai-assistants.md) |
 
