@@ -1,0 +1,255 @@
+import { randomUUID } from 'node:crypto';
+import { and, eq } from 'drizzle-orm';
+import { recordAudit } from '../audit.js';
+import { recordConsent } from '../consents.js';
+import * as schema from '../schema.js';
+import { mappingSource } from '../sign-in-groups.js';
+import { launchCmi5, seedCmi5Package, textDocument } from './cmi5-seeds.js';
+import { seedCourse } from './course-seeds.js';
+import { joinUnit, seedRule } from './enrolment-rules.js';
+import { seedAssignment, seedPath } from './learning-paths.js';
+import { digest, secret, seedLtiTool } from './lti-seeds.js';
+import { hashOf, launchScorm, seedScormPackage } from './scorm-seeds.js';
+import { seedPerson, seedUnit, type TestDb } from './test-db.js';
+
+interface Named {
+  id: string;
+  name: string;
+  email: string;
+}
+
+export interface SeededPersonData {
+  person: Named;
+  /** The people around them: an admin who changed them, and an instructor who graded them. */
+  others: Named[];
+  /** What must never be in a file about anybody. */
+  secrets: string[];
+  scormAttemptId: string;
+}
+
+let counter = 0;
+async function named(db: TestDb, organisationId: string, first: string): Promise<Named> {
+  counter += 1;
+  const name = `${first} Lastname${counter}`;
+  const email = `${first.toLowerCase()}.${counter}@people.example.test`;
+  const externalId = `account-of-${first}-${counter}`;
+  const values = { displayName: name, email, externalId, status: 'active' } as const;
+  return { id: await seedPerson(db, organisationId, values), name, email };
+}
+
+interface Around {
+  organisationId: string;
+  person: Named;
+  admin: Named;
+  mentor: Named;
+}
+
+async function placeInCompany(db: TestDb, { organisationId, person, admin }: Around) {
+  const place = { organisationId, userId: person.id };
+  const unit = await seedUnit(db, organisationId, { name: `Bakery ${counter}` });
+  await joinUnit(db, place, unit);
+  const [group] = await db
+    .insert(schema.groups)
+    .values({ organisationId, name: `Night shift ${counter}` })
+    .returning();
+  await db.insert(schema.groupMembers).values({ ...place, groupId: group.id });
+  await db.insert(schema.roleAssignments).values([
+    { ...place, role: 'manager', orgUnitId: unit },
+    { ...place, role: 'author', source: mappingSource(randomUUID()) },
+  ]);
+  const [job] = await db
+    .insert(schema.jobRoles)
+    .values({ organisationId, name: `Baker ${counter}` })
+    .returning();
+  await db.insert(schema.learnerProfiles).values({ ...place, jobRoleId: job.id });
+  const [skill] = await db
+    .insert(schema.skills)
+    .values({ organisationId, name: `Kneading ${counter}` })
+    .returning();
+  await db
+    .insert(schema.learnerSkillLevels)
+    .values({ ...place, skillId: skill.id, level: 3, source: 'manual' });
+  await db.insert(schema.learnerActivity).values({ ...place, lastActiveAt: new Date() });
+  await recordConsent(db, { ...place, source: 'hr', granted: true, noticeVersion: 'v1' });
+  const answer = { ...place, source: 'crm', granted: false, noticeVersion: 'v1' } as const;
+  await recordConsent(db, { ...answer, actorId: admin.id });
+  return { unit, group: group.id };
+}
+
+async function giveCourses(db: TestDb, { organisationId, person }: Around, groupId: string) {
+  const place = { organisationId, userId: person.id };
+  const courseId = await seedCourse(db, organisationId, { title: `Bread <b>${counter}</b>` });
+  const rule = await seedRule(db, organisationId, courseId, { kind: 'group', groupId });
+  // Since when a rule is for somebody is only kept for a rule with a due date.
+  await db
+    .update(schema.enrolmentRules)
+    .set({ dueDays: 30 })
+    .where(eq(schema.enrolmentRules.id, rule));
+  await db.insert(schema.activeCourses).values({ ...place, courseId });
+  const path = await seedPath(db, organisationId, [courseId]);
+  await seedAssignment(db, organisationId, path, { kind: 'person', userId: person.id });
+  const [enrolment] = await db
+    .select()
+    .from(schema.enrolments)
+    .where(and(eq(schema.enrolments.userId, person.id), eq(schema.enrolments.courseId, courseId)));
+  const [attempt] = await db
+    .insert(schema.attempts)
+    .values({ organisationId, enrolmentId: enrolment.id, progress: 0.5, state: { position: 12 } })
+    .returning();
+  await db
+    .insert(schema.launchResults)
+    .values({ launchId: randomUUID(), organisationId, attemptId: attempt.id, score: 0.8 });
+  return { courseId, attemptId: attempt.id };
+}
+
+type Attempted = Awaited<ReturnType<typeof giveCourses>>;
+
+async function openTools(db: TestDb, around: Around, { courseId, attemptId }: Attempted) {
+  const { organisationId, person, admin, mentor } = around;
+  const place = { organisationId, userId: person.id };
+  const { id: toolId } = await seedLtiTool(db, organisationId);
+  await db.insert(schema.ltiSubjects).values({ ...place, toolId });
+  const [line] = await db
+    .insert(schema.ltiLineItems)
+    .values({ organisationId, toolId, courseId })
+    .returning();
+  await db.insert(schema.ltiResults).values({
+    ...place,
+    lineItemId: line.id,
+    attemptId,
+    comment: `Well done. ${mentor.name}`,
+    activityProgress: 'Completed',
+    gradingProgress: 'FullyGraded',
+    scoreGiven: 7,
+    scoreMaximum: 10,
+    scoredAt: new Date(),
+  });
+  const sealedKey = `sealed-${secret()}`;
+  const [connection] = await db
+    .insert(schema.connectorConnections)
+    .values({ ...place, provider: 'google_drive', sealedKey, sealedWith: 'k1' })
+    .returning();
+  await db.insert(schema.connectorRecords).values({
+    connectionId: connection.id,
+    organisationId,
+    kind: 'doc',
+    externalId: '1',
+    title: `Notes about ${mentor.name}`,
+    allowedPrincipals: [`email:${mentor.email}`],
+  });
+  const tokenHash = digest(secret());
+  await db.insert(schema.personInvites).values({
+    ...place,
+    tokenHash,
+    invitedBy: admin.id,
+    expiresAt: new Date(),
+  });
+  return [sealedKey, tokenHash];
+}
+
+async function enrolled(db: TestDb, { organisationId, person }: Around, title: string) {
+  const courseId = await seedCourse(db, organisationId, { title });
+  await db.insert(schema.enrolments).values({ organisationId, userId: person.id, courseId });
+  return { id: '', organisationId, userId: person.id, courseId };
+}
+
+/** What a statement can say of other people, in every place xAPI has for one. */
+const statementBy = ({ person, mentor }: Around) => ({
+  actor: {
+    objectType: 'Agent',
+    account: { homePage: 'https://lms.example.test', name: person.id },
+  },
+  verb: { id: 'http://adlnet.gov/expapi/verbs/answered', display: { en: 'answered' } },
+  object: {
+    id: 'https://lms.example.test/xapi/oven',
+    definition: { name: { en: 'Oven <script>alert(1)</script>' } },
+  },
+  result: { score: { scaled: 0.7 }, response: `I asked ${mentor.email}, or write ${person.email}` },
+  context: {
+    instructor: { name: mentor.name, mbox: `mailto:${mentor.email}` },
+    team: { objectType: 'Group', member: [{ name: mentor.name, account: { name: mentor.id } }] },
+  },
+  authority: { objectType: 'Agent', name: mentor.name },
+  timestamp: '2026-12-01T10:00:00Z',
+});
+
+async function playPackages(db: TestDb, around: Around) {
+  const { organisationId, person, mentor } = around;
+  const played = await enrolled(db, around, `Ovens ${counter}`);
+  await seedScormPackage(db, organisationId, played.courseId);
+  const scorm = await launchScorm(db, played);
+  const token = secret();
+  const live = {
+    suspendData: `at https://play.example.test/scorm/play/${token}/a.html, ${mentor.email}`,
+    comments: 'I like \u0000 ovens',
+  };
+  await db
+    .update(schema.scormAttempts)
+    .set({ live, scoreRaw: 70 })
+    .where(eq(schema.scormAttempts.attemptId, scorm.attemptId));
+  const told = await enrolled(db, around, `Yeast ${counter}`);
+  await seedCmi5Package(db, organisationId, told.courseId);
+  const cmi5 = await launchCmi5(db, told);
+  await db.insert(schema.xapiStatements).values({
+    organisationId,
+    id: randomUUID(),
+    registrationId: cmi5.registrationId,
+    statement: statementBy(around),
+    storedAt: new Date(),
+  });
+  const owner = { userId: person.id, registrationId: cmi5.registrationId };
+  const picture = { content: Buffer.from([0, 1, 2]), contentType: 'image/png', etag: 'x' };
+  await db.insert(schema.xapiDocuments).values([
+    { ...owner, documentId: 'bookmark', ...textDocument(`page 4, ask ${mentor.email}`) },
+    { ...owner, documentId: 'drawing', ...picture },
+  ]);
+  const secrets = [token, scorm.tokenHash, cmi5.tokenHash, cmi5.grantId, hashOf(cmi5.grantId)];
+  return { scormAttemptId: scorm.attemptId, secrets };
+}
+
+/**
+ * A person of the company with something in every table that is given in the file of their data,
+ * and other people's names, emails and ids in every place such rows can have them.
+ */
+export async function seedPersonData(
+  db: TestDb,
+  organisationId: string,
+): Promise<SeededPersonData> {
+  const person = await named(db, organisationId, 'Paula');
+  const admin = await named(db, organisationId, 'Vera');
+  const mentor = await named(db, organisationId, 'Otto');
+  const around = { organisationId, person, admin, mentor };
+  const { unit, group } = await placeInCompany(db, around);
+  const attempted = await giveCourses(db, around, group);
+  const opened = await openTools(db, around, attempted);
+  const { scormAttemptId, secrets } = await playPackages(db, around);
+  const by = { id: admin.id, organisationId, requestId: 'req-of-the-admin' };
+  const targetId = person.id;
+  await db.transaction((tx) =>
+    recordAudit(tx, by, [
+      { action: 'person.created', targetId, details: {} },
+      { action: 'enrolment.added', targetId, details: { courseId: attempted.courseId } },
+      { action: 'group.person_added', targetId, details: { groupId: group } },
+      { action: 'unit.member_added', targetId, details: { unitId: unit } },
+    ]),
+  );
+  // What the person did to somebody else is about that one.
+  await db.transaction((tx) =>
+    recordAudit(
+      tx,
+      { ...by, id: person.id },
+      { action: 'person.updated', targetId: mentor.id, details: { changed: ['email'] } },
+    ),
+  );
+  const accounts = await db
+    .select({ externalId: schema.users.externalId })
+    .from(schema.users)
+    .where(eq(schema.users.organisationId, organisationId));
+  const signIns = accounts.flatMap(({ externalId }) => externalId ?? []);
+  return {
+    person,
+    others: [admin, mentor],
+    secrets: [...opened, ...secrets, ...signIns, 'req-of-the-admin'],
+    scormAttemptId,
+  };
+}
