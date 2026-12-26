@@ -58,7 +58,8 @@ const FAILED: Record<CreatiumCourseProblem, string> = {
 };
 const GOING = {
   making: 'Creatium is making it. It will appear under Courses as a draft.',
-  ready: 'It is under Courses as a draft. A person has to check and publish it.',
+  ready:
+    'It arrived under Courses as a draft. If nobody has published it yet, a person has to check it and do that.',
 };
 
 const messageOf = ({ status, problem }: CreatiumCourseRow): string =>

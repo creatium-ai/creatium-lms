@@ -25,6 +25,22 @@ const REASONS: Readonly<Record<number, CreatiumProblem>> = {
 };
 
 const Answer = z.object({ ok: z.literal(true), data: z.unknown() });
+const NotFound = z.object({
+  ok: z.literal(false),
+  error: z.object({ code: z.literal('not_found') }),
+});
+
+/**
+ * Creatium's own no. Its gateway also answers 404 while Creatium is being deployed, and that says
+ * nothing about a course that may be paid for: it counts as no answer, so it is asked again.
+ */
+async function refusal(response: Response): Promise<CreatiumError> {
+  const { status } = response;
+  if (status === 404 && !NotFound.safeParse(await response.json().catch(() => undefined)).success) {
+    return new CreatiumError('unreachable');
+  }
+  return new CreatiumError(REASONS[status] ?? 'unreachable', status);
+}
 
 export interface CreatiumCall {
   address: string;
@@ -59,7 +75,7 @@ async function request(
     throw new CreatiumError('unreachable');
   }
   if (!response.ok) {
-    throw new CreatiumError(REASONS[response.status] ?? 'unreachable', response.status);
+    throw await refusal(response);
   }
   return response;
 }

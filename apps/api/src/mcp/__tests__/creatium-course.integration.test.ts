@@ -42,8 +42,11 @@ const data = (value: unknown, status = 200): Answer => {
   return () => Response.json({ ok: true, data: value }, { status });
 };
 const refused = (status: number): Answer => {
-  return () => Response.json({ ok: false, error: { message: 'no' } }, { status });
+  const code = status === 404 ? 'not_found' : 'refused';
+  return () => Response.json({ ok: false, error: { code, message: 'no' } }, { status });
 };
+/** What the gateway in front of Creatium answers while Creatium is being deployed. */
+const gateway404: Answer = () => new Response('<html>Not Found</html>', { status: 404 });
 
 /** Creatium as a list of answers a test can change, and everything it was sent. */
 function fakeCreatium() {
@@ -276,6 +279,36 @@ describe('asking for a course', () => {
     expect((await use('create_creatium_course', ASKED)).isError).toBe(true);
     expect(send).not.toHaveBeenCalled();
     expect(await rows()).toEqual([]);
+  });
+});
+
+describe('a 404 from the gateway and not from Creatium', () => {
+  it.each([
+    ['the request is sent', '/lessons', null],
+    ['the course is followed', '/jobs/job_1', 'job_1'],
+    ['the lesson is fetched', '/delivery/scorm/lesson/lesson-1', 'job_1'],
+  ])('does not end a course when %s', async (_when, path, jobId) => {
+    const { answers, use, work, rows, drafts } = await world();
+    const usual = answers[path];
+    answers[path] = gateway404;
+    expect((await use('create_creatium_course', ASKED)).isError).toBe(false);
+    if (jobId) {
+      await work();
+    }
+    expect(await rows()).toMatchObject([{ status: 'making', jobId, problem: null }]);
+    answers[path] = usual;
+    await work();
+    await work();
+    expect(await rows()).toMatchObject([{ status: 'ready' }]);
+    expect(await drafts()).toHaveLength(1);
+  });
+
+  it('ends it when Creatium itself says that the lesson is gone', async () => {
+    const { answers, use, work, rows } = await world();
+    answers['/delivery/scorm/lesson/lesson-1'] = refused(404);
+    await use('create_creatium_course', ASKED);
+    await work();
+    expect(await rows()).toMatchObject([{ status: 'failed', problem: 'not_made' }]);
   });
 });
 
