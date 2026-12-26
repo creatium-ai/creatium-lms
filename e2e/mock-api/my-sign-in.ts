@@ -10,6 +10,9 @@ export const LAST_PASSWORD = 'saved and then gone';
 const kept = new Map<string, MySignIn>();
 const gone = new Set<string>();
 
+/** Who signs in with Google as well. */
+const WITH_GOOGLE = /learner|unit-manager/;
+
 /** The first admin has no password yet; "admin" has two-step sign-in on. */
 function signInOf(token: string): MySignIn {
   const on = token.startsWith('admin');
@@ -17,6 +20,7 @@ function signInOf(token: string): MySignIn {
     kept.get(token) ?? {
       password: { set: !token.startsWith('new-admin'), canChange: true },
       twoStep: { on, canTurnOn: !on, canTurnOff: on },
+      ...(WITH_GOOGLE.test(token) ? { google: { since: '2026-01-05T10:00:00.000Z' } } : {}),
       fresh: true,
     }
   );
@@ -43,6 +47,8 @@ export async function answerMySignIn(
     }
   } else if (req.method === 'DELETE' && url.pathname === '/me/two-step') {
     kept.set(token, { ...now, twoStep: { on: false, canTurnOn: true, canTurnOff: false } });
+  } else if (req.method === 'DELETE' && url.pathname === '/me/google') {
+    kept.set(token, { ...now, google: undefined });
   }
   send(res, { status: 200, body: signInOf(token) });
 }
