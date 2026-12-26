@@ -1,15 +1,18 @@
-import type { Locator, Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { COURSES } from '../mock-api/courses-data';
+import { DIVIDED } from '../mock-api/modules-data';
 import { UNITS } from '../mock-api/org-tree-data';
 import type { Persona } from '../mock-api/personas';
 import { AdminShellPage } from '../pages/admin-shell-page';
 import { CoursesPage, COURSES_PATH } from '../pages/courses-page';
-import { LibraryPage } from '../pages/library-page';
+import { ModulesPage } from '../pages/modules-page';
 import { OrgTreePage } from '../pages/org-tree-page';
 
 interface RadioScreen {
   name: string;
   persona: Persona;
+  /** The email settings offer a choice only to a company without email. */
+  withoutEmail?: true;
   /** Opens the screen and gives the part of it that has the radios. */
   open: (page: Page) => Promise<Locator>;
 }
@@ -19,7 +22,7 @@ const settings = (path: string) => async (page: Page) => {
   return page.getByRole('main');
 };
 
-/** Every admin screen with the radio group of the design system. */
+/** The admin screens with the radio group of the design system. */
 export const RADIO_SCREENS: readonly RadioScreen[] = [
   {
     name: 'course form',
@@ -34,10 +37,10 @@ export const RADIO_SCREENS: readonly RadioScreen[] = [
     name: 'lesson dialog',
     persona: 'admin',
     open: async (page) => {
-      const library = new LibraryPage(page);
-      await library.open();
-      await library.startItem();
-      return library.dialog;
+      const modules = new ModulesPage(page);
+      await modules.open(COURSES.divided);
+      await modules.choose(modules.itemMenu(DIVIDED.tour), 'Change');
+      return modules.courses.dialog;
     },
   },
   {
@@ -71,12 +74,18 @@ export const RADIO_SCREENS: readonly RadioScreen[] = [
     },
   },
   { name: 'AI provider', persona: 'it-admin', open: settings('ai') },
-  { name: 'email provider', persona: 'it-admin', open: settings('email') },
+  { name: 'email provider', persona: 'it-admin', withoutEmail: true, open: settings('email') },
   {
     name: 'setup, email provider',
     persona: 'it-admin',
+    withoutEmail: true,
     open: async (page) => {
-      await page.goto('/admin/setup?step=email');
+      await page.goto('/admin/setup?step=content');
+      // The page ignores a press in its first moment, as a double tap.
+      await expect(async () => {
+        await page.getByRole('button', { name: 'Skip', exact: true }).click();
+        await expect(page.getByRole('radio', { name: 'Microsoft 365' })).toBeVisible();
+      }).toPass();
       return page.getByRole('main');
     },
   },
