@@ -1,4 +1,4 @@
-import type { AiProviderSettings, Setup } from '@open-lms/contracts';
+import type { AiProviderSettings, MailSettings, Setup } from '@open-lms/contracts';
 import { vi } from 'vitest';
 import type { BrandView } from '../../../_api/brand';
 import { useBrand } from '../brand/_screen/use-brand';
@@ -6,6 +6,7 @@ import { useChange as useAccountChange } from '../settings/account/use-change';
 import { useAiCoach } from '../settings/ai-coach/_screen/use-ai-coach';
 import { useProviderForm } from '../settings/ai/_provider/useProviderForm';
 import { useChange as useConnectorChange } from '../settings/connectors/_screen/useChange';
+import { usePageMailForm } from '../settings/email/_screen/usePageMailForm';
 import { useName } from '../settings/general/use-name';
 import { usePreferences } from '../settings/mcp/preferences';
 import { useChanges as useSignInChanges } from '../settings/sign-in/_screen/useChanges';
@@ -25,6 +26,7 @@ vi.mock('../settings/ai-coach/_screen/actions', () => ({
   changeCoachPictureAction: answer,
 }));
 vi.mock('../settings/ai/_provider/actions', () => ({ aiProviderAction: answer }));
+vi.mock('../settings/email/_screen/actions', () => ({ mailAction: answer }));
 vi.mock('../settings/mcp/actions', () => ({ saveMcp: answer }));
 
 const SETUP = { name: 'Example', version: 'v1' } as unknown as Setup;
@@ -33,6 +35,13 @@ const BRAND: BrandView = {
   ...{ logo: null, background: null, signIn: null, adminHome: null },
 };
 const AI: AiProviderSettings = { status: 'none', inUse: null, providers: [] } as never;
+const MAIL: MailSettings = {
+  source: 'saved',
+  settings: {
+    ...{ host: 'smtp.example.org', port: 465, secure: true, hasPassword: true },
+    ...{ username: 'a@example.org', fromAddress: 'a@example.org', fromName: 'Courses' },
+  },
+};
 const COACH = { isOn: false, name: null, url: null, picture: null };
 const MCP = {
   ...{ serverEnabled: true, url: null, version: 1 },
@@ -61,6 +70,11 @@ describeBackAfterNoAnswer([
     () => useAiCoach(COACH),
     (now) => now.save(),
     { first: (now) => now.set({ isOn: true }) },
+  ),
+  screenOf(
+    'the account that sends email',
+    () => usePageMailForm(MAIL),
+    (now) => now.run('remove'),
   ),
   screenOf(
     'the brand',
