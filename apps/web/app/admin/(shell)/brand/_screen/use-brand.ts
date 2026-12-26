@@ -17,6 +17,7 @@ import {
   type Part,
   type Picked,
 } from './brand-parts';
+import type { PictureFailure } from './change';
 import { COPY, wordsFor } from './copy';
 import type { Message } from './Outcome';
 import type { PartOf } from './unpublished';
@@ -100,6 +101,13 @@ function useChoice(first: Choice, say: Say) {
 
 type PartsNow = () => readonly Part[];
 
+const messageOf = (failure: PictureFailure, someSaved: boolean): NonNullable<Message> => ({
+  tone: 'failed',
+  text: wordsFor(failure, someSaved),
+  reload: failure.kind === 'company_changed',
+  unsure: failure.kind === 'unreachable',
+});
+
 /** Sends the changes and tells what came of it. */
 function usePublish(
   setMessage: Dispatch<SetStateAction<Message>>,
@@ -109,6 +117,8 @@ function usePublish(
   const [busy, setBusy] = useState(false);
   /** Sent, and the answer is not here: not live yet, whatever was chosen since. */
   const [onWay, setOnWay] = useState<readonly PartOf[]>([]);
+  /** That an answer was lost. Until another one comes, nobody here knows what is live. */
+  const [unsure, setUnsure] = useState<Message>(null);
   const publish = async (): Promise<boolean> => {
     const parts = partsNow();
     setBusy(true);
@@ -117,6 +127,7 @@ function usePublish(
     let someSaved = false;
     const result = await sendAll(parts, (part, brand, sent) => {
       someSaved = true;
+      setUnsure(null);
       setOnWay((before) => before.filter((of) => of !== part.of));
       onSaved(part, brand, sent);
     });
@@ -128,16 +139,13 @@ function usePublish(
       return partsNow().length === 0;
     }
     if (result) {
-      setMessage({
-        tone: 'failed',
-        text: wordsFor(result, someSaved),
-        reload: result.kind === 'company_changed',
-        unsure: result.kind === 'unreachable',
-      });
+      const failed = messageOf(result, someSaved);
+      setMessage(failed);
+      setUnsure((before) => (failed.unsure ? failed : before));
     }
     return result === null;
   };
-  return { busy, onWay, publish };
+  return { busy, onWay, unsure, publish };
 }
 
 /** What was sent and has no answer yet, and what was changed here. */
@@ -196,7 +204,7 @@ export function useBrand(current: BrandView, fallback: LearnerThemeId): BrandDra
     fallback,
     setMessage,
   );
-  const { busy, onWay, publish } = usePublish(setMessage, partsNow, onSaved);
+  const { busy, onWay, unsure, publish } = usePublish(setMessage, partsNow, onSaved);
   const { choice, edit } = chosen;
   const inUse = choiceOf(saved, fallback);
   const goBack = (next: Message) => {
@@ -204,11 +212,12 @@ export function useBrand(current: BrandView, fallback: LearnerThemeId): BrandDra
     pictures.clear();
     setMessage(next);
   };
+  const state = stateOf(choice, inUse, pictures.picked, changesIn(onWay, waiting));
   return {
     ...choice,
     busy,
-    ...stateOf(choice, inUse, pictures.picked, changesIn(onWay, waiting)),
-    message,
+    ...state,
+    message: message ?? (state.changed ? null : unsure),
     pictures: picturesOf(pictures.picked, saved),
     setColor: (mainColor) => edit({ look: lookFor(mainColor, saved) }),
     setTheme: (theme) => edit({ theme }),
@@ -221,7 +230,7 @@ export function useBrand(current: BrandView, fallback: LearnerThemeId): BrandDra
     publish,
     isAllLive: () => partsNow().length === 0,
     reset: () => goBack(null),
-    undo: () => goBack({ tone: 'done', text: COPY.undone }),
+    undo: () => goBack(unsure ?? { tone: 'done', text: COPY.undone }),
     putBack: (unsaved) => {
       edit(unsaved.look ? { look: unsaved.look } : {});
       pictures.putBack(unsaved.pictures);

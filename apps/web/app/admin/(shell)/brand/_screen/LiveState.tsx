@@ -23,10 +23,10 @@ export function PartTitle(props: { children: ReactNode; isLive?: boolean }): JSX
   );
 }
 
-function Buttons({ brand }: { brand: BrandDraft }): JSX.Element {
+function Buttons({ brand, onUndo }: { brand: BrandDraft; onUndo: () => void }): JSX.Element {
   return (
     <S.Actions>
-      <Button variant="secondary" disabled={brand.busy} onClick={brand.undo}>
+      <Button variant="secondary" disabled={brand.busy} onClick={onUndo}>
         {COPY.undo}
       </Button>
       <Button loading={brand.busy} busyLabel={COPY.publishing} onClick={() => void brand.publish()}>
@@ -49,9 +49,17 @@ function Waiting({ changes }: { changes: readonly PartOf[] }): JSX.Element {
 
 /** What waits to be published, or why it could not be, beside the two ways on. */
 function Bar({ brand, failed }: { brand: BrandDraft; failed: Message }): JSX.Element {
+  const why = useRef<HTMLDivElement>(null);
+  const undo = () => {
+    // Undo goes away with the changes. What is said of a lost answer stays, and has the focus next.
+    why.current?.focus({ preventScroll: true });
+    brand.undo();
+  };
   return (
-    <S.Bar tone="warning" action={brand.changed ? <Buttons brand={brand} /> : null}>
-      <div role="alert">{failed ? <Failure message={failed} /> : null}</div>
+    <S.Bar tone="warning" action={brand.changed ? <Buttons brand={brand} onUndo={undo} /> : null}>
+      <S.Said ref={why} role="alert" tabIndex={-1}>
+        {failed ? <Failure message={failed} /> : null}
+      </S.Said>
       {failed ? null : <Waiting changes={brand.changes} />}
     </S.Bar>
   );
