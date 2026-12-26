@@ -271,6 +271,8 @@ describe('the routes', () => {
       'get /audit-events/export': 'audit.read',
       'get /people': { permission: 'people.read', over: 'unit' },
       'get /people/:id': { permission: 'people.read', over: 'unit' },
+      'get /people/:id/data-export': 'people.manage',
+      'get /me/data-export': 'signed-in',
       'post /people': 'people.manage',
       'post /people/import': 'people.manage',
       'post /people/import/check': 'people.manage',

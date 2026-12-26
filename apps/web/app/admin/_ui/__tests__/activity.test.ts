@@ -36,6 +36,14 @@ describe('an audit record as a sentence', () => {
     expect(sentence(event(another))).toBe('Asha Rao changed the details of Asha Rao');
   });
 
+  it('says whose data was downloaded, and when it was their own', () => {
+    const subject = { ...PERSON, id: 'another', name: 'Li Wei' };
+    const made = event({ action: 'person.data_exported', subject });
+    expect(sentence(made)).toBe('Asha Rao downloaded the data of Li Wei');
+    const own = event({ action: 'person.data_exported' });
+    expect(sentence(own)).toBe('Asha Rao downloaded the data of their own account');
+  });
+
   it('says who completed setup without needing the organisation name', () => {
     const subject = { ...PERSON, type: 'organisation', name: null };
     expect(sentence(event({ action: 'organisation.setup_completed', subject }))).toBe(
