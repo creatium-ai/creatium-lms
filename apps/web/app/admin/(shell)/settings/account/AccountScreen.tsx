@@ -6,13 +6,15 @@ import type { ListProblem } from '../../../_list/problem';
 import { ProblemCard } from '../../../_list/ProblemCard';
 import { AdminIcon } from '../../../_ui/AdminIcon';
 import { SettingsPageTop, SettingsStack } from '../../../_ui/settings';
-import { Rows, RowTile } from '../../../_ui/settings-styles';
+import { Rows } from '../../../_ui/settings-styles';
 import type { ShellEntry } from '../../../_ui/shell-model';
 import { TouchButton } from '../../../_ui/TouchButton';
 import { Outcome, type Message } from '../../brand/_screen/Outcome';
 import type { AccountAddresses } from './addresses';
 import { COPY as C } from './copy';
+import { GoogleSetting } from './GoogleSetting';
 import { PasswordDialog } from './PasswordDialog';
+import { Setting } from './Setting';
 import * as S from './styles';
 import { TurnOffDialog } from './TurnOffDialog';
 
@@ -27,26 +29,6 @@ export function AccountProblem(props: { entry: ShellEntry; problem: ListProblem 
   );
 }
 
-function Setting(props: {
-  icon: 'key' | 'lock';
-  name: string;
-  state: string;
-  children: ReactNode;
-}): JSX.Element {
-  return (
-    <S.Setting>
-      <RowTile>
-        <AdminIcon name={props.icon} size={22} />
-      </RowTile>
-      <S.Words>
-        <S.Name>{props.name}</S.Name>
-        <S.State>{props.state}</S.State>
-      </S.Words>
-      {props.children}
-    </S.Setting>
-  );
-}
-
 const stateOf = (has: boolean | null, yes: string, no: string): string =>
   ({ true: yes, false: no, null: C.elsewhere })[`${has}`];
 
@@ -58,7 +40,7 @@ function TwoStep(
   const { twoStep, turnOnHref, onAsk } = props;
   const state = twoStep.asked === false ? C.notAsked : stateOf(twoStep.on, C.on, C.off);
   return (
-    <Setting icon="lock" name={C.twoStep} state={state}>
+    <Setting icon={<AdminIcon name="lock" size={22} />} name={C.twoStep} state={state}>
       {twoStep.on && twoStep.canTurnOff ? (
         <TouchButton variant="secondary" onClick={() => onAsk('off')}>
           {C.turnOff}
@@ -79,7 +61,11 @@ function Settings(props: SettingsProps): JSX.Element {
   const { password, twoStep } = signIn;
   return (
     <Rows component="ul">
-      <Setting icon="key" name={C.password} state={stateOf(password.set, C.set, C.notSet)}>
+      <Setting
+        icon={<AdminIcon name="key" size={22} />}
+        name={C.password}
+        state={stateOf(password.set, C.set, C.notSet)}
+      >
         {password.canChange ? (
           <TouchButton
             variant="secondary"
@@ -91,6 +77,7 @@ function Settings(props: SettingsProps): JSX.Element {
         ) : null}
       </Setting>
       {twoStep ? <TwoStep twoStep={twoStep} turnOnHref={turnOnHref} onAsk={onAsk} /> : null}
+      {signIn.google ? <GoogleSetting /> : null}
     </Rows>
   );
 }

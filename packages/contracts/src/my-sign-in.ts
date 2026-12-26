@@ -30,6 +30,8 @@ export const MySignIn = z.object({
       forAdmin: z.enum(['set_up', 'use']).optional(),
     })
     .optional(),
+  /** There only while a Google account opens this account with "Continue with Google". */
+  google: z.object({ since: z.iso.datetime() }).optional(),
   /** False: ask the person to sign in again before they change anything here. */
   fresh: z.boolean(),
 });

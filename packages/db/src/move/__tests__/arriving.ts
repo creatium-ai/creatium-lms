@@ -12,7 +12,7 @@ export const SUBJECT = 'account-on-the-new-server';
 
 /** An LMS that was just installed, whose first admin has signed in. */
 export async function newLms(db: TestDb, email: string): Promise<string> {
-  const organisationName = 'My organisation';
+  const organisationName = 'My organization';
   await bootstrapFirstAdmin(db, { email, organisationName, role: ROLE, adminRoles: [ROLE] });
   const [admin] = await db
     .update(schema.users)
