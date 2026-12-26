@@ -47,6 +47,12 @@ describe('a course from a file, asked for with a key', () => {
     expect(said.map(({ msg }) => msg)).toEqual(['course made from a file']);
   });
 
+  it('is the same one when its key comes in capitals', async () => {
+    const key = randomUUID();
+    const id = idIn(await send(author, key));
+    expect(idIn(await send(author, key.toUpperCase()))).toBe(id);
+  });
+
   it('is another one for another person, another key and no key', async () => {
     const key = randomUUID();
     const other = await w.actor(['author']);

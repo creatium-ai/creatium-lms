@@ -9,9 +9,9 @@ export const COURSE_FILE_MAX_BYTES = 512 * 1024 * 1024;
 export const ImportCourseQuery = z.object({
   /**
    * Stands for one press of a person. Sent again with it, the answer is the course that was made the
-   * first time. Without it, each file that is sent makes a course.
+   * first time. Without it, each file that is sent makes a course. Capitals make no other key.
    */
-  key: z.guid().optional(),
+  key: z.guid().toLowerCase().optional(),
 });
 export type ImportCourseQuery = z.infer<typeof ImportCourseQuery>;
 
