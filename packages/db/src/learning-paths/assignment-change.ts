@@ -2,9 +2,9 @@ import { and, eq, sql } from 'drizzle-orm';
 import { recordAudit, type Transaction } from '../audit.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { dueColumns, dueOf, findAssignment } from './assignment-read.js';
+import { dueColumns, dueMovedSince, dueOf, findAssignment } from './assignment-read.js';
 import { duePassed } from './assignments.js';
-import { type AssignmentRecord, type DueValues, type PathActor } from './types.js';
+import { type AssignmentRecord, type DueRequest, type PathActor } from './types.js';
 
 const { learningPathAssignments: a } = schema;
 
@@ -22,39 +22,37 @@ const ofPath = (organisationId: string, { pathId, assignmentId }: AssignmentOfPa
   and(eq(a.id, assignmentId), eq(a.pathId, pathId), eq(a.organisationId, organisationId));
 
 export type RedateResult =
-  { status: 'changed'; assignment: AssignmentRecord } | { status: 'not_found' | 'due_passed' };
+  | { status: 'changed'; assignment: AssignmentRecord }
+  | { status: 'not_found' | 'due_passed' | 'due_moved' };
 
 /** A new due date for everyone the assignment covers; the update fires the apply that redates. */
 export function changeAssignmentDue(
   db: Database,
   actor: PathActor,
-  change: AssignmentOfPath & { due: DueValues },
+  change: AssignmentOfPath & DueRequest,
 ): Promise<RedateResult> {
   return db.transaction(async (tx) => {
     if (await duePassed(tx, change.due)) {
       return { status: 'due_passed' };
     }
     await lockRules(tx, actor.organisationId);
-    const [updated] = await tx
-      .update(a)
-      .set(dueColumns(change.due))
+    const [current] = await tx
+      .select()
+      .from(a)
       .where(ofPath(actor.organisationId, change))
-      .returning({ id: a.id, kind: a.kind });
-    if (!updated) {
-      return { status: 'not_found' };
+      .for('update');
+    if (!current || dueMovedSince(current, change)) {
+      return { status: current ? 'due_moved' : 'not_found' };
     }
-    const details = { assignmentId: updated.id, kind: updated.kind, due: change.due.kind };
+    await tx.update(a).set(dueColumns(change.due)).where(eq(a.id, current.id));
+    const details = { assignmentId: current.id, kind: current.kind, due: change.due.kind };
     await recordAudit(tx, actor, {
       action: 'learning_path.assignment_changed',
       targetId: change.pathId,
       details,
     });
-    const assignment = (await findAssignment(
-      tx,
-      actor.organisationId,
-      updated.id,
-    )) as AssignmentRecord;
-    return { status: 'changed', assignment };
+    const assignment = await findAssignment(tx, actor.organisationId, current.id);
+    return { status: 'changed', assignment: assignment as AssignmentRecord };
   });
 }
 

@@ -1,3 +1,5 @@
+import { once } from 'node:events';
+import { pipeline } from 'node:stream/promises';
 import { type Response } from 'express';
 import { z } from 'zod';
 import { PersonParams } from '@open-lms/contracts';
@@ -5,8 +7,8 @@ import {
   exportOwnData,
   exportPersonData,
   type Database,
+  type PersonDataFile,
   type PersonDataOutcome,
-  type TakeRows,
 } from '@open-lms/db';
 import { type Principal } from '../auth/principal.js';
 import { ApiError } from '../errors.js';
@@ -22,54 +24,87 @@ const ZIP_TYPE = 'application/zip';
 const FILES = { most: 10, windowMs: 15 * 60_000 };
 /** Each holds a database connection while it reads. */
 const AT_ONCE = 2;
+/** Whoever reads slower than this lets go of the place, as others wait for it. */
+const SENT_WITHIN_MS = 10 * 60_000;
 
 const File = z.object({ pieces: z.array(z.instanceof(Buffer)), at: z.date() });
 type File = z.infer<typeof File>;
 
-/** The name says the day, and not whose data it is: it stays in lists of downloads. */
-function sendFile({ pieces, at }: File, res: Response): Promise<void> {
+/**
+ * Sent piece by piece, as joining them would hold the file in memory twice. The name says the day,
+ * and not whose data it is: it stays in lists of downloads.
+ */
+async function sendFile({ pieces, at }: File, res: Response): Promise<void> {
   const day = at.toISOString().slice(0, 10);
-  res.attachment(`personal-data-${day}.zip`).type(ZIP_TYPE).send(Buffer.concat(pieces));
-  return Promise.resolve();
+  const length = pieces.reduce((sum, piece) => sum + piece.length, 0);
+  res.attachment(`personal-data-${day}.zip`).type(ZIP_TYPE).set('Content-Length', String(length));
+  const signal = AbortSignal.timeout(SENT_WITHIN_MS);
+  // It fails only when the caller left or was too slow. Nothing else can be answered then.
+  await pipeline(pieces, res, { signal }).catch(() => res.destroy());
 }
 
+/**
+ * Gives the file as soon as it is made, and keeps the place until it is sent or the caller left:
+ * until then it is in memory. `gone` fires in both cases.
+ */
+function placeUntilSent(
+  hold: (work: () => Promise<void>) => Promise<void>,
+  gone: AbortSignal,
+  make: () => Promise<File>,
+): Promise<File> {
+  return new Promise((resolve, reject) => {
+    const work = async () => {
+      resolve(await make());
+      if (!gone.aborted) {
+        await once(gone, 'abort');
+      }
+    };
+    hold(work).catch(reject);
+  });
+}
+
+const tooManyFiles = (retryAfterMs: number) =>
+  new ApiError('too_many_requests', 'Too many files. Try again later.', undefined, {
+    retryAfterMs,
+  });
+
 /** Makes a file for whoever asks, a few in a while, and none when it is refused. */
-function filesFor() {
+function filesFor(most?: number) {
   const tries = attemptCap(FILES);
   const atOnce = atMostAtOnce(AT_ONCE);
-  const onePerPerson = atMostAtOnce(1);
+  // So one company cannot take both places from the others.
+  const onePerCompany = atMostAtOnce(1);
   return (
     { organisationId, id }: Principal,
     gone: AbortSignal,
-    read: (take: TakeRows) => Promise<PersonDataOutcome>,
+    read: (file: PersonDataFile<Buffer[]>) => Promise<PersonDataOutcome<Buffer[]>>,
   ): Promise<File> => {
     const key = `${organisationId}:${id}`;
     const make = async () => {
       // Count only requests that got a place.
       if (!tries.take(key)) {
-        const wait = { retryAfterMs: tries.waitMs(key) };
-        throw new ApiError(
-          'too_many_requests',
-          'Too many files. Try again later.',
-          undefined,
-          wait,
-        );
+        throw tooManyFiles(tries.waitMs(key));
       }
       const at = new Date();
-      const file = personFile(at);
-      const outcome = await read(async (given, rows) => {
-        // Then it is not read to its end, and as nobody got it, not in the log either.
-        if (gone.aborted) {
-          throw new ApiError('conflict', 'Nobody waits for this file any more');
-        }
-        await file.take(given, rows);
+      const file = personFile(at, most);
+      const outcome = await read({
+        take: async (given, rows) => {
+          // Then it is not read to its end, and as nobody got it, not in the log either.
+          if (gone.aborted) {
+            throw new ApiError('conflict', 'Nobody waits for this file any more');
+          }
+          await file.take(given, rows);
+        },
+        finish: file.finish,
       });
       if (!outcome.ok) {
         throw refusalOf(outcome.refused);
       }
-      return { pieces: await file.finish(), at };
+      return { pieces: outcome.file, at };
     };
-    return onePerPerson(key, () => atOnce('all', make));
+    const hold = (work: () => Promise<void>) =>
+      onePerCompany(organisationId, () => atOnce('all', work));
+    return placeUntilSent(hold, gone, make);
   };
 }
 
@@ -83,20 +118,23 @@ const zip = {
   send: (file: File, _req: unknown, res: Response) => sendFile(file, res),
 } as const;
 
-/** Everything the LMS keeps about one person, as a file. Every file that is made is in the log. */
-export function registerDataExportRoutes(api: Api, db: () => Database): void {
+/**
+ * Everything the LMS keeps about one person, as a file. Every file that is made is in the log.
+ * `most`: the bytes a file can have.
+ */
+export function registerDataExportRoutes(api: Api, db: () => Database, most?: number): void {
   const policy = peoplePolicy('people.manage');
-  const fileFor = filesFor();
+  const fileFor = filesFor(most);
 
   api.route({
     ...zip,
     path: '/people/:id/data-export',
     access: 'people.manage',
     params: PersonParams,
-    errors: ['not_found', 'too_many_requests'],
+    errors: ['not_found', 'payload_too_large', 'too_many_requests'],
     handler: ({ principal, requestId, params, gone }) => {
       const ask = { actor: actorOf(principal, requestId), policy, personId: params.id };
-      return fileFor(principal, gone, (take) => exportPersonData(db(), ask, take));
+      return fileFor(principal, gone, (file) => exportPersonData(db(), ask, file));
     },
   });
 
@@ -105,8 +143,8 @@ export function registerDataExportRoutes(api: Api, db: () => Database): void {
     ...zip,
     path: '/me/data-export',
     access: 'signed-in',
-    errors: ['too_many_requests'],
+    errors: ['payload_too_large', 'too_many_requests'],
     handler: ({ principal, requestId, gone }) =>
-      fileFor(principal, gone, (take) => exportOwnData(db(), actorOf(principal, requestId), take)),
+      fileFor(principal, gone, (file) => exportOwnData(db(), actorOf(principal, requestId), file)),
   });
 }

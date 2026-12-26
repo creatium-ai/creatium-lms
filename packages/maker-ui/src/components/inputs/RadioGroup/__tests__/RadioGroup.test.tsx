@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { auditExampleSet } from '../../../../test/examples';
 import { renderMaker } from '../../../../test/render';
+import { ruleOf, ruleWithin } from '../../TextArea/__tests__/css';
 import { RadioGroup } from '../RadioGroup';
 import { radioGroupExamples } from '../RadioGroup.examples';
 
@@ -84,5 +85,14 @@ describe('RadioGroup', () => {
 
   it('has no serious axe violations in its examples', async () => {
     expect(await auditExampleSet(radioGroupExamples)).toEqual([]);
+  });
+
+  it('has rows of 44px on a touch screen, with no gap a tap can fall into', () => {
+    renderMaker(<RadioGroup label="Digest" options={OPTIONS} />);
+    const TOUCH = '@media (pointer: coarse)';
+    expect(ruleWithin(radio('Daily'), TOUCH)).toContain('min-height:44px');
+    expect(ruleWithin(screen.getByRole('radiogroup'), TOUCH)).toContain('row-gap:0');
+    expect(ruleOf(radio('Daily'))).not.toContain('min-height');
+    expect(ruleOf(screen.getByRole('radiogroup'))).toContain('gap:12px');
   });
 });
