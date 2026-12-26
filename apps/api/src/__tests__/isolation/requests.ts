@@ -1,3 +1,4 @@
+import { seenKey } from '../../course-spreadsheet/checked.js';
 import { type Ask } from './two-organisations.js';
 import { type Things } from './things.js';
 
@@ -18,6 +19,7 @@ const DUE = { kind: 'none' };
 /** A name that can never exist, so nothing is asked of anybody. */
 const NO_WEBSITE = () => ({ address: 'website.invalid' });
 const CSV = Buffer.from('email,name\nnew@example.test,New\n');
+const COURSES = Buffer.from('course,lesson,address\nNew,One,https://learn.example.test/a\n');
 const FILE = Buffer.from('not a zip');
 const TOOL = {
   name: 'Tool',
@@ -204,6 +206,16 @@ const requests: Record<string, With | With[]> = {
   'DELETE /admin/ai-coach/picture': at(() => '/admin/ai-coach/picture'),
 
   'POST /courses/sample': at(() => '/courses/sample'),
+  'POST /courses/spreadsheet/check': at(
+    () => '/courses/spreadsheet/check',
+    () => COURSES,
+    'text/csv',
+  ),
+  'POST /courses/spreadsheet': at(
+    () => `/courses/spreadsheet?send=${crypto.randomUUID()}&seen=${seenKey(COURSES, [])}`,
+    () => COURSES,
+    'text/csv',
+  ),
   'POST /courses': [
     at(
       () => '/courses',

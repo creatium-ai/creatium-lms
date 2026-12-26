@@ -24,6 +24,7 @@ import { type LtiContext } from '../lti/context.js';
 import { describeCourse } from './course-answers.js';
 import { changesOf, logThumbnail, noSuchTool, valuesOf } from './course-content.js';
 import { registerCourseLists } from './course-lists.js';
+import { registerCourseSpreadsheet } from './course-spreadsheet.js';
 import { noSuchCourse, notOpenable } from './course-shapes.js';
 
 const ACCESS = 'courses.manage';
@@ -176,6 +177,7 @@ export function registerCourseRoutes(
   webOrigin: string | undefined,
 ): void {
   registerCreate(api, db, lti);
+  registerCourseSpreadsheet(api, db);
   registerCourseLists(api, db, webOrigin);
   registerRead(api, db);
   registerChange(api, db, lti);
