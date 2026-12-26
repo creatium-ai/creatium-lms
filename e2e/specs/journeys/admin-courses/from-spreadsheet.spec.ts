@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { expect, test } from '../../../fixtures/test';
+import { expect, test } from '../../../fixtures/learner';
 import { controlCourses, courseRequests } from '../../../helpers/courses-api';
 import { atEverySize } from '../../../helpers/every-size';
 import { expectSound } from '../../../helpers/sound';
@@ -22,6 +22,9 @@ const FAULTY = [
   'Fire safety,,,coach,https://example.com/ask,1',
   'First week,,Meet your team,game,https://example.com/team,2',
 ].join('\r\n');
+
+/** What the browser says of the one answer that is lost. */
+const UNANSWERED = [/HTTP 500: .*\/admin-api\/courses\/spreadsheet\?/, /status of 500/];
 
 const imports = (log: string[]): string[] =>
   log.filter((line) => line.startsWith('POST /courses/spreadsheet?'));
@@ -79,8 +82,8 @@ test.describe('making many courses from a file', () => {
     await test.step('they are drafts in the list', async () => {
       await file.button('See your drafts').click();
       await expect(page).toHaveURL(/\/admin\/courses\?status=draft$/);
-      await expect(file.main.getByText('Fire safety').first()).toBeVisible();
-      await expect(file.main.getByText('Welcome, everyone').first()).toBeVisible();
+      await expect(file.main.getByText('Fire safety', { exact: true })).toBeVisible();
+      await expect(file.main.getByRole('link', { name: /Welcome, everyone/ })).toHaveCount(1);
     });
 
     await test.step('the same file again warns of the titles, and does not stop', async () => {
@@ -116,10 +119,11 @@ test.describe('making many courses from a file', () => {
   });
 
   test('when the answer is lost it asks again, and nothing is made twice', async ({
-    page,
+    pageExpecting,
     signInAs,
     request,
   }) => {
+    const page = await pageExpecting(UNANSWERED);
     const file = new CourseSpreadsheetPage(page);
     const token = await signInAs('admin');
     await file.open();
@@ -133,7 +137,7 @@ test.describe('making many courses from a file', () => {
     expect(sent).toHaveLength(2);
     expect(new Set(sent).size).toBe(1);
     await file.button('See your drafts').click();
-    await expect(file.main.getByRole('link', { name: /Fire safety/ })).toHaveCount(1);
+    await expect(file.main.getByRole('link', { name: /Welcome, everyone/ })).toHaveCount(1);
   });
 
   test('someone who may not make courses is told so', async ({ page, signInAs }) => {
