@@ -5,6 +5,7 @@ export * from './captions.js';
 export * from './category.js';
 export * from './cmi5.js';
 export * from './content.js';
+export * from './course-file.js';
 export * from './course-grade.js';
 export * from './course.js';
 export { type CourseWas } from './course-was.js';

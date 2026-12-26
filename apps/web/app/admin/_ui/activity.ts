@@ -81,6 +81,7 @@ const DID: Readonly<Record<string, string>> = {
   'course.cmi5_package_added': 'added a cmi5 package to',
   'course.modules_changed': 'changed the modules of',
   'course.item_restored': 'brought a lesson back into',
+  'course.exported': 'exported',
   'course.learners_exported': 'exported the learners of',
   'course.category_renamed': 'renamed a course category of',
   'library_item.created': 'added',

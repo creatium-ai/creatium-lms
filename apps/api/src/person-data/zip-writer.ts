@@ -1,6 +1,7 @@
 import { once } from 'node:events';
 import { crc32, createDeflateRaw } from 'node:zlib';
 import { ApiError } from '../errors.js';
+import { bytes, CENTRAL, endRecord, LOCAL, VERSION } from '../zip/records.js';
 
 /** A file being written into a ZIP. */
 export interface ZipEntry {
@@ -22,11 +23,6 @@ interface Packed {
   end: () => Promise<void>;
 }
 
-// PKWARE's APPNOTE, 4.3.7, 4.3.12 and 4.3.16. Nothing here is ever near 4 GB, so no ZIP64.
-const LOCAL = 0x04034b50;
-const CENTRAL = 0x02014b50;
-const END = 0x06054b50;
-const VERSION = 20;
 const DEFLATE = 8;
 const MOST_BYTES = 0xffffffff;
 /** What is packed waits in memory until all of it is read, so this is what one ZIP can take there. */
@@ -39,16 +35,6 @@ function dosTime(at: Date): number {
   const time =
     (at.getUTCHours() << 11) | (at.getUTCMinutes() << 5) | Math.floor(at.getUTCSeconds() / 2);
   return ((date << 16) | time) >>> 0;
-}
-
-/** Little-endian numbers one after the other, each with its length in bytes. */
-function bytes(...fields: [value: number, length: 2 | 4][]): Buffer {
-  const all = Buffer.alloc(fields.reduce((sum, [, length]) => sum + length, 0));
-  let at = 0;
-  for (const [value, length] of fields) {
-    at = all.writeUIntLE(value, at, length);
-  }
-  return all;
 }
 
 const lengthOf = (pieces: readonly Buffer[]): number =>
@@ -81,16 +67,7 @@ function joined(files: readonly Packed[], time: number): Buffer[] {
     out.push(head, ...file.pieces);
     at += head.length + lengthOf(file.pieces);
   }
-  const end = bytes(
-    [END, 4],
-    [0, 4],
-    [files.length, 2],
-    [files.length, 2],
-    [lengthOf(list), 4],
-    [at, 4],
-    [0, 2],
-  );
-  return [...out, ...list, end];
+  return [...out, ...list, endRecord(files.length, lengthOf(list), at)];
 }
 
 /** Counts what all files of a ZIP hold so far. `check` throws once it is more than fits. */
