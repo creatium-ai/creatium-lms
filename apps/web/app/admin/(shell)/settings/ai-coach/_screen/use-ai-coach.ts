@@ -26,8 +26,20 @@ const bodyOf = ({ isOn, name, url }: Draft): AiCoachBody => ({
   name: name.trim() || null,
   url: url.trim() || null,
 });
-const isSame = (one: AiCoachBody, other: AiCoachBody): boolean =>
-  one.isOn === other.isOn && one.name === other.name && one.url === other.url;
+const FIELDS = ['isOn', 'name', 'url'] as const;
+
+function changedFields(draft: Draft, saved: AiCoachView) {
+  const [now, before] = [bodyOf(draft), bodyOf(draftOf(saved))];
+  return FIELDS.filter((field) => now[field] !== before[field]);
+}
+const only = <T extends object, K extends keyof T>(from: T, fields: readonly K[]) =>
+  Object.fromEntries(fields.map((field) => [field, from[field]])) as Pick<T, K>;
+
+/** What was changed here stays, and all else is shown as it is now. */
+const draftAfter = (draft: Draft, before: AiCoachView, now: AiCoachView): Draft => ({
+  ...draftOf(now),
+  ...only(draft, changedFields(draft, before)),
+});
 
 type Send = () => Promise<AiCoachResult>;
 
@@ -51,8 +63,9 @@ const shown = (picked: Picked, saved: string | null): string | null =>
   picked === undefined ? saved : picked && `data:${picked.contentType};base64,${picked.data}`;
 
 function partsOf(draft: Draft, picked: Picked, saved: AiCoachView): Send[] {
-  const body = bodyOf(draft);
-  const settings = isSame(body, bodyOf(draftOf(saved))) ? [] : [() => changeCoachAction(body)];
+  const fields = changedFields(draft, saved);
+  const change = only(bodyOf(draft), fields);
+  const settings = fields.length === 0 ? [] : [() => changeCoachAction(change)];
   return picked === undefined ? settings : [...settings, () => changeCoachPictureAction(picked)];
 }
 
@@ -73,10 +86,19 @@ function useSaving() {
   return { busy, message, setMessage, run };
 }
 
-/** The coach in use, what was changed here and not saved, and what came of saving. */
-export function useAiCoach(current: AiCoachView) {
+function useDraft(current: AiCoachView) {
   const [saved, setSaved] = useState(current);
   const [draft, setDraft] = useState(() => draftOf(current));
+  const take = (now: AiCoachView): void => {
+    setSaved(now);
+    setDraft((typed) => draftAfter(typed, saved, now));
+  };
+  return { saved, draft, setDraft, take };
+}
+
+/** The coach in use, what was changed here and not saved, and what came of saving. */
+export function useAiCoach(current: AiCoachView) {
+  const { saved, draft, setDraft, take } = useDraft(current);
   const [picked, setPicked] = useState<Picked>();
   const { busy, message, setMessage, run } = useSaving();
   const url = draft.url.trim();
@@ -84,7 +106,7 @@ export function useAiCoach(current: AiCoachView) {
   const parts = partsOf(draft, picked, saved);
   const save = () =>
     run(async () => {
-      const failure = await sendAll(parts, setSaved);
+      const failure = await sendAll(parts, take);
       if (failure === null) {
         setPicked(undefined);
       }

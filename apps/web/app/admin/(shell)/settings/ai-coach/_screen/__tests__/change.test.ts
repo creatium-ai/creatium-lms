@@ -2,6 +2,7 @@
 import { revalidatePath } from 'next/cache';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  readAiCoachToEdit,
   removeAiCoachPicture,
   saveAiCoach,
   saveAiCoachPicture,
@@ -11,6 +12,7 @@ import { changeCoach, changeCoachPicture } from '../change';
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('../../../../../../_api/ai-coach', async (load) => ({
   ...(await load<object>()),
+  readAiCoachToEdit: vi.fn(),
   removeAiCoachPicture: vi.fn(),
   saveAiCoach: vi.fn(),
   saveAiCoachPicture: vi.fn(),
@@ -23,6 +25,7 @@ const VERSION = '7d3f8f0e-5a55-4a1e-9f0c-1f1f8a4f0b11';
 beforeEach(() => {
   vi.resetAllMocks();
   vi.stubEnv('LMS_WEB_URL', 'https://learn.example.org');
+  vi.mocked(readAiCoachToEdit).mockResolvedValue({ ok: true, data: { ...COACH, picture: null } });
 });
 afterEach(() => vi.unstubAllEnvs());
 
@@ -32,6 +35,28 @@ describe('changing the coach', () => {
     expect(await changeCoach(COACH)).toEqual({ kind: 'done', coach: { ...COACH, picture: null } });
     expect(saveAiCoach).toHaveBeenCalledWith(COACH);
     expect(revalidatePath).toHaveBeenCalledWith('/', 'layout');
+  });
+
+  it('leaves a coach off that a colleague switched off, when only the name is changed', async () => {
+    const off = { ...COACH, isOn: false, picture: null };
+    vi.mocked(readAiCoachToEdit).mockResolvedValue({ ok: true, data: off });
+    vi.mocked(saveAiCoach).mockResolvedValue({ ok: true, data: { ...off, name: 'Bea' } });
+    expect(await changeCoach({ name: 'Bea' })).toMatchObject({ coach: { isOn: false } });
+    expect(saveAiCoach).toHaveBeenCalledWith({ ...COACH, isOn: false, name: 'Bea' });
+  });
+
+  it.each([
+    [{ kind: 'unavailable', reason: 'network' }, 'failed'],
+    [{ kind: 'signed_out' }, 'signed_out'],
+  ])('sends nothing when the coach cannot be read now: %j', async (failure, kind) => {
+    vi.mocked(readAiCoachToEdit).mockResolvedValue({ ok: false, ...failure } as never);
+    expect(await changeCoach({ name: 'Bea' })).toEqual({ kind });
+    expect(saveAiCoach).not.toHaveBeenCalled();
+  });
+
+  it.each([{}, { owner: 'x' }, null])('sends nothing for %j', async (input) => {
+    expect(await changeCoach(input)).toEqual({ kind: 'invalid' });
+    expect(saveAiCoach).not.toHaveBeenCalled();
   });
 
   it('saves a picture under its new address, and takes it away', async () => {
