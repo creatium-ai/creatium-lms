@@ -5,6 +5,7 @@ export * from './mcp-settings.js';
 export * from './mcp-tools.js';
 export * from './api.js';
 export * from './courses/index.js';
+export * from './wiki.js';
 export * from './audit.js';
 export * from './ai-coach.js';
 export * from './brand.js';

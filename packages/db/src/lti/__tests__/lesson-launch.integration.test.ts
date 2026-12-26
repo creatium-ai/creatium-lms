@@ -14,7 +14,7 @@ import {
   type ToolLessons,
 } from '../../__tests__/lti-lesson-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
-import { courseItems, courses, enrolments, ltiLaunches } from '../../schema.js';
+import { courseItems, courses, enrolments, ltiLaunches, ltiTools } from '../../schema.js';
 import { spendLtiAuth } from '../launch-auth.js';
 
 let t: OpenTestDb;
@@ -92,6 +92,14 @@ describe('a launch of a lesson that is open', () => {
         const { id: ltiToolId } = await seedLtiTool(t.db, org);
         await changeLesson(l.items[0], { ltiToolId });
       },
+    ],
+    [
+      'the tool gave up the address the token would go to',
+      (l: ToolLessons) =>
+        t.db
+          .update(ltiTools)
+          .set({ redirectUris: ['https://tool.example.test/new'] })
+          .where(eq(ltiTools.id, l.toolId)),
     ],
     [
       'the course is no longer published',

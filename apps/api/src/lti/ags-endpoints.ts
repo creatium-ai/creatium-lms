@@ -95,7 +95,9 @@ const SCORE_ANSWER: Record<ScoreRecordResult, [number, string?]> = {
   stale: [204],
   no_line_item: [404, 'There is no such line item'],
   unknown_person: [400, 'userId is not a person this tool was launched for'],
-  not_enrolled: [403, 'The person is no longer enrolled in this course'],
+  // One answer for a person who never opened it, was taken out, or whose access has ended: which of
+  // them it is, is not for the tool.
+  not_enrolled: [403, 'The person has not opened this, or can no longer take it'],
 };
 
 const recordOf = (lineItemId: string, score: lti.Score): ScoreRecord => ({

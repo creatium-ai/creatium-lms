@@ -93,7 +93,7 @@ async function send({ clientId, subject, ags }: Opened, scoreGiven: number) {
     gradingProgress: 'FullyGraded',
     timestamp: new Date().toISOString(),
   });
-  return res.status;
+  return res;
 }
 
 /** What the People tab of the course reads of its one learner. */
@@ -121,12 +121,12 @@ describe('a lesson that opens an outside tool', () => {
     const second = await open(learner, courseId, pitch.id, tool);
     expect(second.ags.lineitem).not.toBe(first.ags.lineitem);
 
-    expect(await send(first, 6)).toBe(204);
+    expect((await send(first, 6)).status).toBe(204);
     expect(await progressOf(courseId)).toMatchObject({
       completedAt: null,
       scores: [{ item: { id: call.id, title: 'A call' }, scaled: 0.6 }],
     });
-    expect(await send(second, 9)).toBe(204);
+    expect((await send(second, 9)).status).toBe(204);
     expect(await progressOf(courseId)).toMatchObject({ completedAt: null });
 
     const read = await launch(learner, courseId, reading.id);
@@ -197,8 +197,20 @@ describe('a lesson that opens an outside tool', () => {
       modules,
     });
     expect(saved.status).toBe(200);
-    expect(await send(opened, 6)).toBe(404);
+    expect((await send(opened, 6)).status).toBe(404);
     expect((await launch(learner, courseId, call.id)).status).toBe(404);
+  });
+
+  it('refuses a score of a person who never opened it, in words that are true for them', async () => {
+    const tool = await register();
+    const { courseId, call, pitch } = await courseOf(tool);
+    const other = await open(await enrol(courseId), courseId, pitch.id, tool);
+    const { subject } = await open(await enrol(courseId), courseId, call.id, tool);
+    const res = await send({ ...other, subject }, 6);
+    expect([res.status, res.body]).toEqual([
+      403,
+      { error: 'The person has not opened this, or can no longer take it' },
+    ]);
   });
 
   it('does not open at an http address from when that was allowed', async () => {
