@@ -17,7 +17,7 @@ function show(state: SaveState, isStuck = false) {
   return screen.getByRole('status').textContent;
 }
 
-it.each(['too_long', 'refused', 'failed', 'changed', 'waiting'] as const)(
+it.each(['too_long', 'too_many_embeds', 'refused', 'failed', 'changed', 'waiting'] as const)(
   'shows %s ahead of a paste notice',
   (state) => {
     expect(show(state, true)).toBe(STATE_TEXT[state]);

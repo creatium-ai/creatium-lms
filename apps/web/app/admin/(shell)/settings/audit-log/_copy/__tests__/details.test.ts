@@ -35,6 +35,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'person.two_step_on': ['person', {}],
   'person.two_step_off': ['person', {}],
   'person.google_linked': ['person', {}],
+  'person.google_unlinked': ['person', {}],
   'person.removed': ['person', {}],
   'person.restored': ['person', {}],
   'person.created': ['person', {}],
@@ -89,7 +90,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'brand.admin_home_picture_changed': ['organisation', {}],
   'brand.admin_home_picture_removed': ['organisation', {}],
   'brand.theme_changed': ['organisation', {}],
-  'course.created': ['course', {}],
+  'course.created': ['course', { copiedFrom: ID }],
   'course.updated': [
     'course',
     { changed: ['title', 'description', 'category', 'thumbnailUrl', 'content'] },
@@ -247,6 +248,19 @@ describe('the details of a record', () => {
     expect(linesOf({ ...details, keptBy: 'path' })).toEqual([
       'Course: a course',
       'Still enrolled by a learning path',
+    ]);
+  });
+
+  it('names the course that another is a copy of', () => {
+    const subject = {
+      type: 'course',
+      id: ID,
+      name: 'Copy of Fire safety',
+      status: 'active',
+    } as const;
+    const within = { ...subject, name: 'Fire safety' };
+    expect(detailLines({ details: { copiedFrom: ID }, subject, within })).toEqual([
+      'Copied from: Fire safety',
     ]);
   });
 
