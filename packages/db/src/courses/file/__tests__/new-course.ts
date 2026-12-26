@@ -9,6 +9,7 @@ export const bareCourse = (changes: Partial<CourseFromFile> = {}): CourseFromFil
   description: null,
   objectives: [],
   category: null,
+  inOrder: false,
   thumbnailUrl: null,
   coverPhoto: null,
   content: null,

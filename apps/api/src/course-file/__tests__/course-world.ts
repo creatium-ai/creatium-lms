@@ -132,7 +132,7 @@ export async function openCourseWorld() {
   /** Every kind of lesson, a picture that two pages show, and a module with nothing in it. */
   async function wholeCourse(author: Actor): Promise<string> {
     const courseId = await seedCourse(w.db, w.org, {
-      ...{ ...EMPTY, title: 'Brände löschen', description: 'Every May' },
+      ...{ ...EMPTY, title: 'Brände löschen', description: 'Every May', inOrder: true },
       ...{ objectives: ['Find the exits', 'Use an extinguisher'], category: 'Safety' },
     });
     const first = await module(courseId, 0, 'First steps');

@@ -15,7 +15,7 @@ Both need the permission to manage courses (`courses.manage`), and both are in t
 ## What is in it
 
 - The name, description, learning objectives, category and picture.
-- The modules and lessons in their order, with their pages, pictures and links.
+- The modules and lessons in their order, and whether they open in that order, with their pages, pictures and links.
 - SCORM and cmi5 packages, in the version that is played now.
 - An uploaded video, with its captions.
 

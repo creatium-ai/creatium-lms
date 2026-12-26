@@ -54,6 +54,7 @@ export interface CourseFromFile {
   description: string | null;
   objectives: string[];
   category: string | null;
+  inOrder: boolean;
   thumbnailUrl: string | null;
   coverPhoto: string | null;
   cover?: Later<NewCoursePicture>;

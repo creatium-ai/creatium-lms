@@ -25,7 +25,7 @@ async function addCourse(
   made: CourseFromFile,
 ): Promise<CourseRow> {
   const { id, title, description, objectives, category, thumbnailUrl, coverPhoto } = made;
-  const { content, cover, modules, video } = made;
+  const { content, cover, modules, inOrder, video } = made;
   const [course] = await tx
     .insert(courses)
     .values({
@@ -33,6 +33,7 @@ async function addCourse(
       ...(content && contentColumns(content)),
       ...(video && videoColumns(video)),
       hasModules: modules !== null,
+      inOrder,
       coverVersion: cover?.id ?? null,
     })
     .returning();

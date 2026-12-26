@@ -113,6 +113,7 @@ export function describe(contents: CourseContents, cover?: string): CourseFile {
     description: course.description,
     objectives: course.objectives,
     category: course.category,
+    inOrder: course.inOrder,
     cover: coverOf(course, cover),
     content: course.hasModules ? null : courseContent(contents, names),
     modules: course.hasModules

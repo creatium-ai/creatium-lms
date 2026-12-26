@@ -122,6 +122,8 @@ export const CourseFile = z
     description: Description,
     objectives: CreateCourseBody.shape.objectives.unwrap(),
     category: Category.nullable(),
+    /** Whether its lessons open one after another. */
+    inOrder: z.boolean(),
     cover: Cover.nullable(),
     /** What a course without modules opens. */
     content: CourseContent.nullable(),
