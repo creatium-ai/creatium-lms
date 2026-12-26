@@ -23,6 +23,8 @@ import { useSeenForm } from './useSeenForm';
 
 export interface CourseFormProps extends SeenForm {
   categories?: readonly string[];
+  /** Tools in its lessons that never sent a result, by name. */
+  silentTools?: readonly string[];
 }
 
 type CourseFormState = ReturnType<typeof useCourseForm>;
@@ -126,7 +128,7 @@ function useFormWithCover(opened: SeenForm) {
 
 /** The form that changes a course. */
 export function CourseForm(props: CourseFormProps): JSX.Element {
-  const { categories } = props;
+  const { categories, silentTools } = props;
   const { course, rules, theirs, cover, form, reading, submit } = useFormWithCover(props);
   const { isReading } = reading;
   return (
@@ -140,6 +142,7 @@ export function CourseForm(props: CourseFormProps): JSX.Element {
             set={form.set}
             disabled={form.busy}
             categories={categories}
+            silentTools={silentTools}
             rules={rules}
           />
           <SavedCover title={course.title} {...{ cover, reading, form }} />

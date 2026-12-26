@@ -2,12 +2,12 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { questionsIn } from './enrolment-questions.js';
 
 // A query that asks whether an enrolment still stands is a way into a course, or a read of who is
 // in one. Each must also ask whether access has ended, or be named here with why it need not.
 
 const SOURCE = fileURLToPath(new URL('..', import.meta.url));
-const STANDS = /enrolments\.removedAt|enrolments(\.|\}\.)removed_at|\be\.removed_at/g;
 const ASKS_THE_END = /stillOpen\(/g;
 
 /** File, and how many of its questions need not ask about the end. */
@@ -20,8 +20,14 @@ const WITHOUT_THE_END: Record<string, [number, string]> = {
   'courses/learner-status.ts': [1, 'reports keep everyone, as the counts do'],
   'courses/my-course.ts': [2, 'the lists still show the course, and say that access ended'],
   'courses/progress-counts.ts': [1, 'reports keep everyone'],
-  'enrolment-rules/after-course.ts': [2, 'who finished a course keeps that after the end'],
-  'enrolment-rules/dry-run.ts': [1, 'who a rule would add'],
+  'enrolment-rules/after-course.ts': [
+    3,
+    'who finished a course keeps that after the end, and who holds the next one has it already',
+  ],
+  'enrolment-rules/dry-run.ts': [
+    3,
+    'who a rule would add: who finished keeps that, and who holds the course has it already',
+  ],
   'overview/learning.ts': [1, 'reports keep everyone'],
   'overview/units.ts': [1, 'reports keep everyone'],
   'people/summary.ts': [1, 'reports keep everyone'],
@@ -41,12 +47,40 @@ const count = (text: string, pattern: RegExp): number => text.match(pattern)?.le
 const unasked = sources(SOURCE).flatMap((path) => {
   const text = readFileSync(path, 'utf8');
   const file = relative(SOURCE, path).replaceAll('\\', '/');
-  const without = count(text, STANDS) - count(text, ASKS_THE_END);
+  const without = questionsIn(text) - count(text, ASKS_THE_END);
   return without > (WITHOUT_THE_END[file]?.[0] ?? 0) ? [{ file, without }] : [];
 });
 
 describe('the end of a person’s access', () => {
   it('is asked wherever an enrolment is asked whether it stands', () => {
     expect(unasked).toEqual([]);
+  });
+});
+
+describe('the look for an enrolment that stands', () => {
+  it.each([
+    ['its column', 'isNull(enrolments.removedAt)'],
+    ['its column by the schema', 'isNull(schema.enrolments.removedAt)'],
+    ['SQL with its short name', 'from enrolments e where e.removed_at is null'],
+    ['SQL with another name', 'from enrolments held where held.removed_at is null'],
+    ['SQL that says as', 'join enrolments as held on held.removed_at is null'],
+    ['SQL with a table filled in', 'from ${enrolments} held where held.removed_at is null'],
+    ['an alias', "const held = alias(enrolments, 'held'); isNull(held.removedAt);"],
+    ['a table in a variable', 'const table = schema.enrolments; isNull(table.removedAt);'],
+    [
+      'the relational way',
+      'db.query.enrolments.findMany({ where: (row, { isNull }) => isNull(row.removedAt) });',
+    ],
+  ])('sees %s', (_what, source) => {
+    expect(questionsIn(source)).toBe(1);
+  });
+
+  it.each([
+    ['another table with such a column', 'from course_items i where i.removed_at is null'],
+    ['a name from no enrolment', 'isNull(courseItems.removedAt)'],
+    ['a column in a variable', 'const id = enrolments.id; isNull(id.removedAt);'],
+    ['a word of SQL after the table', 'delete from enrolments where removed_at < now()'],
+  ])('leaves alone %s', (_what, source) => {
+    expect(questionsIn(source)).toBe(0);
   });
 });

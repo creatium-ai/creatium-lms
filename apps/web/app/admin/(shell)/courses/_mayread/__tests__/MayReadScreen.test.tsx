@@ -86,6 +86,18 @@ describe('a change that was not saved', () => {
     expect(router.refresh).toHaveBeenCalledTimes(result.kind === 'signed_out' ? 1 : 0);
   });
 
+  it.each<[ChangeResult, number]>([
+    [{ kind: 'unsure' }, 1],
+    [{ kind: 'saved', allowed: ['role', 'team'] }, 0],
+  ])('drops the pages kept for Back on leaving after %j: %i', async (result, times) => {
+    vi.mocked(changeFieldAction).mockResolvedValue(result);
+    show();
+    await userEvent.click(toggle('Teams'));
+    expect(router.refresh).not.toHaveBeenCalled();
+    cleanup();
+    expect(router.refresh).toHaveBeenCalledTimes(times);
+  });
+
   it('offers to look again when no answer came', async () => {
     vi.mocked(changeFieldAction).mockRejectedValue(new Error('gone'));
     show();

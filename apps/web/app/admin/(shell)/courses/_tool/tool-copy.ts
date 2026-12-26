@@ -25,3 +25,7 @@ export const TOOL_COPY = {
   link: 'Link in the tool',
   linkHint: 'Optional. Leave it empty to open the tool’s start page.',
 } as const;
+
+/** What an author is told of a tool that never finished a lesson, by name where several could be meant. */
+export const noResultFrom = (names: readonly string[] = []): string =>
+  `No result has come from ${names.join(' or ') || 'this tool'} yet. Until one does, the next lesson stays locked.`;

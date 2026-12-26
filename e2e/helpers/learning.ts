@@ -29,6 +29,7 @@ export type Control =
         | 'lose-answers'
         | 'fail-saves'
         | 'fail-names'
+        | 'fail-calendar'
         | 'fail-choices'
         | 'short-launches'
         | 'short-playback'
