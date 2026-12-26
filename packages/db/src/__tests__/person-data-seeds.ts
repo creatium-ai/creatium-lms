@@ -203,7 +203,17 @@ async function playPackages(db: TestDb, around: Around) {
   });
   const owner = { userId: person.id, registrationId: cmi5.registrationId };
   const picture = { content: Buffer.from([0, 1, 2]), contentType: 'image/png', etag: 'x' };
+  // UTF-16 without the two bytes that say so: only its type does.
+  const wide = Buffer.from(`note for ${mentor.email} by ${person.email}`, 'utf16le');
+  const little = { content: wide, contentType: 'text/plain;charset=utf-16le', etag: 'x' };
+  const big = {
+    content: Buffer.from(wide).swap16(),
+    contentType: 'text/plain; charset=UTF-16BE',
+    etag: 'x',
+  };
   await db.insert(schema.xapiDocuments).values([
+    { ...owner, documentId: 'little', ...little },
+    { ...owner, documentId: 'big', ...big },
     { ...owner, documentId: 'bookmark', ...textDocument(`page 4, ask ${mentor.email}`) },
     { ...owner, documentId: 'drawing', ...picture },
   ]);

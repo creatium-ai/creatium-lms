@@ -96,6 +96,7 @@ const ALSO_NOT_GIVEN = [
   'Names and email addresses of other people. Where somebody else did something, it says "an admin".',
   'What this person changed on courses, settings and other people.',
   'Comments that outside tools sent with a score, because they can name others.',
+  'Files a lesson saved that may name other people and cannot be read as text.',
   'The content of the courses.',
   "An AI coach's notes about the person.",
 ];

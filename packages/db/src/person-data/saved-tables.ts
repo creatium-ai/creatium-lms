@@ -1,7 +1,8 @@
 import { sql } from 'drizzle-orm';
 import { columns } from '../move/types.js';
 import * as schema from '../schema.js';
-import { cleanDocument, cleanLive, cleanLogRecord, cleanRecord, cleanStatement } from './clean.js';
+import { cleanLive, cleanLogRecord, cleanRecord, cleanStatement } from './clean.js';
+import { cleanDocument } from './clean-document.js';
 import { ofAttempt } from './learning-tables.js';
 import { courseTitle, groupName, namedInLog, teamName } from './names.js';
 import { own } from './person-tables.js';

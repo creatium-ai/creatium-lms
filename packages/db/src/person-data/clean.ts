@@ -1,8 +1,7 @@
-import { isUtf8 } from 'node:buffer';
 import { storedDetails } from '../audit.js';
 import { type PersonRow } from './types.js';
 
-const LEFT_OUT = '[left out]';
+export const LEFT_OUT = '[left out]';
 // Look back only from @, %40 or %2540 so a long word is scanned once, even with an address at its end.
 const EMAIL =
   /(?<=("[^"\r\n]{1,64}"|[^\s@"'<>(),;:\\/]{1,64}))(?:@|%(?:25)?40(?!%40))([^\s@"'<>(),;:\\/?&#]{1,255}\.[\p{L}\p{M}]{2,63})/gu;
@@ -18,9 +17,9 @@ type Json = Record<string, unknown>;
 const isObject = (value: unknown): value is Json =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const addressOf = (text: string): string => text.toLowerCase().replace(/^"([^"]*)"@/, '$1@');
+export const addressOf = (text: string): string => text.toLowerCase().replace(/^"([^"]*)"@/, '$1@');
 
-function cleanText(text: string, email: string): string {
+export function cleanText(text: string, email: string): string {
   const safe = text.replace(LAUNCH_ADDRESS, '$1-');
   const kept: string[] = [];
   let from = 0;
@@ -99,29 +98,6 @@ export function cleanStatement(row: PersonRow, email: string): PersonRow {
   const { verb, result, timestamp } = statement;
   const kept = { verb, object: activityOf(statement.object), result, timestamp };
   return { ...rest, statement: cleanSaved(kept, email) };
-}
-
-// A lesson that omits the type gets application/octet-stream, even for text.
-function documentText(bytes: Buffer): string | undefined {
-  if (bytes[0] === 0xff && bytes[1] === 0xfe) {
-    return new TextDecoder('utf-16le').decode(bytes);
-  }
-  if (bytes[0] === 0xfe && bytes[1] === 0xff) {
-    return new TextDecoder('utf-16be').decode(bytes);
-  }
-  return !bytes.includes(0) && isUtf8(bytes) ? bytes.toString('utf8') : undefined;
-}
-
-/** A saved document as text, or as base64 when it is something else, such as a picture. */
-export function cleanDocument(row: PersonRow, email: string): PersonRow {
-  const text = documentText(Buffer.from(String(row.content), 'base64'));
-  return {
-    ...row,
-    document_id: cleanSaved(row.document_id, email),
-    ...(text !== undefined
-      ? { content: cleanText(text, email) }
-      : { content_base64: row.content, content: undefined }),
-  };
 }
 
 const isId = (value: unknown): boolean => typeof value === 'string' && UUID.test(value);

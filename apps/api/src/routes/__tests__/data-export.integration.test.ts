@@ -72,6 +72,16 @@ describe("the file of a person's data", () => {
     expect(files['index.html']).toContain(seeded.person.name);
   });
 
+  it.each(['little', 'big'])('reads UTF-16 without a mark, saved as %s-endian', async (id) => {
+    const { files } = await download(admin, exportPath(seeded.person.id));
+    const { documents } = JSON.parse(files['lesson-data.json']) as {
+      documents: Record<string, unknown>[];
+    };
+    const saved = documents.find((one) => one.document_id === id);
+    expect(saved).toMatchObject({ content: `note for [left out] by ${seeded.person.email}` });
+    expect(saved).not.toHaveProperty('content_base64');
+  });
+
   it('is in the log, with who made it', async () => {
     await download(admin, exportPath(seeded.person.id));
     const log = await admin.call('get', `/audit-events?action=person.data_exported&limit=1`);

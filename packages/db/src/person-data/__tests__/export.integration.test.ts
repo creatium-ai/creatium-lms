@@ -112,7 +112,7 @@ describe("one person's data", () => {
       ]),
     );
     // The launch data of the open launch is not among them.
-    expect(data.documents).toHaveLength(2);
+    expect(data.documents).toHaveLength(4);
     expect(data.statements.map(({ statement }) => statement)).toContainEqual(
       expect.objectContaining({
         result: {

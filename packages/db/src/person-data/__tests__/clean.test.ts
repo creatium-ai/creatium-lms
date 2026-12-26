@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { cleanDocument, cleanSaved } from '../clean.js';
+import { cleanSaved } from '../clean.js';
+import { cleanDocument } from '../clean-document.js';
 
 const OWN = 'paula@corp.test';
 const TEXT = 'Ask otto@corp.test about /scorm/play/launch-id.';
@@ -28,6 +29,46 @@ describe('documents saved by a lesson', () => {
     const row = document(bytes, 'text/plain');
     expect(row.content).toBeUndefined();
     expect(row.content_base64).toBe(bytes.toString('base64'));
+  });
+
+  const wide = Buffer.from(TEXT, 'utf16le');
+  it.each([
+    ['text/plain;charset=utf-16le', wide],
+    ['text/plain; charset="UTF-16BE"', Buffer.from(wide).swap16()],
+    ['application/json; charset=utf-16', wide],
+    ['text/plain; charset=windows-1252', Buffer.from(TEXT, 'latin1')],
+    ['text/plain; charset=utf-16le', Buffer.from(`\ufeff${TEXT}`, 'utf16le')],
+    // Called UTF-16, and is none.
+    ['text/plain; charset=utf-16be', Buffer.from(TEXT)],
+  ])('reads %s', (type, bytes) => {
+    expect(document(bytes, type).content).toBe(CLEAN);
+  });
+
+  it('keeps the letters of a declared charset', () => {
+    const row = document(
+      Buffer.from('José and otto@corp.test', 'latin1'),
+      'text/plain;charset=latin1',
+    );
+    expect(row.content).toBe('José and [left out]');
+  });
+
+  it.each([
+    ['UTF-16 without a word of it', 'application/octet-stream', wide],
+    ['UTF-16 that is called UTF-8', 'text/plain; charset=utf-8', wide],
+    ['a charset nobody knows', 'text/plain; charset=x-old', Buffer.from('Jos\xe9', 'latin1')],
+    ['letters of an old charset', 'text/plain', Buffer.from('José, otto@corp.test', 'latin1')],
+    ['a picture with an address', 'image/jpeg', Buffer.from('\xff\0by otto@corp.test\0', 'latin1')],
+    ['a PDF with a short address', 'application/pdf', Buffer.from('\xff(j@corp.test)', 'latin1')],
+    ['a file with a launch address', 'application/pdf', Buffer.from('\xff/cmi5/play/id', 'latin1')],
+  ])('leaves out %s, as nothing can be taken out of it', (_, type, bytes) => {
+    const row = document(bytes, type);
+    expect(row.content).toBe('[left out]');
+    expect(row).not.toHaveProperty('content_base64');
+  });
+
+  it('keeps a picture with only the person’s own address', () => {
+    const bytes = Buffer.from('\xff\0by Paula@corp.test\0', 'latin1');
+    expect(document(bytes, 'image/jpeg').content_base64).toBe(bytes.toString('base64'));
   });
 });
 
