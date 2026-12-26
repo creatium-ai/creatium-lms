@@ -129,7 +129,12 @@ function choices(token: string): Answer {
   if (!permissionsNow(token).includes('courses.manage')) {
     return failure('forbidden');
   }
-  const items = toolsOf(token).map(({ id, name }) => ({ id, name }));
+  // Only the tool that is there from the start has sent results.
+  const items = toolsOf(token).map(({ id, name }) => ({
+    id,
+    name,
+    hasResults: id === USED_TOOL_ID,
+  }));
   return { status: 200, body: { items, isOff: toolsAreOff(token) } };
 }
 
