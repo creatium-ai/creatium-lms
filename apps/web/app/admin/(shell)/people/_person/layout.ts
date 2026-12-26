@@ -34,13 +34,24 @@ export const Head = styled('div')({
   '& > span:first-of-type': { flex: 'none', width: FACE, height: FACE, fontSize: 24 },
   '& > button': { flex: 'none' },
   [PHONE]: {
+    // "Edit details" goes under the name where a word of it, or of the email, would not fit beside.
+    flexWrap: 'wrap',
     gap: 10,
     '& > button': { paddingInline: 14 },
     '& > span:first-of-type': { width: PHONE_FACE, height: PHONE_FACE, fontSize: 17 },
   },
 });
 
-export const HeadText = styled('div')({ flex: '1 1 0', minWidth: 0 });
+export const HeadText = styled('div')({
+  flex: '1 1 0',
+  minWidth: 0,
+  [PHONE]: {
+    flexBasis: 'min-content',
+    maxWidth: `calc(100% - ${PHONE_FACE + 10}px)`,
+    // Unlike "anywhere", this counts a whole word in the width asked for.
+    '& > h1, & > p': { overflowWrap: 'break-word' },
+  },
+});
 
 export const HeadName = styled('h1')(({ theme }) => ({
   ...theme.typography.pageTitle,
