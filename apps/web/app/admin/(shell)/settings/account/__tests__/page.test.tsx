@@ -187,6 +187,16 @@ it.each(['Escape', 'Cancel', 'Save password'])(
   },
 );
 
+it.each([true, false])(
+  'leaves an address that does not open it again, signed in just now: %s',
+  async (fresh) => {
+    window.history.replaceState(null, '', `${PATH}?password=1`);
+    await open({ ...START, fresh }, { password: '1' });
+    expect(window.location.pathname + window.location.search).toBe(PATH);
+    expect(screen.queryByRole('dialog') !== null).toBe(fresh);
+  },
+);
+
 it('turns two-step sign-in off after one question', async () => {
   vi.mocked(deleteMyTwoStep).mockResolvedValue({ ok: true, data: START });
   await open(ON);

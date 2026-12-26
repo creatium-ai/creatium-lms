@@ -2,6 +2,7 @@
 
 import type { MySignIn } from '@open-lms/contracts';
 import { useRef, useState, type JSX, type ReactNode, type RefObject } from 'react';
+import { useCleanAddress } from '../../../_list/paging';
 import type { ListProblem } from '../../../_list/problem';
 import { ProblemCard } from '../../../_list/ProblemCard';
 import { AdminIcon } from '../../../_ui/AdminIcon';
@@ -133,6 +134,8 @@ export interface AccountScreenProps {
 export function AccountScreen(props: AccountScreenProps): JSX.Element {
   const { entry, initial, addresses, openPassword } = props;
   const { signIn, open, said, close, ask, saved } = useAccount(initial, openPassword);
+  // Read once: a reload must not open the form again.
+  useCleanAddress(true, entry.path);
   const { password, fresh } = signIn;
   const buttons: Buttons = { password: useRef(null), off: useRef(null) };
   const dialog = { fresh, onClose: close };
