@@ -48,6 +48,9 @@ const requests: Record<string, With | With[]> = {
     () => '/me/name',
     () => ({ displayName: 'New name' }),
   ),
+  'GET /me/calendar-link': at(() => '/me/calendar-link'),
+  'POST /me/calendar-link': at(() => '/me/calendar-link'),
+  'DELETE /me/calendar-link': at(() => '/me/calendar-link'),
   'GET /me/sign-in': at(() => '/me/sign-in'),
   'PUT /me/password': at(
     () => '/me/password',
@@ -600,6 +603,7 @@ export const leftOut: Record<string, string> = {
   'GET /invites/open/:token': 'the secret link is the credential',
   'POST /invites/open/:token/password': 'the secret link is the credential',
   'GET /media/videos/:token': 'the secret link is the credential',
+  'GET /calendar/:key': 'the secret link is the credential',
   'GET /admin/lti/keys': 'the public keys of the install',
   'POST /admin/lti/keys/rotate': 'the keys of the install',
   'POST /admin/ai-provider/:provider/check': 'calls the provider with the key it is given',

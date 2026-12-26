@@ -26,6 +26,7 @@ export * from './move.js';
 export * from './move-in.js';
 export * from './move-out.js';
 export * from './my-sign-in.js';
+export * from './calendar-link.js';
 export * from './first-admin.js';
 export * from './library.js';
 export * from './org-unit-order.js';

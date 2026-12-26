@@ -1,3 +1,4 @@
+import { soonestDueAt } from '@open-lms/contracts';
 import type { MyCourse } from '../../_api/my-course';
 import type { LearnerPath } from '../_learning/paths';
 import { coursePath } from '../_ui/routes';
@@ -93,10 +94,9 @@ export const ownDue = (dueAt: string | null, isFinished: boolean): PathDue | nul
 
 /** The same for a course read by itself, which says what its learning paths ask for too. */
 export const dueOfCourse = (
-  { dueAt, pathDueAt }: Pick<MyCourse, 'dueAt' | 'pathDueAt'>,
+  days: Pick<MyCourse, 'dueAt' | 'pathDueAt'>,
   isFinished: boolean,
-): PathDue | null =>
-  soonest([dueAt, pathDueAt ?? null].flatMap((day) => ownDue(day, isFinished) ?? [])) ?? null;
+): PathDue | null => ownDue(soonestDueAt(days), isFinished);
 
 /** When the course has to be done: its own date or that of a path that holds it, the soonest. */
 export const dueOfRow = (groups: readonly PathGroup[], row: CourseRow): PathDue | undefined =>

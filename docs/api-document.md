@@ -45,6 +45,8 @@ These need no sign-in. A test compares this list with the routes themselves.
 - `/invites/open/{token}/password`, the first password of the account an invite made: the same
   token is the proof, and a password that is there already is never replaced
 - `/media/videos/{token}`, where the token in the address is the credential
+- `/calendar/{key}`, a person's due dates for their calendar app: the key in the address is the
+  credential
 
 With [company addresses](deploy.md#company-addresses) turned on, two more public routes
 serve the sign-in page. `/companies/{slug}` gives the name, colours and logo version.

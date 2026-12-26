@@ -17,7 +17,7 @@ import {
   type AfterName,
 } from './membership-words';
 import { ORGANISATION_DID } from './organisation-words';
-import { changedThemselves, OWN_SIGN_IN_DID } from './own-account-words';
+import { CALENDAR_LINK_DID, changedThemselves, OWN_SIGN_IN_DID } from './own-account-words';
 import { providerLabel } from './providers';
 import { KIND, NAMELESS } from './subject-words';
 
@@ -82,6 +82,7 @@ const DID: Readonly<Record<string, string>> = {
   'library_item.restored': 'restored',
   ...MEMBERSHIP_DID,
   ...OWN_SIGN_IN_DID,
+  ...CALENDAR_LINK_DID,
   'ai_coach.changed': 'changed the AI coach of',
   ...BRAND_DID,
   'connector.connected': 'connected the LMS to',

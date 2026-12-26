@@ -1,11 +1,15 @@
 import { type Database } from '@open-lms/db';
 import { type Api } from '../http/route.js';
 import { type InviteSetup } from '../invites/setup.js';
+import { registerCalendarRoute } from './calendar.js';
+import { registerMyCalendarLinkRoutes } from './my-calendar-link.js';
 import { registerMyNameRoutes } from './my-name.js';
 import { registerMySignInRoutes } from './my-sign-in.js';
 
-/** What people change about their own account: their name, and how they sign in. */
+/** What people change about their own account: name, sign-in, and the link for their calendar. */
 export function registerMyAccountRoutes(api: Api, db: () => Database, invites: InviteSetup): void {
   registerMyNameRoutes(api, db);
   registerMySignInRoutes(api, db, invites);
+  registerMyCalendarLinkRoutes(api, db, invites.webOrigin);
+  registerCalendarRoute(api, db, invites.webOrigin);
 }

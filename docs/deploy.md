@@ -1384,6 +1384,19 @@ either has to let these requests through:
 
 Leave room on the storage disk for the videos: the 10 GB disk of a Render trial fills quickly.
 
+## Due dates in a calendar
+
+A person can give their calendar app a link to their due dates, under **Settings**. The app reads
+`/learner-api/calendar/<key>.ics` on the web app without signing in, so that address is a key: only its
+digest is stored, and it works until the person turns it off or is deactivated. There is nothing to set
+up besides `LMS_WEB_URL`, but:
+
+- Keep that path out of your proxy's access log and error log, and out of any cache. The HTTPS proxy of
+  the Compose file does this. The API leaves the key out of its logs and traces.
+- Do not put a sign-in of your own in front of it, or the calendar app gets a page in place of the file.
+- One link may be read 60 times an hour. An address that asks for 300 links that open nothing waits
+  up to 15 minutes. Each API replica counts for itself.
+
 ## SCORM and cmi5 courses
 
 An uploaded SCORM or cmi5 package is someone else's web page with scripts in it. It plays from a host

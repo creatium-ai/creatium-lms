@@ -13,6 +13,7 @@ it.each(['/', '/courses/1', '/assets/unknown', '/learner-api/me/courses/1/launch
 
 it.each([
   '/learner-api/media/videos/a-token',
+  '/learner-api/calendar/a-key.ics',
   '/auth/sign-in',
   '/health',
   '/_next/static/a.js',

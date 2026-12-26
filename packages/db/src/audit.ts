@@ -9,6 +9,7 @@ import { COURSE_DETAILS, COURSE_TARGETS, type CourseAudit } from './audit-course
 import { type ImportCounts, importCounts } from './audit-people.js';
 import { mailDetails, type MailDetails } from './audit-mail-settings.js';
 import * as roles from './audit-roles.js';
+import * as calendar from './audit-calendar-link.js';
 import { type AuditActor, type ScimActor } from './audit-actor.js';
 import { PATH_DETAILS, PATH_TARGETS, type PathAuditDetails } from './audit-learning-paths.js';
 import { LIBRARY_DETAILS, LIBRARY_TARGETS, type LibraryAudit } from './audit-library.js';
@@ -41,6 +42,7 @@ export interface AuditDetails
   extends
     AiCoachAudit,
     BrandAudit,
+    calendar.CalendarLinkAudit,
     ConnectorDetails,
     ai.AiProviderDetails,
     CourseAudit,
@@ -109,6 +111,7 @@ const DETAILS: { [A in AuditAction]: (given: AuditDetails[A]) => AuditDetails[A]
   'role.removed': role,
   ...AI_COACH_DETAILS,
   ...BRAND_DETAILS,
+  ...calendar.CALENDAR_LINK_DETAILS,
   ...LTI_DETAILS,
   'unit.role_given': unitRole,
   'unit.role_removed': unitRole,
@@ -147,6 +150,7 @@ const TARGET_TYPE: Record<AuditAction, string> = {
   'role.removed': 'person',
   ...AI_COACH_TARGETS,
   ...BRAND_TARGETS,
+  ...calendar.CALENDAR_LINK_TARGETS,
   ...LTI_TARGETS,
   'unit.role_given': 'person',
   'unit.role_removed': 'person',
