@@ -30,7 +30,7 @@ jobs:
       LMS_IMAGE_PREFIX: localhost:5000/open-lms
       COMPOSE_PROJECT_NAME: open-lms-upgrade
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # On a pull request the merge result, not the branch head: a branch cut before this job
           # existed has no scripts/upgrade.sh of its own.
@@ -59,7 +59,7 @@ jobs:
           }
           echo "Upgrading from ${from:?no earlier version found}"
           echo "ref=$from" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ steps.from.outputs.ref }}
           path: main
