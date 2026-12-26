@@ -36,11 +36,13 @@ async function expectPlaces(page: Page, courses: CoursesPage): Promise<void> {
   expect(Math.abs(among.height - status.height), 'heights').toBeLessThan(1);
 }
 
-/** The card cuts off what is wider, so the page does not scroll sideways and only the boxes tell. */
+/** What is too large is cut off or lies over its neighbor. The page never scrolls, so boxes tell. */
 async function expectInside(part: Locator, card: Locator): Promise<void> {
   const [inner, outer] = [await boxOf(part), await boxOf(card)];
   expect(inner.x, 'its left end').toBeGreaterThanOrEqual(outer.x);
   expect(inner.x + inner.width, 'its right end').toBeLessThanOrEqual(outer.x + outer.width);
+  expect(inner.y, 'its top').toBeGreaterThanOrEqual(outer.y);
+  expect(inner.y + inner.height, 'its lower end').toBeLessThanOrEqual(outer.y + outer.height);
 }
 
 /** Cut at the end with a mark, and never wider than the button. */
@@ -63,7 +65,7 @@ test('the search for a team or group has its place at every size', async ({ page
   });
 });
 
-test('a long name is cut on the button, and whole under it and in the list', async ({
+test('a long name is cut on the button, and whole under it and on the card', async ({
   page,
   signInAs,
 }) => {
@@ -79,9 +81,23 @@ test('a long name is cut on the button, and whole under it and in the list', asy
     await expect(words).toBeVisible();
     await expectInside(nobody, courses.emptyCard);
   });
-  await courses.amongFilter.click();
+});
+
+test('a long name stands whole in the list, and over no other row', async ({ page, signInAs }) => {
+  test.slow();
+  const courses = new CoursesPage(page);
+  await signInAs('admin');
+  await courses.open(`${REPORT}&team=${UNITS.longName}`);
   const chosen = page.getByRole('option', { selected: true });
-  await expect(chosen).toContainText(LONG_UNIT_NAME);
-  await expect(chosen).toContainText('A team in Support');
-  expect(await isCutWithDots(chosen), 'cut in the list').toBe(false);
+  for (const width of [360, 768, 1280]) {
+    await test.step(`${width} px`, async () => {
+      await page.setViewportSize({ width, height: 800 });
+      await courses.amongFilter.click();
+      await expect(chosen).toContainText(LONG_UNIT_NAME);
+      await expect(chosen).toContainText('A team in Support');
+      expect(await isCutWithDots(chosen), 'cut').toBe(false);
+      await expectInside(chosen.getByText(LONG_UNIT_NAME), chosen);
+      await page.keyboard.press('Escape');
+    });
+  }
 });
