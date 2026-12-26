@@ -53,9 +53,23 @@ own page under **People**. When the content reported a score for somebody on the
 
 Only SCORM and cmi5 packages and LTI tools report scores. A video, a page or a PDF has none.
 
+The menu above the list shows all of them, or only who is done, overdue or not done. Someone is
+overdue while the due date is past and the course is not done, so a person whose score says
+`Failed` can be among them. Only "All learners" has the people who were removed.
+
+**Export CSV** saves everyone the menu leaves, not only the page on screen: name, team, status,
+enrolled, due, late, finished and score. Someone who manages some teams gets the people of those
+teams, and no other team's name. Days are in UTC. An email stands only in place of a name that is
+missing. Somebody whose account is deactivated has the status "Deactivated", also when they
+finished; the numbers of a course leave them out. The name of the file says what the menu showed.
+One file holds up to 10,000 people; with more, no file is made and the page says so. Each export is
+in the audit log, with the course, the filter and how many people the file holds.
+
 ## Export
 
-**Export** saves the chosen team and period as a CSV file, with every course and every team at that
+**Export** opens a menu with two kinds of CSV file.
+
+**Totals** saves the chosen team and period, with every course and every team at that
 level, not only the ones on the page. The first column says what a row counts: the period, the
 period before, now, by team, by course or by day. The teams are
 those at the top, or those right under the chosen one.
@@ -64,13 +78,26 @@ Names that a spreadsheet would run as a formula (they start with `=`, `+`, `-` o
 text, with a `'` in front. If any part cannot be read, or there are more than 10,000 teams or
 courses, no file is made and the page says so.
 
+**The people in every course** answers "who is late, in anything?" in one file: All learners, Done,
+Overdue or Not done, with one line for each person and course. It has the columns of the file of one
+course, and the course after the team. It holds the people of the chosen team and the teams below
+it, or else everyone the reader may see. Someone who manages some teams gets only the people of
+those teams, and no other team's name.
+
+The period does not count here: the file says how people stand at the moment it is made. One file
+holds up to 10,000 lines. With more, no file is made, and the page asks to choose one team or only
+Overdue. Each export is in the audit log, with the filter, the team and how many lines the file holds.
+
 ## API
 
-| Route                                     | Gives                                              |
-| ----------------------------------------- | -------------------------------------------------- |
-| `GET /progress/summary?days=30&unit=<id>` | The figures, each day, and the period before       |
-| `GET /progress/units?parentId=<id>&q=`    | Teams, with enrollments and how many are completed |
-| `GET /progress/courses?unit=<id>`         | Courses, with learners and how many have completed |
+| Route                                                    | Gives                                                                 |
+| -------------------------------------------------------- | --------------------------------------------------------------------- |
+| `GET /progress/summary?days=30&unit=<id>`                | The figures, each day, and the period before                          |
+| `GET /progress/units?parentId=<id>&q=`                   | Teams, with enrollments and how many are completed                    |
+| `GET /progress/courses?unit=<id>`                        | Courses, with learners and how many have completed                    |
+| `GET /progress/courses/<id>/learners?status=late`        | The learners of a course: `all`, `finished`, `late` or `not_finished` |
+| `GET /progress/courses/<id>/learners/export?status=late` | The same people as a CSV file                                         |
+| `GET /progress/learners/export?status=late&unit=<id>`    | The people of every course as a CSV file                              |
 
 Someone with `progress.read` over some teams only gets the courses the people in those teams have,
 and counts of those people alone. The lists of the learners of a course and of a learning path give an

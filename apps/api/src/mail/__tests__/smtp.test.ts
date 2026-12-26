@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { smtpMailer } from '../smtp.js';
 
 const sendMail = vi.hoisted(() => vi.fn());
-vi.mock('nodemailer', () => ({ createTransport: () => ({ sendMail, close() {} }) }));
+vi.mock('nodemailer', () => ({ createTransport: () => ({ sendMail, close() {}, use() {} }) }));
 
 const reasonFor = async (error: object) => {
   sendMail.mockRejectedValueOnce(Object.assign(new Error('Private reply'), error));

@@ -8,7 +8,7 @@ vi.mock('../../../../../_api/courses', () => ({ fetchCourseLearners: vi.fn() }))
 vi.mock('../../../../../_api/people', () => ({ fetchPeople: vi.fn() }));
 
 const api = vi.mocked(fetchCourseLearners);
-const page = { ok: true, data: { items: [aLearner()], nextCursor: 'n2' } } as const;
+const page = { ok: true as const, data: { items: [aLearner()], nextCursor: 'n2' } };
 
 beforeEach(() => api.mockReset());
 
@@ -21,6 +21,21 @@ describe('one page of learners', () => {
       next: 'n2',
     });
     expect(api).toHaveBeenCalledWith(COURSE_ID, 'limit=50&cursor=n1');
+  });
+
+  it('asks for the people the filter leaves, and says which filter it was', async () => {
+    api.mockResolvedValue(page);
+    expect(await loadLearners(COURSE_ID, 'n1', 'late')).toMatchObject({ status: 'late' });
+    expect(api).toHaveBeenLastCalledWith(COURSE_ID, 'limit=50&status=late&cursor=n1');
+    expect(await loadLearners(COURSE_ID, undefined, 'nonsense')).toMatchObject({ status: 'all' });
+    expect(api).toHaveBeenLastCalledWith(COURSE_ID, 'limit=50');
+  });
+
+  it('keeps the filter when it starts again from the first page', async () => {
+    api.mockResolvedValueOnce({ ok: false, kind: 'invalid', paths: ['query.cursor'] });
+    api.mockResolvedValueOnce(page);
+    expect(await loadLearners(COURSE_ID, 'old', 'late')).toMatchObject({ after: null });
+    expect(api).toHaveBeenLastCalledWith(COURSE_ID, 'limit=50&status=late');
   });
 
   it('starts again from the first page when the page link went stale', async () => {
