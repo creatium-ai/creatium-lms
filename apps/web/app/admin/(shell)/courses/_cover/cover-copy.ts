@@ -31,6 +31,9 @@ export const COVER_COPY = {
   making: 'Making it',
   makingNote: 'This can take two minutes.',
   made: 'The new picture is there.',
+  missingOrder:
+    'We lost the connection before the preview was confirmed. Your saved picture is unchanged.',
+  preview: 'Preview only. Choose Save changes to use this picture.',
   own: 'Your own picture',
   chosen: 'Your own picture is chosen.',
   default: (shows: string): string => `${shows} (default)`,

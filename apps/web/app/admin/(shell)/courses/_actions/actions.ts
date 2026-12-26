@@ -67,8 +67,8 @@ export async function makePictureAction(id: string): Promise<MakingAnswer> {
   return madePicture(id, true);
 }
 
-export async function askPictureAction(id: string): Promise<MakingAnswer> {
-  return madePicture(id, false);
+export async function askPictureAction(id: string, orderId?: string): Promise<MakingAnswer> {
+  return madePicture(id, false, orderId);
 }
 
 export async function publishCourseAction(id: string, published: boolean): Promise<PublishResult> {

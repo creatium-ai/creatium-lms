@@ -21,7 +21,7 @@ const onPhoto = vi.fn();
 
 function Picker({ initial }: { initial: MadePicture | null }) {
   const reading = useReading(vi.fn());
-  const making = useMaking(ID, initial, onMade);
+  const making = useMaking(ID, initial, onMade, onPreview);
   return (
     <CoverPicker
       title="Price talk"
@@ -33,6 +33,8 @@ function Picker({ initial }: { initial: MadePicture | null }) {
     />
   );
 }
+
+const onPreview = vi.fn();
 
 const show = (initial: MadePicture | null = READY) => {
   renderInTheme(<Picker initial={initial} />);
@@ -51,7 +53,10 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
   Element.prototype.scrollIntoView = vi.fn();
-  vi.mocked(makePictureAction).mockResolvedValue({ kind: 'making' });
+  vi.mocked(makePictureAction).mockResolvedValue({
+    kind: 'making',
+    orderId: 'e30fe78a-69f2-4bf0-93a5-55b2b4c95a2b',
+  });
   vi.mocked(askPictureAction).mockResolvedValue({ kind: 'making' });
 });
 afterEach(() => {
@@ -90,6 +95,33 @@ describe('having a picture made', () => {
     expect(askPictureAction).toHaveBeenCalledTimes(2);
   });
 
+  it('keeps a generated picture in the form until a save', async () => {
+    const orderId = 'e30fe78a-69f2-4bf0-93a5-55b2b4c95a2b';
+    const picture = { contentType: 'image/webp', data: 'AQID' } as const;
+    vi.mocked(makePictureAction).mockResolvedValueOnce({ kind: 'making', orderId });
+    vi.mocked(askPictureAction).mockResolvedValueOnce({ kind: 'preview', picture });
+    show();
+    await press();
+    await wait();
+    expect(askPictureAction).toHaveBeenCalledExactlyOnceWith(ID, orderId);
+    expect(onPreview).toHaveBeenCalledExactlyOnceWith(picture);
+    expect(onMade).not.toHaveBeenCalled();
+    expect(screen.getByText(C.preview)).toBeTruthy();
+  });
+
+  it('drops a pending preview on cancel and never resumes it with the old id', async () => {
+    const orderId = 'e30fe78a-69f2-4bf0-93a5-55b2b4c95a2b';
+    vi.mocked(makePictureAction).mockResolvedValueOnce({ kind: 'making', orderId });
+    show();
+    await press();
+    cleanup();
+    show();
+    await wait();
+    expect(askPictureAction).not.toHaveBeenCalled();
+    expect(onPreview).not.toHaveBeenCalled();
+    expect(onMade).not.toHaveBeenCalled();
+  });
+
   it('says in plain words why there is none', async () => {
     vi.mocked(makePictureAction).mockResolvedValue({ kind: 'failed', problem: 'key_refused' });
     show();
@@ -99,8 +131,18 @@ describe('having a picture made', () => {
     expect(onMade).not.toHaveBeenCalled();
   });
 
-  it('goes on asking when an answer is lost', async () => {
-    vi.mocked(makePictureAction).mockRejectedValue(new Error('offline'));
+  it('never substitutes a previous picture if the order response is lost', async () => {
+    vi.mocked(makePictureAction).mockRejectedValueOnce(new Error('offline'));
+    show();
+    await press();
+    await wait();
+    expect(screen.getByText(C.missingOrder)).toBeTruthy();
+    expect(askPictureAction).not.toHaveBeenCalled();
+    expect(onMade).not.toHaveBeenCalled();
+    expect(onPreview).not.toHaveBeenCalled();
+  });
+
+  it('keeps polling the same order when a status check is lost', async () => {
     show();
     await press();
     vi.mocked(askPictureAction).mockRejectedValueOnce(new Error('offline'));

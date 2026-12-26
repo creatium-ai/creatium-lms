@@ -36,6 +36,27 @@ it('gives the version of the picture that is there, and draws the pages again', 
   expect(revalidatePath).toHaveBeenCalledWith('/admin/courses');
 });
 
+it('reads the requested preview without refreshing the published course', async () => {
+  const orderId = 'e30fe78a-69f2-4bf0-93a5-55b2b4c95a2b';
+  const preview = { contentType: 'image/webp', data: 'AQID' } as const;
+  vi.mocked(orderMadePicture).mockResolvedValueOnce({
+    ok: true,
+    data: { ...asked('making').data, orderId },
+  });
+  expect(await madePicture(COURSE_ID, true)).toEqual({ kind: 'making', orderId });
+  vi.mocked(fetchMadePicture).mockResolvedValueOnce({
+    ok: true,
+    data: { ...asked('made').data, preview },
+  });
+  expect(await madePicture(COURSE_ID, false, orderId)).toEqual({
+    kind: 'preview',
+    picture: preview,
+  });
+  expect(fetchMadePicture).toHaveBeenCalledWith(COURSE_ID, undefined, orderId);
+  expect(fetchCourse).not.toHaveBeenCalled();
+  expect(revalidatePath).not.toHaveBeenCalled();
+});
+
 it('passes on why there is none', async () => {
   const data = { available: true, state: 'failed', problem: 'limit_reached' } as const;
   vi.mocked(orderMadePicture).mockResolvedValue({ ok: true, data });

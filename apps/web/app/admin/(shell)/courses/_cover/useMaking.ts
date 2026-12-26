@@ -1,6 +1,6 @@
 'use client';
 
-import type { MadePicture, MadePictureProblem } from '@open-lms/contracts';
+import type { MadePicture, MadePictureProblem, PictureBody } from '@open-lms/contracts';
 import { useEffect, useRef, useState } from 'react';
 import { askPictureAction, makePictureAction } from '../_actions/actions';
 import type { MakingAnswer } from '../_actions/made-picture';
@@ -12,23 +12,27 @@ const MOST_ASKS = 60;
 export interface Making {
   isMaking: boolean;
   /** What came of the last one. Null: there was none here, or it is on its way. */
-  answer: 'made' | MadePictureProblem | null;
+  answer: 'made' | 'preview' | 'missingOrder' | MadePictureProblem | null;
   start: () => void;
   /** The person chose another picture, so this one is no longer waited for. */
   drop: () => void;
 }
 
-type State = Pick<Making, 'isMaking' | 'answer'>;
+type State = Pick<Making, 'isMaking' | 'answer'> & { orderId?: string; requesting?: boolean };
 const LOST = { kind: 'making' } as const;
 
 /** Asks how the picture is going, until there is something to say. */
-function useAsking(courseId: string, isMaking: boolean, onEnd: (answer: MakingAnswer) => void) {
+function useAsking(
+  courseId: string,
+  { isMaking, requesting, orderId }: State,
+  onEnd: (answer: MakingAnswer) => void,
+) {
   const end = useRef(onEnd);
   useEffect(() => {
     end.current = onEnd;
   });
   useEffect(() => {
-    if (!isMaking) {
+    if (!isMaking || requesting) {
       return undefined;
     }
     let asks = 0;
@@ -36,7 +40,9 @@ function useAsking(courseId: string, isMaking: boolean, onEnd: (answer: MakingAn
     let isOver = false;
     const ask = async () => {
       asks += 1;
-      const answer = await askPictureAction(courseId).catch((): MakingAnswer => LOST);
+      const answer = await (
+        orderId ? askPictureAction(courseId, orderId) : askPictureAction(courseId)
+      ).catch((): MakingAnswer => LOST);
       if (isOver) {
         return;
       }
@@ -53,7 +59,31 @@ function useAsking(courseId: string, isMaking: boolean, onEnd: (answer: MakingAn
       isOver = true;
       clearTimeout(timer);
     };
-  }, [courseId, isMaking]);
+  }, [courseId, isMaking, requesting, orderId]);
+}
+
+function handleAnswer(
+  setState: (state: State) => void,
+  onMade: (coverVersion: string) => void,
+  onPreview?: (picture: PictureBody) => void,
+): (answer: MakingAnswer) => void {
+  return (answer: MakingAnswer) => {
+    if (answer.kind === 'making') {
+      setState({
+        isMaking: true,
+        answer: null,
+        ...(answer.orderId ? { orderId: answer.orderId } : {}),
+      });
+    } else if (answer.kind === 'preview') {
+      setState({ isMaking: false, answer: 'preview' });
+      onPreview?.(answer.picture);
+    } else if (answer.kind === 'made') {
+      setState({ isMaking: false, answer: 'made' });
+      onMade(answer.coverVersion);
+    } else if (answer.kind === 'failed') {
+      setState({ isMaking: false, answer: answer.problem });
+    }
+  };
 }
 
 /** Has a picture made for a saved course. Null where that is not offered. */
@@ -61,28 +91,27 @@ export function useMaking(
   courseId: string,
   initial: MadePicture | null,
   onMade: (coverVersion: string) => void,
+  onPreview?: (picture: PictureBody) => void,
 ): Making | null {
   const [state, setState] = useState<State>({
     isMaking: initial?.state === 'making',
     answer: null,
   });
   const turn = useRef(0);
-  const end = (answer: MakingAnswer) => {
-    if (answer.kind === 'made') {
-      setState({ isMaking: false, answer: 'made' });
-      onMade(answer.coverVersion);
-    } else if (answer.kind === 'failed') {
-      setState({ isMaking: false, answer: answer.problem });
-    }
-  };
-  useAsking(courseId, state.isMaking, end);
+  const end = handleAnswer(setState, onMade, onPreview);
+  useAsking(courseId, state, end);
   const start = async () => {
     turn.current += 1;
     const mine = turn.current;
-    setState({ isMaking: true, answer: null });
+    setState({ isMaking: true, answer: null, requesting: true });
     const answer = await makePictureAction(courseId).catch((): MakingAnswer => LOST);
     if (mine === turn.current) {
-      end(answer);
+      // Without the order id, a course-wide poll might mistake an older cover for this preview.
+      if (answer.kind === 'making' && !answer.orderId) {
+        setState({ isMaking: false, answer: 'missingOrder' });
+      } else {
+        end(answer);
+      }
     }
   };
   const drop = () => {

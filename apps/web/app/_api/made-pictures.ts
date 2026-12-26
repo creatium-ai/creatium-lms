@@ -10,8 +10,15 @@ const pathOf = (courseId: string): string =>
 export const fetchMadePicture = (
   courseId: string,
   session?: ApiSession,
+  orderId?: string,
 ): Promise<ApiResult<MadePicture>> =>
-  callAdminApi({ path: pathOf(courseId), shape: MadePicture }, session);
+  callAdminApi(
+    {
+      path: pathOf(courseId) + (orderId ? '?orderId=' + encodeURIComponent(orderId) : ''),
+      shape: MadePicture,
+    },
+    session,
+  );
 
 /** Has the API start a picture, on the company's own key. It answers before the picture is there. */
 export const orderMadePicture = (

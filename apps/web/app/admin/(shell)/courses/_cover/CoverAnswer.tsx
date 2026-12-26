@@ -16,7 +16,7 @@ type Answer = Reading['answer'] | Making['answer'];
 export function CoverAnswer({ answer }: { answer: Answer }): JSX.Element {
   const place = useRef<HTMLDivElement>(null);
   const last = useRef(answer);
-  const isWell = answer === 'chosen' || answer === 'made';
+  const isWell = answer === 'chosen' || answer === 'made' || answer === 'preview';
   const problem = isWell ? null : answer;
   useEffect(() => {
     // Only a new answer: coming back to an old one leaves the page where it is.
@@ -28,7 +28,10 @@ export function CoverAnswer({ answer }: { answer: Answer }): JSX.Element {
   return (
     <S.Answer ref={place} aria-live="assertive">
       {problem ? <Notice tone="warning">{SAID[problem]}</Notice> : null}
-      {isWell ? <VisuallyHidden>{SAID[answer]}</VisuallyHidden> : null}
+      {answer === 'preview' ? <Notice tone="info">{SAID.preview}</Notice> : null}
+      {answer === 'chosen' || answer === 'made' ? (
+        <VisuallyHidden>{SAID[answer]}</VisuallyHidden>
+      ) : null}
     </S.Answer>
   );
 }

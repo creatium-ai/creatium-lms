@@ -92,6 +92,8 @@ interface State {
   failure: Extract<CoursesControl, { op: 'fail' }>['mode'];
   /** Pictures being made, by course: how often each was asked about. */
   making: Map<string, number>;
+  /** Manual previews are for one tab and never set the published cover. */
+  previews: Map<string, { courseId: string; asks: number }>;
   /** The uploaded pictures, by course. */
   pictures: Map<string, CoursePicture>;
   /** Every request served, as "METHOD path?query". */
@@ -178,6 +180,7 @@ function stateFor(token: string): State {
     refuseNext: false,
     pictures: new Map(),
     making: new Map(),
+    previews: new Map(),
     log: [],
   };
   states.set(token, fresh);
@@ -284,6 +287,22 @@ function storePicture({ token, state }: Call, course: Course, picture: PictureBo
 function readMaking(call: Call, course: Course): Answer {
   const { token, state } = call;
   const available = hasOpenAiKey(token);
+  const orderId = call.query.get('orderId');
+  if (orderId) {
+    const order = state.previews.get(orderId);
+    if (!order || order.courseId !== course.id) {
+      return ok({ available, state: 'none', problem: null });
+    }
+    order.asks += 1;
+    return order.asks > ASKS_BEFORE_MADE
+      ? ok({
+          available,
+          state: 'made',
+          problem: null,
+          preview: { contentType: 'image/webp', data: MADE },
+        })
+      : ok({ available, state: 'making', problem: null });
+  }
   const asks = state.making.get(course.id);
   if (asks === undefined) {
     return ok({ available, state: course.coverVersion ? 'made' : 'none', problem: null });
@@ -302,8 +321,9 @@ function startMaking({ token, state }: Call, course: Course): Answer {
   if (!hasOpenAiKey(token)) {
     return ok({ available: false, state: 'failed', problem: 'not_set_up' });
   }
-  state.making.set(course.id, 0);
-  return ok({ available: true, state: 'making', problem: null });
+  const orderId = randomUUID();
+  state.previews.set(orderId, { courseId: course.id, asks: 0 });
+  return ok({ available: true, state: 'making', problem: null, orderId });
 }
 
 function change(call: Call, course: Course): Answer {

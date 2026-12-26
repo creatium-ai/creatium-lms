@@ -77,10 +77,18 @@ function useFormWithCover({ course, rules, initial, madePicture = null }: Course
   const cover = useSavedCover(course, rules, initial);
   const { save, hasUpload } = cover;
   const form = useCourseForm({ initial, rules, hasMore: hasUpload, save });
-  const making = useMaking(course.id, madePicture, (version) => {
-    cover.showMade(version);
-    form.set({ coverPhoto: '' });
-  });
+  const making = useMaking(
+    course.id,
+    madePicture,
+    (version) => {
+      cover.showMade(version);
+      form.set({ coverPhoto: '' });
+    },
+    (picture) => {
+      cover.setUpload(picture);
+      form.set({ coverPhoto: '' });
+    },
+  );
   const reading = useReading((picture) => {
     cover.setUpload(picture);
     form.set({ coverPhoto: '' });
