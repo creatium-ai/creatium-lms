@@ -14,8 +14,9 @@ interface DueChange {
 }
 
 /**
- * `end_moved` and `due_moved`: it was changed since the sender saw it. `end_before_due` and `due_after_end`: the
- * person's own due date would fall past their end, by the end or by the due date moving.
+ * `end_moved` and `due_moved`: it was changed since the sender saw it. `end_before_due` and
+ * `due_after_end`: the person's own due date would fall past their end, by the end or by the due
+ * date moving.
  */
 export type EndRefusal =
   'end_passed' | 'end_moved' | 'due_moved' | 'end_before_due' | 'due_after_end';
