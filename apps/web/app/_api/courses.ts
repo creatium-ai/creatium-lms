@@ -70,8 +70,10 @@ export const createCourse = (
 export const addSample = (session?: ApiSession): Promise<ApiResult<Course>> =>
   callAdminApi({ method: 'POST', path: `${COURSES}/sample`, shape: Course }, session);
 
-/** A draft with all that is in the course, and nothing of its learners. */
-/** Asked again with the same `key`, the API answers with the copy it already made. */
+/**
+ * A draft with all that is in the course, and nothing of its learners.
+ * Asked again with the same `key`, the API answers with the copy it already made.
+ */
 export const copyCourse = (
   id: string,
   key?: string,
