@@ -4,7 +4,8 @@ import { inChild } from './in-child.js';
 import { type RunJob } from './jobs.js';
 import { SVG, type Fetched } from './pick-pictures.js';
 import { type PicturePlaces } from './picture-places.js';
-import { readText, websiteReader, type ReadFile } from './website-files.js';
+import { TookTooLong } from './turns.js';
+import { deadline, readText, websiteReader, type ReadFile } from './website-files.js';
 
 /** Beside the home page. */
 const MORE_PAGES = 2;
@@ -54,30 +55,41 @@ function inTurn(pages: readonly PicturePlaces[]): string[] {
   return [...new Set(all.flat())];
 }
 
+/** With nothing found though not everything was read, there may be more another time. */
+function orLate(found: WebsitePictures, isPart: boolean): WebsitePictures {
+  if (isPart && found.logos.length + found.photos.length === 0) {
+    throw new TookTooLong();
+  }
+  return found;
+}
+
 /**
  * The logos and large photos of a website, from its home page and a page or two about the
  * company. They are handed to the admin's browser, which draws anew the ones that are chosen.
- * `run`: for tests.
+ * `signal` ends the reading. `run`: for tests.
  */
 export async function readPictures(
   fetch: Fetch,
   website: URL,
   run: RunJob = inChild,
+  signal: AbortSignal = deadline(),
 ): Promise<WebsitePictures> {
-  const read = websiteReader(fetch);
+  const read = websiteReader(fetch, signal);
   const placesAt = async (address: string): Promise<PicturePlaces | undefined> => {
     const page = await readText(read, new URL(address), 'text/html');
     return page && run('places', { url: page.url.href, text: page.text });
   };
   const home = await placesAt(website.href);
   if (!home) {
-    return NONE;
+    return orLate(NONE, signal.aborted);
   }
-  const more = await Promise.all(home.about.slice(0, MORE_PAGES).map(placesAt));
-  const pages = [home, ...more.filter((page) => page !== undefined)];
+  const more = await Promise.allSettled(home.about.slice(0, MORE_PAGES).map(placesAt));
+  const pages = [home, ...more.flatMap((page) => ('value' in page ? (page.value ?? []) : []))];
   const [logos, photos] = await Promise.all([
     Promise.all(home.logos.map((place) => logoAt(read, place))),
     photosAt(read, inTurn(pages)),
   ]);
-  return (await run('pictures', { logos, photos })) ?? NONE;
+  const found = (await run('pictures', { logos, photos })) ?? NONE;
+  const isPart = signal.aborted || more.some(({ status }) => status === 'rejected');
+  return orLate(found, isPart);
 }

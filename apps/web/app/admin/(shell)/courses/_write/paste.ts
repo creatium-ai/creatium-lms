@@ -1,3 +1,5 @@
+import { plainTables } from './paste-tables';
+
 /**
  * What is pasted, before the editor reads it. The editor takes only what a page can hold, so this
  * is about the places where another program writes a thing in a way of its own.
@@ -98,31 +100,6 @@ function tableGaps(body: HTMLElement): void {
   }
 }
 
-const BETWEEN_CELLS = ' | ';
-
-/**
- * A spreadsheet writes the words of a cell with nothing around them, so a page, which holds no
- * tables, would run them all together. Each row becomes a line. Cells with lines of their own, as
- * Word writes them, keep those.
- */
-function tableRows(body: HTMLElement): void {
-  for (const row of body.querySelectorAll('tr')) {
-    const cells = [...row.cells];
-    if (cells.some((cell) => cell.querySelector(BLOCKS))) {
-      continue;
-    }
-    const line = row.ownerDocument.createElement('p');
-    for (const { childNodes, textContent } of cells) {
-      if (textContent.trim() !== '') {
-        line.append(...(line.hasChildNodes() ? [BETWEEN_CELLS] : []), ...childNodes);
-      }
-    }
-    const home = row.ownerDocument.createElement('td');
-    home.append(...(line.hasChildNodes() ? [line] : []));
-    row.replaceChildren(home);
-  }
-}
-
 /** Read as a document of its own, where nothing in it runs or loads. */
 const bodyOf = (html: string): HTMLElement =>
   new DOMParser().parseFromString(html, 'text/html').body;
@@ -146,15 +123,19 @@ function dropPictures(body: HTMLElement): void {
   }
 }
 
-export function cleanPaste(html: string): string {
+export function preparePaste(html: string) {
   const body = bodyOf(html);
   dropPictures(body);
   unwrapDocs(body);
   plainLinks(body);
   wordLists(body);
   tableGaps(body);
-  tableRows(body);
-  return body.innerHTML;
+  const converted = plainTables(body);
+  return { html: body.innerHTML, converted };
+}
+
+export function cleanPaste(html: string): string {
+  return preparePaste(html).html;
 }
 
 /** The picture files in what was pasted or dropped. */

@@ -13,6 +13,7 @@ import {
 import { signedInAs } from '../../../../../../../test/me';
 import { renderInTheme } from '../../../../../../../test/render';
 import { loadMe } from '../../../../../../_api/me';
+import { listCaptions } from '../../../../../../_api/video-captions';
 import { listVideoUploads } from '../../../../../../_api/video-uploads';
 import { loadCourseView } from '../../../_course/load';
 import { UPLOAD_COPY } from '../../../_upload/upload-copy';
@@ -28,6 +29,7 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('../../../../../../_api/me', () => ({ loadMe: vi.fn() }));
 vi.mock('../../../../../../_api/video-uploads', () => ({ listVideoUploads: vi.fn() }));
+vi.mock('../../../../../../_api/video-captions', () => ({ listCaptions: vi.fn() }));
 vi.mock('../../../_course/load', () => ({ loadCourseView: vi.fn() }));
 
 const open = (course = aCourse()) => {
@@ -40,6 +42,9 @@ beforeEach(() => {
   vi.mocked(listVideoUploads)
     .mockReset()
     .mockResolvedValue({ ok: true, data: { items: [] } });
+  vi.mocked(listCaptions)
+    .mockReset()
+    .mockResolvedValue({ ok: true, data: { languages: [] } });
 });
 afterEach(cleanup);
 
@@ -63,6 +68,15 @@ describe('the page that uploads a video', () => {
   ])('goes back to the course for a %s', async (_kind, course) => {
     await expect(open(course)).rejects.toThrow(new Error(`REDIRECT /admin/courses/${COURSE_ID}`));
     expect(listVideoUploads).not.toHaveBeenCalled();
+  });
+
+  it('says that the captions of the old file go with it, when it has any', async () => {
+    renderInTheme(await open(anUploadedVideo()));
+    expect(screen.queryByText(UPLOAD_COPY.captionsGo, { exact: false })).toBeNull();
+    cleanup();
+    vi.mocked(listCaptions).mockResolvedValue({ ok: true, data: { languages: ['de'] } });
+    renderInTheme(await open(anUploadedVideo()));
+    expect(screen.getByText(UPLOAD_COPY.captionsGo, { exact: false })).toBeTruthy();
   });
 
   it('goes to the modules of a course that has them', async () => {
