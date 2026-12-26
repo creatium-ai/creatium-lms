@@ -1,6 +1,6 @@
 import type { PageBlock, PageParagraph } from '@open-lms/contracts';
 import { cleanup, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../test/render';
 import { PageBody } from '../PageBody';
 
@@ -104,6 +104,33 @@ describe('a page as it is read', () => {
     // The column without a width keeps some room on a phone.
     expect(page.querySelector('table')?.style.minWidth).toBe('216px');
     expect(page.querySelector('[data-cell="main"]')?.textContent).toBe('One');
+  });
+
+  it('opens a shared heading after the lesson arrives', () => {
+    const before = window.location.href;
+    const original = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
+    const scroll = vi.fn();
+    Object.defineProperty(Element.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: scroll,
+    });
+    try {
+      window.history.replaceState(null, '', '#page-part-2');
+      const page = show(
+        { type: 'contents' },
+        { type: 'heading', attrs: { level: 2 }, content: [text('First')] },
+        { type: 'heading', attrs: { level: 2 }, content: [text('Second')] },
+      );
+      expect(scroll.mock.contexts[0]).toBe(page.querySelector('#page-part-2'));
+      expect(scroll).toHaveBeenCalledWith({ block: 'start' });
+    } finally {
+      window.history.replaceState(null, '', before);
+      if (original) {
+        Object.defineProperty(Element.prototype, 'scrollIntoView', original);
+      } else {
+        Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+      }
+    }
   });
 
   it('lists the headings, each leading to its place', () => {

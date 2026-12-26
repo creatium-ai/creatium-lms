@@ -1,7 +1,7 @@
 'use client';
 
 import type { PageBlock, PageButton, PageDoc, PagePicture } from '@open-lms/contracts';
-import type { JSX } from 'react';
+import { useEffect, useRef, type JSX } from 'react';
 import { EmbedHere } from './EmbedHere';
 import { FoldOut, Note, TableHere } from './PageBoxes';
 import * as S from './page-styles';
@@ -115,17 +115,30 @@ function Contents({ doc }: Pick<PageBodyProps, 'doc'>): JSX.Element | null {
 }
 
 /** What someone wrote as a lesson, drawn part by part. Nothing in it is ever read as HTML. */
-export const PageBody = ({ doc, pictureAt }: PageBodyProps): JSX.Element => (
-  <NotesHere value={footnotesOf(doc)}>
-    <S.PageText>
-      {doc.content.map((block, at) =>
-        block.type === 'contents' ? (
-          <Contents key={at} doc={doc} />
-        ) : (
-          <Block key={at} at={at} block={block} pictureAt={pictureAt} />
-        ),
-      )}
-      <Footnotes />
-    </S.PageText>
-  </NotesHere>
-);
+export function PageBody({ doc, pictureAt }: PageBodyProps): JSX.Element {
+  const page = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // On a shared link or reload, the browser looks for the heading before the lesson arrives.
+    const id = window.location.hash.slice(1);
+    if (/^page-part-[0-9]+$/.test(id)) {
+      const heading = document.getElementById(id);
+      if (heading && page.current?.contains(heading)) {
+        heading.scrollIntoView({ block: 'start' });
+      }
+    }
+  }, []);
+  return (
+    <NotesHere value={footnotesOf(doc)}>
+      <S.PageText ref={page}>
+        {doc.content.map((block, at) =>
+          block.type === 'contents' ? (
+            <Contents key={at} doc={doc} />
+          ) : (
+            <Block key={at} at={at} block={block} pictureAt={pictureAt} />
+          ),
+        )}
+        <Footnotes />
+      </S.PageText>
+    </NotesHere>
+  );
+}
