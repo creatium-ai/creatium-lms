@@ -2,6 +2,7 @@ export * from './active-course.js';
 export * from './attempt.js';
 export * from './cmi5.js';
 export * from './content.js';
+export * from './course-grade.js';
 export * from './course.js';
 export * from './cover.js';
 export * from './embed.js';
