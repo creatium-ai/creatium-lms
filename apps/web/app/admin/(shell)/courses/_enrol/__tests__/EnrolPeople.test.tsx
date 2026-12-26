@@ -169,6 +169,22 @@ describe('leaving for a group or team', () => {
     expect(enrolRoundAction).not.toHaveBeenCalled();
   });
 
+  it('says there too that it is given already, before the press', async () => {
+    const first = { id: 'c2', title: 'Sales basics', published: true };
+    vi.mocked(findCoursesAction).mockResolvedValue({ kind: 'found', items: [first], next: null });
+    const assigned = { due: { kind: 'relative', days: 14 } } as const;
+    const counts = { people: 3, alreadyEnrolled: 3, wouldEnrol: 0, assigned };
+    vi.mocked(countAssignmentAction).mockResolvedValue({ kind: 'counted', ...counts });
+    const dialog = await open();
+    fireEvent.click(dialog.getByRole('button', { name: 'Assign to a group or team' }));
+    const assign = within(screen.getByRole('dialog', { name: 'Assign this course' }));
+    fireEvent.click(assign.getByRole('radio', { name: 'People who finish a course' }));
+    fireEvent.click(assign.getByRole('button', { name: /^The course to finish first/ }));
+    fireEvent.click(await screen.findByRole('option', { name: /Sales basics/ }));
+    await assign.findByText(/already, due 14 days after each person gets it\./);
+    expect(assign.getByText(/open the Details tab/)).toBeTruthy();
+  });
+
   it('says on the page what came of giving it to whoever finishes another course', async () => {
     const first = { id: 'c2', title: 'Sales basics', published: true };
     vi.mocked(findCoursesAction).mockResolvedValue({ kind: 'found', items: [first], next: null });

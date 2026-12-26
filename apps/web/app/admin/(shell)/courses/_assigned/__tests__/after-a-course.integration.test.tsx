@@ -177,6 +177,18 @@ describe('giving a course to whoever finishes another one', () => {
     await dialog().findByText(/or that course gives this one already with another due date/);
   });
 
+  it('says before the press that it is given after that course already', async () => {
+    const assigned = { due: { kind: 'none' } };
+    const counts = { people: 3, alreadyEnrolled: 3, wouldEnrol: 0, assigned };
+    vi.mocked(dryRunRule).mockResolvedValue(answer(counts));
+    await pickFirst();
+    await dialog().findByText('That course gives this one already, without a due date.');
+    expect(dialog().getByText(/To set a due date, open the Details tab/)).toBeTruthy();
+    fireEvent.click(dialog().getByRole('checkbox', { name: 'Set a due date' }));
+    fireEvent.change(dialog().getByLabelText('Due date'), { target: { value: '2999-05-12' } });
+    expect(save().disabled).toBe(true);
+  });
+
   it('says so when it was given after that course already', async () => {
     vi.mocked(createRule).mockResolvedValue(answer({ ...aRule(), created: false }));
     await pickFirst();
