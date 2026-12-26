@@ -129,8 +129,9 @@ function followHeading(page: HTMLElement | null) {
     if (window.location.hash === hash) {
       heading.scrollIntoView({ block: 'start' });
     }
+    return heading.getBoundingClientRect().top;
   };
-  align();
+  const top = align();
   const pending = [...page.querySelectorAll('img')].filter(
     (image) =>
       !image.complete &&
@@ -139,14 +140,34 @@ function followHeading(page: HTMLElement | null) {
   if (!pending.length) {
     return;
   }
+  return trackPictures(pending, heading, top, align);
+}
+
+function trackPictures(
+  pending: HTMLImageElement[],
+  heading: Element,
+  top: number,
+  align: () => number,
+) {
   const controller = new AbortController();
   const stop = () => controller.abort();
   const options = { signal: controller.signal, once: true, passive: true };
   for (const event of ['wheel', 'touchstart', 'pointerdown', 'keydown', 'hashchange']) {
     window.addEventListener(event, stop, options);
   }
+  // Wheel and touch events inside an embedded site do not reach this window.
+  // A scroll from our own alignment leaves the heading in the same place.
+  const checkPosition = () => {
+    if (Math.abs(heading.getBoundingClientRect().top - top) > 2) {
+      stop();
+    }
+  };
+  window.addEventListener('scroll', checkPosition, { ...options, once: false, capture: true });
+  const realign = () => {
+    top = align();
+  };
   for (const image of pending) {
-    image.addEventListener('load', align, options);
+    image.addEventListener('load', realign, options);
   }
   return stop;
 }

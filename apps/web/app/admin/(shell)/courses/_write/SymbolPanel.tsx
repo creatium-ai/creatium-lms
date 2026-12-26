@@ -3,7 +3,7 @@
 import type { Editor } from '@tiptap/core';
 import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import { useState, type JSX } from 'react';
-import { Sign, Symbols } from './find-styles';
+import { Sign, SymbolHint, Symbols } from './find-styles';
 import { Panel, Quiet } from './write-styles';
 import { WRITE_COPY as C } from './write-copy';
 
@@ -59,10 +59,10 @@ export function SymbolPanel({ editor, onClose }: SymbolPanelProps): JSX.Element 
           </Sign>
         ))}
       </Symbols>
-      {needsCursor ? <span role="status">{C.symbolCursor}</span> : null}
       <Quiet type="button" onClick={onClose}>
         {C.close}
       </Quiet>
+      <SymbolHint role="status">{needsCursor ? C.symbolCursor : null}</SymbolHint>
     </Panel>
   );
 }
