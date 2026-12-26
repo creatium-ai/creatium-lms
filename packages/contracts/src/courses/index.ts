@@ -16,3 +16,4 @@ export * from './paging.js';
 export * from './scorm.js';
 export * from './seen.js';
 export * from './video.js';
+export * from './peer-review.js';
