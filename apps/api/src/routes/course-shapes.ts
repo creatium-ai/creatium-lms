@@ -19,6 +19,7 @@ import {
   type NamedItem,
   type VideoRow,
 } from '@open-lms/db';
+import { toByHand, toPathDay } from './course-days.js';
 import { toLinkShown } from './link-shown.js';
 import { ApiError } from '../errors.js';
 
@@ -179,14 +180,6 @@ export function toAttemptProgress(attempt: AttemptState): AttemptProgress {
 
 export const toAttemptProgressOrNull = (attempt: AttemptState | null): AttemptProgress | null =>
   attempt === null ? null : toAttemptProgress(attempt);
-
-/** Left out where the course has none. */
-export const toPathDay = ({ pathDueAt }: Pick<MyCourseRow, 'pathDueAt'>): { pathDueAt?: string } =>
-  pathDueAt ? { pathDueAt: iso(pathDueAt) } : {};
-
-/** Only that it was by hand: who marked it, and why, is not for the learner. */
-export const toByHand = ({ completedByHand }: Pick<MyCourse, 'completedByHand'>) =>
-  completedByHand ? { completedByHand } : {};
 
 export function toMyCourse(item: MyCourseRow): MyCourse {
   return {

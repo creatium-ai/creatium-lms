@@ -29,13 +29,8 @@ import { logLearned } from '../learning/log-events.js';
 import { type LtiContext } from '../lti/context.js';
 import { type ScormContent } from '../scorm/launch.js';
 import { registerActiveCourse } from './active-course.js';
-import {
-  MyCoursesListKey,
-  noSuchCourse,
-  toAttemptProgress,
-  toByHand,
-  toMyCourse,
-} from './course-shapes.js';
+import { toByHand } from './course-days.js';
+import { MyCoursesListKey, noSuchCourse, toAttemptProgress, toMyCourse } from './course-shapes.js';
 import { courseTool, progressTool, listMyCoursesTool } from './course-tools.js';
 import { registerLaunch } from './learning-launch.js';
 import { REFUSED } from './learning-refusals.js';
