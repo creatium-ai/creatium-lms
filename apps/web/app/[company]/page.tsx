@@ -69,5 +69,6 @@ export default async function CompanyPage({ params }: PageProps) {
   if (who.kind !== 'signed_out') {
     redirect(await wayOn(who, company));
   }
-  return signInPage(true, companyBrand(company, result.data));
+  const { ownSignIn } = result.data;
+  return signInPage(true, companyBrand(company, result.data), { ownSignIn });
 }

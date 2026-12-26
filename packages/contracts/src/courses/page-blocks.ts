@@ -1,11 +1,20 @@
 import { z } from 'zod';
+import {
+  lineLook,
+  listOf,
+  MAX_LIST_DEPTH,
+  PageText,
+  paragraphWith,
+  type LineLook,
+  type PageInline,
+  type PageList,
+  type PageParagraph,
+  type Paragraph,
+} from './page-lines.js';
+import { tableOf, type PageTable } from './page-table.js';
 
 export const MAX_PICTURE_TEXT_LENGTH = 300;
 export const MAX_BUTTON_LENGTH = 80;
-export const MAX_TABLE_ROWS = 100;
-export const MAX_TABLE_COLUMNS = 12;
-/** A list in a list in a list. What is deeper is refused, so no page can nest without end. */
-export const MAX_LIST_DEPTH = 5;
 /** The title of the lesson is the first heading of its page, so these come under it. */
 export const PAGE_HEADING_LEVELS = [2, 3] as const;
 /** How much of the page a picture takes. One without a size is as large as it can be. */
@@ -17,21 +26,6 @@ export const MAX_EMBED_TITLE_LENGTH = 200;
 export const EMBED_HEIGHTS = ['small', 'medium', 'tall'] as const;
 export type EmbedHeight = (typeof EMBED_HEIGHTS)[number];
 
-export type PageMark =
-  { type: 'bold' | 'italic' | 'underline' } | { type: 'link'; attrs: { href: string } };
-export type PageInline = { type: 'text'; text: string; marks?: PageMark[] } | { type: 'hardBreak' };
-export interface PageParagraph {
-  type: 'paragraph';
-  content?: PageInline[];
-}
-export interface PageListItem {
-  type: 'listItem';
-  content: (PageParagraph | PageList)[];
-}
-export interface PageList {
-  type: 'bulletList' | 'orderedList';
-  content: PageListItem[];
-}
 export interface PagePicture {
   type: 'image';
   attrs: { pictureId: string; alt: string; size?: PictureSize; caption?: string };
@@ -50,14 +44,6 @@ export interface PageNote {
   type: 'note';
   content: (PageParagraph | PageList)[];
 }
-/** It holds lines only, so no table is in a table. Each row has as many cells as the others. */
-export interface PageTable {
-  type: 'table';
-  content: {
-    type: 'tableRow';
-    content: { type: 'tableHeader' | 'tableCell'; content: PageParagraph[] }[];
-  }[];
-}
 /** Closed until it is pressed: a title, and what opens under it. */
 export interface PageFold {
   type: 'details';
@@ -71,7 +57,7 @@ export type PageBlock =
   | PageList
   | {
       type: 'heading';
-      attrs: { level: (typeof PAGE_HEADING_LEVELS)[number] };
+      attrs: LineLook & { level: (typeof PAGE_HEADING_LEVELS)[number] };
       content?: PageInline[];
     }
   | { type: 'blockquote'; content: PageParagraph[] }
@@ -83,47 +69,6 @@ export type PageBlock =
   | PageFold
   | PageEmbed
   | { type: 'video'; attrs: { url: string } };
-/** Neither a NUL nor half a character: the database keeps neither. */
-const PageText = z
-  .string()
-  .min(1)
-  .refine((text) => !/[\0\p{Cs}]/u.test(text), 'Some characters cannot be kept');
-
-const paragraphWith = (href: z.ZodType<string, string>) => {
-  const mark = z.discriminatedUnion('type', [
-    z.strictObject({ type: z.enum(['bold', 'italic', 'underline']) }),
-    z.strictObject({ type: z.literal('link'), attrs: z.strictObject({ href }) }),
-  ]);
-  const inline = z.discriminatedUnion('type', [
-    z.strictObject({
-      type: z.literal('text'),
-      text: PageText,
-      marks: z.array(mark).max(4).optional(),
-    }),
-    z.strictObject({ type: z.literal('hardBreak') }),
-  ]);
-  return {
-    inline,
-    paragraph: z.strictObject({
-      type: z.literal('paragraph'),
-      content: z.array(inline).optional(),
-    }),
-  };
-};
-
-type Paragraph = ReturnType<typeof paragraphWith>['paragraph'];
-
-function listOf(paragraph: Paragraph, depth: number): z.ZodType<PageList, PageList> {
-  const part: z.ZodType<PageParagraph | PageList, PageParagraph | PageList> =
-    depth > 1 ? z.union([paragraph, listOf(paragraph, depth - 1)]) : paragraph;
-  return z.strictObject({
-    type: z.enum(['bulletList', 'orderedList']),
-    content: z
-      .array(z.strictObject({ type: z.literal('listItem'), content: z.array(part).min(1) }))
-      .min(1),
-  });
-}
-
 const picture = z.strictObject({
   type: z.literal('image'),
   attrs: z.strictObject({
@@ -151,28 +96,6 @@ const embedOf = (url: z.ZodType<string, string>) =>
     }),
   });
 
-function tableOf(paragraph: Paragraph) {
-  const cell = z.strictObject({
-    type: z.enum(['tableHeader', 'tableCell']),
-    content: z.array(paragraph).min(1),
-  });
-  const row = z.strictObject({
-    type: z.literal('tableRow'),
-    content: z.array(cell).min(1).max(MAX_TABLE_COLUMNS),
-  });
-  return z.strictObject({
-    type: z.literal('table'),
-    content: z
-      .array(row)
-      .min(1)
-      .max(MAX_TABLE_ROWS)
-      .refine(
-        (rows) => rows.every(({ content }) => content.length === rows[0]?.content.length),
-        'Every row has as many cells as the others',
-      ),
-  });
-}
-
 /** A note and a fold-out hold lines and lists, and no box of any kind. */
 function boxesOf(paragraph: Paragraph, list: ReturnType<typeof listOf>) {
   const content = z.array(z.union([paragraph, list])).min(1);
@@ -194,7 +117,7 @@ export function blockWith(href: z.ZodType<string, string>, framed: z.ZodType<str
     paragraph,
     z.strictObject({
       type: z.literal('heading'),
-      attrs: z.strictObject({ level: z.literal(PAGE_HEADING_LEVELS) }),
+      attrs: z.strictObject({ level: z.literal(PAGE_HEADING_LEVELS), ...lineLook }),
       content: z.array(inline).optional(),
     }),
     z.strictObject({ type: z.literal('blockquote'), content: z.array(paragraph).min(1) }),

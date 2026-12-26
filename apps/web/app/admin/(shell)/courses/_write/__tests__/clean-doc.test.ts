@@ -3,6 +3,7 @@ import { Editor } from '@tiptap/core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanDoc } from '../clean-doc';
 import { EXTENSIONS } from '../extensions';
+import { indentLines, placeLines } from '../line-look';
 import { putFold, putNote, putTable } from '../put';
 
 const PICTURE = '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a01';
@@ -135,5 +136,76 @@ describe('a table and a fold-out', () => {
     const doc = cleanDoc({ type: 'doc', content: [{ type: 'table', content }] } as never);
     expect(PageDocInput.safeParse(doc).success).toBe(true);
     expect(JSON.stringify(doc)).toContain('"c"');
+  });
+});
+
+describe('how words look', () => {
+  const words = (html: string) => {
+    editor = new Editor({ extensions: EXTENSIONS, content: html });
+    const [first] = kept();
+    return first?.type === 'paragraph' ? first.content : undefined;
+  };
+
+  it('keeps every mark a page knows', () => {
+    const marks = [
+      { type: 'color', attrs: { color: '#AA3300' } },
+      { type: 'highlight', attrs: { color: 'accent' } },
+      { type: 'size', attrs: { size: 'huge' } },
+      { type: 'strike' },
+      { type: 'superscript' },
+    ];
+    open({ type: 'paragraph', content: [{ type: 'text', text: 'All', marks }] });
+    const [first] = kept();
+    const again = words(editor.getHTML());
+    expect(first).toMatchObject({ content: again });
+    const types = again?.[0]?.type === 'text' ? again[0].marks?.map(({ type }) => type) : [];
+    expect(new Set(types)).toEqual(new Set(marks.map(({ type }) => type)));
+  });
+
+  it('leaves out a color it does not know, and one of another program', () => {
+    const color = { type: 'color', attrs: { color: 'red;position:fixed' } };
+    open({ type: 'paragraph', content: [{ type: 'text', text: 'Odd', marks: [color] }] });
+    expect(kept()).toEqual([line('Odd')]);
+    editor.destroy();
+    expect(words('<p><span style="color:#ff0000;font-size:30px">Red</span></p>')).toEqual([
+      { type: 'text', text: 'Red' },
+    ]);
+  });
+});
+
+describe('how lines stand', () => {
+  it('is kept, and left out where a line says nothing', () => {
+    open(line('One'));
+    placeLines(editor, { align: 'center', spacing: 'wide' });
+    indentLines(editor, 1);
+    const attrs = { align: 'center', indent: 1, spacing: 'wide' };
+    expect(kept()).toEqual([{ ...line('One'), attrs }]);
+    const html = editor.getHTML();
+    editor.commands.setContent(html);
+    expect(kept()).toEqual([{ ...line('One'), attrs }]);
+    placeLines(editor, { align: null, spacing: null });
+    indentLines(editor, -1);
+    indentLines(editor, -1);
+    expect(kept()).toEqual([line('One')]);
+  });
+
+  it('is read from another program only where a page knows it', () => {
+    editor = new Editor({
+      extensions: EXTENSIONS,
+      content: '<p style="text-align:right;line-height:9">A</p><p style="text-align:left">B</p>',
+    });
+    expect(kept()).toEqual([{ ...line('A'), attrs: { align: 'end' } }, line('B')]);
+  });
+
+  it('keeps a check list, with one in it', () => {
+    const item = (checked: boolean, ...content: object[]) => ({
+      type: 'taskItem',
+      attrs: { checked },
+      content,
+    });
+    const inner = { type: 'taskList', content: [item(true, line('Done'))] };
+    const checks = { type: 'taskList', content: [item(false, line('To do'), inner)] };
+    open(checks);
+    expect(kept()).toEqual([checks]);
   });
 });

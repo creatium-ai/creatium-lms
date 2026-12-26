@@ -1,39 +1,31 @@
 import { fileFault } from './fault.js';
 import { recordsOf, type FileRecord } from './records.js';
 
-export const COLUMNS = ['email', 'name', 'team', 'role'] as const;
-export type Column = (typeof COLUMNS)[number];
+/** The columns a file may have, and by which headings each is known. */
+export interface Columns<Name extends string> {
+  /** Written in small letters, with one space where a heading has spaces, `_` or `-`. */
+  knownAs: ReadonlyMap<string, Name>;
+  /** Without these the first line is not taken for the one that names the columns. */
+  needed: readonly [Name, ...Name[]];
+}
 
-const KNOWN_AS: ReadonlyMap<string, Column> = new Map([
-  ['email', 'email'],
-  ['e mail', 'email'],
-  ['email address', 'email'],
-  ['e mail address', 'email'],
-  ['name', 'name'],
-  ['full name', 'name'],
-  ['display name', 'name'],
-  ['team', 'team'],
-  ['role', 'role'],
-]);
-const columnOf = (heading: string): Column | undefined =>
-  KNOWN_AS.get(
-    heading
-      .trim()
-      .toLowerCase()
-      .replace(/[\s_-]+/g, ' '),
-  );
+const plain = (heading: string): string =>
+  heading
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_-]+/g, ' ');
 
 const SEPARATORS = [',', ';', '\t'];
 /** Excel reads this first line as the separator to use, and leaves it out. */
 const SEPARATOR_LINE = /^sep=([,;\t])(?:\r\n|\r|\n)/i;
 const SHOWN = { headings: 20, length: 100 };
 
-export interface Table {
+export interface Table<Name extends string> {
   /** Where each column is, and how many cells the first line names. */
-  places: ReadonlyMap<Column, number>;
+  places: ReadonlyMap<Name, number>;
   width: number;
   ignored: string[];
-  /** The people, after the line that names the columns. */
+  /** What the file holds, after the line that names the columns. */
   records: Generator<FileRecord>;
 }
 
@@ -47,15 +39,20 @@ const firstOf = (text: string, separator: string): string[] => {
   }
 };
 
-function placesOf(headings: readonly string[]): Map<Column, number> {
-  const places = new Map<Column, number>();
+type NameOf<Name> = (heading: string) => Name | undefined;
+
+function placesOf<Name extends string>(
+  headings: readonly string[],
+  nameOf: NameOf<Name>,
+): Map<Name, number> {
+  const places = new Map<Name, number>();
   headings.forEach((heading, at) => {
-    const column = columnOf(heading);
-    if (column && places.has(column)) {
-      throw fileFault('file.columns', `The first line names the ${column} column twice`);
+    const name = nameOf(heading);
+    if (name && places.has(name)) {
+      throw fileFault('file.columns', `The first line names the ${name} column twice`);
     }
-    if (column) {
-      places.set(column, at);
+    if (name) {
+      places.set(name, at);
     }
   });
   return places;
@@ -65,30 +62,40 @@ function placesOf(headings: readonly string[]): Map<Column, number> {
 const widthOf = (headings: readonly string[]): number =>
   headings.reduce((width, heading, at) => (heading.trim() === '' ? width : at + 1), 0);
 
+function noColumns([first, ...more]: readonly [string, ...string[]]) {
+  const which =
+    more.length === 0
+      ? `one of them has to be "${first}"`
+      : `these have to be there: ${[first, ...more].join(', ')}`;
+  return fileFault('file.columns', `The first line has to name the columns, and ${which}`);
+}
+
 /** Finds the separator and the columns, which may be in any order, from the file's first line. */
-export function readTable(whole: string): Table {
+export function readTable<Name extends string>(
+  whole: string,
+  { knownAs, needed }: Columns<Name>,
+): Table<Name> {
+  const nameOf: NameOf<Name> = (heading) => knownAs.get(plain(heading));
   const told = SEPARATOR_LINE.exec(whole);
   const text = told ? whole.slice(told[0].length) : whole;
   if (text.trim() === '') {
     throw fileFault('file.empty', 'The file is empty');
   }
-  const separator = (told ? [told[1]] : SEPARATORS).find((one) =>
-    firstOf(text, one).some((heading) => columnOf(heading) === 'email'),
-  );
+  const separator = (told ? [told[1]] : SEPARATORS).find((one) => {
+    const named = new Set(firstOf(text, one).map(nameOf));
+    return needed.every((name) => named.has(name));
+  });
   if (separator === undefined) {
-    throw fileFault(
-      'file.columns',
-      'The first line has to name the columns, and one of them has to be "email"',
-    );
+    throw noColumns(needed);
   }
   const records = recordsOf(text, separator);
   const { cells: headings } = records.next().value as FileRecord;
   return {
-    places: placesOf(headings),
+    places: placesOf(headings, nameOf),
     width: widthOf(headings),
     ignored: headings
       .map((heading) => heading.trim().slice(0, SHOWN.length))
-      .filter((heading) => heading !== '' && columnOf(heading) === undefined)
+      .filter((heading) => heading !== '' && nameOf(heading) === undefined)
       .slice(0, SHOWN.headings),
     records,
   };

@@ -75,8 +75,10 @@ export function BoardCard(props: BoardCardProps): JSX.Element {
       {href === null ? <p className={styles.gone}>no longer available</p> : null}
       <div className={styles.low}>
         {tone === null ? null : <StateBadge tone={tone} added={course.added} />}
-        <Fact course={course} />
-        {hasEveryDay && tone === 'in_progress' && due ? <Due iso={due.at} /> : null}
+        <span className={styles.facts}>
+          <Fact course={course} />
+          {hasEveryDay && tone === 'in_progress' && due ? <Due iso={due.at} /> : null}
+        </span>
       </div>
       {children}
     </li>
