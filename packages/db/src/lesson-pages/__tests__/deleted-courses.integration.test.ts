@@ -114,7 +114,7 @@ describe('the page of a course that was deleted for good', () => {
     await t.db.insert(schema.libraryItems).values(item);
     expect(await reached(page)).toEqual(every(true));
     await t.db.delete(schema.libraryItems).where(eq(schema.libraryItems.pageId, page.pageId));
-    expect(await reached(page)).toEqual(every(false));
+    expect(await findPage(t.db, org, page.pageId)).toBeUndefined();
   });
 });
 
