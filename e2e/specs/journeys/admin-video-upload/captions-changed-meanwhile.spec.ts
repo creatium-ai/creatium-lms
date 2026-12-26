@@ -61,3 +61,53 @@ test('captions a colleague added meanwhile are not replaced or removed unseen', 
     await expect(courses.main.getByText('No captions yet')).toBeVisible();
   });
 });
+
+test('a file chosen again after a lost answer is done, and never goes over a colleague’s', async ({
+  pageExpecting,
+  signInAs,
+  request,
+}) => {
+  const page = await pageExpecting([/Failed to load resource/, /captions\/de/]);
+  const courses = new CoursesPage(page);
+  const token = await signInAs('author');
+  const elsewhere = (text: string) =>
+    captionElsewhere(request, token, { videoId: UPLOADED_VIDEO, language: 'de', text });
+  const replace = async () => {
+    const choosing = page.waitForEvent('filechooser');
+    await courses.button('Replace: German').click();
+    await (await choosing).setFiles(OURS);
+  };
+  /** The next file arrives, and the browser never hears of it. */
+  const loseAnswer = (then?: () => Promise<void>) =>
+    page.route(
+      '**/admin-api/videos/*/captions/de*',
+      async (route) => {
+        await route.fetch();
+        await then?.();
+        await route.abort();
+      },
+      { times: 1 },
+    );
+  await elsewhere('An old one');
+  await courses.openCourse(COURSES.uploaded);
+  await courses.link('Captions').click();
+
+  await test.step('it had arrived', async () => {
+    await loseAnswer();
+    await replace();
+    await expect(courses.main.getByText(/the old file or the new one/)).toBeVisible();
+    await replace();
+    await expect(courses.main.getByText('German replaced.')).toBeVisible();
+  });
+
+  await test.step('a colleague saved another one right after it', async () => {
+    await loseAnswer(() => elsewhere('Theirs'));
+    await replace();
+    await expect(courses.main.getByText(/the old file or the new one/)).toBeVisible();
+    await replace();
+    await expect(courses.main.getByText(/^German has another file now/)).toBeInViewport();
+    await expectSound(page);
+    await replace();
+    await expect(courses.main.getByText('German replaced.')).toBeVisible();
+  });
+});
