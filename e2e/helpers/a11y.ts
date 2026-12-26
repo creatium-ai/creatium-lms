@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
-import { cutByBar, isBehindBar, isBehindModal, isFreeOnceScrolled, type Edges } from './under-bar';
+import { cutByBar, isBehindBar, isUnderScrim, isFreeOnceScrolled, type Edges } from './under-bar';
 
 /** WCAG 2.2 level AA, including the A and AA rules carried over from 2.0 and 2.1. */
 export const WCAG_22_AA_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -39,9 +39,9 @@ const stuckBars = (page: Page): Promise<Edges[]> =>
   );
 
 /**
- * Whether only a bar or an open modal makes the control look too small. One wholly behind a bar
- * shows nothing of where the bar ends, so that one has to come out when it is scrolled. A control
- * that cannot be measured stays a finding.
+ * Whether only a bar makes the control look too small, or a dialog keeps every press from it. One
+ * wholly behind a bar shows nothing of where the bar ends, so that one has to come out when it is
+ * scrolled. A control that cannot be measured stays a finding.
  */
 async function isOnlyCovered(page: Page, found: Found, bars: readonly Edges[]): Promise<boolean> {
   const [selector] = found.target;
@@ -50,7 +50,7 @@ async function isOnlyCovered(page: Page, found: Found, bars: readonly Edges[]): 
   if (!control || !box) {
     return false;
   }
-  if (await control.evaluate(isBehindModal)) {
+  if (await control.evaluate(isUnderScrim)) {
     return true;
   }
   const edges = { top: box.y, bottom: box.y + box.height };
@@ -64,8 +64,9 @@ async function isOnlyCovered(page: Page, found: Found, bars: readonly Edges[]): 
 /**
  * A control scrolled under a sticky bar, in part or wholly, reads to axe as too small a target. It
  * is reached by scrolling, and only the page's length decides where it lands, so that one finding
- * was a lottery. So was a control of the page behind a modal, cut by the modal's edge. Every other
- * finding stays, a control that is too small in plain view included.
+ * was a lottery. Under the scrim of an open dialog no control of the page can be pressed at all, and
+ * no scrolling brings it out. Every other finding stays, a control that is too small in plain view
+ * included.
  */
 async function withoutThoseCovered(page: Page, violations: Violations): Promise<Violations> {
   const sized = violations.find((violation) => violation.id === TARGET_SIZE);

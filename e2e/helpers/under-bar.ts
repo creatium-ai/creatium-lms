@@ -52,18 +52,24 @@ export function isFreeOnceScrolled(control: Element, smallest: number): boolean 
 }
 
 /**
- * Runs in the page. True for a control behind an open modal, where a press cannot get to it. The
- * modal has to be the front one and the control outside it, and nothing of the control may be in
- * front: a menu over the modal, or a page that the modal fails to cover, is still judged.
+ * Runs in the page. True when the scrim of an open dialog lies over the control, so no press gets
+ * to it. What the dialog holds and what lies over it, such as a menu, is in front of the scrim. A
+ * control that shows at no point, such as one scrolled out of a menu, is not known to be covered.
  */
-export function isBehindModal(control: Element): boolean {
-  const INSIDE = 2;
-  const front = [...document.querySelectorAll('[aria-modal="true"]')].at(-1);
-  if (front === undefined || front.contains(control)) {
-    return false;
-  }
+export function isUnderScrim(control: Element): boolean {
+  const INSIDE = 1;
   const { left, right, top, bottom } = control.getBoundingClientRect();
-  const across = [left + INSIDE, (left + right) / 2, right - INSIDE];
-  const down = [top + INSIDE, (top + bottom) / 2, bottom - INSIDE];
-  return !across.some((x) => down.some((y) => control.contains(document.elementFromPoint(x, y))));
+  const [west, east] = [Math.max(left, 0), Math.min(right, window.innerWidth)];
+  const [north, south] = [Math.max(top, 0), Math.min(bottom, window.innerHeight)];
+  const across = [west + INSIDE, (west + east) / 2, east - INSIDE];
+  const down = [north + INSIDE, (north + south) / 2, south - INSIDE];
+  const covered = across.flatMap((x) =>
+    down.flatMap((y) => {
+      const frontToBack = document.elementsFromPoint(x, y);
+      const own = frontToBack.findIndex((part) => control.contains(part));
+      const scrim = frontToBack.findIndex((part) => part.matches('[data-overlay-scrim]'));
+      return own === -1 ? [] : [scrim !== -1 && scrim < own];
+    }),
+  );
+  return covered.length > 0 && covered.every(Boolean);
 }
