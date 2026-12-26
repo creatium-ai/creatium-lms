@@ -32,7 +32,7 @@ export function registerContentRoutes(
   registerSampleCourseRoute(api, db, sample);
   registerCourseRoutes(api, db, lti, sample.webOrigin);
   registerCoursePictureRoutes(api, db);
-  registerCourseModuleRoutes(api, db);
+  registerCourseModuleRoutes(api, db, lti);
   registerCourseForAssistants(api, db, sample.webOrigin);
   registerLessonPageRoutes(api, db);
   registerLessonPageMarkdown(api, db);

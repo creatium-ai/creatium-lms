@@ -18,6 +18,13 @@ const TOOL_PATH = /^\/admin\/lti\/tools(?:\/([^/]+))?(\/test)?$/;
 
 const CONTROL_PATH = '/__lti-tools/control';
 
+const TOOL_LINK = 'https://coach.example.org/lti/launch';
+/** Without an address of its own the real API fills in the tool's. */
+export const withAddress = <T extends { url?: string }>(content: T): T & { url: string } => ({
+  ...content,
+  url: content.url || TOOL_LINK,
+});
+
 /** How the mock install stands for one token (see helpers/outside-tools-api.ts). */
 export type LtiToolsControl = 'off' | 'names_nobody';
 
@@ -44,7 +51,7 @@ const seed = (): LtiTool[] => [
       name: 'Practice coach',
       loginUrl: 'https://coach.example.org/lti/login',
       redirectUris: ['https://coach.example.org/lti/launch'],
-      targetLinkUri: 'https://coach.example.org/lti/launch',
+      targetLinkUri: TOOL_LINK,
       key: { kind: 'jwks_url', url: 'https://coach.example.org/lti/jwks' },
       custom: {},
       allowedFields: ['name'],
