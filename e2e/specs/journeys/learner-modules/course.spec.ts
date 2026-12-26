@@ -18,7 +18,7 @@ test.describe('a course made of modules', () => {
     const learner = new LearnerModulesPage(page);
     const token = await signInAs('modules-learner');
     await learner.open();
-    await expect(learner.row('Sales onboarding')).toContainText('1 of 6 lessons');
+    await expect(learner.row('Sales onboarding')).toContainText('16%');
     await learner.courseLink('Sales onboarding').click();
 
     await expect(learner.heading('Sales onboarding')).toBeVisible();
