@@ -38,22 +38,19 @@ export default async function AdminShellLayout({ children }: { children: ReactNo
   if (decision.kind === 'state') {
     return stateScreen(decision.state);
   }
-  await openSetupFirst(decision.me);
+  const { me } = decision;
+  await openSetupFirst(me);
   // Not waited for: the shell opens without the way to connect an assistant, which follows.
-  const connect = connectWay(decision.me);
+  const connect = connectWay(me);
   const [preferences, { look, logo, background }, mailAvailable] = await Promise.all([
     readPreferences(),
     loadBrand(),
-    mayOpenEmail(decision.me),
+    mayOpenEmail(me),
   ]);
-  const data = shellData(decision.me, {
-    ...preferences,
-    mailAvailable,
-    signOutPath: SIGN_OUT_PATH,
-  });
+  const data = shellData(me, { ...preferences, mailAvailable, signOutPath: SIGN_OUT_PATH });
   return (
     <AdminTheme look={look}>
-      <LmsTab id={decision.me.organisationId} />
+      <LmsTab id={me.organisationId} />
       <OrganizationIcon logo={logo} />
       <AdminShell
         data={data}
@@ -64,7 +61,7 @@ export default async function AdminShellLayout({ children }: { children: ReactNo
         connect={connect}
       >
         {twoStep === 'notice' ? (
-          <TwoStepNotice signInPath={SIGN_IN_PATH} account={decision.me.adminNeedsCode} />
+          <TwoStepNotice signInPath={SIGN_IN_PATH} account={me.adminNeedsCode} />
         ) : null}
         {children}
       </AdminShell>
