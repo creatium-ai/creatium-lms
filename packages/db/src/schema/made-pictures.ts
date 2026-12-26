@@ -9,6 +9,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { bytea, PICTURE_BYTES } from './brand.js';
 import { courses } from './courses.js';
 import { organisations } from './organisations.js';
 
@@ -36,6 +37,9 @@ export const madePictures = pgTable(
     state: text('state', { enum: MADE_STATES }).notNull().default('making'),
     /** Why it failed: one of `MADE_PICTURE_PROBLEMS`. */
     problem: text('problem'),
+    /** A short-lived webp for the editor who requested it. Never a published cover. */
+    preview: bytea('preview'),
+    previewOwner: uuid('preview_owner'),
     askedAt: timestamp('asked_at', { withTimezone: true }).notNull().defaultNow(),
     /** Given up at this time, also when the server that made it is gone. */
     endsAt: timestamp('ends_at', { withTimezone: true }).notNull(),
@@ -46,6 +50,12 @@ export const madePictures = pgTable(
     uniqueIndex('made_pictures_one_at_a_time')
       .on(t.courseId)
       .where(sql`${t.state} = 'making'`),
+    check(
+      'made_pictures_preview',
+      sql`(${t.preview} is null and ${t.previewOwner} is null)
+      or (${t.preview} is not null and ${t.previewOwner} is not null and ${t.state} = 'made'
+      and octet_length(${t.preview}) between 1 and ${sql.raw(String(PICTURE_BYTES))})`,
+    ),
     check('made_pictures_state_known', sql`${t.state} in ('making', 'made', 'failed')`),
     check('made_pictures_problem', sql`(${t.state} = 'failed') = (${t.problem} is not null)`),
   ],

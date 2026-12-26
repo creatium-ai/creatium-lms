@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gt, lt, sql } from 'drizzle-orm';
+import { and, count, eq, gt, lt, sql } from 'drizzle-orm';
 import { recordAudit, type AuditActor, type Transaction } from '../audit.js';
 import { holdOpenCompany } from '../company-access.js';
 import { openScene } from '../people/change.js';
@@ -13,6 +13,7 @@ const { brandLooks, courses, madePictures, coursePictureSettings } = schema;
 /** What goes into a picture, and what the course showed when it was asked for. */
 export interface PictureOrder {
   id: string;
+  automatic: boolean;
   course: CourseRow;
   /** Null: the company has the standard colors. */
   mainColor: string | null;
@@ -157,7 +158,7 @@ export function orderCoursePicture(
     if (refused) {
       return { status: refused };
     }
-    const order = await write(tx, course, giveUpAfterMs);
+    const order = { ...(await write(tx, course, giveUpAfterMs)), automatic };
     await recordAudit(tx, actor, {
       action: 'course.picture_ordered',
       targetId: courseId,
@@ -175,53 +176,35 @@ const showsTheSame = (now: CourseRow, before: CourseRow): boolean =>
   now.coverPhoto === before.coverPhoto &&
   now.coverVersion === before.coverVersion;
 
-/** Gives the course its picture, unless somebody chose another one while it was made. */
+/** Only an automatic order on a new course can publish a picture without Save changes. */
 export async function saveMadePicture(
   db: Database,
   actor: AuditActor,
-  { id, course: before }: PictureOrder,
+  { id, course: before, automatic }: PictureOrder,
   picture: NewCoursePicture,
 ): Promise<'made' | 'replaced'> {
   let result: 'made' | 'replaced' = 'replaced';
   await changeCover(db, actor, before.id, async (tx, now) => {
+    const preview =
+      !automatic && actor.id ? { previewOwner: actor.id, preview: picture.bytes } : {};
     const [mine] = await tx
       .update(madePictures)
-      .set(showsTheSame(now, before) ? { state: 'made' } : { state: 'failed', problem: 'replaced' })
+      .set(
+        showsTheSame(now, before)
+          ? { state: 'made', ...preview }
+          : { state: 'failed', problem: 'replaced' },
+      )
       .where(isStillMaking(id))
       .returning({ state: madePictures.state });
     if (mine?.state !== 'made') {
       return {};
     }
     result = 'made';
-    return putPicture(tx, actor.organisationId, before.id, picture);
+    return automatic ? putPicture(tx, actor.organisationId, before.id, picture) : {};
   });
   return result;
 }
 
 export async function failMadePicture(db: Database, id: string, problem: string): Promise<void> {
   await db.update(madePictures).set({ state: 'failed', problem }).where(isStillMaking(id));
-}
-
-export interface MadePictureRow {
-  state: 'making' | 'made' | 'failed';
-  problem: string | null;
-}
-
-/** How the last picture made for a course went. Undefined when none was, or it is a week ago. */
-export async function findMadePicture(
-  db: Database,
-  organisationId: string,
-  courseId: string,
-): Promise<MadePictureRow | undefined> {
-  const isOver = sql<boolean>`${madePictures.endsAt} < now()`;
-  const [row] = await db
-    .select({ state: madePictures.state, problem: madePictures.problem, isOver })
-    .from(madePictures)
-    .where(and(ofCompany(organisationId), eq(madePictures.courseId, courseId)))
-    .orderBy(desc(madePictures.askedAt))
-    .limit(1);
-  if (row?.state === 'making' && row.isOver) {
-    return { state: 'failed', problem: 'unreachable' };
-  }
-  return row && { state: row.state, problem: row.problem };
 }

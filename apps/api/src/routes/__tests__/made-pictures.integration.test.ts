@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import sharp from 'sharp';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MadePicture, type CreateCourseBody } from '@open-lms/contracts';
-import { schema } from '@open-lms/db';
+import { schema, sweepCoursePreviews } from '@open-lms/db';
 import { seedCourse, stored } from '@open-lms/db/testing';
 import {
   pictureAnswer,
@@ -126,13 +126,20 @@ describe('making a picture for a course', () => {
     }
   }, 60000);
 
-  it('asks OpenAI once with the company’s key and color, and stores the picture drawn anew', async () => {
+  it('returns a private preview without changing the course until the author saves', async () => {
     const mainColor = '#1A5FB4';
     await w.db
       .insert(schema.brandLooks)
       .values({ organisationId: w.org, mainColor, accentColor: '#D9A73E' });
     const id = await seedCourse(w.db, w.org, { title: 'Safe lifting' });
-    expect(await press(id)).toEqual({ available: true, state: 'making', problem: null });
+    const before = await coverOf(id);
+    const order = await press(id);
+    expect(order).toEqual({
+      available: true,
+      state: 'making',
+      problem: null,
+      orderId: expect.any(String),
+    });
     expect(await settled(id)).toEqual({ available: true, state: 'made', problem: null });
 
     expect(openAi.asked).toHaveLength(1);
@@ -154,12 +161,65 @@ describe('making a picture for a course', () => {
     expect(prompt).toContain('Safe lifting');
     expect(prompt).toContain(mainColor);
 
-    const { bytes } = await storedPicture(id);
+    expect(await coverOf(id)).toEqual(before);
+    expect(await storedPicture(id)).toBeUndefined();
+    expect(await auditOf(id)).toEqual([
+      { action: 'course.picture_ordered', actorId: author.id, details: { asked: 'button' } },
+    ]);
+    // A reload, another editor and a learner never receive this unsaved file.
+    const previewPath = at(id) + '?orderId=' + order.orderId;
+    expect(await stateOf(id)).not.toHaveProperty('preview');
+    const other = await w.actor(['author']);
+    expect((await other.call('get', previewPath)).body).not.toHaveProperty('preview');
+    const learner = await w.actor();
+    expect((await learner.call('get', previewPath)).status).toBe(403);
+    const { preview } = MadePicture.parse((await author.call('get', previewPath)).body);
+    expect(preview?.contentType).toBe('image/webp');
+    const bytes = Buffer.from(preview?.data ?? '', 'base64');
     expect(await sharp(bytes).metadata()).toMatchObject({ format: 'webp', width: 1400 });
+    expect(await coverOf(id)).toEqual(before);
+    await author.call('put', '/courses/' + id + '/picture', preview);
+    expect((await storedPicture(id)).bytes).toBeDefined();
     expect(await auditOf(id)).toEqual([
       { action: 'course.picture_ordered', actorId: author.id, details: { asked: 'button' } },
       { action: 'course.updated', actorId: author.id, details: { changed: ['thumbnailUrl'] } },
     ]);
+  });
+
+  it('keeps the old picture after cancel and a refused save, and counts abandoned previews', async () => {
+    const id = await seedCourse(w.db, w.org);
+    const path = '/courses/' + id + '/picture';
+    const data = (await plainPicture(30, 20)).toString('base64');
+    await author.call('put', path, { contentType: 'image/png', data });
+    const before = await coverOf(id);
+    expect(before.coverVersion).not.toBeNull();
+    for (let n = 0; n < PER_DAY; n += 1) {
+      const { orderId } = await press(id);
+      expect(await settled(id)).toMatchObject({ state: 'made' });
+      const result = await author.call('get', at(id) + '?orderId=' + orderId);
+      expect(result.body).toHaveProperty('preview');
+      expect(await coverOf(id)).toEqual(before);
+    }
+    expect(await press(id)).toMatchObject({ state: 'failed', problem: 'day_limit' });
+    const bad = await author.call('put', path, { contentType: 'image/webp', data: 'x' });
+    expect(bad.status).toBeGreaterThanOrEqual(400);
+    expect(await coverOf(id)).toEqual(before);
+  });
+
+  it('expires an unsaved preview while retaining its order for the daily limit', async () => {
+    const id = await seedCourse(w.db, w.org);
+    const { orderId } = await press(id);
+    expect((await settled(id)).state).toBe('made');
+    const path = at(id) + '?orderId=' + orderId;
+    await sweepCoursePreviews(w.db);
+    expect((await author.call('get', path)).body).toHaveProperty('preview');
+    await w.db.update(schema.madePictures).set({ askedAt: new Date(Date.now() - 31 * 60 * 1000) });
+    expect((await author.call('get', path)).body).not.toHaveProperty('preview');
+    await sweepCoursePreviews(w.db);
+    const rows = await w.db.select().from(schema.madePictures);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ state: 'made', preview: null, previewOwner: null });
+    expect(await storedPicture(id)).toBeUndefined();
   });
 
   it('makes one at a time for a course', async () => {

@@ -9,8 +9,13 @@ CREATE TABLE "made_pictures" (
 	"course_id" uuid,
 	"state" text DEFAULT 'making' NOT NULL,
 	"problem" text,
+	"preview" "bytea",
+	"preview_owner" uuid,
 	"asked_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"ends_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "made_pictures_preview" CHECK (("made_pictures"."preview" is null and "made_pictures"."preview_owner" is null)
+      or ("made_pictures"."preview" is not null and "made_pictures"."preview_owner" is not null and "made_pictures"."state" = 'made'
+      and octet_length("made_pictures"."preview") between 1 and 614400)),
 	CONSTRAINT "made_pictures_state_known" CHECK ("made_pictures"."state" in ('making', 'made', 'failed')),
 	CONSTRAINT "made_pictures_problem" CHECK (("made_pictures"."state" = 'failed') = ("made_pictures"."problem" is not null))
 );
