@@ -19,9 +19,11 @@ const HOW_FAR =
   'attempt is null when they have not started, and its progress goes from 0 to 1. dueAt, overdue and completedAt are about the whole course, and removedAt is set for someone who no longer has it. endsAt is when their access ends, or null for no end: once that has passed, somebody can be overdue and no longer able to open the course. scores is what the content reported, where scaled 1 is 100%, and lesson is null for a score of the whole course.';
 
 const LONG =
-  'When the scores make a page too long for one answer, they are left out and leftOut says so: ask again with the same cursor and a smaller limit.';
-const SCORES_LEFT_OUT =
-  'The scores: this page is too long with them. Ask again with the same cursor and a smaller limit than now, down to 1.';
+  'When the scores make a page too long for one answer, they are left out and leftOut says so, with the limit to ask again with.';
+const scoresLeftOut = (rows: number): string =>
+  rows > 0
+    ? `The scores: this page is too long with them. Ask again with the same cursor and limit ${rows} to get them.`
+    : 'The scores: those of the first one here are too long for an answer even alone, but people can see them on the course’s page in the LMS. For the scores of those after it, go on with limit 1.';
 
 const courseOf = ({ id, title, published }: Pick<ReportCourse, 'id' | 'title' | 'published'>) => ({
   id,
@@ -60,6 +62,18 @@ interface Scored {
   items: { scores: unknown }[];
 }
 
+// A shorter page ends at another row, whose cursor may be longer. No cursor has more characters.
+const LONGEST_CURSOR = 4096;
+
+/** How many rows, from the first on, one answer has room for with their scores. */
+function rowsWithScores({ items, ...rest }: Scored): number {
+  let length = JSON.stringify({ ...rest, items: [] }).length + LONGEST_CURSOR;
+  return items.findIndex((item) => {
+    length += JSON.stringify(item).length + 1;
+    return length > MAX_PART_LENGTH;
+  });
+}
+
 /** The page whole when it is short enough. Else all of its rows without scores, and it says so. */
 const fitting = <T extends Scored>(page: T) =>
   JSON.stringify(page).length <= MAX_PART_LENGTH
@@ -67,7 +81,7 @@ const fitting = <T extends Scored>(page: T) =>
     : {
         ...page,
         items: page.items.map(({ scores: _, ...item }) => item),
-        leftOut: SCORES_LEFT_OUT,
+        leftOut: scoresLeftOut(rowsWithScores(page)),
       };
 
 const countsOf = ({ enrolled, completed }: LearningSummary['previous']) => ({
