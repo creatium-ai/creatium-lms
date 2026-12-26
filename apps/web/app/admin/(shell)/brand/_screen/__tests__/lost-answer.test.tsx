@@ -7,6 +7,10 @@ import { changeThemeAction } from '../actions';
 import { BrandScreen } from '../BrandScreen';
 import { COPY, failureOf } from '../copy';
 
+vi.mock(
+  'next/navigation',
+  async () => (await import('../../../../../../test/next-navigation')).navigationMock,
+);
 vi.mock('../actions', () => ({
   changeLookAction: vi.fn(),
   changePictureAction: vi.fn(),
