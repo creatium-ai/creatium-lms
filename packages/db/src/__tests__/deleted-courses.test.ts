@@ -8,8 +8,8 @@ import { findingsIn, sourcesIn } from './course-reads.js';
 // a deleted course never has. The others are here, each with the reason why it needs neither.
 const NEEDS_NEITHER: Record<string, string[]> = {
   'the caller holds the course, and found it with the condition': [
-    'courses/copy/modules.ts addModules',
-    'courses/copy/modules.ts copyModules',
+    'courses/copy/contents.ts itemsIn',
+    'courses/copy/contents.ts modulesIn',
     'courses/cover.ts dropPicture',
     'courses/cover.ts removeCoursePicture',
     'courses/delete.ts deleteCourse',
@@ -31,6 +31,8 @@ const NEEDS_NEITHER: Record<string, string[]> = {
   'part of a launch, which holds the course and needs an enrolment': [
     'courses/attempt-content.ts AN_ITEM',
     'courses/attempt-content.ts THE_COURSE',
+    // A package by its id, from the launch or from a session that is open.
+    'courses/cmi5/course.ts reading',
     'courses/cmi5/launch.ts begun',
     'courses/cmi5/launch.ts newestPackage',
     'courses/items/launch.ts findItem',
@@ -70,6 +72,8 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'lesson-pages/findable.ts isOnPage',
   ],
   'it is about deleted courses, too': [
+    // Its files must stay when it was made and deleted before anyone heard of it.
+    'courses/file/once.ts courseAfterFailure',
     'courses/import-drafts.ts importAll',
     'courses/delete-for-good.ts removeHeld',
     'videos/captions.ts isPlayedBy',

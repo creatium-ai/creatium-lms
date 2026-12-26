@@ -4,6 +4,7 @@ import { type Launchable, type PackageManifest } from '../scorm/package/import.j
 import { type PackageLimits } from '../scorm/package/limits.js';
 import { fileOfHref, refuseManifest } from '../scorm/package/manifest-text.js';
 import { refuse } from '../scorm/package/problems.js';
+import { shortTitle } from '../scorm/package/title.js';
 
 const COURSE_STRUCTURE = 'cmi5.xml';
 /** Of the structure of one course as JSON, as it is stored. */
@@ -17,7 +18,7 @@ export interface Cmi5Contents extends Launchable {
 }
 
 /** The one AU this server launches. */
-export function onlyAu({ aus }: cmi5.Cmi5Course): cmi5.Cmi5Au {
+export function onlyAu<Au>({ aus }: { aus: readonly Au[] }): Au {
   if (aus.length > 1) {
     refuse('multi_au_unsupported', 'The course has more than one AU; only one is supported');
   }
@@ -34,7 +35,7 @@ function checkSize(course: cmi5.Cmi5Course): void {
   if (jsonBytes(course) > MAX_STRUCTURE_BYTES) {
     refuse(
       'manifest_too_large',
-      `The course in ${COURSE_STRUCTURE} takes more than the ${MAX_STRUCTURE_BYTES / 1024 ** 2} MiB it may have when it is stored. Export it again with fewer blocks, or split it into smaller courses.`,
+      `The course in ${COURSE_STRUCTURE} takes more than the ${MAX_STRUCTURE_BYTES / 1024 ** 2} MiB it may have when it is stored. Export it again with shorter texts or fewer blocks, or split it into smaller courses.`,
       COURSE_STRUCTURE,
     );
   }
@@ -53,7 +54,7 @@ function readCourseStructure(
   const au = onlyAu(course);
   checkSize(course);
   return {
-    title: textOf(course.title) ?? textOf(au.title) ?? course.id,
+    title: shortTitle(textOf(course.title) ?? textOf(au.title) ?? course.id),
     course,
     launchFile: fileOf(au),
     warnings: [...new Set(warnings.map((warning) => warning.code))],

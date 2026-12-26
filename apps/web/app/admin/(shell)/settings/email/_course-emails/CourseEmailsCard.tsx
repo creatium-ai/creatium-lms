@@ -2,6 +2,7 @@
 
 import type { CourseEmails } from '@open-lms/contracts';
 import { useRef, useState, type JSX } from 'react';
+import { useFreshAfterLeaving } from '../../../../../_ui/useFreshAfterLeaving';
 import { changeCourseEmailsAction, readCourseEmailsAction } from './actions';
 import type { CourseEmailsResult } from './change';
 import { failureText, NOT_KEPT, NOTE, TITLE, UNKNOWN } from './copy';
@@ -36,6 +37,7 @@ function useSwitch(saved: boolean) {
   const [isUnknown, setIsUnknown] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const sending = useRef(false);
+  const leaveStale = useFreshAfterLeaving();
 
   const turn = async (enabled: boolean): Promise<void> => {
     if (sending.current) {
@@ -46,6 +48,9 @@ function useSwitch(saved: boolean) {
     setIsOn(enabled);
     const outcome = await outcomeOf(enabled);
     setIsUnknown(outcome.isOn === null);
+    if (outcome.isOn === null) {
+      leaveStale();
+    }
     setIsOn(outcome.isOn ?? enabled);
     setFailure(outcome.said);
     sending.current = false;
