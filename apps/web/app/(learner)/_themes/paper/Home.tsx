@@ -30,7 +30,7 @@ function Main({ home }: { home: LearnerHome }): JSX.Element {
     return home.courses === null ? (
       <Unread talk={talk} />
     ) : (
-      <NoCourses coach={coach} hasFinishedAll={hasFinishedAll} />
+      <NoCourses coach={coach} hasFinishedAll={hasFinishedAll} hasHistory={home.hasHistory} />
     );
   }
   const hasModules = active.modules === null || active.modules.length > 0;
