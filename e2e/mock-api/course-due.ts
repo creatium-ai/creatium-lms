@@ -34,12 +34,37 @@ export function withDue(book: RuleBook, courses: readonly Course[], row: Enrolle
   return { ...row, byHand, dueAt, overdue: late && published };
 }
 
+export interface DueSent {
+  due?: DueDate;
+  /** The one the sender saw. */
+  dueWas?: DueDate;
+}
+
+/** Refused when their own due date is neither the one the sender saw nor the one that is sent. */
+function dueMoved(row: Enrolled, { due, dueWas }: DueSent): Answer | null {
+  if (due === undefined || dueWas === undefined) {
+    return null;
+  }
+  const instants = [due, dueWas].map((each) => Date.parse(ownDueOf(each) ?? ''));
+  const now = Date.parse(row.ownDueAt ?? '');
+  return instants.some((at) => Object.is(at, now))
+    ? null
+    : failure('conflict', [{ path: 'body.dueWas', message: 'mock: changed meanwhile' }]);
+}
+
+/** Why PUT of an enrolment cannot save this due date, or null when it can, or when none was sent. */
+export function dueRefused(row: Enrolled | undefined, sent: DueSent): Answer | null {
+  const problem = sent.due ? dueProblem(sent.due, false) : null;
+  return problem ?? (row ? dueMoved(row, sent) : null);
+}
+
 /** PATCH of one enrolment: another due date, or none, for someone enrolled by hand. */
 export function changeOwnDue(
   book: RuleBook,
   row: Enrolled | undefined,
-  due: DueDate | undefined,
+  sent: DueSent,
 ): Answer | null {
+  const { due } = sent;
   const problem = dueProblem(due, false);
   if (problem || due === undefined) {
     return problem;
@@ -50,19 +75,23 @@ export function changeOwnDue(
   if (book.byRule.has(row.enrolmentId)) {
     return failure('conflict');
   }
-  row.ownDueAt = ownDueOf(due);
-  return null;
+  const moved = dueMoved(row, sent);
+  row.ownDueAt = moved ? row.ownDueAt : ownDueOf(due);
+  return moved;
 }
 
-interface NewDates {
-  due?: DueDate;
+interface NewDates extends DueSent {
   endsAt?: string | null;
   endsAtWas?: string | null;
 }
 
+// Asking for the end that is there already is a retry, whatever the sender last saw.
+const endMoved = ({ endsAt: held = null }: Enrolled, { endsAt, endsAtWas }: NewDates): boolean =>
+  endsAtWas !== held && endsAt !== held;
+
 // The end may be set for anyone enrolled. A day that has passed, or falls before a due date, is not one.
 function endRefusal(row: Enrolled, { due, endsAt = null, endsAtWas }: NewDates): Answer | null {
-  if (endsAtWas !== (row.endsAt ?? null)) {
+  if (endMoved(row, { endsAt, endsAtWas })) {
     return failure('conflict');
   }
   const dueAt = due ? ownDueOf(due) : row.ownDueAt;
@@ -77,12 +106,12 @@ export function changeDates(
   dates: NewDates,
 ): Answer | null {
   if (dates.endsAt === undefined) {
-    return changeOwnDue(book, row, dates.due);
+    return changeOwnDue(book, row, dates);
   }
   if (!row || row.removedAt !== null) {
     return failure('not_found');
   }
-  const refused = endRefusal(row, dates) ?? (dates.due ? changeOwnDue(book, row, dates.due) : null);
+  const refused = endRefusal(row, dates) ?? (dates.due ? changeOwnDue(book, row, dates) : null);
   if (refused === null) {
     row.endsAt = dates.endsAt;
   }

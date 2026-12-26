@@ -22,7 +22,7 @@ import {
 import { makeCopy, type CopyResult } from './copy';
 import { removeCourse, type DeleteResult } from './delete';
 import { setDates, type DatesResult } from './dates';
-import { setRuleDue, type DueResult } from './due';
+import { setOwnDue, setRuleDue, type DueResult } from './due';
 import {
   enrolRound,
   removeLearner,
@@ -109,6 +109,15 @@ export async function changeDatesAction(
   change: unknown,
 ): Promise<DatesResult> {
   return setDates(courseId, userId, change);
+}
+
+export async function changeOwnDueAction(
+  courseId: string,
+  userId: string,
+  due: unknown,
+  was: unknown,
+): Promise<DueResult> {
+  return setOwnDue(courseId, userId, due, was);
 }
 
 export async function changeRuleDueAction(
