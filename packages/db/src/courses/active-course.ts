@@ -2,6 +2,7 @@ import { and, eq, isNull, or, sql } from 'drizzle-orm';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { stillOpen } from './access.js';
+import { onlyMarked } from './mark-read.js';
 import { itemCounts, visibleTo, type Learner } from './my-course.js';
 
 const { activeCourses, courses, enrolments } = schema;
@@ -10,10 +11,11 @@ const { activeCourses, courses, enrolments } = schema;
 const openTo = (learner: Learner) =>
   and(visibleTo(learner), courses.published, stillOpen(sql`${enrolments}`));
 
-// A finished course that got a new lesson has something to do in it again.
+// A finished course that got a new lesson has something to do in it again. One that was only marked
+// as completed has not.
 const isUnfinished = or(
   isNull(enrolments.completedAt),
-  sql`(${itemCounts} ->> 'completed')::int < (${itemCounts} ->> 'total')::int`,
+  sql`(${itemCounts} ->> 'completed')::int < (${itemCounts} ->> 'total')::int and not ${onlyMarked}`,
 );
 
 /** The course the person picked, or null when they picked none that they still have to do. */

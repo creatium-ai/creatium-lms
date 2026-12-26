@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { dueOfEnrolment, toDue } from './due.js';
+import { onlyMarked } from './mark-read.js';
 import {
   accessOfEnrolment,
   currentAttempt,
@@ -51,6 +52,7 @@ const mine = (db: Database, learner: Learner) =>
       title: courses.title,
       published: courses.published,
       completedAt: enrolments.completedAt,
+      onlyMarked,
       itemCounts,
       progress: attempts.progress,
       timeSpentSeconds: attempts.timeSpentSeconds,
@@ -67,10 +69,14 @@ type Row = Awaited<ReturnType<typeof mine>>[number];
 
 const hasEnded = ({ access }: Row): boolean => access?.ended === true;
 
-/** Lessons to do in a course they had completed. One that cannot be opened has nothing to do. */
+/**
+ * Lessons to do in a course they had completed. One that cannot be opened has nothing to do, and
+ * neither has one that somebody marked as completed: what they did not do in it is not new.
+ */
 function addedTo(row: Row): number {
   const { published, completedAt, itemCounts: counts } = row;
-  return published && completedAt && counts && !hasEnded(row) ? counts.total - counts.completed : 0;
+  const isOver = row.onlyMarked || hasEnded(row);
+  return published && completedAt && counts && !isOver ? counts.total - counts.completed : 0;
 }
 
 const DAY_MS = 86_400_000;

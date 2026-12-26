@@ -7,6 +7,7 @@ import { type CourseKindName } from './authoring.js';
 import { type CoverRow } from './cover.js';
 import { dueOfEnrolment, pathDayOfEnrolment, toDue, type DueJson } from './due.js';
 import { type LaunchRequest } from './launch.js';
+import { type OwnMark, toOwnMark } from './mark-read.js';
 import { videoBeforeOf, type VideoBefore } from './video-before.js';
 
 const { attempts, courses, enrolments } = schema;
@@ -76,7 +77,7 @@ export type LearnerCompletion =
   | { rule: 'watched_share'; percent: number };
 
 /** A course as its learner sees it before opening it. The address comes only with a launch. */
-export interface MyCourse extends CourseAccess {
+export interface MyCourse extends OwnMark, CourseAccess {
   enrolmentId: string;
   enrolledAt: Date;
   completedAt: Date | null;
@@ -158,6 +159,7 @@ export function toMyCourse(row: MyCourseRow): MyCourse {
     enrolmentId: enrolment.id,
     enrolledAt: enrolment.createdAt,
     completedAt: enrolment.completedAt,
+    ...toOwnMark(enrolment, attempt),
     dueAt: toDue(row.due).dueAt,
     ...(row.pathDay ? { pathDueAt: new Date(row.pathDay) } : {}),
     ...access,

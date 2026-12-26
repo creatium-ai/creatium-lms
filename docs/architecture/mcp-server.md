@@ -138,8 +138,9 @@ courses that were later unpublished. Removed enrolments are excluded. The counts
 `total`, `notStarted`, `inProgress` and `completed`. Retries count once. With `courseId`,
 the same API returns `courseId`, `state`, `completedAt` and `attempt`, and `itemCounts` for a
 course made of modules. A course stays completed when lessons are added later: `completed` is then
-lower than `total`. An unstarted course has a null attempt. An attempt includes progress from 0 to
-1 and time spent in seconds. Use the course state for completion because a video can meet its
+lower than `total`. It is also lower when an admin marked the course as completed by hand. The
+answer then has `completedByHand: true` and the day as `completedDay`, without the name or the reason. An unstarted course has a
+null attempt. An attempt includes progress from 0 to 1 and time spent in seconds. Use the course state for completion because a video can meet its
 completion threshold below 100%. These reads neither launch a course nor change its progress.
 
 ### Reading the courses of a company

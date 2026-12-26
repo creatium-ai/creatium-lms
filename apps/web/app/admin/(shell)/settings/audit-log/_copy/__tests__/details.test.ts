@@ -123,6 +123,8 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'enrolment.added': ['person', { courseId: ID }],
   'enrolment.removed': ['person', { courseId: ID, keptBy: 'rule' }],
   'enrolment.due_changed': ['person', { courseId: ID, due: 'fixed' }],
+  'enrolment.marked_complete': ['person', { courseId: ID, day: '2026-12-01', reason: 'On site' }],
+  'enrolment.mark_removed': ['person', { courseId: ID }],
   'enrolment.end_changed': ['person', { courseId: ID, from: 'none', to: '2027-01-14' }],
   'enrolment.exported': ['organisation', { filter: 'late', lines: '3', unitId: ID }],
   'enrolment_rule.created': ['course', RULE],
@@ -224,8 +226,9 @@ describe('the details of a record', () => {
   });
 
   it('says why a video was refused, and keeps the ids of videos to itself', () => {
-    expect(linesOf({ reason: 'codec' })).toEqual(['Why: browsers cannot play it']);
-    expect(linesOf({ reason: 'something_new' })).toEqual(['Why: something_new']);
+    const refused = (reason: string) => linesOf({ reason }, {}, 'video');
+    expect(refused('codec')).toEqual(['Why: browsers cannot play it']);
+    expect(refused('something_new')).toEqual(['Why: something_new']);
     const attached = { videoId: 'v2', replacedVideoId: 'v1', contentType: 'video/mp4' };
     expect(linesOf(attached)).toEqual([]);
   });
@@ -282,6 +285,16 @@ describe('the details of a record', () => {
       'Course: a course',
       'Still enrolled by a learning path',
     ]);
+  });
+
+  it('says the day and the reason of a course marked as completed, word for word', () => {
+    // The last is also the code of a video that was refused.
+    for (const reason of ['Attended the class on site', 'codec']) {
+      expect(linesOf({ day: '2026-12-01', reason })).toEqual([
+        'Completed on 1 December 2026',
+        `Why: ${reason}`,
+      ]);
+    }
   });
 
   it('says both names of a category and how many courses it is on, also when only a capital changed', () => {

@@ -68,6 +68,9 @@ interface WrittenEnrolment {
   organisationId: string;
   byHand: boolean;
   completedAt: string | null;
+  completedReason: string | null;
+  completedDay: string | null;
+  completedBy: string | null;
   removedAt: string | null;
   dueAt: string | null;
   endsAt: string | null;
@@ -75,6 +78,15 @@ interface WrittenEnrolment {
 }
 
 const at = (time: string | null): Date | null => (time === null ? null : new Date(time));
+
+const toRow = (written: WrittenEnrolment): EnrolmentRow => ({
+  ...written,
+  completedAt: at(written.completedAt),
+  removedAt: at(written.removedAt),
+  dueAt: at(written.dueAt),
+  endsAt: at(written.endsAt),
+  createdAt: new Date(written.createdAt),
+});
 
 /**
  * One person into one course, by hand. Again changes nothing; a removed row comes back, without
@@ -97,6 +109,9 @@ export async function enrol(db: Database, target: EnrolmentTarget): Promise<Enro
         returning id::text as "id", user_id::text as "userId", course_id::text as "courseId",
           organisation_id::text as "organisationId", by_hand as "byHand",
           ${timeText(sql`enrolments.completed_at`)} as "completedAt",
+          enrolments.completed_reason as "completedReason",
+          enrolments.completed_day::text as "completedDay",
+          enrolments.completed_by::text as "completedBy",
           ${timeText(sql`enrolments.removed_at`)} as "removedAt",
           ${timeText(sql`enrolments.due_at`)} as "dueAt",
           ${timeText(sql`enrolments.ends_at`)} as "endsAt",
@@ -108,16 +123,7 @@ export async function enrol(db: Database, target: EnrolmentTarget): Promise<Enro
       ? { status: 'enrolled', enrolment, changed: false }
       : whyNotEnrolled(db, target);
   }
-  const [row] = written;
-  const enrolment: EnrolmentRow = {
-    ...row,
-    completedAt: at(row.completedAt),
-    removedAt: at(row.removedAt),
-    dueAt: at(row.dueAt),
-    endsAt: at(row.endsAt),
-    createdAt: new Date(row.createdAt),
-  };
-  return { status: 'enrolled', enrolment, changed: true };
+  return { status: 'enrolled', enrolment: toRow(written[0]), changed: true };
 }
 
 /** What still covers a person whose enrolment by hand is taken back. */

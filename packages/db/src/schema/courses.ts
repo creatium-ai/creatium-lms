@@ -4,6 +4,7 @@ import {
   bigint,
   boolean,
   check,
+  date,
   foreignKey,
   index,
   integer,
@@ -14,7 +15,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { addressChecks, contentChecks, ltiCourseRules } from './course-rules.js';
+import { addressChecks, contentChecks, ltiCourseRules, markChecks } from './course-rules.js';
 import { organisations } from './organisations.js';
 import { users } from './people.js';
 
@@ -190,8 +191,14 @@ export const enrolments = pgTable(
     organisationId: uuid('organisation_id')
       .notNull()
       .references(() => organisations.id, { onDelete: 'cascade' }),
-    /** Set at the first completed attempt and kept from then on. */
+    /** Set at the first completed attempt, or by hand, and kept from then on. */
     completedAt: timestamp('completed_at', { withTimezone: true }),
+    /** Why somebody marked it as completed by hand. Null when nobody did. */
+    completedReason: text('completed_reason'),
+    /** The day they chose. `completedAt` is a time near it, which can be on another date in UTC. */
+    completedDay: date('completed_day'),
+    /** Who marked it. Goes when that person does, so it does not tell whether it was marked. */
+    completedBy: uuid('completed_by').references(() => users.id, { onDelete: 'set null' }),
     /** Set when the enrolment is taken away. The row and its attempts stay for reports. */
     removedAt: timestamp('removed_at', { withTimezone: true }),
     /** Enrolled by a person, not only by a rule. Unknown writers count as by hand, so the row stays. */
@@ -217,6 +224,11 @@ export const enrolments = pgTable(
     index('enrolments_org_standing')
       .on(t.organisationId, t.courseId, t.userId, t.completedAt)
       .where(sql`${t.removedAt} is null`),
+    // For the delete of a person, which looks for the marks they made.
+    index('enrolments_completed_by')
+      .on(t.completedBy)
+      .where(sql`${t.completedBy} is not null`),
+    ...markChecks(t),
     foreignKey({
       name: 'enrolments_user_organisation_fk',
       columns: [t.userId, t.organisationId],

@@ -21,8 +21,9 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
     file: 'learning',
     as: 'enrollments',
     why: 'the courses they are or were enrolled in',
-    gives: columns('id completed_at removed_at by_hand due_at ends_at created_at'),
-    leaves: IN_COURSE,
+    gives: columns('id completed_at completed_day removed_at by_hand due_at ends_at created_at'),
+    // The reason is a note for the staff. The person does not see it anywhere else either.
+    leaves: [...IN_COURSE, ...columns('completed_by completed_reason')],
     reads: COURSE,
     whose: own,
   },

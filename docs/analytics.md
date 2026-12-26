@@ -27,6 +27,9 @@ The page says so in a line under the numbers, which a phone leaves out, and the 
 column. Someone enrolled in two courses counts twice in both. The list of courses also has drafts,
 with the enrollments they keep, so its rows can add up to more than the completion rate counts.
 
+- **Marked by hand:** a course that somebody marked as completed for a person counts like any other,
+  on the day it was marked for. Undoing the completion takes it out of the numbers again, unless the
+  person has completed the course themselves.
 - **Days:** a day is the 24 hours before the moment the page was read, not a calendar day, so time
   zones do not move the numbers. The page and the file say at what time a day ends, in UTC. Two files
   made at different times cut the days at different times, so their days can differ.
@@ -109,6 +112,12 @@ The two addresses for the learners of one course also take `unitId=<id>`, for on
 teams under it, or `groupId=<id>`, for one group. Both at once are refused with a 400. A team the
 caller may not see is a 404, like one that does not exist, and so is a group for anyone who may not
 see all people.
+
+`PUT /courses/<id>/enrolments/<user>/completion` marks a course as completed for one person, with
+`{ "day": "2026-12-01", "reason": "Attended the class" }`, and `DELETE` undoes the completion. Both need
+`enrolments.manage`. Neither touches what the person completed themselves. The lists of learners and
+of a person's courses then have `completionMark`, with the day, the reason and who marked it. Show that
+`day`: `completedAt` is a time near it, which can be on the date before.
 
 Someone with `progress.read` over some teams only gets the courses the people in those teams have,
 and counts of those people alone. The lists of the learners of a course and of a learning path give an

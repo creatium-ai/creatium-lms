@@ -29,6 +29,7 @@ import { logLearned } from '../learning/log-events.js';
 import { type LtiContext } from '../lti/context.js';
 import { type ScormContent } from '../scorm/launch.js';
 import { registerActiveCourse } from './active-course.js';
+import { toByHand } from './course-days.js';
 import { MyCoursesListKey, noSuchCourse, toAttemptProgress, toMyCourse } from './course-shapes.js';
 import { courseTool, progressTool, listMyCoursesTool } from './course-tools.js';
 import { registerLaunch } from './learning-launch.js';
@@ -114,15 +115,13 @@ function registerMyProgress(api: Api, db: () => Database): void {
           userId: principal.id,
         });
       }
-      const { course, state, completedAt, attempt, itemCounts } = await readMyCourse(
-        db(),
-        principal,
-        query.courseId,
-      );
+      const mine = await readMyCourse(db(), principal, query.courseId);
+      const { course, state, completedAt, attempt, itemCounts } = mine;
       return {
         courseId: course.id,
         state,
         completedAt,
+        ...toByHand(mine),
         attempt,
         ...(itemCounts ? { itemCounts } : {}),
       };

@@ -37,7 +37,8 @@ export type PersonField = (typeof PERSON_FIELDS)[number];
 const REACTIVATED_AS = ['active', 'invited'] as const;
 
 // Normally only field names and ids. Deletions can retain names, a renamed category keeps both of
-// its names, and mail changes record the server and public sender address. Credentials never belong in audit details.
+// its names, a course marked as completed keeps the reason given, and mail changes record the server
+// and public sender address. Credentials never belong in audit details.
 export interface AuditDetails
   extends
     AiCoachAudit,

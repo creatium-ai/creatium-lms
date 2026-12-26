@@ -17,7 +17,7 @@ import {
   type NamedItem,
   type VideoRow,
 } from '@open-lms/db';
-import { toAccessDay, toPathDay } from './course-days.js';
+import { toAccessDay, toByHand, toPathDay } from './course-days.js';
 import { toLinkShown } from './link-shown.js';
 import { ApiError } from '../errors.js';
 
@@ -171,6 +171,7 @@ export function toMyCourse(item: MyCourseRow): MyCourse {
     enrolmentId: item.enrolmentId,
     enrolledAt: iso(item.enrolledAt),
     completedAt: isoOrNull(item.completedAt),
+    ...toByHand(item),
     dueAt: isoOrNull(item.dueAt),
     ...toPathDay(item),
     ...toAccessDay(item),

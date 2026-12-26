@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CompletedDay } from '../courses/completion-mark.js';
 import { pageOf, PageQuery } from '../courses/paging.js';
 
 const Id = z.guid();
@@ -37,6 +38,7 @@ export const MyPathCourse = z.object({
   id: Id,
   title: z.string(),
   completedAt: Timestamp.nullable(),
+  completedDay: CompletedDay,
   /** As in `MyCourse`. */
   endsAt: Timestamp.optional(),
   ended: z.boolean().optional(),

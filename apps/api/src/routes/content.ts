@@ -8,6 +8,7 @@ import { registerCourseModuleRoutes } from './course-modules.js';
 import { registerCoursePictureRoutes } from './course-pictures.js';
 import { registerCourseRoutes } from './courses.js';
 import { registerEnrolmentRuleRoutes } from './enrolment-rules.js';
+import { registerCompletionMark } from './completion-mark.js';
 import { registerEnrolmentRoutes } from './enrolments.js';
 import { registerLearningPathRoutes } from './learning-paths.js';
 import { registerLearningRoutes } from './learning.js';
@@ -37,6 +38,7 @@ export function registerContentRoutes(
   registerLessonPageRoutes(api, db);
   registerLessonPageMarkdown(api, db);
   registerEnrolmentRoutes(api, db);
+  registerCompletionMark(api, db);
   registerPackagesStatusRoute(api, scorm !== undefined);
   registerScormPackageRoutes(api, db, scorm?.store);
   registerCmi5PackageRoutes(api, db, scorm?.store);

@@ -54,6 +54,14 @@ describe('one learner of the file', () => {
     expect([cells[STATUS], cells[FINISHED]]).toEqual(['Deactivated', '2026-03-02']);
   });
 
+  it('has the day that was marked by hand, also where the time kept for it is on the day before', () => {
+    const cells = cellsOf({
+      completedAt: '2026-12-25T20:00:00.000Z',
+      completionMark: { byName: 'Robin', reason: 'Attended the class', day: '2026-12-26' },
+    });
+    expect([cells[STATUS], cells[FINISHED]]).toEqual(['Finished', '2026-12-26']);
+  });
+
   it('has a name, else an email, else says that there is none', () => {
     const of = (displayName: string | null, email: string | null) =>
       cellsOf({ displayName, email })[NAME];

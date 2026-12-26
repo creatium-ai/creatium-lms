@@ -3,6 +3,7 @@ import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { dueOfEnrolment } from './due.js';
 import { enrolledAtText, progressOf, type EnrolmentProgress } from './enrolment-page.js';
+import { markedByName } from './mark-read.js';
 
 const { attempts, courses, enrolments, users } = schema;
 
@@ -64,6 +65,7 @@ export function learnerRows(db: Database, chosen: Chosen, order: SQL[]) {
       deactivated: sql<boolean>`${users.status} = 'deactivated'`,
       attempt: attempts,
       due: dueOfEnrolment,
+      markedByName,
       at: enrolledAtText,
     })
     .from(page)

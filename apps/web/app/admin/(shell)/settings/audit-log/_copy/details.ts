@@ -202,6 +202,10 @@ export function detailLines(
     if (key === 'groupId') {
       return `Group: ${placeName('group', within)}`;
     }
+    // Somebody's own words, not one of the codes a video is refused with.
+    if (key === 'reason' && subject.type === 'person') {
+      return `Why: ${list(value).join(', ')}`;
+    }
     const say = Object.hasOwn(DETAILS, key) ? DETAILS[key] : undefined;
     return say ? say(list(value), units) : `${key}: ${list(value).join(', ')}`;
   });

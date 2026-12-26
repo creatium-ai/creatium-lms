@@ -135,6 +135,25 @@ describe('learner course reads over MCP', () => {
     });
   });
 
+  it('says that a course was marked as completed by hand, and not by whom or why', async () => {
+    const actor = await w.actor();
+    const admin = await w.actor(['admin']);
+    const { courseId: id } = await seedInModules(w.db, w.org, [{}]);
+    const path = `/courses/${id}/enrolments/${actor.id}`;
+    await admin.call('put', path);
+    const reason = 'Attended the class on site';
+    await admin.call('put', `${path}/completion`, { day: '2026-12-01', reason });
+    const { text } = await call('get_my_progress', { courseId: id }, actor);
+    expect(JSON.parse(text)).toMatchObject({
+      state: 'completed',
+      completedByHand: true,
+      completedDay: '2026-12-01',
+      itemCounts: { total: 1, completed: 0 },
+    });
+    expect(text).not.toContain(reason);
+    expect(text).not.toContain(admin.id);
+  });
+
   it('reports only progress and never changes the saved rows across the course lifecycle', async () => {
     const actor = await w.actor();
     const id = await enrol(actor);

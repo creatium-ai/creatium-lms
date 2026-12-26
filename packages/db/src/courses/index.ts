@@ -8,6 +8,7 @@ export * from './delete.js';
 export * from './categories.js';
 export * from './rename-category.js';
 export * from './cmi5/index.js';
+export * from './completion-mark.js';
 export { type ContentResult } from './content-result.js';
 export * from './course-list.js';
 export {
@@ -40,6 +41,7 @@ export * from './learners-file.js';
 export * from './learners-of-all.js';
 export { type LearnerStatus } from './learner-status.js';
 export * from './lists.js';
+export { type CompletionMark } from './mark-read.js';
 export * from './modules/index.js';
 export { findMyCourse, type MyCourse, type MyCourseResult } from './my-course.js';
 export { readMySummary, type MySummary } from './my-summary.js';

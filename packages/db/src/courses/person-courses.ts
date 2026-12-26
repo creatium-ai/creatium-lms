@@ -12,6 +12,7 @@ import {
   type EnrolmentProgress,
 } from './enrolment-page.js';
 import { currentAttempt } from './my-course.js';
+import { markedByName } from './mark-read.js';
 import { toPage, type Page } from './paging.js';
 
 const { attempts, courses, enrolments, users } = schema;
@@ -63,6 +64,7 @@ export async function listPersonCourses(
       },
       attempt: attempts,
       due: dueOfEnrolment,
+      markedByName,
       at: enrolledAtText,
     })
     .from(enrolments)
