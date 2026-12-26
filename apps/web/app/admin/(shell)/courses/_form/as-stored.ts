@@ -38,6 +38,17 @@ function plain(known: Known, detail: Detail): string {
     : values[detail].replace(/\r\n?/g, '\n').trim();
 }
 
+const typedLines = ({ objectives }: FormValues): string =>
+  objectives
+    .split(/[\r\n]+/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join('\n');
+
+/** A line is written in another way, if only by the spaces in it: the stored one may have the old. */
+export const isTidied = (one: Known, other: Known, detail: Detail): boolean =>
+  detail === 'objectives' && typedLines(one.values) !== typedLines(other.values);
+
 /** Whether both come to the same once they are stored, however they were typed. */
 export const isSame = (one: Known, other: Known, detail: Detail): boolean =>
   plain(one, detail) === plain(other, detail);
