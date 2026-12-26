@@ -163,7 +163,7 @@ describe('the line under a lesson', () => {
       'after the day it is due',
       ITEMS.pricing,
       { ...OPEN, dueAt },
-      'Due 10 Jan 2099 · Open until 14 Jan 2099',
+      'Due January 10 · Open until 14 Jan 2099',
     ],
   ])('has a dot between two things only: %s', async (_name, itemId, over, said) => {
     // Alone in its course: only then does a lesson say when the course is due.
