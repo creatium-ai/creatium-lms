@@ -21,6 +21,7 @@ import { decodeCursor, encodeCursor } from '../groups/cursor.js';
 import { type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
 import { registerGroupMemberRoutes } from './group-members.js';
+import { listGroupsTool } from './people-tools.js';
 
 const GROUP_PATH = '/groups/:id';
 const READ_PEOPLE = 'people.read';
@@ -34,6 +35,7 @@ function registerReading(api: Api, db: () => Database): void {
     access: READ_PEOPLE,
     query: GroupsQuery,
     response: GroupsPage,
+    mcp: listGroupsTool,
     handler: async ({ principal, query }) => {
       const { organisationId } = principal;
       const { q: search, source, limit } = query;

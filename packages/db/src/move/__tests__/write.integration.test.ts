@@ -57,7 +57,8 @@ beforeAll(async () => {
     status: 'active',
     externalId: 'account-on-the-old-server',
   });
-  await old.db.insert(roleAssignments).values({ organisationId: oak, userId: mover, role: ROLE });
+  const held = { organisationId: oak, userId: mover, role: ROLE, signedInAt: new Date() };
+  await old.db.insert(roleAssignments).values(held);
   await seedInModules(old.db, oak, [{ title: 'First call', ...FRAMED }]);
   await seedLibraryItem(old.db, oak, { title: 'First call', ...FRAMED });
   await seedToolLesson();
@@ -120,6 +121,12 @@ describe('writing a company into a new LMS', () => {
     expect(written.lti_line_items).toContainEqual(
       expect.objectContaining({ item_id: toolLesson, course_id: null }),
     );
+  });
+
+  it('leaves behind when somebody last signed in on the old server', async () => {
+    await arrive(t.db, adminId, copy);
+    const held = await t.db.select().from(roleAssignments).where(eq(roleAssignments.userId, mover));
+    expect(held).toMatchObject([{ role: ROLE, signedInAt: null }]);
   });
 
   it('makes the same of the rules from then on as the old LMS does', async () => {

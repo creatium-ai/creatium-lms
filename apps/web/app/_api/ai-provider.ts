@@ -4,6 +4,7 @@ import {
   AiProviderSettings,
   type AiProviderBody,
   type AiProviderId,
+  type SeenTime,
 } from '@open-lms/contracts';
 import { callAdminApi, type ApiResult, type ApiSession } from './admin-call';
 
@@ -21,8 +22,15 @@ export const saveAiProvider = (
   session?: ApiSession,
 ): Settings => callAdminApi({ method: 'PUT', path: `${PATH}/${provider}`, body, shape }, session);
 
-export const removeAiProvider = (provider: AiProviderId, session?: ApiSession): Settings =>
-  callAdminApi({ method: 'DELETE', path: `${PATH}/${provider}`, shape }, session);
+/** Removes the key that was seen, and not one that took its place since. */
+export const removeAiProvider = (
+  provider: AiProviderId,
+  seenChangedAt: SeenTime,
+  session?: ApiSession,
+): Settings => {
+  const path = `${PATH}/${provider}?${new URLSearchParams({ seenChangedAt })}`;
+  return callAdminApi({ method: 'DELETE', path, shape }, session);
+};
 
 export const chooseAiProvider = (provider: AiProviderId, session?: ApiSession): Settings =>
   callAdminApi({ method: 'POST', path: `${PATH}/${provider}/use`, shape }, session);

@@ -25,6 +25,7 @@ it('includes completions after unpublishing and ignores removals, peers and unfi
       notStarted: 26,
       inProgress: 0,
       completed: 1,
+      ended: 0,
     });
   } finally {
     await t.close();
