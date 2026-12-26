@@ -1,7 +1,22 @@
 import { z } from 'zod';
+import { LinkCompletionRule } from './content.js';
 
 // Only compared with what is stored, so the limits of a text that is saved do not hold here.
 const Text = z.string().trim();
+
+/** What a course opened, or null for nothing yet: one value, compared as a whole. */
+const ContentWas = z
+  .discriminatedUnion('kind', [
+    z.strictObject({ kind: z.literal('link'), url: Text, completionRule: LinkCompletionRule }),
+    z.strictObject({
+      kind: z.literal('video'),
+      /** Left out for an uploaded file, as in a change. */
+      url: Text.optional(),
+      durationSeconds: z.number().nullable().default(null),
+      completionPercent: z.number(),
+    }),
+  ])
+  .nullable();
 
 /**
  * What the caller saw in a course before changing it, trimmed as a change is. A field sent with
@@ -12,6 +27,7 @@ export const CourseWas = z
     title: Text,
     description: Text.nullable(),
     objectives: z.array(Text).transform((lines) => lines.filter((line) => line !== '')),
+    content: ContentWas,
   })
   .partial();
 export type CourseWas = z.infer<typeof CourseWas>;

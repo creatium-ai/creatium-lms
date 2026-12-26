@@ -83,3 +83,49 @@ describe('a course that was changed since the change to it was begun', () => {
     expect(result).toEqual({ status: 'not_found' });
   });
 });
+
+describe('what a course opens, changed since the change to it was begun', () => {
+  const LINK = {
+    kind: 'link',
+    contentUrl: 'https://a.example.org/',
+    completionRule: 'on_open',
+  } as const;
+  const VIDEO = {
+    kind: 'video',
+    contentUrl: 'https://a.example.org/v.mp4',
+    completionRule: 'watched_share',
+    completionPercent: 80,
+    durationSeconds: 90,
+  } as const;
+  const MINE = { ...LINK, contentUrl: 'https://mine.example.org/' };
+  const refused = { status: 'changed_meanwhile', fields: ['content'] };
+
+  it.each([
+    ['its address', LINK, { ...LINK, contentUrl: 'https://old.example.org/' }],
+    ['how it is done', LINK, { ...LINK, completionRule: 'on_confirm' }],
+    ['its type', VIDEO, LINK],
+    ['its length', VIDEO, { ...VIDEO, durationSeconds: 60 }],
+    ['the share to watch', VIDEO, { ...VIDEO, completionPercent: 100 }],
+  ] as const)('stays when someone else changed %s', async (_, now, content) => {
+    expect(await save({ content: MINE }, { content }, now)).toEqual(refused);
+  });
+
+  it('is changed as one when nobody else did, whatever else they changed', async () => {
+    const was = { title: 'Old', content: VIDEO };
+    const result = await save({ content: MINE }, was, VIDEO);
+    expect(result).toMatchObject({
+      status: 'updated',
+      course: { ...MINE, title: 'Theirs', durationSeconds: null, completionPercent: null },
+    });
+  });
+
+  it('is taken again when it is there already', async () => {
+    const result = await save({ content: MINE }, { content: LINK }, MINE);
+    expect(result).toMatchObject({ status: 'updated', course: MINE });
+  });
+
+  it('is an uploaded file only while the course has one', async () => {
+    const { contentUrl: _, ...file } = VIDEO;
+    expect(await save({ content: MINE }, { content: file }, VIDEO)).toEqual(refused);
+  });
+});

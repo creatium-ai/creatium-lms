@@ -28,6 +28,7 @@ import {
   changesOf,
   logThumbnail,
   noSuchTool,
+  seenOf,
   valuesOf,
 } from './course-content.js';
 import { registerCourseCopyRoute } from './course-copy.js';
@@ -132,7 +133,7 @@ function registerChange(api: Api, db: () => Database, lti: () => LtiContext): vo
       };
       const actor = actorOf(principal, requestId);
       const course = changed(
-        await updateCourse(db(), actor, params.courseId, changes, was && changesOf(was)),
+        await updateCourse(db(), actor, params.courseId, changes, was && seenOf(was)),
       );
       if (body.thumbnailUrl !== undefined) {
         logThumbnail(log, course);

@@ -38,7 +38,7 @@ export function useSavedCover(
   const save = async (values: FormValues): Promise<SaveResult> => {
     const result = await changeCourseAction(course.id, {
       values,
-      rules: rulesToSave(rules, initial, values),
+      rules: rulesToSave(rules, [initial, ...opened.unanswered], values),
       shownPhoto: shownPhoto(course, values),
       ...category.asked,
       opened,

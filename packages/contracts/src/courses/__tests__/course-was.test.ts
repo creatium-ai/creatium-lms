@@ -23,6 +23,21 @@ describe('what a course was when a change to it was begun', () => {
     });
   });
 
+  it.each([
+    { kind: 'link', url: 'https://a.example.org/', completionRule: 'on_open' },
+    { kind: 'video', completionPercent: 80, durationSeconds: null },
+    {
+      kind: 'video',
+      url: 'https://a.example.org/v.mp4',
+      completionPercent: 80,
+      durationSeconds: 9,
+    },
+    null,
+  ])('holds what a course opened, an uploaded file without an address: %j', (content) => {
+    const change = { content: { kind: 'video', completionPercent: 90 }, was: { content } };
+    expect(UpdateCourseBody.parse(change).was).toEqual({ content });
+  });
+
   it('is no change of its own', () => {
     expect(UpdateCourseBody.safeParse({ was: { title: 'Old' } }).success).toBe(false);
   });

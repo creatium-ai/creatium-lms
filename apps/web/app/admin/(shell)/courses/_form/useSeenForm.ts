@@ -24,7 +24,7 @@ export function useSeenForm(opened: SeenForm) {
 
   /** Takes in what a save of `typed` came to. Answers what the form has to show then, if not that. */
   const hear = (typed: FormValues, result: SaveResult): FormValues | null => {
-    if ('now' in result && result.now) {
+    if (result.kind === 'changed_meanwhile' && result.now) {
       const kept = withTheirs(seen.initial, typed, result.now.initial);
       const { category } = seen.initial;
       know({ ...result.now, initial: { ...result.now.initial, category } }, kept);

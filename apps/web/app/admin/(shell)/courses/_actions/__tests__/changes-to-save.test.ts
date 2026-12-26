@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { aCourse, COURSE_ID } from '../../../../../../test/courses';
+import type { Course } from '../../../../../_api/course-shape';
 import { fetchCourse, updateCourse } from '../../../../../_api/courses';
 import { valuesOf, type FormValues } from '../../_form/course-form';
 import { seenFormOf } from '../../_form/seen-form';
@@ -67,13 +68,16 @@ describe('a change of a course, with what its form opened with', () => {
     const now = aCourse({ title: 'Theirs' });
     vi.mocked(updateCourse).mockResolvedValue({ ok: false, kind: 'conflict', paths: ['title'] });
     vi.mocked(fetchCourse).mockResolvedValue({ ok: true, data: now });
-    expect(await change({ title: 'Mine' })).toEqual({ kind: 'conflict', now: seenFormOf(now) });
+    expect(await change({ title: 'Mine' })).toEqual({
+      kind: 'changed_meanwhile',
+      now: seenFormOf(now),
+    });
   });
 
   it('says so too when the course cannot be read, and that it is gone when it is', async () => {
     vi.mocked(updateCourse).mockResolvedValue({ ok: false, kind: 'conflict', paths: ['title'] });
     vi.mocked(fetchCourse).mockResolvedValue({ ok: false, kind: 'unavailable', reason: 'network' });
-    expect(await change({ title: 'Mine' })).toEqual({ kind: 'conflict', now: null });
+    expect(await change({ title: 'Mine' })).toEqual({ kind: 'changed_meanwhile', now: null });
     vi.mocked(fetchCourse).mockResolvedValue({ ok: false, kind: 'not_found' });
     expect(await change({ title: 'Mine' })).toEqual({ kind: 'gone' });
   });
@@ -119,7 +123,10 @@ describe('a change after a save that got no answer', () => {
   ])('leaves it to the author when someone else %s', async (_, now) => {
     stored(now);
     const course = { ...COURSE, ...now };
-    expect(await change(lost, lost)).toEqual({ kind: 'conflict', now: seenFormOf(course) });
+    expect(await change(lost, lost)).toEqual({
+      kind: 'changed_meanwhile',
+      now: seenFormOf(course),
+    });
     expect(updateCourse).not.toHaveBeenCalled();
   });
 
@@ -132,5 +139,63 @@ describe('a change after a save that got no answer', () => {
     vi.mocked(fetchCourse).mockResolvedValue({ ok: false, kind: 'unavailable', reason: 'network' });
     expect(await change(lost, lost)).toEqual({ kind: 'unreachable' });
     expect(updateCourse).not.toHaveBeenCalled();
+  });
+});
+
+describe('what a course opens', () => {
+  const link = (url: string) => ({ kind: 'link', url, completionRule: 'on_open' }) as const;
+  const video = {
+    kind: 'video',
+    url: 'https://a.example.org/v.mp4',
+    file: null,
+    durationSeconds: 65,
+    completionPercent: 80,
+  } as const;
+  const save = async (content: Course['content'], typed: Partial<FormValues>, lost?: object) => {
+    const opened = valuesOf({ ...COURSE, content });
+    vi.mocked(fetchCourse).mockResolvedValue({ ok: true, data: { ...COURSE, content } });
+    const unanswered = lost ? [{ ...opened, ...lost }] : [];
+    return changeCourse(COURSE_ID, {
+      values: { ...opened, ...typed },
+      rules: {},
+      shownCategory: opened.category,
+      opened: { values: opened, updatedAt: COURSE.updatedAt, unanswered },
+    });
+  };
+
+  it('goes with all that it was', async () => {
+    await save(video, { percent: '90' });
+    const { file: _, ...was } = video;
+    expect(sent()).toEqual({ content: { ...was, completionPercent: 90 }, was: { content: was } });
+  });
+
+  it('is told as a file when it was an uploaded one', async () => {
+    const file = { id: COURSE_ID, name: 'a.mp4', sizeBytes: 9 } as never;
+    await save({ ...video, url: null, file }, link('https://mine.example.org/'));
+    expect(sent()?.was).toEqual({
+      content: { kind: 'video', completionPercent: 80, durationSeconds: null },
+    });
+  });
+
+  it('is not sent when it is as it was', async () => {
+    await save(link('https://a.example.org/'), { title: 'Mine' });
+    expect(sent()).toEqual({ title: 'Mine', was: { title: 'Price talk' } });
+  });
+
+  it('is put back over what a save without an answer had stored', async () => {
+    const [old, mine] = ['https://old.example.org/', 'https://mine.example.org/'];
+    const opened = valuesOf({ ...COURSE, content: link(old) });
+    const data = { ...COURSE, content: link(mine), updatedAt: '2026-12-24T10:00:00.000Z' };
+    vi.mocked(fetchCourse).mockResolvedValue({ ok: true, data });
+    await changeCourse(COURSE_ID, {
+      values: opened,
+      rules: {},
+      opened: {
+        values: opened,
+        updatedAt: COURSE.updatedAt,
+        unanswered: [{ ...opened, url: mine }],
+      },
+    });
+    expect(sent()).toMatchObject({ content: link(old), was: { content: link(mine) } });
   });
 });

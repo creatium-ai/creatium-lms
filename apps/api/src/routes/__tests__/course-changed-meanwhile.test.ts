@@ -41,6 +41,27 @@ describe('PATCH /courses/:courseId with what the course was', () => {
     expect(Course.parse(res.body)).toMatchObject({ title: 'Theirs', description: 'Mine' });
   });
 
+  it('refuses another address in place of one someone else gave', async () => {
+    const link = (url: string) => ({ kind: 'link', url, completionRule: 'on_open' });
+    const id = await seedCourse(w.db, w.org, {
+      kind: 'link',
+      contentUrl: 'https://theirs.example.org/',
+      completionRule: 'on_open',
+    });
+    const save = (was: string) =>
+      author.call('patch', `/courses/${id}`, {
+        content: link('https://mine.example.org/'),
+        was: { content: link(was) },
+      });
+
+    const refused = await save('https://old.example.org/');
+    expect(refused.status).toBe(409);
+    expect(ErrorBody.parse(refused.body).error.details?.map(({ path }) => path)).toEqual([
+      'content',
+    ]);
+    expect((await save('https://theirs.example.org/')).status).toBe(200);
+  });
+
   it('goes on as before without it', async () => {
     const { res } = await change({ title: 'Mine' });
     expect(res.status).toBe(200);

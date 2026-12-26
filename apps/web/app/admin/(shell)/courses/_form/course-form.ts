@@ -106,7 +106,7 @@ function lengthRefused(values: FormValues, needsLength: boolean): FormCheck | nu
   return { ok: false, errors: { ...(rest.ok ? {} : rest.errors), length: error } };
 }
 
-const secondsOf = (values: FormValues): number | null => {
+export const secondsOf = (values: FormValues): number | null => {
   const length = lengthOf(values.minutes, values.seconds);
   return length.ok ? length.seconds : null;
 };
@@ -151,9 +151,13 @@ export const CONTENT_FIELDS = [
   'percent',
 ] as const;
 
-/** Content nobody touched is not sent, so a package added meanwhile is not replaced by it. */
-export const rulesToSave = (rules: FormRules, was: FormValues, now: FormValues): FormRules =>
-  CONTENT_FIELDS.every((field) => was[field] === now[field])
+/** Content like in all of `was` is content nobody touched. It is not sent, so a package added meanwhile is not replaced by it. */
+export const rulesToSave = (
+  rules: FormRules,
+  was: readonly FormValues[],
+  now: FormValues,
+): FormRules =>
+  was.every((one) => CONTENT_FIELDS.every((field) => one[field] === now[field]))
     ? { ...rules, contentFixed: true }
     : rules;
 

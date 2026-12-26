@@ -1,5 +1,6 @@
 import 'server-only';
 import type { ApiFailure } from '../../../../_api/admin-call';
+import type { SeenForm } from '../_form/seen-form';
 
 /** Why an action did not happen, in the few words the screens have for it. */
 export type Failure =
@@ -16,6 +17,8 @@ export type Failure =
   | { kind: 'no_picture'; why?: string }
   /** After a lost answer: the course has another category by now, and nothing was saved. */
   | { kind: 'category_moved'; category: string }
+  /** Someone else changed the same fields. `now`: the course as it is, null when it was not read. */
+  | { kind: 'changed_meanwhile'; now: SeenForm | null }
   /** No answer came, so the change may or may not have been saved. */
   | { kind: 'unreachable' }
   | { kind: 'failed'; requestId: string | null };
@@ -23,7 +26,10 @@ export type Failure =
 /** Every reason but those that only a save of the modules, or of the picture, has. */
 export function failureOf(
   failure: ApiFailure,
-): Exclude<Failure, { kind: 'not_in_library' | 'no_picture' | 'category_moved' }> {
+): Exclude<
+  Failure,
+  { kind: 'not_in_library' | 'no_picture' | 'category_moved' | 'changed_meanwhile' }
+> {
   switch (failure.kind) {
     case 'signed_out':
     case 'account':

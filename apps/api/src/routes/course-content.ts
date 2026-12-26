@@ -1,5 +1,15 @@
-import { type CourseContentInput, type UpdateCourseBody } from '@open-lms/contracts';
-import { findLtiTool, type CourseContentValues, type CourseRow, type Database } from '@open-lms/db';
+import {
+  type CourseContentInput,
+  type CourseWas,
+  type UpdateCourseBody,
+} from '@open-lms/contracts';
+import {
+  findLtiTool,
+  type CourseContentValues,
+  type CourseRow,
+  type CourseSeen,
+  type Database,
+} from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { type Log } from '../http/request-context.js';
 import { type LtiContext } from '../lti/context.js';
@@ -63,6 +73,12 @@ export const changesOf = ({
   ...(objectives === undefined ? {} : { objectives }),
   ...(category === undefined ? {} : { category: category || null }),
   ...pictureChange({ thumbnailUrl, coverPhoto }),
+});
+
+/** What the caller saw before, in the shape of the changes it is compared with. */
+export const seenOf = ({ content, ...texts }: CourseWas): CourseSeen => ({
+  ...changesOf(texts),
+  ...(content === undefined ? {} : { content: content && toContentValues(content) }),
 });
 
 // Whether it has one now, not the address: where an author keeps pictures is not for the logs.

@@ -5,6 +5,7 @@ import {
   LinkCompletionRule,
   LtiToolParams,
   PictureBody,
+  type UpdateCourseBody,
 } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
@@ -25,17 +26,13 @@ import {
   type FieldErrors,
   type FormValues,
 } from '../_form/course-form';
-import { MOST_UNANSWERED } from '../_form/seen-form';
 import { COURSES_PATH } from '../_list/list-state';
 import { categoryToSave } from './category-to-save';
-import { changesToSave, refusalOf, type ChangedMeanwhile } from './changes-to-save';
+import { changesToSave, openedWith, refusalOf } from './changes-to-save';
 import { failureOf, type Failure } from './outcome';
 
 export type SaveResult =
-  | { kind: 'saved'; id: string }
-  | { kind: 'invalid'; errors: FieldErrors }
-  | ChangedMeanwhile
-  | Failure;
+  { kind: 'saved'; id: string } | { kind: 'invalid'; errors: FieldErrors } | Failure;
 
 export type PublishResult = { kind: 'done'; state: CourseState } | Failure;
 
@@ -60,11 +57,6 @@ const Rules = z.strictObject({
   keepsFile: z.boolean().optional(),
   contentFixed: z.boolean().optional(),
 });
-const Opened = z.strictObject({
-  values: Values,
-  updatedAt: Text,
-  unanswered: z.array(Values).max(MOST_UNANSWERED),
-});
 const SaveInput = z.strictObject({
   values: Values,
   rules: Rules,
@@ -73,7 +65,7 @@ const SaveInput = z.strictObject({
   /** Set when an earlier save of another category got no answer. */
   unansweredSince: Text.optional(),
   /** What the form knows of the course. Left out, its other details are saved whole. */
-  opened: Opened.optional(),
+  opened: openedWith(Values).optional(),
 });
 const BROKEN = { kind: 'failed', requestId: null } as const;
 
@@ -166,6 +158,25 @@ async function photoToSave(
   return isBare ? shownPhoto : undefined;
 }
 
+/** Saves what is new in `body`, if anything is. */
+async function send(
+  courseId: string,
+  body: UpdateCourseBody,
+  given: z.infer<typeof SaveInput>,
+): Promise<SaveResult> {
+  const asked = await changesToSave(courseId, body, given);
+  if (!asked.ok) {
+    return asked.refusal;
+  }
+  const answer = asked.changes && (await updateCourse(courseId, asked.changes));
+  if (answer === null || answer.ok) {
+    return done(courseId);
+  }
+  return answer.kind === 'invalid'
+    ? { kind: 'invalid', errors: errorsOfPaths(answer.paths) }
+    : refusalOf(courseId, answer);
+}
+
 /**
  * Changes a course's details and content. A refusal (409) means people started it, so
  * its kind is fixed, or that it was published meanwhile and now needs its video's length.
@@ -192,17 +203,7 @@ export async function changeCourse(id: unknown, input: unknown): Promise<SaveRes
   }
   const coverPhoto = await photoToSave(courseId, given.data);
   const details = { title, description, objectives, category: category.category };
-  const asked = await changesToSave(courseId, { ...details, content, coverPhoto }, given.data);
-  if (!asked.ok) {
-    return asked.refusal;
-  }
-  const answer = asked.changes && (await updateCourse(courseId, asked.changes));
-  if (answer === null || answer.ok) {
-    return done(courseId);
-  }
-  return answer.kind === 'invalid'
-    ? { kind: 'invalid', errors: errorsOfPaths(answer.paths) }
-    : refusalOf(courseId, answer);
+  return send(courseId, { ...details, content, coverPhoto }, given.data);
 }
 
 /** Sets the person's own picture for a course that is there. */

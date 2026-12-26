@@ -1,13 +1,19 @@
-import type { Course, UpdateCourseBody } from '@open-lms/contracts';
+import type { UpdateCourseBody } from '@open-lms/contracts';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aCourse } from '../../../../../../test/courses';
 import { renderInTheme } from '../../../../../../test/render';
+import type { Course } from '../../../../../_api/course-shape';
 import { fetchCourse, updateCourse } from '../../../../../_api/courses';
 import { CourseForm } from '../CourseForm';
 import { seenFormOf } from '../seen-form';
 
+// What a course opens, told without the parts a change of it does not have.
+const plainContent = vi.hoisted(() => (value: unknown) => {
+  const { file: _, ...content } = (value ?? {}) as Record<string, unknown>;
+  return 'kind' in content ? Object.entries(content).sort() : value;
+});
 const router = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() };
 vi.mock('next/navigation', () => ({
   useRouter: () => router,
@@ -29,7 +35,7 @@ vi.mock('../../../../../_api/courses', () => ({
     const now = api.course as Record<string, unknown>;
     const sent = Object.entries(changes).filter(([, value]) => value !== undefined);
     const same = (one: unknown, other: unknown) =>
-      JSON.stringify(one || null) === JSON.stringify(other || null);
+      JSON.stringify(plainContent(one) || null) === JSON.stringify(plainContent(other) || null);
     const paths = sent.flatMap(([field, value]) =>
       field in was && !same(was[field as keyof typeof was], now[field]) && !same(value, now[field])
         ? [field]
@@ -158,6 +164,42 @@ describe('a course somebody else changed while its form was open', () => {
     await waitFor(() => expect(message()).toContain('Save again in a moment.'));
     expect(value('Course name')).toBe('Mine');
     expect(stored().title).toBe('Theirs');
+  });
+
+  const video = {
+    kind: 'video',
+    url: 'https://old.example.org/v.mp4',
+    file: null,
+    durationSeconds: 65,
+    completionPercent: 80,
+  } as const;
+
+  it('is told what it opens now when both gave it another address', async () => {
+    open(aCourse({ title: 'Price talk', content: video }));
+    elsewhere({ content: { ...video, url: 'https://theirs.example.org/v.mp4' } });
+    type('Address', 'https://mine.example.org/v.mp4');
+    await save();
+    await waitFor(() =>
+      expect(message()).toContain('What it opens is now “https://theirs.example.org/v.mp4”'),
+    );
+    expect(value('Address')).toBe('https://mine.example.org/v.mp4');
+    await save();
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(stored().content).toMatchObject({ url: 'https://mine.example.org/v.mp4' });
+  });
+
+  it('has its old address again when that is put back after a lost answer', async () => {
+    open(aCourse({ title: 'Price talk', content: video }));
+    api.isLost = true;
+    type('Address', 'https://mine.example.org/v.mp4');
+    await save();
+    await waitFor(() => expect(message()).toContain('could not be reached'));
+    expect(stored().content).toMatchObject({ url: 'https://mine.example.org/v.mp4' });
+    api.isLost = false;
+    type('Address', video.url);
+    await save();
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(stored().content).toMatchObject({ url: video.url });
   });
 
   it('is gone when somebody deleted it', async () => {

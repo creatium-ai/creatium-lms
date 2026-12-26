@@ -76,7 +76,7 @@ interface WhyNotProps {
 }
 
 const WhyNot = ({ problem, theirs }: WhyNotProps): JSX.Element =>
-  'now' in problem ? (
+  problem.kind === 'changed_meanwhile' ? (
     <ChangedMeanwhile theirs={theirs} />
   ) : (
     <>{failureText(problem, CONFLICTS.change)}</>

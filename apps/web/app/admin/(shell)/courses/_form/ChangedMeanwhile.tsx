@@ -1,4 +1,5 @@
 import type { JSX } from 'react';
+import { CHANGED_MEANWHILE } from '../_copy/reasons';
 import { MEANWHILE_COPY as C } from './form-copy';
 import * as S from './styles';
 import type { TheirChanges } from './their-changes';
@@ -7,7 +8,7 @@ import type { TheirChanges } from './their-changes';
 export function ChangedMeanwhile({ theirs }: { theirs: TheirChanges | null }): JSX.Element {
   return (
     <>
-      {C.notSaved}
+      {CHANGED_MEANWHILE}
       {theirs?.clashes.map((clash) => (
         <S.Theirs key={clash.label}>{C.isNow(clash.label, clash.theirs)}</S.Theirs>
       ))}
