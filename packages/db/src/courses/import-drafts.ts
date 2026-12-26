@@ -6,6 +6,7 @@ import { openScene } from '../people/change.js';
 import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
 import { courseItems, courseModules, courses } from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { holdAnyCategory } from './category-lock.js';
 import { type LinkedCourse, rowsOf } from './linked-modules.js';
 import { sameId } from './sample.js';
 
@@ -75,8 +76,9 @@ async function importAll(
   { key, courses: asked, isSeen }: DraftImport,
 ): Promise<DraftImportResult> {
   const { organisationId } = actor;
-  // The order of the locks: who asks, the company, the categories, then the rows of courses. The
-  // categories have no lock of their own yet. One that a rename takes belongs after the company.
+  // The order of the locks: the categories, who asks, the company, then the rows of courses. A
+  // rename of a category waits for this, and finds the courses made here.
+  await holdAnyCategory(tx, organisationId);
   if (!(await openScene(tx, actor, policy))) {
     return { status: 'not_allowed' };
   }
