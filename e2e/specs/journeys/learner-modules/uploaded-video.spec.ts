@@ -71,7 +71,9 @@ test.describe('a lesson that plays an uploaded video', () => {
     await learner.seekTo(30);
     await expect.poll(() => learner.position()).toBeGreaterThan(32);
     await learner.pause();
-    await expect.poll(async () => (await attempt())?.positionSeconds).toBeGreaterThan(31);
+    // The report of the pause is the last one: until it is in, the progress still grows.
+    const at = await learner.position();
+    await expect.poll(async () => (await attempt())?.positionSeconds).toBeGreaterThan(at - 0.1);
     const before = await attempt();
     expect(before?.progress).toBeGreaterThan(0);
     expect(before?.completedAt).toBeNull();
