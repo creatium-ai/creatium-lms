@@ -5,13 +5,15 @@ const FIRST_ERROR_STATUS = 400;
 const aborted = (url: string): string => `request failed: ${url} (net::ERR_ABORTED)`;
 
 /**
- * The page that answers a sign-in with an email sends its own form on at once. The browser can leave
- * it before it has noted the end of the answer, and then calls the load aborted.
+ * Two answers send the browser on to the sign-in at once: the page that answers an email, and the
+ * check of the code in the sign-up. The browser can leave before it has noted the end of the answer,
+ * and then calls the request aborted.
  */
-const isHandOver = (request: Request): boolean =>
-  request.method() === 'POST' &&
-  request.isNavigationRequest() &&
-  new URL(request.url()).pathname === '/auth/sign-in';
+const isHandOver = (request: Request): boolean => {
+  const { pathname } = new URL(request.url());
+  const path = request.isNavigationRequest() ? '/auth/sign-in' : '/sign-up';
+  return request.method() === 'POST' && pathname === path;
+};
 
 /** Chromium can drop the pending tab icon when the test leaves the page. */
 const isTabIcon = (request: Request): boolean =>
