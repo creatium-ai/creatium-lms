@@ -171,7 +171,8 @@ describe('recordAudit', () => {
     const holding = RECORDED_ACTIONS.filter((action) =>
       JSON.stringify(storedDetails(action, everything)).includes(name),
     );
-    expect(holding.sort()).toEqual([...KEEPS_NAME].map((type) => `${type}.deleted`).sort());
+    const deletions = [...KEEPS_NAME].map((type) => `${type}.deleted`);
+    expect(holding.sort()).toEqual([...deletions, 'course.deleted_for_good'].sort());
     expect(storedDetails('unit.role_given', everything)).not.toEqual({});
   });
 

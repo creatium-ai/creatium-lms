@@ -6,6 +6,7 @@ import { type Database } from '../sign-in.js';
 import { type UnitScope } from '../unit-scope.js';
 import { type CourseKindName, type CourseRow } from './authoring.js';
 import { courseInScope } from './course-scope.js';
+import { notDeleted } from './not-deleted.js';
 import { toPage, type Page } from './paging.js';
 
 const { auditEvents, courses } = schema;
@@ -38,13 +39,15 @@ export const COURSE_COUNT_TIMEOUT_MS = 1000;
 
 const sortTitle = sql<string>`lower(${courses.title})`;
 
+/** In any letter case, as everywhere a category is looked for. */
+export const isNamed = (category: string) =>
+  eq(sql`lower(${courses.category})`, sql`lower(${category})`);
+
 function inCategory(category: string | undefined) {
   if (category === undefined) {
     return undefined;
   }
-  return category === ''
-    ? isNull(courses.category)
-    : eq(sql`lower(${courses.category})`, sql`lower(${category})`);
+  return category === '' ? isNull(courses.category) : isNamed(category);
 }
 
 /** A course made of modules has no kind of its own, and neither has one with nothing in it yet. */
@@ -77,6 +80,7 @@ const isMadeBy = (db: Database, personId: string) =>
 const matching = (db: Database, filter: Omit<CourseFilter, 'after' | 'limit'>) =>
   and(
     eq(courses.organisationId, filter.organisationId),
+    notDeleted,
     filter.search ? hasText(courses.title, filter.search) : undefined,
     filter.published === undefined ? undefined : eq(courses.published, filter.published),
     isSingle(filter.single),

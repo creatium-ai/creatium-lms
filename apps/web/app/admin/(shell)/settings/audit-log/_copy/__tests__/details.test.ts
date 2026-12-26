@@ -48,6 +48,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
     { changed: ['displayName', 'email', 'userName', 'name', 'externalId', 'invite'] },
   ],
   'person.deactivated': ['person', {}],
+  'person.data_exported': ['person', {}],
   'person.reactivated': ['person', { status: 'invited' }],
   'role.given': ['person', ROLE],
   'role.removed': ['person', ROLE],
@@ -72,6 +73,9 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'video_upload.started': ['video', {}],
   'video_upload.cancelled': ['video', {}],
   'video_upload.refused': ['video', { reason: 'not_a_video' }],
+  'video_captions.added': ['video', { language: 'de' }],
+  'video_captions.replaced': ['video', { language: 'de' }],
+  'video_captions.removed': ['video', { language: 'de' }],
   'course.video_attached': [
     'course',
     { videoId: ID, replacedVideoId: ID, contentType: 'video/mp4' },
@@ -79,6 +83,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'course.video_detached': ['course', { videoId: ID }],
   'unit.role_given': ['person', { ...ROLE, unitId: ID }],
   'unit.role_removed': ['person', { ...ROLE, unitId: ID }],
+  'course_emails.changed': ['organisation', { courseEmails: 'on' }],
   'ai_coach.changed': [
     'organisation',
     { changed: ['coachOn', 'coachName', 'coachLink', 'coachPicture'] },
@@ -100,7 +105,9 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   ],
   'course.published': ['course', {}],
   'course.unpublished': ['course', {}],
-  'course.deleted': ['course', { name: 'Field sales' }],
+  'course.deleted': ['course', { name: 'Field sales', ruleIds: [ID], pathIds: [ID] }],
+  'course.restored': ['course', {}],
+  'course.deleted_for_good': ['course', { name: 'Field sales' }],
   'course.scorm_package_added': ['course', { version: '1', scormVersion: '1.2', itemId: ID }],
   'course.cmi5_package_added': ['course', { version: '1', itemId: ID }],
   'course.modules_changed': [
@@ -114,9 +121,16 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
       itemsRemoved: '3',
     },
   ],
+  'course.learners_exported': ['course', { filter: 'late', rows: '3' }],
+  'course.category_renamed': [
+    'organisation',
+    { category: 'Field sales', previousCategory: 'Sales', courses: '5' },
+  ],
   'enrolment.added': ['person', { courseId: ID }],
   'enrolment.removed': ['person', { courseId: ID, keptBy: 'rule' }],
   'enrolment.due_changed': ['person', { courseId: ID, due: 'fixed' }],
+  'enrolment.end_changed': ['person', { courseId: ID, from: 'none', to: '2027-01-14' }],
+  'enrolment.exported': ['organisation', { filter: 'late', lines: '3', unitId: ID }],
   'enrolment_rule.created': ['course', RULE],
   'enrolment_rule.deleted': ['course', RULE],
   'enrolment_rule.due_changed': ['course', { ...RULE, due: 'relative' }],
@@ -156,7 +170,14 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
     'organisation',
     { host: 'smtp.example.test', sender: 'a@example.test' },
   ],
-  'mcp.settings_updated': ['organisation', { changed: ['enabled', 'chatgpt', 'claude'] }],
+  'mcp.settings_updated': [
+    'organisation',
+    {
+      changed: ['enabled', 'chatgpt', 'claude', 'tools'],
+      toolsOff: ['learning', 'courses'],
+      toolsOn: ['people', 'progress'],
+    },
+  ],
   'context_policy.updated': [
     'course',
     {
@@ -186,6 +207,10 @@ const linesOf = (details: AuditEvent['details'], units: UnitNames = {}, type = '
   detailLines({ details, subject: { type, id: ID, name: null, status: 'active' } }, units);
 
 describe('the details of a record', () => {
+  it('names the order of the lessons of a course as a change', () => {
+    expect(linesOf({ changed: ['inOrder'] }, {}, 'course')).toEqual(['Changed: lesson order']);
+  });
+
   it('names changed fields, roles and statuses in plain words', () => {
     expect(linesOf({ changed: ['displayName', 'email'] })).toEqual(['Changed: name, email']);
     expect(linesOf({ role: 'it_admin' })).toEqual(['Role: Admin']);
@@ -196,6 +221,16 @@ describe('the details of a record', () => {
     ]);
     expect(linesOf({ status: 'invited' })).toEqual(['Has not signed in yet']);
     expect(linesOf({})).toEqual([]);
+  });
+
+  it('names the groups of tools an admin turned off and on for assistants', () => {
+    const details = { changed: ['tools'], toolsOff: ['people', 'progress'], toolsOn: ['courses'] };
+    expect(linesOf(details, {}, 'organisation')).toEqual([
+      'Changed: what assistants can do',
+      'Turned off: People and teams; Progress and reports',
+      'Turned on: Courses',
+    ]);
+    expect(linesOf({ toolsOff: ['something_new'] })).toEqual(['Turned off: something_new']);
   });
 
   it('says why a video was refused, and keeps the ids of videos to itself', () => {
@@ -212,6 +247,13 @@ describe('the details of a record', () => {
   ])('says who an enrolment rule for a %s covers, without its id', (kind, words) => {
     const ruleId = '11111111-1111-4111-8111-111111111109';
     expect(linesOf({ ruleId, kind })).toEqual([words]);
+  });
+
+  it.each([
+    ['none', '2027-01-14', ['Before: no end', 'Access ends: 14 Jan 2027']],
+    ['2027-01-14', 'none', ['Before: 14 Jan 2027', 'Access ends: no end']],
+  ])('says when access ended before, %s, and ends now, %s', (from, to, said) => {
+    expect(linesOf({ from, to }, {}, 'person')).toEqual(said);
   });
 
   it.each([
@@ -252,6 +294,16 @@ describe('the details of a record', () => {
     ]);
   });
 
+  it('says both names of a category and how many courses it is on, also when only a capital changed', () => {
+    const details = { category: 'Sales', previousCategory: 'sales', courses: '1' };
+    expect(linesOf(details, {}, 'organisation')).toEqual([
+      'Category: Sales',
+      'Category before: sales',
+      '1 course',
+    ]);
+    expect(linesOf({ ...details, courses: '5' }, {}, 'organisation')).toContain('5 courses');
+  });
+
   it('names the course that another is a copy of', () => {
     const subject = {
       type: 'course',
@@ -287,9 +339,49 @@ describe('the details of a record', () => {
     expect(linesOf({ changed: ['name'] })).toEqual(['Changed: full name']);
   });
 
+  it.each([
+    ['all', '1', ['Everyone, now or before', '1 person in the file']],
+    ['finished', '12', ['Only people who are done', '12 people in the file']],
+    ['late', '0', ['Only people who are overdue', '0 people in the file']],
+    ['not_finished', '2', ['Only people who are not done', '2 people in the file']],
+    ['newer', '2', ['Only: newer', '2 people in the file']],
+  ])('says which learners were saved as a file (%s)', (filter, rows, lines) => {
+    expect(linesOf({ filter, rows }, {}, 'course')).toEqual(lines);
+  });
+
+  it('says of which team or group the learners in a file are', () => {
+    const file = { filter: 'late', rows: '3' };
+    expect(linesOf({ ...file, unitId: 'u1' }, { u1: 'Sales' }, 'course')).toContain('Where: Sales');
+    const subject = { type: 'course', id: ID, name: 'Fire safety', status: 'active' } as const;
+    const within = { type: 'group', id: ID, name: 'Field sales', status: 'active' } as const;
+    const details = { ...file, groupId: ID };
+    expect(detailLines({ details, subject, within }, {})).toContain('Group: Field sales');
+  });
+
+  it('says which learners of every course were saved as a file, and of which team', () => {
+    expect(linesOf({ filter: 'late', lines: '1' }, {}, 'organisation')).toEqual([
+      'Only people who are overdue',
+      '1 line in the file',
+    ]);
+    const ofOneTeam = { filter: 'all', lines: '12', unitId: 'u1' };
+    expect(linesOf(ofOneTeam, { u1: 'Sales' }, 'organisation')).toEqual([
+      'Everyone, now or before',
+      '12 lines in the file',
+      'Where: Sales',
+    ]);
+  });
+
   it('says what changed about a course in its own words', () => {
     const details = { changed: ['title', 'category', 'thumbnailUrl', 'content'] };
     expect(linesOf(details, {}, 'course')).toEqual(['Changed: name, category, picture, content']);
+  });
+
+  it('says which rules and learning paths a course was taken out of, if any', () => {
+    expect(linesOf({ ruleIds: ['r1', 'r2'], pathIds: ['p1'] }, {}, 'course')).toEqual([
+      'Enrollment rules removed: r1, r2',
+      'Taken out of learning paths: p1',
+    ]);
+    expect(linesOf({ ruleIds: [], pathIds: [] }, {}, 'course')).toEqual([]);
   });
 
   it('says what changed about an outside tool in its own words', () => {

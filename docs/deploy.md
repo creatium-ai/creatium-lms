@@ -961,6 +961,8 @@ positive whole number, or the API names the setting and stops before migrating.
 
 The same limits apply separately to every company, including companies without an address.
 Lowering a limit keeps existing people and files. It blocks additions until there is room.
+The files of a deleted course count until it is deleted for good: after 30 days, or when an admin
+does it sooner.
 An invitation reserves a place, so opening its link and signing in use that same place.
 Reactivating someone needs a free place. A bulk invitation that would exceed the limit
 adds nobody. A CSV preview shows how many new people will not fit. If any rows are
@@ -1382,6 +1384,10 @@ either has to let these requests through:
   video for whoever holds the address, for a few hours at most. Keep both paths out of the proxy's
   access log, and out of any cache.
 
+Captions are `.vtt` or `.srt` files of up to 1 MB, in up to 10 languages for each video. They are kept
+in the database, not in the bucket, and count toward the storage of a company. They belong to the
+uploaded file, so they move and are deleted with it, and a new file in its place starts without any.
+
 Leave room on the storage disk for the videos: the 10 GB disk of a Render trial fills quickly.
 
 ## Due dates in a calendar
@@ -1576,10 +1582,9 @@ where data must not leave your network. [How it works](architecture/mcp-server.m
    If you registered them with an earlier version,
    [update the consent text](architecture/mcp-server.md#update-the-consent-text), so that people who
    manage courses read what they share.
-4. **Choose what your organisation allows.** An admin opens **Settings → Connections → MCP** in the LMS. Once the
-   server allows MCP, **Assistants**, **ChatGPT** and **Claude** all start on. Switch off
-   what you don't want. The address to enter in the assistant is on the same page, under
-   **Connection link**.
+4. **Choose what your organisation allows.** An admin opens **Settings → Connections → Claude and ChatGPT**
+   in the LMS. Once the server allows them, **Assistants**, **ChatGPT** and **Claude** all start on. Switch off
+   what you don't want. The link for the assistant and the steps to connect it are on the same page.
 
 After that each learner connects and agrees on their own. The learner app does not show the
 address or the steps, so pass them on yourself.
@@ -1617,6 +1622,8 @@ clear those variables on the API and restart it. Any settings saved in the LMS a
 **Forgot password?** and [emailed sign-in codes](#sign-in-with-an-emailed-code) come from
 Keycloak. They still need `SMTP_*` and `MAIL_FROM` on the `auth` service. See
 [Forgotten passwords](#forgotten-passwords).
+
+With email set up, an admin can also [email learners about new courses](course-emails.md).
 
 An invite gives a person their place in the LMS. It makes their sign-in account too only when
 [that is set up](#accounts-made-by-an-invite). Otherwise, unless your organisation's own sign-in

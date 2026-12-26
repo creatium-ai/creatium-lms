@@ -3,22 +3,13 @@ import { type PgColumn } from 'drizzle-orm/pg-core';
 import { type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
 import { type CourseRow } from '../authoring.js';
+import { NO_CONTENT } from '../content-values.js';
 import { type ModulePlan } from './plan.js';
 import { type ReadItem } from './read.js';
 
 const { cmi5Packages, courseItems, courseModules, courses, scormPackages } = schema;
 
 type Owner = Pick<CourseRow, 'id' | 'organisationId'>;
-
-const NO_CONTENT = {
-  kind: null,
-  contentUrl: null,
-  completionRule: null,
-  completionPercent: null,
-  durationSeconds: null,
-  launchTargetId: null,
-  ltiToolId: null,
-} as const;
 
 const sent = (column: PgColumn) => sql.raw(`excluded."${column.name}"`);
 
@@ -29,6 +20,7 @@ const CONTENT = [
   courseItems.completionPercent,
   courseItems.durationSeconds,
   courseItems.launchTargetId,
+  courseItems.ltiToolId,
   courseItems.activity,
   courseItems.openIn,
   courseItems.mayRecord,
@@ -110,6 +102,7 @@ async function writeItems(tx: Transaction, course: Owner, plan: ModulePlan): Pro
         completionPercent: sent(courseItems.completionPercent),
         durationSeconds: sent(courseItems.durationSeconds),
         launchTargetId: sent(courseItems.launchTargetId),
+        ltiToolId: sent(courseItems.ltiToolId),
         activity: sent(courseItems.activity),
         openIn: sent(courseItems.openIn),
         mayRecord: sent(courseItems.mayRecord),

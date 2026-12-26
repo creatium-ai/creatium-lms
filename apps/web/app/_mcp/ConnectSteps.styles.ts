@@ -1,6 +1,6 @@
 'use client';
 
-import { styled } from '@mui/material/styles';
+import { styled, type CSSObject, type Theme } from '@mui/material/styles';
 import { IconTile } from '@open-lms/maker-ui';
 
 /** The number's circle, and the line of the title beside it: as high as each other. */
@@ -14,6 +14,10 @@ export const Steps = styled('ol')(({ theme }) => ({
   margin: 0,
   padding: 0,
   listStyle: 'none',
+  '&[data-layout="row"]': {
+    gap: theme.maker.space.md,
+    [theme.breakpoints.up('sm')]: { gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' },
+  },
 }));
 
 export const Step = styled('li')(({ theme }) => ({
@@ -44,10 +48,15 @@ export const Detail = styled('span')(({ theme }) => ({
   textWrap: 'balance',
 }));
 
-export const ToCopy = styled('div')(({ theme }) => ({
-  marginTop: theme.maker.space.xs,
+/** On a phone the button that copies is as wide as what it copies, and under it. */
+export const fullCopyOnPhone = (theme: Theme): CSSObject => ({
   '& button': {
     minWidth: COPY_WIDTH,
     [theme.breakpoints.down('sm')]: { flexBasis: '100%' },
   },
+});
+
+export const ToCopy = styled('div')(({ theme }) => ({
+  marginTop: theme.maker.space.xs,
+  ...fullCopyOnPhone(theme),
 }));

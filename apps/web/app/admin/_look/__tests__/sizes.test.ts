@@ -30,9 +30,19 @@ describe('the sizes of the admin', () => {
     expect(partOf('button', { variant: 'primary', size })).toMatchObject({ height, borderRadius });
   });
 
-  it('keeps tabs, filters and tags round', () => {
-    for (const part of ['tabs', 'toggleOption', 'lozenge'] as const) {
-      expect(partOf(part), part).toMatchObject({ borderRadius: 999 });
+  it('uses the same corners on tabs and filters while keeping status labels round', () => {
+    for (const part of ['tabs', 'tab', 'toggleOption', 'field', 'select'] as const) {
+      expect(partOf(part), part).toMatchObject({ borderRadius: 10 });
+    }
+    expect(partOf('lozenge')).toMatchObject({ borderRadius: 999 });
+  });
+
+  it('keeps the navigation tiles inside the rail and phone bar', () => {
+    for (const part of ['rail', 'phoneTabs'] as const) {
+      expect(partOf(part), part).toMatchObject({ borderRadius: 12 });
+    }
+    for (const part of ['navLink', 'navTile'] as const) {
+      expect(partOf(part), part).toMatchObject({ borderRadius: 8 });
     }
   });
 });

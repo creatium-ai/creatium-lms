@@ -12,7 +12,7 @@ export interface Failure {
 const MEANING: Partial<Record<ErrorCode, string>> = {
   validation_failed: 'the input is not valid, and `details` names each field.',
   bad_json: 'the body is not JSON that can be read.',
-  payload_too_large: 'the body is too large.',
+  payload_too_large: 'the body, or the file that is asked for, is too large.',
   unauthenticated: 'no sign-in was sent, or it is not valid or has ended.',
   sign_in_again: 'the sign-in is too old for this change, so sign in again first.',
   forbidden: 'the person does not hold the permission.',

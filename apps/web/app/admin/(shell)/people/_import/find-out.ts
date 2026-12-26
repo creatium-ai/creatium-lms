@@ -14,7 +14,7 @@ const FINAL = new Set([
 
 export type Found = { kind: 'saved' } | { kind: 'not_saved' } | { kind: 'unknown'; why: Refused };
 
-const pause = (ms: number, signal: AbortSignal): Promise<void> =>
+export const pause = (ms: number, signal: AbortSignal): Promise<void> =>
   new Promise((resolve) => {
     const timer = setTimeout(resolve, ms);
     const stop = (): void => {

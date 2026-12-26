@@ -10,6 +10,7 @@ import { EDITOR_COPY as C } from './editor-copy';
 import { ItemDialog } from './ItemDialog';
 import { MoveDialog } from './MoveDialog';
 import { ReplaceDialog } from './ReplaceDialog';
+import { ToolItemDialog } from './ToolItemDialog';
 import { Writer } from '../_write/Writer';
 import type { Editor } from './useEditor';
 import type { PackageHost } from './usePackageItem';
@@ -91,7 +92,11 @@ function AboutItem(props: ItemProps): JSX.Element {
   const dialog = { draft, item, module, onClose: editor.close, returnFocus: editor.back };
   switch (editor.asking?.kind) {
     case 'change':
-      return <ItemDialog {...dialog} onSave={editor.changeItem} />;
+      return item.content.kind === 'lti' ? (
+        <ToolItemDialog {...dialog} onSave={editor.changeItem} />
+      ) : (
+        <ItemDialog {...dialog} onSave={editor.changeItem} />
+      );
     case 'move':
       return (
         <MoveDialog
@@ -138,7 +143,7 @@ function AboutModule(props: ModuleProps): JSX.Element {
 }
 
 /** The dialog that is open over the list, if one is. */
-export function Asked(props: AskedProps): JSX.Element | null {
+export function dialogFor(props: AskedProps): JSX.Element | null {
   const { draft, editor } = props;
   const { asking } = editor;
   if (asking === null) {

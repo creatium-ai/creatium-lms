@@ -2,9 +2,11 @@ import { and, eq, sql, type SQL } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { stillOpen } from './access.js';
 import { changeAttempt, RETURNING_ATTEMPT, type AttemptState } from './attempt-state.js';
 import { type CourseKindName, type CourseRow } from './authoring.js';
 import { type CourseItemRow } from './modules/values.js';
+import { notDeleted, notDeletedIn } from './not-deleted.js';
 import { playsAnother, STARTED_OVER } from './played-file.js';
 import { rowsOf } from './raw.js';
 
@@ -20,6 +22,7 @@ export interface LaunchRequest {
 
 /**
  * `changed`: something moved between the write and the look at why; asking again settles it.
+ * `opens_after`: the lesson opens in order, and one before it is not completed yet.
  * `wrong_kind`: the course is not one of the caller's `kinds`, so nothing was started.
  */
 export type LaunchRefusal =
@@ -27,9 +30,12 @@ export type LaunchRefusal =
   | 'not_enrolled'
   | 'not_published'
   | 'deactivated'
+  /** The day their access ends has passed. */
+  | 'access_ended'
   | 'changed'
   | 'wrong_kind'
-  | 'item_not_found';
+  | 'item_not_found'
+  | 'opens_after';
 
 /**
  * What a launch opens: the course itself, or `item` of a course made of modules. `launchId` names
@@ -48,6 +54,7 @@ interface Standing {
   enrolled: boolean;
   published: boolean;
   active: boolean;
+  open: boolean;
 }
 
 // Enrolment is looked at before the course's state, so a person who is not enrolled learns
@@ -56,12 +63,14 @@ export async function whyNotLaunched(db: Database, request: LaunchRequest): Prom
   const [standing] = await rowsOf<Standing>(
     db,
     sql`select e.id is not null as "enrolled", c.published as "published",
-               coalesce(u.status = 'active', false) as "active"
+               coalesce(u.status = 'active', false) as "active",
+               ${stillOpen()} as "open"
         from courses c
         left join users u on u.id = ${request.userId} and u.organisation_id = c.organisation_id
         left join enrolments e
           on e.course_id = c.id and e.user_id = u.id and e.removed_at is null
-        where c.id = ${request.courseId} and c.organisation_id = ${request.organisationId}`,
+        where c.id = ${request.courseId} and c.organisation_id = ${request.organisationId}
+          and ${notDeletedIn('c')}`,
   );
   if (!standing) {
     return 'not_found';
@@ -72,7 +81,10 @@ export async function whyNotLaunched(db: Database, request: LaunchRequest): Prom
   if (!standing.published) {
     return 'not_published';
   }
-  return standing.active ? 'changed' : 'deactivated';
+  if (!standing.active) {
+    return 'deactivated';
+  }
+  return standing.open ? 'changed' : 'access_ended';
 }
 
 export const fitsKinds = (
@@ -97,7 +109,7 @@ export async function holdCourse(
   const [course] = await tx
     .select()
     .from(courses)
-    .where(and(eq(courses.id, courseId), eq(courses.organisationId, organisationId)))
+    .where(and(eq(courses.id, courseId), eq(courses.organisationId, organisationId), notDeleted))
     .for('share');
   return course;
 }
@@ -139,10 +151,11 @@ export async function launchCourse(
   return { status: 'launched', attempt, course, item: null, launchId };
 }
 
-/** Whether the person may start this course now: enrolled, active, and the course published. */
+/** Whether the person may start this course now: enrolled and not past their end, active, and
+ * the course published. */
 export const mayStart = ({ organisationId, userId, courseId }: LaunchRequest): SQL => sql`
   e.user_id = ${userId} and e.course_id = ${courseId} and e.organisation_id = ${organisationId}
-  and e.removed_at is null and c.published and u.status = 'active'`;
+  and e.removed_at is null and ${stillOpen()} and c.published and u.status = 'active'`;
 
 /** What a new launch does to an attempt that is there already. */
 export const LAUNCHED_AGAIN: SQL = sql`

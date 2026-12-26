@@ -1,0 +1,64 @@
+import { CAPTION_LANGUAGES, captionsLineOf, type CaptionLanguage } from '@open-lms/contracts';
+import { refusalText } from '../_upload/upload-copy';
+
+export const languageName = (language: CaptionLanguage): string => CAPTION_LANGUAGES[language].name;
+
+const TOO_LARGE =
+  'This file is over 1 MB. Captions are only text, so it may be another kind of file.';
+const NOT_CAPTIONS = 'This is not a captions file. Choose a .vtt or .srt file, saved as UTF-8.';
+
+export const CAPTIONS_COPY = {
+  title: 'Captions',
+  shared: 'Caption changes apply to every course that uses this video, including copies.',
+  none: 'No captions yet',
+  add: 'Add captions',
+  languages: 'Languages',
+  language: 'Language',
+  choose: 'Choose a language',
+  search: 'Search languages',
+  file: 'Captions file',
+  hint: 'VTT or SRT, up to 1 MB.',
+  drop: 'Drag a file here',
+  chooseFile: 'Choose a file',
+  noLanguage: 'Choose a language.',
+  noFile: 'Choose a file.',
+  replace: 'Replace',
+  remove: 'Remove',
+  removeBody: 'Learners can no longer turn them on.',
+  keep: 'Keep them',
+  full: 'This video has captions in 10 languages, which is the most it can have.',
+  unread: 'The captions could not be read. Try again in a moment.',
+} as const;
+
+export const FILE_MESSAGES = { size: () => TOO_LARGE, type: () => NOT_CAPTIONS };
+
+export const removeTitle = (language: CaptionLanguage): string =>
+  `Remove the captions in ${languageName(language)}?`;
+
+const DONE = { added: 'added', replaced: 'replaced', removed: 'removed' } as const;
+export type Change = keyof typeof DONE;
+export const doneText = (language: CaptionLanguage, change: Change): string =>
+  `${languageName(language)} ${DONE[change]}.`;
+
+const REFUSALS: Readonly<Record<string, string>> = {
+  payload_too_large: TOO_LARGE,
+  validation_failed: NOT_CAPTIONS,
+  conflict: CAPTIONS_COPY.full,
+  not_found: 'This video or its captions are no longer there. Reload the page.',
+};
+
+export interface CaptionsProblem {
+  code: string;
+  /** What the API refused, by its place in the request. */
+  paths?: readonly string[];
+  limit?: number;
+}
+
+/** Why it was refused, in words of our own. A wrong line is named: it can be put right by hand. */
+export function problemText({ code, paths = [], limit }: CaptionsProblem): string {
+  const line = paths.map(captionsLineOf).find((found) => found !== undefined);
+  if (code === 'validation_failed' && line !== undefined) {
+    return `Line ${line} of this file is not right. Correct it, then choose the file again.`;
+  }
+  return Object.hasOwn(REFUSALS, code) ? (REFUSALS[code] ?? '') : refusalText(code, limit);
+}

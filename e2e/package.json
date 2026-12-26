@@ -10,9 +10,10 @@
     "test:e2e:smoke": "playwright test --grep @smoke",
     "test:e2e:real-install": "playwright test -c real-install/playwright.config.ts",
     "check:smoke-cap": "node scripts/check-smoke-cap.mjs",
+    "take:look-previews": "playwright test -c look-previews/playwright.config.ts",
     "test": "node --test scripts/__tests__/*.test.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "lint": "eslint fixtures helpers mock-api pages real-install scripts specs playwright.config.ts"
+    "lint": "eslint fixtures helpers look-previews mock-api pages real-install scripts specs playwright.config.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

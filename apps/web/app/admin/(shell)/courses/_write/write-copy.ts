@@ -8,6 +8,7 @@ export const WRITE_COPY = {
   body: 'Page',
   placeholder: 'Write, paste, or press / to add',
   untitled: 'New page',
+  startFrom: 'Or start from',
   tools: 'Text tools',
   more: 'More tools',
   plus: 'Add to the page',
@@ -80,6 +81,26 @@ export const WRITE_COPY = {
   foldTitle: 'Title',
   foldOpen: 'Open',
   foldClose: 'Close',
+  contents: 'Contents',
+  noHeadings: 'Your headings will be listed here.',
+  footnote: 'Footnote',
+  footnoteText: 'What the footnote says',
+  math: 'Equation',
+  mathTyped: 'Equation in LaTeX',
+  mathHint: 'E = mc^2',
+  fraction: 'Fraction',
+  power: 'Power',
+  root: 'Root',
+  sum: 'Sum',
+  change: 'Change',
+  find: 'Find and replace',
+  previous: 'Previous',
+  next: 'Next',
+  exact: 'Match capitals',
+  replaceWith: 'Replace with',
+  replace: 'Replace',
+  replaceAll: 'Replace all',
+  symbol: 'Special characters',
   undo: 'Undo',
   redo: 'Redo',
   linkAddress: 'Link address',
@@ -104,6 +125,10 @@ export const WRITE_COPY = {
   small: 'Small',
   medium: 'Medium',
   full: 'Full',
+  position: 'Position',
+  left: 'Left',
+  middle: 'Middle',
+  right: 'Right',
   buttonLabel: 'Button text',
   buttonBad: 'Write what the button says.',
   adding: 'Adding the picture',
@@ -113,6 +138,13 @@ export const WRITE_COPY = {
   tableConverted: 'Nested or oversized tables were pasted as text and links.',
   leftOut: 'Pictures were left out. Add them with Picture.',
 } as const;
+
+const wordsOf = (count: number): string => (count === 1 ? '1 word' : `${count} words`);
+export const countText = (all: number, chosen?: number): string =>
+  chosen === undefined ? wordsOf(all) : `${chosen} of ${wordsOf(all)}`;
+export const foundText = (at: number, count: number): string =>
+  count === 0 ? 'Not found' : `${at} of ${count}`;
+export const replacedText = (count: number): string => `${count} replaced`;
 
 export type SaveState =
   'quiet' | 'waiting' | 'saved' | 'failed' | 'changed' | 'too_long' | 'too_many_embeds' | 'refused';

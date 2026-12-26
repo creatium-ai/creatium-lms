@@ -26,7 +26,7 @@ for (const look of ['paper', 'atlas'] as const) {
     await expect(main.getByText(/apps|connectors/i)).toHaveCount(0);
     await atEverySize(page, async () => {
       const name = await card.getByRole('heading').boundingBox();
-      const edit = await card.getByRole('button').boundingBox();
+      const edit = await card.getByRole('button', { name: 'Edit your name' }).boundingBox();
       // One row: the name on the left, and the button beside it at the right end.
       expect(edit?.x).toBeGreaterThan((name?.x ?? 0) + (name?.width ?? 0));
     });
