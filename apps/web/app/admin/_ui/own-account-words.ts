@@ -7,6 +7,7 @@ export const OWN_SIGN_IN_DID: Readonly<Record<string, string>> = {
   'person.two_step_on': 'turned on two-step sign-in for',
   'person.two_step_off': 'turned off two-step sign-in for',
   'person.google_linked': 'connected a Google account to',
+  'person.google_unlinked': 'disconnected a Google account from',
 };
 
 export const changedThemselves = ({ action, actor, subject }: AuditEvent): boolean =>

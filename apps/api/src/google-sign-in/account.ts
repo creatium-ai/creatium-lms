@@ -21,8 +21,8 @@ export const REFUSED = { kind: 'refused' } as const;
 
 /**
  * The account this Google account was tied to before, whatever address Google has now. Undefined
- * without one, and when the account is gone or has another address since: then Google's address
- * has to prove itself again.
+ * without one, and when the account is gone, or has another address or a newer password since: then
+ * Google's address has to prove itself again.
  */
 export async function linkedAccount(
   { db, proven }: GoogleDeps,
@@ -36,7 +36,11 @@ export async function linkedAccount(
   if (account.state === 'closed') {
     return 'closed';
   }
-  if (account.state === 'ready' && link.madeFor(account.email)) {
+  const isCurrent =
+    account.state === 'ready' &&
+    link.madeFor(account.email) &&
+    link.since.getTime() >= (account.passwordSince ?? 0);
+  if (isCurrent) {
     return account;
   }
   await forgetGoogle(db, id);
@@ -51,17 +55,15 @@ export async function linkedAccount(
 export async function openAccount(
   { db }: GoogleDeps,
   google: GooglePerson,
-  { signInId: subject, email, signInPass }: Ready,
+  { signInId: subject, email, signInPass, passwordSince }: Ready,
   /** The person an invite was made for, when they came in by its link. */
   invited?: string,
 ): Promise<GoogleSignInResponse> {
   if (await companySignsIn(db, { subject, email, byInvite: invited !== undefined })) {
     return REFUSED;
   }
-  if (
-    !signInPass ||
-    !(await linkGoogle(db, { googleId: google.id, subject, email, personId: invited }))
-  ) {
+  const link = { googleId: google.id, subject, email, personId: invited, passwordSince };
+  if (!signInPass || !(await linkGoogle(db, link))) {
     return { kind: 'code', email };
   }
   return { kind: 'sign_in', email, signInPass };
