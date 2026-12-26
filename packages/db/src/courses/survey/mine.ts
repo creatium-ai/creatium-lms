@@ -85,12 +85,16 @@ function fits(questions: readonly SurveyQuestionJson[], answer: GivenAnswer): bo
 const byQuestion = (answers: readonly GivenAnswer[]): SurveyAnswersJson =>
   Object.fromEntries(answers.map(({ questionId, ...value }) => [questionId, value]));
 
-/** With enough of them waiting, all are shown at once: none can be told to be the latest. */
-async function showWaiting(tx: Transaction, courseId: string): Promise<void> {
-  const waiting = and(eq(surveyAnswers.courseId, courseId), eq(surveyAnswers.shown, false));
+// Only group submissions that answered the same questions, even when some are optional.
+async function showWaiting(tx: Transaction, courseId: string, waitingFor: string): Promise<void> {
+  const waiting = and(
+    eq(surveyAnswers.courseId, courseId),
+    eq(surveyAnswers.shown, false),
+    eq(surveyAnswers.waitingFor, waitingFor),
+  );
   const [{ people }] = await tx.select({ people: count() }).from(surveyAnswers).where(waiting);
   if (people >= SHOWN_TOGETHER) {
-    await tx.update(surveyAnswers).set({ shown: true }).where(waiting);
+    await tx.update(surveyAnswers).set({ shown: true, waitingFor: null }).where(waiting);
   }
 }
 
@@ -99,15 +103,18 @@ async function keepAnswers(
   { organisationId, courseId, userId }: MySurveyKey,
   { withNames, answers }: SurveySent,
 ): Promise<void> {
+  const given = byQuestion(answers);
+  const waitingFor = withNames ? null : Object.keys(given).sort().join(',');
   await tx.insert(surveyAnswers).values({
+    waitingFor,
     organisationId,
     courseId,
     ...(withNames ? { userId, answeredAt: new Date() } : {}),
     shown: withNames,
-    answers: byQuestion(answers),
+    answers: given,
   });
-  if (!withNames) {
-    await showWaiting(tx, courseId);
+  if (waitingFor !== null) {
+    await showWaiting(tx, courseId, waitingFor);
   }
 }
 

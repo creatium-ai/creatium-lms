@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNotNull } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../../audit.js';
 import { SURVEY_FIELDS, type SurveyField } from '../../audit-courses.js';
-import { courses, courseSurveys, type SurveyQuestionJson } from '../../schema.js';
+import { courses, courseSurveys, surveyAnswers, type SurveyQuestionJson } from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 
 export interface SurveySettings {
@@ -89,6 +89,14 @@ async function heldSurvey(tx: Transaction, { organisationId }: AuditActor, cours
   return survey ?? NONE;
 }
 
+/** Under the survey lock, finish the previous round without publishing incomplete groups. */
+async function closeRound(tx: Transaction, courseId: string): Promise<void> {
+  await tx
+    .update(surveyAnswers)
+    .set({ waitingFor: null })
+    .where(and(eq(surveyAnswers.courseId, courseId), isNotNull(surveyAnswers.waitingFor)));
+}
+
 /** Saves what a course asks, and records what changed. Answers given before keep what they are. */
 export const saveSurvey = (
   db: Database,
@@ -117,6 +125,9 @@ export const saveSurvey = (
         target: courseSurveys.courseId,
         set: { ...survey, updatedAt: new Date() },
       });
+    if (changed.includes('questions')) {
+      await closeRound(tx, courseId);
+    }
     await recordAudit(tx, actor, {
       action: 'course.survey_changed',
       targetId: courseId,

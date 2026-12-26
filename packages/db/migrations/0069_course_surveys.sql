@@ -16,6 +16,7 @@ CREATE TABLE "survey_answers" (
 	"user_id" uuid,
 	"answered_at" timestamp with time zone,
 	"shown" boolean NOT NULL,
+	"waiting_for" text,
 	"answers" jsonb NOT NULL,
 	CONSTRAINT "survey_answers_name_and_time" CHECK (num_nonnulls("survey_answers"."user_id", "survey_answers"."answered_at") <> 1),
 	CONSTRAINT "survey_answers_named_are_shown" CHECK ("survey_answers"."user_id" is null or "survey_answers"."shown")

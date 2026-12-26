@@ -87,8 +87,10 @@ export const surveyAnswers = pgTable(
     courseId: uuid('course_id').notNull(),
     userId: uuid('user_id'),
     answeredAt: timestamp('answered_at', { withTimezone: true }),
-    /** False while an answer without a name waits for enough others to be shown with. */
+    /** Only a complete group or a named answer is shown. */
     shown: boolean('shown').notNull(),
+    /** Sorted question ids until this group closes or the author edits the questions. */
+    waitingFor: text('waiting_for'),
     answers: jsonb('answers').$type<SurveyAnswersJson>().notNull(),
   },
   (t) => [
