@@ -51,7 +51,44 @@ describe('copying a course from its page', () => {
     );
     fireEvent.click(copyButton());
     expect(copyCourseAction).toHaveBeenCalledTimes(1);
-    expect(copyCourseAction).toHaveBeenCalledWith(COURSE_ID, defaultPhotoOf(COURSE.title)?.name);
+    const photo = defaultPhotoOf(COURSE.title)?.name;
+    expect(copyCourseAction).toHaveBeenCalledWith(COURSE_ID, photo, expect.any(String));
+  });
+
+  const keys = () => vi.mocked(copyCourseAction).mock.calls.map(([, , key]) => key);
+  async function pressTwice(first: CopyResult | Error, words: RegExp): Promise<void> {
+    const action = vi.mocked(copyCourseAction);
+    if (first instanceof Error) {
+      action.mockRejectedValueOnce(first);
+    } else {
+      action.mockResolvedValueOnce(first);
+    }
+    show();
+    fireEvent.click(copyButton());
+    await screen.findByText(words);
+    fireEvent.click(copyButton());
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+  }
+
+  it('asks with the same key again while no answer has come', async () => {
+    await pressTwice(new Error('lost'), /could not be reached/);
+    expect(keys()[1]).toBe(keys()[0]);
+  });
+
+  it('asks with a new key once the copy of the last one is deleted', async () => {
+    await pressTwice({ kind: 'copy_deleted' }, /has been deleted/);
+    expect(keys()[1]).not.toBe(keys()[0]);
+  });
+
+  it('asks for another copy with a new key, when the page is opened again', async () => {
+    show();
+    fireEvent.click(copyButton());
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    cleanup();
+    show();
+    fireEvent.click(copyButton());
+    await waitFor(() => expect(copyCourseAction).toHaveBeenCalledTimes(2));
+    expect(keys()[1]).not.toBe(keys()[0]);
   });
 
   it.each<[CopyResult, RegExp]>([

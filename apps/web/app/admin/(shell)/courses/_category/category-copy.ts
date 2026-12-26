@@ -31,6 +31,14 @@ export const renamedText = (from: string, { category, courses: count, merged }: 
 export const goneText = (category: string): string =>
   `No course is in ${category} any more. Someone may have renamed it. This is the list as it is now.`;
 
+export const renamedAlreadyText = (from: string, to: string): string => `${from} is now ${to}.`;
+
+export const mergedAlreadyText = (from: string, to: string): string =>
+  `No course is in ${from} any more, and ${to} is there. Look in it for the courses.`;
+
+export const unknownText = (category: string): string =>
+  `No answer came back, so whether ${category} was renamed is not known. Reload to see.`;
+
 /** `conflict`: the API sees a name in use that this page cannot find. */
 export const notRenamed = (failure: Failure): string =>
   failureText(failure, 'This name is in use already. Reload the page to see the categories.');

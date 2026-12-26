@@ -32,7 +32,8 @@ beforeEach(async () => {
 });
 afterAll(() => t.close());
 
-const copyOf = async (id: string) => (await copyCourse(t.db, unnamed(org), id))!;
+const copyOf = async (id: string) =>
+  ((await copyCourse(t.db, unnamed(org), id)) as { course: { id: string } }).course;
 const remove = (id: string) => deleteCourse(t.db, unnamed(org), id);
 const usedBytes = async () => {
   const [{ bytes }] = await t.db

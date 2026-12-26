@@ -23,12 +23,17 @@ function Said({ said }: { said: SectionMessage }): JSX.Element {
 
 /** The question for another name while it is open, then what came of it. */
 export function Renaming({ renaming }: { renaming: State }): JSX.Element {
-  const { asked, said, close, end } = renaming;
+  const { asked, said, close, end, lose } = renaming;
   return (
     <>
       {said ? <Said said={said} /> : null}
       {asked === null ? null : (
-        <RenameCategoryDialog category={asked} onEnd={(how) => end(asked, how)} onClose={close} />
+        <RenameCategoryDialog
+          category={asked}
+          onLost={(to, merge) => lose({ from: asked, to, merge })}
+          onEnd={(how) => end(asked, how)}
+          onClose={close}
+        />
       )}
     </>
   );

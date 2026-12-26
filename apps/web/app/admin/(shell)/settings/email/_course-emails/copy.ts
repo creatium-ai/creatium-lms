@@ -25,6 +25,10 @@ export function troubleOf({ notSent, unsure }: CourseEmails): string {
   return said.filter(Boolean).join(' ');
 }
 
+export const NOT_KEPT = 'No answer came back. The switch shows what is saved now.';
+export const UNKNOWN =
+  'No answer came back, so whether course emails are on is not known. Reload to see.';
+
 export function failureText(result: Exclude<CourseEmailsResult, { kind: 'done' }>): string {
   if (result.kind === 'cannot_send') {
     return 'This LMS can no longer send email. Reload the page.';

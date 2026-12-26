@@ -68,8 +68,12 @@ export async function publishCourseAction(id: string, published: boolean): Promi
   return publishCourse(id, published);
 }
 
-export async function copyCourseAction(id: string, shownPhoto?: string): Promise<CopyResult> {
-  return makeCopy(id, shownPhoto);
+export async function copyCourseAction(
+  id: string,
+  shownPhoto?: string,
+  key?: string,
+): Promise<CopyResult> {
+  return makeCopy(id, shownPhoto, key);
 }
 
 export async function deleteCourseAction(id: string): Promise<DeleteResult> {
