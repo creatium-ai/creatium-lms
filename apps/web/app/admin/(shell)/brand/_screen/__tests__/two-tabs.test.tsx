@@ -9,6 +9,10 @@ import { BrandScreen } from '../BrandScreen';
 import { COPY, resetNameOf } from '../copy';
 import { shrinkFor } from '../shrink';
 
+vi.mock(
+  'next/navigation',
+  async () => (await import('../../../../../../test/next-navigation')).navigationMock,
+);
 vi.mock('../actions', () => ({
   changeLookAction: vi.fn(),
   changePictureAction: vi.fn(),

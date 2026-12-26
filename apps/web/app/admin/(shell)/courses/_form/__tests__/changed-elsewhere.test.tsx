@@ -289,8 +289,8 @@ describe('a course somebody else changed while its form was open', () => {
     type('Course name', 'Price talk');
     type('Description', 'Mine too');
     await save();
-    await waitFor(() => expect(message()).toContain('Course name is now “Mine”'));
-    expect(message()).toContain('Description is now “Theirs”');
+    await waitFor(() => expect(message()).toContain('Description is now “Theirs”'));
+    expect(message()).not.toContain('Course name');
     expect(value('Course name')).toBe('Price talk');
     await save();
     await waitFor(() => expect(router.push).toHaveBeenCalled());

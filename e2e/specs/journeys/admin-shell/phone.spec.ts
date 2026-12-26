@@ -2,7 +2,7 @@ import { expect, test } from '../../../fixtures/test';
 import { expectNoA11yViolations } from '../../../helpers/a11y';
 import { expectNoHorizontalOverflow } from '../../../helpers/layout';
 import { noMockApi } from '../../../helpers/mock-api';
-import { expectTouchTarget } from '../../../helpers/targets';
+import { expectNoSharedTaps, expectTouchTarget } from '../../../helpers/targets';
 import { AdminShellPage, HOME_HEADING } from '../../../pages/admin-shell-page';
 
 const NARROWEST = { width: 320, height: 640 };
@@ -106,6 +106,8 @@ test.describe('the admin shell on a phone', () => {
     await signInAs('it-admin');
     await shell.openShell();
     await expectTouchTarget(shell.openMenuButton, 'open menu button');
+    await expectTouchTarget(shell.barLogo, 'logo in the bar');
+    await expectNoSharedTaps(shell.bar.locator('a, button'));
     await expectTouchTarget(shell.accountButton('Asha Rao'), 'account button');
     for (const link of await shell.main.getByRole('link', { name: /^See all/ }).all()) {
       await expectTouchTarget(link, 'see all link');
@@ -117,6 +119,8 @@ test.describe('the admin shell on a phone', () => {
 
     await shell.openMenuButton.tap();
     await expectTouchTarget(shell.closeMenuButton, 'close menu button');
+    await expectTouchTarget(shell.drawerLogo, 'logo in the menu');
+    await expectNoSharedTaps(shell.drawer.locator('a, button'));
     for (const link of await shell.menu.getByRole('link').all()) {
       await expectTouchTarget(link, `menu link ${await link.innerText()}`);
     }
