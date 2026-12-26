@@ -25,7 +25,6 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/modules/write.ts writePlan',
     'courses/cmi5/packages.ts nextVersion',
     'courses/scorm/insert.ts nextVersion',
-    'lesson-pages/change.ts holdCourseOf',
     'lesson-pages/change.ts savePage',
     'lesson-pages/copy.ts copyPage',
   ],
@@ -74,6 +73,8 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/import-drafts.ts importAll',
     'courses/delete-for-good.ts removeHeld',
     'videos/captions.ts isPlayedBy',
+    // One can come back, and be published, before the page of it is written.
+    'lesson-pages/change.ts holdCourseOf',
     // They move to another LMS with the rest, and can be brought back there.
     'move/course-tables.ts COURSE_TABLES',
     // What happened to a person keeps its name in the file of their data.

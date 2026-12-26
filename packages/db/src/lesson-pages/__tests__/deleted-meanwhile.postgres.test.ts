@@ -79,6 +79,14 @@ describe.skipIf(!url)(
       expect(await revisionOf(pageId)).toBe(2);
     });
 
+    it('waits for a course that is being restored, so that nobody publishes it meanwhile', async () => {
+      const { courseId, pageId } = await courseWithPage();
+      await deleteCourse(db, unnamed(org), courseId);
+      const restore = (on: Database) => restoreCourse(on, unnamed(org), courseId);
+      expect(await inTurn(restore, () => save(pageId))).toBe('saved');
+      expect(await revisionOf(pageId)).toBe(2);
+    });
+
     it('writes nothing into a course that is being published', async () => {
       const { courseId, pageId } = await courseWithPage();
       const publish = (on: Database) => setPublished(on, unnamed(org), courseId, true);

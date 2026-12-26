@@ -66,7 +66,7 @@ describe('a course whose access ends', () => {
     expect([outline.ended, outline.endsAt]).toEqual([true, course.endsAt]);
     expect([course.available, outline.available]).toEqual([false, false]);
     const mine = MyCourseList.parse((await learner.call('get', '/me/courses')).body);
-    expect(mine.items).toMatchObject([{ available: false, ended: true }]);
+    expect(mine.items).toMatchObject([{ available: false, ended: true, countedAs: 'ended' }]);
   });
 
   it('says nothing of an end where there is none', async () => {
