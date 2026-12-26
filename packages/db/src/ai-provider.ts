@@ -65,7 +65,13 @@ export interface AiProviderInput {
   endpoint: string | null;
   /** Left out to keep the saved key. */
   key?: SealedKey & { lastFour: string };
+  /** When the key was last changed, as the sender saw it: null for no key. Undefined: not said. */
+  seenChangedAt?: Date | null;
 }
+
+/** Whether the key was added, changed or removed since the sender saw it. */
+export const aiKeyMoved = (row: Row | undefined, seen: Date | null | undefined): boolean =>
+  seen !== undefined && row?.changedAt.getTime() !== seen?.getTime();
 
 type Changed = AuditDetails['ai_provider.saved']['changed'];
 
@@ -82,7 +88,8 @@ function changesIn(before: Row | undefined, input: AiProviderInput): Changed {
 
 async function write(tx: Transaction, actor: PeopleActor, input: AiProviderInput, before?: Row) {
   const { organisationId } = actor;
-  const { key, ...choice } = input;
+  const { key, provider, model, endpoint } = input;
+  const choice = { provider, model, endpoint };
   const values = { ...choice, ...key, changedAt: new Date(), changedBy: actor.id };
   if (before) {
     await tx.update(aiProviderKeys).set(values).where(eq(aiProviderKeys.id, before.id));
@@ -115,13 +122,15 @@ async function putInUse(tx: Transaction, actor: AuditActor, id: string, provider
 /**
  * Saves the model and, when given, a new key. The first provider with a key is put in use. A
  * saved key is only ever sent to the address it was saved with, so a new address needs a key.
+ * Without a new key, asking for what is saved already is done, whatever was seen. With one it is
+ * not said which key is there.
  */
 export function saveAiProvider(
   db: Database,
   actor: PeopleActor,
   policy: PeoplePolicy,
   input: AiProviderInput,
-): Promise<'saved' | 'not_allowed' | 'key_needed'> {
+): Promise<'saved' | 'not_allowed' | 'key_needed' | 'moved'> {
   return db.transaction(async (tx) => {
     if (!(await begin(tx, actor, policy))) {
       return 'not_allowed';
@@ -130,6 +139,9 @@ export function saveAiProvider(
     const { provider } = input;
     const before = await findAiKey(tx, organisationId, provider);
     const changed = changesIn(before, input);
+    if (changed.length > 0 && aiKeyMoved(before, input.seenChangedAt)) {
+      return 'moved';
+    }
     if (!input.key && (!before || changed.includes('endpoint'))) {
       return 'key_needed';
     }
@@ -179,21 +191,23 @@ export function removeAiProvider(
   actor: PeopleActor,
   policy: PeoplePolicy,
   provider: AiKeyProvider,
-): Promise<OnSaved> {
+  seenChangedAt?: Date | null,
+): Promise<OnSaved | 'moved'> {
   return db.transaction(async (tx) => {
     if (!(await begin(tx, actor, policy))) {
       return 'not_allowed';
     }
-    const [removed] = await tx
-      .delete(aiProviderKeys)
-      .where(keyOf(actor.organisationId, provider))
-      .returning({ id: aiProviderKeys.id });
-    if (!removed) {
+    const row = await findAiKey(tx, actor.organisationId, provider);
+    if (!row) {
       return 'not_found';
     }
+    if (aiKeyMoved(row, seenChangedAt)) {
+      return 'moved';
+    }
+    await tx.delete(aiProviderKeys).where(eq(aiProviderKeys.id, row.id));
     await recordAudit(tx, actor, {
       action: 'ai_provider.removed',
-      targetId: removed.id,
+      targetId: row.id,
       details: { provider },
     });
     return 'done';

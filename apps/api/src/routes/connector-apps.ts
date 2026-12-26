@@ -8,6 +8,7 @@ import {
 import { listApps, removeApp, saveApp, type ConnectorApp, type Database } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
+import { timeSeen } from '../http/time-seen.js';
 import { isUnknownApp, personalProvider } from '../modules/connectors/personal.js';
 import { type Connectors } from '../modules/connectors/settings.js';
 import { actorOf } from '../people/answer.js';
@@ -26,13 +27,6 @@ const unknownApp = (name: string) =>
   new ApiError('validation_failed', `${name} does not know this app`, [
     { path: 'app', message: 'Check the client ID and the client secret' },
   ]);
-
-function seenOf({ savedAt }: ConnectorAppSeen): Date | null | undefined {
-  if (savedAt === undefined) {
-    return undefined;
-  }
-  return savedAt === 'none' ? null : new Date(savedAt);
-}
 
 const usedBy = (app: ConnectorApp | undefined): ConnectorAppState['uses'] => {
   if (!app) {
@@ -98,7 +92,7 @@ function registerSave(api: Api, db: () => Database, connectors: Connectors): voi
         ...connectors.box.seal(body.clientSecret, owner),
       };
       const actor = actorOf(principal, requestId);
-      const result = await saveApp(db(), actor, policy, app, seenOf(query));
+      const result = await saveApp(db(), actor, policy, app, timeSeen(query.savedAt));
       if (result !== 'saved') {
         throw result === 'changed' ? changed() : forbidden();
       }
@@ -129,7 +123,7 @@ function registerReadyMade(api: Api, db: () => Database, connectors: Connectors)
       }
       const actor = actorOf(principal, requestId);
       const choice = { provider, clientId: null };
-      const result = await saveApp(db(), actor, policy, choice, seenOf(query));
+      const result = await saveApp(db(), actor, policy, choice, timeSeen(query.savedAt));
       if (result !== 'saved') {
         throw result === 'changed' ? changed() : forbidden();
       }
@@ -150,7 +144,7 @@ function registerRemove(api: Api, db: () => Database): void {
     errors: ['not_found', 'conflict'],
     handler: async ({ principal, requestId, params: { provider }, query }) => {
       const actor = actorOf(principal, requestId);
-      const result = await removeApp(db(), actor, policy, provider, seenOf(query));
+      const result = await removeApp(db(), actor, policy, provider, timeSeen(query.savedAt));
       if (result === 'changed') {
         throw changed();
       }

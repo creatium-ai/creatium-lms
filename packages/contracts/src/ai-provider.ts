@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SeenTime } from './seen-time.js';
 
 /** The AI services an admin can choose from, in the order the page lists them. */
 export const AI_PROVIDERS = ['openai', 'anthropic', 'google', 'azure_openai'] as const;
@@ -35,8 +36,16 @@ const ProviderKey = z
 
 export const AiProviderParams = z.object({ provider: AiProviderId });
 
+/**
+ * When the key was last changed, as the sender saw it. The request is refused when that is no longer
+ * so. Left out, nothing is compared.
+ */
+export const AiKeySeen = z.strictObject({ seenChangedAt: SeenTime.optional() });
+export type AiKeySeen = z.infer<typeof AiKeySeen>;
+
 /** What to save or check. Without `key`, the saved one is kept. */
 export const AiProviderBody = z.strictObject({
+  ...AiKeySeen.shape,
   model: z
     .string()
     .trim()
