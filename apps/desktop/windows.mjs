@@ -1,0 +1,133 @@
+import { randomUUID } from 'node:crypto';
+import process from 'node:process';
+import { clearTimeout, setTimeout } from 'node:timers';
+import { URL } from 'node:url';
+import { BrowserWindow, dialog, shell } from 'electron';
+import { destination } from './address.mjs';
+
+export function createWindow(title, preload) {
+  const win = new BrowserWindow({
+    title,
+    width: 1180,
+    height: 780,
+    minWidth: 480,
+    minHeight: 530,
+    show: false,
+    backgroundColor: '#fffcf7',
+    webPreferences: {
+      partition: 'lms-' + randomUUID(),
+      preload,
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: true,
+      backgroundThrottling: !process.argv.includes('--hidden'),
+      webviewTag: false,
+    },
+  });
+  const { session } = win.webContents;
+  session.setPermissionRequestHandler((_page, _permission, respond) => respond(false));
+  session.setPermissionCheckHandler(() => false);
+  session.on('will-download', (event) => event.preventDefault());
+  win.on('page-title-updated', (event) => event.preventDefault());
+  return win;
+}
+
+export function reveal(win) {
+  if (process.argv.includes('--hidden')) {
+    return;
+  }
+  if (win.isMinimized()) {
+    win.restore();
+  }
+  win.show();
+  win.focus();
+}
+
+function browserPrompt(win) {
+  let active = false;
+  return async (url) => {
+    if (active || !win.isVisible()) {
+      return;
+    }
+    active = true;
+    try {
+      const target = new URL(url);
+      const { response } = await dialog.showMessageBox(win, {
+        type: 'question',
+        message: 'Open in your browser?',
+        detail: 'This link goes outside your LMS to ' + target.origin + '.',
+        buttons: ['Cancel', 'Open in browser'],
+        defaultId: 0,
+        cancelId: 0,
+      });
+      if (response === 1 && !win.isDestroyed()) {
+        await shell.openExternal(target.href);
+      }
+    } catch {
+      if (!win.isDestroyed()) {
+        dialog.showErrorBox('Your LMS', 'Could not open your browser.');
+      }
+    } finally {
+      active = false;
+    }
+  };
+}
+
+// Only explicit links can prompt to open the browser. Redirects never leave this origin.
+export function restrictNavigation(win, origin) {
+  const page = win.webContents;
+  const prompt = browserPrompt(win);
+  page.on('will-navigate', (event) => {
+    const action = destination(origin, event.url);
+    if (action !== 'inside') {
+      event.preventDefault();
+    }
+    if (action === 'browser') {
+      void prompt(event.url);
+    }
+  });
+  page.on('will-redirect', (event) => {
+    if (event.isMainFrame && destination(origin, event.url) !== 'inside') {
+      event.preventDefault();
+    }
+  });
+  page.setWindowOpenHandler(({ url }) => {
+    const action = destination(origin, url);
+    if (action === 'browser') {
+      void prompt(url);
+    }
+    if (action === 'inside') {
+      // Keep same-site links in this session. Do not create windows from remote content.
+      void page.loadURL(url).catch(() => {});
+    }
+    return { action: 'deny' };
+  });
+}
+
+export async function loadSite(win, address) {
+  const page = win.webContents;
+  const origin = new URL(address).origin;
+  restrictNavigation(win, origin);
+  let status = 0;
+  page.once('did-navigate', (_event, _url, code) => {
+    status = code;
+  });
+  const timer = setTimeout(() => {
+    if (!win.isDestroyed()) {
+      page.stop();
+    }
+  }, 20000);
+  try {
+    await win.loadURL(address);
+    return (
+      !win.isDestroyed() &&
+      status >= 200 &&
+      status < 400 &&
+      destination(origin, page.getURL()) === 'inside'
+    );
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
