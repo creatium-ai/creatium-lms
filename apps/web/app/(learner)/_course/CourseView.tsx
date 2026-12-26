@@ -121,8 +121,8 @@ export function CourseView({ course: source, paths, openFailed = false }: Course
   const Player = course.available && kind !== null ? PLAYERS[kind] : null;
   const player = (
     <>
-      {/* Where the course has closed there is nothing to try again: the notice below says why. */}
-      {openFailed && course === source && !course.ended ? <OpenFailed /> : null}
+      {/* Where the course is closed or gone there is nothing to try again: the notice below says why. */}
+      {openFailed && course === source && course.available && !course.ended ? <OpenFailed /> : null}
       {Player ? (
         <Player live={live} paths={paths} />
       ) : (
