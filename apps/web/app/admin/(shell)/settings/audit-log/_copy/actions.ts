@@ -21,7 +21,7 @@ export const ACTION_GROUPS = {
   roles: startingWith('role.', 'unit.role_', 'group_role_mapping.'),
   units: startingWith('unit.created', 'unit.updated', 'unit.deleted', 'unit.member_'),
   groups: startingWith('group.'),
-  courses: startingWith('course.', 'library_item.', 'video_upload.'),
+  courses: startingWith('course.', 'library_item.', 'video_upload.', 'video_captions.'),
   // Learning paths have no pages any more. What was done to them gave people courses.
   enrolment: startingWith('enrolment.', 'enrolment_rule.', 'learning_path.'),
   directory: startingWith('scim_token.'),

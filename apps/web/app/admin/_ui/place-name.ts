@@ -1,6 +1,6 @@
 import type { AuditParty } from '@open-lms/contracts';
 
-/** Where a change to a person was made, by name. Never empty, and never an id. */
+/** Where a change to a person was made, or what a course is a copy of, by name. Never empty, and never an id. */
 export function placeName(type: 'course' | 'group', place: AuditParty | undefined): string {
   const deleted = place?.status === 'deleted';
   if (place?.name) {

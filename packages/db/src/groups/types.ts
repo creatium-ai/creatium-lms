@@ -20,6 +20,8 @@ export interface GroupListPosition {
 
 export interface GroupFilter {
   search?: string;
+  /** Only the groups this keeps, such as `manual`. */
+  source?: string;
   limit: number;
   after?: GroupListPosition;
 }

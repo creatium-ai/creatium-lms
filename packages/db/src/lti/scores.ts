@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
+import { enrolmentOfAttempt, holdAccess, stillOpen } from '../courses/access.js';
 import { saveContentResult } from '../courses/content-result.js';
 import { type LearningEvent, type OnLearned } from '../courses/events.js';
 import { holdAttempt } from '../courses/items/total.js';
@@ -54,6 +55,7 @@ async function learnerOf(
           (select a.id::text from enrolments e join attempts a on a.enrolment_id = e.id
            join users u on u.id = e.user_id and u.status = 'active'
            where e.course_id = li.course_id and e.user_id = s.user_id and e.removed_at is null
+             and ${stillOpen()}
             and a.item_id is not distinct from li.item_id
            order by a.number desc limit 1) as "attemptId"
         from ${LIVE_LINE_ITEMS} li
@@ -74,16 +76,21 @@ async function learnerOf(
 type Found = Awaited<ReturnType<typeof learnerOf>>;
 
 /**
- * A lesson's attempt is held first, after the course's own, as for every other lesson. A save may
- * have taken the lesson out while this waited, so it is looked up again.
+ * Asked again and held, as the score is written by later statements. The attempt is held first, as
+ * every writer does, a lesson's after the course's own. A person has one attempt at a course, but a
+ * save may have taken a lesson out while this waited, so a lesson is looked up again.
  */
 async function heldLearner(tx: Transaction, scope: ToolScope, record: ScoreRecord): Promise<Found> {
   const found = await learnerOf(tx, scope, record);
-  if (typeof found === 'string' || !found.isLesson) {
+  if (typeof found === 'string') {
     return found;
   }
-  await holdAttempt(tx, sql`${found.attemptId}::uuid`);
-  return learnerOf(tx, scope, record);
+  const attemptId = sql`${found.attemptId}::uuid`;
+  await holdAttempt(tx, attemptId);
+  if (!(await holdAccess(tx, enrolmentOfAttempt(attemptId)))) {
+    return 'not_enrolled';
+  }
+  return found.isLesson ? learnerOf(tx, scope, record) : found;
 }
 
 async function keepIfNewer(

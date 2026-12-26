@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm';
+import { stillOpen } from '../courses/access.js';
 import { type LtiField } from '../schema/lti-tools.js';
 import { type Database } from '../sign-in.js';
 import { rowsIn } from './launches.js';
@@ -83,7 +84,7 @@ export async function spendLtiAuth(
           and s.tool_id = l.tool_id and s.user_id = l.user_id
           and u.id = l.user_id and u.status = 'active'
           and c.id = l.course_id and c.published
-          and e.course_id = c.id and e.user_id = u.id and e.removed_at is null
+          and e.course_id = c.id and e.user_id = u.id and e.removed_at is null and ${stillOpen()}
           and li.tool_id = l.tool_id and li.course_id = c.id
           and li.item_id is not distinct from l.item_id
         returning l.id::text as "launchId", l.organisation_id::text as "organisationId",

@@ -3,6 +3,7 @@
 import type { Editor } from '@tiptap/core';
 import { useEffect, useLayoutEffect, useRef, useState, type JSX, type RefObject } from 'react';
 import * as S from './add-menu-styles';
+import { TableTools } from './TableTools';
 import { ToolIcon } from './ToolIcon';
 import type { AddMenuState } from './useAddMenu';
 import { WRITE_COPY as C } from './write-copy';
@@ -118,6 +119,7 @@ export function AddMenu({ editor, menu }: AddMenuProps): JSX.Element {
           <ToolIcon name="plus" />
         </S.Plus>
       ) : null}
+      {menu.line.isTable ? <TableTools editor={editor} top={top + height + 6} /> : null}
       {menu.way === null ? null : <Choices menu={menu} top={top + height + 8} />}
     </>
   );
