@@ -54,6 +54,7 @@ import {
 import { ownDueOf } from './due-body.ts';
 import { createRule, deleteRule, dryRun, type RuleBook } from './enrolment-rules.ts';
 import { fileOf, fileOfAll, standing } from './learner-file.ts';
+import { amongAsked } from './learners-among.ts';
 import { readUploadsWith } from './library.ts';
 import { findUnit } from './org-tree-read.ts';
 import { countUses, treeNow } from './org-tree.ts';
@@ -548,14 +549,15 @@ const seesUnit = ({ token }: Call, unit: string | null): boolean =>
 
 type Give = (rows: Enrolled[]) => Answer;
 
-/** The learners of a course the caller may see and the filter leaves, as `give` has them. */
+/** The learners of a course the caller may see and the filters leave, as `give` has them. */
 function learnersOf(call: Call, course: Course, give: Give): Answer {
   const rows = seen(call).filter((row) => row.courseId === course.id);
-  if (call.mine !== null && rows.length === 0) {
+  const isAmong = amongAsked(call.token, call.query);
+  if ((call.mine !== null && rows.length === 0) || isAmong === null) {
     return failure('not_found');
   }
   const left = standing(
-    rows.map((row) => shown(call, row)),
+    rows.filter((row) => isAmong(row.userId)).map((row) => shown(call, row)),
     call.query,
   );
   return Array.isArray(left) ? give(left) : left;

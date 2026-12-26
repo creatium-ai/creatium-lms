@@ -32,6 +32,7 @@ export const peopleOf = (whom: string): string => `${whom}, in every course, as 
 export const PEOPLE_PROBLEMS = {
   too_broad: `One file holds up to ${LEARNERS_FILE_ROWS.toLocaleString('en-US')} lines, one for each person and course. Choose one team, or only Overdue, then export again.`,
   refused: 'You can no longer export these people. Reload the page to see why.',
+  gone: 'There is no file: that team is gone, or you cannot see it. Reload the page.',
   failed: 'The file could not be made just now. Try again.',
 } as const satisfies Record<FileProblem, string>;
 
