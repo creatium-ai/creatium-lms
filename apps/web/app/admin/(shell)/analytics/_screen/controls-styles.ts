@@ -12,7 +12,7 @@ export const Controls = styled('div')(({ theme }) => ({
   '& [role="tablist"][role]': { gap: 8, padding: 0, border: 0, background: 'none' },
   '& [role="tab"][role]': {
     border: `1px solid ${theme.maker.border.bold}`,
-    borderRadius: 999,
+    borderRadius: 10,
     background: theme.maker.surface.card,
   },
   '& [role="tab"][aria-selected="true"]': {

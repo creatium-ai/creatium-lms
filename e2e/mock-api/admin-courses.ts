@@ -2,6 +2,7 @@
 // codes as the real one. Each access token has its own copy, so tests do not see each other.
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { IMPORT_MEDIA_TYPE } from '@open-lms/contracts';
 import type {
   BrandPicture,
   Course,
@@ -27,6 +28,7 @@ import {
   stored,
 } from './admin-modules.ts';
 import { failure, type Answer, type SentCode } from './answers.ts';
+import { checkSpreadsheet, importSpreadsheet, type GivenCourse } from './course-spreadsheet.ts';
 import { changeOwnDue, changeRuleDue, daysFromNow, removeOwn, withDue } from './course-due.ts';
 import {
   COURSES,
@@ -56,6 +58,7 @@ import {
   permissionsNow,
   personaFailure,
   readJson,
+  readText,
   send,
   tokenOf,
   whoCalls,
@@ -81,6 +84,8 @@ export type CoursesControl =
   | { op: 'score' }
   /** The next enrolment asked for fails, once. */
   | { op: 'refuse_enrolment' }
+  /** The next import of a file is saved, and its answer never comes. */
+  | { op: 'lose_import' }
   | { op: 'file' };
 
 type CoursePicture = BrandPicture;
@@ -95,6 +100,9 @@ interface State {
   byRule: Set<string>;
   tooMany: boolean;
   refuseNext: boolean;
+  loseNext: boolean;
+  /** The courses each import of a file made, by its key. */
+  imports: Map<string, number>;
   failure: Extract<CoursesControl, { op: 'fail' }>['mode'];
   /** The uploaded pictures, by course. */
   pictures: Map<string, CoursePicture>;
@@ -108,6 +116,8 @@ interface Call {
   state: State;
   query: URLSearchParams;
   body: Partial<Course> & { due?: DueDate };
+  /** The body when it is a file. */
+  text?: string;
 }
 interface Route {
   method: string;
@@ -115,7 +125,8 @@ interface Route {
   access: Permission;
   /** A role over a unit opens it too, for the people of that unit and below. */
   overUnits?: true;
-  run: (call: Call, parts: string[]) => Answer;
+  /** Null: no answer comes. */
+  run: (call: Call, parts: string[]) => Answer | null;
 }
 
 const CONTROL_PATH = '/__courses/control';
@@ -173,6 +184,8 @@ function stateFor(token: string): State {
     failure: null,
     refuseNext: false,
     tooMany: false,
+    loseNext: false,
+    imports: new Map(),
     pictures: new Map(),
     log: [],
   };
@@ -436,6 +449,23 @@ function addSample(call: Call): Answer {
   return ok(counted(call.token, Object.assign(course, { published: true })));
 }
 
+const titlesOf = ({ state }: Call): string[] => state.courses.map(({ title }) => title);
+
+/** Null when the answer is to be lost: the courses are there all the same. */
+function importFile(call: Call): Answer | null {
+  const { token, state, query, text = '' } = call;
+  const make = ({ modules, ...body }: GivenCourse): void => {
+    const { id } = create({ ...call, body }).body as Course;
+    const course = state.courses.find((one) => one.id === id)!;
+    saveModules(token, course, false, { revision: 0, modules });
+  };
+  const given = { text, titles: titlesOf(call), query, sent: state.imports, make };
+  const answer = importSpreadsheet(given);
+  const isLost = state.loseNext;
+  state.loseNext = false;
+  return isLost ? null : answer;
+}
+
 const SECTION = 4;
 
 /** Every category by name with its first courses; those without one last. */
@@ -591,6 +621,13 @@ const ROUTES: readonly Route[] = [
   },
   { method: 'POST', pattern: at('/courses'), access: MANAGE, run: create },
   { method: 'POST', pattern: at('/courses/sample'), access: MANAGE, run: addSample },
+  {
+    method: 'POST',
+    pattern: at('/courses/spreadsheet/check'),
+    access: MANAGE,
+    run: (call) => checkSpreadsheet(call.text ?? '', titlesOf(call)),
+  },
+  { method: 'POST', pattern: at('/courses/spreadsheet'), access: MANAGE, run: importFile },
   { method: 'GET', pattern: at('/course-categories'), access: MANAGE, run: byCategory },
   {
     method: 'PATCH',
@@ -810,6 +847,12 @@ function reachOf(token: string, { access, overUnits }: Route): Pick<Call, 'mine'
   return mine && { mine };
 }
 
+async function given(req: IncomingMessage): Promise<Pick<Call, 'body' | 'text'>> {
+  return req.headers['content-type'] === IMPORT_MEDIA_TYPE
+    ? { body: {}, text: await readText(req) }
+    : { body: (await readJson(req)) as Partial<Course> };
+}
+
 async function answer(req: IncomingMessage, url: URL): Promise<Answer | null> {
   const caller = whoCalls(req);
   if ('status' in caller) {
@@ -828,15 +871,19 @@ async function answer(req: IncomingMessage, url: URL): Promise<Answer | null> {
       if (reach === null) {
         return failure('forbidden');
       }
-      const body = (await readJson(req)) as Partial<Course>;
-      return route.run({ token, ...reach, state, query: url.searchParams, body }, parts.slice(1));
+      const call = { token, ...reach, state, query: url.searchParams, ...(await given(req)) };
+      return route.run(call, parts.slice(1));
     }
   }
   return failure('not_found');
 }
 
 /** The commands that only turn something on. */
-const SWITCHES = { too_many: 'tooMany', refuse_enrolment: 'refuseNext' } as const;
+const SWITCHES = {
+  too_many: 'tooMany',
+  refuse_enrolment: 'refuseNext',
+  lose_import: 'loseNext',
+} as const;
 
 const isSwitch = (
   command: CoursesControl,
