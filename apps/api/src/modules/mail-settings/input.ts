@@ -36,14 +36,21 @@ export interface MailAsked {
   isSaved?: (row: MailSettingsRow) => boolean;
 }
 
-async function passwordFor(db: Database, mail: MailAdmin, { body, seen, isSaved }: MailAsked) {
-  if (body.password || mail.mailer.server) {
-    return { password: body.password || undefined };
-  }
+/** The settings that are saved now, once it is clear that they are those the admin saw. */
+async function settingsSeen(db: Database, { seen, isSaved }: MailAsked) {
   const row = await findMailSettings(db);
   if (!isMailAsSeen(row, seen) && !(row && isSaved?.(row))) {
     throw changedMeanwhile();
   }
+  return row;
+}
+
+async function passwordFor(db: Database, mail: MailAdmin, asked: MailAsked) {
+  const { body } = asked;
+  if (body.password || mail.mailer.server) {
+    return { password: body.password || undefined };
+  }
+  const row = await settingsSeen(db, asked);
   if (!row?.sealedPassword) {
     return {};
   }
