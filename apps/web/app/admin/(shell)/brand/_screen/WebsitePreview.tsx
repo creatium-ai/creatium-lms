@@ -1,7 +1,7 @@
 'use client';
 
 import type { WebsiteBrandAnswer } from '@open-lms/contracts';
-import { Button, TextField } from '@open-lms/maker-ui';
+import { Button, ChevronDownIcon, TextField } from '@open-lms/maker-ui';
 import { useState, type JSX } from 'react';
 import { websiteColors } from './site-choice';
 import type { BrandDraft } from './use-brand';
@@ -35,12 +35,12 @@ function Colors({ answer, brand }: { answer: WebsiteBrandAnswer; brand: BrandDra
         <button
           type="button"
           key={color}
+          aria-label={color}
           disabled={brand.busy}
           onClick={() => brand.setColor(color)}
           aria-pressed={brand.look.mainColor === color}
         >
-          <i style={{ backgroundColor: color }} />
-          {color}
+          <i aria-hidden="true" style={{ backgroundColor: color }} />
         </button>
       ))}
     </Choices>
@@ -90,7 +90,10 @@ export function WebsitePreview({ brand, ownAddress }: Props): JSX.Element {
   const disabled = !site.address.trim() || brand.busy;
   return (
     <Panel onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary>Use your company website</summary>
+      <summary>
+        Use your company website
+        <ChevronDownIcon aria-hidden="true" />
+      </summary>
       {open && (
         <Rows>
           <Address site={site} />
