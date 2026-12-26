@@ -28,6 +28,8 @@ it, so has the file. Give the file only to people who may see that.
 - Who made the course, and when. The file has no names of people and no ids of the LMS.
 - What a coach or roleplay may read about a learner. It is decided for each course.
 - Older versions of a package, and lessons that were taken out.
+- The link of a lesson to its item in the library. The lesson comes along with what it opens, and is on
+  its own from then on: later changes to the item do not reach it.
 - Lessons that open an outside tool (LTI). A tool is registered in each LMS, so the new course does not
   have them. The API names each in `toolsLeftOut`, with its module, so that someone can add them again.
 
@@ -56,8 +58,9 @@ it, so has the file. Give the file only to people who may see that.
 
 ## The format
 
-It is a plain zip, which any program for zip files can open. `course.json` says what the course is, and
-names the other files:
+It is a plain zip, which programs for zip files open. One that reads a zip as a stream, without the list
+at its end, cannot: `jar x` of Java, for example. `course.json` says what the course is, and names the
+other files:
 
 | Where         | What                                                             |
 | ------------- | ---------------------------------------------------------------- |
