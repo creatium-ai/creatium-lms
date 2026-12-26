@@ -3,6 +3,7 @@
 import type { Editor } from '@tiptap/core';
 import { useRef, useState, type JSX } from 'react';
 import type { AddName } from './add-choices';
+import { ColorPanel } from './ColorPanel';
 import { AddressPanel } from './AddressPanel';
 import { putFold, putNote, putPart, putQuote, putTable } from './put';
 import { Toolbar, type Panel } from './Toolbar';
@@ -69,6 +70,23 @@ export function useDesk({ editor, pictures }: DeskOptions) {
 }
 type DeskState = ReturnType<typeof useDesk>;
 
+interface AskedProps {
+  editor: Editor;
+  panel: Panel | null;
+  onClose: () => void;
+}
+
+function Asked({ panel, ...rest }: AskedProps): JSX.Element | null {
+  if (panel === null) {
+    return null;
+  }
+  return panel === 'color' || panel === 'highlight' ? (
+    <ColorPanel kind={panel} {...rest} />
+  ) : (
+    <AddressPanel key={panel} panel={panel} {...rest} />
+  );
+}
+
 /** The toolbar, and what one of its tools asks for. */
 export function Desk({ editor, panel, setPanel, picker, menu, isAdding }: DeskState): JSX.Element {
   return (
@@ -80,9 +98,7 @@ export function Desk({ editor, panel, setPanel, picker, menu, isAdding }: DeskSt
         menu={menu}
         isAdding={isAdding}
       />
-      {panel === null ? null : (
-        <AddressPanel key={panel} editor={editor} panel={panel} onClose={() => setPanel(null)} />
-      )}
+      <Asked editor={editor} panel={panel} onClose={() => setPanel(null)} />
       {picker}
     </S.Desk>
   );

@@ -36,7 +36,12 @@ import {
   readCalendarLink,
 } from './calendar-link.ts';
 import { readOwnName, saveOwnName } from './own-name.ts';
-import { readOwnSignIn, saveOwnPassword, turnOffOwnTwoStep } from './own-sign-in.ts';
+import {
+  disconnectOwnGoogle,
+  readOwnSignIn,
+  saveOwnPassword,
+  turnOffOwnTwoStep,
+} from './own-sign-in.ts';
 import { answerPackage } from './package-content.ts';
 import { BROKEN_REQUEST_ID, type MockFailure } from './personas.ts';
 import { answerPreview, answerUploaded } from './playback.ts';
@@ -106,6 +111,12 @@ const ROUTES: readonly Route[] = [
     path: /^\/me\/two-step$/,
     name: 'ownSignIn',
     run: (c) => turnOffOwnTwoStep(c.session),
+  },
+  {
+    method: 'DELETE',
+    path: /^\/me\/google$/,
+    name: 'ownSignIn',
+    run: (c) => disconnectOwnGoogle(c.session),
   },
   {
     method: 'GET',

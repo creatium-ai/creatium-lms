@@ -58,6 +58,7 @@ const requests: Record<string, With | With[]> = {
   ),
   'PUT /me/two-step': at(() => '/me/two-step'),
   'DELETE /me/two-step': at(() => '/me/two-step'),
+  'DELETE /me/google': at(() => '/me/google'),
   'GET /me/consents': at(() => '/me/consents'),
   'PUT /me/consents/:source': at(
     () => '/me/consents/crm',
@@ -230,6 +231,7 @@ const requests: Record<string, With | With[]> = {
       (a) => ({ content: { kind: 'lti', toolId: a.ltiTool } }),
     ),
   ],
+  'POST /courses/:courseId/copy': at((a) => `/courses/${a.course}/copy`),
   'POST /courses/:courseId/publish': at((a) => `/courses/${a.course}/publish`),
   'POST /courses/:courseId/unpublish': at((a) => `/courses/${a.course}/unpublish`),
   'DELETE /courses/:courseId': at((a) => `/courses/${a.course}`),

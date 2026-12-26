@@ -1,4 +1,4 @@
-import { cleanup, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { connected, connection } from '../../../../test/connections';
 import { signedInAs } from '../../../../test/me';
@@ -7,6 +7,8 @@ import { renderInTheme } from '../../../../test/render';
 import { readCalendarLink } from '../../../_api/calendar-link';
 import { listMyConnections } from '../../../_api/connections';
 import { loadMe } from '../../../_api/me';
+import { deleteMyGoogle, readMySignIn } from '../../../_api/my-sign-in';
+import { offersGoogle } from '../../../_auth/google';
 import SettingsPage from '../page';
 
 vi.mock(
@@ -15,6 +17,8 @@ vi.mock(
 );
 vi.mock('next/headers', async () => (await import('../../../../test/next-headers')).headersMock);
 vi.mock('../../../_api/me', () => ({ loadMe: vi.fn() }));
+vi.mock('../../../_api/my-sign-in', () => ({ readMySignIn: vi.fn(), deleteMyGoogle: vi.fn() }));
+vi.mock('../../../_auth/google', () => ({ offersGoogle: vi.fn(async () => false) }));
 vi.mock('../../../_api/connections', () => ({ listMyConnections: vi.fn() }));
 vi.mock('../../../_api/calendar-link', () => ({ readCalendarLink: vi.fn() }));
 
@@ -81,6 +85,18 @@ it('offers the due dates for a calendar app', async () => {
   expect(within(card).getByRole('button', { name: 'Make a link' })).toBeTruthy();
 });
 
+it('has what is of the account first, then the calendar', async () => {
+  answer([]);
+  vi.mocked(offersGoogle).mockResolvedValue(true);
+  vi.mocked(readMySignIn).mockResolvedValue({
+    ok: true,
+    data: { ...MINE, google: { since: '2026-01-05T10:00:00.000Z' } },
+  });
+  await open();
+  const names = screen.getAllByRole('region').map((region) => region.getAttribute('aria-label'));
+  expect(names.slice(-2)).toEqual(['Sign-in', 'Due dates in your calendar']);
+});
+
 it('offers nothing for a calendar that the API does not know yet', async () => {
   answer([]);
   vi.mocked(readCalendarLink).mockResolvedValue({ ok: true, data: undefined });
@@ -94,4 +110,34 @@ it('says why when the calendar link cannot be read', async () => {
   vi.mocked(readCalendarLink).mockResolvedValue(BROKEN);
   await open();
   expect(screen.getByRole('button', { name: /Try again/ })).toBeTruthy();
+});
+
+const MINE = { password: { set: true, canChange: true }, fresh: false };
+
+it('shows a connected Google account, and disconnects it', async () => {
+  answer([connection()]);
+  vi.mocked(offersGoogle).mockResolvedValue(true);
+  vi.mocked(readMySignIn).mockResolvedValue({
+    ok: true,
+    data: { ...MINE, google: { since: '2026-01-05T10:00:00.000Z' } },
+  });
+  vi.mocked(deleteMyGoogle).mockResolvedValue({ ok: true, data: MINE });
+  await open();
+  fireEvent.click(screen.getByRole('button', { name: 'Disconnect Google' }));
+  expect(
+    await screen.findByText(/“Continue with Google” reconnects your Google account/),
+  ).toBeTruthy();
+  fireEvent.click(await screen.findByRole('button', { name: 'Disconnect' }));
+  await waitFor(() => expect(screen.getByText('Not connected')).toBeTruthy());
+});
+
+it('says nothing about Google when no account is connected, or nobody could say', async () => {
+  answer([connection()]);
+  vi.mocked(offersGoogle).mockResolvedValue(true);
+  for (const mine of [{ ok: true, data: MINE } as const, BROKEN]) {
+    vi.mocked(readMySignIn).mockResolvedValue(mine);
+    await open();
+    expect(screen.queryByRole('region', { name: 'Sign-in' })).toBeNull();
+    cleanup();
+  }
 });

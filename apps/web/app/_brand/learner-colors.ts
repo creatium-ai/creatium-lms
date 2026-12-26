@@ -1,6 +1,7 @@
 import type { BrandLook } from '@open-lms/contracts';
 import type { CSSProperties } from 'react';
 import { readable, toHex, toHsl, wordsOn } from './color';
+import { lessonColors } from './lesson-colors';
 import { ALMOST_WHITE, drawnLook, paletteOf, sameLook, STANDARD_LOOK } from './palette';
 
 /** What a filled shape needs to be seen on teal, such as the button on the current module. */
@@ -38,7 +39,8 @@ export function learnerStyle(look: BrandLook | null): CSSProperties & Record<str
     return {};
   }
   const { accentColor } = drawnLook(look);
-  const { rail, accent, page } = paletteOf(look);
+  const palette = paletteOf(look);
+  const { rail, accent, page } = palette;
   const { h, s, l } = toHsl(rail);
   const gold = readable(accentColor, page, SHAPE_ON_PAPER);
   const hue = toHsl(accentColor);
@@ -63,5 +65,6 @@ export function learnerStyle(look: BrandLook | null): CSSProperties & Record<str
     '--cream': cream,
     '--gold-tint': cream,
     ...surfacesOf(hue),
+    ...lessonColors(palette, 'light'),
   };
 }
