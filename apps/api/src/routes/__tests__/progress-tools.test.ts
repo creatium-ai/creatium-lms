@@ -96,6 +96,17 @@ describe.each(SCORED)('an answer of %s', (_name, { description, select }) => {
     expect(page(limit, scores, 'x'.repeat(4000))).not.toHaveProperty('leftOut');
   });
 
+  it('says limit 1 when the first fits alone, but not with the longest cursor', () => {
+    const fits = (lessons: number) => !('leftOut' in (page(1, manyScores(lessons, QUIZ)) ?? {}));
+    let lessons = 1;
+    while (fits(lessons + 1)) {
+      lessons += 1;
+    }
+    const { leftOut } = page(2, manyScores(lessons, QUIZ));
+    expect(leftOut).toMatch(/the same cursor and limit 1 to get them/);
+    expect(leftOut).not.toContain('in the LMS');
+  });
+
   it.each([1, 2])('says where to look when the first of %d is too long alone', (rows) => {
     const { leftOut } = page(rows, manyScores(1000, QUIZ));
     expect(leftOut).toMatch(/^The scores: those of the first one here are too long/);
