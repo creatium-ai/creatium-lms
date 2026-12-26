@@ -37,9 +37,20 @@ export const photoNamed = (name: string | null | undefined): Photo | undefined =
 export const PHOTOS = 5;
 
 /** For an `<img>`: the picture, and what of it stays in view when it is one of ours. */
-export function framed(src: string): { src: string; style?: { objectPosition: string } } {
-  const at = DEFAULT_PICTURES.find((photo) => photo.src === src)?.at;
-  return at === undefined ? { src } : { src, style: { objectPosition: at } };
+export function framed(src: string): {
+  src: string;
+  'data-shared-cover'?: boolean;
+  style?: { objectPosition: string };
+} {
+  const photo = DEFAULT_PICTURES.find((candidate) => candidate.src === src);
+  if (!photo) {
+    return { src };
+  }
+  return {
+    src,
+    'data-shared-cover': true,
+    ...(photo.at && { style: { objectPosition: photo.at } }),
+  };
 }
 
 /** The photos to choose from: the one that goes with the name first, and always the chosen one. */
