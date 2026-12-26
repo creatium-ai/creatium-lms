@@ -2,7 +2,7 @@
  * The courses the mock API knows and who starts out enrolled in what. The shapes come from the
  * shared contracts, so a mock that drifts from the real API fails type-check.
  */
-import type { AttemptProgress, CourseContent, Stretch, VideoFile } from '@open-lms/contracts';
+import type { AttemptProgress, CourseContent, Stretch } from '@open-lms/contracts';
 import {
   fileCourses,
   filmedCourses,
