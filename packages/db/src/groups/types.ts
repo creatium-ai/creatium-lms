@@ -8,6 +8,8 @@ export interface GroupRecord {
   source: string;
   /** People in the group, each counted once, deactivated people included. */
   memberCount: number;
+  /** When the newest of them came in, null for nobody. Only read for one group. */
+  lastAddedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -49,7 +51,14 @@ export type GroupRefusal = 'not_found' | 'name_taken' | 'not_manual' | 'in_use';
 
 export type GroupOutcome = { ok: true; group: GroupRecord } | { ok: false; refused: GroupRefusal };
 
-export type GroupDeletion = 'deleted' | Exclude<GroupRefusal, 'name_taken'>;
+/** The people a caller saw in a group: what is left out is not compared. */
+export interface GroupSeen {
+  members?: number;
+  lastAddedAt?: Date | null;
+}
+
+/** `members_moved`: other people are in the group than the caller saw. */
+export type GroupDeletion = 'deleted' | 'members_moved' | Exclude<GroupRefusal, 'name_taken'>;
 
 export interface GroupMemberRecord {
   id: string;

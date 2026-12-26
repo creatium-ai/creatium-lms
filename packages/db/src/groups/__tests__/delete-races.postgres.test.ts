@@ -3,6 +3,7 @@ import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgr
 import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { addMembersByHand, deleteGroupByHand, removeMembersByHand } from '../by-hand.js';
+import { findGroupToChange } from '../people-seen.js';
 
 const { groupMembers, groups, organisations, users } = schema;
 
@@ -92,6 +93,27 @@ describe.skipIf(!url)('a group deleted while its people change', { timeout: TIME
 
     expect(await deleting).toBe('deleted');
     expect(await kept(id)).toMatchObject({ members: 1 });
+  });
+
+  it('is left alone when somebody came in while the deletion waited', async () => {
+    const id = await groupOf(await person());
+    const group = await findGroupToChange(db, org, id);
+    const seen = { members: group?.memberCount, lastAddedAt: group?.lastAddedAt };
+    const adding = await pg.pool.connect();
+    await adding.query('begin');
+    await adding.query('select 1 from groups where id = $1 for key share', [id]);
+    await adding.query(
+      'insert into group_members (organisation_id, group_id, user_id) values ($1, $2, $3)',
+      [org, id, await person()],
+    );
+
+    const deleting = deleteGroupByHand(db, actor(), id, seen);
+    await untilOneWaits();
+    await adding.query('commit');
+    adding.release();
+
+    expect(await deleting).toBe('members_moved');
+    expect(await findGroupToChange(db, org, id)).toMatchObject({ memberCount: 2 });
   });
 
   it('counts right and never deadlocks when people come and go at the same moment', async () => {

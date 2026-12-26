@@ -4,13 +4,15 @@ import { groups } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { createGroup, deleteGroup, updateGroup } from './change.js';
 import { retryOnDeadlock } from './failures.js';
-import { addMembersFrom, lockAndCountMembers, removeMembersFrom } from './member-changes.js';
+import { addMembersFrom, removeMembersFrom } from './member-changes.js';
+import { lockAndCountMembers, othersIn } from './people-seen.js';
 import { inOrganisation } from './read.js';
 import {
   type AddedMembers,
   type GroupChanges,
   type GroupDeletion,
   type GroupOutcome,
+  type GroupSeen,
   type NewGroup,
   type RemovedMembers,
 } from './types.js';
@@ -35,7 +37,7 @@ export const createGroupByHand = (
 // Nobody can change the group, or put people in it, until the transaction ends.
 async function locked(tx: Transaction, organisationId: string, id: string) {
   const [row] = await tx
-    .select({ name: groups.name, description: groups.description })
+    .select({ name: groups.name, description: groups.description, source: groups.source })
     .from(groups)
     .where(inOrganisation(organisationId, id))
     .for('update');
@@ -67,18 +69,25 @@ export const updateGroupByHand = (
     return outcome;
   });
 
-/** Deletes a group. The record keeps its name and how many people were in it. */
+/**
+ * Deletes a group, unless other people are in it than the caller saw. The record keeps its name and
+ * how many people were in it.
+ */
 export const deleteGroupByHand = (
   db: Database,
   actor: AuditActor,
   id: string,
+  seen: GroupSeen = {},
 ): Promise<GroupDeletion> =>
   db.transaction(async (tx) => {
     const group = await locked(tx, actor.organisationId, id);
-    const members = group ? await lockAndCountMembers(tx, id) : 0;
+    const people = group && (await lockAndCountMembers(tx, id));
+    if (group?.source === MANUAL && people && othersIn(people, seen)) {
+      return 'members_moved';
+    }
     const outcome = await deleteGroup(tx, actor.organisationId, id);
-    if (outcome === 'deleted' && group) {
-      const details = { name: group.name, members: String(members) };
+    if (outcome === 'deleted' && people) {
+      const details = { name: group.name, members: String(people.members) };
       await recordAudit(tx, actor, { action: 'group.deleted', targetId: id, details });
     }
     return outcome;

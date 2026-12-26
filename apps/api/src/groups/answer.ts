@@ -1,5 +1,6 @@
 import { type Group, type GroupMember, type GroupOfPerson } from '@open-lms/contracts';
 import {
+  type GroupDeletion,
   type GroupMemberRecord,
   type GroupOutcome,
   type GroupRecord,
@@ -19,7 +20,7 @@ export function foundOr<T>(value: T | undefined, message: string): T {
   return value;
 }
 
-export function refusalOf(refused: GroupRefusal): ApiError {
+export function refusalOf(refused: GroupRefusal | Exclude<GroupDeletion, 'deleted'>): ApiError {
   switch (refused) {
     case 'not_found':
       return new ApiError('not_found', NO_SUCH_GROUP);
@@ -32,6 +33,10 @@ export function refusalOf(refused: GroupRefusal): ApiError {
         'conflict',
         'A sync or a rule keeps this group, so it cannot be changed or deleted by hand',
       );
+    case 'members_moved':
+      return new ApiError('conflict', 'Other people are in this group by now. Look at it again.', [
+        { path: 'seenMembers', message: 'These are not the people in it any more' },
+      ]);
     case 'in_use':
       return new ApiError(
         'conflict',
@@ -46,6 +51,9 @@ export const toGroup = (group: GroupRecord): Group => ({
   description: group.description,
   source: group.source,
   memberCount: group.memberCount,
+  ...(group.lastAddedAt !== undefined && {
+    lastAddedAt: group.lastAddedAt?.toISOString() ?? null,
+  }),
   createdAt: group.createdAt.toISOString(),
   updatedAt: group.updatedAt.toISOString(),
 });
