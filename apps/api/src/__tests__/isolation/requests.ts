@@ -525,10 +525,18 @@ const requests: Record<string, With | With[]> = {
   'GET /progress/courses/:courseId/learners': [
     at((a) => `/progress/courses/${a.course}/learners`),
     at((a) => `/progress/courses/${a.course}/learners?status=not_finished`),
+    at((a) => `/progress/courses/${a.course}/learners?unitId=${a.unit}`),
+    at((a) => `/progress/courses/${a.course}/learners?groupId=${a.group}`),
   ],
-  'GET /progress/courses/:courseId/learners/export': at(
-    (a) => `/progress/courses/${a.course}/learners/export`,
-  ),
+  'GET /progress/courses/:courseId/learners/export': [
+    at((a) => `/progress/courses/${a.course}/learners/export`),
+    at((a) => `/progress/courses/${a.course}/learners/export?unitId=${a.unit}`),
+    at((a) => `/progress/courses/${a.course}/learners/export?groupId=${a.group}`),
+  ],
+  'GET /progress/learners/export': [
+    at(() => '/progress/learners/export'),
+    at((a) => `/progress/learners/export?unit=${a.unit}`),
+  ],
   'GET /progress/people/:id/courses': at((a) => `/progress/people/${a.person}/courses`),
   'GET /progress/summary': [
     at(() => '/progress/summary'),
