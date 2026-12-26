@@ -14,7 +14,7 @@ import {
 import { type AuditActor } from '../../audit.js';
 import { changeRuleDue, createEnrolmentRule } from '../../enrolment-rules/index.js';
 import * as schema from '../../schema.js';
-import { changeOwnDue, enrolByHand, removeByHand } from '../enrol-by-hand.js';
+import { changeByHand, enrolByHand, removeByHand } from '../enrol-by-hand.js';
 import { findMyCourse } from '../my-course.js';
 import { listCourseLearners } from '../lists.js';
 
@@ -219,11 +219,11 @@ describe('a due date for one person', () => {
   it('can be changed and taken away', async () => {
     await enrolByHand(t.db, actor, mine());
     const dueAt = hoursFrom(now, DAY);
-    expect(await changeOwnDue(t.db, actor, { ...mine(), dueAt })).toMatchObject({
+    expect(await changeByHand(t.db, actor, { ...mine(), dueAt })).toMatchObject({
       status: 'changed',
     });
     expect(await dueOf()).toEqual(dueAt);
-    await changeOwnDue(t.db, actor, { ...mine(), dueAt: null });
+    await changeByHand(t.db, actor, { ...mine(), dueAt: null });
     expect(await dueOf()).toBeNull();
   });
 
@@ -231,10 +231,10 @@ describe('a due date for one person', () => {
     const past = { ...mine(), dueAt: hoursFrom(now, -1) };
     const future = { ...mine(), dueAt: hoursFrom(now, DAY) };
     expect(await enrolByHand(t.db, actor, past)).toEqual({ status: 'due_passed' });
-    expect(await changeOwnDue(t.db, actor, future)).toEqual({ status: 'not_enrolled' });
+    expect(await changeByHand(t.db, actor, future)).toEqual({ status: 'not_enrolled' });
     await seedRule(t.db, org, course, { kind: 'group', groupId: group });
-    expect(await changeOwnDue(t.db, actor, future)).toEqual({ status: 'only_by_rule' });
-    expect(await changeOwnDue(t.db, actor, past)).toEqual({ status: 'due_passed' });
+    expect(await changeByHand(t.db, actor, future)).toEqual({ status: 'only_by_rule' });
+    expect(await changeByHand(t.db, actor, past)).toEqual({ status: 'due_passed' });
   });
 });
 
@@ -267,7 +267,7 @@ describe('a rule with a due date', () => {
       .where(eq(enrolmentRules.courseId, course));
     await changeRuleDue(t.db, actor, { courseId: course, ruleId, due: { kind: 'none' } });
     await enrolByHand(t.db, actor, { ...mine(), dueAt: hoursFrom(now, DAY) });
-    await changeOwnDue(t.db, actor, { ...mine(), dueAt: null });
+    await changeByHand(t.db, actor, { ...mine(), dueAt: null });
     const events = await t.db
       .select()
       .from(schema.auditEvents)

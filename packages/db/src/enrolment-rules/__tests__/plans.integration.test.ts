@@ -152,3 +152,40 @@ describe('applying rules to thousands of people, when Postgres last looked', () 
     expect(tooMuch(work, PEOPLE)).toEqual([]);
   });
 });
+
+// Whether a company has any due date is asked at every change of one person.
+describe('looking for due dates, before one person is changed', () => {
+  const PEOPLE = 500;
+  const RULES = 60;
+
+  const giveManyRules = (org: string, group: string) =>
+    t.db.execute(sql`with made as (
+        insert into courses (organisation_id, title)
+        select ${org}, 'Course ' || n from generate_series(1, ${RULES}) n returning id)
+      insert into enrolment_rules (organisation_id, course_id, kind, group_id)
+      select ${org}, id, 'group', ${group} from made`);
+  const withDueDate = (org: string, course: string) =>
+    sql`insert into enrolment_rules (organisation_id, course_id, kind, due_days)
+        values (${org}, ${course}, 'organisation', 14)`;
+  const oneOf = (org: string) => sql`select enrolment_rules_apply(${org},
+    array(select id from users where organisation_id = ${org} order by id limit 1), null)`;
+
+  it('does not read who is covered once for each rule', async () => {
+    const { org, course, group } = await organisationOf(PEOPLE);
+    await giveManyRules(org, group);
+    await t.db.execute(withDueDate(org, course));
+    await t.db.execute(sql`analyze`);
+
+    expect(tooMuch({ one: await t.workOf(oneOf(org)) }, PEOPLE)).toEqual([]);
+  });
+
+  it('does not read those of another company either, when there is no due date', async () => {
+    const other = await organisationOf(PEOPLE);
+    await t.db.execute(withDueDate(other.org, other.course));
+    const { org, group } = await organisationOf(1);
+    await giveManyRules(org, group);
+    await t.db.execute(sql`analyze`);
+
+    expect(tooMuch({ one: await t.workOf(oneOf(org)) }, PEOPLE)).toEqual([]);
+  });
+});

@@ -3,4 +3,5 @@ export * from './launch-auth.js';
 export * from './launches.js';
 export * from './platform-keys.js';
 export * from './scores.js';
+export { type LtiToolUse } from './tool-use.js';
 export * from './tools.js';
