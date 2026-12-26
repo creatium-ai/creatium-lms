@@ -4,7 +4,6 @@ import {
   type Course,
   type CourseContent,
   type CourseContentInput,
-  type Enrolment,
   type MyCourse,
   type VideoFile,
 } from '@open-lms/contracts';
@@ -12,7 +11,6 @@ import {
   type AttemptState,
   type CourseContentValues,
   type CourseRow,
-  type EnrolmentRow,
   type LinkShown,
   type ModuleTotals,
   type MyCourse as MyCourseRow,
@@ -151,19 +149,6 @@ export function toCourse(
     coverVersion: course.coverVersion,
     createdAt: iso(course.createdAt),
     updatedAt: iso(course.updatedAt),
-  };
-}
-
-export function toEnrolment(enrolment: EnrolmentRow): Enrolment {
-  return {
-    id: enrolment.id,
-    courseId: enrolment.courseId,
-    userId: enrolment.userId,
-    enrolledAt: iso(enrolment.createdAt),
-    completedAt: isoOrNull(enrolment.completedAt),
-    removedAt: isoOrNull(enrolment.removedAt),
-    byHand: enrolment.byHand,
-    ownDueAt: isoOrNull(enrolment.dueAt),
   };
 }
 

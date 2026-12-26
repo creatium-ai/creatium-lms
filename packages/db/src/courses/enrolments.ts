@@ -41,6 +41,7 @@ const isEnrolment = ({ organisationId, courseId, userId }: EnrolmentTarget) =>
   );
 
 /** The enrolment nothing had to be written for: it stands already, and by hand. */
+// The `on conflict` of `enrol` has locked it all the same, so its dates hold still for the caller.
 async function enrolledBefore(
   db: Database,
   target: EnrolmentTarget,

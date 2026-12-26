@@ -88,6 +88,7 @@ export interface LearnerProgress extends EnrolmentProgress {
   byHand: boolean;
   /** The due date given to this person alone. A rule can make `dueAt` earlier. */
   ownDueAt: Date | null;
+  endsAt: Date | null;
 }
 
 export interface CourseLearnersRequest {
@@ -177,6 +178,7 @@ export async function listCourseLearners(
     email: row.email,
     byHand: row.enrolment.byHand,
     ownDueAt: row.enrolment.dueAt,
+    endsAt: row.enrolment.removedAt ? null : row.enrolment.endsAt,
   }));
   return { items, next: page.next };
 }
