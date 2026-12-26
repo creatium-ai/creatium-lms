@@ -24,6 +24,11 @@ export const Words = styled('div')(({ theme }) => ({
     outline: 0,
     ...writtenBoxes(theme),
     ...beside(theme, (figure) => `.node-image:has(> ${figure})`),
+    '& [data-part]': { borderRadius: 4, cursor: 'pointer' },
+    '& [data-part][data-chosen]': {
+      outline: `2px solid ${theme.maker.scale.gold['400']}`,
+      outlineOffset: 2,
+    },
     '& .is-found': { background: theme.maker.scale.gold['100'] },
     '& .is-now': { background: theme.maker.scale.gold['400'], color: '#1A1D1C' },
     '& figure': { margin: '1.5em 0' },

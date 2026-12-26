@@ -34,7 +34,9 @@ function CellHere({ cell, scope }: { cell: Cell; scope: 'col' | 'row' }): JSX.El
   const look = { colSpan: colspan, rowSpan: rowspan, ...(color && colored('cell', color)) };
   const lines = content.map((line, place) => <Paragraph key={place} {...line} />);
   const named = content.some((line) =>
-    line.content?.some((word) => word.type === 'text' && word.text.trim()),
+    line.content?.some(
+      (word) => word.type === 'math' || (word.type === 'text' && word.text.trim()),
+    ),
   );
   return type === 'tableHeader' && named ? (
     <th scope={scope} {...look}>
