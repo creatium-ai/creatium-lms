@@ -516,15 +516,29 @@
     {
       "idx": 73,
       "version": "7",
-      "when": 1798260711661,
-      "tag": "0073_tool_lessons",
+      "when": 1798265516721,
+      "tag": "0073_mail_queue",
       "breakpoints": true
     },
     {
       "idx": 74,
       "version": "7",
-      "when": 1798260753635,
-      "tag": "0074_lessons_open_in_order",
+      "when": 1798266019743,
+      "tag": "0074_course_emails",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1798282144308,
+      "tag": "0075_tool_lessons",
+      "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1798282173000,
+      "tag": "0076_lessons_open_in_order",
       "breakpoints": true
     }
   ]

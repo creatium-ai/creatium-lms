@@ -47,6 +47,12 @@ export type NamedAssignmentTarget =
 export type DueValues =
   { kind: 'none' } | { kind: 'fixed'; at: string } | { kind: 'relative'; days: number };
 
+/** `dueWas`: the due date the sender saw. Left out, `due` is written whatever is there. */
+export interface DueRequest {
+  due: DueValues;
+  dueWas?: DueValues;
+}
+
 export interface AssignmentRecord {
   id: string;
   pathId: string;
