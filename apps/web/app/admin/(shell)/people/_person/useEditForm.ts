@@ -11,9 +11,10 @@ type Errors = Partial<Record<Field, string>>;
 
 type Details = Required<PersonEdit>;
 
-const detailsOf = ({ displayName, email }: Person): Details => ({
-  displayName: displayName ?? '',
-  email,
+/** Both as a save stores them. What is stored already can be older than that. */
+const cleaned = (name: string, email: string): Details => ({
+  displayName: name.trim(),
+  email: email.trim().toLowerCase(),
 });
 
 /** Only what the form has to send; null when that is nothing. */
@@ -65,7 +66,7 @@ function useFocusFirstError(errors: Errors, inputs: Inputs): void {
 
 export function useEditForm({ person, changes, onClose }: EditFormProps) {
   // The page can be drawn again with someone else's change while this is open.
-  const [opened] = useState(() => detailsOf(person));
+  const [opened] = useState(() => cleaned(person.displayName ?? '', person.email));
   const { lost, lose } = useLostSaves<Details>();
   const [name, setName] = useState(person.displayName ?? '');
   const [email, setEmail] = useState(person.email);
@@ -87,7 +88,7 @@ export function useEditForm({ person, changes, onClose }: EditFormProps) {
   };
   const submit = async (event: FormEvent): Promise<void> => {
     event.preventDefault();
-    const mine = { displayName: name.trim(), email: email.trim().toLowerCase() };
+    const mine = cleaned(name, email);
     const edit = editOf(mine, opened, lost, person.hasSignedIn);
     if (edit === null) {
       onClose();

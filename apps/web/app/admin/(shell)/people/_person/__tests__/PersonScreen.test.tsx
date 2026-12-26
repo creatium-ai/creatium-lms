@@ -197,6 +197,19 @@ describe('editing the details', () => {
     expect(action).toHaveBeenCalledTimes(2);
   });
 
+  it.each([
+    ['spaces around the name', { displayName: ' Farid Haddad\u00a0' }, 'Email', 'new@example.com'],
+    ['capitals in the email', { email: 'Farid@Example.com' }, 'Name', 'Farid New'],
+  ])('sends only what was changed of a person stored with %s', async (_, stored, label, typed) => {
+    show(aPerson({ hasSignedIn: false, ...stored }));
+    answer(done(aPerson()));
+    await edit();
+    await retype(label, typed);
+    await save();
+    const field = label === 'Name' ? 'displayName' : 'email';
+    expect(action).toHaveBeenCalledWith(PERSON_ID, { kind: 'edit', changes: { [field]: typed } });
+  });
+
   it('sends nothing after a save that was refused, when all is as it was again', async () => {
     show();
     await edit();
