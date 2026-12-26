@@ -23,7 +23,7 @@ const FINDS = new Set(['from', 'innerJoin', 'leftJoin', 'update', 'delete', '$co
 /** Nobody was ever enrolled in a deleted course, so an enrolment never leads to one. */
 const BY_ENROLMENT = [/\.(from|innerJoin)\(enrolments\b/, /(?<!left )\b(from|join) enrolments\b/];
 const BY_ENROLMENT_LISTED = /, enrolments\b/;
-const CONDITION = /\b(notDeleted(In)?|isDeleted|(page|picture)CanBeFound)\b/;
+const CONDITION = /\b(notDeleted(In)?|isDeleted|(page|pictures?)CanBeFound)\b/;
 
 export interface Finding {
   /** `courses/delete.ts deleteCourse`: the file and what it is in, without a line that moves. */

@@ -4,7 +4,7 @@ import { holdOpenCompany } from '../company-access.js';
 import { notDeleted } from '../courses/not-deleted.js';
 import { courseItems, courses, lessonPages, lessonPictures } from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { pictureCanBeFound } from './findable.js';
+import { picturesCanBeFound } from './findable.js';
 import { ofOrganisation, type LessonPageRow } from './read.js';
 
 export interface WrittenPage {
@@ -33,7 +33,7 @@ async function holdPictures(tx: Transaction, organisationId: string, ids: string
   const mine = and(
     eq(lessonPictures.organisationId, organisationId),
     inArray(lessonPictures.id, ids),
-    pictureCanBeFound,
+    picturesCanBeFound(organisationId, ids),
   );
   const { id } = lessonPictures;
   return (
