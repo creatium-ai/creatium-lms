@@ -13,6 +13,7 @@ import {
   toolItem,
 } from '@open-lms/db/testing';
 import { and, eq } from 'drizzle-orm';
+import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { openWorld, type Actor } from '../../__tests__/world.js';
 import { onDisk } from '../../scorm/package/__tests__/packages.js';
@@ -119,6 +120,22 @@ describe('downloading a course', () => {
 });
 
 describe('a course that cannot be a file', () => {
+  it('is refused when its packages have more folders than an import takes', async () => {
+    const id = await w.wholeCourse(author);
+    const [{ packageId }] = await w.db
+      .select({ packageId: scormPackages.id })
+      .from(scormPackages)
+      .where(eq(scormPackages.courseId, id))
+      .limit(1);
+    const file = { packageId, size: 1, contentType: 'text/plain' };
+    const paths = Array.from({ length: 700 }, (_, at) => `${at}/${'n/'.repeat(29)}a.txt`);
+    await w.db
+      .insert(scormPackageFiles)
+      .values(paths.map((path) => ({ ...file, path, pathKey: path })));
+    expect((await w.exported(author, id)).status).toBe(413);
+    expect(await records(id)).toEqual([]);
+  });
+
   it('is refused before any of it is sent when it is too large', async () => {
     const id = await w.wholeCourse(author);
     const [{ packageId }] = await w.db
@@ -136,7 +153,8 @@ describe('a course that cannot be a file', () => {
     expect(res.status).toBe(413);
     expect(JSON.parse(String(res.body)).error).toMatchObject({
       code: 'payload_too_large',
-      message: 'This course is too large for one file: 512 MiB and 20,000 files at most',
+      message:
+        'This course is too large for one file: 512 MiB, 20,000 files and 20,000 folders at most',
     });
     expect(get).not.toHaveBeenCalled();
     expect(await records(id)).toEqual([]);
@@ -152,6 +170,17 @@ describe('a course that cannot be a file', () => {
     expect([status, body.error.code]).toEqual([503, 'content_unavailable']);
     await off.close();
   });
+});
+
+it('answers no HEAD: it would read every file, and be on record', async () => {
+  const id = await w.wholeCourse(author);
+  const get = vi.spyOn(w.media, 'get');
+  const res = await request(w.server)
+    .head(`/courses/${id}/export`)
+    .set('authorization', `Bearer ${author.token}`);
+  expect([res.status, res.headers.allow]).toEqual([405, 'GET']);
+  expect(get).not.toHaveBeenCalled();
+  expect(await records(id)).toEqual([]);
 });
 
 describe('a download that ends early', () => {
@@ -179,6 +208,26 @@ describe('a download that ends early', () => {
     await once(body, 'close');
     expect(w.media.get).toHaveBeenCalledTimes(1);
     close();
+  });
+
+  it('is not on record when two others of the same person still run', async () => {
+    const id = await w.videoCourse();
+    const open = () => new Readable({ read() {} });
+    const bodies = [open(), open()];
+    bodies.forEach((body) => body.push(Buffer.from('the first bytes')));
+    const get = vi.spyOn(w.media, 'get');
+    for (const body of bodies) {
+      get.mockResolvedValueOnce({
+        ...{ body, length: 1, totalLength: 1, contentType: 'video/mp4' },
+      });
+    }
+    const running = [await answered(id), await answered(id)];
+    expect((await w.exported(author, id)).status).toBe(429);
+    expect(await records(id)).toHaveLength(2);
+    for (const { res, close } of running) {
+      res.destroy();
+      close();
+    }
   });
 
   it('is cut off, never ended as if it were whole, when a file is missing', async () => {

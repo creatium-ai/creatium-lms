@@ -3,7 +3,8 @@ import { ApiError } from '../errors.js';
 import { describe } from './describe.js';
 import { COURSE_JSON } from './format.js';
 import { COURSE_FILE_LIMITS, MAX_COURSE_JSON, MAX_LISTED_FILES } from './limits.js';
-import { captionsName, foldersOf, pictureName, videoName } from './names.js';
+import { hasMoreFolders } from './folders.js';
+import { captionsName, foldersOf, pageName, pictureName, videoName } from './names.js';
 import { type ZipEntry, zipBytes } from './zip-writer.js';
 
 type Sized = Pick<ZipEntry, 'name' | 'size'>;
@@ -11,6 +12,7 @@ type Sized = Pick<ZipEntry, 'name' | 'size'>;
 /** The longest name a page or picture can have in the file. */
 const LONGEST = pictureName(99_999, 'image/webp');
 const COVER = pictureName(1, 'image/webp');
+const ANY_PAGE = pageName(1);
 
 /** At least as large as what goes in: the text of a page here is never shorter than in the file. */
 function sizesOf(contents: CourseContents): Sized[] {
@@ -41,7 +43,8 @@ const listedFiles = ({ played, uploads }: CourseContents): number => {
 
 const tooLarge = (): ApiError => {
   const { maxFiles, maxUploadBytes } = COURSE_FILE_LIMITS;
-  const most = `${maxUploadBytes / 1024 ** 2} MiB and ${maxFiles.toLocaleString('en-US')} files`;
+  const count = maxFiles.toLocaleString('en-US');
+  const most = `${maxUploadBytes / 1024 ** 2} MiB, ${count} files and ${count} folders`;
   return new ApiError(
     'payload_too_large',
     `This course is too large for one file: ${most} at most`,
@@ -58,7 +61,8 @@ export function checkSize(contents: CourseContents): void {
     sizes.length > maxFiles ||
     zipBytes(sizes) > maxUploadBytes ||
     files.some(({ size }) => size > maxFileBytes) ||
-    listedFiles(contents) > MAX_LISTED_FILES
+    listedFiles(contents) > MAX_LISTED_FILES ||
+    hasMoreFolders([ANY_PAGE, ...sizes.map(({ name }) => name)], maxFiles)
   ) {
     throw tooLarge();
   }

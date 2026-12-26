@@ -4,11 +4,11 @@ import {
   type ErrorCode,
   ImportedCourse,
 } from '@open-lms/contracts';
-import { type CourseContents, type Database } from '@open-lms/db';
+import { type Database } from '@open-lms/db';
 import { z } from 'zod';
 import { type TakenHere } from '../course-file/check-file.js';
 import { type Stores } from '../course-file/entries.js';
-import { sendCourse, takeCourse } from '../course-file/export.js';
+import { type Asked, sendCourse } from '../course-file/export.js';
 import { importCourse } from '../course-file/import.js';
 import { type Api } from '../http/route.js';
 import { type Log } from '../http/request-context.js';
@@ -23,8 +23,7 @@ const ERRORS: ErrorCode[] = [
   'storage_unavailable',
 ];
 
-interface Taken {
-  contents: CourseContents;
+interface AskedBy extends Asked {
   userId: string;
   log: Log;
 }
@@ -36,17 +35,19 @@ function registerCourseExport(api: Api, db: () => Database, stores: Stores): voi
     path: '/courses/:courseId/export',
     access: ACCESS,
     params: CourseParams,
-    response: z.custom<Taken>(),
+    noHead: true,
+    response: z.custom<AskedBy>(),
     statuses: [200],
     sends: [COURSE_FILE_TYPE],
     errors: ['not_found', ...ERRORS],
-    handler: async ({ principal, requestId, params, log }) => {
-      const actor = actorOf(principal, requestId);
-      const contents = await takeCourse(db(), stores, actor, params.courseId);
-      return { contents, userId: principal.id, log };
-    },
-    send: ({ contents, userId, log }, _req, res) =>
-      sendCourse({ db: db(), stores }, contents, { res, userId, log }),
+    handler: ({ principal, requestId, params: { courseId }, log }) => ({
+      actor: actorOf(principal, requestId),
+      courseId,
+      userId: principal.id,
+      log,
+    }),
+    send: ({ userId, log, ...asked }, _req, res) =>
+      sendCourse({ db: db(), stores }, asked, { res, userId, log }),
   });
 }
 

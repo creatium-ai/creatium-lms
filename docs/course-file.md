@@ -42,7 +42,7 @@ it, so has the file. Give the file only to people who may see that.
 
 ## Limits
 
-- **512 MiB** for one file, and 20,000 files in it. A course that would be larger is refused before the
+- **512 MiB** for one file, with 20,000 files and 20,000 folders in it. A course that would be larger is refused before the
   download starts.
 - The packages are not compressed, so the file can be larger than the packages that were uploaded.
 - A file from a newer version of the LMS is refused. Files from older versions are taken.
