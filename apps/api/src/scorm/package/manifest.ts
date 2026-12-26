@@ -5,6 +5,7 @@ import { allScos, lessonGroups, type Sco, type Tree, withAllBelow } from './less
 import { type PackageLimits } from './limits.js';
 import { fileOfHref, refuseManifest } from './manifest-text.js';
 import { refuse } from './problems.js';
+import { shortTitle } from './title.js';
 
 const MANIFEST = 'imsmanifest.xml';
 
@@ -77,9 +78,9 @@ function launchOf<T extends Tree<T>>(
   problems: readonly Problem[],
 ): PackageLaunch {
   const groups = lessonGroups(organization).map(({ title, lessons }) => ({
-    title,
+    title: title && shortTitle(title),
     lessons: lessons.map((item) => ({
-      title: item.title || organization.title,
+      title: shortTitle(item.title || organization.title),
       itemIdentifier: item.identifier,
       launchFile: fileOfHref(item.launchHref),
       launchHref: item.launchHref,

@@ -3,6 +3,7 @@ import { expectNoA11yViolations } from '../../../helpers/a11y';
 import { change, stored } from '../../../helpers/learning';
 import { expectNoHorizontalOverflow } from '../../../helpers/layout';
 import { expectPlayCounted, followReports, RESUMED_AT } from '../../../helpers/play-counted';
+import { watchCompletion } from '../../../helpers/watch-completion';
 import { expectTouchTarget } from '../../../helpers/targets';
 import { COURSE_IDS } from '../../../mock-api/courses';
 import { LearnerPage } from '../../../pages/learner-page';
@@ -56,9 +57,11 @@ test.describe('a video course', () => {
     const learner = new LearnerPage(page);
     const token = await signInAs('learner');
     await learner.openCourse(COURSE_IDS.lifting);
+    // The video ends a few seconds later, so it is looked at in the moment it is said, not after.
+    const playback = await watchCompletion(page);
     await learner.button('Play video').click();
     await expect(learner.completed).toBeVisible({ timeout: 10_000 });
-    expect(await learner.isPaused()).toBe(false);
+    expect(await playback()).toEqual({ playingWhenSaid: true, stops: 0 });
     await expect(learner.video).toBeVisible();
     await expect(learner.backToCourses).toBeVisible();
     expect((await stored(request, token, COURSE_IDS.lifting)).completedAt).not.toBeNull();

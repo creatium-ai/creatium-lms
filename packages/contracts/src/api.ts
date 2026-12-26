@@ -22,6 +22,8 @@ export const ERROR_CODES = [
   'payload_too_large',
   'query_too_broad',
   'conflict',
+  /** The rule would lead back to its own course. `details` names the courses in order. */
+  'course_circle',
   'modules_changed',
   'page_changed',
   'module_full',

@@ -33,6 +33,8 @@ interface State {
   unreadable: boolean;
   /** Every part that arrived whole, in order. */
   seen: PartSeen[];
+  /** How many parts are here and held back now. */
+  held: number;
 }
 
 const CONTROL_PATH = '/__uploads/control';
@@ -70,6 +72,7 @@ function stateFor(token: string): State {
     limit: NO_LIMIT,
     unreadable: false,
     seen: [],
+    held: 0,
   };
   states.set(token, fresh);
   return fresh;
@@ -129,7 +132,10 @@ async function takePart(
     state.uploads = state.uploads.filter((other) => other !== upload);
     return no('unsupported_video');
   }
-  if (!(await released(req, state, upload))) {
+  state.held += 1;
+  const isWanted = await released(req, state, upload);
+  state.held -= 1;
+  if (!isWanted) {
     return null;
   }
   state.seen.push({ part, bytes: body.length });
@@ -272,7 +278,7 @@ export async function answerUploads(
 ): Promise<void> {
   const state = stateFor(url.searchParams.get('token') ?? '');
   if (url.pathname === LOG_PATH) {
-    send(res, ok({ seen: state.seen }));
+    send(res, ok({ seen: state.seen, held: state.held }));
     return;
   }
   if (url.pathname === CONTROL_PATH) {

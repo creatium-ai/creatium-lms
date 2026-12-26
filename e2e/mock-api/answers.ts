@@ -18,6 +18,7 @@ const STATUS = {
   bad_json: 400,
   query_too_broad: 400,
   conflict: 409,
+  course_circle: 409,
   modules_changed: 409,
   library_item_unavailable: 409,
   item_not_openable: 409,

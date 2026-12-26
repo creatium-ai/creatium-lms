@@ -12,7 +12,7 @@ import {
 } from '@open-lms/contracts';
 import { failure, type Answer } from './answers.ts';
 import { libraryContent } from './library.ts';
-import { hasTool, withAddress } from './lti-tools.ts';
+import { hasTool, toolsAreOff, withAddress } from './lti-tools.ts';
 import { seedModules } from './modules-data.ts';
 import { findRemoved, rememberRemoved, takeRemoved } from './removed-items.ts';
 
@@ -119,15 +119,30 @@ function notInLibrary(token: string, sent: readonly SavedModule[]): string | und
   return paths[0];
 }
 
-/** Where the first lesson is whose tool is gone. */
-const goneTool = (token: string, sent: readonly SavedModule[]): string | undefined =>
+/** Where the first lesson is that is sent with a tool, or with one that `isWanted`. */
+const toolAt = (
+  sent: readonly SavedModule[],
+  isWanted: (toolId: string) => boolean = () => true,
+): string | undefined =>
   sent.flatMap(({ items }, at) =>
     items.flatMap(({ content }, place) =>
-      content?.kind === 'lti' && !hasTool(token, content.toolId)
+      content?.kind === 'lti' && isWanted(content.toolId)
         ? [`modules.${at}.items.${place}.content.toolId`]
         : [],
     ),
   )[0];
+
+/** Why a tool among the lessons cannot be opened. */
+function toolRefusal(token: string, sent: readonly SavedModule[]): Answer | null {
+  const whileOff = toolsAreOff(token) ? toolAt(sent) : undefined;
+  if (whileOff) {
+    return failure('lti_unavailable', [{ path: whileOff, message: 'mock: tools are off' }]);
+  }
+  const gone = toolAt(sent, (toolId) => !hasTool(token, toolId));
+  return gone
+    ? failure('validation_failed', [{ path: gone, message: 'mock: no such tool' }])
+    : null;
+}
 
 /** The item as it is stored after a save. Null for an id the course does not have. */
 function storedItem(
@@ -193,9 +208,9 @@ export function saveModules(
   if (path) {
     return failure('library_item_unavailable', [{ path, message: 'mock: not offered' }]);
   }
-  const gone = goneTool(token, read.data.modules);
-  if (gone) {
-    return failure('validation_failed', [{ path: gone, message: 'mock: no such tool' }]);
+  const refused = toolRefusal(token, read.data.modules);
+  if (refused) {
+    return refused;
   }
   const next = storedModules(token, now, read.data.modules);
   if (next === null) {
