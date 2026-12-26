@@ -11,12 +11,16 @@ export async function addMappingAction(input: unknown): Promise<AddResult> {
   return addMapping(input);
 }
 
-export async function changeMappingRoleAction(id: unknown, role: unknown): Promise<ChangeResult> {
-  return changeMappingRole(id, role);
+export async function changeMappingRoleAction(
+  id: unknown,
+  role: unknown,
+  seenRole: unknown,
+): Promise<ChangeResult> {
+  return changeMappingRole(id, role, seenRole);
 }
 
-export async function removeMappingAction(id: unknown): Promise<RemoveResult> {
-  return removeMapping(id);
+export async function removeMappingAction(id: unknown, seenRole: unknown): Promise<RemoveResult> {
+  return removeMapping(id, seenRole);
 }
 
 export async function createTokenAction(input: unknown): Promise<CreateResult> {

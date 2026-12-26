@@ -13,6 +13,8 @@ export interface GroupRoleMappingRefusal {
   refused:
     | 'not_found'
     | 'not_allowed'
+    /** It gives another role than the sender saw. */
+    | 'role_moved'
     | 'unit_not_found'
     | 'duplicate'
     | 'invalid_scope'
@@ -28,6 +30,9 @@ interface Grant {
   role: string;
   orgUnitId?: string | null;
 }
+
+/** `seenRole` is the role the sender saw it give; without it nothing is compared. */
+type Changes = Partial<Grant> & { seenRole?: string };
 
 function refusalFor(
   policy: Policy,
@@ -133,12 +138,36 @@ async function checkWithdrawal(scene: Scene, row: GroupRoleMappingRow) {
   return undefined;
 }
 
+interface Asked {
+  /** Null to remove it. */
+  next: Grant | null;
+  seenRole?: string;
+}
+
+/** What is settled before anything is written: it may not be touched, is so already, or moved. */
+function settled(
+  policy: Policy,
+  roles: string[],
+  row: GroupRoleMappingRow,
+  { next, seenRole }: Asked,
+): Outcome | undefined {
+  // Renaming a group can give its role to a different set of people.
+  if (!policy.mayAssign(roles, row.role)) {
+    return { refused: 'not_allowed' };
+  }
+  // All of what is asked for is there: a retry, whatever the sender last saw.
+  if (next && unchanged(row, next)) {
+    return row;
+  }
+  return seenRole === undefined || seenRole === row.role ? undefined : { refused: 'role_moved' };
+}
+
 function edit(
   db: Database,
   actor: PeopleActor,
   policy: Policy,
   id: string,
-  changes: Partial<Grant> | null,
+  { to: changes, seenRole }: { to: Partial<Grant> | null; seenRole?: string },
 ): Promise<Outcome> {
   return write(db, actor, policy, async ({ tx, ...opened }) => {
     const where = target(actor.organisationId, id);
@@ -148,13 +177,10 @@ function edit(
     }
     const scene = { ...opened, tx, me: await readRolesAlone(tx, opened.me) };
     const roles = roleNames(scene.me);
-    // Renaming a group can give its role to a different set of people.
-    if (!policy.mayAssign(roles, current.role)) {
-      return { refused: 'not_allowed' };
-    }
     const next = changes && merged(current, changes);
-    if (next && unchanged(current, next)) {
-      return current;
+    const already = settled(policy, roles, current, { next, seenRole });
+    if (already) {
+      return already;
     }
     const refused = await checkWithdrawal(scene, current);
     if (refused) {
@@ -178,9 +204,9 @@ export function updateGroupRoleMapping(
   actor: PeopleActor,
   policy: Policy,
   id: string,
-  changes: Partial<Grant>,
+  { seenRole, ...to }: Changes,
 ): Promise<Outcome> {
-  return edit(db, actor, policy, id, changes);
+  return edit(db, actor, policy, id, { to, seenRole });
 }
 
 export function deleteGroupRoleMapping(
@@ -188,6 +214,7 @@ export function deleteGroupRoleMapping(
   actor: PeopleActor,
   policy: Policy,
   id: string,
+  seenRole?: string,
 ): Promise<Outcome> {
-  return edit(db, actor, policy, id, null);
+  return edit(db, actor, policy, id, { to: null, seenRole });
 }

@@ -1,3 +1,7 @@
+/** It may have been this person, in another tab or in a request whose answer was lost. */
+export const movedText = (group: string): string =>
+  `What ${group} gives was changed after you opened it, so nothing was saved. The list shows the role it gives now.`;
+
 /** Why a change to the sign-in settings did not happen, in plain words. */
 export const CHANGE_REASONS = {
   duplicate: 'This group already gives that role. Choose another role, or another group.',
@@ -6,6 +10,7 @@ export const CHANGE_REASONS = {
   last_admin: 'This mapping gives your organization its only admin, so it cannot be removed.',
   not_allowed:
     'You are not allowed to make this change. A change that takes away your own access to roles is refused too.',
+  moved: movedText('this group'),
   gone: 'This no longer exists. Someone else may have removed it.',
   unreachable:
     'We could not reach the server, so we do not know whether this was saved. Reload the page to check.',
