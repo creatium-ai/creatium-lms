@@ -54,7 +54,7 @@ describe('adding a key', () => {
     expect(action).toHaveBeenCalledWith({
       do: 'save',
       provider: 'openai',
-      body: { model: 'openai-model', key: KEY },
+      body: { model: 'openai-model', key: KEY, seenChangedAt: 'none' },
     });
     expect(await screen.findByText('Saved, ends in 0001')).toBeTruthy();
     expect(screen.queryByLabelText(/API key/)).toBeNull();
@@ -112,7 +112,7 @@ describe('a saved key', () => {
     action.mockResolvedValue({ kind: 'checked', result });
     show(withKey());
     await press('Check key');
-    const body = { model: 'openai-model' };
+    const body = { model: 'openai-model', seenChangedAt: saved.changedAt };
     expect(action).toHaveBeenCalledWith({ do: 'check', provider: 'openai', body });
     expect(within(screen.getByRole(role)).getByText(text)).toBeTruthy();
   });
@@ -134,7 +134,8 @@ describe('a saved key', () => {
     expect(within(dialog).getByText(/AI features stop/)).toBeTruthy();
     expect(action).not.toHaveBeenCalled();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Remove key' }));
-    expect(action).toHaveBeenCalledWith({ do: 'remove', provider: 'openai' });
+    const { changedAt: seenChangedAt } = saved;
+    expect(action).toHaveBeenCalledWith({ do: 'remove', provider: 'openai', seenChangedAt });
     expect(await screen.findByLabelText('API key')).toBeTruthy();
   });
 
