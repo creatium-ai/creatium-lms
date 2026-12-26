@@ -1,6 +1,7 @@
 import { cleanup, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { renderInTheme } from '../../../test/render';
+import { equationOf } from '../equation';
 import { PageMath } from '../PageMath';
 import { Words } from '../PageWords';
 
@@ -44,13 +45,17 @@ describe('an equation', () => {
   });
 
   it.each([
-    ['\\boxed{x=5}', 'x=5'],
-    ['\\cancel{x}', 'x'],
-    ['\\begin{array}{|c|c|}a&b\\end{array}', 'ab'],
-  ])('keeps the contents of %s', async (tex, text) => {
-    const page = await draw(tex);
-    expect(page.querySelector('menclose[notation]')?.textContent).toContain(text);
-    expect(page.querySelector('annotation')).toBeNull();
+    '\\boxed{x=5}',
+    '\\cancel{x}',
+    '\\begin{array}{|c|c|}a&b\\end{array}',
+    '\\begin{array}{c|c}a&b\\end{array}',
+  ])('uses the typed equation rather than dropping rules in %s', async (tex) => {
+    expect(await equationOf(tex)).toBeNull();
+  });
+
+  it('renders distinct letters even without browser mathvariant support', async () => {
+    const page = await draw('\\mathbb{R}+\\mathbf{v}+\\mathcal{L}+\\mathfrak{g}');
+    expect(page.querySelector('math')?.textContent).toBe('\u211d+\u{1d42f}+\u2112+\u{1d524}');
   });
 
   it.each([

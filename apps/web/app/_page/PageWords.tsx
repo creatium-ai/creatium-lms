@@ -48,10 +48,17 @@ export const Paragraph = ({ attrs, content }: PageParagraph): JSX.Element => (
   <p {...placed(attrs)}>{content?.length ? <Words content={content} /> : <br />}</p>
 );
 
+function readPart(part: PageInline): string {
+  if (part.type === 'math') {
+    return part.attrs.tex;
+  }
+  return part.type === 'text' ? part.text : ' ';
+}
+
 const wordsIn = ({ content }: PageCheckItem, index: number): string =>
   content
     .filter((part) => part.type === 'paragraph')
-    .map((line) => line.content?.map((part) => (part.type === 'text' ? part.text : ' ')).join(''))
+    .map((line) => line.content?.map(readPart).join(''))
     .join(' ')
     .trim() || `Checklist item ${index + 1}`;
 

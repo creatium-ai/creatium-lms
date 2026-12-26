@@ -22,10 +22,17 @@ function leaveBox(editor: Editor): void {
   }
 }
 
-// A new inline part belongs after a selected block, not in its place.
+// A fold-out title accepts text only. Keep its title and answer together.
 export function keepSelectedBlock(editor: Editor): void {
   const { selection } = editor.state;
-  if (selection instanceof NodeSelection && selection.node.isBlock) {
+  const { $from, $to } = selection;
+  const math = editor.schema.nodes.math;
+  const takesMath = (pos: typeof $from) => math && pos.parent.type.contentMatch.matchType(math);
+  if (
+    (selection instanceof NodeSelection && selection.node.isBlock) ||
+    !takesMath($from) ||
+    !takesMath($to)
+  ) {
     leaveBox(editor);
   }
 }
