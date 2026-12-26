@@ -89,11 +89,12 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
     as: 'attempts',
     why: 'how far they got, and where they stopped',
     gives: columns(
-      `id enrolment_id number started_at last_activity_at progress time_spent_seconds state
+      `id number started_at last_activity_at progress time_spent_seconds state
        completed_at`,
     ),
-    leaves: columns('organisation_id item_id'),
+    leaves: columns('organisation_id enrolment_id item_id'),
     reads: {
+      enrollment_id: sql`enrolment_id`,
       course: sql`(select ${courseTitle(sql`e.course_id`)} from enrolments e where e.id = enrolment_id)`,
       lesson: itemTitle(sql`item_id`),
     },

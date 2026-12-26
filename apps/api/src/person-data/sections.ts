@@ -1,0 +1,132 @@
+/** A column of the page: the name in the row, and the words above it. */
+type Column = readonly [name: string, words: string];
+
+export interface Section {
+  title: string;
+  /** What the page shows. A section without any says how many there are, and where. */
+  columns: readonly Column[];
+}
+
+const SINCE: Column = ['created_at', 'Since'];
+const HOW: Column = ['source', 'How'];
+const COURSE: Column = ['course', 'Course'];
+const DUE: Column = ['due_at', 'Due'];
+const PATH: Column = ['path', 'Learning path'];
+const CHANGED: Column = ['updated_at', 'Last changed'];
+const SERVICE: Column = ['source', 'Service'];
+const ANSWER: Column = ['granted', 'Agreed'];
+
+/** The parts of the page, by the names their rows have in the JSON files. */
+export const SECTIONS: Readonly<Record<string, Section>> = {
+  details: {
+    title: 'Details',
+    columns: [
+      ['display_name', 'Name'],
+      ['email', 'Email'],
+      ['organization', 'Organization'],
+      ['status', 'Status'],
+      ['created_at', 'Added'],
+      ['deactivated_at', 'Deactivated'],
+    ],
+  },
+  last_activity: { title: 'Last activity', columns: [['last_active_at', 'Last active']] },
+  job_role: { title: 'Job role', columns: [['name', 'Job role'], CHANGED] },
+  roles: { title: 'Roles', columns: [['role', 'Role'], ['team', 'Only for team'], HOW, SINCE] },
+  teams: { title: 'Teams', columns: [['team', 'Team'], HOW, SINCE] },
+  groups: { title: 'Groups', columns: [['group', 'Group'], HOW, SINCE] },
+  enrollments: {
+    title: 'Enrollments',
+    columns: [
+      COURSE,
+      ['created_at', 'Enrolled'],
+      DUE,
+      ['completed_at', 'Completed'],
+      ['removed_at', 'Removed'],
+    ],
+  },
+  automatic_enrollments: {
+    title: 'Automatic enrollments',
+    columns: [COURSE, ['because_of', 'For'], ['since', 'Since'], ['ended_at', 'Until']],
+  },
+  current_course: { title: 'Current course', columns: [COURSE, CHANGED] },
+  learning_path_assignments: {
+    title: 'Learning paths given to this person',
+    columns: [PATH, ['created_at', 'Given'], DUE],
+  },
+  learning_path_coverage: {
+    title: 'Time on learning paths',
+    columns: [PATH, ['since', 'Since'], ['ended_at', 'Until']],
+  },
+  learning_paths: {
+    title: 'Learning paths',
+    columns: [PATH, ['assigned_at', 'Assigned'], DUE, ['removed_at', 'Removed']],
+  },
+  attempts: {
+    title: 'Attempts',
+    columns: [
+      COURSE,
+      ['lesson', 'Lesson'],
+      ['number', 'Attempt'],
+      ['progress', 'Progress (0 to 1)'],
+      ['time_spent_seconds', 'Time spent (seconds)'],
+      ['started_at', 'Started'],
+      ['completed_at', 'Completed'],
+    ],
+  },
+  practice_scores: {
+    title: 'Scores with coaches and roleplays',
+    columns: [
+      ['score', 'Score (0 to 1)'],
+      ['recorded_at', 'Recorded'],
+    ],
+  },
+  outside_tool_scores: {
+    title: 'Scores in outside tools',
+    columns: [
+      ['score_given', 'Score'],
+      ['score_maximum', 'Out of'],
+      ['scored_at', 'Scored'],
+    ],
+  },
+  skill_levels: {
+    title: 'Skill levels',
+    columns: [['skill', 'Skill'], ['level', 'Level'], HOW, CHANGED],
+  },
+  scorm: { title: 'Saved by SCORM lessons', columns: [] },
+  cmi5: { title: 'Saved by cmi5 lessons', columns: [] },
+  statements: { title: 'Reported by lessons', columns: [] },
+  documents: { title: 'Documents saved by lessons', columns: [] },
+  connected_services: {
+    title: 'Connected services',
+    columns: [
+      ['provider', 'Service'],
+      ['connected_at', 'Connected'],
+      ['last_synced_at', 'Last read'],
+      ['coaches_may_use', 'Coaches may use it'],
+    ],
+  },
+  outside_tools: {
+    title: 'Outside tools opened',
+    columns: [
+      ['tool', 'Tool'],
+      ['subject', 'Known there as'],
+      ['created_at', 'First opened'],
+    ],
+  },
+  consents: { title: 'Consents', columns: [SERVICE, ANSWER, CHANGED] },
+  consent_history: {
+    title: 'Consent answers',
+    columns: [SERVICE, ANSWER, ['by', 'By'], ['recorded_at', 'When']],
+  },
+  log: {
+    title: 'Log',
+    columns: [
+      ['created_at', 'When'],
+      ['action', 'What'],
+      ['by', 'By'],
+      COURSE,
+      ['group', 'Group'],
+      ['team', 'Team'],
+    ],
+  },
+};

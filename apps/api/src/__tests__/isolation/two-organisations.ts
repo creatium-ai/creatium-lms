@@ -13,6 +13,7 @@ import { memoryMediaStore } from '../../storage/memory-multipart.js';
 import { memoryStore } from '../../storage/memory-store.js';
 import { testLaunchKey } from '../launch-key.js';
 import { ltiOptions } from '../lti-tool.js';
+import { asBytes, readZip } from '../read-zip.js';
 import { signedInAs } from '../test-app.js';
 import {
   openUpload,
@@ -55,7 +56,8 @@ class Undo extends Error {}
 
 const INSTALL_KEY = Buffer.alloc(32, 7);
 /** Different in every answer, whoever asks. */
-const CHANGES = /"(requestId|asOf|from|to|updatedAt|lastModified|created)":"[^"]*"/g;
+const CHANGES =
+  /"(requestId|asOf|from|to|updatedAt|lastModified|created)":"[^"]*"|, as of [^.]*\./g;
 /** They refuse an update. None of them holds a setting that is read as one row. */
 const FIXED = new Set(['audit_events', 'consent_events', 'org_unit_ancestors']);
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
@@ -145,6 +147,12 @@ async function rowsOf(db: Db, tables: string[], org: string): Promise<string[]> 
   return found.rows.map(({ line }) => line);
 }
 
+/** An answer without a text of its own: what is in the files of a ZIP, or a picture. */
+const textOf = async (file: unknown): Promise<string> =>
+  Buffer.isBuffer(file) && file.toString('latin1', 0, 2) === 'PK'
+    ? JSON.stringify(await readZip(file))
+    : String(file);
+
 async function send(server: Server, ask: Ask, things: Things): Promise<Reply> {
   const { path, body, type } = ask.with(things);
   const method = ask.route.split(' ')[0].toLowerCase() as 'get';
@@ -153,9 +161,11 @@ async function send(server: Server, ask: Ask, things: Things): Promise<Reply> {
   if (body) {
     call.set('content-type', type ?? 'application/json').send(body);
   }
+  if (path.endsWith('/data-export')) {
+    call.buffer(true).parse(asBytes);
+  }
   const { status, text, body: file } = await call;
-  // A picture has no text.
-  return { status, text: (text ?? String(file)).replace(CHANGES, '') };
+  return { status, text: (text ?? (await textOf(file))).replace(CHANGES, '') };
 }
 
 /** The ids a request names, found by watching which ones it reads. */
@@ -193,7 +203,26 @@ export async function openTwoOrganisations(
   const before = await start();
   await openUpload(t.db, media, mine);
   await storeVideo(t.db, media, mine);
-  await whileAlone((one) => send(before, one, mine), t.db, mineOrg);
+  /** Does something with the database, and undoes it. A read can write too: into the audit log. */
+  async function undone<T>(work: () => Promise<T>): Promise<T> {
+    let done: { with: T } | undefined;
+    const running = t.db.transaction(async (tx) => {
+      current = tx as unknown as Db;
+      done = { with: await work() };
+      throw new Undo();
+    });
+    await running
+      .catch((err: unknown) => {
+        if (!(err instanceof Undo)) {
+          throw err;
+        }
+      })
+      .finally(() => {
+        current = t.db;
+      });
+    return done!.with;
+  }
+  await whileAlone((one) => undone(() => send(before, one, mine)), t.db, mineOrg);
 
   // A new one, because the API keeps some answers for a while.
   const server = await start();
@@ -212,26 +241,12 @@ export async function openTwoOrganisations(
   const theirIds = new Set(theirRows.join('\n').match(UUID));
 
   /** Sends one request and undoes it. */
-  async function ask(one: Ask, things: Things = mine): Promise<Outcome> {
-    let seen: Outcome | undefined;
-    const running = t.db.transaction(async (tx) => {
-      current = tx as unknown as Db;
+  const ask = (one: Ask, things: Things = mine): Promise<Outcome> =>
+    undone(async () => {
       const reply = await send(server, one, things);
       const rows = (org: string) => (isRead(one) ? [] : rowsOf(current, tables, org));
-      seen = { reply, mine: await rows(mineOrg), theirs: await rows(theirOrg) };
-      throw new Undo();
+      return { reply, mine: await rows(mineOrg), theirs: await rows(theirOrg) };
     });
-    await running
-      .catch((err: unknown) => {
-        if (!(err instanceof Undo)) {
-          throw err;
-        }
-      })
-      .finally(() => {
-        current = t.db;
-      });
-    return seen!;
-  }
 
   /**
    * Sends it again for each id it names, with that one id swapped, and then with all of them. An
