@@ -35,6 +35,16 @@ describe('the ZIP writer', () => {
     expect(bytes.length).toBeLessThan(300_000);
   });
 
+  it('stops at the write that goes over what all its files may hold together', async () => {
+    const zip = zipWriter(AT, 150_000);
+    const [one, two] = [zip.file('one.txt'), zip.file('two.txt')];
+    // Random bytes as hex pack to about half: 100,000 for each of these.
+    const hard = () => randomBytes(100_000).toString('hex');
+    await one.write(hard());
+    await two.write('a'.repeat(3_000_000));
+    await expect(two.write(hard())).rejects.toMatchObject({ code: 'payload_too_large' });
+  });
+
   it('writes an empty ZIP', async () => {
     expect(await readZip(Buffer.concat(await zipWriter(AT).finish()))).toEqual({});
   });

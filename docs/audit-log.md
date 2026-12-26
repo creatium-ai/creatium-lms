@@ -73,12 +73,17 @@ curl --fail -H "Authorization: Bearer $TOKEN" \
 
 **Download their data** on a person's page, and **Download my data** in a learner's settings, save
 one ZIP: a page to read, and JSON files with the same in full. The record says who made it and about
-whom. It does not keep the file.
+whom. It does not keep the file. The record is saved when the data is read, so it's also there if the
+download breaks off after that.
 
 A script can get it from `GET /people/:id/data-export` with the token of someone who may manage
-people, or from `GET /me/data-export` with one's own. One person can make one file at a
-time, up to 10 in 15 minutes. The server makes at most two at once. A request turned away because
-it is busy does not count toward the limit.
+people, or from `GET /me/data-export` with one's own. A company can make one file at a time and the
+server two, and one person up to 10 in 15 minutes. A request turned away because it is busy does not
+count toward the limit.
+
+A file can be 50 MB at most, as the server holds it in memory until all of it is read. Above that the
+answer is 413 `payload_too_large`, and nothing is recorded. Only saved lesson data can get that large.
+Whoever runs the server can then take the person's rows from the database.
 
 Which tables go into it, and why the others do not, is one list in
 `packages/db/src/person-data`. A test fails for a new table with a person in it that is not there.

@@ -1,5 +1,6 @@
 import { once } from 'node:events';
 import { crc32, createDeflateRaw } from 'node:zlib';
+import { ApiError } from '../errors.js';
 
 /** A file being written into a ZIP. */
 export interface ZipEntry {
@@ -28,6 +29,8 @@ const END = 0x06054b50;
 const VERSION = 20;
 const DEFLATE = 8;
 const MOST_BYTES = 0xffffffff;
+/** What is packed waits in memory until all of it is read, so this is what one ZIP can take there. */
+const MOST_PACKED = 50 * 1024 * 1024;
 
 /** A date and a time as DOS kept them, two bytes each. */
 function dosTime(at: Date): number {
@@ -90,7 +93,23 @@ function joined(files: readonly Packed[], time: number): Buffer[] {
   return [...out, ...list, end];
 }
 
-function packed(name: string): { file: Packed; entry: ZipEntry } {
+/** Counts what all files of a ZIP hold so far. `check` throws once it is more than fits. */
+function room(most: number) {
+  let taken = 0;
+  return {
+    take: (length: number) => {
+      taken += length;
+    },
+    check: (size: number) => {
+      if (taken > most || size > MOST_BYTES) {
+        throw new ApiError('payload_too_large', 'There is more data than one file can hold');
+      }
+    },
+  };
+}
+type Room = ReturnType<typeof room>;
+
+function packed(name: string, { take, check }: Room): { file: Packed; entry: ZipEntry } {
   const deflate = createDeflateRaw();
   const end = async () => {
     const done = once(deflate, 'end');
@@ -98,24 +117,32 @@ function packed(name: string): { file: Packed; entry: ZipEntry } {
     await done;
   };
   const file: Packed = { name, crc: 0, size: 0, pieces: [], end };
-  deflate.on('data', (piece: Buffer) => file.pieces.push(piece));
-  const write = (text: string) => {
+  deflate.on('data', (piece: Buffer) => {
+    file.pieces.push(piece);
+    take(piece.length);
+  });
+  const write = async (text: string) => {
     const content = Buffer.from(text, 'utf8');
     file.crc = crc32(content, file.crc);
     file.size += content.length;
-    return new Promise<void>((resolve, reject) => {
+    await new Promise<void>((resolve, reject) => {
       deflate.write(content, (err) => (err ? reject(err) : resolve()));
     });
+    check(file.size);
   };
   return { file, entry: { write } };
 }
 
-/** Writes text files into a ZIP. Only what is packed already is kept, never a file as a whole. */
-export function zipWriter(at: Date): ZipWriter {
+/**
+ * Writes text files into a ZIP. Only what is packed already is kept, never a file as a whole. A write
+ * that goes over `most` packed bytes throws, so the rest isn't read for nothing.
+ */
+export function zipWriter(at: Date, most = MOST_PACKED): ZipWriter {
   const files: Packed[] = [];
+  const left = room(most);
   return {
     file(name) {
-      const { file, entry } = packed(name);
+      const { file, entry } = packed(name, left);
       files.push(file);
       return entry;
     },
@@ -123,11 +150,7 @@ export function zipWriter(at: Date): ZipWriter {
       for (const file of files) {
         await file.end();
       }
-      const pieces = joined(files, dosTime(at));
-      if (lengthOf(pieces) > MOST_BYTES || files.some(({ size }) => size > MOST_BYTES)) {
-        throw new Error('This is too much for a ZIP file');
-      }
-      return pieces;
+      return joined(files, dosTime(at));
     },
   };
 }

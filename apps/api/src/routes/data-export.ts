@@ -1,3 +1,4 @@
+import { pipeline } from 'node:stream/promises';
 import { type Response } from 'express';
 import { z } from 'zod';
 import { PersonParams } from '@open-lms/contracts';
@@ -26,18 +27,32 @@ const AT_ONCE = 2;
 const File = z.object({ pieces: z.array(z.instanceof(Buffer)), at: z.date() });
 type File = z.infer<typeof File>;
 
-/** The name says the day, and not whose data it is: it stays in lists of downloads. */
-function sendFile({ pieces, at }: File, res: Response): Promise<void> {
+/** Lets go of each piece once it is handed over. */
+function* handedOver(pieces: Buffer[]): Generator<Buffer> {
+  pieces.reverse();
+  for (let piece = pieces.pop(); piece; piece = pieces.pop()) {
+    yield piece;
+  }
+}
+
+/**
+ * Sent piece by piece, as joining them would hold the file in memory twice. The name says the day,
+ * and not whose data it is: it stays in lists of downloads.
+ */
+async function sendFile({ pieces, at }: File, res: Response): Promise<void> {
   const day = at.toISOString().slice(0, 10);
-  res.attachment(`personal-data-${day}.zip`).type(ZIP_TYPE).send(Buffer.concat(pieces));
-  return Promise.resolve();
+  const length = pieces.reduce((sum, piece) => sum + piece.length, 0);
+  res.attachment(`personal-data-${day}.zip`).type(ZIP_TYPE).set('Content-Length', String(length));
+  // It fails only when the caller left. There is nobody to answer then.
+  await pipeline(handedOver(pieces), res).catch(() => res.destroy());
 }
 
 /** Makes a file for whoever asks, a few in a while, and none when it is refused. */
-function filesFor() {
+function filesFor(most?: number) {
   const tries = attemptCap(FILES);
   const atOnce = atMostAtOnce(AT_ONCE);
-  const onePerPerson = atMostAtOnce(1);
+  // So one company cannot take both places from the others.
+  const onePerCompany = atMostAtOnce(1);
   return (
     { organisationId, id }: Principal,
     gone: AbortSignal,
@@ -56,7 +71,7 @@ function filesFor() {
         );
       }
       const at = new Date();
-      const file = personFile(at);
+      const file = personFile(at, most);
       const outcome = await read(async (given, rows) => {
         // Then it is not read to its end, and as nobody got it, not in the log either.
         if (gone.aborted) {
@@ -69,7 +84,7 @@ function filesFor() {
       }
       return { pieces: await file.finish(), at };
     };
-    return onePerPerson(key, () => atOnce('all', make));
+    return onePerCompany(organisationId, () => atOnce('all', make));
   };
 }
 
@@ -83,17 +98,20 @@ const zip = {
   send: (file: File, _req: unknown, res: Response) => sendFile(file, res),
 } as const;
 
-/** Everything the LMS keeps about one person, as a file. Every file that is made is in the log. */
-export function registerDataExportRoutes(api: Api, db: () => Database): void {
+/**
+ * Everything the LMS keeps about one person, as a file. Every file that is made is in the log.
+ * `most`: the packed bytes a file can have.
+ */
+export function registerDataExportRoutes(api: Api, db: () => Database, most?: number): void {
   const policy = peoplePolicy('people.manage');
-  const fileFor = filesFor();
+  const fileFor = filesFor(most);
 
   api.route({
     ...zip,
     path: '/people/:id/data-export',
     access: 'people.manage',
     params: PersonParams,
-    errors: ['not_found', 'too_many_requests'],
+    errors: ['not_found', 'payload_too_large', 'too_many_requests'],
     handler: ({ principal, requestId, params, gone }) => {
       const ask = { actor: actorOf(principal, requestId), policy, personId: params.id };
       return fileFor(principal, gone, (take) => exportPersonData(db(), ask, take));
@@ -105,7 +123,7 @@ export function registerDataExportRoutes(api: Api, db: () => Database): void {
     ...zip,
     path: '/me/data-export',
     access: 'signed-in',
-    errors: ['too_many_requests'],
+    errors: ['payload_too_large', 'too_many_requests'],
     handler: ({ principal, requestId, gone }) =>
       fileFor(principal, gone, (take) => exportOwnData(db(), actorOf(principal, requestId), take)),
   });
