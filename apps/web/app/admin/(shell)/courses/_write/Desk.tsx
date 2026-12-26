@@ -61,6 +61,9 @@ export function useDesk({ editor, pictures }: DeskOptions) {
       case 'quote':
         putQuote(editor);
         break;
+      case 'contents':
+        putPart(editor, { type: 'contents' });
+        break;
       case 'line':
         putPart(editor, { type: 'horizontalRule' });
         break;
