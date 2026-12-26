@@ -1,7 +1,10 @@
 import { MAX_COURSE_ITEMS, MAX_COURSE_MODULES, MAX_MODULE_ITEMS } from '@open-lms/contracts';
+import type { ShownContent } from '../../../../_api/course-shape';
 import {
   changedTo,
   isPackage,
+  isUploadedVideo,
+  needsUpload,
   sameItem,
   type Draft,
   type DraftItem,
@@ -92,15 +95,24 @@ function addItem(draft: Draft, home: Home, item: DraftItem): Draft {
     : [...draft, { key: home.key, id: null, title: home.title, items: [item] }];
 }
 
-/** An item that is gone comes back as a new one. A package cannot: its files went with it. */
+/**
+ * What an item opens after a change to it. What was uploaded there stays: only an upload changes
+ * it, and here it may be another one than the change was made on.
+ */
+function contentAfter(now: ShownContent, change: ShownContent): ShownContent {
+  if (isUploadedVideo(now) && change.kind === 'video') {
+    return { ...now, completionPercent: change.completionPercent };
+  }
+  return isPackage(now) || isUploadedVideo(now) || isUploadedVideo(change) ? now : change;
+}
+
+/** An item that is gone comes back as a new one. What was uploaded cannot: its file went with it. */
 function changeItem(draft: Draft, home: Home, item: DraftItem): Draft {
   const now = itemAt(draft, item.key);
   if (!now) {
-    return isPackage(item.content)
-      ? draft
-      : addItem(draft, home, { ...item, id: null, started: false });
+    return needsUpload(item) ? draft : addItem(draft, home, { ...item, id: null, started: false });
   }
-  const content = isPackage(now.content) ? now.content : item.content;
+  const content = contentAfter(now.content, item.content);
   const changed = changedTo(now, { ...item, content });
   return draft.map((module) => ({
     ...module,

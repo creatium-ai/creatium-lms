@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { listVideoUploads } from '../../../../../_api/video-uploads';
 import { adminPage, adminTitle } from '../../../../_guard/admin-page';
 import { abilitiesOf } from '../../_course/abilities';
 import { CourseScreen } from '../../_course/CourseScreen';
@@ -8,6 +9,7 @@ import { courseName } from '../../_course/title';
 import { ContentScreen } from '../../_modules/ContentScreen';
 import { loadModules } from '../../_modules/load';
 import { ownerOf } from '../../_new/kept-course';
+import { isWhole } from '../../_upload/place';
 
 interface PageProps {
   params?: Promise<{ id?: string }>;
@@ -22,9 +24,17 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
     return <CourseScreen view={view} learners={null} abilities={abilities} mark={null} />;
   }
   const { id, title, published } = view.course;
-  const content = await loadModules(view.course);
+  // Without the list the modules can still be changed.
+  const [content, open] = await Promise.all([loadModules(view.course), listVideoUploads(id)]);
   if (content.kind === 'whole') {
     redirect(coursePath(id));
   }
-  return <ContentScreen course={{ id, title, published }} owner={ownerOf(me)} view={content} />;
+  return (
+    <ContentScreen
+      course={{ id, title, published }}
+      owner={ownerOf(me)}
+      view={content}
+      uploads={open.ok ? open.data.items.filter((upload) => !isWhole(upload)) : []}
+    />
+  );
 });

@@ -5,14 +5,22 @@ import type { JSX } from 'react';
 import { useTakesPackages } from '../_package/PackagesStatus';
 import { AddDialog } from './_add/AddDialog';
 import { itemAt, placeOf } from './changes';
-import { isPackage, type Draft, type DraftItem, type DraftModule } from './draft';
+import {
+  isPackage,
+  isUploadedVideo,
+  needsUpload,
+  type Draft,
+  type DraftItem,
+  type DraftModule,
+} from './draft';
 import { EDITOR_COPY as C } from './editor-copy';
 import { ItemDialog } from './ItemDialog';
 import { MoveDialog } from './MoveDialog';
 import { ReplaceDialog } from './ReplaceDialog';
+import { VideoDialog } from './VideoDialog';
 import { Writer } from '../_write/Writer';
 import type { Editor } from './useEditor';
-import type { PackageHost } from './usePackageItem';
+import { atItem, type PackageHost } from './usePackageItem';
 
 export interface AskedProps {
   draft: Draft;
@@ -58,6 +66,7 @@ function AskRemoveItem({ editor, item }: ItemProps): JSX.Element {
       message={inOneLine([
         started && C.openedItem,
         isPackage(content) && C.removePackage(takesPackages),
+        needsUpload(item) && isUploadedVideo(content) && C.removeVideo,
       ])}
       confirmLabel={C.remove}
       onClose={editor.close}
@@ -86,8 +95,17 @@ function AskRemoveModule({ editor, module }: ModuleProps): JSX.Element {
   );
 }
 
+function Replace({ editor, item, packages }: ItemProps): JSX.Element {
+  const dialog = { packages, onClose: editor.close, returnFocus: editor.back };
+  return isUploadedVideo(item.content) ? (
+    <VideoDialog {...dialog} place={atItem(item)} onAdded={() => editor.replaced(item)} />
+  ) : (
+    <ReplaceDialog {...dialog} item={item} onReplaced={() => editor.replaced(item)} />
+  );
+}
+
 function AboutItem(props: ItemProps): JSX.Element {
-  const { draft, editor, item, module, packages } = props;
+  const { draft, editor, item, module } = props;
   const dialog = { draft, item, module, onClose: editor.close, returnFocus: editor.back };
   switch (editor.asking?.kind) {
     case 'change':
@@ -102,14 +120,7 @@ function AboutItem(props: ItemProps): JSX.Element {
     case 'remove_item':
       return <AskRemoveItem {...props} />;
     default:
-      return (
-        <ReplaceDialog
-          {...{ item, packages }}
-          onReplaced={() => editor.replaced(item)}
-          onClose={editor.close}
-          returnFocus={editor.back}
-        />
-      );
+      return <Replace {...props} />;
   }
 }
 

@@ -1,5 +1,5 @@
 import type { VideoUpload } from '@open-lms/contracts';
-import type { Course } from '../../../../_api/course-shape';
+import type { CompletedUpload } from '../../../../_api/course-shape';
 import type { Answer, UploadApi, UploadProblem } from './api';
 import { whatBecameOf, type RunEnd } from './ending';
 import { createPatience, reasonOf, type Waiting } from './passing';
@@ -167,7 +167,7 @@ async function afterConflict({ api, upload }: RunOptions, mayPass: Patience): Pr
 
 async function nextAfter(
   options: RunOptions,
-  answer: Answer<Course>,
+  answer: Answer<CompletedUpload>,
   mayPass: Patience,
 ): Promise<Next> {
   if (answer.ok) {

@@ -2,9 +2,9 @@
 // one, with small parts so that a small file has many. It keeps no bytes, only how many came.
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { ErrorCode, VideoUpload } from '@open-lms/contracts';
+import type { CourseContent, ErrorCode, VideoUpload } from '@open-lms/contracts';
 import { courseNow } from './admin-courses.ts';
-import { isDivided } from './admin-modules.ts';
+import { contentAt, isDivided, placeRefusal, putPackage, type Place } from './admin-modules.ts';
 import type { Answer } from './answers.ts';
 import { permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
 import { PART_BYTES } from './video-part-size.ts';
@@ -37,7 +37,7 @@ interface State {
 const CONTROL_PATH = '/__uploads/control';
 const LOG_PATH = '/__uploads/log';
 const ONE = /^\/video-uploads\/([^/]+)(?:\/(complete|parts\/(\d+)))?$/;
-const OF_COURSE = /^\/courses\/([^/]+)\/video-uploads$/;
+const OF_COURSE = /^\/courses\/([^/]+)\/(?:(modules|items)\/([^/]+)\/)?video-uploads$/;
 const DAY_MS = 86_400_000;
 const LOOK_AGAIN_MS = 50;
 const NO_LIMIT = Number.MAX_SAFE_INTEGER;
@@ -76,7 +76,26 @@ function stateFor(token: string): State {
 
 const inADay = (): string => new Date(Date.now() + DAY_MS).toISOString();
 
-function start(state: State, courseId: string, body: Partial<VideoUpload>): Answer {
+interface Target {
+  courseId: string;
+  /** Left out for the video of a whole course. */
+  place: Place | null;
+}
+
+function targetOf(pathname: string): Target {
+  const [, courseId = '', where, id = ''] = OF_COURSE.exec(pathname) ?? [];
+  return { courseId, place: where ? { kind: where as Place['kind'], id } : null };
+}
+
+/** Where an upload goes, as it is said of it from its first answer on. */
+function placeOf({ moduleId, itemId }: VideoUpload): Place | null {
+  if (moduleId !== undefined) {
+    return { kind: 'modules', id: moduleId };
+  }
+  return itemId === undefined ? null : { kind: 'items', id: itemId };
+}
+
+function start(state: State, { courseId, place }: Target, body: Partial<VideoUpload>): Answer {
   const { fileName = '', byteSize = 0 } = body;
   if (byteSize > state.limit) {
     return no('payload_too_large');
@@ -84,6 +103,7 @@ function start(state: State, courseId: string, body: Partial<VideoUpload>): Answ
   const upload: VideoUpload = {
     uploadId: randomUUID(),
     courseId,
+    ...(place && { [place.kind === 'modules' ? 'moduleId' : 'itemId']: place.id }),
     fileName,
     byteSize,
     partSize: PART_BYTES,
@@ -137,33 +157,48 @@ async function takePart(
   return ok({ partNumber: part, byteSize: body.length });
 }
 
+type Video = Extract<CourseContent, { kind: 'video' }>;
+
+/** The file that came, as watched as the one before it had to be. */
+const videoOf = (upload: VideoUpload, before: CourseContent | null | undefined): Video => ({
+  kind: 'video',
+  url: null,
+  file: {
+    videoId: randomUUID(),
+    fileName: upload.fileName,
+    byteSize: upload.byteSize,
+    contentType: 'video/mp4',
+    durationSeconds: UPLOADED_SECONDS,
+    uploadedAt: new Date().toISOString(),
+  },
+  durationSeconds: UPLOADED_SECONDS,
+  completionPercent: before?.kind === 'video' ? before.completionPercent : 90,
+});
+
 function complete(token: string, state: State, upload: VideoUpload): Answer {
   const course = courseNow(token, upload.courseId);
   if (!course) {
     return no('not_found');
   }
   const isWhole = upload.receivedParts.length === upload.partCount;
-  if (!isWhole || isDivided(token, course.id)) {
+  const place = placeOf(upload);
+  const refusal = place && placeRefusal(token, course, place, 'video');
+  if (refusal) {
+    return no(refusal);
+  }
+  if (!isWhole || (!place && isDivided(token, course.id))) {
     return no('conflict');
   }
   state.uploads = state.uploads.filter((other) => other !== upload);
   if (state.unreadable) {
     return no('video_unreadable');
   }
-  course.content = {
-    kind: 'video',
-    url: null,
-    file: {
-      videoId: randomUUID(),
-      fileName: upload.fileName,
-      byteSize: upload.byteSize,
-      contentType: 'video/mp4',
-      durationSeconds: UPLOADED_SECONDS,
-      uploadedAt: new Date().toISOString(),
-    },
-    durationSeconds: UPLOADED_SECONDS,
-    completionPercent: course.content?.kind === 'video' ? course.content.completionPercent : 90,
-  };
+  if (place) {
+    const title = upload.fileName.replace(/\.[^.]+$/, '');
+    const content = videoOf(upload, contentAt(token, course, place));
+    return ok({ ...course, uploaded: putPackage(token, course, place, { content, title }) });
+  }
+  course.content = videoOf(upload, course.content);
   return ok(course);
 }
 
@@ -194,17 +229,22 @@ async function answerCourse(
   req: IncomingMessage,
   token: string,
   state: State,
-  courseId: string,
+  target: Target,
 ): Promise<Answer> {
-  if (!courseNow(token, courseId)) {
+  const { courseId, place } = target;
+  const course = courseNow(token, courseId);
+  if (!course) {
     return no('not_found');
   }
   if (req.method !== 'POST') {
     return ok({ items: state.uploads.filter((upload) => upload.courseId === courseId) });
   }
-  return isDivided(token, courseId)
-    ? no('conflict')
-    : start(state, courseId, (await readJson(req)) as Partial<VideoUpload>);
+  const refusal = place
+    ? placeRefusal(token, course, place, 'video')
+    : isDivided(token, courseId) && 'conflict';
+  return refusal
+    ? no(refusal)
+    : start(state, target, (await readJson(req)) as Partial<VideoUpload>);
 }
 
 const FAILED = { storage: 'storage_unavailable', signed_out: 'unauthenticated' } as const;
@@ -225,7 +265,7 @@ async function answer(req: IncomingMessage, url: URL): Promise<Answer | null> {
   const one = ONE.exec(url.pathname);
   return one
     ? answerOne(req, token, state, one)
-    : answerCourse(req, token, state, OF_COURSE.exec(url.pathname)?.[1] ?? '');
+    : answerCourse(req, token, state, targetOf(url.pathname));
 }
 
 function control(state: State, command: UploadsControl): void {

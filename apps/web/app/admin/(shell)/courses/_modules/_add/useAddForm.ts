@@ -18,6 +18,7 @@ import {
   typedIn,
   type Adding,
   type Format,
+  type Way,
 } from './adding';
 import { isLinked, type Choice, type LinkedKind } from './choices';
 
@@ -50,15 +51,26 @@ export const focusAddress = (): void => addressField()?.focus();
 /** What is typed about a new lesson, by link or by embed code. */
 function useTyped(kind: LinkedKind) {
   const [adding, setAdding] = useState<Adding>(() => startOf(kind));
+  const [isUpload, setUpload] = useState(false);
   const aside = useRef<Partial<Record<Format, string>>>({});
+  const switchFormat = (format: Format) => {
+    aside.current[adding.format] = setAside(adding);
+    setAdding((now) => switchedTo(now, format, aside.current[format] ?? ''));
+  };
   return {
     adding,
+    isUpload,
     set: (change: Partial<ItemValues>) => setAdding((now) => typedIn(now, change)),
-    choose: (kind: LinkedKind) => setAdding((now) => asKind(now, kind)),
+    choose: (kind: LinkedKind) => {
+      setUpload(false);
+      setAdding((now) => asKind(now, kind));
+    },
     setFile: (isFile: boolean) => setAdding((now) => ({ ...now, isFile })),
-    switchTo: (format: Format) => {
-      aside.current[adding.format] = setAside(adding);
-      setAdding((now) => switchedTo(now, format, aside.current[format] ?? ''));
+    switchTo: (way: Way) => {
+      setUpload(way === 'upload');
+      if (way !== 'upload' && way !== adding.format) {
+        switchFormat(way);
+      }
     },
     startNext: () => {
       aside.current = {};

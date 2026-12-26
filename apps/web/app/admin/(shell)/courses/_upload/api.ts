@@ -1,7 +1,8 @@
-import { VideoUpload, type CreateVideoUploadBody } from '@open-lms/contracts';
+import { VideoUpload, VideoUploadList, type CreateVideoUploadBody } from '@open-lms/contracts';
 import { z } from 'zod';
 import { UploadRefusal } from '../../../../_api/upload-refusal';
-import { Course } from '../../../../_api/course-shape';
+import { CompletedUpload } from '../../../../_api/course-shape';
+import type { VideoPlace } from './place';
 import { putFile } from './put-file';
 
 /** One of the API's codes, or `unreachable`, `unexpected`, `blocked`, `over_limit` or `file_unreadable`. */
@@ -13,7 +14,7 @@ export type Answer<T> = { ok: true; data: T } | ({ ok: false } & UploadProblem);
 
 export interface UploadApi {
   read: (uploadId: string) => Promise<Answer<VideoUpload>>;
-  complete: (uploadId: string) => Promise<Answer<Course>>;
+  complete: (uploadId: string) => Promise<Answer<CompletedUpload>>;
   /** Sends one part. `onSent` hears how many of its bytes have left so far. */
   send: (
     part: PartToSend,
@@ -30,8 +31,16 @@ export interface PartToSend {
 
 const ROOT = '/admin-api';
 const uploadPath = (id: string): string => `${ROOT}/video-uploads/${encodeURIComponent(id)}`;
-const coursePath = (id: string): string =>
-  `${ROOT}/courses/${encodeURIComponent(id)}/video-uploads`;
+
+function pathOf({ courseId, moduleId, itemId }: VideoPlace): string {
+  const course = `${ROOT}/courses/${encodeURIComponent(courseId)}`;
+  if (moduleId !== undefined) {
+    return `${course}/modules/${encodeURIComponent(moduleId)}/video-uploads`;
+  }
+  return itemId === undefined
+    ? `${course}/video-uploads`
+    : `${course}/items/${encodeURIComponent(itemId)}/video-uploads`;
+}
 
 const UNREACHABLE = { ok: false, code: 'unreachable' } as const;
 
@@ -77,9 +86,13 @@ async function call<T>(
 }
 
 export const startUpload = (
-  courseId: string,
+  place: VideoPlace,
   body: CreateVideoUploadBody,
-): Promise<Answer<VideoUpload>> => call('POST', coursePath(courseId), VideoUpload, body);
+): Promise<Answer<VideoUpload>> => call('POST', pathOf(place), VideoUpload, body);
+
+/** Every upload still open for a course, its modules and its lessons. */
+export const openUploads = (courseId: string): Promise<Answer<VideoUploadList>> =>
+  call('GET', pathOf({ courseId }), VideoUploadList);
 
 export const cancelUpload = (uploadId: string): Promise<Answer<unknown>> =>
   call('DELETE', uploadPath(uploadId), z.unknown());
@@ -101,6 +114,6 @@ const send: UploadApi['send'] = async ({ uploadId, partNumber, bytes }, onSent, 
 
 export const browserApi: UploadApi = {
   read: (id) => call('GET', uploadPath(id), VideoUpload),
-  complete: (id) => call('POST', `${uploadPath(id)}/complete`, Course),
+  complete: (id) => call('POST', `${uploadPath(id)}/complete`, CompletedUpload),
   send,
 };

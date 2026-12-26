@@ -11,18 +11,18 @@ Three steps: name it, add what is in it, then publish. You can stop at any point
 
 ## What can go in a module
 
-| Lesson                                  | What you give                                    |
-| --------------------------------------- | ------------------------------------------------ |
-| Page                                    | Write it here                                    |
-| Video                                   | Its link or embed code, and the length of a file |
-| Web page or PDF                         | Its link                                         |
-| SCORM or cmi5                           | The zip your course tool made                    |
-| Coach, roleplay, assessment, simulation | Its link or embed code                           |
-| From the library                        | Pick something you saved before                  |
+| Lesson                                  | What you give                                |
+| --------------------------------------- | -------------------------------------------- |
+| Page                                    | Write it here                                |
+| Video                                   | Its link or embed code, or a file you upload |
+| Web page or PDF                         | Its link                                     |
+| SCORM or cmi5                           | The zip your course tool made                |
+| Coach, roleplay, assessment, simulation | Its link or embed code                       |
+| From the library                        | Pick something you saved before              |
 
 See [Videos and packages](videos-packages.md) for file types and sizes.
 
-To upload a video of your own, open **Library**, choose **Add to library**, then **Upload a video**. It is assigned on its own. Inside a module, a video needs an address.
+To upload a video of your own, choose **Add lesson**, **Video**, then **Upload**. It becomes a lesson in that module. To assign a video on its own, open **Library**, choose **Add to library**, then **Upload a video**.
 
 ## Give it to people
 

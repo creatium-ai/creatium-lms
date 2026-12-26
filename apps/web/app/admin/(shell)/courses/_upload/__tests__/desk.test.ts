@@ -65,8 +65,9 @@ afterEach(() => vi.unstubAllGlobals());
 describe('choosing a file', () => {
   it('sends it and ends with the course it is now in', async () => {
     const { desk, tools, sent, stage } = deskWith();
-    await desk.choose(file());
-    expect(tools.start).toHaveBeenCalledWith({ fileName: 'talk.mp4', byteSize: 23 });
+    const chosen = file();
+    await desk.choose(chosen);
+    expect(tools.start).toHaveBeenCalledWith({ fileName: 'talk.mp4', byteSize: 23 }, chosen);
     expect(sent.sort()).toEqual([1, 2, 3]);
     expect(stage()).toMatchObject({ kind: 'done', course: { title: 'Renewal call practice' } });
     expect(desk.state().open).toEqual([]);

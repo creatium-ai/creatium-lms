@@ -22,6 +22,9 @@ function about({ choice, form, into }: ReceiptProps): { what: string; where: str
   if (choice === 'package') {
     return { what: R.package, where: R.place(R.allLessons, into) };
   }
+  if (form.isUpload && choice === 'video') {
+    return { what: R.upload, where: R.place('', into) };
+  }
   if (isLinked(choice)) {
     return { what: R.of(choice, form.format), where: R.place(nameOfNew(form.values), into) };
   }

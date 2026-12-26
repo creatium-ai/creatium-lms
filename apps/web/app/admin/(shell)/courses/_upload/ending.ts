@@ -1,8 +1,8 @@
-import type { Course } from '../../../../_api/course-shape';
+import type { CompletedUpload } from '../../../../_api/course-shape';
 import type { UploadApi, UploadProblem } from './api';
 
 export type RunEnd =
-  | { kind: 'done'; course: Course }
+  | { kind: 'done'; course: CompletedUpload }
   /** It cannot go on: `code` is the API's, or `file_unreadable`. */
   | ({ kind: 'stopped' } & UploadProblem)
   /** The caller asked it to stop: paused, cancelled or gone from the page. */

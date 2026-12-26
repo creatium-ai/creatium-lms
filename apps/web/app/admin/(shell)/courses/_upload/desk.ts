@@ -1,6 +1,6 @@
 import type { CreateVideoUploadBody, VideoUpload } from '@open-lms/contracts';
-import type { Course } from '../../../../_api/course-shape';
-import type { Answer, UploadApi } from './api';
+import type { Answer, UploadApi, UploadProblem } from './api';
+import { progressOf, type DeskState, type Stage } from './desk-state';
 import { hasEnded, whatBecameOf, type RunEnd } from './ending';
 import { problemWith } from './look';
 import { createPace } from './pace';
@@ -8,44 +8,25 @@ import { runUpload, type Progress, type RunOptions } from './run';
 import { forget, remember, uploadOf } from './same-file';
 import { fileProblemText, refusalText, UPLOAD_COPY as C } from './upload-copy';
 
-export type Stage =
-  | { kind: 'choosing' }
-  | { kind: 'starting'; fileName: string }
-  | {
-      kind: 'sending' | 'paused';
-      upload: VideoUpload;
-      progress: Progress;
-      secondsLeft: number | null;
-    }
-  | { kind: 'done'; course: Course };
-
-export interface DeskState {
-  stage: Stage;
-  /** Every upload of this course that is not finished, the one being sent included. */
-  open: readonly VideoUpload[];
-  problem: string | null;
-  /** For a screen reader: what just happened, when nothing else on the page says it. */
-  said: string;
-}
+export type { DeskState, Stage };
 
 export interface DeskTools extends UploadApi {
-  start: (body: CreateVideoUploadBody) => Promise<Answer<VideoUpload>>;
+  /**
+   * Starts an upload, or finds the one that is open for this file already. Null: it was called off,
+   * and the person was told why elsewhere.
+   */
+  start: (body: CreateVideoUploadBody, file: File) => Promise<Answer<VideoUpload> | null>;
   cancel: (uploadId: string) => Promise<Answer<unknown>>;
   /** Runs the work, or answers null when another tab is sending the same upload. */
   alone: <T>(uploadId: string, work: () => Promise<T>) => Promise<T | null>;
   wait: RunOptions['wait'];
   now: () => number;
+  /** Words of its own for some codes, where the file is not for a whole course. */
+  words?: Readonly<Record<string, string>>;
 }
 
 // The file and what was sent are fine: once the person is signed in again, it carries on.
 const CAN_CARRY_ON = 'unauthenticated';
-
-const progressOf = (upload: VideoUpload): Progress => ({
-  phase: 'sending',
-  sentBytes: Math.min(upload.receivedParts.length * upload.partSize, upload.byteSize),
-  totalBytes: upload.byteSize,
-  waiting: null,
-});
 
 /** One page's uploads: the file being sent, and those left open earlier. React only draws it. */
 export class UploadDesk {
@@ -87,10 +68,19 @@ export class UploadDesk {
     this.#set({ stage: { kind: 'choosing' }, problem });
   }
 
+  #why({ code, limit }: UploadProblem): string {
+    return this.tools.words?.[code] ?? refusalText(code, limit);
+  }
+
   #drop(uploadId: string): void {
     forget(uploadId);
     this.#set({ open: this.#state.open.filter((upload) => upload.uploadId !== uploadId) });
   }
+
+  /** Back to choosing, for one more. */
+  readonly again = (): void => {
+    this.#set({ stage: { kind: 'choosing' }, problem: null, said: '' });
+  };
 
   /** A file was chosen: checks it, then carries on with its upload or starts one. */
   readonly choose = async (file: File): Promise<void> => {
@@ -105,9 +95,14 @@ export class UploadDesk {
       await this.#carryOn(known, file);
       return;
     }
-    const started = await this.tools.start({ fileName: file.name.trim(), byteSize: file.size });
+    const body = { fileName: file.name.trim(), byteSize: file.size };
+    const started = await this.tools.start(body, file);
+    if (!started) {
+      this.again();
+      return;
+    }
     if (!started.ok) {
-      this.#refuse(refusalText(started.code, started.limit));
+      this.#refuse(this.#why(started));
       return;
     }
     remember(started.data.uploadId, file);
@@ -126,7 +121,7 @@ export class UploadDesk {
       this.#settle(upload, await whatBecameOf(this.tools, upload.uploadId));
       return;
     }
-    this.#refuse(refusalText(now.code, now.limit));
+    this.#refuse(this.#why(now));
   }
 
   async #send(upload: VideoUpload, file: File): Promise<void> {
@@ -176,13 +171,13 @@ export class UploadDesk {
     }
     if (end.kind === 'stopped') {
       if (end.code === CAN_CARRY_ON && this.#state.stage.kind === 'sending') {
-        this.#pauseWith(refusalText(end.code));
+        this.#pauseWith(this.#why(end));
         return;
       }
       if (hasEnded(end.code)) {
         this.#drop(upload.uploadId);
       }
-      this.#refuse(refusalText(end.code, end.limit));
+      this.#refuse(this.#why(end));
     }
   }
 

@@ -12,7 +12,7 @@ const POLICY = 'Travel policy';
 const PAGE = 20;
 const TWO_PAGES = 40;
 // The videos and links of the mock library: a course cannot take a coach or a roleplay from here.
-const FOR_A_COURSE = 10;
+const FOR_A_COURSE = 11;
 
 const search = (dialog: Locator) => dialog.getByRole('searchbox', { name: 'Search the library' });
 

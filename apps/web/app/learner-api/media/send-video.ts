@@ -17,7 +17,7 @@ export interface VideoSource {
 }
 
 const TOKEN = /^[\w-]{1,200}$/;
-const COURSE_ID = /^[\da-f-]{36}$/i;
+const ID = /^[\da-f-]{36}$/i;
 const ANSWER_WITHIN_MS = 15_000;
 const PARTIAL = 206;
 const NOT_THAT_RANGE = 416;
@@ -148,17 +148,24 @@ export async function sendVideo(
     : refuse(FORBIDDEN, 'playback_expired');
 }
 
-/** The video of a course nobody started yet, to draw a still picture from. It counts for nothing. */
+/** What a still picture is asked of: a course that plays one video, or a lesson of a course. */
+export interface Previewed {
+  courseId: string;
+  itemId?: string;
+}
+
+/** The video of a course or a lesson nobody started yet, to draw a still picture from. It counts for nothing. */
 export async function sendPreview(
   request: VideoRequest,
-  courseId: string,
+  { courseId, itemId }: Previewed,
   { signIn, lms }: { signIn: string | null; lms?: string },
   source?: VideoSource,
 ): Promise<Response> {
-  if (!COURSE_ID.test(courseId)) {
+  if (!ID.test(courseId) || (itemId !== undefined && !ID.test(itemId))) {
     return refuse(NOT_FOUND, 'not_found');
   }
+  const at = itemId === undefined ? courseId : `${courseId}/items/${itemId}`;
   return signIn === null
     ? refuse(UNAUTHENTICATED, 'unauthenticated')
-    : sendFrom(request, { path: `/me/courses/${courseId}/video-preview`, signIn, lms }, source);
+    : sendFrom(request, { path: `/me/courses/${at}/video-preview`, signIn, lms }, source);
 }

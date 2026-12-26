@@ -5,13 +5,13 @@ import { readFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Playback } from '@open-lms/contracts';
 import { captionsPlayed } from './captions.ts';
-import type { MockEnrolment } from './courses.ts';
+import { itemsOf, type MockEnrolment } from './courses.ts';
 import { sendFile } from './media.ts';
 import type { Session } from './sessions.ts';
 import { playFile } from './video-credit.ts';
 
 const CLIP = readFileSync(new URL('clip.webm', import.meta.url));
-const PREVIEW = /^\/me\/courses\/([\w-]+)\/video-preview$/;
+const PREVIEW = /^\/me\/courses\/([\w-]+)(?:\/items\/([\w-]+))?\/video-preview$/;
 const ADDRESS = /^\/media\/videos\/([\w-]+)$/;
 
 interface Grant {
@@ -79,11 +79,15 @@ export function answerPreview(
   url: URL,
   session: Session | null,
 ): boolean {
-  const courseId = PREVIEW.exec(url.pathname)?.[1];
+  const [, courseId, itemId] = PREVIEW.exec(url.pathname) ?? [];
   if (courseId === undefined) {
     return false;
   }
-  const found = session?.enrolments.find(({ course }) => course.id === courseId);
+  const whole = session?.enrolments.find(({ course }) => course.id === courseId);
+  const found =
+    itemId === undefined || !whole
+      ? whole
+      : itemsOf(whole).find(({ course }) => course.id === itemId);
   if (found && !found.removed && found.course.published && fileOf(found) !== null) {
     sendFile(req, res, CLIP, 'video/webm');
   } else {

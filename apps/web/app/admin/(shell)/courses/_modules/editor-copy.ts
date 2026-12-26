@@ -45,7 +45,17 @@ export const EDITOR_COPY = {
   another: 'Add another lesson',
   packageSaves: 'Everything you changed here is saved first.',
   packageSavesLive:
-    'Everything you changed here is saved first. Learners see your changes and the package right away.',
+    'Everything you changed here is saved first. Learners see your changes and the new file right away.',
+  uploadLive: 'This course is published, so learners get the file as soon as it is added.',
+  /** Of another video for a lesson that has one. */
+  startAgain: 'People in the middle start again. People who finished stay finished.',
+  carryOnTitle: 'Carry on with the video',
+  sameFile: (fileName: string): string => `Choose ${quoted(fileName)} again.`,
+  uploadInto: (module: string): string => `New lesson in ${module}`,
+  uploadFor: (title: string): string => `New video for ${quoted(title)}`,
+  uploadNowhere: 'The module or lesson it was for is gone.',
+  closeCheckingTitle: 'Close before the check is done?',
+  closeChecking: 'The video may still be added. Load this page again to see it.',
   moveTitle: 'Move to another module',
   move: 'Move',
   removeItemTitle: (title: string): string => `Remove ${quoted(title)}?`,
@@ -56,6 +66,7 @@ export const EDITOR_COPY = {
     takesPackages
       ? 'You would have to upload its package again to get it back.'
       : 'Packages are not set up on this LMS, so its package cannot be uploaded again.',
+  removeVideo: 'You would have to upload its video again to get it back.',
   removeModuleTitle: (title: string): string => `Remove ${quoted(title)}?`,
   removeModule: (count: number): string =>
     count === 1 ? 'The lesson in it goes too.' : `The ${count} lessons in it go too.`,
@@ -80,6 +91,17 @@ export const LIMIT_COPY = {
   course: `A course holds up to ${MAX_COURSE_ITEMS} lessons.`,
   module: `A module holds up to ${MAX_MODULE_ITEMS} lessons.`,
 } as const;
+
+/** Why an uploaded video did not get to its module or lesson, where a course has other reasons. */
+export const VIDEO_WORDS: Readonly<Record<string, string>> = {
+  other_file: 'This is not the same file. Choose the one you started with.',
+  module_full: `${LIMIT_COPY.module} Add the video to another one.`,
+  course_full: LIMIT_COPY.course,
+  not_found:
+    'This upload has ended, or its module or lesson was removed. Load this page again to see what is there.',
+  conflict:
+    'This video cannot be added now. Too many uploads may be open, or the lesson may have changed. Cancel an open upload, or load this page again.',
+};
 
 /** The course form's errors, where they are about an item instead. */
 export const ITEM_ERRORS: FieldErrors = {

@@ -113,7 +113,8 @@ it('asks for a still picture as the person signed in, in the LMS they opened las
   });
   const statusFor = async (cookies: Record<string, string>) => {
     const address = await listen(
-      (req, res) => void answerPreview(Object.assign(req, { cookies }), res, course, { baseUrl }),
+      (req, res) =>
+        void answerPreview(Object.assign(req, { cookies }), res, { courseId: course }, { baseUrl }),
     );
     return (await fetch(address)).status;
   };

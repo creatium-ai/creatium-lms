@@ -1,3 +1,4 @@
+import type { VideoUpload } from '@open-lms/contracts';
 import { cleanup, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -77,6 +78,31 @@ describe('the page that uploads a video', () => {
     vi.mocked(listCaptions).mockResolvedValue({ ok: true, data: { languages: ['de'] } });
     renderInTheme(await open(anUploadedVideo()));
     expect(screen.getByText(UPLOAD_COPY.captionsGo, { exact: false })).toBeTruthy();
+  });
+
+  it('shows only the uploads that are for the course itself', async () => {
+    const open_ = (fileName: string, place = {}): VideoUpload => ({
+      uploadId: '5f0c2a52-8f0e-4d5e-9a57-2f1f8f0c0a11',
+      courseId: COURSE_ID,
+      ...place,
+      fileName,
+      byteSize: 20,
+      partSize: 10,
+      partCount: 2,
+      receivedParts: [1],
+      state: 'uploading',
+      expiresAt: '2026-12-23T10:00:00.000Z',
+    });
+    const items = [
+      open_('own.mp4'),
+      open_('module.mp4', { moduleId: COURSE_ID }),
+      open_('lesson.mp4', { itemId: COURSE_ID }),
+    ];
+    vi.mocked(listVideoUploads).mockResolvedValue({ ok: true, data: { items } });
+    renderInTheme(await open());
+    expect(screen.getByText('own.mp4')).toBeTruthy();
+    expect(screen.queryByText('module.mp4')).toBeNull();
+    expect(screen.queryByText('lesson.mp4')).toBeNull();
   });
 
   it('goes to the modules of a course that has them', async () => {

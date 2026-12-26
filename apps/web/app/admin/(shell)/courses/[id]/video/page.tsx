@@ -8,6 +8,7 @@ import { CourseScreen } from '../../_course/CourseScreen';
 import { loadCourseView } from '../../_course/load';
 import { contentPath, coursePath } from '../../_course/model';
 import { courseName } from '../../_course/title';
+import { isWhole } from '../../_upload/place';
 import { takesVideo } from '../../_upload/takes-video';
 import { UploadScreen } from '../../_upload/UploadScreen';
 
@@ -43,7 +44,8 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
       course={{ id, title, published }}
       has={content?.kind ?? 'nothing'}
       hasCaptions={captioned}
-      open={uploads.ok ? uploads.data.items : []}
+      // One for a module or a lesson is carried on from the content page.
+      open={uploads.ok ? uploads.data.items.filter(isWhole) : []}
     />
   );
 });

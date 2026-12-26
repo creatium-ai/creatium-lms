@@ -2,7 +2,6 @@
 
 import { Button } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
-import type { PackageUpload } from '../../_package/usePackageUpload';
 import { EDITOR_COPY as C } from '../editor-copy';
 import { ADD_LABEL } from './add-copy';
 import * as S from './add-styles';
@@ -14,16 +13,17 @@ export interface ActionsProps {
   formId: string;
   choice: Choice | null;
   form: AddForm;
-  upload: PackageUpload;
+  /** A file went in: a package, or a video. */
+  isStored: boolean;
   into: string;
   limit: string | null;
   onClose: () => void;
-  /** Back to the first step, for one more after a package. */
+  /** Back to the first step, for one more after a file. */
   onAnother: () => void;
 }
 
-/** A package is in: one more, or that was all. */
-const PackageDone = ({ onClose, onAnother }: ActionsProps): JSX.Element => (
+/** A file is in: one more, or that was all. */
+const FileDone = ({ onClose, onAnother }: ActionsProps): JSX.Element => (
   <S.Foot>
     <Button variant="tertiary" onClick={onAnother}>
       {C.another}
@@ -34,9 +34,9 @@ const PackageDone = ({ onClose, onAnother }: ActionsProps): JSX.Element => (
 
 /** The bottom bar: what is about to be added, and the buttons for that. */
 export function Actions(props: ActionsProps): JSX.Element {
-  const { formId, choice, form, upload, limit, onClose } = props;
-  if (upload.stage.kind === 'done') {
-    return <PackageDone {...props} />;
+  const { formId, choice, form, isStored, limit, onClose } = props;
+  if (isStored) {
+    return <FileDone {...props} />;
   }
   return (
     <S.Foot>
@@ -44,7 +44,7 @@ export function Actions(props: ActionsProps): JSX.Element {
       <Button variant="tertiary" onClick={onClose}>
         {form.added.length > 0 ? C.done : C.cancel}
       </Button>
-      {isLinked(choice) ? (
+      {isLinked(choice) && !form.isUpload ? (
         <Button type="submit" form={formId} disabled={limit !== null}>
           {form.isFresh ? C.added : ADD_LABEL[choice]}
         </Button>

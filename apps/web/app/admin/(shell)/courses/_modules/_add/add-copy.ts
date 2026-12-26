@@ -10,6 +10,7 @@ export const ADD_COPY = {
   format: 'How do you add it?',
   link: 'Link',
   embed: 'Embed code',
+  upload: 'Upload',
   linkExample: 'https://',
   embedExample: '<iframe src="https://…"></iframe>',
   name: 'Name',
@@ -29,7 +30,7 @@ export const ADD_COPY = {
 /** What a kind of lesson is called on its tile, and the format it comes in. */
 export const TILE: Readonly<Record<Tiled, { name: string; format: string }>> = {
   page: { name: 'Page', format: 'Write it here' },
-  video: { name: 'Video', format: LINKED },
+  video: { name: 'Video', format: 'Link or upload' },
   link: { name: 'Web page or PDF', format: LINKED },
   package: { name: 'SCORM or cmi5', format: 'Zip file' },
   coach: { name: 'Coach', format: LINKED },
@@ -63,6 +64,7 @@ export const RECEIPT = {
   of: (kind: LinkedKind, format: 'link' | 'embed'): string =>
     `${kind === 'link' ? 'Web page' : TILE[kind].name}, ${format === 'link' ? 'link' : 'embed code'}`,
   package: 'Package, zip file',
+  upload: 'Video, file',
   allLessons: 'All its lessons',
   place: (name: string, module: string): string =>
     name ? `${name}, in ${module}` : `In ${module}`,
