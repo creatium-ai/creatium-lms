@@ -93,10 +93,10 @@ describe('PUT /courses/:courseId/enrolments/:userId/completion', () => {
     expect((await admin.call('delete', at)).status).toBe(404);
   });
 
-  it('is refused to managers, creators, auditors and the learner', async () => {
+  it('is refused to managers, authors, auditors and the learner', async () => {
     const { who, at } = await learner();
     const others = await Promise.all(
-      (['manager', 'creator', 'auditor'] as const).map((role) => w.actor([role])),
+      (['manager', 'author', 'auditor'] as const).map((role) => w.actor([role])),
     );
     for (const actor of [who, ...others]) {
       expect((await actor.call('put', at, MARK)).status).toBe(403);
