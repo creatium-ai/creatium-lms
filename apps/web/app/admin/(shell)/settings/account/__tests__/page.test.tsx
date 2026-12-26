@@ -73,8 +73,8 @@ it('makes a first password from one field, for anyone who may open the admin are
   await userEvent.type(field(), 'short');
   await click('Save password');
   expect(field()).toBe(document.activeElement);
-  expect(screen.getAllByText(SHORTEST)).toHaveLength(1);
-  expect(screen.getByRole('alert').textContent).toBe(SHORTEST);
+  // Once, and as the error.
+  expect(screen.getByText(SHORTEST).getAttribute('role')).toBe('alert');
   expect(putMyPassword).not.toHaveBeenCalled();
   await userEvent.clear(field());
   await userEvent.type(field(), TYPED);
