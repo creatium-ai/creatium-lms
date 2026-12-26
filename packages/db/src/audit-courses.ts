@@ -1,4 +1,10 @@
 import {
+  type MarkedComplete,
+  markedComplete,
+  type MarkRemoved,
+  markRemoved,
+} from './audit-completion-marks.js';
+import {
   type AllLearnersExported,
   allLearnersExported,
   type CourseCreated,
@@ -151,6 +157,8 @@ export interface CourseAudit {
   'enrolment.added': EnrolmentGiven;
   'enrolment.removed': EnrolmentTaken;
   'enrolment.due_changed': EnrolmentGiven;
+  'enrolment.marked_complete': MarkedComplete;
+  'enrolment.mark_removed': MarkRemoved;
   'enrolment.end_changed': EnrolmentEnd;
   'enrolment.exported': AllLearnersExported;
   'enrolment_rule.created': RuleOnCourse;
@@ -175,6 +183,8 @@ export const COURSE_DETAILS = {
   'enrolment.added': enrolmentGiven,
   'enrolment.removed': enrolmentTaken,
   'enrolment.due_changed': enrolmentGiven,
+  'enrolment.marked_complete': markedComplete,
+  'enrolment.mark_removed': markRemoved,
   'enrolment.end_changed': enrolmentEnd,
   'enrolment.exported': allLearnersExported,
   'enrolment_rule.created': ruleOnCourse,
@@ -199,6 +209,8 @@ export const COURSE_TARGETS = {
   'enrolment.added': 'person',
   'enrolment.removed': 'person',
   'enrolment.due_changed': 'person',
+  'enrolment.marked_complete': 'person',
+  'enrolment.mark_removed': 'person',
   'enrolment.end_changed': 'person',
   'enrolment.exported': 'organisation',
   'enrolment_rule.created': 'course',
