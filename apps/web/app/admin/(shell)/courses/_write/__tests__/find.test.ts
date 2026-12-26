@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { cleanDoc } from '../clean-doc';
 import { EXTENSIONS } from '../extensions';
 import { find, findNext, foundIn, replaceAll, replaceNow } from '../find';
+import { insertSign } from '../SymbolPanel';
 import { countWords } from '../word-count';
 
 let editor: Editor;
@@ -74,6 +75,31 @@ describe('finding words', () => {
     replaceAll(editor, '');
     expect(words()).toBe(' b |~c');
   });
+});
+
+it('puts consecutive symbols after a selected divider without replacing the next paragraph', () => {
+  open('<hr><p>Next</p>');
+  editor.commands.setNodeSelection(0);
+  expect(insertSign(editor, '€')).toBe(true);
+  expect(insertSign(editor, '±')).toBe(true);
+  expect(editor.getJSON().content?.map(({ type }) => type)).toEqual([
+    'horizontalRule',
+    'paragraph',
+    'paragraph',
+  ]);
+  expect(editor.state.doc.child(1).textContent).toBe('€±');
+  expect(editor.state.doc.child(2).textContent).toBe('Next');
+});
+
+it('keeps a selected table intact and inserts a sign in text', () => {
+  open('<table><tr><td>First</td><td>Second</td></tr></table>');
+  editor.commands.setNodeSelection(0);
+  const before = editor.getJSON();
+  expect(insertSign(editor, '€')).toBe(false);
+  expect(editor.getJSON()).toEqual(before);
+  editor.commands.setTextSelection(4);
+  expect(insertSign(editor, '€')).toBe(true);
+  expect(words()).toContain('€First');
 });
 
 it('counts words, also in a language that has no room between them', () => {

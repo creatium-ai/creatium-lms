@@ -28,6 +28,12 @@ export const WordCount = styled('span')(({ theme }) => ({
   [WIDE]: { position: 'absolute', insetInlineEnd: 5 + TARGET, top: 5, lineHeight: `${TARGET}px` },
 }));
 
+export const SymbolHint = styled('span')(({ theme }) => ({
+  ...theme.typography.bodySm,
+  flexBasis: '100%',
+  '&:empty': { display: 'none' },
+}));
+
 export const Symbols = styled('div')({
   display: 'flex',
   flex: '1 1 0',
