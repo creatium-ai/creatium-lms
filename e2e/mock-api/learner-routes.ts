@@ -315,6 +315,14 @@ const CONTROLS: Record<string, (session: Session, control: Control) => void> = {
     heldIn(session, courseId).forEach((held) => void (held.course.published = false)),
   remove: (session, { courseId }) =>
     heldIn(session, courseId).forEach((held) => void (held.removed = true)),
+  // An admin marks the course as completed.
+  'mark-complete': (session, { courseId }) =>
+    session.enrolments
+      .filter(({ course }) => course.id === courseId)
+      .forEach((held) => {
+        held.completedAt = new Date().toISOString();
+        held.completedByHand = true;
+      }),
   // An admin gives the course another due date.
   'set-due': (session, { courseId, dueAt }) =>
     session.enrolments

@@ -41,6 +41,8 @@ export interface MockEnrolment {
   enrolmentId: string;
   enrolledAt: string;
   completedAt: string | null;
+  /** An admin marked the course as completed. */
+  completedByHand?: true;
   removed: boolean;
   dueAt: string | null;
   course: MockCourse;
