@@ -24,7 +24,8 @@ import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
 import { EnrolmentListKey, toContentValues } from './course-shapes.js';
-import { found, toLibraryItem, toUploadedItem } from './library-shapes.js';
+import { noSuchLessonFile, toFileValues } from './file-values.js';
+import { found, toLibraryItems } from './library-shapes.js';
 import { toPageValues } from './page-values.js';
 import { linkShown } from './link-shown.js';
 
@@ -35,6 +36,9 @@ const ONE = `${LIBRARY}/:libraryItemId`;
 function toValues(content: LibraryContentInput): LibraryContentValues {
   if (content.kind === 'page') {
     return toPageValues(content);
+  }
+  if (content.kind === 'file') {
+    return toFileValues(content);
   }
   const { kind, url: contentUrl } = content;
   if (kind === 'coach' || kind === 'roleplay') {
@@ -52,6 +56,14 @@ async function requirePage(
   if (content?.kind === 'page' && !(await haveAllPages(db, organisationId, [content.pageId]))) {
     throw new ApiError('not_found', 'There is no such page');
   }
+}
+
+/** The same for an uploaded file, which was looked for as the item was saved. */
+function withFile<T>(item: T | 'no_such_file'): T {
+  if (item === 'no_such_file') {
+    throw noSuchLessonFile('content.fileId');
+  }
+  return item as T;
 }
 
 /** An uploaded video cannot be put away, nor go into another course. */
@@ -76,9 +88,7 @@ function registerList(api: Api, db: () => Database): void {
         after: decodeCursor(EnrolmentListKey, cursor),
       });
       return {
-        items: page.items.map((entry) =>
-          'video' in entry ? toUploadedItem(entry) : toLibraryItem(entry),
-        ),
+        items: await toLibraryItems(db(), principal.organisationId, page.items),
         nextCursor: encodeCursor(page.next),
         total: page.total,
       };
@@ -95,7 +105,7 @@ function registerRead(api: Api, db: () => Database): void {
     response: LibraryItem,
     errors: ['not_found'],
     handler: async ({ principal, params }) =>
-      found(await findLibraryItem(db(), principal.organisationId, params.libraryItemId)),
+      found(db(), await findLibraryItem(db(), principal.organisationId, params.libraryItemId)),
   });
 }
 
@@ -116,7 +126,7 @@ function registerAdd(api: Api, db: () => Database): void {
         description: description || null,
         content: toValues(content),
       });
-      return toLibraryItem(item);
+      return found(db(), withFile(item));
     },
   });
 }
@@ -154,7 +164,7 @@ function registerChange(api: Api, db: () => Database): void {
       if (item === 'changed_elsewhere') {
         throw new ApiError('conflict', 'This item was changed since it was read');
       }
-      return found(item);
+      return found(db(), withFile(item));
     },
   });
 
@@ -172,13 +182,14 @@ function registerChange(api: Api, db: () => Database): void {
       errors: ['not_found'],
       handler: async ({ principal, params, requestId }) => {
         const actor = actorOf(principal, requestId);
-        return found(await setLibraryItemArchived(db(), actor, params.libraryItemId, archived));
+        const item = await setLibraryItemArchived(db(), actor, params.libraryItemId, archived);
+        return found(db(), item);
       },
     });
   }
 }
 
-/** What authors can add to any course: links, videos, pages, coaches and roleplays. */
+/** What authors can add to any course: links, videos, pages, files, coaches and roleplays. */
 export function registerLibraryRoutes(api: Api, db: () => Database): void {
   registerList(api, db);
   registerRead(api, db);

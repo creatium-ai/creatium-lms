@@ -13,6 +13,7 @@ import {
 import { countsOf, isUnchanged, type ModuleCounts, type ModulePlan, planModules } from './plan.js';
 import { holdForItems } from './publish.js';
 import { type ReadItem, type ReadModule, readModules, type ReadModules } from './read.js';
+import { holdLessonFiles } from '../../lesson-files/read.js';
 import { haveAllPages } from '../../lesson-pages/read.js';
 import { withOwnPages } from './own-pages.js';
 import { nextRevision } from './revision.js';
@@ -58,6 +59,8 @@ export type SaveModulesResult =
   | { status: 'saved'; course: ReadModules; counts: ModuleCounts | null; finished?: number }
   | { status: 'not_openable'; item: NamedItem }
   | { status: 'not_offered'; at: NotOffered }
+  /** The uploaded file is not the company's, or nothing named it for a day and it is gone. */
+  | { status: 'no_such_file'; fileId: string }
   | { status: SaveRefusal };
 
 type HeldItems = ReadonlyMap<string, ReadItem>;
@@ -116,6 +119,9 @@ function prepare(
 const pagesOf = ({ items }: ModulePlan): string[] =>
   [...items.added, ...items.changed].flatMap(({ pageId }) => pageId ?? []);
 
+const filesOf = ({ items }: ModulePlan): string[] =>
+  [...items.added, ...items.changed].flatMap(({ fileId }) => fileId ?? []);
+
 function refusalBefore(
   course: CourseRow,
   { canChange, modules }: ReadModules,
@@ -128,6 +134,32 @@ function refusalBefore(
     return undefined;
   }
   return modules.every(({ items }) => items.every(canBeFirstItem)) ? 'started' : 'not_an_item';
+}
+
+/** Refuses items that nobody could open or finish. */
+function refusalOfItems(
+  { published }: CourseRow,
+  { plan, modules }: Ready,
+): SaveModulesResult | undefined {
+  // One that was there before stays while the course is unpublished: its author can take it out.
+  const closed = closedItem(published ? modules : [{ items: plan.items.added }]);
+  if (closed) {
+    return { status: 'not_openable', item: closed };
+  }
+  return published && !canBePublished(modules) ? { status: 'not_launchable' } : undefined;
+}
+
+/** Refuses a page or a file that is not the company's. A file is held, so the sweep leaves it. */
+async function refusalOfParts(
+  tx: Transaction,
+  { organisationId }: CourseRow,
+  plan: ModulePlan,
+): Promise<SaveModulesResult | undefined> {
+  if (!(await haveAllPages(tx, organisationId, pagesOf(plan)))) {
+    return { status: 'no_such_page' };
+  }
+  const [fileId] = await holdLessonFiles(tx, organisationId, filesOf(plan));
+  return fileId === undefined ? undefined : { status: 'no_such_file', fileId };
 }
 
 async function write(
@@ -167,16 +199,9 @@ async function saveInto(
   if (typeof ready === 'string') {
     return { status: ready };
   }
-  // One that was there before stays while the course is unpublished: its author can take it out.
-  const closed = closedItem(course.published ? ready.modules : [{ items: ready.plan.items.added }]);
-  if (closed) {
-    return { status: 'not_openable', item: closed };
-  }
-  if (course.published && !canBePublished(ready.modules)) {
-    return { status: 'not_launchable' };
-  }
-  if (!(await haveAllPages(tx, course.organisationId, pagesOf(ready.plan)))) {
-    return { status: 'no_such_page' };
+  const why = refusalOfItems(course, ready) ?? (await refusalOfParts(tx, course, ready.plan));
+  if (why) {
+    return why;
   }
   if (isUnchanged(ready.plan)) {
     return { status: 'saved', course: current, counts: null };

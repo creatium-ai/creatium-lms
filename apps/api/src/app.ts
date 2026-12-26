@@ -38,6 +38,7 @@ import { registerContextPolicyRoutes } from './routes/context-policy.js';
 import { registerFirstAdminRoutes } from './routes/first-admin.js';
 import { registerGroupRoleMappingRoutes } from './routes/group-role-mappings.js';
 import { registerGroupRoutes } from './routes/groups.js';
+import { registerLessonFileRoutes, type LessonFileOptions } from './routes/lesson-files.js';
 import { registerLaunchKeyRoutes } from './routes/launch-keys.js';
 import { registerLibraryRoutes } from './routes/library.js';
 import { registerLtiToolRoutes } from './routes/lti-tools.js';
@@ -61,7 +62,7 @@ import { type ScormContent } from './scorm/launch.js';
 import { type MoveInDeps } from './move-in/deps.js';
 import { type MediaStore } from './storage/media-store.js';
 
-export interface AppOptions {
+export interface AppOptions extends LessonFileOptions {
   db?: Database;
   readiness?: ReadinessChecks;
   authenticate?: Authenticate;
@@ -222,6 +223,7 @@ export function createApp(given: AppOptions = {}): Express {
   registerPausedMoveRoutes(app, databaseOf(options), options.authenticate, log);
   registerConnectors(api, options);
   registerVideoRoutes(api, databaseOf(options), options);
+  registerLessonFileRoutes(api, databaseOf(options), options);
   mountScim(app, databaseOf(options), log, options.scimBaseUrl);
   mountLti(app, lti);
   app.locals.routes = api.routes;

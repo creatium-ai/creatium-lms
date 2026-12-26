@@ -2,10 +2,10 @@ import { createWriteStream } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Transform, type TransformCallback } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { ApiError } from '../../errors.js';
 import { type RawBody } from '../../http/raw-body.js';
+import { watchedUpload } from '../../http/watched-upload.js';
 import { isDiskFull, notStored } from '../../storage/storage-errors.js';
 import { PackageRefused } from './problems.js';
 
@@ -13,7 +13,6 @@ import { PackageRefused } from './problems.js';
 const MAX_UPLOADS = 3;
 /** So that one company can never take every place where companies share an install. */
 export const MAX_UPLOADS_OF_ONE = MAX_UPLOADS - 1;
-const MAX_IDLE_MS = 60_000;
 /** Whose upload holds a place now, one entry for each. */
 const uploads: string[] = [];
 
@@ -36,23 +35,6 @@ export interface ReceivedUpload {
 const tooLarge = (): PackageRefused =>
   new PackageRefused({ code: 'too_large', message: 'The upload is larger than allowed' });
 
-const wentQuiet = (): ApiError =>
-  new ApiError('validation_failed', 'The upload stopped arriving. Try again.');
-
-/** Counts what comes through. Ends an upload that gets too large, or that sends nothing for long. */
-function watched(maxBytes: number, maxIdleMs: number, counted: { bytes: number }): Transform {
-  const through = new Transform({
-    transform(chunk: Buffer, _encoding, done: TransformCallback) {
-      idle.refresh();
-      counted.bytes += chunk.length;
-      done(counted.bytes > maxBytes ? tooLarge() : null, chunk);
-    },
-  });
-  const idle = setTimeout(() => through.destroy(wentQuiet()), maxIdleMs);
-  through.once('close', () => clearTimeout(idle));
-  return through;
-}
-
 async function removeUpload(folder: string | undefined, owner: string): Promise<void> {
   try {
     if (folder) {
@@ -69,7 +51,7 @@ async function removeUpload(folder: string | undefined, owner: string): Promise<
  */
 export async function receiveUpload(
   body: RawBody,
-  { maxBytes, owner, mostOfOwner = MAX_UPLOADS, maxIdleMs = MAX_IDLE_MS }: UploadRules,
+  { maxBytes, owner, mostOfOwner = MAX_UPLOADS, maxIdleMs }: UploadRules,
 ): Promise<ReceivedUpload> {
   if (body.length !== undefined && body.length > maxBytes) {
     throw tooLarge();
@@ -86,7 +68,7 @@ export async function receiveUpload(
     folder = await mkdtemp(join(tmpdir(), 'lms-upload-'));
     const path = join(folder, 'package.zip');
     const counted = { bytes: 0 };
-    const through = watched(maxBytes, maxIdleMs, counted);
+    const through = watchedUpload({ maxBytes, tooLarge, maxIdleMs, counted });
     try {
       await pipeline(body.open(through), createWriteStream(path, { flags: 'wx' }));
     } finally {

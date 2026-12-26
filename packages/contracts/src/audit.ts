@@ -13,6 +13,7 @@ export const AUDIT_SUBJECT_TYPES = [
   'group_role_mapping',
   'scim_token',
   'course',
+  'lesson_file',
   'library_item',
   'lti_tool',
   'lti_platform_key',

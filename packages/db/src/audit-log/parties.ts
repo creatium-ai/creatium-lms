@@ -12,6 +12,7 @@ const {
   courses,
   groupRoleMappings,
   groups,
+  lessonFiles,
   libraryItems,
   ltiPlatformKeys,
   ltiTools,
@@ -76,16 +77,19 @@ const pathsNamed: Lookup = async (tx, organisationId, ids) => {
   return rows.map((row) => [row.id, { name: row.title, status: 'active' }]);
 };
 
-const videosNamed: Lookup = async (tx, organisationId, ids) => {
-  const rows = await tx
-    .select({ id: videos.id, fileName: videos.fileName, state: videos.state })
-    .from(videos)
-    .where(and(eq(videos.organisationId, organisationId), inArray(videos.id, ids)));
-  return rows.map((row) => [
-    row.id,
-    { name: row.fileName, status: row.state === 'deleting' ? 'deleted' : 'active' },
-  ]);
-};
+const uploadsOf =
+  (table: typeof videos | typeof lessonFiles): Lookup =>
+  async (tx, organisationId, ids) => {
+    const { id, fileName, state, organisationId: owner } = table;
+    const rows = await tx
+      .select({ id, fileName, state })
+      .from(table)
+      .where(and(eq(owner, organisationId), inArray(id, ids)));
+    return rows.map((row) => [
+      row.id,
+      { name: row.fileName, status: row.state === 'deleting' ? 'deleted' : 'active' },
+    ]);
+  };
 
 const libraryItemsNamed: Lookup = async (tx, organisationId, ids) => {
   const rows = await tx
@@ -168,7 +172,8 @@ const LOOKUPS = new Map<string, Lookup>([
   ['group_role_mapping', mappings],
   ['course', coursesNamed],
   ['learning_path', pathsNamed],
-  ['video', videosNamed],
+  ['video', uploadsOf(videos)],
+  ['lesson_file', uploadsOf(lessonFiles)],
   ['library_item', libraryItemsNamed],
   ['scim_token', tokens],
   ['lti_tool', tools],

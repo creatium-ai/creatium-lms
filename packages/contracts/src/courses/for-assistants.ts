@@ -21,6 +21,8 @@ export const LessonForAssistant = CourseItem.pick({ id: true, title: true, start
   /** Only for a page written here: the page to read, and the `revision` a change to it needs. */
   pageId: z.guid().optional(),
   pageRevision: LessonPage.shape.revision.optional(),
+  /** Only for an uploaded PDF, Word file or slide deck: what the file is called. */
+  fileName: z.string().optional(),
 });
 export type LessonForAssistant = z.infer<typeof LessonForAssistant>;
 

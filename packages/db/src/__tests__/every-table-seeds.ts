@@ -7,6 +7,7 @@ import * as schema from '../schema.js';
 import { createScimToken } from '../scim-tokens.js';
 import { launchCmi5, seedCmi5Package } from './cmi5-seeds.js';
 import { LINK_CONTENT, seedEnrolment } from './course-seeds.js';
+import { FILE_ITEM, seedLessonFile } from './file-seeds.js';
 import { seedEveryLtiTable } from './lti-seeds.js';
 import { LINK_ITEM, seedItem, seedModule } from './module-seeds.js';
 import { PAGE_ITEM, seedPage } from './page-seeds.js';
@@ -131,6 +132,10 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await db
     .insert(schema.libraryItems)
     .values({ ...PAGE_ITEM, organisationId: org, pageId: kept.pageId });
+  // One file that an item of a course and one of the library share.
+  const fileId = await seedLessonFile(db, org, { uploadedBy: lead });
+  await seedItem(db, module, 2, { ...FILE_ITEM, fileId });
+  await db.insert(schema.libraryItems).values({ ...FILE_ITEM, organisationId: org, fileId });
   await db
     .insert(schema.activeCourses)
     .values({ organisationId: org, userId: lead, courseId: course.id });

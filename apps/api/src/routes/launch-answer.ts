@@ -1,6 +1,7 @@
 import { type ItemLaunchResponse, PageDoc } from '@open-lms/contracts';
 import {
   findPage,
+  lessonFilesById,
   REPORT_EVERY_SECONDS,
   videoFiles,
   type Database,
@@ -19,6 +20,12 @@ async function writtenIn(db: Database, { organisationId }: Owner, pageId: string
   return page ? { page: PageDoc.parse(page.doc) } : {};
 }
 
+/** The PDF, Word file or slide deck that an item is. */
+async function fileOf(db: Database, { organisationId }: Owner, item: Launched['item']) {
+  const fileId = item?.fileId;
+  return fileId ? (await lessonFilesById(db, organisationId, [fileId])).get(fileId) : undefined;
+}
+
 /** What a player needs, less what only a package has. Undefined when the course changed since the launch. */
 export async function launchAnswer(
   db: Database,
@@ -28,7 +35,8 @@ export async function launchAnswer(
 ): Promise<Omit<ItemLaunchResponse, 'scorm' | 'cmi5' | 'lti'> | undefined> {
   const { videoId } = course;
   const files = videoId ? await videoFiles(db, owner.organisationId, [videoId]) : undefined;
-  const content = toContent({ ...course, ...item }, files?.get(videoId ?? ''));
+  const lessonFile = await fileOf(db, owner, item);
+  const content = toContent({ ...course, ...item }, files?.get(videoId ?? ''), lessonFile);
   if (!content) {
     return undefined;
   }

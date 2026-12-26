@@ -19,15 +19,17 @@ export type ItemContentValues = Omit<PlacedContent, 'kind' | 'ltiToolId'> &
     kind: CourseItemKindName;
     /** Only a page has one, and no address. */
     pageId?: string | null;
+    /** Only an uploaded PDF, Word file or slide deck has one, and no address. */
+    fileId?: string | null;
   };
 
-export function itemColumns({ kind, pageId = null, ...content }: ItemContentValues) {
+export function itemColumns({ kind, pageId = null, fileId = null, ...content }: ItemContentValues) {
   const { ltiToolId: _tool, videoId: _file, ...columns } = placedColumns({ kind, ...content });
-  return { ...columns, ...linkColumns(content), kind, pageId };
+  return { ...columns, ...linkColumns(content), kind, pageId, fileId };
 }
 
 /** What is not at an address of its own: it was uploaded, or written here. */
-const WITHOUT_ADDRESS: readonly CourseKindName[] = ['scorm', 'cmi5', 'page'];
+const WITHOUT_ADDRESS: readonly CourseKindName[] = ['scorm', 'cmi5', 'page', 'file'];
 
 interface Playing {
   kind: CourseKindName;
@@ -47,7 +49,7 @@ export function canBeItem<T extends Playing>(
  * The kinds a learner can open as an item. A coach or roleplay opens only as a whole course yet,
  * so with one as an item nobody could finish the course.
  */
-export const OPENED_ITEM_KINDS = ['link', 'video', 'scorm', 'cmi5', 'page'] as const;
+export const OPENED_ITEM_KINDS = ['link', 'video', 'scorm', 'cmi5', 'page', 'file'] as const;
 
 const canBeOpened = ({ kind }: { kind: CourseKindName }): boolean =>
   (OPENED_ITEM_KINDS as readonly CourseKindName[]).includes(kind);
@@ -75,7 +77,7 @@ export interface ItemValues {
   kind: CourseItemKindName;
   title: string;
   description: string | null;
-  /** Null for an uploaded package and a page. */
+  /** Null for an uploaded package or file, and a page. */
   contentUrl: string | null;
   completionRule: CourseItemRow['completionRule'];
   completionPercent: number | null;
@@ -91,6 +93,8 @@ export interface ItemValues {
   mayRecord: boolean;
   /** Only a page has one: what is written in it. */
   pageId: string | null;
+  /** Only an uploaded file has one. Several items can share it. */
+  fileId: string | null;
 }
 
 export interface StoredItem extends ItemValues {

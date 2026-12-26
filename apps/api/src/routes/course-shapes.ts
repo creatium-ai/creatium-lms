@@ -11,6 +11,7 @@ import {
   type AttemptState,
   type CourseContentValues,
   type CourseRow,
+  type LessonFileRow,
   type LinkShown,
   type ModuleTotals,
   type MyCourse as MyCourseRow,
@@ -18,6 +19,7 @@ import {
   type VideoRow,
 } from '@open-lms/db';
 import { toAccessDay, toPathDay } from './course-days.js';
+import { toLessonFile } from '../lesson-files/shape.js';
 import { toLinkShown } from './link-shown.js';
 import { ApiError } from '../errors.js';
 
@@ -67,7 +69,7 @@ type ContentColumns = Pick<
   // An item of a course, or of the library, has none.
   Partial<Pick<CourseRow, 'ltiToolId'>> &
   // Only a link that is an item has these.
-  LinkShown & { pageId?: string | null };
+  LinkShown & { pageId?: string | null; fileId?: string | null };
 
 const toolContent = (toolId: string | null | undefined, url: string): CourseContent | null =>
   toolId ? { kind: 'lti', toolId, url } : null;
@@ -108,13 +110,28 @@ const toFile = (video: VideoRow): VideoFile => ({
   uploadedAt: iso(video.readyAt as Date),
 });
 
-/** What a course, or an item of one, plays. `file` is its uploaded video, when it has one. */
-export function toContent(course: ContentColumns, file?: VideoRow): CourseContent | null {
+/** What is only there to be read: a page written here, or an uploaded file. */
+function readContent({ kind, pageId }: ContentColumns, file?: LessonFileRow): CourseContent | null {
+  if (kind === 'page') {
+    return pageId ? { kind, pageId } : null;
+  }
+  return file ? { kind: 'file', file: toLessonFile(file) } : null;
+}
+
+/**
+ * What a course, or an item of one, plays. `file` is its uploaded video, when it has one, and
+ * `lessonFile` the PDF, Word file or slide deck that it is.
+ */
+export function toContent(
+  course: ContentColumns,
+  file?: VideoRow,
+  lessonFile?: LessonFileRow,
+): CourseContent | null {
   if (course.kind === 'scorm' || course.kind === 'cmi5') {
     return { kind: course.kind };
   }
-  if (course.kind === 'page') {
-    return course.pageId ? { kind: 'page', pageId: course.pageId } : null;
+  if (course.kind === 'page' || course.kind === 'file') {
+    return readContent(course, lessonFile);
   }
   if (course.kind === 'video') {
     return {

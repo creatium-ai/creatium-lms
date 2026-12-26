@@ -33,6 +33,7 @@ const CONTENT = [
   courseItems.openIn,
   courseItems.mayRecord,
   courseItems.pageId,
+  courseItems.fileId,
 ];
 
 // With other content it is no longer the one copied from the library. The editor says the same of
@@ -114,6 +115,7 @@ async function writeItems(tx: Transaction, course: Owner, plan: ModulePlan): Pro
         openIn: sent(courseItems.openIn),
         mayRecord: sent(courseItems.mayRecord),
         pageId: sent(courseItems.pageId),
+        fileId: sent(courseItems.fileId),
         libraryItemId: stillCopied,
         updatedAt: sql`now()`,
       },
@@ -132,7 +134,8 @@ async function removeItems(
   if (hidden.length > 0) {
     await tx
       .update(courseItems)
-      .set({ moduleId: null, removedAt: sql`now()` })
+      // Nobody can open it any more, so its file may go when nothing else names it.
+      .set({ moduleId: null, removedAt: sql`now()`, fileId: null })
       .where(and(ofCourse, inArray(courseItems.id, hidden)));
   }
   if (gone.length > 0) {

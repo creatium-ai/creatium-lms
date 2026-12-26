@@ -10,9 +10,12 @@ import {
   type Database,
   findCourseModules,
   type ItemContentValues,
+  type LessonFileRow,
+  lessonFilesById,
   type NotOffered,
   type ReadModules,
   saveCourseModules,
+  type SaveModulesResult,
   type SaveRefusal,
   type SentCopy,
   type SentItem,
@@ -26,6 +29,7 @@ import { type Api } from '../http/route.js';
 import { logFinished } from '../learning/log-events.js';
 import { actorOf } from '../people/answer.js';
 import { noSuchCourse, notOpenable, toContent, toContentValues } from './course-shapes.js';
+import { noSuchLessonFile, toFileValues } from './file-values.js';
 import { toPageValues } from './page-values.js';
 import { linkShown } from './link-shown.js';
 
@@ -58,10 +62,23 @@ const notOffered = ({ module, item }: NotOffered): ApiError =>
     ],
   );
 
-type Files = ReadonlyMap<string, VideoRow>;
+/** Says which of the items sent names the file that is not there. */
+function fileGone(modules: readonly SavedModule[], fileId: string): ApiError {
+  const isIt = ({ content }: SavedItem) =>
+    content?.kind === 'file' && content.fileId.toLowerCase() === fileId;
+  const module = modules.findIndex(({ items }) => items.some(isIt));
+  const item = modules[module]?.items.findIndex(isIt) ?? 0;
+  return noSuchLessonFile(`modules.${module}.items.${item}.content.fileId`);
+}
+
+interface Files {
+  videos: ReadonlyMap<string, VideoRow>;
+  lessonFiles: ReadonlyMap<string, LessonFileRow>;
+}
 
 function toItem({ id, title, description, started, ...columns }: ShownItem, files: Files) {
-  const content = toContent(columns, files.get(columns.videoId ?? ''));
+  const video = files.videos.get(columns.videoId ?? '');
+  const content = toContent(columns, video, files.lessonFiles.get(columns.fileId ?? ''));
   if (content === null) {
     throw new Error(`item ${id} has nothing to open`);
   }
@@ -75,7 +92,11 @@ export async function toCourseModules(
 ): Promise<CourseModules> {
   const items = modules.flatMap((module) => module.items);
   const ids = items.flatMap(({ videoId }) => videoId ?? []);
-  const files = await videoFiles(db, organisationId, ids);
+  const fileIds = items.flatMap(({ fileId }) => fileId ?? []);
+  const files = {
+    videos: await videoFiles(db, organisationId, ids),
+    lessonFiles: await lessonFilesById(db, organisationId, fileIds),
+  };
   return {
     ...course,
     modules: modules.map((module) => ({
@@ -88,15 +109,21 @@ export async function toCourseModules(
 // The database writes ids in lower case, and here they are compared as text.
 const known = (id: string | undefined) => (id === undefined ? {} : { id: id.toLowerCase() });
 
-const toItemContent = (content: ItemContentInput): ItemContentValues =>
-  content.kind === 'page'
-    ? toPageValues(content)
-    : {
-        ...toContentValues(content),
-        ...linkShown(content),
-        kind: content.kind,
-        contentUrl: content.url,
-      };
+function toItemContent(content: ItemContentInput): ItemContentValues {
+  if (content.kind === 'page') {
+    return toPageValues(content);
+  }
+  if (content.kind === 'file') {
+    return toFileValues(content);
+  }
+  const { kind, url: contentUrl } = content;
+  return {
+    ...toContentValues(content),
+    ...linkShown(content),
+    kind,
+    contentUrl: contentUrl ?? null,
+  };
+}
 
 const toSentItem = ({ id, title = '', description, content }: SavedItem): SentItem => ({
   ...known(id),
@@ -137,6 +164,21 @@ function registerRead(api: Api, db: () => Database): void {
   });
 }
 
+type Refused = Exclude<SaveModulesResult, { status: 'saved' }>;
+
+function refusalOf(result: Refused, sent: readonly SavedModule[]): ApiError {
+  switch (result.status) {
+    case 'not_openable':
+      return notOpenable(result.item);
+    case 'not_offered':
+      return notOffered(result.at);
+    case 'no_such_file':
+      return fileGone(sent, result.fileId);
+    default:
+      return REFUSALS[result.status]();
+  }
+}
+
 function registerSave(api: Api, db: () => Database): void {
   api.route({
     method: 'put',
@@ -158,14 +200,8 @@ function registerSave(api: Api, db: () => Database): void {
         revision: body.revision,
         modules: body.modules.map(toSentModule),
       });
-      if (result.status === 'not_openable') {
-        throw notOpenable(result.item);
-      }
-      if (result.status === 'not_offered') {
-        throw notOffered(result.at);
-      }
       if (result.status !== 'saved') {
-        throw REFUSALS[result.status]();
+        throw refusalOf(result, body.modules);
       }
       if (result.counts) {
         const { courseId, revision } = result.course;

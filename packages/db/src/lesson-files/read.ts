@@ -1,0 +1,84 @@
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { type Transaction } from '../audit.js';
+import { openOrganisation } from '../company-access.js';
+import { mayStart, type LaunchRequest } from '../courses/launch.js';
+import { rowsOf } from '../courses/raw.js';
+import { lessonFiles } from '../schema.js';
+import { type Database } from '../sign-in.js';
+import { type LessonFileRow } from './upload.js';
+
+const readyIn = (organisationId: string, ids: readonly string[]) =>
+  and(
+    eq(lessonFiles.organisationId, organisationId),
+    eq(lessonFiles.state, 'ready'),
+    inArray(lessonFiles.id, [...ids]),
+  );
+
+/**
+ * Which of these are not files of the organisation that are there to use. The others are held to
+ * the end of the transaction, so the sweep cannot take one before the item that names it is saved.
+ */
+export async function holdLessonFiles(
+  tx: Transaction,
+  organisationId: string,
+  fileIds: readonly string[],
+): Promise<string[]> {
+  const ids = [...new Set(fileIds)];
+  if (ids.length === 0) {
+    return [];
+  }
+  const held = await tx
+    .select({ id: lessonFiles.id })
+    .from(lessonFiles)
+    .where(readyIn(organisationId, ids))
+    .orderBy(asc(lessonFiles.id))
+    .for('share');
+  const there = new Set(held.map(({ id }) => id));
+  return ids.filter((id) => !there.has(id));
+}
+
+/** These files by id, for answers that say what an item holds. */
+export async function lessonFilesById(
+  db: Database,
+  organisationId: string,
+  ids: readonly string[],
+): Promise<Map<string, LessonFileRow>> {
+  if (ids.length === 0) {
+    return new Map();
+  }
+  const rows = await db.select().from(lessonFiles).where(readyIn(organisationId, ids));
+  return new Map(rows.map((row) => [row.id, row]));
+}
+
+/** What it takes to send a file. */
+export type StoredLessonFile = Pick<
+  LessonFileRow,
+  'storageKey' | 'byteSize' | 'contentType' | 'fileName'
+>;
+
+export interface LessonFileRequest extends LaunchRequest {
+  itemId: string;
+}
+
+/**
+ * The file of an item, for someone who may open that item right now: the rule of a launch. It
+ * starts nothing. Undefined for every reason why not.
+ */
+export async function lessonFileFor(
+  db: Database,
+  request: LessonFileRequest,
+): Promise<StoredLessonFile | undefined> {
+  const [file] = await rowsOf<StoredLessonFile & { byteSize: number | string }>(
+    db,
+    sql`select f.storage_key as "storageKey", f.byte_size::float8 as "byteSize",
+          f.content_type as "contentType", f.file_name as "fileName"
+        from enrolments e
+        join courses c on c.id = e.course_id
+        join users u on u.id = e.user_id and u.organisation_id = e.organisation_id
+        join course_items i on i.course_id = c.id and i.removed_at is null
+        join lesson_files f on f.id = i.file_id and f.organisation_id = e.organisation_id
+        where ${mayStart(request)} and i.id = ${request.itemId} and f.state = 'ready'
+          and ${openOrganisation(sql`e.organisation_id`)}`,
+  );
+  return file && { ...file, byteSize: Number(file.byteSize) };
+}

@@ -92,7 +92,7 @@ export type MoveRows = z.infer<typeof MoveRows>;
 
 /** The last file of the page before. A video has no path. */
 const FilePlace = z.strictObject({
-  of: z.enum(['video', 'scorm', 'cmi5']),
+  of: z.enum(['video', 'scorm', 'cmi5', 'file']),
   id: z.guid(),
   path: z
     .string()

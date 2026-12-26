@@ -69,6 +69,7 @@ const ITEM_FIELDS = [
   'openIn',
   'mayRecord',
   'pageId',
+  'fileId',
 ] as const;
 
 const itemValues = ({ id: _id, ...values }: StoredItem | (ItemValues & { id?: string })) => values;

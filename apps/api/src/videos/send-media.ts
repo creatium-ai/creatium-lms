@@ -21,6 +21,8 @@ export interface Sending {
   file: MediaFile;
   /** Throws once whoever holds the address may no longer watch. */
   check: () => Promise<unknown>;
+  /** Headers of the caller's own. They win over the ones a video gets. */
+  headers?: Readonly<Record<string, string>>;
 }
 
 type Reading = Sending & { signal: AbortSignal };
@@ -30,7 +32,11 @@ interface Open {
   body: Readable;
 }
 
-function writeHead(res: Response, file: MediaFile, part: ByteRange | undefined): void {
+function writeHead(
+  res: Response,
+  { file, headers }: Pick<Sending, 'file' | 'headers'>,
+  part: ByteRange | undefined,
+): void {
   const { start, end } = part ?? wholeOf(file);
   res.status(part ? 206 : 200).set({
     'Accept-Ranges': 'bytes',
@@ -39,6 +45,7 @@ function writeHead(res: Response, file: MediaFile, part: ByteRange | undefined):
     'Content-Length': String(end - start + 1),
     'Content-Type': file.contentType,
     ...(part && { 'Content-Range': `bytes ${start}-${end}/${file.byteSize}` }),
+    ...headers,
   });
 }
 
@@ -97,7 +104,7 @@ async function send(sending: Reading, part: ByteRange | undefined, res: Response
     if (done) {
       return;
     }
-    writeHead(res, sending.file, part);
+    writeHead(res, sending, part);
     res.setTimeout(IDLE_MS, () => res.destroy());
     await pipeline(async function* () {
       yield value;
@@ -128,7 +135,7 @@ export async function sendMedia(sending: Sending, req: Request, res: Response): 
   }
   const part = asked === 'whole' ? undefined : asked;
   if (req.method === 'HEAD') {
-    writeHead(res, file, part);
+    writeHead(res, sending, part);
     res.end();
     return;
   }

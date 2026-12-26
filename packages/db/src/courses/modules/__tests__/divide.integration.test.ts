@@ -65,6 +65,7 @@ describe('a course from before modules', () => {
               openIn: 'tab',
               mayRecord: false,
               pageId: null,
+              fileId: null,
               started: false,
             },
           ],
@@ -183,8 +184,8 @@ describe('dividing a course of each kind', () => {
     return { kind: 'lti', contentUrl, completionRule: 'tool_reports', ltiToolId } as const;
   };
   const PACKAGE = { contentUrl: null, completionRule: 'content_reports' } as const;
-  // A page is only ever a lesson of a course, never all of one.
-  type WholeKind = Exclude<(typeof schema.COURSE_KINDS)[number], 'page'>;
+  // A page and an uploaded file are only ever a lesson of a course, never all of one.
+  type WholeKind = Exclude<(typeof schema.COURSE_KINDS)[number], 'page' | 'file'>;
   // Every other kind there is: one added later fails here until someone says what dividing it does.
   const CONTENT = {
     link: () => LINK_CONTENT,
@@ -202,7 +203,7 @@ describe('dividing a course of each kind', () => {
     return { id, canChange, result };
   };
 
-  const whole = OPENED_ITEM_KINDS.filter((kind) => kind !== 'page');
+  const whole = OPENED_ITEM_KINDS.filter((kind) => kind !== 'page' && kind !== 'file');
   it.each(whole)('makes %s its first item', async (kind) => {
     const { id, canChange, result } = await divided(kind);
     expect(canChange).toBe(true);

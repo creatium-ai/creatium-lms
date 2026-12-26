@@ -30,11 +30,12 @@ See [Name, logo and coach](brand.md) for where each one shows.
 
 ## Your content
 
-| Setting                | What it is                                      |
-| ---------------------- | ----------------------------------------------- |
-| `VIDEO_MAX_BYTES`      | The largest video, in bytes. Empty means 20 GiB |
-| `SCORM_CONTENT_ORIGIN` | A separate address that SCORM courses play from |
-| `LMS_COACH_URL`        | The coach on the learners' home page            |
+| Setting                | What it is                                                       |
+| ---------------------- | ---------------------------------------------------------------- |
+| `VIDEO_MAX_BYTES`      | The largest video, in bytes. Empty means 20 GiB                  |
+| `LESSON_FILE_MAX_MB`   | The largest PDF, Word file or slide deck, in MB. Empty means 100 |
+| `SCORM_CONTENT_ORIGIN` | A separate address that SCORM courses play from                  |
+| `LMS_COACH_URL`        | The coach on the learners' home page                             |
 
 ## Turn things on
 

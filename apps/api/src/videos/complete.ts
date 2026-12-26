@@ -29,7 +29,7 @@ const NOT_ATTACHED: Record<AttachRefusal, () => ApiError> = {
 };
 
 /** Reads ranges of a stored object into memory; the probe bounds how much. */
-function storedFile(store: MediaStore, key: string, size: number): ByteSource {
+export function storedFile(store: MediaStore, key: string, size: number): ByteSource {
   return {
     size,
     async read(start, length) {

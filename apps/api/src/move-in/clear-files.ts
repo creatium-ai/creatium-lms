@@ -1,7 +1,7 @@
 import { type MediaStore } from '../storage/media-store.js';
 
 /** Everywhere a company keeps files. */
-const KINDS = ['videos', 'scorm', 'cmi5'];
+export const KINDS = ['videos', 'scorm', 'cmi5', 'lesson-files'];
 
 /**
  * Deletes every file of a company. It goes by their place, as the rows are gone already.

@@ -15,8 +15,25 @@ Open **Admin > Courses** and choose the **Library** tab.
 | -------- | ------------------------------------------------------ | --------------------------- |
 | Web page | The address of the page or PDF, or an embed code       | Yes                         |
 | Video    | The address of the video file, and how long it is      | Yes                         |
+| File     | A PDF, Word file or slide deck from your computer      | Yes                         |
 | Coach    | The address of the coach's server, and its ID there    | Not yet                     |
 | Roleplay | The address of the roleplay's server, and its ID there | Not yet                     |
+
+### PDFs, Word files and slides
+
+You can upload a **PDF**, a **Word file** (`.docx`) or a **PowerPoint file** (`.pptx`) as a lesson, in the
+library or straight in a course. The largest is 100 MB, unless your IT team set another limit.
+
+- A PDF opens in the course page. Learners save a Word file or slides, and open them on their own
+  computer.
+- The lesson is done when the learner chooses **I have finished**.
+- What a file is, is read from the file and not from its name. Files with macros or a password, and old
+  `.doc` and `.ppt` files, are refused. Save an old file as `.docx`, `.pptx` or PDF first.
+- To put in a newer version, upload it in the lesson. People who were done stay done.
+
+A file is stored once, however many lessons have it: a course that takes it from the library, and a
+copy of a course, share it. It is removed a day after the last lesson and the last library item let it
+go. An item you archive keeps its file.
 
 ### Lessons on another site
 
@@ -96,4 +113,9 @@ After such a refusal the page reads the item with `GET /library-items/{id}` and 
 what the person changed stays, the rest is as the other one saved it, and a field both changed is
 named with the other value. Nothing is saved until the person presses Save again.
 
-The audit log records each item that is added, changed, archived or restored.
+The audit log records each item that is added, changed, archived or restored, and each file that is
+uploaded or refused.
+
+With the API, send the file itself to `POST /lesson-files?fileName=...` as `application/octet-stream`,
+with its size in `Content-Length`. Name the `fileId` of the answer in the `content` of an item within a
+day: `{ "kind": "file", "fileId": "..." }`. `GET /lesson-files/{fileId}/file` gives the file back.

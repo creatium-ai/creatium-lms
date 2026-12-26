@@ -12,9 +12,11 @@ export interface LibraryItemRecord extends LibraryItemRow {
 
 export interface LibraryContentValues extends CourseContentValues, LinkShown {
   kind: LibraryKindName;
-  /** Null for a page, which has `pageId` in its place. */
+  /** Null for a page and a file, which have `pageId` and `fileId` in its place. */
   contentUrl: string | null;
   pageId?: string | null;
+  /** Only an uploaded PDF, Word file or slide deck has one. */
+  fileId?: string | null;
 }
 
 export interface NewLibraryItem {
