@@ -70,6 +70,7 @@ export interface AuditDetails
   'person.updated': { changed: PersonField[] };
   'person.deactivated': Record<string, never>;
   'person.reactivated': { status: (typeof REACTIVATED_AS)[number] };
+  'person.data_exported': Record<string, never>;
   'role.given': roles.RoleDetails;
   'role.removed': roles.RoleDetails;
   // Readers take `role.given` as a role across the organisation.
@@ -107,6 +108,7 @@ const DETAILS: { [A in AuditAction]: (given: AuditDetails[A]) => AuditDetails[A]
   'person.updated': fieldsOf(PERSON_FIELDS),
   'person.deactivated': none,
   'person.reactivated': (given) => ({ status: oneOf(REACTIVATED_AS, given.status, 'a status') }),
+  'person.data_exported': none,
   'role.given': role,
   'role.removed': role,
   ...AI_COACH_DETAILS,
@@ -145,6 +147,7 @@ const TARGET_TYPE: Record<AuditAction, string> = {
   'person.updated': 'person',
   'person.deactivated': 'person',
   'person.reactivated': 'person',
+  'person.data_exported': 'person',
   'role.given': 'person',
   'role.removed': 'person',
   ...AI_COACH_TARGETS,

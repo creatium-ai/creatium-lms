@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { datedName, saveFile } from '../../_ui/useDownload';
 
 /** Why there is no file. The page says it in its own words. */
 export type FileProblem = 'too_broad' | 'refused' | 'gone' | 'failed';
@@ -8,23 +9,6 @@ export type FileProblem = 'too_broad' | 'refused' | 'gone' | 'failed';
 const TOO_BROAD = 400;
 const REFUSED: readonly number[] = [401, 403];
 const GONE = 404;
-// Some browsers read the file a moment after the click that saves it.
-const KEEP_MS = 10_000;
-
-const pad = (n: number): string => String(n).padStart(2, '0');
-/** The reader's own day, for the name of a file. */
-const today = (day = new Date()): string =>
-  `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
-
-function save(file: Blob, name: string): void {
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(file);
-  link.download = `${name}-${today()}.csv`;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(link.href), KEEP_MS);
-}
 
 function problemOf(status: number): FileProblem {
   if (status === TOO_BROAD) {
@@ -42,7 +26,7 @@ async function download(href: string, name: string): Promise<FileProblem | null>
     if (!answer.ok) {
       return problemOf(answer.status);
     }
-    save(await answer.blob(), name);
+    saveFile(await answer.blob(), datedName(name, 'csv'));
     return null;
   } catch {
     return 'failed';

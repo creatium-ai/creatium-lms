@@ -1,0 +1,41 @@
+import { randomBytes } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import { readZip } from '../../__tests__/read-zip.js';
+import { zipWriter } from '../zip-writer.js';
+
+const AT = new Date('2026-12-26T10:20:30Z');
+
+describe('the ZIP writer', () => {
+  it('writes files another reader can read, also when they are written side by side', async () => {
+    const zip = zipWriter(AT);
+    const one = zip.file('one.txt');
+    const two = zip.file('two.json');
+    zip.file('empty.txt');
+    await one.write('Zoë ');
+    await two.write('{"a":');
+    await one.write('and 小林');
+    await two.write('1}');
+
+    const files = await readZip(Buffer.concat(await zip.finish()));
+
+    expect(files).toEqual({ 'one.txt': 'Zoë and 小林', 'two.json': '{"a":1}', 'empty.txt': '' });
+    expect(Object.keys(files)).toEqual(['one.txt', 'two.json', 'empty.txt']);
+  });
+
+  it('keeps large files right, and packs them', async () => {
+    const zip = zipWriter(AT);
+    const file = zip.file('large.txt');
+    const hard = randomBytes(200_000).toString('hex');
+    await file.write(hard);
+    await file.write('a'.repeat(3_000_000));
+
+    const bytes = Buffer.concat(await zip.finish());
+
+    expect((await readZip(bytes))['large.txt']).toBe(hard + 'a'.repeat(3_000_000));
+    expect(bytes.length).toBeLessThan(300_000);
+  });
+
+  it('writes an empty ZIP', async () => {
+    expect(await readZip(Buffer.concat(await zipWriter(AT).finish()))).toEqual({});
+  });
+});
