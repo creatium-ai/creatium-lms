@@ -103,6 +103,15 @@
   overflow-wrap: anywhere;
 }
 
+.ended {
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.ended strong {
+  font-weight: 400;
+}
+
 .dot {
   position: absolute;
   top: 16px;

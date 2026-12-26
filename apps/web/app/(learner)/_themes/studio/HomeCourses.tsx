@@ -3,6 +3,7 @@
 import type { JSX } from 'react';
 import { ShellLink } from '../../../admin/_ui/parts';
 import { RetryButton } from '../../../admin/_ui/StateActions';
+import { AccessLine } from '../../_courses/AccessLine';
 import { addedText } from '../../_courses/course-row';
 import type { CourseCard } from '../../_home/model';
 import { coursePath, upskillPath } from '../../_ui/routes';
@@ -42,6 +43,11 @@ function Card({ course }: { course: CourseCard }): JSX.Element {
     <li className={styles.card}>
       {name.onTitle(<h2 {...name.title}>{course.title}</h2>)}
       <CourseState course={course} />
+      {course.closed ? (
+        <p className={styles.ended}>
+          <AccessLine access={course.closed} />
+        </p>
+      ) : null}
       <Score score={course.percent} none="Not started yet" />
       <div className={styles.actions}>
         {course.closed === null ? (
