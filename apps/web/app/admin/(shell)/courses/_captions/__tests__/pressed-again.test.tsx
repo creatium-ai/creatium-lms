@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { CaptionsList } from '@open-lms/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { COURSE_ID } from '../../../../../../test/courses';
@@ -79,6 +79,11 @@ async function remove(): Promise<void> {
   fireEvent.click(within(question).getByRole('button', { name: C.remove }));
 }
 const says = async (text: string) => expect(await screen.findByText(text)).toBeTruthy();
+/** The question takes a moment to close, and that would shut a list opened before it is gone. */
+async function saysRemoved(): Promise<void> {
+  await says('German removed.');
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+}
 
 beforeEach(() => {
   german = null;
@@ -157,7 +162,7 @@ describe('captions a colleague saved while an answer was lost', () => {
     await says(movedText('de', 'removed'));
     expect(german?.file).toBe('theirs');
     await remove();
-    await says('German removed.');
+    await saysRemoved();
   });
 });
 
@@ -181,7 +186,7 @@ describe('after a lost answer that did arrive', () => {
     await remove();
     await says(perhapsOwnText('de', 'removed'));
     await remove();
-    await says('German removed.');
+    await saysRemoved();
     await add();
     await says('German added.');
   });
@@ -192,7 +197,7 @@ it('a language whose removal arrived without an answer can be added at once', as
   show();
   lose = 'answer';
   await remove();
-  await says('German removed.');
+  await saysRemoved();
   await add();
   await says('German added.');
 });
