@@ -10,7 +10,7 @@ import { useChange } from './use-change';
 
 /** Asks once, and says what is left to protect the account. */
 export function TurnOffDialog(props: ChangeDialogProps): JSX.Element {
-  const { fresh, againHref, onClose, onSaved } = props;
+  const { fresh, againHref, returnFocus, onClose, onSaved } = props;
   const { busy, problem, send } = useChange(fresh, onSaved);
   if (problem === 'sign_in_again') {
     return <AgainDialog href={againHref} onClose={onClose} />;
@@ -19,6 +19,7 @@ export function TurnOffDialog(props: ChangeDialogProps): JSX.Element {
     <Dialog
       open
       onClose={onClose}
+      returnFocus={returnFocus}
       busy={busy}
       size="sm"
       phone="sheet"

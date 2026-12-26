@@ -123,6 +123,31 @@ test('the arrow keys choose, and a reload keeps the choice', async ({ page, sign
   await expect(courses.covers.getByRole('radio', { name: name ?? '', exact: true })).toBeChecked();
 });
 
+test('opened right after typing a name, the focus stays on the chosen photo', async ({
+  page,
+  signInAs,
+}) => {
+  const courses = new CoursesPage(page);
+  await signInAs('author');
+  await courses.open('/admin/courses/new');
+  const button = courses.button('Change cover picture');
+  // Once before, so the page reacts by the time the name is typed.
+  await courses.openCovers();
+  await page.keyboard.press('Escape');
+  await courses.field('Course name').fill('Fire safety, part 3');
+  await button.press('Enter');
+  const chosen = courses.covers.getByRole('radio', { checked: true });
+  await expect(chosen).toBeFocused();
+  // Longer than the name takes to settle.
+  await page.waitForTimeout(1000);
+  await expect(chosen).toBeFocused();
+
+  await courses.covers.getByRole('radio').nth(2).check();
+  await page.mouse.click(2, 300);
+  await expect(courses.covers.getByRole('radio')).toHaveCount(0);
+  await expect(button).toBeFocused();
+});
+
 test('an uploaded picture is the course’s own, and can be changed later', async ({
   page,
   signInAs,

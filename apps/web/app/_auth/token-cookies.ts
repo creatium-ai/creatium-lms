@@ -36,6 +36,10 @@ export const cookieOptions = (path: string, maxAge?: number): CookieOptions => (
   ...(maxAge === undefined ? {} : { maxAge }),
 });
 
+/** Whether this browser has kept a sign-in. Only the API can say if it still works. */
+export const holdsSignIn = (jar: CookieReader): boolean =>
+  Boolean(readAccessToken(jar) || jar.get(REFRESH_TOKEN_COOKIE)?.value);
+
 /** The /auth routes get the session cookies too. Leave room for names and attributes. */
 export function roomForAttempts(jar: CookieReader): number {
   const access = readAccessToken(jar);

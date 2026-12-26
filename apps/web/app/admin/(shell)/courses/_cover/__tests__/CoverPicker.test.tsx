@@ -104,6 +104,77 @@ describe('choosing the picture of a course', () => {
     expect(document.activeElement).toBe(change());
   });
 
+  it('opens at the chosen one right after typing, and the focus stays on it', () => {
+    vi.useFakeTimers();
+    const other = 'Fire safety, part 3';
+    const { container, rerender } = show();
+    rerender(<Picker {...PROPS} title={other} />);
+    fireEvent.click(change());
+    act(() => vi.runAllTimers());
+    expect(radios()[0]?.checked).toBe(true);
+    expect(document.activeElement).toBe(radios()[0]);
+    expect(big(container)).toBe(defaultPictureOf(other));
+  });
+
+  it('offers the photos of the name it has by then, also when one was chosen before', () => {
+    const other = 'Fire safety, part 3';
+    const { rerender } = show({ title: '' });
+    // As after a reload, when what was typed and chosen comes back a moment later.
+    const chosen = choicesOf(other, '')[1]?.name ?? '';
+    rerender(<Picker {...PROPS} title={other} photo={chosen} />);
+    fireEvent.click(change());
+    const offered = choicesOf(other, chosen).map(({ shows }) => shows);
+    expect(radios().map((radio) => radio.getAttribute('aria-label'))).toEqual([
+      C.default(offered[0] ?? ''),
+      ...offered.slice(1),
+    ]);
+    expect(document.activeElement).toBe(radios()[1]);
+  });
+
+  it('gives the focus back to the button after a choice and a press on nothing', async () => {
+    renderInTheme(
+      <main tabIndex={-1}>
+        <Picker {...PROPS} />
+      </main>,
+    );
+    fireEvent.click(change());
+    await userEvent.click(radios()[2] as HTMLInputElement);
+    await userEvent.click(screen.getByRole('main'));
+    expect(screen.queryByRole('radio')).toBeNull();
+    expect(document.activeElement).toBe(change());
+  });
+
+  it('gives it back on Escape too when a press inside had taken it away', async () => {
+    showOpen();
+    await userEvent.click(screen.getByRole('img', { name: /./ }));
+    expect(document.activeElement).toBe(document.body);
+    await userEvent.keyboard('{Escape}');
+    expect(document.activeElement).toBe(change());
+  });
+
+  it.each([
+    ['the field that was pressed', 'Other'],
+    ['the heading a press led to', 'Next'],
+  ])('leaves the focus on %s', async (_where, pressed) => {
+    renderInTheme(
+      <main tabIndex={-1}>
+        <Picker {...PROPS} />
+        <input aria-label="Other" />
+        <h1 tabIndex={-1}>Step 2</h1>
+        <button
+          type="button"
+          aria-label="Next"
+          onClick={() => screen.getByText('Step 2').focus()}
+        />
+      </main>,
+    );
+    fireEvent.click(change());
+    await userEvent.click(screen.getByLabelText(pressed));
+    expect(screen.queryByRole('radio')).toBeNull();
+    const now = pressed === 'Next' ? screen.getByText('Step 2') : screen.getByLabelText(pressed);
+    expect(document.activeElement).toBe(now);
+  });
+
   it('closes on the button and on a press elsewhere, but not on one inside', () => {
     showOpen();
     fireEvent.click(change());

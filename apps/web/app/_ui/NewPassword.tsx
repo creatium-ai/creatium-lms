@@ -3,7 +3,7 @@
 import { styled } from '@mui/material/styles';
 import { INVITE_LIMITS } from '@open-lms/contracts';
 import { TextField } from '@open-lms/maker-ui';
-import { useState, type JSX, type ReactNode, type Ref } from 'react';
+import { useState, type JSX, type Ref } from 'react';
 import { HIDE, PASSWORD_HINT, SHOW } from '../invite/_ui/copy';
 
 /** 36px high in the field; a finger gets more, above and under it. */
@@ -31,14 +31,16 @@ export interface NewPasswordProps {
   /** Left out: the shortest length. Empty: nothing. */
   hint?: string;
   value: string;
-  error?: ReactNode;
+  error?: string;
+  /** A screen reader says the error as soon as it is there. */
+  alerts?: boolean;
   readOnly?: boolean;
   onChange: (typed: string) => void;
 }
 
 /** One field with "Show", and no second one to type it again. */
 export function NewPassword(props: NewPasswordProps): JSX.Element {
-  const { ref, value, error, readOnly, onChange } = props;
+  const { ref, value, error, alerts, readOnly, onChange } = props;
   const { label = 'New password', hint = PASSWORD_HINT } = props;
   const [shown, setShown] = useState(false);
   const word = shown ? HIDE : SHOW;
@@ -58,7 +60,7 @@ export function NewPassword(props: NewPasswordProps): JSX.Element {
       hint={hint === '' || error === hint ? undefined : hint}
       value={value}
       readOnly={readOnly}
-      error={error}
+      error={error && alerts ? <span role="alert">{error}</span> : error}
       suffix={
         <ShowButton type="button" aria-label={`${word} password`} onClick={() => setShown(!shown)}>
           {word}
