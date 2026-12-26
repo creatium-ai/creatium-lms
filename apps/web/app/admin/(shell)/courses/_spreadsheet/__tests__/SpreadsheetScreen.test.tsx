@@ -135,6 +135,16 @@ describe('what the check says', () => {
     expect(button('Save 2 courses as drafts')).toBeTruthy();
   });
 
+  it.each([
+    [1, 'one of these titles', 'adds another course.'],
+    [3, '3 of these titles', 'adds another course for each.'],
+  ])('never says how many there will be, for %i titles', (count, which, adds) => {
+    // There can be more than one course with a title already, and the check does not say how many.
+    expect(C.sameTitle(count)).toBe(
+      `You already have ${which}. What you have stays as it is, and this ${adds} All are saved as drafts.`,
+    );
+  });
+
   it('names every fault by line and column, and takes the import away', async () => {
     await checked(
       faulty(
