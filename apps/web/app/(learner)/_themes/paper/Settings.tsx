@@ -4,7 +4,7 @@ import type { JSX } from 'react';
 import { SETTINGS_TITLE } from '../../_ui/routes';
 import { RememberEmpty } from '../known-empty';
 import type { SettingsProps } from '../types';
-import { Connectors, GoogleSignIn, MyLms } from './parts';
+import { CalendarLink, Connectors, GoogleSignIn, MyLms } from './parts';
 import { Profile } from './Profile';
 import styles from './settings.module.css';
 import ui from './ui.module.css';
@@ -22,8 +22,8 @@ function Apps(own: SettingsProps): JSX.Element {
   );
 }
 
-/** Who the person is with their LMSs, then the accounts they connect, if there are any to connect. */
-export function Settings({ lms, google, ...own }: SettingsProps): JSX.Element {
+/** The person's own account and calendar, then the accounts they connect, if there are any to connect. */
+export function Settings({ lms, google, calendar, ...own }: SettingsProps): JSX.Element {
   const showsApps = useShowsApps(own.connectors.length);
   return (
     <div className={ui.pane}>
@@ -33,6 +33,7 @@ export function Settings({ lms, google, ...own }: SettingsProps): JSX.Element {
           <Profile />
           <GoogleSignIn linked={Boolean(google)} />
           {lms ? <MyLms items={lms} /> : null}
+          {calendar ? <CalendarLink {...calendar} /> : null}
         </div>
         {showsApps ? <Apps {...own} /> : null}
       </div>
