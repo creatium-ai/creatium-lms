@@ -2,7 +2,13 @@
 // everyone who signs in with it.
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { AiCoach, AiCoachBody, AiCoachPicture, PictureBody } from '@open-lms/contracts';
+import type {
+  AiCoach,
+  AiCoachBody,
+  AiCoachChange,
+  AiCoachPicture,
+  PictureBody,
+} from '@open-lms/contracts';
 import { keyOf } from './brand.ts';
 import { BROKEN_REQUEST_ID, PEOPLE } from './personas.ts';
 
@@ -41,11 +47,40 @@ function sendCoach(res: ServerResponse, token: string): void {
   send(res, 200, body);
 }
 
-async function change(req: IncomingMessage, token: string, isPicture: boolean): Promise<void> {
-  const body = await bodyOf(req);
+const isSame = (one: AiCoachBody, other: AiCoachBody): boolean =>
+  one.isOn === other.isOn && one.name === other.name && one.url === other.url;
+
+async function changePicture(req: IncomingMessage, token: string): Promise<void> {
+  const body = (await bodyOf(req)) as PictureBody | null;
+  const picture = body && { ...body, version: randomUUID() };
+  kept.set(keyOf(token), { ...coachOf(token), picture });
+}
+
+/** Answers whether it was saved: as the API, not when someone else saved since `was` was read. */
+async function changeValues(req: IncomingMessage, token: string): Promise<boolean> {
+  const { was, ...values } = (await bodyOf(req)) as AiCoachChange;
   const now = coachOf(token);
-  const picture = body === null ? null : { ...(body as PictureBody), version: randomUUID() };
-  kept.set(keyOf(token), isPicture ? { ...now, picture } : { ...now, values: body as AiCoachBody });
+  const isSaved = !was || isSame(was, now.values) || isSame(values, now.values);
+  if (isSaved) {
+    kept.set(keyOf(token), { ...now, values });
+  }
+  return isSaved;
+}
+
+async function sendChange(
+  req: IncomingMessage,
+  res: ServerResponse,
+  token: string,
+  isPicture: boolean,
+): Promise<void> {
+  const isSaved = isPicture
+    ? await changePicture(req, token).then(() => true)
+    : await changeValues(req, token);
+  if (isSaved) {
+    sendCoach(res, token);
+  } else {
+    refuse(res, 409, 'conflict');
+  }
 }
 
 function permissionsOf(token: string): readonly string[] | null {
@@ -68,8 +103,7 @@ export async function answerAiCoach(
       refuse(res, 403, 'forbidden');
       return;
     }
-    await change(req, token, part !== undefined);
-    sendCoach(res, token);
+    await sendChange(req, res, token, part !== undefined);
   } else if (part === undefined) {
     sendCoach(res, token);
   } else {

@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { revalidatePath } from 'next/cache';
+import type { AiCoachBody, AiCoachChange } from '@open-lms/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   readAiCoachToEdit,
@@ -33,7 +34,7 @@ describe('changing the coach', () => {
   it('saves it, and redraws every page', async () => {
     vi.mocked(saveAiCoach).mockResolvedValue({ ok: true, data: { ...COACH, picture: null } });
     expect(await changeCoach(COACH)).toEqual({ kind: 'done', coach: { ...COACH, picture: null } });
-    expect(saveAiCoach).toHaveBeenCalledWith(COACH);
+    expect(saveAiCoach).toHaveBeenCalledWith({ ...COACH, was: COACH });
     expect(revalidatePath).toHaveBeenCalledWith('/', 'layout');
   });
 
@@ -42,7 +43,8 @@ describe('changing the coach', () => {
     vi.mocked(readAiCoachToEdit).mockResolvedValue({ ok: true, data: off });
     vi.mocked(saveAiCoach).mockResolvedValue({ ok: true, data: { ...off, name: 'Bea' } });
     expect(await changeCoach({ name: 'Bea' })).toMatchObject({ coach: { isOn: false } });
-    expect(saveAiCoach).toHaveBeenCalledWith({ ...COACH, isOn: false, name: 'Bea' });
+    const was = { ...COACH, isOn: false };
+    expect(saveAiCoach).toHaveBeenCalledWith({ ...was, name: 'Bea', was });
   });
 
   it.each([
@@ -98,5 +100,58 @@ describe('changing the coach', () => {
     vi.mocked(saveAiCoach).mockResolvedValue({ ok: false, kind: 'forbidden' } as never);
     expect(await changeCoach(COACH)).toEqual({ kind: 'refused' });
     expect(revalidatePath).not.toHaveBeenCalled();
+  });
+});
+
+describe('two admins who change the coach', () => {
+  /** An API that, as the real one, compares what was seen. The first two reads end together. */
+  function anApi() {
+    const stored = { coach: COACH as AiCoachBody };
+    const waiting: (() => void)[] = [];
+    let reads = 0;
+    vi.mocked(readAiCoachToEdit).mockImplementation(async () => {
+      const data = { ...stored.coach, picture: null };
+      reads += 1;
+      if (reads < 2) {
+        await new Promise<void>((go) => waiting.push(go));
+      }
+      waiting.splice(0).forEach((go) => go());
+      return { ok: true, data };
+    });
+    vi.mocked(saveAiCoach).mockImplementation(async ({ was, ...next }: AiCoachChange) => {
+      const now = JSON.stringify(stored.coach);
+      if (was && ![was, next].some((one) => JSON.stringify(one) === now)) {
+        return { ok: false, kind: 'conflict', paths: ['isOn'] };
+      }
+      stored.coach = next;
+      return { ok: true, data: { ...next, picture: null } };
+    });
+    return stored;
+  }
+
+  it.each([
+    ['switches it off', [{ isOn: false }, { name: 'Bea' }]],
+    ['renames it', [{ name: 'Bea' }, { isOn: false }]],
+  ])('both keep their change when the one who %s is first', async (_, changes) => {
+    const stored = anApi();
+    const results = await Promise.all(changes.map((change) => changeCoach(change)));
+    expect(results.map(({ kind }) => kind)).toEqual(['done', 'done']);
+    expect(stored.coach).toEqual({ ...COACH, isOn: false, name: 'Bea' });
+    expect(saveAiCoach).toHaveBeenCalledTimes(3);
+  });
+
+  it('give up after three tries, and are told no more than that it failed', async () => {
+    vi.mocked(saveAiCoach).mockResolvedValue({ ok: false, kind: 'conflict', paths: ['name'] });
+    expect(await changeCoach({ name: 'Bea' })).toEqual({ kind: 'failed' });
+    expect(saveAiCoach).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([
+    [{ kind: 'unavailable', reason: 'network' }, 'unreachable'],
+    [{ kind: 'conflict' }, 'failed'],
+  ])('do not send again after %j', async (failure, kind) => {
+    vi.mocked(saveAiCoach).mockResolvedValue({ ok: false, ...failure } as never);
+    expect(await changeCoach({ name: 'Bea' })).toEqual({ kind });
+    expect(saveAiCoach).toHaveBeenCalledTimes(1);
   });
 });
