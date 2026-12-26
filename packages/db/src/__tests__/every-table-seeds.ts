@@ -12,7 +12,7 @@ import { LINK_ITEM, seedItem, seedModule } from './module-seeds.js';
 import { PAGE_ITEM, seedPage } from './page-seeds.js';
 import { launchScorm, seedScormPackage } from './scorm-seeds.js';
 import { seedOrganisation, seedPerson, seedUnit, type TestDb } from './test-db.js';
-import { seedCaptions, seedFileEnrolment, seedVideo } from './video-seeds.js';
+import { fileItem, READY, seedCaptions, seedFileEnrolment, seedVideo } from './video-seeds.js';
 
 // The people functions take their rules from the API; any rule will do to make one change.
 export const anyone: PeoplePolicy = {
@@ -126,6 +126,9 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await seedItem(db, module);
   const { pageId } = await seedPage(db, org);
   await seedItem(db, module, 1, { ...PAGE_ITEM, pageId });
+  const film = await seedVideo(db, org, divided.id, READY);
+  const filmId = await seedItem(db, module, 2, fileItem(film.id));
+  await db.update(schema.videos).set({ itemId: filmId }).where(eq(schema.videos.id, film.id));
   await db.insert(schema.libraryItems).values({ ...LINK_ITEM, organisationId: org });
   const kept = await seedPage(db, org);
   await db

@@ -10,7 +10,8 @@ import {
   type Database,
   findCourseModules,
   type ItemContentValues,
-  type NotOffered,
+  type ItemAt,
+  type KeptFile,
   type ReadModules,
   saveCourseModules,
   type SaveRefusal,
@@ -46,7 +47,7 @@ const REFUSALS: Record<SaveRefusal, () => ApiError> = {
   not_launchable: conflict('A published course needs an item, and every video needs its length'),
 };
 
-const notOffered = ({ module, item }: NotOffered): ApiError =>
+const notOffered = ({ module, item }: ItemAt): ApiError =>
   new ApiError(
     'library_item_unavailable',
     'An item is no longer offered in the library, so nothing was saved',
@@ -57,6 +58,16 @@ const notOffered = ({ module, item }: NotOffered): ApiError =>
       },
     ],
   );
+
+const noFile = ({ module, item }: ItemAt): ApiError =>
+  new ApiError('validation_failed', 'Some of the input is not valid', [
+    {
+      path: `body.modules.${module}.items.${item}.content.url`,
+      message: 'This item has no uploaded video to keep. Give an address, or upload the video.',
+    },
+  ]);
+
+const ITEM_REFUSALS = { not_offered: notOffered, no_file: noFile };
 
 type Files = ReadonlyMap<string, VideoRow>;
 
@@ -88,15 +99,16 @@ export async function toCourseModules(
 // The database writes ids in lower case, and here they are compared as text.
 const known = (id: string | undefined) => (id === undefined ? {} : { id: id.toLowerCase() });
 
-const toItemContent = (content: ItemContentInput): ItemContentValues =>
-  content.kind === 'page'
-    ? toPageValues(content)
-    : {
-        ...toContentValues(content),
-        ...linkShown(content),
-        kind: content.kind,
-        contentUrl: content.url,
-      };
+function toItemContent(content: ItemContentInput): ItemContentValues | KeptFile {
+  if (content.kind === 'page') {
+    return toPageValues(content);
+  }
+  const { kind, url: contentUrl = null } = content;
+  // Only a video may leave its address out: it then keeps the file it has.
+  return kind === 'video' && contentUrl === null
+    ? { kind, completionPercent: content.completionPercent }
+    : { ...toContentValues(content), ...linkShown(content), kind, contentUrl };
+}
 
 const toSentItem = ({ id, title = '', description, content }: SavedItem): SentItem => ({
   ...known(id),
@@ -161,8 +173,8 @@ function registerSave(api: Api, db: () => Database): void {
       if (result.status === 'not_openable') {
         throw notOpenable(result.item);
       }
-      if (result.status === 'not_offered') {
-        throw notOffered(result.at);
+      if (result.status === 'not_offered' || result.status === 'no_file') {
+        throw ITEM_REFUSALS[result.status](result.at);
       }
       if (result.status !== 'saved') {
         throw REFUSALS[result.status]();

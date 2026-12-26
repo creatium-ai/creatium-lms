@@ -34,15 +34,16 @@ export async function recordChange(
   }
 }
 
-/** Keeps a record when the course had an uploaded video, which is now let go. */
+/** Keeps a record when the course, or this item of it, had an uploaded video, which is now let go. */
 export async function recordDetached(
   tx: Transaction,
   actor: AuditActor,
   id: string,
   video: string | null,
+  itemId?: string,
 ): Promise<void> {
   if (video !== null) {
-    const details = { videoId: video };
+    const details = { videoId: video, ...(itemId !== undefined && { itemId }) };
     await recordAudit(tx, actor, { action: 'course.video_detached', targetId: id, details });
   }
 }

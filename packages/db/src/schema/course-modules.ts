@@ -9,6 +9,7 @@ import {
   timestamp,
   unique,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import { contentChecks, linkShownColumns, pageOfOrganisation } from './content-checks.js';
 import { httpAddress } from './course-rules.js';
@@ -65,6 +66,33 @@ export const courseModules = pgTable(
   ],
 );
 
+/** Where an item was copied from: the library of the same organisation. */
+const copiedFrom = (t: Record<'libraryItemId' | 'courseId' | 'organisationId', AnyPgColumn>) => [
+  // The migration sets only `library_item_id` to null: the organisation stays.
+  foreignKey({
+    name: 'course_items_library_item_organisation_fk',
+    columns: [t.libraryItemId, t.organisationId],
+    foreignColumns: [libraryItems.id, libraryItems.organisationId],
+  }).onDelete('set null'),
+  index('course_items_library_item')
+    .on(t.libraryItemId, t.courseId)
+    .where(sql`${t.libraryItemId} is not null`),
+];
+
+/** The uploaded file an item plays. It belongs to the same organisation. */
+const playedFile = (t: Record<'videoId' | 'kind' | 'organisationId', AnyPgColumn>) => [
+  // Without a cascade: a file is kept while an item names it.
+  foreignKey({
+    name: 'course_items_video_organisation_fk',
+    columns: [t.videoId, t.organisationId],
+    foreignColumns: [videos.id, videos.organisationId],
+  }),
+  index('course_items_video')
+    .on(t.videoId)
+    .where(sql`${t.videoId} is not null`),
+  check('course_items_video_fits_kind', sql`${t.videoId} is null or ${t.kind} = 'video'`),
+];
+
 /**
  * One thing to do in a module, with the columns a course has for its own content. Its id stays the
  * same for as long as it is kept. One that people have started is not deleted: it leaves its
@@ -116,25 +144,8 @@ export const courseItems = pgTable(
       columns: [t.moduleId, t.courseId],
       foreignColumns: [courseModules.id, courseModules.courseId],
     }).onDelete('cascade'),
-    // The migration sets only `library_item_id` to null: the organisation stays.
-    foreignKey({
-      name: 'course_items_library_item_organisation_fk',
-      columns: [t.libraryItemId, t.organisationId],
-      foreignColumns: [libraryItems.id, libraryItems.organisationId],
-    }).onDelete('set null'),
-    index('course_items_library_item')
-      .on(t.libraryItemId, t.courseId)
-      .where(sql`${t.libraryItemId} is not null`),
-    // Without a cascade: a file is kept while an item names it.
-    foreignKey({
-      name: 'course_items_video_organisation_fk',
-      columns: [t.videoId, t.organisationId],
-      foreignColumns: [videos.id, videos.organisationId],
-    }),
-    index('course_items_video')
-      .on(t.videoId)
-      .where(sql`${t.videoId} is not null`),
-    check('course_items_video_fits_kind', sql`${t.videoId} is null or ${t.kind} = 'video'`),
+    ...copiedFrom(t),
+    ...playedFile(t),
     check('course_items_title_length', sql`char_length(${t.title}) between 1 and 200`),
     check('course_items_description_length', sql`char_length(${t.description}) <= 500`),
     check(

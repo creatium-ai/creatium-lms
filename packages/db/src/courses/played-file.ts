@@ -18,7 +18,7 @@ export const spentOnThis = (total: SQL): SQL =>
   sql`(${total} - coalesce((attempts.state->>'spentBefore')::float8, 0))`;
 
 /**
- * What counts of `seconds`: nothing while the attempt plays a file its course no longer has. A
+ * What counts of `seconds`: nothing while the attempt plays a file its course or item no longer has. A
  * player that is open shows the old one until it asks for its next address.
  */
 export const whilePlaying = (file: SQL, seconds: SQL): SQL =>

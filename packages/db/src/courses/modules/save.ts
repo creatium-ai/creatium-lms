@@ -3,11 +3,12 @@ import { countsToRecord } from '../../audit-courses.js';
 import { type Database } from '../../sign-in.js';
 import { type CourseRow } from '../authoring.js';
 import { settleCourse } from '../items/total.js';
+import { recordLetGo, withoutFile } from './files.js';
 import {
   copiedIn,
   type CopiedItem,
   type CopiedModule,
-  type NotOffered,
+  type ItemAt,
   type SentModule,
 } from './library.js';
 import { countsOf, isUnchanged, type ModuleCounts, type ModulePlan, planModules } from './plan.js';
@@ -24,6 +25,7 @@ import {
   type IncomingItem,
   type IncomingModule,
   itemColumns,
+  keepsFile,
   type NamedItem,
 } from './values.js';
 import { divide, writePlan } from './write.js';
@@ -57,7 +59,8 @@ export type SaveRefusal =
 export type SaveModulesResult =
   | { status: 'saved'; course: ReadModules; counts: ModuleCounts | null; finished?: number }
   | { status: 'not_openable'; item: NamedItem }
-  | { status: 'not_offered'; at: NotOffered }
+  /** `no_file`: this item was sent to keep an uploaded video, and has none. */
+  | { status: 'not_offered' | 'no_file'; at: ItemAt }
   | { status: SaveRefusal };
 
 type HeldItems = ReadonlyMap<string, ReadItem>;
@@ -70,7 +73,7 @@ interface Ready {
 
 /** The item as it should be, or undefined when it keeps something the course does not have. */
 function filledIn({ content, ...item }: CopiedItem, held: HeldItems): IncomingItem | undefined {
-  if (content) {
+  if (content && !keepsFile(content)) {
     return { ...item, ...itemColumns(content) };
   }
   const kept = held.get(item.id ?? '');
@@ -78,7 +81,7 @@ function filledIn({ content, ...item }: CopiedItem, held: HeldItems): IncomingIt
     return undefined;
   }
   const { started: _started, ...values } = kept;
-  return { ...values, ...item };
+  return { ...values, ...item, ...(content && { completionPercent: content.completionPercent }) };
 }
 
 function allFilledIn(sent: readonly CopiedModule[], held: HeldItems): IncomingModule[] | undefined {
@@ -92,6 +95,13 @@ function allFilledIn(sent: readonly CopiedModule[], held: HeldItems): IncomingMo
   }
   return modules;
 }
+
+/** What is there, as items can be. What a course without modules plays cannot always be one. */
+const asItems = (course: CourseRow, { modules }: ReadModules): HeldModule[] =>
+  modules.map((module) => ({
+    ...module,
+    items: module.items.filter((item): item is ReadItem => course.hasModules || canBeItem(item)),
+  }));
 
 /** Compares what was sent with what is there. Nothing is written yet. */
 function prepare(
@@ -130,6 +140,24 @@ function refusalBefore(
   return modules.every(({ items }) => items.every(canBeFirstItem)) ? 'started' : 'not_an_item';
 }
 
+/** What is wrong with the modules as they would be, or nothing. */
+async function refusalToWrite(
+  tx: Transaction,
+  course: CourseRow,
+  { plan, modules }: Ready,
+): Promise<SaveModulesResult | undefined> {
+  // One that was there before stays while the course is unpublished: its author can take it out.
+  const closed = closedItem(course.published ? modules : [{ items: plan.items.added }]);
+  if (closed) {
+    return { status: 'not_openable', item: closed };
+  }
+  if (course.published && !canBePublished(modules)) {
+    return { status: 'not_launchable' };
+  }
+  const hasPages = await haveAllPages(tx, course.organisationId, pagesOf(plan));
+  return hasPages ? undefined : { status: 'no_such_page' };
+}
+
 async function write(
   tx: Transaction,
   course: CourseRow,
@@ -161,22 +189,19 @@ async function saveInto(
   if (!Array.isArray(copied)) {
     return { status: 'not_offered', at: copied };
   }
-  const modules = current.modules.map((one) => ({ ...one, items: one.items.filter(canBeItem) }));
+  const modules = asItems(course, current);
   const held = new Map(modules.flatMap(({ items }) => items).map((i) => [i.id, i]));
+  const fileless = withoutFile(copied, held);
+  if (fileless) {
+    return { status: 'no_file', at: fileless };
+  }
   const ready = prepare(modules, copied, held);
   if (typeof ready === 'string') {
     return { status: ready };
   }
-  // One that was there before stays while the course is unpublished: its author can take it out.
-  const closed = closedItem(course.published ? ready.modules : [{ items: ready.plan.items.added }]);
-  if (closed) {
-    return { status: 'not_openable', item: closed };
-  }
-  if (course.published && !canBePublished(ready.modules)) {
-    return { status: 'not_launchable' };
-  }
-  if (!(await haveAllPages(tx, course.organisationId, pagesOf(ready.plan)))) {
-    return { status: 'no_such_page' };
+  const unwritable = await refusalToWrite(tx, course, ready);
+  if (unwritable) {
+    return unwritable;
   }
   if (isUnchanged(ready.plan)) {
     return { status: 'saved', course: current, counts: null };
@@ -185,6 +210,7 @@ async function saveInto(
   const counts = countsOf(ready.plan);
   const details = countsToRecord(counts);
   await recordAudit(tx, actor, { action: 'course.modules_changed', targetId: course.id, details });
+  await recordLetGo(tx, actor, course.id, ready.plan, held);
   return { status: 'saved', ...saved, counts };
 }
 

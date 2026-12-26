@@ -13,7 +13,17 @@ import { type LibraryItemRecord } from './types.js';
 export interface UploadedVideo {
   course: CourseRow;
   video: VideoRow;
+  /** How many other courses have the same file now, as the whole of them or in a module. */
+  usedInCourses: number;
 }
+
+// By hand, as the library's own count. Both read the courses of one organisation.
+const usedInCourses = sql<number>`(select count(*)::int from (
+  select other.id from courses other
+  where other.organisation_id = courses.organisation_id and other.video_id = courses.video_id
+    and other.id <> courses.id
+  union select used.course_id from course_items used where used.video_id = courses.video_id
+) others)`;
 
 /** One more than the limit, newest first, with how many fit the search over all pages. */
 async function uploadRows(db: Database, filter: LibraryFilter) {
@@ -28,7 +38,12 @@ async function uploadRows(db: Database, filter: LibraryFilter) {
     : undefined;
   const total = await db.$count(courses, fits);
   const rows = await db
-    .select({ course: courses, video: videos, at: timeText(sql`${courses.createdAt}`) })
+    .select({
+      course: courses,
+      video: videos,
+      usedInCourses,
+      at: timeText(sql`${courses.createdAt}`),
+    })
     .from(courses)
     .innerJoin(
       videos,

@@ -13,17 +13,33 @@ export type CourseModuleRow = typeof schema.courseModules.$inferSelect;
 export type CourseItemRow = typeof schema.courseItems.$inferSelect;
 export type CourseItemKindName = CourseItemRow['kind'];
 
-/** What an item plays. An LTI tool and an uploaded video are still for whole courses only. */
+/** What an item plays. An LTI tool is still for whole courses only. */
 export type ItemContentValues = Omit<PlacedContent, 'kind' | 'ltiToolId'> &
   LinkShown & {
     kind: CourseItemKindName;
     /** Only a page has one, and no address. */
     pageId?: string | null;
+    /** Only an uploaded video has one, and no address. */
+    videoId?: string | null;
   };
 
-export function itemColumns({ kind, pageId = null, ...content }: ItemContentValues) {
-  const { ltiToolId: _tool, videoId: _file, ...columns } = placedColumns({ kind, ...content });
-  return { ...columns, ...linkColumns(content), kind, pageId };
+/** Content without an address: the item keeps its uploaded file, and the share to watch changes. */
+export interface KeptFile {
+  kind: 'video';
+  completionPercent: number;
+}
+
+export const keepsFile = (content: ItemContentValues | KeptFile): content is KeptFile =>
+  !('contentUrl' in content);
+
+export function itemColumns({
+  kind,
+  pageId = null,
+  videoId = null,
+  ...content
+}: ItemContentValues) {
+  const { ltiToolId: _tool, ...columns } = placedColumns({ kind, ...content });
+  return { ...columns, ...linkColumns(content), kind, pageId, videoId };
 }
 
 /** What is not at an address of its own: it was uploaded, or written here. */
@@ -34,7 +50,10 @@ interface Playing {
   contentUrl: string | null;
 }
 
-/** Whether what a course plays can be an item as it is: every other column is one items have too. */
+/**
+ * Whether what a course without modules plays can become an item as it is. Its uploaded video
+ * cannot yet; an item gets one by an upload, or from the library.
+ */
 export function canBeItem<T extends Playing>(
   content: T,
 ): content is T & { kind: CourseItemKindName } {
@@ -75,7 +94,7 @@ export interface ItemValues {
   kind: CourseItemKindName;
   title: string;
   description: string | null;
-  /** Null for an uploaded package and a page. */
+  /** Null for an uploaded package, an uploaded video and a page. */
   contentUrl: string | null;
   completionRule: CourseItemRow['completionRule'];
   completionPercent: number | null;
@@ -91,6 +110,8 @@ export interface ItemValues {
   mayRecord: boolean;
   /** Only a page has one: what is written in it. */
   pageId: string | null;
+  /** Only an uploaded video has one: its file. */
+  videoId: string | null;
 }
 
 export interface StoredItem extends ItemValues {

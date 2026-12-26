@@ -456,6 +456,9 @@ const requests: Record<string, With | With[]> = {
   'GET /me/courses/:courseId/video-preview': at(
     (a) => `/me/courses/${a.playedCourse}/video-preview`,
   ),
+  'GET /me/courses/:courseId/items/:itemId/video-preview': at(
+    (a) => `/me/courses/${a.dividedCourse}/items/${a.videoItem}/video-preview`,
+  ),
   'GET /me/courses/:courseId/picture': at((a) => `/me/courses/${a.course}/picture`),
   'GET /me/courses/:courseId/outline': at((a) => `/me/courses/${a.course}/outline`),
   'GET /me/lesson-search': at(() => '/me/lesson-search?q=real'),
@@ -486,6 +489,14 @@ const requests: Record<string, With | With[]> = {
   ),
   'POST /courses/:courseId/video-uploads': at(
     (a) => `/courses/${a.videoCourse}/video-uploads`,
+    () => ({ fileName: 'a.mp4', byteSize: 100 }),
+  ),
+  'POST /courses/:courseId/modules/:moduleId/video-uploads': at(
+    (a) => `/courses/${a.dividedCourse}/modules/${a.module}/video-uploads`,
+    () => ({ fileName: 'a.mp4', byteSize: 100 }),
+  ),
+  'POST /courses/:courseId/items/:itemId/video-uploads': at(
+    (a) => `/courses/${a.dividedCourse}/items/${a.videoItem}/video-uploads`,
     () => ({ fileName: 'a.mp4', byteSize: 100 }),
   ),
   'GET /courses/:courseId/video-uploads': at((a) => `/courses/${a.videoCourse}/video-uploads`),

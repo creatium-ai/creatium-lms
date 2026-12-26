@@ -50,13 +50,24 @@ describe('saving modules', () => {
     });
   });
 
-  it('asks for the address of a video: an item cannot play an uploaded file yet', () => {
+  it('asks for the address of a new video: it has no uploaded file to keep', () => {
     const film = { title: 'Film', content: { kind: 'video', completionPercent: 50 } };
     const [issue] = save({ title: 'M', items: [film] }).error?.issues ?? [];
     expect(issue).toMatchObject({
       path: ['modules', 0, 'items', 0, 'content', 'url'],
-      message: 'Give an address',
+      message: 'Give an address, or upload the video',
     });
+  });
+
+  it('lets a video that is there leave its address out, to keep its uploaded file', () => {
+    const film = {
+      id: sample.PRICING,
+      title: 'Film',
+      content: { kind: 'video', completionPercent: 50 },
+    };
+    const saved = save({ title: 'M', items: [film] });
+    expect(saved.success).toBe(true);
+    expect(saved.data?.modules[0].items[0].content).not.toHaveProperty('url');
   });
 
   it('takes a new item from the library, under its own name or another', () => {

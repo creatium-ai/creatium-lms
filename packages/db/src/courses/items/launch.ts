@@ -70,7 +70,7 @@ function writeAttempt(
   item: CourseItemRow,
   launchId: string,
 ): Promise<AttemptState | undefined> {
-  const launch = sql`jsonb_build_object('launchId', ${launchId}::text)`;
+  const launch = sql`jsonb_strip_nulls(jsonb_build_object('launchId', ${launchId}::text, 'videoId', i.video_id::text))`;
   return changeAttempt(
     tx,
     sql`insert into attempts

@@ -54,9 +54,9 @@ async function requirePage(
   }
 }
 
-/** An uploaded video cannot be put away, nor go into another course. */
-const holdsUploads = ({ kind, forCourse, archived }: LibraryListQuery): boolean =>
-  !forCourse && !archived && (kind === undefined || kind === 'video');
+/** An uploaded video cannot be put away. */
+const holdsUploads = ({ kind, archived }: LibraryListQuery): boolean =>
+  !archived && (kind === undefined || kind === 'video');
 
 function registerList(api: Api, db: () => Database): void {
   api.route({

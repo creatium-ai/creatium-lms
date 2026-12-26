@@ -18,7 +18,6 @@ export interface ReadItem extends StoredItem {
 export type ShownItem = Omit<ReadItem, 'kind'> & {
   kind: CourseKindName;
   ltiToolId?: string | null;
-  videoId?: string | null;
 };
 
 export interface ReadModule {
@@ -54,6 +53,7 @@ const itemsOf = (tx: Transaction, courseId: string) =>
         openIn: courseItems.openIn,
         mayRecord: courseItems.mayRecord,
         pageId: courseItems.pageId,
+        videoId: courseItems.videoId,
         started: exists(
           tx.select({ id: attempts.id }).from(attempts).where(eq(attempts.itemId, courseItems.id)),
         ).mapWith(Boolean),
@@ -85,7 +85,7 @@ function asOneModule(course: CourseRow, started: boolean): ReadModule[] {
   const { contentUrl, completionPercent, durationSeconds, launchTargetId } = course;
   const { ltiToolId, videoId } = course;
   // What only a whole course has yet.
-  const own = { ...(ltiToolId && { ltiToolId }), ...(videoId && { videoId }) };
+  const own = { ...(ltiToolId && { ltiToolId }), videoId };
   const content = { ...own, kind, contentUrl, completionRule, completionPercent, durationSeconds };
   const shown = { ...content, launchTargetId, ...linkColumns({}), pageId: null };
   const item = { id, title, description: null, ...shown, started };

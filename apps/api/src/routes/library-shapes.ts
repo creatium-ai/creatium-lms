@@ -16,7 +16,7 @@ export const toLibraryItem = (item: LibraryItemRecord): LibraryItem => ({
 });
 
 /** The library keeps no row for it: its id is that of its course. */
-export const toUploadedItem = ({ course, video }: UploadedVideo): LibraryItem => ({
+export const toUploadedItem = ({ course, video, usedInCourses }: UploadedVideo): LibraryItem => ({
   id: course.id,
   courseId: course.id,
   title: course.title,
@@ -25,7 +25,7 @@ export const toUploadedItem = ({ course, video }: UploadedVideo): LibraryItem =>
   thumbnailUrl: course.thumbnailUrl,
   coverPhoto: course.coverPhoto,
   coverVersion: course.coverVersion,
-  usedInCourses: 0,
+  usedInCourses,
   archivedAt: null,
   createdAt: iso(course.createdAt),
   updatedAt: iso(course.updatedAt),

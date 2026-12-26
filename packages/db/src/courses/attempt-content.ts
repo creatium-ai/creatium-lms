@@ -3,7 +3,7 @@ import { sql, type SQL } from 'drizzle-orm';
 /** What an attempt is at: the course itself, or one item of it. `row` holds its kind and rule. */
 export interface Content {
   row: SQL;
-  /** Its uploaded file; an item never has one. */
+  /** Its uploaded file, or null. */
   file: SQL;
   tables: SQL;
   isIt: SQL;
@@ -19,7 +19,7 @@ export const THE_COURSE: Content = {
 };
 export const AN_ITEM: Content = {
   row: sql`i`,
-  file: sql`null::text`,
+  file: sql`i.video_id::text`,
   tables: sql`courses c, course_items i`,
   isIt: sql`c.id = e.course_id and i.id = attempts.item_id`,
   isThere: sql`(c.published and i.removed_at is null)`,
