@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { AskTotal, ListTotal } from './list-total.js';
+import { searchText } from './search-text.js';
 
 export const GROUP_LIMITS = {
   name: 200,
@@ -12,7 +13,7 @@ export const GROUP_LIMITS = {
   batch: 500,
 } as const;
 
-// The database cannot store a NUL, and nobody means a line break in a name or a search.
+// The database cannot store a NUL, and nobody means a line break in a name.
 const NO_CONTROL_CHARACTERS = /^[^\p{Cc}]*$/u;
 const NO_CONTROL_CHARACTERS_BUT_LINES = /^(?:[^\p{Cc}]|[\t\n\r])*$/u;
 // Characters nobody sees: two names that look the same must be the same. The joiners U+200C and
@@ -83,13 +84,7 @@ const page = {
   cursor: z.string().min(1).max(GROUP_LIMITS.cursor).optional(),
 };
 
-const search = z
-  .string()
-  .trim()
-  .min(1)
-  .max(GROUP_LIMITS.search)
-  .regex(NO_CONTROL_CHARACTERS, CONTROL_MESSAGE)
-  .optional();
+const search = searchText(GROUP_LIMITS.search).optional();
 
 /** `q` finds a few letters anywhere in the name. `source`: only the groups made by hand. */
 export const GroupsQuery = z.object({

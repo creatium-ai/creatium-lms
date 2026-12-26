@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { Role, ROLES } from './access.js';
 import { NO_INVISIBLE_CHARACTERS } from './groups.js';
 import { PersonInvite } from './invites.js';
+import { searchText } from './search-text.js';
 
 export const PERSON_STATUSES = ['invited', 'active', 'deactivated'] as const;
 export const PersonStatus = z.enum(PERSON_STATUSES);
@@ -16,7 +17,7 @@ export const PEOPLE_LIMITS = {
   cursor: 2048,
 } as const;
 
-// The database cannot store a NUL, and nobody means a line break in a name or a search.
+// The database cannot store a NUL, and nobody means a line break in a name.
 const NO_CONTROL_CHARACTERS = /^[^\p{Cc}]*$/u;
 
 const text = (max: number, typed = z.string()) =>
@@ -78,7 +79,7 @@ export const PeopleRoleFilter = z.enum(PEOPLE_ROLE_FILTERS);
 export type PeopleRoleFilter = z.infer<typeof PeopleRoleFilter>;
 
 export const PeopleQuery = z.object({
-  q: text(PEOPLE_LIMITS.search).optional(),
+  q: searchText(PEOPLE_LIMITS.search).optional(),
   status: PersonStatus.optional(),
   role: PeopleRoleFilter.optional(),
   limit: z.coerce
