@@ -19,15 +19,22 @@ const matches = (
   { title, state }: { title: string; state: CourseState | null },
 ): boolean => (shown === 'all' || shown === state) && plain(title).includes(plain(query));
 
-/** How far a course of a path is; null while that part of the list is not read. */
-const stateOf = ({ row, completedAt }: PathStep): CourseState | null =>
-  completedAt === null || row?.added ? (row?.state ?? null) : 'completed';
+/** The filter that has a course, besides all of them. None has one that closed unfinished. */
+const shownAs = ({ isOver, state }: CourseRow): CourseState | null => (isOver ? null : state);
+
+/** The same for a course of a path; null while that part of the list is not read. */
+const stepShownAs = ({ row, completedAt }: PathStep): CourseState | null => {
+  if (completedAt !== null && !row?.added) {
+    return 'completed';
+  }
+  return row ? shownAs(row) : null;
+};
 
 /** The courses to show, with those that are done at the end. */
 export function filterRows(rows: readonly CourseRow[], filter: CourseFilter): CourseRow[] {
   const isDone = ({ state }: CourseRow): number => Number(state === 'completed');
   return rows
-    .filter((row) => matches(filter, row))
+    .filter((row) => matches(filter, { title: row.title, state: shownAs(row) }))
     .sort((one, other) => isDone(one) - isDone(other));
 }
 
@@ -37,7 +44,7 @@ export function filterGroups(groups: readonly PathGroup[], filter: CourseFilter)
     .map((group) => ({
       ...group,
       steps: group.steps.filter((step) =>
-        matches(filter, { title: step.title, state: stateOf(step) }),
+        matches(filter, { title: step.title, state: stepShownAs(step) }),
       ),
     }))
     .filter(

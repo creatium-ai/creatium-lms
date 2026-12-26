@@ -13,6 +13,7 @@ describe('what the courses add up to', () => {
       finished: 5,
       inProgress: 3,
       notStarted: 1,
+      all: 9,
       dueSoon: 2,
       timeSpentSeconds: 300.5,
       recent: [],
@@ -30,6 +31,12 @@ describe('what the courses add up to', () => {
       notStarted: 1,
       recent: [{ percent: null, added: 3 }],
     });
+  });
+
+  it('has all courses as their own figure: some may have closed unfinished', () => {
+    const courses = { total: 4, notStarted: 1, inProgress: 0, completed: 1, ended: 2 };
+    const { all, finished, inProgress, notStarted } = totalsOf(learningSummary({ courses }));
+    expect([all, finished, inProgress, notStarted]).toEqual([4, 1, 0, 1]);
   });
 
   it('names each month, in the order the server gives', () => {
