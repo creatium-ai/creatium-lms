@@ -152,6 +152,9 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await db
     .insert(schema.libraryItems)
     .values({ ...PAGE_ITEM, organisationId: org, pageId: kept.pageId });
+  await db
+    .insert(schema.activeCourses)
+    .values({ organisationId: org, userId: lead, courseId: course.id });
   await db.insert(schema.learnerActivity).values({
     organisationId: org,
     userId: lead,
@@ -262,6 +265,9 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   const service = { alias: `sso-${org}`, organisationId: org };
   await db.insert(schema.signInServices).values(service);
   await db.insert(schema.vouchedAccounts).values({ ...service, subject: `account-${org}` });
+  await db
+    .insert(schema.googleAccounts)
+    .values({ googleId: `google-${org}`, subject: `account-${org}`, emailHash: 'x' });
   await db.insert(schema.companySignUps).values({
     id: randomUUID(),
     organisationId: org,

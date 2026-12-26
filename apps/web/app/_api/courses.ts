@@ -2,6 +2,7 @@ import 'server-only';
 import {
   CourseProgress,
   DeletedCourse,
+  EnrolledByHand,
   Enrolment,
   ReportCourseList,
   type CreateCourseBody,
@@ -87,12 +88,12 @@ export const enrolPerson = (
   userId: string,
   due?: OwnDueDate,
   session?: ApiSession,
-): Promise<ApiResult<Enrolment>> =>
+): Promise<ApiResult<EnrolledByHand>> =>
   callAdminApi(
     {
       method: 'PUT',
       path: enrolmentOf(courseId, userId),
-      shape: Enrolment,
+      shape: EnrolledByHand,
       ...(due ? { body: { due } } : {}),
     },
     session,

@@ -67,6 +67,16 @@ describe('a SCORM 1.2 session', () => {
     expect(ran(session(ITEM_12), values, true).result.success).toBe('failed');
   });
 
+  it('stays open when it is left part-way, whatever the score so far', () => {
+    const values = {
+      'cmi.core.lesson_status': 'incomplete',
+      'cmi.core.score.raw': '10',
+      'cmi.core.exit': 'suspend',
+    };
+    const { result } = ran(session(ITEM_12), values, true);
+    expect(result).toMatchObject({ completed: false, success: 'unknown', scoreRaw: 10 });
+  });
+
   it('is complete when it ends without ever setting a status, as the standard says', () => {
     expect(ran(session(ITEM_12), {}, true).result.completed).toBe(true);
   });
@@ -114,6 +124,17 @@ describe('a SCORM 2004 session', () => {
       scoreScaled: 0.5,
       progress: 0.4,
     });
+  });
+
+  it('is complete when it ends without a completion status, and not before', () => {
+    const plain = { scormVersion: '2004' } as unknown as LaunchSettings;
+    const passed = { 'cmi.success_status': 'passed' };
+    const at = (values: Record<string, string>, finish: boolean) =>
+      ran(session(plain), values, finish).result;
+    expect(at(passed, false)).toMatchObject({ completed: false, success: 'passed' });
+    expect(at(passed, true)).toMatchObject({ completed: true, success: 'passed', settled: true });
+    expect(at({}, true)).toMatchObject({ completed: true, settled: false });
+    expect(at({ 'cmi.exit': 'suspend' }, true).completed).toBe(false);
   });
 
   it('is timed by the session’s own clock when the content reports no time', () => {

@@ -37,6 +37,7 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['get', '/me/courses/:courseId/survey', 'signed-in'],
   ['post', '/me/courses/:courseId/survey', 'signed-in'],
   ['post', '/me/courses/:courseId/survey/skip', 'signed-in'],
+  ['get', '/courses/:courseId/content', 'courses.manage'],
   // A picture in a page that the learner reads.
   ['get', '/me/courses/:courseId/items/:itemId/pictures/:pictureId', 'signed-in'],
   ['patch', '/courses/:courseId/enrolments/:userId', 'enrolments.manage'],
@@ -51,7 +52,9 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['put', '/courses/:courseId/items/:itemId/cmi5-package', 'courses.manage'],
   ['get', '/me/courses', 'signed-in'],
   ['get', '/me/courses/:courseId', 'signed-in'],
+  ['put', '/me/active-course', 'signed-in'],
   ['get', '/me/courses/:courseId/outline', 'signed-in'],
+  ['get', '/me/lesson-search', 'signed-in'],
   ['post', '/me/courses/:courseId/launch', 'signed-in'],
   ['post', '/me/courses/:courseId/items/:itemId/launch', 'signed-in'],
   ['post', '/me/attempts/:attemptId/progress', 'signed-in'],
@@ -96,7 +99,7 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
 ];
 
 const OURS =
-  /^\/(admin\/mail|courses|learning-paths|packages|video-uploads|me\/(courses|learning-paths|attempts)|progress)(\/|$)/;
+  /^\/(admin\/mail|courses|learning-paths|packages|video-uploads|me\/(active-course|courses|learning-paths|lesson-search|attempts)|progress)(\/|$)/;
 const concrete = (path: string) => path.replace(/:\w+/g, ID);
 
 let w: World;

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { ConnectorAppState } from '@open-lms/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -121,7 +122,7 @@ describe('connecting an app', () => {
       clientSecret: 'word',
     });
     expect(screen.getByRole('status').textContent).toBe(
-      'Google Drive is added. Learners can connect it.',
+      'Google Drive is added. Connect your own account to check that it works.',
     );
     // The button that opened the form is gone, so the keyboard goes on from the message.
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('status')));
@@ -159,6 +160,24 @@ describe('making an app of the company', () => {
     return new URL(String(address));
   };
   const connector = (provider: string, name: string) => answer({ provider, name });
+
+  it('links the part of the guide about that app', async () => {
+    connector('google_calendar', 'Google Calendar');
+    await open();
+    click('Connect Google Calendar');
+    const link = screen.getByRole('link', { name: /^Steps for Google Calendar/ });
+    expect(link.getAttribute('rel')).toContain('noopener');
+    // GitHub makes the address of a heading out of its words.
+    const guide = readFileSync('../../docs/connectors.md', 'utf8');
+    const addresses = (guide.match(/^### .*$/gm) ?? []).map((heading) =>
+      heading
+        .slice(4)
+        .toLowerCase()
+        .replace(/[^\w -]/g, '')
+        .replaceAll(' ', '-'),
+    );
+    expect(addresses).toContain(new URL(link.getAttribute('href') ?? '').hash.slice(1));
+  });
 
   it('opens the filled in form at Linear, so there is no address to copy', async () => {
     connector('linear', 'Linear');
@@ -210,7 +229,11 @@ describe('a source with a ready-made app', () => {
     await open();
     click('Connect Google Drive');
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(await screen.findByText('Google Drive is added. Learners can connect it.')).toBeTruthy();
+    expect(
+      await screen.findByText(
+        'Google Drive is added. Connect your own account to check that it works.',
+      ),
+    ).toBeTruthy();
     expect(turnOnReadyMadeAction).toHaveBeenCalledWith('google_drive', null);
     expect(document.activeElement).toBe(screen.getByRole('status'));
   });

@@ -46,7 +46,9 @@ describe('the picture of a course', () => {
 
   it.each(CASES)('is the %s one where the course is changed', (_, cover, address) => {
     const courses = courseCards([courseWith(cover)]);
-    const { container } = renderInTheme(<ChangeCourse courses={courses} hasMore activeId={ID} />);
+    const { container } = renderInTheme(
+      <ChangeCourse courses={courses} hasMore activeId={ID} onPick={vi.fn()} />,
+    );
     screen.getByRole('button', { name: 'Change course' }).click();
     return vi.waitFor(() => expect(pictures(container)).toEqual([address]));
   });

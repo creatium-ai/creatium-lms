@@ -26,7 +26,11 @@ test('a coach is added by its embed code, with the keyboard alone', async ({ pag
   const { dialog } = courses;
   await signInAs('author');
   await modules.open(COURSES.divided);
-  await modules.addItemTo(D.practice).press('Enter');
+  // The page starts to react a moment after the shell around it, and a press before that does nothing.
+  await expect(async () => {
+    await modules.addItemTo(D.practice).press('Enter', { timeout: 500 });
+    await expect(dialog).toBeVisible({ timeout: 500 });
+  }).toPass();
   await expect(dialog.getByText('What are you adding?')).toBeFocused();
   await expectSound(page);
 
@@ -98,7 +102,7 @@ test('a phone on its side has the way back first, clear of the edge', async ({
   const back = await courses.dialogButton('Back').boundingBox();
   const title = await courses.dialog.getByRole('heading', { name: 'Add a coach' }).boundingBox();
   expect(back?.x).toBeGreaterThanOrEqual(16);
-  expect(title?.x).toBeGreaterThan((back?.x ?? 0) + (back?.width ?? 0));
+  expect(title?.x).toBeGreaterThanOrEqual((back?.x ?? 0) + (back?.width ?? 0) + 8);
   await expect(courses.dialogButton('Close')).toBeHidden();
   await expect(courses.dialogButton('Add coach')).toBeInViewport({ ratio: WHOLE });
 });

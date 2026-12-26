@@ -86,7 +86,8 @@ async function needOf(db: Database, principal: Principal): Promise<CodeNeed | un
 async function look({ db, own }: MySignInDeps, { principal, log }: Me) {
   const moment = signInOf(principal);
   const account = own && moment && (await ask(log, () => own.look(moment.subject)));
-  return { moment, account, state: stateOf(await needOf(db(), principal), moment, account) };
+  const need = await needOf(db(), principal);
+  return { moment, account, need, state: stateOf(need, moment, account) };
 }
 
 const isRecent = ({ twoStepSince: since = 0 }: OwnAccount): boolean => Date.now() - since < DAY_MS;
@@ -107,13 +108,15 @@ interface Change {
   allowed: (state: MySignIn) => boolean;
   action: (state: MySignIn) => OwnSignInAction;
   run: (own: OwnAccounts, id: string) => Promise<void>;
+  /** What the account is like once `run` is through. */
+  after: (account: OwnAccount) => OwnAccount;
 }
 
 /** One order for every change: who may, then how fresh, then how often, then the change. */
 async function change(deps: MySignInDeps, me: Me, what: Change): Promise<MySignIn> {
   const { own } = deps;
-  const { moment, state } = await look(deps, me);
-  if (!own || !moment || !what.allowed(state)) {
+  const { moment, account, need, state } = await look(deps, me);
+  if (!own || !moment || !account || !what.allowed(state)) {
     throw notHere();
   }
   if (!state.fresh) {
@@ -130,7 +133,9 @@ async function change(deps: MySignInDeps, me: Me, what: Change): Promise<MySignI
     throw notHere();
   }
   tell(deps, me, action);
-  return (await look(deps, me)).state;
+  // Not read again: were the sign-in server to fail there, a change that was made would be
+  // answered as one that was not.
+  return stateOf(need, moment, what.after(account));
 }
 
 export const savePassword = (deps: MySignInDeps, me: Me, password: string): Promise<MySignIn> =>
@@ -144,6 +149,7 @@ export const savePassword = (deps: MySignInDeps, me: Me, password: string): Prom
         throw passwordRefused(saved.rule);
       }
     },
+    after: (account) => ({ ...account, password: true }),
   });
 
 export const turnOffTwoStep = (deps: MySignInDeps, me: Me): Promise<MySignIn> =>
@@ -151,6 +157,7 @@ export const turnOffTwoStep = (deps: MySignInDeps, me: Me): Promise<MySignIn> =>
     allowed: (state) => state.twoStep?.canTurnOff === true,
     action: () => 'person.two_step_off',
     run: (own, id) => own.turnOffTwoStep(id),
+    after: ({ password, managedHere }) => ({ password, managedHere }),
   });
 
 /**

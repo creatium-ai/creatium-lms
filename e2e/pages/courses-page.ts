@@ -172,9 +172,8 @@ export class CoursesPage {
     return this.main.getByRole('searchbox', { name: 'Search courses by title' });
   }
 
-  /** The status is on the page itself, the type in the dialog behind Filters. */
   filter(name: 'Status' | 'Type'): Locator {
-    return (name === 'Status' ? this.main : this.dialog).getByRole('combobox', { name });
+    return this.main.getByRole('combobox', { name });
   }
 
   option(name: string): Locator {
@@ -183,6 +182,16 @@ export class CoursesPage {
 
   get cards(): Locator {
     return this.main.getByRole('list', { name: 'Courses' }).getByRole('link');
+  }
+
+  /** The foot of the list: which courses these are, how many go on a page, and the other pages. */
+  get pages(): Locator {
+    return this.main.getByRole('navigation', { name: 'Pages of courses' });
+  }
+
+  async chooseSize(size: string): Promise<void> {
+    await this.pages.getByRole('combobox', { name: 'Rows per page' }).click();
+    await this.option(size).click();
   }
 
   course(name: string): Locator {
@@ -210,9 +219,11 @@ export class CoursesPage {
     return this.page.getByRole('alertdialog').getByRole('button', { name, exact: true });
   }
 
-  /** The list and its filters in the dialog, which is called View where there is no type to pick. */
-  async openView(): Promise<void> {
-    await this.button(/^(Filters|View)/).click();
+  /** The switch between cards and rows, on the page itself. */
+  look(name: 'Cards' | 'List'): Locator {
+    return this.main
+      .getByRole('group', { name: 'Show courses as' })
+      .getByRole('button', { name, exact: true });
   }
 
   dialogField(name: string): Locator {

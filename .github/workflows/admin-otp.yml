@@ -1,24 +1,5 @@
 name: Admin two-step sign-in
 on:
-  pull_request:
-    paths:
-      - 'deploy/keycloak/lms-realm.json'
-      - 'deploy/keycloak/apply-authenticator-step.sh'
-      - 'deploy/compose/**'
-      - 'deploy/docker/keycloak-start.sh'
-      - 'deploy/keycloak/create-first-admin.sh'
-      - 'scripts/first-admin.sh'
-      - 'scripts/__tests__/first-admin-test.py'
-      - 'apps/api/src/auth/**'
-      - 'apps/api/src/http/access.ts'
-      - 'apps/api/src/http/route.ts'
-      - 'apps/api/src/routes/scim-tokens.ts'
-      - 'packages/contracts/src/access.ts'
-      - 'scripts/__tests__/admin-otp-test.py'
-      - 'scripts/__tests__/test_admin_otp.py'
-      - 'scripts/__tests__/keycloak_sign_in.py'
-      - 'scripts/__tests__/saml-broker-test.py'
-      - '.github/workflows/admin-otp.yml'
   workflow_call:
   workflow_dispatch:
 permissions:

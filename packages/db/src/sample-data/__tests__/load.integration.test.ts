@@ -76,7 +76,7 @@ describe('loading', () => {
       .select()
       .from(schema.organisations)
       .where(eq(schema.organisations.id, SAMPLE_ORGANISATION_ID));
-    expect(org.name).toBe('Sample organisation');
+    expect(org.name).toBe('Sample organization');
     expect(org.createdAt).toEqual(new Date('2026-05-25T09:00:00Z'));
     expect(await t.db.select().from(schema.organisationSetups)).toEqual([
       {
@@ -130,6 +130,8 @@ describe('loading', () => {
     expect(stored).toEqual({
       // None: nobody has opened a course through the API.
       attempts: 0,
+      // None: nobody has picked one.
+      active_courses: 0,
       // None: no course of the sample plays an uploaded file.
       videos: 0,
       video_playback_grants: 0,

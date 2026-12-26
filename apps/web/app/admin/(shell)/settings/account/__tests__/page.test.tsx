@@ -37,9 +37,9 @@ const ON: MySignIn = {
   password: { set: true, canChange: true },
   twoStep: { on: true, canTurnOn: false, canTurnOff: true },
 };
-const refused = (code: ApiFailure['code']) => ({
+const refused = (code: ApiFailure['code'], status = 400) => ({
   ok: false as const,
-  failure: { code, status: 400, requestId: null },
+  failure: { code, status, requestId: null },
 });
 const open = async (signIn: MySignIn, query: Record<string, string> = {}) => {
   vi.mocked(readMySignIn).mockResolvedValue({ ok: true, data: signIn });
@@ -216,6 +216,28 @@ it('offers a retry when it could not be read', async () => {
   renderInTheme(await AccountPage({ searchParams: Promise.resolve({}) }));
   expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
   expect(screen.queryByText('Two-step sign-in')).toBeNull();
+});
+
+it('goes on saying that the password is saved when it cannot be read again after that', async () => {
+  vi.mocked(putMyPassword).mockResolvedValue({ ok: true, data: ON });
+  vi.mocked(readMySignIn).mockResolvedValue({ ok: true, data: START });
+  const props = { searchParams: Promise.resolve({}) };
+  const { rerender } = renderInTheme(await AccountPage(props));
+  await click('Create password');
+  await userEvent.type(field(), TYPED);
+  await click('Save password');
+  await screen.findByText('Your password is saved.');
+
+  vi.mocked(readMySignIn).mockResolvedValue(refused('auth_unavailable', 503));
+  rerender(await AccountPage(props));
+
+  expect(screen.getByText('Your password is saved.')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Change password' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+
+  vi.mocked(readMySignIn).mockResolvedValue(refused('unauthenticated', 401));
+  rerender(await AccountPage(props));
+  expect(screen.queryByText('Your password is saved.')).toBeNull();
 });
 
 it('lists the LMSs of the account, for someone who has more than this one', async () => {

@@ -14,6 +14,8 @@ export type EnrolOutcome =
 export interface Enrolled {
   userId: string;
   outcome: EnrolOutcome;
+  /** Enrolled by hand before this, and nothing changed. Missing when the server does not say. */
+  already?: true;
 }
 
 export type SendRound = (userIds: string[]) => Promise<Enrolled[]>;

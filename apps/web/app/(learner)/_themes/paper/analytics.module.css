@@ -49,16 +49,16 @@
   min-height: 34px;
   margin: 0;
   font-size: 26px;
-  font-weight: 400;
+  font-weight: 450;
   color: var(--teal);
   line-height: 34px;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.03em;
 }
 
 .stats small {
   margin-left: 3px;
   font-size: 15px;
-  font-weight: 400;
+  font-weight: 450;
   /* Its own line would push the name below it down. */
   line-height: 0;
   color: var(--ink-soft);
@@ -89,10 +89,10 @@
 
 .panel h2,
 .sessions h2 {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 500;
-  line-height: 24px;
-  letter-spacing: -0.025em;
+  line-height: 26px;
+  letter-spacing: -0.02em;
   color: var(--teal);
 }
 
@@ -113,7 +113,7 @@
 
 .panel.none h2 {
   margin: 0;
-  font-size: 22px;
+  font-size: 24px;
   line-height: 30px;
 }
 
@@ -123,6 +123,7 @@
 
 .panel.none a {
   min-height: 44px;
+  border-radius: var(--button-large);
   margin-top: 10px;
 }
 
@@ -259,8 +260,8 @@
 }
 
 .sessions strong {
-  font-size: 15px;
-  font-weight: 400;
+  font-size: 16px;
+  font-weight: 450;
 }
 
 .sessions ul {
@@ -319,7 +320,7 @@
 
   .stats dt {
     margin-top: 4px;
-    font-size: 15px;
+    font-size: 16px;
   }
 
   .stats dd {
@@ -354,8 +355,8 @@
 
   .panel h2,
   .sessions h2 {
-    font-size: 20px;
-    line-height: 28px;
+    font-size: 24px;
+    line-height: 30px;
   }
 
   .chart {
@@ -375,9 +376,9 @@
   }
 }
 
-/* A phone: three figures in one line, bars with only what was finished, and one line a course. */
+/* A phone: three figures in one line and four two by two, bars with only what was finished, and one line a course. */
 @media (width < 700px) {
-  .stats {
+  .stats:is([data-three], :has(.dash), :has([data-maker-skeleton])) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
@@ -389,7 +390,7 @@
   }
 
   .stats dt {
-    font-size: 13px;
+    font-size: 14px;
   }
 
   .chart[data-kind='bars'] {
@@ -416,7 +417,7 @@
 
   .sessions li {
     padding: 12px 0;
-    font-size: 15px;
+    font-size: 16px;
   }
 
   .sessions li b + span,

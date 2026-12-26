@@ -1,20 +1,14 @@
 import {
   Course,
-  CourseCategoryList,
-  CourseCategoryQuery,
-  CourseList,
-  CourseListQuery,
   CourseParams,
   CreateCourseBody,
   DeletedCourse,
-  SECTION_COURSES,
   UpdateCourseBody,
 } from '@open-lms/contracts';
 import {
   createCourse,
   deleteCourse,
   findCourse,
-  listCourseCategories,
   setPublished,
   updateCourse,
   type CourseChangeResult,
@@ -27,10 +21,10 @@ import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { logPublished } from '../learning/log-events.js';
 import { type LtiContext } from '../lti/context.js';
-import { describeCategories, describeCourse } from './course-answers.js';
+import { describeCourse } from './course-answers.js';
 import { changesOf, logThumbnail, noSuchTool, valuesOf } from './course-content.js';
 import { registerCourseCopyRoute } from './course-copy.js';
-import { askedBy, coursePage } from './course-page.js';
+import { registerCourseLists } from './course-lists.js';
 import { noSuchCourse, notOpenable } from './course-shapes.js';
 
 const ACCESS = 'courses.manage';
@@ -62,7 +56,7 @@ function changed(result: PublishResult): CourseRow {
   throw refusedChange(result.status);
 }
 
-function registerCreateAndList(api: Api, db: () => Database, lti: () => LtiContext): void {
+function registerCreate(api: Api, db: () => Database, lti: () => LtiContext): void {
   api.route({
     method: 'post',
     path: '/courses',
@@ -90,30 +84,6 @@ function registerCreateAndList(api: Api, db: () => Database, lti: () => LtiConte
         logThumbnail(log, course);
       }
       return describeCourse(db(), course);
-    },
-  });
-
-  api.route({
-    method: 'get',
-    path: '/courses',
-    access: ACCESS,
-    query: CourseListQuery,
-    response: CourseList,
-    handler: ({ principal, query }) =>
-      coursePage(db(), principal.organisationId, askedBy(principal.id, query)),
-  });
-}
-
-function registerCategories(api: Api, db: () => Database): void {
-  api.route({
-    method: 'get',
-    path: '/course-categories',
-    access: ACCESS,
-    query: CourseCategoryQuery,
-    response: CourseCategoryList,
-    handler: async ({ principal: { organisationId }, query: { single } }) => {
-      const found = await listCourseCategories(db(), organisationId, SECTION_COURSES, single);
-      return { items: await describeCategories(db(), organisationId, found) };
     },
   });
 }
@@ -200,10 +170,15 @@ function registerPublishAndDelete(api: Api, db: () => Database): void {
   });
 }
 
-export function registerCourseRoutes(api: Api, db: () => Database, lti: () => LtiContext): void {
-  registerCreateAndList(api, db, lti);
+export function registerCourseRoutes(
+  api: Api,
+  db: () => Database,
+  lti: () => LtiContext,
+  webOrigin: string | undefined,
+): void {
+  registerCreate(api, db, lti);
+  registerCourseLists(api, db, webOrigin);
   registerCourseCopyRoute(api, db);
-  registerCategories(api, db);
   registerRead(api, db);
   registerChange(api, db, lti);
   registerPublishAndDelete(api, db);

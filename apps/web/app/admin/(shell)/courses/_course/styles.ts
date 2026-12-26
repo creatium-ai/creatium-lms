@@ -24,7 +24,7 @@ export const Top = styled('div')(({ theme }) => ({
   [theme.breakpoints.down('sm')]: {
     margin: `-20px 0 -${PHONE.closer}px`,
     '& > nav li + li': { display: 'none' },
-    '& > nav a': { paddingInline: 0, fontSize: 13 },
+    '& > nav a': { paddingInline: 0, fontSize: 14 },
     // The empty second part keeps the arrow out of the link's name.
     '& > nav a::before': { content: ['"\u2039"', '"\u2039" / ""'], marginRight: 6 },
   },
