@@ -119,6 +119,11 @@ see all people.
 of a person's courses then have `completionMark`, with the day, the reason and who marked it. Show that
 `day`: `completedAt` is a time near it, which can be on the date before.
 
+Both take `was`, the mark the sender saw: `{ "day": "2026-12-01", "reason": "Attended the class" }`, or
+`null` for a new mark where there was none. If the course is marked otherwise by then, the answer is
+409 `conflict` with `body.was` in `details`, and nothing is saved or written to the audit log. Sending
+a change that is saved already is no conflict. Without `was`, whatever stands is written over or undone.
+
 Someone with `progress.read` over some teams only gets the courses the people in those teams have,
 and counts of those people alone. The lists of the learners of a course and of a learning path give an
 email only for someone without a name, so that two invited people can be told apart. See

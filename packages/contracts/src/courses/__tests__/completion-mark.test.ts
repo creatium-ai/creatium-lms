@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LearnerProgress, MyCourse, MyProgress } from '../attempt.js';
-import { MarkCompleteBody, MAX_MARK_REASON } from '../completion-mark.js';
+import { MarkCompleteBody, MAX_MARK_REASON, UndoCompletionBody } from '../completion-mark.js';
 
 const REASON = 'Attended the class on site';
 const takes = (body: unknown) => MarkCompleteBody.safeParse(body).success;
@@ -29,6 +29,32 @@ describe('MarkCompleteBody', () => {
 
   it('takes the longest reason', () => {
     expect(takes({ day: '2000-01-01', reason: 'a'.repeat(MAX_MARK_REASON) })).toBe(true);
+  });
+});
+
+describe('the mark the sender saw', () => {
+  const SEEN = { day: '2026-12-01', reason: REASON };
+
+  it.each([
+    ['a mark', SEEN],
+    ['none', null],
+  ])('can be %s for a new mark, or be left out', (_what, was) => {
+    const mark = { day: '2026-12-03', reason: 'Signed the list' };
+    expect(MarkCompleteBody.parse({ ...mark, was })).toEqual({ ...mark, was });
+    expect(MarkCompleteBody.parse(mark)).toEqual(mark);
+  });
+
+  it('is a mark where one is undone, or left out', () => {
+    expect(UndoCompletionBody.parse({ was: SEEN })).toEqual({ was: SEEN });
+    expect(UndoCompletionBody.parse({})).toEqual({});
+    expect(UndoCompletionBody.safeParse({ was: null }).success).toBe(false);
+  });
+
+  it('is the day and the reason, and nothing else', () => {
+    for (const was of [{ day: SEEN.day }, { reason: REASON }, { ...SEEN, byName: 'Robin' }]) {
+      expect(takes({ ...SEEN, was })).toBe(false);
+      expect(UndoCompletionBody.safeParse({ was }).success).toBe(false);
+    }
   });
 });
 

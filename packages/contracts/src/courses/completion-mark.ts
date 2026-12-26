@@ -11,9 +11,19 @@ const Day = z.iso
   .date()
   .refine((day) => day >= FIRST_DAY, `The day has to be ${FIRST_DAY} or later`);
 
-/** Says that one person has completed a course, by hand. The day is not later than today. */
-export const MarkCompleteBody = z.strictObject({ day: Day, reason: Reason });
+const Mark = z.strictObject({ day: Day, reason: Reason });
+
+/**
+ * Says that one person has completed a course, by hand. The day is not later than today. `was` is
+ * the mark the sender saw, or null for none, so that a newer one is not written over unseen. Left
+ * out, it is saved over whatever is there.
+ */
+export const MarkCompleteBody = Mark.extend({ was: Mark.nullable().optional() });
 export type MarkCompleteBody = z.infer<typeof MarkCompleteBody>;
+
+/** Undoes a completion by hand. `was` is the mark the sender saw, or left out for any mark. */
+export const UndoCompletionBody = z.strictObject({ was: Mark.optional() });
+export type UndoCompletionBody = z.infer<typeof UndoCompletionBody>;
 
 /** For the learner: the day of the mark while it stands, to show instead of `completedAt`. */
 export const CompletedDay = z.iso.date().optional();

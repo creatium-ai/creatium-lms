@@ -1,4 +1,9 @@
-import { Enrolment, EnrolmentParams, MarkCompleteBody } from '@open-lms/contracts';
+import {
+  Enrolment,
+  EnrolmentParams,
+  MarkCompleteBody,
+  UndoCompletionBody,
+} from '@open-lms/contracts';
 import {
   markComplete,
   takeBackMark,
@@ -22,9 +27,17 @@ const dayToCome = (): ApiError =>
     { path: 'body.day', message: 'The day cannot be later than today' },
   ]);
 
+const markChanged = (): ApiError =>
+  new ApiError(
+    'conflict',
+    'The completion by hand of this course was changed meanwhile. Look at it again.',
+    [{ path: 'body.was', message: 'This is not how the course is marked any more' }],
+  );
+
 const NOT_MARKED: Record<Exclude<MarkResult['status'], 'marked'>, () => ApiError> = {
   not_enrolled: notEnrolled,
   day_to_come: dayToCome,
+  mark_changed: markChanged,
   completed: () =>
     new ApiError(
       'conflict',
@@ -34,12 +47,12 @@ const NOT_MARKED: Record<Exclude<MarkResult['status'], 'marked'>, () => ApiError
 
 const NOT_TAKEN_BACK: Record<Exclude<TakeBackResult['status'], 'taken_back'>, () => ApiError> = {
   not_enrolled: notEnrolled,
+  mark_changed: markChanged,
   not_marked: () => new ApiError('conflict', 'Nobody marked this course as completed by hand'),
 };
 
-/** Whoever may enroll people says that one of them has completed a course, with a day and why. */
-export function registerCompletionMark(api: Api, db: () => Database): void {
-  /** Asking again puts the new day and reason in place of the old ones. */
+/** Asking again puts the new day and reason in place of the old ones. */
+const registerMarking = (api: Api, db: () => Database): void =>
   api.route({
     method: 'put',
     path: PATH,
@@ -62,22 +75,32 @@ export function registerCompletionMark(api: Api, db: () => Database): void {
     },
   });
 
-  /** Only a mark made by hand. The course is then completed if the person did so themselves. */
+/** Only a mark made by hand. The course is then completed if the person did so themselves. */
+const registerUndoing = (api: Api, db: () => Database): void =>
   api.route({
     method: 'delete',
     path: PATH,
     access: ACCESS,
     params: EnrolmentParams,
+    body: UndoCompletionBody,
     response: Enrolment,
     errors: ['not_found', 'conflict'],
-    handler: async ({ principal, params, requestId, log }) => {
-      const result = await takeBackMark(db(), actorOf(principal, requestId), params);
+    handler: async ({ principal, params, body, requestId, log }) => {
+      const seen = { ...params, ...body };
+      const result = await takeBackMark(db(), actorOf(principal, requestId), seen);
       if (result.status !== 'taken_back') {
         throw NOT_TAKEN_BACK[result.status]();
       }
-      const { courseId, userId: personId } = params;
-      log({ level: 'info', msg: 'completion by hand undone', courseId, personId });
+      if (result.changed) {
+        const { courseId, userId: personId } = params;
+        log({ level: 'info', msg: 'completion by hand undone', courseId, personId });
+      }
       return toEnrolment(result.enrolment);
     },
   });
+
+/** Whoever may enroll people says that one of them has completed a course, with a day and why. */
+export function registerCompletionMark(api: Api, db: () => Database): void {
+  registerMarking(api, db);
+  registerUndoing(api, db);
 }
