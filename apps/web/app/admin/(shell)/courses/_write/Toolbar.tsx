@@ -13,7 +13,16 @@ import * as S from './tool-styles';
 
 /** What a tool asks for under the toolbar. */
 export type Panel =
-  'link' | 'video' | 'button' | 'color' | 'highlight' | 'find' | 'symbol' | 'math' | 'footnote';
+  | 'link'
+  | 'video'
+  | 'embed'
+  | 'button'
+  | 'color'
+  | 'highlight'
+  | 'find'
+  | 'symbol'
+  | 'math'
+  | 'footnote';
 
 const STYLES = [
   { value: 'text', label: C.text },
@@ -156,7 +165,18 @@ export function Toolbar(props: ToolbarProps): JSX.Element {
       <Group extra={rest}>
         <MoreWordTools editor={editor} />
         <LineTools editor={editor} />
-        {isOpen ? <EditTools editor={editor} panel={panel} onPanel={onPanel} /> : null}
+        {isOpen ? (
+          <EditTools
+            editor={editor}
+            panel={panel}
+            onPanel={(next) => {
+              if (next === 'find') {
+                setOpen(false);
+              }
+              onPanel(next);
+            }}
+          />
+        ) : null}
       </Group>
     </S.Toolbar>
   );

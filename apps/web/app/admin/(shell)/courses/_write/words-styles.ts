@@ -14,6 +14,16 @@ const roomForColors = (theme: Theme): CSSObject => ({
   },
 });
 
+const footnoteNumbers = (theme: Theme): CSSObject => ({
+  counterReset: 'footnote',
+  '& [data-footnote]::before': {
+    counterIncrement: 'footnote',
+    content: 'counter(footnote)',
+    fontWeight: 600,
+    color: theme.maker.scale.teal['700'],
+  },
+});
+
 /** The page while it is written: as it is read, with what only its author sees. */
 export const Words = styled('div')(({ theme }) => ({
   position: 'relative',
@@ -24,13 +34,7 @@ export const Words = styled('div')(({ theme }) => ({
     outline: 0,
     ...writtenBoxes(theme),
     ...beside(theme, (figure) => `.node-image:has(> ${figure})`),
-    counterReset: 'footnote',
-    '& [data-footnote]::before': {
-      counterIncrement: 'footnote',
-      content: 'counter(footnote)',
-      fontWeight: 600,
-      color: theme.maker.scale.teal['700'],
-    },
+    ...footnoteNumbers(theme),
     '& [data-part]': { borderRadius: 4, cursor: 'pointer' },
     '& [data-part][data-chosen]': {
       outline: `2px solid ${theme.maker.scale.gold['400']}`,
@@ -38,7 +42,8 @@ export const Words = styled('div')(({ theme }) => ({
     },
     '& .is-found': { background: theme.maker.scale.gold['100'] },
     '& .is-now': { background: theme.maker.scale.gold['400'], color: '#1A1D1C' },
-    '& figure:not([data-side])': { margin: '1.5em 0' },
+    '& figure': { margin: '1.5em 0' },
+    '& figure[data-side]': { [theme.breakpoints.up('sm')]: { margin: 0 } },
     '& figure[data-chosen] > :first-child': {
       outline: `3px solid ${theme.maker.scale.gold['400']}`,
       outlineOffset: 2,

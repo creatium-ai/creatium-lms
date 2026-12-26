@@ -179,6 +179,9 @@ services:
       SIGN_IN_ACCOUNTS_CLIENT_SECRET: ${SIGN_IN_ACCOUNTS_CLIENT_SECRET:-}
       SIGN_IN_ACCOUNTS_REALM: ${SIGN_IN_ACCOUNTS_REALM:-}
       SIGN_IN_ACCOUNTS_ADMIN_ROLE: ${SIGN_IN_ACCOUNTS_ADMIN_ROLE:-}
+      # "Continue with Google". Off until both are set (docs/deploy.md).
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       # Learning tools over LTI 1.3. Off until the first two are set (docs/deploy.md).
       LMS_PUBLIC_URL: ${LMS_PUBLIC_URL:-}
       LTI_KEY_ENCRYPTION_KEY: ${LTI_KEY_ENCRYPTION_KEY:-}

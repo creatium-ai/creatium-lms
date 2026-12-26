@@ -99,3 +99,9 @@ export async function withLiveTool(
     : undefined;
   return tool && { ...content, contentUrl: content.contentUrl || tool.targetLinkUri };
 }
+
+/** Whether it can be opened as it is: a video at an address needs its length. */
+export const isLaunchable = (content: CourseContentValues): boolean =>
+  content.kind !== 'video' ||
+  content.contentUrl === undefined ||
+  (content.durationSeconds ?? null) !== null;

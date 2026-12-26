@@ -49,6 +49,23 @@ describe('the writing screen', () => {
     expect(told.onWritten).toHaveBeenCalledWith({ title: 'Safety first', pageId: ONE });
   });
 
+  it('moves between matches with Enter in either field', async () => {
+    show({ title: 'Kept', pageId: ONE });
+    const page = await body();
+    await press(C.more);
+    await press(C.find);
+    const input = screen.getByRole('textbox', { name: C.find });
+    await userEvent.type(input, 's');
+    expect(screen.getByText('1 of 2')).toBeTruthy();
+    await userEvent.keyboard('{Enter}');
+    expect(screen.getByText('2 of 2')).toBeTruthy();
+    await userEvent.click(screen.getByRole('textbox', { name: C.replaceWith }));
+    await userEvent.keyboard('{Enter}');
+    expect(screen.getByText('1 of 2')).toBeTruthy();
+    fireEvent.keyDown(page, { key: 'h', ctrlKey: true });
+    expect(document.activeElement).toBe(input);
+  });
+
   it('replaces words from its own panel, and says how many', async () => {
     show({ title: 'Kept', pageId: ONE });
     await body();
@@ -99,6 +116,29 @@ describe('the writing screen', () => {
     expect(page.textContent).toContain('Before you start');
     expect(screen.queryByRole('group', { name: C.startFrom })).toBeNull();
     await waitFor(() => expect(calls.add).toHaveBeenCalled(), { timeout: 5000 });
+  });
+
+  const blank = { type: 'paragraph' };
+  it.each([
+    { type: 'note', content: [blank] },
+    {
+      type: 'table',
+      content: [{ type: 'tableRow', content: [{ type: 'tableCell', content: [blank] }] }],
+    },
+    {
+      type: 'details',
+      content: [{ type: 'detailsSummary' }, { type: 'detailsContent', content: [blank] }],
+    },
+    { type: 'heading', attrs: { level: 2 } },
+  ])('never replaces a blank $type with a template', async (block) => {
+    calls.read.mockResolvedValue({
+      ok: true,
+      data: { id: ONE, revision: 3, doc: { ...doc, content: [block] } },
+    });
+    show({ title: 'Kept', pageId: ONE });
+    await body();
+    expect(screen.queryByRole('group', { name: C.startFrom })).toBeNull();
+    expect(calls.save).not.toHaveBeenCalled();
   });
 
   it('makes nothing when nothing was written', async () => {

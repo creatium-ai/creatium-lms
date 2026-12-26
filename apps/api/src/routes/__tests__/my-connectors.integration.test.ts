@@ -246,6 +246,24 @@ describe('the company app', () => {
     await saveApp({ clientId: 'two words', clientSecret: 'x' }).expect(400);
   });
 
+  it('is not saved when Google does not know it, and the one from before stays', async () => {
+    const saved = async () =>
+      (await t.db.select().from(schema.connectorApps)).filter((app) => app.organisationId === org);
+    const before = await saved();
+    expect(before).toHaveLength(1);
+    const { body } = await saveApp({ clientId: 'made-up', clientSecret: 'made-up-word' }).expect(
+      400,
+    );
+    expect(body.error.details).toEqual([expect.objectContaining({ path: 'app' })]);
+    expect(JSON.stringify([body, server.lines()])).not.toContain('made-up-word');
+    expect(await saved()).toEqual(before);
+  });
+
+  it('is saved when Google cannot be reached to ask', async () => {
+    await google.close();
+    await saveApp({ clientId: 'later', clientSecret: 'word' }).expect(204);
+  });
+
   it('is not shared with another organisation', async () => {
     const other = await signIn.caller(await seedOrganisation(t.db));
     expect(await mine(other)).toEqual([]);

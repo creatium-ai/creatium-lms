@@ -4,7 +4,8 @@ import type { Editor } from '@tiptap/core';
 import { MAX_BUTTON_LENGTH } from '@open-lms/contracts';
 import { Button } from '@open-lms/maker-ui';
 import { useId, useState, type FormEvent, type JSX } from 'react';
-import { linkOf, videoOf } from './addresses';
+import { pasteEmbed } from '../_form/link-shown';
+import { embedOf, framedPart, linkOf, videoOf } from './addresses';
 import { putPart } from './put';
 import { WRITE_COPY as C } from './write-copy';
 import * as S from './write-styles';
@@ -24,6 +25,8 @@ function putLink(editor: Editor, href: string): void {
 const putVideo = (editor: Editor, url: string): void =>
   putPart(editor, { type: 'video', attrs: { url } });
 
+const putEmbed = (editor: Editor, url: string): void => putPart(editor, framedPart(url));
+
 const putButton = (editor: Editor, url: string, label: string): void =>
   putPart(editor, { type: 'button', attrs: { label, url } });
 
@@ -35,6 +38,13 @@ const KINDS = {
     bad: C.videoBad,
     read: videoOf,
     put: putVideo,
+  },
+  embed: {
+    label: C.embedAddress,
+    hint: C.embedHint,
+    bad: C.embedBad,
+    read: embedOf,
+    put: putEmbed,
   },
   button: {
     label: C.linkAddress,
@@ -112,13 +122,14 @@ function Fields({ panel, kind, bad, errorId, ...asked }: FieldsProps & { errorId
         placeholder={kind.hint}
         inputMode="url"
         value={asked.typed}
+        onPaste={pasteEmbed(asked.setTyped)}
         onChange={(event) => asked.setTyped(event.target.value)}
       />
     </>
   );
 }
 
-/** Asks for what a link, a video or a button needs, with the page still in sight. */
+/** Asks for what a link, a video, an embed or a button needs, with the page still in sight. */
 export function AddressPanel(props: AddressPanelProps): JSX.Element {
   const { panel, onClose } = props;
   const errorId = useId();

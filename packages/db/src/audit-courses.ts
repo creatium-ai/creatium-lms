@@ -1,4 +1,5 @@
 import { type Deleted, deleted } from './audit-names.js';
+import { count as anyCount } from './audit-people.js';
 import { id, oneOf } from './audit-roles.js';
 import { type ModuleCounts } from './courses/modules/plan.js';
 import { SCORM_VERSIONS } from './schema.js';
@@ -77,9 +78,30 @@ export const COURSE_FIELDS = [
 ] as const;
 export type CourseField = (typeof COURSE_FIELDS)[number];
 type CourseChange = { changed: CourseField[] };
+/** `copiedFrom` is there when it was made as a copy of another course. */
+type CourseCreated = { copiedFrom?: string };
+
+/** A category has no id and no row of its own: its names are all there is to record. */
+export type CategoryRenamed = { category: string; previousCategory: string; courses: string };
+const MAX_CATEGORY = 60;
+
+function categoryName(value: unknown): string {
+  if (typeof value !== 'string' || value === '' || [...value].length > MAX_CATEGORY) {
+    throw new Error('audit: a category is recorded by its name');
+  }
+  return value;
+}
+
+const categoryRenamed = (given: CategoryRenamed): CategoryRenamed => ({
+  category: categoryName(given.category),
+  previousCategory: categoryName(given.previousCategory),
+  courses: anyCount(given.courses),
+});
 
 const KEEPERS = ['rule', 'path'] as const;
 export type EnrolmentGiven = { courseId: string; due?: DueKind };
+/** UTC days, or `none`. */
+export type EnrolmentEnd = { courseId: string; from: string; to: string };
 /** `keptBy` is there when a rule or a learning path still covers the person, who stays enrolled. */
 export type EnrolmentTaken = { courseId: string; keptBy?: (typeof KEEPERS)[number] };
 
@@ -88,10 +110,26 @@ const enrolmentGiven = ({ courseId, due }: EnrolmentGiven): EnrolmentGiven => ({
   ...dueKind(due),
 });
 
+function day(value: unknown): string {
+  if (typeof value !== 'string' || !/^(none|\d{4}-\d{2}-\d{2})$/.test(value)) {
+    throw new Error('audit: an end of access is recorded by its days only');
+  }
+  return value;
+}
+
+const enrolmentEnd = ({ courseId, from, to }: EnrolmentEnd): EnrolmentEnd => ({
+  courseId: id(courseId),
+  from: day(from),
+  to: day(to),
+});
+
 const enrolmentTaken = ({ courseId, keptBy }: EnrolmentTaken): EnrolmentTaken => ({
   courseId: id(courseId),
   ...(keptBy === undefined ? {} : { keptBy: oneOf(KEEPERS, keptBy, 'what keeps them') }),
 });
+
+const courseCreated = ({ copiedFrom }: CourseCreated): CourseCreated =>
+  copiedFrom === undefined ? {} : { copiedFrom: id(copiedFrom) };
 
 const none = (): Record<string, never> => ({});
 const courseChange = ({ changed }: CourseChange): CourseChange => ({
@@ -99,7 +137,7 @@ const courseChange = ({ changed }: CourseChange): CourseChange => ({
 });
 
 export interface CourseAudit {
-  'course.created': Record<string, never>;
+  'course.created': CourseCreated;
   'course.updated': CourseChange;
   'course.published': Record<string, never>;
   'course.unpublished': Record<string, never>;
@@ -107,16 +145,18 @@ export interface CourseAudit {
   'course.scorm_package_added': ScormPackage;
   'course.cmi5_package_added': Cmi5Package;
   'course.modules_changed': ModulesChanged;
+  'course.category_renamed': CategoryRenamed;
   'enrolment.added': EnrolmentGiven;
   'enrolment.removed': EnrolmentTaken;
   'enrolment.due_changed': EnrolmentGiven;
+  'enrolment.end_changed': EnrolmentEnd;
   'enrolment_rule.created': RuleOnCourse;
   'enrolment_rule.deleted': RuleOnCourse;
   'enrolment_rule.due_changed': RuleOnCourse;
 }
 
 export const COURSE_DETAILS = {
-  'course.created': none,
+  'course.created': courseCreated,
   'course.updated': courseChange,
   'course.published': none,
   'course.unpublished': none,
@@ -124,9 +164,11 @@ export const COURSE_DETAILS = {
   'course.scorm_package_added': scormPackage,
   'course.cmi5_package_added': cmi5Package,
   'course.modules_changed': modulesChanged,
+  'course.category_renamed': categoryRenamed,
   'enrolment.added': enrolmentGiven,
   'enrolment.removed': enrolmentTaken,
   'enrolment.due_changed': enrolmentGiven,
+  'enrolment.end_changed': enrolmentEnd,
   'enrolment_rule.created': ruleOnCourse,
   'enrolment_rule.deleted': ruleOnCourse,
   'enrolment_rule.due_changed': ruleOnCourse,
@@ -141,9 +183,11 @@ export const COURSE_TARGETS = {
   'course.scorm_package_added': 'course',
   'course.cmi5_package_added': 'course',
   'course.modules_changed': 'course',
+  'course.category_renamed': 'organisation',
   'enrolment.added': 'person',
   'enrolment.removed': 'person',
   'enrolment.due_changed': 'person',
+  'enrolment.end_changed': 'person',
   'enrolment_rule.created': 'course',
   'enrolment_rule.deleted': 'course',
   'enrolment_rule.due_changed': 'course',

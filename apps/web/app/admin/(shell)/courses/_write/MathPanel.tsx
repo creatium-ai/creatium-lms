@@ -36,7 +36,7 @@ export function MathPanel(props: MathPanelProps): JSX.Element {
     <Panel onSubmit={submit} aria-label={C.math}>
       <Field
         ref={input}
-        autoFocus
+        autoFocus={isNew}
         aria-label={C.mathTyped}
         placeholder={C.mathHint}
         maxLength={MAX_EQUATION_LENGTH}

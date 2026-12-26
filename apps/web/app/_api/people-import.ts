@@ -3,6 +3,7 @@ import {
   IMPORT_LIMITS,
   IMPORT_MEDIA_TYPE,
   ImportCheckResponse,
+  ImportQuery,
   ImportResponse,
 } from '@open-lms/contracts';
 import { callApi, type ApiCall, type ApiCallContext, type ApiResult } from './call';
@@ -32,14 +33,38 @@ async function forward<T>(
   return callApi({ ...call, method: 'POST', file, timeoutMs: TIMEOUT_MS }, context);
 }
 
-/** What an import of this file would do. Nothing is changed. */
-export const forwardImportCheck = (request: Request, context?: ApiCallContext) =>
-  forward({ path: '/people/import/check', shape: ImportCheckResponse }, request, context);
+// Only what the page may ask for is handed on. Nothing asked is as the page works without it.
+const Asked = ImportQuery.pick({ updateExisting: true, changes: true });
+function askedOf(request: Request) {
+  const asked = Asked.safeParse(Object.fromEntries(new URL(request.url).searchParams));
+  return asked.success
+    ? {
+        changes: asked.data.changes,
+        updateExisting: asked.data.updateExisting ? 'true' : undefined,
+      }
+    : undefined;
+}
 
-/** Adds the new people of the file. Lines that cannot be used are left out and counted. */
-export const forwardImport = (request: Request, context?: ApiCallContext) =>
-  forward(
-    { path: '/people/import', query: { skipRefused: 'true' }, shape: ImportResponse },
-    request,
-    context,
-  );
+/** What an import of this file would do. Nothing is changed. */
+export async function forwardImportCheck(request: Request, context?: ApiCallContext) {
+  const asked = askedOf(request);
+  if (!asked) {
+    return refused('validation_failed', 400);
+  }
+  const query = { updateExisting: asked.updateExisting };
+  const call = { path: '/people/import/check', query, shape: ImportCheckResponse };
+  return forward(call, request, context);
+}
+
+/**
+ * Adds the new people of the file, and when asked changes those who are here as the check showed.
+ * Lines that cannot be used are left out and counted.
+ */
+export async function forwardImport(request: Request, context?: ApiCallContext) {
+  const asked = askedOf(request);
+  if (!asked) {
+    return refused('validation_failed', 400);
+  }
+  const query = { skipRefused: 'true', ...asked };
+  return forward({ path: '/people/import', query, shape: ImportResponse }, request, context);
+}

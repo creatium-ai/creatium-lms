@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AskTotal, ListTotal } from '../list-total.js';
 import { ContentUrl, CourseContent, CourseContentInput, CourseKind } from './content.js';
 import { CourseCover, CoverPhoto } from './cover.js';
 import { pageOf, PageQuery } from './paging.js';
@@ -37,7 +38,7 @@ export const Description = z
   .refine(manyLines, NO_CONTROL)
   .nullable();
 // What the course is filed under: a subject, or a department. Empty is the same as none.
-const Category = z.string().trim().max(MAX_CATEGORY_LENGTH).refine(oneLine, NO_CONTROL);
+export const Category = z.string().trim().max(MAX_CATEGORY_LENGTH).refine(oneLine, NO_CONTROL);
 /** What people learn in the course, a short line each, in the author's order. Empty lines are dropped. */
 const Objectives = z
   .array(z.string().trim().max(MAX_OBJECTIVE_LENGTH).refine(oneLine, NO_CONTROL))
@@ -124,10 +125,11 @@ export const CourseListQuery = PageQuery.extend({
   category: Category.optional(),
   /** True for the courses the caller made. One whose maker is not known is nobody's. */
   mine: YesOrNo.optional(),
+  total: AskTotal,
 });
 export type CourseListQuery = z.infer<typeof CourseListQuery>;
 
-export const CourseList = pageOf(Course);
+export const CourseList = pageOf(Course).extend({ total: ListTotal });
 export type CourseList = z.infer<typeof CourseList>;
 
 /** How many courses a section holds: one row on a wide screen, two on a phone. */

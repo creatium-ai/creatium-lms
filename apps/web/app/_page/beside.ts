@@ -20,6 +20,8 @@ export function beside(theme: Theme, boxOf = (figure: string): string => figure)
       [sized('small')]: { width: WIDTH.small },
       [sized('medium')]: { width: WIDTH.medium },
       '& figure[data-side] img[data-size]': { maxWidth: '100%', width: '100%' },
+      // Keep markers, indentation and the quote border together beside the float.
+      '& > :is(ul, ol, blockquote)': { display: 'flow-root' },
       [`& > ${UNDER}`]: { clear: 'both' },
     },
   };

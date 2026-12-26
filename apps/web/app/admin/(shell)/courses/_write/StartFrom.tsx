@@ -8,9 +8,18 @@ import { TEMPLATES } from './templates';
 import { WRITE_COPY as C } from './write-copy';
 import { Quiet } from './write-styles';
 
-/** On an empty page: ways to start it. They are gone with the first word. */
+// A table or note with no words is still someone's work. Only replace the initial paragraph.
+function canStart(editor: Editor): boolean {
+  const { doc } = editor.state;
+  return (
+    doc.childCount === 1 &&
+    doc.firstChild?.type.name === 'paragraph' &&
+    doc.firstChild.content.size === 0
+  );
+}
+
 export function StartFrom({ editor }: { editor: Editor }): JSX.Element | null {
-  const isEmpty = useEditorState({ editor, selector: () => editor.isEmpty });
+  const isEmpty = useEditorState({ editor, selector: () => canStart(editor) });
   return isEmpty ? (
     <Starts role="group" aria-label={C.startFrom}>
       <span aria-hidden="true">{C.startFrom}</span>
@@ -18,7 +27,11 @@ export function StartFrom({ editor }: { editor: Editor }): JSX.Element | null {
         <Quiet
           key={name}
           type="button"
-          onClick={() => editor.chain().setContent(doc, { emitUpdate: true }).focus('start').run()}
+          onClick={() => {
+            if (canStart(editor)) {
+              editor.chain().setContent(doc, { emitUpdate: true }).focus('start').run();
+            }
+          }}
         >
           {name}
         </Quiet>

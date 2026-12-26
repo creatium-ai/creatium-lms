@@ -1,6 +1,7 @@
 import type { Editor } from '@tiptap/core';
 import { useState, type FormEvent } from 'react';
 import { chosenPart } from './inline-parts';
+import { keepSelectedBlock } from './put';
 
 interface PartOptions {
   editor: Editor;
@@ -20,6 +21,9 @@ export function usePart({ editor, onClose, name, key }: PartOptions) {
     event.preventDefault();
     event.stopPropagation();
     const text = typed.trim();
+    if (text !== '' && isNew) {
+      keepSelectedBlock(editor);
+    }
     const go = editor.chain().focus();
     if (text === '') {
       (isNew ? go : go.deleteSelection()).run();

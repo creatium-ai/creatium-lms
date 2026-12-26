@@ -44,13 +44,16 @@ The address of a YouTube or Vimeo page is not a video file. The form says so, an
 changes it to a link and keeps what you typed.
 
 A video you **upload** is in the list too, with the videos. It is a course of its own, so choosing it
-opens that course, where you publish it, assign it and replace the file. It can't be part of another
+opens that course, where you publish it, assign it, add captions and replace the file. It can't be part of another
 course yet.
 
 SCORM and cmi5 packages are not in the library. You upload them to the course that uses them. A SCORM
 package with several lessons goes into a module: each lesson is added on its own, and each folder at
-the top of the package becomes a module. Uploading the course again adds new lessons and leaves the
-old ones as they are.
+the top of the package becomes a module. Lessons the package marks as hidden are left out, and you are
+told so. Uploading the course again adds new lessons and leaves the old ones as they are.
+
+A link in a lesson can open another site in place of the lesson, if that site allows it. Many do not,
+so a link that opens a new tab is the safer choice.
 
 ## Use an item in a course
 

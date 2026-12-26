@@ -1,4 +1,5 @@
 import 'server-only';
+import type { AuditEvent } from '@open-lms/contracts';
 import { fetchRecentEvents } from '../../_api/audit-events';
 import type { Me } from '../../_api/me';
 import { connectionTimesOf } from '../(shell)/settings/audit-log/_state/connections';
@@ -6,15 +7,31 @@ import { toActivity, type ActivityResult } from '../_ui/activity';
 import { isStarterContent } from '../_ui/activity-view';
 
 const ROWS = 5;
-/** Enough to find the changes people made beneath the content a new organization starts with. */
-const LOOKED_AT = 50;
+const PAGE_SIZE = 50;
+const MAX_PAGES = 10;
 
 async function load(permissions: Me['permissions']): Promise<ActivityResult> {
-  const result = await fetchRecentEvents(LOOKED_AT);
-  if (!result.ok) {
-    return { kind: 'failed' };
+  const items: AuditEvent[] = [];
+  const seen = new Set<string>();
+  let cursor: string | undefined;
+  // A batch of ready-made lessons can fill entire pages of the log.
+  for (let page = 0; page < MAX_PAGES && items.length < ROWS; page += 1) {
+    const result = await fetchRecentEvents({ limit: PAGE_SIZE, cursor });
+    if (!result.ok) {
+      if (items.length === 0) {
+        return { kind: 'failed' };
+      }
+      break;
+    }
+    const visible = result.data.items.filter((event) => !isStarterContent(event));
+    items.push(...visible.slice(0, ROWS - items.length));
+    const next = result.data.nextCursor;
+    if (!next || seen.has(next)) {
+      break;
+    }
+    seen.add(next);
+    cursor = next;
   }
-  const items = result.data.items.filter((event) => !isStarterContent(event)).slice(0, ROWS);
   const known = await connectionTimesOf(items);
   return { kind: 'ok', rows: items.map((event) => toActivity(event, permissions, known)) };
 }

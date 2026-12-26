@@ -11,7 +11,7 @@ import { checkCacheControl } from './cache-control.js';
 import { checkMcpFlag, type McpFlag } from './mcp-flag.js';
 import { rawBodyOf, type RawBody } from './raw-body.js';
 import { keepShapes, type ForTheDocument } from './route-shapes.js';
-import { requestIdOf, requestLog, silentLog, type Log } from './request-context.js';
+import { goneSignal, requestIdOf, requestLog, silentLog, type Log } from './request-context.js';
 
 export { allows, anyOf, overUnits } from './access.js';
 export type { Access, AnyOf, Authenticate, UnitAccess } from './access.js';
@@ -31,6 +31,8 @@ export interface RouteInput<A extends Access, P, Q, B> extends Reach<A> {
   raw: RawBody;
   /** Domain events; each line already carries the request's id and the caller. */
   log: Log;
+  /** Ends when nobody waits for the answer any more. */
+  readonly gone: AbortSignal;
 }
 
 export interface RouteSpec<A extends Access, P, Q, B, R> extends ForTheDocument {
@@ -187,6 +189,7 @@ function routeRunner<A extends Access, P, Q, B, R>(
       requestId: requestIdOf(res),
       ...input,
       log: routeLog,
+      gone: goneSignal(res),
       get clientAddress() {
         return clientAddress(req.socket.remoteAddress ?? '', req.get('x-forwarded-for'));
       },

@@ -59,6 +59,25 @@ describe('LineChartCard', () => {
     expect(marks.map((mark) => mark.style.background !== '')).toEqual([true, false]);
   });
 
+  it('draws a muted line grey and dashed, and its legend names it by the same dashes', () => {
+    const [first, second] = MINUTES_SERIES;
+    const { container } = renderMaker(
+      <MotionPreference reducedMotion>
+        {card({ series: [first!, { ...second!, muted: true }] })}
+      </MotionPreference>,
+    );
+    const [whole, muted] = [...container.querySelectorAll('.recharts-line-curve')];
+    expect(whole!.getAttribute('stroke-dasharray')).toBeNull();
+    expect(muted!.getAttribute('stroke-dasharray')).toBe('6 4');
+    expect(computedColour(muted!.getAttribute('stroke') ?? '')).toBe(
+      computedColour(makerTokens.stone['500']),
+    );
+    const mark = [...container.querySelectorAll('[data-chart-legend] li')].at(-1)!;
+    expect(mark.textContent).toBe(second!.label);
+    // Two dashes, not a filled square: told apart without its colour.
+    expect(mark.querySelector<HTMLElement>('[aria-hidden]')!.style.background).toBe('');
+  });
+
   it('lists every point in the data table, unknowns as a dash', () => {
     renderMaker(card());
     expect(screen.getByRole('columnheader', { name: 'Practice' })).toBeInTheDocument();

@@ -115,12 +115,14 @@ async function chooseOwnPassword(page: Page): Promise<void> {
   await send(page.locator('input[name=password-confirm]'));
 }
 
-async function giveName(page: Page, { first, last }: Someone): Promise<void> {
-  await expect(page.locator('input[name=firstName]')).toBeVisible();
+/** The page asks for one name, and sends Keycloak its first and last name. */
+export async function giveName(page: Page, who: Pick<Someone, 'first' | 'last'>): Promise<void> {
+  const name = page.getByRole('textbox', { name: 'Your name' });
+  await expect(name).toBeVisible();
+  await expect(page.locator('input[name=lastName]')).toBeHidden();
   await expect(page.getByText('Please specify this field')).toHaveCount(0);
-  await page.locator('input[name=firstName]').fill(first);
-  await page.locator('input[name=lastName]').fill(last);
-  await send(page.locator('input[name=lastName]'));
+  await name.fill(`${who.first} ${who.last}`);
+  await send(name);
 }
 
 /** Puts the secret Keycloak shows in an authenticator, and proves it with a code. */

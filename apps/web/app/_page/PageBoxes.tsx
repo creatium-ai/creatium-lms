@@ -33,7 +33,12 @@ function CellHere({ cell, scope }: { cell: Cell; scope: 'col' | 'row' }): JSX.El
   const { type, attrs: { colspan, rowspan, color } = {}, content } = cell;
   const look = { colSpan: colspan, rowSpan: rowspan, ...(color && colored('cell', color)) };
   const lines = content.map((line, place) => <Paragraph key={place} {...line} />);
-  return type === 'tableHeader' ? (
+  const named = content.some((line) =>
+    line.content?.some(
+      (word) => word.type === 'math' || (word.type === 'text' && word.text.trim()),
+    ),
+  );
+  return type === 'tableHeader' && named ? (
     <th scope={scope} {...look}>
       {lines}
     </th>
@@ -67,7 +72,7 @@ export function TableHere(table: PageTable): JSX.Element {
   const isSet = widths.every((width) => width > 0);
   const width = widths.reduce((sum, one) => sum + (one || LEAST), 0);
   return (
-    <div data-table role="region" aria-label={COPY.table} tabIndex={0}>
+    <div data-table role="group" aria-label={COPY.table} tabIndex={0}>
       <table style={isSet ? { width } : { minWidth: width }}>
         {widths.some((one) => one > 0) ? <Columns widths={widths} /> : null}
         <tbody>

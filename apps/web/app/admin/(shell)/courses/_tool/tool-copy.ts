@@ -12,8 +12,7 @@ export const TOOL_COPY = {
   cancel: 'Cancel',
   toolRefused:
     'This tool cannot be used. It may have been removed or changed. Choose another one, or ask an admin.',
-  lookFirst:
-    'The draft may be there already, so look in the library under “Assigned on their own” first.',
+  lookFirst: 'The draft may be there already, so look in the library under “On their own” first.',
   noneTitle: 'There is no outside tool to choose',
   noneBody: 'An admin first adds one in Settings, under Outside tools.',
   back: 'Back to the library',

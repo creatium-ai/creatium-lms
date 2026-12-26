@@ -3,19 +3,22 @@ import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { personInScope, type UnitScope } from '../unit-scope.js';
 import { courseInScope } from './course-scope.js';
-import { dueOfEnrolment } from './due.js';
+import { dueOfEnrolment, isLate } from './due.js';
 import {
   beyond,
+  beyondMine,
   enrolledAtText,
   progressOf,
   type EnrolmentKey,
   type EnrolmentProgress,
+  type MyCoursesKey,
 } from './enrolment-page.js';
 import {
   currentAttempt,
   itemCounts,
   toMyCourse,
   visibleTo,
+  accessOfEnrolment,
   type Learner,
   type MyCourse,
 } from './my-course.js';
@@ -24,7 +27,7 @@ import { toPage, type Page } from './paging.js';
 const { attempts, courses, enrolments, users } = schema;
 
 export interface MyCoursesRequest extends Learner {
-  after?: EnrolmentKey;
+  after?: MyCoursesKey;
   limit: number;
 }
 
@@ -43,11 +46,14 @@ export async function summariseMyCourses(db: Database, learner: Learner) {
   return { total, completed, inProgress, notStarted: total - completed - inProgress };
 }
 
-/** The person's standing enrolments, newest first: what they can open, and what they completed. */
+/**
+ * The person's standing enrolments: what they can open, and what they completed. The late ones come
+ * first, so they are on the first page however many there are, and each part is newest first.
+ */
 export async function listMyCourses(
   db: Database,
   request: MyCoursesRequest,
-): Promise<Page<MyCourse, EnrolmentKey>> {
+): Promise<Page<MyCourse, MyCoursesKey>> {
   const rows = await db
     .select({
       enrolment: enrolments,
@@ -55,15 +61,20 @@ export async function listMyCourses(
       attempt: attempts,
       itemCounts,
       due: dueOfEnrolment,
+      access: accessOfEnrolment,
       at: enrolledAtText,
     })
     .from(enrolments)
     .innerJoin(courses, eq(courses.id, enrolments.courseId))
     .leftJoin(attempts, currentAttempt)
-    .where(and(visibleTo(request), beyond(request.after, '<')))
-    .orderBy(desc(enrolments.createdAt), desc(enrolments.id))
+    .where(and(visibleTo(request), beyondMine(request.after)))
+    .orderBy(desc(isLate), desc(enrolments.createdAt), desc(enrolments.id))
     .limit(request.limit + 1);
-  const page = toPage(rows, request.limit, (row) => ({ at: row.at, id: row.enrolment.id }));
+  const page = toPage(rows, request.limit, ({ at, enrolment, due }) => ({
+    late: due?.overdue ?? false,
+    at,
+    id: enrolment.id,
+  }));
   const items = page.items.map(toMyCourse);
   return { items, next: page.next };
 }
@@ -77,6 +88,7 @@ export interface LearnerProgress extends EnrolmentProgress {
   byHand: boolean;
   /** The due date given to this person alone. A rule can make `dueAt` earlier. */
   ownDueAt: Date | null;
+  endsAt: Date | null;
 }
 
 export interface CourseLearnersRequest {
@@ -166,6 +178,7 @@ export async function listCourseLearners(
     email: row.email,
     byHand: row.enrolment.byHand,
     ownDueAt: row.enrolment.dueAt,
+    endsAt: row.enrolment.removedAt ? null : row.enrolment.endsAt,
   }));
   return { items, next: page.next };
 }
