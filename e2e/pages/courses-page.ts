@@ -234,7 +234,7 @@ export class CoursesPage {
     return this.dialog.getByRole('button', { name, exact: true });
   }
 
-  /** The groups and teams the course is assigned to. */
+  /** Who the course is assigned to. */
   get assigned(): Locator {
     return this.main.getByRole('region', { name: 'Assigned to' });
   }
@@ -248,6 +248,16 @@ export class CoursesPage {
     await this.page
       .getByRole('option', { name: new RegExp(`^${name} (Group|Division|Team)`) })
       .click();
+  }
+
+  /** In the assign popup: whoever finishes the course with this name. */
+  async chooseFinishersOf(title: string): Promise<void> {
+    await this.dialog.getByRole('radio', { name: 'People who finish a course' }).click();
+    await this.dialog.getByRole('button', { name: /^The course to finish first/ }).click();
+    await this.page.getByRole('combobox', { name: 'Search courses' }).fill(title);
+    // The list first opens unfiltered and still moves, so a click then can miss.
+    await expect(this.page.getByRole('option').first()).toContainText(title);
+    await this.page.getByRole('option', { name: title }).click();
   }
 
   person(name: string): Locator {
