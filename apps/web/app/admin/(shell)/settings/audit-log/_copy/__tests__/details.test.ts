@@ -222,7 +222,7 @@ describe('the details of a record', () => {
     const details = { changed: ['tools'], toolsOff: ['people', 'progress'], toolsOn: ['courses'] };
     expect(linesOf(details, {}, 'organisation')).toEqual([
       'Changed: what assistants can do',
-      'Turned off: People, groups and teams; Progress and reports',
+      'Turned off: People and teams; Progress and reports',
       'Turned on: Courses',
     ]);
     expect(linesOf({ toolsOff: ['something_new'] })).toEqual(['Turned off: something_new']);
