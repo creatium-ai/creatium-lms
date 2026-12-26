@@ -1,5 +1,5 @@
 import type { NewCalendarLink } from '@open-lms/contracts';
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { navigation, resetNavigation } from '../../../../../test/next-navigation';
@@ -247,20 +247,106 @@ describe.each(THEMES)('due dates in your calendar, in $name', ({ Settings }) => 
       expect(makeCalendarLink).toHaveBeenLastCalledWith(LATER);
     });
 
-    it('does not take an old answer for the state after a change', async () => {
-      let answer: (since: string | null) => void = () => undefined;
-      vi.mocked(readCalendarLink).mockReturnValue(
-        new Promise((done) => {
-          answer = (since) => done({ ok: true, data: { since } });
-        }),
-      );
-      makes('one');
-      open(null);
-      comeBack();
-      await press('Make a link');
-      answer(null);
-      await waitFor(() => expect(field()?.value).toBe(linkTo('one')));
-      expect(card().getByRole('status').textContent).toBe('Your calendar link is ready.');
+    describe('and the answer comes around a change made here', () => {
+      type Read = Awaited<ReturnType<typeof readCalendarLink>>;
+      type Made = Awaited<ReturnType<typeof makeCalendarLink>>;
+      type Ended = Awaited<ReturnType<typeof endCalendarLink>>;
+      const read = (since: string | null): Read => ({ ok: true, data: { since } });
+      const made: Made = { ok: true, data: { since: SINCE, url: linkTo('one') } };
+
+      /** An answer that comes when the test says so. */
+      function later<T>() {
+        let answer: (value: T) => void = () => undefined;
+        const promise = new Promise<T>((done) => {
+          answer = done;
+        });
+        return { promise, answer: (value: T) => act(async () => answer(value)) };
+      }
+      const readsLater = () => {
+        const reading = later<Read>();
+        vi.mocked(readCalendarLink).mockReturnValueOnce(reading.promise);
+        return reading;
+      };
+      const makesLater = () => {
+        const making = later<Made>();
+        vi.mocked(makeCalendarLink).mockReturnValueOnce(making.promise);
+        return making;
+      };
+      const keepsTheLink = () => {
+        expect(field()?.value).toBe(linkTo('one'));
+        expect(card().getByRole('status').textContent).toBe('Your calendar link is ready.');
+      };
+
+      it('keeps a new link when it was asked before the making and answers after it', async () => {
+        const reading = readsLater();
+        makes('one');
+        open(null);
+        comeBack();
+        await press('Make a link');
+        await reading.answer(read(null));
+        keepsTheLink();
+      });
+
+      it('keeps a new link when it was asked during the making and answers after it', async () => {
+        const [reading, making] = [readsLater(), makesLater()];
+        open(null);
+        await press('Make a link');
+        comeBack();
+        await making.answer(made);
+        await reading.answer(read(SINCE));
+        keepsTheLink();
+      });
+
+      it('keeps the question and the making when it answers before the new link', async () => {
+        const [reading, making] = [readsLater(), makesLater()];
+        open(LATER);
+        await press('Make a new link');
+        await agree('Make a new link');
+        comeBack();
+        await reading.answer(read(SINCE));
+        expect(screen.queryByRole('alertdialog')).not.toBeNull();
+        await making.answer(made);
+        keepsTheLink();
+      });
+
+      it('keeps a link turned off when it was asked while that was on its way', async () => {
+        const [reading, ending] = [readsLater(), later<Ended>()];
+        vi.mocked(endCalendarLink).mockReturnValueOnce(ending.promise);
+        open(SINCE);
+        await press('Turn off');
+        await agree('Turn off');
+        comeBack();
+        await ending.answer({ ok: true, data: { since: null } });
+        await reading.answer(read(null));
+        expect(card().getByRole('status').textContent).toBe('Calendar link turned off.');
+        expect(button('Turn off')).toBeNull();
+      });
+
+      it('keeps why a change failed when it was asked while that was on its way', async () => {
+        const [reading, making] = [readsLater(), makesLater()];
+        nowThere(SINCE);
+        open(null);
+        await press('Make a link');
+        comeBack();
+        await making.answer(failure('offline', 0));
+        // Without a read on coming back, the page itself asks first after the failure.
+        await reading.answer(read(SINCE));
+        expect(card().getByRole('alert').textContent).toMatch(/^A link was made, but it did not/);
+        expect(card().getByRole('status').textContent).toBe('');
+      });
+
+      it('still takes the link away when another window replaced it after the making', async () => {
+        const making = makesLater();
+        open(null);
+        await press('Make a link');
+        comeBack();
+        await making.answer(made);
+        keepsTheLink();
+        nowThere(LATER);
+        comeBack();
+        await waitFor(() => expect(field()).toBeNull());
+        await says(/^A calendar link was made meanwhile/);
+      });
     });
   });
 

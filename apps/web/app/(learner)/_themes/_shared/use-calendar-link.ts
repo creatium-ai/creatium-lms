@@ -81,12 +81,23 @@ async function endIt(shown: Shown): Promise<News> {
   return news.since === null && shown.since !== null ? done(null, null, COPY.ended) : news;
 }
 
+/** What the page shows. `latest` has it before it is drawn, for an answer that comes in between. */
+function useShown(since: string | null) {
+  const [shown, setShown] = useState<Shown>({ ...START, since });
+  const latest = useRef(shown);
+  const show = (news: Partial<Shown>): void => {
+    latest.current = { ...latest.current, ...news };
+    setShown(latest.current);
+  };
+  return { shown, latest, show };
+}
+
 /** The person's calendar link, and what they do with it. */
 export function useCalendarLink(since: string | null): CalendarLinkState {
   const router = useRouter();
   const [asked, setAsked] = useState<Asked | null>(null);
   const [busy, setBusy] = useState(false);
-  const [shown, setShown] = useState<Shown>({ ...START, since });
+  const { shown, latest, show } = useShown(since);
   // Neither may wait for a render: a double press, and an answer that is older than a change.
   const running = useRef(false);
   const turns = useRef(0);
@@ -98,9 +109,9 @@ export function useCalendarLink(since: string | null): CalendarLinkState {
     running.current = true;
     turns.current += 1;
     setBusy(true);
-    const news = await step(shown);
+    const news = await step(latest.current);
     setAsked(null);
-    setShown((now) => ({ ...now, said: '', ...news, changes: now.changes + 1 }));
+    show({ said: '', ...news, changes: latest.current.changes + 1 });
     setBusy(false);
     running.current = false;
     // The browser keeps pages it has shown, and this one would still say what was before.
@@ -108,19 +119,24 @@ export function useCalendarLink(since: string | null): CalendarLinkState {
   }
 
   // The link may have been replaced or turned off in another window while this one stayed open.
+  // An answer from around a change made here does not count: the change itself shows what there is,
+  // and a new link that is taken away cannot be shown again.
   useSeenAgain(async () => {
+    if (running.current) {
+      return;
+    }
     const turn = turns.current;
     const now = await sinceNow();
-    if (now === undefined || now === shown.since || turn !== turns.current) {
+    if (now === undefined || turn !== turns.current || now === latest.current.since) {
       return;
     }
     setAsked(null);
-    setShown((old) => ({ ...old, ...done(now, null, changedMeanwhile(now)) }));
+    show(done(now, null, changedMeanwhile(now)));
   });
 
   const make = (): Promise<void> => change(makeOne);
   const confirm = (): Promise<void> => change(asked === 'end' ? endIt : makeOne);
   const cancel = (): void => setAsked(null);
-  const tell = (problem: string | null): void => setShown((now) => ({ ...now, said: '', problem }));
+  const tell = (problem: string | null): void => show({ said: '', problem });
   return { ...shown, busy, asked, ask: setAsked, cancel, tell, make, confirm };
 }
