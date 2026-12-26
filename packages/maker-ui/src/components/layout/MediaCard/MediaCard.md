@@ -25,6 +25,7 @@ Extends MUI `CardProps` (without `title`, `onClick` and `children`), so `variant
 | --------------- | ----------------- | -------- | ----------------------------------------- |
 | `image`         | `string`          | required | 16:10, cropped to fill; decorative        |
 | `title`         | `ReactNode`       | required | names the link or button                  |
+| `titleLines`    | `number`          | none     | cuts a longer title, kept whole in a tip  |
 | `label`         | `ReactNode`       | none     | small capitals, such as the type          |
 | `meta`          | `ReactNode`       | none     | across from `label`, such as the state    |
 | `note`          | `ReactNode`       | none     | a line under them, such as the figures    |
@@ -40,7 +41,7 @@ Extends MUI `CardProps` (without `title`, `onClick` and `children`), so `variant
 - With `progress={null}` the card draws no bar but keeps its room, so it lines up with neighbours that draw one. Use it where there is nothing to show yet, rather than an empty track.
 - Hover darkens the edge and dims the picture; keyboard focus draws Maker's ring round the card; a press darkens the fill. These come from the theme, so any `Card` holding a `CardActionArea` has them.
 - With no `href` and no `onClick` the card is static and takes no focus.
-- It has no width of its own and fills its grid cell; long names wrap and are never cut. In a row of uneven cards the link still covers the whole card.
+- It has no width of its own and fills its grid cell; long names wrap, and are cut only with `titleLines`. In a row of uneven cards the link still covers the whole card.
 
 ## Don't
 

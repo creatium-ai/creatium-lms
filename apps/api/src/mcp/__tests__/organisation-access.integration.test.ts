@@ -82,6 +82,21 @@ describe('organisation MCP access on every signed request', () => {
     expect((await loadPrincipal(t.db, { subject, emailVerified: false })).id).toBe(id);
   });
 
+  it('takes the course tools from an author too, once the company turns assistants off', async () => {
+    const app = assistantApp(t.db, idp);
+    const { organisationId, token, id: userId } = await account();
+    await t.db.insert(schema.roleAssignments).values({ organisationId, userId, role: 'author' });
+    const bearer = await token('lms-claude');
+    const list = { name: 'list_courses_i_manage', arguments: {} };
+    const before = await rpc(app, bearer, 'tools/call', list);
+    expect(before.body.result.isError).toBeFalsy();
+    await t.db
+      .insert(schema.mcpSettings)
+      .values({ organisationId, enabled: false, chatgpt: true, claude: true, version: 1 });
+    expect((await rpc(app, bearer, 'tools/list')).status).toBe(403);
+    expect((await rpc(app, bearer, 'tools/call', list)).status).toBe(403);
+  });
+
   it('does not activate or link an invitation when the client is disabled', async () => {
     const organisationId = await seedOrganisation(t.db);
     const email = 'pending@example.test';

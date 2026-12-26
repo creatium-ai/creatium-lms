@@ -49,6 +49,23 @@ describe('the writing screen', () => {
     expect(told.onWritten).toHaveBeenCalledWith({ title: 'Safety first', pageId: ONE });
   });
 
+  it('moves between matches with Enter in either field', async () => {
+    show({ title: 'Kept', pageId: ONE });
+    const page = await body();
+    await press(C.more);
+    await press(C.find);
+    const input = screen.getByRole('textbox', { name: C.find });
+    await userEvent.type(input, 's');
+    expect(screen.getByText('1 of 2')).toBeTruthy();
+    await userEvent.keyboard('{Enter}');
+    expect(screen.getByText('2 of 2')).toBeTruthy();
+    await userEvent.click(screen.getByRole('textbox', { name: C.replaceWith }));
+    await userEvent.keyboard('{Enter}');
+    expect(screen.getByText('1 of 2')).toBeTruthy();
+    fireEvent.keyDown(page, { key: 'h', ctrlKey: true });
+    expect(document.activeElement).toBe(input);
+  });
+
   it('replaces words from its own panel, and says how many', async () => {
     show({ title: 'Kept', pageId: ONE });
     await body();

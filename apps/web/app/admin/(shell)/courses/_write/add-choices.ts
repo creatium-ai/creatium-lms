@@ -4,6 +4,7 @@ import { WRITE_COPY as C } from './write-copy';
 export const ADD_NAMES = [
   'picture',
   'video',
+  'embed',
   'note',
   'table',
   'fold',

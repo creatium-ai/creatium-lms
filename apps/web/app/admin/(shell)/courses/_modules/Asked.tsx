@@ -123,6 +123,7 @@ function AboutModule(props: ModuleProps): JSX.Element {
       return (
         <AddDialog
           {...{ draft, module, packages }}
+          start={asking.as}
           onSave={editor.addItem}
           onInto={editor.addInto}
           onUploaded={editor.uploaded}

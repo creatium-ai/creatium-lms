@@ -29,12 +29,12 @@ function Progress({ row }: { row: LearnerRow }): JSX.Element {
 
 const LastActive = ({ row }: { row: LearnerRow }): JSX.Element => (
   <LastFact>
-    {row.lastActiveAt === null ? C.nothingYet : <LocalDate iso={row.lastActiveAt} />}
+    {row.lastActiveAt === null ? C.nothingYet : <LocalDate iso={row.lastActiveAt} brief />}
     <ChevronRightIcon size={16} />
   </LastFact>
 );
 
-const DUE: TableColumn<LearnerRow> = { key: 'due', header: C.due, cell: (row) => row.due };
+const DUE: TableColumn<LearnerRow> = { key: 'due', header: C.due, cell: (row) => row.dueInList };
 
 /** Four at the most. Due dates have no column while nobody shown has one. */
 const columnsFor = (
@@ -44,13 +44,14 @@ const columnsFor = (
   {
     key: 'name',
     header: C.name,
+    width: '36%',
     cell: (row) => (
       <Opener type="button" aria-haspopup="dialog" onClick={() => onOpen(row)}>
         {row.name}
       </Opener>
     ),
   },
-  { key: 'progress', header: C.progress, width: '30%', cell: (row) => <Progress row={row} /> },
+  { key: 'progress', header: C.progress, width: '26%', cell: (row) => <Progress row={row} /> },
   ...(rows.some(({ due }) => due !== null) ? [DUE] : []),
   { key: 'active', header: C.lastActive, cell: (row) => <LastActive row={row} /> },
 ];
@@ -61,6 +62,8 @@ export function LearnersList({ rows, busy, onOpen }: LearnersListProps): JSX.Ele
     <>
       <WideOnly>
         <CalmTable
+          // It asks for no more than its words need, so it fits its card on a tablet.
+          minWidth={0}
           caption={C.table}
           columns={columnsFor(rows, onOpen)}
           rows={rows}

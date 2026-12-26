@@ -279,6 +279,25 @@ describe('summariseScorm2004Attempt', () => {
   });
 
   it.each([
+    // the attempt, the settings, completed
+    [{}, {}, true],
+    [{ successStatus: 'passed' }, {}, true],
+    [{ successStatus: 'passed' }, { completionSetByContent: true }, false],
+    [{ completionStatus: 'incomplete' }, {}, false],
+    [{ completionStatus: 'not attempted' }, {}, false],
+    [{ exit: 'suspend' }, {}, false],
+    [{ terminated: false }, {}, false],
+    [{}, { completionThreshold: 0.8 }, false],
+  ] as const)(
+    'completes an ended attempt without a completion status (SN UP.4): %j with %j is %s',
+    (changes, settings, completed) => {
+      const attempt = state({ terminated: true, ...changes });
+      const summary = summariseScorm2004Attempt(attempt, { ...LEARNER, ...settings });
+      expect(summary.completed).toBe(completed);
+    },
+  );
+
+  it.each([
     // scaled, raw, min, max, scoreScaled
     ['-0.25', '10', '0', '20', -0.25],
     [null, '15', '0', '20', 0.75],

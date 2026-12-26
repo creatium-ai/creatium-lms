@@ -1,6 +1,7 @@
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import {
   check,
+  customType,
   index,
   integer,
   jsonb,
@@ -11,7 +12,11 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { bytea, PICTURE_BYTES, PICTURE_CONTENT_TYPES } from './brand.js';
+import { wordsOfPage } from '../lesson-search/page-words.js';
 import { organisations } from './organisations.js';
+
+/** What Postgres makes of a text to search it. It is compared there, and read nowhere. */
+const tsvector = customType<{ data: string }>({ dataType: () => 'tsvector' });
 
 /** In bytes. The API's bound is in characters, and one can take four of them. */
 export const MAX_STORED_PAGE = 1_000_000;
@@ -39,6 +44,8 @@ export const lessonPages = pgTable(
       .array()
       .notNull()
       .default(sql`'{}'::uuid[]`),
+    /** The words in `doc`. Postgres writes them itself, whoever writes the page. */
+    words: tsvector('words').generatedAlwaysAs((): SQL => wordsOfPage(lessonPages.doc)),
     revision: integer('revision').notNull().default(1),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

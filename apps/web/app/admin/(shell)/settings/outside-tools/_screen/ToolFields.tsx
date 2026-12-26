@@ -5,8 +5,9 @@ import { Checkbox, Notice, RadioGroup, TextArea, TextField } from '@open-lms/mak
 import type { JSX } from 'react';
 import * as C from '../_copy/form';
 import { NOTHING_SHARED } from '../_copy/screen';
-import { keepsKey, type KeyKind, type ToolField } from '../_state/form';
+import { keepsKey, type KeyKind, type PlainField } from '../_state/form';
 import type { OutsideTool } from '../_state/tool';
+import { CustomLines } from './CustomLines';
 import * as S from './styles';
 import type { ToolForm } from './useToolForm';
 
@@ -14,7 +15,7 @@ import type { ToolForm } from './useToolForm';
 const NAME_LENGTH = 200;
 const KEY_LENGTH = 16_384;
 
-const about = (form: ToolForm, field: ToolField) => ({
+const about = (form: ToolForm, field: PlainField) => ({
   id: form.idOf(field),
   label: C.FIELDS[field].label,
   hint: C.FIELDS[field].hint,
@@ -24,7 +25,7 @@ const about = (form: ToolForm, field: ToolField) => ({
   autoComplete: 'off',
 });
 
-type AddressField = Exclude<ToolField, 'name' | 'redirectUris' | 'keyText'>;
+type AddressField = Exclude<PlainField, 'name' | 'redirectUris' | 'keyText'>;
 
 /** No limit on the box, which would cut a pasted address. Too long is said instead. */
 function addressError(form: ToolForm, field: AddressField): string | undefined {
@@ -120,6 +121,7 @@ export function ToolFields({ form, tool, sharesPersonData }: ToolFieldsProps): J
         onChange={(event) => form.set({ redirectUris: event.target.value })}
       />
       <KeyFields form={form} tool={tool} />
+      <CustomLines form={form} tool={tool} />
       <Privacy form={form} sharesPersonData={sharesPersonData} />
       {form.problem ? (
         <Notice tone="warning" role="alert">

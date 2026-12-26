@@ -25,6 +25,7 @@ export { FlagIcon } from './FlagIcon';
 export { FolderIcon } from './FolderIcon';
 export { FolderOpenIcon } from './FolderOpenIcon';
 export { GearIcon } from './GearIcon';
+export { GridIcon } from './GridIcon';
 export { HomeIcon } from './HomeIcon';
 export { InboxIcon } from './InboxIcon';
 export { InfoIcon } from './InfoIcon';

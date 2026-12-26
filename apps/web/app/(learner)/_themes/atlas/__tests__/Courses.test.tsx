@@ -13,6 +13,9 @@ vi.mock(
   async () => (await import('../../../../../test/next-navigation')).navigationMock,
 );
 vi.mock('../../../_client/learner-api', () => ({ fetchCourses: vi.fn() }));
+vi.mock('../../../_client/lesson-search', () => ({
+  findLessons: async () => ({ ok: true, data: { items: [], nextCursor: null } }),
+}));
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const course = (n: number, title: string, over: Partial<MyCourse> = {}): MyCourse =>
@@ -55,7 +58,9 @@ describe('the page with all courses', () => {
   it('says by when to finish one in progress too, also when it is not late', () => {
     show([course(9, 'Fire safety', { ...STARTED, dueAt: '2099-01-04T12:00:00.000Z' })]);
     expect(cards()).toEqual(['Fire safety: In progress40%due Jan 4, 2099']);
-    expect(document.querySelector('[data-due]')?.textContent).toBe('due Jan 4, 2099');
+    const day = document.querySelector('[data-due]');
+    expect(day?.textContent).toBe('due Jan 4, 2099');
+    expect(day?.previousElementSibling?.textContent).toBe('40%');
   });
 
   it('says what was added to a course they had finished', () => {
@@ -74,13 +79,13 @@ describe('the page with all courses', () => {
     expect(cards()).toEqual(expected);
   });
 
-  it('searches by name', () => {
+  it('searches by name', async () => {
     show();
     const find = screen.getByRole('searchbox', { name: 'Search your courses' });
     fireEvent.change(find, { target: { value: 'ladd' } });
     expect(cards()).toHaveLength(1);
     fireEvent.change(find, { target: { value: 'nothing like it' } });
-    expect(screen.getByText('No course has that name.')).toBeTruthy();
+    expect(await screen.findByText('No course or lesson found.')).toBeTruthy();
   });
 
   it('welcomes a person who has no courses', () => {

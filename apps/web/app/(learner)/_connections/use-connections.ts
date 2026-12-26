@@ -2,14 +2,16 @@
 
 import { COACHES_NOTICE } from '@open-lms/contracts';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { disconnect, letCoachesUse, startSignIn, type ClientFailure } from '../_client/learner-api';
 import { leaveTo } from '../_client/leave';
 import type { Connector } from '../_learning/model';
+import { backFrom, leaveFor } from './away';
 import {
   COACHES_FAILURE,
   coachesSaid,
   notConnected,
+  notFinished,
   removeFailure,
   startFailure,
 } from './connection-copy';
@@ -49,6 +51,21 @@ function useOnComeBack(run: () => void): void {
   });
 }
 
+/** Says so when the person comes back from a provider without having finished there. */
+function useNotFinished(given: readonly Connector[], say: (message: string) => void): void {
+  const look = (): void => {
+    const away = backFrom();
+    // Connecting again can fail while the account from before still works.
+    if (away !== null && given.some(({ id }) => id === away.id)) {
+      say(notFinished(away.name));
+    }
+  };
+  useOnComeBack(look);
+  // Once, when the page opens: what they left for is forgotten as soon as it is read.
+  const first = useRef(look);
+  useEffect(() => first.current(), []);
+}
+
 /** One click at a time: which account it is for, and what it came to. */
 function useClick() {
   const router = useRouter();
@@ -77,7 +94,7 @@ function useClick() {
     setBusy(null);
     router.refresh();
   });
-  return { busy, failure, done, begin, succeed, fail };
+  return { busy, failure, done, begin, succeed, fail, setFailure };
 }
 
 export interface Connections {
@@ -95,7 +112,8 @@ export interface Connections {
 }
 
 export function useConnections(given: readonly Connector[]): Connections {
-  const { busy, failure, done, begin, succeed, fail } = useClick();
+  const { busy, failure, done, begin, succeed, fail, setFailure } = useClick();
+  useNotFinished(given, setFailure);
   const [removed, setRemoved] = useState<readonly string[]>([]);
   const [answers, setAnswers] = useState<Readonly<Record<string, boolean>>>({});
   const items = given.map((item) =>
@@ -109,10 +127,12 @@ export function useConnections(given: readonly Connector[]): Connections {
     begin(id);
     // Connecting again is no answer about coaches: the one given before stays.
     const result = await startSignIn(id, connected ? undefined : COACHES_NOTICE);
-    // It stays busy when this works: the browser is on its way to the provider.
-    return result.ok
-      ? leaveTo(result.data.url)
-      : fail(result.failure, startFailure(result.failure, name));
+    if (!result.ok) {
+      return fail(result.failure, startFailure(result.failure, name));
+    }
+    leaveFor({ id, name });
+    // It stays busy: the browser is on its way to the provider.
+    leaveTo(result.data.url);
   };
   const remove = async ({ id, name }: Connector): Promise<void> => {
     begin(id);

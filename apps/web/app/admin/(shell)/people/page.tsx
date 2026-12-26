@@ -1,4 +1,5 @@
 import { adminPage, adminTitle } from '../../_guard/admin-page';
+import { abilitiesOf } from '../courses/_course/abilities';
 import { PEOPLE_HEADING } from './_copy/people';
 import { loadInviteSetup } from './_invite/setup';
 import { parseListState, searchRefused, type AddressParams } from './_list/list-state';
@@ -26,6 +27,7 @@ export default adminPage('people', async ({ me }, props: PageProps | undefined) 
       invite={invite}
       teamsOnly={!seesEveryone(me)}
       refusedSearch={searchRefused(params)}
+      may={{ enrol: abilitiesOf(me.permissions).enrol, group: canInvite }}
     />
   );
 });

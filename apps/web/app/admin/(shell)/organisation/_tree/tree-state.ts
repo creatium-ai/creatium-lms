@@ -1,4 +1,5 @@
 import type { OrgUnit } from '@open-lms/contracts';
+import { progressAfter, type LoadedPage, type Progress } from './tree-progress';
 import { withInOrder } from './unit-order';
 
 /** The key of the group at the top: for a unit manager, the units they hold, whose parents they cannot see. */
@@ -22,6 +23,8 @@ export interface TreeState {
   groups: Readonly<Record<string, Group>>;
   /** The group each unit is drawn in. */
   placedIn: Readonly<Record<string, string>>;
+  /** How far each unit is, where that is known. */
+  progress: Progress;
   expanded: readonly string[];
   /** The key of the row that holds the tree's one tab stop. */
   focused: string | null;
@@ -31,7 +34,7 @@ export interface TreeState {
 
 export type TreeAction =
   | { type: 'loading'; group: string }
-  | { type: 'loaded'; group: string; units: readonly OrgUnit[]; next: string | null; more: boolean }
+  | ({ type: 'loaded'; group: string; more: boolean } & LoadedPage)
   | { type: 'failed'; group: string }
   | { type: 'pin'; group: string; unit: OrgUnit }
   | { type: 'expand'; id: string }
@@ -48,6 +51,7 @@ export const emptyTree = (): TreeState => ({
   units: {},
   groups: {},
   placedIn: {},
+  progress: {},
   expanded: [],
   focused: null,
   edits: 0,
@@ -119,7 +123,8 @@ function loaded(state: TreeState, action: Extract<TreeAction, { type: 'loaded' }
   const placed = followPath(state, action.units[0]?.path ?? []);
   const next = withUnits(placed, action.units, action.group);
   const page = { status: 'loaded', ids: all, pinned, next: action.next } as const;
-  return countedAnew(withGroup(next, action.group, page), action.group);
+  const progress = { ...state.progress, ...action.progress };
+  return countedAnew({ ...withGroup(next, action.group, page), progress }, action.group);
 }
 
 function pin(state: TreeState, key: string, unit: OrgUnit): TreeState {
@@ -229,6 +234,10 @@ export function treeReducer(state: TreeState, action: TreeAction): TreeState {
     case 'focus':
       return { ...state, focused: action.key };
     default:
-      return { ...changed(state, action), edits: state.edits + 1 };
+      return {
+        ...changed(state, action),
+        progress: progressAfter(state, action),
+        edits: state.edits + 1,
+      };
   }
 }

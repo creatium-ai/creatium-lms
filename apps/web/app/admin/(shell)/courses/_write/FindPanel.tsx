@@ -2,7 +2,7 @@
 
 import type { Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
-import { useEffect, useState, type FormEvent, type JSX } from 'react';
+import { useEffect, useState, type FormEvent, type KeyboardEvent, type JSX } from 'react';
 import { find, findNext, foundIn, replaceAll, replaceNow } from './find';
 import { FieldRow, Told } from './find-styles';
 import { Tool } from './Tool';
@@ -19,8 +19,7 @@ function useFind(editor: Editor) {
   const [text, setText] = useState('');
   const [isExact, setExact] = useState(false);
   const [other, setOther] = useState('');
-  const [replaced, setReplaced] = useState<number | null>(null);
-  const { found, at } = useEditorState({ editor, selector: () => foundIn(editor) });
+  const { found, at, replaced } = useEditorState({ editor, selector: () => foundIn(editor) });
   useEffect(() => find(editor, { text, isExact }), [editor, text, isExact]);
   useEffect(
     () => () => {
@@ -30,16 +29,12 @@ function useFind(editor: Editor) {
     },
     [editor],
   );
-  const typed = (value: string) => {
-    setReplaced(null);
-    setText(value);
-  };
-  const said = replaced === null ? foundText(at + 1, found.length) : replacedText(replaced);
+  const said = replaced === undefined ? foundText(at + 1, found.length) : replacedText(replaced);
   return {
-    ...{ text, typed, isExact, setExact, other, setOther },
+    ...{ text, typed: setText, isExact, setExact, other, setOther },
     said: text === '' ? '' : said,
     hasFound: found.length > 0,
-    all: () => setReplaced(replaceAll(editor, other)),
+    all: () => replaceAll(editor, other),
   };
 }
 type Finding = ReturnType<typeof useFind>;
@@ -64,6 +59,19 @@ function Replacing({ editor, finding }: { editor: Editor; finding: Finding }): J
   );
 }
 
+function findKey(event: KeyboardEvent, editor: Editor, leave: () => void): void {
+  if (event.nativeEvent.isComposing) {
+    return;
+  }
+  if (event.key === 'Escape') {
+    leave();
+  } else if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
+    event.preventDefault();
+    event.stopPropagation();
+    findNext(editor, event.shiftKey ? -1 : 1);
+  }
+}
+
 /** Looks for words in the page, and puts others in their place. */
 export function FindPanel({ editor, onClose }: FindPanelProps): JSX.Element {
   const finding = useFind(editor);
@@ -80,11 +88,12 @@ export function FindPanel({ editor, onClose }: FindPanelProps): JSX.Element {
   return (
     <Panel
       onSubmit={submit}
-      onKeyDown={(event) => (event.key === 'Escape' ? leave() : undefined)}
+      onKeyDown={(event) => findKey(event, editor, leave)}
       aria-label={C.find}
     >
       <FieldRow>
         <Field
+          data-find-input
           autoFocus
           aria-label={C.find}
           placeholder={C.find}

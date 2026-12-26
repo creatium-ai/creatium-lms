@@ -5,7 +5,7 @@ import { useEffect, useRef, type JSX } from 'react';
 import type { AuthPaths } from '../../admin/_ui/StateActions';
 import { LearnerMessage, type LearnerMessageProps } from '../_ui/LearnerMessage';
 import { MY_COURSES_PATH, MY_COURSES_TITLE } from '../_ui/routes';
-import { AnyLength, Back, MidwayRoot } from './CourseView.styles';
+import { Back, MidwayRoot, OneLine } from './CourseView.styles';
 import type { Midway } from './use-live';
 
 interface MidwayMessageProps extends Pick<LearnerMessageProps, 'course'> {
@@ -43,7 +43,7 @@ export function BackLink({
   return (
     <Back href={href}>
       <ChevronLeftIcon />
-      <AnyLength>{title}</AnyLength>
+      <OneLine title={title}>{title}</OneLine>
     </Back>
   );
 }

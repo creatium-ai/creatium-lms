@@ -49,11 +49,6 @@ export function useDesk({ editor, pictures }: DeskOptions) {
       case 'picture':
         pick();
         break;
-      case 'video':
-      case 'button':
-      case 'math':
-        setPanel(name);
-        break;
       case 'note':
         putNote(editor);
         break;
@@ -69,6 +64,8 @@ export function useDesk({ editor, pictures }: DeskOptions) {
       case 'line':
         putPart(editor, { type: 'horizontalRule' });
         break;
+      default:
+        setPanel(name);
     }
   };
   const menu = useAddMenu(editor, put);
@@ -111,7 +108,15 @@ function useFindKey(editor: Editor, open: () => void): void {
     const press = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'h') {
         event.preventDefault();
-        latest.current();
+        const input = dom
+          .closest('[role="dialog"]')
+          ?.querySelector<HTMLInputElement>('[data-find-input]');
+        if (input) {
+          input.focus();
+          input.select();
+        } else {
+          latest.current();
+        }
       }
     };
     dom.addEventListener('keydown', press);
