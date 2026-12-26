@@ -1,5 +1,6 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { type Transaction } from '../../audit.js';
+import { giveAfterSettling } from '../../enrolment-rules/after-course.js';
 import { type Database } from '../../sign-in.js';
 import { rowsOf } from '../raw.js';
 
@@ -110,9 +111,10 @@ export async function addUpEnrolment(
 /**
  * After its items changed: works out again how far everyone is who has not finished the course, or
  * was only marked as finished, and finishes whoever has done all that is left. That includes people
- * whose enrolment was taken away: nothing is worked out when they come back. The caller holds the
- * enrolment rules lock and then the course, in that order: a rule being applied takes the first and
- * writes the same enrolments. Gives how many people it finished.
+ * whose enrolment was taken away: nothing is worked out when they come back. Those it finishes get
+ * the courses that come after this one. The caller holds the enrolment rules lock and then the
+ * course, in that order: a rule being applied takes the first and writes the same enrolments. Gives
+ * how many people it finished.
  */
 export async function settleCourse(tx: Transaction, courseId: string): Promise<number> {
   // Held before they are read: an item finished at this moment has then landed, or waits for this.
@@ -122,5 +124,8 @@ export async function settleCourse(tx: Transaction, courseId: string): Promise<n
     order by a.id
     for no key update of a) held`);
   const { people } = await addUp(tx, sql`${courseId}::uuid`, NOT_FINISHED);
+  if (people > 0) {
+    await giveAfterSettling(tx, courseId);
+  }
   return people;
 }

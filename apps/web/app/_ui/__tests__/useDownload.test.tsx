@@ -67,6 +67,7 @@ it('goes back through the sign-in check when the session ended', async () => {
 
 it.each([
   [403, 'You no longer have permission to do this.'],
+  [413, 'There is too much data for one file. Ask whoever runs this LMS for a copy.'],
   [429, 'Too many downloads. Try again in a few minutes.'],
   [500, 'The file could not be made. Try again in a moment.'],
 ])('says it when the answer is %i, and lets one try again', async (status, words) => {

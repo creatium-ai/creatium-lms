@@ -22,6 +22,8 @@ export const ERROR_CODES = [
   'payload_too_large',
   'query_too_broad',
   'conflict',
+  /** The rule would lead back to its own course. `details` names the courses in order. */
+  'course_circle',
   'modules_changed',
   'page_changed',
   'module_full',
@@ -31,6 +33,8 @@ export const ERROR_CODES = [
   'notice_outdated',
   'not_enrolled',
   'course_not_published',
+  /** Its lessons open in order, and one before this lesson is not completed yet. */
+  'opens_after',
   /** The day the person's access to the course ends has passed. Nothing of it opens or saves. */
   'access_ended',
   'launch_superseded',
@@ -69,7 +73,8 @@ export function companyLimitMessage(
   const size =
     kind === 'people' ? `${limit} ${limit === 1 ? 'person' : 'people'}` : `${limit} MB of storage`;
   const count = refused ? ` ${refused} ${refused === 1 ? 'person' : 'people'} did not fit.` : '';
-  return `This LMS has a limit of ${size}.${count} Ask the person who runs this LMS.`;
+  const deleted = kind === 'storage' ? ' Deleted courses count until they are gone for good.' : '';
+  return `This LMS has a limit of ${size}.${count}${deleted} Ask the person who runs this LMS.`;
 }
 
 export const ErrorDetail = z.object({ path: z.string(), message: z.string() });
@@ -113,6 +118,12 @@ export const MeResponse = z.object({
    * prove one: `school` for a sign-in through a school's or company's own page, else `local`.
    */
   adminNeedsCode: AdminNeedsCode.optional(),
+  /**
+   * Only for an AI assistant. Set when a role from a sign-in group is left out of `roles` and
+   * `unitRoles`: the person did not sign in and open this LMS in a browser in the last 24 hours, or
+   * nobody can tell.
+   */
+  rolesNeedSignIn: z.literal(true).optional(),
   /** Set when the account has, or may make, more than this one LMS. The menu then shows them. */
   manyLms: z.literal(true).optional(),
 });

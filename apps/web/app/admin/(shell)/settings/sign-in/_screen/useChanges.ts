@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useCallback, useRef, useState } from 'react';
 import type { Refused } from '../_actions/outcome';
-import { reasonText } from '../_copy/reasons';
+import { movedText, reasonText } from '../_copy/reasons';
 
 /** How the last change in a card ended. */
 export interface Said {
@@ -25,7 +25,7 @@ export interface Changes {
 // The call never came back, or the page is older than the server's code.
 const NO_ANSWER: Refused = { kind: 'refused', reason: 'unreachable', requestId: null };
 // After these the page no longer shows what the API holds.
-const STALE: ReadonlySet<string> = new Set(['signed_out', 'gone', 'not_allowed']);
+const STALE: ReadonlySet<string> = new Set(['signed_out', 'gone', 'moved', 'not_allowed']);
 
 function leavesPageStale(result: { kind: string; reason?: string }): boolean {
   if (result.kind === 'invalid') {
@@ -40,6 +40,9 @@ export const problemOf = ({ reason, requestId }: Refused): Said => ({
   text: reasonText(reason, requestId),
   unsure: reason === 'unreachable',
 });
+
+/** The same for a group whose role was changed meanwhile. The card says it: its list is new. */
+export const movedOf = (group: string): Said => ({ tone: 'problem', text: movedText(group) });
 
 /** Sends one change at a time for one card and keeps what to say about the last one. */
 export function useChanges(): Changes {

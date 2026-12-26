@@ -523,8 +523,64 @@
     {
       "idx": 74,
       "version": "7",
-      "when": 1798271007424,
-      "tag": "0074_completion_marks",
+      "when": 1798266019743,
+      "tag": "0074_course_emails",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1798282144308,
+      "tag": "0075_tool_lessons",
+      "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1798282173000,
+      "tag": "0076_lessons_open_in_order",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1798287930924,
+      "tag": "0077_search_checklists",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1798293329689,
+      "tag": "0078_assistant_group_roles",
+      "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1798296074127,
+      "tag": "0079_deleted_courses",
+      "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1798297359448,
+      "tag": "0080_calendar_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1798300025810,
+      "tag": "0081_course_after_a_course",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1798301765052,
+      "tag": "0082_completion_marks",
       "breakpoints": true
     }
   ]

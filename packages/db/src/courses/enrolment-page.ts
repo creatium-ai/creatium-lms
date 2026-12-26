@@ -36,6 +36,8 @@ export interface EnrolmentProgress extends CourseDue {
   enrolledAt: Date;
   removedAt: Date | null;
   completedAt: Date | null;
+  /** When access ends. Null for no end, and for a removed enrolment. */
+  endsAt: Date | null;
   /** Left out unless somebody marked it as completed by hand. */
   completionMark?: CompletionMark;
   attempt: AttemptState | null;
@@ -58,6 +60,7 @@ export const progressOf = ({
   enrolledAt: enrolment.createdAt,
   removedAt: enrolment.removedAt,
   completedAt: enrolment.completedAt,
+  endsAt: enrolment.removedAt ? null : enrolment.endsAt,
   ...toMark(enrolment, markedByName),
   attempt: attemptStateOf(attempt),
   ...toDue(due),

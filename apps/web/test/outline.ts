@@ -6,6 +6,7 @@ const id = (last: number): string => `4d5e6f7a-0000-4000-8000-${String(last).pad
 
 export const ITEMS = { welcome: id(1), objections: id(2), pricing: id(3), game: id(4) } as const;
 const DONE = '2026-12-05T10:00:00.000Z';
+const PRICE = 'Price objections';
 
 const link = (itemId: string, title: string, over: Partial<MyItem> = {}): MyItem =>
   ({
@@ -42,10 +43,7 @@ export function outline(over: Partial<MyOutline> = {}): MyOutline {
     completion: { rule: 'watched_share', percent: 90 },
   } as const;
   const game = { kind: 'scorm', linkHost: null, completion: { rule: 'content_reports' } } as const;
-  const basics = [
-    done(link(ITEMS.welcome, 'Welcome')),
-    link(ITEMS.objections, 'Price objections', video),
-  ];
+  const basics = [done(link(ITEMS.welcome, 'Welcome')), link(ITEMS.objections, PRICE, video)];
   const practice = [
     link(ITEMS.pricing, 'Our pricing page'),
     link(ITEMS.game, 'Pricing game', game),
@@ -84,6 +82,17 @@ export const only = (itemId: string, source = outline()): MyOutline =>
 
 export const itemAnswer = (over: Partial<ItemLaunchResponse> = {}): ItemLaunchResponse => ({
   ...launchAnswer({ course: { id: COURSE_ID, title: 'Sales onboarding' } }),
-  item: { id: ITEMS.objections, title: 'Price objections' },
+  item: { id: ITEMS.objections, title: PRICE },
   ...over,
 });
+
+/** As the API answers for a course in order, with the second lesson still to do. */
+export function inOrder(source = outline()): MyOutline {
+  const before: Record<string, { id: string; title: string }> = {
+    [ITEMS.pricing]: { id: ITEMS.objections, title: PRICE },
+    [ITEMS.game]: { id: ITEMS.pricing, title: 'Our pricing page' },
+  };
+  return changed(source, (item) =>
+    before[item.id] ? { ...item, opensAfter: before[item.id] } : item,
+  );
+}

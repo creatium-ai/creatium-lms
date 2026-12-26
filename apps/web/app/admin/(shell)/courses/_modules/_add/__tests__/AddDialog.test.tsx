@@ -11,7 +11,7 @@ import { applyChange } from '../../changes';
 import { draftOf, FIRST_DRAFT, type Draft } from '../../draft';
 import { EDITOR_COPY, LIMIT_COPY } from '../../editor-copy';
 import { ModulesEditor } from '../../ModulesEditor';
-import { ADD_COPY as C, ADD_LABEL, ADDRESS_ERRORS, TILE, TITLE } from '../add-copy';
+import { ADD_COPY as C, ADD_LABEL, ADDRESS_ERRORS, ROW, TILE, TITLE } from '../add-copy';
 import type { LinkedKind, Tiled } from '../choices';
 
 const library = vi.hoisted(() => ({ findItemsAction: vi.fn() }));
@@ -69,7 +69,8 @@ describe('the first step', () => {
     const tiles = [...document.querySelectorAll('[data-choice]')].map((one) => one.textContent);
     expect(tiles).toEqual([
       ...Object.values(TILE).map(({ name, format }) => name + format),
-      TITLE.library,
+      ROW.tool,
+      ROW.library,
     ]);
     expect(screen.queryByRole('textbox', { name: C.link })).toBeNull();
     expect(screen.queryByRole('button', { name: C.back })).toBeNull();

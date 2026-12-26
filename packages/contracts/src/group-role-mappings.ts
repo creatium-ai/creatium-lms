@@ -44,11 +44,23 @@ const scopeError = { path: ['role'], message: 'This role cannot be held over a u
 export const NewGroupRoleMappingBody = input.refine(validScope, scopeError);
 export type NewGroupRoleMappingBody = z.infer<typeof NewGroupRoleMappingBody>;
 
+/**
+ * The role the sender saw the mapping give. A change or removal is refused when it gives another one
+ * by now. Left out, nothing is compared.
+ */
+export const GroupRoleMappingSeen = z.strictObject({ seenRole: Role.optional() });
+export type GroupRoleMappingSeen = z.infer<typeof GroupRoleMappingSeen>;
+
 export const GroupRoleMappingChangesBody = input
   .partial()
-  .refine((changes) => Object.values(changes).some((value) => value !== undefined), {
-    message: 'Send at least one of groupPath, role or orgUnitId',
-  })
+  .extend(GroupRoleMappingSeen.shape)
+  .refine(
+    ({ seenRole: _seenRole, ...changes }) =>
+      Object.values(changes).some((value) => value !== undefined),
+    {
+      message: 'Send at least one of groupPath, role or orgUnitId',
+    },
+  )
   .refine(validScope, scopeError);
 export type GroupRoleMappingChangesBody = z.infer<typeof GroupRoleMappingChangesBody>;
 

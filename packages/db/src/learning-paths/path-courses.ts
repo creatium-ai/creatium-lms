@@ -1,5 +1,6 @@
 import { and, eq, inArray, notInArray, sql } from 'drizzle-orm';
 import { recordAudit, type Transaction } from '../audit.js';
+import { notDeleted } from '../courses/not-deleted.js';
 import { faultOf, FOREIGN_KEY_VIOLATION } from '../db-fault.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
@@ -37,7 +38,7 @@ async function allInOrganisation(tx: Transaction, organisationId: string, ids: s
   const [{ found }] = await tx
     .select({ found: sql<number>`count(*)::int` })
     .from(courses)
-    .where(and(inArray(courses.id, ids), eq(courses.organisationId, organisationId)));
+    .where(and(inArray(courses.id, ids), eq(courses.organisationId, organisationId), notDeleted));
   return found === ids.length;
 }
 

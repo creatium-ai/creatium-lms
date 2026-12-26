@@ -5,38 +5,46 @@ import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
 import { type Database } from '../sign-in.js';
 import { readPersonData, type TakeRows } from './read.js';
 
-export type PersonDataOutcome = { ok: true } | { ok: false; refused: StandingRefusal };
+export type PersonDataOutcome<File> =
+  { ok: true; file: File } | { ok: false; refused: StandingRefusal };
+
+/** What makes a file of the rows. When it throws, there is no file and no record. */
+export interface PersonDataFile<File> {
+  take: TakeRows;
+  finish: () => Promise<File>;
+}
 
 /**
  * Reads everything the LMS keeps about a person, for somebody who may change that person, and
- * writes down who asked. The record comes last, so it is there only when there is a file, and by
- * the same rule asked again: whoever lost the right in between gets nothing.
+ * writes down who asked. The record comes last, so it is there only when there is a finished file,
+ * and by the same rule asked again: whoever lost the right in between gets nothing.
  */
-export async function exportPersonData(
+export async function exportPersonData<File>(
   db: Database,
   { actor, policy, personId }: { actor: PeopleActor; policy: PeoplePolicy; personId: string },
-  take: TakeRows,
-): Promise<PersonDataOutcome> {
+  { take, finish }: PersonDataFile<File>,
+): Promise<PersonDataOutcome<File>> {
   const targetId = personId.toLowerCase();
   const before = await db.transaction((tx) => standingOver(tx, actor, policy, targetId));
   if (typeof before === 'string') {
     return { ok: false, refused: before };
   }
   await readPersonData(db, { organisationId: actor.organisationId, userId: targetId }, take);
+  const file = await finish();
   return db.transaction(async (tx) => {
     const after = await standingOver(tx, actor, policy, targetId);
     if (typeof after === 'string') {
       return { ok: false, refused: after };
     }
     await recordAudit(tx, actor, { action: 'person.data_exported', targetId, details: {} });
-    return { ok: true };
+    return { ok: true, file };
   });
 }
 
 /** The same for the actor's own data. There is no id to give, so it can be nobody else's. */
-export const exportOwnData = (
+export const exportOwnData = <File>(
   db: Database,
   actor: PeopleActor,
-  take: TakeRows,
-): Promise<PersonDataOutcome> =>
-  exportPersonData(db, { actor, policy: OVER_ONESELF, personId: actor.id }, take);
+  file: PersonDataFile<File>,
+): Promise<PersonDataOutcome<File>> =>
+  exportPersonData(db, { actor, policy: OVER_ONESELF, personId: actor.id }, file);

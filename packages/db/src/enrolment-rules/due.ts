@@ -1,8 +1,8 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { recordAudit, type AuditActor, type Transaction } from '../audit.js';
-import { dueColumns } from '../learning-paths/assignment-read.js';
+import { dueColumns, dueMovedSince } from '../learning-paths/assignment-read.js';
 import { duePassed } from '../learning-paths/assignments.js';
-import { type DueValues } from '../learning-paths/types.js';
+import { type DueRequest } from '../learning-paths/types.js';
 import { enrolmentRuleCoverage, enrolmentRules } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { findEnrolmentRule } from './read.js';
@@ -16,13 +16,19 @@ export const lockRules = (tx: Transaction, organisationId: string) =>
   tx.execute(sql`select enrolment_rules_lock(${organisationId})`);
 
 export type RedateRuleResult =
-  { status: 'changed'; rule: RuleRecord } | { status: 'not_found' | 'due_passed' };
+  { status: 'changed'; rule: RuleRecord } | { status: 'not_found' | 'due_passed' | 'due_moved' };
 
-export interface RuleDueChange {
+export interface RuleDueChange extends DueRequest {
   courseId: string;
   ruleId: string;
-  due: DueValues;
 }
+
+const ofCourse = (organisationId: string, { courseId, ruleId }: RuleDueChange) =>
+  and(
+    eq(enrolmentRules.id, ruleId),
+    eq(enrolmentRules.courseId, courseId),
+    eq(enrolmentRules.organisationId, organisationId),
+  );
 
 /**
  * Forgets since when a rule covers its people when its due date really changes, so the apply that
@@ -48,33 +54,28 @@ export function changeRuleDue(
   actor: AuditActor,
   change: RuleDueChange,
 ): Promise<RedateRuleResult> {
-  const { courseId, ruleId, due } = change;
+  const { courseId, due } = change;
   return db.transaction(async (tx) => {
     if (await duePassed(tx, due)) {
       return { status: 'due_passed' };
     }
     await lockRules(tx, actor.organisationId);
-    await startAgain(tx, actor.organisationId, change);
-    const [updated] = await tx
-      .update(enrolmentRules)
-      .set(dueColumns(due))
-      .where(
-        and(
-          eq(enrolmentRules.id, ruleId),
-          eq(enrolmentRules.courseId, courseId),
-          eq(enrolmentRules.organisationId, actor.organisationId),
-        ),
-      )
-      .returning({ id: enrolmentRules.id, kind: enrolmentRules.kind });
-    if (!updated) {
-      return { status: 'not_found' };
+    const [current] = await tx
+      .select()
+      .from(enrolmentRules)
+      .where(ofCourse(actor.organisationId, change))
+      .for('update');
+    if (!current || dueMovedSince(current, change)) {
+      return { status: current ? 'due_moved' : 'not_found' };
     }
-    const details = { ruleId: updated.id, kind: updated.kind, due: due.kind };
+    await startAgain(tx, actor.organisationId, change);
+    await tx.update(enrolmentRules).set(dueColumns(due)).where(eq(enrolmentRules.id, current.id));
+    const details = { ruleId: current.id, kind: current.kind, due: due.kind };
     await recordAudit(tx, actor, {
       action: 'enrolment_rule.due_changed',
       targetId: courseId,
       details,
     });
-    return { status: 'changed', rule: (await findEnrolmentRule(tx, ruleId)) as RuleRecord };
+    return { status: 'changed', rule: (await findEnrolmentRule(tx, current.id)) as RuleRecord };
   });
 }

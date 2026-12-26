@@ -1,5 +1,5 @@
 {
-  "id": "83f096e2-f469-4ed8-97cf-11bb3b4e4651",
+  "id": "b37abe83-9597-4c1f-b07a-5145ac702581",
   "prevId": "9880febd-077f-4579-b3d2-b110fe93761b",
   "version": "7",
   "dialect": "postgresql",
@@ -3038,24 +3038,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "completed_reason": {
-          "name": "completed_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "completed_day": {
-          "name": "completed_day",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "completed_by": {
-          "name": "completed_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "removed_at": {
           "name": "removed_at",
           "type": "timestamp with time zone",
@@ -3253,22 +3235,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "enrolments_completed_by": {
-          "name": "enrolments_completed_by",
-          "columns": [
-            {
-              "expression": "completed_by",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"enrolments\".\"completed_by\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -3309,19 +3275,6 @@
             "id"
           ],
           "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "enrolments_completed_by_users_id_fk": {
-          "name": "enrolments_completed_by_users_id_fk",
-          "tableFrom": "enrolments",
-          "tableTo": "users",
-          "columnsFrom": [
-            "completed_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
           "onUpdate": "no action"
         },
         "enrolments_user_organisation_fk": {
@@ -3367,24 +3320,7 @@
         }
       },
       "policies": {},
-      "checkConstraints": {
-        "enrolments_mark_is_completed": {
-          "name": "enrolments_mark_is_completed",
-          "value": "\"enrolments\".\"completed_reason\" is null or \"enrolments\".\"completed_at\" is not null"
-        },
-        "enrolments_mark_has_day": {
-          "name": "enrolments_mark_has_day",
-          "value": "(\"enrolments\".\"completed_reason\" is null) = (\"enrolments\".\"completed_day\" is null)"
-        },
-        "enrolments_mark_has_reason": {
-          "name": "enrolments_mark_has_reason",
-          "value": "\"enrolments\".\"completed_by\" is null or \"enrolments\".\"completed_reason\" is not null"
-        },
-        "enrolments_reason_length": {
-          "name": "enrolments_reason_length",
-          "value": "char_length(\"enrolments\".\"completed_reason\") between 1 and 200"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.videos": {
@@ -11751,6 +11687,46 @@
           "value": "\"mail_queue_turn\".\"id\" = 1"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.course_email_settings": {
+      "name": "course_email_settings",
+      "schema": "",
+      "columns": {
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "course_email_settings_organisation_id_organisations_id_fk": {
+          "name": "course_email_settings_organisation_id_organisations_id_fk",
+          "tableFrom": "course_email_settings",
+          "tableTo": "organisations",
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },

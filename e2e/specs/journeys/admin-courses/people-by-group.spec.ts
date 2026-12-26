@@ -73,6 +73,8 @@ test('the tab of a course still counts everyone', async ({ page, signInAs }) => 
   const tab = courses.main.getByRole('tab', { name: /^People/ });
   await signInAs('admin');
   await courses.openCourse(COURSES.crowded);
+  // The number comes a moment after the tab.
+  await expect(tab).toHaveText(/\d/);
   const everyone = await tab.textContent();
   await courses.open(`/admin/courses/${COURSES.crowded}?team=${UNITS.sales}`);
   await expect(tab).toHaveAttribute('aria-selected', 'true');

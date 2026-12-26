@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
+import { setColor } from '../../helpers/brand';
 import { AdminShellPage } from '../../pages/admin-shell-page';
 import { courseOn, showFinished } from './lessons';
 import { bothSizes } from './pictures';
@@ -56,13 +57,6 @@ async function publish(page: Page): Promise<void> {
   await expect(page.getByText('Published. People see it')).toBeVisible();
 }
 
-async function setColor(page: Page, value: string): Promise<void> {
-  await page.getByRole('button', { name: /^Your own color/ }).click();
-  await page.getByRole('dialog').getByRole('textbox').first().fill(value);
-  await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
-  await expect(page.getByRole('button', { name: `Your own color, ${value}` })).toBeVisible();
-}
-
 const fileOf = (page: Page, picture: string): Locator =>
   page.locator(`input[type=file][aria-label$=" ${picture}"]`);
 
@@ -73,6 +67,7 @@ const reset = (page: Page, picture: string): Locator =>
 export async function changeEverything(page: Page): Promise<void> {
   await openBrand(page);
   await setColor(page, MAIN_COLOR);
+  await expect(page.getByRole('button', { name: `Your own color, ${MAIN_COLOR}` })).toBeVisible();
   const logo = { name: 'logo.svg', mimeType: 'image/svg+xml', buffer: LOGO };
   await fileOf(page, 'Your logo').setInputFiles(logo);
   await expect(reset(page, 'logo')).toBeVisible();

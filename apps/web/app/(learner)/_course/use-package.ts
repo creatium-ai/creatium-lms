@@ -46,8 +46,10 @@ interface Marks {
 
 const COVER: State = { opening: null, run: 0, starting: false, problem: null, note: null };
 const TAKEN_OFFLINE = { code: 'course_not_published', requestId: null };
+const ACCESS_ENDED = { code: 'access_ended', requestId: null };
 const GONE = new Set([
   TAKEN_OFFLINE.code,
+  ACCESS_ENDED.code,
   'not_enrolled',
   'not_found',
   'deactivated',
@@ -59,6 +61,9 @@ const LAST_SAVE_WITHIN_MS = 1000;
 function problemOf(failure: ClientFailure): LaunchProblem | null {
   if (failure.code === 'content_unavailable') {
     return 'not_set_up';
+  }
+  if (failure.code === 'lti_unavailable') {
+    return 'tools_off';
   }
   if (failure.code === OFFLINE) {
     return 'offline';
@@ -75,7 +80,9 @@ function afterLaunch(now: State, result: ClientResult<LaunchResponse>): State {
 /** Why a course that was read can no longer be open; null while it can. */
 function refusalOf(result: ClientResult<Playable>, open: boolean) {
   if (result.ok) {
-    return result.data.available ? null : TAKEN_OFFLINE;
+    const { available, ended } = result.data;
+    const closed = ended ? ACCESS_ENDED : TAKEN_OFFLINE;
+    return available ? null : closed;
   }
   const { failure } = result;
   // Content saves in a way of its own, so an ended sign-in is no reason to take it away.

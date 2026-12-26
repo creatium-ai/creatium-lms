@@ -1,8 +1,10 @@
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { holdCompanyStorage } from '../company-storage.js';
+import { opensLater } from '../courses/items/in-order.js';
 import { findMyCourse } from '../courses/my-course.js';
-import { courseItems, lessonPages, lessonPictures } from '../schema.js';
+import { courseItems, courses, lessonPages, lessonPictures } from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { pictureCanBeFound } from './findable.js';
 
 export type LessonPictureRow = Pick<
   typeof lessonPictures.$inferSelect,
@@ -30,17 +32,17 @@ export const addLessonPicture = (
 const isPicture = (organisationId: string, pictureId: string) =>
   and(eq(lessonPictures.id, pictureId), eq(lessonPictures.organisationId, organisationId));
 
-/** For its authors. Undefined for a picture of another organisation too. */
+/** For its authors. Undefined for a picture of another organisation, or a deleted course, too. */
 export async function findLessonPicture(
   db: Database,
   organisationId: string,
   pictureId: string,
 ): Promise<LessonPictureRow | undefined> {
-  const [row] = await db
+  const [forAuthors] = await db
     .select(picture)
     .from(lessonPictures)
-    .where(isPicture(organisationId, pictureId));
-  return row;
+    .where(and(isPicture(organisationId, pictureId), pictureCanBeFound));
+  return forAuthors;
 }
 
 export interface PictureRequest {
@@ -51,7 +53,10 @@ export interface PictureRequest {
   pictureId: string;
 }
 
-/** For a learner: only a picture in a page of a course they see among their own. */
+/**
+ * For a learner: only a picture in a page of a course they see among their own, and only once the
+ * page itself can be opened.
+ */
 export async function findMyLessonPicture(
   db: Database,
   request: PictureRequest,
@@ -62,8 +67,9 @@ export async function findMyLessonPicture(
     return undefined;
   }
   const [row] = await db
-    .select(picture)
+    .select({ ...picture, isInOrder: courses.inOrder })
     .from(courseItems)
+    .innerJoin(courses, eq(courses.id, courseItems.courseId))
     .innerJoin(lessonPages, eq(lessonPages.id, courseItems.pageId))
     .innerJoin(lessonPictures, sql`${lessonPictures.id} = any(${lessonPages.pictureIds})`)
     .where(
@@ -74,5 +80,10 @@ export async function findMyLessonPicture(
         isPicture(organisationId, pictureId),
       ),
     );
-  return row;
+  if (!row) {
+    return undefined;
+  }
+  const { isInOrder, ...found } = row;
+  const waits = isInOrder && (await db.transaction((tx) => opensLater(tx, request)));
+  return waits ? undefined : found;
 }

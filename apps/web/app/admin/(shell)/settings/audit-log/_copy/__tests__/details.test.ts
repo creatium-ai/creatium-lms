@@ -36,6 +36,9 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'person.two_step_off': ['person', {}],
   'person.google_linked': ['person', {}],
   'person.google_unlinked': ['person', {}],
+  'person.calendar_link_made': ['person', {}],
+  'person.calendar_link_renewed': ['person', {}],
+  'person.calendar_link_ended': ['person', {}],
   'person.removed': ['person', {}],
   'person.restored': ['person', {}],
   'person.created': ['person', {}],
@@ -80,6 +83,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'course.video_detached': ['course', { videoId: ID }],
   'unit.role_given': ['person', { ...ROLE, unitId: ID }],
   'unit.role_removed': ['person', { ...ROLE, unitId: ID }],
+  'course_emails.changed': ['organisation', { courseEmails: 'on' }],
   'ai_coach.changed': [
     'organisation',
     { changed: ['coachOn', 'coachName', 'coachLink', 'coachPicture'] },
@@ -101,7 +105,9 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   ],
   'course.published': ['course', {}],
   'course.unpublished': ['course', {}],
-  'course.deleted': ['course', { name: 'Field sales' }],
+  'course.deleted': ['course', { name: 'Field sales', ruleIds: [ID], pathIds: [ID] }],
+  'course.restored': ['course', {}],
+  'course.deleted_for_good': ['course', { name: 'Field sales' }],
   'course.scorm_package_added': ['course', { version: '1', scormVersion: '1.2', itemId: ID }],
   'course.cmi5_package_added': ['course', { version: '1', itemId: ID }],
   'course.modules_changed': [
@@ -203,6 +209,10 @@ const linesOf = (details: AuditEvent['details'], units: UnitNames = {}, type = '
   detailLines({ details, subject: { type, id: ID, name: null, status: 'active' } }, units);
 
 describe('the details of a record', () => {
+  it('names the order of the lessons of a course as a change', () => {
+    expect(linesOf({ changed: ['inOrder'] }, {}, 'course')).toEqual(['Changed: lesson order']);
+  });
+
   it('names changed fields, roles and statuses in plain words', () => {
     expect(linesOf({ changed: ['displayName', 'email'] })).toEqual(['Changed: name, email']);
     expect(linesOf({ role: 'it_admin' })).toEqual(['Role: Admin']);
@@ -219,7 +229,7 @@ describe('the details of a record', () => {
     const details = { changed: ['tools'], toolsOff: ['people', 'progress'], toolsOn: ['courses'] };
     expect(linesOf(details, {}, 'organisation')).toEqual([
       'Changed: what assistants can do',
-      'Turned off: People, groups and teams; Progress and reports',
+      'Turned off: People and teams; Progress and reports',
       'Turned on: Courses',
     ]);
     expect(linesOf({ toolsOff: ['something_new'] })).toEqual(['Turned off: something_new']);
@@ -240,6 +250,13 @@ describe('the details of a record', () => {
   ])('says who an enrolment rule for a %s covers, without its id', (kind, words) => {
     const ruleId = '11111111-1111-4111-8111-111111111109';
     expect(linesOf({ ruleId, kind })).toEqual([words]);
+  });
+
+  it('says that a rule is for whoever finishes another course, without the ids', () => {
+    const afterCourseId = '11111111-1111-4111-8111-111111111107';
+    expect(linesOf({ ...RULE, kind: 'course', afterCourseId })).toEqual([
+      'Enrolls: whoever finishes another course',
+    ]);
   });
 
   it.each([
@@ -377,6 +394,14 @@ describe('the details of a record', () => {
   it('says what changed about a course in its own words', () => {
     const details = { changed: ['title', 'category', 'thumbnailUrl', 'content'] };
     expect(linesOf(details, {}, 'course')).toEqual(['Changed: name, category, picture, content']);
+  });
+
+  it('says which rules and learning paths a course was taken out of, if any', () => {
+    expect(linesOf({ ruleIds: ['r1', 'r2'], pathIds: ['p1'] }, {}, 'course')).toEqual([
+      'Enrollment rules removed: r1, r2',
+      'Taken out of learning paths: p1',
+    ]);
+    expect(linesOf({ ruleIds: [], pathIds: [] }, {}, 'course')).toEqual([]);
   });
 
   it('says what changed about an outside tool in its own words', () => {

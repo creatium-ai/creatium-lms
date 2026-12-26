@@ -1,6 +1,6 @@
 import { seenKey } from '../../course-spreadsheet/checked.js';
 import { type Ask } from './two-organisations.js';
-import { type Things } from './things.js';
+import { DELETION, type Things } from './things.js';
 
 type With = Ask['with'];
 
@@ -51,6 +51,9 @@ const requests: Record<string, With | With[]> = {
     () => '/me/name',
     () => ({ displayName: 'New name' }),
   ),
+  'GET /me/calendar-link': at(() => '/me/calendar-link'),
+  'POST /me/calendar-link': at(() => '/me/calendar-link'),
+  'DELETE /me/calendar-link': at(() => '/me/calendar-link'),
   'GET /me/sign-in': at(() => '/me/sign-in'),
   'PUT /me/password': at(
     () => '/me/password',
@@ -251,6 +254,16 @@ const requests: Record<string, With | With[]> = {
   'POST /courses/:courseId/publish': at((a) => `/courses/${a.course}/publish`),
   'POST /courses/:courseId/unpublish': at((a) => `/courses/${a.course}/unpublish`),
   'DELETE /courses/:courseId': at((a) => `/courses/${a.course}`),
+  'GET /deleted-courses': [
+    at(() => '/deleted-courses'),
+    at(() => '/deleted-courses?search=course'),
+  ],
+  'POST /deleted-courses/:courseId/restore': at(
+    (a) => `/deleted-courses/${a.deletedCourse}/restore`,
+  ),
+  'DELETE /deleted-courses/:courseId': at(
+    (a) => `/deleted-courses/${a.deletedCourse}?deletion=${DELETION}`,
+  ),
   'GET /courses/:courseId/picture': at((a) => `/courses/${a.course}/picture`),
   'PUT /courses/:courseId/picture': at(
     (a) => `/courses/${a.course}/picture`,
@@ -396,6 +409,10 @@ const requests: Record<string, With | With[]> = {
       (a) => `/courses/${a.course}/enrolment-rules/dry-run`,
       () => ({ target: { kind: 'organisation' } }),
     ),
+    at(
+      (a) => `/courses/${a.course}/enrolment-rules/dry-run`,
+      (a) => ({ target: { kind: 'course', afterCourseId: a.dividedCourse } }),
+    ),
   ],
   'POST /courses/:courseId/enrolment-rules': [
     at(
@@ -409,6 +426,10 @@ const requests: Record<string, With | With[]> = {
     at(
       (a) => `/courses/${a.dividedCourse}/enrolment-rules`,
       () => ({ target: { kind: 'organisation' } }),
+    ),
+    at(
+      (a) => `/courses/${a.course}/enrolment-rules`,
+      (a) => ({ target: { kind: 'course', afterCourseId: a.dividedCourse } }),
     ),
   ],
   'PATCH /courses/:courseId/enrolment-rules/:ruleId': at(
@@ -567,6 +588,11 @@ const requests: Record<string, With | With[]> = {
     () => '/admin/mcp',
     () => ({ enabled: false, chatgpt: false, claude: false, version: 1 }),
   ),
+  'GET /admin/course-emails': at(() => '/admin/course-emails'),
+  'PUT /admin/course-emails': at(
+    () => '/admin/course-emails',
+    () => ({ enabled: false }),
+  ),
   'POST /admin/scim/tokens': at(
     () => '/admin/scim/tokens',
     () => ({ label: 'New' }),
@@ -650,6 +676,7 @@ export const leftOut: Record<string, string> = {
   'GET /invites/open/:token': 'the secret link is the credential',
   'POST /invites/open/:token/password': 'the secret link is the credential',
   'GET /media/videos/:token': 'the secret link is the credential',
+  'GET /calendar/:key': 'the secret link is the credential',
   'GET /admin/lti/keys': 'the public keys of the install',
   'POST /admin/lti/keys/rotate': 'the keys of the install',
   'POST /admin/ai-provider/:provider/check': 'calls the provider with the key it is given',

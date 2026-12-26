@@ -90,46 +90,63 @@ describe('adding a mapping', () => {
 });
 
 describe('changing the role a group gives', () => {
-  it('sends only the role', async () => {
+  it('sends only the role, and the one that was seen', async () => {
     api.updateGroupRoleMapping.mockResolvedValue(ok(aMapping({ role: 'author' })));
-    expect(await changeMappingRole(MAPPING_ID, 'author')).toEqual({ kind: 'changed' });
-    expect(api.updateGroupRoleMapping).toHaveBeenCalledWith(MAPPING_ID, { role: 'author' });
+    expect(await changeMappingRole(MAPPING_ID, 'author', 'admin')).toEqual({ kind: 'changed' });
+    const sent = { role: 'author', seenRole: 'admin' };
+    expect(api.updateGroupRoleMapping).toHaveBeenCalledWith(MAPPING_ID, sent);
     expect(api.revalidatePath).toHaveBeenCalledWith(PAGE);
   });
 
   it('asks the API for nothing when the id or the role is not one', async () => {
-    expect(await changeMappingRole('../me', 'author')).toEqual(refused('failed'));
-    expect(await changeMappingRole(MAPPING_ID, 'owner')).toEqual(refused('failed'));
+    expect(await changeMappingRole('../me', 'author', 'admin')).toEqual(refused('failed'));
+    expect(await changeMappingRole(MAPPING_ID, 'owner', 'admin')).toEqual(refused('failed'));
+    expect(await changeMappingRole(MAPPING_ID, 'author', undefined)).toEqual(refused('failed'));
     expect(api.updateGroupRoleMapping).not.toHaveBeenCalled();
   });
 
   it('says why the API would not change it', async () => {
     api.updateGroupRoleMapping.mockResolvedValueOnce(no('conflict'));
-    expect(await changeMappingRole(MAPPING_ID, 'author')).toEqual(refused('change_refused'));
+    expect(await changeMappingRole(MAPPING_ID, 'author', 'admin')).toEqual(
+      refused('change_refused'),
+    );
     api.updateGroupRoleMapping.mockResolvedValueOnce(no('not_found'));
-    expect(await changeMappingRole(MAPPING_ID, 'author')).toEqual(refused('gone'));
+    expect(await changeMappingRole(MAPPING_ID, 'author', 'admin')).toEqual(refused('gone'));
+  });
+
+  it('says the group gives another role by now, and shows the page fresh', async () => {
+    api.updateGroupRoleMapping.mockResolvedValue(no('conflict', { paths: ['seenRole'] }));
+    expect(await changeMappingRole(MAPPING_ID, 'author', 'admin')).toEqual(refused('moved'));
+    expect(api.revalidatePath).toHaveBeenCalledWith(PAGE);
   });
 });
 
 describe('removing a mapping', () => {
-  it('removes it and shows the page fresh', async () => {
+  it('removes it as it was seen and shows the page fresh', async () => {
     api.deleteGroupRoleMapping.mockResolvedValue(ok(null));
-    expect(await removeMapping(MAPPING_ID)).toEqual({ kind: 'removed' });
-    expect(api.deleteGroupRoleMapping).toHaveBeenCalledWith(MAPPING_ID);
+    expect(await removeMapping(MAPPING_ID, 'admin')).toEqual({ kind: 'removed' });
+    expect(api.deleteGroupRoleMapping).toHaveBeenCalledWith(MAPPING_ID, 'admin');
     expect(api.revalidatePath).toHaveBeenCalledWith(PAGE);
   });
 
-  it('asks the API for nothing when the id is not one', async () => {
-    expect(await removeMapping('../me')).toEqual(refused('failed'));
+  it('asks the API for nothing when the id or the role is not one', async () => {
+    expect(await removeMapping('../me', 'admin')).toEqual(refused('failed'));
+    expect(await removeMapping(MAPPING_ID, undefined)).toEqual(refused('failed'));
     expect(api.deleteGroupRoleMapping).not.toHaveBeenCalled();
   });
 
   it('says the last IT admin stays, and shows the page fresh when the mapping is gone', async () => {
     api.deleteGroupRoleMapping.mockResolvedValueOnce(no('conflict'));
-    expect(await removeMapping(MAPPING_ID)).toEqual(refused('last_admin'));
+    expect(await removeMapping(MAPPING_ID, 'admin')).toEqual(refused('last_admin'));
     expect(api.revalidatePath).not.toHaveBeenCalled();
     api.deleteGroupRoleMapping.mockResolvedValueOnce(no('not_found'));
-    expect(await removeMapping(MAPPING_ID)).toEqual(refused('gone'));
+    expect(await removeMapping(MAPPING_ID, 'admin')).toEqual(refused('gone'));
+    expect(api.revalidatePath).toHaveBeenCalledWith(PAGE);
+  });
+
+  it('says the group gives another role by now, and shows the page fresh', async () => {
+    api.deleteGroupRoleMapping.mockResolvedValue(no('conflict', { paths: ['seenRole'] }));
+    expect(await removeMapping(MAPPING_ID, 'admin')).toEqual(refused('moved'));
     expect(api.revalidatePath).toHaveBeenCalledWith(PAGE);
   });
 });

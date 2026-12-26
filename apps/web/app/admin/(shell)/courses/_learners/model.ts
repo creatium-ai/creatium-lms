@@ -34,6 +34,11 @@ export interface LearnerRow {
   scores: Score[];
   /** Left out where the due date is not this person's own: a rule or a learning path has it. */
   own?: { due: DueDate; note?: string };
+  /**
+   * When their access ends, `at` null without an end. Left out for a removed person, and from a
+   * server that has no end of access yet.
+   */
+  end?: { at: string | null; ended: boolean };
   removed: boolean;
 }
 
@@ -72,6 +77,13 @@ function ownOf({ byHand, removedAt, dueAt, ownDueAt }: LearnerProgress): Learner
   return { due: dueAtOf(ownDueAt), note };
 }
 
+function endOf({ removedAt, endsAt }: LearnerProgress): LearnerRow['end'] {
+  if (removedAt !== null || endsAt === undefined) {
+    return undefined;
+  }
+  return { at: endsAt, ended: endsAt !== null && Date.parse(endsAt) <= Date.now() };
+}
+
 const dueWords = (at: string | null): Pick<LearnerRow, 'due' | 'dueInList'> =>
   at === null
     ? { due: null, dueInList: null }
@@ -96,6 +108,7 @@ export function toRow(learner: LearnerProgress): LearnerRow {
     overdue: learner.overdue,
     scores: toScores(learner.scores),
     own: ownOf(learner),
+    end: endOf(learner),
     removed: learner.removedAt !== null,
   };
 }

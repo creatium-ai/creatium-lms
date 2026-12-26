@@ -10,7 +10,8 @@ import {
 } from '../../__tests__/lti-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
 import { attempts, courses, enrolments, ltiResults } from '../../schema.js';
-import { findLtiLineItem, listLtiLineItems, recordLtiScore, type ScoreRecord } from '../scores.js';
+import { findLtiLineItem, listLtiLineItems } from '../line-items.js';
+import { recordLtiScore, type ScoreRecord } from '../scores.js';
 
 let t: OpenTestDb;
 let org: string;
@@ -50,7 +51,13 @@ describe('line items', () => {
   it('lists the tool’s line item for a launched course, labelled with the course', async () => {
     const { learner, launch, scope } = await launchedLearner();
     const course = await stored.course(t.db, learner.courseId);
-    const expected = { id: launch.lineItemId, courseId: learner.courseId, label: course.title };
+    const { courseId } = learner;
+    const expected = {
+      id: launch.lineItemId,
+      courseId,
+      resourceLinkId: courseId,
+      label: course.title,
+    };
     expect(await findLtiLineItem(t.db, scope, launch.lineItemId)).toEqual({
       ...expected,
       scoreMaximum: 100,

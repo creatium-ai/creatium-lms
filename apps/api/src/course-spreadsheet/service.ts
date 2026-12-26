@@ -69,7 +69,7 @@ export async function importCourses(
   const result = await importDrafts(db, actor, RULES, {
     key: importKey(send, bytes),
     courses: courses.flatMap(({ value }) => value ?? []),
-    isSeen: (titles) => seenKey(bytes, titles) === seen,
+    isSeen: (here) => seenKey(bytes, here) === seen,
   });
   if (result.status !== 'made' && result.status !== 'already_made') {
     throw REFUSALS[result.status]();

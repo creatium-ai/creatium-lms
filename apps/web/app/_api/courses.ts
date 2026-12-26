@@ -7,6 +7,7 @@ import {
   RenamedCategory,
   ReportCourseList,
   type CreateCourseBody,
+  type ChangeEnrolmentBody,
   type LearnersFileQuery,
   type OwnDueDate,
   type RenameCategoryBody,
@@ -111,6 +112,18 @@ export const enrolPerson = (
       shape: EnrolledByHand,
       ...(due ? { body: { due } } : {}),
     },
+    session,
+  );
+
+/** Another due date or day access ends, or none, for one person. */
+export const changeEnrolment = (
+  courseId: string,
+  userId: string,
+  body: ChangeEnrolmentBody,
+  session?: ApiSession,
+): Promise<ApiResult<Enrolment>> =>
+  callAdminApi(
+    { method: 'PATCH', path: enrolmentOf(courseId, userId), body, shape: Enrolment },
     session,
   );
 

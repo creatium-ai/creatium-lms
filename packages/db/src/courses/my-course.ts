@@ -4,10 +4,12 @@ import { type Database } from '../sign-in.js';
 import { accessOf, toAccess, type AccessJson, type CourseAccess } from './access.js';
 import { type AttemptState } from './attempt-state.js';
 import { type CourseKindName } from './authoring.js';
+import { countedAs, type CountedAs } from './counted-as.js';
 import { type CoverRow } from './cover.js';
 import { dueOfEnrolment, pathDayOfEnrolment, toDue, type DueJson } from './due.js';
 import { type LaunchRequest } from './launch.js';
 import { type OwnMark, toOwnMark } from './mark-read.js';
+import { notDeleted } from './not-deleted.js';
 import { videoBeforeOf, type VideoBefore } from './video-before.js';
 
 const { attempts, courses, enrolments } = schema;
@@ -86,6 +88,8 @@ export interface MyCourse extends OwnMark, CourseAccess {
   /** Left out where it was not looked up, and when no learning path asks for a day. */
   pathDueAt?: Date;
   state: 'not_started' | 'in_progress' | 'completed';
+  /** Which figure of the person's summary counts it. */
+  countedAs: CountedAs;
   /** False once the course is unpublished or the person's access ended. It stays in their lists. */
   available: boolean;
   course: CoverRow & {
@@ -113,6 +117,7 @@ interface MyCourseRow {
   itemCounts: ItemCounts | null;
   due: DueJson;
   access?: AccessJson;
+  countedAs: CountedAs;
   pathDay?: string | null;
 }
 
@@ -164,6 +169,7 @@ export function toMyCourse(row: MyCourseRow): MyCourse {
     ...(row.pathDay ? { pathDueAt: new Date(row.pathDay) } : {}),
     ...access,
     state: stateOf(row),
+    countedAs: row.countedAs,
     available: course.published && !access.ended,
     course: {
       id: course.id,
@@ -187,6 +193,9 @@ export type MyCourseResult =
   | { status: 'found'; course: MyCourse }
   | { status: 'not_found' | 'not_enrolled' | 'not_published' };
 
+const askedCourse = ({ courseId, organisationId }: LaunchRequest) =>
+  and(eq(courses.id, courseId), eq(courses.organisationId, organisationId), notDeleted);
+
 /** One of the person's courses as their list shows it. It only reads: nothing starts or completes. */
 export async function findMyCourse(db: Database, request: LaunchRequest): Promise<MyCourseResult> {
   const [row] = await db
@@ -197,6 +206,7 @@ export async function findMyCourse(db: Database, request: LaunchRequest): Promis
       itemCounts,
       due: dueOfEnrolment,
       access: accessOfEnrolment,
+      countedAs,
       pathDay: pathDayOfEnrolment,
     })
     .from(courses)
@@ -210,9 +220,7 @@ export async function findMyCourse(db: Database, request: LaunchRequest): Promis
       ),
     )
     .leftJoin(attempts, currentAttempt)
-    .where(
-      and(eq(courses.id, request.courseId), eq(courses.organisationId, request.organisationId)),
-    );
+    .where(askedCourse(request));
   if (!row) {
     return { status: 'not_found' };
   }
