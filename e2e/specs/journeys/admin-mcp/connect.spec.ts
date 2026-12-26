@@ -71,12 +71,7 @@ test('a creator connects an assistant from their picture', async ({
   });
 });
 
-test('with one assistant on, the page names that one only', async ({
-  page,
-  request,
-  signInAs,
-  isMobile,
-}) => {
+test('with one assistant on, the page names that one only', async ({ page, request, signInAs }) => {
   const connect = new ConnectPage(page);
   await chooseAssistants(request, await signInAs('author'), { chatgpt: true, claude: false });
   await page.goto(CONNECT_PATH);
