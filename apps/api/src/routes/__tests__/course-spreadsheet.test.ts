@@ -127,6 +127,20 @@ describe('importing it', () => {
     expect(await coursesOf()).toHaveLength(4);
   });
 
+  it('counts no deleted course, so one that came and was deleted since the check changes nothing', async () => {
+    const [one, two] = [await check(FILE), await check(FILE)];
+    const { id } = (await author.call('post', '/courses', { title: 'Water' })).body as {
+      id: string;
+    };
+    expect((await author.call('delete', `/courses/${id}`)).status).toBe(200);
+    const now = await check(FILE);
+    expect(now.courses.map(({ exists }) => exists)).toEqual([false, false]);
+    expect(now.checked?.seen).toBe(one.checked?.seen);
+
+    expect(await made(importAs(one.checked, FILE))).toEqual({ outcome: 'made', courses: 2 });
+    expect((await importAs(two.checked, FILE)).status).toBe(409);
+  });
+
   it('refuses a file with a fault, names the line, and makes nothing', async () => {
     const { checked } = await check(FILE);
     const res = await importAs(checked, csv(`Fire,,,,One,,${URL}`, 'Fire,,,,=cmd,,'));

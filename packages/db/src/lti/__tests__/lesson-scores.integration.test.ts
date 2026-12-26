@@ -14,7 +14,7 @@ import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/t
 import { launchItem } from '../../courses/items/launch.js';
 import { reportProgress } from '../../courses/progress.js';
 import { listKeptResults } from '../../courses/scores.js';
-import { attempts, courseItems, enrolments, ltiResults } from '../../schema.js';
+import { attempts, courseItems, courses, enrolments, ltiResults } from '../../schema.js';
 import { findLtiLineItem, listLtiLineItems } from '../line-items.js';
 import { recordLtiScore } from '../scores.js';
 
@@ -205,6 +205,35 @@ describe('the score columns of a tool', () => {
     const elsewhere = { ...scopeOf(learner), organisationId: await seedOrganisation(t.db) };
     expect(await findLtiLineItem(t.db, elsewhere, lineItemId)).toBeUndefined();
     await hideItem(t.db, learner.items[0]);
+    expect(await findLtiLineItem(t.db, scopeOf(learner), lineItemId)).toBeUndefined();
+  });
+
+  // People can be enrolled in a deleted course only by an API older than this one.
+  it.each([
+    [
+      'a lesson',
+      async () => {
+        const learner = await seedToolLessons(t.db, org);
+        return { learner, ...(await startedLesson(t.db, learner, learner.items[0])) };
+      },
+    ],
+    [
+      'the whole course',
+      async () => {
+        const learner = await seedLtiLearner(t.db, org);
+        return { learner, ...(await startedLaunch(t.db, learner)) };
+      },
+    ],
+  ])('leave out %s once the course is deleted', async (_, open) => {
+    const { learner, lineItemId } = await open();
+    const { courseId } = learner;
+    const listed = () => listLtiLineItems(t.db, scopeOf(learner), { limit: 10 });
+    expect(await listed()).toHaveLength(1);
+    await t.db
+      .update(courses)
+      .set({ published: false, deletedAt: new Date() })
+      .where(eq(courses.id, courseId));
+    expect(await listed()).toEqual([]);
     expect(await findLtiLineItem(t.db, scopeOf(learner), lineItemId)).toBeUndefined();
   });
 

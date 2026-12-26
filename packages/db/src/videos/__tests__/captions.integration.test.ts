@@ -7,12 +7,15 @@ import {
   MiB,
   READY,
   seedCaptions,
+  seedCourseFile,
   seedFileEnrolment,
   seedVideo,
 } from '../../__tests__/video-seeds.js';
 import { readMovedPage } from '../../move/read.js';
 import * as schema from '../../schema.js';
-import { captionsFor, listCaptions, saveCaptions } from '../captions.js';
+import { deleteCourse } from '../../courses/delete.js';
+import { restoreCourse } from '../../courses/restore.js';
+import { captionsFor, listCaptions, removeCaptions, saveCaptions } from '../captions.js';
 import { forgetVideos } from '../sweep.js';
 
 const { videoCaptions, videos } = schema;
@@ -90,5 +93,34 @@ describe('the captions of a video', () => {
     await t.db.update(videos).set({ state: 'deleting' }).where(eq(videos.id, gone.id));
     const { rows } = await readMovedPage(t.db, org, 'video_captions');
     expect(rows).toMatchObject([{ video_id: videoId, language: 'pt-BR', vtt }]);
+  });
+});
+
+describe('the captions of a deleted course', () => {
+  let courseId: string;
+  let file: string;
+  const remove = () => removeCaptions(t.db, unnamed(org), { videoId: file, language: 'en' });
+  const list = () => listCaptions(t.db, { organisationId: org, videoId: file });
+
+  beforeEach(async () => {
+    courseId = await seedCourse(t.db, org, { published: false });
+    file = (await seedCourseFile(t.db, org, courseId)).id;
+    await seedCaptions(t.db, org, file);
+    expect(await deleteCourse(t.db, unnamed(org), courseId)).toBe('deleted');
+  });
+
+  it('cannot be read or changed, and are there when it comes back', async () => {
+    expect(await list()).toBeUndefined();
+    expect(await save('de', 10, file)).toBe('not_found');
+    expect(await remove()).toBe(false);
+    await restoreCourse(t.db, unnamed(org), courseId);
+    expect(await list()).toEqual(['en']);
+  });
+
+  it('stay as they are for a copy that plays the same file', async () => {
+    await seedCourse(t.db, org, { ...VIDEO_CONTENT, contentUrl: null, videoId: file });
+    expect(await list()).toEqual(['en']);
+    expect(await save('de', 10, file)).toBe('saved');
+    expect(await remove()).toBe(true);
   });
 });

@@ -6,6 +6,7 @@ import { coursePictures, courses } from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { holdAnyCategory } from '../category-lock.js';
 import { type CourseRow } from '../content-values.js';
+import { notDeleted } from '../not-deleted.js';
 import { copyModules } from './modules.js';
 import { copyPackages } from './packages.js';
 import { copyTitle } from './title.js';
@@ -18,6 +19,8 @@ function columnsToCopy(course: CourseRow) {
     modulesRevision: _revision,
     createdAt: _createdAt,
     updatedAt: _updatedAt,
+    deletedAt: _deletedAt,
+    deletedBy: _deletedBy,
     ...kept
   } = course;
   const coverVersion = course.coverVersion === null ? null : randomUUID();
@@ -44,7 +47,8 @@ async function copyPicture(tx: Transaction, from: CourseRow, to: CourseRow): Pro
  * scores. Nor does what it may read about a learner, which is decided for each course.
  *
  * Uploaded files are not stored twice: both courses name the same ones, and the sweeps keep a file
- * for as long as any course has it. Undefined when the company has no such course.
+ * for as long as any course has it. Undefined when the company has no such course, or
+ * has deleted it.
  */
 export const copyCourse = (
   db: Database,
@@ -58,7 +62,7 @@ export const copyCourse = (
     const [course] = await tx
       .select()
       .from(courses)
-      .where(and(eq(courses.id, id), eq(courses.organisationId, actor.organisationId)))
+      .where(and(eq(courses.id, id), eq(courses.organisationId, actor.organisationId), notDeleted))
       .for('share');
     if (!course) {
       return undefined;
