@@ -23,6 +23,7 @@ const COURSE = aCourse({
   category: 'Sales',
 });
 const OPENED = valuesOf(COURSE);
+const SAVED = { kind: 'saved', id: COURSE_ID, updatedAt: COURSE.updatedAt };
 const change = (typed: Partial<FormValues>, ...lost: Partial<FormValues>[]) =>
   changeCourse(COURSE_ID, {
     values: { ...OPENED, ...typed },
@@ -50,7 +51,7 @@ describe('a change of a course, with what its form opened with', () => {
     [{ category: '' }, { category: null }],
     [{ title: ' Price talk ', category: 'Safety' }, { category: 'Safety' }],
   ])('sends only %o', async (typed, body) => {
-    expect(await change(typed)).toEqual({ kind: 'saved', id: COURSE_ID });
+    expect(await change(typed)).toEqual(SAVED);
     expect(sent()).toEqual(body);
   });
 
@@ -98,7 +99,7 @@ describe('a change after a save that got no answer', () => {
 
   it('puts the old text back over what that save had stored', async () => {
     stored(landed);
-    expect(await change({}, lost)).toEqual({ kind: 'saved', id: COURSE_ID });
+    expect(await change({}, lost)).toEqual(SAVED);
     expect(sent()).toEqual({ title: 'Price talk', was: { title: 'Mine' } });
   });
 
@@ -107,7 +108,7 @@ describe('a change after a save that got no answer', () => {
     ['is sent again when it never arrived', {}, { title: 'Mine', was: { title: 'Price talk' } }],
   ])('%s', async (_, now, body) => {
     stored(now);
-    expect(await change(lost, lost)).toEqual({ kind: 'saved', id: COURSE_ID });
+    expect(await change(lost, lost)).toMatchObject({ kind: 'saved', id: COURSE_ID });
     expect(sent()).toEqual(body);
   });
 
