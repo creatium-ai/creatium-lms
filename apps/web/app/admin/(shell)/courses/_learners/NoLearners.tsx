@@ -1,7 +1,6 @@
 import { Button, EmptyState, UsersIcon } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { PastEnd } from '../../../_list/PastEnd';
-import { Wrap } from '../_course/styles';
 import { AMONG_COPY, LEARNERS_COPY as C, nobody, SHOW_ALL } from './learners-copy';
 import type { Listed } from './load';
 import type { useLearnerList } from './useLearnerList';
@@ -30,5 +29,5 @@ export function NoLearners({ view, list, canEnrol }: NoLearnersProps): JSX.Eleme
     </Button>
   );
   const title = among?.gone ? AMONG_COPY.gone : nobody(status, among);
-  return <EmptyState icon={icon} title={<Wrap>{title}</Wrap>} action={everyone} />;
+  return <EmptyState icon={icon} title={title} action={everyone} />;
 }

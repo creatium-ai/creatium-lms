@@ -36,6 +36,13 @@ async function expectPlaces(page: Page, courses: CoursesPage): Promise<void> {
   expect(Math.abs(among.height - status.height), 'heights').toBeLessThan(1);
 }
 
+/** The card cuts off what is wider, so the page does not scroll sideways and only the boxes tell. */
+async function expectInside(part: Locator, card: Locator): Promise<void> {
+  const [inner, outer] = [await boxOf(part), await boxOf(card)];
+  expect(inner.x, 'its left end').toBeGreaterThanOrEqual(outer.x);
+  expect(inner.x + inner.width, 'its right end').toBeLessThanOrEqual(outer.x + outer.width);
+}
+
 /** Cut at the end with a mark, and never wider than the button. */
 const isCutWithDots = (button: Locator): Promise<boolean> =>
   button.evaluate((element) =>
@@ -70,9 +77,7 @@ test('a long name is cut on the button, and whole under it and in the list', asy
     await expectPlaces(page, courses);
     expect(await isCutWithDots(courses.amongFilter)).toBe(true);
     await expect(words).toBeVisible();
-    const [title, row] = [await boxOf(nobody), await boxOf(words)];
-    expect(title.x, 'its left end').toBeGreaterThanOrEqual(row.x);
-    expect(title.width, 'no wider than the page').toBeLessThanOrEqual(row.width);
+    await expectInside(nobody, courses.emptyCard);
   });
   await courses.amongFilter.click();
   const chosen = page.getByRole('option', { selected: true });

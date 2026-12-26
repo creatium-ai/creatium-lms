@@ -286,6 +286,11 @@ export class CoursesPage {
     return this.page.getByRole('combobox', { name: /^Search teams/ });
   }
 
+  /** The card around the words that say why a list is empty. */
+  get emptyCard(): Locator {
+    return this.main.locator('[data-empty-state]').locator('xpath=..');
+  }
+
   get amongChoices(): Locator {
     return this.page.getByRole('option');
   }
