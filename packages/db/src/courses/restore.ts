@@ -1,11 +1,12 @@
-import { and, desc, eq, getTableColumns, sql } from 'drizzle-orm';
+import { and, eq, getTableColumns, sql } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
 import { type CourseDeleted } from '../audit-courses.js';
 import { holdLiveLtiTool } from '../lti/tools.js';
-import { auditEvents, courses } from '../schema.js';
+import { courses } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { setPublished } from './authoring.js';
 import { type CourseRow, NO_CONTENT } from './content-values.js';
+import { lastDeletion } from './last-deletion.js';
 import { isDeleted } from './not-deleted.js';
 import { timeText } from './raw.js';
 
@@ -37,19 +38,7 @@ export async function holdDeleted(
 }
 
 async function lostWith(tx: Transaction, course: CourseRow): Promise<NotRestored | undefined> {
-  const [event] = await tx
-    .select({ details: auditEvents.details })
-    .from(auditEvents)
-    .where(
-      and(
-        eq(auditEvents.organisationId, course.organisationId),
-        eq(auditEvents.targetType, 'course'),
-        eq(auditEvents.targetId, course.id),
-        eq(auditEvents.action, 'course.deleted'),
-      ),
-    )
-    .orderBy(desc(auditEvents.createdAt))
-    .limit(1);
+  const event = await lastDeletion(tx, { ...course, courseId: course.id });
   const { ruleIds, pathIds } = (event?.details ?? {}) as Partial<CourseDeleted>;
   return ruleIds && pathIds
     ? { enrolmentRules: ruleIds.length, learningPaths: pathIds.length }

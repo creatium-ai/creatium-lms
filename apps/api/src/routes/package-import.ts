@@ -24,10 +24,10 @@ import { DEFAULT_LIMITS } from '../scorm/package/limits.js';
 import { PackageRefused } from '../scorm/package/problems.js';
 import { MAX_UPLOADS_OF_ONE, receiveUpload, type UploadRules } from '../scorm/package/receive.js';
 import { type ObjectStore } from '../storage/object-store.js';
-import { type Place, refusedPlace } from './package-place.js';
+import { type AskedPlace, type Place, refusedPlace } from './package-place.js';
 
 /** What the record of every package holds, of whichever kind. */
-export interface StoredPackage extends Place {
+export interface StoredPackage extends AskedPlace {
   id: string;
   totalBytes: number;
   storagePrefix: string;
@@ -71,7 +71,7 @@ export interface PackageUpload<L extends Launchable, R extends PackageRow, S> {
   toShape: (row: R) => NoInfer<S>;
 }
 
-interface Target extends Place {
+interface Target extends AskedPlace {
   store: ObjectStore;
   actor: AuditActor;
   log: Log;
@@ -96,7 +96,7 @@ const leftover =
     });
 
 const storedAs = (
-  ids: Pick<StoredPackage, 'id' | 'courseId' | 'target' | 'storagePrefix'>,
+  ids: Pick<StoredPackage, 'id' | 'courseId' | 'deletionSeen' | 'target' | 'storagePrefix'>,
   { files, totalBytes }: ImportedPackage<Launchable>,
 ): StoredPackage => ({
   ...ids,
@@ -143,8 +143,9 @@ async function addPackage<L extends Launchable, R extends PackageRow, S>(
   }).finally(() => received.discard());
   let kept = false;
   try {
-    const { target } = into;
-    const stored = storedAs({ id, courseId, target, storagePrefix: prefix }, imported);
+    const { target, deletionSeen } = into;
+    const ids = { id, courseId, deletionSeen, target, storagePrefix: prefix };
+    const stored = storedAs(ids, imported);
     const result = await upload.add(db, actor, stored, imported.launch);
     if (result.status !== 'added') {
       throw refusedPlace(result.status);
