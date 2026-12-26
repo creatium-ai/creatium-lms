@@ -51,7 +51,7 @@ async function removeGarbage(db: Database, store: MediaStore, log: Log): Promise
 }
 
 /** Uploads storage began for a row that never learned of them: the API stopped in between. */
-async function dropStrays(db: Database, store: MediaStore, now: number): Promise<number> {
+async function dropStrays(db: Database, store: MediaStore, log: Log, now: number): Promise<number> {
   const old = (await store.openUploads(PREFIX)).filter(
     (upload) => now - upload.startedAt.getTime() > STRAY_AFTER_MS,
   );
@@ -64,8 +64,13 @@ async function dropStrays(db: Database, store: MediaStore, now: number): Promise
     if (known.has(stray.uploadId) || (await closedVideoOwner(db, stray.key))) {
       continue;
     }
-    await store.abort(stray.key, stray.uploadId);
-    removed += 1;
+    try {
+      await store.abort(stray.key, stray.uploadId);
+      removed += 1;
+    } catch (err) {
+      const fields = { uploadId: stray.uploadId, error: reasonOf(err) };
+      log({ level: 'error', msg: 'video upload not aborted', ...fields });
+    }
   }
   return removed;
 }
@@ -87,7 +92,7 @@ export async function sweepVideos(
     }
   };
   const files = await step('files', () => removeGarbage(db, store, log));
-  const strays = await step('uploads', () => dropStrays(db, store, now));
+  const strays = await step('uploads', () => dropStrays(db, store, log, now));
   const grants = await step('addresses', () => forgetExpiredGrants(db));
   if (files + strays > 0) {
     log({ level: 'info', msg: 'unused video files removed', files, strays, grants });

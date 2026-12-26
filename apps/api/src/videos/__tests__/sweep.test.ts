@@ -178,3 +178,19 @@ it('puts a file storage will not remove behind the others, so fifty such never h
 
   expect([await rowOf(later.id), await rowOf(canceled.id)]).toEqual([undefined, undefined]);
 });
+
+it('says which upload storage will not abort, and goes on with the ones after it', async () => {
+  const store = memoryMediaStore();
+  const first = await store.start(`videos/${org}/first`);
+  await store.start(`videos/${org}/second`);
+  const { abort } = store;
+  store.abort = (key, id) => (id === first ? Promise.reject(new Error('denied')) : abort(key, id));
+  const lines: LogEntry[] = [];
+
+  await sweepVideos(t.db, store, (line) => lines.push(line), Date.now() + DAY + 1000);
+
+  expect([...store.uploads.keys()]).toEqual([first]);
+  expect(lines).toContainEqual(
+    expect.objectContaining({ level: 'error', uploadId: first, error: 'denied' }),
+  );
+});
