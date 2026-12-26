@@ -8,7 +8,7 @@ import { changeCourseAction, sendPictureAction } from '../../_actions/actions';
 import { CONTENT_COPY as LEAVE } from '../../_modules/content-copy';
 import { COVER_COPY } from '../../_cover/cover-copy';
 import { shrink } from '../../../brand/_screen/shrink';
-import { rulesOf, valuesOf } from '../course-form';
+import { seenFormOf } from '../seen-form';
 import { CourseForm } from '../CourseForm';
 import { PAGE_COPY } from '../video-page';
 
@@ -29,12 +29,7 @@ const RENAMED: Course = {
   updatedAt: '2026-12-01T09:00:00.000Z',
 };
 const formOf = (course: Course) => (
-  <CourseForm
-    course={course}
-    rules={rulesOf(course)}
-    initial={valuesOf(course)}
-    categories={['Field sales', 'Safety', 'Sales']}
-  />
+  <CourseForm {...seenFormOf(course)} categories={['Field sales', 'Safety', 'Sales']} />
 );
 const field = (name: string) => screen.getByRole('textbox', { name: new RegExp(`^${name}`) });
 const chip = (name: string) => screen.getByRole('button', { name });

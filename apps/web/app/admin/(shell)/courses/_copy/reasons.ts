@@ -19,15 +19,23 @@ const noPicture = (why = 'Save again to try it once more, or choose another one.
 const categoryMoved = (category: string): string =>
   `This course ${category ? `is in “${category}”` : 'has no category'} now, so nothing was saved yet. If that is wrong, choose its category again. Then save.`;
 
+export const CHANGED_MEANWHILE =
+  'Someone else changed this course meanwhile, so nothing was saved.';
+
+/** The reasons that need nothing more to be told. */
+const ALWAYS = {
+  signed_out: 'Your session has ended. Reload the page to sign in again.',
+  forbidden:
+    'You can no longer do this. Your roles may have changed. Reload to see what you can do.',
+  gone: 'This course no longer exists. It may have been deleted.',
+  changed_meanwhile: CHANGED_MEANWHILE,
+  unreachable:
+    'The LMS could not be reached, so this may not have been saved. Check, then try again.',
+} as const;
+
 /** Why an action did not happen, as one plain sentence. `conflict` is worded per action. */
 export function failureText(failure: Failure, conflict: string): string {
   switch (failure.kind) {
-    case 'signed_out':
-      return 'Your session has ended. Reload the page to sign in again.';
-    case 'forbidden':
-      return 'You can no longer do this. Your roles may have changed. Reload to see what you can do.';
-    case 'gone':
-      return 'This course no longer exists. It may have been deleted.';
     case 'conflict':
       return conflict;
     case 'not_in_library':
@@ -38,10 +46,10 @@ export function failureText(failure: Failure, conflict: string): string {
       return noPicture(failure.why);
     case 'category_moved':
       return categoryMoved(failure.category);
-    case 'unreachable':
-      return 'The LMS could not be reached, so this may not have been saved. Check, then try again.';
-    default:
+    case 'failed':
       return onOurSide(failure.requestId);
+    default:
+      return ALWAYS[failure.kind];
   }
 }
 
