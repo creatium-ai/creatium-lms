@@ -26,7 +26,7 @@ export const withAddress = <T extends { url?: string }>(content: T): T & { url: 
 });
 
 /** How the mock install stands for one token (see helpers/outside-tools-api.ts). */
-export type LtiToolsControl = 'off' | 'names_nobody';
+export type LtiToolsControl = 'off' | 'names_nobody' | 'no_tools';
 
 const states = new Map<string, LtiTool[]>();
 const installs = new Map<string, LtiToolsControl>();
@@ -65,6 +65,9 @@ function toolsOf(token: string): LtiTool[] {
   states.set(token, tools);
   return tools;
 }
+
+export const hasTool = (token: string, toolId: string): boolean =>
+  toolsOf(token).some(({ id }) => id === toolId);
 
 const isPlain = ({ loginUrl, targetLinkUri }: LtiToolChange): boolean =>
   [loginUrl, targetLinkUri].some((url) => url?.startsWith('http:'));
@@ -165,7 +168,11 @@ export async function answerLtiTools(
 ): Promise<void> {
   if (url.pathname === CONTROL_PATH) {
     const { install } = (await readJson(req)) as { install: LtiToolsControl };
-    installs.set(url.searchParams.get('token') ?? '', install);
+    const token = url.searchParams.get('token') ?? '';
+    installs.set(token, install);
+    if (install === 'no_tools') {
+      states.set(token, []);
+    }
     return send(res, { status: 200, body: { status: 'ok' } });
   }
   send(res, await answer(req, url));

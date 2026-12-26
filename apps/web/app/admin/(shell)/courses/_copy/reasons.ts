@@ -4,6 +4,15 @@ import type { Failure } from '../_actions/outcome';
 export const notInLibrary = (title: string | null): string =>
   `${title ? `“${title}”` : 'A lesson you added'} is no longer in the library.`;
 
+/** The same for a lesson in an outside tool. */
+export const toolRefused = (title: string | null): string =>
+  `The outside tool of ${title ? `“${title}”` : 'a lesson'} cannot be opened. It may have been removed, or its link does not start with https://.`;
+
+const onOurSide = (requestId: string | null): string =>
+  requestId
+    ? `Something went wrong on our side. Try again. Reference ${requestId}.`
+    : 'Something went wrong on our side. Try again.';
+
 const noPicture = (why = 'Save again to try it once more, or choose another one.'): string =>
   `Your other changes are saved, but not the picture. ${why}`;
 
@@ -12,9 +21,6 @@ const categoryMoved = (category: string): string =>
 
 export const CHANGED_MEANWHILE =
   'Someone else changed this course meanwhile, so nothing was saved.';
-
-const wentWrong = (requestId: string | null): string =>
-  `Something went wrong on our side. Try again.${requestId ? ` Reference ${requestId}.` : ''}`;
 
 /** Why an action did not happen, as one plain sentence. `conflict` is worded per action. */
 export function failureText(failure: Failure, conflict: string): string {
@@ -29,6 +35,8 @@ export function failureText(failure: Failure, conflict: string): string {
       return conflict;
     case 'not_in_library':
       return `${notInLibrary(failure.title)} Take it out of the course, then try again.`;
+    case 'tool_refused':
+      return `${toolRefused(failure.title)} Change the lesson, then try again.`;
     case 'no_picture':
       return noPicture(failure.why);
     case 'category_moved':
@@ -38,7 +46,7 @@ export function failureText(failure: Failure, conflict: string): string {
     case 'unreachable':
       return 'The LMS could not be reached, so this may not have been saved. Check, then try again.';
     default:
-      return wentWrong(failure.requestId);
+      return onOurSide(failure.requestId);
   }
 }
 

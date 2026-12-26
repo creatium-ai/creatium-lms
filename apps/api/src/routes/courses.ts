@@ -26,7 +26,8 @@ import { describeCourse } from './course-answers.js';
 import {
   changedMeanwhile,
   changesOf,
-  logThumbnail,
+  logChanged,
+  logCreated,
   noSuchTool,
   seenOf,
   valuesOf,
@@ -88,13 +89,12 @@ function registerCreate(api: Api, db: () => Database, lti: () => LtiContext): vo
         content: body.content ? await valuesOf(db, principal, body.content, lti) : null,
         thumbnailUrl: body.thumbnailUrl,
         coverPhoto: body.coverPhoto,
+        inOrder: body.inOrder,
       });
       if (!course) {
         throw noSuchTool();
       }
-      if (course.thumbnailUrl !== null) {
-        logThumbnail(log, course);
-      }
+      logCreated(log, course);
       return describeCourse(db(), course);
     },
   });
@@ -135,9 +135,7 @@ function registerChange(api: Api, db: () => Database, lti: () => LtiContext): vo
       const course = changed(
         await updateCourse(db(), actor, params.courseId, changes, was && seenOf(was)),
       );
-      if (body.thumbnailUrl !== undefined) {
-        logThumbnail(log, course);
-      }
+      logChanged(log, course, body);
       return describeCourse(db(), course);
     },
   });

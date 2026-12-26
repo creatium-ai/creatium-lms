@@ -30,6 +30,8 @@ export interface FormValues {
   minutes: string;
   seconds: string;
   percent: string;
+  /** Left out where the course has no lessons to put in order, or the server knows of none. */
+  inOrder?: boolean;
 }
 
 export type FieldErrors = Partial<Record<Field, string>>;
@@ -180,6 +182,7 @@ function checkBody(values: FormValues, content: unknown): FormCheck {
     description: description === '' ? null : description,
     objectives: linesOf(values.objectives),
     category: values.category.trim() || null,
+    inOrder: values.inOrder,
     content,
   });
   if (parsed.success) {
@@ -224,16 +227,22 @@ export const typedLength = (total: number | null): Pick<FormValues, 'minutes' | 
 
 /** Something with a name that opens something: a course, or an item of one. */
 type Named = Pick<Course, 'title' | 'description' | 'content'> &
-  Partial<Pick<Course, 'category' | 'objectives'>>;
+  Partial<Pick<Course, 'category' | 'objectives' | 'inOrder' | 'moduleCounts'>>;
+
+/** Only a course of modules has lessons to put in order, and an older server says nothing. */
+const orderOf = ({ inOrder, moduleCounts }: Named): Pick<FormValues, 'inOrder'> =>
+  moduleCounts && inOrder !== undefined ? { inOrder } : {};
 
 /** What is saved as the form shows it, to change it. One with no address starts as a link. */
-export function valuesOf({ title, description, objectives, category, content }: Named): FormValues {
+export function valuesOf(course: Named): FormValues {
+  const { title, description, objectives, category, content } = course;
   const base = {
     ...EMPTY_FORM,
     title,
     description: description ?? '',
     objectives: textOf(objectives),
     category: category ?? '',
+    ...orderOf(course),
   };
   if (content?.kind === 'link') {
     return { ...base, url: content.url, kind: 'link', completionRule: content.completionRule };

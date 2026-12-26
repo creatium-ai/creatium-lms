@@ -14,6 +14,7 @@ export interface CourseChanges {
   /** Null takes the picture away. Setting this or the photo replaces any other picture. */
   thumbnailUrl?: string | null;
   coverPhoto?: string | null;
+  inOrder?: boolean;
 }
 
 /** What an author saw in a course before changing it. A field left out is not compared. */

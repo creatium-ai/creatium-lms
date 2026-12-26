@@ -15,6 +15,7 @@ import {
 import { ApiError } from '../errors.js';
 import { type Log } from '../http/request-context.js';
 import { type LtiContext } from '../lti/context.js';
+import { mayOpenAt } from '../lti/opens-at.js';
 import { toContentValues } from './course-shapes.js';
 
 /** `at` is where the content is in what was sent. */
@@ -32,12 +33,6 @@ export const changedMeanwhile = (fields: readonly string[]): ApiError =>
   );
 
 type SentContent = CourseContentInput | ItemContentInput | LibraryContentInput;
-
-/** A launch hands over a signed token, so it goes to https, unless the install allows http. */
-export const mayOpenAt =
-  (lti: () => LtiContext) =>
-  (url: string): boolean =>
-    new URL(url).protocol !== 'http:' || lti().settings.allowHttpTools;
 
 /** What was sent has an http address, or takes that of a tool from when http was allowed. */
 export const notOverHttps = (hasAddress: boolean, at = 'content'): ApiError =>
@@ -90,12 +85,14 @@ export const changesOf = ({
   objectives,
   title,
   thumbnailUrl,
+  inOrder,
 }: Omit<UpdateCourseBody, 'was'>) => ({
   ...(title === undefined ? {} : { title }),
   ...(description === undefined ? {} : { description: description || null }),
   ...(objectives === undefined ? {} : { objectives }),
   ...(category === undefined ? {} : { category: category || null }),
   ...pictureChange({ thumbnailUrl, coverPhoto }),
+  ...(inOrder === undefined ? {} : { inOrder }),
 });
 
 const contentSeen = (content: NonNullable<CourseWas['content']>) => ({
@@ -110,7 +107,31 @@ export const seenOf = ({ content, ...texts }: CourseWas): CourseSeen => ({
 });
 
 // Whether it has one now, not the address: where an author keeps pictures is not for the logs.
-export function logThumbnail(log: Log, course: CourseRow): void {
+function logThumbnail(log: Log, course: CourseRow): void {
   const set = course.thumbnailUrl !== null;
   log({ level: 'info', msg: 'course thumbnail changed', courseId: course.id, set });
+}
+
+function logLessonOrder(log: Log, { id, inOrder }: CourseRow): void {
+  log({ level: 'info', msg: 'course lesson order changed', courseId: id, inOrder });
+}
+
+/** What a new course was given that is worth a line. */
+export function logCreated(log: Log, course: CourseRow): void {
+  if (course.thumbnailUrl !== null) {
+    logThumbnail(log, course);
+  }
+  if (course.inOrder) {
+    logLessonOrder(log, course);
+  }
+}
+
+/** As `logCreated`, for what a change asked for. */
+export function logChanged(log: Log, course: CourseRow, asked: UpdateCourseBody): void {
+  if (asked.thumbnailUrl !== undefined) {
+    logThumbnail(log, course);
+  }
+  if (asked.inOrder !== undefined) {
+    logLessonOrder(log, course);
+  }
 }

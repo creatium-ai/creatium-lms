@@ -38,6 +38,7 @@ export interface NewCourse {
   content: CourseContentValues | null;
   thumbnailUrl?: string | null;
   coverPhoto?: string | null;
+  inOrder?: boolean;
 }
 
 const inOrganisation = (organisationId: string, id: string) =>

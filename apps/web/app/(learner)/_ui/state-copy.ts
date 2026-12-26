@@ -106,7 +106,7 @@ export const LEARNER_COPY: Readonly<Record<MessageKind, LearnerCopy>> = {
   },
   item_not_found: {
     icon: 'search',
-    title: 'This item is not in the course',
+    title: 'This lesson is not in the course',
     body: 'It may have been taken out, or the link may be old. Anything you did in it is saved.',
     actions: TO_COURSES,
   },

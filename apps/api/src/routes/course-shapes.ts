@@ -31,8 +31,8 @@ export const notOpenable = ({ id, title }: NamedItem): ApiError =>
     id === undefined ? undefined : [{ path: id, message: title }],
   );
 
-const iso = (time: Date): string => time.toISOString();
-const isoOrNull = (time: Date | null): string | null => (time === null ? null : iso(time));
+export const iso = (time: Date): string => time.toISOString();
+export const isoOrNull = (time: Date | null): string | null => (time === null ? null : iso(time));
 
 export function toContentValues(content: CourseContentInput): CourseContentValues {
   if (content.kind === 'link') {
@@ -144,6 +144,7 @@ export function toCourse(
     published: course.published,
     content: toContent(course, file),
     ...(moduleCounts ? { moduleCounts } : {}),
+    inOrder: course.inOrder,
     thumbnailUrl: course.thumbnailUrl,
     coverPhoto: course.coverPhoto,
     coverVersion: course.coverVersion,
@@ -181,8 +182,6 @@ export function toMyCourse(item: MyCourseRow): MyCourse {
     ...(item.itemCounts ? { itemCounts: item.itemCounts } : {}),
   };
 }
-
-export { iso, isoOrNull };
 
 /** A due date later than now is all a person or a rule can be given. */
 export const duePassed = (): ApiError =>

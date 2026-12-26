@@ -1,4 +1,4 @@
-import { CheckIcon } from '@open-lms/maker-ui';
+import { CheckIcon, LockIcon } from '@open-lms/maker-ui';
 import { useId, useState, type JSX } from 'react';
 import { ShellLink, VisuallyHidden } from '../../../admin/_ui/parts';
 import { nextItemOf, type Course, type CourseItem, type CourseModule } from '../../_learning/model';
@@ -22,9 +22,10 @@ function actionOf({ item, isNext }: Pick<LessonProps, 'item' | 'isNext'>): strin
   return isNext ? 'Start' : 'Open';
 }
 
-/** The link lies over the whole line. What waits for another module, or has closed, has none. */
+/** The link lies over the whole line. What waits for another one, or has closed, has none. */
 function LessonName({ item, isNext, opensAfter, isClosed }: LessonProps): JSX.Element {
-  if (isClosed || (opensAfter !== null && !item.done)) {
+  const waits = (opensAfter !== null || item.opensAfter !== undefined) && !item.done;
+  if (isClosed || waits) {
     return <b>{item.title}</b>;
   }
   return (
@@ -43,11 +44,16 @@ function Lesson(props: LessonProps): JSX.Element {
   return (
     <li className={styles.lesson} data-next={isNext}>
       <span className={styles.kind}>
-        <LessonIcon kind={item.kind} />
+        {item.opensAfter ? <LockIcon size={CHECK} /> : <LessonIcon kind={item.kind} />}
       </span>
       <span className={styles.name}>
         <LessonName {...props} />
         <small>{item.kind}</small>
+        {item.opensAfter ? (
+          <small className={styles.waits}>
+            <VisuallyHidden>Locked. </VisuallyHidden>Opens after {item.opensAfter}
+          </small>
+        ) : null}
       </span>
       {item.done ? (
         <span className={styles.done}>
