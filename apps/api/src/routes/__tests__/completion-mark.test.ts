@@ -62,6 +62,7 @@ describe('PUT /courses/:courseId/enrolments/:userId/completion', () => {
     ['a day still to come', { ...MARK, day: '2099-01-01' }, 'body.day'],
     ['no reason', { day: DAY }, 'body.reason'],
     ['a reason of spaces', { ...MARK, reason: '  ' }, 'body.reason'],
+    ['half an emoji in the reason', { ...MARK, reason: 'bad \ud800 end' }, 'body.reason'],
     ['no day', { reason: REASON }, 'body.day'],
   ])('refuses %s, and says where', async (_what, body, field) => {
     const { who, at } = await learner();
