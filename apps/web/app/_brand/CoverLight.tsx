@@ -4,7 +4,17 @@ import GlobalStyles from '@mui/material/GlobalStyles';
 import type { BrandLook } from '@open-lms/contracts';
 import { hexToRgb } from '@open-lms/maker-ui/colors';
 import { useId, type JSX } from 'react';
+import { DEFAULT_PICTURES } from '../admin/(shell)/courses/_cover/defaults';
 import { hasCompanyLook } from './palette';
+
+// MediaCard accepts a URL, so it cannot forward data attributes to its image.
+// Match only the local assets bundled with the app, never an upload or an external URL.
+const sharedPictures = [
+  ...DEFAULT_PICTURES.map(({ src }) => `img[src=${JSON.stringify(src)}]`),
+  'img[data-shared-cover]',
+  'main[data-shared-entry]::before',
+  '[data-home-banner]:not([data-own])::before',
+].join(', ');
 
 /** Cool the shared photographs and tint the teal areas with the company's main color.
  * The original files, personal uploads and remote thumbnails stay untouched. */
@@ -19,8 +29,7 @@ export function CoverLight({ look }: { look: BrandLook | null }): JSX.Element | 
     <>
       <GlobalStyles
         styles={{
-          'img[data-shared-cover], main[data-shared-entry]::before, [data-home-banner]:not([data-own])::before':
-            { filter: `url("#${id}")` },
+          [sharedPictures]: { filter: `url("#${id}")` },
         }}
       />
       <svg
