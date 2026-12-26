@@ -93,6 +93,22 @@ describe('the writing screen', () => {
     expect(page.querySelector('[data-part]')).toBeTruthy();
   });
 
+  it('lists the headings as they are written', async () => {
+    const heading = {
+      type: 'heading',
+      attrs: { level: 2 },
+      content: [{ type: 'text', text: 'Why' }],
+    };
+    const content = [{ type: 'contents' }, heading];
+    calls.read.mockResolvedValue({
+      ok: true,
+      data: { id: ONE, revision: 3, doc: { ...doc, content } },
+    });
+    show({ title: 'Kept', pageId: ONE });
+    await body();
+    expect(await screen.findByRole('link', { name: 'Why', hidden: true })).toBeTruthy();
+  });
+
   it('makes nothing when nothing was written', async () => {
     show();
     const line = (await body()).querySelector('p');
