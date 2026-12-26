@@ -3,6 +3,7 @@
 import { MAX_DESCRIPTION_LENGTH, MAX_EMBED_LENGTH, MAX_TITLE_LENGTH } from '@open-lms/contracts';
 import { Notice, RadioGroup, Switch, TextField } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
+import { noResultFrom } from '../_tool/tool-copy';
 import { CategoryField } from './CategoryField';
 import { isKeepingFile, type FieldErrors, type FormRules, type FormValues } from './course-form';
 import { FORM_COPY as C } from './form-copy';
@@ -23,6 +24,8 @@ export interface FieldsProps {
   rules?: FormRules;
   /** The categories in use, to choose from. */
   categories?: readonly string[];
+  /** Tools in its lessons that never sent a result, by name. */
+  silentTools?: readonly string[];
 }
 
 const KINDS = [
@@ -160,7 +163,8 @@ export function DetailFields(props: FieldsProps): JSX.Element {
 }
 
 /** For a course of modules alone: a single thing has no lessons to put in order. */
-function OrderField({ values, set, disabled }: FieldsProps): JSX.Element | null {
+function OrderField({ values, set, disabled, silentTools = [] }: FieldsProps): JSX.Element | null {
+  const isTold = values.inOrder === true && silentTools.length > 0;
   return values.inOrder === undefined ? null : (
     <S.Order>
       <Switch
@@ -170,6 +174,9 @@ function OrderField({ values, set, disabled }: FieldsProps): JSX.Element | null 
         disabled={disabled}
         onChange={(inOrder) => set({ inOrder })}
       />
+      <div role="status">
+        {isTold ? <Notice tone="info">{noResultFrom(silentTools)}</Notice> : null}
+      </div>
     </S.Order>
   );
 }
