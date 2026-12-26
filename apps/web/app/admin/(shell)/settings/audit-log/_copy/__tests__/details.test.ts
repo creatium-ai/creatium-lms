@@ -112,6 +112,10 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
     },
   ],
   'course.learners_exported': ['course', { filter: 'late', rows: '3' }],
+  'course.category_renamed': [
+    'organisation',
+    { category: 'Field sales', previousCategory: 'Sales', courses: '5' },
+  ],
   'enrolment.added': ['person', { courseId: ID }],
   'enrolment.removed': ['person', { courseId: ID, keptBy: 'rule' }],
   'enrolment.due_changed': ['person', { courseId: ID, due: 'fixed' }],
@@ -256,6 +260,16 @@ describe('the details of a record', () => {
       'Course: a course',
       'Still enrolled by a learning path',
     ]);
+  });
+
+  it('says both names of a category and how many courses it is on, also when only a capital changed', () => {
+    const details = { category: 'Sales', previousCategory: 'sales', courses: '1' };
+    expect(linesOf(details, {}, 'organisation')).toEqual([
+      'Category: Sales',
+      'Category before: sales',
+      '1 course',
+    ]);
+    expect(linesOf({ ...details, courses: '5' }, {}, 'organisation')).toContain('5 courses');
   });
 
   it('names the course that another is a copy of', () => {
