@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { Cmi5Package } from './cmi5.js';
 import { CourseContent, ItemContentInput } from './content.js';
-import { CourseParams, NO_CONTROL, oneLine, Title } from './course.js';
+import { Course, CourseParams, NO_CONTROL, oneLine, Title } from './course.js';
 import { ScormPackage } from './scorm.js';
 
 export const MAX_COURSE_MODULES = 50;
@@ -65,7 +65,8 @@ export type CourseModules = z.infer<typeof CourseModules>;
 
 /**
  * With `id`, an item the course has; without, a new one. `content` is needed for a new item, and
- * left out it stays as it is. An uploaded package is always left out: it changes by an upload.
+ * left out it stays as it is. An uploaded package is always left out: it changes by an upload. An
+ * uploaded video is sent without `url`, to change only the share to watch.
  */
 export const SavedItem = z
   .strictObject({
@@ -77,6 +78,7 @@ export const SavedItem = z
     content: ItemContentInput.optional(),
     /**
      * For a new item, in place of `content`: this item of the library is copied into the course.
+     * An uploaded video in the library is copied too. Both then play the same stored file.
      * A later change in the library does not reach it.
      */
     libraryItemId: z.guid().optional(),
@@ -93,6 +95,11 @@ export const SavedItem = z
     ({ id, content, libraryItemId }) =>
       id !== undefined || content !== undefined || libraryItemId !== undefined,
     { path: ['content'], message: 'A new item needs content' },
+  )
+  .refine(
+    ({ id, content }) =>
+      id !== undefined || content?.kind !== 'video' || content.url !== undefined,
+    { path: ['content', 'url'], message: 'Give an address, or upload the video' },
   );
 export type SavedItem = z.infer<typeof SavedItem>;
 
@@ -153,3 +160,16 @@ export type UploadedScormItem = z.infer<typeof UploadedScormItem>;
 
 export const UploadedCmi5Item = uploadedTo(Cmi5Package);
 export type UploadedCmi5Item = z.infer<typeof UploadedCmi5Item>;
+
+/** What a completed video upload became, when it was sent to a module or an item. */
+export const UploadedVideoItem = z.object({
+  /** The item that plays it: the one it was sent to, or a new one at the end of the module. */
+  itemId: z.guid(),
+  /** The course after the upload, with its new revision. It can hold others' changes too. */
+  course: CourseModules,
+});
+export type UploadedVideoItem = z.infer<typeof UploadedVideoItem>;
+
+/** The course, and the item when the upload was for one. A new item is called what the file is. */
+export const CompletedVideoUpload = Course.extend({ uploaded: UploadedVideoItem.optional() });
+export type CompletedVideoUpload = z.infer<typeof CompletedVideoUpload>;

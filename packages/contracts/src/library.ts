@@ -104,7 +104,7 @@ export const LibraryItem = z.object({
   usedInCourses: z.int().min(0),
   /**
    * Set for an uploaded video only: the course it is the whole of. It is changed as that course,
-   * not here, and cannot be added to another course yet.
+   * not here. Added to another course, both play the same stored file.
    */
   courseId: z.guid().optional(),
   /** The picture chosen for that course. Set with `courseId`. */
@@ -124,7 +124,7 @@ const Flag = z
 /**
  * `archived=true` lists what was put away. Without it the list holds what is offered.
  * `kind` is what an item is shown as: a link that is a video is found with the videos.
- * `forCourse=true` leaves out what cannot be added to a course yet, uploaded videos too.
+ * `forCourse=true` leaves out what cannot be added to a course yet.
  */
 export const LibraryListQuery = CourseListQuery.pick({
   cursor: true,

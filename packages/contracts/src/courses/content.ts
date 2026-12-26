@@ -152,7 +152,8 @@ export const PageInput = z.strictObject({ kind: z.literal('page'), pageId: z.gui
 /** For one item of a course made of modules. An LTI tool is still a whole course only. */
 export const ItemContentInput = z.discriminatedUnion('kind', [
   ItemLinkInput,
-  VideoInput,
+  // Without an address the item keeps its uploaded file, as a course does.
+  CourseVideoInput,
   PageInput,
 ]);
 export type ItemContentInput = z.infer<typeof ItemContentInput>;

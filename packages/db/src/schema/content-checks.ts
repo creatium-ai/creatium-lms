@@ -26,7 +26,19 @@ type ContentColumns = Record<
   | 'mayRecord'
   | 'pageId',
   AnyPgColumn
->;
+> & {
+  /** Only an item of a course has one: its uploaded video. */
+  videoId?: AnyPgColumn;
+  /** Set on an item that left its course. It lets go of its file, so the clean-up can take it. */
+  removedAt?: AnyPgColumn;
+};
+
+/** A video plays an address or an uploaded file, never both. A removed one may have neither. */
+const videoSource = ({ contentUrl, videoId, removedAt }: ContentColumns) =>
+  videoId && removedAt
+    ? sql`(${contentUrl} is null or ${videoId} is null)
+      and (${contentUrl} is not null or ${videoId} is not null or ${removedAt} is not null)`
+    : sql`${contentUrl} is not null`;
 
 /** What is written in an item belongs to the same organisation. It is kept while an item names it. */
 export const pageOfOrganisation = (
@@ -50,7 +62,7 @@ export const contentChecks = (table: string, t: ContentColumns) => [
     sql`(${t.kind} = 'link' and ${t.completionRule} in ('on_open', 'on_confirm')
       and ${t.contentUrl} is not null and ${t.durationSeconds} is null and ${t.completionPercent} is null)
     or (${t.kind} = 'video' and ${t.completionRule} = 'watched_share'
-      and ${t.contentUrl} is not null and ${t.completionPercent} is not null and ${t.completionPercent} between 1 and 100)
+      and ${videoSource(t)} and ${t.completionPercent} is not null and ${t.completionPercent} between 1 and 100)
     or (${t.kind} in ('coach', 'roleplay') and ${t.completionRule} = 'on_result'
       and ${t.contentUrl} is not null and ${t.contentUrl} !~ '[?#]'
       and ${t.durationSeconds} is null and ${t.completionPercent} is null)

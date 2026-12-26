@@ -12,7 +12,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { contentChecks, linkShownColumns, pageOfOrganisation } from './content-checks.js';
 import { httpAddress } from './course-rules.js';
-import { COMPLETION_RULES, courses } from './courses.js';
+import { COMPLETION_RULES, courses, videos } from './courses.js';
 import { libraryItems } from './library-items.js';
 import { organisations } from './organisations.js';
 
@@ -88,6 +88,8 @@ export const courseItems = pgTable(
     contentUrl: text('content_url'),
     /** Only a page has one: what is written in it. */
     pageId: uuid('page_id'),
+    /** Only an uploaded video has one, in place of an address. Several items can share one file. */
+    videoId: uuid('video_id'),
     /** Entered by the author, as for a video course; empty until it is known. */
     durationSeconds: integer('duration_seconds'),
     completionRule: text('completion_rule', { enum: COMPLETION_RULES }).notNull(),
@@ -123,6 +125,16 @@ export const courseItems = pgTable(
     index('course_items_library_item')
       .on(t.libraryItemId, t.courseId)
       .where(sql`${t.libraryItemId} is not null`),
+    // Without a cascade: a file is kept while an item names it.
+    foreignKey({
+      name: 'course_items_video_organisation_fk',
+      columns: [t.videoId, t.organisationId],
+      foreignColumns: [videos.id, videos.organisationId],
+    }),
+    index('course_items_video')
+      .on(t.videoId)
+      .where(sql`${t.videoId} is not null`),
+    check('course_items_video_fits_kind', sql`${t.videoId} is null or ${t.kind} = 'video'`),
     check('course_items_title_length', sql`char_length(${t.title}) between 1 and 200`),
     check('course_items_description_length', sql`char_length(${t.description}) <= 500`),
     check(

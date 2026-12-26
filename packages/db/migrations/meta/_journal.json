@@ -519,6 +519,13 @@
       "when": 1798265516721,
       "tag": "0073_mail_queue",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1798273753581,
+      "tag": "0074_module_videos",
+      "breakpoints": true
     }
   ]
 }

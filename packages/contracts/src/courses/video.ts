@@ -48,6 +48,10 @@ export type VideoPartParams = z.infer<typeof VideoPartParams>;
 export const VideoUpload = z.object({
   uploadId: z.guid(),
   courseId: z.guid(),
+  /** The module it becomes a new item of. Neither this nor `itemId`: it is the course's own. */
+  moduleId: z.guid().optional(),
+  /** The item whose content it replaces. */
+  itemId: z.guid().optional(),
   fileName: z.string(),
   byteSize: z.int(),
   partSize: z.int(),
