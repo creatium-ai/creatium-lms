@@ -119,6 +119,16 @@ describe('downloading a course', () => {
 });
 
 describe('a course that cannot be a file', () => {
+  it('is not found when it was deleted before the first of the file is sent', async () => {
+    const id = await w.wholeCourse(author);
+    const read = w.media.get.bind(w.media);
+    vi.spyOn(w.media, 'get').mockImplementationOnce(async (...asked) => {
+      await author.call('delete', `/courses/${id}`);
+      return read(...asked);
+    });
+    expect((await w.exported(author, id)).status).toBe(404);
+  });
+
   it('is refused when its packages have more folders than an import takes', async () => {
     const id = await w.wholeCourse(author);
     const [{ packageId }] = await w.db

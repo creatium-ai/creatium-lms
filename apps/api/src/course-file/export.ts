@@ -1,7 +1,7 @@
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { COURSE_FILE_TYPE } from '@open-lms/contracts';
-import { type AuditActor, type CourseContents, readCourseContents } from '@open-lms/db';
+import { type AuditActor, type CourseContents, findCourse, readCourseContents } from '@open-lms/db';
 import { type Response } from 'express';
 import { type Log } from '../http/request-context.js';
 import { noSuchCourse } from '../routes/course-shapes.js';
@@ -39,9 +39,12 @@ async function takeCourse(
 }
 
 async function send(source: Source, contents: CourseContents, res: Response): Promise<void> {
+  const { id, organisationId } = contents.course;
   const bytes = zipOf(entriesOf(source, contents));
   // Nothing is answered before the first bytes are here: a failure can still be told in words.
-  const first = await bytes.next();
+  const first = await bytes.next().catch(async (err: unknown) => {
+    throw (await findCourse(source.db, organisationId, id)) ? err : noSuchCourse();
+  });
   res.attachment(FILE_NAME).type(COURSE_FILE_TYPE);
   res.setTimeout(IDLE_MS, () => res.destroy());
   const all = async function* () {
