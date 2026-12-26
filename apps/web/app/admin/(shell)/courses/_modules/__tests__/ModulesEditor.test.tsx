@@ -154,7 +154,7 @@ describe('the modules', () => {
     expect(editor.hasAttribute('inert')).toBe(true);
     expect(status.closest('[inert]')).toBeNull();
     const question = within(screen.getByRole('alertdialog'));
-    expect(question.getByText(C.removeModule(2))).toBeTruthy();
+    expect(question.getByText(`${C.removeModule(2)} ${C.comeBack}`)).toBeTruthy();
     await userEvent.click(question.getByRole('button', { name: C.remove }));
     expect(editor.hasAttribute('inert')).toBe(false);
     expect(status.isConnected).toBe(true);
@@ -193,13 +193,21 @@ describe('the items of a module', () => {
     expect(said()).toBe('Data safety is now lesson 1 of 1 in Practice.');
   });
 
-  it('go at once, but a package only after a question, as it cannot be put back', async () => {
+  it('go at once, but a package only after a question, which says how it comes back', async () => {
     show();
     await fromMenu(C.itemActions('Why price comes up'), C.remove);
     expect(outline()[0]).toBe('The basics: Data safety');
     await fromMenu(C.itemActions('Data safety'), C.remove);
-    expect(screen.getByText(C.removePackage(true))).toBeTruthy();
+    expect(screen.getByText(C.comesBack)).toBeTruthy();
     expect(outline()[0]).toBe('The basics: Data safety');
+  });
+
+  it('go at once while they are not saved, a package too', async () => {
+    const [module] = opened(anItem(1, 'Game', { content: { kind: 'scorm' } }));
+    show(module ? [{ ...module, items: module.items.map((item) => ({ ...item, id: null })) }] : []);
+    await fromMenu(C.itemActions('Game'), C.remove);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(outline()).toEqual(['One: ']);
   });
 
   it('say first that progress can go down, once people have opened them', async () => {
@@ -215,7 +223,7 @@ describe('the items of a module', () => {
     show(opened(anItem(1, 'Game', { started: true, content: { kind: 'scorm' } })));
     await fromMenu(C.itemActions('Game'), C.remove);
     const question = screen.getByRole('alertdialog').textContent;
-    expect(question).toContain(`${C.openedItem} ${C.removePackage(true)}`);
+    expect(question).toContain(`${C.openedItem} ${C.comesBack}`);
   });
 });
 
@@ -228,7 +236,7 @@ describe('a module that is taken out', () => {
 
   it('says that progress can go down when people have opened a lesson in it', async () => {
     const question = await askFor(anItem(1, 'New'), anItem(2, 'Opened', { started: true }));
-    expect(question).toContain(`${C.removeModule(2)} ${C.openedModule}`);
+    expect(question).toContain(`${C.removeModule(2)} ${C.openedModule} ${C.comeBack}`);
   });
 
   it('says nothing of progress while nobody has', async () => {

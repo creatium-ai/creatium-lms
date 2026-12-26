@@ -1,0 +1,38 @@
+// The lessons that were taken out of the mock API's courses: kept for 30 days.
+import { REMOVED_ITEM_DAYS, type CourseItem, type RemovedItem } from '@open-lms/contracts';
+
+interface Removed {
+  item: CourseItem;
+  removedAt: string;
+}
+
+const DAY_MS = 86_400_000;
+/** By token and course, the one taken out last first. */
+const removed = new Map<string, Removed[]>();
+const keyOf = (token: string, courseId: string): string => `${token} ${courseId}`;
+
+const removedFrom = (token: string, courseId: string): Removed[] =>
+  removed.get(keyOf(token, courseId)) ?? [];
+
+export function rememberRemoved(token: string, courseId: string, items: CourseItem[]): void {
+  const removedAt = new Date().toISOString();
+  const taken = items.map((item) => ({ item, removedAt }));
+  removed.set(keyOf(token, courseId), [...taken, ...removedFrom(token, courseId)]);
+}
+
+export const listRemoved = (token: string, courseId: string): RemovedItem[] =>
+  removedFrom(token, courseId).map(({ item: { id, title, content, started }, removedAt }) => ({
+    ...{ id, title, kind: content.kind, started, removedAt },
+    keptUntil: new Date(Date.parse(removedAt) + REMOVED_ITEM_DAYS * DAY_MS).toISOString(),
+  }));
+
+/** Takes one off the list, to put it back. */
+export function takeRemoved(token: string, courseId: string, id?: string): CourseItem | undefined {
+  const all = removedFrom(token, courseId);
+  const found = all.find(({ item }) => item.id === id);
+  removed.set(
+    keyOf(token, courseId),
+    all.filter((one) => one !== found),
+  );
+  return found?.item;
+}

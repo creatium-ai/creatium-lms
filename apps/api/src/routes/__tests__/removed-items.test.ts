@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { CourseModules, RemovedItemList } from '@open-lms/contracts';
+import { CourseModules, MAX_MODULE_ITEMS, RemovedItemList } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
 import {
   COACH_ITEM,
@@ -77,6 +77,17 @@ it('refuses one that learners cannot open, while the course is published', async
   expect((await author.call('post', `/courses/${courseId}/publish`)).status).toBe(200);
   const answer = await author.call('post', at(lessons.coach));
   expect([answer.status, answer.body.error.code]).toEqual([409, 'item_not_openable']);
+});
+
+it('says in a path what keeps one out', async () => {
+  await keepOnly(lessons.guide);
+  const module = await seedModule(w.db, { organisationId: w.org, courseId }, 1, 'Full');
+  await Promise.all(
+    Array.from({ length: MAX_MODULE_ITEMS }, (_, at) => seedItem(w.db, module, at)),
+  );
+  const { status, body } = await author.call('post', at(lessons.talk));
+  expect([status, body.error.code]).toEqual([409, 'conflict']);
+  expect(body.error.details).toMatchObject([{ path: 'moduleId' }]);
 });
 
 it('refuses one whose tool was removed, while the course is published, and says which', async () => {

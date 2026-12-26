@@ -1,0 +1,47 @@
+import { MAX_COURSE_ITEMS, MAX_MODULE_ITEMS, REMOVED_ITEM_DAYS } from '@open-lms/contracts';
+import { failureText } from '../_copy/reasons';
+import type { InTheWay, RestoreLessonResult } from './change';
+
+export const REMOVED_TITLE = 'Removed lessons';
+
+export const REMOVED_COPY = {
+  title: REMOVED_TITLE,
+  lead: `A lesson you remove is kept for ${REMOVED_ITEM_DAYS} days. Restored, it goes to the end of the last module.`,
+  restore: 'Restore',
+  removed: 'Removed',
+  keptUntil: 'Kept until',
+  started: 'People have opened it. What they did comes back with it.',
+  none: 'There is nothing to restore in this course now.',
+  more: 'Older ones are listed once these are restored.',
+  done: 'Done',
+} as const;
+
+export const restoreLessonLabel = (lesson: string): string => `Restore ${lesson}`;
+
+const IN_THE_WAY: Readonly<Record<InTheWay, string>> = {
+  module_full: `The last module already has ${MAX_MODULE_ITEMS} lessons, the most it can hold. Add a module after it, then restore this lesson.`,
+  course_full: `This course already has ${MAX_COURSE_ITEMS} lessons, the most it can hold. Remove one first.`,
+  no_length:
+    'This course is published, and the length of this video is not known. Unpublish the course, restore the lesson, then give its length.',
+  not_openable:
+    'This course is published, and people could not open this lesson: its outside tool may have been removed. Unpublish the course, restore the lesson, then change it.',
+};
+
+const CONFLICT = 'This lesson does not fit in the course as it is now. Reload to see the course.';
+
+const isBack = (lesson: string, module: string, isLive: boolean): string =>
+  `“${lesson}” is back${module ? `, at the end of “${module}”` : ''}.${isLive ? ' Learners see it now.' : ''}`;
+
+/** What came of it, in one or two sentences. */
+export function answerText(lesson: string, result: RestoreLessonResult, isLive: boolean): string {
+  switch (result.kind) {
+    case 'restored':
+      return isBack(lesson, result.module, isLive);
+    case 'in_the_way':
+      return IN_THE_WAY[result.why];
+    case 'gone':
+      return 'This lesson is no longer here. Someone may have restored it, or it is gone for good.';
+    default:
+      return failureText(result, CONFLICT);
+  }
+}

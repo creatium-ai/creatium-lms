@@ -1,0 +1,108 @@
+import type { Page } from '@playwright/test';
+import { expect, test } from '../../../fixtures/test';
+import { courseRequests } from '../../../helpers/courses-api';
+import { atEverySize } from '../../../helpers/every-size';
+import { noMockApi } from '../../../helpers/mock-api';
+import { expectSound } from '../../../helpers/sound';
+import { expectTouchTarget } from '../../../helpers/targets';
+import { COURSES } from '../../../mock-api/courses-data';
+import { DIVIDED as D } from '../../../mock-api/modules-data';
+import { ModulesPage } from '../../../pages/modules-page';
+
+const REMOVED = 'Removed lessons';
+
+test.skip(noMockApi, 'signs in through the mock API');
+
+/** Takes lessons out of the course, saves it and goes to its page. */
+async function removeLessons(page: Page, ...titles: string[]): Promise<ModulesPage> {
+  const modules = new ModulesPage(page);
+  const { courses } = modules;
+  await modules.open(COURSES.divided);
+  for (const title of titles) {
+    await modules.choose(modules.itemMenu(title), 'Remove');
+    await expect(page.getByRole('alertdialog')).toContainText('You can bring it back for 30 days');
+    await courses.confirm('Remove').click();
+  }
+  await modules.next.click();
+  await expect(courses.heading('Review and publish')).toBeVisible();
+  await courses.openCourse(COURSES.divided);
+  return modules;
+}
+
+test('a lesson that was removed comes back at the end of the last module', async ({
+  page,
+  signInAs,
+  request,
+  isMobile,
+}) => {
+  const token = await signInAs('author');
+  const { courses } = await removeLessons(page, D.welcome);
+  await courses.button(REMOVED).click();
+  await expect(courses.dialog.getByRole('listitem')).toContainText([/Kept until/]);
+  await expect(courses.dialog).toContainText('What they did comes back with it.');
+  const restore = courses.dialogButton(`Restore ${D.welcome}`);
+  if (isMobile) {
+    await expectTouchTarget(restore, 'Restore');
+  }
+  await expectSound(page);
+
+  await restore.click();
+  const said = `“${D.welcome}” is back, at the end of “${D.practice}”.`;
+  await expect(courses.dialog.getByRole('status')).toContainText(said);
+  await expect(courses.dialog.getByRole('listitem')).toHaveCount(0);
+  await expect
+    .poll(() => page.evaluate(() => document.activeElement?.textContent))
+    .toContain('is back');
+  await expectSound(page);
+  expect((await courseRequests(request, token)).join()).toContain(
+    `POST /courses/${COURSES.divided}/removed-items/`,
+  );
+
+  await courses.dialogButton('Done').click();
+  await expect(courses.button(REMOVED)).toBeFocused();
+  const curriculum = courses.main.getByRole('region', { name: 'Curriculum' });
+  await curriculum.getByRole('button', { name: new RegExp(D.practice) }).click();
+  await expect(curriculum.getByRole('link', { name: D.welcome })).toBeVisible();
+});
+
+test('one that someone else brought back is said to be gone from the list', async ({
+  page,
+  context,
+  signInAs,
+}) => {
+  await signInAs('author');
+  const { courses } = await removeLessons(page, D.lab);
+  await courses.button(REMOVED).click();
+  const other = new ModulesPage(await context.newPage());
+  await other.courses.openCourse(COURSES.divided);
+  await other.courses.button(REMOVED).click();
+  await other.courses.dialogButton(`Restore ${D.lab}`).click();
+  await expect(other.courses.dialog.getByRole('status')).toContainText('is back');
+
+  await courses.dialogButton(`Restore ${D.lab}`).click();
+  await expect(courses.dialog.getByRole('alert')).toContainText('no longer here');
+  await expect(courses.dialog.getByRole('listitem')).toHaveCount(0);
+  await expectSound(page);
+});
+
+test('a course with nothing removed has no such button', async ({ page, signInAs }) => {
+  const { courses } = new ModulesPage(page);
+  await signInAs('author');
+  await courses.openCourse(COURSES.divided);
+  await expect(courses.link('Edit content')).toBeVisible();
+  await expect(courses.button(REMOVED)).toHaveCount(0);
+});
+
+test('the removed lessons fit every size', async ({ page, signInAs, isMobile }) => {
+  test.skip(isMobile, 'sets its own sizes');
+  test.setTimeout(240_000);
+  await signInAs('author');
+  const { courses } = await removeLessons(page, D.welcome, D.lab);
+  await atEverySize(page, async () => {
+    await expect(courses.button(REMOVED)).toBeVisible();
+  });
+  await courses.button(REMOVED).click();
+  await atEverySize(page, async () => {
+    await expect(courses.dialogButton(`Restore ${D.welcome}`)).toBeVisible();
+  });
+});

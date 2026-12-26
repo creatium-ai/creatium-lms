@@ -3,6 +3,9 @@ import { CourseKind } from './content.js';
 import { CourseItem } from './modules.js';
 import { pageOf, PageQuery } from './paging.js';
 
+/** How long one is kept. The database has the same number, and a test holds them equal. */
+export const REMOVED_ITEM_DAYS = 30;
+
 /** An item that was taken out of a course, while it can still be brought back. */
 export const RemovedItem = CourseItem.pick({ id: true, title: true }).extend({
   kind: CourseKind,

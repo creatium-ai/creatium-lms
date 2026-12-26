@@ -18,6 +18,7 @@ import { AI_KINDS } from '../_mayread/copy';
 import type { MayReadView } from '../_mayread/load';
 import { MayReadSection } from '../_mayread/MayReadSection';
 import type { ModulesView } from '../_modules/load';
+import type { RemovedView } from '../_removed/load';
 import type { ToolChoicesView } from '../_tool/load';
 import type { Abilities } from './abilities';
 import type { ConnectOffer } from '../../../../_mcp/offer';
@@ -89,6 +90,8 @@ export interface CourseScreenProps {
   mark: Mark;
   /** Those that can change the course. Null or left out where there are none. */
   assistants?: ConnectOffer | null;
+  /** The lessons that were taken out of it and can come back. */
+  removed?: RemovedView | null;
   /** The company's own address, for the link that is copied. */
   address?: string | null;
 }
@@ -188,7 +191,12 @@ function OneCourse(props: OneCourseProps): JSX.Element {
         first={firstTab(props)}
         learners={peopleOf(props)}
         course={
-          <CoursePanel {...shared} objectives={course.objectives} assistants={props.assistants} />
+          <CoursePanel
+            {...shared}
+            objectives={course.objectives}
+            assistants={props.assistants}
+            removed={props.removed}
+          />
         }
         people={<People {...props} />}
         details={<Details {...props} {...shared} />}

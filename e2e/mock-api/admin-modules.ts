@@ -14,6 +14,7 @@ import { failure, type Answer } from './answers.ts';
 import { libraryContent } from './library.ts';
 import { hasTool, withAddress } from './lti-tools.ts';
 import { seedModules } from './modules-data.ts';
+import { rememberRemoved, takeRemoved } from './removed-items.ts';
 
 interface Divided {
   revision: number;
@@ -206,9 +207,25 @@ export function saveModules(
 }
 
 function keep(token: string, course: Course, divided: Divided): Answer {
+  const kept = new Set(itemsOf(divided.modules).map(({ id }) => id));
+  const before = itemsOf(dividedFor(token).get(course.id)?.modules ?? []);
+  const gone = before.filter(({ id }) => !kept.has(id));
+  rememberRemoved(token, course.id, gone);
   dividedFor(token).set(course.id, divided);
   course.updatedAt = new Date().toISOString();
   return { status: 200, body: readModules(token, course, false) };
+}
+
+/** Puts a removed item at the end of the last module, made when there is none. */
+export function restoreItem(token: string, course: Course, itemId?: string): Answer {
+  const { revision, modules } = readModules(token, course, false);
+  const item = takeRemoved(token, course.id, itemId);
+  if (!item) {
+    return failure('not_found');
+  }
+  const last = modules.pop() ?? { id: randomUUID(), title: course.title, items: [] };
+  const next = [...modules, { ...last, items: [...last.items, item] }];
+  return keep(token, course, { revision: revision + 1, modules: next });
 }
 
 /** Another admin adds a module behind the page's back. */

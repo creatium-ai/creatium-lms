@@ -13,6 +13,7 @@ import { loadLearners } from '../_learners/load';
 import type { AddressParams } from '../_list/list-state';
 import { loadMayRead } from '../_mayread/load';
 import { loadModules } from '../_modules/load';
+import { loadRemoved } from '../_removed/load';
 import { loadOtherTools } from '../_tool/load';
 
 interface PageProps {
@@ -64,10 +65,11 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
     return <CourseScreen {...shared} assigned={null} learners={null} />;
   }
   const { course } = view;
-  const [[assigned, learners], content, numbers, mayRead, address, tools, assistants] =
+  const [[assigned, learners], content, removed, numbers, mayRead, address, tools, assistants] =
     await Promise.all([
       loadPeople(view.course.id, abilities, query ?? {}),
       loadModules(view.course),
+      loadRemoved(view.course),
       loadNumbers(course, abilities),
       loadMayRead(view.course, me.permissions),
       openAddress(),
@@ -82,6 +84,7 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
       assigned={assigned}
       learners={learners}
       content={content}
+      removed={removed}
       {...numbers}
       atLearners={asksLearners(query ?? {})}
       mayRead={mayRead}
