@@ -69,24 +69,27 @@ describe.skipIf(!url)('two imports at once', { timeout: 60_000 }, () => {
   });
 
   it('is finished before the company closes, when it came first', async () => {
-    const order: string[] = [];
-    let closing: Promise<unknown> = Promise.resolve();
-    const asked = importDrafts(db, one, RULES, {
+    let foundOnClosing: Promise<{ title: string }[]> = Promise.resolve([]);
+    const asked = await importDrafts(db, one, RULES, {
       ...importOf([draft('Fire')]),
-      // Asked while the company is held.
+      // Asked while the company is held, so the closing has to wait until the import is final.
       isSeen: () => {
-        closing = db
-          .update(organisations)
-          .set(close)
-          .where(mine())
-          .then(() => order.push('closed'));
+        foundOnClosing = db.transaction(
+          async (tx) => {
+            await tx.update(organisations).set(close).where(mine());
+            return tx
+              .select({ title: courses.title })
+              .from(courses)
+              .where(eq(courses.organisationId, organisationId));
+          },
+          { isolationLevel: 'read committed' },
+        );
         return true;
       },
     });
-    order.push((await asked).status);
-    await closing;
-    expect(await made()).toHaveLength(1);
-    expect(order).toEqual(['made', 'closed']);
+    expect(asked.status).toBe('made');
+    // What the closing sees, and not whose answer comes back first: that can be either.
+    expect(await foundOnClosing).toEqual([{ title: 'Fire' }]);
   });
 
   it('gives up after a while instead of waiting for ever', async () => {
