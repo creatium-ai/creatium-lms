@@ -175,7 +175,7 @@ export async function recordLtiScore(
     return 'recorded';
   });
   if (events.length > 0) {
-    onLearned?.(events);
+    await onLearned?.(events);
   }
   return result;
 }

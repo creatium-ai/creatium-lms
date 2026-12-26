@@ -382,6 +382,10 @@ const requests: Record<string, With | With[]> = {
       (a) => `/courses/${a.course}/enrolment-rules/dry-run`,
       () => ({ target: { kind: 'organisation' } }),
     ),
+    at(
+      (a) => `/courses/${a.course}/enrolment-rules/dry-run`,
+      (a) => ({ target: { kind: 'course', afterCourseId: a.dividedCourse } }),
+    ),
   ],
   'POST /courses/:courseId/enrolment-rules': [
     at(
@@ -395,6 +399,10 @@ const requests: Record<string, With | With[]> = {
     at(
       (a) => `/courses/${a.dividedCourse}/enrolment-rules`,
       () => ({ target: { kind: 'organisation' } }),
+    ),
+    at(
+      (a) => `/courses/${a.course}/enrolment-rules`,
+      (a) => ({ target: { kind: 'course', afterCourseId: a.dividedCourse } }),
     ),
   ],
   'PATCH /courses/:courseId/enrolment-rules/:ruleId': at(

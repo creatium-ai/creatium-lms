@@ -18,6 +18,7 @@ const STATUS: Record<ErrorCode, number> = {
   payload_too_large: 413,
   query_too_broad: 400,
   conflict: 409,
+  course_circle: 409,
   modules_changed: 409,
   page_changed: 409,
   module_full: 409,

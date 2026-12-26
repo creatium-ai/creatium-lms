@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { pageOf, PageQuery } from './courses/paging.js';
 import { DueDate } from './due-date.js';
 
-export const ENROLMENT_RULE_KINDS = ['group', 'unit', 'organisation'] as const;
+export const ENROLMENT_RULE_KINDS = ['group', 'unit', 'organisation', 'course'] as const;
 
 const Id = z.guid().toLowerCase();
 const Count = z.number().int().min(0);
@@ -15,13 +15,20 @@ const UnitTarget = z.strictObject({
   includeDescendants: z.boolean(),
 });
 const OrganisationTarget = z.strictObject({ kind: z.literal('organisation') });
+const CourseTarget = z.strictObject({ kind: z.literal('course'), afterCourseId: Id });
 
-/** Who a rule enrols: a group, a unit with or without the units below it, or everyone. */
-export const EnrolmentRuleTarget = z.discriminatedUnion('kind', [
-  GroupTarget,
-  UnitTarget,
+const Named = { name: z.string() };
+
+/** People by where they belong: a group, a unit with or without the units below it, or everyone. */
+export const MEMBER_TARGETS = [GroupTarget, UnitTarget, OrganisationTarget] as const;
+export const NAMED_MEMBER_TARGETS = [
+  GroupTarget.extend(Named),
+  UnitTarget.extend(Named),
   OrganisationTarget,
-]);
+] as const;
+
+/** Who a rule enrols: people by where they belong, or whoever finishes another course. */
+export const EnrolmentRuleTarget = z.discriminatedUnion('kind', [...MEMBER_TARGETS, CourseTarget]);
 export type EnrolmentRuleTarget = z.infer<typeof EnrolmentRuleTarget>;
 
 export const EnrolmentRuleDryRunBody = z.strictObject({ target: EnrolmentRuleTarget });
@@ -44,16 +51,10 @@ export type EnrolmentRuleParams = z.infer<typeof EnrolmentRuleParams>;
 export const EnrolmentRulesQuery = PageQuery;
 export type EnrolmentRulesQuery = z.infer<typeof EnrolmentRulesQuery>;
 
-const Named = { name: z.string() };
-
 export const EnrolmentRule = z.object({
   id: Id,
   courseId: Id,
-  target: z.discriminatedUnion('kind', [
-    GroupTarget.extend(Named),
-    UnitTarget.extend(Named),
-    OrganisationTarget,
-  ]),
+  target: z.discriminatedUnion('kind', [...NAMED_MEMBER_TARGETS, CourseTarget.extend(Named)]),
   due: DueDate,
   createdAt: z.iso.datetime(),
 });

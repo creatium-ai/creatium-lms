@@ -3,12 +3,14 @@
 // made are not enrolled here; no journey needs that.
 import { randomUUID } from 'node:crypto';
 import type {
+  Course,
   DueDate,
   EnrolmentRule,
   EnrolmentRuleDryRun,
   EnrolmentRuleTarget,
   Person,
 } from '@open-lms/contracts';
+import { circleIn, courseIn, finishedIn } from './after-course.ts';
 import { failure, type Answer } from './answers.ts';
 import { enrolled, type Enrolled } from './courses-data.ts';
 import { dueProblem } from './due-body.ts';
@@ -16,11 +18,14 @@ import { lineOf } from './org-tree-read.ts';
 import { treeNow } from './org-tree.ts';
 import { groupsNow, peopleNow } from './people.ts';
 
+/** People by where they belong, as a learning path has them too. */
+type MemberTarget = Exclude<EnrolmentRuleTarget, { kind: 'course' }>;
 type Covered = Pick<Person, 'id' | 'displayName' | 'email' | 'status'>;
 
 /** What the rules of one organisation work on. The enrolments are the course routes' own. */
 export interface RuleBook {
   token: string;
+  courses: Course[];
   rules: EnrolmentRule[];
   enrolments: Enrolled[];
   /** Enrolments nothing but a rule holds. */
@@ -33,8 +38,8 @@ const NO_CONTENT = 204;
 /** The target with its name, or null when there is no such group or unit. */
 export function named(
   { token }: Pick<RuleBook, 'token'>,
-  target: EnrolmentRuleTarget,
-): EnrolmentRule['target'] | null {
+  target: MemberTarget,
+): Exclude<EnrolmentRule['target'], { kind: 'course' }> | null {
   if (target.kind === 'organisation') {
     return target;
   }
@@ -45,7 +50,7 @@ export function named(
   return found ? { ...target, name: found.name } : null;
 }
 
-function everyoneIn(token: string, target: EnrolmentRuleTarget): Covered[] {
+function everyoneIn(token: string, target: MemberTarget): Covered[] {
   if (target.kind === 'organisation') {
     return peopleNow(token);
   }
@@ -63,15 +68,24 @@ function everyoneIn(token: string, target: EnrolmentRuleTarget): Covered[] {
   return [...new Map(inIt.map((person) => [person.id, person])).values()];
 }
 
-export const covered = (token: string, target: EnrolmentRuleTarget): Covered[] =>
-  everyoneIn(token, target).filter((person) => person.status !== 'deactivated');
+const active = (people: Covered[]): Covered[] =>
+  people.filter((person) => person.status !== 'deactivated');
+
+export const covered = (token: string, target: MemberTarget): Covered[] =>
+  active(everyoneIn(token, target));
+
+/** Whoever a rule gives its course to now. */
+export const coveredBy = (book: RuleBook, target: EnrolmentRuleTarget): Covered[] =>
+  target.kind === 'course'
+    ? active(finishedIn(book, target.afterCourseId))
+    : covered(book.token, target);
 
 /** True while a rule of the course covers the person, so they cannot be removed by hand. */
-export const isCovered = ({ token, rules }: RuleBook, courseId: string, userId: string): boolean =>
-  rules.some(
+export const isCovered = (book: RuleBook, courseId: string, userId: string): boolean =>
+  book.rules.some(
     (rule) =>
       rule.courseId === courseId &&
-      covered(token, rule.target).some((person) => person.id === userId),
+      coveredBy(book, rule.target).some((person) => person.id === userId),
   );
 
 const isTarget = (target: EnrolmentRuleTarget | undefined): target is EnrolmentRuleTarget => {
@@ -80,19 +94,35 @@ const isTarget = (target: EnrolmentRuleTarget | undefined): target is EnrolmentR
       return typeof target.groupId === 'string';
     case 'unit':
       return typeof target.orgUnitId === 'string' && typeof target.includeDescendants === 'boolean';
+    case 'course':
+      return typeof target.afterCourseId === 'string';
     default:
       return target?.kind === 'organisation';
   }
 };
 
 type Named = EnrolmentRule['target'];
-function withTarget(book: RuleBook, body: unknown, run: (target: Named) => Answer): Answer {
+
+function namedIn(book: RuleBook, target: EnrolmentRuleTarget): Named | null {
+  if (target.kind !== 'course') {
+    return named(book, target);
+  }
+  const first = courseIn(book, target.afterCourseId);
+  return first ? { ...target, name: first.title } : null;
+}
+
+function withTarget(
+  book: RuleBook,
+  courseId: string,
+  body: unknown,
+  run: (target: Named) => Answer,
+): Answer {
   const { target } = body as { target?: EnrolmentRuleTarget };
   if (!isTarget(target)) {
     return failure('validation_failed', [{ path: 'body.target', message: 'mock: bad target' }]);
   }
-  const known = named(book, target);
-  return known ? run(known) : failure('not_found');
+  const known = namedIn(book, target);
+  return known ? (circleIn(book, courseId, known) ?? run(known)) : failure('not_found');
 }
 
 const holds = ({ enrolments }: RuleBook, courseId: string, userId: string): boolean =>
@@ -101,8 +131,8 @@ const holds = ({ enrolments }: RuleBook, courseId: string, userId: string): bool
   );
 
 export function dryRun(book: RuleBook, courseId: string, body: unknown): Answer {
-  return withTarget(book, body, (target) => {
-    const people = covered(book.token, target);
+  return withTarget(book, courseId, body, (target) => {
+    const people = coveredBy(book, target);
     const already = people.filter(({ id }) => holds(book, courseId, id)).length;
     const counts: EnrolmentRuleDryRun = {
       people: people.length,
@@ -131,7 +161,7 @@ function giveTo(book: RuleBook, courseId: string, person: Covered): void {
 export function createRule(book: RuleBook, courseId: string, body: unknown): Answer {
   const { due } = body as { due?: DueDate };
   const problem = due && dueProblem(due, true);
-  return withTarget(book, body, (target) => {
+  return withTarget(book, courseId, body, (target) => {
     const same = book.rules.find(
       (rule) =>
         rule.courseId === courseId && JSON.stringify(rule.target) === JSON.stringify(target),
@@ -153,7 +183,7 @@ export function createRule(book: RuleBook, courseId: string, body: unknown): Ans
       createdAt: new Date().toISOString(),
     };
     book.rules.push(rule);
-    covered(book.token, target).forEach((person) => giveTo(book, courseId, person));
+    coveredBy(book, target).forEach((person) => giveTo(book, courseId, person));
     return { status: CREATED, body: { ...rule, created: true } };
   });
 }

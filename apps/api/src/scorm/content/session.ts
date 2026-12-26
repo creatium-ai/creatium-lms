@@ -13,7 +13,7 @@ import {
 import { ApiError } from '../../errors.js';
 import { type Log, requestLog } from '../../http/request-context.js';
 import { readBody } from '../../http/body.js';
-import { logLearned } from '../../learning/log-events.js';
+import { afterLearning, giveNextIn } from '../../next-courses/give.js';
 import { replay, type ReplayOptions, settingsOf } from '../runtime/replay.js';
 import { type SetCall } from '../runtime/types.js';
 import { addressOf } from './address.js';
@@ -132,7 +132,7 @@ export function commitSession({ db, settings, atOnce, log }: SessionOptions): Re
       throw REFUSED[result.status]();
     }
     const { applied, finished, attempt } = result;
-    logLearned(requestLog(log, res), attempt.events);
+    await afterLearning(requestLog(log, res), attempt.events, giveNextIn(db));
     res.json({ applied, finished, completed: attempt.completedAt !== null });
   };
 }

@@ -13,6 +13,8 @@ type DueKind = (typeof DUE_KINDS)[number];
 export type RuleOnCourse = {
   ruleId: string;
   kind: (typeof ENROLMENT_RULE_KINDS)[number];
+  /** The course people finish first, for a rule that waits for one. */
+  afterCourseId?: string;
   due?: DueKind;
 };
 
@@ -39,6 +41,7 @@ export const scormPackage = (given: ScormPackage): ScormPackage => ({
 export const ruleOnCourse = (given: RuleOnCourse): RuleOnCourse => ({
   ruleId: id(given.ruleId),
   kind: oneOf(ENROLMENT_RULE_KINDS, given.kind, 'a rule kind'),
+  ...(given.afterCourseId === undefined ? {} : { afterCourseId: id(given.afterCourseId) }),
   ...dueKind(given.due),
 });
 

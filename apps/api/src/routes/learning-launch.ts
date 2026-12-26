@@ -18,7 +18,7 @@ import {
 import { cmi5Launch } from '../cmi5/launch.js';
 import { type Log } from '../http/request-context.js';
 import { type Api } from '../http/route.js';
-import { logLearned } from '../learning/log-events.js';
+import { afterLearning, giveNextIn } from '../next-courses/give.js';
 import { type LtiContext } from '../lti/context.js';
 import { startLti } from '../lti/open-launch.js';
 import { type ScormContent, scormLaunch } from '../scorm/launch.js';
@@ -54,7 +54,7 @@ async function launched(
   if (result.status !== 'launched') {
     throw result.status === 'not_found' ? noSuchCourse() : REFUSED[result.status]();
   }
-  logLearned(servers.log, result.attempt.events);
+  await afterLearning(servers.log, result.attempt.events, giveNextIn(servers.db()));
   const answer = await launchAnswer(servers.db(), request, result, servers.log);
   if (!answer) {
     throw REFUSED.changed();

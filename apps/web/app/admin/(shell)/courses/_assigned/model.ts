@@ -18,6 +18,9 @@ function whoOf(target: EnrolmentRule['target']): Pick<AssignedRow, 'name' | 'cap
   if (target.kind === 'group') {
     return { name: target.name, caption: C.group };
   }
+  if (target.kind === 'course') {
+    return { name: target.name, caption: C.afterCourse };
+  }
   return { name: target.name, caption: target.includeDescendants ? C.teamBelow : C.teamAlone };
 }
 

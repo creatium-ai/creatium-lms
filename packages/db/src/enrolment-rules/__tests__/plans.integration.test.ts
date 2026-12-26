@@ -10,9 +10,11 @@ import {
 } from '../../__tests__/explained-db.js';
 import { seedGroup, seedManyMembers } from '../../__tests__/groups.js';
 import { seedOrganisation, seedUnit } from '../../__tests__/test-db.js';
+import { type Database } from '../../sign-in.js';
+import { companiesOwedCourses } from '../index.js';
 
 const NOTHING = { enrolled: 0, restored: 0, removed: 0 };
-type Kind = 'group' | 'unit' | 'organisation';
+type Kind = 'group' | 'unit' | 'organisation' | 'course';
 
 let t: ExplainedDb;
 
@@ -26,20 +28,24 @@ afterEach(async () => {
 
 async function organisationOf(people: number) {
   const org = await seedOrganisation(t.db);
-  const course = await seedCourse(t.db, org);
+  const [course, first] = [await seedCourse(t.db, org), await seedCourse(t.db, org)];
   const [group, unit] = [await seedGroup(t.db, org), await seedUnit(t.db, org)];
   await seedManyMembers(t.db, org, group, people);
   await t.db.execute(sql`insert into org_unit_members (organisation_id, org_unit_id, user_id)
     select organisation_id, ${unit}::uuid, id from users where organisation_id = ${org}`);
+  await t.db.execute(sql`insert into enrolments (organisation_id, course_id, user_id, completed_at)
+    select organisation_id, ${first}::uuid, id, now() - interval '100 days'
+    from users where organisation_id = ${org}`);
   const rule = (kind: Kind): SQL =>
-    sql`insert into enrolment_rules (organisation_id, course_id, kind, group_id, org_unit_id)
+    sql`insert into enrolment_rules
+          (organisation_id, course_id, kind, group_id, org_unit_id, after_course_id)
         values (${org}, ${course}, ${kind}, ${kind === 'group' ? group : null}::uuid,
-          ${kind === 'unit' ? unit : null}::uuid)`;
+          ${kind === 'unit' ? unit : null}::uuid, ${kind === 'course' ? first : null}::uuid)`;
   const noRule = sql`delete from enrolment_rules where course_id = ${course}`;
   const everything = sql`select enrolment_rules_apply(${org}, null, null)`;
   const everyone = sql`select enrolment_rules_apply(${org},
     array(select id from users where organisation_id = ${org}), null)`;
-  return { org, course, group, rule, noRule, everything, everyone };
+  return { org, course, first, group, rule, noRule, everything, everyone };
 }
 
 describe('the reading of plans', () => {
@@ -73,8 +79,8 @@ describe('the reading of plans', () => {
 describe('applying rules, when Postgres would rather take a nested loop', () => {
   const PEOPLE = 500;
 
-  it.each<Kind>(['group', 'unit', 'organisation'])(
-    'never compares each person with each, for a rule on a %s',
+  it.each<Kind>(['group', 'unit', 'organisation', 'course'])(
+    'never compares each person with each, for a rule of the kind %s',
     async (kind) => {
       const { org, course, rule, noRule, everything, everyone } = await organisationOf(PEOPLE);
       const withoutIt = sql`update enrolments set removed_at = now() where course_id = ${course}`;
@@ -150,6 +156,27 @@ describe('applying rules to thousands of people, when Postgres last looked', () 
 
     expect(await standing(t.db, course)).toEqual([]);
     expect(tooMuch(work, PEOPLE)).toEqual([]);
+  });
+});
+
+describe('looking for people who were not given the next course', () => {
+  const PEOPLE = 6000;
+  const FEW = 20;
+
+  it('reads those who finished lately, not everyone who ever did', async () => {
+    const { org, course, first, rule } = await organisationOf(PEOPLE);
+    await t.db.execute(rule('course'));
+    await t.db.execute(sql`update enrolments set completed_at = now() where course_id = ${first}
+      and user_id in (select id from users where organisation_id = ${org} order by id limit ${FEW})`);
+    await t.db.execute(sql`analyze`);
+    const asked: SQL[] = [];
+    const spy = { execute: (query: SQL) => (asked.push(query), t.db.execute(query)) };
+
+    expect(await companiesOwedCourses(spy as unknown as Database, { all: false })).toEqual([]);
+
+    const { thrownAway } = await t.workOf(asked[0]);
+    expect(thrownAway).toBeLessThanOrEqual(FEW * 4);
+    expect(await standing(t.db, course)).toHaveLength(PEOPLE);
   });
 });
 

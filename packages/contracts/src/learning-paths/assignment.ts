@@ -1,22 +1,19 @@
 import { z } from 'zod';
 import { pageOf, PageQuery } from '../courses/paging.js';
 import { DueDate } from '../due-date.js';
-import { EnrolmentRule, EnrolmentRuleTarget } from '../enrolment-rules.js';
+import { MEMBER_TARGETS, NAMED_MEMBER_TARGETS } from '../enrolment-rules.js';
 
 const Id = z.guid();
 
 const PersonTarget = z.strictObject({ kind: z.literal('person'), userId: Id });
 
 /** Who is given a path: one person, or whoever a group, a unit or the organisation holds. */
-export const AssignmentTarget = z.discriminatedUnion('kind', [
-  PersonTarget,
-  ...EnrolmentRuleTarget.options,
-]);
+export const AssignmentTarget = z.discriminatedUnion('kind', [PersonTarget, ...MEMBER_TARGETS]);
 export type AssignmentTarget = z.infer<typeof AssignmentTarget>;
 
 const NamedTarget = z.discriminatedUnion('kind', [
   PersonTarget.extend({ name: z.string() }),
-  ...EnrolmentRule.shape.target.options,
+  ...NAMED_MEMBER_TARGETS,
 ]);
 
 export const AssignmentParams = z.object({ pathId: Id, assignmentId: Id });
