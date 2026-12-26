@@ -28,11 +28,17 @@ export async function madeBefore(
   if (copy) {
     return { course: copy, isNew: false };
   }
-  // The record of its making outlives a course.
+  // The record of its making outlives a course. The kind of target is what the index needs.
   const [record] = await tx
     .select({ id: auditEvents.id })
     .from(auditEvents)
-    .where(and(eq(auditEvents.organisationId, organisationId), eq(auditEvents.targetId, id)))
+    .where(
+      and(
+        eq(auditEvents.organisationId, organisationId),
+        eq(auditEvents.targetType, 'course'),
+        eq(auditEvents.targetId, id),
+      ),
+    )
     .limit(1);
   return record ? 'copy_deleted' : undefined;
 }
