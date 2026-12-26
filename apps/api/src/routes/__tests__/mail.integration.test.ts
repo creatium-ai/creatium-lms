@@ -27,6 +27,7 @@ const fields = {
 const password = randomUUID();
 const body = { ...fields, password };
 const box = secretBox(randomBytes(32));
+const savedAt = expect.any(String);
 const sent: { settings: SmtpSettings; message: MailMessage }[] = [];
 let result: MailResult;
 let t: OpenTestDb;
@@ -98,7 +99,10 @@ describe('the mail server', () => {
     expect((await api().get(PATH).expect(200)).body).toEqual({ source: 'none' });
     expect(await status()).toBe(false);
     const saved = await save().expect(200);
-    expect(saved.body).toEqual({ source: 'saved', settings: { ...fields, hasPassword: true } });
+    expect(saved.body).toEqual({
+      source: 'saved',
+      settings: { ...fields, hasPassword: true, savedAt },
+    });
     const read = await api().get(PATH).expect(200);
     expect(read.headers['cache-control']).toBe('no-store');
     expect(read.body).toEqual(saved.body);
@@ -210,6 +214,103 @@ describe('a test email', () => {
   });
 });
 
+describe('settings that were changed since the page was opened', () => {
+  let colleague: Principal;
+  const seenAs = (at?: string) => ({ savedAt: at ?? 'none' });
+  const put = (input: object, at?: string) => save(input).query(seenAs(at));
+  const seen = async (): Promise<string | undefined> =>
+    (await api().get(PATH).expect(200)).body.settings?.savedAt;
+  const as = (who: Principal) => (server = serverWith(who));
+  const stored = () => findMailSettings(t.db);
+  const refused = async (sent: request.Test) => {
+    const { error } = (await sent.expect(409)).body;
+    expect(error.details).toMatchObject([{ path: 'savedAt' }]);
+    return error;
+  };
+
+  /** The admin has the page open while the colleague saves `changes`. Answers what the admin saw. */
+  async function savedMeanwhile(changes: object): Promise<string | undefined> {
+    await save().expect(200);
+    const opened = await seen();
+    as(colleague);
+    await save({ ...body, ...changes }).expect(200);
+    as(admin);
+    return opened;
+  }
+
+  beforeEach(async () => {
+    colleague = await newAdmin();
+  });
+
+  it('refuses a save over newer settings, and says so with the new ones untouched', async () => {
+    const opened = await savedMeanwhile({ fromName: 'Theirs' });
+    const before = await stored();
+    await refused(put({ ...fields, port: 465 }, opened));
+    await refused(put({ ...body, port: 465 }, opened));
+    await refused(put(body));
+    expect(await stored()).toEqual(before);
+    const { body: after } = await put({ ...fields, port: 465 }, await seen()).expect(200);
+    expect(after.settings).toMatchObject({ port: 465 });
+  });
+
+  it('neither clears nor brings back a password that a colleague replaced', async () => {
+    const opened = await savedMeanwhile({ password: 'theirs' });
+    await refused(put({ ...fields, fromName: 'Mine' }, opened));
+    await put({ ...fields, fromName: 'Mine' }, await seen()).expect(200);
+    await test({ ...fields, fromName: 'Mine' }).expect(200);
+    expect(sent[0].settings).toMatchObject({ password: 'theirs' });
+  });
+
+  it('says changed, not that a password is missing, once another account is saved', async () => {
+    const opened = await savedMeanwhile({ host: 'other.example.test' });
+    await refused(put(fields, opened));
+    await api().delete(PATH).expect(200);
+    await refused(put(fields, opened));
+  });
+
+  it('answers a right and a wrong guess at a colleague’s password the same', async () => {
+    const opened = await savedMeanwhile({ password: 'theirs' });
+    const said = [];
+    for (const guess of ['theirs', 'not theirs']) {
+      const { message, details } = await refused(put({ ...fields, password: guess }, opened));
+      said.push({ message, details });
+    }
+    expect(said[0]).toEqual(said[1]);
+  });
+
+  it('takes a save that is sent again after its answer was lost as saved', async () => {
+    const first = await put(body).expect(200);
+    const before = await stored();
+    expect((await put(body).expect(200)).body).toEqual(first.body);
+    expect((await put(fields).expect(200)).body).toEqual(first.body);
+    expect(await stored()).toEqual(before);
+    await refused(put({ ...body, password: 'another' }));
+    await refused(put({ ...body, port: 465 }));
+  });
+
+  it('removes only the settings on screen, and is done when they are gone', async () => {
+    const opened = await savedMeanwhile({ fromName: 'Theirs' });
+    await refused(api().delete(PATH).query(seenAs(opened)));
+    expect(await status()).toBe(true);
+    const now = await seen();
+    await api().delete(PATH).query(seenAs(now)).expect(200);
+    await api().delete(PATH).query(seenAs(now)).expect(200);
+    expect(await stored()).toBeUndefined();
+  });
+
+  it('tests a kept password only when it is the one that was seen', async () => {
+    const opened = await savedMeanwhile({ password: 'theirs' });
+    const attempts = () => t.db.select().from(schema.mailTestAttempts);
+    await refused(test(fields).query(seenAs(opened)));
+    expect([sent, await attempts()]).toEqual([[], []]);
+    await test(body).query(seenAs(opened)).expect(200);
+    await test(fields)
+      .query(seenAs(await seen()))
+      .expect(200);
+    expect(sent.map(({ settings }) => settings.password)).toEqual([password, 'theirs']);
+  });
+});
+
 describe('who may change mail', () => {
   it('shows only the server setting and refuses changes when the environment wins', async () => {
     await save().expect(200);
@@ -252,9 +353,13 @@ describe('who may change mail', () => {
     await save().expect(200);
     server = serverWith(admin, { mailer, box: secretBox(randomBytes(32)) });
     const read = (await api().get(PATH).expect(200)).body;
-    expect(read.settings).toEqual({ ...fields, hasPassword: false, passwordLost: true });
+    expect(read.settings).toEqual({ ...fields, hasPassword: false, passwordLost: true, savedAt });
     await save({ ...fields, password: '' }).expect(400);
-    expect((await save().expect(200)).body.settings).toEqual({ ...fields, hasPassword: true });
+    expect((await save().expect(200)).body.settings).toEqual({
+      ...fields,
+      hasPassword: true,
+      savedAt,
+    });
   });
 
   it.each(['localhost', '127.0.0.1', '[::1]', '169.254.169.254'])(

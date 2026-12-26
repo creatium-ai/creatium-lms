@@ -1,5 +1,10 @@
 import 'server-only';
-import { MailSettings, MailTestResult, type MailSettingsBody } from '@open-lms/contracts';
+import {
+  MailSettings,
+  MailTestResult,
+  type MailSettingsBody,
+  type MailSettingsSeen,
+} from '@open-lms/contracts';
 import { cache } from 'react';
 import { callAdminApi, reasonOf, type ApiResult } from './admin-call';
 import { callApi } from './call';
@@ -20,19 +25,31 @@ export const loadMailSettings = cache(async (): Promise<ApiResult<MailSettings>>
   }
 });
 
-export const saveMailSettings = (body: MailSettingsBody): Promise<ApiResult<MailSettings>> =>
-  callAdminApi({ path: PATH, method: 'PUT', body, shape });
+/** As they are at this moment, for a form that was refused because they changed. */
+export const readMailSettings = (): Promise<ApiResult<MailSettings>> =>
+  callAdminApi({ path: PATH, shape });
 
-export const removeMailSettings = (): Promise<ApiResult<MailSettings>> =>
-  callAdminApi({ path: PATH, method: 'DELETE', shape });
+// `seen` goes along so that a page someone left open cannot undo what was saved since.
+export const saveMailSettings = (
+  body: MailSettingsBody,
+  seen: MailSettingsSeen,
+): Promise<ApiResult<MailSettings>> =>
+  callAdminApi({ path: PATH, method: 'PUT', query: seen, body, shape });
+
+export const removeMailSettings = (seen: MailSettingsSeen): Promise<ApiResult<MailSettings>> =>
+  callAdminApi({ path: PATH, method: 'DELETE', query: seen, shape });
 
 type TestAnswer = ApiResult<MailTestResult> | { ok: false; kind: 'too_many' };
 
 /** The API chooses the signed-in person's address. No recipient comes from the form. */
-export async function sendTestMail(body: MailSettingsBody): Promise<TestAnswer> {
+export async function sendTestMail(
+  body: MailSettingsBody,
+  seen: MailSettingsSeen,
+): Promise<TestAnswer> {
   const answer = await callApi({
     path: `${PATH}/test`,
     method: 'POST',
+    query: seen,
     body,
     shape: MailTestResult,
     timeoutMs: MAIL_TIMEOUT_MS,

@@ -1,0 +1,407 @@
+import type { UpdateCourseBody } from '@open-lms/contracts';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { aCourse, anUploadedVideo } from '../../../../../../test/courses';
+import { renderInTheme } from '../../../../../../test/render';
+import type { Course } from '../../../../../_api/course-shape';
+import { fetchCourse, updateCourse } from '../../../../../_api/courses';
+import { sendPictureAction } from '../../_actions/actions';
+import { COVER_COPY } from '../../_cover/cover-copy';
+import { shrink } from '../../../brand/_screen/shrink';
+import { CourseForm } from '../CourseForm';
+import { seenFormOf } from '../seen-form';
+
+// What a course opens, told without the parts a change of it does not have.
+const plainContent = vi.hoisted(() => (value: unknown) => {
+  const { file, ...content } = (value ?? {}) as Record<string, unknown>;
+  if (!('kind' in content)) {
+    return value;
+  }
+  const { videoId } = (file ?? content) as { videoId?: string };
+  const { kind, completionPercent } = content;
+  // The length and the address of a file are no part of a change to it.
+  return videoId ? [kind, completionPercent, videoId] : Object.entries(content).sort();
+});
+const isKept = vi.hoisted(
+  () => (value: unknown) =>
+    (value as { kind?: string } | null)?.kind === 'video' && !('url' in (value as object)),
+);
+interface Watched {
+  completionPercent: number;
+}
+const router = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() };
+vi.mock('next/navigation', () => ({
+  useRouter: () => router,
+  usePathname: () => '/admin/courses/1/edit',
+}));
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+// The form and the server action as they are. Only the API behind them is a stand-in.
+vi.mock('../../_actions/actions', async () => {
+  const { changeCourse } = await import('../../_actions/change');
+  return { changeCourseAction: changeCourse, sendPictureAction: vi.fn() };
+});
+vi.mock('../../../brand/_screen/shrink', () => ({ shrink: vi.fn() }));
+const api = vi.hoisted(() => {
+  let changes = 0;
+  const later = () => new Date(Date.UTC(2027, 0, 1, 0, 0, (changes += 1))).toISOString();
+  return { course: undefined as unknown, isLost: false, isDown: false, later };
+});
+vi.mock('../../../../../_api/courses', () => ({
+  createCourse: vi.fn(),
+  setCoursePublished: vi.fn(),
+  fetchCourse: vi.fn(),
+  // By the rule of the real one: a field that is neither what it was nor the new value is refused.
+  updateCourse: vi.fn(async (_id: string, { was = {}, ...changes }: UpdateCourseBody) => {
+    const noAnswer = { ok: false, kind: 'unavailable', reason: 'network' };
+    if (api.isDown) {
+      return noAnswer;
+    }
+    const now = api.course as Record<string, unknown>;
+    const sent = Object.entries(changes).filter(([, value]) => value !== undefined);
+    const same = (one: unknown, other: unknown) =>
+      JSON.stringify(plainContent(one) || null) === JSON.stringify(plainContent(other) || null);
+    const paths = sent.flatMap(([field, value]) => {
+      const before = was[field as keyof typeof was];
+      const { videoId } = (before ?? {}) as { videoId?: string };
+      const mine = isKept(value) ? { ...(value as object), videoId } : value;
+      return field in was && !same(before, now[field]) && !same(mine, now[field]) ? [field] : [];
+    });
+    if (paths.length > 0) {
+      return { ok: false, kind: 'conflict', paths };
+    }
+    const next = Object.fromEntries(
+      sent.map(([field, value]) => [
+        field,
+        isKept(value)
+          ? { ...(now[field] as object), completionPercent: (value as Watched).completionPercent }
+          : value,
+      ]),
+    );
+    api.course = { ...now, ...next, updatedAt: api.later() };
+    return api.isLost ? noAnswer : { ok: true, data: api.course };
+  }),
+}));
+
+const stored = () => api.course as Course;
+const elsewhere = (changes: Partial<Course>) => {
+  api.course = { ...stored(), ...changes, updatedAt: api.later() };
+};
+const field = (name: string) => screen.getByRole('textbox', { name: new RegExp(`^${name}`) });
+const type = (name: string, value: string) => fireEvent.change(field(name), { target: { value } });
+const value = (name: string) => (field(name) as HTMLInputElement).value;
+const message = () => screen.getByRole('alert').textContent;
+const press = (name: string) => userEvent.click(screen.getByRole('button', { name }));
+const save = () => press('Save changes');
+
+function open(course: Course, categories?: string[]): void {
+  api.course = course;
+  renderInTheme(<CourseForm {...seenFormOf(course)} categories={categories} />);
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(fetchCourse).mockImplementation(async () => ({ ok: true, data: stored() }));
+  api.isLost = false;
+  api.isDown = false;
+});
+afterEach(cleanup);
+
+describe('a course somebody else changed while its form was open', () => {
+  it('keeps their new name when only the description was changed here', async () => {
+    open(aCourse({ title: 'Price talk' }));
+    elsewhere({ title: 'Price talk, second edition' });
+    type('Description', 'How to talk about price');
+    await save();
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(stored()).toMatchObject({
+      title: 'Price talk, second edition',
+      description: 'How to talk about price',
+    });
+  });
+
+  it('saves nothing when both changed the name, and says what it is now', async () => {
+    open(aCourse({ title: 'Price talk', objectives: [] }));
+    elsewhere({ title: 'Price talk, second edition', objectives: ['Listen first'] });
+    type('Course name', 'Talking about price');
+    type('Description', 'Mine');
+    await save();
+    await waitFor(() => expect(message()).toContain('so nothing was saved.'));
+    expect(message()).toContain('Course name is now “Price talk, second edition”.');
+    expect(message()).toContain('Their other changes are in the form too.');
+    expect(stored()).toMatchObject({
+      title: 'Price talk, second edition',
+      objectives: ['Listen first'],
+    });
+    expect(stored().description).not.toBe('Mine');
+    expect(value('Course name')).toBe('Talking about price');
+    expect(value('Description')).toBe('Mine');
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('puts what was typed in place of theirs once it is saved again', async () => {
+    open(aCourse({ title: 'Price talk' }));
+    elsewhere({ title: 'Theirs', category: 'Sales' });
+    type('Course name', 'Mine');
+    await save();
+    await waitFor(() => expect(message()).toContain('Course name is now “Theirs”.'));
+    await save();
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(stored()).toMatchObject({ title: 'Mine', category: 'Sales' });
+  });
+
+  it('brings the message into view each time, as it may start below the window', async () => {
+    const seen: (string | null)[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      seen.push(this.textContent);
+    };
+    open(aCourse({ title: 'Price talk' }));
+    type('Course name', 'Mine');
+    for (const title of ['Theirs', 'Theirs, again']) {
+      elsewhere({ title });
+      await save();
+      await waitFor(() => expect(seen.at(-1)).toContain(`Course name is now “${title}”.`));
+    }
+    expect(seen).toHaveLength(2);
+  });
+
+  it('asks again when it was changed once more in between', async () => {
+    open(aCourse({ title: 'Price talk' }));
+    elsewhere({ title: 'Theirs' });
+    type('Course name', 'Mine');
+    await save();
+    await waitFor(() => expect(message()).toContain('“Theirs”'));
+    elsewhere({ title: 'Theirs, again' });
+    await save();
+    await waitFor(() => expect(message()).toContain('“Theirs, again”'));
+    expect(stored().title).toBe('Theirs, again');
+  });
+
+  it('is not named after a save of its own whose answer was lost', async () => {
+    open(aCourse({ title: 'Price talk' }));
+    api.isLost = true;
+    type('Course name', 'Mine');
+    await save();
+    await waitFor(() => expect(message()).toContain('could not be reached'));
+    api.isLost = false;
+    await save();
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(message()).toBe('');
+    expect(stored().title).toBe('Mine');
+  });
+
+  it('has its old name again when that is put back after a save whose answer was lost', async () => {
+    open(aCourse({ title: 'Price talk' }));
+    api.isLost = true;
+    type('Course name', 'Mine');
+    await save();
+    await waitFor(() => expect(message()).toContain('could not be reached'));
+    expect(stored().title).toBe('Mine');
+    api.isLost = false;
+    type('Course name', 'Price talk');
+    await save();
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(stored().title).toBe('Price talk');
+  });
+
+  it.each([
+    ['name', () => type('Course name', 'Mine'), { title: 'Mine' }],
+    ['category', () => press('Safety'), { category: 'Safety' }],
+  ])(
+    'is not named when only the picture failed and the next save of the %s never arrived',
+    async (_, change, mine) => {
+      Element.prototype.scrollIntoView = vi.fn();
+      vi.mocked(shrink).mockResolvedValue({ contentType: 'image/png', data: 'iVBORw0KGgo=' });
+      vi.mocked(sendPictureAction).mockResolvedValue({ kind: 'unreachable' });
+      open(aCourse({ title: 'Price talk', category: 'Sales' }), ['Safety', 'Sales']);
+      type('Description', 'About it');
+      await press(COVER_COPY.changeLabel);
+      const input = document.querySelector<HTMLInputElement>('input[type=file]');
+      await userEvent.upload(
+        input as HTMLInputElement,
+        new File(['x'], 'a.png', { type: 'image/png' }),
+      );
+      await save();
+      await waitFor(() => expect(message()).toContain('but not the picture'));
+
+      api.isDown = true;
+      await change();
+      await save();
+      await waitFor(() => expect(message()).toContain('could not be reached'));
+      api.isDown = false;
+      vi.mocked(sendPictureAction).mockResolvedValue({ kind: 'saved', id: stored().id });
+      await save();
+      await waitFor(() => expect(router.push).toHaveBeenCalled());
+      expect(message()).toBe('');
+      expect(stored()).toMatchObject({ description: 'About it', ...mine });
+    },
+  );
+
+  it('keeps what was typed when the course cannot be read again', async () => {
+    open(aCourse({ title: 'Price talk' }));
+    elsewhere({ title: 'Theirs' });
+    vi.mocked(fetchCourse).mockResolvedValue({ ok: false, kind: 'unavailable', reason: 'network' });
+    type('Course name', 'Mine');
+    await save();
+    await waitFor(() => expect(message()).toContain('Save again in a moment.'));
+    expect(value('Course name')).toBe('Mine');
+    expect(stored().title).toBe('Theirs');
+  });
+
+  const video = {
+    kind: 'video',
+    url: 'https://old.example.org/v.mp4',
+    file: null,
+    durationSeconds: 65,
+    completionPercent: 80,
+  } as const;
+
+  it('is told what it opens now when both gave it another address', async () => {
+    open(aCourse({ title: 'Price talk', content: video }));
+    elsewhere({ content: { ...video, url: 'https://theirs.example.org/v.mp4' } });
+    type('Address', 'https://mine.example.org/v.mp4');
+    await save();
+    await waitFor(() =>
+      expect(message()).toContain('What it opens is now “https://theirs.example.org/v.mp4”'),
+    );
+    expect(value('Address')).toBe('https://mine.example.org/v.mp4');
+    await save();
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(stored().content).toMatchObject({ url: 'https://mine.example.org/v.mp4' });
+  });
+
+  it('has its old address again when that is put back after a lost answer', async () => {
+    open(aCourse({ title: 'Price talk', content: video }));
+    api.isLost = true;
+    type('Address', 'https://mine.example.org/v.mp4');
+    await save();
+    await waitFor(() => expect(message()).toContain('could not be reached'));
+    expect(stored().content).toMatchObject({ url: 'https://mine.example.org/v.mp4' });
+    api.isLost = false;
+    type('Address', video.url);
+    await save();
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(stored().content).toMatchObject({ url: video.url });
+  });
+
+  describe('whose lessons they put in order', () => {
+    const sectioned = aCourse({
+      title: 'Price talk',
+      content: null,
+      moduleCounts: { modules: 2, items: 3 },
+      inOrder: false,
+    });
+    const order = () => screen.getByRole('switch', { name: 'Lessons open in order' });
+    const isOn = () => order().getAttribute('aria-checked') === 'true';
+    const done = () => waitFor(() => expect(router.push).toHaveBeenCalled());
+
+    it('keeps that when only the name was changed here', async () => {
+      open(sectioned);
+      elsewhere({ inOrder: true });
+      type('Course name', 'Mine');
+      await save();
+      await done();
+      expect(stored()).toMatchObject({ title: 'Mine', inOrder: true });
+    });
+
+    it('keeps that when a save without an answer is sent again', async () => {
+      open(sectioned);
+      type('Course name', 'Mine');
+      api.isDown = true;
+      await save();
+      await waitFor(() => expect(message()).toContain('could not be reached'));
+      api.isDown = false;
+      await save();
+      await waitFor(() => expect(router.push).toHaveBeenCalledTimes(1));
+      expect(stored()).toMatchObject({ title: 'Mine', inOrder: false });
+      expect(vi.mocked(updateCourse).mock.lastCall?.[1].inOrder).toBeUndefined();
+    });
+
+    it('shows it beside a name we both changed, and keeps it on the press that saves mine', async () => {
+      open(sectioned);
+      elsewhere({ title: 'Theirs', inOrder: true });
+      type('Course name', 'Mine');
+      await save();
+      await waitFor(() => expect(message()).toContain('Course name is now “Theirs”'));
+      expect(isOn()).toBe(true);
+      await save();
+      await done();
+      expect(stored()).toMatchObject({ title: 'Mine', inOrder: true });
+    });
+
+    it('keeps mine on that press when I changed it too', async () => {
+      open({ ...sectioned, inOrder: true });
+      elsewhere({ title: 'Theirs' });
+      type('Course name', 'Mine');
+      await userEvent.click(order());
+      await save();
+      await waitFor(() => expect(message()).toContain('Course name is now “Theirs”'));
+      expect(isOn()).toBe(false);
+      await save();
+      await done();
+      expect(stored()).toMatchObject({ title: 'Mine', inOrder: false });
+    });
+  });
+
+  describe('that plays an uploaded file, which they replaced', () => {
+    const uploaded = { ...anUploadedVideo(), published: false };
+    const file = (videoId: string, fileName: string) =>
+      ({
+        ...uploaded.content,
+        file: { ...(uploaded.content as { file: object }).file, videoId, fileName },
+      }) as Course['content'];
+    const theirs = file('55555555-5555-4555-8555-555555555502', 'second.mp4');
+    const percent = 'Done when they have watched';
+
+    it.each([
+      ['a link', () => type('Address', 'https://mine.example.org/v.mp4')],
+      ['another share to watch', () => type(percent, '95')],
+    ])('asks before %s goes over their file, and names it', async (_, change) => {
+      open(uploaded);
+      elsewhere({ content: theirs });
+      change();
+      await save();
+      await waitFor(() =>
+        expect(message()).toContain('What it opens is now “second.mp4”, an uploaded video'),
+      );
+      expect(stored().content).toEqual(theirs);
+      expect(router.push).not.toHaveBeenCalled();
+      elsewhere({ content: file('55555555-5555-4555-8555-555555555503', 'third.mp4') });
+      await save();
+      await waitFor(() => expect(message()).toContain('“third.mp4”'));
+      await save();
+      await waitFor(() => expect(router.push).toHaveBeenCalled());
+      expect(message()).toBe('');
+    });
+
+    it('keeps it when only the name was changed here', async () => {
+      open(uploaded);
+      elsewhere({ content: theirs });
+      type('Course name', 'Mine');
+      await save();
+      await waitFor(() => expect(router.push).toHaveBeenCalled());
+      expect(stored()).toMatchObject({ title: 'Mine', content: theirs });
+    });
+
+    it('is not named after a save of its own whose answer was lost', async () => {
+      open(uploaded);
+      api.isLost = true;
+      type(percent, '95');
+      await save();
+      await waitFor(() => expect(message()).toContain('could not be reached'));
+      api.isLost = false;
+      type(percent, '80');
+      await save();
+      await waitFor(() => expect(router.push).toHaveBeenCalled());
+      expect(stored().content).toMatchObject({ ...uploaded.content, completionPercent: 80 });
+    });
+  });
+
+  it('is gone when somebody deleted it', async () => {
+    open(aCourse({ title: 'Price talk' }));
+    vi.mocked(updateCourse).mockResolvedValueOnce({ ok: false, kind: 'not_found' });
+    type('Course name', 'Mine');
+    await save();
+    await waitFor(() => expect(message()).toContain('no longer exists'));
+  });
+});

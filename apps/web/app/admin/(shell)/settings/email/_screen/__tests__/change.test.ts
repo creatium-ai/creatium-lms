@@ -74,6 +74,36 @@ describe('email changes', () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 
+  it('says which settings were on screen, with a save, a removal and a test', async () => {
+    const savedAt = '2026-05-04T09:00:00.000Z';
+    answer(saved);
+    await runMailAction({ do: 'save', body, savedAt });
+    answer({ result: 'ok' });
+    await runMailAction({ do: 'test', body, savedAt: 'none' });
+    answer({ source: 'none' });
+    await runMailAction({ do: 'remove', savedAt });
+    const at = encodeURIComponent(savedAt);
+    expect(send.mock.calls.map(([url]) => String(url))).toEqual([
+      `${API}?savedAt=${at}`,
+      `${API}/test?savedAt=none`,
+      `${API}?savedAt=${at}`,
+    ]);
+  });
+
+  it.each([{ do: 'save', body }, { do: 'test', body: fields }, { do: 'remove' }] as const)(
+    'reads the newer settings when $do is refused for them',
+    async (input) => {
+      refuse(409, 'conflict', 'savedAt');
+      answer(saved);
+      expect(await runMailAction(input)).toEqual({ kind: 'changed_meanwhile', now: saved });
+      expect(send.mock.calls[1]?.[1]).toMatchObject({ method: 'GET' });
+      refuse(409, 'conflict', 'savedAt');
+      refuse(500, 'internal');
+      expect(await runMailAction(input)).toEqual({ kind: 'changed_meanwhile', now: null });
+      expect(revalidatePath).not.toHaveBeenCalled();
+    },
+  );
+
   it('marks invalid fields from both local validation and the API', async () => {
     expect(await runMailAction({ do: 'save', body: { ...body, port: 0 } })).toEqual({
       kind: 'invalid',

@@ -1,4 +1,4 @@
-import { and, eq, lte, sql } from 'drizzle-orm';
+import { eq, lte, sql } from 'drizzle-orm';
 import { recordAudit, type Transaction } from './audit.js';
 import { type SealedKey } from './connectors/connections.js';
 import { openScene } from './people/change.js';
@@ -27,40 +27,58 @@ async function mayChange(tx: Transaction, actor: PeopleActor, policy: PeoplePoli
   return (await singleOrganisation(tx)) && (await openScene(tx, actor, policy));
 }
 
+/** When the settings the admin saw were saved; null for none. Left out, nothing is compared. */
+export type SeenMail = Date | null | undefined;
+
+// JavaScript keeps milliseconds and the database more, so the times are compared here.
+export const isMailAsSeen = (row: MailSettingsRow | undefined, seen: SeenMail): boolean =>
+  seen === undefined || row?.updatedAt.getTime() === seen?.getTime();
+
+/** Holds back every other change, also while there is no row to hold on to. */
+async function lockedSettings(tx: Transaction): Promise<MailSettingsRow | undefined> {
+  await tx.execute(sql`lock table mail_settings in share row exclusive mode`);
+  return findMailSettings(tx);
+}
+
+export interface MailEdit {
+  seen?: SeenMail;
+  /** For a blank password, the sealed value the API opened for this edit. */
+  previous?: string;
+  /** Whether a newer row is what this same save made: its answer was lost, and it came again. */
+  isSaved?: (row: MailSettingsRow) => boolean;
+}
+
+// An edit that reuses a password must never bring a replaced or deleted one back.
+const keepsPassword = (
+  row: MailSettingsRow | undefined,
+  { host, username }: MailSettingsInput,
+  previous: string,
+): boolean => row?.host === host && row.username === username && row.sealedPassword === previous;
+
 export function saveMailSettings(
   db: Database,
   actor: PeopleActor,
   policy: PeoplePolicy,
   input: MailSettingsInput,
-  /** For a blank password, the sealed value the API opened for this edit. */
-  previous?: string,
-): Promise<MailSettingsRow | 'not_allowed' | 'password_changed'> {
+  { seen, previous, isSaved }: MailEdit = {},
+): Promise<MailSettingsRow | 'not_allowed' | 'changed_meanwhile'> {
   return db.transaction(async (tx) => {
     if (!(await mayChange(tx, actor, policy))) {
       return 'not_allowed';
     }
-    const values = { ...input, updatedBy: actor.id, updatedAt: new Date() };
-    // An edit that reuses a password must never bring a replaced or deleted one back.
-    const [saved] = previous
-      ? await tx
-          .update(mailSettings)
-          .set(values)
-          .where(
-            and(
-              eq(mailSettings.host, input.host),
-              eq(mailSettings.username, input.username),
-              eq(mailSettings.sealedPassword, previous),
-            ),
-          )
-          .returning()
-      : await tx
-          .insert(mailSettings)
-          .values(values)
-          .onConflictDoUpdate({ target: mailSettings.id, set: values })
-          .returning();
-    if (!saved) {
-      return 'password_changed';
+    const current = await lockedSettings(tx);
+    if (!isMailAsSeen(current, seen)) {
+      return current && isSaved?.(current) ? current : 'changed_meanwhile';
     }
+    if (previous && !keepsPassword(current, input, previous)) {
+      return 'changed_meanwhile';
+    }
+    const values = { ...input, updatedBy: actor.id, updatedAt: new Date() };
+    const [saved] = await tx
+      .insert(mailSettings)
+      .values(values)
+      .onConflictDoUpdate({ target: mailSettings.id, set: values })
+      .returning();
     await recordAudit(tx, actor, {
       action: 'mail_settings.saved',
       targetId: actor.organisationId,
@@ -74,10 +92,15 @@ export function removeMailSettings(
   db: Database,
   actor: PeopleActor,
   policy: PeoplePolicy,
-): Promise<'done' | 'not_allowed'> {
+  seen?: SeenMail,
+): Promise<'done' | 'not_allowed' | 'changed_meanwhile'> {
   return db.transaction(async (tx) => {
     if (!(await mayChange(tx, actor, policy))) {
       return 'not_allowed';
+    }
+    const current = await lockedSettings(tx);
+    if (current && !isMailAsSeen(current, seen)) {
+      return 'changed_meanwhile';
     }
     const [removed] = await tx.delete(mailSettings).returning({
       host: mailSettings.host,

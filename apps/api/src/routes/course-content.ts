@@ -1,10 +1,17 @@
 import {
   type CourseContentInput,
+  type CourseWas,
   type ItemContentInput,
   type LibraryContentInput,
   type UpdateCourseBody,
 } from '@open-lms/contracts';
-import { findLtiTool, type CourseContentValues, type CourseRow, type Database } from '@open-lms/db';
+import {
+  findLtiTool,
+  type CourseContentValues,
+  type CourseRow,
+  type CourseSeen,
+  type Database,
+} from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { type Log } from '../http/request-context.js';
 import { type LtiContext } from '../lti/context.js';
@@ -16,6 +23,14 @@ export const noSuchTool = (at = 'content'): ApiError =>
   new ApiError('validation_failed', 'There is no such LTI tool', [
     { path: `${at}.toolId`, message: 'Choose a registered LTI tool' },
   ]);
+
+/** Names the fields, not what is in them now: whoever may read the course asks for that. */
+export const changedMeanwhile = (fields: readonly string[]): ApiError =>
+  new ApiError(
+    'conflict',
+    'Someone else changed this course, so nothing was saved',
+    fields.map((path) => ({ path, message: 'Someone else changed this' })),
+  );
 
 type SentContent = CourseContentInput | ItemContentInput | LibraryContentInput;
 
@@ -71,13 +86,24 @@ export const changesOf = ({
   title,
   thumbnailUrl,
   inOrder,
-}: UpdateCourseBody) => ({
+}: Omit<UpdateCourseBody, 'was'>) => ({
   ...(title === undefined ? {} : { title }),
   ...(description === undefined ? {} : { description: description || null }),
   ...(objectives === undefined ? {} : { objectives }),
   ...(category === undefined ? {} : { category: category || null }),
   ...pictureChange({ thumbnailUrl, coverPhoto }),
   ...(inOrder === undefined ? {} : { inOrder }),
+});
+
+const contentSeen = (content: NonNullable<CourseWas['content']>) => ({
+  ...toContentValues(content),
+  ...('videoId' in content ? { videoId: content.videoId } : {}),
+});
+
+/** What the caller saw before, in the shape of the changes it is compared with. */
+export const seenOf = ({ content, ...texts }: CourseWas): CourseSeen => ({
+  ...changesOf(texts),
+  ...(content === undefined ? {} : { content: content && contentSeen(content) }),
 });
 
 // Whether it has one now, not the address: where an author keeps pictures is not for the logs.

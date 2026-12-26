@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MailSettings, MailSettingsBody, MailTestResult } from '../index.js';
+import { MailSettings, MailSettingsBody, MailSettingsSeen, MailTestResult } from '../index.js';
 
 const server = {
   host: 'smtp.example.test',
@@ -37,10 +37,20 @@ it('only says whether a password is saved', () => {
   const settings = { ...server, hasPassword: true };
   const saved = { source: 'saved', settings: { ...settings, password: 'test' } };
   expect(MailSettings.parse(saved)).toEqual({ source: 'saved', settings });
+  const dated = { ...settings, savedAt: '2026-05-04T09:00:00.000Z' };
+  expect(MailSettings.parse({ source: 'saved', settings: dated }).settings).toEqual(dated);
   expect(MailSettings.parse({ source: 'server' })).toEqual({ source: 'server' });
   expect(MailSettings.parse({ source: 'none' })).toEqual({ source: 'none' });
   const keyless = { source: 'none', needsKey: true };
   expect(MailSettings.parse(keyless)).toEqual(keyless);
+});
+
+it('takes when the settings on screen were saved, that there were none, or nothing', () => {
+  const savedAt = '2026-05-04T09:00:00.000Z';
+  expect(MailSettingsSeen.parse({ savedAt })).toEqual({ savedAt });
+  expect(MailSettingsSeen.parse({ savedAt: 'none' })).toEqual({ savedAt: 'none' });
+  expect(MailSettingsSeen.parse({})).toEqual({});
+  expect(MailSettingsSeen.safeParse({ savedAt: 'yesterday' }).success).toBe(false);
 });
 
 it('only takes a known answer to the test email', () => {

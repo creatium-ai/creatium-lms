@@ -63,3 +63,11 @@ export const FORM_COPY = {
   mixed:
     'This address starts with http://, so a browser may refuse to play it here. Use https:// if you can.',
 } as const;
+
+/** Said when someone else saved a field first that was changed here too. */
+export const MEANWHILE_COPY = {
+  isNow: (label: string, theirs: string): string => `${label} is now ${theirs}.`,
+  decide: 'Yours is still in the form. Save again to replace theirs.',
+  others: 'Their other changes are in the form too.',
+  notRead: 'Save again in a moment. What you typed stays here.',
+} as const;

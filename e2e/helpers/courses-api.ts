@@ -1,4 +1,4 @@
-import type { DueDate, EnrolmentRulesPage } from '@open-lms/contracts';
+import type { DueDate, EnrolmentRulesPage, UpdateCourseBody } from '@open-lms/contracts';
 import { expect, type APIRequestContext } from '@playwright/test';
 import type { CoursesControl } from '../mock-api/admin-courses';
 import { MOCK_API_PORT } from '../mock-api/personas';
@@ -29,6 +29,20 @@ export async function renameElsewhere(
     data: names,
   });
   expect(response.ok(), 'mock API renamed it').toBe(true);
+}
+
+/** Someone else changes a course. */
+export async function changeElsewhere(
+  request: APIRequestContext,
+  token: string,
+  id: string,
+  changes: UpdateCourseBody,
+): Promise<void> {
+  const response = await request.patch(`${MOCK_API_URL}/courses/${id}`, {
+    headers: { authorization: `Bearer ${token}` },
+    data: changes,
+  });
+  expect(response.ok(), 'mock API changed it').toBe(true);
 }
 
 /** Someone else gives a person another due date in a course, or takes it away. */
