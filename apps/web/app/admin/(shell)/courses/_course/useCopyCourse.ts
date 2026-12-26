@@ -5,6 +5,7 @@ import { useRef, useState } from 'react';
 import type { Course } from '../../../../_api/course-shape';
 import { newId } from '../../../../_ui/new-id';
 import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
+import { useHasLeft } from '../../../../_ui/useHasLeft';
 import { copyCourseAction } from '../_actions/actions';
 import type { CopyResult } from '../_actions/copy';
 import { COPY_COURSE as C } from '../_copy/copy';
@@ -30,6 +31,7 @@ function whyNot(result: Exclude<CopyResult, { kind: 'copied' }>): string {
 export function useCopyCourse({ id, title }: Pick<Course, 'id' | 'title'>): Copying {
   const router = useRouter();
   const leaveStale = useFreshAfterLeaving();
+  const hasLeft = useHasLeft();
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
   const sending = useRef(false);
@@ -57,7 +59,9 @@ export function useCopyCourse({ id, title }: Pick<Course, 'id' | 'title'>): Copy
     }
     if (result.kind === 'copied') {
       // Busy until the copy is there: pressed again, it would make another one.
-      router.push(`${coursePath(result.id)}?copied=1`);
+      if (!hasLeft.current) {
+        router.push(`${coursePath(result.id)}?copied=1`);
+      }
       return;
     }
     sending.current = false;
