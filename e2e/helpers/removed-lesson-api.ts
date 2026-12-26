@@ -28,7 +28,7 @@ async function removeAdded(
   await save(was.revision + 1, []);
 }
 
-/** Takes this many lessons out of a course at once: "Lesson 1" is the first of them in the list. */
+/** Takes this many lessons out of a course at once. */
 export const removeManyLessons = (
   request: APIRequestContext,
   token: string,

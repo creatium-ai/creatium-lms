@@ -7,7 +7,7 @@ interface Removed {
 }
 
 const DAY_MS = 86_400_000;
-/** By token and course, the one taken out last first. */
+/** By token and course. */
 const removed = new Map<string, Removed[]>();
 const keyOf = (token: string, courseId: string): string => `${token} ${courseId}`;
 
@@ -20,11 +20,17 @@ export function rememberRemoved(token: string, courseId: string, items: CourseIt
   removed.set(keyOf(token, courseId), [...taken, ...removedFrom(token, courseId)]);
 }
 
+/** The one taken out last is first. Those of one save share a time, and go by their id then. */
+const byRemoval = (one: Removed, other: Removed): number =>
+  `${one.removedAt} ${one.item.id}` < `${other.removedAt} ${other.item.id}` ? 1 : -1;
+
 export const listRemoved = (token: string, courseId: string): RemovedItem[] =>
-  removedFrom(token, courseId).map(({ item: { id, title, content, started }, removedAt }) => ({
-    ...{ id, title, kind: content.kind, started, removedAt },
-    keptUntil: new Date(Date.parse(removedAt) + REMOVED_ITEM_DAYS * DAY_MS).toISOString(),
-  }));
+  [...removedFrom(token, courseId)]
+    .sort(byRemoval)
+    .map(({ item: { id, title, content, started }, removedAt }) => ({
+      ...{ id, title, kind: content.kind, started, removedAt },
+      keptUntil: new Date(Date.parse(removedAt) + REMOVED_ITEM_DAYS * DAY_MS).toISOString(),
+    }));
 
 export const findRemoved = (token: string, courseId: string, id?: string): CourseItem | undefined =>
   removedFrom(token, courseId).find(({ item }) => item.id === id)?.item;

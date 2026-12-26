@@ -13,5 +13,5 @@ export const Fact = styled('span')({
   '&:not(:first-child)::before': { content: '"• "' },
 });
 
-/** The dialog has its own space at the sides. */
-export const Row = styled(CourseRow)({ paddingInline: 0 });
+/** The dialog has its own space at the sides. A button that gets the focus brings its row along. */
+export const Row = styled(CourseRow)({ paddingInline: 0, '& button': { scrollMarginBlock: 32 } });

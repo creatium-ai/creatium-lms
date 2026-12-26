@@ -128,15 +128,17 @@ test('older ones come on demand, and stay while one of them is restored', async 
   await more.click();
   await expect(rows).toHaveCount(23);
   await expect(more).toHaveCount(0);
-  await expect(courses.dialogButton('Restore Lesson 21')).toBeFocused();
+  await expect(rows.nth(20).getByRole('button')).toBeFocused();
   await expectSound(page);
 
-  await courses.dialogButton('Restore Lesson 2').click();
-  await expect(courses.dialog.getByRole('status')).toContainText('“Lesson 2” is back');
-  await expect(rows).toHaveCount(22);
-  await courses.dialogButton('Restore Lesson 23').click();
-  await expect(courses.dialog.getByRole('status')).toContainText('“Lesson 23” is back');
-  await expect(rows).toHaveCount(21);
+  // One of the first page, and the oldest of all.
+  const left = await rows.getByRole('heading').allTextContents();
+  for (const at of [1, 21]) {
+    const [title] = left.splice(at, 1);
+    await courses.dialogButton(`Restore ${title}`).click();
+    await expect(courses.dialog.getByRole('status')).toContainText(`“${title}” is back`);
+    await expect(rows.getByRole('heading')).toHaveText(left);
+  }
   await expectSound(page);
 });
 
