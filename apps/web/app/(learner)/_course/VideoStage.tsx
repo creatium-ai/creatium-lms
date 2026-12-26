@@ -14,6 +14,7 @@ import { ProgressBar } from './ProgressBar';
 import type { LivePlayable } from './use-course';
 import { useInViewOnTurn } from './use-in-view-on-turn';
 import { Stage, Video } from './Video.styles';
+import { VideoCaptions } from './VideoCaptions';
 import { Notes } from './VideoNotes';
 import { Trouble } from './VideoTrouble';
 
@@ -42,6 +43,7 @@ const NO_FLAGS: SessionFlags = {
   slow: false,
   broken: null,
   refused: null,
+  replacedBy: null,
 };
 
 /** The flags with `next` laid over them; the same object when nothing changed. */
@@ -165,10 +167,9 @@ export function VideoStage(props: VideoStageProps): JSX.Element {
   const { launch, live, paths } = props;
   const video = useRef<HTMLVideoElement>(null);
   const { view, flags, session } = useStage(video, props);
-  const { content } = launch;
   const cannotPlay = flags.broken === 'cannot_play';
   const done = live.course.state === 'completed';
-  const target = done ? null : content.completionPercent;
+  const target = done ? null : launch.content.completionPercent;
   const reload = () => {
     session.current?.reload();
     video.current?.focus();
@@ -178,7 +179,7 @@ export function VideoStage(props: VideoStageProps): JSX.Element {
       <Trouble
         stopped={view.stopped ?? flags.refused}
         cannotPlay={cannotPlay}
-        url={content.url}
+        url={launch.content.url}
         paths={paths}
         video={video}
         onResume={() => session.current?.resume()}
@@ -193,8 +194,10 @@ export function VideoStage(props: VideoStageProps): JSX.Element {
         src={firstAddress(launch)}
         tabIndex={0}
         aria-label={live.course.course.title}
-      />
-      <Notes flags={flags} url={content.url} done={done} onReload={reload} />
+      >
+        <VideoCaptions playback={flags.replacedBy ?? launch.playback} />
+      </Video>
+      <Notes flags={flags} url={launch.content.url} done={done} onReload={reload} />
       <ProgressBar value={done ? 1 : shareSoFar(view.server.progress)} target={target} />
       <Quiet aria-live="polite">{view.retrying ? 'Not saved yet. Trying again.' : ''}</Quiet>
     </Stage>

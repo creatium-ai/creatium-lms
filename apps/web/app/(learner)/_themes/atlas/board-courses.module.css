@@ -70,7 +70,7 @@
   min-width: 0;
   padding: 8px 8px 14px;
   background: var(--sheet);
-  border: 1px solid #fff;
+  border: 1px solid color-mix(in srgb, var(--teal) 11%, transparent);
   border-radius: 20px;
 }
 

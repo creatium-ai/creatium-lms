@@ -69,6 +69,9 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'video_upload.started': ['video', {}],
   'video_upload.cancelled': ['video', {}],
   'video_upload.refused': ['video', { reason: 'not_a_video' }],
+  'video_captions.added': ['video', { language: 'de' }],
+  'video_captions.replaced': ['video', { language: 'de' }],
+  'video_captions.removed': ['video', { language: 'de' }],
   'course.video_attached': [
     'course',
     { videoId: ID, replacedVideoId: ID, contentType: 'video/mp4' },
