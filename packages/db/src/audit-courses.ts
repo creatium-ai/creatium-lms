@@ -137,6 +137,18 @@ const learnersExported = ({ filter, rows }: LearnersExported): LearnersExported 
   rows: countOf(rows),
 });
 
+/**
+ * The same for a file with every course, where a person has a line for each. `unitId` is there
+ * when it was only for the people of one unit.
+ */
+export type AllLearnersExported = { filter: LearnerStatus; lines: string; unitId?: string };
+
+const allLearnersExported = (given: AllLearnersExported): AllLearnersExported => ({
+  filter: oneOf(LEARNER_STATUSES, given.filter, 'a filter of learners'),
+  lines: countOf(given.lines),
+  ...(given.unitId === undefined ? {} : { unitId: id(given.unitId) }),
+});
+
 const courseCreated = ({ copiedFrom }: CourseCreated): CourseCreated =>
   copiedFrom === undefined ? {} : { copiedFrom: id(copiedFrom) };
 
@@ -160,6 +172,7 @@ export interface CourseAudit {
   'enrolment.removed': EnrolmentTaken;
   'enrolment.due_changed': EnrolmentGiven;
   'enrolment.end_changed': EnrolmentEnd;
+  'enrolment.exported': AllLearnersExported;
   'enrolment_rule.created': RuleOnCourse;
   'enrolment_rule.deleted': RuleOnCourse;
   'enrolment_rule.due_changed': RuleOnCourse;
@@ -180,6 +193,7 @@ export const COURSE_DETAILS = {
   'enrolment.removed': enrolmentTaken,
   'enrolment.due_changed': enrolmentGiven,
   'enrolment.end_changed': enrolmentEnd,
+  'enrolment.exported': allLearnersExported,
   'enrolment_rule.created': ruleOnCourse,
   'enrolment_rule.deleted': ruleOnCourse,
   'enrolment_rule.due_changed': ruleOnCourse,
@@ -200,6 +214,7 @@ export const COURSE_TARGETS = {
   'enrolment.removed': 'person',
   'enrolment.due_changed': 'person',
   'enrolment.end_changed': 'person',
+  'enrolment.exported': 'organisation',
   'enrolment_rule.created': 'course',
   'enrolment_rule.deleted': 'course',
   'enrolment_rule.due_changed': 'course',
