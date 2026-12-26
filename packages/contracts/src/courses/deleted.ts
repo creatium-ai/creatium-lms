@@ -42,5 +42,7 @@ export const RestoredCourse = z.object({
   course: Course,
   /** What it had and does not have again. Left out when the audit log no longer says. */
   lost: z.object({ enrolmentRules: z.int().min(0), learningPaths: z.int().min(0) }).optional(),
+  /** It was an outside tool that was removed meanwhile, so it has no content now. */
+  toolRemoved: z.boolean().optional(),
 });
 export type RestoredCourse = z.infer<typeof RestoredCourse>;

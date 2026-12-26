@@ -19,14 +19,18 @@ const EVERY_LIST = ['/admin/courses/deleted', '/admin/courses', '/admin/courses/
 
 beforeEach(() => {
   vi.clearAllMocks();
-  const data = { course: { id: ID } as Course, lost: LOST };
+  const data = { course: { id: ID } as Course, lost: LOST, toolRemoved: true };
   vi.mocked(restoreCourse).mockResolvedValue({ ok: true, data });
   vi.mocked(deleteCourseForGood).mockResolvedValue({ ok: true, data: { id: ID } });
 });
 
 describe('a deleted course', () => {
   it('is restored, says what it lost, and every list is drawn again', async () => {
-    expect(await restoreDeleted(ID)).toEqual({ kind: 'restored', lost: LOST });
+    expect(await restoreDeleted(ID)).toEqual({
+      kind: 'restored',
+      lost: LOST,
+      toolRemoved: true,
+    });
     expect(restoreCourse).toHaveBeenCalledWith(ID);
     expect(drawnAgain()).toEqual(EVERY_LIST);
   });

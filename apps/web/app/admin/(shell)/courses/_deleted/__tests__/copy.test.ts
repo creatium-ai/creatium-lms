@@ -15,11 +15,17 @@ describe('what is said of a restored course', () => {
       '“Fire” is back as a draft. It lost 2 assignments and its place in 3 learning paths: set that up again when it is ready.',
     ],
   ])('names what did not come back (%j)', (gone, text) => {
-    expect(restoredText('Fire', gone)).toBe(text);
+    expect(restoredText('Fire', { lost: gone })).toBe(text);
   });
 
   it('says what may be missing when nobody knows any more', () => {
-    expect(restoredText('Fire', undefined)).toContain('If it was assigned to a group');
+    expect(restoredText('Fire', {})).toContain('If it was assigned to a group');
+  });
+
+  it('says that it is empty when its tool was removed', () => {
+    expect(restoredText('Fire', { lost: lost(1, 0), toolRemoved: true })).toBe(
+      '“Fire” is back as a draft. Its outside tool was removed, so it is empty: add content before you publish it. It lost 1 assignment: set that up again when it is ready.',
+    );
   });
 });
 

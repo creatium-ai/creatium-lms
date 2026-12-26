@@ -42,7 +42,7 @@ const notDone = (failure: Failure): DeletedSaid => ({
 async function restored({ id, title }: RestorableCourse): Promise<DeletedSaid> {
   const result = await restoreDeletedAction(id).catch(() => UNREACHABLE);
   return result.kind === 'restored'
-    ? { ok: true, text: restoredText(title, result.lost), restoredId: id, hasLeft: true }
+    ? { ok: true, text: restoredText(title, result), restoredId: id, hasLeft: true }
     : notDone(result);
 }
 

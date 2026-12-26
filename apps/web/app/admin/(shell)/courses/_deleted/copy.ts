@@ -61,8 +61,15 @@ function lostText(lost: RestoredCourse['lost']): string | null {
     : `It lost ${parts.join(' and ')}: set that up again when it is ready.`;
 }
 
-export const restoredText = (course: string, lost: RestoredCourse['lost']): string =>
-  [`“${course}” is back as a draft.`, lostText(lost)].filter((part) => part !== null).join(' ');
+const NO_TOOL = 'Its outside tool was removed, so it is empty: add content before you publish it.';
+
+export const restoredText = (
+  course: string,
+  { lost, toolRemoved }: Omit<RestoredCourse, 'course'>,
+): string =>
+  [`“${course}” is back as a draft.`, toolRemoved ? NO_TOOL : null, lostText(lost)]
+    .filter((part) => part !== null)
+    .join(' ');
 
 export const goneText = (course: string): string => `“${course}” is deleted for good.`;
 

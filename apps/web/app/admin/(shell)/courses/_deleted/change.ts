@@ -7,7 +7,9 @@ import { failureOf, type Failure } from '../_actions/outcome';
 import { COURSES_PATH, OWN_PATH } from '../_list/list-state';
 import { DELETED_PATH } from './deleted-state';
 
-export type RestoreResult = { kind: 'restored'; lost: RestoredCourse['lost'] } | Failure;
+/** What is different from before it was deleted. */
+export type NotAsBefore = Omit<RestoredCourse, 'course'>;
+export type RestoreResult = ({ kind: 'restored' } & NotAsBefore) | Failure;
 export type ForGoodResult =
   | { kind: 'gone_for_good' }
   /** Somebody restored it and deleted it again since it was seen. It is still there. */
@@ -45,7 +47,11 @@ async function changed<T>(
 /** Brings a deleted course back as a draft. */
 export async function restoreDeleted(id: unknown): Promise<RestoreResult> {
   const result = await changed(id, restoreCourse);
-  return result.ok ? { kind: 'restored', lost: result.data.lost } : result.failure;
+  if (!result.ok) {
+    return result.failure;
+  }
+  const { lost, toolRemoved } = result.data;
+  return { kind: 'restored', lost, toolRemoved };
 }
 
 /** Deletes it now, without waiting for its days to pass: the deletion that was seen, no newer one. */
