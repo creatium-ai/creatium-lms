@@ -20,11 +20,17 @@ export async function madeBefore(
   if (course) {
     return course;
   }
-  // The record of its making outlives a course.
+  // The record of its making outlives a course. The kind of target is what the index needs.
   const [record] = await db
     .select({ id: auditEvents.id })
     .from(auditEvents)
-    .where(and(eq(auditEvents.organisationId, organisationId), eq(auditEvents.targetId, id)))
+    .where(
+      and(
+        eq(auditEvents.organisationId, organisationId),
+        eq(auditEvents.targetType, 'course'),
+        eq(auditEvents.targetId, id),
+      ),
+    )
     .limit(1);
   return record ? 'deleted' : undefined;
 }
