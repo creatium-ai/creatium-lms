@@ -38,7 +38,7 @@ test('an admin gives a course to whoever finishes another one, and takes that ba
     await expect(courses.dialog.getByText(/^Nobody has finished Warehouse safety/)).toBeVisible();
     await courses.chooseFinishersOf(FIRST);
     await expect(
-      courses.dialog.getByText(/^60 people have finished Data privacy\. .* get this course now\./),
+      courses.dialog.getByText(/^55 people have finished Data privacy\. All of them get this course now\./),
     ).toBeVisible();
     await expectSound(page);
     const sent = await courseRequests(request, token);
