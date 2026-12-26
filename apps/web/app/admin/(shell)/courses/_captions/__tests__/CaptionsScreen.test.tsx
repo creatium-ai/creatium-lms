@@ -1,29 +1,38 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { CaptionLanguage, CAPTIONS_MAX_BYTES } from '@open-lms/contracts';
+import { CaptionLanguage, CAPTIONS_MAX_BYTES, type CaptionsList } from '@open-lms/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { COURSE_ID } from '../../../../../../test/courses';
 import { renderInTheme } from '../../../../../../test/render';
-import { CAPTIONS_COPY as C, problemText } from '../captions-copy';
+import { CAPTIONS_COPY as C, movedText, problemText } from '../captions-copy';
 import { CaptionsScreen } from '../CaptionsScreen';
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
 
 const VIDEO = '55555555-5555-4555-8555-555555555501';
-const at = (language: string) => `/admin-api/videos/${VIDEO}/captions/${language}`;
+const at = (language: string, savedAt = BEFORE) =>
+  `/admin-api/videos/${VIDEO}/captions/${language}?${new URLSearchParams({ savedAt })}`;
 const FILE = new File(['WEBVTT'], 'a.vtt');
 
 const send = vi.fn<typeof fetch>();
-const answers = (languages: string[]) => send.mockResolvedValue(Response.json({ languages }));
+const BEFORE = '2026-05-01T08:00:00.000Z';
+const listOf = (languages: CaptionLanguage[], savedAt = BEFORE): CaptionsList => ({
+  languages,
+  savedAt: Object.fromEntries(languages.map((language) => [language, savedAt])),
+});
+const answers = (languages: CaptionLanguage[]) =>
+  send.mockResolvedValue(Response.json(listOf(languages)));
 const refuses = (error: object, status = 400) =>
   send.mockResolvedValue(Response.json({ error }, { status }));
+const screenWith = (captions: CaptionsList | null) => (
+  <CaptionsScreen
+    course={{ id: COURSE_ID, title: 'Renewals' }}
+    videoId={VIDEO}
+    captions={captions}
+  />
+);
 const show = (languages: CaptionLanguage[] | null = []) =>
-  renderInTheme(
-    <CaptionsScreen
-      course={{ id: COURSE_ID, title: 'Renewals' }}
-      videoId={VIDEO}
-      languages={languages}
-    />,
-  );
+  renderInTheme(screenWith(languages && listOf(languages)));
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const choose = (label: RegExp | string, file = FILE) =>
   fireEvent.change(screen.getByLabelText(label, { selector: 'input' }), {
@@ -32,6 +41,7 @@ const choose = (label: RegExp | string, file = FILE) =>
 
 beforeEach(() => {
   send.mockReset();
+  refresh.mockReset();
   vi.stubGlobal('fetch', send);
 });
 afterEach(() => {
@@ -99,5 +109,65 @@ describe('the captions of a video', () => {
     show(null);
     expect(screen.getByText(C.unread)).toBeTruthy();
     expect(screen.queryByRole('button', { name: C.add })).toBeNull();
+  });
+});
+
+describe('captions that a colleague changed after the page was opened', () => {
+  const LATER = '2026-05-01T09:00:00.000Z';
+  const moved = () => refuses({ code: 'conflict', requestId: null, paths: ['savedAt'] }, 409);
+  const addGerman = async () => {
+    fireEvent.click(screen.getByRole('button', { name: /^Language/ }));
+    fireEvent.click(await screen.findByRole('option', { name: 'German' }));
+    fireEvent.change(document.querySelector('form input[type="file"]')!, {
+      target: { files: [FILE] },
+    });
+    press(C.add);
+  };
+
+  it('stay when they were added: the list shows them, and replacing them is a new choice', async () => {
+    const { rerender } = show();
+    moved();
+    await addGerman();
+    expect(await screen.findByText(movedText('de', 'added'))).toBeTruthy();
+    expect(send).toHaveBeenCalledWith(at('de', 'none'), expect.anything());
+    expect(refresh).toHaveBeenCalledOnce();
+
+    rerender(screenWith(listOf(['de'], LATER)));
+    expect(screen.getByText(movedText('de', 'added'))).toBeTruthy();
+    // The language chosen above is taken now, so the form asks for another one.
+    press(C.add);
+    expect(screen.getByText(C.noLanguage)).toBeTruthy();
+    expect(send).toHaveBeenCalledOnce();
+
+    answers(['de']);
+    choose(`${C.file}: German`);
+    expect(await screen.findByText('German replaced.')).toBeTruthy();
+    expect(send).toHaveBeenLastCalledWith(at('de', LATER), expect.anything());
+  });
+
+  it('stay when they are another file now', async () => {
+    show(['de']);
+    moved();
+    choose(`${C.file}: German`);
+    expect(await screen.findByText(movedText('de', 'replaced'))).toBeTruthy();
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it('are not removed either', async () => {
+    show(['de']);
+    moved();
+    press(`${C.remove}: German`);
+    fireEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: C.remove }),
+    );
+    expect(await screen.findByText(movedText('de', 'removed'))).toBeTruthy();
+    expect(screen.getByText('German')).toBeTruthy();
+  });
+
+  it('are not what a full list is about', async () => {
+    show(['de']);
+    refuses({ code: 'conflict', requestId: null }, 409);
+    choose(`${C.file}: German`);
+    expect(await screen.findByText(C.full)).toBeTruthy();
   });
 });

@@ -8,8 +8,10 @@ import { ACCEPT } from './accept';
 import { CAPTIONS_COPY as C, FILE_MESSAGES, languageName } from './captions-copy';
 import type { CaptionsDesk } from './useCaptions';
 
-function useAdd({ send, busy }: CaptionsDesk) {
-  const [language, setLanguage] = useState<CaptionLanguage | null>(null);
+function useAdd({ languages, send, busy }: CaptionsDesk) {
+  const [chosen, setLanguage] = useState<CaptionLanguage | null>(null);
+  // Someone else can have added it since. Replacing theirs is for the list to do.
+  const language = chosen !== null && languages.includes(chosen) ? null : chosen;
   const [file, setFile] = useState<File | null>(null);
   const [tried, setTried] = useState(false);
   const submit = async (event: FormEvent) => {

@@ -1,11 +1,11 @@
 'use client';
 
-import { CAPTIONS_MAX_BYTES, type CaptionLanguage } from '@open-lms/contracts';
+import { CAPTIONS_MAX_BYTES, type CaptionLanguage, type CaptionsList } from '@open-lms/contracts';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { SectionMessage } from '../_course/section-parts';
 import { removeCaptions, sendCaptions, type CaptionsAnswer } from './api';
-import { doneText, problemText, type Change } from './captions-copy';
+import { doneText, isMoved, movedText, problemText, type Change } from './captions-copy';
 
 export interface CaptionsDesk {
   languages: readonly CaptionLanguage[];
@@ -18,10 +18,21 @@ export interface CaptionsDesk {
   remove: (language: CaptionLanguage) => Promise<boolean>;
 }
 
+/** The list as the last answer had it, until the page is drawn again with a newer one. */
+function useNewest(found: CaptionsList) {
+  const [given, setGiven] = useState(found);
+  const [list, setList] = useState(found);
+  if (given !== found) {
+    setGiven(found);
+    setList(found);
+  }
+  return [list, setList] as const;
+}
+
 /** The captions of one video, whatever page shows them. */
-export function useCaptions(videoId: string, found: readonly CaptionLanguage[]): CaptionsDesk {
+export function useCaptions(videoId: string, found: CaptionsList): CaptionsDesk {
   const router = useRouter();
-  const [languages, setLanguages] = useState(found);
+  const [{ languages, savedAt }, setList] = useNewest(found);
   const [busy, setBusy] = useState<CaptionLanguage | null>(null);
   const [message, setMessage] = useState<SectionMessage | null>(null);
   const run = async (language: CaptionLanguage, change: Change, ask: Promise<CaptionsAnswer>) => {
@@ -30,23 +41,31 @@ export function useCaptions(videoId: string, found: readonly CaptionLanguage[]):
     const answer = await ask;
     setBusy(null);
     if (answer.ok) {
-      setLanguages(answer.languages);
+      setList(answer.list);
       // Refresh the server list as well, so Back cannot restore an out-of-date picker.
       router.refresh();
       setMessage({ ok: true, text: doneText(language, change) });
+    } else if (isMoved(answer.problem)) {
+      router.refresh();
+      setMessage({ ok: false, text: movedText(language, change) });
     } else {
       setMessage({ ok: false, text: problemText(answer.problem) });
     }
     return answer.ok;
   };
+  const asked = (language: CaptionLanguage) => ({
+    videoId,
+    language,
+    savedAt: savedAt[language] ?? 'none',
+  });
   const send: CaptionsDesk['send'] = (language, file) => {
     const answer =
       file.size > CAPTIONS_MAX_BYTES
         ? Promise.resolve({ ok: false, problem: { code: 'payload_too_large' } } as const)
-        : sendCaptions(videoId, language, file);
+        : sendCaptions(asked(language), file);
     return run(language, languages.includes(language) ? 'replaced' : 'added', answer);
   };
   const remove: CaptionsDesk['remove'] = (language) =>
-    run(language, 'removed', removeCaptions(videoId, language));
+    run(language, 'removed', removeCaptions(asked(language)));
   return { languages, busy, message, send, remove };
 }
