@@ -758,9 +758,7 @@ const ROUTES: readonly Route[] = [
     pattern: at(`${RULES}\\/([^/]+)`),
     access: ENROL,
     run: (call, [id, ruleId]) =>
-      withCourse(call, id, (course) =>
-        changeRuleDue(bookOf(call), course.id, ruleId, call.body.due),
-      ),
+      withCourse(call, id, (course) => changeRuleDue(bookOf(call), course.id, ruleId, call.body)),
   },
   {
     method: 'DELETE',

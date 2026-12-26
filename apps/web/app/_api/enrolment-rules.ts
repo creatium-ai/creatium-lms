@@ -48,18 +48,19 @@ export const createRule = (
     session,
   );
 
-/** Another due date, or none, for everyone a rule covers. */
+/** Another due date, or none, for everyone a rule covers. `was` is the one the sender saw. */
 export const changeRuleDue = (
   courseId: string,
   ruleId: string,
   due: DueDate,
+  was: DueDate,
   session?: ApiSession,
 ): Promise<ApiResult<EnrolmentRule>> =>
   callAdminApi(
     {
       method: 'PATCH',
       path: `${rulesOf(courseId)}/${encodeURIComponent(ruleId)}`,
-      body: { due },
+      body: { due, dueWas: was },
       shape: EnrolmentRule,
     },
     session,
