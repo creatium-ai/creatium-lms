@@ -105,5 +105,5 @@ export async function deleteOldItems(
       await pagesAreGone(tx, pages);
       return gone.length > 0;
     });
-  return oneByOne(old, remove, onFailed);
+  return oneByOne(old, remove, onFailed, limit);
 }
