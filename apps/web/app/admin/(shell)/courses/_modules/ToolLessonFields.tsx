@@ -3,6 +3,7 @@
 import { MAX_TITLE_LENGTH } from '@open-lms/contracts';
 import { TextField } from '@open-lms/maker-ui';
 import type { JSX, ReactNode } from 'react';
+import { OFF } from '../../settings/outside-tools/_copy/screen';
 import { fieldId } from '../_form/useCourseForm';
 import { NoTools } from '../_tool/NoTools';
 import { TOOL_COPY } from '../_tool/tool-copy';
@@ -20,6 +21,25 @@ export interface ToolLessonFieldsProps {
   into?: ReactNode;
 }
 
+/** Why the tool of a lesson cannot be changed now. Undefined when it can. */
+function whyFixed(isOff: boolean, isStarted: boolean): string | undefined {
+  if (isOff) {
+    return `${OFF.title}. ${OFF.body}`;
+  }
+  return isStarted ? C.kindFixed : undefined;
+}
+
+const NameField = ({ values, set }: Pick<ToolLesson, 'values' | 'set'>): JSX.Element => (
+  <TextField
+    id={fieldId('title')}
+    label={ADD_COPY.name}
+    placeholder={ADD_COPY.nameExample}
+    maxLength={MAX_TITLE_LENGTH}
+    value={values.title}
+    onChange={(event) => set({ title: event.target.value })}
+  />
+);
+
 /** A lesson in an outside tool: which one, what it is called, and where in the tool it starts. */
 export function ToolLessonFields(props: ToolLessonFieldsProps): JSX.Element {
   const { lesson, isStarted = false, into } = props;
@@ -27,25 +47,20 @@ export function ToolLessonFields(props: ToolLessonFieldsProps): JSX.Element {
   if (view?.kind !== 'list') {
     return <NoTools view={view} onRetry={lesson.retry} />;
   }
+  const isOff = view.isOff === true;
+  const fixed = whyFixed(isOff, isStarted);
   return (
     <S.Steps>
       <ToolField
         tools={view.tools}
         value={values.toolId}
         isMissing={errors.tool === true}
-        disabled={isStarted}
-        hint={isStarted ? C.kindFixed : undefined}
+        disabled={fixed !== undefined}
+        hint={fixed}
         onChange={lesson.choose}
       />
       <S.Two>
-        <TextField
-          id={fieldId('title')}
-          label={ADD_COPY.name}
-          placeholder={ADD_COPY.nameExample}
-          maxLength={MAX_TITLE_LENGTH}
-          value={values.title}
-          onChange={(event) => set({ title: event.target.value })}
-        />
+        <NameField values={values} set={set} />
         {into}
       </S.Two>
       <TextField
@@ -54,6 +69,7 @@ export function ToolLessonFields(props: ToolLessonFieldsProps): JSX.Element {
         hint={TOOL_COPY.linkHint}
         type="url"
         value={values.url}
+        disabled={isOff}
         error={errors.url}
         onChange={(event) => set({ url: event.target.value })}
       />

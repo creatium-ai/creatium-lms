@@ -1,3 +1,4 @@
+import { type SQL } from 'drizzle-orm';
 import { AI_COACH_DETAILS, AI_COACH_TARGETS, type AiCoachAudit } from './audit-ai-coach.js';
 import { BRAND_DETAILS, BRAND_TARGETS, type BrandAudit } from './audit-brand.js';
 import { CONNECTOR_DETAILS, CONNECTOR_TARGETS, type ConnectorDetails } from './audit-connectors.js';
@@ -14,11 +15,7 @@ import * as roles from './audit-roles.js';
 import { type AuditActor, type ScimActor } from './audit-actor.js';
 import { PATH_DETAILS, PATH_TARGETS, type PathAuditDetails } from './audit-learning-paths.js';
 import { LIBRARY_DETAILS, LIBRARY_TARGETS, type LibraryAudit } from './audit-library.js';
-import {
-  ORGANISATION_DETAILS,
-  ORGANISATION_TARGETS,
-  type OrganisationAudit,
-} from './audit-organisation.js';
+import * as organisation from './audit-organisation.js';
 import * as own from './audit-own.js';
 import { UNIT_DETAILS, UNIT_TARGETS, type UnitAuditDetails } from './audit-units.js';
 import { VIDEO_DETAILS, VIDEO_TARGETS, type VideoDetails } from './audit-videos.js';
@@ -51,7 +48,7 @@ export interface AuditDetails
     GroupAuditDetails,
     LibraryAudit,
     LtiAuditDetails,
-    OrganisationAudit,
+    organisation.OrganisationAudit,
     own.OwnAudit,
     PathAuditDetails,
     UnitAuditDetails,
@@ -122,7 +119,7 @@ const DETAILS: { [A in AuditAction]: (given: AuditDetails[A]) => AuditDetails[A]
   ...emails.COURSE_EMAILS_DETAILS,
   ...GROUP_DETAILS,
   ...LIBRARY_DETAILS,
-  ...ORGANISATION_DETAILS,
+  ...organisation.ORGANISATION_DETAILS,
   ...own.OWN_DETAILS,
   ...PATH_DETAILS,
   ...VIDEO_DETAILS,
@@ -162,7 +159,7 @@ const TARGET_TYPE: Record<AuditAction, string> = {
   ...emails.COURSE_EMAILS_TARGETS,
   ...GROUP_TARGETS,
   ...LIBRARY_TARGETS,
-  ...ORGANISATION_TARGETS,
+  ...organisation.ORGANISATION_TARGETS,
   ...own.OWN_TARGETS,
   ...PATH_TARGETS,
   ...VIDEO_TARGETS,
@@ -211,16 +208,20 @@ function auditRow(actor: AuditActor, event: AuditEvent) {
   };
 }
 
+/** `createdAt` is the start of the transaction, unless something else is given. */
 export async function recordAudit(
   tx: Transaction,
   actor: AuditActor,
   event: AuditEvent | AuditEvent[],
+  createdAt?: SQL<Date>,
 ): Promise<void> {
   const events = Array.isArray(event) ? event : [event];
   // A mapping can have thousands of holders. Keep each insert below Postgres's parameter limit.
   const batch = 1000;
   for (let i = 0; i < events.length; i += batch) {
-    const rows = events.slice(i, i + batch).map((item) => auditRow(actor, item));
+    const rows = events
+      .slice(i, i + batch)
+      .map((item) => ({ ...auditRow(actor, item), createdAt }));
     await tx.insert(schema.auditEvents).values(rows);
   }
 }

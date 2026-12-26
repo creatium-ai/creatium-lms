@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
-import type { CaptionLanguage } from '@open-lms/contracts';
+import type { CaptionLanguage, CaptionsList } from '@open-lms/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { COURSE_ID } from '../../../../../../test/courses';
 import { renderInTheme } from '../../../../../../test/render';
@@ -12,12 +12,18 @@ const VIDEO = '55555555-5555-4555-8555-555555555501';
 const LIST = `/admin-api/videos/${VIDEO}/captions`;
 const FILE = new File(['WEBVTT'], 'a.vtt');
 
+const BEFORE = '2026-05-01T08:00:00.000Z';
+const listOf = (languages: CaptionLanguage[]): CaptionsList => ({
+  languages,
+  savedAt: Object.fromEntries(languages.map((language) => [language, BEFORE])),
+});
+
 const send = vi.fn<typeof fetch>();
 /** The change gets no answer; asked afterwards, the video has `languages`, or nothing answers. */
-function loses(languages: string[] | null, how: 'cut' | 'gateway' = 'cut'): void {
+function loses(languages: CaptionLanguage[] | null, how: 'cut' | 'gateway' = 'cut'): void {
   send.mockImplementation(async (path) => {
     if (path === LIST && languages !== null) {
-      return Response.json({ languages });
+      return Response.json(listOf(languages));
     }
     if (path !== LIST && how === 'gateway') {
       return new Response('<html>timeout</html>', { status: 504 });
@@ -30,13 +36,16 @@ const show = (languages: CaptionLanguage[]) =>
     <CaptionsScreen
       course={{ id: COURSE_ID, title: 'Renewals' }}
       videoId={VIDEO}
-      languages={languages}
+      captions={listOf(languages)}
     />,
   );
-const choose = (label: string) =>
-  fireEvent.change(screen.getByLabelText(label, { selector: 'input' }), {
-    target: { files: [FILE] },
+/** The button opens the browser's own picker. */
+function replace(file = FILE): void {
+  fireEvent.click(screen.getByRole('button', { name: `${C.replace}: German` }));
+  fireEvent.change(screen.getByLabelText(`${C.file}: German`, { selector: 'input' }), {
+    target: { files: [file] },
   });
+}
 async function add(): Promise<void> {
   fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${C.language}`) }));
   fireEvent.click(await screen.findByRole('option', { name: 'German' }));
@@ -87,7 +96,7 @@ describe('other changes of captions with the answer lost', () => {
   it('cannot tell a replaced file from the old one', async () => {
     loses(['de']);
     show(['de']);
-    choose(`${C.file}: German`);
+    replace();
     expect(await screen.findByText(C.eitherFile)).toBeTruthy();
   });
 

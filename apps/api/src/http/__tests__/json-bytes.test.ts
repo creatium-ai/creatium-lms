@@ -14,3 +14,17 @@ it('counts a part again wherever it is', () => {
   const value = { first: part, all: [part, { again: part }] };
   expect(jsonBytes(value)).toBe(JSON.stringify(value).length);
 });
+
+it('looks at a part once, however often it is there', () => {
+  let looks = 0;
+  const part = {
+    get words() {
+      looks += 1;
+      return 'x';
+    },
+  };
+  expect(jsonBytes([part, { again: part }, [part]])).toBe(
+    '[{"words":"x"},{"again":{"words":"x"}},[{"words":"x"}]]'.length,
+  );
+  expect(looks).toBe(1);
+});

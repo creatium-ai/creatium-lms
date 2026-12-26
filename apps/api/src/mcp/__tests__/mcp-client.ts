@@ -1,4 +1,4 @@
-import { type Server } from 'node:http';
+import { request as send, type Server } from 'node:http';
 import { type AddressInfo } from 'node:net';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
@@ -16,6 +16,27 @@ export function post(app: Express, token: string | undefined, body: string | obj
     .set('content-type', 'application/json')
     .send(body);
   return token ? req.set('authorization', `Bearer ${token}`) : req;
+}
+
+/**
+ * The status of the answer to a POST that announces a body of this size and sends none of it. A
+ * body that is sent can still be on its way when the answer closes the connection, which resets it.
+ */
+export async function statusBeforeBody(app: Express, size: number): Promise<number | undefined> {
+  const server = await listen(app);
+  const { port } = server.address() as AddressInfo;
+  const headers = { 'content-type': 'application/json', 'content-length': size };
+  const sent = send({ host: '127.0.0.1', port, path: '/mcp', method: 'POST', headers });
+  try {
+    return await new Promise((resolve, reject) => {
+      sent.on('response', (answer) => resolve(answer.statusCode)).on('error', reject);
+      sent.flushHeaders();
+    });
+  } finally {
+    sent.destroy();
+    server.closeAllConnections();
+    server.close();
+  }
 }
 
 /** One JSON-RPC request to /mcp, with or without a token. */
