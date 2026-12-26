@@ -8,6 +8,7 @@ export * from './embed.js';
 export * from './enrolment.js';
 export * from './for-assistants.js';
 export * from './lesson-search.js';
+export * from './linked.js';
 export * from './modules.js';
 export * from './my-outline.js';
 export * from './my-summary.js';

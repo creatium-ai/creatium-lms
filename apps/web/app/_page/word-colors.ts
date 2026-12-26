@@ -5,7 +5,7 @@ import { ownGround, ownWords } from '../_brand/lesson-colors';
 const isNamed = (color: PageColor): boolean => PAGE_COLORS.some((name) => name === color);
 
 /** What says in the page which color its words, or what is under them, have. */
-export function colored(kind: 'color' | 'highlight', color: PageColor) {
+export function colored(kind: 'color' | 'highlight' | 'cell', color: PageColor) {
   if (isNamed(color)) {
     return { [`data-${kind}`]: color };
   }
@@ -33,6 +33,9 @@ export function wordMarks(theme: Theme): CSSObject {
   const accent = theme.maker.scale.gold['400'];
   const gray = '#777777';
   const link = `var(--lesson-main, ${ownWords(main)[mode]})`;
+  const mainGround = { background: `var(--lesson-main-ground, ${ownGround(main)[mode]})` };
+  const accentGround = { background: `var(--lesson-accent-ground, ${ownGround(accent)[mode]})` };
+  const grayGround = { background: ownGround(gray)[mode] };
   return {
     '& a': { color: link, textDecoration: 'underline', textUnderlineOffset: 3 },
     '& [data-color="main"]': { color: link },
@@ -40,13 +43,13 @@ export function wordMarks(theme: Theme): CSSObject {
     '& [data-color="gray"]': { color: ownWords(gray)[mode] },
     '& [data-color="own"]': { color: `var(--color-${mode})` },
     '& mark': { borderRadius: 3, padding: '0.08em 0.1em', color: 'inherit', background: 'none' },
-    '& mark[data-highlight="main"]': {
-      background: `var(--lesson-main-ground, ${ownGround(main)[mode]})`,
-    },
-    '& mark[data-highlight="accent"]': {
-      background: `var(--lesson-accent-ground, ${ownGround(accent)[mode]})`,
-    },
-    '& mark[data-highlight="gray"]': { background: ownGround(gray)[mode] },
+    '& [data-cell="main"]': mainGround,
+    '& [data-cell="accent"]': accentGround,
+    '& [data-cell="gray"]': grayGround,
+    '& [data-cell="own"]': { background: `var(--cell-${mode})` },
+    '& mark[data-highlight="main"]': mainGround,
+    '& mark[data-highlight="accent"]': accentGround,
+    '& mark[data-highlight="gray"]': grayGround,
     '& mark[data-highlight="own"]': { background: `var(--highlight-${mode})` },
     '& [data-size="small"]:not(img)': { fontSize: '0.85em' },
     '& [data-size="large"]:not(img)': { fontSize: '1.25em' },
