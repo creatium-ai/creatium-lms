@@ -1,4 +1,4 @@
-import { type ReportedScore } from '@open-lms/contracts';
+import { MAX_PAGE_SIZE, type ReportedScore } from '@open-lms/contracts';
 import { type Database, type KeptResult, listKeptResults } from '@open-lms/db';
 import { type cmi5, lti, type scorm } from '@open-lms/standards';
 import { outcomeOf } from '../cmi5/outcome.js';
@@ -37,16 +37,34 @@ function toScore(kept: KeptResult): ReportedScore[] {
   return says ? [{ item: kept.item, ...reported }] : [];
 }
 
-/** Adds to each enrolment of a page what its content reported. */
-export async function withScores<T extends { enrolmentId: string }>(
+type Scored<T> = T & { scores: ReportedScore[] };
+
+async function scoredAtOnce<T extends { enrolmentId: string }>(
   db: Database,
   organisationId: string,
   items: readonly T[],
-): Promise<(T & { scores: ReportedScore[] })[]> {
+): Promise<Scored<T>[]> {
   const ids = items.map(({ enrolmentId }) => enrolmentId);
   const scores = new Map(ids.map((id): [string, ReportedScore[]] => [id, []]));
   for (const kept of await listKeptResults(db, organisationId, ids)) {
     scores.get(kept.enrolmentId)?.push(...toScore(kept));
   }
   return items.map((item) => ({ ...item, scores: scores.get(item.enrolmentId) ?? [] }));
+}
+
+// What is kept of a lesson is far larger than its score, and a file holds thousands of people.
+const AT_ONCE = MAX_PAGE_SIZE;
+
+/** Adds to each enrolment what its content reported. A page is one read, a file one after another. */
+export async function withScores<T extends { enrolmentId: string }>(
+  db: Database,
+  organisationId: string,
+  items: readonly T[],
+): Promise<Scored<T>[]> {
+  const scored: Scored<T>[] = [];
+  for (let start = 0; start < items.length; start += AT_ONCE) {
+    const some = items.slice(start, start + AT_ONCE);
+    scored.push(...(await scoredAtOnce(db, organisationId, some)));
+  }
+  return scored;
 }
