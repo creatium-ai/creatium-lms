@@ -1,5 +1,5 @@
 import { type NewPackageRow } from '@open-lms/db';
-import { CMI5_MANIFEST, type Cmi5Contents } from '../cmi5/course-structure.js';
+import { CMI5_MANIFEST } from '../cmi5/course-structure.js';
 import { checkPackage } from '../scorm/package/import.js';
 import { DEFAULT_LIMITS } from '../scorm/package/limits.js';
 import {
@@ -12,8 +12,8 @@ import { refuseSeveral } from '../routes/scorm-packages.js';
 import { type ZipListing } from '../scorm/package/zip.js';
 import { type Files } from './files.js';
 import { type CourseFile, lessonsOf } from './format.js';
-import { MAX_LISTED_FILES, MAX_MANIFEST_BYTES } from './limits.js';
-import { MANIFEST_NAMES, manifestBytes, settingsBytes } from './manifests.js';
+import { MAX_KEPT_BYTES, MAX_LISTED_FILES, MAX_MANIFEST_BYTES } from './limits.js';
+import { jsonBytes, MANIFEST_NAMES } from './manifests.js';
 import { refusedFile, withPackage } from './refused.js';
 
 type Playing = Extract<ReturnType<typeof lessonsOf>[number]['content'], { package: string }>;
@@ -88,21 +88,16 @@ function scormPlayed(launch: PackageLaunch, playing: readonly PlayingScorm[], is
   });
 }
 
-function cmi5Played({ title, course, warnings }: Cmi5Contents, count: number): Played[] {
-  const one: Played = { kind: 'cmi5', title, structure: JSON.stringify(course), warnings };
-  return Array.from({ length: count }, () => one);
-}
-
 const tooLargeTogether = () =>
   refusedFile('The manifests of its packages are too large together', 'packages');
 
-/** Several lessons can play the same one of a package, and each keeps its settings. */
+/** What the lessons of all packages keep. Several can play one, and each keeps all that is its own. */
 class Room {
   private bytes = 0;
 
-  take(played: readonly { settings: object }[]): void {
-    this.bytes += played.reduce((sum, { settings }) => sum + settingsBytes(settings), 0);
-    if (this.bytes > MAX_MANIFEST_BYTES) {
+  take(bytes: number): void {
+    this.bytes += bytes;
+    if (this.bytes > MAX_KEPT_BYTES) {
       throw tooLargeTogether();
     }
   }
@@ -114,11 +109,14 @@ async function readPackage(listing: ZipListing, { playing, isWhole }: Package, r
   if (scorm.length > 0) {
     const { launch, ...sizes } = await checkPackage(SCORM_MANIFEST, listing, DEFAULT_LIMITS);
     const played = scormPlayed(launch, scorm, isWhole);
-    room.take(played);
+    played.forEach(({ settings }) => room.take(jsonBytes(settings)));
     return { ...sizes, played: structuredClone(played) };
   }
   const { launch, ...sizes } = await checkPackage(CMI5_MANIFEST, listing, DEFAULT_LIMITS);
-  return { ...sizes, played: structuredClone(cmi5Played(launch, playing.length)) };
+  const { title, course, warnings } = launch;
+  room.take(jsonBytes(course) * playing.length);
+  const one: Played = { kind: 'cmi5', title, structure: JSON.stringify(course), warnings };
+  return { ...sizes, played: structuredClone(playing.map(() => one)) };
 }
 
 interface Package {
@@ -153,14 +151,13 @@ function packagesOf(course: CourseFile): Package[] {
   return [...all.values()];
 }
 
-/** Before any of them is read: what they say of themselves is held in memory. */
+/** Before any of them is read. The sizes are kept to, as reading stops where one is passed. */
 function checkManifests(files: Files, packages: readonly Package[]): void {
-  const sizes = packages.map(({ folder, playing }) => {
-    const { kind } = playing[0];
-    const name = `${folder}/${MANIFEST_NAMES[kind]}`;
-    return { kind, lessons: playing.length, bytes: files.has(name) ? files.sizeOf(name) : 0 };
-  });
-  if (manifestBytes(sizes) > MAX_MANIFEST_BYTES) {
+  const names = packages.map(
+    ({ folder, playing }) => `${folder}/${MANIFEST_NAMES[playing[0].kind]}`,
+  );
+  const sizes = names.map((name) => (files.has(name) ? files.sizeOf(name) : 0));
+  if (sizes.reduce((sum, size) => sum + size, 0) > MAX_MANIFEST_BYTES) {
     throw tooLargeTogether();
   }
 }

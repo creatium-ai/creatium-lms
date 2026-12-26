@@ -25,9 +25,11 @@ export const MAX_IDENTIFIER_BYTES = 3 * MAX_IDENTIFIER + 20;
 /** Each lesson of a package has a list of all its files. This is over all of them together. */
 export const MAX_LISTED_FILES = 200_000;
 
-/**
- * Of the manifests of all packages together, see `manifestBytes`, and of what the lessons of SCORM
- * packages keep of them. Each is read as a whole, and what is kept stays in memory until the course
- * is made. Three imports at once have to fit in the heap of an API with 512 MiB.
- */
+/** Of the manifests of all packages together. Each is read into memory as a whole. */
 export const MAX_MANIFEST_BYTES = 20 * 1024 * 1024;
+
+/**
+ * Of what all lessons keep of these manifests, as JSON. It stays in memory until the course is made,
+ * and three imports at once have to fit in an API with 512 MiB. Each lesson is stored with its own.
+ */
+export const MAX_KEPT_BYTES = 20 * 1024 * 1024;

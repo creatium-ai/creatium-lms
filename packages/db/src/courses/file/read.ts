@@ -37,6 +37,8 @@ export interface PlayedPackage {
   /** What the manifest says of this lesson of a SCORM package. A cmi5 package has only one. */
   launchHref: string | null;
   settings: Record<string, unknown> | null;
+  /** What is stored with it of its manifest, as JSON. */
+  keptBytes: number;
 }
 
 export interface FileOfVideo {
@@ -86,7 +88,10 @@ async function packagesIn(tx: Transaction, course: CourseRow, items: readonly Co
     }
     const { id, storagePrefix, title } = row;
     const { launchHref, settings } = kind === 'scorm' ? row : { launchHref: null, settings: null };
-    played.push({ itemId, storagePrefix, title, launchHref, settings });
+    const keptBytes = Buffer.byteLength(
+      JSON.stringify('structure' in row ? row.structure : settings),
+    );
+    played.push({ itemId, storagePrefix, title, launchHref, settings, keptBytes });
     if (!uploads.has(storagePrefix)) {
       uploads.set(storagePrefix, { kind, storagePrefix, files: await filesOf(tx, kind, id) });
     }

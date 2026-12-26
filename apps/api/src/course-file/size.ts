@@ -6,10 +6,11 @@ import {
   COURSE_FILE_LIMITS,
   MAX_COURSE_JSON,
   MAX_IDENTIFIER_BYTES,
+  MAX_KEPT_BYTES,
   MAX_LISTED_FILES,
   MAX_MANIFEST_BYTES,
 } from './limits.js';
-import { MANIFEST_NAMES, manifestBytes, settingsBytes } from './manifests.js';
+import { MANIFEST_NAMES } from './manifests.js';
 import { hasMoreFolders } from './folders.js';
 import { captionsName, foldersOf, pageName, pictureName, videoName } from './names.js';
 import { type ZipEntry, zipBytes } from './zip-writer.js';
@@ -61,16 +62,13 @@ const tooLarge = (): ApiError => {
 
 /** The same limit as on the way in, so that what is sent also comes back. */
 function checkManifests({ played, uploads }: CourseContents): void {
-  const manifests = uploads.map(({ kind, storagePrefix, files }) => ({
-    kind,
-    lessons: played.filter((one) => one.storagePrefix === storagePrefix).length,
-    bytes: files.find(({ path }) => path === MANIFEST_NAMES[kind])?.size ?? 0,
-  }));
-  const kept = played.reduce(
-    (sum, { settings }) => sum + (settings ? settingsBytes(settings) : 0),
-    0,
+  const manifests = uploads.map(
+    ({ kind, files }) => files.find(({ path }) => path === MANIFEST_NAMES[kind])?.size ?? 0,
   );
-  if (Math.max(manifestBytes(manifests), kept) > MAX_MANIFEST_BYTES) {
+  const isOver =
+    manifests.reduce((sum, size) => sum + size, 0) > MAX_MANIFEST_BYTES ||
+    played.reduce((sum, { keptBytes }) => sum + keptBytes, 0) > MAX_KEPT_BYTES;
+  if (isOver) {
     const most = `${MAX_MANIFEST_BYTES / 1024 ** 2} MiB`;
     const text = `The manifests of its packages are too large for one file: ${most} together at most`;
     throw new ApiError('payload_too_large', text);

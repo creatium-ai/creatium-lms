@@ -11,7 +11,7 @@ const more = async (names: readonly string[]) => {
   const { files } = await filesOf('cmi5.xml', courseXml());
   const { files: like } = files.listing;
   const all = names.map((name) => ({ ...like[1], name: `packages/1/${name}` }));
-  return filesOf('cmi5.xml', courseXml(), all);
+  return filesOf('cmi5.xml', courseXml(), { more: all });
 };
 const numbered = (count: number) => Array.from({ length: count }, (_, at) => `${at}.txt`);
 

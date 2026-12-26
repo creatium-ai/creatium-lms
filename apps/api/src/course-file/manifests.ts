@@ -3,23 +3,27 @@ import { SCORM_MANIFEST } from '../scorm/package/manifest.js';
 
 export const MANIFEST_NAMES = { scorm: SCORM_MANIFEST.name, cmi5: CMI5_MANIFEST.name } as const;
 
-interface Manifest {
-  kind: keyof typeof MANIFEST_NAMES;
-  bytes: number;
-  /** How many lessons play its package. */
-  lessons: number;
-}
-
-/** What a lesson of a SCORM package keeps of the manifest, as it is stored. */
-export const settingsBytes = (settings: object): number =>
-  Buffer.byteLength(JSON.stringify(settings));
+const sum = (all: readonly number[]): number => all.reduce((total, one) => total + one, 0);
 
 /**
- * What all manifests of a course come to, counted alike on the way out and in. Every lesson of a
- * cmi5 package is stored with all that its manifest says, so there it counts once for each.
+ * The bytes of the JSON of a value, without making it. The structure of a cmi5 course names a block
+ * in each block around it, so its JSON can be many times larger than its manifest.
  */
-export const manifestBytes = (manifests: readonly Manifest[]): number =>
-  manifests.reduce(
-    (sum, { kind, bytes, lessons }) => sum + bytes * (kind === 'cmi5' ? lessons : 1),
-    0,
-  );
+export function jsonBytes(value: unknown, known = new Map<object, number>()): number {
+  if (typeof value !== 'object' || value === null) {
+    return Buffer.byteLength(JSON.stringify(value));
+  }
+  const before = known.get(value);
+  if (before !== undefined) {
+    return before;
+  }
+  const parts = Array.isArray(value)
+    ? value.map((one) => jsonBytes(one, known))
+    : Object.entries(value)
+        .filter(([, one]) => one !== undefined)
+        .map(([name, one]) => jsonBytes(name) + 1 + jsonBytes(one, known));
+  const commas = Math.max(parts.length - 1, 0);
+  const bytes = 2 + commas + sum(parts);
+  known.set(value, bytes);
+  return bytes;
+}

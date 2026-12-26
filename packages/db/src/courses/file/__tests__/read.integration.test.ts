@@ -90,7 +90,9 @@ describe('what goes in the file of a course', () => {
     });
 
     const contents = await read(courseId);
-    const about = { title: expect.any(String), settings: expect.any(Object) };
+    const { settings } = contents?.played[0] ?? {};
+    const keptBytes = JSON.stringify(settings).length;
+    const about = { title: expect.any(String), settings: expect.any(Object), keptBytes };
     expect(contents?.played).toEqual([
       { ...about, itemId: one, storagePrefix: upload, launchHref: 'one.html' },
       { ...about, itemId: two, storagePrefix: upload, launchHref: 'two.html' },
@@ -106,7 +108,10 @@ describe('what goes in the file of a course', () => {
     const { storagePrefix } = await seedCmi5Package(t.db, org, courseId);
     const contents = await read(courseId);
     expect(contents?.played).toEqual([
-      { itemId: null, storagePrefix, title: expect.any(String), launchHref: null, settings: null },
+      {
+        ...{ itemId: null, storagePrefix, title: expect.any(String), launchHref: null },
+        ...{ settings: null, keptBytes: expect.any(Number) },
+      },
     ]);
     expect(contents?.uploads).toMatchObject([{ kind: 'cmi5', storagePrefix }]);
   });

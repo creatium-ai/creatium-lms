@@ -50,9 +50,9 @@ it, so has the file. Give the file only to people who may see that.
 
 - **512 MiB** for one file, with 20,000 files and 20,000 folders in it. A course that would be larger is
   refused before the download starts.
-- **20 MiB** for the manifests of all its packages (`imsmanifest.xml` and `cmi5.xml`) together. That of a
-  cmi5 package counts once for each lesson that plays it, as each of these lessons is stored with all
-  that it says. Settings that SCORM lessons take from their manifests may be 20 MiB together, too.
+- **20 MiB** for the manifests of all its packages (`imsmanifest.xml` and `cmi5.xml`) together, and 20 MiB
+  for what its lessons keep of them. Each lesson keeps its own: the settings of a SCORM lesson, or the
+  whole structure of a cmi5 course.
 - **50,000 values** in `course.json` and in each page, all lists and objects counted together. No course
   that the LMS makes comes near it.
 - The packages are not compressed, so the file can be larger than the packages that were uploaded.
