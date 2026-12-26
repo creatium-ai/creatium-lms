@@ -140,6 +140,9 @@ export function orderCoursePicture(
   const { organisationId } = actor;
   const mine = and(eq(courses.id, courseId), eq(courses.organisationId, organisationId));
   return db.transaction(async (tx): Promise<OrderResult> => {
+    // Uploads lock the course before the company. Take the insert's foreign key lock in that
+    // same order, then read the latest cover after waiting for other orders.
+    await tx.select({ id: courses.id }).from(courses).where(mine).for('key share');
     // One order at a time in a company, or two would both be the last one of the day.
     await holdOpenCompany(tx, organisationId, 'no key update');
     const [course] = await tx.select().from(courses).where(mine);

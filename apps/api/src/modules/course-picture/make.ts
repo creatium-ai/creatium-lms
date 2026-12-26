@@ -42,9 +42,12 @@ export interface MakingDeps {
 
 /** The company's own OpenAI key, whichever provider writes its texts. Undefined without one. */
 async function openKey(
-  { db, maker: { ai } }: Pick<MakingDeps, 'db' | 'maker'>,
+  { db, maker: { ai, perDay } }: Pick<MakingDeps, 'db' | 'maker'>,
   organisationId: string,
 ): Promise<string | undefined> {
+  if (perDay === 0) {
+    return undefined;
+  }
   const { status, box } = ai;
   const saved =
     status === 'ready' && box ? await findAiKey(db, organisationId, 'openai') : undefined;

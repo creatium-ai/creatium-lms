@@ -91,6 +91,41 @@ function held() {
 }
 
 describe('making a picture for a course', () => {
+  it('stays unavailable with a saved key when the daily limit is zero', async () => {
+    const disabled = await openWorld({
+      aiProviders: {
+        status: 'ready',
+        box: secretBox(randomBytes(32)),
+        noLearnerData: true,
+        fetch: openAi.fetch,
+      },
+      coursePictures: { model: 'image-model-1', quality: 'medium', perDay: 0 },
+    });
+    try {
+      const owner = await disabled.actor(['it_admin']);
+      const writer = await disabled.actor(['author']);
+      const saved = await owner.call('put', '/admin/ai-provider/openai', {
+        model: 'text-model',
+        key: KEY,
+      });
+      expect(saved.status).toBe(200);
+      expect((await owner.call('get', SETTINGS)).body).toMatchObject({
+        available: false,
+        perDay: 0,
+      });
+      const id = await seedCourse(disabled.db, disabled.org);
+      expect((await writer.call('get', at(id))).body).toMatchObject({ available: false });
+      expect((await writer.call('post', at(id))).body).toMatchObject({
+        available: false,
+        problem: 'not_set_up',
+      });
+      expect(await disabled.db.select().from(schema.madePictures)).toHaveLength(0);
+      expect(openAi.asked).toHaveLength(0);
+    } finally {
+      await disabled.close();
+    }
+  }, 60000);
+
   it('asks OpenAI once with the company’s key and color, and stores the picture drawn anew', async () => {
     const mainColor = '#1A5FB4';
     await w.db
