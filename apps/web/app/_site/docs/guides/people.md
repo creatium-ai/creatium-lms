@@ -49,6 +49,25 @@ Run `openssl rand -hex 32` and put what it prints in place of `your-client-secre
 
 Both can be given a course, and people who join later get it too.
 
+## Give someone a copy of their data
+
+1. Open **People** and choose the person.
+2. Under **Status**, choose **Download their data**.
+
+You get one ZIP file. `index.html` is a page to read, and the JSON files hold the same in full for other programs.
+
+| In the file                                        | Not in the file                          |
+| -------------------------------------------------- | ---------------------------------------- |
+| Details, teams, groups and roles                   | Passwords and how they sign in           |
+| Enrollments, attempts, scores and skill levels     | Names and emails of other people         |
+| What lessons saved about them                      | What is in the courses                   |
+| Connected services by name, and consents           | Keys of those services, and what is read |
+| Last activity, and what the audit log says of them | Notes of an AI coach                     |
+
+Text the person typed in a lesson is given as it was saved. Read it before you pass the file on, as they may have named others.
+
+People can also download their own data in **Settings**. The [audit log](audit-log.md) keeps who made each file. It is not a backup, and it cannot be imported.
+
 ## When someone leaves
 
 Choose **Deactivate**. They can no longer sign in, and their history is kept. You can turn the account on again at any time.
