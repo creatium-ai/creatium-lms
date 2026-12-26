@@ -14,6 +14,7 @@ describe('what the log calls each change', () => {
       'course.cmi5_package_added',
       'course.created',
       'course.deleted',
+      'course.exported',
       'course.learners_exported',
       'course.modules_changed',
       'course.published',

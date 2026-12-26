@@ -114,6 +114,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
       itemsRemoved: '3',
     },
   ],
+  'course.exported': ['course', { modules: '2', lessons: '12' }],
   'course.learners_exported': ['course', { filter: 'late', rows: '3' }],
   'course.category_renamed': [
     'organisation',
@@ -304,6 +305,13 @@ describe('the details of a record', () => {
     expect(detailLines({ details: { copiedFrom: ID }, subject, within })).toEqual([
       'Copied from: Fire safety',
     ]);
+  });
+
+  it('says how much was in the file of a course, taken along or brought in', () => {
+    expect(linesOf({ modules: '2', lessons: '12' }, {}, 'course')).toEqual([
+      '2 modules and 12 items in the file',
+    ]);
+    expect(linesOf({ modules: '0', lessons: '1' }, {}, 'course')).toEqual(['1 item in the file']);
   });
 
   it('says how many people a group change was about, and which group for one person', () => {

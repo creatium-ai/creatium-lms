@@ -5,6 +5,8 @@ const MODULE_CHANGES = [
   ['modulesAdded', 'itemsAdded', 'added'],
   ['modulesChanged', 'itemsChanged', 'changed'],
   ['modulesRemoved', 'itemsRemoved', 'removed'],
+  // The file of a course, taken along or brought in.
+  ['modules', 'lessons', 'in the file'],
 ] as const;
 /** Details that only count modules and their items. */
 export const MODULE_COUNTS: ReadonlySet<string> = new Set(
