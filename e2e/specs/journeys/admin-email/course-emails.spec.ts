@@ -42,7 +42,14 @@ test('a change whose answer was lost is shown as it was saved', async ({ page, s
     return route.fulfill({ contentType: 'text/html', body: '' });
   });
 
+  // The first answer is the lost one, the second is the setting read again. A reload before that
+  // one has come would cut it off.
+  let posts = 0;
+  const readAgain = page.waitForResponse(
+    (response) => response.request().method() === 'POST' && ++posts === 2,
+  );
   await toggle.click();
+  await (await readAgain).finished();
   await expect(toggle).toBeChecked();
   await expect(toggle).toBeEnabled();
   await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);

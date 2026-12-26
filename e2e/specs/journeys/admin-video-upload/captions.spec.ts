@@ -108,7 +108,7 @@ test('captions added with the answer lost are shown as the video has them', asyn
   await courses.main.locator('form input[type="file"]').setInputFiles(SRT);
   await courses.button('Add captions').click();
 
-  await expect(courses.main.getByText('German added.')).toBeVisible();
+  await expect(courses.main.getByText(/^German is in the list/)).toBeVisible();
   await expect(courses.button('Remove: German')).toBeVisible();
   await expectSound(page);
 });
