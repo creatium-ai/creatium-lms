@@ -1,6 +1,7 @@
 import { expect, test } from '../../../fixtures/learner';
 import { noMockApi } from '../../../helpers/mock-api';
 import { expectSound } from '../../../helpers/sound';
+import { expectTouchTarget } from '../../../helpers/targets';
 import { controlUploads, partsSeen } from '../../../helpers/uploads-api';
 import { aFile, PARTS } from '../../../helpers/video-files';
 import { COURSES } from '../../../mock-api/courses-data';
@@ -101,6 +102,45 @@ test('a tab closed halfway: the same file carries on, and only the rest is sent'
     await expect(upload.done).toBeVisible();
   });
   expect(numbers(await partsSeen(request, token))).toEqual(EVERY_PART);
+});
+
+test('what another browser started goes on only when a person says so', async ({
+  context,
+  pageExpecting,
+  request,
+  signInAs,
+}, testInfo) => {
+  const token = await signInAs('author');
+  const file = await aFile(testInfo, 'renewal.mp4');
+  await controlUploads(request, token, { op: 'hold', after: 4 });
+  const first = await pageExpecting([STOPPED]);
+  const begun = new VideoUploadPage(first);
+  await begun.open(COURSES.empty);
+  await begun.choose(file);
+  await expect.poll(async () => (await partsSeen(request, token)).length).toBe(4);
+  // Another browser has no note of the file.
+  await first.evaluate(() => window.localStorage.clear());
+  await first.close();
+
+  const page = await context.newPage();
+  const upload = new VideoUploadPage(page);
+  await upload.open(COURSES.empty);
+  await page.waitForTimeout(500);
+  await controlUploads(request, token, { op: 'hold', after: null });
+  await page.waitForTimeout(500);
+  await expectTouchTarget(upload.carryOn('renewal.mp4'), 'Carry on');
+  await expectSound(page);
+
+  await test.step('not with another file', async () => {
+    await upload.goOn('renewal.mp4', await aFile(testInfo, 'other.mp4'));
+    await expect(upload.text(/This is not the same file/)).toBeVisible();
+    await expectSound(page);
+  });
+  await test.step('and with the same one only the rest is sent', async () => {
+    await upload.goOn('renewal.mp4', file);
+    await expect(upload.done).toBeVisible();
+    expect(numbers(await partsSeen(request, token))).toEqual(EVERY_PART);
+  });
 });
 
 test('a file that is no video, or too big, is refused with what to do instead', async ({

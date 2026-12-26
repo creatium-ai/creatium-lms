@@ -143,7 +143,7 @@ function registerForUpload(api: Api, options: VideoOptions): void {
     access: ACCESS,
     params: VideoUploadParams,
     response: CompletedVideoUpload,
-    errors: [...FILE_ERRORS, 'conflict', 'video_unreadable'],
+    errors: [...FILE_ERRORS, 'conflict', 'module_full', 'course_full', 'video_unreadable'],
     handler: (input) => completeUpload(contextOf(options, input), input.params.uploadId),
   });
 

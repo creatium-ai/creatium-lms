@@ -1,4 +1,4 @@
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { type AuditActor, type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
 import { changeCourse, type CourseChangeResult, type CourseRow } from '../authoring.js';
@@ -189,6 +189,8 @@ async function placeInItem(
 /** The content of a course without modules, which is also the item under the course's own id. */
 async function placeInCourse(tx: Transaction, place: PackagePlace): Promise<PlacedPackage> {
   const { organisationId, courseId, kind, actor } = place;
+  // Before the course and the company, as `holdForItems` and whoever adds a person do.
+  await tx.execute(sql`select enrolment_rules_lock(${organisationId})`);
   const content = { kind, contentUrl: null, completionRule: 'content_reports' } as const;
   const changed = await changeCourse(tx, organisationId, courseId, { content }, actor);
   return changed.status === 'updated'

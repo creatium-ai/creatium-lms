@@ -1,29 +1,15 @@
-import type { CreateVideoUploadBody, VideoUpload } from '@open-lms/contracts';
-import type { Answer, UploadApi, UploadProblem } from './api';
+import type { VideoUpload } from '@open-lms/contracts';
+import type { UploadProblem } from './api';
 import { progressOf, type DeskState, type Stage } from './desk-state';
+import type { DeskTools } from './desk-tools';
 import { hasEnded, whatBecameOf, type RunEnd } from './ending';
-import { problemWith } from './look';
 import { createPace } from './pace';
-import { runUpload, type Progress, type RunOptions } from './run';
+import { runUpload, type Progress } from './run';
 import { forget, remember, uploadOf } from './same-file';
-import { fileProblemText, refusalText, UPLOAD_COPY as C } from './upload-copy';
+import { refusalText, UPLOAD_COPY as C } from './upload-copy';
+import { whyNot } from './why-not';
 
-export type { DeskState, Stage };
-
-export interface DeskTools extends UploadApi {
-  /**
-   * Starts an upload, or finds the one that is open for this file already. Null: it was called off,
-   * and the person was told why elsewhere.
-   */
-  start: (body: CreateVideoUploadBody, file: File) => Promise<Answer<VideoUpload> | null>;
-  cancel: (uploadId: string) => Promise<Answer<unknown>>;
-  /** Runs the work, or answers null when another tab is sending the same upload. */
-  alone: <T>(uploadId: string, work: () => Promise<T>) => Promise<T | null>;
-  wait: RunOptions['wait'];
-  now: () => number;
-  /** Words of its own for some codes, where the file is not for a whole course. */
-  words?: Readonly<Record<string, string>>;
-}
+export type { DeskState, DeskTools, Stage };
 
 // The file and what was sent are fine: once the person is signed in again, it carries on.
 const CAN_CARRY_ON = 'unauthenticated';
@@ -41,7 +27,13 @@ export class UploadDesk {
     private readonly tools: DeskTools,
     found: readonly VideoUpload[],
   ) {
-    this.#state = { stage: { kind: 'choosing' }, open: found, problem: null, said: '' };
+    this.#state = {
+      stage: { kind: 'choosing' },
+      open: found,
+      problem: null,
+      canRetry: false,
+      said: '',
+    };
   }
 
   readonly subscribe = (listener: () => void): (() => void) => {
@@ -64,8 +56,8 @@ export class UploadDesk {
     this.#listeners.forEach((listener) => listener());
   }
 
-  #refuse(problem: string): void {
-    this.#set({ stage: { kind: 'choosing' }, problem });
+  #refuse(problem: string, canRetry = false): void {
+    this.#set({ stage: { kind: 'choosing' }, problem, canRetry });
   }
 
   #why({ code, limit }: UploadProblem): string {
@@ -82,19 +74,31 @@ export class UploadDesk {
     this.#set({ stage: { kind: 'choosing' }, problem: null, said: '' });
   };
 
-  /** A file was chosen: checks it, then carries on with its upload or starts one. */
-  readonly choose = async (file: File): Promise<void> => {
+  /**
+   * A file was chosen: checks it, then carries on with its upload or starts one. `only`: the
+   * upload that the person chose to go on with, for which no other file will do.
+   */
+  readonly choose = async (file: File, only?: VideoUpload): Promise<void> => {
+    this.#file = file;
     this.#set({ stage: { kind: 'starting', fileName: file.name }, problem: null, said: '' });
-    const wrong = await problemWith(file);
-    if (wrong) {
-      this.#refuse(fileProblemText(wrong));
+    const wrong = await whyNot(file, only);
+    if (wrong !== null) {
+      this.#refuse(wrong);
       return;
     }
-    const known = uploadOf(file, this.#state.open);
+    const known = only ?? (this.tools.looksItself ? null : uploadOf(file, this.#state.open));
     if (known) {
+      remember(known.uploadId, file);
       await this.#carryOn(known, file);
       return;
     }
+    await this.#start(file);
+  };
+
+  /** Once more with the file that was chosen last. */
+  readonly retry = (): Promise<void> => (this.#file ? this.choose(this.#file) : Promise.resolve());
+
+  async #start(file: File): Promise<void> {
     const body = { fileName: file.name.trim(), byteSize: file.size };
     const started = await this.tools.start(body, file);
     if (!started) {
@@ -102,13 +106,15 @@ export class UploadDesk {
       return;
     }
     if (!started.ok) {
-      this.#refuse(this.#why(started));
+      this.#refuse(this.#why(started), started.canRetry);
       return;
     }
-    remember(started.data.uploadId, file);
-    this.#set({ open: [...this.#state.open, started.data] });
+    const { uploadId } = started.data;
+    remember(uploadId, file);
+    const others = this.#state.open.filter((upload) => upload.uploadId !== uploadId);
+    this.#set({ open: [...others, started.data] });
     await this.#send(started.data, file);
-  };
+  }
 
   /** Asks what the LMS has by now: another tab or a lost answer may have changed it. */
   async #carryOn(upload: VideoUpload, file: File): Promise<void> {
@@ -130,7 +136,6 @@ export class UploadDesk {
     }
     const mine = new AbortController();
     this.#run = mine;
-    this.#file = file;
     const { tools } = this;
     const pace = createPace();
     const show = (progress: Progress, secondsLeft: number | null) =>
@@ -201,8 +206,8 @@ export class UploadDesk {
     }
   };
 
-  /** Removes what was sent. The course stays as it is. */
-  readonly cancel = async (uploadId: string): Promise<void> => {
+  /** Removes what was sent, and says whether it is gone. The course stays as it is. */
+  readonly cancel = async (uploadId: string): Promise<boolean> => {
     const { stage } = this.#state;
     const isMine =
       (stage.kind === 'sending' || stage.kind === 'paused') && stage.upload.uploadId === uploadId;
@@ -212,8 +217,8 @@ export class UploadDesk {
     const answer = await this.tools.cancel(uploadId);
     // Not found is what was asked for: it is gone.
     if (!answer.ok && answer.code !== 'not_found') {
-      this.#set({ problem: C.notCancelled });
-      return;
+      this.#set({ problem: C.notCancelled, canRetry: false });
+      return false;
     }
     this.#drop(uploadId);
     this.#set({
@@ -221,5 +226,6 @@ export class UploadDesk {
       said: C.cancelled,
       ...(isMine ? { stage: { kind: 'choosing' } } : {}),
     });
+    return true;
   };
 }

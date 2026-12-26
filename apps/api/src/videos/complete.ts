@@ -24,16 +24,21 @@ import { probeVideo, Refused } from './probe/index.js';
 import { fromStorage } from './storage-errors.js';
 import { noPlace, noSuchUpload, openVideo, type OpenVideo, type UploadContext } from './upload.js';
 
-function notAttached(status: AttachRefusal, video: OpenVideo): ApiError {
+/** What the upload was for is gone for good, so there is nothing to complete it for again. */
+class PlaceGone extends Error {}
+
+const courseGone = () => new PlaceGone('The course of this upload is no longer there');
+
+function notAttached(status: AttachRefusal, video: OpenVideo): Error {
   if (status === 'not_completing') {
     return noSuchUpload();
   }
   if (status === 'not_found') {
-    return new ApiError('not_found', 'The course of this upload is no longer there');
+    return courseGone();
   }
   if (status === 'no_place') {
     const what = video.moduleId === null ? 'item' : 'module';
-    return new ApiError('not_found', `The ${what} this video was for is no longer in the course`);
+    return new PlaceGone(`The ${what} this video was for is no longer in the course`);
   }
   return noPlace(status, targetOf(video));
 }
@@ -102,7 +107,8 @@ async function alreadyDone({ db, actor }: UploadContext, uploadId: string): Prom
 
 /**
  * Checks the whole stored file and makes it the video of its course or item. A file that is not a video we
- * play ends the upload; any other failure leaves it open, to be completed again.
+ * play ends the upload, and so does a place that is gone; any other failure leaves it open, to be
+ * completed again.
  */
 export async function completeUpload(
   context: UploadContext,
@@ -114,6 +120,9 @@ export async function completeUpload(
     return toAnswer(db, await alreadyDone(context, uploadId));
   }
   try {
+    if (claimed.courseId === null) {
+      throw courseGone();
+    }
     const video = openVideo(claimed);
     const probed = await checkedFile(store, video);
     const result = await attachVideo(db, actor, uploadId, probed);
@@ -125,6 +134,10 @@ export async function completeUpload(
     if (err instanceof Refused) {
       await endVideoUpload(db, actor, uploadId, { refused: err.reason });
       throw new ApiError('video_unreadable', err.message);
+    }
+    if (err instanceof PlaceGone) {
+      await endVideoUpload(db, actor, uploadId, { refused: 'no_place' });
+      throw new ApiError('not_found', err.message);
     }
     await reopenUpload(db, uploadId);
     throw err;

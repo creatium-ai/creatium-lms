@@ -1,6 +1,7 @@
 import type { Locator } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
-import { controlLibrary } from '../../../helpers/library-api';
+import { controlCourses } from '../../../helpers/courses-api';
+import { controlLibrary, usesOf } from '../../../helpers/library-api';
 import { noMockApi } from '../../../helpers/mock-api';
 import { expectSound } from '../../../helpers/sound';
 import { COURSES } from '../../../mock-api/courses-data';
@@ -44,6 +45,24 @@ test('a long library comes a page at a time', async ({ page, request, signInAs }
   await courses.dialogButton('Add Handout 40').click();
   await courses.dialogButton('Done').click();
   await expect(modules.itemMenu('Handout 40')).toBeVisible();
+});
+
+test('a course that is deleted no longer counts as one that uses a video', async ({
+  page,
+  request,
+  signInAs,
+}) => {
+  const modules = new ModulesPage(page);
+  const token = await signInAs('author');
+  const uses = () => usesOf(request, token, 'Warehouse safety');
+  await modules.open(COURSES.divided);
+  await modules.addFromLibrary('Warehouse safety', D.practice);
+  expect(await uses()).toBe(0);
+  await modules.next.click();
+  await expect(modules.courses.heading('Review and publish')).toBeVisible();
+  expect(await uses()).toBe(1);
+  await controlCourses(request, token, { op: 'delete', id: COURSES.divided });
+  expect(await uses()).toBe(0);
 });
 
 test('a library that failed comes back on another try, and an empty one says so', async ({

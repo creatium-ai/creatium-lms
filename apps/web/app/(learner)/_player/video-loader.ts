@@ -32,6 +32,8 @@ export interface LoaderHooks {
 export class VideoLoader {
   /** Null while the address is the author's own, which stays the same. */
   readonly uploaded: UploadedVideo | null;
+  /** The uploaded file that is in the player. A report is about this one, also once it was replaced. */
+  videoId: string | undefined;
   private cancelSlow: () => void = () => undefined;
   private everLoaded = false;
   private loading = true;
@@ -48,6 +50,7 @@ export class VideoLoader {
     private readonly hooks: LoaderHooks,
   ) {
     this.uploaded = this.keepUploaded();
+    this.videoId = launch.playback?.videoId;
     this.watchLoading();
   }
 
@@ -164,6 +167,7 @@ export class VideoLoader {
     this.holdPlace();
     if (another) {
       this.hooks.replaced(next);
+      this.videoId = next.videoId;
       this.restartAt = 0;
     }
     this.hooks.flag({ broken: null });

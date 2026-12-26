@@ -1,6 +1,6 @@
 'use client';
 
-import { FileDrop, Spinner } from '@open-lms/maker-ui';
+import { Button, FileDrop, Spinner } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { percentOf } from './amounts';
 import type { DeskState, UploadDesk } from './desk';
@@ -8,7 +8,7 @@ import * as S from './styles';
 import { UPLOAD_COPY as C } from './upload-copy';
 
 // Anything a file picker calls a video, so that a .mov is explained and not just greyed out.
-const ACCEPT = 'video/*,.mp4,.m4v,.webm';
+export const ACCEPT = 'video/*,.mp4,.m4v,.webm';
 
 export interface ChoosingProps {
   desk: UploadDesk;
@@ -19,7 +19,7 @@ export interface ChoosingProps {
 
 /** Where a video is dropped or chosen. */
 export function Choosing({ desk, state, note }: ChoosingProps): JSX.Element {
-  const { stage, problem } = state;
+  const { stage, problem, canRetry } = state;
   if (stage.kind === 'starting') {
     return (
       <S.Body>
@@ -43,6 +43,13 @@ export function Choosing({ desk, state, note }: ChoosingProps): JSX.Element {
         value={null}
         onChange={(file) => (file ? void desk.choose(file) : undefined)}
       />
+      {problem !== null && canRetry ? (
+        <S.Buttons>
+          <Button variant="secondary" onClick={() => void desk.retry()}>
+            {C.tryAgain}
+          </Button>
+        </S.Buttons>
+      ) : null}
       {note ? <S.Soft>{note}</S.Soft> : null}
     </S.Body>
   );

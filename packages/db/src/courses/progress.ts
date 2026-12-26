@@ -38,6 +38,8 @@ export interface ProgressReport extends AttemptOwner {
   /** Play time of the whole attempt so far, as the player counts it. */
   watchedSeconds: number;
   positionSeconds: number;
+  /** The uploaded file this player shows. Of a file the attempt no longer plays, nothing counts. */
+  videoId?: string;
   /** Adds the parts this player showed. Without it all play time counts, as it did before. */
   addSeen?: AddSeen;
 }
@@ -77,28 +79,32 @@ interface Standing extends AttemptRow {
   there: boolean;
   fits: boolean;
   current: boolean;
+  ofFile: boolean;
 }
 
 /** What makes a report count: the way its content is completed, and the launch it comes from. */
 interface Rules {
   fits: (content: Content) => SQL;
   launch: SQL;
+  /** Whether it is of the file the attempt plays now. One of an older file changes nothing. */
+  file?: SQL;
   /** The write reads the attempt first, so it is held also when it is at the course itself. */
   readsFirst?: boolean;
 }
 
-// Only after a write that touched nothing. A finished attempt answers what is stored.
+// Only after a write that touched nothing. A finished attempt answers what is stored, and so does
+// one that plays another file than the report is of.
 async function unchangedOrWhy(
   db: Database,
   owner: AttemptOwner,
   content: Content,
-  { fits, launch }: Rules,
+  { fits, launch, file = sql`true` }: Rules,
 ): Promise<AttemptResult> {
   const [found] = await rowsOf<Standing>(
     db,
     sql`select ${ATTEMPT_COLUMNS}, e.removed_at is not null as "removed",
                ${stillOpen()} as "open", c.published as "published", ${content.isThere} as "there", coalesce(${fits(content)}, false) as "fits",
-               coalesce(${launch}, false) as "current"
+               coalesce(${launch}, false) as "current", coalesce(${file}, false) as "ofFile"
         from attempts, enrolments e, ${content.tables}
         where attempts.id = ${owner.attemptId} and e.id = attempts.enrolment_id
           and ${content.isIt} and e.user_id = ${owner.userId}
@@ -107,25 +113,20 @@ async function unchangedOrWhy(
   if (!found) {
     return { status: 'not_found' };
   }
-  if (found.removed) {
-    return { status: 'not_enrolled' };
-  }
-  if (!found.published) {
-    return { status: 'not_published' };
-  }
-  if (!found.open) {
-    return { status: 'access_ended' };
-  }
-  if (!found.there) {
-    return { status: 'item_not_found' };
-  }
-  if (found.completedAt !== null) {
-    return { status: 'ok', attempt: toAttemptState(found) };
-  }
-  if (!found.current) {
-    return { status: 'superseded' };
-  }
-  return { status: found.fits ? 'changed' : 'wrong_rule' };
+  const closed: [boolean, AttemptRefusal][] = [
+    [found.removed, 'not_enrolled'],
+    [!found.published, 'not_published'],
+    [!found.open, 'access_ended'],
+    [!found.there, 'item_not_found'],
+  ];
+  const mayChange: [boolean, AttemptRefusal][] = [
+    [!found.current, 'superseded'],
+    [!found.fits, 'wrong_rule'],
+    [found.ofFile, 'changed'],
+  ];
+  const order = found.completedAt === null ? [...closed, ...mayChange] : closed;
+  const status = order.find(([refused]) => refused)?.[1];
+  return status ? { status } : { status: 'ok', attempt: toAttemptState(found) };
 }
 
 async function contentOf(db: Database, owner: AttemptOwner): Promise<Content | undefined> {
@@ -166,6 +167,12 @@ const isConfirmed = ({ row }: Content): SQL => sql`${row}.completion_rule = 'on_
 const isCurrent = ({ launchId }: ProgressReport): SQL =>
   sql`attempts.state->>'launchId' = ${launchId}::text`;
 
+// A page from before this does not say which file it shows.
+const isOfFile = ({ videoId }: ProgressReport): SQL =>
+  videoId === undefined
+    ? sql`true`
+    : sql`attempts.state->>'videoId' = ${videoId.toLowerCase()}::text`;
+
 function recorded(report: ProgressReport, content: Content, seen: SeenParts | undefined): SQL {
   const claimed = sql`${report.watchedSeconds}::float8`;
   // Written out in each place it is used: every use must read the row this statement locks.
@@ -194,7 +201,7 @@ function recorded(report: ProgressReport, content: Content, seen: SeenParts | un
           last_activity_at = case when ${credited} > attempts.time_spent_seconds
             then greatest(attempts.last_activity_at, now()) else attempts.last_activity_at end,
           completed_at = case when ${counted} >= ${requiredSeconds(content)} then now() end
-        ${mine(report, content, sql`${isVideo(content)} and ${isCurrent(report)}`)}
+        ${mine(report, content, sql`${isVideo(content)} and ${isCurrent(report)} and ${isOfFile(report)}`)}
         ${RETURNING_ATTEMPT}`;
 }
 
@@ -204,7 +211,12 @@ function recorded(report: ProgressReport, content: Content, seen: SeenParts | un
  */
 export async function reportProgress(db: Database, report: ProgressReport): Promise<AttemptResult> {
   const { addSeen: add } = report;
-  const rules = { fits: isVideo, launch: isCurrent(report), readsFirst: add !== undefined };
+  const rules = {
+    fits: isVideo,
+    launch: isCurrent(report),
+    file: isOfFile(report),
+    readsFirst: add !== undefined,
+  };
   return change(db, report, rules, async (content, on) => {
     const durationSeconds = sql`${content.row}.duration_seconds`;
     const from = sql`from attempts, enrolments e, ${content.tables}

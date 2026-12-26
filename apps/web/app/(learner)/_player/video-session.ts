@@ -95,6 +95,7 @@ class Session implements VideoSession {
       positionSeconds: this.loader.positionSeconds(),
       watchedSeconds: this.meter.total(),
       seen: this.meter.seen(),
+      videoId: this.loader.videoId,
       playing: this.loader.playing(),
       visible: document.visibilityState === 'visible',
     };

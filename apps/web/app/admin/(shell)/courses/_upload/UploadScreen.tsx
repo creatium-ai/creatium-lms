@@ -18,6 +18,7 @@ import { OpenUploads } from './OpenUploads';
 import { Sending } from './Sending';
 import { UPLOAD_COPY as C } from './upload-copy';
 import { useDesk } from './useDesk';
+import { useSameFile } from './useSameFile';
 
 export interface UploadScreenProps {
   course: { id: string; title: string; published: boolean };
@@ -125,6 +126,8 @@ export function UploadScreen({ course, has, hasCaptions, open }: UploadScreenPro
   const { stage, problem } = state;
   const { questions, askCancel } = useQuestions(desk, stage);
   const running = stage.kind === 'sending' || stage.kind === 'paused' ? stage : null;
+  const picker = useSameFile(desk);
+  const isBusy = running !== null || stage.kind === 'starting';
   const others = state.open.filter((upload) => upload.uploadId !== running?.upload.uploadId);
   return (
     <Page>
@@ -136,7 +139,13 @@ export function UploadScreen({ course, has, hasCaptions, open }: UploadScreenPro
         </div>
       ) : null}
       <Current desk={desk} state={state} onCancel={askCancel} />
-      <OpenUploads uploads={others} onCancel={askCancel} />
+      <OpenUploads
+        uploads={others}
+        onGoOn={picker.ask}
+        canGoOn={() => !isBusy}
+        onCancel={askCancel}
+      />
+      {picker.input}
       <VisuallyHidden role="status">{saidOf(state)}</VisuallyHidden>
       {questions}
     </Page>

@@ -9,6 +9,8 @@ import { putFile } from './put-file';
 export interface UploadProblem {
   code: string;
   limit?: number;
+  /** Nothing was started: the same file can be tried again as it is. */
+  canRetry?: boolean;
 }
 export type Answer<T> = { ok: true; data: T } | ({ ok: false } & UploadProblem);
 

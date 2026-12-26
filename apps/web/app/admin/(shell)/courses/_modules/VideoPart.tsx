@@ -98,7 +98,7 @@ export function VideoPart({ video, before }: VideoPartProps): JSX.Element {
       <VisuallyHidden role="status">{saidOf(state)}</VisuallyHidden>
       <CancelQuestion
         uploadId={cancelling}
-        onCancel={(id) => void desk.cancel(id)}
+        onCancel={(id) => void video.cancel(id)}
         onClose={() => setCancelling(null)}
       />
     </S.PackageArea>
@@ -111,15 +111,12 @@ const LEAVING = {
 } as const;
 
 /** Closing a dialog while its video is on the way: asked first, as that stops the sending. */
-export function useVideoClosing({ state, refresh }: VideoItem, onClose: () => void) {
-  const { stage, open, problem } = state;
+export function useVideoClosing({ state, settle }: VideoItem, onClose: () => void) {
+  const { stage } = state;
   const during = stage.kind === 'sending' ? stage.progress.phase : null;
   const leave = () => {
     onClose();
-    // One that was refused may be open still: its module or lesson was removed meanwhile.
-    if (open.length > 0 || problem !== null) {
-      refresh();
-    }
+    settle();
   };
   const closing = useClosing({
     isSending: during !== null,

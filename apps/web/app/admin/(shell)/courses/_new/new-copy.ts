@@ -1,4 +1,5 @@
 import { fileGone, notInLibrary } from '../_copy/reasons';
+import { quoted } from '../_modules/editor-copy';
 import type { Step } from './steps';
 import type { SaveProblem } from './useSaveCourse';
 
@@ -85,6 +86,12 @@ function contentFailed(failed: NotSaved): string {
   }
 }
 
+/** The files that were uploaded went with the draft. */
+const stillHere = ({ lost = [] }: NotSaved): string =>
+  lost.length === 0
+    ? 'What you typed is still here.'
+    : `What you typed is still here. Upload again: ${lost.map(quoted).join(', ')}.`;
+
 /** Why the course was not saved. Nothing here asks for a reload: that would lose what was typed. */
 export function saveFailed(failed: NotSaved): string {
   if (failed.made) {
@@ -98,7 +105,7 @@ export function saveFailed(failed: NotSaved): string {
     case 'conflict':
       return 'This course could not be added as it is. Check the details and the content, then try again.';
     case 'gone':
-      return 'Someone deleted the draft of this course. Save again to make a new one. What you typed is still here.';
+      return `Someone deleted the draft of this course. Save again to make a new one. ${stillHere(failed)}`;
     default:
       return 'Something went wrong, and the course may already be in your list as a draft. Try again: if it is there, saving goes on with that one.';
   }

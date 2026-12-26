@@ -21,6 +21,7 @@ export const UPLOAD_COPY = {
   starting: 'Getting ready',
   pause: 'Pause',
   carryOn: 'Carry on',
+  tryAgain: 'Try again',
   cancel: 'Cancel upload',
   cancelTitle: 'Cancel this upload?',
   cancelBody: 'What was sent so far is removed. The course stays as it is.',
@@ -56,6 +57,7 @@ const FILE_PROBLEMS: Readonly<Record<FileProblem, string>> = {
 export const fileProblemText = (problem: FileProblem): string => FILE_PROBLEMS[problem];
 
 const REFUSALS: Readonly<Record<string, string>> = {
+  other_file: 'This is not the same file. Choose the one you started with.',
   payload_too_large:
     'This file is over the size this LMS takes. Export it at a lower quality, or ask the person who runs the LMS to raise the limit.',
   over_limit:

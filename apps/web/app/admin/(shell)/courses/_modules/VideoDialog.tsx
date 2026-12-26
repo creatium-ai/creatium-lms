@@ -17,14 +17,16 @@ export interface VideoDialogProps {
   /** An upload that stopped before its end, to go on with. */
   only?: VideoUpload;
   onAdded: () => void;
+  /** It was thrown away here. Another file can be chosen then, unless only this one would do. */
+  onCancelled?: () => void;
   onClose: () => void;
   returnFocus: RefObject<HTMLElement | null>;
 }
 
 /** Uploads a video into a place of the course: another file for a lesson, or the rest of one. */
 export function VideoDialog(props: VideoDialogProps): JSX.Element {
-  const { place, packages, only, onAdded, onClose, returnFocus } = props;
-  const video = useVideoItem({ host: packages, place, only, onAdded, onClose });
+  const { place, packages, only, onAdded, onCancelled, onClose, returnFocus } = props;
+  const video = useVideoItem({ host: packages, place, only, onAdded, onCancelled, onClose });
   const { close, question, isIdle, isSaving } = useVideoClosing(video, onClose);
   const isDone = video.state.stage.kind === 'done';
   const button = (

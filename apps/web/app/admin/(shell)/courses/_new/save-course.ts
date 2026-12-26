@@ -13,7 +13,7 @@ import type { FoundResult } from '../_actions/modules';
 import type { Failure } from '../_actions/outcome';
 import { withPhoto } from '../_cover/picture';
 import type { FieldErrors, FormValues } from '../_form/course-form';
-import { asNew, editOf, isStored, type Edit } from '../_modules/edit';
+import { asNew, editOf, isStored, lostWith, type Edit } from '../_modules/edit';
 import type { Clashes } from '../_modules/merge';
 import { saveEdit } from '../_modules/save-edit';
 import type { KeptCourseState } from './useKeptCourse';
@@ -31,7 +31,13 @@ export type CourseEnd =
   /** Someone else changed the course in between. Nothing of this side is lost, or saved yet. */
   | { kind: 'merged'; clashes: Clashes }
   /** `made`: the course is there, and only what is in it is not saved. */
-  | { kind: 'refused'; failure: Failure; made: boolean };
+  | {
+      kind: 'refused';
+      failure: Failure;
+      made: boolean;
+      /** The lessons whose files went with the course that is gone, by name. */
+      lost?: readonly string[];
+    };
 
 const LOST = { kind: 'unreachable' } as const;
 /** The course has its name and description here. What it opens is in its modules. */
@@ -84,12 +90,12 @@ async function saveDetails(id: string, course: CourseToSave): Promise<CourseEnd 
   if (result.kind === 'invalid') {
     return result;
   }
-  const isGone = result.kind === 'gone';
-  if (isGone) {
-    course.markMade(null);
-    course.markEdit(asNew(course.edit));
+  if (result.kind !== 'gone') {
+    return { kind: 'refused', failure: result, made: true };
   }
-  return { kind: 'refused', failure: result, made: !isGone };
+  course.markMade(null);
+  course.markEdit(asNew(course.edit));
+  return { kind: 'refused', failure: result, made: false, lost: lostWith(course.edit) };
 }
 
 async function saveContent(id: string, course: CourseToSave): Promise<CourseEnd> {

@@ -82,6 +82,9 @@ export const isDivided = (token: string, id: string): boolean => dividedFor(toke
 const fileOf = (content: CourseContent | null | undefined): string | undefined =>
   content?.kind === 'video' ? content.file?.videoId : undefined;
 
+/** A deleted course takes its modules with it, and with them its use of a library video. */
+export const deleteModules = (token: string, id: string): void => void dividedFor(token).delete(id);
+
 /** How many courses have the file of this video in one of their modules. */
 export const coursesPlaying = (token: string, content: Course['content']): number =>
   [...dividedFor(token).values()].filter(({ modules }) =>

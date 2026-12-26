@@ -74,7 +74,12 @@ function send(
 ): Promise<void> {
   const download = FileQuery.parse(req.query).download === 'true';
   const headers = lessonFileHeaders(file, download);
-  return sendMedia({ store: store(), file, check, headers }, req, res);
+  // It throws itself when the lesson has another file by then.
+  const stillThis = async () => {
+    await check();
+    return file;
+  };
+  return sendMedia({ store: store(), file, check: stillThis, headers }, req, res);
 }
 
 function registerUpload(api: Api, { db, store }: Context, maxBytes: number): void {

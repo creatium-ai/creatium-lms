@@ -6,7 +6,9 @@ import {
   VideoUpload,
   VideoUploadList,
 } from '@open-lms/contracts';
+import { schema } from '@open-lms/db';
 import { seedCourse, seedModule } from '@open-lms/db/testing';
+import { eq } from 'drizzle-orm';
 import request from 'supertest';
 import { openWorld, type Actor, type World } from '../../__tests__/world.js';
 import { memoryMediaStore } from '../../storage/memory-multipart.js';
@@ -80,6 +82,15 @@ async function finished(uploadId: string) {
   return done;
 }
 
+const openUploads = async () => {
+  const list = await author.call('get', `/courses/${courseId}/video-uploads`);
+  return VideoUploadList.parse(list.body).items.map(({ uploadId }) => uploadId);
+};
+const stateOf = async (uploadId: string) => {
+  const { videos } = schema;
+  return (await w.db.select().from(videos).where(eq(videos.id, uploadId)))[0].state;
+};
+
 describe('uploading a video for a module', () => {
   it('becomes a new item at its end, and the course is answered with it', async () => {
     const uploadId = await sent(intoModule());
@@ -131,7 +142,36 @@ describe('uploading a video for a module', () => {
     expect(said(res)).toBe('The module this video was for is no longer in the course');
     const now = await author.call('get', `/courses/${courseId}/modules`);
     expect(now.body).toEqual(modules);
-    expect((await author.call('delete', `/video-uploads/${uploadId}`)).status).toBe(200);
+    expect(await openUploads()).toEqual([]);
+    expect(seen(await complete(uploadId))).toEqual([404, 'not_found']);
+    expect(await stateOf(uploadId)).toBe('deleting');
+  });
+
+  it('ends an upload to an item or a course that is gone, too', async () => {
+    const toItem = await sent(intoItem());
+    await saved({ title: 'Another', items: [] });
+    const res = await complete(toItem);
+    expect(seen(res)).toEqual([404, 'not_found']);
+    expect(said(res)).toBe('The item this video was for is no longer in the course');
+    expect(await openUploads()).toEqual([]);
+
+    const orphan = await sent(intoModule());
+    expect((await author.call('delete', `/courses/${courseId}`)).status).toBe(200);
+    const gone = await complete(orphan);
+    expect(seen(gone)).toEqual([404, 'not_found']);
+    expect(said(gone)).toBe('The course of this upload is no longer there');
+    expect([await stateOf(toItem), await stateOf(orphan)]).toEqual(['deleting', 'deleting']);
+  });
+
+  it('keeps the upload while the module is full, for when there is room again', async () => {
+    const uploadId = await sent(intoModule());
+    const read = { title: 'Read', content: LINK };
+    const [module] = modules.modules;
+    await saved({ id: module.id, title: 'Full', items: Array.from({ length: 100 }, () => read) });
+    expect(seen(await complete(uploadId))).toEqual([409, 'module_full']);
+    expect(await openUploads()).toEqual([uploadId]);
+    await saved({ id: module.id, title: 'Room', items: [read] });
+    expect((await finished(uploadId)).uploaded?.course.modules[0].items).toHaveLength(2);
   });
 
   it('refuses a course without modules', async () => {

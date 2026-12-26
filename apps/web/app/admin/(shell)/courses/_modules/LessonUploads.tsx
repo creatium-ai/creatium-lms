@@ -42,30 +42,34 @@ export interface LessonUploadsProps {
 function useGone({ packages, heading }: LessonUploadsProps) {
   // The list comes with the page, which is read again after this. Until then these are left out.
   const [gone, setGone] = useState<readonly string[]>([]);
+  const [going, setGoing] = useState<VideoUpload | null>(null);
   const [said, setSaid] = useState('');
   const [isRefused, setRefused] = useState(false);
+  const isCancelled = (uploadId: string) => {
+    forget(uploadId);
+    setGoing(null);
+    setGone((before) => [...before, uploadId]);
+    setSaid(UPLOAD_COPY.cancelled);
+    heading.current?.focus();
+    packages.refresh();
+  };
   const cancel = async (uploadId: string) => {
     const answer = await cancelUpload(uploadId);
     const isGone = answer.ok || answer.code === 'not_found';
     setRefused(!isGone);
     if (isGone) {
-      forget(uploadId);
-      setGone((before) => [...before, uploadId]);
-      setSaid(UPLOAD_COPY.cancelled);
-      heading.current?.focus();
-      packages.refresh();
+      isCancelled(uploadId);
     }
   };
   const leaveOut = (uploadId: string) => setGone((before) => [...before, uploadId]);
-  return { gone, said, isRefused, cancel, leaveOut };
+  return { gone, going, setGoing, said, isRefused, cancel, isCancelled, leaveOut };
 }
 
 /** Videos for a module or a lesson that stopped before the end, to go on with or throw away. */
 export function LessonUploads(props: LessonUploadsProps): JSX.Element {
   const { draft, uploads, packages, heading } = props;
   const [cancelling, setCancelling] = useState<string | null>(null);
-  const [going, setGoing] = useState<VideoUpload | null>(null);
-  const { gone, said, isRefused, cancel, leaveOut } = useGone(props);
+  const { gone, going, setGoing, said, isRefused, cancel, isCancelled, leaveOut } = useGone(props);
   return (
     <>
       <OpenUploads
@@ -92,6 +96,7 @@ export function LessonUploads(props: LessonUploadsProps): JSX.Element {
           packages={packages}
           only={going}
           onAdded={() => leaveOut(going.uploadId)}
+          onCancelled={() => isCancelled(going.uploadId)}
           onClose={() => setGoing(null)}
           returnFocus={heading}
         />

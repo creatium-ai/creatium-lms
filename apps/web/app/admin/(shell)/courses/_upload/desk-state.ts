@@ -18,6 +18,8 @@ export interface DeskState {
   /** Every upload of this course that is not finished, the one being sent included. */
   open: readonly VideoUpload[];
   problem: string | null;
+  /** With a problem: the same file can be tried again without choosing it once more. */
+  canRetry: boolean;
   /** For a screen reader: what just happened, when nothing else on the page says it. */
   said: string;
 }

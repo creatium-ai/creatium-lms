@@ -4,6 +4,8 @@ import { LINK_CONTENT, seedCourse, unnamed } from '../../../__tests__/course-see
 import { seedItem, seedModule, VIDEO_ITEM } from '../../../__tests__/module-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../../__tests__/test-db.js';
 import { fileItem, READY, seedCourseFile, seedVideo } from '../../../__tests__/video-seeds.js';
+import { PAGE_ITEM, seedPage } from '../../../__tests__/page-seeds.js';
+import { seedLibraryItem } from '../../../__tests__/library-seeds.js';
 import { listLibraryWithUploads } from '../../../library/index.js';
 import * as schema from '../../../schema.js';
 import { findCourseModules, saveCourseModules, type SentModule } from '../index.js';
@@ -157,4 +159,21 @@ describe('an uploaded video of the library in another course', () => {
       at: { module: 0, item: 0 },
     });
   });
+});
+
+it('leaves no copy of a library page behind when the save is refused', async () => {
+  const { courseId, module } = await withFile();
+  const { pageId } = await seedPage(t.db, org);
+  const libraryItemId = await seedLibraryItem(t.db, org, { ...PAGE_ITEM, pageId });
+  const address = await seedItem(t.db, module, 1, VIDEO_ITEM);
+  const pages = () => t.db.$count(schema.lessonPages);
+  const before = await pages();
+  const sent = { id: address, title: 'Film', description: null };
+  const refused = await save(courseId, [{ libraryItemId }, { ...sent, content: KEPT }]);
+  expect(refused).toEqual({ status: 'no_file', at: { module: 0, item: 1 } });
+  const gone = { id: crypto.randomUUID(), title: 'Gone', description: null };
+  expect(await save(courseId, [{ libraryItemId }, gone])).toEqual({ status: 'unknown' });
+  expect(await pages()).toBe(before);
+  expect(await save(courseId, [{ libraryItemId }])).toMatchObject({ status: 'saved' });
+  expect(await pages()).toBe(before + 1);
 });

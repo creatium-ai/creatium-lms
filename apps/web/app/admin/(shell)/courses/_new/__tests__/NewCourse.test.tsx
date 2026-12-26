@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isMainButton, stepsShown } from '../../../../../../test/last-step';
 import { renderInTheme } from '../../../../../../test/render';
 import { anAddedPackage } from '../../../../../../test/courses';
-import { anItem, savedModules, theModules, moduleId } from '../../../../../../test/modules';
+import { aFilm, anItem, savedModules, theModules, moduleId } from '../../../../../../test/modules';
 import {
   addCourseAction,
   changeCourseAction,
@@ -20,13 +20,16 @@ import type { SaveResult } from '../../_actions/change';
 import { shrink } from '../../../brand/_screen/shrink';
 import { COVER_COPY } from '../../_cover/cover-copy';
 import { choicesOf, defaultPictureOf } from '../../_cover/picture';
+import { EMPTY_FORM } from '../../_form/course-form';
 import { FIELD_ERRORS } from '../../_form/form-copy';
 import { ADD_COPY, ADD_LABEL, TITLE } from '../../_modules/_add/add-copy';
+import { editOf, withChange } from '../../_modules/edit';
 import { EDITOR_COPY } from '../../_modules/editor-copy';
 import { lookAt } from '../../_package/look';
 import { PACKAGE_COPY } from '../../_package/package-copy';
 import { sendPackage } from '../../_package/send';
 import { WRITE_COPY } from '../../_write/write-copy';
+import { keepCourse } from '../kept-course';
 import { FIRST_COPY, NEW_COPY, STEP_NAME } from '../new-copy';
 import { NewCourse } from '../NewCourse';
 
@@ -487,6 +490,29 @@ describe('saving a new course', () => {
     await press(/^Save/);
     expect(findUnansweredAction).toHaveBeenCalledExactlyOnceWith('Price talk', expect.any(Number));
     expect(addCourseAction).toHaveBeenCalledTimes(1);
+    expect(router.push).toHaveBeenCalledExactlyOnceWith(`/admin/courses/${ID}?added=1`);
+  });
+
+  it('can be made again after someone deleted the draft, and says which videos went with it', async () => {
+    const items = [anItem(1, 'Why price comes up'), anItem(2, 'Ladders', { content: aFilm() })];
+    const modules = [{ id: moduleId(1), title: 'The basics', items }];
+    const values = { ...EMPTY_FORM, title: 'Price talk' };
+    const edit = withChange(editOf(theModules({ courseId: ID, modules })), {
+      do: 'rename_module',
+      key: moduleId(1),
+      title: 'First steps',
+    });
+    keepCourse(ADMIN, { step: 'preview', values, edit, courseId: ID });
+    vi.mocked(changeCourseAction).mockResolvedValueOnce({ kind: 'gone' });
+    renderInTheme(<NewCourse owner={ADMIN} />);
+    await press(/^Save/);
+    expect(screen.getByRole('alert').textContent).toMatch(/Upload again: “Ladders”\.$/);
+    await press(/^Save/);
+    expect(addCourseAction).toHaveBeenCalledTimes(1);
+    const sent = saved().at(-1) as SaveModulesBody;
+    expect(sent.modules).toMatchObject([
+      { title: 'First steps', items: [{ title: 'Why price comes up' }] },
+    ]);
     expect(router.push).toHaveBeenCalledExactlyOnceWith(`/admin/courses/${ID}?added=1`);
   });
 

@@ -18,7 +18,7 @@ let server: Server;
 afterEach(() => void server.close());
 
 /** Sends one file whose stretches come from `bodies`. */
-async function serving(bodies: Readable[], check: Sending['check'] = () => Promise.resolve()) {
+async function serving(bodies: Readable[], check: Sending['check'] = () => Promise.resolve(file)) {
   const failed = vi.fn<(code: unknown, begun: boolean) => void>();
   const store = memoryMediaStore();
   const all = { length: STRETCH_BYTES, totalLength: file.byteSize, contentType: file.contentType };
@@ -93,6 +93,16 @@ describe('sending a video', () => {
     );
     await load(port);
     expect(failed).toHaveBeenCalledExactlyOnceWith('internal', true);
+  });
+
+  it('stops when the file that may be watched is another by now', async () => {
+    const next = full();
+    const { failed, port } = await serving([full(), next], () =>
+      Promise.resolve({ ...file, storageKey: 'another' }),
+    );
+    await load(port);
+    expect(failed).toHaveBeenCalledExactlyOnceWith('playback_expired', true);
+    expect(next.readableDidRead).toBe(false);
   });
 
   it('can still answer in words when storage fails before the first byte', async () => {

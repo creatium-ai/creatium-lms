@@ -71,6 +71,14 @@ test('an author uploads a video into the second module, and it is a lesson there
     await video.button('Save').click();
     await expect(modules.item('Lifting a box')).toContainText('Uploaded video');
   });
+  await test.step('and the share that has to be watched is kept, with the file', async () => {
+    await modules.next.click();
+    await expect(modules.courses.heading('Review and publish')).toBeVisible();
+    await modules.open(COURSES.divided);
+    await expect(modules.item('Lifting a box')).toContainText('Uploaded video');
+    await modules.choose(modules.itemMenu('Lifting a box'), 'Change');
+    await expect(video.dialog.getByRole('textbox', { name: /watched/ })).toHaveValue('75');
+  });
 });
 
 test('an upload that was cut off carries on after a reload, in its own module', async ({
@@ -189,7 +197,11 @@ test("a lesson from the library gets another video, and the library's own stays"
   });
 });
 
-test('a new module is saved before a video goes into it', async ({ page, signInAs }, testInfo) => {
+test('a new module is saved before a video goes into it', async ({
+  pageExpecting,
+  signInAs,
+}, testInfo) => {
+  const page = await pageExpecting([READ_AGAIN]);
   const video = new VideoLessonPage(page);
   const { modules } = video;
   await signInAs('author');

@@ -1,4 +1,4 @@
-import { and, count, eq, ne } from 'drizzle-orm';
+import { and, count, eq, ne, sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { companyLimits, CompanyLimitError } from '../company-limits.js';
 import { holdOpenCompany, requireNoMoveFinishing } from '../company-access.js';
@@ -23,6 +23,9 @@ export function peopleCapacity(db: Database, organisationId: string) {
 
 export async function lockedPeopleCapacity(tx: Transaction, organisationId: string, active = true) {
   const limit = active ? companyLimits().maxPeople : undefined;
+  // Adding a person applies the rules, which asks for this lock. Taken only then, a writer of a
+  // course that holds it and waits for the company would wait for us, and we for it.
+  await tx.execute(sql`select enrolment_rules_lock(${organisationId})`);
   // Under READ COMMITTED a separate count after the lock sees the last writer's commit.
   // Without a cap the shared lock still prevents closure in the middle of the write.
   await holdOpenCompany(tx, organisationId, limit === undefined ? 'share' : 'no key update');

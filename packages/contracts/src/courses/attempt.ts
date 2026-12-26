@@ -68,6 +68,11 @@ export const ProgressReportBody = z.strictObject({
    * progress. A page from before this leaves it out, and then all its play time counts.
    */
   seen: z.array(Stretch).max(MAX_SENT_STRETCHES).optional(),
+  /**
+   * The `playback.videoId` this player shows. A report of a file the attempt no longer plays counts
+   * for nothing, and is answered with the attempt as it is. Left out, that is not looked at.
+   */
+  videoId: z.guid().optional(),
 });
 export type ProgressReportBody = z.infer<typeof ProgressReportBody>;
 

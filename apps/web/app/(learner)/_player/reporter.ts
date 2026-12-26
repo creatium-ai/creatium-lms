@@ -10,12 +10,11 @@ import { isTransient, type ClientFailure, type ClientResult } from '../_client/l
 /** What a report says; the session adds which launch it comes from. */
 export type ReportFigures = Omit<ProgressReportBody, 'launchId'>;
 
-export interface PlayerReading {
+/** With the parts of the video shown since the launch, and the uploaded file they are parts of. */
+export interface PlayerReading extends Pick<ReportFigures, 'seen' | 'videoId'> {
   positionSeconds: number;
   /** The play-time count: the whole attempt so far. */
   watchedSeconds: number;
-  /** The parts of the video shown since the launch. */
-  seen?: ReportFigures['seen'];
   playing: boolean;
   /** False while the tab is in the background. */
   visible: boolean;
@@ -163,6 +162,7 @@ class ProgressReporter implements Reporter {
       positionSeconds: clamp(reading.positionSeconds),
       watchedSeconds: clamp(reading.watchedSeconds),
       seen: reading.seen,
+      videoId: reading.videoId,
     };
     // Saying the same again adds nothing; one in flight is followed up once it is answered.
     const repeat = same(body, this.lastSent) && this.failures === 0;

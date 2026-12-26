@@ -145,6 +145,14 @@ describe('a progress report', () => {
     expect(ProgressReportBody.safeParse({ launchId, ...body }).success).toBe(false);
   });
 
+  it('may say which file the player shows', () => {
+    const body = { launchId, positionSeconds: 1, watchedSeconds: 1 };
+    expect(ProgressReportBody.parse({ ...body, videoId: launchId })).toMatchObject({
+      videoId: launchId,
+    });
+    expect(ProgressReportBody.safeParse({ ...body, videoId: 'x' }).success).toBe(false);
+  });
+
   it('accepts fractions of a second', () => {
     const body = { launchId, positionSeconds: 12.5, watchedSeconds: 30.25 };
     expect(ProgressReportBody.parse(body)).toEqual(body);
