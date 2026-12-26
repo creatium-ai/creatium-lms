@@ -1,6 +1,5 @@
 import { and, eq } from 'drizzle-orm';
 import { faultOf, FOREIGN_KEY_VIOLATION } from './db-fault.js';
-import { movedSince, type SeenChange } from './moved-since.js';
 import { openScene, roleNames, type Scene } from './people/change.js';
 import { readRolesAlone } from './people/holders.js';
 import { roleLossRefusal } from './people/roles.js';
@@ -139,19 +138,28 @@ async function checkWithdrawal(scene: Scene, row: GroupRoleMappingRow) {
   return undefined;
 }
 
-/** Why this mapping stays as it is, whatever is asked: it gives a role that is not to be touched. */
-function untouchable(
+interface Asked {
+  /** Null to remove it. */
+  next: Grant | null;
+  seenRole?: string;
+}
+
+/** What is settled before anything is written: it may not be touched, is so already, or moved. */
+function settled(
   policy: Policy,
   roles: string[],
   row: GroupRoleMappingRow,
-  { role, seenRole }: Changes,
-): GroupRoleMappingRefusal | undefined {
+  { next, seenRole }: Asked,
+): Outcome | undefined {
   // Renaming a group can give its role to a different set of people.
   if (!policy.mayAssign(roles, row.role)) {
     return { refused: 'not_allowed' };
   }
-  const asked: SeenChange<string | undefined> = { at: role, was: seenRole };
-  return movedSince(Object.is, row.role, asked) ? { refused: 'role_moved' } : undefined;
+  // All of what is asked for is there: a retry, whatever the sender last saw.
+  if (next && unchanged(row, next)) {
+    return row;
+  }
+  return seenRole === undefined || seenRole === row.role ? undefined : { refused: 'role_moved' };
 }
 
 function edit(
@@ -169,13 +177,10 @@ function edit(
     }
     const scene = { ...opened, tx, me: await readRolesAlone(tx, opened.me) };
     const roles = roleNames(scene.me);
-    const kept = untouchable(policy, roles, current, { role: changes?.role, seenRole });
-    if (kept) {
-      return kept;
-    }
     const next = changes && merged(current, changes);
-    if (next && unchanged(current, next)) {
-      return current;
+    const already = settled(policy, roles, current, { next, seenRole });
+    if (already) {
+      return already;
     }
     const refused = await checkWithdrawal(scene, current);
     if (refused) {

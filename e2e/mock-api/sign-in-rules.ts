@@ -22,9 +22,9 @@ const pathsOf = (issues: readonly { path: PropertyKey[] }[]): string[] => [
   ...new Set(issues.map(({ path }) => ['body', ...path.map(String)].join('.'))),
 ];
 
-/** Somebody else changed the role since it was seen; asking for the one it gives is a retry. */
-function roleMoved(current: GroupRoleMapping, seenRole: string | undefined, role?: string) {
-  const isMoved = seenRole !== undefined && ![seenRole, role].includes(current.role);
+/** Somebody else changed the role since it was seen. */
+function roleMoved(current: GroupRoleMapping, seenRole: string | undefined) {
+  const isMoved = seenRole !== undefined && seenRole !== current.role;
   return isMoved ? failure('conflict', [{ path: 'seenRole', message: 'Not the role now' }]) : null;
 }
 
@@ -63,14 +63,15 @@ export function changeMapping(state: SignInState, id: string, body: unknown): An
     return failure('not_found');
   }
   const { seenRole, ...asked } = read.data;
-  const moved = roleMoved(current, seenRole, asked.role);
-  if (moved) {
-    return moved;
-  }
   const changes = Object.fromEntries(
     Object.entries(asked).filter(([, value]) => value !== undefined),
   );
   const next: GroupRoleMapping = { ...current, ...changes };
+  // Asking for what is there already is a retry.
+  const moved = sameGrant(current, next) ? null : roleMoved(current, seenRole);
+  if (moved) {
+    return moved;
+  }
   if (state.mappings.some((mapping) => mapping !== current && sameGrant(mapping, next))) {
     return failure('conflict');
   }

@@ -68,6 +68,20 @@ describe('a mapping whose role was changed since the sender saw it', () => {
     expect(await change('manager', 'author')).toMatchObject({ id, role: 'manager' });
     expect(await auditAbout(t.db, id)).toHaveLength(2);
   });
+
+  it('takes a role and a group sent together again as done only while both are there', async () => {
+    const both = { groupPath: '/Support', role: 'manager', seenRole: 'author' };
+    const send = () => updateGroupRoleMapping(t.db, me, access, id, both);
+    expect(await send()).toMatchObject({ groupPath: '/Support', role: 'manager' });
+    expect(await send()).toMatchObject({ groupPath: '/Support', role: 'manager' });
+
+    await updateGroupRoleMapping(t.db, me, access, id, { groupPath: '/Training' });
+    expect(await send()).toEqual(MOVED);
+
+    const now = await findGroupRoleMapping(t.db, me.organisationId, id);
+    expect(now).toMatchObject({ groupPath: '/Training', role: 'manager' });
+    expect(await auditAbout(t.db, id)).toHaveLength(3);
+  });
 });
 
 describe('a mapping that is as the sender saw it', () => {

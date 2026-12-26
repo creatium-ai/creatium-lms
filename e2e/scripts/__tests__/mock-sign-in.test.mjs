@@ -1,6 +1,7 @@
 // The mock sign-in settings API must answer as the real one does, or the journeys prove nothing.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { URLSearchParams } from 'node:url';
 import { ENGINEERING, seedSignIn } from '../../mock-api/sign-in-data.ts';
 import {
   addMapping,

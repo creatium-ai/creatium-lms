@@ -109,8 +109,8 @@ The response includes the mapping's `id`. For a unit grant, get the unit ID from
 
 To keep a change that another admin made meanwhile, say which role you saw: `seenRole` in the body
 of `PATCH`, or `?seenRole=author` on `DELETE`. When the mapping gives another role by now, the
-answer is 409 with a detail at `seenRole`, and nothing changes. A `PATCH` to the role it gives
-already still succeeds, so you can repeat a request whose answer was lost.
+answer is 409 with a detail at `seenRole`, and nothing changes. A `PATCH` that asks only for
+what is there already still succeeds, so you can repeat a request whose answer was lost.
 
 The whole `groupPath` must match exactly, including case, and fit in 512 characters.
 Keycloak paths need a leading slash and a name in every segment. A parent path does not
