@@ -134,9 +134,9 @@ function Dialogs(props: DialogsProps): JSX.Element | null {
       courseId={course.id}
       returnFocus={returnFocus}
       onClose={() => onOpen(null)}
-      onAssigned={(name, created) => {
+      onAssigned={({ audience }, created) => {
         onOpen(null);
-        onSaid(assignedText(name, created));
+        onSaid(assignedText(audience, created));
       }}
     />
   ) : null;
