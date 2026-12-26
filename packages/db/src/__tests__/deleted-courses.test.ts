@@ -8,8 +8,8 @@ import { findingsIn, sourcesIn } from './course-reads.js';
 // a deleted course never has. The others are here, each with the reason why it needs neither.
 const NEEDS_NEITHER: Record<string, string[]> = {
   'the caller holds the course, and found it with the condition': [
-    'courses/copy/modules.ts addModules',
-    'courses/copy/modules.ts copyModules',
+    'courses/copy/contents.ts itemsIn',
+    'courses/copy/contents.ts modulesIn',
     'courses/cover.ts dropPicture',
     'courses/cover.ts removeCoursePicture',
     'courses/delete.ts deleteCourse',
@@ -79,6 +79,8 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     // A lesson taken out of a course that was deleted since does not wait for the course.
     'courses/modules/removed.ts deleteOldItems',
     'courses/modules/removed.ts oldOnes',
+    // Its files must stay when it was made and deleted before anyone heard of it.
+    'courses/file/once.ts courseAfterFailure',
     'courses/import-drafts.ts importAll',
     'courses/delete-for-good.ts removeHeld',
     'lesson-pages/gone.ts pagesAreGone',

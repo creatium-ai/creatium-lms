@@ -39,6 +39,10 @@ export interface PackageLaunch extends Lesson {
   otherLaunchFiles?: string[];
 }
 
+/** All its lessons, in the order of the manifest. */
+export const lessonsIn = ({ groups, ...only }: PackageLaunch): Lesson[] =>
+  groups?.flatMap((group) => group.lessons) ?? [only];
+
 type Problem = scorm.ManifestProblem | scorm.Scorm2004ManifestProblem;
 
 const OTHER_VERSION = 'unsupported-schema-version';
