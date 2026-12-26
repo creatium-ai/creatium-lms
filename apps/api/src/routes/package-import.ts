@@ -123,7 +123,7 @@ async function addPackage<L extends Launchable, R extends PackageRow, S>(
   into: Target,
   body: RawBody,
 ): Promise<Taken<R>> {
-  const { actor, courseId, store } = into;
+  const { actor, courseId, deletionSeen, store, target } = into;
   const id = randomUUID();
   const prefix = packagePrefix(upload.kind, actor.organisationId, courseId, id);
   const onLeftover = leftover(upload.kind, into, id);
@@ -143,7 +143,6 @@ async function addPackage<L extends Launchable, R extends PackageRow, S>(
   }).finally(() => received.discard());
   let kept = false;
   try {
-    const { target, deletionSeen } = into;
     const ids = { id, courseId, deletionSeen, target, storagePrefix: prefix };
     const stored = storedAs(ids, imported);
     const result = await upload.add(db, actor, stored, imported.launch);
