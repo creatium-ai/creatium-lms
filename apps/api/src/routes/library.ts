@@ -34,7 +34,7 @@ const ACCESS = 'courses.manage';
 const LIBRARY = '/library-items';
 const ONE = `${LIBRARY}/:libraryItemId`;
 
-function toValues(content: LibraryContentInput): LibraryContentValues {
+export function toValues(content: LibraryContentInput): LibraryContentValues {
   if (content.kind === 'page') {
     return toPageValues(content);
   }

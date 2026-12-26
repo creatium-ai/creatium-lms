@@ -14,6 +14,8 @@ export { restoreCourse, type CourseRestoreResult, type NotRestored } from './res
 export * from './categories.js';
 export * from './rename-category.js';
 export * from './cmi5/index.js';
+export * from './file/index.js';
+export { type PackageFileRow } from './package-files.js';
 export { type ContentResult } from './content-result.js';
 export * from './course-list.js';
 export {
@@ -64,6 +66,7 @@ export {
   type TitleHere,
   titlesHere,
 } from './import-drafts.js';
+export { madeBefore } from './made-once.js';
 export { sameText } from './same-text.js';
 export { addSampleCourse, sampleCourseId } from './sample.js';
 export * from './scorm/index.js';
