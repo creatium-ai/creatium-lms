@@ -54,6 +54,7 @@ test('an upload that goes on can be thrown away, and leaves the list', async ({
 
   const video = new VideoLessonPage(await context.newPage());
   await video.modules.open(COURSES.divided);
+  await video.otherTabsEnded();
   await video.open('Carry on', 'Lifting a box.mp4').click();
   await video.choose(file);
   await expect(video.bar).toBeVisible();

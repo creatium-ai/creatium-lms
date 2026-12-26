@@ -18,7 +18,11 @@ export type UploadsControl =
   | { op: 'fail'; mode: 'down' | 'storage' | 'signed_out' | null }
   | { op: 'limit'; bytes: number }
   | { op: 'unreadable' }
-  | { op: 'expire' };
+  | { op: 'expire' }
+  /** Another browser sends the rest of every open upload, and has it checked. */
+  | { op: 'finish' }
+  /** Whoever was checking the open uploads stopped, longer ago than checking may take. */
+  | { op: 'stall' };
 
 export interface PartSeen {
   part: number;
@@ -26,6 +30,8 @@ export interface PartSeen {
 }
 interface State {
   uploads: VideoUpload[];
+  /** What completing answered: asked again, it answers the same. */
+  finished: Map<string, Answer>;
   hold: number | null;
   failure: Extract<UploadsControl, { op: 'fail' }>['mode'];
   limit: number;
@@ -39,6 +45,8 @@ const LOG_PATH = '/__uploads/log';
 const ONE = /^\/video-uploads\/([^/]+)(?:\/(complete|parts\/(\d+)))?$/;
 const OF_COURSE = /^\/courses\/([^/]+)\/(?:(modules|items)\/([^/]+)\/)?video-uploads$/;
 const DAY_MS = 86_400_000;
+/** Longer than the 10 minutes that checking may take. */
+const STALLED_MS = 660_000;
 const LOOK_AGAIN_MS = 50;
 const NO_LIMIT = Number.MAX_SAFE_INTEGER;
 const states = new Map<string, State>();
@@ -64,6 +72,7 @@ function stateFor(token: string): State {
   }
   const fresh: State = {
     uploads: [],
+    finished: new Map(),
     hold: null,
     failure: null,
     limit: NO_LIMIT,
@@ -175,10 +184,14 @@ const videoOf = (upload: VideoUpload, before: CourseContent | null | undefined):
   completionPercent: before?.kind === 'video' ? before.completionPercent : 90,
 });
 
-/** Its module, lesson or course is gone: nothing can go on with it, so it is over. */
-function endNowhere(state: State, upload: VideoUpload): Answer {
+/** Its place is gone, or can never take a video: nothing can go on with it, so it is over. */
+function endNowhere(
+  state: State,
+  upload: VideoUpload,
+  why: 'not_found' | 'conflict' = 'not_found',
+): Answer {
   state.uploads = state.uploads.filter((other) => other !== upload);
-  return no('not_found');
+  return no(why);
 }
 
 /** Puts a file that can be played where it is for. */
@@ -201,14 +214,34 @@ function complete(token: string, state: State, upload: VideoUpload): Answer {
   if (!course || refusal === 'not_found') {
     return endNowhere(state, upload);
   }
-  if (refusal) {
-    return no(refusal);
-  }
-  if (!isWhole || (!place && isDivided(token, course.id))) {
+  if (!isWhole) {
     return no('conflict');
   }
+  if (refusal || (!place && isDivided(token, course.id))) {
+    return endNowhere(state, upload, 'conflict');
+  }
   state.uploads = state.uploads.filter((other) => other !== upload);
-  return state.unreadable ? no('video_unreadable') : putIn(token, course, upload);
+  if (state.unreadable) {
+    return no('video_unreadable');
+  }
+  const done = putIn(token, course, upload);
+  state.finished.set(upload.uploadId, done);
+  return done;
+}
+
+function finishAll(token: string, state: State): void {
+  for (const upload of state.uploads) {
+    upload.receivedParts = Array.from({ length: upload.partCount }, (_, index) => index + 1);
+    complete(token, state, upload);
+  }
+}
+
+function stall({ uploads }: State): void {
+  for (const upload of uploads) {
+    upload.state = 'completing';
+    upload.receivedParts = Array.from({ length: upload.partCount }, (_, index) => index + 1);
+    upload.expiresAt = new Date(Date.now() + DAY_MS - STALLED_MS).toISOString();
+  }
 }
 
 async function answerOne(
@@ -219,7 +252,8 @@ async function answerOne(
 ): Promise<Answer | null> {
   const upload = state.uploads.find((candidate) => candidate.uploadId === uploadId);
   if (!upload) {
-    return no('not_found');
+    const done = verb === 'complete' ? state.finished.get(uploadId ?? '') : undefined;
+    return done ?? no('not_found');
   }
   if (part !== undefined) {
     return takePart(req, state, upload, Number(part));
@@ -277,7 +311,7 @@ async function answer(req: IncomingMessage, url: URL): Promise<Answer | null> {
     : answerCourse(req, token, state, targetOf(url.pathname));
 }
 
-function control(state: State, command: UploadsControl): void {
+function control(token: string, state: State, command: UploadsControl): void {
   switch (command.op) {
     case 'hold':
       state.hold = command.after;
@@ -293,6 +327,12 @@ function control(state: State, command: UploadsControl): void {
       break;
     case 'expire':
       state.uploads = [];
+      break;
+    case 'finish':
+      finishAll(token, state);
+      break;
+    case 'stall':
+      stall(state);
   }
 }
 
@@ -305,13 +345,14 @@ export async function answerUploads(
   res: ServerResponse,
   url: URL,
 ): Promise<void> {
-  const state = stateFor(url.searchParams.get('token') ?? '');
+  const token = url.searchParams.get('token') ?? '';
+  const state = stateFor(token);
   if (url.pathname === LOG_PATH) {
     send(res, ok({ seen: state.seen }));
     return;
   }
   if (url.pathname === CONTROL_PATH) {
-    control(state, (await readJson(req)) as UploadsControl);
+    control(token, state, (await readJson(req)) as UploadsControl);
     send(res, ok({ status: 'ok' }));
     return;
   }

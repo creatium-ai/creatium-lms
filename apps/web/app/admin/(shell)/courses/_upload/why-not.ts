@@ -9,5 +9,5 @@ export async function whyNot(file: File, only?: VideoUpload): Promise<string | n
   if (wrong) {
     return fileProblemText(wrong);
   }
-  return only && !canBeFileOf(file, only) ? refusalText('other_file') : null;
+  return only && !(await canBeFileOf(file, only)) ? refusalText('other_file') : null;
 }

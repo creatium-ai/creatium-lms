@@ -8,6 +8,7 @@ import { useCloseWarning, useHeldBack, useScreenOn } from '../_upload/browser';
 import { CancelQuestion } from '../_upload/CancelQuestion';
 import { Choosing, saidOf } from '../_upload/Choosing';
 import type { Stage, UploadDesk } from '../_upload/desk';
+import { canCancel } from '../_upload/desk-state';
 import { aboutFile } from '../_upload/Done';
 import { Sending } from '../_upload/Sending';
 import * as U from '../_upload/styles';
@@ -97,7 +98,7 @@ export function VideoPart({ video, before }: VideoPartProps): JSX.Element {
       ) : null}
       <VisuallyHidden role="status">{saidOf(state)}</VisuallyHidden>
       <CancelQuestion
-        uploadId={cancelling}
+        uploadId={canCancel(state, cancelling) ? cancelling : null}
         onCancel={(id) => void video.cancel(id)}
         onClose={() => setCancelling(null)}
       />

@@ -24,7 +24,7 @@ import { isPackage, openPackage } from './packages.ts';
 import { playbackOf } from './playback.ts';
 import type { MockFailure } from './personas.ts';
 import type { Session } from './sessions.ts';
-import { countedOf } from './video-credit.ts';
+import { countedOf, isOfFile } from './video-credit.ts';
 
 export type Answer = { ok: true; body: unknown } | { ok: false; failure: MockFailure };
 
@@ -434,8 +434,7 @@ function heldBack(
     return CONFLICT;
   }
   // A player that still shows a file the attempt no longer plays: the attempt stays as it is.
-  const isOfAnother = body.videoId !== undefined && body.videoId !== attempt.videoId;
-  return isOfAnother ? ok(shown(attempt)) : null;
+  return isOfFile(attempt, body) ? null : ok(shown(attempt));
 }
 
 /** The video player's heartbeat. */

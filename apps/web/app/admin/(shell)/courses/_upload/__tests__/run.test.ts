@@ -4,7 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Course } from '../../../../../_api/course-shape';
 import { aVideo } from '../../../../../../test/courses';
 import type { Answer, UploadApi } from '../api';
-import { missingParts, runUpload, type Progress, type RunOptions } from '../run';
+import { missingParts } from '../parts';
+import { runUpload, type Progress, type RunOptions } from '../run';
 
 const UPLOAD: VideoUpload = {
   uploadId: '5f0c2a52-8f0e-4d5e-9a57-2f1f8f0c0a11',
@@ -65,6 +66,13 @@ function answering(first: Record<number, Answer<null>[]>) {
 }
 
 describe('sending a file', () => {
+  it('sends nothing of one that is being checked, whatever is said of its parts', async () => {
+    const { sent, api, run } = setUp({}, { state: 'completing', receivedParts: [] });
+    expect((await run()).kind).toBe('done');
+    expect(sent).toEqual([]);
+    expect(api.complete).toHaveBeenCalledTimes(1);
+  });
+
   it('sends every part once, cut in the right places, the last one shorter', async () => {
     const { sent, run } = setUp();
     expect(await run()).toEqual({ kind: 'done', course: DONE.ok ? DONE.data : null });
@@ -358,6 +366,13 @@ describe('having the file checked', () => {
     const { waits, run } = setUp({ complete, read: async () => no('not_found') }, allThere);
     expect(await run()).toEqual({ kind: 'stopped', code: 'not_found' });
     expect([complete.mock.calls.length, waits]).toEqual([2, []]);
+  });
+
+  it('says why when the refusal itself ended the upload', async () => {
+    const complete = vi.fn<UploadApi['complete']>(async () => no('not_found'));
+    complete.mockResolvedValueOnce(no('conflict'));
+    const { run } = setUp({ complete, read: async () => no('not_found') }, allThere);
+    expect(await run()).toEqual({ kind: 'stopped', code: 'conflict', isOver: true });
   });
 
   it('waits out a lost answer to that second question too', async () => {

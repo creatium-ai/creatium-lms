@@ -2,10 +2,11 @@
 
 import type { VideoUpload } from '@open-lms/contracts';
 import { Notice } from '@open-lms/maker-ui';
-import { useState, type JSX, type RefObject } from 'react';
+import { useRef, useState, type JSX, type RefObject } from 'react';
 import { VisuallyHidden } from '../../../_ui/parts';
-import { cancelUpload } from '../_upload/api';
+import { browserApi, cancelUpload } from '../_upload/api';
 import { CancelQuestion } from '../_upload/CancelQuestion';
+import { throwAway } from '../_upload/ending';
 import { OpenUploads } from '../_upload/OpenUploads';
 import { forget } from '../_upload/same-file';
 import { UPLOAD_COPY } from '../_upload/upload-copy';
@@ -44,44 +45,59 @@ function useGone({ packages, heading }: LessonUploadsProps) {
   const [gone, setGone] = useState<readonly string[]>([]);
   const [going, setGoing] = useState<VideoUpload | null>(null);
   const [said, setSaid] = useState('');
-  const [isRefused, setRefused] = useState(false);
-  const isCancelled = (uploadId: string) => {
-    forget(uploadId);
-    setGoing(null);
-    setGone((before) => [...before, uploadId]);
-    setSaid(UPLOAD_COPY.cancelled);
-    heading.current?.focus();
-    packages.refresh();
-  };
-  const cancel = async (uploadId: string) => {
-    const answer = await cancelUpload(uploadId);
-    const isGone = answer.ok || answer.code === 'not_found';
-    setRefused(!isGone);
-    if (isGone) {
-      isCancelled(uploadId);
-    }
+  const [notice, setNotice] = useState<string | null>(null);
+  // As it is when an answer comes, and not as it was when the question was asked.
+  const goingNow = useRef<string | null>(null);
+  const goOn = (upload: VideoUpload | null) => {
+    goingNow.current = upload?.uploadId ?? null;
+    setGoing(upload);
   };
   const leaveOut = (uploadId: string) => setGone((before) => [...before, uploadId]);
-  return { gone, going, setGoing, said, isRefused, cancel, isCancelled, leaveOut };
+  const isOver = (uploadId: string) => {
+    forget(uploadId);
+    leaveOut(uploadId);
+    if (goingNow.current === null || goingNow.current === uploadId) {
+      goOn(null);
+      heading.current?.focus();
+    }
+    packages.refresh();
+  };
+  const isCancelled = (uploadId: string) => {
+    setSaid(UPLOAD_COPY.cancelled);
+    isOver(uploadId);
+  };
+  const cancel = async (uploadId: string) => {
+    const result = await throwAway({ ...browserApi, cancel: cancelUpload }, uploadId);
+    if (result === 'cancelled') {
+      setNotice(null);
+      isCancelled(uploadId);
+      return;
+    }
+    setNotice(result === 'kept' ? UPLOAD_COPY.notCancelled : C.finishedFirst);
+    if (result !== 'kept') {
+      isOver(uploadId);
+    }
+  };
+  return { gone, going, goOn, said, notice, cancel, isCancelled, leaveOut };
 }
 
 /** Videos for a module or a lesson that stopped before the end, to go on with or throw away. */
 export function LessonUploads(props: LessonUploadsProps): JSX.Element {
   const { draft, uploads, packages, heading } = props;
   const [cancelling, setCancelling] = useState<string | null>(null);
-  const { gone, going, setGoing, said, isRefused, cancel, isCancelled, leaveOut } = useGone(props);
+  const { gone, going, goOn, said, notice, cancel, isCancelled, leaveOut } = useGone(props);
   return (
     <>
       <OpenUploads
         uploads={uploads.filter(({ uploadId }) => !gone.includes(uploadId))}
         about={(upload) => purposeOf(draft, upload) ?? C.uploadNowhere}
         canGoOn={(upload) => purposeOf(draft, upload) !== null}
-        onGoOn={setGoing}
+        onGoOn={goOn}
         onCancel={setCancelling}
       />
-      {isRefused ? (
+      {notice !== null ? (
         <div role="alert">
-          <Notice tone="warning">{UPLOAD_COPY.notCancelled}</Notice>
+          <Notice tone="warning">{notice}</Notice>
         </div>
       ) : null}
       <VisuallyHidden role="status">{said}</VisuallyHidden>
@@ -97,7 +113,7 @@ export function LessonUploads(props: LessonUploadsProps): JSX.Element {
           only={going}
           onAdded={() => leaveOut(going.uploadId)}
           onCancelled={() => isCancelled(going.uploadId)}
-          onClose={() => setGoing(null)}
+          onClose={() => goOn(null)}
           returnFocus={heading}
         />
       ) : null}

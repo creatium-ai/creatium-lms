@@ -1,7 +1,8 @@
 import type { VideoUpload } from '@open-lms/contracts';
 import type { CompletedUpload } from '../../../../_api/course-shape';
 import type { Answer, UploadApi, UploadProblem } from './api';
-import { whatBecameOf, type RunEnd } from './ending';
+import type { RunEnd } from './ending';
+import { missingParts, partBytes, pieceOf } from './parts';
 import { createPatience, reasonOf, type Waiting } from './passing';
 
 export interface Progress {
@@ -30,14 +31,6 @@ const ASK_AFTER = 3;
 
 const waitFor = (tries: number): number =>
   Math.min(LONGEST_WAIT_MS, FIRST_WAIT_MS * 2 ** Math.min(tries - 1, 10));
-
-export const partBytes = (upload: VideoUpload, partNumber: number): number =>
-  Math.min(upload.partSize, upload.byteSize - (partNumber - 1) * upload.partSize);
-
-export function missingParts({ partCount, receivedParts }: VideoUpload): number[] {
-  const there = new Set(receivedParts);
-  return Array.from({ length: partCount }, (_, index) => index + 1).filter((n) => !there.has(n));
-}
 
 /** Counts what has gone: whole parts, and what has left of the ones on their way. */
 function meter({ upload, onProgress }: RunOptions) {
@@ -89,8 +82,7 @@ async function sendPart(
   count: Meter,
 ): Promise<UploadProblem | null> {
   const { upload, file, api, wait, signal } = options;
-  const start = (part - 1) * upload.partSize;
-  const bytes = file.slice(start, start + partBytes(upload, part));
+  const bytes = pieceOf(file, upload, part);
   const mayPass = createPatience();
   for (let tries = 1; !signal.aborted; tries += 1) {
     const piece = { uploadId: upload.uploadId, partNumber: part, bytes };
@@ -148,12 +140,26 @@ type Patience = ReturnType<typeof createPatience>;
 const afterRefusal = ({ code, limit }: UploadProblem, mayPass: Patience): Next =>
   mayPass(code) ? { again: reasonOf(code) } : { end: { kind: 'stopped', code, limit } };
 
+/**
+ * It was refused and is gone. Asked once more, the API answers the course if an answer got lost,
+ * or that it does not know the upload: the refusal itself ended it, as its place takes no video.
+ */
+function afterGone(answer: Answer<CompletedUpload>, mayPass: Patience): Next {
+  if (answer.ok) {
+    return { end: { kind: 'done', course: answer.data } };
+  }
+  if (answer.code === 'not_found') {
+    return { end: { kind: 'stopped', code: 'conflict', isOver: true } };
+  }
+  // Refused again although it is gone: its course was deleted.
+  return afterRefusal(answer.code === 'conflict' ? { code: 'not_found' } : answer, mayPass);
+}
+
 /** What a refused "complete" means, which only the upload itself can tell. */
 async function afterConflict({ api, upload }: RunOptions, mayPass: Patience): Promise<Next> {
   const answer = await api.read(upload.uploadId);
   if (!answer.ok && answer.code === 'not_found') {
-    const end = await whatBecameOf(api, upload.uploadId);
-    return end.kind === 'stopped' ? afterRefusal(end, mayPass) : { end };
+    return afterGone(await api.complete(upload.uploadId), mayPass);
   }
   if (!answer.ok) {
     return afterRefusal(answer, mayPass);
@@ -208,7 +214,8 @@ async function finish(options: RunOptions, count: Meter): Promise<RunEnd | numbe
 export async function runUpload(options: RunOptions): Promise<RunEnd> {
   const count = meter(options);
   count.tell();
-  let parts = missingParts(options.upload);
+  // One that is being checked has all its parts, and takes no more.
+  let parts = options.upload.state === 'completing' ? [] : missingParts(options.upload);
   for (;;) {
     const refused = await sendParts(options, parts, count);
     // Not found is also what a second browser hears once the first has sent everything.

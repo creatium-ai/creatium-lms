@@ -56,9 +56,10 @@ async function startIn(
   options: VideoItemOptions,
   body: CreateVideoUploadBody,
   file: File,
+  before: readonly VideoUpload[],
 ): Promise<Answer<VideoUpload> | null> {
   const { only } = options;
-  if (only && !canBeFileOf(file, only)) {
+  if (only && !(await canBeFileOf(file, only))) {
     return { ok: false, code: 'other_file' };
   }
   const place = await placeNow(options);
@@ -71,17 +72,10 @@ async function startIn(
     // One may be open for this very file, and a second would send all of it again.
     return { ...open, canRetry: true };
   }
-  const { items } = open.data;
-  const known = only
-    ? items.find(({ uploadId }) => uploadId === only.uploadId)
-    : uploadOf(
-        file,
-        items.filter((one) => isSamePlace(one, place)),
-      );
-  if (known) {
-    return { ok: true, data: known };
-  }
-  return only ? { ok: false, code: 'not_found' } : startUpload(place, body);
+  // One that was sent from here and is not open any more may be a lesson already.
+  const here = [...open.data.items, ...before].filter((one) => isSamePlace(one, place));
+  const known = only ?? (await uploadOf(file, here));
+  return known ? { ok: true, data: known } : startUpload(place, body);
 }
 
 async function takeIn({ host, onAdded }: VideoItemOptions, course: CompletedUpload): Promise<void> {
@@ -104,11 +98,11 @@ export function useVideoItem(options: VideoItemOptions): VideoItem {
   });
   const { desk, state } = useDesk(
     {
-      start: (body, file) => startIn(latest.current, body, file),
+      start: (body, file, open) => startIn(latest.current, body, file, open),
       looksItself: true,
       words: VIDEO_WORDS,
     },
-    [],
+    options.only ? [options.only] : [],
   );
   const hasCancelled = useRef(false);
   const { stage } = state;

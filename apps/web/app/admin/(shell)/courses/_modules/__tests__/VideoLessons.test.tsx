@@ -27,6 +27,7 @@ vi.mock('../../_library/pick/actions', () => ({ findItemsAction: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => router, usePathname: () => '/' }));
 // jsdom has no way to read a file.
 vi.mock('../../_upload/look', () => ({ problemWith: () => Promise.resolve(null) }));
+vi.mock('../../_upload/fingerprint', () => ({ fingerprintOf: () => Promise.resolve('film') }));
 vi.mock('../../_upload/api', () => ({
   startUpload: vi.fn(),
   openUploads: vi.fn(),
@@ -101,6 +102,10 @@ beforeEach(() => {
   vi.mocked(openUploads).mockResolvedValue({ ok: true, data: { items: [] } });
   vi.mocked(startUpload).mockImplementation(async (place) => ({ ok: true, data: upload(place) }));
   vi.mocked(cancelUpload).mockResolvedValue({ ok: true, data: null });
+  vi.mocked(browserApi.read).mockResolvedValue({
+    ok: true,
+    data: inModule({ receivedParts: [1] }),
+  });
   vi.mocked(browserApi.send).mockResolvedValue({ ok: true, data: null });
   vi.mocked(browserApi.complete).mockResolvedValue({ ok: true, data: withNew() });
   vi.mocked(saveModulesAction).mockImplementation((_, body) =>
@@ -185,7 +190,7 @@ describe('a new lesson from an uploaded video', () => {
     ];
     const half = inModule({ receivedParts: [1] });
     // This browser sent the same file to each of them.
-    [...others, half].forEach(({ uploadId }) => remember(uploadId, file));
+    await Promise.all([...others, half].map(({ uploadId }) => remember(uploadId, file)));
     vi.mocked(openUploads).mockResolvedValue({ ok: true, data: { items: [...others, half] } });
     show();
     await startNew();
@@ -239,6 +244,17 @@ describe('a new lesson from an uploaded video', () => {
       ]);
     });
 
+    it('makes no second lesson when another browser finished the first meanwhile', async () => {
+      await refusedOnce();
+      vi.mocked(openUploads).mockResolvedValue({ ok: true, data: { items: [] } });
+      vi.mocked(browserApi.read).mockResolvedValue({ ok: false, code: 'not_found' });
+      choose();
+      await isDone();
+      expect(startUpload).toHaveBeenCalledTimes(1);
+      await press(E.done);
+      expect(row('ladders')).toContain(LIBRARY_COPY.uploaded);
+    });
+
     it('saves a lesson that was added meanwhile before it goes on', async () => {
       await refusedOnce();
       await press(ADD_COPY.back);
@@ -260,7 +276,7 @@ describe('a new lesson from an uploaded video', () => {
 
   it('starts nothing while it cannot tell what is open, and offers to try again', async () => {
     const half = inModule({ receivedParts: [1] });
-    remember(half.uploadId, file);
+    await remember(half.uploadId, file);
     vi.mocked(openUploads).mockResolvedValueOnce({ ok: false, code: 'unreachable' });
     vi.mocked(openUploads).mockResolvedValue({ ok: true, data: { items: [half] } });
     show();
@@ -417,6 +433,70 @@ describe('videos that are not all sent, on the page', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.queryByRole('region', { name: U.open })).toBeNull();
     expect(router.refresh).toHaveBeenCalled();
+  });
+
+  const answerCancel = () =>
+    userEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: U.cancel }),
+    );
+  const other = () => inModule({ uploadId: 'another', fileName: 'other.mp4' });
+
+  it('do not lose the one that goes on when the end of another comes late', async () => {
+    let end: (answer: Answer<null>) => void = () => undefined;
+    vi.mocked(cancelUpload).mockReturnValue(new Promise((resolve) => (end = resolve)));
+    vi.mocked(browserApi.send).mockImplementation(never);
+    vi.mocked(openUploads).mockResolvedValue({ ok: true, data: { items: [inModule()] } });
+    show([inModule(), other()]);
+    await userEvent.click(list().getByRole('button', { name: `${U.cancel}: other.mp4` }));
+    await answerCancel();
+    await userEvent.click(list().getByRole('button', { name: `${U.carryOn}: ladders.mp4` }));
+    choose();
+    await screen.findByRole('progressbar');
+    end({ ok: true, data: null });
+    await waitFor(() => expect(router.refresh).toHaveBeenCalled());
+    expect(within(dialog()).getByRole('progressbar')).toBeTruthy();
+  });
+
+  it('are not called canceled when they got into the course first', async () => {
+    vi.mocked(cancelUpload).mockResolvedValue({ ok: false, code: 'not_found' });
+    show([inModule()]);
+    await userEvent.click(list().getByRole('button', { name: `${U.cancel}: ladders.mp4` }));
+    await answerCancel();
+    expect(await screen.findByText(E.finishedFirst)).toBeTruthy();
+    expect(screen.queryByText(U.cancelled)).toBeNull();
+    expect(screen.queryByRole('region', { name: U.open })).toBeNull();
+  });
+
+  it('take back the question whether to cancel once they are done', async () => {
+    let finish: (answer: Answer<null>) => void = () => undefined;
+    vi.mocked(browserApi.send).mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    show();
+    await startNew();
+    choose();
+    await screen.findByRole('progressbar');
+    await press(U.cancel);
+    expect(screen.getByRole('alertdialog')).toBeTruthy();
+    finish({ ok: true, data: null });
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(cancelUpload).not.toHaveBeenCalled();
+    await isDone();
+  });
+
+  it('can go on again once whoever was checking them must have stopped', async () => {
+    const minutesAgo = (count: number) =>
+      new Date(Date.now() + 86_400_000 - count * 60_000).toISOString();
+    const checking = { state: 'completing' as const, receivedParts: [1, 2] };
+    const stalled = inModule({ ...checking, expiresAt: minutesAgo(11) });
+    vi.mocked(openUploads).mockResolvedValue({ ok: true, data: { items: [stalled] } });
+    vi.mocked(browserApi.read).mockResolvedValue({ ok: true, data: stalled });
+    show([stalled, { ...other(), ...checking, expiresAt: minutesAgo(9) }]);
+    expect(list().queryByRole('button', { name: `${U.carryOn}: other.mp4` })).toBeNull();
+    expect(list().queryByRole('button', { name: `${U.cancel}: other.mp4` })).toBeNull();
+    expect(list().getByRole('button', { name: `${U.cancel}: ladders.mp4` })).toBeTruthy();
+    await userEvent.click(list().getByRole('button', { name: `${U.carryOn}: ladders.mp4` }));
+    choose();
+    await isDone();
+    expect(browserApi.send).not.toHaveBeenCalled();
   });
 
   it('are thrown away after a question', async () => {

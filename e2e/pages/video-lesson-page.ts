@@ -63,6 +63,11 @@ export class VideoLessonPage {
     return this.notFinished.getByRole('button', { name: `${entry}: ${fileName}`, exact: true });
   }
 
+  /** A tab that was closed keeps others from its upload until the browser has ended it. */
+  async otherTabsEnded(): Promise<void> {
+    await this.page.waitForFunction(async () => (await navigator.locks.query()).held?.length === 0);
+  }
+
   /** Answers the question that is asked now. */
   answer(name: string): Promise<void> {
     return this.page.getByRole('alertdialog').getByRole('button', { name, exact: true }).click();
