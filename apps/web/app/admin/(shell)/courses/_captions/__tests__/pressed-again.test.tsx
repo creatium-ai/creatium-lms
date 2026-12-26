@@ -69,10 +69,12 @@ async function add(file = OURS): Promise<void> {
   fireEvent.change(form.querySelector('input[type="file"]')!, { target: { files: [file] } });
   fireEvent.click(screen.getByRole('button', { name: C.add }));
 }
-const replace = (file = OURS) =>
+function replace(file = OURS): void {
+  fireEvent.click(screen.getByRole('button', { name: `${C.replace}: German` }));
   fireEvent.change(screen.getByLabelText(`${C.file}: German`, { selector: 'input' }), {
     target: { files: [file] },
   });
+}
 async function remove(): Promise<void> {
   fireEvent.click(screen.getByRole('button', { name: `${C.remove}: German` }));
   const question = await screen.findByRole('alertdialog');

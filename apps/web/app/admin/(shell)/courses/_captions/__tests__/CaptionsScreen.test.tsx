@@ -34,10 +34,13 @@ const screenWith = (captions: CaptionsList | null) => (
 const show = (languages: CaptionLanguage[] | null = []) =>
   renderInTheme(screenWith(languages && listOf(languages)));
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
-const choose = (label: RegExp | string, file = FILE) =>
-  fireEvent.change(screen.getByLabelText(label, { selector: 'input' }), {
+/** The button opens the browser's own picker. */
+function replace(file = FILE): void {
+  fireEvent.click(screen.getByRole('button', { name: `${C.replace}: German` }));
+  fireEvent.change(screen.getByLabelText(`${C.file}: German`, { selector: 'input' }), {
     target: { files: [file] },
   });
+}
 
 beforeEach(() => {
   send.mockReset();
@@ -62,7 +65,7 @@ describe('the captions of a video', () => {
   it('are replaced by a file chosen in their row', async () => {
     show(['de']);
     answers(['de']);
-    choose(`${C.file}: German`);
+    replace();
     expect(await screen.findByText('German replaced.')).toBeTruthy();
     expect(send).toHaveBeenCalledWith(
       at('de'),
@@ -73,7 +76,7 @@ describe('the captions of a video', () => {
   it('name the line that is wrong, and stay as they were', async () => {
     show(['de']);
     refuses({ code: 'validation_failed', requestId: null, paths: ['body.line.7'] });
-    choose(`${C.file}: German`);
+    replace();
     expect(await screen.findByText(/^Line 7 of this file is not right/)).toBeTruthy();
     expect(screen.getByText('German')).toBeTruthy();
   });
@@ -82,7 +85,7 @@ describe('the captions of a video', () => {
     show(['de']);
     const large = new File(['a'], 'a.vtt');
     Object.defineProperty(large, 'size', { value: CAPTIONS_MAX_BYTES + 1 });
-    choose(`${C.file}: German`, large);
+    replace(large);
     expect(await screen.findByText(problemText({ code: 'payload_too_large' }))).toBeTruthy();
     expect(send).not.toHaveBeenCalled();
   });
@@ -142,7 +145,7 @@ describe('captions that a colleague changed after the page was opened', () => {
     expect(send).toHaveBeenCalledOnce();
 
     answers(['de']);
-    choose(`${C.file}: German`);
+    replace();
     expect(await screen.findByText('German replaced.')).toBeTruthy();
     expect(send).toHaveBeenLastCalledWith(at('de', LATER), expect.anything());
   });
@@ -150,7 +153,7 @@ describe('captions that a colleague changed after the page was opened', () => {
   it('stay when they are another file now', async () => {
     show(['de']);
     moved();
-    choose(`${C.file}: German`);
+    replace();
     expect(await screen.findByText(movedText('de', 'replaced'))).toBeTruthy();
     expect(refresh).toHaveBeenCalledOnce();
   });
@@ -169,7 +172,7 @@ describe('captions that a colleague changed after the page was opened', () => {
   it('are not what a full list is about', async () => {
     show(['de']);
     refuses({ code: 'conflict', requestId: null }, 409);
-    choose(`${C.file}: German`);
+    replace();
     expect(await screen.findByText(C.full)).toBeTruthy();
   });
 });

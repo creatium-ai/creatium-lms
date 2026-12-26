@@ -8,7 +8,7 @@ import { ACCEPT } from './accept';
 import { CAPTIONS_COPY as C, FILE_MESSAGES, languageName } from './captions-copy';
 import type { CaptionsDesk } from './useCaptions';
 
-function useAdd({ languages, send, busy }: CaptionsDesk) {
+function useAdd({ languages, seen, add, busy }: CaptionsDesk) {
   const [chosen, setLanguage] = useState<CaptionLanguage | null>(null);
   // Someone else can have added it since. Replacing theirs is for the list to do.
   const language = chosen !== null && languages.includes(chosen) ? null : chosen;
@@ -20,7 +20,8 @@ function useAdd({ languages, send, busy }: CaptionsDesk) {
     if (language === null || file === null) {
       return;
     }
-    if (await send(language, file)) {
+    // Only a language that is not listed gets here, so what was seen is that there are none.
+    if (await add(seen(language), file)) {
       setLanguage(null);
     }
     setTried(false);

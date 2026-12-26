@@ -14,7 +14,7 @@ import {
   problemText,
   type Change,
 } from './captions-copy';
-import { useSeen } from './useSeen';
+import { useSeen, type SeenCaptions } from './useSeen';
 
 export interface CaptionsDesk {
   languages: readonly CaptionLanguage[];
@@ -22,9 +22,12 @@ export interface CaptionsDesk {
   busy: CaptionLanguage | null;
   /** What came of the last change. */
   message: SectionMessage | null;
-  /** Both say whether it worked. */
-  send: (language: CaptionLanguage, file: File) => Promise<boolean>;
-  remove: (language: CaptionLanguage) => Promise<boolean>;
+  /** To be taken when a question or the file picker opens: the list can change under it. */
+  seen: (language: CaptionLanguage) => SeenCaptions;
+  /** All say whether it worked. */
+  add: (seen: SeenCaptions, file: File) => Promise<boolean>;
+  replace: (seen: SeenCaptions, file: File) => Promise<boolean>;
+  remove: (seen: SeenCaptions) => Promise<boolean>;
 }
 
 /** The list as the last answer had it, until the page is drawn again with a newer one. */
@@ -56,29 +59,33 @@ function settledBy(answer: CaptionsAnswer, { language, change, isPerhapsOwn }: A
   return { list: null, message: { ok: false, text: problemText(answer.problem) } };
 }
 
-type Ask = Pick<Asked, 'language' | 'change'>;
+interface Ask {
+  seen: SeenCaptions;
+  change: Change;
+}
 
 /** Waits for one change at a time, and keeps what came of it. */
 function useChange(videoId: string, found: CaptionsList) {
   const router = useRouter();
   const [list, setList] = useNewest(found);
-  const seen = useSeen(list);
+  const known = useSeen(list);
   const [busy, setBusy] = useState<CaptionLanguage | null>(null);
   const [message, setMessage] = useState<SectionMessage | null>(null);
-  const settle = async (answer: CaptionsAnswer, { language, change }: Ask): Promise<Settled> => {
+  const settle = async (answer: CaptionsAnswer, { seen, change }: Ask): Promise<Settled> => {
+    const { language } = seen;
     if (isLost(answer)) {
-      seen.lose(language, change);
+      known.lose(seen, change);
       return afterLost(videoId, language, change);
     }
-    const isPerhapsOwn = seen.isPerhapsOwn(language);
+    const isPerhapsOwn = known.isPerhapsOwn(language);
     const settled = settledBy(answer, { language, change, isPerhapsOwn });
     if (settled.list || settled.isOld) {
-      seen.settle(language);
+      known.settle(language);
     }
     return settled;
   };
   const run = async (asked: Ask, answer: Promise<CaptionsAnswer>): Promise<boolean> => {
-    setBusy(asked.language);
+    setBusy(asked.seen.language);
     setMessage(null);
     const settled = await settle(await answer, asked);
     setBusy(null);
@@ -92,25 +99,23 @@ function useChange(videoId: string, found: CaptionsList) {
     setMessage(settled.message);
     return settled.message.ok;
   };
-  return { languages: list.languages, savedAt: seen.of, busy, message, run };
+  return { languages: list.languages, seen: known.of, busy, message, run };
 }
 
 /** The captions of one video, whatever page shows them. */
 export function useCaptions(videoId: string, found: CaptionsList): CaptionsDesk {
-  const { languages, savedAt, busy, message, run } = useChange(videoId, found);
-  const asked = (language: CaptionLanguage) => ({
-    videoId,
-    language,
-    savedAt: savedAt(language),
-  });
-  const send: CaptionsDesk['send'] = (language, file) => {
+  const { run, ...desk } = useChange(videoId, found);
+  const send = (change: 'added' | 'replaced') => (seen: SeenCaptions, file: File) => {
     const answer =
       file.size > CAPTIONS_MAX_BYTES
         ? Promise.resolve({ ok: false, problem: { code: 'payload_too_large' } } as const)
-        : sendCaptions(asked(language), file);
-    return run({ language, change: languages.includes(language) ? 'replaced' : 'added' }, answer);
+        : sendCaptions({ videoId, ...seen }, file);
+    return run({ seen, change }, answer);
   };
-  const remove: CaptionsDesk['remove'] = (language) =>
-    run({ language, change: 'removed' }, removeCaptions(asked(language)));
-  return { languages, busy, message, send, remove };
+  return {
+    ...desk,
+    add: send('added'),
+    replace: send('replaced'),
+    remove: (seen) => run({ seen, change: 'removed' }, removeCaptions({ videoId, ...seen })),
+  };
 }

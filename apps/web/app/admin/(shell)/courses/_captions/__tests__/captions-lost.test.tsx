@@ -39,10 +39,13 @@ const show = (languages: CaptionLanguage[]) =>
       captions={listOf(languages)}
     />,
   );
-const choose = (label: string) =>
-  fireEvent.change(screen.getByLabelText(label, { selector: 'input' }), {
-    target: { files: [FILE] },
+/** The button opens the browser's own picker. */
+function replace(file = FILE): void {
+  fireEvent.click(screen.getByRole('button', { name: `${C.replace}: German` }));
+  fireEvent.change(screen.getByLabelText(`${C.file}: German`, { selector: 'input' }), {
+    target: { files: [file] },
   });
+}
 async function add(): Promise<void> {
   fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${C.language}`) }));
   fireEvent.click(await screen.findByRole('option', { name: 'German' }));
@@ -93,7 +96,7 @@ describe('other changes of captions with the answer lost', () => {
   it('cannot tell a replaced file from the old one', async () => {
     loses(['de']);
     show(['de']);
-    choose(`${C.file}: German`);
+    replace();
     expect(await screen.findByText(C.eitherFile)).toBeTruthy();
   });
 

@@ -57,7 +57,8 @@ export function CaptionsScreen({ course, videoId, captions }: CaptionsScreenProp
       {captions === null ? (
         <SectionProblem text={C.unread} />
       ) : (
-        <VideoCaptions videoId={videoId} captions={captions} />
+        // Another video starts anew: nothing chosen or asked for the one before goes to it.
+        <VideoCaptions key={videoId} videoId={videoId} captions={captions} />
       )}
     </Page>
   );

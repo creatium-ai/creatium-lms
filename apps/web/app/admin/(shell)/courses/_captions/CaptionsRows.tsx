@@ -8,19 +8,16 @@ import * as S from '../_upload/styles';
 import { CAPTIONS_COPY as C, languageName, removeTitle } from './captions-copy';
 import { ACCEPT } from './accept';
 import type { CaptionsDesk } from './useCaptions';
+import type { SeenCaptions } from './useSeen';
 
-interface RowProps {
-  language: CaptionLanguage;
-  desk: CaptionsDesk;
-  onRemove: () => void;
-}
-
-interface PickerProps extends Pick<RowProps, 'language' | 'desk'> {
+interface PickerProps {
   picker: RefObject<HTMLInputElement | null>;
+  seen: SeenCaptions | null;
+  onFile: (file: File) => void;
 }
 
-/** The browser's own file picker. The button in the row opens it. */
-function Picker({ picker, language, desk }: PickerProps): JSX.Element {
+/** The browser's own file picker. It outlives the row that opened it, which can go meanwhile. */
+function Picker({ picker, seen, onFile }: PickerProps): JSX.Element {
   return (
     <input
       ref={picker}
@@ -28,20 +25,26 @@ function Picker({ picker, language, desk }: PickerProps): JSX.Element {
       accept={ACCEPT}
       hidden
       tabIndex={-1}
-      aria-label={`${C.file}: ${languageName(language)}`}
+      aria-label={seen === null ? C.file : `${C.file}: ${languageName(seen.language)}`}
       onChange={(event) => {
         const file = event.target.files?.[0];
         event.target.value = '';
         if (file) {
-          void desk.send(language, file);
+          onFile(file);
         }
       }}
     />
   );
 }
 
-function Row({ language, desk, onRemove }: RowProps): JSX.Element {
-  const picker = useRef<HTMLInputElement>(null);
+interface RowProps {
+  language: CaptionLanguage;
+  desk: CaptionsDesk;
+  onReplace: () => void;
+  onRemove: () => void;
+}
+
+function Row({ language, desk, onReplace, onRemove }: RowProps): JSX.Element {
   const name = languageName(language);
   const isBusy = desk.busy !== null;
   return (
@@ -55,7 +58,7 @@ function Row({ language, desk, onRemove }: RowProps): JSX.Element {
           aria-label={`${C.replace}: ${name}`}
           loading={desk.busy === language}
           disabled={isBusy}
-          onClick={() => picker.current?.click()}
+          onClick={onReplace}
         >
           {C.replace}
         </Button>
@@ -68,16 +71,34 @@ function Row({ language, desk, onRemove }: RowProps): JSX.Element {
           {C.remove}
         </Button>
       </S.Buttons>
-      <Picker picker={picker} language={language} desk={desk} />
     </OpenRow>
   );
 }
 
+/** Opens the picker for one language, and sends the file with what was seen when it opened. */
+function useReplace({ seen, replace }: CaptionsDesk) {
+  const picker = useRef<HTMLInputElement>(null);
+  const [opened, setOpened] = useState<SeenCaptions | null>(null);
+  return {
+    open: (language: CaptionLanguage) => {
+      setOpened(seen(language));
+      picker.current?.click();
+    },
+    picker: (
+      <Picker
+        picker={picker}
+        seen={opened}
+        onFile={(file) => (opened === null ? undefined : void replace(opened, file))}
+      />
+    ),
+  };
+}
+
 interface QuestionProps {
-  asked: CaptionLanguage | null;
+  asked: SeenCaptions | null;
   isBusy: boolean;
   onClose: () => void;
-  onRemove: (language: CaptionLanguage) => void;
+  onRemove: (asked: SeenCaptions) => void;
 }
 
 function RemoveQuestion({ asked, isBusy, onClose, onRemove }: QuestionProps): JSX.Element {
@@ -85,7 +106,7 @@ function RemoveQuestion({ asked, isBusy, onClose, onRemove }: QuestionProps): JS
     <ConfirmDialog
       open={asked !== null}
       tone="danger"
-      title={asked === null ? '' : removeTitle(asked)}
+      title={asked === null ? '' : removeTitle(asked.language)}
       message={C.removeBody}
       confirmLabel={C.remove}
       cancelLabel={C.keep}
@@ -99,9 +120,10 @@ function RemoveQuestion({ asked, isBusy, onClose, onRemove }: QuestionProps): JS
 /** The languages the video has captions in, each with the ways to change it. */
 export function CaptionsRows({ desk }: { desk: CaptionsDesk }): JSX.Element {
   const title = useRef<HTMLHeadingElement>(null);
-  const [asked, setAsked] = useState<CaptionLanguage | null>(null);
-  const remove = async (language: CaptionLanguage) => {
-    const isGone = await desk.remove(language);
+  const [asked, setAsked] = useState<SeenCaptions | null>(null);
+  const { open, picker } = useReplace(desk);
+  const remove = async (seen: SeenCaptions) => {
+    const isGone = await desk.remove(seen);
     setAsked(null);
     if (isGone) {
       // The row that was pressed is gone, and the focus with it.
@@ -122,7 +144,8 @@ export function CaptionsRows({ desk }: { desk: CaptionsDesk }): JSX.Element {
               key={language}
               language={language}
               desk={desk}
-              onRemove={() => setAsked(language)}
+              onReplace={() => open(language)}
+              onRemove={() => setAsked(desk.seen(language))}
             />
           ))}
         </Open>
@@ -131,8 +154,9 @@ export function CaptionsRows({ desk }: { desk: CaptionsDesk }): JSX.Element {
         asked={asked}
         isBusy={desk.busy !== null}
         onClose={() => setAsked(null)}
-        onRemove={(language) => void remove(language)}
+        onRemove={(seen) => void remove(seen)}
       />
+      {picker}
     </S.Body>
   );
 }
