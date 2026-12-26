@@ -34,8 +34,12 @@ it('opens on a started course, else on one to start, and never on one that canno
   expect(firstOf([offline])).toBeUndefined();
 });
 
-it('leaves out a finished course that was taken offline, as it cannot open', () => {
-  expect(courseCards([course('gone', { state: 'completed', available: false })])).toEqual([]);
+it('keeps an offline completion only when the server counts it', () => {
+  const gone = course('gone', { state: 'completed', available: false });
+  expect(courseCards([gone])).toEqual([]);
+  expect(courseCards([{ ...gone, countedAs: 'completed' }])).toMatchObject([
+    { state: 'completed', closed: null },
+  ]);
 });
 
 it('says that lessons were added to a finished course, after the courses never finished', () => {
