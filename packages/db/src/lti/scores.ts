@@ -2,6 +2,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import { enrolmentOfAttempt, holdAccess, stillOpen } from '../courses/access.js';
 import { type Transaction } from '../audit.js';
 import { type LearningEvent, type OnLearned } from '../courses/events.js';
+import { holdAttempt } from '../courses/items/total.js';
 import { type Database } from '../sign-in.js';
 import { rowsIn } from './launches.js';
 
@@ -104,10 +105,14 @@ async function learnerOf(
   if (row.userId === null) {
     return 'unknown_person';
   }
-  // Asked again and held, as the score is written by later statements.
-  const isHeld =
-    row.attemptId !== null &&
-    (await holdAccess(tx, enrolmentOfAttempt(sql`${row.attemptId}::uuid`)));
+  if (row.attemptId === null) {
+    return 'not_enrolled';
+  }
+  // Asked again and held, as the score is written by later statements. The attempt is held first,
+  // as every writer does, and stays the right one: here a person has one attempt at a course.
+  const attemptId = sql`${row.attemptId}::uuid`;
+  await holdAttempt(tx, attemptId);
+  const isHeld = await holdAccess(tx, enrolmentOfAttempt(attemptId));
   return isHeld ? { userId: row.userId, attemptId: row.attemptId } : 'not_enrolled';
 }
 

@@ -8,16 +8,20 @@ import { isStarterContent } from '../_ui/activity-view';
 
 const ROWS = 5;
 const PAGE_SIZE = 50;
+const MAX_PAGES = 10;
 
 async function load(permissions: Me['permissions']): Promise<ActivityResult> {
   const items: AuditEvent[] = [];
   const seen = new Set<string>();
   let cursor: string | undefined;
   // A batch of ready-made lessons can fill entire pages of the log.
-  while (items.length < ROWS) {
+  for (let page = 0; page < MAX_PAGES && items.length < ROWS; page += 1) {
     const result = await fetchRecentEvents({ limit: PAGE_SIZE, cursor });
     if (!result.ok) {
-      return { kind: 'failed' };
+      if (items.length === 0) {
+        return { kind: 'failed' };
+      }
+      break;
     }
     const visible = result.data.items.filter((event) => !isStarterContent(event));
     items.push(...visible.slice(0, ROWS - items.length));

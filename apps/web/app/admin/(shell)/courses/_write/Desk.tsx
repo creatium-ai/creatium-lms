@@ -1,10 +1,13 @@
 'use client';
 
 import type { Editor } from '@tiptap/core';
-import { useRef, useState, type JSX } from 'react';
+import { useEffect, useRef, useState, type JSX } from 'react';
 import type { AddName } from './add-choices';
+import { ColorPanel } from './ColorPanel';
 import { AddressPanel } from './AddressPanel';
+import { FindPanel } from './FindPanel';
 import { putFold, putNote, putPart, putQuote, putTable } from './put';
+import { SymbolPanel } from './SymbolPanel';
 import { Toolbar, type Panel } from './Toolbar';
 import { useAddMenu } from './useAddMenu';
 import type { Pictures } from './usePageEditor';
@@ -37,6 +40,7 @@ function usePicturePicker({ editor, pictures }: DeskOptions) {
 export function useDesk({ editor, pictures }: DeskOptions) {
   const [panel, setPanel] = useState<Panel | null>(null);
   const { picker, pick } = usePicturePicker({ editor, pictures });
+  useFindKey(editor, () => setPanel('find'));
   const put = (name: AddName): void => {
     switch (name) {
       case 'picture':
@@ -69,6 +73,55 @@ export function useDesk({ editor, pictures }: DeskOptions) {
 }
 type DeskState = ReturnType<typeof useDesk>;
 
+interface AskedProps {
+  editor: Editor;
+  panel: Panel | null;
+  onClose: () => void;
+}
+
+function Asked({ panel, ...rest }: AskedProps): JSX.Element | null {
+  switch (panel) {
+    case null:
+      return null;
+    case 'color':
+    case 'highlight':
+      return <ColorPanel kind={panel} {...rest} />;
+    case 'find':
+      return <FindPanel {...rest} />;
+    case 'symbol':
+      return <SymbolPanel {...rest} />;
+    default:
+      return <AddressPanel key={panel} panel={panel} {...rest} />;
+  }
+}
+
+/** Ctrl+H, as in other editors. Ctrl+F stays the browser's own. */
+function useFindKey(editor: Editor, open: () => void): void {
+  const latest = useRef(open);
+  useEffect(() => {
+    latest.current = open;
+  });
+  useEffect(() => {
+    const { dom } = editor.view;
+    const press = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'h') {
+        event.preventDefault();
+        const input = dom
+          .closest('[role="dialog"]')
+          ?.querySelector<HTMLInputElement>('[data-find-input]');
+        if (input) {
+          input.focus();
+          input.select();
+        } else {
+          latest.current();
+        }
+      }
+    };
+    dom.addEventListener('keydown', press);
+    return () => dom.removeEventListener('keydown', press);
+  }, [editor]);
+}
+
 /** The toolbar, and what one of its tools asks for. */
 export function Desk({ editor, panel, setPanel, picker, menu, isAdding }: DeskState): JSX.Element {
   return (
@@ -80,9 +133,7 @@ export function Desk({ editor, panel, setPanel, picker, menu, isAdding }: DeskSt
         menu={menu}
         isAdding={isAdding}
       />
-      {panel === null ? null : (
-        <AddressPanel key={panel} editor={editor} panel={panel} onClose={() => setPanel(null)} />
-      )}
+      <Asked editor={editor} panel={panel} onClose={() => setPanel(null)} />
       {picker}
     </S.Desk>
   );

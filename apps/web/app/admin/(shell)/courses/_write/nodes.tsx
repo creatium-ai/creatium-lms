@@ -103,7 +103,7 @@ export const PageButtonNode = Node.create({
 export const PageNoteNode = Node.create({
   name: 'note',
   group: 'block',
-  content: '(paragraph | bulletList | orderedList)+',
+  content: '(paragraph | bulletList | orderedList | taskList)+',
   defining: true,
   parseHTML: () => [{ tag: 'aside' }],
   renderHTML: () => ['aside', 0],

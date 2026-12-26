@@ -488,8 +488,15 @@
     {
       "idx": 69,
       "version": "7",
-      "when": 1798232732623,
-      "tag": "0069_access_ends",
+      "when": 1798242614406,
+      "tag": "0069_rule_coverage_check",
+      "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1798252938604,
+      "tag": "0070_access_ends",
       "breakpoints": true
     }
   ]
