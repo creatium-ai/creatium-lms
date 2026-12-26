@@ -38,7 +38,7 @@ export default async function AdminShellLayout({ children }: { children: ReactNo
     return stateScreen(decision.state);
   }
   await openSetupFirst(decision.me);
-  const [preferences, { look, logo }, mailAvailable] = await Promise.all([
+  const [preferences, { look, logo, background }, mailAvailable] = await Promise.all([
     readPreferences(),
     loadBrand(),
     mayOpenEmail(decision.me),
@@ -52,7 +52,7 @@ export default async function AdminShellLayout({ children }: { children: ReactNo
     <AdminTheme look={look}>
       <LmsTab id={decision.me.organisationId} />
       <OrganizationIcon logo={logo} />
-      <AdminShell data={data} logo={logo} brand={entryBrand()}>
+      <AdminShell data={data} logo={logo} brand={entryBrand()} look={look} background={background}>
         {twoStep === 'notice' ? (
           <TwoStepNotice signInPath={SIGN_IN_PATH} account={decision.me.adminNeedsCode} />
         ) : null}
