@@ -248,7 +248,8 @@ describe('a company starting on its own', () => {
     await toPassword();
     type('New password', 'short');
     await click('Save password');
-    await alert(/./);
+    await alert(/^Use at least 8 characters\.$/);
+    expect(screen.getAllByText('Use at least 8 characters.')).toHaveLength(1);
     await waitFor(() => expect(field('New password')).toBe(document.activeElement));
     expect(paths()).toEqual(['', '/check']);
   });
