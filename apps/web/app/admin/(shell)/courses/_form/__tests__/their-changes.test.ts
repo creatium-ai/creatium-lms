@@ -56,14 +56,26 @@ describe('what someone else saved while a course form was open', () => {
       lost: Partial<FormValues>,
     ) => withTheirs(seen({}), { ...WAS, ...typed }, seen(now), [{ ...WAS, ...lost }]);
 
-    it.each<[string, Partial<FormValues>, Partial<FormValues>, string]>([
-      ['that was stored', { title: 'Mine' }, { title: 'Mine', description: 'Theirs' }, 'Mine'],
-      ['they typed over', { title: 'Mine' }, { title: 'Theirs' }, 'Theirs'],
-    ])('keeps the old name I put back over one %s, and names it', (_, lost, now, theirs) => {
-      const kept = after({ title: WAS.title }, now, lost);
+    it('keeps the old name I put back, and calls my own no change of theirs', () => {
+      const now = { title: 'Mine', description: 'Theirs' };
+      const kept = after({ title: WAS.title }, now, { title: 'Mine' });
+      expect(kept.values).toMatchObject({ title: WAS.title, description: 'Theirs' });
+      expect(kept).toMatchObject({ clashes: [], hasOthers: true });
+    });
+
+    it('names a name they typed over mine, and keeps the old one I put back', () => {
+      const kept = after({ title: WAS.title }, { title: 'Theirs' }, { title: 'Mine' });
       expect(kept.values.title).toBe(WAS.title);
-      expect(kept.clashes).toEqual([{ label: 'Course name', theirs: `“${theirs}”` }]);
-      expect(kept.hasOthers).toBe('description' in now);
+      expect(kept.clashes).toEqual([{ label: 'Course name', theirs: '“Theirs”' }]);
+      expect(kept.hasOthers).toBe(false);
+    });
+
+    it('knows my own address as it was stored', () => {
+      const [mine, stored] = [
+        { url: 'https://mine.example.org' },
+        { url: 'https://mine.example.org/' },
+      ];
+      expect(after({}, stored, mine)).toMatchObject({ values: { url: WAS.url }, clashes: [] });
     });
 
     it('names the old name they put back over mine, and keeps mine', () => {
