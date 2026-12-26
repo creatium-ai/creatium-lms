@@ -67,7 +67,7 @@ describe('an install with MCP on and a setting missing', () => {
     const web = 'Bearer ' + (await idp.token());
     await request(app).get('/me').set('Authorization', web).expect(200);
     const connection = await request(app).get('/me/mcp-connection').set('Authorization', web);
-    expect(connection.body).toEqual({ enabled: false, url: null, providers: [] });
+    expect(connection.body).toEqual({ enabled: false, url: null, providers: [], groups: [] });
     await request(app).get(metadata).expect(404);
     await request(app).post('/mcp').expect(404);
   });
@@ -141,6 +141,7 @@ describe('assistant sign-in boundary', () => {
       enabled,
       url: enabled ? resource : null,
       providers: enabled ? ['claude', 'chatgpt'] : [],
+      groups: enabled ? expect.arrayContaining([expect.objectContaining({ id: 'learning' })]) : [],
     });
     if (!enabled) {
       await request(app).get(metadata).expect(404);

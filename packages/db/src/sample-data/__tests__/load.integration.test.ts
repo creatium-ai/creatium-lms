@@ -135,6 +135,7 @@ describe('loading', () => {
       // None: no course of the sample plays an uploaded file.
       videos: 0,
       video_playback_grants: 0,
+      video_captions: 0,
       // None: a load is not something someone did.
       audit_events: 0,
       // None: a token is the digest of a secret, and an invented one would be a credential.
@@ -208,6 +209,8 @@ describe('loading', () => {
       lti_results: 0,
       lti_access_tokens: 0,
       lti_subjects: 0,
+      // None: the sample sends nobody an email.
+      mail_queue: 0,
       // None: an organisation without a row has the defaults.
       mcp_settings: 0,
       // Kept by triggers: a row for each unit and each unit above it, itself included.
