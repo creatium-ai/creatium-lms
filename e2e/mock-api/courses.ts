@@ -3,7 +3,12 @@
  * shared contracts, so a mock that drifts from the real API fails type-check.
  */
 import type { AttemptProgress, CourseContent, Stretch, VideoFile } from '@open-lms/contracts';
-import { linkedCourses, moduleCourses, pathModuleCourses } from './module-courses.ts';
+import {
+  linkedCourses,
+  moduleCourses,
+  pathModuleCourses,
+  sampleCourses,
+} from './module-courses.ts';
 import { MOCK_API_PORT, type PersonKey } from './personas.ts';
 
 const MOCK = `http://localhost:${MOCK_API_PORT}`;
@@ -379,6 +384,7 @@ const STARTS: Partial<Record<PersonKey, () => MockEnrolment[]>> = {
   'video-learner': () => [enrolled(1, COURSES.stepladder)],
   'package-learner': packages,
   'modules-learner': moduleCourses,
+  'sample-learner': sampleCourses,
   'linked-learner': linkedCourses,
   'modules-path-learner': pathModuleCourses,
   'newer-api': () => [enrolled(1, NEWER), enrolled(2, COURSES.fire)],

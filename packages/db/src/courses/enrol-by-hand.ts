@@ -2,7 +2,7 @@ import { and, eq, isNull } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
 import { enrolments } from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { type EndChange, type EndRefusal, hasPassed, nextDays, sameInstant } from './access-end.js';
+import { type AskedDays, type EndRefusal, hasPassed, nextDays, sameInstant } from './access-end.js';
 import {
   enrol,
   type EnrolmentRow,
@@ -18,12 +18,6 @@ export interface ByHand {
 }
 
 type Enrolled = Extract<EnrolResult, { status: 'enrolled' }>;
-
-/** The dates the caller names. What is left out stays as it is. */
-export interface AskedDays {
-  dueAt?: Date | null;
-  end?: EndChange;
-}
 
 const kindOf = (dueAt: Date | null): 'none' | 'fixed' => (dueAt === null ? 'none' : 'fixed');
 const dayOf = (at: Date | null): string => at?.toISOString().slice(0, 10) ?? 'none';
