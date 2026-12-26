@@ -87,7 +87,7 @@ config:
   # provider be called. Left out, none of it happens.
   AI_ENABLED: 'false' # Quoted. true allows course pictures by AI, and lets no learner data out.
   AI_BASE_URL: '' # Not used yet.
-  # COURSE_PICTURE_MODEL: gpt-image-2.6-flare # OpenAI image model. See docs/ai-provider.md.
+  # COURSE_PICTURE_MODEL: gpt-image-2.6-sunburst # OpenAI image model. See docs/ai-provider.md.
   # COURSE_PICTURE_QUALITY: medium # low, medium or high.
   # COURSE_PICTURES_PER_DAY: '50' # Most pictures one company makes in 24 hours.
   LOG_LEVEL: info # Pino log level.

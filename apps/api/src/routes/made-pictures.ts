@@ -3,6 +3,7 @@ import {
   CoursePictureSettings,
   CoursePictureSettingsBody,
   MadePicture,
+  MadePictureQuery,
 } from '@open-lms/contracts';
 import {
   findCourse,
@@ -34,7 +35,7 @@ async function checkCourse(db: Database, organisationId: string, courseId: strin
   }
 }
 
-function registerMaking(api: Api, db: GetDb, maker: PictureMaker): void {
+function registerPictureStatus(api: Api, db: GetDb, maker: PictureMaker): void {
   /** Whether a picture can be made for this course, and how the last one went. */
   api.route({
     method: 'get',
@@ -42,16 +43,23 @@ function registerMaking(api: Api, db: GetDb, maker: PictureMaker): void {
     access: CHANGE,
     params: CourseParams,
     response: MadePicture,
-    handler: async ({ principal: { organisationId }, params: { courseId } }) => {
-      await checkCourse(db(), organisationId, courseId);
-      return pictureState({ db: db(), maker }, organisationId, courseId);
+    query: MadePictureQuery,
+    handler: async ({ principal, requestId, params: { courseId }, query }) => {
+      await checkCourse(db(), principal.organisationId, courseId);
+      return pictureState(
+        { db: db(), maker },
+        actorOf(principal, requestId),
+        courseId,
+        query.orderId,
+      );
     },
   });
+}
 
+function registerMaking(api: Api, db: GetDb, maker: PictureMaker): void {
   /**
    * Makes a picture for the course with the company's own OpenAI key, which pays for it. It answers
-   * at once: ask again to see when the picture is there. It takes the place of the one the course
-   * has, unless somebody chooses another one meanwhile.
+   * at once. Poll with the returned order id to preview the result before saving it.
    */
   api.route({
     method: 'post',
@@ -74,7 +82,12 @@ function registerMaking(api: Api, db: GetDb, maker: PictureMaker): void {
           problem: result,
         };
       }
-      return { available: true, state: 'making', problem: null };
+      return {
+        available: true,
+        state: 'making',
+        problem: null,
+        ...(typeof result === 'object' ? result : {}),
+      };
     },
   });
 }
@@ -110,6 +123,7 @@ function registerSettings(api: Api, db: GetDb, maker: PictureMaker): void {
 }
 
 export function registerMadePictureRoutes(api: Api, db: GetDb, maker: PictureMaker): void {
+  registerPictureStatus(api, db, maker);
   registerMaking(api, db, maker);
   registerSettings(api, db, maker);
 }

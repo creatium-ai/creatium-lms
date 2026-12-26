@@ -1,5 +1,5 @@
 {
-  "id": "2bf6d376-1b5b-4fb8-900b-9a63ef689dbc",
+  "id": "a6d0a1b9-5f29-495d-a8cd-e9fd2331a9c8",
   "prevId": "e43adfc4-8ca3-49de-96d6-d28679c2ba7f",
   "version": "7",
   "dialect": "postgresql",
@@ -3718,6 +3718,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "preview": {
+          "name": "preview",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "preview_owner": {
+          "name": "preview_owner",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "asked_at": {
           "name": "asked_at",
           "type": "timestamp with time zone",
@@ -3824,6 +3836,10 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "made_pictures_preview": {
+          "name": "made_pictures_preview",
+          "value": "(\"made_pictures\".\"preview\" is null and \"made_pictures\".\"preview_owner\" is null)\n      or (\"made_pictures\".\"preview\" is not null and \"made_pictures\".\"preview_owner\" is not null and \"made_pictures\".\"state\" = 'made'\n      and octet_length(\"made_pictures\".\"preview\") between 1 and 614400)"
+        },
         "made_pictures_state_known": {
           "name": "made_pictures_state_known",
           "value": "\"made_pictures\".\"state\" in ('making', 'made', 'failed')"
