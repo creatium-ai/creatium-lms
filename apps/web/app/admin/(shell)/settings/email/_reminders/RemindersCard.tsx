@@ -36,7 +36,7 @@ function Days({ of, settings, onChange }: DaysProps): JSX.Element {
 }
 
 function Card({ current }: { current: Reminders }): JSX.Element {
-  const { shown, failure, change } = useReminders(current);
+  const { shown, isUnknown, failure, change } = useReminders(current);
   const onChange = (settings: ReminderSettings) => void change(settings);
   return (
     <EmailsCard
@@ -44,6 +44,7 @@ function Card({ current }: { current: Reminders }): JSX.Element {
       note={NOTE}
       current={current}
       isOn={shown.enabled}
+      isUnknown={isUnknown}
       onTurn={(enabled) => onChange({ ...shown, enabled })}
       failure={failure}
     >

@@ -8,6 +8,8 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
+import { CoverLight } from '../../_brand/CoverLight';
+import { hasCompanyLook } from '../../_brand/palette';
 import { AdminTheme } from '../_look/AdminTheme';
 import { takeStateFocus } from '../_ui/state-focus';
 import { BrandName, type EntryBrand } from './BrandName';
@@ -35,6 +37,7 @@ const photoOf = ({ photo }: EntryBrand): CSSProperties =>
 export function EntryPage(props: EntryPageProps): JSX.Element {
   const { brand, label, title = C.title, lead = C.lead, children } = props;
   const main = useRef<HTMLElement>(null);
+  const stockLook = brand.photo ? null : (brand.look ?? null);
   // Signed out in the middle of work: focus would otherwise be lost along with the old page.
   useEffect(() => {
     if (takeStateFocus()) {
@@ -43,7 +46,13 @@ export function EntryPage(props: EntryPageProps): JSX.Element {
   }, []);
   return (
     <AdminTheme look={brand.look ?? null}>
-      <S.Page ref={main} tabIndex={-1} style={photoOf(brand)}>
+      <S.Page
+        ref={main}
+        tabIndex={-1}
+        style={photoOf(brand)}
+        data-shared-entry={hasCompanyLook(stockLook) || undefined}
+      >
+        <CoverLight look={stockLook} />
         <S.Card aria-label={label}>
           <S.Logo>
             <BrandName {...brand} markSize={26} />

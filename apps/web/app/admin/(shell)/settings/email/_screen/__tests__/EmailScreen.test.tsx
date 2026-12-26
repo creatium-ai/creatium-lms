@@ -81,6 +81,7 @@ describe('setting up email', () => {
       await press(testEmail);
       expect(action).toHaveBeenCalledWith({
         do: 'test',
+        savedAt: 'none',
         body: { ...fields, host, port, secure, password: 'for the test' },
       });
       expect(screen.getByRole('status').textContent).toMatch(/sent/i);
@@ -118,6 +119,7 @@ describe('setting up email', () => {
     await press('Save');
     expect(action).toHaveBeenCalledWith({
       do: 'save',
+      savedAt: 'none',
       body: { ...fields, host: 'smtp.example.org', username: 'teacher', password: 'replacement' },
     });
     expect(field('Password').value).toBe('');
@@ -188,6 +190,7 @@ describe('a server with or without a login', () => {
     await press(testEmail);
     expect(action).toHaveBeenCalledWith({
       do: 'test',
+      savedAt: 'none',
       body: {
         host: 'relay.example.org',
         port: 587,

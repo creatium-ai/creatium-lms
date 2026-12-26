@@ -19,7 +19,7 @@ import {
   ORGANISATION_TARGETS,
   type OrganisationAudit,
 } from './audit-organisation.js';
-import * as own from './audit-own-sign-in.js';
+import * as own from './audit-own.js';
 import { UNIT_DETAILS, UNIT_TARGETS, type UnitAuditDetails } from './audit-units.js';
 import { VIDEO_DETAILS, VIDEO_TARGETS, type VideoDetails } from './audit-videos.js';
 import * as schema from './schema.js';
@@ -51,7 +51,7 @@ export interface AuditDetails
     LibraryAudit,
     LtiAuditDetails,
     OrganisationAudit,
-    own.OwnSignInAudit,
+    own.OwnAudit,
     PathAuditDetails,
     UnitAuditDetails,
     VideoDetails {
@@ -71,6 +71,7 @@ export interface AuditDetails
   'person.updated': { changed: PersonField[] };
   'person.deactivated': Record<string, never>;
   'person.reactivated': { status: (typeof REACTIVATED_AS)[number] };
+  'person.data_exported': Record<string, never>;
   'role.given': roles.RoleDetails;
   'role.removed': roles.RoleDetails;
   // Readers take `role.given` as a role across the organisation.
@@ -108,6 +109,7 @@ const DETAILS: { [A in AuditAction]: (given: AuditDetails[A]) => AuditDetails[A]
   'person.updated': fieldsOf(PERSON_FIELDS),
   'person.deactivated': none,
   'person.reactivated': (given) => ({ status: oneOf(REACTIVATED_AS, given.status, 'a status') }),
+  'person.data_exported': none,
   'role.given': role,
   'role.removed': role,
   ...AI_COACH_DETAILS,
@@ -120,7 +122,7 @@ const DETAILS: { [A in AuditAction]: (given: AuditDetails[A]) => AuditDetails[A]
   ...GROUP_DETAILS,
   ...LIBRARY_DETAILS,
   ...ORGANISATION_DETAILS,
-  ...own.OWN_SIGN_IN_DETAILS,
+  ...own.OWN_DETAILS,
   ...PATH_DETAILS,
   ...VIDEO_DETAILS,
   ...UNIT_DETAILS,
@@ -147,6 +149,7 @@ const TARGET_TYPE: Record<AuditAction, string> = {
   'person.updated': 'person',
   'person.deactivated': 'person',
   'person.reactivated': 'person',
+  'person.data_exported': 'person',
   'role.given': 'person',
   'role.removed': 'person',
   ...AI_COACH_TARGETS,
@@ -159,7 +162,7 @@ const TARGET_TYPE: Record<AuditAction, string> = {
   ...GROUP_TARGETS,
   ...LIBRARY_TARGETS,
   ...ORGANISATION_TARGETS,
-  ...own.OWN_SIGN_IN_TARGETS,
+  ...own.OWN_TARGETS,
   ...PATH_TARGETS,
   ...VIDEO_TARGETS,
   ...UNIT_TARGETS,

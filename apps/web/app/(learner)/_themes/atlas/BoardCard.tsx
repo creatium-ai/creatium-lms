@@ -2,6 +2,8 @@ import type { JSX, ReactNode } from 'react';
 import { ShellLink, VisuallyHidden } from '../../../admin/_ui/parts';
 import { DueDate, LocalDate } from '../../_courses/LocalDate';
 import type { CourseCard } from '../../_home/model';
+import type { Access } from '../../_courses/access';
+import { AccessLine } from '../../_courses/AccessLine';
 import styles from './board-courses.module.css';
 import { Cover } from '../paper/Cover';
 import { StateBadge, type Tone } from './StateBadge';
@@ -16,6 +18,7 @@ export interface CardCourse extends Pick<
   state: CourseCard['state'] | null;
   /** Null when it can no longer be opened. */
   href: string | null;
+  access?: Access | null;
 }
 
 const toneOf = ({ state, due }: CardCourse): Tone | null => (due?.overdue ? 'late' : state);
@@ -73,6 +76,11 @@ export function BoardCard(props: BoardCardProps): JSX.Element {
       <Cover title={title} picture={cover} />
       <h3>{href === null ? <span>{title}</span> : <ShellLink href={href}>{title}</ShellLink>}</h3>
       {href === null ? <p className={styles.gone}>no longer available</p> : null}
+      {course.access ? (
+        <p className={styles.gone}>
+          <AccessLine access={course.access} />
+        </p>
+      ) : null}
       <div className={styles.low}>
         {tone === null ? null : <StateBadge tone={tone} added={course.added} />}
         <span className={styles.facts}>

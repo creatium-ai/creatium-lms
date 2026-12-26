@@ -1,9 +1,9 @@
-import type { Reminders, ReminderSettings, RemindersBody } from '@open-lms/contracts';
+import type { Reminders, ReminderSettings } from '@open-lms/contracts';
 import { useRef, useState } from 'react';
 import { failureText } from '../_course-emails/copy';
-import { changeRemindersAction } from './actions';
+import { changeRemindersAction, readRemindersAction } from './actions';
 import type { RemindersResult } from './change';
-import { CHANGED } from './copy';
+import { CHANGED, NOT_KEPT, UNKNOWN } from './copy';
 
 const settingsOf = (now: Reminders): ReminderSettings => ({
   enabled: now.enabled,
@@ -11,10 +11,40 @@ const settingsOf = (now: Reminders): ReminderSettings => ({
   daysBefore: now.daysBefore,
   daysAfter: now.daysAfter,
 });
+const isSame = (one: ReminderSettings, other: ReminderSettings): boolean =>
+  one.enabled === other.enabled &&
+  one.managers === other.managers &&
+  one.daysBefore.join() === other.daysBefore.join() &&
+  one.daysAfter.join() === other.daysAfter.join();
 
-// A call that never left throws; the person needs the same words as for no answer.
-const send = (body: RemindersBody): Promise<RemindersResult> =>
-  changeRemindersAction(body).catch((): RemindersResult => ({ kind: 'unreachable' }));
+/** What is saved after a change, and what to say. `saved` null: it cannot be told. */
+interface Outcome {
+  saved: ReminderSettings | null;
+  said: string | null;
+}
+
+async function outcomeOf(wanted: ReminderSettings, was: ReminderSettings): Promise<Outcome> {
+  // A call that never left throws; it is as unknown as one that got no answer.
+  const result = await changeRemindersAction({ ...wanted, was }).catch((): RemindersResult => ({
+    kind: 'unreachable',
+  }));
+  if (result.kind === 'done' || result.kind === 'changed') {
+    return { saved: settingsOf(result.emails), said: result.kind === 'done' ? null : CHANGED };
+  }
+  // Neither says that nothing was saved: a gateway's own page reads as a failure.
+  if (result.kind !== 'unreachable' && result.kind !== 'failed') {
+    return { saved: was, said: failureText(result) };
+  }
+  const now = await readRemindersAction().catch(() => null);
+  if (now === null) {
+    return { saved: null, said: UNKNOWN };
+  }
+  const saved = settingsOf(now);
+  if (isSame(saved, wanted)) {
+    return { saved, said: null };
+  }
+  return { saved, said: result.kind === 'failed' ? failureText(result) : NOT_KEPT };
+}
 
 /**
  * Each change saves at once, and shows what was asked for. What is changed while one is on its way
@@ -23,6 +53,7 @@ const send = (body: RemindersBody): Promise<RemindersResult> =>
  */
 export function useReminders(saved: Reminders) {
   const [shown, setShown] = useState(settingsOf(saved));
+  const [isUnknown, setIsUnknown] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const stored = useRef(shown);
   const waiting = useRef<ReminderSettings | null>(null);
@@ -32,13 +63,12 @@ export function useReminders(saved: Reminders) {
     while (waiting.current) {
       const wanted = waiting.current;
       waiting.current = null;
-      const result = await send({ ...wanted, was: stored.current });
-      if (result.kind === 'done' || result.kind === 'changed') {
-        stored.current = settingsOf(result.emails);
-      }
-      if (result.kind !== 'done') {
+      const outcome = await outcomeOf(wanted, stored.current);
+      stored.current = outcome.saved ?? stored.current;
+      if (outcome.said !== null) {
         waiting.current = null;
-        setFailure(result.kind === 'changed' ? CHANGED : failureText(result));
+        setIsUnknown(outcome.saved === null);
+        setFailure(outcome.said);
       }
     }
   };
@@ -55,5 +85,5 @@ export function useReminders(saved: Reminders) {
     sending.current = false;
     setShown(stored.current);
   };
-  return { shown, failure, change };
+  return { shown, isUnknown, failure, change };
 }

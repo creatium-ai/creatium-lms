@@ -62,7 +62,9 @@ test('a page opened earlier does not turn them on again', async ({ page, signInA
   await toggleOn(page).click();
   await (await answer).finished();
   await early.getByRole('checkbox', { name: '14 days' }).first().click();
-  await expect(early.getByText('Someone else changed the reminders')).toBeVisible();
+  await expect(
+    early.getByText('The reminders were changed since you opened this page'),
+  ).toBeVisible();
   await expect(toggleOn(early)).not.toBeChecked();
   await expectNoA11yViolations(early);
   await page.reload();

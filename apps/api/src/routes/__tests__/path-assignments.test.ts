@@ -155,6 +155,23 @@ describe('an assignment', () => {
     expect((await mineOf(learner))[0].dueAt).toBe('2099-01-01T00:00:00.000Z');
   });
 
+  it('keeps a due date the sender did not see, and logs no change', async () => {
+    const path = await to.path();
+    const id = await to.give(path, toPerson((await w.actor()).id));
+    const change = (body: object) => admin.call('patch', assignments(path, `/${id}`), body);
+    const due = { kind: 'relative', days: 9 };
+    expect((await change({ due, dueWas: NO_DUE })).status).toBe(200);
+    const before = w.logLines().length;
+
+    const res = await change({ due: at('2099-01-01T00:00:00Z'), dueWas: NO_DUE });
+
+    expect([res.status, errorOf(res).code]).toEqual([409, 'conflict']);
+    expect(errorOf(res).details).toMatchObject([{ path: 'body.dueWas' }]);
+    const logged = w.logLines().slice(before);
+    expect(logged.filter(({ msg }) => msg === 'learning path due date changed')).toEqual([]);
+    expect((await change({ due: NO_DUE, dueWas: due })).status).toBe(200);
+  });
+
   it('takes the path away with it, and what was completed counts when it is given again', async () => {
     const learner = await w.actor();
     const course = await to.course('Safety');

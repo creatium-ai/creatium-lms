@@ -82,8 +82,8 @@ describe('saving modules', () => {
       { title: 'M', items: [{ title: 'T', content: { kind: 'scorm' } }] },
     ],
     [
-      'an LTI tool as an item',
-      { title: 'M', items: [{ title: 'T', content: { kind: 'lti', toolId: sample.PRICING } }] },
+      'an outside tool without its id',
+      { title: 'M', items: [{ title: 'T', content: { kind: 'lti' } }] },
     ],
     [
       'content next to an item of the library',

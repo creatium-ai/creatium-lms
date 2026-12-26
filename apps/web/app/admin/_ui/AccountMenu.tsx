@@ -10,13 +10,13 @@ import {
 } from '@open-lms/maker-ui';
 import { styled } from '@mui/material/styles';
 import { useRouter } from 'next/navigation';
-import { useRef, type JSX } from 'react';
+import { useEffect, useRef, useState, type JSX } from 'react';
 import { ACCOUNT_PATH } from '../_menu/settings-entries';
 import { LEARNER_HOME } from '../../(learner)/_ui/routes';
 import { MY_LMS_PATH, MY_LMS_TITLE } from '../../_lms/paths';
 import type { AdminIconName } from '../_menu/menu';
 import { AdminIcon } from './AdminIcon';
-import type { ShellPerson } from './shell-model';
+import type { ConnectWay, ShellPerson } from './shell-model';
 
 const AVATAR = 36;
 /** From the picture, in the middle of the rail, to just past the rail's edge. */
@@ -27,12 +27,15 @@ export interface AccountMenuProps {
   person: ShellPerson;
   /** Where sign-out lives; null leaves "Sign out" off the menu. */
   signOutPath: string | null;
+  /** The way to connect an assistant, once it is known; null when there is none. */
+  connect?: Promise<ConnectWay | null>;
 }
 
 interface Handlers {
   openAccount: () => void;
   openLearning: () => void;
   openMyLms: () => void;
+  connect: { label: string; open: () => void } | null;
   signOut: (() => void) | null;
 }
 
@@ -46,15 +49,33 @@ function accountItems(person: ShellPerson, go: Handlers): MenuEntry[] {
   if (person.manyLms) {
     items.push({ id: 'lms', label: MY_LMS_TITLE, icon: icon('bookOpen'), onSelect: go.openMyLms });
   }
+  if (go.connect) {
+    const { label, open } = go.connect;
+    items.push({ id: 'connect', label, icon: icon('sparkle'), onSelect: open });
+  }
   if (go.signOut) {
     items.push({ id: 'sign-out', label: 'Sign out', icon: icon('signOut'), onSelect: go.signOut });
   }
   return items;
 }
 
+/** The menu opens without it meanwhile: nobody waits for a line of it. */
+function useWay(coming: Promise<ConnectWay | null> | undefined): ConnectWay | null {
+  const [way, setWay] = useState<ConnectWay | null>(null);
+  useEffect(() => {
+    let isCurrent = true;
+    void coming?.then((known) => isCurrent && setWay(known));
+    return () => {
+      isCurrent = false;
+    };
+  }, [coming]);
+  return way;
+}
+
 /** The signed-in person in the top bar: their name and roles, their account, the way to learning, sign out. */
-export function AccountMenu({ person, signOutPath }: AccountMenuProps): JSX.Element {
+export function AccountMenu({ person, signOutPath, connect }: AccountMenuProps): JSX.Element {
   const router = useRouter();
+  const way = useWay(connect);
   const signOutForm = useRef<HTMLFormElement>(null);
   // At the rail's foot the menu opens beside the rail; in the phone bar it drops down.
   const isPhone = useShellLayout() === 'phone';
@@ -62,6 +83,7 @@ export function AccountMenu({ person, signOutPath }: AccountMenuProps): JSX.Elem
     openAccount: () => router.push(ACCOUNT_PATH),
     openLearning: () => router.push(LEARNER_HOME),
     openMyLms: () => router.push(MY_LMS_PATH),
+    connect: way && { label: way.label, open: () => router.push(way.path) },
     signOut: signOutPath === null ? null : () => signOutForm.current?.requestSubmit(),
   });
   return (

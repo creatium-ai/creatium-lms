@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { AUDIT_LIMITS } from '../audit.js';
+import { PersonStatus } from '../people.js';
 import { Cmi5Launch } from './cmi5.js';
 import { CourseContent, CourseKind, MAX_VIDEO_SECONDS } from './content.js';
 import { CourseCover } from './cover.js';
@@ -100,6 +102,12 @@ export const MyCourse = z.object({
   ended: z.boolean().optional(),
   state: z.enum(['not_started', 'in_progress', 'completed']),
   /**
+   * Which figure of `MyLearningSummary` and `MyProgress` counts it, and so which filter of a list
+   * shows it: `ended` for a course whose access ended before it was completed. An API from before
+   * this leaves it out: then it is the `state`.
+   */
+  countedAs: z.enum(['not_started', 'in_progress', 'completed', 'ended']).optional(),
+  /**
    * Whether it can be launched now. False once unpublished, when it is shown because it was
    * completed, and once the person's access ended (`ended`).
    */
@@ -131,8 +139,22 @@ export const MyCourse = z.object({
 export type MyCourse = z.infer<typeof MyCourse>;
 
 const count = z.int().nonnegative();
+/**
+ * How many courses the person has, by `countedAs`. `total` is all of them. Never work it out from
+ * the others: they add up to it only together with `ended`, which an older API leaves out.
+ */
+export const MyCourseFigures = z.object({
+  total: count,
+  notStarted: count,
+  inProgress: count,
+  completed: count,
+  /** Their access ended before they completed it. */
+  ended: count.optional(),
+});
+export type MyCourseFigures = z.infer<typeof MyCourseFigures>;
+
 export const MyProgress = z.union([
-  z.object({ total: count, notStarted: count, inProgress: count, completed: count }),
+  MyCourseFigures,
   MyCourse.pick({ state: true, completedAt: true, attempt: true, itemCounts: true }).extend({
     courseId: z.guid(),
   }),
@@ -170,6 +192,40 @@ export type ReportCourseList = z.infer<typeof ReportCourseList>;
 export const CourseProgressQuery = PageQuery;
 export type CourseProgressQuery = z.infer<typeof CourseProgressQuery>;
 
+/**
+ * Which people of a course. `late`: past their due date now. `not_finished`: every other than the
+ * finished, the late ones too. Only `all` has the people who were removed from the course.
+ */
+export const LearnerStatus = z.enum(['all', 'finished', 'late', 'not_finished']);
+export type LearnerStatus = z.infer<typeof LearnerStatus>;
+
+/**
+ * Which people of one course, and of them only those of a team with the teams below it, or only
+ * those of a group. A person reads about teams and groups they may see, and no others.
+ */
+const LEARNER_FILTER = {
+  status: LearnerStatus.default('all'),
+  unitId: z.guid().optional(),
+  groupId: z.guid().optional(),
+};
+interface OneOf {
+  unitId?: string;
+  groupId?: string;
+}
+const notBoth = ({ unitId, groupId }: OneOf): boolean =>
+  unitId === undefined || groupId === undefined;
+const NOT_BOTH = { path: ['groupId'], error: 'Choose a team or a group, not both' };
+
+export const CourseLearnersQuery = PageQuery.extend(LEARNER_FILTER).refine(notBoth, NOT_BOTH);
+export type CourseLearnersQuery = z.infer<typeof CourseLearnersQuery>;
+
+/** What a CSV file of the people is narrowed by: the list's own filter, without its pages. */
+export const LearnersFileQuery = z.strictObject(LEARNER_FILTER).refine(notBoth, NOT_BOTH);
+export type LearnersFileQuery = z.infer<typeof LearnersFileQuery>;
+
+/** The most people one CSV file holds, as in the audit log's. More are refused, never cut short. */
+export const LEARNERS_FILE_ROWS = AUDIT_LIMITS.exportRows;
+
 /** What content reported about how well someone did. A course that reports nothing has none. */
 export const ReportedScore = z.object({
   /** Null for a course that is not made of modules. */
@@ -185,6 +241,14 @@ export const ReportedScore = z.object({
 });
 export type ReportedScore = z.infer<typeof ReportedScore>;
 
+const WHOLE = 100;
+/** Digits a fraction is good for: 0.29 * 100 is 28.999999999999996. */
+const SURE_DIGITS = 12;
+
+/** The percent a score is said as. Rounded down, so 100 is only said of all of it. */
+export const scorePercent = (scaled: number): number =>
+  Math.floor(Number((scaled * WHOLE).toPrecision(SURE_DIGITS)));
+
 /** One enrolled person and how far they are. A removed enrolment keeps what it had recorded. */
 export const LearnerProgress = z.object({
   enrolmentId: z.guid(),
@@ -192,6 +256,8 @@ export const LearnerProgress = z.object({
   displayName: z.string().nullable(),
   /** Only for someone without a name, to tell them apart. Null for everyone else. */
   email: z.string().nullable(),
+  /** Someone deactivated is still listed, though no count has them. */
+  status: PersonStatus.optional(),
   enrolledAt: Timestamp,
   removedAt: Timestamp.nullable(),
   completedAt: Timestamp.nullable(),
@@ -219,9 +285,9 @@ export const PersonCourse = LearnerProgress.omit({
   userId: true,
   displayName: true,
   email: true,
+  status: true,
   byHand: true,
   ownDueAt: true,
-  endsAt: true,
 }).extend({
   course: ReportCourse.omit({ learners: true, completed: true }),
 });

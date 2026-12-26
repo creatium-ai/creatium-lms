@@ -1,6 +1,7 @@
 import { and, eq, isNull, ne, sql } from 'drizzle-orm';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { notDeleted, notDeletedIn } from './not-deleted.js';
 import { rowsOf, timeText } from './raw.js';
 
 const { courses, enrolments, users } = schema;
@@ -22,7 +23,13 @@ async function whyNotEnrolled(db: Database, target: EnrolmentTarget): Promise<En
   const [course] = await db
     .select({ id: courses.id })
     .from(courses)
-    .where(and(eq(courses.id, target.courseId), eq(courses.organisationId, target.organisationId)));
+    .where(
+      and(
+        eq(courses.id, target.courseId),
+        eq(courses.organisationId, target.organisationId),
+        notDeleted,
+      ),
+    );
   if (!course) {
     return { status: 'course_not_found' };
   }
@@ -30,7 +37,11 @@ async function whyNotEnrolled(db: Database, target: EnrolmentTarget): Promise<En
     .select({ status: users.status })
     .from(users)
     .where(and(eq(users.id, target.userId), eq(users.organisationId, target.organisationId)));
-  return { status: person ? 'person_deactivated' : 'person_not_found' };
+  if (!person) {
+    return { status: 'person_not_found' };
+  }
+  // With an active person, the course came back only after the enrolment looked for it.
+  return { status: person.status === 'deactivated' ? 'person_deactivated' : 'course_not_found' };
 }
 
 const isEnrolment = ({ organisationId, courseId, userId }: EnrolmentTarget) =>
@@ -89,6 +100,7 @@ export async function enrol(db: Database, target: EnrolmentTarget): Promise<Enro
         where u.id = ${target.userId} and u.organisation_id = ${target.organisationId}
           and u.status <> 'deactivated'
           and c.id = ${target.courseId} and c.organisation_id = ${target.organisationId}
+          and ${notDeletedIn('c')}
         for key share of u, c -- a delete of either waits, instead of failing this on the key
         on conflict (user_id, course_id) do update set removed_at = null, by_hand = true, due_at = null,
           -- A removed row comes back without the end it had; one a rule keeps holds on to it.

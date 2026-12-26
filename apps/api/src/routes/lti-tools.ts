@@ -27,13 +27,14 @@ import { companiesSignUp } from '../my-lms/settings.js';
 import { actorOf } from '../people/answer.js';
 import { peoplePolicy } from '../people/policy.js';
 import { registerLtiToolCheck } from './lti-tool-check.js';
+import { forbidden, noSuchTool, whyNotChanged } from './lti-tool-refusals.js';
 import { toLtiTool, toPlatformKey, toToolValues } from './lti-tool-shapes.js';
+import { toolInUse } from './lti-tool-use.js';
 
 const PATH = '/admin/lti/tools';
 const ONE = `${PATH}/:toolId`;
 const ACCESS = 'platform.manage';
 const policy = peoplePolicy(ACCESS);
-const forbidden = () => new ApiError('forbidden', 'You are not allowed to do this');
 const notNow = () =>
   new ApiError(
     'forbidden',
@@ -45,7 +46,6 @@ const notNow = () =>
  */
 const mayRotate = ({ settings }: LtiContext): boolean =>
   !companiesSignUp(process.env) || settings.keyEncryptionKeys.previous !== undefined;
-const noSuchTool = () => new ApiError('not_found', 'There is no such LTI tool');
 
 function registerCreateAndList(api: Api, db: () => Database, lti: () => LtiContext): void {
   api.route({
@@ -99,11 +99,7 @@ function registerChoices(api: Api, db: () => Database): void {
   });
 }
 
-const REMOVAL_REFUSED = {
-  in_use: () => new ApiError('conflict', 'A course launches this tool; change the course first'),
-  not_allowed: forbidden,
-  not_found: noSuchTool,
-};
+const REMOVAL_REFUSED = { not_allowed: forbidden, not_found: noSuchTool };
 
 function registerReadAndChange(api: Api, db: () => Database, lti: () => LtiContext): void {
   api.route({
@@ -129,14 +125,14 @@ function registerReadAndChange(api: Api, db: () => Database, lti: () => LtiConte
     params: LtiToolParams,
     body: LtiToolChange,
     response: LtiTool,
-    errors: ['not_found', 'lti_unavailable'],
-    handler: async ({ principal, requestId, params, body }) => {
+    errors: ['not_found', 'conflict', 'lti_unavailable'],
+    handler: async ({ principal, requestId, params, body: { was, ...body } }) => {
       const { settings } = lti();
       const changes = await toToolValues(body, settings);
       const actor = actorOf(principal, requestId);
-      const result = await changeLtiTool(db(), actor, policy, params.toolId, changes);
+      const result = await changeLtiTool(db(), actor, policy, params.toolId, { ...changes, was });
       if (result.status !== 'changed') {
-        throw result.status === 'not_found' ? noSuchTool() : forbidden();
+        throw whyNotChanged(result);
       }
       return toLtiTool(result.tool, settings);
     },
@@ -160,6 +156,9 @@ function registerRemove(api: Api, db: () => Database, lti: () => LtiContext): vo
         policy,
         params.toolId,
       );
+      if (typeof result !== 'string') {
+        throw toolInUse(result);
+      }
       if (result !== 'removed') {
         throw REMOVAL_REFUSED[result]();
       }

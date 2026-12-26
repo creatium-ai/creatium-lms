@@ -21,3 +21,9 @@ export async function saveReminders(input: unknown): Promise<RemindersResult> {
   const now = emailsResult(await fetchReminders());
   return now.kind === 'done' ? { ...now, kind: 'changed' } : now;
 }
+
+/** The reminders as they are saved now, for after a change whose answer was lost. */
+export async function readReminders(): Promise<Reminders | null> {
+  const now = emailsResult(await fetchReminders());
+  return now.kind === 'done' ? now.emails : null;
+}

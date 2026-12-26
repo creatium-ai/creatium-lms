@@ -1,16 +1,17 @@
 import { type Request, type Response, type Router } from 'express';
 import {
   findLtiTool,
-  findPendingLtiLaunch,
   LAUNCH_LIFETIME_SECONDS,
   spendLtiAuth,
   spendLtiStart,
   type AuthenticatedLaunch,
-  type PendingLaunch,
+  type StartedLaunch,
 } from '@open-lms/db';
 import { lti } from '@open-lms/standards';
 import { launchFor } from './claims.js';
-import { logLaunched } from './log-lines.js';
+import { logLaunched, logOverHttp } from './log-lines.js';
+import { mayOpenAt } from './opens-at.js';
+import { readSignIn, type Refused } from './sign-in-request.js';
 import {
   answerPage,
   bindCookieOf,
@@ -48,6 +49,23 @@ function startOf(req: Request): { launch: string; key: string } | undefined {
     : undefined;
 }
 
+/** Of a lesson, looked at again as it opens. A course that is a tool as a whole keeps its address. */
+const isOverHttp = (ctx: LtiContext, { itemId, targetLinkUri }: StartedLaunch): boolean =>
+  itemId !== null && targetLinkUri !== null && !mayOpenAt(() => ctx)(targetLinkUri);
+
+type Tool = NonNullable<Awaited<ReturnType<typeof findLtiTool>>>;
+
+const loginOf = (ctx: LtiContext, tool: Tool, started: StartedLaunch & { targetLinkUri: string }) =>
+  lti.loginInitiationUrl({
+    loginUrl: tool.loginUrl,
+    issuer: ctx.settings.publicUrl,
+    loginHint: started.subject,
+    targetLinkUri: started.targetLinkUri,
+    messageHint: started.launchId,
+    clientId: tool.clientId,
+    deploymentId: tool.deploymentId,
+  });
+
 /** The learner's browser posts the launch here; a GET could be sent by any page or prefetcher. */
 async function start(ctx: LtiContext, req: Request, res: Response): Promise<void> {
   if (!postedByTheLms(ctx, req)) {
@@ -64,8 +82,14 @@ async function start(ctx: LtiContext, req: Request, res: Response): Promise<void
   const db = ctx.db();
   const started = await spendLtiStart(db, launch, hashOf(key), hashOf(bind));
   const tool = started && (await findLtiTool(db, started.organisationId, started.toolId));
-  if (!started?.targetLinkUri || !tool) {
+  const targetLinkUri = started?.targetLinkUri;
+  if (!targetLinkUri || !tool) {
     page(ctx, res, 400);
+    return;
+  }
+  if (isOverHttp(ctx, started)) {
+    logOverHttp(ctx, res, started);
+    answerPage(res, 409, NOT_NOW, ctx.settings.frameAncestors);
     return;
   }
   setBindCookie(res, {
@@ -74,15 +98,7 @@ async function start(ctx: LtiContext, req: Request, res: Response): Promise<void
     maxAgeSeconds: LAUNCH_LIFETIME_SECONDS,
     path: bindCookiePath(ctx.settings.publicUrl),
   });
-  const login = lti.loginInitiationUrl({
-    loginUrl: tool.loginUrl,
-    issuer: ctx.settings.publicUrl,
-    loginHint: started.subject,
-    targetLinkUri: started.targetLinkUri,
-    messageHint: started.launchId,
-    clientId: tool.clientId,
-    deploymentId: tool.deploymentId,
-  });
+  const login = loginOf(ctx, tool, { ...started, targetLinkUri });
   res.status(303).set('Cache-Control', 'no-store').set('Referrer-Policy', 'no-referrer');
   res.location(login).end();
 }
@@ -106,32 +122,6 @@ async function postPage(
 const withState = (fields: Record<string, string>, state: string | undefined) =>
   state === undefined ? fields : { ...fields, state };
 
-type Checked =
-  | { ok: true; pending: PendingLaunch; request: lti.AuthRequest }
-  | { ok: false; redirectUri?: string; error?: string; state?: string };
-
-async function check(ctx: LtiContext, req: Request): Promise<Checked> {
-  const params = paramsOf(req);
-  const launchId = params.lti_message_hint;
-  const pending =
-    typeof launchId === 'string' && UUID.test(launchId)
-      ? await findPendingLtiLaunch(ctx.db(), launchId)
-      : undefined;
-  if (!pending) {
-    return { ok: false };
-  }
-  const read = lti.readAuthRequest(params, pending);
-  if (!read.ok) {
-    ctx.log({ level: 'info', msg: 'lti sign-in request refused', reason: read.reason });
-    return { ok: false, redirectUri: read.redirectUri, error: read.error, state: read.state };
-  }
-  const { redirectUri, state } = read.request;
-  if (read.request.loginHint !== pending.subject) {
-    return { ok: false, redirectUri, state, error: 'invalid_request' };
-  }
-  return { ok: true, pending, request: read.request };
-}
-
 async function signedLaunch(ctx: LtiContext, spent: AuthenticatedLaunch, nonce: string) {
   const { publicUrl } = ctx.settings;
   const launch = launchFor(
@@ -148,20 +138,22 @@ async function signedLaunch(ctx: LtiContext, spent: AuthenticatedLaunch, nonce: 
   return lti.signIdToken(lti.resourceLinkClaims(launch, new Date()), key.privateKey, key.kid);
 }
 
+async function refuse(ctx: LtiContext, res: Response, refused: Refused): Promise<void> {
+  const { redirectUri, error, state } = refused;
+  if (refused.isOverHttp) {
+    answerPage(res, 409, NOT_NOW, ctx.settings.frameAncestors);
+  } else if (redirectUri && error) {
+    await postPage(ctx, res, redirectUri, withState({ error }, state));
+  } else {
+    page(ctx, res, 400);
+  }
+}
+
 /** The tool's sign-in request: answered with the signed launch, posted back by the browser. */
 async function authenticate(ctx: LtiContext, req: Request, res: Response): Promise<void> {
-  const checked = await check(ctx, req);
+  const checked = await readSignIn(ctx, req, res);
   if (!checked.ok) {
-    if (checked.redirectUri && checked.error) {
-      await postPage(
-        ctx,
-        res,
-        checked.redirectUri,
-        withState({ error: checked.error }, checked.state),
-      );
-    } else {
-      page(ctx, res, 400);
-    }
+    await refuse(ctx, res, checked);
     return;
   }
   const { launchId } = checked.pending;

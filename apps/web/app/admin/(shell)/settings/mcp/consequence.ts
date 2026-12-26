@@ -1,0 +1,23 @@
+import type { McpSettings } from '@open-lms/contracts';
+import { isOn, isSetting, LABELS, type Switched } from './preferences';
+
+const providers = ['chatgpt', 'claude'] as const;
+
+/** What the change means for people, asked before it is made. */
+export function consequence(key: Switched, current: McpSettings): string {
+  const on = !isOn(current, key);
+  if (!isSetting(key)) {
+    return on
+      ? 'Each person gets only what their role allows.'
+      : 'Nobody can use these tools through an assistant.';
+  }
+  if (key === 'enabled') {
+    const restored = providers.filter((id) => current[id]).map((id) => LABELS[id]);
+    return on
+      ? (restored.join(' and ') || 'Neither') + ' will regain access.'
+      : 'Both will lose access. Your choice for each will be kept.';
+  }
+  return on
+    ? `People can use ${LABELS[key]} for what their role allows, after signing in and giving consent.`
+    : `People will lose access through ${LABELS[key]}.`;
+}

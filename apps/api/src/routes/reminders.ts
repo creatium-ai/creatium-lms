@@ -19,7 +19,7 @@ const policy = peoplePolicy(access);
 
 // The path tells it apart from an LMS that cannot send email.
 const changedMeanwhile = () =>
-  new ApiError('conflict', 'Someone else changed the reminders, so nothing was saved', [
+  new ApiError('conflict', 'The reminders were changed meanwhile, so nothing was saved', [
     { path: 'was', message: 'This is no longer how the reminders are set' },
   ]);
 

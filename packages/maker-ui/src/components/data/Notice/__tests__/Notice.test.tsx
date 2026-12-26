@@ -36,6 +36,15 @@ describe('Notice', () => {
     expect(getComputedStyle(screen.getByText('3 sessions need review.')).flexBasis).toBe('200px');
   });
 
+  it('lets an action wider than the box wrap inside it, even one long word', () => {
+    renderMaker(<Notice action={<Button size="sm">Show them</Button>}>Two need review.</Notice>);
+    const slot = screen.getByRole('button', { name: 'Show them' }).parentElement!;
+    const style = getComputedStyle(slot);
+    expect(style.flexShrink).toBe('1');
+    expect(style.minWidth).toBe('0');
+    expect(style.overflowWrap).toBe('anywhere');
+  });
+
   it('has accessible examples', async () => {
     expect(await auditExampleSet(noticeExamples)).toEqual([]);
   });

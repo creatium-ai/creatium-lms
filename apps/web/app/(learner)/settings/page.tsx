@@ -2,7 +2,7 @@ import { readMySignIn } from '../../_api/my-sign-in';
 import { offersGoogle } from '../../_auth/google';
 import { loadLmsRows } from '../../_lms/rows';
 import { learnerFailure, learnerPage, learnerTitle } from '../_guard/learner-page';
-import { loadConnectors } from '../_learning/load';
+import { loadCalendarLink, loadConnectors } from '../_learning/load';
 import { currentTheme } from '../_themes/current';
 import { SETTINGS_TITLE } from '../_ui/routes';
 
@@ -22,17 +22,29 @@ async function opensWithGoogle(): Promise<boolean> {
 }
 
 export default learnerPage<Props>(async ({ me }, { searchParams }) => {
-  const [own, lms, google] = await Promise.all([
+  const [own, calendar, lms, google] = await Promise.all([
     loadConnectors(),
+    loadCalendarLink(),
     loadLmsRows(me.manyLms),
     opensWithGoogle(),
   ]);
   if (!own.ok) {
     return learnerFailure(own.failure);
   }
+  if (!calendar.ok) {
+    return learnerFailure(calendar.failure);
+  }
   const { Settings } = await currentTheme();
   const { connected: provider } = await searchParams;
   // Anyone can write the address, so it is believed only when the account really is connected.
   const fresh = own.data.find(({ id, connected }) => connected && id === provider);
-  return <Settings connectors={own.data} justConnected={fresh?.name} google={google} lms={lms} />;
+  return (
+    <Settings
+      connectors={own.data}
+      justConnected={fresh?.name}
+      google={google}
+      lms={lms}
+      calendar={calendar.data}
+    />
+  );
 });

@@ -74,6 +74,17 @@ describe('an install with MCP on and a setting missing', () => {
 });
 
 describe('assistant sign-in boundary', () => {
+  it('does not open the file of personal data, and offers no tool for it', async () => {
+    const app = setup();
+    const token = await idp.token(assistant);
+    for (const path of ['/me/data-export', `/people/${PERSON.id}/data-export`]) {
+      await request(app).get(path).set('Authorization', `Bearer ${token}`).expect(401);
+    }
+    const tools = await rpc(app, token, 'tools/list');
+    expect(tools.status).toBe(200);
+    expect(JSON.stringify(tools.body)).not.toMatch(/export/i);
+  });
+
   it('advertises its name, the configured issuer and canonical resource even behind a proxy', async () => {
     const app = setup();
     const r = await request(app).get(metadata).set('Host', 'other.example.test').expect(200);

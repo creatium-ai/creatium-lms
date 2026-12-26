@@ -1,9 +1,11 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { seedCourse } from '../../__tests__/course-seeds.js';
+import { seedCourse, unnamed } from '../../__tests__/course-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
 import * as schema from '../../schema.js';
 import { listCourseCategories } from '../categories.js';
+import { deleteCourse } from '../delete.js';
+import { restoreCourse } from '../restore.js';
 import { type RenameCategory, renameCourseCategory } from '../rename-category.js';
 
 const { auditEvents, courses } = schema;
@@ -147,6 +149,33 @@ describe('a new name that is in use', () => {
     await add('Sales');
     expect(await rename({ from: 'Sales', to: 'Marketing', merge: true })).toMatchObject({
       category: 'Marketing',
+      merged: false,
+    });
+  });
+});
+
+describe('a deleted course', () => {
+  async function deleted(category: string): Promise<string> {
+    const id = await add(category, { published: false });
+    await deleteCourse(t.db, unnamed(org), id);
+    return id;
+  }
+
+  it('gets the new name without being counted, and has it when it comes back', async () => {
+    await add('Sales');
+    const id = await deleted('Sales');
+    expect(await rename({ from: 'Sales', to: 'Field sales' })).toMatchObject({ courses: 1 });
+    expect(await records()).toMatchObject([{ details: { courses: '1' } }]);
+    await restoreCourse(t.db, unnamed(org), id);
+    expect(await namesOf()).toEqual([['Field sales', 2]]);
+  });
+
+  it('is no category of its own: there is none to rename, and no name is in use', async () => {
+    await deleted('Marketing');
+    expect(await rename({ from: 'Marketing', to: 'Events' })).toEqual({ status: 'not_found' });
+    await add('Sales');
+    expect(await rename({ from: 'Sales', to: 'marketing' })).toMatchObject({
+      category: 'marketing',
       merged: false,
     });
   });

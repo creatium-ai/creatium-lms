@@ -5,6 +5,7 @@ import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/t
 import { CompanyClosedError } from '../../company-access.js';
 import { type PeopleActor } from '../../people/types.js';
 import * as schema from '../../schema.js';
+import { deleteCourse } from '../delete.js';
 import { titlesHere, importDrafts } from '../import-drafts.js';
 import { draft, importOf } from './drafts-to-make.js';
 
@@ -84,7 +85,9 @@ describe('making the courses of a file', () => {
   it('leaves a course of the same title as it is, and makes another', async () => {
     await run(importOf([draft('Fire', 'Old')]));
     const before = await coursesOf();
-    expect(await run(importOf([draft('fire', 'New')], { here: ['fire'] }))).toMatchObject({
+    expect(
+      await run(importOf([draft('fire', 'New')], { here: [{ title: 'fire', courses: 1 }] })),
+    ).toMatchObject({
       status: 'made',
     });
     const after = await coursesOf();
@@ -94,12 +97,71 @@ describe('making the courses of a file', () => {
 });
 
 describe('titles that are here', () => {
+  it('are found whatever the number and kind of spaces, and however an accent is stored', async () => {
+    await t.db.insert(courses).values(
+      ['Fire safety', 'Two  spaces', 'Cafe\u0301 basics'].map((title) => ({
+        organisationId: actor.organisationId,
+        title,
+      })),
+    );
+    const asked = ['Fire  safety', 'New', 'two\u00a0spaces', 'Caf\u00e9 basics', 'Firesafety'];
+    expect(await titlesHere(t.db, actor.organisationId, asked)).toEqual([
+      { title: 'Fire  safety', courses: 1 },
+      { title: 'two\u00a0spaces', courses: 1 },
+      { title: 'Caf\u00e9 basics', courses: 1 },
+    ]);
+  });
+
   it('are found whatever their letter case, in this company only', async () => {
     const other = await seedActor(t.db, await seedOrganisation(t.db), 'author');
     await run(importOf([draft('Fire'), draft('Ärger, "groß"')]));
     await run(importOf([draft('Water')]), other);
     const asked = ['FIRE', 'Water', 'ärger, "groß"', '=1+1'];
-    expect(await titlesHere(t.db, actor.organisationId, asked)).toEqual(['FIRE', 'ärger, "groß"']);
+    expect(await titlesHere(t.db, actor.organisationId, asked)).toEqual([
+      { title: 'FIRE', courses: 1 },
+      { title: 'ärger, "groß"', courses: 1 },
+    ]);
+  });
+
+  it('come with how many courses have each, however each of them is written', async () => {
+    await t.db.insert(courses).values(
+      ['Fire safety', 'FIRE  safety', 'fire\u00a0safety', 'Water'].map((title) => ({
+        organisationId: actor.organisationId,
+        title,
+      })),
+    );
+    expect(await titlesHere(t.db, actor.organisationId, ['Water', 'Fire safety'])).toEqual([
+      { title: 'Water', courses: 1 },
+      { title: 'Fire safety', courses: 3 },
+    ]);
+  });
+});
+
+describe('a course that is deleted, and can come back', () => {
+  const remove = (id: string) => deleteCourse(t.db, actor, id);
+
+  it('does not take its title from a file', async () => {
+    await run(importOf([draft('Fire'), draft('Water')]));
+    const [fire] = await coursesOf();
+    await remove(fire.id);
+    const { organisationId } = actor;
+    const asked = ['Fire', 'Water'];
+    expect(await titlesHere(t.db, organisationId, asked)).toEqual([{ title: 'Water', courses: 1 }]);
+    expect(await run(importOf([draft('Fire')]))).toMatchObject({ status: 'made' });
+    expect(await titlesHere(t.db, organisationId, asked)).toEqual([
+      { title: 'Fire', courses: 1 },
+      { title: 'Water', courses: 1 },
+    ]);
+  });
+
+  it('is found by the import that made it, which makes nothing again', async () => {
+    const asked = importOf([draft('Fire'), draft('Water')]);
+    const first = await run(asked);
+    for (const id of first.status === 'made' ? first.ids : []) {
+      await remove(id);
+    }
+    expect(await run(asked)).toEqual({ status: 'already_made', courses: 2 });
+    expect(await coursesOf()).toHaveLength(2);
   });
 });
 
@@ -110,6 +172,14 @@ describe('what changed since the check', () => {
       status: 'changed_since',
     });
     expect(await coursesOf()).toHaveLength(1);
+  });
+
+  it('makes nothing when one more course has a title that was here already', async () => {
+    await run(importOf([draft('Fire')]));
+    const here = [{ title: 'Fire', courses: 1 }];
+    expect(await run(importOf([draft('Fire')], { here }))).toMatchObject({ status: 'made' });
+    expect(await run(importOf([draft('Fire')], { here }))).toEqual({ status: 'changed_since' });
+    expect(await coursesOf()).toHaveLength(2);
   });
 
   it('makes nothing for someone who may no longer make courses', async () => {

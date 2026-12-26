@@ -102,3 +102,17 @@ describe('removing a learner', () => {
     expect(await removeLearner(COURSE_ID, LEARNER_ID)).toEqual({ kind: 'conflict' });
   });
 });
+
+describe('enrolling someone whose access ends before the due date', () => {
+  it('says so, and not that something went wrong', async () => {
+    vi.mocked(enrolPerson).mockResolvedValue({
+      ok: false,
+      kind: 'invalid',
+      paths: ['body.due.at'],
+    });
+    const due = { kind: 'fixed', at: '2999-01-14T23:59:59.000Z' };
+    expect(await enrolRound(COURSE_ID, [LEARNER_ID], due)).toEqual([
+      { userId: LEARNER_ID, outcome: 'ends_before' },
+    ]);
+  });
+});

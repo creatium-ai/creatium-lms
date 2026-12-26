@@ -144,14 +144,15 @@ describe('the routes', () => {
   // Adding a route nobody has to sign in for means adding it here on purpose.
   // An invite link is opened by someone who cannot sign in yet: the token in it is the proof,
   // for the page behind it and for the first password of the account the invite made. A video
-  // address carries its own proof too.
-  it('are public only for the two status checks, invite links and video addresses', () => {
+  // address carries its own proof too, and so does that of a person's calendar.
+  it('are public only for the two status checks, invite links, calendars and video addresses', () => {
     const open = declared.filter((r) => r.access === 'public').map((r) => r.path);
     expect(open).toEqual([
       '/health',
       '/ready',
       '/invites/open/:token',
       '/invites/open/:token/password',
+      '/calendar/:key',
       '/media/videos/:token',
     ]);
   });
@@ -167,25 +168,37 @@ describe('the routes', () => {
       '/.well-known/jwks.json',
       '/invites/open/:token',
       '/invites/open/:token/password',
+      '/calendar/:key',
       '/media/videos/:token',
     ]);
     expect(expressRoutes(withKey)).toEqual(routes.map((r) => `${r.method} ${r.path}`));
   });
 
   // Adding a tool lets an AI assistant call the route for the signed-in person, so it is on purpose.
-  it('offer only five reads for learners and three for who makes courses as MCP tools', () => {
+  it('offer only these reads as MCP tools', () => {
     const tools = declared.flatMap((r) =>
       [r.mcp ?? []].flat().map((tool) => `${tool.name} ${r.method} ${r.path}`),
     );
     expect(tools).toEqual([
       'get_current_user get /me',
+      'find_people get /people',
+      'get_person get /people/:id',
       'get_my_learning_profile get /me/profile',
+      'list_groups get /groups',
+      'list_group_members get /groups/:id/members',
+      'list_teams get /org-units',
+      'list_team_members get /org-units/:id/members',
       'list_courses_i_manage get /courses',
       'get_course_content get /courses/:courseId/content',
       'get_lesson_page get /lesson-pages/:pageId/markdown',
       'list_my_courses get /me/courses',
       'get_course get /me/courses/:courseId',
       'get_my_progress get /me/progress',
+      'list_course_progress get /progress/courses',
+      'list_course_learners get /progress/courses/:courseId/learners',
+      'get_person_progress get /progress/people/:id/courses',
+      'get_progress_summary get /progress/summary',
+      'list_team_progress get /progress/units',
     ]);
   });
 
@@ -271,6 +284,8 @@ describe('the routes', () => {
       'get /audit-events/export': 'audit.read',
       'get /people': { permission: 'people.read', over: 'unit' },
       'get /people/:id': { permission: 'people.read', over: 'unit' },
+      'get /people/:id/data-export': 'people.manage',
+      'get /me/data-export': 'signed-in',
       'post /people': 'people.manage',
       'post /people/import': 'people.manage',
       'post /people/import/check': 'people.manage',
@@ -344,6 +359,9 @@ describe('the routes', () => {
       'post /courses/:courseId/publish': 'courses.manage',
       'post /courses/:courseId/unpublish': 'courses.manage',
       'delete /courses/:courseId': 'courses.manage',
+      'get /deleted-courses': 'courses.manage',
+      'post /deleted-courses/:courseId/restore': 'courses.manage',
+      'delete /deleted-courses/:courseId': 'courses.manage',
       'get /courses/:courseId/picture': {
         anyOf: ['courses.manage', { permission: 'progress.read', over: 'unit' }],
       },
@@ -387,8 +405,17 @@ describe('the routes', () => {
       'put /videos/:videoId/captions/:language': 'courses.manage',
       'delete /videos/:videoId/captions/:language': 'courses.manage',
       'get /media/videos/:token': 'public',
+      'get /calendar/:key': 'public',
+      'get /me/calendar-link': 'signed-in',
+      'post /me/calendar-link': 'signed-in',
+      'delete /me/calendar-link': 'signed-in',
       'get /progress/courses': { permission: 'progress.read', over: 'unit' },
       'get /progress/courses/:courseId/learners': { permission: 'progress.read', over: 'unit' },
+      'get /progress/courses/:courseId/learners/export': {
+        permission: 'progress.read',
+        over: 'unit',
+      },
+      'get /progress/learners/export': { permission: 'progress.read', over: 'unit' },
       'get /progress/people/:id/courses': { permission: 'progress.read', over: 'unit' },
       'get /progress/summary': { permission: 'progress.read', over: 'unit' },
       'get /progress/units': { permission: 'progress.read', over: 'unit' },

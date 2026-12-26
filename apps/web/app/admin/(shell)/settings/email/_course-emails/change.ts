@@ -2,7 +2,7 @@ import 'server-only';
 import { CourseEmailsBody, type CourseEmails } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
 import type { ApiResult } from '../../../../../_api/admin-call';
-import { changeCourseEmails } from '../../../../../_api/course-emails';
+import { changeCourseEmails, fetchCourseEmails } from '../../../../../_api/course-emails';
 import { pictureFailure, type PictureFailure } from '../../../brand/_screen/change';
 
 /** What came of a change to one kind of emails to learners. */
@@ -28,4 +28,15 @@ export function emailsResult<Emails>(answer: ApiResult<Emails>): EmailsResult<Em
 export async function changeEmails(input: unknown): Promise<CourseEmailsResult> {
   const body = CourseEmailsBody.safeParse(input);
   return body.success ? emailsResult(await changeCourseEmails(body.data)) : { kind: 'invalid' };
+}
+
+/** The setting as it is saved now, for after a change whose answer was lost. */
+export async function readEmails(): Promise<CourseEmails | null> {
+  const answer = await fetchCourseEmails();
+  if (!answer.ok) {
+    return null;
+  }
+  // A change whose answer was lost did not get this far: Back would show the page from before it.
+  revalidatePath('/admin/settings/email');
+  return answer.data;
 }

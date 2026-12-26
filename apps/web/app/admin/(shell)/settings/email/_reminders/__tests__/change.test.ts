@@ -2,7 +2,7 @@
 import { revalidatePath } from 'next/cache';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { changeReminders, fetchReminders } from '../../../../../../_api/reminders';
-import { saveReminders } from '../change';
+import { readReminders, saveReminders } from '../change';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('../../../../../../_api/reminders', () => ({
@@ -45,4 +45,12 @@ it('says how they are now when someone else changed them', async () => {
   expect(await saveReminders({ ...BODY, was: BODY })).toEqual({ kind: 'changed', emails: now });
   vi.mocked(fetchReminders).mockResolvedValueOnce({ ok: false, kind: 'unavailable' } as never);
   expect(await saveReminders({ ...BODY, was: BODY })).toEqual({ kind: 'failed' });
+});
+
+it('reads how they are saved, and the page again, after a lost answer', async () => {
+  vi.mocked(fetchReminders).mockResolvedValueOnce({ ok: true, data: REMINDERS });
+  expect(await readReminders()).toEqual(REMINDERS);
+  expect(revalidatePath).toHaveBeenCalledWith('/admin/settings/email');
+  vi.mocked(fetchReminders).mockResolvedValueOnce({ ok: false, kind: 'unavailable' } as never);
+  expect(await readReminders()).toBeNull();
 });

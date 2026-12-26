@@ -3,6 +3,7 @@ import { placeName } from '../../../../_ui/place-name';
 import { providerDetail } from '../../../../_ui/providers';
 import { roleLabel } from '../../../people/_copy/roles';
 import { CATEGORY_DETAILS } from './category-details';
+import { EMAIL_DETAILS } from './email-details';
 import { languageName } from './language-name';
 import { MEMBERSHIP_DETAILS, PEOPLE_COUNTS } from './membership-details';
 import { MODULE_COUNTS, moduleLines } from './module-details';
@@ -28,6 +29,7 @@ const COURSE_FIELDS: Readonly<Record<string, string>> = {
   category: 'category',
   thumbnailUrl: 'picture',
   content: 'content',
+  inOrder: 'lesson order',
 };
 const GROUP_FIELDS: Readonly<Record<string, string>> = { name: 'name', externalId: 'directory id' };
 const LIBRARY_FIELDS: Readonly<Record<string, string>> = { title: 'name', thumbnail: 'picture' };
@@ -150,13 +152,11 @@ const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => st
   version: ([version]) => `Package version ${version}`,
   scormVersion: ([version]) => `SCORM ${version}`,
   account: ([account = '']) => `Sign-in account ${account}`,
-  courseEmails: ([stands]) => `Course emails: ${stands}`,
-  reminders: ([stands]) => `Reminders: ${stands}`,
-  managerEmails: ([stands]) => `Weekly emails to team managers: ${stands}`,
-  daysBefore: (days) => `Days before the due date: ${days.join(', ') || 'none'}`,
-  daysAfter: (days) => `Days after the due date: ${days.join(', ') || 'none'}`,
   itemId: () => 'For one item of the course',
+  ruleIds: (rules) => `Enrollment rules removed: ${rules.join(', ')}`,
+  pathIds: (paths) => `Taken out of learning paths: ${paths.join(', ')}`,
   ...CATEGORY_DETAILS,
+  ...EMAIL_DETAILS,
   ...MEMBERSHIP_DETAILS,
   ...TOOL_GROUP_DETAILS,
 };
@@ -179,12 +179,15 @@ function coversText([kind = '']: string[], subject: AuditParty): string {
   return `${what}: ${COVERS[kind] ?? kind}`;
 }
 
+const TAKEN_ALONG: readonly string[] = ['ruleIds', 'pathIds'];
+
 // A count of nobody and nothing says nothing.
 const isSaid = (details: AuditEvent['details'], key: string): boolean =>
   !UNSAID.includes(key) &&
   !MODULE_COUNTS.has(key) &&
   !isUnchanged(details, key) &&
-  !(PEOPLE_COUNTS.includes(key) && details[key] === NONE);
+  !(PEOPLE_COUNTS.includes(key) && details[key] === NONE) &&
+  !(TAKEN_ALONG.includes(key) && details[key]?.length === 0);
 
 export function detailLines(
   { details, subject, within }: Pick<AuditEvent, 'details' | 'subject' | 'within'>,

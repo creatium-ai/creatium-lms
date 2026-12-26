@@ -11,6 +11,7 @@
   align-items: center;
   min-height: 148px;
   overflow: hidden;
+  container-type: inline-size;
   background: var(--surface);
   border-radius: var(--corner);
 }
@@ -96,7 +97,12 @@
   color: var(--ink-soft);
 }
 
-/* Dark, as the line can run into the picture. */
+/* On a phone what is said about access stops where the picture begins. */
+.facts li:has(> [data-access]) {
+  max-width: calc(52cqi - 20px);
+  text-wrap: balance;
+}
+
 .facts strong {
   font-weight: 600;
   color: var(--ink);
@@ -185,6 +191,10 @@
 
   .wide {
     display: revert;
+  }
+
+  .facts li:has(> [data-access]) {
+    max-width: none;
   }
 
   .about {
