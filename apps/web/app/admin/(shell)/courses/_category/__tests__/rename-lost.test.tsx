@@ -16,6 +16,9 @@ vi.mock('../actions', () => ({
   redrawCategoriesAction: redraw,
 }));
 
+const router = { refresh: vi.fn() };
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
+
 function List() {
   const renaming = useRenaming();
   return (
@@ -84,6 +87,18 @@ describe('a rename pressed again after its answer was lost', () => {
     await press('Rename');
     await dialog().findByText(/could not be reached/);
     expect(redraw).toHaveBeenCalledTimes(1);
+  });
+
+  it('has it drawn anew on leaving, where that got no answer either', async () => {
+    rename.mockRejectedValueOnce(new Error('lost'));
+    redraw.mockRejectedValueOnce(new Error('lost'));
+    renderInTheme(<List />);
+    await open('Safety');
+    await press('Rename');
+    await dialog().findByText(/could not be reached/);
+    expect(router.refresh).not.toHaveBeenCalled();
+    cleanup();
+    expect(router.refresh).toHaveBeenCalledTimes(1);
   });
 
   it('goes by the rename that was saved, not by a merge before it that was not', async () => {

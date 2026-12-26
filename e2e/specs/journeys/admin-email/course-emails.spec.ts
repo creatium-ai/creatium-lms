@@ -1,5 +1,6 @@
 import { expect, test } from '../../../fixtures/test';
 import { atEverySize } from '../../../helpers/every-size';
+import { loseAnswers } from '../../../helpers/lose-answers';
 import { controlPeople } from '../../../helpers/people-api';
 
 const PATH = '/admin/settings/email';
@@ -57,6 +58,29 @@ test('a change whose answer was lost is shown as it was saved', async ({ page, s
   await page.reload();
   await expect(toggle).toBeChecked();
   await toggle.click();
+});
+
+test('Back and Forward show what is saved, also when nothing at all was answered', async ({
+  page,
+  signInAs,
+}) => {
+  await signInAs('it-admin');
+  await page.goto('/admin/settings');
+  const main = page.getByRole('main');
+  await main.getByRole('link', { name: 'Email' }).click();
+  const toggle = main.getByRole('switch', { name: 'Course emails' });
+  await expect(toggle).not.toBeChecked();
+  // The change arrives and is saved. Neither it nor the reading after it is answered.
+  const answerAgain = await loseAnswers(page, PATH);
+  await toggle.click();
+  await expect(main.getByRole('alert')).toContainText('is not known');
+  await answerAgain();
+
+  await page.goBack();
+  await expect(page).toHaveURL('/admin/settings');
+  await expect(main.getByRole('link', { name: 'Email' })).toBeVisible();
+  await page.goForward();
+  await expect(toggle).toBeChecked();
 });
 
 test('an LMS without email says so, and has no switch', async ({ page, signInAs, request }) => {

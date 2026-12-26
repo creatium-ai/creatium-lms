@@ -6,7 +6,8 @@ import { renderInTheme } from '../../../../../../test/render';
 import { CAPTIONS_COPY as C } from '../captions-copy';
 import { CaptionsScreen } from '../CaptionsScreen';
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+const router = { refresh: vi.fn() };
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
 
 const VIDEO = '55555555-5555-4555-8555-555555555501';
 const LIST = `/admin-api/videos/${VIDEO}/captions`;
@@ -49,6 +50,7 @@ const listed = () => screen.queryByRole('button', { name: `${C.remove}: German` 
 
 beforeEach(() => {
   send.mockReset();
+  router.refresh.mockReset();
   vi.stubGlobal('fetch', send);
 });
 afterEach(() => {
@@ -80,6 +82,10 @@ describe('captions added with the answer lost', () => {
     show([]);
     await add();
     expect(await screen.findByText(C.unknown)).toBeTruthy();
+    expect(router.refresh).not.toHaveBeenCalled();
+    // Back would show the languages from before.
+    cleanup();
+    expect(router.refresh).toHaveBeenCalledTimes(1);
   });
 });
 
