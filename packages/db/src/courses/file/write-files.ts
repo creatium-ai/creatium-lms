@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { type AuditActor, type Transaction } from '../../audit.js';
 import {
   cmi5Packages,
@@ -75,8 +76,9 @@ export async function addPackages(
       const { kind: _kind, ...values } = row;
       await tx.insert(scormPackages).values({ ...values, ...shared });
     } else {
-      const { kind: _kind, ...values } = row;
-      await tx.insert(cmi5Packages).values({ ...values, ...shared });
+      const { kind: _kind, structure: text, ...values } = row;
+      const structure = sql`${text}::json`;
+      await tx.insert(cmi5Packages).values({ ...values, ...shared, structure });
     }
     await addPackageFiles(tx, row.kind, row.id, files);
   }

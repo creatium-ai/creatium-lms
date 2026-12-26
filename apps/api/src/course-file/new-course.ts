@@ -12,7 +12,7 @@ import { toValues } from '../routes/library.js';
 import { toPageValues } from '../routes/page-values.js';
 
 import { type CheckedFile } from './check-file.js';
-import { lessonPicker } from './check-packages.js';
+import { type CheckedPackage } from './check-packages.js';
 import { type ComingAlong, type CourseFile, isTool } from './format.js';
 import { type Places, type Uploaded } from './store-uploads.js';
 
@@ -26,10 +26,11 @@ interface Made {
 class Lessons {
   readonly pages: CourseFromFile['pages'] = [];
   readonly packages: NewPackageRow[] = [];
-  private readonly pick: ReturnType<typeof lessonPicker>;
+  private readonly turns: ReadonlyMap<string, { from: CheckedPackage; next: number }>;
 
   constructor(private readonly made: Made) {
-    this.pick = lessonPicker(made.checked.packages);
+    const { packages } = made.checked;
+    this.turns = new Map(packages.map((from) => [from.folder, { from, next: 0 }]));
   }
 
   /** `itemId`: null for what the course itself plays. */
@@ -39,7 +40,7 @@ class Lessons {
         return toPageValues({ pageId: this.addPage(content.page) });
       case 'scorm':
       case 'cmi5':
-        this.addPackage(content, itemId);
+        this.addPackage(content.package, itemId);
         return { kind: content.kind, contentUrl: null, completionRule: 'content_reports' };
       default:
         return toValues(content) as ItemContentValues;
@@ -52,15 +53,17 @@ class Lessons {
     return id;
   }
 
-  private addPackage(content: Parameters<typeof this.pick>[0], itemId: string | null): void {
-    const { from, played } = this.pick(content);
-    const { folder, totalBytes } = from;
+  /** The lessons come in the order in which they were checked. */
+  private addPackage(folder: string, itemId: string | null): void {
+    const turn = this.turns.get(folder) as { from: CheckedPackage; next: number };
+    const { totalBytes, played } = turn.from;
     this.packages.push({
-      ...played,
+      ...played[turn.next],
       ...{ id: randomUUID(), itemId, totalBytes },
       storagePrefix: this.made.places.packages.get(folder) as string,
       files: this.made.uploaded.packages.get(folder) ?? [],
     });
+    turn.next += 1;
   }
 }
 

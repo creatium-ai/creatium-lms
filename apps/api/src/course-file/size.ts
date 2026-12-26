@@ -7,7 +7,9 @@ import {
   MAX_COURSE_JSON,
   MAX_IDENTIFIER_BYTES,
   MAX_LISTED_FILES,
+  MAX_MANIFEST_BYTES,
 } from './limits.js';
+import { MANIFEST_NAMES, manifestBytes, settingsBytes } from './manifests.js';
 import { hasMoreFolders } from './folders.js';
 import { captionsName, foldersOf, pageName, pictureName, videoName } from './names.js';
 import { type ZipEntry, zipBytes } from './zip-writer.js';
@@ -57,8 +59,27 @@ const tooLarge = (): ApiError => {
   );
 };
 
+/** The same limit as on the way in, so that what is sent also comes back. */
+function checkManifests({ played, uploads }: CourseContents): void {
+  const manifests = uploads.map(({ kind, storagePrefix, files }) => ({
+    kind,
+    lessons: played.filter((one) => one.storagePrefix === storagePrefix).length,
+    bytes: files.find(({ path }) => path === MANIFEST_NAMES[kind])?.size ?? 0,
+  }));
+  const kept = played.reduce(
+    (sum, { settings }) => sum + (settings ? settingsBytes(settings) : 0),
+    0,
+  );
+  if (Math.max(manifestBytes(manifests), kept) > MAX_MANIFEST_BYTES) {
+    const most = `${MAX_MANIFEST_BYTES / 1024 ** 2} MiB`;
+    const text = `The manifests of its packages are too large for one file: ${most} together at most`;
+    throw new ApiError('payload_too_large', text);
+  }
+}
+
 /** Refuses a course whose file would be larger than what an import takes, before any of it is sent. */
 export function checkSize(contents: CourseContents): void {
+  checkManifests(contents);
   const sizes = sizesOf(contents);
   const { maxFiles, maxUploadBytes, maxFileBytes } = COURSE_FILE_LIMITS;
   const [course, , ...files] = sizes;

@@ -27,7 +27,11 @@ export type NewPackageRow = PackageBase &
         launchHref: string;
         settings: Record<string, unknown>;
       }
-    | { kind: 'cmi5'; structure: unknown }
+    | {
+        kind: 'cmi5';
+        /** As the text of its JSON: as objects, those of all packages take several times the memory. */
+        structure: string;
+      }
   );
 
 export interface NewVideoFile extends ProbedVideo {

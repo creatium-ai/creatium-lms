@@ -1,31 +1,41 @@
 import { type NewPackageRow } from '@open-lms/db';
 import { CMI5_MANIFEST, type Cmi5Contents } from '../cmi5/course-structure.js';
-import { checkPackage, type FoundPackage } from '../scorm/package/import.js';
+import { checkPackage } from '../scorm/package/import.js';
 import { DEFAULT_LIMITS } from '../scorm/package/limits.js';
-import { lessonsIn, type PackageLaunch, SCORM_MANIFEST } from '../scorm/package/manifest.js';
+import {
+  type Lesson as ScormLesson,
+  lessonsIn,
+  type PackageLaunch,
+  SCORM_MANIFEST,
+} from '../scorm/package/manifest.js';
 import { type ZipListing } from '../scorm/package/zip.js';
 import { type Files } from './files.js';
 import { type CourseFile, lessonsOf } from './format.js';
-import { MAX_LISTED_FILES } from './limits.js';
+import { MAX_LISTED_FILES, MAX_MANIFEST_BYTES } from './limits.js';
+import { MANIFEST_NAMES, manifestBytes, settingsBytes } from './manifests.js';
 import { refusedFile, withPackage } from './refused.js';
 
 type Playing = Extract<ReturnType<typeof lessonsOf>[number]['content'], { package: string }>;
-type Found =
-  | ({ kind: 'scorm' } & FoundPackage<PackageLaunch>)
-  | ({ kind: 'cmi5' } & FoundPackage<Cmi5Contents>);
-
-/** One package of the file, checked as an upload of it alone would be. */
-export type CheckedPackage = Found & {
-  folder: string;
-  listing: ZipListing;
-  /** Of the first lesson that plays it. */
-  title: string;
-};
+type PlayingScorm = Extract<Playing, { kind: 'scorm' }>;
 
 /** What a row of a package says about what it plays. */
 export type Played<K extends NewPackageRow = NewPackageRow> = K extends NewPackageRow
   ? Omit<K, 'id' | 'itemId' | 'totalBytes' | 'storagePrefix' | 'files'>
   : never;
+
+/** One package of the file, checked as an upload of it alone would be. */
+export interface CheckedPackage {
+  kind: Playing['kind'];
+  folder: string;
+  listing: ZipListing;
+  /** Of the first lesson that plays it. */
+  title: string;
+  fileCount: number;
+  /** Bytes of all its files. */
+  totalBytes: number;
+  /** For each lesson that plays it, in their order. Nothing else of its manifest is kept. */
+  played: Played[];
+}
 
 type Lesson = ReturnType<typeof lessonsOf>[number];
 const isPlaying = (lesson: Lesson): lesson is Lesson & { content: Playing } =>
@@ -49,79 +59,117 @@ function checkLimits({ files }: ZipListing, folder: string): void {
   }
 }
 
-async function checkOne(
-  files: Files,
-  { title, content: { package: folder, kind } }: Lesson & { content: Playing },
-): Promise<CheckedPackage> {
-  const listing = within(files, folder);
-  const one = { title, folder, listing };
-  checkLimits(listing, folder);
-  return withPackage(one, async () =>
-    kind === 'scorm'
-      ? { ...one, kind, ...(await checkPackage(SCORM_MANIFEST, listing, DEFAULT_LIMITS)) }
-      : { ...one, kind, ...(await checkPackage(CMI5_MANIFEST, listing, DEFAULT_LIMITS)) },
-  );
-}
-
-type PlayingScorm = Extract<Playing, { kind: 'scorm' }>;
-
 /** The lesson of a SCORM package it names. Of several with its address, the one that has its turn. */
-function lessonAt(from: PackageLaunch, { launch, identifier }: PlayingScorm, turn: number) {
-  const same = lessonsIn(from).filter(({ launchHref }) => launchHref === launch);
+function lessonAt(all: readonly ScormLesson[], { launch, identifier }: PlayingScorm, turn: number) {
+  const same = all.filter(({ launchHref }) => launchHref === launch);
   return identifier === undefined
     ? same[Math.min(turn, same.length - 1)]
     : same.find(({ itemIdentifier }) => itemIdentifier === identifier);
 }
 
-/** Picks the lessons of packages by their addresses, as `course.json` names them. */
-export function lessonPicker(packages: readonly CheckedPackage[]) {
-  const byFolder = new Map(packages.map((one) => [one.folder, one]));
-  const turns = new Map<string, number>();
-  return (content: Playing): { from: CheckedPackage; played: Played } => {
-    const from = byFolder.get(content.package) as CheckedPackage;
-    const { warnings } = from.launch;
-    if (from.kind === 'cmi5' || content.kind === 'cmi5') {
-      const { title, course: structure } = from.launch as Cmi5Contents;
-      return { from, played: { kind: 'cmi5', title, structure, warnings } };
-    }
+function scormPlayed(launch: PackageLaunch, playing: readonly PlayingScorm[]) {
+  const { warnings } = launch;
+  const all = lessonsIn(launch);
+  return playing.map((content, at) => {
     // Two lessons of a package can have one address: they come in the order of the package.
-    const key = `${content.package} ${content.launch}`;
-    const turn = turns.get(key) ?? 0;
-    turns.set(key, turn + 1);
-    const lesson = lessonAt(from.launch, content, turn);
+    const turn = playing.slice(0, at).filter((one) => one.launch === content.launch).length;
+    const lesson = lessonAt(all, content, turn);
     if (!lesson) {
       throw refusedFile('A lesson is not in its package', content.package);
     }
     const { title, launchHref, settings } = lesson;
     const { scormVersion } = settings;
     const played = { title, launchHref, scormVersion, settings: { ...settings }, warnings };
-    return { from, played: { kind: 'scorm', ...played } };
-  };
+    return { kind: 'scorm', ...played } as const;
+  });
 }
 
-/** Checks every package that a lesson plays. Several lessons can play from one. */
-export async function checkPackages(files: Files, course: CourseFile): Promise<CheckedPackage[]> {
-  const lessons = lessonsOf(course).filter(isPlaying);
-  const playing = lessons.map(({ content }) => content);
-  const firsts = new Map<string, (typeof lessons)[number]>();
-  for (const lesson of lessons) {
-    const { package: folder, kind } = lesson.content;
-    const first = firsts.get(folder) ?? lesson;
-    if (first.content.kind !== kind) {
+function cmi5Played({ title, course, warnings }: Cmi5Contents, count: number): Played[] {
+  const one: Played = { kind: 'cmi5', title, structure: JSON.stringify(course), warnings };
+  return Array.from({ length: count }, () => one);
+}
+
+const tooLargeTogether = () =>
+  refusedFile('The manifests of its packages are too large together', 'packages');
+
+/** Several lessons can play the same one of a package, and each keeps its settings. */
+class Room {
+  private bytes = 0;
+
+  take(played: readonly { settings: object }[]): void {
+    this.bytes += played.reduce((sum, { settings }) => sum + settingsBytes(settings), 0);
+    if (this.bytes > MAX_MANIFEST_BYTES) {
+      throw tooLargeTogether();
+    }
+  }
+}
+
+/** What a manifest says of the lessons that play, in copies: a part of a text would keep it all. */
+async function readPackage(listing: ZipListing, playing: readonly Playing[], room: Room) {
+  const scorm = playing.filter((one) => one.kind === 'scorm');
+  if (scorm.length > 0) {
+    const { launch, ...sizes } = await checkPackage(SCORM_MANIFEST, listing, DEFAULT_LIMITS);
+    const played = scormPlayed(launch, scorm);
+    room.take(played);
+    return { ...sizes, played: structuredClone(played) };
+  }
+  const { launch, ...sizes } = await checkPackage(CMI5_MANIFEST, listing, DEFAULT_LIMITS);
+  return { ...sizes, played: structuredClone(cmi5Played(launch, playing.length)) };
+}
+
+interface Package {
+  title: string;
+  folder: string;
+  playing: Playing[];
+}
+
+async function checkOne(files: Files, { title, folder, playing }: Package, room: Room) {
+  const listing = within(files, folder);
+  const one = { title, folder, listing };
+  checkLimits(listing, folder);
+  const read = await withPackage(one, () => readPackage(listing, playing, room));
+  return { ...one, kind: playing[0].kind, ...read };
+}
+
+/** The packages that lessons play. Several lessons can play from one. */
+function packagesOf(course: CourseFile): Package[] {
+  const all = new Map<string, Package>();
+  for (const { title, content } of lessonsOf(course).filter(isPlaying)) {
+    const { package: folder, kind } = content;
+    const one = all.get(folder) ?? { title, folder, playing: [] };
+    if (one.playing.some((other) => other.kind !== kind)) {
       throw refusedFile('A package is named as SCORM and as cmi5', 'course.json');
     }
-    firsts.set(folder, first);
+    one.playing.push(content);
+    all.set(folder, one);
   }
+  return [...all.values()];
+}
+
+/** Before any of them is read: what they say of themselves is held in memory. */
+function checkManifests(files: Files, packages: readonly Package[]): void {
+  const sizes = packages.map(({ folder, playing }) => {
+    const { kind } = playing[0];
+    const name = `${folder}/${MANIFEST_NAMES[kind]}`;
+    return { kind, lessons: playing.length, bytes: files.has(name) ? files.sizeOf(name) : 0 };
+  });
+  if (manifestBytes(sizes) > MAX_MANIFEST_BYTES) {
+    throw tooLargeTogether();
+  }
+}
+
+/** Checks every package that a lesson plays. */
+export async function checkPackages(files: Files, course: CourseFile): Promise<CheckedPackage[]> {
+  const packages = packagesOf(course);
+  checkManifests(files, packages);
+  const room = new Room();
   const checked: CheckedPackage[] = [];
-  for (const first of firsts.values()) {
-    checked.push(await checkOne(files, first));
+  for (const one of packages) {
+    checked.push(await checkOne(files, one, room));
   }
-  const sizes = new Map(checked.map((one) => [one.folder, one.fileCount]));
-  const listed = playing.reduce((sum, one) => sum + (sizes.get(one.package) ?? 0), 0);
+  const listed = checked.reduce((sum, { fileCount, played }) => sum + fileCount * played.length, 0);
   if (listed > MAX_LISTED_FILES) {
     throw refusedFile('The packages have too many lessons and files for one course', 'packages');
   }
-  // Whether each lesson is in its package, while nothing is stored yet.
-  playing.forEach(lessonPicker(checked));
   return checked;
 }
