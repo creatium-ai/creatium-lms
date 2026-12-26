@@ -1,5 +1,6 @@
 import type { LtiField } from '@open-lms/contracts';
 import { useState } from 'react';
+import { useLostSaves } from '../../../../_form/useLostSaves';
 import type { Refused } from '../_actions/outcome';
 import { beforeMyTicks } from '../_state/allowed';
 import { checkTool, type ToolCheck, type ToolValues } from '../_state/form';
@@ -18,7 +19,7 @@ interface SeenTool {
 export function useSeenTool(tool: OutsideTool | null): SeenTool {
   // The page can be drawn again with someone else's change while the form is open.
   const [opened] = useState(tool);
-  const [tried, setTried] = useState<readonly ToolValues[]>([]);
+  const { lost: tried, lose } = useLostSaves<ToolValues>();
   return {
     check: (values) => checkTool(values, opened, tried),
     allowedBefore: (values) =>
@@ -28,7 +29,7 @@ export function useSeenTool(tool: OutsideTool | null): SeenTool {
       ]),
     hear: ({ reason }, values) => {
       if (reason === 'unreachable') {
-        setTried((before) => [...before, values]);
+        lose(values);
       }
     },
   };

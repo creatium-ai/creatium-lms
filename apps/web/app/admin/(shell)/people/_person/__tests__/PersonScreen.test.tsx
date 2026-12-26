@@ -176,6 +176,39 @@ describe('editing the details', () => {
     expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull();
   });
 
+  it('sends the old name again after a save without an answer, which may have stored another', async () => {
+    const { rerender } = show();
+    await edit();
+    const name = field('Name').value;
+    await retype('Name', 'Farid Wrong');
+    answer({ kind: 'unreachable' });
+    await save();
+    await waitFor(() => expect(button('Save')).toBeTruthy());
+    const stored = aPerson({ displayName: 'Farid Wrong' });
+    const view: PersonView = { kind: 'person', person: stored };
+    rerender(<PersonScreen view={view} viewer={ADMIN} added={false} />);
+    await retype('Name', name);
+    answer(done(aPerson()));
+    await save();
+    expect(action).toHaveBeenLastCalledWith(PERSON_ID, {
+      kind: 'edit',
+      changes: { displayName: name },
+    });
+    expect(action).toHaveBeenCalledTimes(2);
+  });
+
+  it('sends nothing after a save that was refused, when all is as it was again', async () => {
+    show();
+    await edit();
+    const name = field('Name').value;
+    await retype('Name', 'Farid Wrong');
+    answer({ kind: 'failed', requestId: null });
+    await save();
+    await retype('Name', name);
+    await save();
+    expect(action).toHaveBeenCalledTimes(1);
+  });
+
   it('lets the email of a person who never signed in be changed', async () => {
     const invited = aPerson({ status: 'invited', hasSignedIn: false });
     answer(done({ ...invited, email: 'new@example.org' }));

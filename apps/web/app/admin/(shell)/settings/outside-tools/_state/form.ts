@@ -1,4 +1,5 @@
 import { LTI_FIELDS, LtiToolChange, LtiToolInput, type LtiField } from '@open-lms/contracts';
+import { fieldsToSend } from '../../../../_form/fields-to-send';
 import { fitsLines, linesOf as customLines, readCustom } from './custom';
 import type { OutsideTool } from './tool';
 
@@ -102,23 +103,16 @@ function bodyOf(values: ToolValues) {
   };
 }
 
-const isSame = (one: unknown, other: unknown): boolean =>
-  JSON.stringify(one) === JSON.stringify(other);
-
 /**
  * Only what this form changed, so nobody else's change is undone, and what the box of the custom
  * parameters cannot show is never lost. `tried` was sent and got no answer, so it may be saved.
  */
 function changedOf(values: ToolValues, tool: OutsideTool, tried: readonly ToolValues[]) {
-  const seen = [valuesOf(tool), ...tried].map(
-    (one) => new Map<string, unknown>(Object.entries(bodyOf(one))),
+  const body: Partial<ReturnType<typeof bodyOf>> = bodyOf(values);
+  const fields = fieldsToSend(body, bodyOf(valuesOf(tool)), tried.map(bodyOf)).filter(
+    (field) => !(field === 'key' && keepsKey(values, tool)),
   );
-  const changed = Object.entries(bodyOf(values)).filter(
-    ([field, value]) =>
-      seen.some((one) => !isSame(value, one.get(field))) &&
-      !(field === 'key' && keepsKey(values, tool)),
-  );
-  return Object.fromEntries(changed);
+  return Object.fromEntries(fields.map((field) => [field, body[field]]));
 }
 
 const KEY_FIELDS: Readonly<Record<string, PlainField>> = {
