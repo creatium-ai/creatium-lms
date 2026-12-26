@@ -15,7 +15,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { addressChecks, contentChecks, ltiCourseRules, markChecks } from './course-rules.js';
+import { courseRules, markRules } from './course-rules.js';
 import { organisations } from './organisations.js';
 import { users } from './people.js';
 
@@ -104,15 +104,6 @@ export const courses = pgTable(
     index('courses_org_title').on(t.organisationId, sql`lower(${t.title})`, t.id),
     check('courses_title_length', sql`char_length(${t.title}) between 1 and 200`),
     index('courses_org_category').on(t.organisationId, sql`lower(${t.category})`),
-    index('courses_deleted')
-      .on(t.deletedAt)
-      .where(sql`${t.deletedAt} is not null`),
-    // For the person who goes: the database takes them out of what they deleted.
-    index('courses_deleted_by')
-      .on(t.deletedBy)
-      .where(sql`${t.deletedBy} is not null`),
-    // A server from before knows nothing of `deleted_at`: this keeps it from publishing one.
-    check('courses_deleted_is_draft', sql`${t.deletedAt} is null or not ${t.published}`),
     check('courses_objectives_count', sql`cardinality(${t.objectives}) <= 8`),
     check('courses_cover_photo_name', sql`${t.coverPhoto} ~ '^[a-z]+(-[a-z]+)*$'`),
     check(
@@ -126,9 +117,7 @@ export const courses = pgTable(
       columns: [t.videoId, t.organisationId],
       foreignColumns: [videos.id, videos.organisationId],
     }),
-    ...contentChecks(t),
-    ...addressChecks(t),
-    ...ltiCourseRules(t),
+    ...courseRules(t),
     // The same bound as MAX_VIDEO_SECONDS in the API's shapes: a whole day.
     check('courses_duration_in_range', sql`${t.durationSeconds} between 1 and 86400`),
     check('courses_modules_or_content', sql`not ${t.hasModules} or ${t.kind} is null`),
@@ -241,11 +230,7 @@ export const enrolments = pgTable(
     index('enrolments_org_standing')
       .on(t.organisationId, t.courseId, t.userId, t.completedAt)
       .where(sql`${t.removedAt} is null`),
-    // For the delete of a person, which looks for the marks they made.
-    index('enrolments_completed_by')
-      .on(t.completedBy)
-      .where(sql`${t.completedBy} is not null`),
-    ...markChecks(t),
+    ...markRules(t),
     foreignKey({
       name: 'enrolments_user_organisation_fk',
       columns: [t.userId, t.organisationId],
