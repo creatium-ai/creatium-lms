@@ -35,6 +35,17 @@ test('an admin assigns a course to a group and a team, then takes it from the gr
       courses.dialog.getByText('2 people will get this course. 1 more has it already.'),
     ).toBeVisible();
     await expectSound(page);
+    const due = courses.dialog.getByRole('checkbox', { name: 'Set a due date' });
+    const also = courses.dialog.getByText(
+      'People who have it already get this due date too, unless theirs is earlier.',
+    );
+    await due.check();
+    await expect(also).toHaveCount(0);
+    await courses.dialog.getByLabel('Due date', { exact: true }).fill('2999-01-12');
+    await expect(also).toBeVisible();
+    await expectSound(page);
+    await due.uncheck();
+    await expect(also).toHaveCount(0);
     expect(await saved()).toBe(0);
     await courses.dialogButton('Assign').click();
     await expect(courses.assigned.getByText('Book club now has this course.')).toBeVisible();

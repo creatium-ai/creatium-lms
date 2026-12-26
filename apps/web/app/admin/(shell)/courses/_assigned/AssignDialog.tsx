@@ -3,7 +3,9 @@
 import { Button, Checkbox, Dialog, Notice } from '@open-lms/maker-ui';
 import type { JSX, RefObject } from 'react';
 import type { CountResult } from '../_actions/assign';
+import { alsoDueText } from '../_due/due-copy';
 import { DueField } from '../_due/DueField';
+import { dueOf } from '../_due/model';
 import {
   ASSIGN_COPY as C,
   assignFailed,
@@ -55,6 +57,18 @@ function Count({ count, who, from, onRetry }: CountProps): JSX.Element {
   );
 }
 
+/** The due date, and what it does to people who have the course already. The region stays. */
+function Due({ assign: { count, due, saving } }: { assign: Assign }): JSX.Element {
+  const some = count?.kind === 'counted' && count.alreadyEnrolled > 0;
+  const also = some ? alsoDueText(dueOf(due.draft)) : null;
+  return (
+    <div>
+      <DueField withDays due={due} disabled={saving} />
+      <div role="status">{also === null ? null : <S.DueNote>{also}</S.DueNote>}</div>
+    </div>
+  );
+}
+
 function fromOf({ group }: AssignSubject, choice: Choice | null): GivenFrom {
   if (group !== undefined) {
     return 'fromGroup';
@@ -63,7 +77,7 @@ function fromOf({ group }: AssignSubject, choice: Choice | null): GivenFrom {
 }
 
 function Body({ assign, subject }: { assign: Assign; subject: AssignSubject }): JSX.Element {
-  const { choice, count, due, failure, saving, choose } = assign;
+  const { choice, count, failure, saving, choose } = assign;
   const from = fromOf(subject, choice);
   return (
     <S.Stack>
@@ -81,7 +95,7 @@ function Body({ assign, subject }: { assign: Assign; subject: AssignSubject }): 
           <Count count={count} who={choice.audience} from={from} onRetry={() => choose(choice)} />
         </div>
       )}
-      <DueField withDays due={due} disabled={saving} />
+      <Due assign={assign} />
       {failure === null ? null : (
         <Notice tone="warning" role="alert">
           {assignFailed(failure, from)}
