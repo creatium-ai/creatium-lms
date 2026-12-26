@@ -173,13 +173,16 @@ describe('the routes', () => {
   });
 
   // Adding a tool lets an AI assistant call the route for the signed-in person, so it is on purpose.
-  it('offer only the five learner reads as MCP tools', () => {
+  it('offer only five reads for learners and three for who makes courses as MCP tools', () => {
     const tools = declared.flatMap((r) =>
       [r.mcp ?? []].flat().map((tool) => `${tool.name} ${r.method} ${r.path}`),
     );
     expect(tools).toEqual([
       'get_current_user get /me',
       'get_my_learning_profile get /me/profile',
+      'list_courses_i_manage get /courses',
+      'get_course_content get /courses/:courseId/content',
+      'get_lesson_page get /lesson-pages/:pageId/markdown',
       'list_my_courses get /me/courses',
       'get_course get /me/courses/:courseId',
       'get_my_progress get /me/progress',
@@ -225,6 +228,7 @@ describe('the routes', () => {
       'put /me/password': 'signed-in',
       'put /me/two-step': 'signed-in',
       'delete /me/two-step': 'signed-in',
+      'delete /me/google': 'signed-in',
       'get /me/mcp-connection': 'signed-in',
       'get /me/lms': 'signed-in',
       'post /me/lms': 'signed-in',
@@ -324,11 +328,15 @@ describe('the routes', () => {
       'put /org-units/:id/roles/:role/people/:userId': 'roles.manage',
       'delete /org-units/:id/roles/:role/people/:userId': 'roles.manage',
       'post /courses': 'courses.manage',
+      'post /courses/spreadsheet/check': 'courses.manage',
+      'post /courses/spreadsheet': 'courses.manage',
       'get /courses': 'courses.manage',
       'get /course-categories': 'courses.manage',
+      'patch /course-categories': 'courses.manage',
       'get /packages/status': 'courses.manage',
       'get /courses/:courseId': 'courses.manage',
       'patch /courses/:courseId': 'courses.manage',
+      'post /courses/:courseId/copy': 'courses.manage',
       'post /courses/:courseId/publish': 'courses.manage',
       'post /courses/:courseId/unpublish': 'courses.manage',
       'delete /courses/:courseId': 'courses.manage',
@@ -346,6 +354,7 @@ describe('the routes', () => {
       'post /video-uploads/:uploadId/complete': 'courses.manage',
       'delete /video-uploads/:uploadId': 'courses.manage',
       'get /courses/:courseId/modules': 'courses.manage',
+      'get /courses/:courseId/content': 'courses.manage',
       'put /courses/:courseId/modules': 'courses.manage',
       'put /courses/:courseId/scorm-package': 'courses.manage',
       'put /courses/:courseId/cmi5-package': 'courses.manage',
@@ -369,6 +378,10 @@ describe('the routes', () => {
       'post /me/attempts/:attemptId/complete': 'signed-in',
       'post /me/attempts/:attemptId/playback': 'signed-in',
       'get /me/courses/:courseId/video-preview': 'signed-in',
+      'get /me/videos/:videoId/captions/:language': 'signed-in',
+      'get /videos/:videoId/captions': 'courses.manage',
+      'put /videos/:videoId/captions/:language': 'courses.manage',
+      'delete /videos/:videoId/captions/:language': 'courses.manage',
       'get /media/videos/:token': 'public',
       'get /progress/courses': { permission: 'progress.read', over: 'unit' },
       'get /progress/courses/:courseId/learners': { permission: 'progress.read', over: 'unit' },
@@ -415,6 +428,7 @@ describe('the routes', () => {
       'post /library-items/:libraryItemId/restore': 'courses.manage',
       'post /lesson-pages': 'courses.manage',
       'get /lesson-pages/:pageId': 'courses.manage',
+      'get /lesson-pages/:pageId/markdown': 'courses.manage',
       'put /lesson-pages/:pageId': 'courses.manage',
       'post /lesson-pictures': 'courses.manage',
       'get /lesson-pictures/:pictureId': 'courses.manage',

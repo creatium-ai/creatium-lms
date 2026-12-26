@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { anUploadedVideo } from '../../../../../../test/courses';
+import { aCourse, anUploadedVideo } from '../../../../../../test/courses';
 import { renderInTheme } from '../../../../../../test/render';
 import { changeCourseAction, sendPictureAction } from '../../_actions/actions';
 import type { SaveResult } from '../../_actions/change';
@@ -28,6 +28,7 @@ vi.mock('../../_actions/actions', () => ({
 vi.mock('../../../brand/_screen/shrink', () => ({ shrink: vi.fn() }));
 
 const ID = '22222222-2222-4222-8222-222222222201';
+const SAVED = '2026-12-01T08:00:00.000Z';
 const WATCH = 'https://www.youtube.com/watch?v=abcDEF123_-';
 const field = (name: string) => screen.getByRole('textbox', { name: new RegExp(`^${name}`) });
 const fill = (box: HTMLElement, value: string) => fireEvent.change(box, { target: { value } });
@@ -39,7 +40,7 @@ describe('changing a course', () => {
   const change = (published: boolean, url = 'https://m.example.org/a.mp4') =>
     renderInTheme(
       <CourseForm
-        course={{ id: ID, title: 'Price talk', thumbnailUrl: null }}
+        course={{ id: ID, title: 'Price talk', thumbnailUrl: null, updatedAt: SAVED }}
         rules={{ needsLength: published }}
         initial={{
           ...EMPTY_FORM,
@@ -66,6 +67,7 @@ describe('changing a course', () => {
       values: expect.objectContaining({ title: 'Price talks', kind: 'video' }) as unknown,
       rules: { needsLength: false, contentFixed: true },
       shownPhoto: expect.any(String) as unknown,
+      shownCategory: '',
     });
     await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/admin/courses/${ID}?changed=1`));
   });
@@ -85,6 +87,7 @@ describe('changing a course', () => {
     expect(changeCourseAction).toHaveBeenCalledWith(course.id, {
       values,
       rules: { ...rules, contentFixed: true },
+      shownCategory: '',
     });
   });
 
@@ -96,7 +99,21 @@ describe('changing a course', () => {
     expect(changeCourseAction).toHaveBeenCalledWith(ID, {
       values: expect.objectContaining({ url: 'https://m.example.org/b.mp4' }) as unknown,
       rules: { needsLength: false },
+      shownCategory: '',
     });
+  });
+
+  it('tells which category it opened with, so an untouched one is not sent', async () => {
+    vi.mocked(changeCourseAction).mockResolvedValue({ kind: 'saved', id: ID });
+    const course = { ...aCourse(), category: 'Sales' };
+    renderInTheme(
+      <CourseForm course={course} rules={rulesOf(course)} initial={valuesOf(course)} />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(changeCourseAction).toHaveBeenCalledWith(
+      course.id,
+      expect.objectContaining({ shownCategory: 'Sales' }),
+    );
   });
 
   it('names what is wrong, goes to the first field, and sends nothing', async () => {
@@ -143,6 +160,7 @@ describe('changing a course', () => {
     expect(changeCourseAction).toHaveBeenCalledWith(ID, {
       values: expect.objectContaining({ title: 'Price talk', kind: 'link', url: WATCH }) as unknown,
       rules: { needsLength: false },
+      shownCategory: '',
     });
   });
 
@@ -156,6 +174,7 @@ describe('changing a course', () => {
       values: expect.objectContaining({ kind: 'video', url: WATCH }) as unknown,
       rules: { needsLength: false, contentFixed: true },
       shownPhoto: expect.any(String) as unknown,
+      shownCategory: '',
     });
   });
 
@@ -172,7 +191,7 @@ describe('changing a course', () => {
     vi.mocked(changeCourseAction).mockResolvedValue({ kind: 'saved', id: ID });
     renderInTheme(
       <CourseForm
-        course={{ id: ID, title: 'Data safety', thumbnailUrl: null }}
+        course={{ id: ID, title: 'Data safety', thumbnailUrl: null, updatedAt: SAVED }}
         rules={{ contentFixed: true, needsLength: true }}
         initial={{ ...EMPTY_FORM, title: 'Data safety' }}
       />,
@@ -189,7 +208,7 @@ describe('leaving the form', () => {
   const show = () =>
     renderInTheme(
       <CourseForm
-        course={{ id: ID, title: 'Price talk', thumbnailUrl: null }}
+        course={{ id: ID, title: 'Price talk', thumbnailUrl: null, updatedAt: SAVED }}
         rules={{ contentFixed: true }}
         initial={{ ...EMPTY_FORM, title: 'Price talk', description: 'How to talk about price.' }}
       />,
@@ -288,7 +307,7 @@ describe('leaving the form', () => {
 
 describe('changing the picture of a course', () => {
   const PICTURE = { contentType: 'image/png', data: 'AAAA' } as const;
-  const NONE = { id: ID, title: 'Price talk', thumbnailUrl: null };
+  const NONE = { id: ID, title: 'Price talk', thumbnailUrl: null, updatedAt: SAVED };
   const show = (course: SavedCourse = NONE) =>
     renderInTheme(
       <CourseForm

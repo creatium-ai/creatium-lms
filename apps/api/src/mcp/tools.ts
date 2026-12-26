@@ -1,6 +1,7 @@
 import { z, type ZodRawShape } from 'zod';
 import { type Principal } from '../auth/principal.js';
 import { allows, type RouteTool, type Sources } from '../http/route.js';
+import { groupOf } from './catalog.js';
 
 /** A flagged route with its params and query as one object schema: the tool's arguments. */
 export interface PreparedTool {
@@ -28,9 +29,28 @@ export function prepareTools(routes: readonly RouteTool[]): PreparedTool[] {
   });
 }
 
-/** The tools this person may call, by the same access rule the route applies. */
+/** Whether a tool is there for this person: by the route's own access rule, and its group is on. */
+export function isOffered(principal: Principal, { access, mcp }: RouteTool): boolean {
+  const group = groupOf(mcp.name);
+  const isOff = group !== undefined && principal.toolsOff?.includes(group) === true;
+  return !isOff && allows(access, principal);
+}
+
+/** The tools this person may call. */
 export const toolsFor = (principal: Principal, tools: readonly PreparedTool[]): PreparedTool[] =>
-  tools.filter((tool) => allows(tool.route.access, principal));
+  tools.filter(({ route }) => isOffered(principal, route));
+
+/**
+ * The arguments of a read as a request would send them. The SDK has already read them with the
+ * route's schemas, and those know yes and no only as text.
+ */
+export const asText = (args: Record<string, unknown>): Record<string, unknown> =>
+  Object.fromEntries(
+    Object.entries(args).map(([name, value]) => [
+      name,
+      typeof value === 'boolean' ? String(value) : value,
+    ]),
+  );
 
 const PATH_PARAM = /:(\w+)/g;
 

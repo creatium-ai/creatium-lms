@@ -56,7 +56,7 @@ export const OnWide = styled('span')({ [PHONE]: { display: 'none' } });
 export const OnPhone = styled('span')({ display: 'none', [PHONE]: { display: 'inline' } });
 
 const FIELDS: CSSObject = {
-  '& input': { fontSize: 16, fontWeight: 400, color: INK },
+  '& input': { fontSize: 16, fontWeight: 450, color: INK },
   '& label': { color: INK, fontSize: 14, lineHeight: 1.3, fontWeight: 500 },
   '& div:has(> label)': { gap: 5 },
   '& button': { letterSpacing: 0 },
@@ -74,13 +74,14 @@ export const Card = styled('section')(({ theme }) => {
     padding: '30px 26px 24px',
     borderRadius: 28,
     border: `1px solid color-mix(in srgb, ${maker.scale.paper.white} 80%, transparent)`,
-    background: `linear-gradient(145deg, color-mix(in srgb, ${maker.scale.paper.white} 72%, transparent), color-mix(in srgb, ${maker.scale.paper.white} 40%, transparent))`,
+    background: `linear-gradient(145deg, color-mix(in srgb, ${maker.scale.paper.white} 86%, transparent), color-mix(in srgb, ${maker.scale.paper.white} 61%, transparent))`,
     backdropFilter: 'blur(26px) saturate(1.35)',
     '& form': { display: 'grid', gap: 20 },
+    '& form[hidden]': { display: 'none' },
     ...FIELDS,
     '& [data-field-frame]': {
       padding: '0 17px',
-      borderRadius: 14,
+      borderRadius: 12,
       '&:not(:hover, :focus-within, [data-invalid="true"])': {
         boxShadow: `inset 0 0 0 1px ${maker.border.input}`,
       },
@@ -88,7 +89,7 @@ export const Card = styled('section')(({ theme }) => {
     '& p': { ...typography.bodySm, margin: 0, color: SOFT },
     '& button[data-variant="primary"]': { color: maker.scale.paper.white },
     // What is said under a field.
-    '& p[id$="-hint"]': { marginTop: 2, fontSize: 13, lineHeight: 1.55, fontWeight: 400 },
+    '& p[id$="-hint"]': { marginTop: 2, fontSize: 14, lineHeight: 1.5, fontWeight: 450 },
     [WIDE]: { maxWidth: 410, margin: 0, padding: 36 },
     // A small phone: less air, so the button stays in view.
     '@media (max-width: 859.95px) and (max-height: 720px)': {
@@ -127,13 +128,13 @@ export const Head = styled('div')({
 export const Title = styled('h1')(({ theme }) => ({
   ...theme.typography.pageTitle,
   margin: 0,
-  fontSize: 34,
+  fontSize: 36,
   lineHeight: 1.12,
-  letterSpacing: '-0.04em',
+  letterSpacing: '-0.03em',
   color: theme.maker.surface.action,
   textWrap: 'balance',
   '&:focus': { outline: 'none' },
-  [PHONE]: { fontSize: 25 },
+  [PHONE]: { fontSize: 28 },
 }));
 
 export const Lead = styled('p')({ textWrap: 'balance' });
@@ -153,6 +154,30 @@ export const Ways = styled('div')({
   // Two side by side, unless the phone is too narrow for "Company SSO" in half of it.
   '&[data-short]': { gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))' },
 });
+
+/** By Google's own rules for a button on a light page: its colors, its mark and its words. */
+export const GoogleButton = styled('button')(({ theme: { maker, typography } }) => ({
+  ...typography.buttonLg,
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: 10,
+  width: '100%',
+  minHeight: maker.controlHeight.lg,
+  padding: '0 12px',
+  borderRadius: 10,
+  border: '1px solid #747775',
+  background: '#ffffff',
+  color: '#1f1f1f',
+  fontWeight: 500,
+  cursor: 'pointer',
+  '& svg': { flex: 'none' },
+  '&:hover': { background: '#f7f8f8' },
+  '&:focus-visible': { outline: `2px solid ${maker.border.focused}`, outlineOffset: 2 },
+}));
+
+/** One link that looks like the main button, as wide as the card. */
+export const OneLink = styled('div')({ display: 'grid' });
 
 export const Foot = styled('p')({ textAlign: 'center' });
 

@@ -1,0 +1,73 @@
+import {
+  Captions,
+  CAPTIONS_MEDIA_TYPE,
+  CaptionsList,
+  CaptionsParams,
+  VideoParams,
+} from '@open-lms/contracts';
+import { type Database } from '@open-lms/db';
+import { type Api } from '../http/route.js';
+import { actorOf } from '../people/answer.js';
+import { captionsOf, dropCaptions, myCaptions, putCaptions } from '../videos/captions/service.js';
+
+const ACCESS = 'courses.manage';
+const ONE = '/videos/:videoId/captions/:language';
+
+function registerForAuthors(api: Api, db: () => Database): void {
+  api.route({
+    method: 'get',
+    path: '/videos/:videoId/captions',
+    access: ACCESS,
+    params: VideoParams,
+    response: CaptionsList,
+    errors: ['not_found'],
+    handler: ({ principal, params }) => captionsOf(db(), principal.organisationId, params.videoId),
+  });
+
+  /** The .vtt or .srt file as the raw body. It replaces what the video has in that language. */
+  api.route({
+    method: 'put',
+    path: ONE,
+    access: ACCESS,
+    params: CaptionsParams,
+    rawBody: CAPTIONS_MEDIA_TYPE,
+    response: CaptionsList,
+    errors: ['not_found', 'conflict', 'payload_too_large', 'company_storage_limit'],
+    handler: async ({ principal, requestId, params, raw, log }) => {
+      const list = await putCaptions(db(), actorOf(principal, requestId), params, raw);
+      log({ level: 'info', msg: 'video captions saved', ...params });
+      return list;
+    },
+  });
+
+  api.route({
+    method: 'delete',
+    path: ONE,
+    access: ACCESS,
+    params: CaptionsParams,
+    response: CaptionsList,
+    errors: ['not_found'],
+    handler: async ({ principal, requestId, params, log }) => {
+      const list = await dropCaptions(db(), actorOf(principal, requestId), params);
+      log({ level: 'info', msg: 'video captions removed', ...params });
+      return list;
+    },
+  });
+}
+
+/** Captions of an uploaded video. They belong to the file, whatever course or lesson plays it. */
+export function registerVideoCaptionRoutes(api: Api, db: () => Database): void {
+  registerForAuthors(api, db);
+
+  /** The captions of a video I may watch, by the same rule as the video itself. */
+  api.route({
+    method: 'get',
+    path: '/me/videos/:videoId/captions/:language',
+    access: 'signed-in',
+    params: CaptionsParams,
+    response: Captions,
+    errors: ['not_found'],
+    handler: ({ principal: { organisationId, id: userId }, params }) =>
+      myCaptions(db(), { organisationId, userId }, params),
+  });
+}
