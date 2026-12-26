@@ -60,11 +60,9 @@ export const Changes = styled('div')(({ theme }) => ({
   },
 }));
 
-/** What changes how the course stands for them, side by side. A phone has each on its own line. */
+/** What changes how the course stands for them, under each other and equally wide. */
 export const Group = styled('div')(({ theme }) => ({
-  display: 'flex',
-  flexWrap: 'wrap',
-  justifyContent: 'flex-end',
+  display: 'grid',
   gap: theme.maker.space.xs,
   '&:empty': { display: 'none' },
   [theme.breakpoints.down('sm')]: { display: 'contents' },
