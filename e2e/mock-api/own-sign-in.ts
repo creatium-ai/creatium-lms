@@ -1,5 +1,5 @@
-// The signed-in person's own password and authenticator: `/me/sign-in`, `/me/password` and
-// `/me/two-step`, by the real API's rules. The mock has no sign-in server, so a test says what it
+// The signed-in person's own password and authenticator: `/me/sign-in`, `/me/password`,
+// `/me/google` and `/me/two-step`, by the real API's rules. The mock has no sign-in server, so a test says what it
 // starts with through `signInStateOf`.
 import { MyPasswordBody, type MySignIn } from '@open-lms/contracts';
 import { NOT_VALID, type Answer } from './learning.ts';
@@ -12,6 +12,7 @@ export function signInStateOf(session: Session): MySignIn {
   const state = states.get(session) ?? {
     password: { set: false, canChange: true },
     twoStep: { on: false, canTurnOn: true, canTurnOff: false },
+    google: { since: '2026-01-05T10:00:00.000Z' },
     fresh: true,
   };
   states.set(session, state);
@@ -46,6 +47,11 @@ export const saveOwnPassword = (session: Session, input: unknown): Answer =>
         password: { set: true, canChange: true },
       })
     : NOT_VALID;
+
+export function disconnectOwnGoogle(session: Session): Answer {
+  states.set(session, { ...signInStateOf(session), google: undefined });
+  return readOwnSignIn(session);
+}
 
 export const turnOffOwnTwoStep = (session: Session): Answer =>
   changed(session, (state) => state.twoStep?.canTurnOff === true, {

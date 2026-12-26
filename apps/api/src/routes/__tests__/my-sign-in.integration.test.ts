@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { ErrorBody, MySignIn } from '@open-lms/contracts';
+import { linkGoogle } from '@open-lms/db';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '@open-lms/db/testing';
 import { loggedApp } from '../../__tests__/logged-app.js';
 import { auditAbout } from '../../__tests__/people.js';
@@ -366,5 +367,89 @@ describe('two-step sign-in, where the install requires it of every admin', () =>
     expect((await read(without.token)).fresh).toBe(false);
     expect(codeOf((await save(without.token)).body)).toBe('sign_in_again');
     expect(without.account.credentials).toHaveLength(2);
+  });
+});
+
+describe('a Google account that opens it', () => {
+  const connected = async (facts: Partial<FakeUser> = {}, ago = 10) => {
+    const me = await someone(facts, { ago });
+    const { id: subject, email } = me.account;
+    await linkGoogle(t.db, { googleId: `google-${subject}`, subject, email });
+    return me;
+  };
+  const disconnect = (token: string) => ask('delete', '/me/google', token);
+
+  it('is still shown after turning off two-step sign-in', async () => {
+    const me = await someone({ credentials: [OLD, otp()] }, { role: 'manager' });
+    const { id: subject, email } = me.account;
+    await linkGoogle(t.db, { googleId: `google-${subject}`, subject, email });
+    const before = (await read(me.token)).google;
+    expect(before?.since).toBeTruthy();
+    const res = await turnOff(me.token);
+    expect(res.status).toBe(200);
+    expect(MySignIn.parse(res.body).google).toEqual(before);
+  });
+
+  it('is left out of the response after saving a new password', async () => {
+    const me = await connected({ credentials: [OLD] });
+    expect((await read(me.token)).google?.since).toBeTruthy();
+    const res = await save(me.token);
+    expect(res.status).toBe(200);
+    expect(MySignIn.parse(res.body).google).toBeUndefined();
+  });
+
+  it('is shown, and disconnected by the person, with an older sign-in too', async () => {
+    const me = await connected({}, 7 * 3600);
+    expect((await read(me.token)).google?.since).toBeTruthy();
+    const res = await disconnect(me.token);
+    expect([res.status, MySignIn.parse(res.body).google]).toEqual([200, undefined]);
+    expect((await disconnect(me.token)).status).toBe(200);
+    expect((await actions(me.userId)).sort()).toEqual([
+      'person.google_linked',
+      'person.google_unlinked',
+    ]);
+    expect(subjects()).toEqual(['Google was disconnected from your account']);
+    for (const content of [mailer.sent[0].text, mailer.sent[0].html]) {
+      expect(content).toContain('“Continue with Google” reconnects your Google account');
+    }
+  });
+
+  it('returns the other sign-in settings unchanged after disconnecting', async () => {
+    const me = await connected({ credentials: [OLD, otp()] });
+    const before = await read(me.token);
+    expect(before.google).toBeDefined();
+    const res = await disconnect(me.token);
+    expect(res.status).toBe(200);
+    expect(MySignIn.parse(res.body)).toEqual({ ...before, google: undefined });
+  });
+
+  it('confirms a disconnect when the sign-in server is unavailable', async () => {
+    const me = await connected();
+    keycloak.failing = { status: 500 };
+    const res = await disconnect(me.token);
+    expect(res.status).toBe(200);
+    const state = MySignIn.parse(res.body);
+    expect(state.google).toBeUndefined();
+    expect(state.password).toEqual({ set: null, canChange: false });
+    keycloak.failing = {};
+    expect((await read(me.token)).google).toBeUndefined();
+    expect((await disconnect(me.token)).status).toBe(200);
+    expect(subjects()).toEqual(['Google was disconnected from your account']);
+    expect((await actions(me.userId)).sort()).toEqual([
+      'person.google_linked',
+      'person.google_unlinked',
+    ]);
+  });
+
+  it('is only ever the caller’s own', async () => {
+    const [me, other] = [await connected(), await connected()];
+    await disconnect(me.token);
+    expect((await read(other.token)).google).toBeDefined();
+  });
+
+  it('is over with a newer password', async () => {
+    const me = await connected();
+    me.account.credentials = [{ ...OLD, createdDate: Date.now() + 1000 }];
+    expect((await read(me.token)).google).toBeUndefined();
   });
 });
