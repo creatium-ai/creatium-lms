@@ -96,6 +96,8 @@ function saveOnce(
   rule: NewRule,
 ): Promise<RuleCreateResult | undefined> {
   return db.transaction(async (tx) => {
+    // Before the look at the course: deleting one takes its rules away under the same lock.
+    await lockRules(tx, rule.organisationId);
     const missing = await missingOf(tx, rule);
     if (missing) {
       return { status: missing };

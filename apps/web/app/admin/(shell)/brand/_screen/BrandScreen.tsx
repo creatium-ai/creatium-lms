@@ -4,6 +4,8 @@ import type { LearnerThemeId } from '@open-lms/contracts';
 import { PageHeader } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import type { BrandView } from '../../../../_api/brand';
+import { ADMIN_HOME } from '../../../_menu/menu';
+import { LeaveQuestion } from '../../people/_import/LeaveQuestion';
 import { BrandFields } from './BrandFields';
 import { COPY } from './copy';
 import { LiveState } from './LiveState';
@@ -35,6 +37,9 @@ export function BrandScreen({
       <PageHeader title={COPY.title} description={COPY.about} />
       <LiveState brand={brand} />
       <BrandFields brand={brand} themes={themes} logo={logo} ownAddress={ownAddress} />
+      {brand.changed ? (
+        <LeaveQuestion words={brand.busy ? COPY.leavingBusy : COPY.leaving} home={ADMIN_HOME} />
+      ) : null}
     </S.Column>
   );
 }

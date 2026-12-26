@@ -50,6 +50,8 @@ export const AUDIT_ACTIONS = [
   'course.published',
   'course.unpublished',
   'course.deleted',
+  'course.restored',
+  'course.deleted_for_good',
   'course.scorm_package_added',
   'course.cmi5_package_added',
   'course.modules_changed',

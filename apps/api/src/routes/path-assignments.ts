@@ -21,7 +21,8 @@ import { decodeCursor, encodeCursor } from '../cursor.js';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
-import { dueMoved, EnrolmentListKey } from './course-shapes.js';
+import { EnrolmentListKey } from './course-shapes.js';
+import { dueMoved } from './due-errors.js';
 import { noSuchPath, toAssignment } from './path-shapes.js';
 
 // The permission enrolment rules need: giving a path enrols people.

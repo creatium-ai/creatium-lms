@@ -19,6 +19,8 @@ export interface NewScormFile {
 export interface NewScormPackage {
   id: string;
   courseId: string;
+  /** What `lastDeletionOf` gave before the upload was read. */
+  deletionSeen?: string | null;
   /** Its place in a course made of modules. */
   target?: PackageTarget;
   scormVersion: ScormVersionName;

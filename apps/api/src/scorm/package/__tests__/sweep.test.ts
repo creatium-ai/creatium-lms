@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
-import { deleteCourse, schema } from '@open-lms/db';
+import { deleteCourse, deleteCourseForGood, schema } from '@open-lms/db';
 import {
   openTestDb,
   seedCmi5Package,
@@ -11,6 +11,7 @@ import {
   seedModule,
   seedOrganisation,
   seedScormPackage,
+  stored,
   type OpenTestDb,
 } from '@open-lms/db/testing';
 import { type LogEntry } from '../../../http/request-context.js';
@@ -57,8 +58,12 @@ async function upload(
   return { key, storagePrefix };
 }
 
-const remove = (courseId: string, organisationId = org) =>
-  deleteCourse(t.db, { organisationId, id: null, requestId: null }, courseId);
+/** For good: until then a deleted course keeps its files. */
+async function remove(courseId: string, organisationId = org) {
+  const install = { organisationId, id: null, requestId: null };
+  await deleteCourse(t.db, install, courseId);
+  return deleteCourseForGood(t.db, install, courseId, await stored.deletion(t.db, courseId));
+}
 
 const close = (organisationId: string, closedAt: Date | null = new Date()) =>
   t.db.update(organisations).set({ closedAt }).where(eq(organisations.id, organisationId));

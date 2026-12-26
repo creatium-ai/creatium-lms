@@ -86,6 +86,15 @@ export type FileCounts = { modules: string; lessons: string };
 /** With what says how it was made: as a copy of another course, or from the file of one. */
 type CourseCreated = { copiedFrom?: string } | FileCounts;
 
+/** The rules and paths it was taken out of, so an admin finds in the log what they were. */
+export type CourseDeleted = Deleted & { ruleIds?: string[]; pathIds?: string[] };
+
+const courseDeleted = ({ name, ruleIds, pathIds }: CourseDeleted): CourseDeleted => ({
+  ...deleted({ name }),
+  ...(ruleIds && { ruleIds: ruleIds.map(id) }),
+  ...(pathIds && { pathIds: pathIds.map(id) }),
+});
+
 /** A category has no id and no row of its own: its names are all there is to record. */
 export type CategoryRenamed = { category: string; previousCategory: string; courses: string };
 const MAX_CATEGORY = 60;
@@ -181,7 +190,9 @@ export interface CourseAudit {
   'course.updated': CourseChange;
   'course.published': Record<string, never>;
   'course.unpublished': Record<string, never>;
-  'course.deleted': Deleted;
+  'course.deleted': CourseDeleted;
+  'course.restored': Record<string, never>;
+  'course.deleted_for_good': Deleted;
   'course.scorm_package_added': ScormPackage;
   'course.cmi5_package_added': Cmi5Package;
   'course.modules_changed': ModulesChanged;
@@ -203,7 +214,9 @@ export const COURSE_DETAILS = {
   'course.updated': courseChange,
   'course.published': none,
   'course.unpublished': none,
-  'course.deleted': deleted,
+  'course.deleted': courseDeleted,
+  'course.restored': none,
+  'course.deleted_for_good': deleted,
   'course.scorm_package_added': scormPackage,
   'course.cmi5_package_added': cmi5Package,
   'course.modules_changed': modulesChanged,
@@ -226,6 +239,8 @@ export const COURSE_TARGETS = {
   'course.published': 'course',
   'course.unpublished': 'course',
   'course.deleted': 'course',
+  'course.restored': 'course',
+  'course.deleted_for_good': 'course',
   'course.scorm_package_added': 'course',
   'course.cmi5_package_added': 'course',
   'course.modules_changed': 'course',
