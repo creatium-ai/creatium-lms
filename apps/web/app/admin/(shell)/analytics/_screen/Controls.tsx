@@ -1,13 +1,13 @@
 'use client';
 
-import { Button, RemoteSearchSelect, SegmentedTabs } from '@open-lms/maker-ui';
-import { useEffect, useState, type JSX } from 'react';
-import { pageLms } from '../../../../_lms/page-lms';
-import { LMS_PARAM } from '../../../../_lms/page-param';
+import { Notice, RemoteSearchSelect, SegmentedTabs } from '@open-lms/maker-ui';
+import type { JSX } from 'react';
 import type { ListNavigation } from '../../../_list/navigation';
-import { EXPORT_PATH, periodOf, type AnalyticsState } from './address';
+import { periodOf, type AnalyticsState } from './address';
 import * as C from './copy';
+import { ExportMenu } from './ExportMenu';
 import type { TeamPick } from './load';
+import { usePeopleFile } from './usePeopleFile';
 import { EVERY_TEAM, useTeamPages } from './useTeamPages';
 import * as S from './controls-styles';
 
@@ -16,6 +16,8 @@ export interface ControlsProps {
   team: TeamPick | null;
   /** False where there is no team to choose. */
   teams: boolean;
+  /** Whose learning this is: everyone's, or that of the teams this person manages. */
+  everyone: boolean;
   go: ListNavigation<AnalyticsState>['go'];
 }
 
@@ -35,7 +37,7 @@ export function TeamFilter({ team, go }: Pick<ControlsProps, 'team' | 'go'>): JS
     );
   };
   return (
-    <S.TeamField>
+    <S.TeamField data-part="team">
       <RemoteSearchSelect
         aria-label={C.TEAM}
         placeholder={C.EVERY_TEAM}
@@ -51,37 +53,31 @@ export function TeamFilter({ team, go }: Pick<ControlsProps, 'team' | 'go'>): JS
   );
 }
 
-// A form, so the browser itself saves the file and the page stays as it is.
-function ExportForm({ days, team }: Pick<AnalyticsState, 'days' | 'team'>): JSX.Element {
-  const [lms, setLms] = useState<string | null>(null);
-  useEffect(() => setLms(pageLms()), []);
+/** What the page counts, and the ways to take it along. */
+export function Controls({ state, team, teams, everyone, go }: ControlsProps): JSX.Element {
+  const people = usePeopleFile(team, everyone);
   return (
-    <form action={EXPORT_PATH} method="get">
-      <input type="hidden" name="days" value={days} />
-      {lms === null ? null : <input type="hidden" name={LMS_PARAM} value={lms} />}
-      {team === null ? null : <input type="hidden" name="team" value={team} />}
-      <Button type="submit" variant="secondary">
-        {C.EXPORT}
-      </Button>
-    </form>
-  );
-}
-
-/** What the page counts, and the way to take the numbers along. */
-export function Controls({ state, team, teams, go }: ControlsProps): JSX.Element {
-  return (
-    <S.Controls>
-      <div data-part="period">
-        <SegmentedTabs
-          aria-label={C.PERIOD}
-          activation="manual"
-          items={C.PERIODS}
-          value={state.days}
-          onChange={(value) => go((asked) => ({ ...asked, days: periodOf(value) }), 'push')}
-        />
-      </div>
-      {teams ? <TeamFilter team={team} go={go} /> : null}
-      <ExportForm days={state.days} team={state.team} />
-    </S.Controls>
+    <>
+      <S.Controls>
+        <div data-part="period">
+          <SegmentedTabs
+            aria-label={C.PERIOD}
+            activation="manual"
+            items={C.PERIODS}
+            value={state.days}
+            onChange={(value) => go((asked) => ({ ...asked, days: periodOf(value) }), 'push')}
+          />
+        </div>
+        {teams ? <TeamFilter team={team} go={go} /> : null}
+        <S.ExportField>
+          <ExportMenu counted={{ days: state.days, team: state.team }} people={people} />
+        </S.ExportField>
+      </S.Controls>
+      {people.problem ? (
+        <Notice tone="warning" role="alert">
+          {C.PEOPLE_PROBLEMS[people.problem]}
+        </Notice>
+      ) : null}
+    </>
   );
 }

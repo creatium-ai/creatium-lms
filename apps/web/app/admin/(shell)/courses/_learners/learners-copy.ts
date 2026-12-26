@@ -1,6 +1,7 @@
 import { LEARNERS_FILE_ROWS, type LearnerStatus } from '@open-lms/contracts';
 import type { FileProblem } from '../../../_ui/useFileExport';
 import type { ListProblem } from '../_list/load';
+import type { ChosenAmong } from './learner-filter';
 
 export const LEARNERS_COPY = {
   title: 'Learners',
@@ -48,18 +49,55 @@ export const STATUS_WORDS: Readonly<Record<LearnerStatus, string>> = {
   not_finished: 'Not done',
 };
 
-/** Why a filter leaves nobody. */
-export const NOBODY: Readonly<Record<Exclude<LearnerStatus, 'all'>, string>> = {
-  finished: 'Nobody is done yet',
-  late: 'Nobody is overdue',
-  not_finished: 'Nobody still has this to do',
+const NOT_ONE: Readonly<Record<LearnerStatus, string>> = {
+  all: 'is in this course',
+  finished: 'is done yet',
+  late: 'is overdue',
+  not_finished: 'still has this to do',
 };
+
+export const AMONG_COPY = {
+  everyone: 'Everyone',
+  gone: 'This team or group is gone, or you cannot see it',
+  both: {
+    field: 'Team or group',
+    all: 'All teams and groups',
+    search: 'Search teams and groups',
+    failed: 'Teams and groups could not be searched just now. Try again.',
+  },
+  teams: {
+    field: 'Team',
+    all: 'All teams',
+    search: 'Search teams',
+    failed: 'Teams could not be searched just now. Try again.',
+  },
+} as const;
+
+/** On the button. Never the id, which says nothing. */
+export const amongLabel = ({ name, kind }: ChosenAmong): string => name ?? `Chosen ${kind}`;
+
+/** "A team in Sales / North", under the name in the list. */
+export const placeLine = ({ place = '' }: ChosenAmong): string =>
+  place.charAt(0).toUpperCase() + place.slice(1);
+
+const who = ({ name, kind }: ChosenAmong): string => name ?? `the chosen ${kind}`;
+
+/** Whose people the list has. Two teams can have one name, so it says where this one is. */
+export function onlyText(among: ChosenAmong): string {
+  const place = among.place ? `, ${among.place}` : '';
+  return `Only ${who(among)}${place}${among.below ? ', and the teams below it' : ''}.`;
+}
+
+/** Why the filters leave nobody. */
+export const nobody = (status: LearnerStatus, among: ChosenAmong | null): string =>
+  `Nobody ${among ? `in ${who(among)} ` : ''}${NOT_ONE[status]}`;
 export const SHOW_ALL = 'Show all learners';
 
 export const EXPORT_COPY = { label: 'Export CSV', busy: 'Exporting' } as const;
 export const EXPORT_PROBLEMS = {
   too_broad: `One file holds up to ${LEARNERS_FILE_ROWS.toLocaleString('en-US')} people. Show fewer with the filter, then export again.`,
   refused: 'You can no longer export these people. Reload the page to see why.',
+  gone: 'There is no file: this course, team or group is gone, or you cannot see it. Reload the page.',
   failed: 'The file could not be made just now. Try again.',
 } as const satisfies Record<FileProblem, string>;
 

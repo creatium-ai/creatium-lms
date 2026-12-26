@@ -1,6 +1,7 @@
 import { type Deleted, deleted } from './audit-names.js';
 import { count as countOf } from './audit-people.js';
 import { id, oneOf } from './audit-roles.js';
+import { type Among } from './courses/course-scope.js';
 import { LEARNER_STATUSES, type LearnerStatus } from './courses/learner-status.js';
 import { type ModuleCounts } from './courses/modules/plan.js';
 import { SCORM_VERSIONS } from './schema.js';
@@ -139,11 +140,29 @@ const enrolmentTaken = ({ courseId, keptBy }: EnrolmentTaken): EnrolmentTaken =>
 });
 
 /** Which people of the course a file was asked for, and how many it held. Never who. */
-export type LearnersExported = { filter: LearnerStatus; rows: string };
+export type LearnersExported = { filter: LearnerStatus; rows: string } & Among;
 
-const learnersExported = ({ filter, rows }: LearnersExported): LearnersExported => ({
+const among = ({ unitId, groupId }: Among): Among => ({
+  ...(unitId === undefined ? {} : { unitId: id(unitId) }),
+  ...(groupId === undefined ? {} : { groupId: id(groupId) }),
+});
+
+const learnersExported = ({ filter, rows, ...of }: LearnersExported): LearnersExported => ({
   filter: oneOf(LEARNER_STATUSES, filter, 'a filter of learners'),
   rows: countOf(rows),
+  ...among(of),
+});
+
+/**
+ * The same for a file with every course, where a person has a line for each. `unitId` is there
+ * when it was only for the people of one unit.
+ */
+export type AllLearnersExported = { filter: LearnerStatus; lines: string; unitId?: string };
+
+const allLearnersExported = (given: AllLearnersExported): AllLearnersExported => ({
+  filter: oneOf(LEARNER_STATUSES, given.filter, 'a filter of learners'),
+  lines: countOf(given.lines),
+  ...(given.unitId === undefined ? {} : { unitId: id(given.unitId) }),
 });
 
 const courseCreated = ({ copiedFrom }: CourseCreated): CourseCreated =>
@@ -171,6 +190,7 @@ export interface CourseAudit {
   'enrolment.removed': EnrolmentTaken;
   'enrolment.due_changed': EnrolmentGiven;
   'enrolment.end_changed': EnrolmentEnd;
+  'enrolment.exported': AllLearnersExported;
   'enrolment_rule.created': RuleOnCourse;
   'enrolment_rule.deleted': RuleOnCourse;
   'enrolment_rule.due_changed': RuleOnCourse;
@@ -193,6 +213,7 @@ export const COURSE_DETAILS = {
   'enrolment.removed': enrolmentTaken,
   'enrolment.due_changed': enrolmentGiven,
   'enrolment.end_changed': enrolmentEnd,
+  'enrolment.exported': allLearnersExported,
   'enrolment_rule.created': ruleOnCourse,
   'enrolment_rule.deleted': ruleOnCourse,
   'enrolment_rule.due_changed': ruleOnCourse,
@@ -215,6 +236,7 @@ export const COURSE_TARGETS = {
   'enrolment.removed': 'person',
   'enrolment.due_changed': 'person',
   'enrolment.end_changed': 'person',
+  'enrolment.exported': 'organisation',
   'enrolment_rule.created': 'course',
   'enrolment_rule.deleted': 'course',
   'enrolment_rule.due_changed': 'course',

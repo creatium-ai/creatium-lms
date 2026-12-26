@@ -230,6 +230,13 @@ describe('an audit record as a sentence', () => {
     expect(sentence(event({ action, subject }))).toBe(expected);
   });
 
+  it('says that someone took the learners of every course along', () => {
+    const subject = { ...PERSON, type: 'organisation', name: null };
+    expect(sentence(event({ action: 'enrolment.exported', subject }))).toBe(
+      'Asha Rao exported the learners of every course in this organization',
+    );
+  });
+
   it('says that a category of courses got another name', () => {
     const subject = { ...PERSON, type: 'organisation', name: 'Acme' };
     expect(sentence(event({ action: 'course.category_renamed', subject }))).toBe(
