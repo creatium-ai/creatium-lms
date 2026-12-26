@@ -13,6 +13,7 @@ const learner = (is: Partial<LearnerOfFile> = {}): LearnerOfFile => ({
   completedAt: null,
   dueAt: null,
   overdue: false,
+  deactivated: false,
   byHand: true,
   ownDueAt: null,
   attempt: null,
@@ -34,7 +35,7 @@ const cellsOf = (is: Partial<LearnerOfFile>): string[] =>
     .split('\r\n')[1]
     .slice(1, -1)
     .split('","');
-const [NAME, TEAM, STATUS, SCORE] = [0, 1, 2, 7];
+const [NAME, TEAM, STATUS, FINISHED, SCORE] = [0, 1, 2, 6, 7];
 
 describe('one learner of the file', () => {
   it.each([
@@ -42,8 +43,16 @@ describe('one learner of the file', () => {
     ['In progress', { attempt: {} as LearnerOfFile['attempt'] }],
     ['Finished', { completedAt: '2026-03-02T00:00:00.000Z' }],
     ['Removed', { completedAt: '2026-03-02T00:00:00.000Z', removedAt: '2026-03-03T00:00:00.000Z' }],
+    ['Removed', { deactivated: true, removedAt: '2026-03-03T00:00:00.000Z' }],
+    ['Deactivated', { deactivated: true }],
+    ['Deactivated', { deactivated: true, attempt: {} as LearnerOfFile['attempt'] }],
   ])('is "%s"', (status, is) => {
     expect(cellsOf(is)[STATUS]).toBe(status);
+  });
+
+  it('keeps the day a deactivated person finished', () => {
+    const cells = cellsOf({ deactivated: true, completedAt: '2026-03-02T00:00:00.000Z' });
+    expect([cells[STATUS], cells[FINISHED]]).toEqual(['Deactivated', '2026-03-02']);
   });
 
   it('has a name, else an email, else says that there is none', () => {

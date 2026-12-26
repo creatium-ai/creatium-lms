@@ -16,13 +16,16 @@ const DECIMALS = 2;
 const DAY_LENGTH = 'YYYY-MM-DD'.length;
 
 /** One person of the file, with the names of the teams that whoever takes it may see. */
-export type LearnerOfFile = LearnerProgress & { teams: readonly string[] };
+export type LearnerOfFile = LearnerProgress & { teams: readonly string[]; deactivated: boolean };
 
 const dayOf = (at: string | null): string | null => at && at.slice(0, DAY_LENGTH);
 
-function statusOf({ removedAt, completedAt, attempt }: LearnerProgress): string {
+function statusOf({ removedAt, deactivated, completedAt, attempt }: LearnerOfFile): string {
   if (removedAt !== null) {
     return 'Removed';
+  }
+  if (deactivated) {
+    return 'Deactivated';
   }
   if (completedAt !== null) {
     return 'Finished';

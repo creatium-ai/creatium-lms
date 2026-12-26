@@ -60,7 +60,8 @@ overdue while the due date is past and the course is not done, so a person whose
 **Export CSV** saves everyone the menu leaves, not only the page on screen: name, team, status,
 enrolled, due, late, finished and score. Someone who manages some teams gets the people of those
 teams, and no other team's name. Days are in UTC. An email stands only in place of a name that is
-missing. One file holds up to 10,000 people; with more, no file is made and the page says so. Each
+missing. Somebody whose account is deactivated has the status "Deactivated", also when they finished;
+the numbers of a course leave them out. The name of the file says what the menu showed. One file holds up to 10,000 people; with more, no file is made and the page says so. Each
 export is in the audit log, with the course, the filter and how many people the file holds.
 
 ## Export
