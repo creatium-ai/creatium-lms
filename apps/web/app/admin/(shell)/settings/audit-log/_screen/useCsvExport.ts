@@ -1,28 +1,12 @@
 'use client';
 
 import { useState } from 'react';
+import { datedName, saveFile } from '../../../../../_ui/useDownload';
 import type { ExportProblem } from '../_copy/screen';
 import { exportHref, type AuditState } from '../_state/address';
 
 const TOO_BROAD = 400;
 const REFUSED: readonly number[] = [401, 403];
-// Some browsers read the file a moment after the click that saves it.
-const KEEP_MS = 10_000;
-
-const pad = (n: number): string => String(n).padStart(2, '0');
-const fileName = (day: Date): string =>
-  `audit-log-${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}.csv`;
-
-function save(file: Blob): void {
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(file);
-  link.download = fileName(new Date());
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(link.href), KEEP_MS);
-}
-
 function problemOf(status: number): ExportProblem {
   if (status === TOO_BROAD) {
     return 'too_broad';
@@ -36,7 +20,7 @@ async function download(href: string): Promise<ExportProblem | null> {
     if (!answer.ok) {
       return problemOf(answer.status);
     }
-    save(await answer.blob());
+    saveFile(await answer.blob(), datedName('audit-log', 'csv'));
     return null;
   } catch {
     return 'failed';

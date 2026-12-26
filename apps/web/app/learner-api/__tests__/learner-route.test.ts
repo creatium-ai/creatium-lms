@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ApiResult } from '../../_api/call';
-import { isSameOrigin, learnerCaptions, learnerRoute } from '../learner-route';
+import { isSameOrigin, learnerCaptions, learnerRoute, learnerZip } from '../learner-route';
 
 const SITE = 'https://lms.example.org';
 const URL_ = `${SITE}/learner-api/me/thing`;
@@ -163,5 +163,27 @@ describe('a route that answers captions', () => {
   it('is not for another site', async () => {
     const asked = request('GET', { 'sec-fetch-site': 'cross-site' });
     expect((await learnerCaptions(read)(asked, params({}))).status).toBe(403);
+  });
+});
+
+describe('a learner route for a ZIP', () => {
+  const data = new Uint8Array([80, 75]).buffer;
+  const read = async (): Promise<ApiResult<ArrayBuffer>> => ({ ok: true, data });
+
+  it('answers its bytes, kept nowhere', async () => {
+    const response = await learnerZip(read)(sameOrigin('GET'), params({}));
+    expect(await response.text()).toBe('PK');
+    expect(Object.fromEntries(response.headers)).toMatchObject({
+      'content-type': 'application/zip',
+      'cache-control': 'private, no-store',
+      'x-content-type-options': 'nosniff',
+    });
+  });
+
+  it('is not for another site, nor for an address that was typed', async () => {
+    for (const site of ['cross-site', 'none']) {
+      const asked = request('GET', { 'sec-fetch-site': site });
+      expect((await learnerZip(read)(asked, params({}))).status).toBe(403);
+    }
   });
 });

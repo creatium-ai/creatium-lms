@@ -186,6 +186,10 @@ export const learnerPicture = <P = object>(
 export const learnerCaptions = <P = object>(read: Reading<Captions, P>) =>
   fileRoute(read, ({ vtt }) => ({ type: 'text/vtt; charset=utf-8', body: vtt }));
 
+/** Declares a learner route that answers a ZIP to save. */
+export const learnerZip = <P = object>(read: Reading<ArrayBuffer, P>) =>
+  fileRoute(read, (body) => ({ type: 'application/zip', body }));
+
 const SEE_OTHER = 303;
 
 const sendOn = (location: string): Response =>

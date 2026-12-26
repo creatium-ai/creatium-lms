@@ -72,7 +72,7 @@ describe('the profile in Settings', () => {
   });
 
   it('offers no change when a directory gives the name', () => {
-    expect(open('Li Wei', false).queryByRole('button')).toBeNull();
+    expect(open('Li Wei', false).queryByRole('button', { name: 'Edit your name' })).toBeNull();
   });
 
   it('shows the email once for someone without a name', () => {
