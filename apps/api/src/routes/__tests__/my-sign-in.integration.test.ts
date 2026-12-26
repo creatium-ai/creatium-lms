@@ -12,7 +12,7 @@ import {
   type FakeKeycloak,
   type FakeUser,
 } from '../../sign-in-accounts/__tests__/fake-server.js';
-import { fetchHttp } from '../../sign-in-accounts/http.js';
+import { fetchHttp, type HttpRequest } from '../../sign-in-accounts/http.js';
 import { keycloakAccounts } from '../../sign-in-accounts/keycloak.js';
 
 const MARK = 'lms-signs-in-by-code';
@@ -54,12 +54,24 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllEnvs());
 
-function appWith(own = true) {
-  const accounts = keycloakAccounts(keycloak.settings, { http: fetchHttp(), log: () => undefined });
+function appWith(own = true, http = fetchHttp()) {
+  const accounts = keycloakAccounts(keycloak.settings, { http, log: () => undefined });
   return loggedApp({
     db: t.db,
     authenticate: signIn.authenticate,
     invites: { mailer, ...(own ? { accounts } : {}) },
+  });
+}
+
+/** The sign-in server does this one thing, and answers nothing useful from then on. */
+function failsAfter(isLast: (asked: HttpRequest) => boolean) {
+  const send = fetchHttp();
+  return appWith(true, async (asked) => {
+    const answer = await send(asked);
+    if (isLast(asked)) {
+      keycloak.failing = { status: 500 };
+    }
+    return answer;
   });
 }
 
@@ -195,6 +207,24 @@ describe('a person’s own password', () => {
     expect(await actions(me.userId)).toEqual([]);
   });
 
+  it.each([
+    ['created', { credentials: [], roles: [MARK] }],
+    ['changed', {}],
+  ])('is saved when it was %s and the sign-in server fails after that', async (done, facts) => {
+    world = failsAfter(({ url }) => url.endsWith('/reset-password'));
+    const me = await someone(facts);
+
+    const res = await save(me.token);
+
+    expect([res.status, res.body]).toEqual([
+      200,
+      { password: { set: true, canChange: true }, fresh: true },
+    ]);
+    expect(me.account.credentials).toEqual([{ ...OLD, value: PASSWORD }]);
+    expect(await actions(me.userId)).toEqual([`person.password_${done}`]);
+    expect(mailer.sent).toHaveLength(1);
+  });
+
   it('needs a sign-in, and takes nobody else’s id', async () => {
     expect((await request(world.app).put('/me/password').send({ password: PASSWORD })).status).toBe(
       401,
@@ -306,6 +336,20 @@ describe('two-step sign-in, where the install requires it of every admin', () =>
     expect(subjects()).toEqual(['Two-step sign-in is off']);
   });
 
+  it('is off when the sign-in server fails after the authenticator went', async () => {
+    world = failsAfter(({ method, url }) => method === 'DELETE' && url.includes('/credentials/'));
+    const me = await someone({ credentials: [OLD, otp()] }, { role: 'manager' });
+
+    const res = await turnOff(me.token);
+
+    expect([res.status, res.body.twoStep]).toEqual([
+      200,
+      { on: false, canTurnOn: true, canTurnOff: false },
+    ]);
+    expect(me.account.credentials).toEqual([OLD]);
+    expect(await actions(me.userId)).toEqual(['person.two_step_off']);
+  });
+
   it('stays on with an old sign-in', async () => {
     const me = await someone({ credentials: [OLD, otp()] }, { ago: 600, role: 'manager' });
     expect(codeOf((await turnOff(me.token)).body)).toBe('sign_in_again');
@@ -334,6 +378,25 @@ describe('a Google account that opens it', () => {
     return me;
   };
   const disconnect = (token: string) => ask('delete', '/me/google', token);
+
+  it('is still shown after turning off two-step sign-in', async () => {
+    const me = await someone({ credentials: [OLD, otp()] }, { role: 'manager' });
+    const { id: subject, email } = me.account;
+    await linkGoogle(t.db, { googleId: `google-${subject}`, subject, email });
+    const before = (await read(me.token)).google;
+    expect(before?.since).toBeTruthy();
+    const res = await turnOff(me.token);
+    expect(res.status).toBe(200);
+    expect(MySignIn.parse(res.body).google).toEqual(before);
+  });
+
+  it('is left out of the response after saving a new password', async () => {
+    const me = await connected({ credentials: [OLD] });
+    expect((await read(me.token)).google?.since).toBeTruthy();
+    const res = await save(me.token);
+    expect(res.status).toBe(200);
+    expect(MySignIn.parse(res.body).google).toBeUndefined();
+  });
 
   it('is shown, and disconnected by the person, with an older sign-in too', async () => {
     const me = await connected({}, 7 * 3600);
