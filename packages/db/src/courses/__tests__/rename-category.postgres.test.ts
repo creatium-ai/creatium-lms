@@ -4,14 +4,17 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { unnamed } from '../../__tests__/course-seeds.js';
-import { MIGRATIONS_FOLDER } from '../../__tests__/test-db.js';
+import { policy, seedActor } from '../../__tests__/people.js';
+import { MIGRATIONS_FOLDER, type TestDb } from '../../__tests__/test-db.js';
 import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { createCourse, updateCourse } from '../authoring.js';
 import { listCourseCategories } from '../categories.js';
 import { copyCourse } from '../copy/index.js';
 import { giveReadyCourses } from '../give-ready-courses.js';
+import { importDrafts } from '../import-drafts.js';
 import { renameCourseCategory } from '../rename-category.js';
+import { draft, importOf } from './drafts-to-make.js';
 
 const { courses, organisations } = schema;
 
@@ -122,7 +125,19 @@ describe.skipIf(!url)('a rename beside someone else, on real Postgres', { timeou
     ];
     const about = { title: 'Ready', description: null, category: 'Sales', objectives: [] };
     const [, renamed] = await inOrder(
-      (tx) => giveReadyCourses(tx, unnamed(org), [{ ...about, modules: [{ title: 'Start', items }] }]),
+      (tx) =>
+        giveReadyCourses(tx, unnamed(org), [{ ...about, modules: [{ title: 'Start', items }] }]),
+      () => rename('Sales', 'Field sales'),
+    );
+    expect(renamed).toMatchObject({ courses: 2 });
+    expect(await names()).toEqual([['Field sales', 2]]);
+  });
+
+  it('finds the courses that are being made from a file', async () => {
+    await add('Sales');
+    const author = await seedActor(db as unknown as TestDb, org, 'author');
+    const [, renamed] = await inOrder(
+      (tx) => importDrafts(tx, author, policy('courses'), importOf([draft('New', 'Sales')])),
       () => rename('Sales', 'Field sales'),
     );
     expect(renamed).toMatchObject({ courses: 2 });

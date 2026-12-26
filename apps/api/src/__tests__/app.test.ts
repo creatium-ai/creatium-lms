@@ -328,6 +328,8 @@ describe('the routes', () => {
       'put /org-units/:id/roles/:role/people/:userId': 'roles.manage',
       'delete /org-units/:id/roles/:role/people/:userId': 'roles.manage',
       'post /courses': 'courses.manage',
+      'post /courses/spreadsheet/check': 'courses.manage',
+      'post /courses/spreadsheet': 'courses.manage',
       'get /courses': 'courses.manage',
       'get /course-categories': 'courses.manage',
       'patch /course-categories': 'courses.manage',
