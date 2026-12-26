@@ -8,6 +8,7 @@ const NARROW = '@media (max-width: 799.95px)';
 
 export const Toolbar = styled('div')(({ theme }) => ({
   ...glass(theme),
+  position: 'relative',
   display: 'flex',
   alignItems: 'center',
   gap: 6,

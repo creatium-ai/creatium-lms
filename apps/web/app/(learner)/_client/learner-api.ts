@@ -85,7 +85,8 @@ function send(call: ClientCall<unknown>): Promise<Response> {
   });
 }
 
-async function callLearnerApi<T>(call: ClientCall<T>): Promise<ClientResult<T>> {
+/** For the calls that have a file of their own. */
+export async function callLearnerApi<T>(call: ClientCall<T>): Promise<ClientResult<T>> {
   let response: Response;
   try {
     response = await send(call);

@@ -4,48 +4,20 @@ import { createOnce } from '../create-once.js';
 import { courseItems, courseModules, libraryItems } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { findCourse } from './authoring.js';
-import {
-  type CourseRow,
-  linkColumns,
-  type LinkActivityName,
-  type LinkOpeningName,
-} from './content-values.js';
+import { type CourseRow, type linkColumns } from './content-values.js';
+import { contentOf, type LinkedCourse, type LinkedItem, rowsOf } from './linked-modules.js';
 import { addPublished, sameId } from './sample.js';
 
-/** One link to open. `type` is what someone does there; `link` is a web page. */
-export interface ReadyItem {
-  type: 'link' | LinkActivityName;
-  title: string;
-  description: string | null;
-  url: string;
-  /** Left out, it opens in a new tab. Not every site can be shown inside the course page. */
-  openIn?: LinkOpeningName;
-  /** Its frame may use the microphone, the camera and the screen: a coach, roleplay or simulation. */
-  mayRecord?: boolean;
-}
+export type ReadyItem = LinkedItem;
 
 /** A course the operator wrote down, with every lesson as a link. */
-export interface ReadyCourse {
-  title: string;
-  description: string | null;
-  category: string | null;
-  objectives: string[];
-  modules: { title: string; items: ReadyItem[] }[];
+export interface ReadyCourse extends LinkedCourse {
   /**
    * The ids of the only companies it is for. Left out, it is for every company. Never an address:
    * whoever signs up first can take one.
    */
   onlyFor?: string[];
 }
-
-/** Every type is kept as a link, done when the learner says so, and labelled with what it is. */
-const contentOf = ({ type, url, openIn, mayRecord }: ReadyItem) =>
-  ({
-    kind: 'link',
-    contentUrl: url,
-    completionRule: 'on_confirm',
-    ...linkColumns({ activity: type === 'link' ? null : type, openIn, mayRecord }),
-  }) as const;
 
 export const readyCourseId = (organisationId: string, { title }: ReadyCourse): string =>
   sameId('ready-course', organisationId, title);
@@ -95,27 +67,13 @@ async function addModules(
   modules: ReadyCourse['modules'],
   library: ReadonlyMap<string, string>,
 ): Promise<void> {
-  const placed = modules.map((module, position) => ({
-    ...module,
-    id: crypto.randomUUID(),
-    position,
-  }));
-  const mine = { organisationId, courseId };
-  await tx
-    .insert(courseModules)
-    .values(placed.map(({ id, title, position }) => ({ ...mine, id, title, position })));
+  const rows = rowsOf({ organisationId, courseId }, modules);
+  await tx.insert(courseModules).values(rows.modules);
   await tx.insert(courseItems).values(
-    placed.flatMap(({ id: moduleId, items }) =>
-      items.map((item, position) => ({
-        ...mine,
-        ...contentOf(item),
-        moduleId,
-        position,
-        title: item.title,
-        description: item.description,
-        libraryItemId: library.get(keyOfItem(item)) ?? null,
-      })),
-    ),
+    rows.items.map(({ item, row }) => ({
+      ...row,
+      libraryItemId: library.get(keyOfItem(item)) ?? null,
+    })),
   );
 }
 

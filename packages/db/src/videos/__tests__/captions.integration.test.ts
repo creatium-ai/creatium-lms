@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ENDED, setEnd } from '../../__tests__/access-end.js';
 import { seedCourse, unnamed, VIDEO_CONTENT } from '../../__tests__/course-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
 import {
@@ -11,7 +12,7 @@ import {
 } from '../../__tests__/video-seeds.js';
 import { readMovedPage } from '../../move/read.js';
 import * as schema from '../../schema.js';
-import { listCaptions, saveCaptions } from '../captions.js';
+import { captionsFor, listCaptions, saveCaptions } from '../captions.js';
 import { forgetVideos } from '../sweep.js';
 
 const { videoCaptions, videos } = schema;
@@ -39,6 +40,15 @@ const save = (language: string, bytes: number, video = videoId) =>
   saveCaptions(t.db, unnamed(org), { videoId: video, language, vtt: 'a'.repeat(bytes) }, MOST);
 
 describe('the captions of a video', () => {
+  it('stops serving captions when access to the video ends', async () => {
+    const enrolment = await seedFileEnrolment(t.db, org);
+    const vtt = await seedCaptions(t.db, org, enrolment.videoId);
+    const request = { ...enrolment, language: 'en' };
+    expect(await captionsFor(t.db, request)).toBe(vtt);
+    await setEnd(t.db, enrolment, ENDED);
+    expect(await captionsFor(t.db, request)).toBeUndefined();
+  });
+
   it('count toward what a company may store, with credit for those they replace', async () => {
     vi.stubEnv('COMPANY_MAX_STORAGE_MB', '1');
     expect(await save('en', 90)).toBe('saved');

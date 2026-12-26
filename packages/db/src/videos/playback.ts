@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { sql } from 'drizzle-orm';
+import { stillOpen } from '../courses/access.js';
 import { type LearningEvent } from '../courses/events.js';
 import { playsAnother, STARTED_OVER } from '../courses/played-file.js';
 import { rowsOf } from '../courses/raw.js';
@@ -21,7 +22,13 @@ export interface PlaybackRequest {
 
 /** `no_file`: the course plays an address, not an uploaded file. */
 export type PlaybackRefusal =
-  'not_found' | 'not_enrolled' | 'not_published' | 'deactivated' | 'superseded' | 'no_file';
+  | 'not_found'
+  | 'not_enrolled'
+  | 'not_published'
+  | 'deactivated'
+  | 'access_ended'
+  | 'superseded'
+  | 'no_file';
 
 export type PlaybackResult =
   | ({
@@ -105,6 +112,7 @@ interface Standing {
   removed: boolean;
   published: boolean;
   active: boolean;
+  open: boolean;
   current: boolean;
   file: boolean;
 }
@@ -113,7 +121,7 @@ async function whyNoPlayback(db: Database, request: PlaybackRequest): Promise<Pl
   const [found] = await rowsOf<Standing>(
     db,
     sql`select e.removed_at is not null as "removed", c.published as "published",
-               u.status = 'active' as "active",
+               u.status = 'active' as "active", ${stillOpen()} as "open",
                coalesce(a.state->>'launchId' = ${request.launchId}::text, false) as "current",
                c.video_id is not null as "file"
         from attempts a
@@ -130,6 +138,7 @@ async function whyNoPlayback(db: Database, request: PlaybackRequest): Promise<Pl
     [found.removed, 'not_enrolled'],
     [!found.active, 'deactivated'],
     [!found.published, 'not_published'],
+    [!found.open, 'access_ended'],
     [!found.file, 'no_file'],
     [!found.current, 'superseded'],
   ];
