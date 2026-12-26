@@ -6,7 +6,8 @@ import { renderInTheme } from '../../../../../../test/render';
 import { changeCourseAction, sendPictureAction } from '../../_actions/actions';
 import type { SaveResult } from '../../_actions/change';
 import { CONTENT_COPY as LEAVE } from '../../_modules/content-copy';
-import { EMPTY_FORM, rulesOf, valuesOf } from '../course-form';
+import { EMPTY_FORM } from '../course-form';
+import { seenFormOf } from '../seen-form';
 import { CourseForm } from '../CourseForm';
 import { FIELD_ERRORS } from '../form-copy';
 import type { SavedCourse } from '../useSavedCover';
@@ -42,6 +43,7 @@ describe('changing a course', () => {
       <CourseForm
         course={{ id: ID, title: 'Price talk', thumbnailUrl: null, updatedAt: SAVED }}
         rules={{ needsLength: published }}
+        file={null}
         initial={{
           ...EMPTY_FORM,
           title: 'Price talk',
@@ -76,9 +78,7 @@ describe('changing a course', () => {
   it('asks for no length while an uploaded file stays, and for one once an address replaces it', async () => {
     vi.mocked(changeCourseAction).mockResolvedValue({ kind: 'saved', id: ID });
     const course = anUploadedVideo();
-    const rules = rulesOf(course);
-    const initial = valuesOf(course);
-    renderInTheme(<CourseForm course={course} rules={rules} initial={initial} />);
+    renderInTheme(<CourseForm {...seenFormOf(course)} />);
     expect(screen.queryByRole('textbox', { name: 'Minutes' })).toBeNull();
     fill(field('Address'), 'https://m.example.org/b.mp4');
     expect(field('Minutes')).toBeTruthy();
@@ -87,7 +87,7 @@ describe('changing a course', () => {
     const values = expect.objectContaining({ url: '', kind: 'video' }) as unknown;
     expect(changeCourseAction).toHaveBeenCalledWith(course.id, {
       values,
-      rules: { ...rules, contentFixed: true },
+      rules: { ...seenFormOf(course).rules, contentFixed: true },
       shownCategory: '',
       opened: expect.any(Object) as unknown,
     });
@@ -109,9 +109,7 @@ describe('changing a course', () => {
   it('tells which category it opened with, so an untouched one is not sent', async () => {
     vi.mocked(changeCourseAction).mockResolvedValue({ kind: 'saved', id: ID });
     const course = { ...aCourse(), category: 'Sales' };
-    renderInTheme(
-      <CourseForm course={course} rules={rulesOf(course)} initial={valuesOf(course)} />,
-    );
+    renderInTheme(<CourseForm {...seenFormOf(course)} />);
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(changeCourseAction).toHaveBeenCalledWith(
       course.id,
@@ -198,6 +196,7 @@ describe('changing a course', () => {
       <CourseForm
         course={{ id: ID, title: 'Data safety', thumbnailUrl: null, updatedAt: SAVED }}
         rules={{ contentFixed: true, needsLength: true }}
+        file={null}
         initial={{ ...EMPTY_FORM, title: 'Data safety' }}
       />,
     );
@@ -215,6 +214,7 @@ describe('leaving the form', () => {
       <CourseForm
         course={{ id: ID, title: 'Price talk', thumbnailUrl: null, updatedAt: SAVED }}
         rules={{ contentFixed: true }}
+        file={null}
         initial={{ ...EMPTY_FORM, title: 'Price talk', description: 'How to talk about price.' }}
       />,
     );
@@ -318,6 +318,7 @@ describe('changing the picture of a course', () => {
       <CourseForm
         course={course}
         rules={{ contentOptional: true }}
+        file={null}
         initial={{ ...EMPTY_FORM, title: course.title }}
       />,
     );
