@@ -45,6 +45,7 @@ describe.skipIf(!url)(`the learners of one team or group among ${LEARNERS}`, () 
       join org_units n on n.name = 'Team ' || (u.r / 2) % ${TEAMS} + 1`);
   }
 
+  // Not by the id, which is another one in each run: then a small team could have nobody in the group.
   async function addGroup(org: string, name: string, everySecond: number) {
     const [{ id }] = await db
       .insert(schema.groups)
@@ -53,7 +54,7 @@ describe.skipIf(!url)(`the learners of one team or group among ${LEARNERS}`, () 
     await db.execute(sql`
       insert into group_members (organisation_id, group_id, user_id)
       select ${org}::uuid, ${id}::uuid, user_id
-      from (select user_id, row_number() over (order by user_id) as r from enrolments) e
+      from (select user_id, row_number() over (order by created_at) as r from enrolments) e
       where e.r % ${everySecond} = 0`);
     return id;
   }

@@ -2,7 +2,7 @@
 
 import { styled } from '@mui/material/styles';
 
-/** The switches, then how to connect. The first card's switch stays beside its title. */
+/** The cards of the page. The first one's switch stays beside its title. */
 export const Access = styled('div')({
   display: 'grid',
   gap: 20,

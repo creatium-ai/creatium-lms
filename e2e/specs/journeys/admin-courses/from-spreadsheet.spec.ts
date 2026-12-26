@@ -7,6 +7,7 @@ import { expectTouchTarget } from '../../../helpers/targets';
 import { CourseSpreadsheetPage, SPREADSHEET_PATH } from '../../../pages/course-spreadsheet-page';
 
 const TO_MAKE = 'Courses to make';
+const AGAIN = /You already have 2 of these titles\. .* adds another course for each\./;
 const TO_FIX = 'What to fix in the file';
 const HEAD = 'course,module,lesson,kind,address,price';
 const GOOD = [
@@ -92,8 +93,17 @@ test.describe('making many courses from a file', () => {
       await file.open();
       await file.choose(GOOD);
       await expect(file.counts.last()).toHaveText('2 already here');
-      await expect(file.main.getByText(/there will be two of each/)).toBeVisible();
+      await expect(file.main.getByText(AGAIN)).toBeVisible();
       await expect(file.button('Save 2 courses as drafts')).toBeVisible();
+    });
+
+    await test.step('the warning is as true when two courses have each title', async () => {
+      await file.button('Save 2 courses as drafts').click();
+      await expect(file.heading('2 courses saved as drafts')).toBeFocused();
+      await file.button('Import another file').click();
+      await file.choose(GOOD);
+      await expect(file.main.getByText(AGAIN)).toBeVisible();
+      await expectSound(page);
     });
   });
 
