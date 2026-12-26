@@ -35,7 +35,7 @@ const MOVED_ON: SQL = sql`changed as (
       else greatest(attempts.progress, t.progress) end,
     time_spent_seconds = greatest(attempts.time_spent_seconds, t.seconds),
     last_activity_at = greatest(attempts.last_activity_at, t.last_activity_at),
-    completed_at = coalesce(attempts.completed_at, case when t.is_finished then now() end)
+    completed_at = coalesce(attempts.completed_at, t.completed_at)
   from total t
   where attempts.enrolment_id = t.enrolment_id and attempts.item_id is null
   returning attempts.id, attempts.enrolment_id, attempts.item_id, attempts.completed_at
@@ -47,9 +47,20 @@ interface Finished {
   attemptId: string | null;
 }
 
+/**
+ * When an author's change finishes someone. Whoever lost the course before is finished after that,
+ * also when they lost it after this change began and before it had its locks.
+ */
+const AFTER_LOSING_IT = sql`greatest(now(), d.removed_at + interval '1 microsecond')`;
+
 // Written from what the items hold now, so the same call repairs a row that fell behind. A course
 // once finished stays finished, and the time of an item taken out was still spent.
-async function addUp(db: Database, courseId: SQL, people: SQL): Promise<Finished> {
+async function addUp(
+  db: Database,
+  courseId: SQL,
+  people: SQL,
+  finishedAt = sql`now()`,
+): Promise<Finished> {
   const [finished] = await rowsOf<Finished>(
     db,
     sql`
@@ -58,7 +69,7 @@ async function addUp(db: Database, courseId: SQL, people: SQL): Promise<Finished
       where course_id = ${courseId} and removed_at is null
     ),
     done as (
-      select e.id as enrolment_id,
+      select e.id as enrolment_id, e.removed_at,
         coalesce(sum(case when a.completed_at is not null then 1 else a.progress end)
           filter (where i.removed_at is null), 0) as shares,
         count(a.completed_at) filter (where i.removed_at is null) as finished,
@@ -73,7 +84,8 @@ async function addUp(db: Database, courseId: SQL, people: SQL): Promise<Finished
     total as (
       select d.enrolment_id, d.seconds, d.last_activity_at,
         case when items."count" = 0 then 0 else least(1, d.shares / items."count") end as progress,
-        items."count" > 0 and d.finished = items."count" as is_finished
+        case when items."count" > 0 and d.finished = items."count" then ${finishedAt} end
+          as completed_at
       from done d, items
     ),
     ${MOVED_ON},
@@ -115,7 +127,12 @@ export async function settleCourse(tx: Transaction, courseId: string): Promise<n
     where e.course_id = ${courseId} and a.item_id is null and e.completed_at is null
     order by a.id
     for no key update of a) held`);
-  const { people } = await addUp(tx, sql`${courseId}::uuid`, sql`e.completed_at is null`);
+  const { people } = await addUp(
+    tx,
+    sql`${courseId}::uuid`,
+    sql`e.completed_at is null`,
+    AFTER_LOSING_IT,
+  );
   if (people > 0) {
     await giveAfterSettling(tx, courseId);
   }
