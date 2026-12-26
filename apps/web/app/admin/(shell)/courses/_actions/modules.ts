@@ -49,7 +49,7 @@ function answerOf(result: ModulesResult, sent?: SaveModulesBody): ModulesAnswer 
   if (result.ok) {
     return { kind: 'modules', modules: result.data };
   }
-  if (result.kind === 'not_in_library') {
+  if (result.kind === 'not_in_library' || result.kind === 'tools_off') {
     return { kind: result.kind, title: titleAt(result.path, sent) };
   }
   if (result.kind === 'modules_changed') {

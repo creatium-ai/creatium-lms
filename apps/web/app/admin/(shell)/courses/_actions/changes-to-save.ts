@@ -145,3 +145,15 @@ export async function refusalOf(id: string, failure: ApiFailure): Promise<Failur
   }
   return { kind: 'changed_meanwhile', now: now.ok ? seenFormOf(now.data) : null };
 }
+
+/**
+ * Why content must not be sent. A form that was opened before the course became a coach or got
+ * a package still holds a link, and saving that would replace what the course opens now.
+ */
+export async function contentRefused(id: string): Promise<Failure | null> {
+  const now = await fetchCourse(id);
+  if (!now.ok) {
+    return failureOf(now);
+  }
+  return rulesOf(now.data).contentFixed ? { kind: 'conflict' } : null;
+}

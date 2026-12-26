@@ -7,6 +7,7 @@ import { Note } from '../_library/add-styles';
 import { KindIcon } from '../_outline/KindIcon';
 import type { LessonTools, ToolChoicesView } from './load';
 import { TOOL_COPY as C } from './tool-copy';
+import { ToolsOff } from './ToolsOff';
 
 export interface NoToolsProps {
   /** Null while the list is on its way. */
@@ -14,7 +15,7 @@ export interface NoToolsProps {
   onRetry: () => void;
 }
 
-/** Stands where the tools would be: they are on their way, could not be read, or there are none. */
+/** Stands where the tools would be: they are on their way, could not be read, there are none, or they are off. */
 export function NoTools({ view, onRetry }: NoToolsProps): JSX.Element {
   if (view === null) {
     return <Note role="status">{C.loading}</Note>;
@@ -33,6 +34,9 @@ export function NoTools({ view, onRetry }: NoToolsProps): JSX.Element {
         {C.noList}
       </Notice>
     );
+  }
+  if (view.kind === 'off') {
+    return <ToolsOff />;
   }
   const { settings } = view;
   return (
