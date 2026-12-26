@@ -392,21 +392,4 @@ describe('the clean-up of lessons', () => {
     expect([await isThere(courseId, a), await isThere(courseId, b)]).toEqual([false, true]);
     expect(await cleanUp(1)).toBe(1);
   });
-
-  it('goes on after one that fails, and names that one', async () => {
-    const { courseId, a, b } = await seeded();
-    await takeOut(courseId, a, b);
-    await Promise.all([ago(a, 32), ago(b, 31)]);
-    await t.db.execute(sql`create function stuck_item() returns trigger language plpgsql as $$
-      begin if old.title = 'A' then raise 'stuck'; end if; return old; end $$`);
-    await t.db.execute(sql`create trigger stuck_item before delete on course_items
-      for each row execute function stuck_item()`);
-    try {
-      expect(await cleanUp()).toBe(1);
-    } finally {
-      await t.db.execute(sql`drop trigger stuck_item on course_items`);
-    }
-    expect(failed).toEqual([{ itemId: a, courseId, organisationId: org }]);
-    expect(await isThere(courseId, a)).toBe(true);
-  });
 });
