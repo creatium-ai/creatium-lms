@@ -191,7 +191,8 @@ carries the request's `reqId`.
 
 `subject` is the id the tool knows the person by (`lti_subjects`). A refusal's reason is one of
 `invalid_token`, `insufficient_scope`, `wrong_media_type`, `not_a_score`, `in_the_future`,
-`no_line_item`, `unknown_person` or `not_enrolled`; what the tool sent is never repeated. A body
+`no_line_item`, `unknown_person` or `not_enrolled`, which also stands for a lesson or course the
+person never opened; what the tool sent is never repeated. A body
 that is not JSON or is too large is refused before it is read, and has the request's line only.
 
 ## Out of scope
