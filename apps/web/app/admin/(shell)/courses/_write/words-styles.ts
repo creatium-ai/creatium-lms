@@ -14,6 +14,14 @@ const roomForColors = (theme: Theme): CSSObject => ({
   },
 });
 
+const footnoteNumbers = (theme: Theme): CSSObject => ({
+  '& [data-footnote]::before': {
+    content: 'var(--footnote-number)',
+    fontWeight: 600,
+    color: theme.maker.scale.teal['700'],
+  },
+});
+
 /** The page while it is written: as it is read, with what only its author sees. */
 export const Words = styled('div')(({ theme }) => ({
   position: 'relative',
@@ -24,6 +32,7 @@ export const Words = styled('div')(({ theme }) => ({
     outline: 0,
     ...writtenBoxes(theme),
     ...beside(theme, (figure) => `.node-image:has(> ${figure})`),
+    ...footnoteNumbers(theme),
     '& [data-part]': { borderRadius: 4, cursor: 'pointer' },
     '& [data-part][data-chosen]': {
       outline: `2px solid ${theme.maker.scale.gold['400']}`,

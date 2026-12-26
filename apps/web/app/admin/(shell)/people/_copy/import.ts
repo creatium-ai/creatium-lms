@@ -46,9 +46,9 @@ export const CHECKING_ABOUT = 'Nothing is saved yet.';
 /** What an import does not do for the people it adds. */
 const NEED_ACCOUNT =
   "a sign-in account, unless your organization's own sign-in already knows them.";
-export const NO_EMAILS_SENT = `No emails are sent. New people also need ${NEED_ACCOUNT}`;
+export const NO_INVITES_SENT = `No invites are sent. New people also need ${NEED_ACCOUNT}`;
 export const inviteNext = (whom: string): string =>
-  `No emails were sent. Invite ${whom} from People. They also need ${NEED_ACCOUNT}`;
+  `No invites were sent. Invite ${whom} from People. They also need ${NEED_ACCOUNT}`;
 export const INVITE_NEXT = inviteNext('them');
 export const GUESSED_LETTERS =
   'This file is not saved as UTF-8, so check that names with accents look right. If not, save it as CSV UTF-8 and choose it again.';

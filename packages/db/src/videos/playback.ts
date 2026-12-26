@@ -5,6 +5,7 @@ import { type LearningEvent } from '../courses/events.js';
 import { playsAnother, STARTED_OVER } from '../courses/played-file.js';
 import { rowsOf } from '../courses/raw.js';
 import { type Database } from '../sign-in.js';
+import { WATCHABLE } from './watchable.js';
 
 /** Long enough to watch with pauses; each range request is checked anyway, so this only bounds a leaked address. */
 const LIFETIME_SECONDS = sql`least(greatest(2 * v.duration_seconds, 1800), 14400)`;
@@ -39,13 +40,6 @@ export type PlaybackResult =
     } & Omit<Granted, 'expiresAt'>)
   | { status: PlaybackRefusal };
 
-// Who may watch, written once for granting and for every range request. A finished attempt may
-// watch again: rewatching is allowed, only reports stop counting.
-const WATCHABLE = sql`e.removed_at is null and ${stillOpen()}
-  and c.id = e.course_id and c.published and c.kind = 'video'
-  and u.id = e.user_id and u.organisation_id = e.organisation_id and u.status = 'active'
-  and exists (select 1 from organisations o where o.id = e.organisation_id and o.closed_at is null)
-  and v.id = c.video_id and v.state = 'ready'`;
 const MAY_WATCH = sql`e.id = a.enrolment_id and e.organisation_id = a.organisation_id
   and ${WATCHABLE}`;
 
@@ -54,6 +48,8 @@ interface Granted {
   expiresAt: string;
   expiresInSeconds: number;
   contentType: string;
+  /** The languages it has captions in. */
+  captions: string[];
 }
 
 /** A new address for the attempt's file, for the player of the attempt's current launch. */
@@ -74,7 +70,9 @@ export async function grantPlayback(
         returning video_id::text as "videoId",
           to_char(expires_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "expiresAt",
           floor(extract(epoch from expires_at - now()))::int as "expiresInSeconds",
-          (select content_type from videos where id = video_id) as "contentType"`,
+          (select content_type from videos where id = video_id) as "contentType",
+          array(select t.language from video_captions t
+            where t.video_id = video_playback_grants.video_id order by t.language) as "captions"`,
   );
   if (granted) {
     const events = await startOverInAnotherFile(db, request, granted.videoId);

@@ -32,6 +32,11 @@ export function draftOf(due: DueDate): DueDraft {
 export const dueAtOf = (at: string | null): DueDate =>
   at === null ? { kind: 'none' } : { kind: 'fixed', at };
 
+export const sameDue = (one: DueDate, other: DueDate): boolean =>
+  one.kind === 'fixed' && other.kind === 'fixed'
+    ? Date.parse(one.at) === Date.parse(other.at)
+    : JSON.stringify(one) === JSON.stringify(other);
+
 /** The due date the fields hold, or null while they hold none that can be saved. */
 export function dueOf({ on, kind, date, days }: DueDraft, now = new Date()): DueDate | null {
   if (!on) {

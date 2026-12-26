@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest';
 import { maker } from '../../admin/_look/tokens';
 import { readable, toHex, toHsl, wordsOn } from '../color';
 import { learnerStyle } from '../learner-colors';
-import { paletteOf, STANDARD_LOOK } from '../palette';
+import { COMPANY_VEIL, paletteOf, STANDARD_LOOK } from '../palette';
 import { recolor } from '../recolor';
 
 /** Brands an organisation might bring, the hard ones too: very pale, very dark, no hue at all. */
@@ -207,6 +207,19 @@ describe('a look', () => {
     // Shapes without words: a button on a teal card, and a progress bar on paper.
     expect(contrastRatio(at('--gold-on-teal'), at('--teal-mid'))).toBeGreaterThanOrEqual(2.9);
     expect(contrastRatio(at('--gold'), paper)).toBeGreaterThanOrEqual(1.5);
+  });
+
+  it.each(LOOKS.slice(1))('keeps the page light over a black photo for $mainColor', (look) => {
+    const { text } = themed(look).maker;
+    const style = learnerStyle(look);
+    expect(style['--veil']).toBe(COMPANY_VEIL);
+    expect(style['--white']).toBe('#FFFFFF');
+    const paper = lit('#000000', '#FFFFFF', 0.86);
+    for (const words of [text.primary, text.secondary, LEARNER_INK, LEARNER_SOFT_INK]) {
+      expect(contrastRatio(words, paper), `${words} on ${paper}`).toBeGreaterThanOrEqual(4.5);
+    }
+    const rgb = hexToRgb(style['--surface']!);
+    expect(Math.max(...rgb) - Math.min(...rgb)).toBeLessThanOrEqual(2);
   });
 
   it('gives learners the main color for teal, and the accent for gold', () => {

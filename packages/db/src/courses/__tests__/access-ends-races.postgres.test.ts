@@ -1,8 +1,6 @@
-import { setTimeout as sleep } from 'node:timers/promises';
 import { eq, sql } from 'drizzle-orm';
-import { drizzle } from 'drizzle-orm/node-postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ENDED, setEnd } from '../../__tests__/access-end.js';
+import { ENDED, OPEN, setEnd } from '../../__tests__/access-end.js';
 import { launchCmi5, seedCmi5Package } from '../../__tests__/cmi5-seeds.js';
 import { seedInModules } from '../../__tests__/course-item-seeds.js';
 import {
@@ -11,15 +9,18 @@ import {
   unnamed,
   type SeededEnrolment,
 } from '../../__tests__/course-seeds.js';
+import { scoreFor, seedToolLessons, startedLesson } from '../../__tests__/lti-lesson-seeds.js';
 import { seedLtiLearner, startedLaunch } from '../../__tests__/lti-seeds.js';
 import { LINK_ITEM } from '../../__tests__/module-seeds.js';
 import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
 import { commitCounting, launchScorm, seedScormPackage } from '../../__tests__/scorm-seeds.js';
 import { seedOrganisation, type TestDb } from '../../__tests__/test-db.js';
+import { type Change, whileChanging as changeUnderWay } from '../../__tests__/while-changing.js';
 import { recordLtiScore } from '../../lti/scores.js';
 import * as schema from '../../schema.js';
 import { setPublished } from '../authoring.js';
 import { changeCmi5Session } from '../cmi5/session.js';
+import { changeByHand, enrolByHand } from '../enrol-by-hand.js';
 import { removeEnrolment } from '../enrolments.js';
 import { launchItem } from '../items/launch.js';
 import { recordLaunchResult } from '../launch-result.js';
@@ -72,6 +73,13 @@ describe.runIf(url)('access taken away between a write’s check and its write',
     return { who, write: () => recordLtiScore(db, scope, score) };
   };
 
+  const aLessonScore = async () => {
+    const who = await seedToolLessons(db, org);
+    const started = await startedLesson(db, who, who.items[0]);
+    const scope = { toolId: who.toolId, organisationId: org };
+    return { who, write: () => recordLtiScore(db, scope, scoreFor(started)) };
+  };
+
   const WRITES: [string, Write, refused: string][] = [
     [
       'launching a lesson',
@@ -116,38 +124,11 @@ describe.runIf(url)('access taken away between a write’s check and its write',
       'refused',
     ],
     ['a score of an outside tool', aScore, 'refused'],
+    ['a score of a lesson that is an outside tool', aLessonScore, 'refused'],
   ];
 
-  const isWaiting = async (): Promise<boolean> => {
-    const { rows } = await real.pool.query(`select 1 from pg_stat_activity
-      where datname = current_database() and wait_event_type = 'Lock'`);
-    return rows.length > 0;
-  };
-
-  type Change = (other: TestDb) => Promise<unknown>;
-
-  /**
-   * Makes a change and keeps it uncommitted until the write is waiting for it. What `meanwhile`
-   * does then is part of the change.
-   */
-  async function whileChanging(change: Change, write: () => unknown, meanwhile?: Change) {
-    const client = await real.pool.connect();
-    try {
-      await client.query('begin');
-      const other = drizzle(client, { schema }) as unknown as TestDb;
-      await change(other);
-      let done = false;
-      const answer = Promise.resolve(write()).finally(() => (done = true));
-      while (!done && !(await isWaiting())) {
-        await sleep(20);
-      }
-      await meanwhile?.(other);
-      await client.query('commit');
-      return await answer;
-    } finally {
-      client.release();
-    }
-  }
+  const whileChanging = (change: Change, write: () => unknown, meanwhile?: Change) =>
+    changeUnderWay(real, change, write, meanwhile);
 
   /** Everything a write could leave behind: the attempts, the course's own among them. */
   const written = async (who: SeededEnrolment) => {
@@ -194,6 +175,24 @@ describe.runIf(url)('access taken away between a write’s check and its write',
     );
     expect(free).toBe(1);
     expect(answer).toBe('recorded');
+  });
+
+  it('makes a second admin wait for the first end, and refuses what they had not seen', async () => {
+    const who = await seedEnrolment(db, org, COACH_CONTENT);
+    const { courseId, userId } = who;
+    const end = { at: new Date('2990-05-10T23:59:59.000Z'), was: null };
+    const write = async () =>
+      (await changeByHand(db, unnamed(org), { courseId, userId, end })).status;
+    expect(await whileChanging((other) => setEnd(other, who, OPEN), write)).toBe('end_moved');
+  });
+
+  it('makes a second admin who enrolls them again wait and be refused the same way', async () => {
+    const who = await seedEnrolment(db, org, COACH_CONTENT);
+    const { courseId, userId } = who;
+    const end = { at: new Date('2990-05-10T23:59:59.000Z'), was: null };
+    const write = async () =>
+      (await enrolByHand(db, unnamed(org), { courseId, userId, end })).status;
+    expect(await whileChanging((other) => setEnd(other, who, OPEN), write)).toBe('end_moved');
   });
 
   describe('a lesson launch refused at the last check', () => {

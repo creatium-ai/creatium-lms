@@ -12,6 +12,8 @@ import { mayUseOwnMail } from '../modules/mail-settings/install.js';
 import { describeMail, toStore, type MailAdmin } from '../modules/mail-settings/settings.js';
 import { actorOf, refusalOf } from '../people/answer.js';
 import { peoplePolicy } from '../people/policy.js';
+import { type InviteSetup } from '../invites/setup.js';
+import { registerCourseEmailRoutes } from './course-emails.js';
 import { registerMailTest } from './mail-test.js';
 
 const PATH = '/admin/mail';
@@ -76,8 +78,16 @@ function registerChanges(api: Api, db: GetDb, mail: MailAdmin): void {
   });
 }
 
-/** A single organisation's admin can manage the install's mail server. */
-export function registerMailRoutes(api: Api, db: GetDb, mail: MailAdmin): void {
+/**
+ * A single organisation's admin can manage the install's mail server. Every organisation has its own
+ * switch for the emails about new courses.
+ */
+export function registerMailRoutes(
+  api: Api,
+  db: GetDb,
+  mail: MailAdmin,
+  invites: InviteSetup,
+): void {
   const beforeBody = () => checkInstall(db);
   api.route({
     method: 'get',
@@ -92,4 +102,5 @@ export function registerMailRoutes(api: Api, db: GetDb, mail: MailAdmin): void {
   });
   registerChanges(api, db, mail);
   registerMailTest(api, db, mail, beforeBody);
+  registerCourseEmailRoutes(api, db, invites);
 }

@@ -33,6 +33,8 @@ const headings = (theme: Theme): CSSObject => ({
     letterSpacing: '-0.02em',
     lineHeight: 1.25,
     color: lead(theme),
+    // Under what stays over the page, when a link leads to it.
+    scrollMarginTop: 96,
     textWrap: 'balance',
   },
   '& h2': { fontSize: 26, [theme.breakpoints.down('sm')]: { fontSize: 23 } },

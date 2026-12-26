@@ -1,12 +1,15 @@
 'use client';
 
 import type { PageBlock, PageButton, PageDoc, PagePicture } from '@open-lms/contracts';
-import type { JSX } from 'react';
+import { useEffect, useRef, type JSX } from 'react';
 import { EmbedHere } from './EmbedHere';
 import { FoldOut, Note, TableHere } from './PageBoxes';
 import * as S from './page-styles';
 import { PageVideo } from './PageVideo';
+import { Footnotes, footnotesOf, NotesHere } from './Footnotes';
+import { headingId, headingsOf } from './headings';
 import { placed } from './line-look';
+import { PageContents } from './PageContents';
 import { List, Paragraph, Parts, Words } from './PageWords';
 import { isWeb } from './word-mark';
 
@@ -67,21 +70,23 @@ function Media({ block, pictureAt }: PartProps): JSX.Element | null {
   }
 }
 
-function Heading({ attrs, content }: Extract<PageBlock, { type: 'heading' }>): JSX.Element {
+type HeadingProps = Extract<PageBlock, { type: 'heading' }> & { at: number };
+
+function Heading({ attrs, content, at }: HeadingProps): JSX.Element {
   const Tag = attrs.level === 2 ? 'h2' : 'h3';
   return (
-    <Tag {...placed(attrs)}>
+    <Tag id={headingId(at)} {...placed(attrs)}>
       <Words content={content} />
     </Tag>
   );
 }
 
-function Block({ block, pictureAt }: PartProps): JSX.Element {
+function Block({ block, pictureAt, at }: PartProps & { at: number }): JSX.Element {
   switch (block.type) {
     case 'paragraph':
       return <Paragraph {...block} />;
     case 'heading':
-      return <Heading {...block} />;
+      return <Heading {...block} at={at} />;
     case 'bulletList':
     case 'orderedList':
     case 'taskList':
@@ -103,11 +108,94 @@ function Block({ block, pictureAt }: PartProps): JSX.Element {
   }
 }
 
+/** Nothing before the page has a heading to go to. */
+function Contents({ doc }: Pick<PageBodyProps, 'doc'>): JSX.Element | null {
+  const headings = headingsOf(doc);
+  return headings.length > 0 ? <PageContents headings={headings} /> : null;
+}
+
+// Late pictures above a shared heading can push it out of view. Stop following as soon as
+// the reader takes over, navigates to another fragment, or leaves the page.
+function followHeading(page: HTMLElement | null) {
+  const hash = window.location.hash;
+  if (!page || !/^#page-part-[0-9]+$/.test(hash)) {
+    return;
+  }
+  const heading = page.querySelector(hash);
+  if (!heading) {
+    return;
+  }
+  const align = () => {
+    if (window.location.hash === hash) {
+      heading.scrollIntoView({ block: 'start' });
+    }
+  };
+  align();
+  const pending = [...page.querySelectorAll('img')].filter(
+    (image) =>
+      !image.complete &&
+      (image.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+  );
+  if (!pending.length) {
+    return;
+  }
+  const place = () => {
+    const { top } = heading.getBoundingClientRect();
+    return { top, offset: top - page.getBoundingClientRect().top };
+  };
+  return trackPictures(pending, place, align);
+}
+
+function trackPictures(
+  pending: HTMLImageElement[],
+  place: () => { top: number; offset: number },
+  align: () => void,
+) {
+  const controller = new AbortController();
+  const stop = () => controller.abort();
+  const options = { signal: controller.signal, once: true, passive: true };
+  for (const event of ['wheel', 'touchstart', 'pointerdown', 'keydown', 'hashchange']) {
+    window.addEventListener(event, stop, options);
+  }
+  // Wheel and touch events inside an embedded site do not reach this window.
+  // An image can resize before load. That changes the offset within the page,
+  // while a reader scrolling only changes the position on screen.
+  let previous = place();
+  const checkPosition = () => {
+    const current = place();
+    if (Math.abs(current.offset - previous.offset) > 2) {
+      previous = current;
+    } else if (Math.abs(current.top - previous.top) > 2) {
+      stop();
+    }
+  };
+  window.addEventListener('scroll', checkPosition, { ...options, once: false, capture: true });
+  const realign = () => {
+    align();
+    previous = place();
+  };
+  for (const image of pending) {
+    image.addEventListener('load', realign, options);
+  }
+  return stop;
+}
+
 /** What someone wrote as a lesson, drawn part by part. Nothing in it is ever read as HTML. */
-export const PageBody = ({ doc, pictureAt }: PageBodyProps): JSX.Element => (
-  <S.PageText>
-    {doc.content.map((block, at) => (
-      <Block key={at} block={block} pictureAt={pictureAt} />
-    ))}
-  </S.PageText>
-);
+export function PageBody({ doc, pictureAt }: PageBodyProps): JSX.Element {
+  const page = useRef<HTMLDivElement>(null);
+  useEffect(() => followHeading(page.current), []);
+  return (
+    <NotesHere value={footnotesOf(doc)}>
+      <S.PageText ref={page}>
+        {doc.content.map((block, at) =>
+          block.type === 'contents' ? (
+            <Contents key={at} doc={doc} />
+          ) : (
+            <Block key={at} at={at} block={block} pictureAt={pictureAt} />
+          ),
+        )}
+        <Footnotes />
+      </S.PageText>
+    </NotesHere>
+  );
+}

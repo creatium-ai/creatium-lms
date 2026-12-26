@@ -27,7 +27,7 @@
   flex: 1;
   padding: 4px;
   background: rgb(16 69 75 / 6%);
-  border-radius: 99px;
+  border-radius: 10px;
 }
 
 .tabs button,
@@ -39,7 +39,7 @@
   font-size: 14px;
   color: var(--ink-soft);
   white-space: nowrap;
-  border-radius: 99px;
+  border-radius: 10px;
 }
 
 .tabs [data-tab] {

@@ -88,15 +88,23 @@ function useWrong() {
   const [problem, setProblem] = useState<Problem | null>(null);
   // An address that is wrong for one type may be right for the other.
   const clearAddress = () => setErrors(({ url: _url, ...others }) => others);
-  return { errors, setErrors, clearAddress, problem, setProblem };
+  const showErrors = (wrong: FieldErrors) => {
+    setErrors(wrong);
+    focusFirst(wrong);
+  };
+  return { errors, showErrors, clearAddress, problem, setProblem };
 }
 
 const UNANSWERED: SaveResult = { kind: 'unreachable' };
 
+/** What the form takes over from the course as it is by now. */
+const storedOf = (result: SaveResult): Partial<FormValues> =>
+  result.kind === 'category_moved' ? { category: result.category } : {};
+
 /** The state of the course form: what is typed, what is wrong, and sending it once. */
 export function useCourseForm(options: CourseFormOptions) {
   const { initial, rules, isIncomplete, save } = options;
-  const { errors, setErrors, clearAddress, problem, setProblem } = useWrong();
+  const { errors, showErrors, clearAddress, problem, setProblem } = useWrong();
   const { values, set, isChanged } = useTyped(options, clearAddress);
   const { goToCourse, ...leaving } = useLeaving(isChanged, options);
   const [busy, setBusy] = useState(false);
@@ -110,9 +118,9 @@ export function useCourseForm(options: CourseFormOptions) {
     sending.current = false;
     setBusy(false);
     if (result.kind === 'invalid') {
-      setErrors(result.errors);
-      focusFirst(result.errors);
+      showErrors(result.errors);
     } else {
+      set(storedOf(result));
       setProblem(result);
       focusSubmit();
     }
@@ -125,8 +133,7 @@ export function useCourseForm(options: CourseFormOptions) {
     const checked = checkForm(values, rules);
     setProblem(null);
     const wrong = { ...(checked.ok ? {} : checked.errors), ...pageError(values, initial) };
-    setErrors(wrong);
-    focusFirst(wrong);
+    showErrors(wrong);
     if (Object.keys(wrong).length > 0 || isIncomplete) {
       return;
     }

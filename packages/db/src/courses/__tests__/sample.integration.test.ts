@@ -3,6 +3,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { auditAbout, seedActor } from '../../__tests__/people.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
 import { courseItems } from '../../schema.js';
+import { updateCourse } from '../authoring.js';
 import { listCourses } from '../course-list.js';
 import { deleteCourse } from '../delete.js';
 import { addSampleCourse, sampleCourseId } from '../sample.js';
@@ -37,7 +38,25 @@ it('makes one course from two clicks, and records it once', async () => {
 
   expect(await deleteCourse(t.db, actor, first.id)).toBe('deleted');
   expect((await add()).id).toBe(first.id);
-  expect(await actions()).toHaveLength(5);
+  expect(await actions()).toEqual([
+    'course.created',
+    'course.deleted',
+    'course.published',
+    'course.published',
+    'course.restored',
+  ]);
+});
+
+it('comes back as its author left it when it is asked for after it was deleted', async () => {
+  const actor = await seedActor(t.db, await seedOrganisation(t.db), 'author');
+  const { id } = await addSampleCourse(t.db, actor, PAGE);
+  await updateCourse(t.db, actor, id, { title: 'Ours now' });
+  await t.db.update(courseItems).set({ title: 'Our lesson' }).where(eq(courseItems.courseId, id));
+  await deleteCourse(t.db, actor, id);
+  const back = await addSampleCourse(t.db, actor, PAGE);
+  expect(back).toMatchObject({ id, title: 'Ours now', published: true, deletedAt: null });
+  const lessons = await t.db.select().from(courseItems).where(eq(courseItems.courseId, id));
+  expect(lessons).toMatchObject([{ title: 'Our lesson' }]);
 });
 
 // The admin's list asks for these only: a course that is one link shows in the library.

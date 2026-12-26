@@ -28,6 +28,12 @@ export const WordCount = styled('span')(({ theme }) => ({
   [WIDE]: { position: 'absolute', insetInlineEnd: 5 + TARGET, top: 5, lineHeight: `${TARGET}px` },
 }));
 
+export const SymbolHint = styled('span')(({ theme }) => ({
+  ...theme.typography.bodySm,
+  flexBasis: '100%',
+  '&:empty': { display: 'none' },
+}));
+
 export const Symbols = styled('div')({
   display: 'flex',
   flex: '1 1 0',
@@ -61,4 +67,17 @@ export const Preview = styled('div')(({ theme }) => ({
   fontSize: 20,
   textAlign: 'center',
   color: theme.maker.text.primary,
+}));
+
+/** Under the empty line, where its menu opens over it. */
+export const Starts = styled('div')(({ theme }) => ({
+  ...theme.typography.bodySm,
+  position: 'absolute',
+  insetInline: 0,
+  top: 64,
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  gap: '4px 8px',
+  color: theme.maker.text.secondary,
 }));

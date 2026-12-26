@@ -1,0 +1,124 @@
+import { cleanup, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { renderInTheme } from '../../../../../../test/render';
+import type { BrandView } from '../../../../../_api/brand';
+import { STANDARD_LOOK } from '../../../../../_brand/palette';
+import { changeLookAction, changePictureAction, changeThemeAction } from '../actions';
+import { BrandScreen } from '../BrandScreen';
+import { COPY, resetNameOf } from '../copy';
+import { shrinkFor } from '../shrink';
+
+vi.mock('../actions', () => ({
+  changeLookAction: vi.fn(),
+  changePictureAction: vi.fn(),
+  changeThemeAction: vi.fn(),
+}));
+vi.mock('../shrink', () => ({ shrinkFor: vi.fn() }));
+vi.mock('../why-not', () => ({ whyNot: vi.fn() }));
+
+/** As this tab was opened. */
+const OPENED: BrandView = {
+  name: null,
+  look: null,
+  theme: 'paper',
+  logo: null,
+  background: null,
+  signIn: null,
+  adminHome: null,
+};
+const THEMES = [
+  { id: 'paper', name: 'Paper', picture: null },
+  { id: 'studio', name: 'Room', picture: null },
+] as const;
+const BODY = { contentType: 'image/webp', data: 'AAAA' } as const;
+const BLACK = { ...STANDARD_LOOK, mainColor: '#1D2424' };
+const GOLD = { ...STANDARD_LOOK, mainColor: '#E0A63A' };
+
+const screenOf = (current: BrandView) => (
+  <BrandScreen current={current} themes={THEMES} fallback="paper" logo="/original.svg" />
+);
+const radio = (name: string) => screen.getByRole<HTMLInputElement>('radio', { name });
+const press = (name: string) => userEvent.click(screen.getByRole('button', { name }));
+const waits = () => screen.getByRole('status', { name: COPY.state }).textContent;
+const canPublish = () => screen.queryByRole('button', { name: COPY.publish }) !== null;
+const logo = () =>
+  screen.getByText(COPY.yourLogo).closest('[data-over]')?.querySelector('img')?.getAttribute('src');
+const chooseLogo = async () => {
+  vi.mocked(shrinkFor).mockResolvedValueOnce(BODY);
+  const field = screen.getByLabelText(`Change ${COPY.yourLogo}`, { selector: 'input' });
+  await userEvent.upload(field, new File(['x'], 'logo.png', { type: 'image/png' }));
+  await waitFor(() => expect(logo()).toBe('data:image/webp;base64,AAAA'));
+};
+const publishAll = async () => {
+  await press(COPY.publish);
+  await waitFor(() => expect(screen.getByText(COPY.published)).toBeTruthy());
+};
+
+beforeEach(() => vi.resetAllMocks());
+afterEach(cleanup);
+
+it('goes along with a theme another tab published, when only a logo was changed here', async () => {
+  const brand: BrandView = { ...OPENED, theme: 'studio', logo: '/logo?v=1' };
+  vi.mocked(changePictureAction).mockResolvedValueOnce({ kind: 'done', brand });
+  renderInTheme(screenOf(OPENED));
+  await chooseLogo();
+  await publishAll();
+  expect([radio('Room').checked, waits(), canPublish()]).toEqual([true, '', false]);
+  expect(changeThemeAction).not.toHaveBeenCalled();
+});
+
+it('goes along with a color another tab published, when only the theme was changed here', async () => {
+  const brand: BrandView = { ...OPENED, theme: 'studio', look: BLACK };
+  vi.mocked(changeThemeAction).mockResolvedValueOnce({ kind: 'done', brand });
+  renderInTheme(screenOf(OPENED));
+  await userEvent.click(radio('Room'));
+  await publishAll();
+  expect([radio('Black').checked, waits(), canPublish()]).toEqual([true, '', false]);
+  expect(changeLookAction).not.toHaveBeenCalled();
+});
+
+it('shows a logo another tab published, when only a color was changed here', async () => {
+  const brand: BrandView = { ...OPENED, look: BLACK, logo: '/logo?v=1' };
+  vi.mocked(changeLookAction).mockResolvedValueOnce({ kind: 'done', brand });
+  renderInTheme(screenOf(OPENED));
+  await userEvent.click(radio('Black'));
+  await publishAll();
+  expect([logo(), waits(), canPublish()]).toEqual(['/logo?v=1', '', false]);
+});
+
+it('does not take away a logo of another tab because one was dropped here and taken back', async () => {
+  const brand: BrandView = { ...OPENED, look: BLACK, logo: '/logo?v=1' };
+  vi.mocked(changeLookAction).mockResolvedValueOnce({ kind: 'done', brand });
+  renderInTheme(screenOf(OPENED));
+  await chooseLogo();
+  await press(resetNameOf('logo'));
+  await userEvent.click(radio('Black'));
+  await publishAll();
+  expect([logo(), waits(), canPublish()]).toEqual(['/logo?v=1', '', false]);
+  expect(changePictureAction).not.toHaveBeenCalled();
+});
+
+it('keeps what was changed here, also where another tab published something else', async () => {
+  const brand: BrandView = { ...OPENED, theme: 'studio', look: BLACK };
+  vi.mocked(changeThemeAction).mockResolvedValueOnce({ kind: 'done', brand });
+  vi.mocked(changeLookAction).mockResolvedValueOnce({ kind: 'failed' });
+  renderInTheme(screenOf(OPENED));
+  await userEvent.click(radio('Room'));
+  await userEvent.click(radio('Gold'));
+  await press(COPY.publish);
+  await waitFor(() => expect(screen.getByRole('alert').textContent).not.toBe(''));
+  expect(vi.mocked(changeLookAction).mock.calls).toEqual([[GOLD]]);
+  expect(radio('Gold').checked).toBe(true);
+  expect(waits()).toBe(`1 change is not live yet: ${COPY.color}`);
+});
+
+it('stays with what was published when an older page is drawn after it', async () => {
+  const brand: BrandView = { ...OPENED, theme: 'studio' };
+  vi.mocked(changeThemeAction).mockResolvedValueOnce({ kind: 'done', brand });
+  const { rerender } = renderInTheme(screenOf(OPENED));
+  await userEvent.click(radio('Room'));
+  await publishAll();
+  rerender(screenOf({ ...OPENED, look: null }));
+  expect([radio('Room').checked, waits(), canPublish()]).toEqual([true, '', false]);
+});

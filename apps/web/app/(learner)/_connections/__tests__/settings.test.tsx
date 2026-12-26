@@ -98,7 +98,7 @@ describe.each(THEMES)('Settings in $name', ({ Settings }) => {
 
   it('says which account was just connected', () => {
     show(connected(), 'Google Drive');
-    expect(screen.getByRole('status').textContent).toBe('Google Drive is connected.');
+    expect(screen.getByText('Google Drive is connected.').getAttribute('role')).toBe('status');
   });
 
   it.each<[ConnectorState['status'], ConnectorState['problem'], string, RegExp]>([

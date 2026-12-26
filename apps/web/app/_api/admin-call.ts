@@ -71,6 +71,12 @@ const duringMove = (message: string): Refusal => ({
   failure: () => ({ kind: 'conflict', companyLimit: { kind: 'company_limit', message } }),
 });
 
+const conflict: Refusal = {
+  status: 409,
+  failure: ({ paths = [] }) =>
+    paths.length > 0 ? { kind: 'conflict', paths } : { kind: 'conflict' },
+};
+
 // A status and its code must agree: a proxy's own 404 page is an error, not "no such person".
 const REFUSALS: Partial<Record<ErrorCode, Refusal>> = {
   unauthenticated: { status: 401, failure: () => ({ kind: 'signed_out' }) },
@@ -85,11 +91,9 @@ const REFUSALS: Partial<Record<ErrorCode, Refusal>> = {
   move_finishing: duringMove(MOVE_FINISHING_MESSAGE),
   move_waiting: duringMove(MOVE_WAITING_MESSAGE),
   not_found: { status: 404, failure: () => ({ kind: 'not_found' }) },
-  conflict: {
-    status: 409,
-    failure: ({ paths = [] }) =>
-      paths.length > 0 ? { kind: 'conflict', paths } : { kind: 'conflict' },
-  },
+  conflict,
+  // `paths` names the lesson.
+  item_not_openable: conflict,
   validation_failed: {
     status: 400,
     failure: ({ paths = [] }) => ({ kind: 'invalid', paths }),

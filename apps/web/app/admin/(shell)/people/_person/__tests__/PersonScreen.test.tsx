@@ -276,7 +276,7 @@ describe('editing the details', () => {
     await retype('Name', 'Farid H');
     await save();
     await waitFor(() => expect(document.activeElement).toBe(button('Edit details')));
-    expect(screen.getByRole('status').textContent).toBe('Saved.');
+    expect(screen.getByText('Saved.').closest('[role="status"]')).not.toBeNull();
   });
 
   it('keeps what was typed when the save is refused', async () => {
@@ -299,13 +299,41 @@ describe('editing the details', () => {
   });
 });
 
+describe('the file of their data', () => {
+  const download = () => section('Status').queryByRole('button', { name: 'Download their data' });
+
+  it.each(['active', 'invited', 'deactivated'] as const)('is there for one who is %s', (status) => {
+    show(aPerson({ status }));
+    expect(download()).not.toBeNull();
+  });
+
+  it('is not offered to who may only look, nor of a person who may do more', () => {
+    show(aPerson(), MANAGER);
+    expect(download()).toBeNull();
+    cleanup();
+    show(aPerson({ roles: [held('admin')] }), LESSER);
+    expect(download()).toBeNull();
+  });
+
+  it('is asked for by their id, and says when it could not be made', async () => {
+    const send = vi.fn(async () => new Response('{}', { status: 429 }));
+    vi.stubGlobal('fetch', send);
+    show();
+    const status = section('Status').getByRole('status', { name: 'Download' });
+    await click(button('Download their data'));
+    expect(status.textContent).toMatch(/Too many downloads/);
+    expect(send.mock.calls).toEqual([[`/admin-api/people/${PERSON_ID}/data-export`]]);
+    vi.unstubAllGlobals();
+  });
+});
+
 describe('deactivating and reactivating', () => {
   it('is a box of its own that says what it does', async () => {
     show();
     const box = section('Turn off this account');
     expect(box.getByText('They can no longer sign in. Their progress is kept.')).toBeTruthy();
     expect(box.getByRole('button', { name: 'Deactivate' })).toBeTruthy();
-    expect(section('Status').queryByRole('button')).toBeNull();
+    expect(section('Status').queryByRole('button', { name: 'Deactivate' })).toBeNull();
   });
 
   it('says how to turn the account of a deactivated person on again', () => {

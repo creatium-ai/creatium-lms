@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { smtpMailer, type SmtpMailer } from '../smtp.js';
 import { MAX_REQUEUES } from '../transport-options.js';
 import {
+  dropsAfterData,
   dropsAfterGreeting,
   dropsAtOnce,
   startScripted,
@@ -47,6 +48,18 @@ describe('smtpMailer, when the server hangs up', () => {
     const dropping = await mailerFor(dropsAfterGreeting);
 
     expect(await mailer?.send(mail)).toEqual(DROPPED);
+
+    expect(dropping.accepted()).toBe(1);
+  });
+
+  it('says it may have arrived when it is hung up on after the whole mail', async () => {
+    const dropping = await mailerFor(dropsAfterData);
+
+    expect(await mailer?.send(mail)).toEqual({
+      outcome: 'failed',
+      reason: 'ECONNECTION',
+      unsure: true,
+    });
 
     expect(dropping.accepted()).toBe(1);
   });

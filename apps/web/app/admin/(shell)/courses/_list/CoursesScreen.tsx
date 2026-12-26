@@ -8,6 +8,8 @@ import { firstPage } from '../../../_list/page-numbers';
 import { usePaging, type Paging } from '../../../_list/paging';
 import { PastEnd } from '../../../_list/PastEnd';
 import { ActionLink, Card, PageStack } from '../../../_ui/parts';
+import { Renaming } from '../_category/Renaming';
+import { useRenaming } from '../_category/useRenaming';
 import { countText, LIST_COPY, NEW_COURSE } from '../_copy/courses';
 import { DELETE_COPY } from '../_copy/delete';
 import { OwnPills } from '../_library/OwnPills';
@@ -149,6 +151,7 @@ function CourseList({ view, area, refusedSearch, deleted }: CourseListProps): JS
   const { pending, go } = useListNavigation(view.state, base);
   const show = { hrefOf: area.hrefOf, textOf: useCardText(view), busy: pending };
   const paging = usePaging(view, go, pending);
+  const renaming = useRenaming();
   useUsedAddress(view, refusedSearch || deleted, base);
   return (
     <S.ListStack>
@@ -160,8 +163,15 @@ function CourseList({ view, area, refusedSearch, deleted }: CourseListProps): JS
         lead={base === OWN_PATH ? <OwnPills q={view.state.q} /> : null}
       />
       <ListNotices recovered={view.recovered} {...{ refusedSearch, deleted }} />
+      <Renaming renaming={renaming} />
       {view.sections ? (
-        <CourseSections sections={view.sections} state={view.state} base={base} {...show} />
+        <CourseSections
+          {...show}
+          sections={view.sections}
+          state={view.state}
+          base={base}
+          onRename={renaming.ask}
+        />
       ) : (
         <CoursePage {...{ view, area, paging, show }} />
       )}

@@ -1,5 +1,6 @@
 import {
   MAX_EQUATION_LENGTH,
+  MAX_FOOTNOTE_LENGTH,
   type PageBlock,
   type PageDoc,
   type PageInline,
@@ -20,20 +21,38 @@ export interface EditorNode {
   content?: EditorNode[];
 }
 
-function inlineOf(node: EditorNode): PageInline[] {
-  if (node.type === 'hardBreak') {
-    return [{ type: 'hardBreak' }];
-  }
-  if (node.type === 'math') {
-    const tex = textOf(node.attrs?.tex, MAX_EQUATION_LENGTH).trim();
-    return tex ? [{ type: 'math', attrs: { tex } }] : [];
-  }
-  const text = node.text?.replace(UNKEPT, '');
-  if (node.type !== 'text' || !text) {
+function textPart({ text: typed, marks: worn = [] }: EditorNode): PageInline[] {
+  const text = typed?.replace(UNKEPT, '');
+  if (!text) {
     return [];
   }
-  const marks = (node.marks ?? []).flatMap(markOf);
+  const marks = worn.flatMap(markOf);
   return [{ type: 'text', text, ...(marks.length > 0 ? { marks } : {}) }];
+}
+
+function footnoteOf({ attrs }: EditorNode): PageInline[] {
+  const text = textOf(attrs?.text, MAX_FOOTNOTE_LENGTH).trim();
+  return text ? [{ type: 'footnote', attrs: { text } }] : [];
+}
+
+function equationOf({ attrs }: EditorNode): PageInline[] {
+  const tex = textOf(attrs?.tex, MAX_EQUATION_LENGTH).trim();
+  return tex ? [{ type: 'math', attrs: { tex } }] : [];
+}
+
+function inlineOf(node: EditorNode): PageInline[] {
+  switch (node.type) {
+    case 'text':
+      return textPart(node);
+    case 'hardBreak':
+      return [{ type: 'hardBreak' }];
+    case 'footnote':
+      return footnoteOf(node);
+    case 'math':
+      return equationOf(node);
+    default:
+      return [];
+  }
 }
 
 const wordsOf = ({ content = [] }: EditorNode): { content?: PageInline[] } => {

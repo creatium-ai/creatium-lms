@@ -10,7 +10,12 @@ export interface MailMessage {
 /** `reason` is a short code for the log, never the server's words: those can quote an address. */
 export type MailResult =
   | { outcome: Extract<MailOutcome, 'sent' | 'not_configured'> }
-  | { outcome: Extract<MailOutcome, 'failed'>; reason: string };
+  | {
+      outcome: Extract<MailOutcome, 'failed'>;
+      reason: string;
+      /** The server had the whole mail and never answered, so it may arrive all the same. */
+      unsure?: true;
+    };
 
 /** The one way mail leaves the API. It answers with how it went and never throws. */
 export interface Mailer {
