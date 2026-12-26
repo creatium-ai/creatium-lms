@@ -31,6 +31,15 @@ export const COURSE_TABLES: readonly MovedTable[] = [
       sql`videos.organisation_id = ${organisationId} and videos.state = 'ready'`,
   },
   {
+    table: schema.videoCaptions,
+    moves: columns('video_id organisation_id language vtt updated_at'),
+    atATime: LARGE,
+    // Only with their video, which may have been let go and be waiting to be removed.
+    whose: (organisationId) =>
+      sql`video_id in (select id from videos
+        where organisation_id = ${organisationId} and state = 'ready')`,
+  },
+  {
     table: schema.courses,
     moves: columns(
       `id organisation_id title description objectives category published kind content_url

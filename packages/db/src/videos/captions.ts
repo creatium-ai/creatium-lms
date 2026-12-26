@@ -1,0 +1,139 @@
+import { and, eq, sql } from 'drizzle-orm';
+import { recordAudit, type AuditActor, type Transaction } from '../audit.js';
+import { holdCompanyStorage } from '../company-storage.js';
+import { rowsOf } from '../courses/raw.js';
+import * as schema from '../schema.js';
+import { type Database } from '../sign-in.js';
+import { WATCHABLE } from './watchable.js';
+
+const { videoCaptions, videos } = schema;
+export const { MAX_STORED_CAPTIONS } = schema;
+
+/** One video of one organisation. */
+export interface VideoOf {
+  organisationId: string;
+  videoId: string;
+}
+
+export interface NewCaptions {
+  videoId: string;
+  language: string;
+  vtt: string;
+}
+
+/** `too_many`: it has captions in as many languages as it can. */
+export type SaveCaptionsResult = 'saved' | 'not_found' | 'too_many';
+
+const readyVideo = ({ organisationId, videoId }: VideoOf) =>
+  and(eq(videos.id, videoId), eq(videos.organisationId, organisationId), eq(videos.state, 'ready'));
+
+async function languagesOf(db: Database | Transaction, videoId: string): Promise<string[]> {
+  const { language } = videoCaptions;
+  const rows = await db
+    .select({ language })
+    .from(videoCaptions)
+    .where(eq(videoCaptions.videoId, videoId))
+    .orderBy(language);
+  return rows.map((row) => row.language);
+}
+
+/** The languages a video has captions in. Undefined when the organisation has no such video. */
+export async function listCaptions(db: Database, video: VideoOf): Promise<string[] | undefined> {
+  const [found] = await db.select({ id: videos.id }).from(videos).where(readyVideo(video));
+  return found && (await languagesOf(db, video.videoId));
+}
+
+/** Held to the end, so that two changes of one video count its languages one after the other. */
+async function holdVideo(tx: Transaction, video: VideoOf): Promise<boolean> {
+  const held = await tx
+    .select({ id: videos.id })
+    .from(videos)
+    .where(readyVideo(video))
+    .for('update');
+  return held.length > 0;
+}
+
+/** Adds the captions of one language, or puts them in place of those it has. */
+export function saveCaptions(
+  db: Database,
+  actor: AuditActor,
+  { videoId, language, vtt }: NewCaptions,
+  most: number,
+): Promise<SaveCaptionsResult> {
+  const { organisationId } = actor;
+  return db.transaction(async (tx) => {
+    if (!(await holdVideo(tx, { organisationId, videoId }))) {
+      return 'not_found';
+    }
+    const languages = await languagesOf(tx, videoId);
+    const isThere = languages.includes(language);
+    if (!isThere && languages.length >= most) {
+      return 'too_many';
+    }
+    await holdCompanyStorage(tx, organisationId, Buffer.byteLength(vtt), { videoId, language });
+    await tx
+      .insert(videoCaptions)
+      .values({ videoId, organisationId, language, vtt })
+      .onConflictDoUpdate({
+        target: [videoCaptions.videoId, videoCaptions.language],
+        set: { vtt, updatedAt: sql`now()` },
+      });
+    await recordAudit(tx, actor, {
+      action: isThere ? 'video_captions.replaced' : 'video_captions.added',
+      targetId: videoId,
+      details: { language },
+    });
+    return 'saved';
+  });
+}
+
+/** False when there were none in that language, or no such video. */
+export function removeCaptions(
+  db: Database,
+  actor: AuditActor,
+  { videoId, language }: Omit<NewCaptions, 'vtt'>,
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const removed = await tx
+      .delete(videoCaptions)
+      .where(
+        and(
+          eq(videoCaptions.videoId, videoId),
+          eq(videoCaptions.organisationId, actor.organisationId),
+          eq(videoCaptions.language, language),
+        ),
+      )
+      .returning({ language: videoCaptions.language });
+    if (removed.length === 0) {
+      return false;
+    }
+    await recordAudit(tx, actor, {
+      action: 'video_captions.removed',
+      targetId: videoId,
+      details: { language },
+    });
+    return true;
+  });
+}
+
+export interface CaptionsRequest extends VideoOf {
+  userId: string;
+  language: string;
+}
+
+/** For whoever may watch the video right now, by the same rule as the video itself. */
+export async function captionsFor(
+  db: Database,
+  { organisationId, userId, videoId, language }: CaptionsRequest,
+): Promise<string | undefined> {
+  const [found] = await rowsOf<{ vtt: string }>(
+    db,
+    sql`select t.vtt
+        from video_captions t, enrolments e, courses c, users u, videos v
+        where t.video_id = ${videoId} and t.organisation_id = ${organisationId}
+          and t.language = ${language} and v.id = t.video_id
+          and e.user_id = ${userId} and e.organisation_id = ${organisationId} and ${WATCHABLE}
+        limit 1`,
+  );
+  return found?.vtt;
+}

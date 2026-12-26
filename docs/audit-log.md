@@ -17,6 +17,7 @@ admins and auditors can read it. Nobody can change or delete a record from the L
 - People enrolled in a course by hand, and enrollments taken back by hand
 - Course packages (SCORM and cmi5), changes to a course's modules, and enrollment rules
 - Video uploads, and the course a video is put in or taken out of
+- Captions of a video: added, replaced and removed
 - Learning paths: their courses, and who they are assigned to
 - Items in the content library
 - What a coach or roleplay may read about a learner
