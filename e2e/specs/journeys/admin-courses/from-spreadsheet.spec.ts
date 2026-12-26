@@ -98,7 +98,7 @@ test.describe('making many courses from a file', () => {
     await test.step('the warning is as true when two courses have each title', async () => {
       await file.button('Save 2 courses as drafts').click();
       await expect(file.heading('2 courses saved as drafts')).toBeFocused();
-      await file.open();
+      await file.button('Import another file').click();
       await file.choose(GOOD);
       await expect(file.main.getByText(AGAIN)).toBeVisible();
       await expectSound(page);
