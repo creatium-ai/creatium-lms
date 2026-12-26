@@ -27,8 +27,8 @@ export function useSavedCover(
   { course, rules, initial }: SeenForm,
   opened: ReturnType<typeof useSeenForm>['asked'],
 ) {
-  const [openedAt] = useState(course.updatedAt);
-  const category = useShownCategory(initial.category, openedAt);
+  const [knownAt, setKnownAt] = useState(course.updatedAt);
+  const category = useShownCategory(initial.category, knownAt);
   const [upload, setUpload] = useState<PictureBody | null>(null);
   const own = addressOf(upload) ?? loadedPictureOf(course);
   /** What is chosen now: here, or before. */
@@ -44,6 +44,9 @@ export function useSavedCover(
       opened,
     }).catch(() => UNANSWERED);
     category.hear(result, values.category);
+    if (result.kind === 'saved') {
+      setKnownAt((before) => result.updatedAt ?? before);
+    }
     if (result.kind !== 'saved' || upload === null || values.coverPhoto !== '') {
       return result;
     }

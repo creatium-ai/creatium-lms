@@ -182,7 +182,10 @@ describe('a course somebody else changed while its form was open', () => {
     expect(stored().title).toBe('Price talk');
   });
 
-  it.each([['name', () => type('Course name', 'Mine'), { title: 'Mine' }]])(
+  it.each([
+    ['name', () => type('Course name', 'Mine'), { title: 'Mine' }],
+    ['category', () => press('Safety'), { category: 'Safety' }],
+  ])(
     'is not named when only the picture failed and the next save of the %s never arrived',
     async (_, change, mine) => {
       Element.prototype.scrollIntoView = vi.fn();
