@@ -86,6 +86,22 @@ describe('a rename pressed again after its answer was lost', () => {
     expect(redraw).toHaveBeenCalledTimes(1);
   });
 
+  it('goes by the rename that was saved, not by a merge before it that was not', async () => {
+    inUse.mockResolvedValue(named('Sales', 'Safety first'));
+    rename.mockRejectedValueOnce(new Error('lost')).mockRejectedValueOnce(new Error('lost'));
+    renderInTheme(<List />);
+    await open('Sales');
+    await press('Merge');
+    await dialog().findByText(/could not be reached/);
+    await press('Cancel');
+    await open('Health');
+    await press('Rename');
+    await dialog().findByText(/could not be reached/);
+    inUse.mockResolvedValue(named('Sales', 'Health'));
+    await press('Rename');
+    expect(await screen.findByText('Safety first is now Health.')).toBeTruthy();
+  });
+
   it('claims no merge it cannot see', async () => {
     inUse.mockResolvedValue(named('Safety', 'Safety first'));
     rename.mockRejectedValueOnce(new Error('lost'));

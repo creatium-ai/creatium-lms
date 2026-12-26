@@ -19,7 +19,10 @@ export async function afterTries(from: string, tried: readonly Tried[]): Promise
   if (inUse === null) {
     return { ok: false, text: unknownText(from) };
   }
-  for (const { to, merge } of tried) {
+  // A new name that is there shows more than one a merge was to go into, and a later try more
+  // than an earlier one.
+  const byWhatTheyShow = [...tried].reverse().sort((a, b) => Number(a.merge) - Number(b.merge));
+  for (const { to, merge } of byWhatTheyShow) {
     const now = inUse.find(({ name }) => sameCategory(name, to));
     if (now) {
       // A name that was in use before the merge shows nothing of where the courses went.
