@@ -20,6 +20,7 @@ export interface VideoGarbage {
  * is held open while storage is asked to delete. A file is left alone for its first minutes:
  * it may have become a course's while this statement was looking. So is one that may still be
  * written: see `endUploadsOf`, the only one to set a time further away than an upload has.
+ * The earliest time is taken first, so `postponeVideoGarbage` puts a row behind the others.
  */
 export function claimVideoGarbage(db: Database, limit = 50): Promise<VideoGarbage[]> {
   return rowsOf<VideoGarbage>(
@@ -32,12 +33,25 @@ export function claimVideoGarbage(db: Database, limit = 50): Promise<VideoGarbag
              or (state = 'ready' and ready_at < now() - interval '5 minutes'
                and not exists (select 1 from courses where video_id = videos.id))
              or (state = 'deleting' and expires_at <= now() + ${UPLOAD_IDLE}))
-          order by created_at
+          order by expires_at, created_at
           limit ${limit}
           for update skip locked)
         returning id::text as "id", organisation_id::text as "organisationId",
           storage_key as "storageKey", storage_upload_id as "storageUploadId"`,
   );
+}
+
+/**
+ * Puts one that could not be removed behind the others, so it never keeps them waiting. No other
+ * row the sweep may take has a later time than a whole upload from now.
+ */
+export async function postponeVideoGarbage(db: Database, id: string): Promise<void> {
+  await db
+    .update(videos)
+    .set({ expiresAt: sql`now() + ${UPLOAD_IDLE}` })
+    .where(
+      and(eq(videos.id, id), eq(videos.state, 'deleting'), openOrganisation(videos.organisationId)),
+    );
 }
 
 /** Whether there is a row for a file. Without one, nothing would ever remove what storage has of it. */

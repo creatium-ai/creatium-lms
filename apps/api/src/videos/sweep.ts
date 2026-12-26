@@ -5,6 +5,7 @@ import {
   forgetExpiredGrants,
   forgetVideos,
   knownStorageUploads,
+  postponeVideoGarbage,
   requireOpenCompany,
   type Database,
   type VideoGarbage,
@@ -29,7 +30,7 @@ async function removeFile(db: Database, store: MediaStore, garbage: VideoGarbage
   await store.deletePrefix(garbage.storageKey);
 }
 
-// A file storage would not remove keeps its row, so the next sweep tries again.
+// A file storage would not remove keeps its row, so a later sweep tries again.
 async function removeGarbage(db: Database, store: MediaStore, log: Log): Promise<number> {
   const removed: string[] = [];
   for (const garbage of await claimVideoGarbage(db)) {
@@ -42,6 +43,7 @@ async function removeGarbage(db: Database, store: MediaStore, log: Log): Promise
       }
       const fields = { videoId: garbage.id, error: reasonOf(err) };
       log({ level: 'error', msg: 'video file not removed', ...fields });
+      await postponeVideoGarbage(db, garbage.id);
     }
   }
   await forgetVideos(db, removed);
