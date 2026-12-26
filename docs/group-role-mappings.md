@@ -107,6 +107,11 @@ The response includes the mapping's `id`. For a unit grant, get the unit ID from
 | `PATCH /admin/group-role-mappings/{id}`  | Changes one or more of `groupPath`, `role` and `orgUnitId`. Use `null` to clear the unit. |
 | `DELETE /admin/group-role-mappings/{id}` | Removes the mapping and returns 204.                                                      |
 
+To keep a change that another admin made meanwhile, say which role you saw: `seenRole` in the body
+of `PATCH`, or `?seenRole=author` on `DELETE`. When the mapping gives another role by now, the
+answer is 409 with a detail at `seenRole`, and nothing changes. A `PATCH` that asks only for
+what is there already still succeeds, so you can repeat a request whose answer was lost.
+
 The whole `groupPath` must match exactly, including case, and fit in 512 characters.
 Keycloak paths need a leading slash and a name in every segment. A parent path does not
 match a child path. Unknown groups grant nothing. A group can have multiple mappings.
@@ -127,12 +132,15 @@ Move or remove its mapping before deleting the unit.
    Refreshing a token alone does not contact the school.
    The API checks the token on each authenticated request. An older, still-valid token can
    continue to grant the access it describes until it expires.
+3. For Claude and ChatGPT, a mapped role counts for 24 hours after the person last signed in on the
+   web. Your Keycloak has to send `auth_time`, which the `basic` client scope of `lms-web` adds.
+   Without it a mapped role never counts there. See [the assistant guide](architecture/mcp-server.md#roles-and-sign-in-groups).
 
 A missing, empty or malformed claim gives no memberships from that source. Valid memberships
 from the other source still count. Each mapping has its own
 grant source, `idp-group:{mapping-id}`. Losing a group removes only its grants. A role given
 by hand or through another matching group stays. Repeating a request leaves unchanged grants
-and their original timestamps intact.
+and the time they were given intact. Only the time of the last sign-in moves on.
 
 Editing or deleting a mapping immediately withdraws its previous grants. A replacement takes
 effect on each person's next authenticated request. The API refuses changes that would remove

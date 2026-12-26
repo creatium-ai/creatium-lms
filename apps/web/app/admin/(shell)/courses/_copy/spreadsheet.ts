@@ -92,10 +92,14 @@ export const COURSES_LABEL = 'Courses to make';
 export const HERE_ALREADY = 'You have a course with this title.';
 export const insideOf = ({ modules, lessons }: SpreadsheetCourse): string =>
   `${counted(modules, 'module')}, ${counted(lessons, 'lesson')}`;
-export const sameTitle = (count: number): string =>
-  count === 1
-    ? 'You already have a course with one of these titles. It stays as it is, and there will be two. All are saved as drafts.'
-    : `You already have courses with ${number(count)} of these titles. They stay as they are, and there will be two of each. All are saved as drafts.`;
+/** Not how many there will be: a title can be here more than once, and the check does not say so. */
+export const sameTitle = (count: number): string => {
+  const [which, adds] =
+    count === 1
+      ? ['one of these titles', 'another course']
+      : [`${number(count)} of these titles`, 'another course for each'];
+  return `You already have ${which}. What you have stays as it is, and this adds ${adds}. All are saved as drafts.`;
+};
 export const DRAFTS_ONLY = 'They are saved as drafts. Nothing is published and nobody is enrolled.';
 export const saveLabel = (count: number): string =>
   `Save ${courses(count)} as ${count === 1 ? 'a draft' : 'drafts'}`;

@@ -3,6 +3,7 @@
 import { Button, Notice } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, type JSX } from 'react';
+import { BroughtIntoView } from '../../../../_ui/BroughtIntoView';
 import { VisuallyHidden } from '../../../../_ui/parts';
 import { RELOAD } from '../_copy/screen';
 import * as S from './styles';
@@ -38,19 +39,21 @@ export function ChangeNotice({ changes, shown }: ChangeNoticeProps): JSX.Element
       <VisuallyHidden role="status">{done ? said.text : ''}</VisuallyHidden>
       {said === null ? null : (
         <S.Said ref={here} tabIndex={-1}>
-          <Notice
-            tone={done ? 'info' : 'warning'}
-            role={done ? undefined : 'alert'}
-            action={
-              said.unsure ? (
-                <Button size="sm" variant="secondary" onClick={reload}>
-                  {RELOAD}
-                </Button>
-              ) : undefined
-            }
-          >
-            {said.text}
-          </Notice>
+          <BroughtIntoView message={said}>
+            <Notice
+              tone={done ? 'info' : 'warning'}
+              role={done ? undefined : 'alert'}
+              action={
+                said.unsure ? (
+                  <Button size="sm" variant="secondary" onClick={reload}>
+                    {RELOAD}
+                  </Button>
+                ) : undefined
+              }
+            >
+              {said.text}
+            </Notice>
+          </BroughtIntoView>
         </S.Said>
       )}
     </>

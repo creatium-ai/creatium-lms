@@ -52,6 +52,19 @@ describe('the page where a person connects an assistant of their own', () => {
     expect(screen.getByRole('link', { name: 'Home' }).getAttribute('href')).toBe('/admin');
   });
 
+  it('has for an auditor the groups about people, and no courses', async () => {
+    vi.mocked(loadMe).mockResolvedValue(signedInAs('auditor'));
+    const tools = [{ name: 'c', label: 'Find people', does: 'reads' as const }];
+    answer({
+      groups: (['learning', 'people', 'progress'] as const).map((id) => ({ id, tools })),
+    });
+    await open();
+    expect(screen.getByText('People and teams')).toBeTruthy();
+    expect(screen.getByText('Progress and reports')).toBeTruthy();
+    expect(screen.queryByText('Courses')).toBeNull();
+    expect(screen.queryAllByRole('switch')).toEqual([]);
+  });
+
   it('is headed by the assistant that is on', async () => {
     answer({ providers: ['chatgpt'] });
     await open();

@@ -12,6 +12,7 @@ const LINES = [
   'blockquote',
   'bulletList',
   'orderedList',
+  'taskList',
   'note',
   'table',
   'details',
@@ -23,6 +24,7 @@ const anyOf = (path: string, values: readonly string[]): string =>
 
 // `strict`, or every word would be found twice: `lax` looks into each list once more by itself.
 const LINE_WORDS = `strict $.content[*] ? ${anyOf('@.type', LINES)}.** ? (@.type == "text" && @.text.type() == "string").text`;
+const FOOTNOTES = `strict $.content[*] ? ${anyOf('@.type', LINES)}.** ? (@.type == "footnote" && @.attrs.text.type() == "string").attrs.text`;
 const LABELS = `strict $.content[*] ? (${anyOf('@.type', Object.keys(LABELED))} && @.attrs.type() == "object").attrs.keyvalue() ? (${anyOf('@.key', Object.values(LABELED).flat())} && @.value.type() == "string").value`;
 
 // `true`: whatever is wrong with a page, it has fewer words then, and no statement fails.
@@ -31,7 +33,9 @@ const found = (doc: SQLWrapper, path: string): SQL =>
 
 /** The search words of a page. Written out in full, as Postgres keeps it with the column. */
 export const wordsOfPage = (doc: SQLWrapper): SQL =>
-  wordsInJson(sql`(${found(doc, LINE_WORDS)} || ${found(doc, LABELS)})::text`);
+  wordsInJson(
+    sql`(${found(doc, LINE_WORDS)} || ${found(doc, LABELS)} || ${found(doc, FOOTNOTES)})::text`,
+  );
 
 interface Part {
   type?: unknown;
@@ -49,6 +53,9 @@ const ofType = (types: readonly string[], { type }: Part): boolean =>
 function lineOf(part: Part): string {
   if (part.type === 'text') {
     return typeof part.text === 'string' ? part.text : '';
+  }
+  if (part.type === 'footnote') {
+    return typeof part.attrs?.text === 'string' ? ` ${part.attrs.text} ` : ' ';
   }
   // A space where a line ends, and none inside one: a word can be bold in part.
   return `${partsOf(part).map(lineOf).join('')} `;

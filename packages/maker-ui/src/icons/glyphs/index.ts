@@ -30,6 +30,7 @@ export { HomeIcon } from './HomeIcon';
 export { InboxIcon } from './InboxIcon';
 export { InfoIcon } from './InfoIcon';
 export { KeyIcon } from './KeyIcon';
+export { LockIcon } from './LockIcon';
 export { MenuIcon } from './MenuIcon';
 export { MinusIcon } from './MinusIcon';
 export { MoreIcon } from './MoreIcon';
