@@ -77,6 +77,9 @@ export const COURSE_FIELDS = [
 ] as const;
 export type CourseField = (typeof COURSE_FIELDS)[number];
 type CourseChange = { changed: CourseField[] };
+export const SURVEY_FIELDS = ['enabled', 'withNames', 'questions'] as const;
+export type SurveyField = (typeof SURVEY_FIELDS)[number];
+type SurveyChange = { changed: SurveyField[] };
 /** `copiedFrom` is there when it was made as a copy of another course. */
 type CourseCreated = { copiedFrom?: string };
 
@@ -103,6 +106,10 @@ const courseChange = ({ changed }: CourseChange): CourseChange => ({
   changed: changed.map((field) => oneOf(COURSE_FIELDS, field, 'a changed field')),
 });
 
+const surveyChange = ({ changed }: SurveyChange): SurveyChange => ({
+  changed: changed.map((field) => oneOf(SURVEY_FIELDS, field, 'a changed field')),
+});
+
 export interface CourseAudit {
   'course.created': CourseCreated;
   'course.updated': CourseChange;
@@ -112,6 +119,7 @@ export interface CourseAudit {
   'course.scorm_package_added': ScormPackage;
   'course.cmi5_package_added': Cmi5Package;
   'course.modules_changed': ModulesChanged;
+  'course.survey_changed': SurveyChange;
   'enrolment.added': EnrolmentGiven;
   'enrolment.removed': EnrolmentTaken;
   'enrolment.due_changed': EnrolmentGiven;
@@ -129,6 +137,7 @@ export const COURSE_DETAILS = {
   'course.scorm_package_added': scormPackage,
   'course.cmi5_package_added': cmi5Package,
   'course.modules_changed': modulesChanged,
+  'course.survey_changed': surveyChange,
   'enrolment.added': enrolmentGiven,
   'enrolment.removed': enrolmentTaken,
   'enrolment.due_changed': enrolmentGiven,
@@ -146,6 +155,7 @@ export const COURSE_TARGETS = {
   'course.scorm_package_added': 'course',
   'course.cmi5_package_added': 'course',
   'course.modules_changed': 'course',
+  'course.survey_changed': 'course',
   'enrolment.added': 'person',
   'enrolment.removed': 'person',
   'enrolment.due_changed': 'person',

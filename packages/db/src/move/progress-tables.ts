@@ -14,6 +14,11 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
        time_spent_seconds state completed_at`,
     ),
   },
+  { table: schema.surveyAsked, moves: columns('enrolment_id organisation_id outcome') },
+  {
+    table: schema.surveyAnswers,
+    moves: columns('id organisation_id course_id user_id answered_at shown answers'),
+  },
   {
     table: schema.launchResults,
     moves: columns('launch_id organisation_id attempt_id score recorded_at'),

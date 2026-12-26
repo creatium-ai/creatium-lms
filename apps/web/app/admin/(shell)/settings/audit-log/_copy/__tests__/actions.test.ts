@@ -16,6 +16,7 @@ describe('what the log calls each change', () => {
       'course.modules_changed',
       'course.published',
       'course.scorm_package_added',
+      'course.survey_changed',
       'course.unpublished',
       'course.updated',
       'course.video_attached',

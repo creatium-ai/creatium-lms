@@ -14,6 +14,7 @@ admins and auditors can read it. Nobody can change or delete a record from the L
   or removed. Each person added or removed by hand has a record too, so you can find it by person
 - Teams and divisions, and the people placed in them
 - Courses: created or copied, changed, published, unpublished and deleted
+- What a course asks for as feedback after it. The answers are not in the audit log
 - People enrolled in a course by hand, and enrollments taken back by hand
 - Course packages (SCORM and cmi5), changes to a course's modules, and enrollment rules
 - Video uploads, and the course a video is put in or taken out of
