@@ -17,6 +17,8 @@ const OVER_UNITS = overUnits('progress.read');
 const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['post', '/courses/sample', 'courses.manage'],
   ['post', '/courses', 'courses.manage'],
+  ['post', '/courses/spreadsheet/check', 'courses.manage'],
+  ['post', '/courses/spreadsheet', 'courses.manage'],
   ['get', '/courses', 'courses.manage'],
   ['get', '/courses/:courseId', 'courses.manage'],
   ['patch', '/courses/:courseId', 'courses.manage'],
