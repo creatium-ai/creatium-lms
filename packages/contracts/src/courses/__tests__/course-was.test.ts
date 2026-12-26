@@ -32,10 +32,27 @@ describe('what a course was when a change to it was begun', () => {
       completionPercent: 80,
       durationSeconds: 9,
     },
+    {
+      kind: 'video',
+      videoId: '66666666-6666-4666-8666-6666666666ab',
+      completionPercent: 80,
+      durationSeconds: null,
+    },
     null,
   ])('holds what a course opened, an uploaded file without an address: %j', (content) => {
     const change = { content: { kind: 'video', completionPercent: 90 }, was: { content } };
     expect(UpdateCourseBody.parse(change).was).toEqual({ content });
+  });
+
+  it('reads the id of a file in either case, and refuses what is none', () => {
+    const was = (videoId: string) =>
+      UpdateCourseBody.safeParse({
+        title: 'New',
+        was: { content: { kind: 'video', videoId, completionPercent: 80 } },
+      });
+    const id = '66666666-6666-4666-8666-6666666666ab';
+    expect(was(id.toUpperCase()).data?.was).toMatchObject({ content: { videoId: id } });
+    expect(was('a.mp4').success).toBe(false);
   });
 
   it('is no change of its own', () => {

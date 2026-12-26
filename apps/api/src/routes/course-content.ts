@@ -75,10 +75,15 @@ export const changesOf = ({
   ...pictureChange({ thumbnailUrl, coverPhoto }),
 });
 
+const contentSeen = (content: NonNullable<CourseWas['content']>) => ({
+  ...toContentValues(content),
+  ...('videoId' in content ? { videoId: content.videoId } : {}),
+});
+
 /** What the caller saw before, in the shape of the changes it is compared with. */
 export const seenOf = ({ content, ...texts }: CourseWas): CourseSeen => ({
   ...changesOf(texts),
-  ...(content === undefined ? {} : { content: content && toContentValues(content) }),
+  ...(content === undefined ? {} : { content: content && contentSeen(content) }),
 });
 
 // Whether it has one now, not the address: where an author keeps pictures is not for the logs.

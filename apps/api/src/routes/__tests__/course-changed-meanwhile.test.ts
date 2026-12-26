@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Course, ErrorBody } from '@open-lms/contracts';
-import { seedCourse, stored as rows } from '@open-lms/db/testing';
+import { seedCourse, seedCourseFile, stored as rows } from '@open-lms/db/testing';
 import { openWorld, type Actor, type World } from '../../__tests__/world.js';
 
 let w: World;
@@ -60,6 +60,35 @@ describe('PATCH /courses/:courseId with what the course was', () => {
       'content',
     ]);
     expect((await save('https://theirs.example.org/')).status).toBe(200);
+  });
+
+  it('refuses a link in place of a file the caller did not see', async () => {
+    const id = await seedCourse(w.db, w.org);
+    const opened = await seedCourseFile(w.db, w.org, id);
+    const theirs = await seedCourseFile(w.db, w.org, id);
+    const save = (seen: object) =>
+      author.call('patch', `/courses/${id}`, {
+        content: { kind: 'link', url: 'https://mine.example.org/', completionRule: 'on_open' },
+        was: { content: { kind: 'video', completionPercent: 90, ...seen } },
+      });
+
+    const refused = await save({ videoId: opened.id });
+    expect(refused.status).toBe(409);
+    expect(ErrorBody.parse(refused.body).error.details?.map(({ path }) => path)).toEqual([
+      'content',
+    ]);
+    expect(JSON.stringify(refused.body)).not.toContain(theirs.id);
+    expect(await rows.course(w.db, id)).toMatchObject({ videoId: theirs.id });
+    expect((await save({ videoId: theirs.id.toUpperCase() })).status).toBe(200);
+  });
+
+  it('takes any file from a caller that does not say which it saw', async () => {
+    const id = await seedCourse(w.db, w.org);
+    await seedCourseFile(w.db, w.org, id);
+    const content = { kind: 'video', completionPercent: 95 };
+    const was = { content: { kind: 'video', completionPercent: 90 } };
+    const res = await author.call('patch', `/courses/${id}`, { content, was });
+    expect(res.status).toBe(200);
   });
 
   it('goes on as before without it', async () => {

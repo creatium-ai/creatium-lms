@@ -12,6 +12,8 @@ const ContentWas = z
       kind: z.literal('video'),
       /** Left out for an uploaded file, as in a change. */
       url: Text.optional(),
+      /** Which uploaded file it was. Left out, any file counts as the one that was seen. */
+      videoId: z.guid().toLowerCase().optional(),
       durationSeconds: z.number().nullable().default(null),
       completionPercent: z.number(),
     }),
