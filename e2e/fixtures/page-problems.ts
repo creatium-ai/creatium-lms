@@ -13,6 +13,12 @@ const isHandOver = (request: Request): boolean =>
   request.isNavigationRequest() &&
   new URL(request.url()).pathname === '/auth/sign-in';
 
+/** Chromium can drop the pending tab icon when the test leaves the page. */
+const isTabIcon = (request: Request): boolean =>
+  request.method() === 'GET' &&
+  request.resourceType() === 'other' &&
+  /^https?:\/\/[^/]+\/maker-icon\.svg$/.test(request.url());
+
 /** Records every console error, uncaught exception and failed request the page produces. */
 export function collectPageProblems(page: Page): string[] {
   const problems: string[] = [];
@@ -34,7 +40,7 @@ export function collectPageProblems(page: Page): string[] {
   });
   page.on('requestfailed', (request) => {
     const problem = `request failed: ${request.url()} (${request.failure()?.errorText})`;
-    const expected = downloads.has(request.url()) || handedOver.has(request);
+    const expected = downloads.has(request.url()) || handedOver.has(request) || isTabIcon(request);
     if (!(expected && problem === aborted(request.url()))) {
       problems.push(problem);
     }

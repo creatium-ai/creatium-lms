@@ -8,6 +8,7 @@ import { AddMenu } from './AddMenu';
 import type { AddMenuState } from './useAddMenu';
 import type { Writing } from './useWriting';
 import { WRITE_COPY as C } from './write-copy';
+import { Words } from './words-styles';
 import * as S from './write-styles';
 
 interface SheetProps {
@@ -41,10 +42,10 @@ export function Sheet({ editor, writing, menu }: SheetProps): JSX.Element {
         onKeyDown={toWords}
         onChange={(event) => writing.setTitle(event.target.value.replace(/\s*\n\s*/g, ' '))}
       />
-      <S.Words onKeyDownCapture={menu.onTyping}>
+      <Words onKeyDownCapture={menu.onTyping}>
         <EditorContent editor={editor} />
         <AddMenu editor={editor} menu={menu} />
-      </S.Words>
+      </Words>
     </S.Sheet>
   );
 }

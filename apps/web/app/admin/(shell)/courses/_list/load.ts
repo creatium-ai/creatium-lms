@@ -1,7 +1,5 @@
 import 'server-only';
-import type { ReportCourseList } from '@open-lms/contracts';
 import type { ApiFailure, ApiResult } from '../../../../_api/admin-call';
-import type { CoursePage } from '../../../../_api/course-shape';
 import { fetchCourses, fetchReportCourses, loadCourseCategories } from '../../../../_api/courses';
 import { firstPage } from '../../../_list/page-numbers';
 import { problemOf, type ListProblem } from '../../../_list/problem';
@@ -48,23 +46,18 @@ type CardPage = Pick<Extract<ListView, { kind: 'courses' }>, 'next' | 'total'> &
 };
 type Cards = (query: string) => Promise<ApiResult<CardPage>>;
 
-function cardsOf<Page extends CoursePage | (ReportCourseList & { total?: undefined })>(
-  answer: ApiResult<Page>,
-  toCards: (page: Page) => CourseCard[],
-): ApiResult<CardPage> {
-  if (!answer.ok) {
-    return answer;
-  }
-  const { nextCursor: next, total } = answer.data;
-  return { ok: true, data: { cards: toCards(answer.data), next, total } };
-}
-
 const countsIn = ({ learners, completed }: LearnerCounts): LearnerCounts => ({
   learners,
   completed,
 });
-const library: Cards = async (query) =>
-  cardsOf(await fetchCourses(query), (page) => page.items.map(toCard));
+const library: Cards = async (query) => {
+  const answer = await fetchCourses(query);
+  if (!answer.ok) {
+    return answer;
+  }
+  const { items, nextCursor: next, total } = answer.data;
+  return { ok: true, data: { cards: items.map(toCard), next, total } };
+};
 const countedLibrary: Cards = (query) => library(`${query}&total=true`);
 
 interface Asked {
@@ -86,18 +79,23 @@ async function load(cards: Cards, asked: Asked, recovered = false): Promise<List
     : { kind: 'problem', state, problem: problemOf(answer) };
 }
 
+/** The first page as it opens. Its categories already say how many courses there are. */
+const isPlain = (state: ListState): boolean =>
+  !hasFilters(state) && state.after === null && state.look === 'cards';
+
 async function loadLibrary({ state, single }: Required<Asked>): Promise<ListView> {
+  const plain = isPlain(state);
   const [view, found] = await Promise.all([
-    load(countedLibrary, { state, single }),
+    load(plain ? library : countedLibrary, { state, single }),
     loadCourseCategories(single),
   ]);
   if (view.kind === 'problem' || found === null) {
     return view;
   }
   const categories = found.flatMap(({ category }) => category ?? []);
-  const plain = !hasFilters(state) && state.after === null && state.look === 'cards';
   const sections = found.map((section) => ({ ...section, courses: section.courses.map(toCard) }));
-  return { ...view, categories, sections: plain && categories.length > 0 ? sections : null };
+  const total = plain ? found.reduce((sum, { count }) => sum + count, 0) : view.total;
+  return { ...view, total, categories, sections: plain && categories.length > 0 ? sections : null };
 }
 
 type Courses = Extract<ListView, { kind: 'courses' }>;
@@ -184,16 +182,4 @@ export async function loadHomeResults(): Promise<HomeCourse[] | null> {
         counts: countsIn(item),
       }))
     : null;
-}
-
-/** The same page for someone who reads progress but does not manage courses. */
-export async function loadReportList(state: ListState): Promise<ListView> {
-  let counts: Counts = new Map();
-  const counted: Cards = async (query) => {
-    const answer = await fetchReportCourses(query);
-    counts = new Map(answer.ok ? answer.data.items.map((item) => [item.id, countsIn(item)]) : []);
-    return cardsOf(answer, (page) => page.items.map(toReportCard));
-  };
-  const view = await load(counted, { state });
-  return view.kind === 'courses' ? { ...view, counts: Promise.resolve(counts) } : view;
 }

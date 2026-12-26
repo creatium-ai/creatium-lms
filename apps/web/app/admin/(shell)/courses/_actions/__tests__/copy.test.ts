@@ -1,0 +1,68 @@
+// @vitest-environment node
+import { revalidatePath } from 'next/cache';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { aCourse, COURSE_ID } from '../../../../../../test/courses';
+import { copyCourse, updateCourse } from '../../../../../_api/courses';
+import { makeCopy } from '../copy';
+
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock('../../../../../_api/courses', () => ({ copyCourse: vi.fn(), updateCourse: vi.fn() }));
+
+const COPY_ID = '22222222-2222-4222-8222-222222222299';
+const PHOTO = 'desk-forest';
+const answer = (changes = {}) =>
+  vi
+    .mocked(copyCourse)
+    .mockResolvedValue({ ok: true, data: aCourse({ id: COPY_ID, published: false, ...changes }) });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  answer();
+});
+
+describe('copying a course', () => {
+  it('puts the copy on both lists of courses', async () => {
+    expect(await makeCopy(COURSE_ID, undefined)).toEqual({ kind: 'copied', id: COPY_ID });
+    expect(copyCourse).toHaveBeenCalledWith(COURSE_ID);
+    expect(updateCourse).not.toHaveBeenCalled();
+    expect(vi.mocked(revalidatePath).mock.calls).toEqual([
+      ['/admin/courses'],
+      ['/admin/courses/library/own'],
+    ]);
+  });
+
+  it('keeps the photo that a course without a picture shows', async () => {
+    await makeCopy(COURSE_ID, PHOTO);
+    expect(updateCourse).toHaveBeenCalledWith(COPY_ID, { coverPhoto: PHOTO });
+  });
+
+  it.each([
+    ['a chosen photo', { coverPhoto: 'team-table' }],
+    ['an uploaded picture', { coverVersion: COURSE_ID }],
+    ['an address', { thumbnailUrl: 'https://images.example.org/a.webp' }],
+  ])('leaves a copy that has %s as it is', async (_what, changes) => {
+    answer(changes);
+    expect(await makeCopy(COURSE_ID, PHOTO)).toMatchObject({ kind: 'copied' });
+    expect(updateCourse).not.toHaveBeenCalled();
+  });
+
+  it('passes on what the API says of a full storage', async () => {
+    const companyLimit = { kind: 'company_limit', message: 'No room is left.' } as const;
+    vi.mocked(copyCourse).mockResolvedValue({ ok: false, kind: 'conflict', companyLimit });
+    expect(await makeCopy(COURSE_ID, PHOTO)).toEqual({ kind: 'no_room', why: 'No room is left.' });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it('says why when the course is gone', async () => {
+    vi.mocked(copyCourse).mockResolvedValue({ ok: false, kind: 'not_found' });
+    expect(await makeCopy(COURSE_ID, PHOTO)).toEqual({ kind: 'gone' });
+  });
+
+  it.each([
+    ['../people', undefined],
+    [COURSE_ID, 'no-such-photo'],
+  ])('asks nothing of the API for %s with %s', async (id, photo) => {
+    expect(await makeCopy(id, photo)).toMatchObject({ kind: 'failed' });
+    expect(copyCourse).not.toHaveBeenCalled();
+  });
+});

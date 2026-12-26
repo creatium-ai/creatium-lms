@@ -25,10 +25,10 @@ export const Page = styled('div')(({ theme: { maker } }) => ({
   background: `${maker.surface.page} url(${makerGround.src}) center top / ${GROUND_SIZE}`,
   color: INK,
   overflowWrap: 'anywhere',
-  fontSize: 14,
+  fontSize: 16,
   lineHeight: 1.55,
-  fontWeight: 400,
-  [PHONE]: { fontSize: 13.5 },
+  fontWeight: 450,
+  [PHONE]: { fontSize: 15 },
   '& input': { fontSize: 16 },
   '& a:focus-visible': { outline: `3px solid ${maker.border.focused}`, outlineOffset: 2 },
   '@media (prefers-reduced-motion: reduce)': {
@@ -43,9 +43,9 @@ export const Form = styled('form')({
   minWidth: 0,
 });
 
-/** The buttons around the steps: the same words, a little smaller than on a page. */
+/** The buttons around the steps: the same words, at the size of a page's. */
 const buttonOf = ({ maker }: Theme): CSSObject => ({
-  fontSize: 13.5,
+  fontSize: 14,
   letterSpacing: 0,
   '&:not([type="submit"]):not(:hover)': {
     background: SETUP.button,
@@ -113,34 +113,34 @@ export const Body = styled('div')({
 export const Title = styled('h1')(({ theme }) => ({
   ...theme.typography.pageTitle,
   margin: 0,
-  fontSize: 34,
+  fontSize: 36,
   lineHeight: 1.1,
-  letterSpacing: '-0.04em',
+  letterSpacing: '-0.03em',
   color: theme.maker.surface.action,
   textWrap: 'balance',
   '&:focus': { outline: 'none' },
-  [PHONE]: { fontSize: 25, letterSpacing: '-0.03em' },
+  [PHONE]: { fontSize: 28, letterSpacing: '-0.03em' },
 }));
 
 /** One line. On a phone it looks like the line on the sign-in card. */
 export const Lead = styled('p')({
   margin: '9px 0 0',
-  fontSize: 15,
+  fontSize: 16,
   lineHeight: 1.55,
   color: SOFT,
-  [PHONE]: { marginTop: 6, fontSize: 14, lineHeight: 1.45 },
-  '@media (max-width: 340px)': { fontSize: 12.5 },
+  [PHONE]: { marginTop: 6, fontSize: 15, lineHeight: 1.45 },
+  '@media (max-width: 340px)': { fontSize: 14 },
 });
 
 export const Gap = styled('div')({
   // The one field that can be here is drawn like the logo box under it.
   '& > div:has(> label)': { gap: 8 },
   '& > div > label': { fontSize: 14, lineHeight: 1.55 },
-  '& [data-field-frame]': { height: 46, padding: '0 19px', borderRadius: 15 },
+  '& [data-field-frame]': { height: 48, padding: '0 19px', borderRadius: 12 },
   '& [data-field-frame]:not(:hover, :focus-within, [data-invalid="true"])': {
     boxShadow: `inset 0 0 0 1px ${SETUP.fieldLine}`,
   },
-  '& [data-field-frame] input': { fontSize: 14, fontWeight: 400, color: INK },
+  '& [data-field-frame] input': { fontSize: 16, fontWeight: 450, color: INK },
   display: 'grid',
   gridTemplateColumns: ONE_COLUMN,
   gap: APART,
@@ -148,8 +148,8 @@ export const Gap = styled('div')({
   [PHONE]: {
     gap: 30,
     marginTop: 30,
-    '& > div > label': { fontSize: 13.5 },
-    '& [data-field-frame]': { height: 51, borderRadius: 17 },
+    '& > div > label': { fontSize: 14 },
+    '& [data-field-frame]': { height: 51, borderRadius: 12 },
     '& [data-field-frame] input': { fontSize: 16 },
   },
 });
@@ -168,7 +168,7 @@ const label = {
   fontSize: 14,
   lineHeight: 1.55,
   fontWeight: 500,
-  [PHONE]: { fontSize: 13.5 },
+  [PHONE]: { fontSize: 14 },
 } as const;
 export const Label = styled('span')(label);
 /** The same words, naming a field. */
@@ -200,7 +200,7 @@ export const Footer = styled('footer')(({ theme }) => ({
   margin: '0 auto',
   paddingBottom: 'max(22px, env(safe-area-inset-bottom))',
   '&& > button': { ...buttonOf(theme), minHeight: 40, padding: '0 20px' },
-  [PHONE]: { gap: 10, '&& > button': { flex: 1, minHeight: 46, fontSize: 14.5 } },
+  [PHONE]: { gap: 10, '&& > button': { flex: 1, minHeight: 48, fontSize: 15 } },
 }));
 
 export const Alert = styled('div')({ marginTop: 20, '&:empty': { display: 'none' } });

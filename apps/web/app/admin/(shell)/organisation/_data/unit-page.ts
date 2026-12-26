@@ -11,6 +11,8 @@ import { fetchUnits } from '../../../../_api/org-units';
 import { fetchUnitProgress } from '../../../../_api/progress';
 
 const SEE_PROGRESS: Permission = 'progress.read';
+/** The teams must not wait for a slow count: they are shown without it. */
+const PROGRESS_WAIT_MS = 1500;
 
 /** How many courses the people of a unit and of the units inside it have, and how many are done. */
 export type Standing = Pick<UnitProgress, 'enrolments' | 'completed'>;
@@ -32,7 +34,7 @@ const seesProgress = ({ permissions, unitRoles }: Me): boolean =>
 /** The same page of units as `fetchUnits` reads: both have the API's one order and cursor. */
 async function readProgress(page: PageOfUnits): Promise<UnitPage['progress']> {
   const query = new URLSearchParams({ limit: String(ORG_UNIT_PAGE_DEFAULT), ...page });
-  const answer = await fetchUnitProgress(query.toString());
+  const answer = await fetchUnitProgress(query.toString(), undefined, PROGRESS_WAIT_MS);
   return answer.ok
     ? Object.fromEntries(
         answer.data.items.map(({ id, enrolments, completed }) => [id, { enrolments, completed }]),

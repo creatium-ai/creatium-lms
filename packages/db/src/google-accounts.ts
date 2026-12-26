@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { and, eq, inArray, isNull, lt, ne, notExists, or, sql } from 'drizzle-orm';
 import { recordAudit, type Transaction } from './audit.js';
+import { type AuditActor } from './audit-actor.js';
 import { openOrganisation } from './company-access.js';
 import { googleAccounts, signInServices, users, vouchedAccounts } from './schema.js';
 import { type Database } from './sign-in.js';
@@ -20,14 +21,19 @@ export interface GoogleLink {
 export async function findGoogleLink(
   db: Database,
   googleId: string,
-): Promise<{ subject: string; madeFor: (email: string) => boolean } | undefined> {
+): Promise<{ subject: string; since: Date; madeFor: (email: string) => boolean } | undefined> {
   const [found] = await db
-    .select({ subject: googleAccounts.subject, emailHash: googleAccounts.emailHash })
+    .select({
+      subject: googleAccounts.subject,
+      emailHash: googleAccounts.emailHash,
+      since: googleAccounts.createdAt,
+    })
     .from(googleAccounts)
     .where(eq(googleAccounts.googleId, googleId));
   return (
     found && {
       subject: found.subject,
+      since: found.since,
       madeFor: (email) => found.emailHash === digestOf(email),
     }
   );
@@ -36,6 +42,8 @@ export async function findGoogleLink(
 interface NewLink extends GoogleLink {
   /** The person an invite was made for. Their account is tied to them a moment later. */
   personId?: string;
+  /** When the account got its password, in milliseconds. A link from before that is over. */
+  passwordSince?: number;
 }
 
 const isHere = and(ne(users.status, 'deactivated'), openOrganisation(users.organisationId));
@@ -94,12 +102,20 @@ async function forgetGone(tx: Transaction): Promise<void> {
  * account has from an earlier address of its own does not count. A new one is in the activity log.
  */
 export function linkGoogle(db: Database, link: NewLink): Promise<boolean> {
-  const { googleId, subject, email } = link;
+  const { googleId, subject, email, passwordSince = 0 } = link;
   const emailHash = digestOf(email);
   return db.transaction(async (tx) => {
     await tx
       .delete(googleAccounts)
-      .where(and(eq(googleAccounts.subject, subject), ne(googleAccounts.emailHash, emailHash)));
+      .where(
+        and(
+          eq(googleAccounts.subject, subject),
+          or(
+            ne(googleAccounts.emailHash, emailHash),
+            lt(googleAccounts.createdAt, new Date(passwordSince)),
+          ),
+        ),
+      );
     const made = await tx
       .insert(googleAccounts)
       .values({ googleId, subject, emailHash })
@@ -117,6 +133,38 @@ export function linkGoogle(db: Database, link: NewLink): Promise<boolean> {
 /** For a link whose account is gone, or has another address now. */
 export async function forgetGoogle(db: Database, googleId: string): Promise<void> {
   await db.delete(googleAccounts).where(eq(googleAccounts.googleId, googleId));
+}
+
+/** Since when a Google account opens this account. Undefined when none does. */
+export async function googleSince(db: Database, subject: string): Promise<Date | undefined> {
+  const [found] = await db
+    .select({ since: googleAccounts.createdAt })
+    .from(googleAccounts)
+    .where(eq(googleAccounts.subject, subject));
+  return found?.since;
+}
+
+/** The person ends the link of their own account. False when there was none. */
+export function endGoogleLink(
+  db: Database,
+  actor: AuditActor & { id: string },
+  subject: string,
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const gone = await tx
+      .delete(googleAccounts)
+      .where(eq(googleAccounts.subject, subject))
+      .returning({ subject: googleAccounts.subject });
+    if (gone.length === 0) {
+      return false;
+    }
+    await recordAudit(tx, actor, {
+      action: 'person.google_unlinked',
+      targetId: actor.id,
+      details: {},
+    });
+    return true;
+  });
 }
 
 /** Whether any of these companies signs its people in through a service of its own. */

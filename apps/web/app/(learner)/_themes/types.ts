@@ -83,6 +83,8 @@ export interface SettingsProps {
   connectors: readonly Connector[];
   /** The name of the account the person just came back from connecting. */
   justConnected?: string;
+  /** Google opens their account. */
+  google?: boolean;
   /** Their account's LMSs, once there are two or more. */
   lms?: readonly LmsRow[];
 }

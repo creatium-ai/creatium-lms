@@ -140,7 +140,7 @@ describe('input', () => {
       params: { id: ID },
       query: { limit: 5 },
       body: { name: 'Ada' },
-      raw: expect.anything(),
+      gone: expect.any(AbortSignal),
       log: expect.any(Function),
     });
   });
