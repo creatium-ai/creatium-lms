@@ -87,3 +87,28 @@ test('the result of replacing the last file comes into view', async ({
   await (await choosing).setFiles(file('bad.vtt', 'nothing'));
   await expect(courses.main.getByText(/^Line 1 of this file is not right/)).toBeInViewport();
 });
+
+test('captions added with the answer lost are shown as the video has them', async ({
+  pageExpecting,
+  signInAs,
+}) => {
+  const page = await pageExpecting([/Failed to load resource/, /captions\/de/]);
+  const courses = new CoursesPage(page);
+  await signInAs('author');
+  await courses.openCourse(COURSES.uploaded);
+  await courses.link('Captions').click();
+  await expect(courses.main.getByText('No captions yet')).toBeVisible();
+  // The captions arrive and are kept, and the browser never hears of it.
+  await page.route('**/admin-api/videos/*/captions/de', async (route) => {
+    await route.fetch();
+    await route.abort();
+  });
+  await courses.button(/^Language/).click();
+  await page.getByRole('option', { name: 'German', exact: true }).click();
+  await courses.main.locator('form input[type="file"]').setInputFiles(SRT);
+  await courses.button('Add captions').click();
+
+  await expect(courses.main.getByText('German added.')).toBeVisible();
+  await expect(courses.button('Remove: German')).toBeVisible();
+  await expectSound(page);
+});

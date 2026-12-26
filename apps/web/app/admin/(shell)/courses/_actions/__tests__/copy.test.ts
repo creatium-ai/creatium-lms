@@ -59,7 +59,7 @@ describe('copying a course', () => {
   });
 
   it('tells a copy that was deleted since from any other refusal', async () => {
-    const gone = { ok: false, kind: 'conflict', paths: ['body.key'] } as const;
+    const gone = { ok: false as const, kind: 'conflict' as const, paths: ['body.key'] };
     vi.mocked(copyCourse).mockResolvedValue(gone);
     expect(await makeCopy(COURSE_ID, undefined, COPY_ID)).toEqual({ kind: 'copy_deleted' });
   });
