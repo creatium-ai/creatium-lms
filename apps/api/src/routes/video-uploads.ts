@@ -11,6 +11,7 @@ import {
 } from '@open-lms/contracts';
 import { type Database, type UploadLimits } from '@open-lms/db';
 import { type Principal } from '../auth/principal.js';
+import { type Log } from '../http/request-context.js';
 import { type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
 import { type MediaStore } from '../storage/media-store.js';
@@ -35,15 +36,16 @@ export interface VideoOptions {
   limits: UploadLimits;
 }
 
-type Caller = { principal: Principal; requestId: string };
+type Caller = { principal: Principal; requestId: string; log: Log };
 
 const contextOf = (
   { db, store }: VideoOptions,
-  { principal, requestId }: Caller,
+  { principal, requestId, log }: Caller,
 ): UploadContext => ({
   store: store(),
   db: db(),
   actor: actorOf(principal, requestId),
+  log,
 });
 
 function registerForCourse(api: Api, options: VideoOptions): void {

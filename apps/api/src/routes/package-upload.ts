@@ -7,7 +7,7 @@ import { contentOff } from '../scorm/off.js';
 import { type Launchable } from '../scorm/package/import.js';
 import { type ObjectStore } from '../storage/object-store.js';
 import { type PackageRow, type PackageUpload, type Taken, takeIn } from './package-import.js';
-import { assertPlace, modulesNow, type Place } from './package-place.js';
+import { askPlace, modulesNow, type Place } from './package-place.js';
 
 const ERRORS: ErrorCode[] = [
   'not_found',
@@ -39,8 +39,8 @@ function receiver<L extends Launchable, R extends PackageRow, S>(
     if (!store) {
       throw contentOff(upload.label);
     }
-    await assertPlace(db(), principal.organisationId, place);
-    const target = { ...place, store, actor: actorOf(principal, requestId), log };
+    const asked = await askPlace(db(), principal.organisationId, place);
+    const target = { ...asked, store, actor: actorOf(principal, requestId), log };
     return takeIn(upload, db(), target, raw);
   };
 }

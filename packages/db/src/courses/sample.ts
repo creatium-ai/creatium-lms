@@ -5,6 +5,7 @@ import { courseItems, courseModules, courses } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { findCourse } from './authoring.js';
 import { type CourseRow } from './content-values.js';
+import { bringBack } from './restore.js';
 
 const TITLE = 'Welcome to your LMS';
 const DESCRIPTION = 'A sample course. It shows what your team will see.';
@@ -80,6 +81,9 @@ export async function addSampleCourse(
       }
       return course;
     });
+    if (!made) {
+      await bringBack(db, actor, id);
+    }
     return made ?? findCourse(db, actor.organisationId, id);
   };
   // No foreign key here can be missing, so there is no other answer than the course.

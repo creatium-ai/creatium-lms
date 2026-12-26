@@ -7,6 +7,7 @@ import { type CourseKindName } from './authoring.js';
 import { type CoverRow } from './cover.js';
 import { dueOfEnrolment, pathDayOfEnrolment, toDue, type DueJson } from './due.js';
 import { type LaunchRequest } from './launch.js';
+import { notDeleted } from './not-deleted.js';
 import { videoBeforeOf, type VideoBefore } from './video-before.js';
 
 const { attempts, courses, enrolments } = schema;
@@ -185,6 +186,9 @@ export type MyCourseResult =
   | { status: 'found'; course: MyCourse }
   | { status: 'not_found' | 'not_enrolled' | 'not_published' };
 
+const askedCourse = ({ courseId, organisationId }: LaunchRequest) =>
+  and(eq(courses.id, courseId), eq(courses.organisationId, organisationId), notDeleted);
+
 /** One of the person's courses as their list shows it. It only reads: nothing starts or completes. */
 export async function findMyCourse(db: Database, request: LaunchRequest): Promise<MyCourseResult> {
   const [row] = await db
@@ -208,9 +212,7 @@ export async function findMyCourse(db: Database, request: LaunchRequest): Promis
       ),
     )
     .leftJoin(attempts, currentAttempt)
-    .where(
-      and(eq(courses.id, request.courseId), eq(courses.organisationId, request.organisationId)),
-    );
+    .where(askedCourse(request));
   if (!row) {
     return { status: 'not_found' };
   }

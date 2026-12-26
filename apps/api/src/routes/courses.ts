@@ -26,7 +26,8 @@ import { changesOf, logChanged, logCreated, noSuchTool, valuesOf } from './cours
 import { registerCourseCopyRoute } from './course-copy.js';
 import { registerCourseLists } from './course-lists.js';
 import { registerCourseSpreadsheet } from './course-spreadsheet.js';
-import { noSuchCourse, notOpenable } from './course-shapes.js';
+import { noSuchCourse, notOpenable, toolRemoved } from './course-shapes.js';
+import { registerDeletedCourses } from './deleted-courses.js';
 
 const ACCESS = 'courses.manage';
 const ONE = '/courses/:courseId';
@@ -53,6 +54,9 @@ function changed(result: PublishResult): CourseRow {
   }
   if (result.status === 'not_openable') {
     throw notOpenable(result.item);
+  }
+  if (result.status === 'tool_removed') {
+    throw toolRemoved(result.item);
   }
   throw refusedChange(result.status);
 }
@@ -181,4 +185,5 @@ export function registerCourseRoutes(
   registerRead(api, db);
   registerChange(api, db, lti);
   registerPublishAndDelete(api, db);
+  registerDeletedCourses(api, db);
 }

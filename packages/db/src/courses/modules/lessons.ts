@@ -4,6 +4,7 @@ import { type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
 import { type CourseRow } from '../authoring.js';
 import { settleCourse } from '../items/total.js';
+import { type DeletionSeen, isDeletedSince } from '../last-deletion.js';
 import { itemsWhere, itemTitle, type PlaceRefusal, uploaded } from './packages.js';
 import { holdForItems } from './publish.js';
 import { nextRevision } from './revision.js';
@@ -17,9 +18,7 @@ export interface LessonGroup<L> {
   lessons: L[];
 }
 
-export interface LessonsPlace {
-  organisationId: string;
-  courseId: string;
+export interface LessonsPlace extends DeletionSeen {
   moduleId: string;
   /** Only the first can be without a title; each of the others becomes a module after it. */
   groups: readonly LessonGroup<{ title: string }>[];
@@ -111,8 +110,11 @@ async function addItems(
 export async function placeLessons(tx: Transaction, place: LessonsPlace): Promise<PlacedLessons> {
   const { organisationId, courseId, moduleId } = place;
   const course = await holdForItems(tx, organisationId, courseId);
-  if (!course?.hasModules) {
-    return { status: course ? 'not_divided' : 'not_found' };
+  if (!course || (await isDeletedSince(tx, place))) {
+    return { status: 'not_found' };
+  }
+  if (!course.hasModules) {
+    return { status: 'not_divided' };
   }
   const [module] = await tx
     .select({ id: courseModules.id, position: courseModules.position })

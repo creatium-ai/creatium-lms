@@ -124,6 +124,7 @@ describe('callAdminApi: a refusal', () => {
     [403, 'deactivated', { kind: 'account', state: 'deactivated' }],
     [404, 'not_found', { kind: 'not_found' }],
     [409, 'conflict', { kind: 'conflict' }],
+    [409, 'item_not_openable', { kind: 'conflict' }],
     [400, 'query_too_broad', { kind: 'too_broad' }],
     [503, 'auth_unavailable', { kind: 'unavailable', reason: 'auth' }],
   ])('turns %i %s into its own kind', async (status, code, expected) => {

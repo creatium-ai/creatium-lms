@@ -107,6 +107,27 @@ describe('a lesson that opens an outside tool', () => {
   });
 });
 
+describe('a course that was deleted while a tool of it was removed', () => {
+  it('comes back, and says which lesson is in the way of publishing it', async () => {
+    const [id, tool] = [await newCourse(), await aTool()];
+    const saved = CourseModules.parse((await save(author, id, page, lesson(tool))).body);
+    const inUse = await remove(tool);
+    expect(inUse.status).toBe(409);
+    await author.call('delete', `/courses/${id}`);
+    expect((await remove(tool)).status).toBe(204);
+    expect((await author.call('post', `/deleted-courses/${id}/restore`)).status).toBe(200);
+
+    const res = await author.call('post', `/courses/${id}/publish`);
+    expect(res.status).toBe(409);
+    expect(errorOf(res)).toEqual({
+      ...errorOf(res),
+      code: 'item_not_openable',
+      message: 'The outside tool of "Practice" was removed, so nobody could finish this course',
+      details: [{ path: saved.modules[0].items[1].id, message: 'Practice' }],
+    });
+  });
+});
+
 describe('a library item that opens an outside tool', () => {
   const add = (id: string, url?: string) => author.call('post', '/library-items', lesson(id, url));
 

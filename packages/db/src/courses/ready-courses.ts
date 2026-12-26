@@ -6,6 +6,7 @@ import { type Database } from '../sign-in.js';
 import { findCourse } from './authoring.js';
 import { type CourseRow, type linkColumns } from './content-values.js';
 import { contentOf, type LinkedCourse, type LinkedItem, rowsOf } from './linked-modules.js';
+import { bringBack } from './restore.js';
 import { addPublished, sameId } from './sample.js';
 
 export type ReadyItem = LinkedItem;
@@ -85,6 +86,8 @@ async function addOne(tx: Transaction, actor: AuditActor, ready: ReadyCourse): P
   if (course) {
     const items = modules.flatMap((module) => module.items);
     await addModules(tx, course, modules, await addToLibrary(tx, actor, items));
+  } else {
+    await bringBack(tx, actor, id);
   }
 }
 

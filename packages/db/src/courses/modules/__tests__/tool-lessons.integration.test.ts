@@ -14,6 +14,8 @@ import { openTestDb, seedOrganisation, type OpenTestDb } from '../../../__tests_
 import { removeLtiTool } from '../../../lti/tools.js';
 import * as schema from '../../../schema.js';
 import { setPublished } from '../../authoring.js';
+import { deleteCourse } from '../../delete.js';
+import { restoreCourse } from '../../restore.js';
 import { findCourseModules, saveCourseModules, type SentModule } from '../index.js';
 
 const { courseItems } = schema;
@@ -56,10 +58,14 @@ const lesson = (ltiToolId: string, contentUrl = ADDRESS) => ({
 });
 const page = { title: 'Read', description: null, content: LINK_CONTENT };
 
-async function removedTool(): Promise<string> {
-  const id = await aTool();
+async function removeTool(id: string): Promise<void> {
   const admin = await seedActor(t.db, org, 'it_admin');
   expect(await removeLtiTool(t.db, admin, ltiPolicy, id)).toBe('removed');
+}
+
+async function removedTool(): Promise<string> {
+  const id = await aTool();
+  await removeTool(id);
   return id;
 }
 
@@ -143,6 +149,28 @@ describe('a course with a tool lesson', () => {
     await save(open, [page]);
     await setPublished(t.db, unnamed(org), open, true);
     expect(await save(open, [page, lesson(toolId)], 1)).toMatchObject({ status: 'saved' });
+  });
+});
+
+describe('a course that was deleted while the tool of a lesson was removed', () => {
+  it('comes back, and is published once that lesson is out', async () => {
+    const ofItsOwn = await aTool();
+    const courseId = await draft();
+    await save(courseId, [page, lesson(ofItsOwn)]);
+    const [first, second] = await itemsOf(courseId);
+    await deleteCourse(t.db, unnamed(org), courseId);
+    await removeTool(ofItsOwn);
+    expect(await restoreCourse(t.db, unnamed(org), courseId)).toMatchObject({ status: 'restored' });
+
+    const publish = () => setPublished(t.db, unnamed(org), courseId, true);
+    const item = { id: second.id, title: second.title };
+    expect(await publish()).toEqual({ status: 'tool_removed', item });
+    const kept = { ...page, id: first.id };
+    const moduleId = first.moduleId ?? undefined;
+    const asItWas = [kept, { ...lesson(ofItsOwn), id: second.id }];
+    expect(await save(courseId, asItWas, 1, moduleId)).toMatchObject({ status: 'no_such_tool' });
+    expect(await save(courseId, [kept], 1, moduleId)).toMatchObject({ status: 'saved' });
+    expect(await publish()).toMatchObject({ status: 'updated', course: { published: true } });
   });
 });
 

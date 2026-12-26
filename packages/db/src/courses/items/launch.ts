@@ -19,6 +19,7 @@ import {
   type LaunchResult,
 } from '../launch.js';
 import { type CourseItemRow } from '../modules/values.js';
+import { notDeleted } from '../not-deleted.js';
 import { rowsOf } from '../raw.js';
 import { opensLater } from './in-order.js';
 
@@ -120,7 +121,14 @@ async function isTheCourse(db: Database, { itemId, courseId }: ItemLaunchRequest
   const rows = await db
     .select({ id: courses.id })
     .from(courses)
-    .where(and(eq(courses.id, courseId), eq(courses.id, itemId), eq(courses.hasModules, false)));
+    .where(
+      and(
+        eq(courses.id, courseId),
+        eq(courses.id, itemId),
+        eq(courses.hasModules, false),
+        notDeleted,
+      ),
+    );
   return rows.length > 0;
 }
 

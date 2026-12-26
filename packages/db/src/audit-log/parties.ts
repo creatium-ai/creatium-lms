@@ -1,5 +1,6 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
+import { notDeleted } from '../courses/not-deleted.js';
 import * as schema from '../schema.js';
 import { keptNames } from './kept-names.js';
 import { type AuditPartyRecord, type AuditPartyStatus } from './types.js';
@@ -64,7 +65,7 @@ const coursesNamed: Lookup = async (tx, organisationId, ids) => {
   const rows = await tx
     .select({ id: courses.id, title: courses.title })
     .from(courses)
-    .where(and(eq(courses.organisationId, organisationId), inArray(courses.id, ids)));
+    .where(and(eq(courses.organisationId, organisationId), inArray(courses.id, ids), notDeleted));
   return rows.map((row) => [row.id, { name: row.title, status: 'active' }]);
 };
 

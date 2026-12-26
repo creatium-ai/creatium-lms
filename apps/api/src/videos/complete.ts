@@ -5,14 +5,16 @@ import {
   endVideoUpload,
   findAttachedCourse,
   findVideoUpload,
+  isVideoKnown,
   partBytes,
   partCountOf,
   reopenUpload,
   type AttachRefusal,
   type CourseRow,
   type ProbedVideo,
+  type VideoRow,
 } from '@open-lms/db';
-import { ApiError } from '../errors.js';
+import { ApiError, reasonOf } from '../errors.js';
 import { describeCourse } from '../routes/course-answers.js';
 import { type MediaStore } from '../storage/media-store.js';
 import { probeVideo, Refused, type ByteSource } from './probe/index.js';
@@ -91,6 +93,32 @@ async function alreadyDone({ db, actor }: UploadContext, uploadId: string): Prom
   return course;
 }
 
+/** Ends or reopens an upload that was not completed, unless its course was deleted meanwhile. */
+async function letGo({ db, actor }: UploadContext, uploadId: string, err: unknown) {
+  if (!(err instanceof Refused)) {
+    await reopenUpload(db, uploadId);
+    return err;
+  }
+  const wasOpen = await endVideoUpload(db, actor, uploadId, { refused: err.reason });
+  return wasOpen ? new ApiError('video_unreadable', err.message) : noSuchUpload();
+}
+
+/** When this took so long that the sweep was there first, it left what storage wrote after it. */
+async function removeIfForgotten({ db, store, log }: UploadContext, video: VideoRow) {
+  const { id: videoId, storageKey, storageUploadId } = video;
+  try {
+    if (await isVideoKnown(db, videoId)) {
+      return;
+    }
+    if (storageUploadId) {
+      await store.abort(storageKey, storageUploadId);
+    }
+    await store.deletePrefix(storageKey);
+  } catch (err) {
+    log({ level: 'error', msg: 'video file left behind', videoId, error: reasonOf(err) });
+  }
+}
+
 /**
  * Checks the whole stored file and makes it the course's video. A file that is not a video we
  * play ends the upload; any other failure leaves it open, to be completed again.
@@ -109,11 +137,8 @@ export async function completeUpload(context: UploadContext, uploadId: string): 
     }
     return await describeCourse(db, result.course);
   } catch (err) {
-    if (err instanceof Refused) {
-      await endVideoUpload(db, actor, uploadId, { refused: err.reason });
-      throw new ApiError('video_unreadable', err.message);
-    }
-    await reopenUpload(db, uploadId);
-    throw err;
+    const answer = await letGo(context, uploadId, err);
+    await removeIfForgotten(context, claimed);
+    throw answer;
   }
 }

@@ -146,7 +146,8 @@ it('leaves a renamed course alone, and brings a deleted one back', async () => {
   await t.db.update(courses).set({ title: 'Our fire drill' }).where(eq(courses.id, id));
   expect((await add()).title).toBe('Our fire drill');
   expect(await deleteCourse(t.db, actor, id)).toBe('deleted');
-  expect(await add()).toMatchObject({ id, title: 'Fire safety' });
+  // As its authors left it, and there for people again.
+  expect(await add()).toMatchObject({ id, title: 'Our fire drill', published: true });
   expect(await all(courses)).toHaveLength(2);
   expect(await all(libraryItems)).toHaveLength(2);
 });

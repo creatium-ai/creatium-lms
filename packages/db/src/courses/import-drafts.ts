@@ -1,4 +1,4 @@
-import { eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { recordAudit, type Transaction } from '../audit.js';
 import { changeByHand, isBusy } from '../change-by-hand.js';
 import { holdOpenCompany } from '../company-access.js';
@@ -8,6 +8,7 @@ import { courseItems, courseModules, courses } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { holdAnyCategory } from './category-lock.js';
 import { type LinkedCourse, rowsOf } from './linked-modules.js';
+import { notDeleted } from './not-deleted.js';
 import { sameText } from './same-text.js';
 import { sameId } from './sample.js';
 
@@ -44,7 +45,7 @@ export async function titlesHere(
   const rows = await db
     .select({ title: courses.title })
     .from(courses)
-    .where(eq(courses.organisationId, organisationId));
+    .where(and(eq(courses.organisationId, organisationId), notDeleted));
   const count = new Map<string, number>();
   for (const { title } of rows) {
     const key = sameText(title);
@@ -100,6 +101,7 @@ async function importAll(
     id: sameId('course-import', organisationId, key, course.title),
   }));
   const ids = drafts.map(({ id }) => id);
+  // Also those that are deleted: their ids are taken for as long as they can come back.
   const made = await tx.select({ id: courses.id }).from(courses).where(inArray(courses.id, ids));
   if (made.length > 0) {
     return { status: 'already_made', courses: made.length };
