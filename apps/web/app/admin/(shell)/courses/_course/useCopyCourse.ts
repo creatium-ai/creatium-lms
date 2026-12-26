@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import type { Course } from '../../../../_api/course-shape';
+import { newId } from '../../../../_ui/new-id';
 import { copyCourseAction } from '../_actions/actions';
 import type { CopyResult } from '../_actions/copy';
 import { COPY_COURSE as C } from '../_copy/copy';
@@ -32,6 +33,15 @@ export function useCopyCourse({ id, title }: Pick<Course, 'id' | 'title'>): Copy
   const sending = useRef(false);
   // Kept until a copy answers: a press after a lost answer then makes no second one.
   const key = useRef<string | null>(null);
+  // Whatever fails here ends as no answer: the button must not stay busy.
+  const askForCopy = async (): Promise<CopyResult> => {
+    try {
+      key.current ??= newId();
+      return await copyCourseAction(id, defaultPhotoOf(title)?.name, key.current);
+    } catch {
+      return { kind: 'unreachable' };
+    }
+  };
   const start = async () => {
     if (sending.current) {
       return;
@@ -39,10 +49,7 @@ export function useCopyCourse({ id, title }: Pick<Course, 'id' | 'title'>): Copy
     sending.current = true;
     setBusy(true);
     setRefused(null);
-    key.current ??= crypto.randomUUID();
-    const result = await copyCourseAction(id, defaultPhotoOf(title)?.name, key.current).catch(
-      (): CopyResult => ({ kind: 'unreachable' }),
-    );
+    const result = await askForCopy();
     if (result.kind === 'copied' || result.kind === 'copy_deleted') {
       key.current = null;
     }

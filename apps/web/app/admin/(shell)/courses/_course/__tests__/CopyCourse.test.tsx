@@ -36,7 +36,10 @@ beforeEach(() => {
   router.push.mockReset();
   Element.prototype.scrollIntoView = vi.fn();
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe('copying a course from its page', () => {
   it('opens the copy, and sends one request however often it is pressed', async () => {
@@ -75,6 +78,25 @@ describe('copying a course from its page', () => {
     expect(keys()[1]).toBe(keys()[0]);
   });
 
+  it('works over plain http, where there is no randomUUID', async () => {
+    const { getRandomValues } = crypto;
+    vi.stubGlobal('crypto', { getRandomValues: getRandomValues.bind(crypto) });
+    show();
+    fireEvent.click(copyButton());
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(keys()[0]).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it('can be pressed again when the press itself fails', async () => {
+    vi.stubGlobal('crypto', {});
+    show();
+    fireEvent.click(copyButton());
+    expect(await screen.findByText(/could not be reached/)).toBeTruthy();
+    vi.unstubAllGlobals();
+    fireEvent.click(copyButton());
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+  });
+
   it('asks with a new key once the copy of the last one is deleted', async () => {
     await pressTwice({ kind: 'copy_deleted' }, /has been deleted/);
     expect(keys()[1]).not.toBe(keys()[0]);
@@ -105,8 +127,10 @@ describe('copying a course from its page', () => {
   });
 
   it('says on the new page that it is the copy', () => {
-    show('copied');
-    expect(screen.getByText(/This is your copy/).textContent).not.toMatch(/may not read/);
+    show('copied', { ...COURSE, published: false });
+    const said = screen.getByText(/This is your copy/).textContent;
+    expect(said).toMatch(/It is a draft, and nobody is enrolled/);
+    expect(said).not.toMatch(/may not read/);
   });
 
   it('says of a copied coach that it may read nothing about a learner yet', () => {
