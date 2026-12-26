@@ -167,7 +167,7 @@ describe('removing a key that is gone already, as after an answer that was lost'
 });
 
 describe('a key that was changed since the page was opened', () => {
-  const moved = { ok: false, kind: 'conflict', paths: ['seenChangedAt'] } as const;
+  const moved = { ok: false as const, kind: 'conflict' as const, paths: ['seenChangedAt'] };
   const now: AiProviderSettings = { ...settings, inUse: 'openai' };
   const sent = {
     save: { do: 'save', provider: 'openai', body },
