@@ -98,6 +98,7 @@ The long versions, with every setting and command.
 **Features**
 
 - [The library](library.md) and [due dates](course-due-dates.md)
+- [A course as a file](course-file.md)
 - [Analytics](analytics.md) and the [audit log](audit-log.md)
 - [Looks for the learner's pages](learner-themes.md)
 - [Connectors](connectors.md) and [ready-made apps](ready-made-apps.md)

@@ -53,6 +53,7 @@ export const AUDIT_ACTIONS = [
   'course.scorm_package_added',
   'course.cmi5_package_added',
   'course.modules_changed',
+  'course.exported',
   'course.learners_exported',
   'course.category_renamed',
   'enrolment.added',

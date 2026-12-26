@@ -81,8 +81,10 @@ export const COURSE_FIELDS = [
 ] as const;
 export type CourseField = (typeof COURSE_FIELDS)[number];
 type CourseChange = { changed: CourseField[] };
-/** `copiedFrom` is there when it was made as a copy of another course. */
-type CourseCreated = { copiedFrom?: string };
+/** What the file of a course held, on its way out or in. */
+export type FileCounts = { modules: string; lessons: string };
+/** With what says how it was made: as a copy of another course, or from the file of one. */
+type CourseCreated = { copiedFrom?: string } | FileCounts;
 
 /** A category has no id and no row of its own: its names are all there is to record. */
 export type CategoryRenamed = { category: string; previousCategory: string; courses: string };
@@ -157,8 +159,17 @@ const allLearnersExported = (given: AllLearnersExported): AllLearnersExported =>
   ...(given.unitId === undefined ? {} : { unitId: id(given.unitId) }),
 });
 
-const courseCreated = ({ copiedFrom }: CourseCreated): CourseCreated =>
-  copiedFrom === undefined ? {} : { copiedFrom: id(copiedFrom) };
+const fileCounts = ({ modules, lessons }: FileCounts): FileCounts => ({
+  modules: countOf(modules),
+  lessons: countOf(lessons),
+});
+
+const courseCreated = (given: CourseCreated): CourseCreated => {
+  if ('lessons' in given) {
+    return fileCounts(given);
+  }
+  return given.copiedFrom === undefined ? {} : { copiedFrom: id(given.copiedFrom) };
+};
 
 const none = (): Record<string, never> => ({});
 const courseChange = ({ changed }: CourseChange): CourseChange => ({
@@ -174,6 +185,7 @@ export interface CourseAudit {
   'course.scorm_package_added': ScormPackage;
   'course.cmi5_package_added': Cmi5Package;
   'course.modules_changed': ModulesChanged;
+  'course.exported': FileCounts;
   'course.learners_exported': LearnersExported;
   'course.category_renamed': CategoryRenamed;
   'enrolment.added': EnrolmentGiven;
@@ -195,6 +207,7 @@ export const COURSE_DETAILS = {
   'course.scorm_package_added': scormPackage,
   'course.cmi5_package_added': cmi5Package,
   'course.modules_changed': modulesChanged,
+  'course.exported': fileCounts,
   'course.learners_exported': learnersExported,
   'course.category_renamed': categoryRenamed,
   'enrolment.added': enrolmentGiven,
@@ -216,6 +229,7 @@ export const COURSE_TARGETS = {
   'course.scorm_package_added': 'course',
   'course.cmi5_package_added': 'course',
   'course.modules_changed': 'course',
+  'course.exported': 'course',
   'course.learners_exported': 'course',
   'course.category_renamed': 'organisation',
   'enrolment.added': 'person',

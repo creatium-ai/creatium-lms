@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, eq, isNull } from 'drizzle-orm';
 import { type Transaction } from '../../audit.js';
 import { copyPage } from '../../lesson-pages/copy.js';
 import { courseItems, courseModules } from '../../schema.js';
 import { type CourseRow } from '../content-values.js';
+import { itemsIn, modulesIn } from './contents.js';
 
 type ItemRow = typeof courseItems.$inferSelect;
 type NewItem = typeof courseItems.$inferInsert;
@@ -19,7 +19,7 @@ async function addModules(
   from: string,
   courseId: string,
 ): Promise<ReadonlyMap<string, string>> {
-  const rows = await tx.select().from(courseModules).where(eq(courseModules.courseId, from));
+  const rows = await modulesIn(tx, from);
   const ids = newIds(rows);
   if (rows.length > 0) {
     await tx.insert(courseModules).values(
@@ -51,11 +51,7 @@ export async function copyModules(
   { id: courseId }: CourseRow,
 ): Promise<CopiedItems> {
   const modules = await addModules(tx, from, courseId);
-  const items = await tx
-    .select()
-    .from(courseItems)
-    .where(and(eq(courseItems.courseId, from), isNull(courseItems.removedAt)))
-    .orderBy(asc(courseItems.position));
+  const items = await itemsIn(tx, from);
   const ids = newIds(items);
   if (items.length > 0) {
     const rows = await withOwnPages(tx, items);

@@ -1,20 +1,13 @@
 import { max } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
+import { addPackageFiles } from '../package-files.js';
 import { packagesOf } from '../played.js';
 import { type NewScormPackage, type ScormPackageRow } from './packages.js';
 
-const { scormPackageFiles, scormPackages } = schema;
+const { scormPackages } = schema;
 
-const FILES_PER_INSERT = 1000;
 const ofItem = (itemId: string | null) => (itemId === null ? {} : { itemId });
-
-async function addFiles(tx: Transaction, packageId: string, files: NewScormPackage['files']) {
-  for (let at = 0; at < files.length; at += FILES_PER_INSERT) {
-    const batch = files.slice(at, at + FILES_PER_INSERT);
-    await tx.insert(scormPackageFiles).values(batch.map((file) => ({ ...file, packageId })));
-  }
-}
 
 async function nextVersion(tx: Transaction, courseId: string, itemId: string | null) {
   const [{ latest }] = await tx
@@ -43,7 +36,7 @@ export async function insertPackage(
       uploadedBy: actor.type === 'scim_token' ? null : actor.id,
     })
     .returning();
-  await addFiles(tx, row.id, files);
+  await addPackageFiles(tx, 'scorm', row.id, files);
   await recordAudit(tx, actor, {
     action: 'course.scorm_package_added',
     targetId: values.courseId,

@@ -1,0 +1,118 @@
+import { randomUUID } from 'node:crypto';
+import { VIDEO_PART_BYTES } from '@open-lms/contracts';
+import {
+  type CourseContentValues,
+  type CourseFromFile,
+  type ItemContentValues,
+  type NewCourseItem,
+  type NewPackageRow,
+  type NewVideoFile,
+} from '@open-lms/db';
+import { toValues } from '../routes/library.js';
+import { toPageValues } from '../routes/page-values.js';
+
+import { type CheckedFile } from './check-file.js';
+import { lessonPicker } from './check-packages.js';
+import { type ComingAlong, type CourseFile, isTool } from './format.js';
+import { type Places, type Uploaded } from './store-uploads.js';
+
+interface Made {
+  checked: CheckedFile;
+  places: Places;
+  uploaded: Uploaded;
+}
+
+/** Turns what a lesson plays into columns, and collects the page or package each one has. */
+class Lessons {
+  readonly pages: CourseFromFile['pages'] = [];
+  readonly packages: NewPackageRow[] = [];
+  private readonly pick: ReturnType<typeof lessonPicker>;
+
+  constructor(private readonly made: Made) {
+    this.pick = lessonPicker(made.checked.packages);
+  }
+
+  /** `itemId`: null for what the course itself plays. */
+  valuesOf(content: ComingAlong, itemId: string | null): ItemContentValues {
+    switch (content.kind) {
+      case 'page':
+        return toPageValues({ pageId: this.addPage(content.page) });
+      case 'scorm':
+      case 'cmi5':
+        this.addPackage(content, itemId);
+        return { kind: content.kind, contentUrl: null, completionRule: 'content_reports' };
+      default:
+        return toValues(content) as ItemContentValues;
+    }
+  }
+
+  private addPage(name: string): string {
+    const id = randomUUID();
+    this.pages.push({ id, read: () => this.made.checked.written.readPage(name) });
+    return id;
+  }
+
+  private addPackage(content: Parameters<typeof this.pick>[0], itemId: string | null): void {
+    const { from, played } = this.pick(content);
+    const { folder, totalBytes } = from;
+    this.packages.push({
+      ...played,
+      ...{ id: randomUUID(), itemId, totalBytes },
+      storagePrefix: this.made.places.packages.get(folder) as string,
+      files: this.made.uploaded.packages.get(folder) ?? [],
+    });
+  }
+}
+
+function videoOf({ checked, places, uploaded }: Made): NewVideoFile | undefined {
+  const { video } = checked;
+  if (!video || !places.video || !uploaded.video) {
+    return undefined;
+  }
+  const { content, size: byteSize, captions } = video;
+  const { completionPercent, name: fileName } = content;
+  const about = { fileName, byteSize, partSize: VIDEO_PART_BYTES, completionPercent, captions };
+  return { ...places.video, ...uploaded.video, ...about };
+}
+
+const coverOf = (cover: CourseFile['cover']) => ({
+  thumbnailUrl: cover && 'address' in cover ? cover.address : null,
+  coverPhoto: cover && 'photo' in cover ? cover.photo : null,
+});
+
+function contentOf({ content }: CourseFile, lessons: Lessons): CourseContentValues | null {
+  // An uploaded video is not at an address.
+  const isPlain = content && !isTool(content) && content.kind !== 'video-file';
+  return isPlain ? lessons.valuesOf(content, null) : null;
+}
+
+const modulesOf = ({ modules }: CourseFile, lessons: Lessons): CourseFromFile['modules'] =>
+  modules?.map(({ title, lessons: all }) => ({
+    title,
+    items: all.flatMap(({ content, title, description }): NewCourseItem[] => {
+      const id = randomUUID();
+      const about = { id, title, description: description || null };
+      return isTool(content) ? [] : [{ ...about, content: lessons.valuesOf(content, id) }];
+    }),
+  })) ?? null;
+
+/** The course to be made, once everything that was uploaded with it is stored. */
+export function newCourse(id: string, made: Made): CourseFromFile {
+  const { course, written, bytes } = made.checked;
+  const { title, description, objectives, category, inOrder } = course;
+  const lessons = new Lessons(made);
+  const video = videoOf(made);
+  return {
+    ...{ id, title, objectives, inOrder, bytes },
+    // Empty is the same as none, as in any other save.
+    ...{ description: description || null, category: category || null },
+    ...coverOf(course.cover),
+    ...(written.cover && { cover: written.cover }),
+    content: contentOf(course, lessons),
+    modules: modulesOf(course, lessons),
+    pictures: written.pictures,
+    pages: lessons.pages,
+    packages: lessons.packages,
+    ...(video && { video }),
+  };
+}

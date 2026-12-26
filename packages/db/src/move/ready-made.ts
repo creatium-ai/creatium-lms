@@ -15,8 +15,8 @@ export const READY_MADE_TABLES: readonly PgTable[] = [
 const BY_THE_INSTALL = sql`(e.actor_id is null and e.actor_type = 'person'
   and e.action in ('course.created', 'course.published', 'library_item.created'))`;
 
-// Taking the list of a course's learners is on record too, and changes nothing.
-const A_CHANGE = sql`e.action <> 'course.learners_exported'`;
+// Taking a course, or the list of its learners, as a file is on record too, and changes nothing.
+const A_CHANGE = sql`e.action not in ('course.exported', 'course.learners_exported')`;
 
 /** Whether the table has a row that someone made, or changed after the install made it. */
 const touched = (table: PgTable, organisationId: string): SQL => sql`
