@@ -1,6 +1,6 @@
 {
-  "id": "83f096e2-f469-4ed8-97cf-11bb3b4e4651",
-  "prevId": "0e9cfb73-56de-4e79-860c-6a125e7651b0",
+  "id": "0e9cfb73-56de-4e79-860c-6a125e7651b0",
+  "prevId": "e17f9cb3-e3be-476f-949e-1ae01120f77b",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3112,24 +3112,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "completed_reason": {
-          "name": "completed_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "completed_day": {
-          "name": "completed_day",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "completed_by": {
-          "name": "completed_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "removed_at": {
           "name": "removed_at",
           "type": "timestamp with time zone",
@@ -3327,22 +3309,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "enrolments_completed_by": {
-          "name": "enrolments_completed_by",
-          "columns": [
-            {
-              "expression": "completed_by",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"enrolments\".\"completed_by\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -3383,19 +3349,6 @@
             "id"
           ],
           "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "enrolments_completed_by_users_id_fk": {
-          "name": "enrolments_completed_by_users_id_fk",
-          "tableFrom": "enrolments",
-          "tableTo": "users",
-          "columnsFrom": [
-            "completed_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
           "onUpdate": "no action"
         },
         "enrolments_user_organisation_fk": {
@@ -3441,24 +3394,7 @@
         }
       },
       "policies": {},
-      "checkConstraints": {
-        "enrolments_mark_is_completed": {
-          "name": "enrolments_mark_is_completed",
-          "value": "\"enrolments\".\"completed_reason\" is null or \"enrolments\".\"completed_at\" is not null"
-        },
-        "enrolments_mark_has_day": {
-          "name": "enrolments_mark_has_day",
-          "value": "(\"enrolments\".\"completed_reason\" is null) = (\"enrolments\".\"completed_day\" is null)"
-        },
-        "enrolments_mark_has_reason": {
-          "name": "enrolments_mark_has_reason",
-          "value": "\"enrolments\".\"completed_by\" is null or \"enrolments\".\"completed_reason\" is not null"
-        },
-        "enrolments_reason_length": {
-          "name": "enrolments_reason_length",
-          "value": "char_length(\"enrolments\".\"completed_reason\") between 1 and 200"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.videos": {
@@ -3839,6 +3775,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": 1
+        },
+        "course_gone_at": {
+          "name": "course_gone_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",

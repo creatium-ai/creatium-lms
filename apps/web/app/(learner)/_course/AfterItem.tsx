@@ -92,7 +92,7 @@ function whereTo(left: number): string {
   return left === 1 ? 'See the lesson still to do' : `See the ${left} lessons still to do`;
 }
 
-/** The last item is done: back to the rest of the course, or on to the other courses. */
+/** Nothing to go on to from here: back to the rest of the course, or to the other courses. */
 function Onwards({ outline }: Pick<AfterItemProps, 'outline'>): JSX.Element {
   const items = itemsOf(outline);
   return allDone(outline) ? (
@@ -108,9 +108,10 @@ function Onwards({ outline }: Pick<AfterItemProps, 'outline'>): JSX.Element {
   );
 }
 
-/** What the item came to, and where to go once there is no next one. */
+/** What the item came to, and where to go once there is no next one to open. */
 export function AfterItem({ outline, place }: AfterItemProps): JSX.Element {
-  const ends = place.item.state === 'completed' && (place.next === null || allDone(outline));
+  const { item, next } = place;
+  const ends = item.state === 'completed' && (offered(next) === null || allDone(outline));
   return (
     <Outcome>
       <Finished outline={outline} place={place} />

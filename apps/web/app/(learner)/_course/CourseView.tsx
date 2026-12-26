@@ -13,7 +13,7 @@ import { AndDueDay } from '../_courses/DueDay';
 import { dueOfCourse, type PathDue } from '../_courses/path-groups';
 import { coursePath, MY_COURSES_PATH, MY_COURSES_TITLE } from '../_ui/routes';
 import { ClosedNotice } from './ClosedNotice';
-import { BackLink, MidwayMessage, OpenFailed } from './CourseParts';
+import { BackLink, canTryAgain, MidwayMessage, OpenFailed } from './CourseParts';
 import { Description, DoneBanner, Outcome, Title, TitleRow } from './CourseView.styles';
 import { OneLesson } from './Curriculum';
 import { useLessonFrame, type LessonFrameProps } from './look';
@@ -123,8 +123,7 @@ export function CourseView({ course: source, paths, openFailed = false }: Course
   const Player = course.available && kind !== null ? PLAYERS[kind] : null;
   const player = (
     <>
-      {/* Where the course has closed there is nothing to try again: the notice below says why. */}
-      {openFailed && course === source && !course.ended ? <OpenFailed /> : null}
+      {openFailed && course === source && canTryAgain(course) ? <OpenFailed /> : null}
       {Player ? (
         <Player live={live} paths={paths} />
       ) : (

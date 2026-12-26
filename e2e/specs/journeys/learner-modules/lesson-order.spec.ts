@@ -40,11 +40,14 @@ test.describe('a course whose lessons open in order', () => {
     const learner = new LearnerModulesPage(page);
     const token = await signInAs('modules-learner');
     await change(request, token, IN_ORDER);
-    await learner.open(lesson(3));
+    // As the new tab of "Open the page" comes back, when the lesson was locked meanwhile.
+    await learner.open(`${lesson(3)}?open=failed`);
 
-    await test.step('the locked lesson starts nothing', async () => {
+    await test.step('the locked lesson starts nothing, and says only why', async () => {
       await expect(learner.main.getByText('This lesson is not open yet')).toBeVisible();
       await expect(learner.main).toContainText(AFTER);
+      await expect(learner.main).not.toContainText('could not be opened');
+      await page.screenshot({});
       await learner.showItems();
       await expect(learner.inOutline('Our pricing page')).toHaveCount(0);
       expect((await stored(request, token, ONBOARDING)).calls.launch).toBe(0);
@@ -146,6 +149,11 @@ test('finishing a lesson begun ahead offers nothing that is still locked', async
   await expect(learner.itemCompleted).toBeVisible(SAVE_WITHIN);
   await expect(learner.previous).toHaveCount(0);
   await expect(learner.next).toHaveCount(0);
+  const onwards = learner.link(/^See the .*still to do$/);
+  await expect(onwards).toBeVisible();
+  await onwards.scrollIntoViewIfNeeded();
+  await expectNoHorizontalOverflow(page);
+  await expectNoA11yViolations(page);
   await learner.showItems();
   await expect(learner.inOutline('The one-page guide')).toHaveCount(0);
   await expect(learner.outline).toContainText('Opens after Plan your next call');
