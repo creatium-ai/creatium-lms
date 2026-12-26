@@ -3,10 +3,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCourse, unnamed } from '../../../__tests__/course-seeds.js';
 import { seedItem, seedModule, storedModules } from '../../../__tests__/module-seeds.js';
 import { openTestDb, type OpenTestDb, seedOrganisation } from '../../../__tests__/test-db.js';
-import { type AuditActor } from '../../../audit.js';
+import { type AuditActor, type Transaction } from '../../../audit.js';
 import { auditEvents, courses } from '../../../schema.js';
 import { deleteCourse } from '../../delete.js';
 import { copyCourse } from '../index.js';
+import { copyIdOf, madeBefore } from '../once.js';
 
 const KEY = crypto.randomUUID();
 
@@ -46,6 +47,34 @@ async function copied(actor: AuditActor, id: string, key?: string) {
 const copiesIn = (organisationId: string) =>
   t.db.$count(courses, eq(courses.organisationId, organisationId));
 const recordsOf = (id: string) => t.db.$count(auditEvents, eq(auditEvents.targetId, id));
+
+/** The query as it is, run only after `first`. */
+const after = (query: object, first: () => Promise<unknown>): object =>
+  new Proxy(query, {
+    get(target, key) {
+      if (key === 'then') {
+        return (done: () => void, failed: () => void) =>
+          first()
+            .then(() => target)
+            .then(done, failed);
+      }
+      const value: unknown = Reflect.get(target, key);
+      return typeof value === 'function'
+        ? (...args: unknown[]) => after(value.apply(target, args) as object, first)
+        : value;
+    },
+  });
+
+/** A connection on which `meanwhile` happens between the first read and the second. */
+function pausedBeforeSecondRead(meanwhile: () => Promise<unknown>): Transaction {
+  let reads = 0;
+  const select = (...args: Parameters<typeof t.db.select>) => {
+    const query = t.db.select(...args);
+    reads += 1;
+    return reads === 2 ? after(query, meanwhile) : query;
+  };
+  return { select } as unknown as Transaction;
+}
 
 describe('a copy asked for with a key', () => {
   it('is made once: asking again answers with it and records nothing more', async () => {
@@ -94,6 +123,17 @@ describe('a copy asked for with a key', () => {
       await copied(person(org, ANN), id),
     ];
     expect(new Set([first, ...others].map((copy) => copy.id)).size).toBe(6);
+  });
+
+  it('is not called deleted when the first copy ends between the two reads', async () => {
+    const id = await divided();
+    const ann = person(org, ANN);
+    // The first press commits once the look-up has read one of its two tables.
+    const paused = pausedBeforeSecondRead(() => copied(ann, id, KEY));
+
+    const found = await madeBefore(paused, ann, copyIdOf(ann, id, KEY));
+
+    expect(found).toMatchObject({ isNew: false, course: { id: copyIdOf(ann, id, KEY) } });
   });
 
   it('tells another company nothing about the first', async () => {

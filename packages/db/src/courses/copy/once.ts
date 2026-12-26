@@ -21,14 +21,9 @@ export async function madeBefore(
   { organisationId }: AuditActor,
   id: string,
 ): Promise<CopyResult> {
-  const [copy] = await tx
-    .select()
-    .from(courses)
-    .where(and(eq(courses.id, id), eq(courses.organisationId, organisationId)));
-  if (copy) {
-    return { course: copy, isNew: false };
-  }
-  // The record of its making outlives a course. The kind of target is what the index needs.
+  // The record first: it is committed with the copy, so a record without a course below is a
+  // deleted copy, not one that ended between the two reads.
+  // It outlives a course. The kind of target is what the index needs.
   const [record] = await tx
     .select({ id: auditEvents.id })
     .from(auditEvents)
@@ -40,5 +35,12 @@ export async function madeBefore(
       ),
     )
     .limit(1);
+  const [copy] = await tx
+    .select()
+    .from(courses)
+    .where(and(eq(courses.id, id), eq(courses.organisationId, organisationId)));
+  if (copy) {
+    return { course: copy, isNew: false };
+  }
   return record ? 'copy_deleted' : undefined;
 }
