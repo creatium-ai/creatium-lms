@@ -98,7 +98,7 @@ function Opened({ live, place, paths, openFailed }: OpenItemProps): JSX.Element 
   const player = (
     <>
       <AddedLater outline={outline} place={place} />
-      {openFailed ? <OpenFailed /> : null}
+      {openFailed && !outline.ended ? <OpenFailed /> : null}
       {outline.available ? (
         <Player live={played} paths={paths} />
       ) : (

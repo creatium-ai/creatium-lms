@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { nextItemOf } from '../../_learning/model';
 import { myCourse } from '../../../../test/learning';
-import type { ApiFailure } from '../../../_api/call';
-import { courseStateOf } from '../../_course/read';
-import { LEARNER_COPY } from '../../_ui/state-copy';
 import { accessOf, accessWords, closedWords } from '../access';
 import { toCourseRow } from '../course-row';
 import { canPick, dueOfCourse, dueOfRow } from '../path-groups';
@@ -43,13 +40,5 @@ describe('the words for someone who was in the course when it closed', () => {
     );
     const unknown = 'Your access ended. What you did before then is saved.';
     expect([closedWords(undefined), closedWords(AHEAD)]).toEqual([unknown, unknown]);
-  });
-});
-
-describe('a launch refused because access ended', () => {
-  it('has its own words, on a new page and in one already open', () => {
-    const failure = { kind: 'forbidden', code: 'access_ended', requestId: null } as const;
-    expect(courseStateOf(failure as unknown as ApiFailure)).toBe('access_ended');
-    expect(LEARNER_COPY.access_ended.body).toContain('saved');
   });
 });

@@ -12,6 +12,8 @@ test('an admin sets the day access ends, and is told when it was changed meanwhi
   signInAs,
   isMobile,
 }) => {
+  // Two windows, one after the other.
+  test.slow();
   const courses = new CoursesPage(page);
   await signInAs('admin');
   await courses.openCourse(COURSES.watched);

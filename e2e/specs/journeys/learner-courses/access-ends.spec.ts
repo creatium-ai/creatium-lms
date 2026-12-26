@@ -64,5 +64,7 @@ test('someone on a course when access ends is told that it has closed', async ({
     context.waitForEvent('page'),
     learner.button(/^Open the page/).click(),
   ]);
-  await expect(new LearnerPage(tab).heading('This course has closed for you')).toBeVisible();
+  const { main } = new LearnerPage(tab);
+  await expect(main).toContainText(ENDED);
+  await expect(main).not.toContainText('could not be opened');
 });
