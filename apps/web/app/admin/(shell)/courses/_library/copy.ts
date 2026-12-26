@@ -3,9 +3,9 @@ import { ACTIVITY_LABEL, type LinkShown } from '../../../../_api/link-activity';
 import { LINK_COPY } from '../_form/link-shown';
 import type { ShownLibraryKind } from './load';
 
-/** What is added by its address. A page is written instead. */
-export type LinkedKind = Exclude<LibraryKind, 'page'>;
-export type LinkedContent = Exclude<LibraryContent, { kind: 'page' }>;
+/** What is added by its address. A page is written instead, and an outside tool comes over the API. */
+export type LinkedKind = Exclude<LibraryKind, 'page' | 'lti'>;
+export type LinkedContent = Extract<LibraryContent, { kind: LinkedKind }>;
 
 const LINKED_LABEL: Readonly<Record<LinkedKind, string>> = {
   video: 'Video',
@@ -13,7 +13,11 @@ const LINKED_LABEL: Readonly<Record<LinkedKind, string>> = {
   coach: 'Coach',
   roleplay: 'Roleplay',
 };
-const KIND_LABEL: Readonly<Record<LibraryKind, string>> = { page: 'Page', ...LINKED_LABEL };
+const KIND_LABEL: Readonly<Record<LibraryKind, string>> = {
+  page: 'Page',
+  lti: 'Outside tool',
+  ...LINKED_LABEL,
+};
 
 /** A type newer than this page is only told apart from the ones it knows. */
 const libraryKindLabel = (kind: ShownLibraryKind): string =>

@@ -31,6 +31,9 @@ export const Form = styled('form')(({ theme }) => ({
 /** As tall as its rows, so the whole form fits a laptop's screen. It can be dragged taller. */
 export const Lines = styled(TextArea)({ '& textarea': { minHeight: 0 } });
 
+/** More room under the switch: what follows it can be a picture, whose edge looks closer. */
+export const Order = styled('div')(({ theme }) => ({ marginBottom: theme.maker.space.xs }));
+
 export const Length = styled('fieldset')(({ theme }) => ({
   display: 'grid',
   gap: theme.maker.space.xs,

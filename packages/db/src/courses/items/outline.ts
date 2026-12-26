@@ -16,10 +16,9 @@ import {
   type MyCourseResult,
 } from '../my-course.js';
 import { videoBeforeOf, type VideoBefore } from '../video-before.js';
+import { type LearnerState, type LessonBefore, opensAfterIn, stateOf } from './in-order.js';
 
-const { attempts, courseItems, courseModules } = schema;
-
-type LearnerState = MyCourse['state'];
+const { attempts, courseItems, courseModules, courses } = schema;
 
 /** An item as its learner sees it before opening it. The address comes only with a launch. */
 export interface MyItem {
@@ -35,6 +34,8 @@ export interface MyItem {
   completion: LearnerCompletion;
   video?: VideoBefore;
   state: LearnerState;
+  /** Left out when it can be opened. Else the lesson before it that is to be completed first. */
+  opensAfter?: LessonBefore;
   attempt: AttemptState | null;
 }
 
@@ -56,13 +57,6 @@ export type MyOutlineResult =
 type ItemRow = typeof courseItems.$inferSelect;
 type AttemptRecord = typeof attempts.$inferSelect;
 
-const stateOf = (attempt: AttemptRecord | null): LearnerState => {
-  if (attempt?.completedAt) {
-    return 'completed';
-  }
-  return attempt ? 'in_progress' : 'not_started';
-};
-
 const toMyItem = (item: ItemRow, attempt: AttemptRecord | null): MyItem => ({
   id: item.id,
   title: item.title,
@@ -78,15 +72,27 @@ const toMyItem = (item: ItemRow, attempt: AttemptRecord | null): MyItem => ({
   attempt: attemptStateOf(attempt),
 });
 
+/** The modules with, on each lesson that has to wait, what it opens after. */
+function inOrder(modules: readonly MyModule[]): MyModule[] {
+  const waiting = opensAfterIn(modules.flatMap(({ items }) => items));
+  const withBefore = (item: MyItem): MyItem => {
+    const opensAfter = waiting.get(item.id);
+    return opensAfter ? { ...item, opensAfter } : item;
+  };
+  return modules.map((module) => ({ ...module, items: module.items.map(withBefore) }));
+}
+
 async function modulesOf(db: Database, course: MyCourse): Promise<MyModule[]> {
   const rows = await db
     .select({
       moduleId: courseModules.id,
       moduleTitle: courseModules.title,
+      isInOrder: courses.inOrder,
       item: courseItems,
       attempt: attempts,
     })
     .from(courseModules)
+    .innerJoin(courses, eq(courses.id, courseModules.courseId))
     .leftJoin(
       courseItems,
       and(
@@ -109,7 +115,7 @@ async function modulesOf(db: Database, course: MyCourse): Promise<MyModule[]> {
       module.items.push(toMyItem(item, attempt));
     }
   }
-  return [...modules.values()];
+  return rows[0]?.isInOrder ? inOrder([...modules.values()]) : [...modules.values()];
 }
 
 // A course that was never divided is one module with one item, and both have the course's id.

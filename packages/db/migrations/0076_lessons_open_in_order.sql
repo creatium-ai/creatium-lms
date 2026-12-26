@@ -1,0 +1,1 @@
+ALTER TABLE "courses" ADD COLUMN "in_order" boolean DEFAULT false NOT NULL;

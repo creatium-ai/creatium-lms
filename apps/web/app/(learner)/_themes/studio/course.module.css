@@ -36,7 +36,8 @@
 }
 
 .name p,
-.note {
+.note,
+.after {
   font-size: 13px;
   font-weight: 400;
   line-height: 19px;
@@ -135,6 +136,10 @@
   line-height: 24px;
 }
 
+.after {
+  display: block;
+}
+
 .note {
   flex: 0 1 auto;
   text-align: right;
@@ -218,7 +223,9 @@
     grid-column: 3;
   }
 
-  .title:nth-last-child(2) {
+  /* A name with nothing under it: only a way in after it, or nothing at all. */
+  .title:has(+ :is(.start, .play)),
+  .title:last-child {
     grid-row: 1 / span 2;
   }
 

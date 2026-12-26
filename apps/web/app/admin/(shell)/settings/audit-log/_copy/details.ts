@@ -28,6 +28,7 @@ const COURSE_FIELDS: Readonly<Record<string, string>> = {
   category: 'category',
   thumbnailUrl: 'picture',
   content: 'content',
+  inOrder: 'lesson order',
 };
 const GROUP_FIELDS: Readonly<Record<string, string>> = { name: 'name', externalId: 'directory id' };
 const LIBRARY_FIELDS: Readonly<Record<string, string>> = { title: 'name', thumbnail: 'picture' };
@@ -150,6 +151,7 @@ const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => st
   version: ([version]) => `Package version ${version}`,
   scormVersion: ([version]) => `SCORM ${version}`,
   account: ([account = '']) => `Sign-in account ${account}`,
+  courseEmails: ([stands]) => `Course emails: ${stands}`,
   itemId: () => 'For one item of the course',
   ...CATEGORY_DETAILS,
   ...MEMBERSHIP_DETAILS,

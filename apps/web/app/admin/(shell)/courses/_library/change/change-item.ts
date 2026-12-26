@@ -50,8 +50,8 @@ export async function changeItem(id: unknown, body: unknown): Promise<ChangeItem
     return newestOf(data.id);
   }
   const kind = data.body.content?.kind ?? 'link';
-  // A page is not changed by this form, so nothing in it has a field to show an error at.
-  return answer.kind === 'invalid' && kind !== 'page'
+  // A page or a tool is not changed by this form, so nothing in it has a field to show an error at.
+  return answer.kind === 'invalid' && kind !== 'page' && kind !== 'lti'
     ? { kind: 'invalid', errors: errorsOfPaths(answer.paths, kind) }
     : failureOf(answer);
 }
