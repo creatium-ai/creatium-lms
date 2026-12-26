@@ -74,7 +74,7 @@ export const Card = styled('section')(({ theme }) => {
     padding: '30px 26px 24px',
     borderRadius: 28,
     border: `1px solid color-mix(in srgb, ${maker.scale.paper.white} 80%, transparent)`,
-    background: `linear-gradient(145deg, color-mix(in srgb, ${maker.scale.paper.white} 72%, transparent), color-mix(in srgb, ${maker.scale.paper.white} 40%, transparent))`,
+    background: `linear-gradient(145deg, color-mix(in srgb, ${maker.scale.paper.white} 86%, transparent), color-mix(in srgb, ${maker.scale.paper.white} 61%, transparent))`,
     backdropFilter: 'blur(26px) saturate(1.35)',
     '& form': { display: 'grid', gap: 20 },
     ...FIELDS,
