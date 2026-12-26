@@ -3,6 +3,7 @@
 import { Notice } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { COPY_COURSE as C } from '../_copy/copy';
+import { StorageText } from '../_deleted/StorageText';
 import * as S from './panel-styles';
 import { useAnswerInView } from './use-answer-in-view';
 import type { Copying } from './useCopyCourse';
@@ -19,7 +20,9 @@ export function CopyMessage({ refused }: Pick<Copying, 'refused'>): JSX.Element 
   const place = useAnswerInView(refused);
   return refused === null ? null : (
     <div role="alert" ref={place}>
-      <Notice tone="warning">{refused}</Notice>
+      <Notice tone="warning">
+        <StorageText>{refused}</StorageText>
+      </Notice>
     </div>
   );
 }

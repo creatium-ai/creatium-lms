@@ -2,11 +2,12 @@
 // one, with small parts so that a small file has many. It keeps no bytes, only how many came.
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { ErrorCode, VideoUpload } from '@open-lms/contracts';
+import type { ErrorBody, ErrorCode, VideoUpload } from '@open-lms/contracts';
 import { courseNow } from './admin-courses.ts';
 import { isDivided } from './admin-modules.ts';
 import type { Answer } from './answers.ts';
 import { permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
+import { BROKEN_REQUEST_ID } from './personas.ts';
 import { PART_BYTES } from './video-part-size.ts';
 
 export const UPLOADED_SECONDS = 754;
@@ -15,7 +16,7 @@ export const UPLOADED_SECONDS = 754;
 export type UploadsControl =
   /** Parts are answered until this many are there; the rest wait until `null` lets them go. */
   | { op: 'hold'; after: number | null }
-  | { op: 'fail'; mode: 'down' | 'storage' | 'signed_out' | null }
+  | { op: 'fail'; mode: 'down' | 'storage' | 'full' | 'signed_out' | null }
   | { op: 'limit'; bytes: number }
   | { op: 'unreadable' }
   | { op: 'expire' };
@@ -207,7 +208,20 @@ async function answerCourse(
     : start(state, courseId, (await readJson(req)) as Partial<VideoUpload>);
 }
 
-const FAILED = { storage: 'storage_unavailable', signed_out: 'unauthenticated' } as const;
+/** The company has used all the storage it may. */
+const FULL: ErrorBody = {
+  error: {
+    code: 'company_storage_limit',
+    message: 'mock company_storage_limit: this text must never reach the page',
+    limit: 500,
+    requestId: BROKEN_REQUEST_ID,
+  },
+};
+const FAILED = {
+  storage: no('storage_unavailable'),
+  full: { status: 409, body: FULL },
+  signed_out: no('unauthenticated'),
+} satisfies Record<string, Answer>;
 
 async function answer(req: IncomingMessage, url: URL): Promise<Answer | null> {
   const caller = whoCalls(req);
@@ -217,7 +231,7 @@ async function answer(req: IncomingMessage, url: URL): Promise<Answer | null> {
   const { token } = caller;
   const state = stateFor(token);
   if (state.failure !== null) {
-    return state.failure === 'down' ? null : no(FAILED[state.failure]);
+    return state.failure === 'down' ? null : FAILED[state.failure];
   }
   if (!permissionsNow(token).includes('courses.manage')) {
     return no('forbidden');

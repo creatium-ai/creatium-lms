@@ -3,6 +3,7 @@ import { enrolmentOfAttempt, holdAccess, stillOpen } from '../courses/access.js'
 import { type Transaction } from '../audit.js';
 import { type LearningEvent, type OnLearned } from '../courses/events.js';
 import { holdAttempt } from '../courses/items/total.js';
+import { notDeletedIn } from '../courses/not-deleted.js';
 import { type Database } from '../sign-in.js';
 import { rowsIn } from './launches.js';
 
@@ -26,7 +27,7 @@ const LINE_ITEM_COLUMNS = sql`li.id::text as "id", li.course_id::text as "course
 
 const ownLineItems = (scope: ToolScope, where: SQL) => sql`
   select ${LINE_ITEM_COLUMNS} from lti_line_items li
-  join courses c on c.id = li.course_id and c.lti_tool_id = li.tool_id
+  join courses c on c.id = li.course_id and c.lti_tool_id = li.tool_id and ${notDeletedIn('c')}
   where li.tool_id = ${scope.toolId} and li.organisation_id = ${scope.organisationId} and ${where}`;
 
 /** The tool's line items, of one course or all; `resourceLinkId` is the course's id. */

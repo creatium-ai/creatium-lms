@@ -145,6 +145,13 @@ describe('one storage limit across upload routes', () => {
     refused(await author.call('put', path, {}));
     expect((await other.call('put', path, picture)).status).toBe(200);
     await author.call('delete', `/courses/${full.courseId}`);
+    // Still there, so still counted, and the message says so.
+    const kept = await author.call('put', path, picture);
+    refused(kept);
+    expect(kept.body.error.message).toContain(
+      'Deleted courses count until they are gone for good.',
+    );
+    await author.call('delete', `/deleted-courses/${full.courseId}`);
     await fill(author, MiB - 3);
     refused(await author.call('put', path, picture));
   });

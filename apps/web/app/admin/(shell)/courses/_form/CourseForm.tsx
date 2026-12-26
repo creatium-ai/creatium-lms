@@ -4,6 +4,7 @@ import { Breadcrumbs, Button, Notice, PageHeader } from '@open-lms/maker-ui';
 import { useState, type FormEvent, type JSX } from 'react';
 import { ActionLink, Fact, ShellLink } from '../../../_ui/parts';
 import { CONFLICTS, failureText } from '../_copy/reasons';
+import { StorageText } from '../_deleted/StorageText';
 import { coursePath } from '../_course/model';
 import { CoverPicker } from '../_cover/CoverPicker';
 import { useReading, type Reading } from '../_cover/useReading';
@@ -41,7 +42,15 @@ function FormHeader({ course }: Pick<CourseFormProps, 'course'>): JSX.Element {
 
 // Always in the page, so a screen reader hears the text when it arrives.
 export function Problem({ text }: { text: string | null }): JSX.Element {
-  return <div role="alert">{text ? <Notice tone="warning">{text}</Notice> : null}</div>;
+  return (
+    <div role="alert">
+      {text ? (
+        <Notice tone="warning">
+          <StorageText>{text}</StorageText>
+        </Notice>
+      ) : null}
+    </div>
+  );
 }
 
 interface SavedCoverProps {

@@ -3,6 +3,7 @@ import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { type CourseRow } from './authoring.js';
 import { isSingle } from './course-list.js';
+import { notDeleted } from './not-deleted.js';
 
 const { courses } = schema;
 
@@ -34,7 +35,7 @@ export async function listCourseCategories(
           .as('place'),
       })
       .from(courses)
-      .where(and(eq(courses.organisationId, organisationId), isSingle(single))),
+      .where(and(eq(courses.organisationId, organisationId), isSingle(single), notDeleted)),
   );
   const rows = await db
     .with(ranked)

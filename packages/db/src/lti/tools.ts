@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { type LtiToolField } from '../audit-lti.js';
 import { recordAudit, type Transaction } from '../audit.js';
+import { notDeleted } from '../courses/not-deleted.js';
 import { openScene } from '../people/change.js';
 import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
 import * as schema from '../schema.js';
@@ -183,7 +184,7 @@ export function removeLtiTool(
     const [used] = await tx
       .select({ id: courses.id })
       .from(courses)
-      .where(eq(courses.ltiToolId, id))
+      .where(and(eq(courses.ltiToolId, id), notDeleted))
       .limit(1);
     if (used) {
       return 'in_use';

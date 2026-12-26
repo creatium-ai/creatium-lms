@@ -27,6 +27,7 @@ import { registerCourseCopyRoute } from './course-copy.js';
 import { registerCourseLists } from './course-lists.js';
 import { registerCourseSpreadsheet } from './course-spreadsheet.js';
 import { noSuchCourse, notOpenable } from './course-shapes.js';
+import { registerDeletedCourses } from './deleted-courses.js';
 
 const ACCESS = 'courses.manage';
 const ONE = '/courses/:courseId';
@@ -184,4 +185,5 @@ export function registerCourseRoutes(
   registerRead(api, db);
   registerChange(api, db, lti);
   registerPublishAndDelete(api, db);
+  registerDeletedCourses(api, db);
 }

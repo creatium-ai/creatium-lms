@@ -4,6 +4,7 @@ import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { holdCategoriesAlone } from './category-lock.js';
 import { isNamed } from './course-list.js';
+import { notDeleted } from './not-deleted.js';
 
 const { courses } = schema;
 
@@ -23,12 +24,12 @@ export type RenameCategoryResult =
 const inCategory = (organisationId: string, name: string) =>
   and(eq(courses.organisationId, organisationId), isNamed(name));
 
-/** As the list shows it, or null when no course is in it. */
+/** As the list shows it, or null when no course is in it. A deleted one is in no list. */
 async function shownName(tx: Transaction, organisationId: string, name: string) {
   const [{ shown }] = await tx
     .select({ shown: min(courses.category) })
     .from(courses)
-    .where(inCategory(organisationId, name));
+    .where(and(inCategory(organisationId, name), notDeleted));
   return shown;
 }
 
@@ -40,7 +41,10 @@ async function takenName(tx: Transaction, organisationId: string, { from, to }: 
   return isOther ? shownName(tx, organisationId, to) : null;
 }
 
-/** Files every course of a category under another name, which may be one that is in use. */
+/**
+ * Files every course of a category under another name, which may be one that is in use. Deleted ones
+ * too, without counting them: a course that comes back must not bring the old name along.
+ */
 export const renameCourseCategory = (
   db: Database,
   actor: AuditActor,
@@ -62,11 +66,12 @@ export const renameCourseCategory = (
       .update(courses)
       .set({ category, updatedAt: sql`now()` })
       .where(and(inCategory(organisationId, asked.from), ne(courses.category, category)))
-      .returning({ id: courses.id });
-    if (changed.length > 0) {
-      const details = { category, previousCategory: before, courses: String(changed.length) };
+      .returning({ deletedAt: courses.deletedAt });
+    const count = changed.filter(({ deletedAt }) => deletedAt === null).length;
+    if (count > 0) {
+      const details = { category, previousCategory: before, courses: String(count) };
       const about = { targetId: organisationId, details };
       await recordAudit(tx, actor, { action: 'course.category_renamed', ...about });
     }
-    return { status: 'renamed', category, courses: changed.length, merged: taken !== null };
+    return { status: 'renamed', category, courses: count, merged: taken !== null };
   });

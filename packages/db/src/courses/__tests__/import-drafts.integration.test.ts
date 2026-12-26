@@ -5,6 +5,7 @@ import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/t
 import { CompanyClosedError } from '../../company-access.js';
 import { type PeopleActor } from '../../people/types.js';
 import * as schema from '../../schema.js';
+import { deleteCourse } from '../delete.js';
 import { titlesHere, importDrafts } from '../import-drafts.js';
 import { draft, importOf } from './drafts-to-make.js';
 
@@ -115,6 +116,29 @@ describe('titles that are here', () => {
     await run(importOf([draft('Water')]), other);
     const asked = ['FIRE', 'Water', 'ärger, "groß"', '=1+1'];
     expect(await titlesHere(t.db, actor.organisationId, asked)).toEqual(['FIRE', 'ärger, "groß"']);
+  });
+});
+
+describe('a course that is deleted, and can come back', () => {
+  const remove = (id: string) => deleteCourse(t.db, actor, id);
+
+  it('does not take its title from a file', async () => {
+    await run(importOf([draft('Fire'), draft('Water')]));
+    const [fire] = await coursesOf();
+    await remove(fire.id);
+    const { organisationId } = actor;
+    expect(await titlesHere(t.db, organisationId, ['Fire', 'Water'])).toEqual(['Water']);
+    expect(await run(importOf([draft('Fire')]))).toMatchObject({ status: 'made' });
+  });
+
+  it('is found by the import that made it, which makes nothing again', async () => {
+    const asked = importOf([draft('Fire'), draft('Water')]);
+    const first = await run(asked);
+    for (const id of first.status === 'made' ? first.ids : []) {
+      await remove(id);
+    }
+    expect(await run(asked)).toEqual({ status: 'already_made', courses: 2 });
+    expect(await coursesOf()).toHaveLength(2);
   });
 });
 

@@ -1,3 +1,4 @@
+import { companyLimitMessage } from '@open-lms/contracts';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aCoach, aCourse, COURSE_ID } from '../../../../../../test/courses';
@@ -65,6 +66,14 @@ describe('copying a course from its page', () => {
     expect(router.push).not.toHaveBeenCalled();
     fireEvent.click(copyButton());
     await waitFor(() => expect(router.push).toHaveBeenCalled());
+  });
+
+  it('leads to the deleted courses when the storage is full', async () => {
+    const why = companyLimitMessage('storage', 500);
+    vi.mocked(copyCourseAction).mockResolvedValueOnce({ kind: 'no_room', why });
+    show();
+    fireEvent.click(copyButton());
+    expect(await screen.findByRole('link', { name: 'See deleted courses' })).toBeTruthy();
   });
 
   it('says on the new page that it is the copy', () => {

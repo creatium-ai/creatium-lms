@@ -20,6 +20,7 @@ import { ORGANISATION_DID } from './organisation-words';
 import { changedThemselves, OWN_SIGN_IN_DID } from './own-account-words';
 import { providerLabel } from './providers';
 import { KIND, NAMELESS } from './subject-words';
+import { VIDEO_DID } from './video-words';
 
 /** One change as a sentence: who, did what, to whom, and what follows the name. */
 export interface ActivityRow {
@@ -74,6 +75,8 @@ const DID: Readonly<Record<string, string>> = {
   'course.published': 'published',
   'course.unpublished': 'unpublished',
   'course.deleted': 'deleted',
+  'course.restored': 'restored',
+  'course.deleted_for_good': 'deleted',
   'course.scorm_package_added': 'added a SCORM package to',
   'course.cmi5_package_added': 'added a cmi5 package to',
   'course.modules_changed': 'changed the modules of',
@@ -93,14 +96,7 @@ const DID: Readonly<Record<string, string>> = {
   'connector.own_disconnected': 'disconnected their own account at',
   'connector_app.saved': 'let people connect to',
   'connector_app.removed': 'stopped people connecting to',
-  'video_upload.started': 'started to upload',
-  'video_upload.cancelled': 'canceled the upload of',
-  'video_upload.refused': 'could not upload',
-  'video_captions.added': 'added captions to',
-  'video_captions.replaced': 'replaced the captions of',
-  'video_captions.removed': 'removed captions from',
-  'course.video_attached': 'added a video file to',
-  'course.video_detached': 'removed the video file from',
+  ...VIDEO_DID,
   'lti_tool.registered': 'added',
   'lti_tool.changed': 'changed',
   'lti_tool.removed': 'removed',
@@ -129,6 +125,7 @@ const ENDS = new Set([
   'unit.deleted',
   'group.deleted',
   'course.deleted',
+  'course.deleted_for_good',
   'learning_path.deleted',
   'lti_tool.removed',
   'video_upload.cancelled',
@@ -150,6 +147,7 @@ const inTheLibrary = (): string => 'in the library';
 const AFTER: Readonly<Record<string, AfterName>> = {
   'role.given': (role) => role,
   'role.removed': (role) => `from ${role}`,
+  'course.deleted_for_good': () => 'for good',
   'unit.member_added': () => 'to a team',
   'unit.member_removed': () => 'from a team',
   'unit.role_given': (role) => `${role} in a team`,

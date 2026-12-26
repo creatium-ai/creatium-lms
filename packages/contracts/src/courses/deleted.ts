@@ -1,0 +1,35 @@
+import { z } from 'zod';
+import { Course, CourseListQuery } from './course.js';
+import { pageOf, PageQuery } from './paging.js';
+
+/** How long a deleted course is kept. The database has the same number, and a test holds them equal. */
+export const DELETED_COURSE_DAYS = 30;
+
+/** A deleted course while it can still be brought back. Nothing else of the API finds it. */
+export const RestorableCourse = Course.pick({ id: true, title: true, category: true }).extend({
+  /** Left out unless the course is made of modules. */
+  moduleCounts: Course.shape.moduleCounts,
+  deletedAt: z.iso.datetime(),
+  /** Who deleted it, by name. Null when that person is gone, or was not a person. */
+  deletedBy: z.string().nullable(),
+  /** From then on it can go for good at any moment. */
+  keptUntil: z.iso.datetime(),
+});
+export type RestorableCourse = z.infer<typeof RestorableCourse>;
+
+export const RestorableCoursesQuery = PageQuery.extend(
+  CourseListQuery.pick({ search: true }).shape,
+);
+export type RestorableCoursesQuery = z.infer<typeof RestorableCoursesQuery>;
+
+/** The one deleted last comes first. */
+export const RestorableCourseList = pageOf(RestorableCourse);
+export type RestorableCourseList = z.infer<typeof RestorableCourseList>;
+
+export const RestoredCourse = z.object({
+  /** A draft again, whatever it was before. */
+  course: Course,
+  /** What it had and does not have again. Left out when the audit log no longer says. */
+  lost: z.object({ enrolmentRules: z.int().min(0), learningPaths: z.int().min(0) }).optional(),
+});
+export type RestoredCourse = z.infer<typeof RestoredCourse>;

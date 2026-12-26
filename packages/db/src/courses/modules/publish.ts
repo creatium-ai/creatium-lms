@@ -4,6 +4,7 @@ import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { type CourseChangeResult, type CourseRow } from '../authoring.js';
 import { settleCourse } from '../items/total.js';
+import { notDeleted } from '../not-deleted.js';
 import { readModules } from './read.js';
 import { canBePublished, closedItem, type NamedItem } from './values.js';
 
@@ -31,7 +32,7 @@ export async function holdForItems(
   const [course] = await tx
     .select()
     .from(courses)
-    .where(and(eq(courses.id, courseId), eq(courses.organisationId, organisationId)))
+    .where(and(eq(courses.id, courseId), eq(courses.organisationId, organisationId), notDeleted))
     .for('update');
   return course;
 }
