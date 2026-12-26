@@ -40,7 +40,7 @@ describe('the day access ends, over HTTP', () => {
     const added = EnrolledByHand.parse((await put({ endsAt: APRIL, endsAtWas: null })).body);
     expect(added.endsAt).toBe(APRIL);
     const rows = CourseProgress.parse(
-      (await admin.call('get', `/courses/${courseId}/progress`)).body,
+      (await admin.call('get', `/progress/courses/${courseId}/learners`)).body,
     );
     expect(rows.items.map((row) => row.endsAt)).toEqual([APRIL]);
 

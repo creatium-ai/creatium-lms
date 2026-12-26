@@ -25,6 +25,21 @@ export const sameInstant = (one: Date | null, other: Date | null): boolean =>
 export const hasPassed = (tx: Transaction, at: Date | null | undefined): Promise<boolean> =>
   duePassed(tx, at ? { kind: 'fixed', at: at.toISOString() } : { kind: 'none' });
 
+// Asking for the end that is there already is a retry, whatever the sender last saw.
+async function whyNotMoved(
+  tx: Transaction,
+  current: Date | null,
+  { at, was }: EndChange,
+): Promise<EndRefusal | undefined> {
+  if (!sameInstant(was, current)) {
+    return 'end_moved';
+  }
+  return (await hasPassed(tx, at)) ? 'end_passed' : undefined;
+}
+
+const fallsPast = ({ dueAt, endsAt }: Days): boolean =>
+  dueAt !== null && endsAt !== null && dueAt > endsAt;
+
 /** The dates an enrolment held by the caller is to have, or why it may not have them. */
 export async function nextDays(
   tx: Transaction,
@@ -35,17 +50,10 @@ export async function nextDays(
     dueAt: dueAt === undefined ? current.dueAt : dueAt,
     endsAt: end ? end.at : current.endsAt,
   };
-  // Asking for what is there already is a retry, whatever the sender last saw.
-  const movesEnd = !sameInstant(next.endsAt, current.endsAt);
-  if (movesEnd && !sameInstant(end!.was, current.endsAt)) {
-    return 'end_moved';
+  if (end && !sameInstant(end.at, current.endsAt)) {
+    const why = await whyNotMoved(tx, current.endsAt, end);
+    return why ?? (fallsPast(next) ? 'end_before_due' : next);
   }
-  if (movesEnd && (await hasPassed(tx, next.endsAt))) {
-    return 'end_passed';
-  }
-  const moves = movesEnd || !sameInstant(next.dueAt, current.dueAt);
-  if (moves && next.dueAt && next.endsAt && next.dueAt > next.endsAt) {
-    return movesEnd ? 'end_before_due' : 'due_after_end';
-  }
-  return next;
+  const movesDue = !sameInstant(next.dueAt, current.dueAt);
+  return movesDue && fallsPast(next) ? 'due_after_end' : next;
 }

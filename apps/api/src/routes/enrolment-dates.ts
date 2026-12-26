@@ -1,7 +1,7 @@
-import { type EnrolBody } from '@open-lms/contracts';
-import { type AskedDays, type ChangeResult } from '@open-lms/db';
+import { type EnrolBody, type Enrolment } from '@open-lms/contracts';
+import { type AskedDays, type ChangeResult, type EnrolmentRow } from '@open-lms/db';
 import { ApiError } from '../errors.js';
-import { duePassed } from './course-shapes.js';
+import { duePassed, iso, isoOrNull } from './course-shapes.js';
 
 const instant = (at: string | null): Date | null => (at === null ? null : new Date(at));
 
@@ -36,3 +36,17 @@ const REFUSED: Record<Exclude<DatesRefusal, 'due_passed'>, () => ApiError> = {
 
 export const datesRefused = (status: DatesRefusal): ApiError =>
   status === 'due_passed' ? duePassed() : REFUSED[status]();
+
+export function toEnrolment(enrolment: EnrolmentRow): Enrolment {
+  return {
+    id: enrolment.id,
+    courseId: enrolment.courseId,
+    userId: enrolment.userId,
+    enrolledAt: iso(enrolment.createdAt),
+    completedAt: isoOrNull(enrolment.completedAt),
+    removedAt: isoOrNull(enrolment.removedAt),
+    byHand: enrolment.byHand,
+    ownDueAt: isoOrNull(enrolment.dueAt),
+    endsAt: isoOrNull(enrolment.endsAt),
+  };
+}

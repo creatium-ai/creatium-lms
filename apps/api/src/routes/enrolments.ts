@@ -16,8 +16,8 @@ import {
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
-import { noSuchCourse, toEnrolment } from './course-shapes.js';
-import { askedDays, datesRefused, type DatesRefusal } from './enrolment-dates.js';
+import { noSuchCourse } from './course-shapes.js';
+import { askedDays, datesRefused, type DatesRefusal, toEnrolment } from './enrolment-dates.js';
 
 const ACCESS = 'enrolments.manage';
 const PATH = '/courses/:courseId/enrolments/:userId';
@@ -42,7 +42,7 @@ function notEnrolled(status: NotEnrolled): ApiError {
       return noSuchCourse();
     case 'person_not_found':
       return new ApiError('not_found', 'There is no such person');
-    case 'deactivated':
+    case 'person_deactivated':
       return new ApiError('conflict', 'This person is deactivated and cannot be enrolled');
     default:
       return datesRefused(status);
