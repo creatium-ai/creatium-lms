@@ -99,6 +99,8 @@ function drawn(element: Element, drawing: Drawing, depth: number): string {
   return `<${element.tagName}${attributes}>${inside}</${element.tagName}>`;
 }
 
+/** Of the longest side, in pixels. A larger drawing is shown smaller. */
+const MOST_SIDE = 2000;
 const PAINTED = /<(path|rect|circle|ellipse|line|polyline|polygon)\b/;
 
 /** A size of its own, which a browser asks of a drawing before it can turn it into pixels. */
@@ -108,7 +110,10 @@ function sizeOf(svg: Element): string | undefined {
     /^[\d.]+(px)?$/.test(size ?? '') ? Number.parseFloat(size ?? '') : 0,
   );
   const [w, h] = width > 0 && height > 0 ? [width, height] : [box[2], box[3]];
-  return w > 0 && h > 0 ? ` width="${w}" height="${h}"` : undefined;
+  const scale = Math.min(1, MOST_SIDE / Math.max(w, h));
+  // One that is all but a line, or has no size at all, is no logo.
+  const isShown = w * scale >= 1 && h * scale >= 1;
+  return isShown ? ` width="${w * scale}" height="${h * scale}"` : undefined;
 }
 
 /**

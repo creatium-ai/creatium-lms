@@ -37,6 +37,7 @@ async function expectOneLine(page: Page): Promise<void> {
   }));
   expect(Math.round(lines), 'lines').toBe(1);
   expect(isCut, 'ends in ...').toBe((page.viewportSize()?.width ?? 0) < WHOLE_NAME_FITS);
+  await expect(text, 'the whole name').toHaveAttribute('title', await text.innerText());
   await expect(page.getByRole('main').getByText(/^Lesson \d+ of \d+$/)).toBeVisible();
 }
 

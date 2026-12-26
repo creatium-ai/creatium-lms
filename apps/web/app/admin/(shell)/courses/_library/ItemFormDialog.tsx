@@ -4,6 +4,7 @@ import { Button, Dialog } from '@open-lms/maker-ui';
 import { useId, type JSX, type RefObject } from 'react';
 import { Problem } from '../_form/CourseForm';
 import { Form } from '../_form/styles';
+import { VisuallyHidden } from '../../../_ui/parts';
 import { ItemFields } from './ItemFields';
 import type { ItemForm } from './useAddItem';
 
@@ -54,6 +55,7 @@ export function ItemFormDialog(props: ItemFormDialogProps): JSX.Element {
       >
         <ItemFields {...form} />
         <Problem text={problem} />
+        <VisuallyHidden role="status">{form.busy ? submit.busy : ''}</VisuallyHidden>
       </Form>
     </Dialog>
   );

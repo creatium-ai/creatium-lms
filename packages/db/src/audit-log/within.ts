@@ -6,13 +6,14 @@ export interface PartyKey {
   id: string;
 }
 
-/** The kinds of thing a person was put in or taken out of, by the detail that holds the id. */
+/** The other thing a record is about, by the detail that holds its id. */
 const WITHIN: readonly (readonly [detail: string, type: string])[] = [
   ['courseId', 'course'],
   ['groupId', 'group'],
+  ['copiedFrom', 'course'],
 ];
 
-/** Where a change to a person was made: the course they were enrolled in, or the group. */
+/** The course or group a person was put in or taken out of, or the course another is a copy of. */
 export function withinOf(details: StoredDetails): PartyKey | undefined {
   for (const [detail, type] of WITHIN) {
     const id = details[detail];
