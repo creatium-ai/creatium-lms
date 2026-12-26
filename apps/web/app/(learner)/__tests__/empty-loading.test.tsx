@@ -57,7 +57,10 @@ type Page = keyof typeof PAGES;
 /** Opens the page and leaves it; true when it said that there is no course. */
 async function visit(name: Page): Promise<boolean> {
   renderInTheme((await PAGES[name]({ searchParams: Promise.resolve({}) })) as ReactNode);
-  const isCard = page.queryByRole('heading', { name: /^(No courses yet|Welcome)$/ }) !== null;
+  const isCard =
+    page.queryByRole('heading', {
+      name: /^(No courses yet|No courses are open right now\.|Welcome)$/,
+    }) !== null;
   cleanup();
   return isCard;
 }
