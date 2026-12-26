@@ -19,6 +19,8 @@ afterAll(() => w.close());
 interface Player {
   attemptId: string;
   launchId: string;
+  /** The file it shows, said once it was given an address for it. */
+  videoId?: string;
 }
 
 async function launch(): Promise<Player> {
@@ -28,21 +30,23 @@ async function launch(): Promise<Player> {
 }
 
 async function report(
-  { attemptId, launchId }: Player,
+  { attemptId, launchId, videoId }: Player,
   watchedSeconds: number,
   ...seen: [number, number][]
 ): Promise<AttemptProgress> {
   await ageAttempt(w.db, attemptId, 90);
-  const body = { launchId, watchedSeconds, positionSeconds: 1, seen };
+  const body = { launchId, watchedSeconds, positionSeconds: 1, seen, videoId };
   const res = await learner.call('post', `/me/attempts/${attemptId}/progress`, body);
   expect(res.status).toBe(200);
   return res.body as AttemptProgress;
 }
 
-async function nextAddress({ attemptId, launchId }: Player): Promise<void> {
+async function nextAddress(player: Player): Promise<Player> {
+  const { attemptId, launchId } = player;
   const res = await learner.call('post', `/me/attempts/${attemptId}/playback`, { launchId });
   expect(res.status).toBe(200);
   expect(res.body).not.toHaveProperty('events');
+  return { ...player, videoId: (res.body as { videoId: string }).videoId };
 }
 
 const linesAbout = ({ attemptId }: Player) =>
@@ -66,18 +70,11 @@ async function nearTheEnd(): Promise<Player> {
 describe('a file that is replaced', () => {
   it.each([
     ['the learner opens the course again', launch],
-    [
-      'the open player asks for its next address',
-      async (player: Player) => {
-        await nextAddress(player);
-        return player;
-      },
-    ],
+    ['the open player asks for its next address', nextAddress],
   ])('starts over when %s, and one line says so', async (_when, goOn) => {
     const player = await nearTheEnd();
     await seedCourseFile(w.db, w.org, courseId);
-    const now = await goOn(player);
-    await nextAddress(now);
+    const now = await nextAddress(await goOn(player));
     expect(await report(now, 560, [480, 560])).toMatchObject({ completedAt: null, progress: 0.8 });
     await launch();
 
@@ -89,9 +86,9 @@ describe('a file that is replaced', () => {
   });
 
   it('is finished by its own parts', async () => {
-    const player = await nearTheEnd();
+    const old = await nearTheEnd();
     await seedCourseFile(w.db, w.org, courseId);
-    await nextAddress(player);
+    const player = await nextAddress(old);
     let last: AttemptProgress | undefined;
     for (let watched = 560; watched <= 1040; watched += 80) {
       last = await report(player, watched, [0, watched - 480]);

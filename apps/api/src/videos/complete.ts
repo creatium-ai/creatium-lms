@@ -23,10 +23,19 @@ import { probeVideo, Refused, type ByteSource } from './probe/index.js';
 import { fromStorage } from './storage-errors.js';
 import { noPlace, noSuchUpload, openVideo, type OpenVideo, type UploadContext } from './upload.js';
 
-/** What the upload was for is gone for good, so there is nothing to complete it for again. */
-class PlaceGone extends Error {}
+/** The place will never take this upload, so there is nothing to complete it for again. */
+class PlaceGone extends Error {
+  constructor(readonly answer: ApiError) {
+    super(answer.message);
+  }
+}
 
-const courseGone = () => new PlaceGone('The course of this upload is no longer there');
+const gone = (message: string) => new PlaceGone(new ApiError('not_found', message));
+const courseGone = () => gone('The course of this upload is no longer there');
+
+// A course stays divided, and what people started keeps its kind. A module or course that is full
+// can have room again.
+const NEVER: readonly AttachRefusal[] = ['has_modules', 'kind_in_use'];
 
 function notAttached(status: AttachRefusal, video: OpenVideo): Error {
   if (status === 'not_completing') {
@@ -37,9 +46,10 @@ function notAttached(status: AttachRefusal, video: OpenVideo): Error {
   }
   if (status === 'no_place') {
     const what = video.moduleId === null ? 'item' : 'module';
-    return new PlaceGone(`The ${what} this video was for is no longer in the course`);
+    return gone(`The ${what} this video was for is no longer in the course`);
   }
-  return noPlace(status, targetOf(video));
+  const refused = noPlace(status, targetOf(video));
+  return NEVER.includes(status) ? new PlaceGone(refused) : refused;
 }
 
 interface Done {
@@ -126,7 +136,7 @@ async function alreadyDone({ db, actor }: UploadContext, uploadId: string): Prom
 
 /**
  * Checks the whole stored file and makes it the video of its course or item. A file that is not a video we
- * play ends the upload, and so does a place that is gone; any other failure leaves it open, to be
+ * play ends the upload, and so does a place that can never take it; any other failure leaves it open, to be
  * completed again.
  */
 export async function completeUpload(
@@ -156,7 +166,7 @@ export async function completeUpload(
     }
     if (err instanceof PlaceGone) {
       await endVideoUpload(db, actor, uploadId, { refused: 'no_place' });
-      throw new ApiError('not_found', err.message);
+      throw err.answer;
     }
     await reopenUpload(db, uploadId);
     throw err;

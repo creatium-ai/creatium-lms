@@ -1,8 +1,10 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { sql } from 'drizzle-orm';
+import { type Transaction } from '../audit.js';
 import { stillOpen } from '../courses/access.js';
 import { type LearningEvent } from '../courses/events.js';
-import { playsAnother, STARTED_OVER } from '../courses/played-file.js';
+import { holdAttempt } from '../courses/items/total.js';
+import { playsAnother, replacedDuring, STARTED_OVER } from '../courses/played-file.js';
 import { rowsOf } from '../courses/raw.js';
 import { type Database } from '../sign-in.js';
 import {
@@ -61,11 +63,33 @@ interface Granted {
   captions: string[];
 }
 
+/**
+ * The course and then the attempt, as a launch holds them: the file is not replaced, and no other
+ * address is given, between this look at the file and what is written about it.
+ */
+async function holdPlayed(tx: Transaction, request: PlaybackRequest): Promise<void> {
+  const { organisationId, userId, attemptId } = request;
+  const [mine] = await rowsOf<{ id: string }>(
+    tx,
+    sql`select c.id::text as "id" from courses c
+        where c.id = (select e.course_id from attempts a join enrolments e on e.id = a.enrolment_id
+          where a.id = ${attemptId} and a.organisation_id = ${organisationId}
+            and e.user_id = ${userId})
+        for share`,
+  );
+  if (mine) {
+    await holdAttempt(tx, sql`${attemptId}::uuid`);
+  }
+}
+
 /** A new address for the attempt's file, for the player of the attempt's current launch. */
-export async function grantPlayback(
-  db: Database,
-  request: PlaybackRequest,
-): Promise<PlaybackResult> {
+export const grantPlayback = (db: Database, request: PlaybackRequest): Promise<PlaybackResult> =>
+  db.transaction(async (tx) => {
+    await holdPlayed(tx, request);
+    return grant(tx, request);
+  });
+
+async function grant(db: Transaction, request: PlaybackRequest): Promise<PlaybackResult> {
   const token = randomBytes(32).toString('base64url');
   const [granted] = await rowsOf<Granted>(
     db,
@@ -93,7 +117,7 @@ export async function grantPlayback(
 
 /** The file was replaced while the player was open: nothing of the old one means anything now. */
 async function startOverInAnotherFile(
-  db: Database,
+  db: Transaction,
   request: PlaybackRequest,
   videoId: string,
 ): Promise<LearningEvent[]> {
@@ -101,7 +125,8 @@ async function startOverInAnotherFile(
   const moved = await rowsOf<{ courseId: string }>(
     db,
     sql`update attempts
-        set state = ${STARTED_OVER} || jsonb_build_object('videoId', ${videoId}::text)
+        set state = ${STARTED_OVER} || ${replacedDuring(launchId)}
+          || jsonb_build_object('videoId', ${videoId}::text)
         from enrolments e
         where attempts.id = ${attemptId} and e.id = attempts.enrolment_id
           and attempts.state->>'launchId' = ${launchId}::text

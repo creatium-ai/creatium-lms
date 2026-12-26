@@ -20,7 +20,8 @@ export type PublishResult =
 
 /**
  * Holds a course whose items may change, to the end. The enrolment rules lock comes first, as
- * `settleCourse` asks: a rule being applied takes the two in this order.
+ * `settleCourse` asks: a rule being applied takes the two in this order. A new rule names the
+ * course before it takes that lock, and this lets it: no key of the course changes here.
  */
 export async function holdForItems(
   tx: Transaction,
@@ -32,7 +33,7 @@ export async function holdForItems(
     .select()
     .from(courses)
     .where(and(eq(courses.id, courseId), eq(courses.organisationId, organisationId)))
-    .for('update');
+    .for('no key update');
   return course;
 }
 

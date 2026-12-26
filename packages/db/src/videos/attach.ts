@@ -1,5 +1,4 @@
 import { and, eq, isNull, or, sql } from 'drizzle-orm';
-import { holdCompanyStorage } from '../company-storage.js';
 import { recordAudit, type AuditActor, type Transaction } from '../audit.js';
 import { type CourseRow } from '../courses/authoring.js';
 import { type PackageTarget, placeInModules } from '../courses/modules/packages.js';
@@ -7,6 +6,7 @@ import { holdForItems } from '../courses/modules/publish.js';
 import { itemColumns } from '../courses/modules/values.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { givingWay, holdCompanyLast, holdCourseOfUpload } from './give-way.js';
 import { isForCourse, refusalOfPlace, targetOf, type UploadPlaceRefusal } from './place.js';
 import { type VideoRow } from './uploads.js';
 
@@ -41,10 +41,10 @@ async function lockedFor(tx: Transaction, organisationId: string, videoId: strin
   const mine = and(eq(videos.id, videoId), eq(videos.organisationId, organisationId));
   // The course first, as deleting a course does: the other way round the two could deadlock.
   // A launch takes a share of this row, so no launch sees half a swap.
-  const [upload] = await tx.select({ courseId: videos.courseId }).from(videos).where(mine);
-  const course = upload?.courseId
-    ? await holdForItems(tx, organisationId, upload.courseId)
-    : undefined;
+  const [upload] = await tx.select().from(videos).where(mine);
+  // Only a change of its items moves on how far people are, which wants the rules held too.
+  const holdIt = upload && targetOf(upload) ? holdForItems : holdCourseOfUpload;
+  const course = upload?.courseId ? await holdIt(tx, organisationId, upload.courseId) : undefined;
   const [video] = await tx
     .select()
     .from(videos)
@@ -162,7 +162,7 @@ export function attachVideo(
   videoId: string,
   probed: ProbedVideo,
 ): Promise<AttachResult> {
-  return db.transaction(async (tx) => {
+  return givingWay(db, async (tx) => {
     const { video, course } = await lockedFor(tx, actor.organisationId, videoId);
     if (!video) {
       return { status: 'not_completing' };
@@ -183,7 +183,7 @@ export function attachVideo(
       return attached;
     }
     // The reservation is now a ready file. Count the resulting course exactly once.
-    await holdCompanyStorage(tx, actor.organisationId, 0);
+    await holdCompanyLast(tx, actor.organisationId, 0);
     await recordAttached(tx, actor, probed, attached);
     return { status: 'attached', ...attached };
   });

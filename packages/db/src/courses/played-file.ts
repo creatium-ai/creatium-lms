@@ -13,6 +13,14 @@ export const playsAnother = (file: SQL): SQL => sql`${PLAYED} is distinct from $
 export const STARTED_OVER: SQL = sql`(attempts.state - 'positionSeconds' - 'seen' - 'videoId'
   || jsonb_build_object('spentBefore', attempts.time_spent_seconds))`;
 
+/** What to add to it when its launch goes on: that this launch has shown an older file. */
+export const replacedDuring = (launchId: string): SQL =>
+  sql`jsonb_build_object('replacedDuring', ${launchId}::text)`;
+
+/** Whether the attempt has had one file only since `launchId` started. */
+export const hasOneFileSince = (launchId: string): SQL =>
+  sql`attempts.state->>'replacedDuring' is distinct from ${launchId}::text`;
+
 /** What of the whole time spent on an attempt, `total`, was spent on the video it plays now. */
 export const spentOnThis = (total: SQL): SQL =>
   sql`(${total} - coalesce((attempts.state->>'spentBefore')::float8, 0))`;

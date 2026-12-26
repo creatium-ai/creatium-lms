@@ -73,9 +73,9 @@ function changeCover(
 ): Promise<CourseRow | undefined> {
   const mine = and(eq(courses.id, courseId), eq(courses.organisationId, actor.organisationId));
   return db.transaction(async (tx) => {
-    // Before the course and the company, as whoever adds a person does: the rules hold courses.
-    await tx.execute(sql`select enrolment_rules_lock(${actor.organisationId})`);
-    const [before] = await tx.select().from(courses).where(mine).for('update');
+    // No key update: whoever adds a person holds the company, which this asks for next, while the
+    // rules enrol them in this course.
+    const [before] = await tx.select().from(courses).where(mine).for('no key update');
     if (!before) {
       return undefined;
     }
