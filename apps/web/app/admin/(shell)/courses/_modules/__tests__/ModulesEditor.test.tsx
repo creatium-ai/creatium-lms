@@ -145,10 +145,19 @@ describe('the modules', () => {
     show();
     await fromMenu(C.moduleActions(2, 'Practice'), C.remove);
     expect(outline()).toHaveLength(1);
+    const [status] = screen.getAllByRole('status');
+    if (!status) {
+      throw new Error('Missing status');
+    }
+    const editor = screen.getByRole('region', { name: C.editor });
     await fromMenu(C.moduleActions(1, 'The basics'), C.remove);
+    expect(editor.hasAttribute('inert')).toBe(true);
+    expect(status.closest('[inert]')).toBeNull();
     const question = within(screen.getByRole('alertdialog'));
     expect(question.getByText(C.removeModule(2))).toBeTruthy();
     await userEvent.click(question.getByRole('button', { name: C.remove }));
+    expect(editor.hasAttribute('inert')).toBe(false);
+    expect(status.isConnected).toBe(true);
     // There is always one to add to.
     expect(outline()).toEqual(['Untitled: ']);
   });

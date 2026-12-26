@@ -80,6 +80,34 @@
   gap: 12px;
 }
 
+/* A quiet link: slim to look at, but 44px tall to press. */
+.download {
+  position: relative;
+  min-height: 24px;
+  padding: 0;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink-soft);
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+
+/* On both sides of the words there is room for a thumb. */
+.download::after {
+  position: absolute;
+  inset: -10px 0;
+  content: '';
+}
+
+.download[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.6;
+}
+
 /* Both actions take the same room, so they line up down the list. */
 @media (width < 700px) {
   .action {

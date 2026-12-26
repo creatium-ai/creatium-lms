@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { pageOf, PageQuery } from './courses/paging.js';
-import { DueDate } from './due-date.js';
+import { ChangeDueBody, DueDate } from './due-date.js';
 
 export const ENROLMENT_RULE_KINDS = ['group', 'unit', 'organisation'] as const;
 
@@ -32,7 +32,7 @@ export const NewEnrolmentRuleBody = EnrolmentRuleDryRunBody.extend({ due: DueDat
 export type NewEnrolmentRuleBody = z.infer<typeof NewEnrolmentRuleBody>;
 
 /** Another due date, or none, for everyone the rule covers. */
-export const ChangeEnrolmentRuleBody = z.strictObject({ due: DueDate });
+export const ChangeEnrolmentRuleBody = ChangeDueBody;
 export type ChangeEnrolmentRuleBody = z.infer<typeof ChangeEnrolmentRuleBody>;
 
 export const CourseRulesParams = z.object({ courseId: Id });
