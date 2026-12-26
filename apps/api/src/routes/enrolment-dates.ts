@@ -1,7 +1,8 @@
 import { type EnrolBody, type Enrolment, type OwnDueDate } from '@open-lms/contracts';
 import { type AskedDays, type ChangeResult, type EnrolmentRow } from '@open-lms/db';
 import { ApiError } from '../errors.js';
-import { dueMoved, duePassed, iso, isoOrNull } from './course-shapes.js';
+import { iso, isoOrNull } from './course-shapes.js';
+import { dueMoved, duePassed } from './due-errors.js';
 
 const instant = (at: string | null): Date | null => (at === null ? null : new Date(at));
 

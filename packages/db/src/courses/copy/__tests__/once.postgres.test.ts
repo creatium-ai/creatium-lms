@@ -7,8 +7,12 @@ import { seedItem, seedModule, storedModules } from '../../../__tests__/module-s
 import { openRealPostgres, type RealPostgres } from '../../../__tests__/real-postgres.js';
 import { seedOrganisation, type TestDb } from '../../../__tests__/test-db.js';
 import * as schema from '../../../schema.js';
+import { deleteCourse } from '../../delete.js';
+import { restoreCourse } from '../../restore.js';
 import { addSampleCourse } from '../../sample.js';
 import { copyCourse } from '../index.js';
+import { madeBefore } from '../once.js';
+import { pausedBeforeSecondRead } from './paused-read.js';
 
 const { auditEvents, courses } = schema;
 const url = process.env.TEST_POSTGRES_URL;
@@ -64,6 +68,27 @@ describe.runIf(url)('a copy asked for again while the first try still runs', () 
     expect(await db.$count(auditEvents, eq(auditEvents.organisationId, org))).toBe(1);
     const { id } = ((await second) as { course: { id: string } }).course;
     expect(await storedModules.modulesOf(db, id)).toHaveLength(1);
+  });
+
+  it.each([
+    ['deleted', false, 'copy_deleted'],
+    ['restored', true, { isNew: false }],
+  ] as const)('a copy %s while it is looked for is answered as it is', async (_w, was, answer) => {
+    const org = await seedOrganisation(db);
+    const courseId = await divided(org);
+    const actor = unnamed(org);
+    const made = (await copyCourse(db, actor, courseId, KEY)) as { course: { id: string } };
+    const { id } = made.course;
+    if (was) {
+      await deleteCourse(db, actor, id);
+    }
+    const meanwhile = () => (was ? restoreCourse : deleteCourse)(db, actor, id);
+
+    const found = await db.transaction((tx) =>
+      madeBefore(pausedBeforeSecondRead(tx, meanwhile), actor, id),
+    );
+
+    expect(found).toEqual(typeof answer === 'string' ? answer : expect.objectContaining(answer));
   });
 
   // Two presses at the same instant can meet on either unique key of a course, not on the id alone.

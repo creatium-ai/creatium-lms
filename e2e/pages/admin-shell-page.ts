@@ -103,6 +103,14 @@ export class AdminShellPage {
     return this.page.getByRole('dialog');
   }
 
+  get bar(): Locator {
+    return this.page.getByRole('banner');
+  }
+
+  get barLogo(): Locator {
+    return this.bar.getByRole('link', { name: 'Admin home' });
+  }
+
   get drawerLogo(): Locator {
     return this.drawer.getByRole('link', { name: 'Admin home' });
   }
