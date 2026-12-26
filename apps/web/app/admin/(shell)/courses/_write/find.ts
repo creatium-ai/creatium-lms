@@ -16,6 +16,7 @@ interface FindState {
   found: Found[];
   /** Which of them is looked at. */
   at: number;
+  replaced?: number;
 }
 
 const NOTHING: FindState = { asked: { text: '', isExact: false }, found: [], at: 0 };
@@ -27,12 +28,15 @@ function allOf(doc: Node, { text, isExact }: Asked): Found[] {
   if (text === '') {
     return [];
   }
-  const wanted = new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), isExact ? 'gu' : 'giu');
+  const wanted = new RegExp(
+    text.replaceAll('\u00a0', ' ').replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+    isExact ? 'gu' : 'giu',
+  );
   const found: Found[] = [];
   doc.descendants((node, at) => {
     if (node.isTextblock) {
       const words = node.textBetween(0, node.content.size, NO_TEXT, NO_TEXT);
-      for (const { index, 0: hit } of words.matchAll(wanted)) {
+      for (const { index, 0: hit } of words.replaceAll('\u00a0', ' ').matchAll(wanted)) {
         const from = at + 1 + index;
         found.push({ from, to: from + hit.length });
       }
@@ -65,7 +69,12 @@ export const FindWords = Extension.create({
           const asked = next?.asked ?? now.asked;
           const found = allOf(tr.doc, asked);
           const at = next?.at ?? (next?.asked ? nearest(found, state) : now.at);
-          return { asked, found, at: Math.min(at, Math.max(0, found.length - 1)) };
+          return {
+            asked,
+            found,
+            at: Math.min(at, Math.max(0, found.length - 1)),
+            replaced: next?.replaced,
+          };
         },
       },
       props: {
@@ -83,12 +92,21 @@ export const FindWords = Extension.create({
 
 /** Brings the one that is looked at onto the screen. The focus stays where it is typed. */
 function showNow(editor: Editor): void {
-  const { found, at } = foundIn(editor);
-  const now = found[at];
-  if (now) {
-    const { node } = editor.view.domAtPos(now.from);
-    const part = node instanceof HTMLElement ? node : node.parentElement;
-    part?.scrollIntoView?.({ block: 'center' });
+  const match = editor.view.dom.querySelector<HTMLElement>('.is-now');
+  if (!match) {
+    return;
+  }
+  const screen = match.closest<HTMLElement>('[role="dialog"]');
+  const bar = screen?.querySelector(':scope > header');
+  match.scrollIntoView?.({ block: 'center', inline: 'nearest', behavior: 'instant' });
+  if (screen && bar) {
+    const top = bar.getBoundingClientRect().bottom;
+    const bottom = Math.min(
+      screen.getBoundingClientRect().bottom,
+      window.visualViewport?.height ?? window.innerHeight,
+    );
+    const rect = match.getBoundingClientRect();
+    screen.scrollTop += rect.top + rect.height / 2 - (top + bottom) / 2;
   }
 }
 
@@ -107,13 +125,13 @@ export function findNext(editor: Editor, way: 1 | -1): void {
 }
 
 /** From the last to the first, so that no place moves before its turn. */
-function put(editor: Editor, places: Found[], text: string, at: number): void {
+function put(editor: Editor, places: Found[], text: string, all = false): void {
   const { tr, schema } = editor.state;
   for (const { from, to } of places.toReversed()) {
     const marks = tr.doc.resolve(from + 1).marks();
     tr.replaceWith(from, to, text === '' ? [] : schema.text(text, marks));
   }
-  editor.view.dispatch(tr.setMeta(KEY, { at }));
+  editor.view.dispatch(tr.setMeta(KEY, { at: 0, replaced: all ? places.length : undefined }));
 }
 
 /** Changes the one that is looked at, and goes on to the one after it. */
@@ -121,7 +139,7 @@ export function replaceNow(editor: Editor, text: string): void {
   const { found, at, asked } = foundIn(editor);
   const now = found[at];
   if (now) {
-    put(editor, [now], text, 0);
+    put(editor, [now], text);
     const after = editor.state.doc.resolve(now.from + text.length);
     const { tr } = editor.state;
     editor.view.dispatch(tr.setSelection(TextSelection.near(after)).setMeta(KEY, { asked }));
@@ -133,7 +151,7 @@ export function replaceNow(editor: Editor, text: string): void {
 export function replaceAll(editor: Editor, text: string): number {
   const { found } = foundIn(editor);
   if (found.length > 0) {
-    put(editor, found, text, 0);
+    put(editor, found, text, true);
   }
   return found.length;
 }

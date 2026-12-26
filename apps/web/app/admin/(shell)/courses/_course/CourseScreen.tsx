@@ -6,6 +6,7 @@ import type { Course } from '../../../../_api/course-shape';
 import { ActionLink, Card, PageStack } from '../../../_ui/parts';
 import { AssignedSection } from '../_assigned/AssignedSection';
 import type { AssignedView } from '../_assigned/load';
+import { COPY_COURSE } from '../_copy/copy';
 import { MARK_COPY, MISSING_COPY } from '../_copy/courses';
 import { DELETE_COPY } from '../_copy/delete';
 import { LEARNERS_COPY } from '../_learners/learners-copy';
@@ -13,11 +14,13 @@ import { LearnersSection } from '../_learners/LearnersSection';
 import type { LearnersView } from '../_learners/load';
 import { CoursesProblem } from '../_list/CoursesProblem';
 import { COURSES_PATH } from '../_list/list-state';
+import { AI_KINDS } from '../_mayread/copy';
 import type { MayReadView } from '../_mayread/load';
 import { MayReadSection } from '../_mayread/MayReadSection';
 import type { ModulesView } from '../_modules/load';
 import type { ToolChoicesView } from '../_tool/load';
 import type { Abilities } from './abilities';
+import type { AssistantOffer } from './assistants';
 import { CourseHero } from './CourseHero';
 import { CourseNotices, Trail } from './CourseNotices';
 import { CoursePanel } from './CoursePanel';
@@ -31,7 +34,7 @@ import { useCopyLink } from './useCopyLink';
 import { usePublish } from './usePublish';
 
 /** Why the page was opened: after saving, or to enrol people straight away. */
-export type Mark = 'added' | 'changed' | 'enrol' | null;
+export type Mark = 'added' | 'changed' | 'copied' | 'enrol' | null;
 
 /** Acted on once; the mark then leaves the address so a reload does not repeat it. */
 function useMarkOnce(mark: Mark): void {
@@ -84,13 +87,22 @@ export interface CourseScreenProps {
   laterLearners?: boolean;
   abilities: Abilities;
   mark: Mark;
+  /** Those that can change the course. Null or left out where there are none. */
+  assistants?: AssistantOffer | null;
   /** The company's own address, for the link that is copied. */
   address?: string | null;
 }
 
-/** What was just done. */
-function MarkNotice({ mark }: { mark: Mark }): JSX.Element | null {
-  return mark === null || mark === 'enrol' ? null : <Notice tone="info">{MARK_COPY[mark]}</Notice>;
+const isAi = ({ content }: Course): boolean => AI_KINDS.some((kind) => kind === content?.kind);
+
+/** What was just done. A copied coach starts without what the first one may read of a learner. */
+function MarkNotice({ mark, course }: { mark: Mark; course: Course }): JSX.Element | null {
+  return mark === null || mark === 'enrol' ? null : (
+    <Notice tone="info">
+      {MARK_COPY[mark]}
+      {mark === 'copied' && isAi(course) ? ` ${COPY_COURSE.readsNothing}` : null}
+    </Notice>
+  );
 }
 
 type OneCourseProps = CourseScreenProps & {
@@ -165,14 +177,16 @@ function OneCourse(props: OneCourseProps): JSX.Element {
       <S.Top>
         <Trail current={course.title} />
         <CourseNotices course={course} state={state} counts={counts} refused={refused}>
-          <MarkNotice mark={mark} />
+          <MarkNotice mark={mark} course={course} />
         </CourseNotices>
       </S.Top>
       <CourseHero {...shared} {...enrolling} copying={copying} />
       <CourseTabs
         first={firstTab(props)}
         learners={peopleOf(props)}
-        course={<CoursePanel {...shared} objectives={course.objectives} />}
+        course={
+          <CoursePanel {...shared} objectives={course.objectives} assistants={props.assistants} />
+        }
         people={<People {...props} />}
         details={<Details {...props} {...shared} />}
       />

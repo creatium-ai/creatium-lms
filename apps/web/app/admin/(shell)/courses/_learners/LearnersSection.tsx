@@ -107,20 +107,25 @@ export interface LearnersSectionProps {
   abilities: Abilities;
   /** Opens the enrol dialog with the page. */
   enrolNow?: boolean;
+  /** False for a manager of some teams, who is given only their people. */
+  everyone?: boolean;
 }
 
 /** Who is enrolled and how far they are, with enrolling and removing for those who may. */
 export function LearnersSection(props: LearnersSectionProps): JSX.Element {
-  const { course, view, base, abilities, enrolNow = false } = props;
+  const { course, view, base, abilities, enrolNow = false, everyone = true } = props;
   const actions = useLearnerActions(course.id);
   const name = useLast(actions.asking?.name);
   return (
     <S.Section aria-label={C.title}>
-      {abilities.enrol ? (
-        <S.Head>
+      <S.Head>
+        {view.kind === 'learners' && view.rows.length > 0 ? (
+          <S.Lead>{everyone ? C.everyone : C.teams}</S.Lead>
+        ) : null}
+        {abilities.enrol ? (
           <EnrolPeople course={course} startOpen={enrolNow} onSaid={actions.say} />
-        </S.Head>
-      ) : null}
+        ) : null}
+      </S.Head>
       <ChangeMessage message={actions.message} />
       {view.kind === 'problem' ? (
         <SectionProblem text={learnersProblem(view.problem)} />

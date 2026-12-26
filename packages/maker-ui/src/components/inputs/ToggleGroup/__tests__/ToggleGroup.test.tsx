@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { auditExampleSet } from '../../../../test/examples';
 import { renderMaker } from '../../../../test/render';
+import { GridIcon, MenuIcon } from '../../../../icons';
 import { ToggleGroup } from '../ToggleGroup';
 import { toggleGroupExamples } from '../ToggleGroup.examples';
 
@@ -54,6 +55,30 @@ describe('ToggleGroup', () => {
   it('does not submit a form around it', () => {
     show();
     expect(option('All')).toHaveAttribute('type', 'button');
+  });
+
+  it('draws an option with an icon as that icon, still named by its label', async () => {
+    const onChange = vi.fn();
+    const looks = [
+      { value: 'cards', label: 'Cards', icon: <GridIcon /> },
+      { value: 'list', label: 'List', icon: <MenuIcon /> },
+    ];
+    renderMaker(
+      <ToggleGroup aria-label="Show as" options={looks} value="cards" onChange={onChange} />,
+    );
+    const list = option('List');
+    expect(list.querySelector('svg')).toHaveAttribute('data-icon', 'menu');
+    expect(list).toHaveAttribute('title', 'List');
+    expect(getComputedStyle(list).minWidth).toBe('44px');
+    expect(screen.getByRole('group')).toHaveAttribute('data-icons');
+    await userEvent.click(list);
+    expect(onChange).toHaveBeenCalledWith('list');
+  });
+
+  it('keeps the words of options without an icon in sight', () => {
+    show();
+    expect(screen.getByRole('group')).not.toHaveAttribute('data-icons');
+    expect(option('All')).not.toHaveAttribute('title');
   });
 
   it('examples sit in the Inputs group with no serious axe violations', async () => {

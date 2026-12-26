@@ -13,6 +13,7 @@ test('the first name typed takes the place of Untitled, and later a press only s
   const name = modules.name(1);
   await signInAs('author');
   await modules.courses.startCourse('Sales onboarding');
+  await modules.courses.addPage('https://learn.example.org/basics');
   await expect(name).toHaveValue('Untitled');
 
   await name.click();

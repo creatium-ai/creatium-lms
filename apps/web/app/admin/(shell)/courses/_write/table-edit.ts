@@ -27,13 +27,38 @@ const isHead = (row: Node): boolean => {
   return cells.length > 0 && cells.every(({ type }) => type.name === 'tableHeader');
 };
 
+// Only interpret a whole number or decimal, with optional sign and grouped thousands.
+const NUMERAL = /^[+-]?(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)$/;
+const valueOfCell = (text: string) => (NUMERAL.test(text) ? Number(text.replaceAll(',', '')) : NaN);
+
+/** Removing a selection spanning the whole table is a separate button. */
+export function canRemove({ state }: Editor) {
+  if (!isInTable(state)) {
+    return { row: false, column: false };
+  }
+  const { top, bottom, left, right, map } = selectedRect(state);
+  return {
+    row: map.height === 1 || bottom - top < map.height,
+    column: map.width === 1 || right - left < map.width,
+  };
+}
+
 /** What is said where the reader reads, with numbers as numbers. Empty ones come last. */
 function inOrder(column: number, way: 1 | -1) {
   const { compare } = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
   const said = (row: Node): string => row.maybeChild(column)?.textContent.trim() ?? '';
   return (one: Node, other: Node): number => {
     const [a, b] = [said(one), said(other)];
-    return a === '' || b === '' ? Number(a === '') - Number(b === '') : way * compare(a, b);
+    if (!a || !b) {
+      return Number(!a) - Number(!b);
+    }
+    const x = valueOfCell(a);
+    const y = valueOfCell(b);
+    if (Number.isFinite(x) && Number.isFinite(y)) {
+      return way * (x - y);
+    }
+    const group = Number(Number.isFinite(y)) - Number(Number.isFinite(x));
+    return way * (group || compare(a, b));
   };
 }
 
@@ -47,8 +72,16 @@ export function sortRows(editor: Editor, way: 1 | -1): void {
       const rows = [...table.children];
       const head = rows[0] && isHead(rows[0]) ? rows.splice(0, 1) : [];
       const sorted = [...head, ...rows.sort(inOrder(left, way))];
+      // Without headings, the new first row may have different cell sizes.
+      const first = sorted[0];
+      if (!first) {
+        return false;
+      }
       tr.replaceWith(tableStart, tableStart + table.content.size, sorted);
-      tr.setSelection(Selection.near(tr.doc.resolve(tableStart + 1)));
+      const at = first.children
+        .slice(0, left)
+        .reduce((pos, cell) => pos + cell.nodeSize, tableStart + 1);
+      tr.setSelection(Selection.near(tr.doc.resolve(at + 1)));
       return true;
     })
     .run();

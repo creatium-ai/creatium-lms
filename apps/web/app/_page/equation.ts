@@ -11,7 +11,7 @@ const ATTRIBUTES = new Set(
   (
     'mathvariant displaystyle scriptlevel stretchy fence separator symmetric largeop movablelimits ' +
     'accent accentunder lspace rspace minsize maxsize width height depth voffset linethickness ' +
-    'columnalign rowalign columnspacing rowspacing columnlines rowlines columnspan rowspan'
+    'columnalign rowalign columnspacing rowspacing columnlines rowlines columnspan rowspan notation mathcolor'
   ).split(' '),
 );
 
@@ -23,13 +23,71 @@ const partsOf = (element: Element): ReactNode[] =>
     return node instanceof Element ? partOf(node, at) : null;
   });
 
+// MathML Core ignores most mathvariant values. Preserve the actual letter instead.
+const START: Record<string, number> = {
+  bold: 0x1d400,
+  script: 0x1d49c,
+  fraktur: 0x1d504,
+  'double-struck': 0x1d538,
+};
+
+function styledLetter(variant: string, text: string): string {
+  const start = START[variant];
+  if (typeof start === 'number' && /^[A-Za-z]$/.test(text)) {
+    const index = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'.indexOf(text);
+    const letter = String.fromCodePoint(start + index);
+    if (letter.normalize('NFKC') === text) {
+      return letter;
+    }
+    // The earlier letterlike symbols, e.g. the real numbers, have their own code points.
+    const legacy: Record<string, string> = {
+      'double-struck': '\u2102\u210d\u2115\u2119\u211a\u211d\u2124',
+      script: '\u212c\u2130\u2131\u210b\u2110\u2112\u2133\u211b\u212f\u210a\u2134',
+      fraktur: '\u212d\u210c\u2111\u211c\u2128',
+    };
+    const symbol = [...(legacy[variant] ?? '')].find((c) => c.normalize('NFKC') === text);
+    if (symbol) {
+      return symbol;
+    }
+  }
+  throw new Error('Unsupported math variant');
+}
+
 function partOf(element: Element, key: number): ReactNode {
   const tag = element.localName;
   if (tag === 'span') {
     return createElement(Fragment, { key }, ...partsOf(element));
   }
-  if (!TAGS.has(tag)) {
+  if (tag === 'annotation' || tag === 'annotation-xml') {
     return null;
+  }
+  // Never silently lose part of a formula. PageMath shows the source if we cannot draw it.
+  if (!TAGS.has(tag)) {
+    throw new Error('Unsupported math element');
+  }
+  return mathPart(element, key);
+}
+
+function mathPart(element: Element, key: number): ReactNode {
+  const tag = element.localName;
+  // Browsers can omit borders entirely. Show the source instead of an unmarked array.
+  if (
+    ['columnlines', 'rowlines'].some((name) =>
+      /solid|dashed/.test(element.getAttribute(name) ?? ''),
+    )
+  ) {
+    throw new Error('Unsupported math rule');
+  }
+  const variant = element.getAttribute('mathvariant');
+  if (variant && variant !== 'normal' && variant !== 'italic') {
+    if (tag !== 'mi' || element.childElementCount) {
+      throw new Error('Unsupported math style');
+    }
+    return createElement(
+      'mi',
+      { key, mathvariant: 'normal' },
+      styledLetter(variant, element.textContent ?? ''),
+    );
   }
   const known = [...element.attributes].filter(({ name }) => ATTRIBUTES.has(name));
   const attributes = Object.fromEntries(known.map(({ name, value }) => [name, value]));

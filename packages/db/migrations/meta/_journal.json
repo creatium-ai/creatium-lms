@@ -463,6 +463,41 @@
       "when": 1798195757355,
       "tag": "0065_search_without_accents",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1798207753641,
+      "tag": "0066_active_course",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1798214902735,
+      "tag": "0067_google_accounts",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1798216750220,
+      "tag": "0068_search_in_lessons",
+      "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1798242614406,
+      "tag": "0069_rule_coverage_check",
+      "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1798252938604,
+      "tag": "0070_access_ends",
+      "breakpoints": true
     }
   ]
 }

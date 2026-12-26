@@ -3,6 +3,7 @@ import { openAddress } from '../../../../_lms/address';
 import { adminPage, adminTitle } from '../../../_guard/admin-page';
 import { loadAssigned } from '../_assigned/load';
 import { abilitiesOf, type Abilities } from '../_course/abilities';
+import { loadAssistants } from '../_course/assistants';
 import { CourseScreen, type Mark } from '../_course/CourseScreen';
 import { loadCountsOf } from '../_course/draft-counts';
 import { loadCourseView } from '../_course/load';
@@ -20,7 +21,7 @@ interface PageProps {
 
 export const generateMetadata = adminTitle('courses', { name: courseName });
 
-const MARKS = ['added', 'changed', 'enrol'] as const;
+const MARKS = ['added', 'changed', 'copied', 'enrol'] as const;
 
 function markOf(query: AddressParams | undefined): Mark {
   return MARKS.find((mark) => query?.[mark] === '1') ?? null;
@@ -57,14 +58,16 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
     return <CourseScreen {...shared} assigned={null} learners={null} />;
   }
   const { course } = view;
-  const [[assigned, learners], content, numbers, mayRead, address, tools] = await Promise.all([
-    loadPeople(view.course.id, abilities, query?.after),
-    loadModules(view.course),
-    loadNumbers(course, abilities),
-    loadMayRead(view.course, me.permissions),
-    openAddress(),
-    loadOtherTools(course),
-  ]);
+  const [[assigned, learners], content, numbers, mayRead, address, tools, assistants] =
+    await Promise.all([
+      loadPeople(view.course.id, abilities, query?.after),
+      loadModules(view.course),
+      loadNumbers(course, abilities),
+      loadMayRead(view.course, me.permissions),
+      openAddress(),
+      loadOtherTools(course),
+      loadAssistants(course),
+    ]);
   return (
     <CourseScreen
       {...shared}
@@ -78,6 +81,7 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
       mayRead={mayRead}
       address={address}
       tools={tools}
+      assistants={assistants}
     />
   );
 });

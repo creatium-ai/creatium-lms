@@ -19,6 +19,7 @@ import {
   type NamedItem,
   type VideoRow,
 } from '@open-lms/db';
+import { toAccessDay, toPathDay } from './course-days.js';
 import { toLinkShown } from './link-shown.js';
 import { ApiError } from '../errors.js';
 
@@ -180,10 +181,6 @@ export function toAttemptProgress(attempt: AttemptState): AttemptProgress {
 export const toAttemptProgressOrNull = (attempt: AttemptState | null): AttemptProgress | null =>
   attempt === null ? null : toAttemptProgress(attempt);
 
-/** Left out where the course has none. */
-export const toPathDay = ({ pathDueAt }: Pick<MyCourseRow, 'pathDueAt'>): { pathDueAt?: string } =>
-  pathDueAt ? { pathDueAt: iso(pathDueAt) } : {};
-
 export function toMyCourse(item: MyCourseRow): MyCourse {
   return {
     enrolmentId: item.enrolmentId,
@@ -191,6 +188,7 @@ export function toMyCourse(item: MyCourseRow): MyCourse {
     completedAt: isoOrNull(item.completedAt),
     dueAt: isoOrNull(item.dueAt),
     ...toPathDay(item),
+    ...toAccessDay(item),
     state: item.state,
     available: item.available,
     course: item.course,
@@ -229,3 +227,6 @@ export const EnrolmentListKey = z.strictObject({
   at: z.string().regex(MICROSECOND_TIME).refine(isRealTime),
   id: z.guid(),
 });
+
+/** The same for the person's own courses. A cursor from before late ones came first has no `late`. */
+export const MyCoursesListKey = EnrolmentListKey.extend({ late: z.boolean().default(false) });

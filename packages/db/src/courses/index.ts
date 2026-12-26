@@ -1,6 +1,9 @@
+export { toAccess, type CourseAccess } from './access.js';
+export { detailsRevision } from './details-revision.js';
 export { type AttemptState } from './attempt-state.js';
 export { type LearningEvent, type OnLearned } from './events.js';
 export * from './authoring.js';
+export { copyCourse } from './copy/index.js';
 export * from './delete.js';
 export * from './categories.js';
 export * from './cmi5/index.js';
@@ -13,10 +16,11 @@ export {
   type CoursePictureRow,
   type NewCoursePicture,
 } from './cover.js';
-export { type EnrolmentKey, type EnrolmentProgress } from './enrolment-page.js';
+export { type EnrolmentKey, type EnrolmentProgress, type MyCoursesKey } from './enrolment-page.js';
 export * from './enrolments.js';
 export * from './enrol-by-hand.js';
 export { launchItem, type ItemLaunchRequest } from './items/launch.js';
+export { findActiveCourse, pickActiveCourse } from './active-course.js';
 export { findMyOutline, type MyItem, type MyModule, type MyOutline } from './items/outline.js';
 export { settleCourse } from './items/total.js';
 export { type PublishResult } from './modules/publish.js';
@@ -42,5 +46,6 @@ export { type AddSeen } from './seen.js';
 export { type KeptResult, listKeptResults } from './scores.js';
 export * from './give-ready-courses.js';
 export { addReadyCourses, type ReadyCourse } from './ready-courses.js';
+export { type DraftImportResult, importDrafts, titlesHere } from './import-drafts.js';
 export { addSampleCourse, sampleCourseId } from './sample.js';
 export * from './scorm/index.js';
