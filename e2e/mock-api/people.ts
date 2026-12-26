@@ -9,6 +9,7 @@ import type {
   MailSettings,
   Permission,
   Person,
+  RemindersBody,
 } from '@open-lms/contracts';
 import { failure, invalid, withBody, withId, type Answer, type SentCode } from './answers.ts';
 import { GROUP_ROUTES } from './groups.ts';
@@ -16,6 +17,7 @@ import { seedGroups, type MockGroup } from './groups-data.ts';
 import { INVITE_ROUTES } from './invites.ts';
 import { COURSE_EMAIL_ROUTES } from './course-emails.ts';
 import { MAIL_ROUTES } from './mail.ts';
+import { REMINDER_ROUTES } from './reminders.ts';
 import { IMPORT_ROUTES } from './people-import.ts';
 import type { CodeState } from './people-import-code.ts';
 import { treeNow } from './org-tree.ts';
@@ -87,6 +89,7 @@ export interface State {
   mail: MailOutcome;
   mailSettings?: MailSettings['settings'];
   courseEmails?: CourseEmailsBody;
+  reminders?: RemindersBody;
   /** The install has no key to seal a mail password with. */
   mailNeedsKey?: MailSettings['needsKey'];
   webKnown: boolean;
@@ -277,6 +280,7 @@ const ROUTES: Route[] = [
   ...INVITE_ROUTES,
   ...MAIL_ROUTES,
   ...COURSE_EMAIL_ROUTES,
+  ...REMINDER_ROUTES,
   ...IMPORT_ROUTES,
 ];
 
@@ -469,8 +473,9 @@ export function permissionsNow(token: string): string[] {
 
 /** The people and groups routes, which share one organisation per token. */
 export const isPeoplePath = (pathname: string): boolean =>
-  /^\/(?:people|groups|invites|mail|admin\/mail|admin\/course-emails)(?:\/|$)/.test(pathname) ||
-  pathname.startsWith('/__people/');
+  /^\/(?:people|groups|invites|mail|admin\/mail|admin\/course-emails|admin\/reminders)(?:\/|$)/.test(
+    pathname,
+  ) || pathname.startsWith('/__people/');
 
 /** Answers one people request, or one of a test's control requests. */
 export async function answerPeople(

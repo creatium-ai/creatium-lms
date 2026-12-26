@@ -1,6 +1,6 @@
 import type { CourseEmails } from '@open-lms/contracts';
 import { failureOf } from '../../ai-coach/_screen/copy';
-import type { CourseEmailsResult } from './change';
+import type { EmailsResult } from './change';
 
 export const TITLE = 'Course emails';
 export const NOTE =
@@ -17,7 +17,7 @@ export const PROBLEMS: Readonly<Record<Problem, string>> = {
 const peopleOf = (count: number): string => (count === 1 ? '1 person' : `${count} people`);
 
 /** What went wrong with the emails of the last week, or nothing. */
-export function troubleOf({ notSent, unsure }: CourseEmails): string {
+export function troubleOf({ notSent, unsure }: Pick<CourseEmails, 'notSent' | 'unsure'>): string {
   const said = [
     notSent > 0 && `An email to ${peopleOf(notSent)} has not gone out in the last 7 days.`,
     unsure > 0 && `An email to ${peopleOf(unsure)} may not have arrived in the last 7 days.`,
@@ -25,7 +25,7 @@ export function troubleOf({ notSent, unsure }: CourseEmails): string {
   return said.filter(Boolean).join(' ');
 }
 
-export function failureText(result: Exclude<CourseEmailsResult, { kind: 'done' }>): string {
+export function failureText(result: Exclude<EmailsResult<unknown>, { kind: 'done' }>): string {
   if (result.kind === 'cannot_send') {
     return 'This LMS can no longer send email. Reload the page.';
   }

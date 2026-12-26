@@ -82,6 +82,7 @@ describe('what the log calls each change', () => {
       'mail_settings.saved',
       'mail_settings.removed',
       'course_emails.changed',
+      'reminders.changed',
     ]);
     expect(GROUP_LABELS.email).toBe('Email');
   });

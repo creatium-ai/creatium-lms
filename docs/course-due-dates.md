@@ -9,6 +9,8 @@ this have none.
 Both can be changed or taken away later, from the menu of the row. It needs the same permission as
 assigning (`enrolments.manage`), and the audit log keeps each change.
 
+Learners can get [an email before and after the date](due-reminders.md).
+
 ## The rules
 
 - **The earliest date counts** when a person has the course in several ways.

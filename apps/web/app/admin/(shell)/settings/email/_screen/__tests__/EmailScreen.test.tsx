@@ -9,6 +9,7 @@ import { EmailScreen } from '../EmailScreen';
 
 vi.mock('../actions', () => ({ mailAction: vi.fn() }));
 vi.mock('../../_course-emails/actions', () => ({ changeCourseEmailsAction: vi.fn() }));
+vi.mock('../../_reminders/actions', () => ({ changeRemindersAction: vi.fn() }));
 const action = vi.mocked(mailAction);
 const email = 'courses@example.org';
 const fields = {
@@ -23,11 +24,13 @@ const saved = (changes = {}): MailSettings => ({
   source: 'saved',
   settings: { ...fields, hasPassword: true, ...changes },
 });
+const NOTHING = { enabled: false, problem: null, notSent: 0, unsure: 0 };
 const show = (settings: MailSettings | null = { source: 'none' }) =>
   renderInTheme(
     <EmailScreen
       settings={settings}
-      courseEmails={{ enabled: false, problem: null, notSent: 0, unsure: 0 }}
+      courseEmails={NOTHING}
+      reminders={{ ...NOTHING, daysBefore: [7, 1], daysAfter: [1, 7] }}
     />,
   );
 const pick = (name: string) => userEvent.click(screen.getByRole('radio', { name }));

@@ -52,8 +52,8 @@ const FONT = `font-family:${MAIL_FONT};`;
 // A name or an address can be one long word; the second rule is for programs without the first.
 const WRAP = 'overflow-wrap:anywhere;word-break:break-word;';
 const BODY_TYPE = `${FONT}font-size:18px;line-height:28px;color:${T.ink};${WRAP}`;
-const DETAIL_TYPE = `${FONT}font-size:16px;line-height:25px;color:${T.ink};${WRAP}`;
-const HELPER_TYPE = `${FONT}font-size:14px;line-height:22px;color:${T.muted};${WRAP}`;
+export const DETAIL_TYPE = `${FONT}font-size:16px;line-height:25px;color:${T.ink};${WRAP}`;
+export const HELPER_TYPE = `${FONT}font-size:14px;line-height:22px;color:${T.muted};${WRAP}`;
 const FOOTER_TYPE = `${FONT}font-size:13px;line-height:20px;color:${T.muted};${WRAP}`;
 
 // Mail programs ignore most of a style sheet; this part only repaints: under the pointer, on
@@ -95,7 +95,7 @@ const details = ({ details: lines }: MailWords): string[] =>
   });
 
 // An anchor in a one-cell table: the fill and the corners survive programs that drop padding.
-function button(label: string, colours: InviteColours, url: string): string {
+export function button(label: string, colours: InviteColours, url: string): string {
   const link = `${FONT}display:inline-block;padding:14px 22px;font-size:16px;font-weight:600;line-height:1;color:${colours.onButton};text-decoration:none;border-radius:6px`;
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 32px"><tr>
 <td bgcolor="${colours.button}" style="background:${colours.button};border-radius:6px"><a href="${escapeHtml(url)}" class="button" style="${link}">${escapeHtml(label)}</a></td>
@@ -149,7 +149,7 @@ export const inviteHtml = (words: InviteWords, colours: InviteColours, links: Ma
 export const noticeHtml = (words: MailWords, colours: InviteColours): string =>
   layout(words, colours, []);
 
-function layout(
+export function layout(
   words: MailWords,
   colours: InviteColours,
   actions: string[],

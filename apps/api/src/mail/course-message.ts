@@ -14,10 +14,10 @@ export interface CourseMailLinks {
 }
 
 /** A longer list is cut: the button has all of them. */
-const LISTED = 10;
+export const LISTED = 10;
 
 // A due date ends in UTC, and is the same day for everyone.
-const day = new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'UTC' });
+export const day = new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'UTC' });
 
 const lineOf = ({ title, dueAt }: LetterCourse): Sentence => ({
   before: '',
@@ -32,29 +32,38 @@ function subjectOf(courses: readonly LetterCourse[]): string {
     : `You have ${courses.length} new courses`;
 }
 
-function wordsOf({ name, company, courses }: CourseLetter): ButtonWords {
+/** What each email to a learner about their courses begins and ends with. */
+export function learnerWords({ name, company }: Pick<CourseLetter, 'name' | 'company'>) {
+  const called = oneLine(name ?? '');
+  const companyName = oneLine(company.name);
+  return {
+    title: companyName,
+    greeting: called ? `Hi ${called},` : 'Hi there,',
+    footer: [
+      'This is an automated message. Please do not reply.',
+      `You're receiving this because you have an account at ${companyName}.`,
+    ],
+  };
+}
+
+function wordsOf(letter: CourseLetter): ButtonWords {
+  const { courses } = letter;
+  const frame = learnerWords(letter);
   const listed = courses.slice(0, LISTED);
   const more = courses.length - listed.length;
   const titles = listed.map(({ title }) => oneLine(title)).join(', ');
-  const called = oneLine(name ?? '');
-  const companyName = oneLine(company.name);
   const isOne = courses.length === 1;
   return {
-    title: companyName,
-    preheader: isOne ? `From ${companyName}.` : titles,
-    greeting: called ? `Hi ${called},` : 'Hi there,',
+    ...frame,
+    preheader: isOne ? `From ${frame.title}.` : titles,
     message: {
       before: `You have ${isOne ? 'a new course' : `${courses.length} new courses`} at `,
-      strong: companyName,
+      strong: frame.title,
       after: '.',
     },
     details: [...listed.map(lineOf), ...(more > 0 ? [{ before: `And ${more} more.` }] : [])],
     button: isOne ? 'Open the course' : 'Open my courses',
     fallback: { question: 'Button not working?', link: 'Open this link' },
-    footer: [
-      'This is an automated message. Please do not reply.',
-      `You're receiving this because you have an account at ${companyName}.`,
-    ],
   };
 }
 

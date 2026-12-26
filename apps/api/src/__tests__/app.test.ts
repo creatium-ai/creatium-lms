@@ -302,6 +302,8 @@ describe('the routes', () => {
       'get /admin/mcp': 'platform.manage',
       'get /admin/course-emails': 'platform.manage',
       'put /admin/course-emails': 'platform.manage',
+      'get /admin/reminders': 'platform.manage',
+      'put /admin/reminders': 'platform.manage',
       'get /admin/mail': 'platform.manage',
       'put /admin/mail': 'platform.manage',
       'delete /admin/mail': 'platform.manage',
