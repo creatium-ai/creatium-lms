@@ -16,7 +16,7 @@ export const fromFileId = ({ organisationId, id }: AuditActor, key: string): str
  * Whether the course was made although its making failed: the answer of the database can be lost
  * after it saved everything. A try that is still being saved is waited for, as it holds the notes
  * of its files. `made_before`: another try with its id made it, so the files of this one are of no
- * use, and their notes are still there.
+ * use, and their notes are still there. A deleted course is found, too: it can come back.
  */
 export const courseAfterFailure = (
   db: Database,

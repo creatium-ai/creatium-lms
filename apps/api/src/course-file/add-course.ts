@@ -62,6 +62,10 @@ async function saved(
     const found = await courseAfterFailure(db, actor.organisationId, about).catch(() => {
       throw err;
     });
+    if (found?.course.deletedAt) {
+      // Its files stay, as it can come back.
+      throw deletedSince();
+    }
     if (found) {
       return found;
     }

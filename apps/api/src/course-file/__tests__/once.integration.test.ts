@@ -84,6 +84,8 @@ describe('a course from a file, asked for with a key', () => {
       details: [{ path: 'query.key' }],
     });
     expect(await stored()).toEqual(before);
+    expect((await author.call('post', `/deleted-courses/${id}/restore`)).status).toBe(200);
+    expect(idIn(await send(author, key))).toBe(id);
   });
 
   it('takes only an id for a key', async () => {
@@ -93,7 +95,7 @@ describe('a course from a file, asked for with a key', () => {
 
 describe('a course that was made although the database did not say so', () => {
   /** Everything is saved, and then the connection breaks. `after`: how much is asked in vain then. */
-  function loseAnswer(after = 0) {
+  function loseAnswer(after = 0, meanwhile?: (courseId: string) => Promise<unknown>) {
     const real = w.db.transaction.bind(w.db);
     let lost = -1;
     vi.spyOn(w.db, 'transaction').mockImplementation(async (...given) => {
@@ -104,6 +106,7 @@ describe('a course that was made although the database did not say so', () => {
       const answer = await real(...given);
       if (lost < 0 && answer !== null && typeof answer === 'object' && 'hasModules' in answer) {
         lost = 0;
+        await meanwhile?.((answer as { id: string }).id);
         throw new Error('the connection is closed');
       }
       return answer;
@@ -116,6 +119,19 @@ describe('a course that was made although the database did not say so', () => {
     expect(res.status).toBe(201);
     vi.restoreAllMocks();
     expect((await w.download(author, idIn(res))).equals(zip)).toBe(true);
+  });
+
+  it('keeps its files when it was deleted since, as it can come back', async () => {
+    let id = '';
+    loseAnswer(0, async (made) => {
+      id = made;
+      expect((await author.call('delete', `/courses/${id}`)).status).toBe(200);
+    });
+    const { status, body } = await w.send(author, zip);
+    expect([status, body.error.code]).toEqual([409, 'conflict']);
+    vi.restoreAllMocks();
+    expect((await author.call('post', `/deleted-courses/${id}/restore`)).status).toBe(200);
+    expect((await w.download(author, id)).equals(zip)).toBe(true);
   });
 
   it('keeps its files when nobody can say whether it is there', async () => {

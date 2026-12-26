@@ -20,6 +20,7 @@ import {
   packageNow,
 } from '../copy/contents.js';
 import { type CourseItemRow, type CourseModuleRow } from '../modules/values.js';
+import { notDeleted } from '../not-deleted.js';
 
 /** The stored files of one upload. Several lessons can play from it. */
 export interface StoredFiles {
@@ -150,7 +151,7 @@ const countsOf = ({ course, modules, items }: CourseContents) => ({
 /**
  * Reads what goes in the file of a course, as it is at one moment, and records that someone took
  * it. `check` can refuse it by throwing: then nothing is recorded. Undefined when the company has
- * no such course.
+ * no such course, or has deleted it.
  */
 export const readCourseContents = (
   db: Database,
@@ -164,7 +165,7 @@ export const readCourseContents = (
     const [course] = await tx
       .select()
       .from(courses)
-      .where(and(eq(courses.id, courseId), eq(courses.organisationId, organisationId)))
+      .where(and(eq(courses.id, courseId), eq(courses.organisationId, organisationId), notDeleted))
       .for('share');
     if (!course) {
       return undefined;

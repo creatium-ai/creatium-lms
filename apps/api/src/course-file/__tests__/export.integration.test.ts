@@ -119,6 +119,13 @@ describe('downloading a course', () => {
 });
 
 describe('a course that cannot be a file', () => {
+  it('is not found, and not on record, when it was deleted', async () => {
+    const id = await w.wholeCourse(author);
+    expect((await author.call('delete', `/courses/${id}`)).status).toBe(200);
+    expect((await w.exported(author, id)).status).toBe(404);
+    expect(await records(id)).toEqual([]);
+  });
+
   it('is not found when it was deleted before the first of the file is sent', async () => {
     const id = await w.wholeCourse(author);
     const read = w.media.get.bind(w.media);
