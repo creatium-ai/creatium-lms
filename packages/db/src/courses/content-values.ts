@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { holdLiveLtiTool } from '../lti/tools.js';
 import { courses, type courseItems } from '../schema.js';
@@ -105,3 +105,9 @@ export const isLaunchable = (content: CourseContentValues): boolean =>
   content.kind !== 'video' ||
   content.contentUrl === undefined ||
   (content.durationSeconds ?? null) !== null;
+
+/** The same of a course as it is stored. */
+export const launchable = or(
+  inArray(courses.kind, ['link', 'scorm', 'cmi5', 'coach', 'roleplay', 'lti']),
+  and(eq(courses.kind, 'video'), isNotNull(courses.durationSeconds)),
+);

@@ -1,13 +1,19 @@
-import { and, eq, inArray, isNotNull, ne, or, sql } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { holdCategories } from './category-lock.js';
 import { recordChange, recordDetached } from './change-records.js';
-import { changedMeanwhile, type ComparedField, type CourseSeen } from './changed-meanwhile.js';
+import {
+  changedMeanwhile,
+  type ChangedMeanwhile,
+  type CourseChanges,
+  type CourseSeen,
+} from './changed-meanwhile.js';
 import {
   contentColumns,
   isLaunchable,
+  launchable,
   newContent,
   withLiveTool,
   type CourseContentValues,
@@ -20,6 +26,7 @@ import { publishModules, type PublishResult } from './modules/publish.js';
 import { isCourseStarted } from './started.js';
 
 export { type CourseContentValues, type CourseKindName, type CourseRow, type LinkShown };
+export { type CourseChanges };
 
 const { courses } = schema;
 
@@ -68,18 +75,6 @@ export async function findCourse(
   return course;
 }
 
-export interface CourseChanges {
-  title?: string;
-  description?: string | null;
-  /** Replaces them all. */
-  objectives?: string[];
-  category?: string | null;
-  content?: CourseContentValues;
-  /** Null takes the picture away. Setting this or the photo replaces any other picture. */
-  thumbnailUrl?: string | null;
-  coverPhoto?: string | null;
-}
-
 /**
  * `kind_in_use`: someone has started it. `not_launchable`: it is published and would be empty.
  * `no_file`: the content keeps an uploaded file the course does not have.
@@ -91,15 +86,7 @@ export type CourseChangeResult =
 
 type ContentRefusal = 'kind_in_use' | 'not_launchable' | 'no_file' | 'has_modules';
 
-const launchable = or(
-  inArray(courses.kind, ['link', 'scorm', 'cmi5', 'coach', 'roleplay', 'lti']),
-  and(eq(courses.kind, 'video'), isNotNull(courses.durationSeconds)),
-);
-
-export type CourseUpdateResult =
-  | CourseChangeResult
-  /** Someone else changed these since the author saw them, so nothing was saved. */
-  | { status: 'changed_meanwhile'; fields: ComparedField[] };
+export type CourseUpdateResult = CourseChangeResult | ChangedMeanwhile;
 
 /**
  * What an author changed. A save that leaves the course as it was is no change. `was` holds what
@@ -116,9 +103,9 @@ export const updateCourse = (
     await holdCategories(tx, actor.organisationId, changes);
     const mine = inOrganisation(actor.organisationId, id);
     const [before] = await tx.select().from(courses).where(mine).for('update');
-    const fields = before ? changedMeanwhile(before, changes, was) : [];
-    if (fields.length > 0) {
-      return { status: 'changed_meanwhile', fields };
+    const refused = before && changedMeanwhile(before, changes, was);
+    if (refused) {
+      return refused;
     }
     const result = await changeCourse(tx, actor.organisationId, id, changes, actor);
     if (result.status === 'updated') {
