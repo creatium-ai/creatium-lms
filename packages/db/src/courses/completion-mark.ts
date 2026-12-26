@@ -11,13 +11,18 @@ export interface Mark {
   reason: string;
 }
 
-/** `completed`: they completed it themselves, which nobody writes over. */
+/**
+ * `completed`: they completed it themselves, which nobody writes over. `mark_changed`: it was
+ * marked, marked anew or undone since the sender saw it.
+ */
+type MarkRefusal = 'not_enrolled' | 'completed' | 'day_to_come' | 'mark_changed';
+
 export type MarkResult =
-  | { status: 'marked'; enrolment: EnrolmentRow; changed: boolean }
-  | { status: 'not_enrolled' | 'completed' | 'day_to_come' };
+  { status: 'marked'; enrolment: EnrolmentRow; changed: boolean } | { status: MarkRefusal };
 
 export type TakeBackResult =
-  { status: 'taken_back'; enrolment: EnrolmentRow } | { status: 'not_enrolled' | 'not_marked' };
+  | { status: 'taken_back'; enrolment: EnrolmentRow; changed: boolean }
+  | { status: 'not_enrolled' | 'not_marked' | 'mark_changed' };
 
 // Clocks are at most 14 hours ahead of UTC: there, today can already be tomorrow's date.
 const isToCome = (day: string) =>
@@ -33,6 +38,12 @@ const toColumns = ({ day, reason }: Mark) => ({
   completedDay: day,
 });
 
+const markOn = ({ completedDay: day, completedReason: reason }: EnrolmentRow): Mark | null =>
+  day === null || reason === null ? null : { day, reason };
+
+const sameMark = (one: Mark | null, other: Mark | null): boolean =>
+  one?.day === other?.day && one?.reason === other?.reason;
+
 // Whoever would write the row waits, and a new attempt that only points at it does not.
 const HOLD = 'no key update';
 
@@ -45,6 +56,19 @@ const standing = ({ organisationId }: AuditActor, { courseId, userId }: ByHand) 
     isNull(enrolments.removedAt),
   );
 
+/** The mark asked for, and the one the sender saw there. Without `was` it is written as sent. */
+type MarkAsked = ByHand & Mark & { was?: Mark | null };
+
+/** Asking for the mark that is there already is a retry, whatever the sender last saw. */
+function whyNotMarked(before: EnrolmentRow, asked: MarkAsked): MarkRefusal | undefined {
+  const current = markOn(before);
+  if (before.completedAt && !current) {
+    return 'completed';
+  }
+  const moved = asked.was !== undefined && !sameMark(asked.was, current);
+  return moved && !sameMark(asked, current) ? 'mark_changed' : undefined;
+}
+
 /**
  * Marks one person as having completed the course on a day, and keeps a record of who did and why.
  * Marking again puts the new day and reason in place of the old ones. It writes no attempt and no
@@ -53,25 +77,24 @@ const standing = ({ organisationId }: AuditActor, { courseId, userId }: ByHand) 
 export const markComplete = (
   db: Database,
   actor: AuditActor,
-  { courseId, userId, day, reason }: ByHand & Mark,
+  asked: MarkAsked,
 ): Promise<MarkResult> =>
   db.transaction(async (tx) => {
+    const { courseId, userId, day, reason } = asked;
     const [held] = await tx
       .select({ enrolment: enrolments, isToCome: isToCome(day) })
       .from(enrolments)
-      .where(standing(actor, { courseId, userId }))
+      .where(standing(actor, asked))
       .for(HOLD);
     if (!held) {
       return { status: 'not_enrolled' };
     }
     const { enrolment: before } = held;
-    if (before.completedAt && before.completedReason === null) {
-      return { status: 'completed' };
+    const why = whyNotMarked(before, asked) ?? (held.isToCome ? 'day_to_come' : undefined);
+    if (why) {
+      return { status: why };
     }
-    if (held.isToCome) {
-      return { status: 'day_to_come' };
-    }
-    if (before.completedDay === day && before.completedReason === reason) {
+    if (sameMark(asked, markOn(before))) {
       return { status: 'marked', enrolment: before, changed: false };
     }
     const [enrolment] = await tx
@@ -104,19 +127,28 @@ async function holdMarked(tx: Transaction, actor: AuditActor, who: ByHand) {
   return held;
 }
 
-/** Takes a mark back. The course is then completed only if the person completed it themselves. */
+/**
+ * Takes a mark back. The course is then completed only if the person completed it themselves. With
+ * `was`, the mark the sender saw, it is that mark or none: gone already is what was asked for.
+ */
 export const takeBackMark = (
   db: Database,
   actor: AuditActor,
-  { courseId, userId }: ByHand,
+  { courseId, userId, was }: ByHand & { was?: Mark },
 ): Promise<TakeBackResult> =>
   db.transaction(async (tx) => {
     const held = await holdMarked(tx, actor, { courseId, userId });
     if (!held) {
       return { status: 'not_enrolled' };
     }
-    if (held.completedReason === null) {
-      return { status: 'not_marked' };
+    const current = markOn(held);
+    if (!current) {
+      return was
+        ? { status: 'taken_back', enrolment: held, changed: false }
+        : { status: 'not_marked' };
+    }
+    if (was && !sameMark(was, current)) {
+      return { status: 'mark_changed' };
     }
     const byThemselves = sql`(select min(a.completed_at) from attempts a
       where a.enrolment_id = ${held.id} and a.item_id is null)`;
@@ -132,5 +164,5 @@ export const takeBackMark = (
       .returning();
     const details = { courseId };
     await recordAudit(tx, actor, { action: 'enrolment.mark_removed', targetId: userId, details });
-    return { status: 'taken_back', enrolment };
+    return { status: 'taken_back', enrolment, changed: true };
   });
