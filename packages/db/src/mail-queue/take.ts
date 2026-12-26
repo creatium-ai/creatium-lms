@@ -47,6 +47,14 @@ function shuffled(kinds: readonly string[]): string[] {
 }
 
 /**
+ * Whether another email of that kind is on its way to the person of the row `q`. The next one waits
+ * until it is known how that went, as what it says can depend on it. Right only under the lock of
+ * the turn. Looked up by the person, for the reason `sendable` gives.
+ */
+const ON_ITS_WAY = sql`coalesce((select true from mail_queue m where m.user_id = q.user_id
+  and m.kind = q.kind and m.state = 'sending' limit 1), false)`;
+
+/**
  * Sort the turns first so the search can stop at the first match. Within each kind the index
  * gives the oldest first. Skip locked rows so nobody waits for a change to a person or a course.
  *
@@ -70,7 +78,7 @@ async function takeOne(
         select found.* from turns t
         cross join lateral (select q.user_id, q.kind from mail_queue q
           where q.organisation_id = t.id and not q.held and (q.tries > 0) = t.tried and q.send_at <= now()
-            and q.kind = t.kind and ${sendable('q')}
+            and q.kind = t.kind and ${sendable('q')} and not ${ON_ITS_WAY}
           order by q.send_at limit 1 for update of q skip locked) found
         order by t.ahead desc, t.id, t.place, t.nr limit 1
       ), claimed as (select gen_random_uuid() as claim)
