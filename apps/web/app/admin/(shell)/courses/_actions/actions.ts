@@ -106,16 +106,18 @@ export async function changeOwnDueAction(
   courseId: string,
   userId: string,
   due: unknown,
+  was: unknown,
 ): Promise<DueResult> {
-  return setOwnDue(courseId, userId, due);
+  return setOwnDue(courseId, userId, due, was);
 }
 
 export async function changeRuleDueAction(
   courseId: string,
   ruleId: string,
   due: unknown,
+  was: unknown,
 ): Promise<DueResult> {
-  return setRuleDue(courseId, ruleId, due);
+  return setRuleDue(courseId, ruleId, due, was);
 }
 
 export async function removeLearnerAction(courseId: string, userId: string): Promise<RemoveResult> {

@@ -1,4 +1,5 @@
 import { AUDIT_LIMITS } from '@open-lms/contracts';
+import type { FileProblem } from '../../../../_ui/useFileExport';
 
 export const TITLE = 'Audit log';
 export const FACT = 'Records cannot be changed or deleted.';
@@ -25,9 +26,9 @@ export const EXPORT = 'Export CSV';
 export const EXPORT_PROBLEMS = {
   too_broad: `That is too much for one file. There are more than ${AUDIT_LIMITS.exportRows.toLocaleString('en-US')} records, or the search takes too long. Choose a shorter time, one kind of action, or one person.`,
   refused: 'You can no longer export these records. Reload the page to see why.',
+  gone: 'There is no file. Reload the page.',
   failed: 'The file could not be made just now. Try again.',
-} as const;
-export type ExportProblem = keyof typeof EXPORT_PROBLEMS;
+} as const satisfies Record<FileProblem, string>;
 
 export const PAGES = 'Pages of the audit log';
 export const FIRST_PAGE = 'First page';
