@@ -7,7 +7,7 @@ export function AccessLine({ access }: { access: Access | null }): JSX.Element |
     return null;
   }
   const Words = access.ended ? 'strong' : 'span';
-  return <Words>{accessWords(access)}</Words>;
+  return <Words data-access>{accessWords(access)}</Words>;
 }
 
 /** The same after other facts on their line. */

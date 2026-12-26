@@ -26,12 +26,28 @@ test('an admin sets the day access ends, and is told when it was changed meanwhi
     }
     await dates.dialog.getByLabel('Last day of access').fill(day);
   };
+  const expectSameWidth = async () => {
+    const frame = (label: string) =>
+      courses.dialog.getByLabel(label, { exact: true }).locator('xpath=..').boundingBox();
+    const [due, end] = [await frame('Due date'), await frame('Last day of access')];
+    expect(due!.width, 'both date fields').toBe(end!.width);
+  };
 
   await test.step('set beside the due date, and shown in the list', async () => {
     await courses.openLearner('Grace Mbeki');
     await change(courses, '2999-01-14');
     await expect(courses.dialog.getByRole('checkbox', { name: 'Set a due date' })).toBeVisible();
     await expectSound(page);
+    await expectSameWidth();
+    // One of them with an error under it.
+    await change(courses, '2000-01-14');
+    await courses.dialogButton('Save').click();
+    await expect(courses.dialog.getByLabel('Last day of access')).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+    await expectSameWidth();
+    await change(courses, '2999-01-14');
     if (isMobile) {
       await expectTouchTarget(courses.dialogButton('Save'), 'save the dates');
     }

@@ -1,5 +1,6 @@
 'use client';
 
+import { styled } from '@mui/material/styles';
 import type { JSX } from 'react';
 import { DateDialog } from '../_due/DateDialog';
 import { DUE_COPY, dueTitle } from '../_due/due-copy';
@@ -23,6 +24,12 @@ function titleOf({ name, due, endsAt }: ChangeDatesProps): string {
   return endsAt === undefined ? dueTitle(name) : datesTitle(name);
 }
 
+/** Both days are as wide as the dialog, whatever hint or error stands under one of them. */
+const SameWidth = styled('div')({
+  display: 'contents',
+  '& div:has(> [data-field-frame] > input[type="date"])': { width: '100%' },
+});
+
 /** The due date and the day access ends of one person, in one dialog. */
 export function ChangeDates(props: ChangeDatesProps): JSX.Element {
   const { note, due, endsAt, onClose } = props;
@@ -37,21 +44,23 @@ export function ChangeDates(props: ChangeDatesProps): JSX.Element {
       onSave={() => void save()}
       onClose={onClose}
     >
-      {due === undefined ? null : (
-        <DueField
-          due={{ draft: form.due, wrong: false, change: (draft) => change({ due: draft }) }}
-          error={dueError}
-          disabled={saving}
-        />
-      )}
-      {endsAt === undefined ? null : (
-        <EndField
-          draft={form.end}
-          error={wrong?.end && END_WRONG[wrong.end]}
-          disabled={saving}
-          onChange={(end) => change({ end })}
-        />
-      )}
+      <SameWidth>
+        {due === undefined ? null : (
+          <DueField
+            due={{ draft: form.due, wrong: false, change: (draft) => change({ due: draft }) }}
+            error={dueError}
+            disabled={saving}
+          />
+        )}
+        {endsAt === undefined ? null : (
+          <EndField
+            draft={form.end}
+            error={wrong?.end && END_WRONG[wrong.end]}
+            disabled={saving}
+            onChange={(end) => change({ end })}
+          />
+        )}
+      </SameWidth>
     </DateDialog>
   );
 }

@@ -36,6 +36,15 @@ for (const theme of THEMES) {
     await expect(learner.main).not.toContainText('Overdue');
     await expect(lessons).toHaveCount(0);
     await expectNoA11yViolations(page);
+    if (theme !== 'studio') {
+      // On a phone the line stops before the course's picture.
+      for (const width of [320, 360, 390]) {
+        await page.setViewportSize({ width, height: 780 });
+        const line = await learner.main.locator('[data-access]').first().boundingBox();
+        const picture = await learner.main.locator('[data-cover]').first().boundingBox();
+        expect(line!.x + line!.width, `the line at ${width}`).toBeLessThanOrEqual(picture!.x);
+      }
+    }
     if (theme === 'studio') {
       // On the smallest phones a finished lesson keeps its name where the others have theirs.
       await page.setViewportSize({ width: 360, height: 780 });
