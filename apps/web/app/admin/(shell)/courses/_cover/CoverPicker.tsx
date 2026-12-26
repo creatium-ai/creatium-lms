@@ -14,9 +14,10 @@ const PAUSE_MS = 600;
 
 /**
  * The name the default goes with, once typing has stopped, so the picture does not change with
- * every letter. After a photo is chosen it stays, so the choices keep their places.
+ * every letter. After a photo is chosen it stays, so the choices keep their places. `settle` takes
+ * the name as it is: changing the choices once they are open would take the focus away.
  */
-function useSettled(name: string, isChosen: boolean): string {
+function useSettled(name: string, isChosen: boolean) {
   const [settled, setSettled] = useState(name);
   useEffect(() => {
     if (isChosen) {
@@ -25,7 +26,7 @@ function useSettled(name: string, isChosen: boolean): string {
     const timer = setTimeout(() => setSettled(name), PAUSE_MS);
     return () => clearTimeout(timer);
   }, [name, isChosen]);
-  return settled;
+  return { settled, settle: () => setSettled(name) };
 }
 
 export interface CoverPickerProps {
@@ -47,23 +48,29 @@ export interface CoverPickerProps {
 /** The picture that is going to be seen: the person's own, or one of the photos. */
 function useCover({ title, photo, own }: Pick<CoverPickerProps, 'title' | 'photo' | 'own'>) {
   const count = own === null ? PHOTOS : PHOTOS - 1;
-  const photos = choicesOf(useSettled(title, photo !== ''), photo, count);
+  const { settled, settle } = useSettled(title, photo !== '');
+  const photos = choicesOf(settled, photo, count);
   if (photo === '' && own !== null) {
-    return { photos, chosen: undefined, src: own, shows: C.own };
+    return { settle, photos, chosen: undefined, src: own, shows: C.own };
   }
   const cover = photos.find(({ name }) => name === photo) ?? photos[0];
-  return { photos, chosen: cover?.name, src: cover?.src ?? '', shows: cover?.shows ?? '' };
+  const chosen = cover?.name;
+  return { settle, photos, chosen, src: cover?.src ?? '', shows: cover?.shows ?? '' };
 }
 
 /** The course's picture with one button on it, which opens the pictures to choose from. */
 export function CoverPicker(props: CoverPickerProps): JSX.Element {
   const { own, reading, disabled, wide } = props;
-  const { photos, chosen, src, shows } = useCover(props);
+  const { settle, photos, chosen, src, shows } = useCover(props);
   const onPhoto = (name: string) => {
     reading.drop();
     props.onPhoto(name);
   };
   const { root, button, isOpen, toggle } = useCoverPanel();
+  const press = () => {
+    settle();
+    toggle();
+  };
   const id = useId();
   return (
     <S.Picker ref={root} role="group" aria-label={C.title} data-wide={wide || undefined}>
@@ -76,7 +83,7 @@ export function CoverPicker(props: CoverPickerProps): JSX.Element {
           aria-expanded={isOpen}
           aria-controls={isOpen ? id : undefined}
           disabled={disabled}
-          onClick={toggle}
+          onClick={press}
         >
           <PencilIcon size={18} />
           {C.change}
