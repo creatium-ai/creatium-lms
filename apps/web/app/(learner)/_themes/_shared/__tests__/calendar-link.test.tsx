@@ -4,15 +4,18 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { navigation, resetNavigation } from '../../../../../test/next-navigation';
 import { renderInTheme } from '../../../../../test/render';
-import { endCalendarLink, makeCalendarLink, readCalendarLink } from '../../../_client/learner-api';
+import {
+  endCalendarLink,
+  makeCalendarLink,
+  readCalendarLink,
+} from '../../../_client/calendar-link';
 import { THEMES } from '../../index';
 
 vi.mock(
   'next/navigation',
   async () => (await import('../../../../../test/next-navigation')).navigationMock,
 );
-vi.mock('../../../_client/learner-api', async (original) => ({
-  ...(await original<object>()),
+vi.mock('../../../_client/calendar-link', () => ({
   makeCalendarLink: vi.fn(),
   endCalendarLink: vi.fn(),
   readCalendarLink: vi.fn(),

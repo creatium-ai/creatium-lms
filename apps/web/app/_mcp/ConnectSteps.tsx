@@ -5,7 +5,11 @@ import { Copyable } from '../_ui/Copyable';
 import { CONNECT_STEPS, type ConnectFacts, type ConnectStep } from './connect-steps.data';
 import * as S from './ConnectSteps.styles';
 
-export type ConnectStepsProps = ConnectFacts;
+export interface ConnectStepsProps extends ConnectFacts {
+  steps?: readonly ConnectStep[];
+  /** `row`: beside each other where the screen has room for that. */
+  layout?: 'list' | 'row';
+}
 
 interface StepProps {
   number: number;
@@ -32,10 +36,13 @@ function Step({ number, step, facts }: StepProps): JSX.Element {
 }
 
 /** How a person connects an assistant of their own, and what to ask of it then. */
-export const ConnectSteps = (facts: ConnectStepsProps): JSX.Element => (
-  <S.Steps>
-    {CONNECT_STEPS.map((step, index) => (
-      <Step key={step.title} number={index + 1} step={step} facts={facts} />
-    ))}
-  </S.Steps>
-);
+export function ConnectSteps(props: ConnectStepsProps): JSX.Element {
+  const { steps = CONNECT_STEPS, layout = 'list', ...facts } = props;
+  return (
+    <S.Steps data-layout={layout}>
+      {steps.map((step, index) => (
+        <Step key={step.title} number={index + 1} step={step} facts={facts} />
+      ))}
+    </S.Steps>
+  );
+}

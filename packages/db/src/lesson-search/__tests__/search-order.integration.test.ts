@@ -1,0 +1,105 @@
+import { eq } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { seedInModules } from '../../__tests__/course-item-seeds.js';
+import { ORDER_CASES } from '../../__tests__/lesson-order-cases.js';
+import { seedOrderCase } from '../../__tests__/lesson-order-seeds.js';
+import { PAGE_ITEM, seedPage } from '../../__tests__/page-seeds.js';
+import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
+import { launchItem } from '../../courses/items/launch.js';
+import { confirmCompletion } from '../../courses/progress.js';
+import * as schema from '../../schema.js';
+import { searchMyLessons } from '../search.js';
+
+const { courses, enrolments } = schema;
+
+let t: OpenTestDb;
+let org: string;
+
+beforeAll(async () => {
+  t = await openTestDb();
+  org = await seedOrganisation(t.db);
+});
+afterAll(() => t.close());
+
+type Who = { organisationId: string; userId: string };
+
+const search = async ({ organisationId, userId }: Who, typed: string) =>
+  (await searchMyLessons(t.db, { organisationId, userId, typed, skip: 0, limit: 50 })).items;
+
+/** A lesson that is a page, found by its title, its description or a word in the page only. */
+const lessonOf = async (index: number) => ({
+  ...PAGE_ITEM,
+  title: `Heading${index}`,
+  description: `Outline${index}`,
+  pageId: (await seedPage(t.db, org, `Secretly hidden${index}`)).pageId,
+});
+
+/** Which lessons the search opens the page of to this person. */
+async function readable(who: Who, lessons: string[]): Promise<number[]> {
+  const found = await search(who, 'secretly');
+  return found.map(({ itemId }) => lessons.indexOf(itemId ?? '')).sort((a, b) => a - b);
+}
+
+describe('the search in a course whose lessons open in order', () => {
+  it.each(ORDER_CASES)('leaves out the page of a locked lesson: $name', async (of) => {
+    const who = await seedOrderCase(t.db, org, of, lessonOf);
+    const kept = of.modules.flat().flatMap((state, index) => (state === 'removed' ? [] : [index]));
+    const open = kept.filter((index) => !of.locked.includes(index));
+    expect(await readable(who, who.lessons)).toEqual(open);
+    // The launch keeps the same lessons shut.
+    for (const index of kept) {
+      const { status } = await launchItem(t.db, { ...who, itemId: who.lessons[index] });
+      expect(status, `lesson ${index}`).toBe(open.includes(index) ? 'launched' : 'opens_after');
+    }
+  });
+
+  const start = () =>
+    seedOrderCase(t.db, org, { name: 'two', modules: [['new', 'new']], locked: [1] }, lessonOf);
+
+  it('finds a locked lesson by title and description, with nothing from its page', async () => {
+    const who = await start();
+    for (const typed of ['heading1', 'outline1']) {
+      const [found, ...rest] = await search(who, typed);
+      expect([found.itemId, rest]).toEqual([who.lessons[1], []]);
+      expect(found.piece?.text ?? '').not.toContain('Secretly');
+    }
+    expect(await search(who, 'hidden1')).toEqual([]);
+    expect(await search(who, 'heading1 hidden1')).toEqual([]);
+  });
+
+  it('finds the page as soon as the lesson before is completed', async () => {
+    const who = await start();
+    const launched = await launchItem(t.db, { ...who, itemId: who.lessons[0] });
+    expect(await search(who, 'hidden1')).toEqual([]);
+    if (launched.status !== 'launched') {
+      throw new Error(launched.status);
+    }
+    await confirmCompletion(t.db, { ...who, attemptId: launched.attempt.id });
+    expect(await search(who, 'hidden1')).toHaveLength(1);
+  });
+
+  it('is not opened by what someone else has done', async () => {
+    const who = await start();
+    const other = await seedInModules(t.db, org, [{}]);
+    await t.db
+      .insert(enrolments)
+      .values({ organisationId: org, userId: other.userId, courseId: who.courseId });
+    const launched = await launchItem(t.db, {
+      ...who,
+      userId: other.userId,
+      itemId: who.lessons[0],
+    });
+    if (launched.status !== 'launched') {
+      throw new Error(launched.status);
+    }
+    await confirmCompletion(t.db, {
+      ...who,
+      userId: other.userId,
+      attemptId: launched.attempt.id,
+    });
+    expect(await search({ ...who, userId: other.userId }, 'hidden1')).toHaveLength(1);
+    expect(await search(who, 'hidden1')).toEqual([]);
+    await t.db.update(courses).set({ inOrder: false }).where(eq(courses.id, who.courseId));
+    expect(await search(who, 'hidden1')).toHaveLength(1);
+  });
+});

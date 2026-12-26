@@ -155,6 +155,15 @@ async function addPage(address = PAGE): Promise<void> {
 const saved = () => vi.mocked(saveModulesAction).mock.calls.map(([, body]) => body);
 
 describe('the three steps of a new course', () => {
+  it('offers a spreadsheet on the first step only', async () => {
+    renderInTheme(<NewCourse owner={ADMIN} />);
+    const link = screen.getByRole('link', { name: 'From a spreadsheet' });
+    expect(link.getAttribute('href')).toBe('/admin/courses/new/from-spreadsheet');
+    fill('Course name', 'Price talk');
+    await press(NEW_COPY.toContent);
+    expect(screen.queryByRole('link', { name: 'From a spreadsheet' })).toBeNull();
+  });
+
   it('needs a name before the next step, and says so on the field', async () => {
     renderInTheme(<NewCourse owner={ADMIN} />);
     expect(title()).toBe(NEW_COPY.detailsTitle);
@@ -286,7 +295,7 @@ describe('a new course with nothing in it', () => {
     await userEvent.click(inDialog(ADD_COPY.back));
     expect(asks(ADD_COPY.ask)).toBeTruthy();
     expect(document.activeElement).toBe(inDialog(new RegExp(`^${name}`)));
-    expect(document.querySelectorAll('[data-choice]')).toHaveLength(9);
+    expect(document.querySelectorAll('[data-choice]')).toHaveLength(10);
   });
 
   it('opens the library, and nothing changes when it is closed again', async () => {

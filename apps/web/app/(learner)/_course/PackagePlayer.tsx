@@ -8,6 +8,7 @@ import { LessonMark } from './LessonMark';
 import {
   CONTINUE_HERE,
   COVER_NOTE,
+  DONE_BY_TOOL,
   HOW_IT_COUNTS,
   LAUNCH_PROBLEM,
   START_LABEL,
@@ -46,7 +47,7 @@ function Cover({ course, play }: { course: Playable; play: PackageCourse }): JSX
         </Button>
         {course.state === 'completed' ? null : (
           <Lines>
-            <p>{say(HOW_IT_COUNTS)}</p>
+            <p>{say(course.course.kind === 'lti' ? DONE_BY_TOOL : HOW_IT_COUNTS)}</p>
           </Lines>
         )}
         {course.attempt === null ? null : <ProgressBar value={shareOf(course)} target={null} />}

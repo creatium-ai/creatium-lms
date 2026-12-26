@@ -12,7 +12,16 @@ export function GoogleSetting(): JSX.Element {
   const link = useGoogleLink();
   const words = link.connected ? C.connected : C.notConnected;
   return (
-    <Setting icon={<GoogleMark />} name={C.name} state={link.failed ? C.failed : words} live>
+    <Setting
+      icon={<GoogleMark />}
+      name={C.name}
+      state={
+        <span ref={link.status} tabIndex={-1}>
+          {link.failed ? C.failed : words}
+        </span>
+      }
+      live
+    >
       {link.connected ? (
         <TouchButton variant="secondary" aria-label={C.disconnectLabel} onClick={link.ask}>
           {C.disconnect}

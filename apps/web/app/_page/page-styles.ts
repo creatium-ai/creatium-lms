@@ -33,6 +33,8 @@ const headings = (theme: Theme): CSSObject => ({
     letterSpacing: '-0.02em',
     lineHeight: 1.25,
     color: lead(theme),
+    // Under what stays over the page, when a link leads to it.
+    scrollMarginTop: 96,
     textWrap: 'balance',
   },
   '& h2': { fontSize: 26, [theme.breakpoints.down('sm')]: { fontSize: 23 } },
@@ -49,6 +51,9 @@ export const pageText = (theme: Theme): CSSObject => ({
   ...lists,
   ...headings(theme),
   '& p': { margin: '0 0 1em' },
+  '& math': { fontSize: '1.15em', maxWidth: '100%', overflowX: 'auto', overflowY: 'hidden' },
+  '& mtable[columnalign="right left"] mtd:first-child': { textAlign: 'right' },
+  '& mtable[columnalign="right left"] mtd:last-child': { textAlign: 'left' },
   '& strong': { fontWeight: 600 },
   ...wordMarks(theme),
   ...lineLooks(theme),

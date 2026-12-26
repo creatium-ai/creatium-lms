@@ -1,0 +1,92 @@
+import { and, desc, eq, getTableColumns, sql } from 'drizzle-orm';
+import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
+import { type CourseDeleted } from '../audit-courses.js';
+import { holdLiveLtiTool } from '../lti/tools.js';
+import { auditEvents, courses } from '../schema.js';
+import { type Database } from '../sign-in.js';
+import { setPublished } from './authoring.js';
+import { type CourseRow, NO_CONTENT } from './content-values.js';
+import { isDeleted } from './not-deleted.js';
+import { timeText } from './raw.js';
+
+/** What the course had when it was deleted, and does not have again. */
+export interface NotRestored {
+  enrolmentRules: number;
+  learningPaths: number;
+}
+
+/** `lost` is left out when the audit log no longer says. */
+export type CourseRestoreResult =
+  { status: 'restored'; course: CourseRow; lost?: NotRestored } | { status: 'not_found' };
+
+/** `deletion` tells this deletion from an earlier one: its time as text, as a Date loses digits. */
+type DeletedCourse = CourseRow & { deletion: string };
+
+/** A deleted course, held to the end: the clean-up passes over it. */
+export async function holdDeleted(
+  tx: Transaction,
+  organisationId: string,
+  id: string,
+): Promise<DeletedCourse | undefined> {
+  const [course] = await tx
+    .select({ ...getTableColumns(courses), deletion: timeText(sql`${courses.deletedAt}`) })
+    .from(courses)
+    .where(and(eq(courses.id, id), eq(courses.organisationId, organisationId), isDeleted))
+    .for('update');
+  return course;
+}
+
+async function lostWith(tx: Transaction, course: CourseRow): Promise<NotRestored | undefined> {
+  const [event] = await tx
+    .select({ details: auditEvents.details })
+    .from(auditEvents)
+    .where(
+      and(
+        eq(auditEvents.organisationId, course.organisationId),
+        eq(auditEvents.targetType, 'course'),
+        eq(auditEvents.targetId, course.id),
+        eq(auditEvents.action, 'course.deleted'),
+      ),
+    )
+    .orderBy(desc(auditEvents.createdAt))
+    .limit(1);
+  const { ruleIds, pathIds } = (event?.details ?? {}) as Partial<CourseDeleted>;
+  return ruleIds && pathIds
+    ? { enrolmentRules: ruleIds.length, learningPaths: pathIds.length }
+    : undefined;
+}
+
+// A tool can be removed while the course is deleted: it would open nothing any more.
+async function withoutRemovedTool(tx: Transaction, course: CourseRow) {
+  const { ltiToolId, organisationId, modulesRevision } = course;
+  const isThere = ltiToolId === null || (await holdLiveLtiTool(tx, organisationId, ltiToolId));
+  return isThere ? {} : { ...NO_CONTENT, modulesRevision: modulesRevision + 1 };
+}
+
+/** Brings a deleted course back as a draft: the same id, with all that was in it. */
+export const restoreCourse = (
+  db: Database,
+  actor: AuditActor,
+  id: string,
+): Promise<CourseRestoreResult> =>
+  db.transaction(async (tx) => {
+    const held = await holdDeleted(tx, actor.organisationId, id);
+    if (!held) {
+      return { status: 'not_found' };
+    }
+    const content = await withoutRemovedTool(tx, held);
+    const [course] = await tx
+      .update(courses)
+      .set({ ...content, deletedAt: null, deletedBy: null, updatedAt: sql`now()` })
+      .where(eq(courses.id, id))
+      .returning();
+    await recordAudit(tx, actor, { action: 'course.restored', targetId: id, details: {} });
+    return { status: 'restored', course, lost: await lostWith(tx, course) };
+  });
+
+/** For a course the LMS gives under a fixed id: a deleted one is back for people, as it was left. */
+export async function bringBack(db: Database, actor: AuditActor, id: string): Promise<void> {
+  if ((await restoreCourse(db, actor, id)).status === 'restored') {
+    await setPublished(db, actor, id, true);
+  }
+}

@@ -23,6 +23,8 @@ export const MyItem = z.object({
   /** Left out unless the item is a video. */
   video: VideoBefore.optional(),
   state: LearnerState,
+  /** Left out when it can be opened. Else the lesson before it that is to be completed first. */
+  opensAfter: z.object({ id: z.guid(), title: z.string() }).optional(),
   /** The person's own attempt at this item. Reports and "I have finished" go to its id. */
   attempt: AttemptProgress.nullable(),
 });
@@ -53,7 +55,9 @@ export const MyOutline = z.object({
   /** As in `MyCourse`. */
   dueAt: z.iso.datetime().nullable(),
   pathDueAt: z.iso.datetime().optional(),
-  /** Whether its items can be opened now. False once unpublished. */
+  endsAt: z.iso.datetime().optional(),
+  ended: z.boolean().optional(),
+  /** Whether its items can be opened now. False once unpublished, and once access ended. */
   available: z.boolean(),
   itemCounts: ItemCounts,
   /** The course as a whole: the average of its items. Nothing is reported to its id. */

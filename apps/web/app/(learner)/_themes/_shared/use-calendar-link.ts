@@ -1,12 +1,7 @@
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
-import {
-  endCalendarLink,
-  isTransient,
-  makeCalendarLink,
-  readCalendarLink,
-  type ClientFailure,
-} from '../../_client/learner-api';
+import { endCalendarLink, makeCalendarLink, readCalendarLink } from '../../_client/calendar-link';
+import { isTransient, type ClientFailure } from '../../_client/learner-api';
 import {
   CALENDAR_COPY as COPY,
   changedMeanwhile,

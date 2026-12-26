@@ -1,5 +1,6 @@
 import type { JSX } from 'react';
 import { VisuallyHidden } from '../../../admin/_ui/parts';
+import { canPick } from '../../_courses/path-groups';
 import type { CourseRow } from '../../_courses/course-row';
 import type { PathDue } from '../../_courses/path-groups';
 import { BoardCard, type CardCourse } from './BoardCard';
@@ -38,7 +39,7 @@ function MakeActive({ row, active, onMakeActive }: MakeActiveProps): JSX.Element
       </span>
     );
   }
-  return row.state === 'completed' || row.href === null ? null : (
+  return !canPick(row) ? null : (
     <button
       type="button"
       className={styles.pick}
@@ -60,7 +61,7 @@ function shownOf({ title, href, row, completedAt, due }: CourseCardProps): CardC
   }
   const { cover, state, percent, added } = row;
   const done = state === 'completed' ? (row.completedAt ?? undefined) : undefined;
-  return { title, href, cover, state, percent, added, due, completedAt: done };
+  return { title, href, cover, state, percent, added, due, completedAt: done, access: row.access };
 }
 
 /** The card of the home, with its place in a learning path and the way to make it the active one. */

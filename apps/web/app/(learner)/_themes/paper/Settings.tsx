@@ -31,7 +31,7 @@ export function Settings({ lms, google, calendar, ...own }: SettingsProps): JSX.
       <div className={styles.columns}>
         <div className={styles.own}>
           <Profile />
-          {google ? <GoogleSignIn /> : null}
+          <GoogleSignIn linked={Boolean(google)} />
           {lms ? <MyLms items={lms} /> : null}
           {calendar ? <CalendarLink {...calendar} /> : null}
         </div>

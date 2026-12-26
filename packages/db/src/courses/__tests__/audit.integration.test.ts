@@ -2,6 +2,7 @@ import { asc, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { LINK_CONTENT, seedCourse, seedEnrolment } from '../../__tests__/course-seeds.js';
 import { seedItem, seedModule } from '../../__tests__/module-seeds.js';
+import { seedActor } from '../../__tests__/people.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
 import { type AuditActor } from '../../audit.js';
 import * as schema from '../../schema.js';
@@ -17,7 +18,7 @@ let author: AuditActor;
 beforeAll(async () => {
   t = await openTestDb();
   const organisationId = await seedOrganisation(t.db);
-  author = { organisationId, id: crypto.randomUUID(), requestId: 'req-1' };
+  author = await seedActor(t.db, organisationId, 'author');
 });
 
 afterAll(async () => {
@@ -127,7 +128,9 @@ describe('who did what to a course', () => {
     const enrolment = await seedEnrolment(t.db, author.organisationId);
     expect(await deleteCourse(t.db, author, gone)).toBe('deleted');
     expect(await deleteCourse(t.db, author, enrolment.courseId)).toBe('has_enrolments');
-    expect(await said(gone)).toEqual([['course.deleted', { name: 'Fire safety' }]]);
+    expect(await said(gone)).toEqual([
+      ['course.deleted', { name: 'Fire safety', ruleIds: [], pathIds: [] }],
+    ]);
     expect(await said(enrolment.courseId)).toEqual([]);
   });
 

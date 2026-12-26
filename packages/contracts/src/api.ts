@@ -31,6 +31,10 @@ export const ERROR_CODES = [
   'notice_outdated',
   'not_enrolled',
   'course_not_published',
+  /** Its lessons open in order, and one before this lesson is not completed yet. */
+  'opens_after',
+  /** The day the person's access to the course ends has passed. Nothing of it opens or saves. */
+  'access_ended',
   'launch_superseded',
   'precondition_failed',
   'package_refused',
@@ -67,7 +71,8 @@ export function companyLimitMessage(
   const size =
     kind === 'people' ? `${limit} ${limit === 1 ? 'person' : 'people'}` : `${limit} MB of storage`;
   const count = refused ? ` ${refused} ${refused === 1 ? 'person' : 'people'} did not fit.` : '';
-  return `This LMS has a limit of ${size}.${count} Ask the person who runs this LMS.`;
+  const deleted = kind === 'storage' ? ' Deleted courses count until they are gone for good.' : '';
+  return `This LMS has a limit of ${size}.${count}${deleted} Ask the person who runs this LMS.`;
 }
 
 export const ErrorDetail = z.object({ path: z.string(), message: z.string() });

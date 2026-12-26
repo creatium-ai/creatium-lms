@@ -4,7 +4,7 @@ import { expectNoHorizontalOverflow } from '../../../helpers/layout';
 import { noMockApi } from '../../../helpers/mock-api';
 import { AdminShellPage } from '../../../pages/admin-shell-page';
 
-test('an IT admin controls MCP access without losing provider choices', async ({
+test('an IT admin controls Claude and ChatGPT without losing provider choices', async ({
   page,
   signInAs,
 }) => {
@@ -20,7 +20,7 @@ test('an IT admin controls MCP access without losing provider choices', async ({
     await dialog.getByRole('button', { name: /^Turn (on|off)$/ }).click();
     await expect(dialog).toBeHidden({ timeout: 20_000 });
   };
-  await expect(shell.heading('MCP')).toBeVisible();
+  await expect(shell.heading('Claude and ChatGPT')).toBeVisible();
   const viewport = page.viewportSize();
   if (viewport && viewport.width > 768) {
     for (const width of [320, 768, 1366, 1920, 2560]) {
@@ -32,15 +32,13 @@ test('an IT admin controls MCP access without losing provider choices', async ({
   }
   await expectNoHorizontalOverflow(page);
   await expectNoA11yViolations(page);
-  const link = page.getByRole('button', { name: 'Connection link' });
-  await expect(page.getByRole('button', { name: 'Copy link' })).toBeHidden();
-  await link.press('Enter');
-  await expect(link).toHaveAttribute('aria-expanded', 'true');
+  await expect(shell.main.getByRole('heading', { name: 'Connect ChatGPT' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Copy link' })).toBeVisible();
-  await expectNoHorizontalOverflow(page);
-  await expectNoA11yViolations(page);
   await change('Claude');
   await expect(control('Claude')).toBeChecked();
+  await expect(
+    shell.main.getByRole('heading', { name: 'Connect Claude or ChatGPT' }),
+  ).toBeVisible();
   await change('Assistants');
   await expect(control('Claude')).toBeDisabled();
   await expect(control('Claude')).toHaveAccessibleDescription(

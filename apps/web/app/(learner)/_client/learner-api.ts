@@ -1,7 +1,7 @@
 import {
   ActiveCourse,
   AttemptProgress,
-  CalendarLink,
+  type CaptionLanguage,
   ConnectorSignIn,
   ContextLaunchResponse,
   FinishedSignIn,
@@ -12,11 +12,12 @@ import {
   LaunchResultResponse,
   type LinkOpening,
   MyName,
-  NewCalendarLink,
   Playback,
   type ProgressReportBody,
 } from '@open-lms/contracts';
 import { z, type ZodType } from 'zod';
+import { pageLms } from '../../_lms/page-lms';
+import { forLms } from '../../_lms/page-param';
 import { MyCourse, MyCourseList } from '../../_api/my-course';
 import { MyOutline } from '../../_api/my-outline';
 
@@ -142,6 +143,10 @@ export const sendProgress = (
 /** Where this site passes an uploaded video on from. */
 export const mediaAddress = (playback: Playback): string => `${ROOT}${playback.url}`;
 
+/** Where the player loads captions. It sends no header of ours, so the address names the LMS. */
+export const captionsAddress = (videoId: string, language: CaptionLanguage): string =>
+  forLms(`${ROOT}/me/videos/${videoId}/captions/${language}`, pageLms());
+
 /** A new address for the uploaded video of the player with this launch. */
 export const renewPlayback = (
   attemptId: string,
@@ -230,20 +235,3 @@ export const saveActiveCourse = (courseId: string): Promise<ClientResult<ActiveC
 
 export const saveMyName = (displayName: string): Promise<ClientResult<MyName>> =>
   callLearnerApi({ method: 'POST', path: '/me/name', body: { displayName }, shape: MyName });
-
-const CALENDAR_LINK = '/me/calendar-link';
-
-export const readCalendarLink = (): Promise<ClientResult<CalendarLink>> =>
-  callLearnerApi({ method: 'GET', path: CALENDAR_LINK, shape: CalendarLink });
-
-/** A new link for the person's calendar app, readable this once, in place of the one they saw. */
-export const makeCalendarLink = (replaces: string | null): Promise<ClientResult<NewCalendarLink>> =>
-  callLearnerApi({
-    method: 'POST',
-    path: CALENDAR_LINK,
-    body: { replaces },
-    shape: NewCalendarLink,
-  });
-
-export const endCalendarLink = (): Promise<ClientResult<CalendarLink>> =>
-  callLearnerApi({ method: 'DELETE', path: CALENDAR_LINK, shape: CalendarLink });

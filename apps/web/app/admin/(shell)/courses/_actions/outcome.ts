@@ -12,8 +12,12 @@ export type Failure =
   | { kind: 'conflict' }
   /** The library no longer offers something the author added. Null: which one is not known. */
   | { kind: 'not_in_library'; title: string | null }
+  /** A lesson, by its title, opens a tool that is gone, or at an address that is not allowed. */
+  | { kind: 'tool_refused'; title: string | null }
   /** Everything was saved but the picture of the course. `why` when trying again cannot help. */
   | { kind: 'no_picture'; why?: string }
+  /** After a lost answer: the course has another category by now, and nothing was saved. */
+  | { kind: 'category_moved'; category: string }
   /** No answer came, so the change may or may not have been saved. */
   | { kind: 'unreachable' }
   | { kind: 'failed'; requestId: string | null };
@@ -21,7 +25,7 @@ export type Failure =
 /** Every reason but those that only a save of the modules, or of the picture, has. */
 export function failureOf(
   failure: ApiFailure,
-): Exclude<Failure, { kind: 'not_in_library' | 'no_picture' }> {
+): Exclude<Failure, { kind: 'not_in_library' | 'tool_refused' | 'no_picture' | 'category_moved' }> {
   switch (failure.kind) {
     case 'signed_out':
     case 'account':

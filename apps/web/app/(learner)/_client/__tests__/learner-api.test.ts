@@ -7,14 +7,12 @@ import {
   launchAnswer,
   myCourse,
 } from '../../../../test/learning';
+import { endCalendarLink, makeCalendarLink, readCalendarLink } from '../calendar-link';
 import {
   confirmFinished,
   disconnect,
-  endCalendarLink,
   fetchCourses,
   launch,
-  makeCalendarLink,
-  readCalendarLink,
   OFFLINE,
   readCourse,
   saveActiveCourse,

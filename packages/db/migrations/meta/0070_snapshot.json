@@ -1,5 +1,5 @@
 {
-  "id": "9e3d41aa-8a4c-4bfb-91cc-1ac321071ecf",
+  "id": "e5bf8583-ab55-4d4a-8501-ffc838adbc8f",
   "prevId": "87797959-da42-4b44-a017-b217e6485e3b",
   "version": "7",
   "dialect": "postgresql",
@@ -3050,6 +3050,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "ends_at": {
+          "name": "ends_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -3640,86 +3646,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.calendar_links": {
-      "name": "calendar_links",
-      "schema": "",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "key_hash": {
-          "name": "key_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "calendar_links_organisation_id_organisations_id_fk": {
-          "name": "calendar_links_organisation_id_organisations_id_fk",
-          "tableFrom": "calendar_links",
-          "tableTo": "organisations",
-          "columnsFrom": [
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "calendar_links_user_organisation_fk": {
-          "name": "calendar_links_user_organisation_fk",
-          "tableFrom": "calendar_links",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "calendar_links_key_hash_unique": {
-          "name": "calendar_links_key_hash_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "key_hash"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "calendar_links_key_is_a_hash": {
-          "name": "calendar_links_key_is_a_hash",
-          "value": "\"calendar_links\".\"key_hash\" ~ '^[0-9a-f]{64}$'"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.lesson_pages": {

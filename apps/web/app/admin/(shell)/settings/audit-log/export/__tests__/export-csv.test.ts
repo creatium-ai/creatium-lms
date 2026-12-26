@@ -37,6 +37,11 @@ describe('the file of the audit log', () => {
     );
   });
 
+  it('takes the first of a repeated filter, as the page does', async () => {
+    await get('?who=directory&who=person');
+    expect(vi.mocked(fetchAuditCsv).mock.calls[0]?.[0]).toBe('actorType=scim_token');
+  });
+
   it('is refused, unread, to someone who may not open the page', async () => {
     vi.mocked(loadMe).mockResolvedValue(signedInAs('author'));
     expect((await get()).status).toBe(403);

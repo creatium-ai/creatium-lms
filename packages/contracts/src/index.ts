@@ -2,8 +2,10 @@ import { z } from 'zod';
 
 export * from './access.js';
 export * from './mcp-settings.js';
+export * from './mcp-tools.js';
 export * from './api.js';
 export * from './courses/index.js';
+export * from './wiki.js';
 export * from './audit.js';
 export * from './ai-coach.js';
 export * from './brand.js';
@@ -15,6 +17,7 @@ export * from './group-role-mappings.js';
 export * from './connectors.js';
 export * from './ai-provider.js';
 export * from './mail-settings.js';
+export * from './course-emails.js';
 export * from './groups.js';
 export * from './lti.js';
 export * from './people.js';
