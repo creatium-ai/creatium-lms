@@ -56,26 +56,31 @@ function settledBy(answer: CaptionsAnswer, { language, change, isPerhapsOwn }: A
   return { list: null, message: { ok: false, text: problemText(answer.problem) } };
 }
 
-/** The captions of one video, whatever page shows them. */
-export function useCaptions(videoId: string, found: CaptionsList): CaptionsDesk {
+type Ask = Pick<Asked, 'language' | 'change'>;
+
+/** Waits for one change at a time, and keeps what came of it. */
+function useChange(videoId: string, found: CaptionsList) {
   const router = useRouter();
   const [list, setList] = useNewest(found);
-  const { languages } = list;
   const seen = useSeen(list);
   const [busy, setBusy] = useState<CaptionLanguage | null>(null);
   const [message, setMessage] = useState<SectionMessage | null>(null);
-  const run = async (language: CaptionLanguage, change: Change, ask: Promise<CaptionsAnswer>) => {
-    setBusy(language);
-    setMessage(null);
-    const answer = await ask;
-    const settled = isLost(answer)
-      ? await afterLost(videoId, language, change)
-      : settledBy(answer, { language, change, isPerhapsOwn: seen.isPerhapsOwn(language) });
+  const settle = async (answer: CaptionsAnswer, { language, change }: Ask): Promise<Settled> => {
     if (isLost(answer)) {
       seen.lose(language, change);
-    } else if (settled.list || settled.isOld) {
+      return afterLost(videoId, language, change);
+    }
+    const isPerhapsOwn = seen.isPerhapsOwn(language);
+    const settled = settledBy(answer, { language, change, isPerhapsOwn });
+    if (settled.list || settled.isOld) {
       seen.settle(language);
     }
+    return settled;
+  };
+  const run = async (asked: Ask, answer: Promise<CaptionsAnswer>): Promise<boolean> => {
+    setBusy(asked.language);
+    setMessage(null);
+    const settled = await settle(await answer, asked);
     setBusy(null);
     if (settled.list) {
       setList(settled.list);
@@ -87,19 +92,25 @@ export function useCaptions(videoId: string, found: CaptionsList): CaptionsDesk 
     setMessage(settled.message);
     return settled.message.ok;
   };
+  return { languages: list.languages, savedAt: seen.of, busy, message, run };
+}
+
+/** The captions of one video, whatever page shows them. */
+export function useCaptions(videoId: string, found: CaptionsList): CaptionsDesk {
+  const { languages, savedAt, busy, message, run } = useChange(videoId, found);
   const asked = (language: CaptionLanguage) => ({
     videoId,
     language,
-    savedAt: seen.of(language),
+    savedAt: savedAt(language),
   });
   const send: CaptionsDesk['send'] = (language, file) => {
     const answer =
       file.size > CAPTIONS_MAX_BYTES
         ? Promise.resolve({ ok: false, problem: { code: 'payload_too_large' } } as const)
         : sendCaptions(asked(language), file);
-    return run(language, languages.includes(language) ? 'replaced' : 'added', answer);
+    return run({ language, change: languages.includes(language) ? 'replaced' : 'added' }, answer);
   };
   const remove: CaptionsDesk['remove'] = (language) =>
-    run(language, 'removed', removeCaptions(asked(language)));
+    run({ language, change: 'removed' }, removeCaptions(asked(language)));
   return { languages, busy, message, send, remove };
 }
