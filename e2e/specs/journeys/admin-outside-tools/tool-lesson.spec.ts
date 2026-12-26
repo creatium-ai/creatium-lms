@@ -15,6 +15,19 @@ const LESSON = 'First practice call';
 const toolField = (page: Page) =>
   page.getByRole('dialog').getByRole('combobox', { name: 'Outside tool' });
 
+// The dialog and then the list move into place. A click during that move can miss the option.
+async function chooseTool(page: Page, name: string): Promise<void> {
+  const field = toolField(page);
+  await expect(page.getByRole('dialog')).toHaveCSS('transform', 'none');
+  await field.click();
+  const option = page.getByRole('option', { name, exact: true });
+  const menu = page.locator('[data-popper-placement] [data-motion]').filter({ has: option });
+  await expect(menu).toHaveCSS('transform', 'none');
+  await option.click();
+  await expect(field).toHaveAttribute('aria-expanded', 'false');
+  await expect(field).toContainText(name);
+}
+
 async function openStep(page: Page): Promise<ModulesPage> {
   const modules = new ModulesPage(page);
   await modules.open(COURSES.divided);
@@ -54,11 +67,7 @@ test.describe('an outside tool as a lesson', () => {
     await api.addTool(QUIZ);
     const modules = await openStep(page);
     const { courses } = modules;
-    const choose = async (name: string) => {
-      await toolField(page).click();
-      await page.getByRole('option', { name }).click();
-    };
-    await choose(TOOL);
+    await chooseTool(page, TOOL);
     await courses.dialogField('Name').fill(LESSON);
     await courses.dialogButton('Add tool').click();
     await courses.dialogButton('Done').click();
@@ -69,9 +78,9 @@ test.describe('an outside tool as a lesson', () => {
     await modules.choose(modules.itemMenu(LESSON), 'Change');
     const link = courses.dialogField('Link in the tool');
     await expect(link).toHaveValue(START);
-    await choose(QUIZ);
+    await chooseTool(page, QUIZ);
     await expect(link).toHaveValue('');
-    await choose(TOOL);
+    await chooseTool(page, TOOL);
     await expect(link).toHaveValue(START);
   });
 
@@ -84,8 +93,7 @@ test.describe('an outside tool as a lesson', () => {
     const { id } = await api.addTool(QUIZ);
     const modules = await openStep(page);
     const { courses } = modules;
-    await toolField(page).click();
-    await page.getByRole('option', { name: QUIZ }).click();
+    await chooseTool(page, QUIZ);
     await courses.dialogButton('Add tool').click();
     await courses.dialogButton('Done').click();
     await api.removeTool(id);
