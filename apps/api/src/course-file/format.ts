@@ -15,6 +15,7 @@ import {
   Title,
 } from '@open-lms/contracts';
 import { z } from 'zod';
+import { MAX_IDENTIFIER } from './limits.js';
 
 /**
  * What `course.json` in the file of a course says. The other files have numbers for names, and it
@@ -43,6 +44,8 @@ const Scorm = z.strictObject({
   package: PackageFolder,
   /** Which lesson of the package it is, as its manifest has it: a package can have several. */
   launch: z.string().min(1).max(MAX_LAUNCH),
+  /** Its item in the manifest: two lessons can have one address. Without it, their order says it. */
+  identifier: z.string().min(1).max(MAX_IDENTIFIER).optional(),
 });
 const Cmi5 = z.strictObject({ kind: z.literal('cmi5'), package: PackageFolder });
 const Page = z.strictObject({ kind: z.literal('page'), page: PageFile });

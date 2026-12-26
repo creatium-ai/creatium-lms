@@ -2,7 +2,12 @@ import { type CourseContents } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { describe } from './describe.js';
 import { COURSE_JSON } from './format.js';
-import { COURSE_FILE_LIMITS, MAX_COURSE_JSON, MAX_LISTED_FILES } from './limits.js';
+import {
+  COURSE_FILE_LIMITS,
+  MAX_COURSE_JSON,
+  MAX_IDENTIFIER_BYTES,
+  MAX_LISTED_FILES,
+} from './limits.js';
 import { hasMoreFolders } from './folders.js';
 import { captionsName, foldersOf, pageName, pictureName, videoName } from './names.js';
 import { type ZipEntry, zipBytes } from './zip-writer.js';
@@ -16,13 +21,14 @@ const ANY_PAGE = pageName(1);
 
 /** At least as large as what goes in: the text of a page here is never shorter than in the file. */
 function sizesOf(contents: CourseContents): Sized[] {
-  const { video, uploads, written } = contents;
+  const { played, video, uploads, written } = contents;
   const folders = foldersOf(uploads);
   const course = JSON.stringify(
-    describe(contents, contents.course.coverVersion ? COVER : undefined),
+    describe(contents, { cover: contents.course.coverVersion ? COVER : undefined }),
   );
   return [
-    { name: COURSE_JSON, size: Buffer.byteLength(course) },
+    // Which lessons they are is read later, from the packages.
+    { name: COURSE_JSON, size: Buffer.byteLength(course) + played.length * MAX_IDENTIFIER_BYTES },
     { name: LONGEST, size: written.bytes },
     ...Array.from({ length: written.pages + written.pictures }, () => ({ name: LONGEST, size: 0 })),
     ...(video ? [{ name: videoName(video.contentType), size: video.byteSize }] : []),

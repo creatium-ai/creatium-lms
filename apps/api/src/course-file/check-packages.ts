@@ -2,7 +2,7 @@ import { type NewPackageRow } from '@open-lms/db';
 import { CMI5_MANIFEST, type Cmi5Contents } from '../cmi5/course-structure.js';
 import { checkPackage, type FoundPackage } from '../scorm/package/import.js';
 import { DEFAULT_LIMITS } from '../scorm/package/limits.js';
-import { type PackageLaunch, SCORM_MANIFEST } from '../scorm/package/manifest.js';
+import { lessonsIn, type PackageLaunch, SCORM_MANIFEST } from '../scorm/package/manifest.js';
 import { type ZipListing } from '../scorm/package/zip.js';
 import { type Files } from './files.js';
 import { type CourseFile, lessonsOf } from './format.js';
@@ -53,11 +53,14 @@ async function checkOne(files: Files, folder: string, kind: Playing['kind']) {
   return { ...found, folder, listing } as CheckedPackage;
 }
 
-/** The lesson of a SCORM package with that address. Of several, the one that has its turn. */
-function lessonAt({ groups, ...only }: PackageLaunch, launch: string, turn: number) {
-  const lessons = groups?.flatMap((group) => group.lessons) ?? [only];
-  const same = lessons.filter(({ launchHref }) => launchHref === launch);
-  return same[Math.min(turn, same.length - 1)];
+type PlayingScorm = Extract<Playing, { kind: 'scorm' }>;
+
+/** The lesson of a SCORM package it names. Of several with its address, the one that has its turn. */
+function lessonAt(from: PackageLaunch, { launch, identifier }: PlayingScorm, turn: number) {
+  const same = lessonsIn(from).filter(({ launchHref }) => launchHref === launch);
+  return identifier === undefined
+    ? same[Math.min(turn, same.length - 1)]
+    : same.find(({ itemIdentifier }) => itemIdentifier === identifier);
 }
 
 /** Picks the lessons of packages by their addresses, as `course.json` names them. */
@@ -75,7 +78,7 @@ export function lessonPicker(packages: readonly CheckedPackage[]) {
     const key = `${content.package} ${content.launch}`;
     const turn = turns.get(key) ?? 0;
     turns.set(key, turn + 1);
-    const lesson = lessonAt(from.launch, content.launch, turn);
+    const lesson = lessonAt(from.launch, content, turn);
     if (!lesson) {
       throw refusedFile('A lesson is not in its package', content.package);
     }

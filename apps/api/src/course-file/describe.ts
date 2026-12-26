@@ -3,6 +3,7 @@ import { type CourseContents, type PlayedPackage } from '@open-lms/db';
 import { toLinkShown } from '../routes/link-shown.js';
 import { type ContentInFile, type CourseFile, HEADER, type ItemContentInFile } from './format.js';
 import { captionsName, foldersOf, pagesOf, videoName } from './names.js';
+import { type Identifiers } from './which-lesson.js';
 
 type InFile = ContentInFile | ItemContentInFile;
 type Row = CourseContents['course'] | CourseContents['items'][number];
@@ -12,6 +13,7 @@ interface Names {
   pages: ReadonlyMap<string, string>;
   folders: ReadonlyMap<string, string>;
   played: ReadonlyMap<string | null, PlayedPackage>;
+  identifiers: Identifiers;
 }
 
 function packageContent(names: Names, kind: 'scorm' | 'cmi5', itemId: string | null) {
@@ -20,9 +22,12 @@ function packageContent(names: Names, kind: 'scorm' | 'cmi5', itemId: string | n
   if (!folder) {
     return null;
   }
-  return kind === 'scorm'
-    ? { kind, package: folder, launch: played.launchHref ?? '' }
-    : { kind, package: folder };
+  if (kind === 'cmi5') {
+    return { kind, package: folder };
+  }
+  const identifier = names.identifiers.get(itemId);
+  const launch = played.launchHref ?? '';
+  return { kind, package: folder, launch, ...(identifier && { identifier }) };
 }
 
 /** What is at an address: the columns that say how it is opened and when it is done. */
@@ -92,13 +97,23 @@ const required = <T>(content: T | null, itemId: string): T => {
   return content;
 };
 
-/** What `course.json` says. `cover` is the name of its uploaded picture, when it has one. */
-export function describe(contents: CourseContents, cover?: string): CourseFile {
+interface FoundOut {
+  /** The name of its uploaded picture, when it has one. */
+  cover?: string;
+  identifiers?: Identifiers;
+}
+
+/** What `course.json` says. */
+export function describe(
+  contents: CourseContents,
+  { cover, identifiers = new Map() }: FoundOut = {},
+): CourseFile {
   const { course, modules, items, played, uploads } = contents;
   const names: Names = {
     pages: pagesOf(items),
     folders: foldersOf(uploads),
     played: new Map(played.map((one) => [one.itemId, one])),
+    identifiers,
   };
   const lessonsIn = (moduleId: string) =>
     items

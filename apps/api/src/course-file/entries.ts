@@ -1,4 +1,3 @@
-import { type Readable } from 'node:stream';
 import {
   captionsIn,
   type CourseContents,
@@ -9,11 +8,12 @@ import {
   type StoredFiles,
 } from '@open-lms/db';
 import { type ObjectStore } from '../storage/object-store.js';
-import { storageUnavailable } from '../videos/storage-errors.js';
 import { describe } from './describe.js';
 import { COURSE_JSON } from './format.js';
 import { captionsName, foldersOf, pagesOf, pictureName, videoName } from './names.js';
 import { picturesIn, withPictures } from './pages.js';
+import { storedBytes } from './stored-bytes.js';
+import { identifiersOf } from './which-lesson.js';
 import { type ZipEntry } from './zip-writer.js';
 
 /** Where uploads are kept. Either is missing on an install that does not have them. */
@@ -41,28 +41,6 @@ function found<T>(row: T | undefined, what: string): T {
     throw new Error(`${what} of the course went away while its file was written`);
   }
   return row;
-}
-
-/** Opened only when its turn comes, and closed as soon as nobody waits for it. */
-async function* storedBytes(
-  store: ObjectStore | undefined,
-  gone: AbortSignal,
-  key: string,
-): AsyncGenerator<Buffer> {
-  const object = await store?.get(key, undefined, gone);
-  if (!object) {
-    throw storageUnavailable(new Error('a file of the course is missing from storage'));
-  }
-  const { body } = object;
-  const close = (): Readable => body.destroy();
-  gone.addEventListener('abort', close, { once: true });
-  try {
-    gone.throwIfAborted();
-    yield* body as AsyncIterable<Buffer>;
-  } finally {
-    gone.removeEventListener('abort', close);
-    body.destroy();
-  }
 }
 
 const stored = (
@@ -143,12 +121,13 @@ export async function* entriesOf(
 ): AsyncGenerator<ZipEntry> {
   const { id, organisationId, coverVersion } = contents.course;
   const pictures = new Pictures();
+  const identifiers = await identifiersOf(source, contents);
   if (coverVersion === null) {
-    yield json(COURSE_JSON, describe(contents));
+    yield json(COURSE_JSON, describe(contents, { identifiers }));
   } else {
     const cover = found(await findCoursePicture(source.db, organisationId, id), 'the picture');
     const name = pictures.next(cover.contentType);
-    yield json(COURSE_JSON, describe(contents, name));
+    yield json(COURSE_JSON, describe(contents, { cover: name, identifiers }));
     yield whole(name, cover.bytes);
   }
   yield* pageEntries(source, contents, pictures);

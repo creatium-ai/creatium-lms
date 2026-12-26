@@ -1,3 +1,4 @@
+import { type Readable } from 'node:stream';
 import { ApiError } from '../../errors.js';
 import { type ObjectStore } from '../../storage/object-store.js';
 import { DEFAULT_LIMITS, type PackageLimits } from './limits.js';
@@ -65,9 +66,15 @@ export function packagePrefix(
   return `${kind}/${organisationId}/${courseId}/${packageId}/`.toLowerCase();
 }
 
-async function readManifest<L extends Launchable>(
+/** The files of a package by name: in its zip, or in storage. */
+interface NamedFiles<F extends { name: string; size: number }> {
+  files: readonly F[];
+  open(file: F): Readable;
+}
+
+export async function readManifest<L extends Launchable, F extends { name: string; size: number }>(
   { name, read }: PackageManifest<L>,
-  listing: ZipListing,
+  listing: NamedFiles<F>,
   limits: PackageLimits,
 ): Promise<L> {
   const file = listing.files.find((candidate) => candidate.name === name);

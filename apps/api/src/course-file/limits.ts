@@ -17,5 +17,10 @@ export const COURSE_FILE_LIMITS: PackageLimits = {
 /** Bytes of `course.json`: two hundred lessons with the longest texts and addresses fit. */
 export const MAX_COURSE_JSON = 2 * 1024 * 1024;
 
+/** Of a lesson in the manifest of its package. A longer one is left out: the order then says it. */
+export const MAX_IDENTIFIER = 255;
+/** As JSON, with its name: a character takes three bytes at most, or two with a backslash. */
+export const MAX_IDENTIFIER_BYTES = 3 * MAX_IDENTIFIER + 20;
+
 /** Each lesson of a package has a list of all its files. This is over all of them together. */
 export const MAX_LISTED_FILES = 200_000;

@@ -33,8 +33,10 @@ export interface PlayedPackage {
   /** Null for a course without modules. */
   itemId: string | null;
   storagePrefix: string;
-  /** Which lesson of a SCORM package it is. A cmi5 package has only one. */
+  title: string;
+  /** What the manifest says of this lesson of a SCORM package. A cmi5 package has only one. */
   launchHref: string | null;
+  settings: Record<string, unknown> | null;
 }
 
 export interface FileOfVideo {
@@ -81,8 +83,9 @@ async function packagesIn(tx: Transaction, course: CourseRow, items: readonly Co
     if (!row || !isPackageKind(kind)) {
       continue;
     }
-    const { id, storagePrefix } = row;
-    played.push({ itemId, storagePrefix, launchHref: 'launchHref' in row ? row.launchHref : null });
+    const { id, storagePrefix, title } = row;
+    const { launchHref, settings } = kind === 'scorm' ? row : { launchHref: null, settings: null };
+    played.push({ itemId, storagePrefix, title, launchHref, settings });
     if (!uploads.has(storagePrefix)) {
       uploads.set(storagePrefix, { kind, storagePrefix, files: await filesOf(tx, kind, id) });
     }

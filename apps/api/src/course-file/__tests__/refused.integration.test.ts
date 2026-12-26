@@ -186,6 +186,11 @@ describe('the file of a course is refused, and nothing of it stays', () => {
       'packages/1',
     ],
     [
+      'has a lesson its package has under another name',
+      lesson(1, 0, (c) => (c.identifier = 'item2')),
+      'packages/1',
+    ],
+    [
       'has a package of two kinds',
       lesson(1, 1, (c) => {
         delete c.launch;
