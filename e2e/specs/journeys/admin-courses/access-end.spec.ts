@@ -38,6 +38,8 @@ test('an admin sets the day access ends, and is told when it was changed meanwhi
     await change(courses, '2999-01-14');
     await expect(courses.dialog.getByRole('checkbox', { name: 'Set a due date' })).toBeVisible();
     await expectSound(page);
+    await courses.dialog.getByRole('checkbox', { name: 'Set a due date' }).check();
+    await courses.dialog.getByLabel('Due date', { exact: true }).fill('2998-12-31');
     await expectSameWidth();
     // One of them with an error under it.
     await change(courses, '2000-01-14');
