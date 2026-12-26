@@ -69,10 +69,22 @@ export const COURSE_TABLES: readonly MovedTable[] = [
     atATime: LARGE,
   },
   {
+    table: schema.lessonFiles,
+    moves: columns(
+      `id organisation_id state file_name byte_size content_type storage_key uploaded_by created_at
+       ready_at`,
+    ),
+    // The new LMS finds out by itself what nothing uses, and waits its own day.
+    leaves: columns('unused_since'),
+    // One that is still coming in has no file yet. It is uploaded again on the new LMS.
+    whose: (organisationId) =>
+      sql`lesson_files.organisation_id = ${organisationId} and lesson_files.state = 'ready'`,
+  },
+  {
     table: schema.libraryItems,
     moves: columns(
       `id organisation_id kind title description content_url duration_seconds completion_rule
-       completion_percent launch_target_id lti_tool_id activity open_in may_record page_id
+       completion_percent launch_target_id lti_tool_id activity open_in may_record page_id file_id
        thumbnail_url added_by archived_at created_at updated_at`,
     ),
   },
@@ -81,7 +93,8 @@ export const COURSE_TABLES: readonly MovedTable[] = [
     moves: columns(
       `id organisation_id course_id module_id kind title description position content_url
        duration_seconds completion_rule completion_percent launch_target_id lti_tool_id activity
-       open_in may_record page_id video_id library_item_id removed_at created_at updated_at`,
+       open_in may_record page_id file_id video_id library_item_id removed_at created_at
+       updated_at`,
     ),
   },
   {

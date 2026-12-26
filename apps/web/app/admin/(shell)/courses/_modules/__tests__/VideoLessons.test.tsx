@@ -258,7 +258,7 @@ describe('a new lesson from an uploaded video', () => {
     it('saves a lesson that was added meanwhile before it goes on', async () => {
       await refusedOnce();
       await press(ADD_COPY.back);
-      await press(/^Web page or PDF/);
+      await press(/^Web page/);
       const link = screen.getAllByRole('textbox')[0]!;
       fireEvent.change(link, { target: { value: 'https://learn.example.org/extra' } });
       await press(ADD_LABEL.link);

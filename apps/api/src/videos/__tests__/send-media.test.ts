@@ -22,7 +22,8 @@ async function serving(bodies: Readable[], check: Sending['check'] = () => Promi
   const failed = vi.fn<(code: unknown, begun: boolean) => void>();
   const store = memoryMediaStore();
   const all = { length: STRETCH_BYTES, totalLength: file.byteSize, contentType: file.contentType };
-  store.get = () => Promise.resolve({ body: bodies.shift() ?? Readable.from([]), ...all });
+  store.get = (_key, range) =>
+    Promise.resolve({ body: bodies.shift() ?? Readable.from([]), range, ...all });
   const app = express();
   app.get('/', (req, res) => sendMedia({ store, file, check }, req, res));
   app.use((err: { code?: unknown }, _req: Request, res: Response, _next: NextFunction) => {

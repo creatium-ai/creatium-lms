@@ -1,4 +1,5 @@
 import type { Course, ShownContent, ShownKind } from '../../../../_api/course-shape';
+import { authorFilePath, fileShownOf, type FileShown } from '../../../../_api/lesson-file';
 import type { LinkShown } from '../../../../_api/link-activity';
 import { isPackageKind } from '../../../../_api/package-kind';
 import { kindLabel } from '../_copy/courses';
@@ -9,6 +10,8 @@ export interface CurriculumItem {
   kind: ShownKind;
   /** What a link is, when it is more than a page. */
   activity?: LinkShown['activity'];
+  /** What a file is. */
+  fileType?: FileShown['fileType'];
   /** What it is called: its title, or where it has none its file or its address without the scheme. */
   name: string;
   description?: string;
@@ -46,7 +49,7 @@ const canFollow = (kind: ShownKind, url: string): boolean => kind !== 'lti' && W
 
 /** What a course's own name already says is left to its file, its address or its type. */
 function nameOf(content: ShownContent): string {
-  if (content.kind === 'video' && content.file) {
+  if ((content.kind === 'video' || content.kind === 'file') && content.file) {
     return content.file.fileName;
   }
   return 'url' in content && content.url !== null
@@ -54,12 +57,25 @@ function nameOf(content: ShownContent): string {
     : kindLabel(content.kind);
 }
 
-type Facts = Pick<CurriculumItem, 'kind' | 'activity' | 'about' | 'href' | 'preview'>;
+type Facts = Pick<CurriculumItem, 'kind' | 'activity' | 'fileType' | 'about' | 'href' | 'preview'>;
+
+/** What only a link has: what it is, when it is more than a page, and whether it shows here. */
+const linkFacts = (content: ShownContent): Pick<Facts, 'activity' | 'preview'> =>
+  content.kind === 'link'
+    ? {
+        ...(content.activity ? { activity: content.activity } : {}),
+        ...(content.openIn === 'frame' ? { preview: true } : {}),
+      }
+    : {};
 
 function factsOf(content: ShownContent): Facts {
   const { kind } = content;
   if (content.kind === 'page') {
     return { kind, about: completionOf(content) };
+  }
+  if (content.kind === 'file') {
+    const href = authorFilePath(content.file.fileId);
+    return { kind, ...fileShownOf(content), about: completionOf(content), href };
   }
   if (!('url' in content)) {
     return { kind, about: isPackageKind(kind) ? ON_REPORT : UNKNOWN };
@@ -68,8 +84,7 @@ function factsOf(content: ShownContent): Facts {
   // An uploaded video has a file instead of an address, and is not opened from here.
   return {
     kind,
-    ...(content.kind === 'link' && content.activity ? { activity: content.activity } : {}),
-    ...(content.kind === 'link' && content.openIn === 'frame' ? { preview: true } : {}),
+    ...linkFacts(content),
     about,
     ...(content.url !== null && canFollow(kind, content.url) ? { href: content.url } : {}),
   };

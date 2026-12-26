@@ -2,6 +2,7 @@ import { eq, sql } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
 import { type LibraryField } from '../audit-library.js';
 import { linkColumns, placedColumns, withLiveTool } from '../courses/content-values.js';
+import { holdLessonFiles } from '../lesson-files/read.js';
 import { holdLiveLtiTool } from '../lti/tools.js';
 import { libraryItems } from '../schema.js';
 import { type Database } from '../sign-in.js';
@@ -17,20 +18,32 @@ import {
 function columnsOf(content: LibraryContentValues) {
   // The library has no uploaded videos, and its table has no column for one.
   const { videoId: _file, ...columns } = placedColumns(content);
-  const { kind, contentUrl, pageId = null } = content;
-  return { ...columns, ...linkColumns(content), kind, contentUrl, pageId };
+  const { kind, contentUrl, pageId = null, fileId = null } = content;
+  return { ...columns, ...linkColumns(content), kind, contentUrl, pageId, fileId };
 }
 
-/** `no_such_tool`: it opens a tool that is not registered, or was removed. */
+/** Held to the end, so the sweep does not take the file while the item that names it is saved. */
+async function hasFile(tx: Transaction, actor: AuditActor, content?: LibraryContentValues) {
+  const ids = content?.fileId ? [content.fileId] : [];
+  return (await holdLessonFiles(tx, actor.organisationId, ids)).length === 0;
+}
+
+/**
+ * `no_such_tool`: it opens a tool that is not registered, or was removed. `no_such_file`: the
+ * uploaded file is not the organisation's, or not there any more.
+ */
 export const addLibraryItem = (
   db: Database,
   actor: AuditActor,
   { content: sent, ...values }: NewLibraryItem,
-): Promise<LibraryItemRecord | 'no_such_tool'> =>
+): Promise<LibraryItemRecord | 'no_such_tool' | 'no_such_file'> =>
   db.transaction(async (tx) => {
     const content = await withLiveTool(tx, actor.organisationId, sent);
     if (!content) {
       return 'no_such_tool';
+    }
+    if (!(await hasFile(tx, actor, content))) {
+      return 'no_such_file';
     }
     const [item] = await tx
       .insert(libraryItems)
@@ -46,7 +59,7 @@ export const addLibraryItem = (
       targetId: item.id,
       details: {},
     });
-    return { ...item, usedInCourses: 0 };
+    return (await findLibraryItem(tx, actor.organisationId, item.id)) as LibraryItemRecord;
   });
 
 /** The item as it is, held until the transaction ends. */
@@ -117,7 +130,7 @@ export const updateLibraryItem = (
   id: string,
   sent: LibraryItemChanges,
   seenUpdatedAt?: Date,
-): Promise<LibraryItemRecord | 'changed_elsewhere' | 'no_such_tool' | undefined> =>
+): Promise<LibraryItemRecord | 'changed_elsewhere' | 'no_such_tool' | 'no_such_file' | undefined> =>
   db.transaction(async (tx) => {
     const item = await held(tx, actor, id);
     if (!item) {
@@ -131,6 +144,9 @@ export const updateLibraryItem = (
     if (changed.length > 0) {
       if (isStale(item, seenUpdatedAt)) {
         return 'changed_elsewhere';
+      }
+      if (!(await hasFile(tx, actor, changes.content))) {
+        return 'no_such_file';
       }
       await writeChanges(tx, actor, id, changes, changed);
     }

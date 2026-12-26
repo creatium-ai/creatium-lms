@@ -49,11 +49,13 @@ export function sendFile(
   res: ServerResponse,
   file: Buffer,
   type: string,
+  more: Readonly<Record<string, string>> = {},
 ): void {
   const head = {
     'content-type': type,
     'accept-ranges': 'bytes',
     'cache-control': 'no-store',
+    ...more,
   };
   const range = RANGE.exec(req.headers.range ?? '');
   if (!range) {

@@ -1,10 +1,9 @@
 'use client';
 
-import { ConfirmDialog, Notice } from '@open-lms/maker-ui';
+import { Notice } from '@open-lms/maker-ui';
 import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
 import type { CompletedUpload } from '../../../../_api/course-shape';
 import { VisuallyHidden } from '../../../_ui/parts';
-import { useCloseWarning, useHeldBack, useScreenOn } from '../_upload/browser';
 import { CancelQuestion } from '../_upload/CancelQuestion';
 import { Choosing, saidOf } from '../_upload/Choosing';
 import type { Stage, UploadDesk } from '../_upload/desk';
@@ -13,6 +12,7 @@ import { aboutFile } from '../_upload/Done';
 import { Sending } from '../_upload/Sending';
 import * as U from '../_upload/styles';
 import { UPLOAD_COPY } from '../_upload/upload-copy';
+import { useClosing } from '../_upload/useClosing';
 import { EDITOR_COPY as C } from './editor-copy';
 import * as S from './package-part-styles';
 import type { VideoItem } from './useVideoItem';
@@ -114,32 +114,22 @@ const LEAVING = {
 /** Closing a dialog while its video is on the way: asked first, as that stops the sending. */
 export function useVideoClosing({ state, settle }: VideoItem, onClose: () => void) {
   const { stage } = state;
-  const [isAsking, setAsking] = useState(false);
   const during = stage.kind === 'sending' ? stage.progress.phase : null;
-  const isSending = during !== null;
-  useScreenOn(isSending);
-  useCloseWarning(during === 'sending');
-  useHeldBack(isSending, () => setAsking(true));
   const leave = () => {
     onClose();
     settle();
   };
-  const question = (
-    <ConfirmDialog
-      open={isAsking && isSending}
-      {...LEAVING[during ?? 'sending']}
-      confirmLabel={UPLOAD_COPY.leave}
-      cancelLabel={UPLOAD_COPY.stay}
-      onClose={() => setAsking(false)}
-      onConfirm={leave}
-    />
-  );
+  const closing = useClosing({
+    isSending: during !== null,
+    isLost: during === 'sending',
+    words: { ...LEAVING[during ?? 'sending'], confirmLabel: UPLOAD_COPY.leave },
+    onClose: leave,
+  });
   return {
-    question,
+    ...closing,
     /** Nothing is on its way, so the dialog has its buttons. */
     isIdle: stage.kind === 'choosing' || stage.kind === 'done',
     /** What was changed is being saved, which has to end first. */
     isSaving: stage.kind === 'starting',
-    close: () => (isSending ? setAsking(true) : leave()),
   };
 }

@@ -27,6 +27,7 @@ const ICONS: readonly (readonly [start: string, icon: AdminIconName])[] = [
   ['enrolment', 'bookOpen'],
   ['course.', 'bookOpen'],
   ['library_item.', 'books'],
+  ['lesson_file.', 'books'],
   ['learning_path.', 'books'],
   ['video_upload.', 'play'],
   ['video_captions.', 'play'],

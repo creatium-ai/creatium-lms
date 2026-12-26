@@ -18,7 +18,7 @@ import { NO_AI_PROVIDERS, type AiProviders } from './modules/ai-provider/setting
 import { type LaunchKey } from './modules/context/launch-keys.js';
 import { type InviteSetup } from './invites/setup.js';
 import { registerManyLms } from './my-lms/register.js';
-import { registerVideoRoutes } from './videos/register.js';
+import { registerUploadRoutes, type LessonFileOptions } from './videos/register.js';
 import { registerWaysIn } from './my-lms/ways-in.js';
 import { type ReadinessChecks } from './readiness.js';
 import { registerAiProviderRoutes } from './routes/ai-provider.js';
@@ -62,7 +62,7 @@ import { type ScormContent } from './scorm/launch.js';
 import { type MoveInDeps } from './move-in/deps.js';
 import { type MediaStore } from './storage/media-store.js';
 
-export interface AppOptions {
+export interface AppOptions extends LessonFileOptions {
   db?: Database;
   readiness?: ReadinessChecks;
   authenticate?: Authenticate;
@@ -223,7 +223,7 @@ export function createApp(given: AppOptions = {}): Express {
   registerMoveInRoutes(api, options.moveIn);
   registerPausedMoveRoutes(app, databaseOf(options), options.authenticate, log);
   registerConnectors(api, options);
-  registerVideoRoutes(api, databaseOf(options), options);
+  registerUploadRoutes(api, databaseOf(options), options);
   mountScim(app, databaseOf(options), log, options.scimBaseUrl);
   mountLti(app, lti);
   app.locals.routes = api.routes;

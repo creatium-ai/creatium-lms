@@ -1,7 +1,6 @@
 'use client';
 
-import { ConfirmDialog } from '@open-lms/maker-ui';
-import { useEffect, useRef, useState, type JSX } from 'react';
+import { useEffect, useRef, type JSX } from 'react';
 import { VisuallyHidden } from '../../../_ui/parts';
 import { WorthKnowing } from '../_package/Added';
 import { Choosing, Refused, saidOf } from '../_package/Choosing';
@@ -14,8 +13,8 @@ import {
 import type { Stage } from '../_package/run';
 import type { PackageUpload } from '../_package/usePackageUpload';
 import { Working } from '../_package/Working';
-import { useCloseWarning, useHeldBack, useScreenOn } from '../_upload/browser';
 import * as U from '../_upload/styles';
+import { useClosing } from '../_upload/useClosing';
 import * as S from './package-part-styles';
 
 type DoneProps = Pick<Extract<Stage, { kind: 'done' }>, 'added' | 'lessons'>;
@@ -71,34 +70,15 @@ export function PackagePart({ upload, lead, note, hint }: PackagePartProps): JSX
   );
 }
 
-/** Closing a dialog while its package is on the way: asked first, as that ends the sending. */
-export function useClosing(upload: PackageUpload, onClose: () => void) {
-  const { stage, cancel } = upload;
-  const [isAsking, setAsking] = useState(false);
-  const during = stage.kind === 'sending' || stage.kind === 'checking' ? stage.kind : null;
-  const isSending = during !== null;
-  useScreenOn(isSending);
-  useCloseWarning(isSending);
-  useHeldBack(isSending, () => setAsking(true));
-  const question = (
-    <ConfirmDialog
-      open={isAsking && isSending}
-      {...P.closing[during ?? 'sending']}
-      confirmLabel={P.close}
-      cancelLabel={P.stay}
-      onClose={() => setAsking(false)}
-      onConfirm={() => {
-        cancel();
-        onClose();
-      }}
-    />
-  );
+/** Closing the dialog of a package. */
+export function usePackageClosing({ stage, cancel }: PackageUpload, onClose: () => void) {
+  const during = stage.kind === 'checking' ? stage.kind : 'sending';
+  const isSending = stage.kind === during;
   return {
-    question,
+    ...useClosing({ isSending, words: P.closing[during], cancel, onClose }),
     /** Nothing is on its way, so the dialog has its buttons. */
     isIdle: stage.kind === 'choosing' || stage.kind === 'done',
     /** That has to end first. */
     isSaving: stage.kind === 'saving',
-    close: () => (isSending ? setAsking(true) : onClose()),
   };
 }

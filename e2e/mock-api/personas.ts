@@ -254,6 +254,15 @@ export const PEOPLE = {
     roles: [],
     permissions: [],
   },
+  // Enrolled in one course of files to read.
+  'files-learner': {
+    id: '8c9d0e1f-2a3b-4c4d-9e5f-6a7b8c9d0e1f',
+    organisationId: ORGANISATION,
+    email: 'lena.fischer@example.org',
+    displayName: 'Lena Fischer',
+    roles: [],
+    permissions: [],
+  },
   // On one path of courses made of modules.
   'modules-path-learner': {
     id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d0e',

@@ -7,7 +7,7 @@ import type { CourseModules } from '../../../../_api/course-shape';
 import { fetchCourses } from '../../../../_api/courses';
 import { coursePath } from '../_course/model';
 import { COURSES_PATH } from '../_list/list-state';
-import { failureOf, type Failure } from './outcome';
+import { failureOf, goneFile, type Failure } from './outcome';
 
 export type ModulesAnswer =
   | { kind: 'modules'; modules: CourseModules }
@@ -34,7 +34,11 @@ function answerOf(result: ModulesResult, sent?: SaveModulesBody): ModulesAnswer 
   if (result.kind === 'not_in_library') {
     return { kind: result.kind, title: titleAt(result.path, sent) };
   }
-  return result.kind === 'modules_changed' ? { kind: result.kind } : failureOf(result);
+  if (result.kind === 'modules_changed') {
+    return { kind: result.kind };
+  }
+  const file = goneFile(result);
+  return file === undefined ? failureOf(result) : { kind: 'file_gone', title: titleAt(file, sent) };
 }
 
 export async function readCourseModules(id: unknown): Promise<ModulesAnswer> {

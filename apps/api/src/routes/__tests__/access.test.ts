@@ -97,6 +97,7 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['post', '/me/attempts/:attemptId/playback', 'signed-in'],
   ['get', '/me/courses/:courseId/video-preview', 'signed-in'],
   ['get', '/me/courses/:courseId/items/:itemId/video-preview', 'signed-in'],
+  ['get', '/me/courses/:courseId/items/:itemId/file', 'signed-in'],
 ];
 
 const OURS =

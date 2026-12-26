@@ -467,6 +467,12 @@ export function permissionsNow(token: string): string[] {
     : [];
 }
 
+/** The company of whoever holds this token. */
+export function companyOf(token: string): string | undefined {
+  const key = token.replace(NONCE, '');
+  return Object.hasOwn(PEOPLE, key) ? PEOPLE[key as keyof typeof PEOPLE].organisationId : undefined;
+}
+
 /** The people and groups routes, which share one organisation per token. */
 export const isPeoplePath = (pathname: string): boolean =>
   /^\/(?:people|groups|invites|mail|admin\/mail|admin\/course-emails)(?:\/|$)/.test(pathname) ||

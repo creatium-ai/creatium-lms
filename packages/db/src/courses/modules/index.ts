@@ -8,6 +8,7 @@ export {
   type ModuleTotals,
   type ReadItem,
   type ReadModule,
+  type ItemFiles,
   type ReadModules,
   type ShownItem,
 } from './read.js';

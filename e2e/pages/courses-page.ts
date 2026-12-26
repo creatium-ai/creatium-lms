@@ -12,7 +12,8 @@ export const KEPT_COURSE_KEY = 'open-lms.new-course.v3';
 export type LessonKind =
   | 'Page'
   | 'Video'
-  | 'Web page or PDF'
+  | 'File'
+  | 'Web page'
   | 'SCORM or cmi5'
   | 'Coach'
   | 'Roleplay'
@@ -98,7 +99,7 @@ export class CoursesPage {
   }
 
   /** Opens the dialog for a new lesson of a module, at the fields of its kind. */
-  async startItem(module = 'Untitled', kind: LessonKind = 'Web page or PDF'): Promise<void> {
+  async startItem(module = 'Untitled', kind: LessonKind = 'Web page'): Promise<void> {
     await this.askForItem(module);
     await this.tile(kind).click();
   }

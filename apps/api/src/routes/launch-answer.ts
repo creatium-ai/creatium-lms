@@ -1,6 +1,7 @@
 import { type ItemLaunchResponse, PageDoc } from '@open-lms/contracts';
 import {
   findPage,
+  lessonFilesById,
   REPORT_EVERY_SECONDS,
   videoFiles,
   type Database,
@@ -18,6 +19,12 @@ type Owner = { organisationId: string; userId: string };
 async function writtenIn(db: Database, { organisationId }: Owner, pageId: string | null) {
   const page = pageId === null ? undefined : await findPage(db, organisationId, pageId);
   return page ? { page: PageDoc.parse(page.doc) } : {};
+}
+
+/** The PDF, Word file or slide deck that an item is. */
+async function fileOf(db: Database, { organisationId }: Owner, item: Launched['item']) {
+  const fileId = item?.fileId;
+  return fileId ? (await lessonFilesById(db, organisationId, [fileId])).get(fileId) : undefined;
 }
 
 /** Undefined when the file was replaced since the launch: the answer is about the one from before. */
@@ -43,7 +50,8 @@ export async function launchAnswer(
 ): Promise<Omit<ItemLaunchResponse, 'scorm' | 'cmi5' | 'lti'> | undefined> {
   const { videoId } = item ?? course;
   const files = videoId ? await videoFiles(db, owner.organisationId, [videoId]) : undefined;
-  const content = toContent({ ...course, ...item }, files?.get(videoId ?? ''));
+  const lessonFile = await fileOf(db, owner, item);
+  const content = toContent({ ...course, ...item }, files?.get(videoId ?? ''), lessonFile);
   if (!content) {
     return undefined;
   }

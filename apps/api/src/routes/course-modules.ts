@@ -10,6 +10,7 @@ import {
   type Database,
   findCourseModules,
   type ItemContentValues,
+  type ItemFiles,
   type ItemAt,
   type KeptFile,
   type ReadModules,
@@ -20,8 +21,6 @@ import {
   type SentItem,
   type SentModule,
   type ShownItem,
-  videoFiles,
-  type VideoRow,
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
@@ -30,6 +29,7 @@ import { type LtiContext } from '../lti/context.js';
 import { actorOf } from '../people/answer.js';
 import { mayOpenAt } from './course-content.js';
 import { noSuchCourse, notOpenable, toContent, toContentValues } from './course-shapes.js';
+import { fileGone, toFileValues } from './file-values.js';
 import { toPageValues } from './page-values.js';
 import { linkShown } from './link-shown.js';
 import { openedOverHttp, toolGone } from './tool-lesson-refusals.js';
@@ -63,7 +63,8 @@ const notOffered = ({ module, item }: ItemAt): ApiError =>
     ],
   );
 
-const noFile = ({ module, item }: ItemAt): ApiError =>
+/** An item was sent to keep an uploaded video that it does not have. */
+const noVideo = ({ module, item }: ItemAt): ApiError =>
   new ApiError('validation_failed', 'Some of the input is not valid', [
     {
       path: `body.modules.${module}.items.${item}.content.url`,
@@ -71,24 +72,16 @@ const noFile = ({ module, item }: ItemAt): ApiError =>
     },
   ]);
 
-type Files = ReadonlyMap<string, VideoRow>;
-
-function toItem({ id, title, description, started, ...columns }: ShownItem, files: Files) {
-  const content = toContent(columns, files.get(columns.videoId ?? ''));
+function toItem({ id, title, description, started, ...columns }: ShownItem, files: ItemFiles) {
+  const video = files.videos.get(columns.videoId ?? '');
+  const content = toContent(columns, video, files.lessonFiles.get(columns.fileId ?? ''));
   if (content === null) {
     throw new Error(`item ${id} has nothing to open`);
   }
   return { id, title, description, content, started };
 }
 
-export async function toCourseModules(
-  db: Database,
-  organisationId: string,
-  { modules, ...course }: ReadModules,
-): Promise<CourseModules> {
-  const items = modules.flatMap((module) => module.items);
-  const ids = items.flatMap(({ videoId }) => videoId ?? []);
-  const files = await videoFiles(db, organisationId, ids);
+export function toCourseModules({ modules, files, ...course }: ReadModules): CourseModules {
   return {
     ...course,
     modules: modules.map((module) => ({
@@ -104,6 +97,9 @@ const known = (id: string | undefined) => (id === undefined ? {} : { id: id.toLo
 function toItemContent(content: ItemContentInput): ItemContentValues | KeptFile {
   if (content.kind === 'page') {
     return toPageValues(content);
+  }
+  if (content.kind === 'file') {
+    return toFileValues(content);
   }
   const { kind, url } = content;
   // Only a video may leave its address out to keep something: the file it has.
@@ -148,22 +144,23 @@ function registerRead(api: Api, db: () => Database): void {
       if (!found) {
         throw noSuchCourse();
       }
-      return toCourseModules(db(), principal.organisationId, found);
+      return toCourseModules(found);
     },
   });
 }
 
-function refusalOf(
-  result: Exclude<SaveModulesResult, { status: 'saved' }>,
-  sent: readonly SavedModule[],
-): ApiError {
+type Refused = Exclude<SaveModulesResult, { status: 'saved' }>;
+
+function refusalOf(result: Refused, sent: readonly SavedModule[]): ApiError {
   switch (result.status) {
     case 'not_openable':
       return notOpenable(result.item);
     case 'not_offered':
       return notOffered(result.at);
     case 'no_file':
-      return noFile(result.at);
+      return noVideo(result.at);
+    case 'no_such_file':
+      return fileGone(sent, result.fileId);
     case 'no_such_tool':
       return toolGone(result.at);
     case 'tool_not_openable':
@@ -203,7 +200,7 @@ function registerSave(api: Api, db: () => Database, lti: () => LtiContext): void
         log({ level: 'info', msg: 'course modules changed', courseId, revision, ...result.counts });
         logFinished(log, principal.organisationId, courseId, result.finished);
       }
-      return toCourseModules(db(), principal.organisationId, result.course);
+      return toCourseModules(result.course);
     },
   });
 }

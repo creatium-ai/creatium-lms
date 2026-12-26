@@ -36,6 +36,7 @@ const TEXT: readonly Part[] = [
 const CONTENT: readonly Part[] = [
   words(ITEM_COPY.url, 'url'),
   words(ITEM_COPY.targetId, 'targetId'),
+  { label: 'File', fields: ['fileId'], say: () => 'another file' },
   {
     label: ITEM_COPY.length,
     fields: ['minutes', 'seconds'],

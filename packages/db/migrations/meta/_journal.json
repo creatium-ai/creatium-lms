@@ -540,6 +540,13 @@
       "when": 1798287785621,
       "tag": "0076_module_videos",
       "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1798288005174,
+      "tag": "0077_lesson_files",
+      "breakpoints": true
     }
   ]
 }

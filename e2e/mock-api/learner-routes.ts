@@ -23,12 +23,13 @@ import {
   reportProgress,
   type Answer,
 } from './learning.ts';
+import { answerLearnerFile, LESSON_FILES } from './lesson-files.ts';
 import { searchLessons } from './lesson-search.ts';
 import { answerMedia } from './media.ts';
 import { listPaths, readPath } from './my-paths.ts';
 import { readSummary } from './my-summary.ts';
 import { withItems, type MockEnrolment } from './courses.ts';
-import { launchItem, readOutline } from './outline.ts';
+import { contentToRead, launchItem, readOutline } from './outline.ts';
 import { readOwnName, saveOwnName } from './own-name.ts';
 import {
   disconnectOwnGoogle,
@@ -319,6 +320,9 @@ const CONTROLS: Record<string, (session: Session, control: Control) => void> = {
       if (course.id === courseId && course.content?.kind === 'video') {
         course.content = { ...course.content, file: uploadedFile(randomUUID()) };
       }
+      if (course.id === courseId && course.content?.kind === 'file') {
+        course.content = { kind: 'file', file: LESSON_FILES.slides.file };
+      }
     }),
   unpublish: (session, { courseId }) =>
     heldIn(session, courseId).forEach((held) => void (held.course.published = false)),
@@ -402,6 +406,9 @@ export function answerLearner(req: IncomingMessage, res: ServerResponse, url: UR
     answerCoach(res, url) ||
     answerUploaded(req, res, url) ||
     answerPreview(req, res, url, sessionFor(tokenOf(req.headers.authorization))) ||
+    answerLearnerFile(req, res, url, (courseId, itemId) =>
+      contentToRead(sessionFor(tokenOf(req.headers.authorization)), courseId, itemId),
+    ) ||
     answerPackage(req, res, url) ||
     answerMedia(req, res, url)
   );

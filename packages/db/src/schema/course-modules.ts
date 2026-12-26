@@ -26,6 +26,7 @@ export const ITEM_KINDS = [
   'scorm',
   'cmi5',
   'page',
+  'file',
   'lti',
 ] as const;
 
@@ -125,6 +126,8 @@ export const courseItems = pgTable(
     contentUrl: text('content_url'),
     /** Only a page has one: what is written in it. */
     pageId: uuid('page_id'),
+    /** Only a file has one: the PDF, Word file or slide deck. Several items can share it. */
+    fileId: uuid('file_id'),
     /** Only an uploaded video has one, in place of an address. Several items can share one file. */
     videoId: uuid('video_id'),
     /** Entered by the author, as for a video course; empty until it is known. */
@@ -161,7 +164,7 @@ export const courseItems = pgTable(
     check('course_items_description_length', sql`char_length(${t.description}) <= 500`),
     check(
       'course_items_kind_known',
-      sql`${t.kind} in ('link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5', 'page', 'lti')`,
+      sql`${t.kind} in ('link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5', 'page', 'file', 'lti')`,
     ),
     check(
       'course_items_removed_leaves',

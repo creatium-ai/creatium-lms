@@ -1382,6 +1382,25 @@ either has to let these requests through:
   video for whoever holds the address, for a few hours at most. Keep both paths out of the proxy's
   access log, and out of any cache.
 
+### PDFs, Word files and slides
+
+Authors can also upload a PDF, Word file or slide deck as a lesson. These files are in the same bucket,
+under `lesson-files/`.
+
+| Setting              | Default | Effect                                                                     |
+| -------------------- | ------- | -------------------------------------------------------------------------- |
+| `LESSON_FILE_MAX_MB` | 100     | Largest file an author can upload, in units of 1,048,576 bytes, up to 1024 |
+
+The file arrives as one request, through the web app and then the API. So the proxy in front of either
+has to take a body that large. For nginx: `client_max_body_size 100m; proxy_request_buffering off;`. An
+upload that sends nothing for a minute is ended.
+
+The API reads the type from the file and never from its name, and keeps nothing it refuses. A file that
+no lesson or library item has is removed after a day, and counts toward `COMPANY_MAX_STORAGE_MB` until
+then. The API does not look for viruses: scan files before they are uploaded if your rules ask for it.
+
+### Captions
+
 Captions are `.vtt` or `.srt` files of up to 1 MB, in up to 10 languages for each video. They are kept
 in the database, not in the bucket, and count toward the storage of a company. They belong to the
 uploaded file, so they move and are deleted with it, and a new file in its place starts without any.

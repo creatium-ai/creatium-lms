@@ -1,7 +1,13 @@
+import { type MovedFileName } from '@open-lms/db';
 import { type MediaStore } from '../storage/media-store.js';
 
-/** Everywhere a company keeps files. */
-const KINDS = ['videos', 'scorm', 'cmi5'];
+/** Where a company keeps each kind of file. */
+export const PLACES: Record<MovedFileName['of'], string> = {
+  video: 'videos',
+  scorm: 'scorm',
+  cmi5: 'cmi5',
+  file: 'lesson-files',
+};
 
 /**
  * Deletes every file of a company. It goes by their place, as the rows are gone already.
@@ -12,7 +18,7 @@ export async function clearFiles(
   organisationId: string,
   mayGoOn?: () => Promise<void>,
 ): Promise<void> {
-  for (const kind of KINDS) {
+  for (const kind of Object.values(PLACES)) {
     await store.deletePrefix(`${kind}/${organisationId}/`, mayGoOn);
   }
 }

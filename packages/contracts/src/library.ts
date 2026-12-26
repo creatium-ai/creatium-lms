@@ -3,6 +3,8 @@ import {
   ContentUrl,
   CourseContent,
   CourseContentInput,
+  FileContent,
+  FileInput,
   ItemLinkInput,
   LtiInput,
   PageInput,
@@ -13,7 +15,7 @@ import { ItemDescription } from './courses/modules.js';
 import { pageOf } from './courses/paging.js';
 
 /** A SCORM or cmi5 package is not here: its files belong to the course it was uploaded to. */
-export const LIBRARY_KINDS = ['link', 'video', 'coach', 'roleplay', 'page', 'lti'] as const;
+export const LIBRARY_KINDS = ['link', 'video', 'coach', 'roleplay', 'page', 'file', 'lti'] as const;
 export const LibraryKind = z.enum(LIBRARY_KINDS);
 export type LibraryKind = z.infer<typeof LibraryKind>;
 
@@ -25,6 +27,7 @@ export const LIBRARY_KINDS_FOR_COURSES = [
   'link',
   'video',
   'page',
+  'file',
 ] as const satisfies readonly LibraryKind[];
 
 /** It becomes one segment of the launch address, so nothing in it can change the path. */
@@ -53,6 +56,7 @@ export const LibraryContentInput = z.discriminatedUnion('kind', [
   launchedInput('coach'),
   launchedInput('roleplay'),
   PageInput,
+  FileInput,
   LtiInput,
 ]);
 export type LibraryContentInput = z.infer<typeof LibraryContentInput>;
@@ -65,6 +69,7 @@ export const LibraryContent = z.discriminatedUnion('kind', [
   Coach,
   Roleplay,
   Page,
+  FileContent,
   Lti,
 ]);
 export type LibraryContent = z.infer<typeof LibraryContent>;

@@ -1,14 +1,18 @@
 import type { Failure } from '../../_actions/outcome';
 import { failureText } from '../../_copy/reasons';
+import { FILE_COPY } from '../../_lesson-file/file-copy';
 import type { Clash } from './keep-typed';
 
 export const CHANGE_COPY = {
   edit: 'Edit',
+  open: FILE_COPY.open,
+  replace: FILE_COPY.replace,
   archive: 'Archive',
   restore: 'Restore',
   save: 'Save',
   saving: 'Saving…',
   editNote: 'Courses that already have it keep their copy.',
+  replaceNote: 'It keeps its name. Courses that already have it keep the file they have.',
   archiveNote:
     'Courses that already have it keep their copy. You cannot add it to another course until you restore it.',
 } as const;

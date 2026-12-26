@@ -3,11 +3,11 @@ import { type LibraryItemRecord, type UploadedVideo } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { iso, isoOrNull, toContent } from './course-shapes.js';
 
-export const toLibraryItem = (item: LibraryItemRecord): LibraryItem => ({
+const toLibraryItem = (item: LibraryItemRecord): LibraryItem => ({
   id: item.id,
   title: item.title,
   description: item.description,
-  content: LibraryContent.parse(toContent(item)),
+  content: LibraryContent.parse(toContent(item, undefined, item.file ?? undefined)),
   thumbnailUrl: item.thumbnailUrl,
   usedInCourses: item.usedInCourses,
   archivedAt: isoOrNull(item.archivedAt),
@@ -16,7 +16,7 @@ export const toLibraryItem = (item: LibraryItemRecord): LibraryItem => ({
 });
 
 /** The library keeps no row for it: its id is that of its course. */
-export const toUploadedItem = ({ course, video, usedInCourses }: UploadedVideo): LibraryItem => ({
+const toUploadedItem = ({ course, video, usedInCourses }: UploadedVideo): LibraryItem => ({
   id: course.id,
   courseId: course.id,
   title: course.title,
@@ -30,6 +30,10 @@ export const toUploadedItem = ({ course, video, usedInCourses }: UploadedVideo):
   createdAt: iso(course.createdAt),
   updatedAt: iso(course.updatedAt),
 });
+
+/** An item of the library, or a course that is one uploaded video. */
+export const toEntry = (entry: LibraryItemRecord | UploadedVideo): LibraryItem =>
+  'video' in entry ? toUploadedItem(entry) : toLibraryItem(entry);
 
 export function found(item: LibraryItemRecord | undefined): LibraryItem {
   if (!item) {

@@ -9,12 +9,14 @@ import {
   linkShownOf,
   type LinkValues,
 } from '../_form/link-shown';
-import { ITEM_ERRORS, SERVER_URL_ERROR, type ItemField, type LinkedKind } from './copy';
+import { ITEM_ERRORS, SERVER_URL_ERROR, type FormKind, type ItemField } from './copy';
 
 /** What the form holds, as typed. Numbers stay text until the form is sent. */
 export interface ItemValues extends LinkValues {
-  kind: LinkedKind;
+  kind: FormKind;
   url: string;
+  /** Only a file has one, once it is uploaded. */
+  fileId: string;
   /** Only a coach or a roleplay has one. */
   targetId: string;
   minutes: string;
@@ -29,6 +31,7 @@ export type ItemCheck = { ok: true; body: AddLibraryItemBody } | { ok: false; er
 export const EMPTY_ITEM: ItemValues = {
   kind: 'link',
   url: '',
+  fileId: '',
   targetId: '',
   minutes: '',
   seconds: '',
@@ -37,13 +40,16 @@ export const EMPTY_ITEM: ItemValues = {
   ...EMPTY_LINK,
 };
 
-export const isLaunched = (kind: LinkedKind): boolean => kind === 'coach' || kind === 'roleplay';
+export const isLaunched = (kind: FormKind): boolean => kind === 'coach' || kind === 'roleplay';
 
 function contentOf(values: ItemValues): unknown {
   const { kind } = values;
   const url = values.url.trim();
   if (isLaunched(kind)) {
     return { kind, url, targetId: values.targetId.trim() };
+  }
+  if (kind === 'file') {
+    return { kind, fileId: values.fileId };
   }
   if (kind === 'link') {
     return { kind, url, ...linkShownOf(values) };
@@ -63,10 +69,10 @@ function fieldOf([top, inner]: readonly PropertyKey[]): ItemField {
   return inner === 'durationSeconds' ? 'length' : 'url';
 }
 
-const wordsFor = (field: ItemField, kind: LinkedKind): string =>
+const wordsFor = (field: ItemField, kind: FormKind): string =>
   field === 'url' && isLaunched(kind) ? SERVER_URL_ERROR : ITEM_ERRORS[field];
 
-const errorsAt = (paths: readonly (readonly PropertyKey[])[], kind: LinkedKind): ItemErrors =>
+const errorsAt = (paths: readonly (readonly PropertyKey[])[], kind: FormKind): ItemErrors =>
   Object.fromEntries(paths.map(fieldOf).map((field) => [field, wordsFor(field, kind)]));
 
 /** The form as the API's body, checked by the API's own shape. */
@@ -89,7 +95,7 @@ export function checkItem(values: ItemValues): ItemCheck {
 }
 
 /** The API refused fields by path, as `body.content.url`: the same errors, on the form's fields. */
-export const errorsOfPaths = (paths: readonly string[], kind: LinkedKind): ItemErrors =>
+export const errorsOfPaths = (paths: readonly string[], kind: FormKind): ItemErrors =>
   errorsAt(
     paths.map((path) => path.split('.').slice(1)),
     kind,

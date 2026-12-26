@@ -3,7 +3,7 @@
 import type { StoredItem } from '../../_package/send';
 import type { PackageUpload } from '../../_package/usePackageUpload';
 import { draftOf, type Draft, type DraftItem, type DraftModule } from '../draft';
-import { useClosing } from '../PackagePart';
+import { usePackageClosing } from '../PackagePart';
 import { inModule, usePackageItem, type PackageHost } from '../usePackageItem';
 import { useVideoItem, type VideoItem } from '../useVideoItem';
 import { useVideoClosing } from '../VideoPart';
@@ -23,7 +23,10 @@ export interface NewFilesOptions {
 export interface NewFiles {
   upload: PackageUpload;
   video: VideoItem;
-  closing: { ofPackage: ReturnType<typeof useClosing>; ofVideo: ReturnType<typeof useClosing> };
+  closing: {
+    ofPackage: ReturnType<typeof usePackageClosing>;
+    ofVideo: ReturnType<typeof useVideoClosing>;
+  };
 }
 
 /** The uploads of a new lesson, a package or a video, and what closing the dialog does to them. */
@@ -44,7 +47,7 @@ export function useNewFiles(options: NewFilesOptions): NewFiles {
   };
   const upload = usePackageItem({ ...shared, has: 'nothing' });
   const video = useVideoItem(shared);
-  const ofPackage = useClosing(upload, onClose);
+  const ofPackage = usePackageClosing(upload, onClose);
   const ofVideo = useVideoClosing(video, onClose);
   return { upload, video, closing: { ofPackage, ofVideo } };
 }

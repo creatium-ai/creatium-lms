@@ -19,6 +19,8 @@ export type ItemContentValues = Omit<PlacedContent, 'kind'> &
     kind: CourseItemKindName;
     /** Only a page has one, and no address. */
     pageId?: string | null;
+    /** Only an uploaded PDF, Word file or slide deck has one, and no address. */
+    fileId?: string | null;
     /** Only an uploaded video has one, and no address. */
     videoId?: string | null;
   };
@@ -35,6 +37,7 @@ export const keepsFile = (content: ItemContentValues | KeptFile): content is Kep
 export function itemColumns({
   kind,
   pageId = null,
+  fileId = null,
   videoId = null,
   ...content
 }: ItemContentValues) {
@@ -43,12 +46,13 @@ export function itemColumns({
     ...linkColumns(content),
     kind,
     pageId,
+    fileId,
     videoId,
   };
 }
 
 /** What is not at an address of its own: it was uploaded, or written here. */
-const WITHOUT_ADDRESS: readonly CourseKindName[] = ['scorm', 'cmi5', 'page'];
+const WITHOUT_ADDRESS: readonly CourseKindName[] = ['scorm', 'cmi5', 'page', 'file'];
 
 interface Playing {
   kind: CourseKindName;
@@ -71,7 +75,7 @@ export function canBeItem<T extends Playing>(
  * The kinds a learner can open as an item. A coach or roleplay opens only as a whole course yet,
  * so with one as an item nobody could finish the course.
  */
-export const OPENED_ITEM_KINDS = ['link', 'video', 'scorm', 'cmi5', 'page'] as const;
+export const OPENED_ITEM_KINDS = ['link', 'video', 'scorm', 'cmi5', 'page', 'file'] as const;
 
 /**
  * What can come into a course that is not published. A tool is written down here before learners
@@ -106,7 +110,7 @@ export interface ItemValues {
   kind: CourseItemKindName;
   title: string;
   description: string | null;
-  /** Null for an uploaded package, an uploaded video and a page. */
+  /** Null for an uploaded package, video or file, and a page. */
   contentUrl: string | null;
   completionRule: CourseItemRow['completionRule'];
   completionPercent: number | null;
@@ -124,6 +128,8 @@ export interface ItemValues {
   mayRecord: boolean;
   /** Only a page has one: what is written in it. */
   pageId: string | null;
+  /** Only an uploaded PDF, Word file or slide deck has one. Several items can share it. */
+  fileId: string | null;
   /** Only an uploaded video has one: its file. */
   videoId: string | null;
 }

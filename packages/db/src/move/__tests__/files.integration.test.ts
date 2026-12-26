@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCourse } from '../../__tests__/course-seeds.js';
+import { seedLessonFile } from '../../__tests__/file-seeds.js';
 import { seedScormPackage } from '../../__tests__/scorm-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
 import { seedVideo } from '../../__tests__/video-seeds.js';
@@ -8,7 +9,7 @@ import * as schema from '../../schema.js';
 import { findMovedFile, readMovedFiles, sizeOfMovedFiles } from '../files.js';
 import { seedCompany } from './copy.js';
 
-const { cmi5PackageFiles, scormPackageFiles, scormPackages, videos } = schema;
+const { cmi5PackageFiles, lessonFiles, scormPackageFiles, scormPackages, videos } = schema;
 
 let t: OpenTestDb;
 let oak: string;
@@ -30,10 +31,10 @@ const packageOf = async (organisationId: string) => {
 };
 
 describe('the files of one company', () => {
-  it('lists its videos and the files of its packages, and none of the company next to it', async () => {
+  it('lists its videos, lesson files and the files of its packages, and none of the company next to it', async () => {
     const { files, next } = await readMovedFiles(t.db, oak);
     expect(next).toBeNull();
-    expect(new Set(files.map(({ of }) => of))).toEqual(new Set(['video', 'scorm', 'cmi5']));
+    expect(new Set(files.map(({ of }) => of))).toEqual(new Set(['video', 'scorm', 'cmi5', 'file']));
     const theirs = (await readMovedFiles(t.db, pine)).files;
     expect(theirs).toHaveLength(files.length);
     const all = [...files, ...theirs];
@@ -41,7 +42,8 @@ describe('the files of one company', () => {
     const rows =
       (await t.db.$count(scormPackageFiles)) +
       (await t.db.$count(cmi5PackageFiles)) +
-      (await t.db.$count(videos, eq(videos.state, 'ready')));
+      (await t.db.$count(videos, eq(videos.state, 'ready'))) +
+      (await t.db.$count(lessonFiles, eq(lessonFiles.state, 'ready')));
     expect(all).toHaveLength(rows);
   });
 
@@ -78,6 +80,14 @@ describe('the files of one company', () => {
     expect((await readMovedFiles(t.db, org)).files).toEqual([]);
     expect(await findMovedFile(t.db, org, { of: 'video', id, path: '' })).toBeUndefined();
     expect(await sizeOfMovedFiles(t.db, org)).toEqual({ files: 0, bytes: 0 });
+  });
+
+  it('leaves out a lesson file that is still being uploaded', async () => {
+    const org = await seedOrganisation(t.db);
+    const waiting = { state: 'storing', contentType: null, readyAt: null } as const;
+    const id = await seedLessonFile(t.db, org, waiting);
+    expect((await readMovedFiles(t.db, org)).files).toEqual([]);
+    expect(await findMovedFile(t.db, org, { of: 'file', id, path: '' })).toBeUndefined();
   });
 
   it('lists the files that several packages play from once', async () => {

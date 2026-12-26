@@ -15,7 +15,8 @@ Three steps: name it, add what is in it, then publish. You can stop at any point
 | --------------------------------------- | -------------------------------------------- |
 | Page                                    | Write it here                                |
 | Video                                   | Its link or embed code, or a file you upload |
-| Web page or PDF                         | Its link                                     |
+| File                                    | A PDF, Word file (.docx) or slides (.pptx)   |
+| Web page                                | Its link                                     |
 | SCORM or cmi5                           | The zip your course tool made                |
 | Coach, roleplay, assessment, simulation | Its link or embed code                       |
 | From the library                        | Pick something you saved before              |

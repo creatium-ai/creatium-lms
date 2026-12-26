@@ -70,6 +70,7 @@ const ITEM_FIELDS = [
   'openIn',
   'mayRecord',
   'pageId',
+  'fileId',
   'videoId',
 ] as const;
 

@@ -4,6 +4,7 @@ import { Button } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { Writer } from '../_write/Writer';
 import { AddChooser } from './AddChooser';
+import { AddFileDialog } from './AddFileDialog';
 import { AddItemDialog } from './AddItemDialog';
 import { LIBRARY_COPY as C } from './copy';
 import type { AddingState } from './useAdding';
@@ -23,10 +24,14 @@ function Popup({ adding }: { adding: AddingState }): JSX.Element | null {
   if (asked === null) {
     return null;
   }
-  return asked === 'choose' ? (
-    <AddChooser onKind={choose} onWrite={write} onClose={close} returnFocus={button} />
+  const dialog = { onClose: close, returnFocus: button };
+  if (asked === 'choose') {
+    return <AddChooser onKind={choose} onWrite={write} {...dialog} />;
+  }
+  return asked === 'file' ? (
+    <AddFileDialog onAdded={added} {...dialog} />
   ) : (
-    <AddItemDialog kind={asked} onAdded={added} onClose={close} returnFocus={button} />
+    <AddItemDialog kind={asked} onAdded={added} {...dialog} />
   );
 }
 

@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { revalidatePath } from 'next/cache';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { FILE_ID } from '../../../../../../test/lesson-files';
 import { aLibraryItem } from '../../../../../../test/library';
 import { addLibraryItem } from '../../../../../_api/library';
 import { FIELD_ERRORS } from '../../_form/form-copy';
@@ -60,6 +61,18 @@ describe('adding to the library', () => {
     });
   });
 
+  it('sends a file by its id', async () => {
+    await addItem({ ...PAGE, kind: 'file', fileId: FILE_ID });
+    expect(sent()?.content).toEqual({ kind: 'file', fileId: FILE_ID });
+  });
+
+  it('says when the file is no longer kept', async () => {
+    const paths = ['content.fileId'];
+    vi.mocked(addLibraryItem).mockResolvedValue({ ok: false, kind: 'not_found', paths });
+    const result = await addItem({ ...PAGE, kind: 'file', fileId: FILE_ID });
+    expect(result).toEqual({ kind: 'file_gone', title: null });
+  });
+
   it('leaves out what was typed for another type', async () => {
     await addItem({ ...PAGE, targetId: 'sales-1', minutes: 'x' });
     expect(sent()?.content).not.toHaveProperty('targetId');
@@ -89,6 +102,14 @@ describe('adding to the library', () => {
   ])('refuses %s and sends nothing', async (_, values, errors) => {
     expect(await addItem(values)).toEqual({ kind: 'invalid', errors });
     expect(addLibraryItem).not.toHaveBeenCalled();
+  });
+
+  it('still takes a form that was opened before files could be added', async () => {
+    const { fileId: _none, ...before } = PAGE;
+    expect(await addItem(before)).toMatchObject({ kind: 'added' });
+    const file = { ...before, kind: 'file' };
+    expect(await addItem(file)).toMatchObject({ kind: 'invalid' });
+    expect(addLibraryItem).toHaveBeenCalledOnce();
   });
 
   it('refuses input that is not the form', async () => {

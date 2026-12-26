@@ -2,6 +2,8 @@
 
 import { ChevronDownIcon } from '@open-lms/maker-ui';
 import { useId, useState, type JSX, type ReactNode } from 'react';
+import { usePageLms } from '../../../../_lms/use-page-lms';
+import { forLms } from '../../../../_lms/page-param';
 import { VisuallyHidden } from '../../../_ui/parts';
 import { itemLabel } from '../_copy/courses';
 import type { CurriculumItem, CurriculumModule } from './course-modules';
@@ -25,9 +27,11 @@ const lessonsText = (count: number): string => (count === 1 ? '1 lesson' : `${co
 type Look = 'cards' | 'rows';
 
 function ItemName({ item }: { item: CurriculumItem }): JSX.Element {
+  const lms = usePageLms();
   return item.href ? (
     <S.ItemLink
-      href={item.href}
+      // An uploaded file is on this site, so its address names the LMS.
+      href={item.href.startsWith('/') ? forLms(item.href, lms) : item.href}
       target="_blank"
       rel="noopener noreferrer"
       aria-label={`${item.name}${COPY.newTab}`}

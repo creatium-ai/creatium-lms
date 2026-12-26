@@ -8,7 +8,7 @@ import { asVideoLink, pageError } from '../_form/video-page';
 import { addItemAction } from './actions';
 import type { AddItemResult } from './add-item';
 import type { ChangeItemResult } from './change/change-item';
-import { ITEM_FIELDS, type ItemField, type LinkedKind } from './copy';
+import { ITEM_FIELDS, type FormKind, type ItemField } from './copy';
 import { checkItem, EMPTY_ITEM, type ItemErrors, type ItemValues } from './item-form';
 
 export const itemFieldId = (field: ItemField): string => `library-item-${field}`;
@@ -97,7 +97,7 @@ export function useItemForm({ initial, isNew = false, send, onSaved }: ItemFormO
 
 export type ItemForm = ReturnType<typeof useItemForm>;
 
-export const useAddItem = (kind: LinkedKind, onAdded: (title: string) => void): ItemForm =>
+export const useAddItem = (kind: FormKind, onAdded: (title: string) => void): ItemForm =>
   useItemForm({
     initial: { ...EMPTY_ITEM, kind },
     isNew: true,

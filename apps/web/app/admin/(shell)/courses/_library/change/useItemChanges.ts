@@ -12,9 +12,15 @@ import type { AskItem } from './ItemMenu';
 const UNREACHABLE = { kind: 'unreachable' } as const;
 
 interface Asked {
-  kind: 'edit' | 'archive';
+  kind: 'edit' | 'replace' | 'archive';
   item: LibraryCard;
 }
+
+/** An answer can come late, so it closes its own dialog and not one that was opened since. */
+const without =
+  (own: Asked | null) =>
+  (now: Asked | null): Asked | null =>
+    now === own ? null : now;
 
 /** An archived or restored card leaves the list, and focus with it. Focus then moves to the list. */
 function useFocusKept(view: LibraryView, asked: Asked | null) {
@@ -47,7 +53,7 @@ export function useItemChanges(view: LibraryView, say: (said: SectionMessage | n
     sending.current = false;
     left.current = ok;
     setBusy(false);
-    setAsked(null);
+    setAsked(without(asked));
     say({ ok, text: ok ? doneText(item.title) : notArchived(result) });
   };
 
@@ -67,7 +73,7 @@ export function useItemChanges(view: LibraryView, say: (said: SectionMessage | n
     close: () => setAsked(null),
     archive: (item: LibraryCard) => setArchived(item, true),
     saved: (title: string) => {
-      setAsked(null);
+      setAsked(without(asked));
       say({ ok: true, text: savedText(title) });
     },
   };

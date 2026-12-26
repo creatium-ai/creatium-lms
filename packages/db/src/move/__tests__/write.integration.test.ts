@@ -109,6 +109,17 @@ describe('writing a company into a new LMS', () => {
     expect(String(shown?.may_record)).toMatch(/^t/);
   });
 
+  it('refuses a lesson file that is kept in another place than its own', async () => {
+    const [file] = copy.lesson_files;
+    const place = `lesson-files/${oak}/`;
+    expect(file.storage_key).toBe(`${place}${String(file.id)}`);
+    // With this one the clean-up would remove every file of the company.
+    const wrong = { ...copy, lesson_files: [{ ...file, storage_key: place }] };
+    await expect(arrive(t.db, adminId, wrong)).rejects.toMatchObject({
+      cause: { constraint: 'lesson_files_storage_key_own' },
+    });
+  });
+
   it('keeps the tool of a lesson and of the library, and the score column of the lesson', async () => {
     await arrive(t.db, adminId, copy);
     const written = await copyOf(t.db, oak);

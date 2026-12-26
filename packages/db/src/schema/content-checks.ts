@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { boolean, check, foreignKey, index, text, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import { lessonFiles } from './lesson-files.js';
 import { lessonPages } from './lesson-pages.js';
 import { ltiTools } from './lti-tools.js';
 
@@ -25,7 +26,8 @@ type ContentColumns = Record<
   | 'activity'
   | 'openIn'
   | 'mayRecord'
-  | 'pageId',
+  | 'pageId'
+  | 'fileId',
   AnyPgColumn
 > & {
   /** Only an item of a course has one: its uploaded video. */
@@ -53,6 +55,25 @@ const pageOfOrganisation = (table: string, t: Record<'pageId' | 'organisationId'
     .where(sql`${t.pageId} is not null`),
 ];
 
+/** An uploaded file belongs to the same organisation. It is kept while an item names it. */
+const fileOfOrganisation = (table: string, t: Record<'fileId' | 'organisationId', AnyPgColumn>) => [
+  foreignKey({
+    name: `${table}_file_organisation_fk`,
+    columns: [t.fileId, t.organisationId],
+    foreignColumns: [lessonFiles.id, lessonFiles.organisationId],
+  }),
+  index(`${table}_file`)
+    .on(t.fileId)
+    .where(sql`${t.fileId} is not null`),
+];
+
+/** A removed item has let go of its file. */
+const fileFitsKind = ({ kind, fileId, removedAt }: ContentColumns) =>
+  removedAt
+    ? sql`(${fileId} is null or ${kind} = 'file')
+      and (${fileId} is not null or ${kind} <> 'file' or ${removedAt} is not null)`
+    : sql`(${fileId} is not null) = (${kind} = 'file')`;
+
 /** The tool an item opens is of the same organisation, and no other kind of item names one. */
 const toolOfOrganisation = (
   table: string,
@@ -72,8 +93,12 @@ const toolOfOrganisation = (
 /** What an item names besides an address. */
 export const namedByItem = (
   table: string,
-  t: Record<'kind' | 'pageId' | 'ltiToolId' | 'organisationId', AnyPgColumn>,
-) => [...pageOfOrganisation(table, t), ...toolOfOrganisation(table, t)];
+  t: Record<'kind' | 'pageId' | 'fileId' | 'ltiToolId' | 'organisationId', AnyPgColumn>,
+) => [
+  ...pageOfOrganisation(table, t),
+  ...fileOfOrganisation(table, t),
+  ...toolOfOrganisation(table, t),
+];
 
 /** As for a course's own content, which `courses_rule_fits_kind` holds to the same. */
 export const contentChecks = (table: string, t: ContentColumns) => [
@@ -90,10 +115,11 @@ export const contentChecks = (table: string, t: ContentColumns) => [
       and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)
     or (${t.kind} = 'lti' and ${t.completionRule} = 'tool_reports'
       and ${t.contentUrl} is not null and ${t.durationSeconds} is null and ${t.completionPercent} is null)
-    or (${t.kind} = 'page' and ${t.completionRule} = 'on_confirm'
+    or (${t.kind} in ('page', 'file') and ${t.completionRule} = 'on_confirm'
       and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)`,
   ),
   check(`${table}_page_fits_kind`, sql`(${t.pageId} is not null) = (${t.kind} = 'page')`),
+  check(`${table}_file_fits_kind`, fileFitsKind(t)),
   check(
     `${table}_launch_target_fits_kind`,
     sql`(${t.launchTargetId} is not null) = (${t.kind} in ('coach', 'roleplay'))`,

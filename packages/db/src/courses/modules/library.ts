@@ -64,6 +64,8 @@ const contentOf = (row: LibraryRow): ItemContentValues => ({
   activity: row.activity,
   openIn: row.openIn,
   mayRecord: row.mayRecord,
+  // Shared, not copied: an uploaded file never changes.
+  fileId: row.fileId,
 });
 
 // A page is copied too: writing on in the library must not change what people are reading.

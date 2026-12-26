@@ -79,8 +79,12 @@ export function draftOf({ modules }: Pick<CourseModules, 'modules'>): Draft {
   }));
 }
 
+/** An uploaded file never changes: another one has another id. */
+const partsOf = (content: ShownContent): object =>
+  content.kind === 'file' ? { kind: content.kind, fileId: content.file.fileId } : content;
+
 const textOf = (content: ShownContent): string =>
-  JSON.stringify(Object.entries(content).sort(([a], [b]) => a.localeCompare(b)));
+  JSON.stringify(Object.entries(partsOf(content)).sort(([a], [b]) => a.localeCompare(b)));
 
 export const sameContent = (one: ShownContent, other: ShownContent): boolean =>
   textOf(one) === textOf(other);
@@ -148,6 +152,9 @@ export function changedTo(
 function sentContent(content: ShownContent): ItemContentInput | undefined {
   if (content.kind === 'link' || content.kind === 'page') {
     return content;
+  }
+  if (content.kind === 'file') {
+    return { kind: 'file', fileId: content.file.fileId };
   }
   if (content.kind !== 'video') {
     return undefined;

@@ -93,6 +93,8 @@ const DID: Readonly<Record<string, string>> = {
   'connector.own_disconnected': 'disconnected their own account at',
   'connector_app.saved': 'let people connect to',
   'connector_app.removed': 'stopped people connecting to',
+  'lesson_file.uploaded': 'uploaded',
+  'lesson_file.refused': 'could not upload',
   'video_upload.started': 'started to upload',
   'video_upload.cancelled': 'canceled the upload of',
   'video_upload.refused': 'could not upload',
@@ -132,6 +134,7 @@ const ENDS = new Set([
   'course.deleted',
   'learning_path.deleted',
   'lti_tool.removed',
+  'lesson_file.refused',
   'video_upload.cancelled',
   'video_upload.refused',
 ]);

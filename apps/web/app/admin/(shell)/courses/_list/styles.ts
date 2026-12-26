@@ -51,15 +51,16 @@ export const Look = styled(ToggleGroup)({
 /** Where the filters of the library have a line of their own, and just fit in it. */
 const TABLET = '@media (min-width: 760px) and (max-width: 899.95px)';
 
+/** Close together: all of them stand beside the search on a small desktop. */
 export const Pills = styled(ToggleGroup)(({ theme }) => ({
-  gap: 8,
+  gap: 6,
   padding: 0,
   background: 'none',
   border: 0,
   borderRadius: 0,
   '& button': {
     minHeight: 32,
-    padding: '0 12px',
+    padding: '0 10px',
     overflowWrap: 'anywhere',
     whiteSpace: 'normal',
     color: theme.maker.text.primary,
@@ -67,9 +68,9 @@ export const Pills = styled(ToggleGroup)(({ theme }) => ({
     border: `1px solid ${theme.maker.border.default}`,
     borderRadius: 10,
     '@media (pointer: coarse)': { minHeight: 44, padding: '0 16px' },
-    [TABLET]: { padding: '0 10px' },
+    [TABLET]: { padding: '0 8px' },
   },
-  [TABLET]: { gap: 6 },
+  [TABLET]: { gap: 4 },
   '& button[aria-pressed="true"]': { borderColor: theme.maker.surface.action },
 }));
 

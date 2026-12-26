@@ -5,6 +5,7 @@ export const KIND: Readonly<Record<string, string>> = {
   scim_token: 'the directory connection',
   unit: 'the team or division',
   video: 'the video',
+  lesson_file: 'the file',
   lti_tool: 'the outside tool',
   learning_path: 'the learning path',
 };
@@ -18,6 +19,7 @@ export const NAMELESS: Readonly<Record<string, string>> = {
   scim_token: 'a directory connection',
   unit: 'a team or division',
   video: 'a video',
+  lesson_file: 'a file',
   course: 'a course',
   library_item: 'an item',
   lti_tool: 'an outside tool',

@@ -70,6 +70,8 @@ export const AUDIT_ACTIONS = [
   'learning_path.assigned',
   'learning_path.assignment_changed',
   'learning_path.unassigned',
+  'lesson_file.uploaded',
+  'lesson_file.refused',
   'library_item.created',
   'library_item.updated',
   'library_item.archived',

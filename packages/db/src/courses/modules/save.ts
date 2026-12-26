@@ -8,19 +8,11 @@ import { copiedIn, type CopiedModule, type ItemAt, type SentModule } from './lib
 import { countsOf, isUnchanged, type ModuleCounts, type ModulePlan, planModules } from './plan.js';
 import { holdForItems } from './publish.js';
 import { type ReadItem, type ReadModule, readModules, type ReadModules } from './read.js';
-import { haveAllPages } from '../../lesson-pages/read.js';
 import { withOwnPages } from './own-pages.js';
+import { refusalOfItems, refusalOfParts } from './refusals.js';
 import { type MayOpenAt, overHttps, withLiveTools } from './tools.js';
 import { nextRevision } from './revision.js';
-import {
-  canBeFirstItem,
-  canBeItem,
-  canBePublished,
-  closedItem,
-  DRAFT_ITEM_KINDS,
-  type IncomingModule,
-  type NamedItem,
-} from './values.js';
+import { canBeFirstItem, canBeItem, type IncomingModule, type NamedItem } from './values.js';
 import { divide, writePlan } from './write.js';
 
 export interface SavedModules {
@@ -58,11 +50,13 @@ export type SaveModulesResult =
   | { status: 'not_openable'; item: NamedItem }
   /** `no_file`: this item was sent to keep an uploaded video, and has none. */
   | { status: 'not_offered' | 'no_file' | 'no_such_tool' | 'tool_not_openable'; at: ItemAt }
+  /** The uploaded file is not the company's, or nothing named it for a day and it is gone. */
+  | { status: 'no_such_file'; fileId: string }
   | { status: SaveRefusal };
 
 type HeldModule = Omit<ReadModule, 'items'> & { items: ReadItem[] };
 
-interface Ready {
+export interface Ready {
   plan: ModulePlan;
   modules: IncomingModule[];
 }
@@ -94,9 +88,6 @@ function prepare(
   return kindFixed ? 'kind_in_use' : { plan, modules };
 }
 
-const pagesOf = ({ items }: ModulePlan): string[] =>
-  [...items.added, ...items.changed].flatMap(({ pageId }) => pageId ?? []);
-
 function refusalBefore(
   course: CourseRow,
   { canChange, modules }: ReadModules,
@@ -109,28 +100,6 @@ function refusalBefore(
     return undefined;
   }
   return modules.every(({ items }) => items.every(canBeFirstItem)) ? 'started' : 'not_an_item';
-}
-
-// One that was there before stays while the course is unpublished: its author can take it out.
-const closedIn = ({ published }: CourseRow, { plan, modules }: Ready): NamedItem | undefined =>
-  published ? closedItem(modules) : closedItem([{ items: plan.items.added }], DRAFT_ITEM_KINDS);
-
-/** What is wrong with the modules as they would be, or nothing. */
-async function refusalToWrite(
-  tx: Transaction,
-  course: CourseRow,
-  ready: Ready,
-): Promise<SaveModulesResult | undefined> {
-  const { plan, modules } = ready;
-  const closed = closedIn(course, ready);
-  if (closed) {
-    return { status: 'not_openable', item: closed };
-  }
-  if (course.published && !canBePublished(modules)) {
-    return { status: 'not_launchable' };
-  }
-  const hasPages = await haveAllPages(tx, course.organisationId, pagesOf(plan));
-  return hasPages ? undefined : { status: 'no_such_page' };
 }
 
 async function write(
@@ -187,9 +156,9 @@ async function saveInto(
   if (typeof ready === 'string') {
     return { status: ready };
   }
-  const unwritable = await refusalToWrite(tx, course, ready);
-  if (unwritable) {
-    return unwritable;
+  const why = refusalOfItems(course, ready) ?? (await refusalOfParts(tx, course, ready.plan));
+  if (why) {
+    return why;
   }
   if (isUnchanged(ready.plan)) {
     return { status: 'saved', course: current, counts: null };

@@ -1,9 +1,7 @@
 import type { ShownKind } from '../../../../_api/course-shape';
-import { createPace } from '../_upload/pace';
-import type { Sent } from '../_upload/amounts';
+import { follow, type Moving } from '../_upload/follow';
 import { lookAt } from './look';
 import { lessonsOf, type AddedLessons } from './lessons';
-import { watchQuiet } from './quiet';
 import { lookText, refusalTexts } from './refusals';
 import type { AddedPackage, PackageTarget, PackageToSend, SendPackage, StoredItem } from './send';
 
@@ -12,14 +10,7 @@ export type Stage =
   | { kind: 'looking'; fileName: string }
   /** What was typed is saved first, so that there is a place to send it to. */
   | { kind: 'saving'; fileName: string }
-  | {
-      kind: 'sending';
-      fileName: string;
-      sent: Sent;
-      secondsLeft: number | null;
-      /** Nothing has left for so long that the connection may be gone. */
-      isStalled: boolean;
-    }
+  | ({ kind: 'sending'; fileName: string } & Moving)
   | { kind: 'checking'; fileName: string }
   | { kind: 'done'; added: AddedPackage; lessons?: AddedLessons };
 
@@ -50,48 +41,22 @@ export interface PackageRun extends PackageUse {
   onChange: (state: PackageState) => void;
 }
 
-/** After this long without a byte, the time left is not known any more. */
-const SPEED_KNOWN_S = 20;
-
 type Show = (state: PackageState) => void;
 const at = (stage: Stage): PackageState => ({ stage, refused: null });
 
-/** Turns bytes sent into what the page shows. */
-function follow({ file, now }: PackageRun, show: Show) {
-  const pace = createPace();
-  const { name: fileName, size: totalBytes } = file;
-  let sentBytes = 0;
-  const allSent = () => sentBytes >= totalBytes;
-  const tell = (secondsLeft: number | null, isStalled: boolean) =>
-    show(
-      at({ kind: 'sending', fileName, sent: { sentBytes, totalBytes }, secondsLeft, isStalled }),
-    );
-  const quiet = watchQuiet(({ seconds, isStalled }) => {
-    // The speed of before says nothing about how long the rest takes now.
-    if (seconds >= SPEED_KNOWN_S) {
-      tell(null, isStalled);
-    }
-  });
-  const onSent = (bytes: number): void => {
-    sentBytes = bytes;
-    if (allSent()) {
-      // What the LMS does with it now takes as long as it takes.
-      quiet.stop();
-      show(at({ kind: 'checking', fileName }));
-      return;
-    }
-    quiet.moved();
-    tell(pace.secondsLeft(now(), sentBytes, totalBytes), false);
-  };
-  return { onSent, allSent, stop: quiet.stop };
-}
-
-const isLost = (code: string): boolean => code === 'unreachable' || code === 'unexpected';
+/** Whether no clear answer came. */
+export const isLost = (code: string): boolean => code === 'unreachable' || code === 'unexpected';
 
 /** Sends the file to its place. Null: it is there now. */
 async function sendTo(run: PackageRun, what: PackageToSend, show: Show): Promise<string[] | null> {
-  const { has, into, send, signal } = run;
-  const progress = follow(run, show);
+  const { has, into, file, send, now, signal } = run;
+  const { name: fileName, size: totalBytes } = file;
+  const progress = follow({
+    totalBytes,
+    now,
+    onMove: (moving) => show(at({ kind: 'sending', fileName, ...moving })),
+    onAllSent: () => show(at({ kind: 'checking', fileName })),
+  });
   progress.onSent(0);
   const end = await send(what, progress.onSent, signal);
   progress.stop();

@@ -26,7 +26,8 @@ import { type LtiContext } from '../lti/context.js';
 import { actorOf } from '../people/answer.js';
 import { noSuchTool, requireHttps } from './course-content.js';
 import { EnrolmentListKey, toContentValues } from './course-shapes.js';
-import { found, toLibraryItem, toUploadedItem } from './library-shapes.js';
+import { noSuchLessonFile, toFileValues } from './file-values.js';
+import { found, toEntry } from './library-shapes.js';
 import { toPageValues } from './page-values.js';
 import { linkShown } from './link-shown.js';
 
@@ -37,6 +38,9 @@ const ONE = `${LIBRARY}/:libraryItemId`;
 function toValues(content: LibraryContentInput): LibraryContentValues {
   if (content.kind === 'page') {
     return toPageValues(content);
+  }
+  if (content.kind === 'file') {
+    return toFileValues(content);
   }
   const { kind, url: contentUrl } = content;
   if (kind === 'coach' || kind === 'roleplay') {
@@ -62,11 +66,15 @@ async function requirePage(
   }
 }
 
-function withItsTool<Item>(item: Item | 'no_such_tool'): Item {
+/** What an item names is looked for as it is saved: its tool, or its uploaded file. */
+function withItsParts<Item>(item: Item | 'no_such_tool' | 'no_such_file'): Item {
   if (item === 'no_such_tool') {
     throw noSuchTool();
   }
-  return item;
+  if (item === 'no_such_file') {
+    throw noSuchLessonFile('content.fileId');
+  }
+  return item as Item;
 }
 
 /** An uploaded video cannot be put away. */
@@ -91,9 +99,7 @@ function registerList(api: Api, db: () => Database): void {
         after: decodeCursor(EnrolmentListKey, cursor),
       });
       return {
-        items: page.items.map((entry) =>
-          'video' in entry ? toUploadedItem(entry) : toLibraryItem(entry),
-        ),
+        items: page.items.map(toEntry),
         nextCursor: encodeCursor(page.next),
         total: page.total,
       };
@@ -132,7 +138,7 @@ function registerAdd(api: Api, db: () => Database, lti: () => LtiContext): void 
         description: description || null,
         content: toValues(content),
       });
-      return toLibraryItem(withItsTool(item));
+      return found(withItsParts(item));
     },
   });
 }
@@ -171,7 +177,7 @@ function registerChange(api: Api, db: () => Database, lti: () => LtiContext): vo
       if (item === 'changed_elsewhere') {
         throw new ApiError('conflict', 'This item was changed since it was read');
       }
-      return found(withItsTool(item));
+      return found(withItsParts(item));
     },
   });
 }
@@ -201,7 +207,7 @@ function registerArchive(api: Api, db: () => Database): void {
   }
 }
 
-/** What authors can add to any course: links, videos, pages, coaches, roleplays and outside tools. */
+/** What authors can add to any course: links, videos, pages, files, coaches, roleplays and tools. */
 export function registerLibraryRoutes(api: Api, db: () => Database, lti: () => LtiContext): void {
   registerList(api, db);
   registerRead(api, db);

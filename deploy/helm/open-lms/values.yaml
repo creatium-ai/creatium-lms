@@ -54,6 +54,7 @@ config:
   COMPANY_MAX_PEOPLE: '' # Active and invited people.
   COMPANY_MAX_STORAGE_MB: '' # All uploaded files, in units of 1,048,576 bytes.
   VIDEO_MAX_BYTES: '' # Largest uploaded video in bytes. Empty means 20 GiB.
+  LESSON_FILE_MAX_MB: '' # Largest PDF, Word file or slide deck in MB, up to 1024. Empty means 100.
   OIDC_ISSUER: https://id.example.com/realms/lms # Must match the token issuer.
   OIDC_JWKS_URL: '' # Empty enables discovery, or specify a private certs URL.
   OIDC_AUDIENCE: lms-web # Client or audience expected in access tokens.

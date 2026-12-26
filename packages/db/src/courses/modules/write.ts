@@ -34,6 +34,7 @@ const CONTENT = [
   courseItems.openIn,
   courseItems.mayRecord,
   courseItems.pageId,
+  courseItems.fileId,
   courseItems.videoId,
 ];
 
@@ -117,6 +118,7 @@ async function writeItems(tx: Transaction, course: Owner, plan: ModulePlan): Pro
         openIn: sent(courseItems.openIn),
         mayRecord: sent(courseItems.mayRecord),
         pageId: sent(courseItems.pageId),
+        fileId: sent(courseItems.fileId),
         videoId: sent(courseItems.videoId),
         libraryItemId: stillCopied,
         updatedAt: sql`now()`,
@@ -137,7 +139,7 @@ async function removeItems(
     // Nobody opens it again, so it lets go of its uploaded video: the sweep can then remove it.
     await tx
       .update(courseItems)
-      .set({ moduleId: null, videoId: null, removedAt: sql`now()` })
+      .set({ moduleId: null, videoId: null, fileId: null, removedAt: sql`now()` })
       .where(and(ofCourse, inArray(courseItems.id, hidden)));
   }
   if (gone.length > 0) {

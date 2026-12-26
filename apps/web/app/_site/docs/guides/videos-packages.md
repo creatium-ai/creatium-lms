@@ -1,6 +1,6 @@
 # Videos and packages
 
-Upload videos and courses made in other tools. They are kept in your own file store.
+Upload videos, documents and courses made in other tools. They are kept in your own file store.
 
 ## Videos
 
@@ -22,6 +22,17 @@ client_max_body_size 9m;
 proxy_request_buffering off;
 proxy_buffering off;
 ```
+
+## PDFs, Word files and slides
+
+Upload a PDF, a Word file (`.docx`) or a PowerPoint file (`.pptx`) as a lesson, in the library or in a module.
+
+- A PDF opens in the course page. Learners save a Word file or slides and open them on their own computer.
+- The lesson is done when the learner says so.
+- The largest file is 100 MB, unless you change `LESSON_FILE_MAX_MB`. Let your proxy take uploads that large.
+- Files with macros or a password are refused, and so are old `.doc` and `.ppt` files. Save those as `.docx`, `.pptx` or PDF first.
+
+A file no lesson uses is removed after a day.
 
 ## SCORM and cmi5
 

@@ -18,6 +18,6 @@ export async function proxy(request: NextRequest) {
 // Nor for a video being watched, asked for in many parts: its address is enough without a sign-in.
 export const config = {
   matcher: [
-    '/((?!_next/|assets/site/|health$|auth/|learner-api/media/|admin-api/.*/(?:parts|package)/).*)',
+    '/((?!_next/|assets/site/|health$|auth/|learner-api/media/|admin-api/lesson-files$|admin-api/.*/(?:parts|package)/).*)',
   ],
 };

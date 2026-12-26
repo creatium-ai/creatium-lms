@@ -23,6 +23,8 @@ export const EDITOR_COPY = {
     takesPackages ? 'Add a page, PDF, video or package.' : 'Add a page, PDF or video.',
   change: 'Change',
   replace: 'Replace the package',
+  replaceFileLead: (title: string): string =>
+    `“${title}” keeps its name and its place. Learners get the new file once you save.`,
   up: 'Move up',
   down: 'Move down',
   elsewhere: 'Move to another module',

@@ -64,9 +64,13 @@ function TargetField({ values, errors, set, busy }: FieldsProps): JSX.Element {
 }
 
 /** What the item opens: its link, and what only that type has. */
-function ContentFields(props: FieldsProps): JSX.Element {
+function ContentFields(props: FieldsProps): JSX.Element | null {
   const { values, errors, set, makeLink, busy } = props;
   const addressId = itemFieldId('url');
+  if (values.kind === 'file') {
+    // It is chosen over the form, and is another one only by a new upload.
+    return null;
+  }
   return (
     <>
       <TextField

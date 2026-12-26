@@ -2,6 +2,7 @@ import { eq, sql } from 'drizzle-orm';
 import { type Transaction } from './audit.js';
 import { holdOpenCompany } from './company-access.js';
 import { CompanyLimitError, companyLimits } from './company-limits.js';
+import { lessonFileBytes } from './lesson-files/in-use.js';
 import { organisations, users } from './schema.js';
 import { type Database } from './sign-in.js';
 import { isInUse } from './videos/in-use.js';
@@ -54,12 +55,14 @@ const videoBytes = sql`(select sum(v.byte_size) from videos v
 /**
  * Select alongside organisations. Each version of a package keeps its files. An open video
  * reserves its announced bytes until cancellation or expiry. A detached file awaiting the
- * sweep no longer belongs to any course. LMS-generated launch data is not an uploaded file.
+ * sweep no longer belongs to any course. A lesson's PDF, Word file or slide deck counts from its
+ * first byte until the sweep takes it. LMS-generated launch data is not an uploaded file.
  */
 export const companyStorageBytes = sql<number>`(
   coalesce(${packageBytes('scorm_packages')}, 0)
   + coalesce(${packageBytes('cmi5_packages')}, 0)
   + coalesce(${videoBytes}, 0)
+  + coalesce(${lessonFileBytes}, 0)
   + coalesce((select sum(octet_length(t.vtt)) from video_captions t
     where t.organisation_id = organisations.id
       and ${isInUse(sql`t.video_id`)}), 0)
