@@ -3,6 +3,7 @@ import { hasText } from '../search-text.js';
 import { recordAudit, type Transaction } from '../audit.js';
 import { faultOf, FOREIGN_KEY_VIOLATION } from '../db-fault.js';
 import { coverColumns } from '../courses/cover.js';
+import { notDeleted } from '../courses/not-deleted.js';
 import { toPage, type Page } from '../courses/paging.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
@@ -42,7 +43,7 @@ export function coursesOf(db: Database, pathId: string) {
     })
     .from(learningPathCourses)
     .innerJoin(courses, eq(courses.id, learningPathCourses.courseId))
-    .where(eq(learningPathCourses.pathId, pathId))
+    .where(and(eq(learningPathCourses.pathId, pathId), notDeleted))
     .orderBy(asc(learningPathCourses.position), asc(courses.id));
 }
 

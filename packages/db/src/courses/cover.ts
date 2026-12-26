@@ -8,6 +8,7 @@ import { type UnitScope } from '../unit-scope.js';
 import { recordChange } from './change-records.js';
 import { type CourseRow } from './content-values.js';
 import { courseInScope } from './course-scope.js';
+import { notDeleted } from './not-deleted.js';
 
 const { coursePictures, courses } = schema;
 
@@ -55,6 +56,7 @@ export async function findCoursePicture(
   const [row] = await db
     .select({ version, contentType, bytes })
     .from(coursePictures)
+    .innerJoin(courses, and(eq(courses.id, coursePictures.courseId), notDeleted))
     .where(
       and(
         pictureOf(organisationId, courseId),
@@ -71,7 +73,12 @@ function changeCover(
   courseId: string,
   write: (tx: Transaction, course: CourseRow) => Promise<Partial<CourseRow>>,
 ): Promise<CourseRow | undefined> {
-  const mine = and(eq(courses.id, courseId), eq(courses.organisationId, actor.organisationId));
+  const { organisationId } = actor;
+  const mine = and(
+    eq(courses.id, courseId),
+    eq(courses.organisationId, organisationId),
+    notDeleted,
+  );
   return db.transaction(async (tx) => {
     const [before] = await tx.select().from(courses).where(mine).for('update');
     if (!before) {

@@ -6,6 +6,7 @@ import { stillOpen } from './access.js';
 import { changeAttempt, RETURNING_ATTEMPT, type AttemptState } from './attempt-state.js';
 import { type CourseKindName, type CourseRow } from './authoring.js';
 import { type CourseItemRow } from './modules/values.js';
+import { notDeleted, notDeletedIn } from './not-deleted.js';
 import { playsAnother, STARTED_OVER } from './played-file.js';
 import { rowsOf } from './raw.js';
 
@@ -68,7 +69,8 @@ export async function whyNotLaunched(db: Database, request: LaunchRequest): Prom
         left join users u on u.id = ${request.userId} and u.organisation_id = c.organisation_id
         left join enrolments e
           on e.course_id = c.id and e.user_id = u.id and e.removed_at is null
-        where c.id = ${request.courseId} and c.organisation_id = ${request.organisationId}`,
+        where c.id = ${request.courseId} and c.organisation_id = ${request.organisationId}
+          and ${notDeletedIn('c')}`,
   );
   if (!standing) {
     return 'not_found';
@@ -107,7 +109,7 @@ export async function holdCourse(
   const [course] = await tx
     .select()
     .from(courses)
-    .where(and(eq(courses.id, courseId), eq(courses.organisationId, organisationId)))
+    .where(and(eq(courses.id, courseId), eq(courses.organisationId, organisationId), notDeleted))
     .for('share');
   return course;
 }

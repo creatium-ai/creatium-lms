@@ -961,6 +961,8 @@ positive whole number, or the API names the setting and stops before migrating.
 
 The same limits apply separately to every company, including companies without an address.
 Lowering a limit keeps existing people and files. It blocks additions until there is room.
+The files of a deleted course count until it is deleted for good: after 30 days, or when an admin
+does it sooner.
 An invitation reserves a place, so opening its link and signing in use that same place.
 Reactivating someone needs a free place. A bulk invitation that would exceed the limit
 adds nobody. A CSV preview shows how many new people will not fit. If any rows are
@@ -1387,6 +1389,20 @@ in the database, not in the bucket, and count toward the storage of a company. T
 uploaded file, so they move and are deleted with it, and a new file in its place starts without any.
 
 Leave room on the storage disk for the videos: the 10 GB disk of a Render trial fills quickly.
+
+## Due dates in a calendar
+
+A person can give their calendar app a link to their due dates, under **Settings**. The app reads
+`/learner-api/calendar/<key>.ics` on the web app without signing in, so that address is a key: only its
+digest is stored, and it works until the person turns it off or is deactivated. There is nothing to set
+up besides `LMS_WEB_URL`, but:
+
+- Keep that path out of your proxy's access log and error log, and out of any cache. The HTTPS proxy of
+  the Compose file does this with a `log` of its own, so `CADDY_GLOBAL_OPTIONS` must not hold another
+  unnamed one: the proxy may not start with two. The API leaves the key out of its logs and traces.
+- Do not put a sign-in of your own in front of it, or the calendar app gets a page in place of the file.
+- One link may be read 60 times an hour. An address that asks for 300 links that open nothing waits
+  up to 15 minutes. Each API replica counts for itself.
 
 ## SCORM and cmi5 courses
 

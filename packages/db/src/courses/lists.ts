@@ -22,6 +22,7 @@ import {
   type Learner,
   type MyCourse,
 } from './my-course.js';
+import { notDeleted } from './not-deleted.js';
 import { toPage, type Page } from './paging.js';
 
 const { attempts, courses, enrolments } = schema;
@@ -99,6 +100,7 @@ async function covers(db: Database, scope: UnitScope, courseId: string): Promise
       and(
         eq(courses.id, courseId),
         eq(courses.organisationId, scope.organisationId),
+        notDeleted,
         courseInScope(scope, courses.id),
       ),
     );

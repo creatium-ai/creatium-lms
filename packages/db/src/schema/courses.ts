@@ -89,6 +89,9 @@ export const courses = pgTable(
     inOrder: boolean('in_order').notNull().default(false),
     /** One more after each change of its modules: a save from an older one is refused. */
     modulesRevision: integer('modules_revision').notNull().default(0),
+    /** Set while it can still be brought back. `notDeleted` leaves it out of every read. */
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    deletedBy: uuid('deleted_by').references(() => users.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .notNull()
@@ -100,6 +103,11 @@ export const courses = pgTable(
     index('courses_org_title').on(t.organisationId, sql`lower(${t.title})`, t.id),
     check('courses_title_length', sql`char_length(${t.title}) between 1 and 200`),
     index('courses_org_category').on(t.organisationId, sql`lower(${t.category})`),
+    index('courses_deleted')
+      .on(t.deletedAt)
+      .where(sql`${t.deletedAt} is not null`),
+    // A server from before knows nothing of `deleted_at`: this keeps it from publishing one.
+    check('courses_deleted_is_draft', sql`${t.deletedAt} is null or not ${t.published}`),
     check('courses_objectives_count', sql`cardinality(${t.objectives}) <= 8`),
     check('courses_cover_photo_name', sql`${t.coverPhoto} ~ '^[a-z]+(-[a-z]+)*$'`),
     check(

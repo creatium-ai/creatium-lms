@@ -134,7 +134,31 @@ describe('initTracing', () => {
     await provider.shutdown();
   });
 
+  it('keeps the key of a calendar out of the span, a cut-off or longer one too', async () => {
+    const provider = startTracing();
+    const key = `${'a-b_'.repeat(10)}xyz`;
+    const attributes = {
+      'url.path': `/learner-api/calendar/${key}.ics`,
+      'url.full': `http://api:4000/calendar/${key}`,
+      'http.target': `/calendar/${key.slice(0, 20)}`,
+      'http.route': '/calendar/:key',
+    };
+    const span = trace.getTracer('test').startSpan('GET', { attributes }) as unknown as {
+      attributes: Record<string, unknown>;
+    };
+    expect(span.attributes).toEqual({
+      'url.path': '/learner-api/calendar/[Redacted]',
+      'url.full': 'http://api:4000/calendar/[Redacted]',
+      'http.target': '/calendar/[Redacted]',
+      'http.route': '/calendar/:key',
+    });
+    await provider.shutdown();
+  });
+
   it.each([
+    '/calendar/v3/calendars/primary/events',
+    '/calendar/:key',
+    '/me/calendar-link',
     '/invite',
     '/invite/',
     '/invites',

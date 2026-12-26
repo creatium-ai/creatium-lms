@@ -47,7 +47,7 @@ export function failureText(failure: Failure, conflict: string): string {
 
 export const CONFLICTS = {
   publish:
-    'This course cannot be published yet. It needs something that can be opened, and a video needs its length.',
+    'This course cannot be published yet. It needs something that can be opened, a video needs its length, and no lesson can use an outside tool that was removed.',
   change:
     'This change was refused. The type cannot change once people have started the course, and a published video needs its length. Reload to see the course as it is now.',
 } as const;

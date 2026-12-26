@@ -1,0 +1,105 @@
+'use client';
+
+import type { CalendarLink as Link } from '@open-lms/contracts';
+import { ConfirmDialog } from '@open-lms/maker-ui';
+import { useEffect, useRef, type JSX, type Ref } from 'react';
+import { LocalDate } from '../../_courses/LocalDate';
+import { CALENDAR_COPY as COPY, QUESTIONS } from './calendar-copy';
+import { FreshLink } from './FreshLink';
+import { useLook } from './look';
+import { Press } from './Press';
+import { useCalendarLink, type CalendarLinkState } from './use-calendar-link';
+import styles from './calendar-link.module.css';
+
+interface PartProps {
+  link: CalendarLinkState;
+  /** Where the keyboard goes after a change. */
+  next: Ref<HTMLButtonElement>;
+}
+
+function About({ since, url }: Pick<CalendarLinkState, 'since' | 'url'>): JSX.Element {
+  return (
+    <div className={styles.about}>
+      {since === null ? <p>{COPY.offer}</p> : null}
+      {since === null || url !== null ? null : (
+        <p>
+          {COPY.since} <LocalDate iso={since} brief />
+        </p>
+      )}
+      <p>{COPY.anyone}</p>
+    </div>
+  );
+}
+
+/** A link that was just made is there to be copied, so it offers no other one beside it. */
+function Actions({ link, next }: PartProps): JSX.Element {
+  const { since, url, busy, ask, make } = link;
+  return (
+    <div className={styles.actions}>
+      {since === null ? (
+        <Press ref={next} label={COPY.make} busy={busy} onPress={() => void make()} />
+      ) : (
+        <>
+          {url === null ? (
+            <Press ref={next} label={COPY.renew} busy={busy} onPress={() => ask('renew')} />
+          ) : null}
+          <Press label={COPY.end} busy={busy} onPress={() => ask('end')} />
+        </>
+      )}
+    </div>
+  );
+}
+
+function Said({ said, problem }: Pick<CalendarLinkState, 'said' | 'problem'>): JSX.Element {
+  const { settings } = useLook();
+  return (
+    <>
+      <p role="status" className={`${settings.note} ${styles.said}`}>
+        {said}
+      </p>
+      <p role="alert" className={`${settings.note} ${styles.said}`}>
+        {problem}
+      </p>
+    </>
+  );
+}
+
+function Question({ link }: { link: CalendarLinkState }): JSX.Element {
+  const { asked, busy, confirm, cancel } = link;
+  return (
+    <ConfirmDialog
+      {...QUESTIONS[asked ?? 'renew']}
+      open={asked !== null}
+      tone="danger"
+      loading={busy}
+      onConfirm={() => void confirm()}
+      onClose={cancel}
+    />
+  );
+}
+
+/** The person's due dates as an address for their own calendar app. */
+export function CalendarLink({ since }: Link): JSX.Element {
+  const { myLms: card } = useLook();
+  const link = useCalendarLink(since);
+  const next = useRef<HTMLButtonElement>(null);
+  const { changes, url } = link;
+  // The button that was pressed is often gone by now, and the keyboard would start over.
+  useEffect(() => {
+    if (changes > 0) {
+      next.current?.focus();
+    }
+  }, [changes]);
+  return (
+    <section className={card.panel} aria-label={COPY.title}>
+      <div className={card.head}>
+        <h2>{COPY.title}</h2>
+      </div>
+      {url === null ? null : <FreshLink key={url} url={url} next={next} tell={link.tell} />}
+      <About since={link.since} url={url} />
+      <Actions link={link} next={next} />
+      <Said said={link.said} problem={link.problem} />
+      <Question link={link} />
+    </section>
+  );
+}

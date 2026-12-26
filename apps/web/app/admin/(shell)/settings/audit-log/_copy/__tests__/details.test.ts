@@ -36,6 +36,9 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'person.two_step_off': ['person', {}],
   'person.google_linked': ['person', {}],
   'person.google_unlinked': ['person', {}],
+  'person.calendar_link_made': ['person', {}],
+  'person.calendar_link_renewed': ['person', {}],
+  'person.calendar_link_ended': ['person', {}],
   'person.removed': ['person', {}],
   'person.restored': ['person', {}],
   'person.created': ['person', {}],
@@ -102,7 +105,9 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   ],
   'course.published': ['course', {}],
   'course.unpublished': ['course', {}],
-  'course.deleted': ['course', { name: 'Field sales' }],
+  'course.deleted': ['course', { name: 'Field sales', ruleIds: [ID], pathIds: [ID] }],
+  'course.restored': ['course', {}],
+  'course.deleted_for_good': ['course', { name: 'Field sales' }],
   'course.scorm_package_added': ['course', { version: '1', scormVersion: '1.2', itemId: ID }],
   'course.cmi5_package_added': ['course', { version: '1', itemId: ID }],
   'course.modules_changed': [
@@ -369,6 +374,14 @@ describe('the details of a record', () => {
   it('says what changed about a course in its own words', () => {
     const details = { changed: ['title', 'category', 'thumbnailUrl', 'content'] };
     expect(linesOf(details, {}, 'course')).toEqual(['Changed: name, category, picture, content']);
+  });
+
+  it('says which rules and learning paths a course was taken out of, if any', () => {
+    expect(linesOf({ ruleIds: ['r1', 'r2'], pathIds: ['p1'] }, {}, 'course')).toEqual([
+      'Enrollment rules removed: r1, r2',
+      'Taken out of learning paths: p1',
+    ]);
+    expect(linesOf({ ruleIds: [], pathIds: [] }, {}, 'course')).toEqual([]);
   });
 
   it('says what changed about an outside tool in its own words', () => {

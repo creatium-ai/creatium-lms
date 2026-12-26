@@ -60,6 +60,8 @@ describe('httpLogger', () => {
     ['/invites/open/TOKEN/x', '/invites/open/[Redacted]/x'],
     ['/invite/TOKEN', '/invite/[Redacted]'],
     ['/s/TOKEN/index.html', '/s/[Redacted]/index.html'],
+    ['/learner-api/calendar/TOKEN.ics', '/learner-api/calendar/[Redacted]'],
+    ['/calendar/TOKEN/', '/calendar/[Redacted]/'],
   ])('keeps the token of an unmatched %s out of the line', async (path, logged) => {
     const token = randomBytes(32).toString('base64url');
     const { app, lines } = appWithLogs();

@@ -8,6 +8,7 @@ import { navigation, resetNavigation } from '../../../test/next-navigation';
 import { renderInTheme } from '../../../test/render';
 import { readAiCoach } from '../../_api/ai-coach';
 import type { ApiFailure } from '../../_api/call';
+import { readCalendarLink } from '../../_api/calendar-link';
 import { listMyConnections } from '../../_api/connections';
 import { listMyCourses, readMyCourse, readMyProfile, readMySummary } from '../../_api/learning';
 import { loadMe } from '../../_api/me';
@@ -33,6 +34,9 @@ vi.mock('../../_api/ai-coach', async (load) => ({
 }));
 vi.mock('../../_api/me', () => ({ loadMe: vi.fn() }));
 vi.mock('../../_api/connections', () => ({ listMyConnections: vi.fn() }));
+vi.mock('../../_api/calendar-link', () => ({
+  readCalendarLink: vi.fn(async () => ({ ok: true, data: undefined })),
+}));
 vi.mock('../../_api/learning', () => ({
   listMyCourses: vi.fn(),
   readMyCourse: vi.fn(),
@@ -103,6 +107,7 @@ describe('with sample data', () => {
     expect(listMyCourses).not.toHaveBeenCalled();
     await open('/settings', await SettingsPage({ searchParams: NO_QUERY }));
     expect(listMyConnections).not.toHaveBeenCalled();
+    expect(readCalendarLink).not.toHaveBeenCalled();
     await open('/analytics', await analytics());
     await open('/skills/closing-deals', await upskill('closing-deals'));
     expect(readMyCourse).not.toHaveBeenCalled();

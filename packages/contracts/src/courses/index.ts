@@ -1,4 +1,5 @@
 export * from './active-course.js';
+export { soonestDueAt } from './soonest-due.js';
 export * from './attempt.js';
 export * from './captions.js';
 export * from './category.js';
@@ -7,6 +8,7 @@ export * from './content.js';
 export * from './course-grade.js';
 export * from './course.js';
 export * from './cover.js';
+export * from './deleted.js';
 export * from './embed.js';
 export * from './enrolment.js';
 export * from './for-assistants.js';

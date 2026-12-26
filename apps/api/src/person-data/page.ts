@@ -86,7 +86,8 @@ export function sectionEnd({ columns }: Section, rows: number, file: string): st
 
 /** One line for each reason the list has for keeping a table back, so none can be forgotten. */
 const NOT_GIVEN: Readonly<Record<KeptBack, string>> = {
-  sign_in: 'How the person signs in: passwords, codes, invitations and linked sign-in accounts.',
+  sign_in:
+    'How the person signs in: passwords, codes, invitations and linked sign-in accounts. Also the link of their calendar app.',
   short_lived: 'Passes that open a lesson for a short time.',
   services: 'The keys of connected services, and what was read from those services.',
   company:

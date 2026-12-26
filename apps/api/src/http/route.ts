@@ -68,7 +68,7 @@ export interface RouteSpec<A extends Access, P, Q, B, R> extends ForTheDocument 
    * `public` is refused unless `access` is `public` too: see `checkCacheControl`.
    * Without it, a route that needs sign-in answers `no-store` and a public one sends none.
    */
-  cacheControl?: 'no-store' | `public, max-age=${number}`;
+  cacheControl?: 'no-store' | 'private, no-store' | `public, max-age=${number}`;
   /** Offers the route as an MCP tool too; see docs/architecture/mcp-server.md. */
   mcp?: McpFlag | McpFlag[];
   handler: (input: RouteInput<A, P, Q, B>) => NoInfer<R> | Promise<NoInfer<R>>;

@@ -8,13 +8,16 @@ admins and auditors can read it. Nobody can change or delete a record from the L
 - People: added, added or changed by a file, changed, deactivated and reactivated, by hand or by the directory sync
 - People who created or changed their own password, or turned two-step sign-in on or off. Never the
   password. An authenticator set up in Keycloak itself is recorded when the person next opens **Your account**
+- People who made, renewed or turned off the link that shows their due dates in a calendar. Never the link
 - Every file made of [a person's data](#the-file-of-a-persons-data), by an admin or by the person
 - Roles: given and removed, for the whole organization or for one unit
 - Sign-in groups that give a role
 - Groups: made, changed and deleted, by hand or by the directory sync, and how many people were added
   or removed. Each person added or removed by hand has a record too, so you can find it by person
 - Teams and divisions, and the people placed in them
-- Courses: created or copied, changed, published, unpublished and deleted
+- Courses: created or copied, changed, published, unpublished, deleted, restored, and deleted for good.
+  A deleted course is deleted for good after 30 days, and then no one is named. The record of a deletion
+  lists the ids of the enrollment rules and learning paths the course was in
 - People enrolled in a course by hand, and enrollments taken back by hand
 - Course packages (SCORM and cmi5), changes to a course's modules, and enrollment rules
 - Video uploads, and the course a video is put in or taken out of
