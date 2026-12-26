@@ -39,17 +39,17 @@ describe('reading the sign-in settings', () => {
       ways: WAYS,
       mappings: {
         roles: ['admin', 'author', 'manager', 'auditor'],
-        rows: { kind: 'list', items: [{ ...aMapping(), unitName: null }] },
+        rows: { kind: 'list', items: [{ ...aMapping(), savedRole: 'admin', unitName: null }] },
       },
       sync: { address: ADDRESS, tokens: { kind: 'list', items: [aToken()] } },
     });
     expect(api.fetchUnit).not.toHaveBeenCalled();
   });
 
-  it('shows a mapping to the other admin role as the one admin role', async () => {
+  it('shows a mapping to the other admin role as the one admin role, and keeps which it is', async () => {
     api.fetchGroupRoleMappings.mockResolvedValue(list(aMapping({ role: 'it_admin' })));
     expect((await loadSignIn(BOTH)).mappings).toMatchObject({
-      rows: { items: [{ role: 'admin' }] },
+      rows: { items: [{ role: 'admin', savedRole: 'it_admin' }] },
     });
   });
 

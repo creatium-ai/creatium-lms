@@ -101,6 +101,7 @@ export const WRITE_COPY = {
   replace: 'Replace',
   replaceAll: 'Replace all',
   symbol: 'Special characters',
+  symbolCursor: 'Place the cursor in one paragraph or table cell to add a symbol.',
   undo: 'Undo',
   redo: 'Redo',
   linkAddress: 'Link address',

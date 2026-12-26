@@ -1,5 +1,5 @@
 {
-  "id": "125e3a1a-6723-4d34-a4ad-7d9bcedb69c3",
+  "id": "fc28b305-5d5b-4f2e-9434-036d29a5d52f",
   "prevId": "4ae100b4-2bee-4379-8008-3d9f0f828aa9",
   "version": "7",
   "dialect": "postgresql",
@@ -2182,6 +2182,12 @@
           "notNull": true,
           "default": "'manual'"
         },
+        "signed_in_at": {
+          "name": "signed_in_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -2805,18 +2811,6 @@
           "notNull": true,
           "default": 0
         },
-        "deleted_at": {
-          "name": "deleted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "deleted_by": {
-          "name": "deleted_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -2881,38 +2875,6 @@
           "method": "btree",
           "with": {}
         },
-        "courses_deleted": {
-          "name": "courses_deleted",
-          "columns": [
-            {
-              "expression": "deleted_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"courses\".\"deleted_at\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "courses_deleted_by": {
-          "name": "courses_deleted_by",
-          "columns": [
-            {
-              "expression": "deleted_by",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"courses\".\"deleted_by\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "courses_lti_tool": {
           "name": "courses_lti_tool",
           "columns": [
@@ -2941,19 +2903,6 @@
             "id"
           ],
           "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "courses_deleted_by_users_id_fk": {
-          "name": "courses_deleted_by_users_id_fk",
-          "tableFrom": "courses",
-          "tableTo": "users",
-          "columnsFrom": [
-            "deleted_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
           "onUpdate": "no action"
         },
         "courses_video_organisation_fk": {
@@ -3003,10 +2952,6 @@
         "courses_title_length": {
           "name": "courses_title_length",
           "value": "char_length(\"courses\".\"title\") between 1 and 200"
-        },
-        "courses_deleted_is_draft": {
-          "name": "courses_deleted_is_draft",
-          "value": "\"courses\".\"deleted_at\" is null or not \"courses\".\"published\""
         },
         "courses_objectives_count": {
           "name": "courses_objectives_count",
