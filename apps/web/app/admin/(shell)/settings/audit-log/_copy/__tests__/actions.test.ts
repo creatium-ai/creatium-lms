@@ -56,9 +56,9 @@ describe('what the log calls each change', () => {
     expect(GROUP_LABELS.enrolment).toBe('Enrollment');
   });
 
-  it('lets the log be filtered by MCP settings changes', () => {
+  it('lets the log be filtered by changes to the settings of Claude and ChatGPT', () => {
     expect(ACTION_GROUPS.mcp).toContain('mcp.settings_updated');
-    expect(GROUP_LABELS.mcp).toBe('MCP');
+    expect(GROUP_LABELS.mcp).toBe('Claude and ChatGPT');
   });
 
   it('keeps what was done to learning paths, with who got which courses', () => {
