@@ -101,8 +101,7 @@ function registerCollection(api: Api, db: UseDb): void {
   });
 }
 
-export function registerGroupRoleMappingRoutes(api: Api, db: UseDb): void {
-  registerCollection(api, db);
+function registerOne(api: Api, db: UseDb): void {
   api.route({
     method: 'get',
     path: ONE,
@@ -127,7 +126,9 @@ export function registerGroupRoleMappingRoutes(api: Api, db: UseDb): void {
       return toMapping(mappingOr(result));
     },
   });
+}
 
+function registerRemove(api: Api, db: UseDb): void {
   api.route({
     method: 'delete',
     path: ONE,
@@ -143,4 +144,10 @@ export function registerGroupRoleMappingRoutes(api: Api, db: UseDb): void {
       return null;
     },
   });
+}
+
+export function registerGroupRoleMappingRoutes(api: Api, db: UseDb): void {
+  registerCollection(api, db);
+  registerOne(api, db);
+  registerRemove(api, db);
 }
