@@ -1,7 +1,8 @@
 import { sql, type SQL } from 'drizzle-orm';
+import { enrolmentOfAttempt, holdAccess, stillOpen } from '../courses/access.js';
 import { type Transaction } from '../audit.js';
 import { type LearningEvent, type OnLearned } from '../courses/events.js';
-import { FIRST_COMPLETION } from '../courses/items/total.js';
+import { FIRST_COMPLETION, holdAttempt } from '../courses/items/total.js';
 import { type Database } from '../sign-in.js';
 import { rowsIn } from './launches.js';
 
@@ -89,6 +90,7 @@ async function learnerOf(
           (select a.id::text from enrolments e join attempts a on a.enrolment_id = e.id
            join users u on u.id = e.user_id and u.status = 'active'
            where e.course_id = li.course_id and e.user_id = s.user_id and e.removed_at is null
+             and ${stillOpen()}
             and a.item_id is null
            order by a.number desc limit 1) as "attemptId"
         from lti_line_items li
@@ -103,7 +105,15 @@ async function learnerOf(
   if (row.userId === null) {
     return 'unknown_person';
   }
-  return row.attemptId === null ? 'not_enrolled' : { userId: row.userId, attemptId: row.attemptId };
+  if (row.attemptId === null) {
+    return 'not_enrolled';
+  }
+  // Asked again and held, as the score is written by later statements. The attempt is held first,
+  // as every writer does, and stays the right one: here a person has one attempt at a course.
+  const attemptId = sql`${row.attemptId}::uuid`;
+  await holdAttempt(tx, attemptId);
+  const isHeld = await holdAccess(tx, enrolmentOfAttempt(attemptId));
+  return isHeld ? { userId: row.userId, attemptId: row.attemptId } : 'not_enrolled';
 }
 
 async function keepIfNewer(

@@ -1,3 +1,4 @@
+import { seenKey } from '../../course-spreadsheet/checked.js';
 import { type Ask } from './two-organisations.js';
 import { type Things } from './things.js';
 
@@ -18,7 +19,9 @@ const DUE = { kind: 'none' };
 /** A name that can never exist, so nothing is asked of anybody. */
 const NO_WEBSITE = () => ({ address: 'website.invalid' });
 const CSV = Buffer.from('email,name\nnew@example.test,New\n');
+const COURSES = Buffer.from('course,lesson,address\nNew,One,https://learn.example.test/a\n');
 const FILE = Buffer.from('not a zip');
+const CAPTIONS = Buffer.from('WEBVTT\n\n00:00.000 --> 00:01.000\nHello\n');
 const TOOL = {
   name: 'Tool',
   loginUrl: 'https://tool.example.test/login',
@@ -205,6 +208,16 @@ const requests: Record<string, With | With[]> = {
   'DELETE /admin/ai-coach/picture': at(() => '/admin/ai-coach/picture'),
 
   'POST /courses/sample': at(() => '/courses/sample'),
+  'POST /courses/spreadsheet/check': at(
+    () => '/courses/spreadsheet/check',
+    () => COURSES,
+    'text/csv',
+  ),
+  'POST /courses/spreadsheet': at(
+    () => `/courses/spreadsheet?send=${crypto.randomUUID()}&seen=${seenKey(COURSES, [])}`,
+    () => COURSES,
+    'text/csv',
+  ),
   'POST /courses': [
     at(
       () => '/courses',
@@ -217,6 +230,10 @@ const requests: Record<string, With | With[]> = {
   ],
   'GET /courses': at(() => '/courses'),
   'GET /course-categories': at(() => '/course-categories'),
+  'PATCH /course-categories': at(
+    () => '/course-categories',
+    () => ({ from: 'Theirs', to: 'New' }),
+  ),
   'GET /courses/:courseId': at((a) => `/courses/${a.course}`),
   'PATCH /courses/:courseId': [
     at(
@@ -487,6 +504,16 @@ const requests: Record<string, With | With[]> = {
   ),
   'POST /video-uploads/:uploadId/complete': at((a) => `/video-uploads/${a.video}/complete`),
   'DELETE /video-uploads/:uploadId': at((a) => `/video-uploads/${a.video}`),
+  'GET /videos/:videoId/captions': at((a) => `/videos/${a.playedVideo}/captions`),
+  'PUT /videos/:videoId/captions/:language': at(
+    (a) => `/videos/${a.playedVideo}/captions/de`,
+    () => CAPTIONS,
+    'application/octet-stream',
+  ),
+  'DELETE /videos/:videoId/captions/:language': at((a) => `/videos/${a.playedVideo}/captions/en`),
+  'GET /me/videos/:videoId/captions/:language': at(
+    (a) => `/me/videos/${a.playedVideo}/captions/en`,
+  ),
 
   'GET /admin/overview': at(() => '/admin/overview'),
   'GET /audit-events': [
@@ -502,7 +529,17 @@ const requests: Record<string, With | With[]> = {
     at(() => '/progress/courses'),
     at((a) => `/progress/courses?unit=${a.unit}`),
   ],
-  'GET /progress/courses/:courseId/learners': at((a) => `/progress/courses/${a.course}/learners`),
+  'GET /progress/courses/:courseId/learners': [
+    at((a) => `/progress/courses/${a.course}/learners`),
+    at((a) => `/progress/courses/${a.course}/learners?status=not_finished`),
+  ],
+  'GET /progress/courses/:courseId/learners/export': at(
+    (a) => `/progress/courses/${a.course}/learners/export`,
+  ),
+  'GET /progress/learners/export': [
+    at(() => '/progress/learners/export'),
+    at((a) => `/progress/learners/export?unit=${a.unit}`),
+  ],
   'GET /progress/people/:id/courses': at((a) => `/progress/people/${a.person}/courses`),
   'GET /progress/summary': [
     at(() => '/progress/summary'),

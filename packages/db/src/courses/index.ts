@@ -1,3 +1,4 @@
+export { toAccess, type CourseAccess } from './access.js';
 export { detailsRevision } from './details-revision.js';
 export { type AttemptState } from './attempt-state.js';
 export { type LearningEvent, type OnLearned } from './events.js';
@@ -5,6 +6,7 @@ export * from './authoring.js';
 export { copyCourse } from './copy/index.js';
 export * from './delete.js';
 export * from './categories.js';
+export * from './rename-category.js';
 export * from './cmi5/index.js';
 export * from './completion-mark.js';
 export { type ContentResult } from './content-result.js';
@@ -33,6 +35,9 @@ export {
   type LaunchResult,
 } from './launch.js';
 export * from './launch-result.js';
+export * from './learners-file.js';
+export * from './learners-of-all.js';
+export { type LearnerStatus } from './learner-status.js';
 export * from './lists.js';
 export { type CompletionMark } from './mark-read.js';
 export * from './modules/index.js';
@@ -47,5 +52,7 @@ export { type AddSeen } from './seen.js';
 export { type KeptResult, listKeptResults } from './scores.js';
 export * from './give-ready-courses.js';
 export { addReadyCourses, type ReadyCourse } from './ready-courses.js';
+export { type DraftImportResult, importDrafts, titlesHere } from './import-drafts.js';
+export { sameText } from './same-text.js';
 export { addSampleCourse, sampleCourseId } from './sample.js';
 export * from './scorm/index.js';

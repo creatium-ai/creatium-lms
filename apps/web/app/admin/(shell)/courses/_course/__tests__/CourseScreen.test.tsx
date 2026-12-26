@@ -35,12 +35,12 @@ const rows = [toRow(aLearner())];
 const SHOWN: CourseScreenProps = {
   view: { kind: 'course', course: aCourse() },
   assigned: { kind: 'assigned', rows: [], more: false },
-  learners: { kind: 'learners', rows, after: null, next: null },
+  learners: { kind: 'learners', status: 'all', rows, after: null, next: null },
   abilities: ADMIN,
   mark: null,
 };
 /** The first page of a list that goes on. */
-const MORE = { kind: 'learners', rows, after: null, next: 'later' } as const;
+const MORE = { kind: 'learners', status: 'all', rows, after: null, next: 'later' } as const;
 const show = (changes: Partial<CourseScreenProps> = {}) =>
   renderInTheme(<CourseScreen {...SHOWN} {...changes} />);
 const showWith = (...objectives: string[]) =>
@@ -149,9 +149,15 @@ describe('the parts of the page', () => {
     expect(tab(/^People/).textContent).toBe('People 2');
   });
 
+  it('say how many people the course has while a filter shows a few of them', () => {
+    const late = { ...MORE, status: 'late', next: null } as const;
+    show({ learners: late, counts: { learners: 24, completed: 3 } });
+    expect(tab(/^People/).textContent).toBe('People 24');
+  });
+
   it.each([
     ['to enroll people', { mark: 'enrol' }],
-    ['at a later page of the learners', { laterLearners: true }],
+    ['at a later page or a filter of the learners', { atLearners: true }],
   ] as const)('open at the people when the page was opened %s', (_why, changes) => {
     show(changes);
     // The dialog hides the page behind it from a screen reader.
@@ -214,7 +220,7 @@ describe('changing a course from its page', () => {
 describe('uploading from a course', () => {
   const uploads = () =>
     screen
-      .queryAllByRole('link', { name: /^(Upload|Replace) / })
+      .queryAllByRole('link', { name: /^(Upload |Replace |Captions$)/ })
       .map((link) => [link.textContent, link.getAttribute('href')]);
 
   it.each([
@@ -235,7 +241,10 @@ describe('uploading from a course', () => {
     [
       'an uploaded video',
       anUploadedVideo(),
-      [['Replace the video', `/admin/courses/${COURSE_ID}/video`]],
+      [
+        ['Captions', `/admin/courses/${COURSE_ID}/captions`],
+        ['Replace the video', `/admin/courses/${COURSE_ID}/video`],
+      ],
     ],
     ['a coach', aCoach(), []],
     ['a type it does not know', anOtherCourse(), []],

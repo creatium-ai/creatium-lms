@@ -4,13 +4,18 @@ import {
   DeletedCourse,
   EnrolledByHand,
   Enrolment,
+  RenamedCategory,
   ReportCourseList,
   type CreateCourseBody,
+  type LearnerStatus,
   type OwnDueDate,
+  type RenameCategoryBody,
   type UpdateCourseBody,
 } from '@open-lms/contracts';
 import { cache } from 'react';
 import { callAdminApi, type ApiResult, type ApiSession } from './admin-call';
+import type { ApiResult as AnswerOf } from './call';
+import { callApiFile } from './call-file';
 import { CategoryPage, Course, CoursePage } from './course-shape';
 
 const COURSES = '/courses';
@@ -33,6 +38,16 @@ export const loadCourseCategories = cache(
     return answer.ok ? answer.data.items : null;
   },
 );
+
+/** Another name for a category on all its courses. A 409 says that it is in use, without `merge`. */
+export const renameCourseCategory = (
+  body: RenameCategoryBody,
+  session?: ApiSession,
+): Promise<ApiResult<RenamedCategory>> =>
+  callAdminApi(
+    { method: 'PATCH', path: '/course-categories', body, shape: RenamedCategory },
+    session,
+  );
 
 /** The names in use, to offer them in the course form. */
 export const loadCategoryNames = async (): Promise<string[]> =>
@@ -136,3 +151,10 @@ export const fetchCourseLearners = (
   session?: ApiSession,
 ): Promise<ApiResult<CourseProgress>> =>
   callAdminApi({ path: `/progress${one(id)}/learners?${query}`, shape: CourseProgress }, session);
+
+/** The same people as a CSV file, narrowed by the list's own filter. */
+export const fetchLearnersCsv = (
+  id: string,
+  status: LearnerStatus,
+): Promise<AnswerOf<ArrayBuffer>> =>
+  callApiFile({ method: 'GET', path: `/progress${one(id)}/learners/export`, query: { status } });

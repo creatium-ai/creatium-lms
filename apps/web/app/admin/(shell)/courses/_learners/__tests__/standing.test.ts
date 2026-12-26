@@ -31,6 +31,8 @@ describe('the one word for a learner', () => {
     ['Removed', { removedAt: DAY }],
   ])('is %s', (word, over) => {
     expect(wordOf(over)).toBe(word);
+    const signal = /^(Failed|Done|Overdue)/.exec(word)?.[0].toLowerCase();
+    expect(standingOf(toRow(aLearner(over))).signal).toBe(signal);
   });
 
   it('says what needs a look before how far they are', () => {

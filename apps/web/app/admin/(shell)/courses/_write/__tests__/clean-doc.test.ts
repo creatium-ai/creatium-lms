@@ -173,6 +173,31 @@ describe('how words look', () => {
   });
 });
 
+it('keeps the side of a picture that has room beside it', () => {
+  const picture = (attrs: object) => ({ type: 'image', attrs: { pictureId: PICTURE, ...attrs } });
+  open(picture({ size: 'small', side: 'end' }), picture({ size: 'full', side: 'start' }));
+  const pictures = [
+    { type: 'image', attrs: { pictureId: PICTURE, alt: '', size: 'small', side: 'end' } },
+    { type: 'image', attrs: { pictureId: PICTURE, alt: '' } },
+  ];
+  expect(kept()).toEqual(pictures);
+  editor.commands.setContent(editor.getHTML());
+  expect(kept()).toEqual(pictures);
+});
+
+it('keeps equations and footnotes among the words, and beside raised ones', () => {
+  const content = [
+    { type: 'text', text: 'm' },
+    { type: 'text', text: '2', marks: [{ type: 'superscript' }] },
+    { type: 'footnote', attrs: { text: 'Square meters' } },
+    { type: 'math', attrs: { tex: 'a^2' } },
+  ];
+  open({ type: 'paragraph', content });
+  expect(kept()).toEqual([{ type: 'paragraph', content }]);
+  editor.commands.setContent(editor.getHTML());
+  expect(kept()).toEqual([{ type: 'paragraph', content }]);
+});
+
 describe('how lines stand', () => {
   it('is kept, and left out where a line says nothing', () => {
     open(line('One'));

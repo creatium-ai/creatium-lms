@@ -1,13 +1,15 @@
 import { and, eq, isNull, or, sql } from 'drizzle-orm';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { stillOpen } from './access.js';
 import { onlyMarked } from './mark-read.js';
 import { itemCounts, visibleTo, type Learner } from './my-course.js';
 
 const { activeCourses, courses, enrolments } = schema;
 
 /** The courses a person can open. For a read of `enrolments` with `courses`. */
-const openTo = (learner: Learner) => and(visibleTo(learner), courses.published);
+const openTo = (learner: Learner) =>
+  and(visibleTo(learner), courses.published, stillOpen(sql`${enrolments}`));
 
 // A finished course that got a new lesson has something to do in it again. One that was only marked
 // as completed has not.

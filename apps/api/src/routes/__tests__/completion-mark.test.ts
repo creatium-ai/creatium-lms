@@ -170,7 +170,7 @@ describe('what others see of a mark', () => {
     const lines = w.logLines().filter((line) => line.personId === who.id);
     expect(lines).toMatchObject([
       { msg: 'course marked as completed by hand', courseId },
-      { msg: 'completion by hand taken back', courseId },
+      { msg: 'completion by hand undone', courseId },
     ]);
     expect(JSON.stringify(w.logLines())).not.toContain(REASON);
   });

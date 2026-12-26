@@ -13,3 +13,9 @@ export const toByHand = ({ completedByHand, completedDay }: OwnMark): OwnMark =>
   ...(completedByHand ? { completedByHand } : {}),
   ...(completedDay ? { completedDay } : {}),
 });
+
+export const toAccessDay = ({
+  endsAt,
+  ended,
+}: Pick<MyCourseRow, 'endsAt' | 'ended'>): { endsAt?: string; ended?: boolean } =>
+  endsAt ? { endsAt: endsAt.toISOString(), ...(ended ? { ended } : {}) } : {};

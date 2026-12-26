@@ -194,6 +194,11 @@ export class CoursesPage {
     await this.option(size).click();
   }
 
+  /** The first courses of one category, under its name. */
+  section(name: string): Locator {
+    return this.main.getByRole('region', { name, exact: true });
+  }
+
   course(name: string): Locator {
     return this.main.getByRole('link', { name });
   }
@@ -264,6 +269,17 @@ export class CoursesPage {
   /** Everyone in that list. Each opens what else there is to say of them. */
   get learnerNames(): Locator {
     return this.learners.getByRole('button');
+  }
+
+  /** The menu that says whom the list shows. */
+  get learnerFilter(): Locator {
+    return this.main.getByRole('button', { name: /^Show: / });
+  }
+
+  async showLearners(which: string): Promise<void> {
+    await this.learnerFilter.click();
+    await this.page.getByRole('menuitemradio', { name: which, exact: true }).click();
+    await expect(this.learnerFilter).toHaveAccessibleName(`Show: ${which}`);
   }
 
   /** Opens one learner, and gives the dialog about them. */

@@ -4,7 +4,6 @@ import {
   type Course,
   type CourseContent,
   type CourseContentInput,
-  type Enrolment,
   type MyCourse,
   type VideoFile,
 } from '@open-lms/contracts';
@@ -12,14 +11,13 @@ import {
   type AttemptState,
   type CourseContentValues,
   type CourseRow,
-  type EnrolmentRow,
   type LinkShown,
   type ModuleTotals,
   type MyCourse as MyCourseRow,
   type NamedItem,
   type VideoRow,
 } from '@open-lms/db';
-import { toByHand, toPathDay } from './course-days.js';
+import { toAccessDay, toByHand, toPathDay } from './course-days.js';
 import { toLinkShown } from './link-shown.js';
 import { ApiError } from '../errors.js';
 
@@ -154,19 +152,6 @@ export function toCourse(
   };
 }
 
-export function toEnrolment(enrolment: EnrolmentRow): Enrolment {
-  return {
-    id: enrolment.id,
-    courseId: enrolment.courseId,
-    userId: enrolment.userId,
-    enrolledAt: iso(enrolment.createdAt),
-    completedAt: isoOrNull(enrolment.completedAt),
-    removedAt: isoOrNull(enrolment.removedAt),
-    byHand: enrolment.byHand,
-    ownDueAt: isoOrNull(enrolment.dueAt),
-  };
-}
-
 export function toAttemptProgress(attempt: AttemptState): AttemptProgress {
   return {
     attemptId: attempt.id,
@@ -189,6 +174,7 @@ export function toMyCourse(item: MyCourseRow): MyCourse {
     ...toByHand(item),
     dueAt: isoOrNull(item.dueAt),
     ...toPathDay(item),
+    ...toAccessDay(item),
     state: item.state,
     available: item.available,
     course: item.course,

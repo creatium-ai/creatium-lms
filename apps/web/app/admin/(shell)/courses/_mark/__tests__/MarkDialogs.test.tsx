@@ -26,7 +26,7 @@ const show = (learner = aLearner()) =>
   renderInTheme(
     <LearnersSection
       course={{ id: 'c1', title: 'Price talk' }}
-      view={{ kind: 'learners', rows: [toRow(learner)], after: null, next: null }}
+      view={{ kind: 'learners', status: 'all', rows: [toRow(learner)], after: null, next: null }}
       base="/admin/courses/c1?tab=people"
       abilities={{ enrol: true, remove: true } as never}
     />,

@@ -39,6 +39,9 @@ export const MyPathCourse = z.object({
   title: z.string(),
   completedAt: Timestamp.nullable(),
   completedDay: CompletedDay,
+  /** As in `MyCourse`. */
+  endsAt: Timestamp.optional(),
+  ended: z.boolean().optional(),
 });
 
 /** One of my paths, with its published courses in order. */

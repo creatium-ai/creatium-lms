@@ -16,7 +16,9 @@ export const MEMBERSHIP_DID: Readonly<Record<string, string>> = {
   'enrolment.removed': 'took back the enrollment of',
   'enrolment.due_changed': 'changed the due date of',
   'enrolment.marked_complete': 'marked',
-  'enrolment.mark_removed': 'took back the completion mark of',
+  'enrolment.mark_removed': 'undid the completion of',
+  'enrolment.end_changed': 'changed when access ends for',
+  'enrolment.exported': 'exported the learners of every course in',
   'enrolment_rule.created': 'added an enrollment rule to',
   'enrolment_rule.deleted': 'removed an enrollment rule from',
   'enrolment_rule.due_changed': 'changed a due date of',
@@ -31,6 +33,7 @@ export const MEMBERSHIP_AFTER: Readonly<Record<string, AfterName>> = {
   'enrolment.due_changed': inCourse,
   'enrolment.marked_complete': (role, place) => `as completed ${inCourse(role, place)}`,
   'enrolment.mark_removed': inCourse,
+  'enrolment.end_changed': inCourse,
 };
 
 const COUNTED: Readonly<Record<string, (people: string) => string>> = {
