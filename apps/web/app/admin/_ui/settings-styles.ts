@@ -152,7 +152,7 @@ export const RowName = styled('span')(({ theme }) => ({
   flex: '1 1 auto',
   minWidth: 0,
   letterSpacing: '-0.015em',
-  [theme.breakpoints.down('sm')]: { fontSize: 16 },
+  [theme.breakpoints.down('sm')]: { fontSize: 17 },
 }));
 
 /** How the thing stands. A long company name ends in dots before it squeezes the row's name. */

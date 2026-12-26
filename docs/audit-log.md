@@ -5,7 +5,7 @@ admins and auditors can read it. Nobody can change or delete a record from the L
 
 ## What is recorded
 
-- People: added, imported from a file, changed, deactivated and reactivated, by hand or by the directory sync
+- People: added, added or changed by a file, changed, deactivated and reactivated, by hand or by the directory sync
 - People who created or changed their own password, or turned two-step sign-in on or off. Never the
   password. An authenticator set up in Keycloak itself is recorded when the person next opens **Your account**
 - Roles: given and removed, for the whole organization or for one unit
@@ -13,7 +13,7 @@ admins and auditors can read it. Nobody can change or delete a record from the L
 - Groups: made, changed and deleted, by hand or by the directory sync, and how many people were added
   or removed. Each person added or removed by hand has a record too, so you can find it by person
 - Teams and divisions, and the people placed in them
-- Courses: created, changed, published, unpublished and deleted
+- Courses: created or copied, changed, published, unpublished and deleted
 - People enrolled in a course by hand, and enrollments taken back by hand
 - Course packages (SCORM and cmi5), changes to a course's modules, and enrollment rules
 - Video uploads, and the course a video is put in or taken out of
@@ -41,6 +41,10 @@ Filter by kind of action, by who made the change, by who it was made to, and by 
 are in the address, so you can send a filtered view to another admin. A search that takes too long
 stops and offers the last 7 days.
 
+Records stand under their day, newest first, on your own clock. A page holds 25, 50 or 100 of them,
+and its foot says how many the filters leave. In a log so big that counting takes over a second,
+it says only which records are on the page.
+
 ## Save as a file
 
 **Export CSV** saves every record the filters leave, not only the page on screen.
@@ -48,8 +52,8 @@ stops and offers the last 7 days.
 - One file holds up to 10,000 records. With more, or when the search takes too long, nothing is
   saved and the page asks you to narrow the search. The file is never cut short without saying so.
 - Times are in UTC. Actions have their stored names, such as `role.given`.
-- The last column names the course someone was enrolled in or taken out of, or the group they
-  were added to or removed from.
+- The last column names the course someone was enrolled in or taken out of, the group they were
+  added to or removed from, or the course a new one was copied from.
 - Text that a spreadsheet could run as a formula starts with an apostrophe, so it stays text.
 - An export is written to the API's own log ("audit log exported"), not to the audit log.
 

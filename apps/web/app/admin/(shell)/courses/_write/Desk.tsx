@@ -47,6 +47,7 @@ export function useDesk({ editor, pictures }: DeskOptions) {
         pick();
         break;
       case 'video':
+      case 'embed':
       case 'button':
         setPanel(name);
         break;
@@ -105,7 +106,15 @@ function useFindKey(editor: Editor, open: () => void): void {
     const press = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'h') {
         event.preventDefault();
-        latest.current();
+        const input = dom
+          .closest('[role="dialog"]')
+          ?.querySelector<HTMLInputElement>('[data-find-input]');
+        if (input) {
+          input.focus();
+          input.select();
+        } else {
+          latest.current();
+        }
       }
     };
     dom.addEventListener('keydown', press);

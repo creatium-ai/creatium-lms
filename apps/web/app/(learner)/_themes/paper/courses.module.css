@@ -36,7 +36,7 @@
   flex: auto;
   min-height: 38px;
   padding: 0 6px;
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--ink-soft);
   white-space: nowrap;
   border-radius: 99px;
@@ -77,7 +77,7 @@
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23565f5e' stroke-width='1.7' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6'/%3E%3Cpath d='m15.5 15.5 4 4'/%3E%3C/svg%3E")
     center / 20px no-repeat;
   border: 1px solid var(--glass-edge);
-  border-radius: 99px;
+  border-radius: var(--button-medium);
 }
 
 .find::placeholder {
@@ -118,10 +118,10 @@ input.find:not(:placeholder-shown) {
 
 .groupHead h2 {
   overflow-wrap: anywhere;
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 500;
-  line-height: 24px;
-  letter-spacing: -0.025em;
+  line-height: 26px;
+  letter-spacing: -0.02em;
   color: var(--teal);
 }
 
@@ -139,6 +139,10 @@ input.find:not(:placeholder-shown) {
 .status > strong {
   font-weight: 600;
   color: var(--number);
+}
+
+.status > strong[data-late] {
+  color: var(--warning-ink);
 }
 
 .cards {
@@ -173,16 +177,31 @@ input.find:not(:placeholder-shown) {
   min-width: 22px;
   height: 22px;
   padding: 0 5px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--on-gold);
   background: var(--gold-soft);
   border-radius: 99px;
 }
 
+/* Quiet: the choice works, it may only not be there next time. */
+.doubt {
+  color: var(--ink-soft);
+}
+
+/* The name over both columns; under it what there is to say, with the way to pick it at the end. */
 .text {
+  display: grid;
   flex: 1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  align-content: start;
+  align-items: baseline;
   min-width: 0;
+}
+
+.text > :first-child {
+  grid-column: 1 / -1;
 }
 
 .text b {
@@ -225,28 +244,48 @@ input.find:not(:placeholder-shown) {
 .now {
   position: relative;
   z-index: 1;
-  flex: none;
-  font-size: 13px;
+  grid-row: 2;
+  grid-column: 2;
+  font-size: 14px;
   font-weight: 500;
   line-height: 20px;
+  white-space: nowrap;
 }
 
+/* 44px tall to press, more of it below the line than on the name. None of it moves the line. */
 .pick {
-  min-height: 44px;
+  padding: 8px 8px 16px;
+  margin: -8px -8px -16px;
   color: var(--teal-mid);
 }
 
 .pick:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  color: var(--teal);
 }
 
+/* Its room above and below is taken back, so it moves no line. */
 .now {
+  display: flex;
+  gap: 4px;
+  align-items: baseline;
+  padding: 2px 10px 2px 7px;
+  margin-block: -2px;
   color: var(--number);
+  background: var(--gold-tint);
+  border-radius: 99px;
+}
+
+.now svg {
+  align-self: center;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 /* On a phone only the number shows, at the end of the quiet line. */
-.text > .status:has(+ .progress),
+.facts > .status:has(+ .progress),
 .progress {
   display: inline;
 }
@@ -296,7 +335,7 @@ input.find:not(:placeholder-shown) {
     flex: none;
     min-height: 44px;
     padding: 0 18px;
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 500;
   }
 
@@ -323,7 +362,7 @@ input.find:not(:placeholder-shown) {
     min-width: 0;
     height: 46px;
     padding: 0 20px;
-    font-size: 15px;
+    font-size: 16px;
     color: var(--ink);
     cursor: text;
     background-image: none;
@@ -342,13 +381,13 @@ input.find:not(:placeholder-shown) {
   }
 
   .groupHead h2 {
-    font-size: 20px;
-    line-height: 26px;
+    font-size: 24px;
+    line-height: 30px;
   }
 
   .status,
   .progress {
-    font-size: 15px;
+    font-size: 16px;
     line-height: 22px;
   }
 
@@ -391,28 +430,30 @@ input.find:not(:placeholder-shown) {
   }
 
   .text {
-    padding: 16px 10px 0;
+    row-gap: 3px;
+    padding: 16px 10px 10px;
   }
 
   .text b {
-    font-size: 18px;
-    line-height: 24px;
+    font-size: 20px;
+    line-height: 26px;
     letter-spacing: -0.02em;
   }
 
-  .text > .status {
-    margin-top: 3px;
+  .facts {
+    display: contents;
   }
 
-  .text > .status:has(+ .progress) {
+  .facts > .status:has(+ .progress) {
     display: block;
   }
 
   .progress {
     display: flex;
+    grid-column: 1 / -1;
     gap: 14px;
     align-items: center;
-    margin-top: 10px;
+    margin-top: 7px;
   }
 
   .progress::before {
@@ -435,20 +476,10 @@ input.find:not(:placeholder-shown) {
     border-radius: 4px;
   }
 
-  /* At the foot of the card, on one line in every card of a row. */
   .pick,
   .now {
-    align-self: flex-start;
-    margin: auto 10px 0;
-    font-size: 14px;
-  }
-
-  .pick {
-    min-height: 40px;
-  }
-
-  .now {
-    padding: 10px 0;
+    font-size: 16px;
+    line-height: 22px;
   }
 }
 

@@ -26,6 +26,8 @@ export const AUDIT_ACTIONS = [
   'person.password_changed',
   'person.two_step_on',
   'person.two_step_off',
+  'person.google_linked',
+  'person.google_unlinked',
   'role.given',
   'role.removed',
   'lti_tool.registered',

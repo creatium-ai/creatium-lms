@@ -176,7 +176,7 @@ function changedText(fields: string[], subject: AuditParty): string {
 }
 
 function coversText([kind = '']: string[], subject: AuditParty): string {
-  const what = subject.type === 'learning_path' ? 'Assigned to' : 'Enrols';
+  const what = subject.type === 'learning_path' ? 'Assigned to' : 'Enrolls';
   return `${what}: ${COVERS[kind] ?? kind}`;
 }
 
@@ -201,6 +201,9 @@ export function detailLines(
     }
     if (key === 'courseId') {
       return `Course: ${placeName('course', within)}`;
+    }
+    if (key === 'copiedFrom') {
+      return `Copied from: ${placeName('course', within)}`;
     }
     if (key === 'groupId') {
       return `Group: ${placeName('group', within)}`;

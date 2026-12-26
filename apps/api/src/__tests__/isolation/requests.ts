@@ -15,6 +15,8 @@ const pageWith = (pictureId: string) => ({
   content: [{ type: 'image', attrs: { pictureId, alt: '' } }],
 });
 const DUE = { kind: 'none' };
+/** A name that can never exist, so nothing is asked of anybody. */
+const NO_WEBSITE = () => ({ address: 'website.invalid' });
 const CSV = Buffer.from('email,name\nnew@example.test,New\n');
 const FILE = Buffer.from('not a zip');
 const TOOL = {
@@ -53,6 +55,7 @@ const requests: Record<string, With | With[]> = {
   ),
   'PUT /me/two-step': at(() => '/me/two-step'),
   'DELETE /me/two-step': at(() => '/me/two-step'),
+  'DELETE /me/google': at(() => '/me/google'),
   'GET /me/consents': at(() => '/me/consents'),
   'PUT /me/consents/:source': at(
     () => '/me/consents/crm',
@@ -187,6 +190,8 @@ const requests: Record<string, With | With[]> = {
     () => '/admin/brand/theme',
     () => ({ theme: 'paper' }),
   ),
+  'POST /admin/brand/website': at(() => '/admin/brand/website', NO_WEBSITE),
+  'POST /admin/brand/website/pictures': at(() => '/admin/brand/website/pictures', NO_WEBSITE),
   'GET /me/ai-coach': at(() => '/me/ai-coach'),
   'GET /me/ai-coach/picture': at(() => '/me/ai-coach/picture'),
   'PUT /admin/ai-coach': at(
@@ -223,6 +228,7 @@ const requests: Record<string, With | With[]> = {
       (a) => ({ content: { kind: 'lti', toolId: a.ltiTool } }),
     ),
   ],
+  'POST /courses/:courseId/copy': at((a) => `/courses/${a.course}/copy`),
   'POST /courses/:courseId/publish': at((a) => `/courses/${a.course}/publish`),
   'POST /courses/:courseId/unpublish': at((a) => `/courses/${a.course}/unpublish`),
   'DELETE /courses/:courseId': at((a) => `/courses/${a.course}`),
@@ -233,6 +239,7 @@ const requests: Record<string, With | With[]> = {
   ),
   'DELETE /courses/:courseId/picture': at((a) => `/courses/${a.course}/picture`),
   'GET /courses/:courseId/modules': at((a) => `/courses/${a.dividedCourse}/modules`),
+  'GET /courses/:courseId/content': at((a) => `/courses/${a.dividedCourse}/content`),
   'PUT /courses/:courseId/modules': [
     at(
       (a) => `/courses/${a.dividedCourse}/modules`,
@@ -299,6 +306,7 @@ const requests: Record<string, With | With[]> = {
     ),
   ],
   'GET /lesson-pages/:pageId': at((a) => `/lesson-pages/${a.page}`),
+  'GET /lesson-pages/:pageId/markdown': at((a) => `/lesson-pages/${a.page}/markdown`),
   'PUT /lesson-pages/:pageId': [
     at(
       (a) => `/lesson-pages/${a.page}`,
@@ -423,12 +431,17 @@ const requests: Record<string, With | With[]> = {
   ),
 
   'GET /me/courses': at(() => '/me/courses'),
+  'PUT /me/active-course': at(
+    () => '/me/active-course',
+    (a) => ({ courseId: a.course }),
+  ),
   'GET /me/courses/:courseId': at((a) => `/me/courses/${a.course}`),
   'GET /me/courses/:courseId/video-preview': at(
     (a) => `/me/courses/${a.playedCourse}/video-preview`,
   ),
   'GET /me/courses/:courseId/picture': at((a) => `/me/courses/${a.course}/picture`),
   'GET /me/courses/:courseId/outline': at((a) => `/me/courses/${a.course}/outline`),
+  'GET /me/lesson-search': at(() => '/me/lesson-search?q=real'),
   'POST /me/courses/:courseId/launch': at((a) => `/me/courses/${a.course}/launch`),
   'GET /me/courses/:courseId/items/:itemId/pictures/:pictureId': at(
     (a) => `/me/courses/${a.dividedCourse}/items/${a.pageItem}/pictures/${a.itemPicture}`,

@@ -14,6 +14,7 @@ import {
   launch,
   OFFLINE,
   readCourse,
+  saveActiveCourse,
   saveMyName,
   sendProgress,
   startSignIn,
@@ -98,6 +99,19 @@ describe('what the browser sends to its own web server', () => {
       '/learner-api/me/name',
       'POST',
       '{"displayName":"Li Wei"}',
+    ]);
+  });
+
+  it('saves the course that was picked, also while the page is being left', async () => {
+    const answer = { courseId: COURSE_ID };
+    const fetcher = answerWith(json(200, answer));
+    expect(await saveActiveCourse(COURSE_ID)).toEqual({ ok: true, data: answer });
+    const [url, init] = sent(fetcher);
+    expect([url, init.method, init.body, init.keepalive]).toEqual([
+      '/learner-api/me/active-course',
+      'POST',
+      JSON.stringify(answer),
+      true,
     ]);
   });
 

@@ -19,7 +19,7 @@ import {
   type Adding,
   type Format,
 } from './adding';
-import type { LinkedKind } from './choices';
+import { isLinked, type Choice, type LinkedKind } from './choices';
 
 /** How long the button says "Added". */
 const ADDED_MS = 2000;
@@ -43,11 +43,13 @@ function useAdded(into: string) {
   return { added, isFresh, wentIn, settle: () => setFresh(false) };
 }
 
-export const focusAddress = (): void => document.getElementById(fieldId('url'))?.focus();
+export const addressField = (): HTMLElement | null => document.getElementById(fieldId('url'));
+
+export const focusAddress = (): void => addressField()?.focus();
 
 /** What is typed about a new lesson, by link or by embed code. */
-function useTyped() {
-  const [adding, setAdding] = useState<Adding>(() => startOf('link'));
+function useTyped(kind: LinkedKind) {
+  const [adding, setAdding] = useState<Adding>(() => startOf(kind));
   const aside = useRef<Partial<Record<Format, string>>>({});
   return {
     adding,
@@ -72,14 +74,16 @@ function errorsOf(adding: Adding, errors: FieldErrors): FieldErrors {
 
 export interface AddFormOptions {
   draft: Draft;
+  /** The step the dialog opens at. */
+  start: Choice | null;
   /** What the module it goes to is called. */
   into: string;
   onSave: (item: DraftItem) => void;
 }
 
 /** A new lesson that is somewhere already: what is typed, what is wrong with it, and adding it. */
-export function useAddForm({ draft, into, onSave }: AddFormOptions) {
-  const { adding, startNext, ...typed } = useTyped();
+export function useAddForm({ draft, start, into, onSave }: AddFormOptions) {
+  const { adding, startNext, ...typed } = useTyped(isLinked(start) ? start : 'link');
   const [errors, setErrors] = useState<FieldErrors>({});
   const added = useAdded(into);
   const values = shownOf(adding);

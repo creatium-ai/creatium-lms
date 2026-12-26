@@ -1,7 +1,14 @@
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, devices } from '@playwright/test';
-import { FRONT_PAGE_PORT, FRONT_PAGE_URL, WEB_PORT } from './helpers/ports';
+import {
+  FRONT_PAGE_PORT,
+  FRONT_PAGE_URL,
+  GOOGLE_PORT,
+  GOOGLE_URL,
+  WEB_PORT,
+} from './helpers/ports';
+import { GOOGLE_REALM } from './mock-api/google';
 import { MOCK_API_PORT } from './mock-api/personas';
 
 const LOCAL_WEB_URL = `http://localhost:${WEB_PORT}`;
@@ -63,6 +70,15 @@ export default defineConfig({
           cwd: REPO_ROOT,
           env: { ...WEB_ENV, LMS_WEB_URL: FRONT_PAGE_URL, LMS_FRONT_PAGE: 'true' },
           url: `${FRONT_PAGE_URL}/health`,
+          reuseExistingServer,
+          timeout: 60_000,
+        },
+        // And one whose sign-in server has no Google of its own, so the LMS shows its button.
+        {
+          command: `${START} -p ${GOOGLE_PORT}`,
+          cwd: REPO_ROOT,
+          env: { ...WEB_ENV, LMS_WEB_URL: GOOGLE_URL, OIDC_ISSUER: MOCK_API_URL + GOOGLE_REALM },
+          url: `${GOOGLE_URL}/health`,
           reuseExistingServer,
           timeout: 60_000,
         },

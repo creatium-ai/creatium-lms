@@ -12,6 +12,7 @@ import { Caption, Picture } from '../../../../_page/page-styles';
 import { Frame } from './NodeFrame';
 import { Sizes as SizeRow } from './node-styles';
 import { pictureAt } from './pages-client';
+import { SizeChoice } from './SizeChoice';
 import { WRITE_COPY as C } from './write-copy';
 import { Field } from './write-styles';
 
@@ -22,16 +23,6 @@ interface Attrs {
   size: PictureSize;
   side: PictureSide | null;
 }
-
-const Sizes = ({ size, onSize }: { size: PictureSize; onSize: (size: PictureSize) => void }) => (
-  <SizeRow role="group" aria-label={C.size}>
-    {PICTURE_SIZES.map((name) => (
-      <button key={name} type="button" aria-pressed={name === size} onClick={() => onSize(name)}>
-        {C[name]}
-      </button>
-    ))}
-  </SizeRow>
-);
 
 const SIDES = [
   { side: 'start', label: C.left },
@@ -74,7 +65,7 @@ export function PictureView(view: ReactNodeViewProps): JSX.Element {
     <>
       {text('caption', caption, 'caption')}
       {text('describe', alt, 'alt')}
-      <Sizes size={size} onSize={resize} />
+      <SizeChoice label={C.size} names={PICTURE_SIZES} chosen={size} onChoose={resize} />
       <Sides side={side} onSide={place} />
     </>
   );

@@ -84,7 +84,7 @@ it('can be skipped from start to end, saving nothing but that setup is done', as
   for (const next of [CONTENT, PEOPLE, READY]) {
     press('Skip');
     await waitFor(() => expect(heading().textContent).toBe(next));
-    expect(heading()).toBe(document.activeElement);
+    await waitFor(() => expect(heading()).toBe(document.activeElement));
   }
   nothingSaved();
   expect(finishSetup).toHaveBeenCalledExactlyOnceWith(COMPANY);
@@ -181,8 +181,11 @@ it('stays on the brand and says so when the color could not be saved', async () 
   expect(heading().textContent).toBe(CONTENT);
 });
 
-it('asks for the name only on an install that has none, and leaves setup open', async () => {
-  const initial = { ...FRESH, slug: null, name: 'My organisation' };
+it.each([
+  ['a new install', 'My organization'],
+  ['one from before, still without a name', 'My organisation'],
+])('asks %s for its name, and leaves setup open', async (_which, unnamed) => {
+  const initial = { ...FRESH, slug: null, name: unnamed };
   const setup = { ...initial, name: 'Oak Hill', version: 1 };
   vi.mocked(saveSetup).mockResolvedValue({ kind: 'saved', setup });
   openWizard('', { initial });
@@ -199,7 +202,7 @@ it('asks for the name only on an install that has none, and leaves setup open', 
   await waitFor(() => expect(heading().textContent).toBe(CONTENT));
   expect(saveSetup).toHaveBeenCalledExactlyOnceWith(COMPANY, {
     name: 'Oak Hill',
-    previousName: 'My organisation',
+    previousName: unnamed,
     version: 0,
     finish: false,
   });

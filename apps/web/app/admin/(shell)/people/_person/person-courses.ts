@@ -18,6 +18,8 @@ export interface PersonCourseRow extends CourseCover {
   share: number;
   /** Empty while nothing was reported. */
   scores: Score[];
+  /** Not published now, so it is in no count of their courses. */
+  draft: boolean;
 }
 
 export type PersonCoursesView =
@@ -42,8 +44,8 @@ const readsProgress = ({ permissions, unitRoles = [] }: CoursesViewer): boolean 
   unitRoles.some((held) => held.permissions.includes(READ_PROGRESS));
 
 function toRow({ course, attempt, completedAt, scores }: PersonCourse): PersonCourseRow {
-  const { published: _published, ...shown } = course;
-  const about = { ...shown, scores: toScores(scores) };
+  const { published, ...shown } = course;
+  const about = { ...shown, scores: toScores(scores), draft: !published };
   if (completedAt !== null) {
     return { ...about, state: 'completed', share: 1 };
   }

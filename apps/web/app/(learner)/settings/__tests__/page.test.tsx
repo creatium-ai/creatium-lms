@@ -1,4 +1,4 @@
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { connected, connection } from '../../../../test/connections';
 import { signedInAs } from '../../../../test/me';
@@ -6,6 +6,8 @@ import { resetNavigation } from '../../../../test/next-navigation';
 import { renderInTheme } from '../../../../test/render';
 import { listMyConnections } from '../../../_api/connections';
 import { loadMe } from '../../../_api/me';
+import { deleteMyGoogle, readMySignIn } from '../../../_api/my-sign-in';
+import { offersGoogle } from '../../../_auth/google';
 import SettingsPage from '../page';
 
 vi.mock(
@@ -14,6 +16,8 @@ vi.mock(
 );
 vi.mock('next/headers', async () => (await import('../../../../test/next-headers')).headersMock);
 vi.mock('../../../_api/me', () => ({ loadMe: vi.fn() }));
+vi.mock('../../../_api/my-sign-in', () => ({ readMySignIn: vi.fn(), deleteMyGoogle: vi.fn() }));
+vi.mock('../../../_auth/google', () => ({ offersGoogle: vi.fn(async () => false) }));
 vi.mock('../../../_api/connections', () => ({ listMyConnections: vi.fn() }));
 
 const BROKEN = {
@@ -45,10 +49,12 @@ it('believes "connected" in the address only when it is true', async () => {
   expect(screen.getByRole('status').textContent).toBe('Google Drive is connected.');
 });
 
-it('says so while an admin has not set up any', async () => {
+it('shows only the person while the company has turned on no app', async () => {
   answer([]);
   await open();
-  expect(screen.getByText('Your admin has not turned on any connectors yet.')).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Settings' })).toBeTruthy();
+  expect(screen.queryByRole('region', { name: 'Your apps' })).toBeNull();
+  expect(screen.queryByText(/connectors/)).toBeNull();
 });
 
 it('shows the accounts, and nothing about AI assistants', async () => {
@@ -64,4 +70,34 @@ it('says why when the accounts cannot be read', async () => {
   await open();
   expect(screen.queryByRole('heading', { name: 'Settings' })).toBeNull();
   expect(screen.getByRole('button', { name: /Try again/ })).toBeTruthy();
+});
+
+const MINE = { password: { set: true, canChange: true }, fresh: false };
+
+it('shows a connected Google account, and disconnects it', async () => {
+  answer([connection()]);
+  vi.mocked(offersGoogle).mockResolvedValue(true);
+  vi.mocked(readMySignIn).mockResolvedValue({
+    ok: true,
+    data: { ...MINE, google: { since: '2026-01-05T10:00:00.000Z' } },
+  });
+  vi.mocked(deleteMyGoogle).mockResolvedValue({ ok: true, data: MINE });
+  await open();
+  fireEvent.click(screen.getByRole('button', { name: 'Disconnect Google' }));
+  expect(
+    await screen.findByText(/“Continue with Google” reconnects your Google account/),
+  ).toBeTruthy();
+  fireEvent.click(await screen.findByRole('button', { name: 'Disconnect' }));
+  await waitFor(() => expect(screen.getByText('Not connected')).toBeTruthy());
+});
+
+it('says nothing about Google when no account is connected, or nobody could say', async () => {
+  answer([connection()]);
+  vi.mocked(offersGoogle).mockResolvedValue(true);
+  for (const mine of [{ ok: true, data: MINE } as const, BROKEN]) {
+    vi.mocked(readMySignIn).mockResolvedValue(mine);
+    await open();
+    expect(screen.queryByRole('region', { name: 'Sign-in' })).toBeNull();
+    cleanup();
+  }
 });

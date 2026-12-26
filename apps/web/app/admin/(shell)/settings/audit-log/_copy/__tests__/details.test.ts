@@ -34,10 +34,12 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'person.password_changed': ['person', {}],
   'person.two_step_on': ['person', {}],
   'person.two_step_off': ['person', {}],
+  'person.google_linked': ['person', {}],
+  'person.google_unlinked': ['person', {}],
   'person.removed': ['person', {}],
   'person.restored': ['person', {}],
   'person.created': ['person', {}],
-  'person.imported': ['person', { added: '2', existing: '1' }],
+  'person.imported': ['person', { added: '2', updated: '3', existing: '1' }],
   'person.updated': [
     'person',
     { changed: ['displayName', 'email', 'userName', 'name', 'externalId', 'invite'] },
@@ -88,7 +90,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'brand.admin_home_picture_changed': ['organisation', {}],
   'brand.admin_home_picture_removed': ['organisation', {}],
   'brand.theme_changed': ['organisation', {}],
-  'course.created': ['course', {}],
+  'course.created': ['course', { copiedFrom: ID }],
   'course.updated': [
     'course',
     { changed: ['title', 'description', 'category', 'thumbnailUrl', 'content'] },
@@ -201,9 +203,9 @@ describe('the details of a record', () => {
   });
 
   it.each([
-    ['group', 'Enrols: a group'],
-    ['unit', 'Enrols: a team or division'],
-    ['organisation', 'Enrols: everyone'],
+    ['group', 'Enrolls: a group'],
+    ['unit', 'Enrolls: a team or division'],
+    ['organisation', 'Enrolls: everyone'],
   ])('says who an enrolment rule for a %s covers, without its id', (kind, words) => {
     const ruleId = '11111111-1111-4111-8111-111111111109';
     expect(linesOf({ ruleId, kind })).toEqual([words]);
@@ -244,6 +246,19 @@ describe('the details of a record', () => {
     expect(linesOf({ ...details, keptBy: 'path' })).toEqual([
       'Course: a course',
       'Still enrolled by a learning path',
+    ]);
+  });
+
+  it('names the course that another is a copy of', () => {
+    const subject = {
+      type: 'course',
+      id: ID,
+      name: 'Copy of Fire safety',
+      status: 'active',
+    } as const;
+    const within = { ...subject, name: 'Fire safety' };
+    expect(detailLines({ details: { copiedFrom: ID }, subject, within })).toEqual([
+      'Copied from: Fire safety',
     ]);
   });
 
@@ -356,6 +371,13 @@ describe('the details of a record', () => {
     ['0', '3', ['3 people were already here']],
   ])('counts the people of a file (%s new, %s known)', (added, existing, said) => {
     expect(linesOf({ added, existing }, {}, 'organisation')).toEqual(said);
+  });
+
+  it('counts the people a file changed', () => {
+    expect(linesOf({ added: '1', updated: '2', existing: '0' }, {}, 'organisation')).toEqual([
+      '1 person added',
+      '2 people changed',
+    ]);
   });
 
   it('says which package was added', () => {

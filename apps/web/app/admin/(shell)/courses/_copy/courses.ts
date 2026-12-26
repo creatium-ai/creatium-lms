@@ -103,15 +103,12 @@ export const TYPE_OPTIONS = [
   { value: 'cmi5', label: 'cmi5' },
 ] as const;
 
-export const LOOK_OPTIONS = [
-  { value: 'cards', label: 'Cards' },
-  { value: 'list', label: 'List' },
-] as const;
-
 export const LIST_COPY = {
   search: 'Search courses by title',
   searchHint: 'Search courses',
   look: 'Show courses as',
+  cards: 'Cards',
+  list: 'List',
   status: 'Status',
   type: 'Type',
   grid: 'Courses',
@@ -121,9 +118,6 @@ export const LIST_COPY = {
   moreCategories: 'More categories',
   noCategory: 'Other courses',
   seeAll: 'See all',
-  filters: 'Filters',
-  view: 'View',
-  done: 'Done',
   pages: 'Pages of courses',
   emptyTitle: 'No courses yet',
   emptyBody: 'Name a course and add lessons to it, and it shows here.',
@@ -138,9 +132,7 @@ export const LIST_COPY = {
 
 /** Courses from before every course was made of modules, and tools and packages until they fit one. */
 export const OWN_COPY = {
-  title: 'Assigned on their own',
   intro: 'Each of these opens one thing and is assigned to people by itself.',
-  library: 'Library',
   emptyTitle: 'Nothing is assigned on its own',
   emptyBody: 'Outside tools and uploaded files show here once you add them.',
 } as const;
@@ -219,6 +211,7 @@ export const MARK_COPY = {
   added: 'Course saved as a draft. Publish it when it is ready for learners.',
   kept: 'The course is saved as a draft, but it could not be published. Try again.',
   changed: 'Changes saved.',
+  copied: 'This is your copy. It is a draft, and nobody is enrolled.',
 } as const;
 
 export const MISSING_COPY = {

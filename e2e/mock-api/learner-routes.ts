@@ -2,6 +2,7 @@
 // wrong for a signed-in test, one to read what the mock has stored for it.
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { pickCourse } from './active-course.ts';
 import { answerCoach, launchCoach, recordResult } from './coach.ts';
 import {
   answerCoaches,
@@ -29,7 +30,12 @@ import { readSummary } from './my-summary.ts';
 import { withItems, type MockEnrolment } from './courses.ts';
 import { launchItem, readOutline } from './outline.ts';
 import { readOwnName, saveOwnName } from './own-name.ts';
-import { readOwnSignIn, saveOwnPassword, turnOffOwnTwoStep } from './own-sign-in.ts';
+import {
+  disconnectOwnGoogle,
+  readOwnSignIn,
+  saveOwnPassword,
+  turnOffOwnTwoStep,
+} from './own-sign-in.ts';
 import { answerPackage } from './package-content.ts';
 import { BROKEN_REQUEST_ID, type MockFailure } from './personas.ts';
 import { answerPreview, answerUploaded } from './playback.ts';
@@ -92,6 +98,12 @@ const ROUTES: readonly Route[] = [
     run: (c) => turnOffOwnTwoStep(c.session),
   },
   {
+    method: 'DELETE',
+    path: /^\/me\/google$/,
+    name: 'ownSignIn',
+    run: (c) => disconnectOwnGoogle(c.session),
+  },
+  {
     method: 'GET',
     path: /^\/me\/learning-paths$/,
     name: 'paths',
@@ -120,6 +132,12 @@ const ROUTES: readonly Route[] = [
     path: /^\/me\/courses$/,
     name: 'list',
     run: (c) => listCourses(c.session, c.url),
+  },
+  {
+    method: 'PUT',
+    path: /^\/me\/active-course$/,
+    name: 'choice',
+    run: (c) => pickCourse(c.session, c.body),
   },
   {
     method: 'GET',
@@ -277,6 +295,8 @@ const CONTROLS: Record<string, (session: Session, control: Control) => void> = {
   'lose-answers': (session, { count }) => void (session.loseAnswers = count ?? 1),
   'fail-saves': (session, { count }) => void (session.failSaves = count ?? 1),
   'fail-names': (session, { count }) => void (session.failNames = count ?? 1),
+  'fail-choices': (session, { count }) => void (session.choice.fail = count ?? 1),
+  'no-choices': (session) => void (session.choice.isKept = false),
   'short-launches': (session, { count }) => void (session.launchLastsSeconds = count ?? 1),
   'paths-down': (session) => void (session.pathsDown = true),
   'packages-off': (session) => void (session.packagesOff = true),

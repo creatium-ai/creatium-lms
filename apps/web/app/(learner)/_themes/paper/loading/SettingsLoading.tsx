@@ -1,4 +1,4 @@
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 import profile from '../profile.module.css';
 import styles from '../settings.module.css';
 import ui from '../ui.module.css';
@@ -50,16 +50,27 @@ function AppsShape(): JSX.Element {
   );
 }
 
-export function SettingsLoading(): JSX.Element {
+function SettingsShape({ children }: { children?: ReactNode }): JSX.Element {
   return (
     <div className={ui.pane}>
       <h1 className={ui.title}>
         <Line width="110px" />
       </h1>
       <div className={styles.columns}>
-        <ProfileShape />
-        <AppsShape />
+        <div className={styles.own}>
+          <ProfileShape />
+        </div>
+        {children}
       </div>
     </div>
   );
 }
+
+export const SettingsLoading = (): JSX.Element => (
+  <SettingsShape>
+    <AppsShape />
+  </SettingsShape>
+);
+
+/** For someone whose company has turned on no apps. */
+export const NoAppsLoading = (): JSX.Element => <SettingsShape />;
