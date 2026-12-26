@@ -42,6 +42,18 @@ describe('GET /me/progress/summary', () => {
     expect(summary.recent).toMatchObject([{ courseId, state: 'completed', progress: 1 }]);
   });
 
+  it('returns the latest unfinished course only to its learner', async () => {
+    const learner = await w.actor();
+    const courseId = await seedCourse(w.db, w.org, { completionRule: 'on_confirm' });
+    await w.db
+      .insert(schema.enrolments)
+      .values({ organisationId: w.org, userId: learner.id, courseId });
+    await learner.call('post', `/me/courses/${courseId}/launch`);
+
+    expect((await summaryOf(learner)).lastUnfinishedCourseId).toBe(courseId);
+    expect((await summaryOf(await w.actor())).lastUnfinishedCourseId).toBeUndefined();
+  });
+
   it('counts a course due within two weeks, by the date the course list gives', async () => {
     const learner = await w.actor();
     const day = 24 * 60 * 60 * 1000;

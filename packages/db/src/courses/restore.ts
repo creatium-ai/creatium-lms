@@ -1,12 +1,15 @@
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, eq, getTableColumns, sql } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
 import { type CourseDeleted } from '../audit-courses.js';
+import { lockRules } from '../enrolment-rules/due.js';
 import { holdLiveLtiTool } from '../lti/tools.js';
-import { auditEvents, courses } from '../schema.js';
+import { courses } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { setPublished } from './authoring.js';
 import { type CourseRow, NO_CONTENT } from './content-values.js';
+import { lastDeletion } from './last-deletion.js';
 import { isDeleted } from './not-deleted.js';
+import { timeText } from './raw.js';
 
 /** What the course had when it was deleted, and does not have again. */
 export interface NotRestored {
@@ -14,39 +17,33 @@ export interface NotRestored {
   learningPaths: number;
 }
 
-/** `lost` is left out when the audit log no longer says. */
+/**
+ * `lost` is left out when the audit log no longer says. `toolRemoved`: the course was an LTI tool
+ * that is not there any more, so it has no content.
+ */
 export type CourseRestoreResult =
-  { status: 'restored'; course: CourseRow; lost?: NotRestored } | { status: 'not_found' };
+  | { status: 'restored'; course: CourseRow; lost?: NotRestored; toolRemoved: boolean }
+  | { status: 'not_found' };
+
+/** `deletion` tells this deletion from an earlier one: its time as text, as a Date loses digits. */
+type DeletedCourse = CourseRow & { deletion: string };
 
 /** A deleted course, held to the end: the clean-up passes over it. */
 export async function holdDeleted(
   tx: Transaction,
   organisationId: string,
   id: string,
-  { skipLocked = false } = {},
-): Promise<CourseRow | undefined> {
+): Promise<DeletedCourse | undefined> {
   const [course] = await tx
-    .select()
+    .select({ ...getTableColumns(courses), deletion: timeText(sql`${courses.deletedAt}`) })
     .from(courses)
     .where(and(eq(courses.id, id), eq(courses.organisationId, organisationId), isDeleted))
-    .for('update', skipLocked ? { skipLocked } : {});
+    .for('update');
   return course;
 }
 
 async function lostWith(tx: Transaction, course: CourseRow): Promise<NotRestored | undefined> {
-  const [event] = await tx
-    .select({ details: auditEvents.details })
-    .from(auditEvents)
-    .where(
-      and(
-        eq(auditEvents.organisationId, course.organisationId),
-        eq(auditEvents.targetType, 'course'),
-        eq(auditEvents.targetId, course.id),
-        eq(auditEvents.action, 'course.deleted'),
-      ),
-    )
-    .orderBy(desc(auditEvents.createdAt))
-    .limit(1);
+  const event = await lastDeletion(tx, { ...course, courseId: course.id });
   const { ruleIds, pathIds } = (event?.details ?? {}) as Partial<CourseDeleted>;
   return ruleIds && pathIds
     ? { enrolmentRules: ruleIds.length, learningPaths: pathIds.length }
@@ -78,12 +75,19 @@ export const restoreCourse = (
       .where(eq(courses.id, id))
       .returning();
     await recordAudit(tx, actor, { action: 'course.restored', targetId: id, details: {} });
-    return { status: 'restored', course, lost: await lostWith(tx, course) };
+    const toolRemoved = held.ltiToolId !== null && course.ltiToolId === null;
+    return { status: 'restored', course, lost: await lostWith(tx, course), toolRemoved };
   });
 
-/** For a course the LMS gives under a fixed id: a deleted one is back for people, as it was left. */
-export async function bringBack(db: Database, actor: AuditActor, id: string): Promise<void> {
-  if ((await restoreCourse(db, actor, id)).status === 'restored') {
-    await setPublished(db, actor, id, true);
-  }
-}
+/**
+ * For a course the LMS gives under a fixed id: a deleted one is back for people, as it was left.
+ * At once, so that nobody who asks at the same moment is given the draft in between.
+ */
+export const bringBack = (db: Database, actor: AuditActor, id: string): Promise<void> =>
+  db.transaction(async (tx) => {
+    // Publishing asks for it, and it comes before the course.
+    await lockRules(tx, actor.organisationId);
+    if ((await restoreCourse(tx, actor, id)).status === 'restored') {
+      await setPublished(tx, actor, id, true);
+    }
+  });

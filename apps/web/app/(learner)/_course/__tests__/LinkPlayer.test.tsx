@@ -121,6 +121,17 @@ describe('a page that could not be opened', () => {
     expect(window.location.search).toBe('');
   });
 
+  it('does not ask to try again where the course has closed: it says that instead', () => {
+    const closed = linkCourse('on_open', {
+      available: false,
+      ended: true,
+      endsAt: '2020-01-14T23:59:59.000Z',
+    });
+    renderInTheme(<CourseView course={closed} paths={PATHS} openFailed />);
+    expect(screen.getByText('Your access ended on 14 Jan 2020.')).toBeTruthy();
+    expect(screen.queryByText(/could not be opened/)).toBeNull();
+  });
+
   it('tells the router the clean address too, so a later refresh does not bring the note back', () => {
     // Next skips its own bookkeeping for a state it wrote itself.
     window.history.replaceState({ __NA: true }, '');

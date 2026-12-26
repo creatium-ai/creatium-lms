@@ -61,6 +61,16 @@ export const Lead = styled('p')(({ theme }) => ({
   color: theme.maker.text.secondary,
 }));
 
+/** The first question, and at its end the other way to make courses. */
+export const DetailsHead = styled('div')(({ theme }) => ({
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'baseline',
+  justifyContent: 'space-between',
+  columnGap: theme.maker.space.lg,
+  minWidth: 0,
+}));
+
 /** The name of the course, which can be one long word. */
 export const Head = styled('div')({ minWidth: 0 });
 

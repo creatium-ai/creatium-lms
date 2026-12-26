@@ -8,8 +8,9 @@ import { useCleanAddress } from '../../../../_list/paging';
 import { ListStack } from '../../../../_list/styles';
 import { ActionLink, Card, VisuallyHidden } from '../../../../_ui/parts';
 import { SettingsPageTop, SettingsStack } from '../../../../_ui/settings';
+import { useFileExport } from '../../../../_ui/useFileExport';
 import * as C from '../_copy/screen';
-import { auditHref, clearHref, hasFilters, type AuditState } from '../_state/address';
+import { auditHref, clearHref, exportHref, hasFilters, type AuditState } from '../_state/address';
 import { isWithinWeek, lastWeek } from '../_state/dates';
 import type { AuditView } from '../_state/load';
 import { Filters } from './Filters';
@@ -17,7 +18,6 @@ import { Problem } from './Problem';
 import { RecordList } from './RecordList';
 import * as S from './styles';
 import { useAuditNavigation, type AuditNavigation } from './useAuditNavigation';
-import { useCsvExport } from './useCsvExport';
 
 type RecordsView = Extract<AuditView, { kind: 'records' }>;
 
@@ -107,7 +107,7 @@ function Shown({ view, nav }: ShownProps): JSX.Element {
 
 /** The top of the page, with the way to save what the filters leave. */
 function Head({ view }: { view: AuditView }): JSX.Element {
-  const { busy, problem, run } = useCsvExport(view.state);
+  const { busy, problem, run } = useFileExport(exportHref(view.state), 'audit-log');
   const nothing = view.kind === 'problem' || view.rows.length === 0;
   return (
     <>

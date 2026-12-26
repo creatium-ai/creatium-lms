@@ -28,7 +28,7 @@ async function nextVersion(tx: Transaction, courseId: string, itemId: string | n
 export async function insertPackage(
   tx: Transaction,
   actor: AuditActor,
-  { files, target: _target, ...values }: NewScormPackage,
+  { files, target: _target, deletionSeen: _seen, ...values }: NewScormPackage,
   itemId: string | null,
 ): Promise<ScormPackageRow> {
   const version = await nextVersion(tx, values.courseId, itemId);

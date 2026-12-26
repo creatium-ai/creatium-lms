@@ -15,6 +15,9 @@ export interface DeletedCourseRow {
   category: string | null;
   moduleCounts?: ModuleTotals;
   deletedAt: Date;
+  /** Tells this deletion from an earlier or later one of the same course. */
+  deletion: string;
+  /** Their name, or the address of someone without one, as in the audit log. */
   deletedBy: string | null;
   keptUntil: Date;
 }
@@ -51,7 +54,7 @@ export async function listDeletedCourses(
       course: { id, title, category, hasModules },
       deletedAt: sql<Date>`${courses.deletedAt}`.mapWith(courses.deletedAt),
       at: timeText(sql`${courses.deletedAt}`),
-      deletedBy: users.displayName,
+      deletedBy: sql<string | null>`coalesce(${users.displayName}, ${users.email})`,
     })
     .from(courses)
     .leftJoin(users, eq(users.id, courses.deletedBy))
@@ -63,12 +66,13 @@ export async function listDeletedCourses(
     db,
     page.items.map(({ course }) => course),
   );
-  const items = page.items.map(({ course, deletedAt, deletedBy }) => ({
+  const items = page.items.map(({ course, at, deletedAt, deletedBy }) => ({
     id: course.id,
     title: course.title,
     category: course.category,
     moduleCounts: totals.get(course.id),
     deletedAt,
+    deletion: at,
     deletedBy,
     keptUntil: keptUntil(deletedAt),
   }));

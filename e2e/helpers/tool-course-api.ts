@@ -19,14 +19,15 @@ const toolNamed = (name: string): LtiToolInput => ({
 
 /** The admin area of one token, asked directly: the pages these tests are not about are skipped. */
 export function toolCourses(request: APIRequestContext, token: string) {
-  const send = async (method: 'POST' | 'PUT', path: string, data: object = {}) => {
+  const send = async (method: 'POST' | 'PUT' | 'DELETE', path: string, data: object = {}) => {
     const headers = { authorization: `Bearer ${token}` };
     const answer = await request.fetch(`${MOCK_API_URL}${path}`, { method, headers, data });
     expect(answer.ok(), `mock API took ${method} ${path}`).toBe(true);
-    return (await answer.json()) as { id: string };
+    return (method === 'DELETE' ? {} : await answer.json()) as { id: string };
   };
   return {
     addTool: (name: string) => send('POST', '/admin/lti/tools', toolNamed(name)),
+    removeTool: (id: string) => send('DELETE', `/admin/lti/tools/${id}`),
     /** A course that opens the tool. With people given it is published, and they are enrolled. */
     addCourse: async (toolId: string, title: string, userIds: readonly string[] = []) => {
       const { id } = await send('POST', '/courses', {

@@ -1,7 +1,10 @@
 'use client';
 
 import { styled, type CSSObject, type Theme } from '@mui/material/styles';
+import { beside } from './beside';
+import { lineLooks } from './line-look';
 import { CORNER, fold, lead, note, table } from './part-styles';
+import { wordMarks } from './word-colors';
 
 const media: CSSObject = {
   display: 'block',
@@ -30,6 +33,8 @@ const headings = (theme: Theme): CSSObject => ({
     letterSpacing: '-0.02em',
     lineHeight: 1.25,
     color: lead(theme),
+    // Under what stays over the page, when a link leads to it.
+    scrollMarginTop: 96,
     textWrap: 'balance',
   },
   '& h2': { fontSize: 26, [theme.breakpoints.down('sm')]: { fontSize: 23 } },
@@ -46,8 +51,12 @@ export const pageText = (theme: Theme): CSSObject => ({
   ...lists,
   ...headings(theme),
   '& p': { margin: '0 0 1em' },
+  '& math': { fontSize: '1.15em', maxWidth: '100%', overflowX: 'auto', overflowY: 'hidden' },
+  '& mtable[columnalign="right left"] mtd:first-child': { textAlign: 'right' },
+  '& mtable[columnalign="right left"] mtd:last-child': { textAlign: 'left' },
   '& strong': { fontWeight: 600 },
-  '& a': { color: lead(theme), textDecoration: 'underline', textUnderlineOffset: 3 },
+  ...wordMarks(theme),
+  ...lineLooks(theme),
   '& a:focus-visible': {
     outline: `2px solid ${theme.maker.border.focused}`,
     outlineOffset: 2,
@@ -71,9 +80,9 @@ export const pageText = (theme: Theme): CSSObject => ({
   '& > :last-child': { marginBottom: 0 },
 });
 
-export const PageText = styled('div')(({ theme }) => pageText(theme));
+export const PageText = styled('div')(({ theme }) => ({ ...pageText(theme), ...beside(theme) }));
 
-/** A picture or a video, with the same room above and under it. */
+/** A picture, a video or an embed, with the same room above and under it. */
 export const Figure = styled('figure')({ margin: '1.5em 0' });
 
 export const Picture = styled('img')(({ theme }) => ({
@@ -124,6 +133,18 @@ export const Frame = styled('iframe')(({ theme }) => ({
   ...media,
   background: theme.maker.scale.ink['900'],
   // A press on it chooses the video, so it can be taken out.
+  '&[data-still]': { pointerEvents: 'none' },
+}));
+
+/** Another site. It never fills a phone, so there is always page left to scroll by. */
+export const Site = styled('iframe')(({ theme }) => ({
+  ...media,
+  aspectRatio: 'auto',
+  height: 'min(440px, 75dvh)',
+  border: `1px solid ${theme.maker.border.default}`,
+  background: theme.maker.surface.card,
+  '&[data-height="small"]': { height: 260 },
+  '&[data-height="tall"]': { height: 'min(720px, 80dvh)' },
   '&[data-still]': { pointerEvents: 'none' },
 }));
 

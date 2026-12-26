@@ -70,7 +70,7 @@ it('says before Skip is pressed that the name is not lost by it', async () => {
 
 it('names the color too when that was not saved either', async () => {
   openWizard('', { initial });
-  fireEvent.click(radio('Ink'));
+  fireEvent.click(radio('Black'));
   await failToSave();
   expect(said()).toContain('If you skip, your company name and color stay in this tab');
 });
@@ -90,7 +90,7 @@ it('still has the name after Skip and Back, and after a reload', async () => {
 it('saves the name on the last page, and the color with it', async () => {
   vi.mocked(changeLookAction).mockResolvedValue({ kind: 'done', brand: { ...PLAIN, look: INK } });
   openWizard('', { initial });
-  fireEvent.click(radio('Ink'));
+  fireEvent.click(radio('Black'));
   await failToSave();
   press('Skip');
   await skipToTheEnd();

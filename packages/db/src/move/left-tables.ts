@@ -10,6 +10,11 @@ export const LEFT_TABLES: readonly LeftTable[] = [
   // One for the whole server, and read only while a single company is on it.
   { table: schema.mailSettings, is: 'stays', why: SEALED },
   { table: schema.mailTestAttempts, is: 'stays', why: 'counts test emails of the last minutes' },
+  // So nobody is told of all their courses again when a company moves in.
+  { table: schema.courseEmailSettings, is: 'stays', why: 'the new server may have no email' },
+  { table: schema.mailQueue, is: 'stays', why: 'is sent, or was, by this server' },
+  { table: schema.mailQueueTurn, is: 'stays', why: 'whose turn it is on this server' },
+  { table: schema.mailQueueLook, is: 'stays', why: 'when this server last sent emails' },
   { table: schema.connectorConnections, is: 'stays', why: SEALED },
   { table: schema.connectorApps, is: 'stays', why: SEALED },
   { table: schema.connectorSignIns, is: 'stays', why: SEALED },

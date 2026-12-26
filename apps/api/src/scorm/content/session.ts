@@ -46,6 +46,7 @@ const REFUSED: Record<ScormRefusal | Refused, () => ApiError> = {
   not_published: () =>
     new ApiError('course_not_published', 'This course is not available right now'),
   deactivated: () => new ApiError('deactivated', 'This account is deactivated'),
+  access_ended: () => new ApiError('access_ended', 'Your access to this course has ended'),
   superseded: () =>
     new ApiError('launch_superseded', 'This course was opened again, so this player stops here'),
   ended: () => new ApiError('conflict', 'This session has finished. Open the course again.'),

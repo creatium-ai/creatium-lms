@@ -27,7 +27,7 @@ const PAGES = [
 ];
 const MAPPINGS: SignInView['mappings'] = {
   roles: ['admin'],
-  rows: { kind: 'list', items: [{ ...aMapping(), unitName: null }] },
+  rows: { kind: 'list', items: [{ ...aMapping(), savedRole: 'admin', unitName: null }] },
 };
 const WAYS: SignInView['ways'] = { kind: 'known', password: true, providers: [] };
 const SYNC: SignInView['sync'] = {

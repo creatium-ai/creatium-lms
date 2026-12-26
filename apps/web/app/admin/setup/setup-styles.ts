@@ -1,7 +1,7 @@
 'use client';
 
 import { styled, type CSSObject, type Theme } from '@mui/material/styles';
-import { GROUND_SIZE } from '../_look/ground';
+import { paperGround } from '../_look/ground';
 import { INK, SETUP, SOFT } from '../_look/words';
 import makerGround from '../_ui/maker-ground.webp';
 
@@ -22,7 +22,7 @@ export const glass = ({ maker: { scale } }: Theme): CSSObject => ({
 
 export const Page = styled('div')(({ theme: { maker } }) => ({
   minHeight: '100dvh',
-  background: `${maker.surface.page} url(${makerGround.src}) center top / ${GROUND_SIZE}`,
+  background: paperGround(maker.surface.page, `url(${makerGround.src})`),
   color: INK,
   overflowWrap: 'anywhere',
   fontSize: 16,

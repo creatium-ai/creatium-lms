@@ -8,6 +8,7 @@ export const UPLOAD_COPY = {
   replace: 'Replace the video',
   lead: 'Choose a file from this device. It is kept on this LMS.',
   replaceLead: 'Learners keep what they have done. The new video starts from its beginning.',
+  captionsGo: 'Its captions go with the old video. Add new ones after.',
   overLink: 'This replaces the link the course opens now.',
   published: 'This course is published, so learners get the new video as soon as it is ready.',
   file: 'Video file',

@@ -45,7 +45,7 @@ export function SideCard(props: SideCardProps): JSX.Element {
           onChange={canManage ? show : null}
         />
         {groups ? <GroupsSection view={groups} /> : null}
-        <StatusSection person={person} />
+        <StatusSection person={person} canDownload={abilities.canDownloadData} />
       </L.Side>
       <AccountCard {...{ person, abilities, changes }} />
       {canManage ? <RolesDialog {...{ person, viewer, changes, open }} onClose={close} /> : null}

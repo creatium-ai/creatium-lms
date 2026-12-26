@@ -26,6 +26,7 @@ import {
   type FormValues,
 } from '../_form/course-form';
 import { COURSES_PATH } from '../_list/list-state';
+import { categoryToSave } from './category-to-save';
 import { failureOf, type Failure } from './outcome';
 
 export type SaveResult =
@@ -47,6 +48,7 @@ const Values = z.strictObject({
   minutes: Text,
   seconds: Text,
   percent: Text,
+  inOrder: z.boolean().optional(),
 });
 const Rules = z.strictObject({
   needsLength: z.boolean().optional(),
@@ -58,6 +60,9 @@ const SaveInput = z.strictObject({
   values: Values,
   rules: Rules,
   shownPhoto: CoverPhoto.optional(),
+  shownCategory: Text.optional(),
+  /** Set when an earlier save of another category got no answer. */
+  unansweredSince: Text.optional(),
 });
 const BROKEN = { kind: 'failed', requestId: null } as const;
 
@@ -164,17 +169,22 @@ export async function changeCourse(id: unknown, input: unknown): Promise<SaveRes
   if (!checked.ok) {
     return { kind: 'invalid', errors: checked.errors };
   }
-  const { title, description, objectives, category, content } = checked.body;
+  const { title, description, objectives, content, inOrder } = checked.body;
   const refused = content === undefined ? null : await contentRefused(params.data.courseId);
   if (refused) {
     return refused;
+  }
+  const category = await categoryToSave(params.data.courseId, given.data);
+  if (!category.ok) {
+    return category.failure;
   }
   const answer = await updateCourse(params.data.courseId, {
     title,
     description,
     objectives,
-    category,
+    category: category.category,
     content,
+    inOrder,
     coverPhoto: await photoToSave(params.data.courseId, given.data),
   });
   if (answer.ok) {

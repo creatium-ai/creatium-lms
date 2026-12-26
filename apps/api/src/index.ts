@@ -27,6 +27,9 @@ import { startLaunchSigning } from './modules/context/launch-keys.js';
 import { contextInstallMode } from './modules/context/install-mode.js';
 import { startMoveLimit } from './move/overdue.js';
 import { movePauseHours } from './move/settings.js';
+import { startMailQueue } from './mail-queue/start.js';
+import { startMailSweep } from './mail-queue/sweep.js';
+import { queueMail } from './mail-queue/writers.js';
 import { storageAnswers } from './readiness.js';
 import { startReadyCourses } from './sample-courses/give.js';
 import { loadSampleCourses } from './sample-courses/settings.js';
@@ -150,14 +153,21 @@ server.listen(port, process.env.LMS_API_BIND_HOST, () => {
   logger.info({ port }, 'api listening');
 });
 const stopMovingIn = moveIn && startMovingIn(moveIn);
+const stopMail = startMailQueue({
+  db,
+  ...queueMail(mailer, invites.webOrigin),
+  log: logTo(logger),
+});
 // The connections kept open to the mail server are ended with the API.
 process.once('SIGTERM', () => {
   void stopMovingIn?.();
-  closeMailer(mailer);
+  // An email that is on its way gets the time to end.
+  void stopMail().finally(() => closeMailer(mailer));
   server.close();
 });
 
 startPageSweep(db, logTo(logger));
+startMailSweep(db, logTo(logger));
 if (sampleCourses) {
   startReadyCourses(db, sampleCourses, logTo(logger));
 }

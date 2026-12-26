@@ -1,5 +1,6 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { ENDED, OPEN, setEnd } from '../../__tests__/access-end.js';
 import { LINK_CONTENT, seedCourse, seedEnrolment } from '../../__tests__/course-seeds.js';
 import { seedRule } from '../../__tests__/enrolment-rules.js';
 import { seedGroup } from '../../__tests__/groups.js';
@@ -8,7 +9,12 @@ import { seedItem, seedModule } from '../../__tests__/module-seeds.js';
 import { PAGE_ITEM, seedPage } from '../../__tests__/page-seeds.js';
 import { auditAbout, seedActor } from '../../__tests__/people.js';
 import { seedScormPackage } from '../../__tests__/scorm-seeds.js';
-import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
+import {
+  openTestDb,
+  seedOrganisation,
+  seedPerson,
+  type OpenTestDb,
+} from '../../__tests__/test-db.js';
 import { seedCourseFile, seedVideo } from '../../__tests__/video-seeds.js';
 import { type AuditActor } from '../../audit.js';
 import * as schema from '../../schema.js';
@@ -20,7 +26,15 @@ import { listDeletedCourses } from '../deleted-list.js';
 import { enrol } from '../enrolments.js';
 import { restoreCourse } from '../restore.js';
 
-const { courses, enrolmentRules, learningPathCourses, learningPaths, ltiTools, videos } = schema;
+const {
+  courses,
+  enrolmentRules,
+  enrolments,
+  learningPathCourses,
+  learningPaths,
+  ltiTools,
+  videos,
+} = schema;
 
 let t: OpenTestDb;
 let org: string;
@@ -93,6 +107,13 @@ describe('a deleted course', () => {
     expect(await enrol(t.db, { organisationId: org, courseId: id, userId })).toEqual({
       status: 'course_not_found',
     });
+  });
+
+  it('is not one that somebody is in, also when their access has ended', async () => {
+    const { userId, courseId } = await seedEnrolment(t.db, org);
+    await setEnd(t.db, { userId, courseId }, ENDED);
+    expect(await remove(courseId)).toBe('has_enrolments');
+    expect(await rowOf(courseId)).toMatchObject({ deletedAt: null });
   });
 
   it('stays a draft whatever is written to it, also by a server from before', async () => {
@@ -168,6 +189,23 @@ describe('a restored course', () => {
     ]);
   });
 
+  // Only an API older than this enrolls someone in a deleted course.
+  it.each([
+    ['that is over', ENDED],
+    ['that is still to come', OPEN],
+    ['that nobody set', null],
+  ])('keeps the end of access of each person in it, one %s', async (_what, minutes) => {
+    const id = await seeded();
+    const userId = await seedPerson(t.db, org);
+    await remove(id);
+    await t.db.insert(enrolments).values({ organisationId: org, userId, courseId: id });
+    await setEnd(t.db, { userId, courseId: id }, minutes);
+    const theirs = () => t.db.select().from(enrolments).where(eq(enrolments.courseId, id));
+    const before = await theirs();
+    expect(await restore(id)).toMatchObject({ status: 'restored' });
+    expect(await theirs()).toEqual(before);
+  });
+
   it('is there only once: a second restore finds no deleted course', async () => {
     const id = await seeded();
     expect(await restore(id)).toEqual({ status: 'not_found' });
@@ -193,8 +231,14 @@ describe('a restored course', () => {
     await remove(first);
     await remove(second);
     await t.db.update(ltiTools).set({ removedAt: new Date() }).where(eq(ltiTools.id, removed.id));
-    expect(await restore(first)).toMatchObject({ course: { kind: 'lti', ltiToolId: kept.id } });
-    expect(await restore(second)).toMatchObject({ course: { kind: null, ltiToolId: null } });
+    expect(await restore(first)).toMatchObject({
+      course: { kind: 'lti', ltiToolId: kept.id },
+      toolRemoved: false,
+    });
+    expect(await restore(second)).toMatchObject({
+      course: { kind: null, ltiToolId: null },
+      toolRemoved: true,
+    });
   });
 });
 
@@ -205,15 +249,38 @@ describe('the list of deleted courses', () => {
   it('has the last one first, with who deleted it and until when it is kept', async () => {
     const [first, second] = [await seeded({ title: 'First' }), await withEverything()];
     await seeded({ title: 'Still there' });
+    const isAuthor = eq(schema.users.id, author.id);
+    await t.db.update(schema.users).set({ displayName: 'Ann' }).where(isAuthor);
     await remove(first);
     await remove(second);
     const { items } = await list();
     expect(items.map(({ id }) => id)).toEqual([second, first]);
-    const name = (await t.db.select().from(schema.users).where(eq(schema.users.id, author.id)))[0]
-      .displayName;
-    expect(items[0]).toMatchObject({ deletedBy: name, moduleCounts: { modules: 1, items: 2 } });
+    expect(items[0]).toMatchObject({ deletedBy: 'Ann', moduleCounts: { modules: 1, items: 2 } });
     const days = (items[0].keptUntil.getTime() - items[0].deletedAt.getTime()) / 86_400_000;
     expect(days).toBe(30);
+  });
+
+  it('tells by the address who deleted it when they have no name', async () => {
+    const courseId = await seeded();
+    const nameless = await seedActor(t.db, org, 'author');
+    const [{ email }] = await t.db
+      .update(schema.users)
+      .set({ displayName: null })
+      .where(eq(schema.users.id, nameless.id))
+      .returning();
+    expect(email).toMatch(/@/);
+    await deleteCourse(t.db, nameless, courseId);
+    expect((await list()).items[0]).toMatchObject({ id: courseId, deletedBy: email });
+  });
+
+  // Each person who goes is taken out of the courses they deleted, by the database.
+  it('finds the courses that someone deleted without a look at all of them', async () => {
+    const plan = await t.db.transaction(async (tx) => {
+      await tx.execute(sql`set local enable_seqscan = off`);
+      return tx.execute(sql`explain update courses set deleted_by = null
+        where deleted_by = ${author.id}`);
+    });
+    expect(JSON.stringify(plan.rows)).toContain('courses_deleted_by');
   });
 
   it('goes on page by page, and finds words of a title', async () => {

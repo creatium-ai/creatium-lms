@@ -1,7 +1,7 @@
-import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, expect, it } from 'vitest';
-import { getMcpSettings, updateMcpSettings } from '../mcp-settings.js';
-import { roleAssignments } from '../schema.js';
+import { eq, sql } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { getMcpSettings, type McpSettingsInput, updateMcpSettings } from '../mcp-settings.js';
+import { roleAssignments, type McpToolGroupName } from '../schema.js';
 import { pageOf } from './audit-log.js';
 import { policy, seedActor, auditAbout } from './people.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from './test-db.js';
@@ -12,7 +12,9 @@ beforeAll(async () => {
 });
 afterAll(() => t.close());
 const access = policy('roles');
-const defaults = { enabled: true, chatgpt: true, claude: true, version: 0 };
+const start = { enabled: true, chatgpt: true, claude: true, version: 0 };
+// They show other people's data, so an admin turns them on.
+const defaults = { ...start, groupsOff: ['people', 'progress'] as McpToolGroupName[] };
 
 it('preserves existing access until configured and scopes preferences and audit to one organisation', async () => {
   const { db } = t;
@@ -81,4 +83,70 @@ it('rechecks permissions inside the transaction after the administrator loses ac
   });
   expect(await getMcpSettings(db, org)).toEqual(defaults);
   expect(await auditAbout(db, org)).toHaveLength(0);
+});
+
+describe('the groups of tools that are off', () => {
+  async function world() {
+    const { db } = t;
+    const org = await seedOrganisation(db);
+    const admin = await seedActor(db, org, 'it_admin');
+    const save = async (input: McpSettingsInput) => {
+      const result = await updateMcpSettings(db, admin, access, input);
+      if (result.status !== 'updated') {
+        throw new Error(`not saved: ${result.status}`);
+      }
+      return result.settings;
+    };
+    const details = async () => (await auditAbout(db, org)).map((event) => event.details);
+    return { org, save, details };
+  }
+
+  it('start with those that show other people, also in a row that does not name them', async () => {
+    const org = await seedOrganisation(t.db);
+    expect((await getMcpSettings(t.db, org)).groupsOff).toEqual(['people', 'progress']);
+    await t.db.execute(
+      sql`insert into mcp_settings (organisation_id, enabled, chatgpt, claude, version)
+          values (${org}, true, true, false, 3)`,
+    );
+    expect((await getMcpSettings(t.db, org)).groupsOff).toEqual(['people', 'progress']);
+  });
+
+  it('move only when they are named, and the record says only what moved', async () => {
+    const { org, save, details } = await world();
+    const first = await save({ ...start, groups: [{ id: 'courses', on: false }] });
+    expect(first.groupsOff).toEqual(['courses', 'people', 'progress']);
+    const second = await save({
+      ...start,
+      version: 1,
+      groups: [
+        { id: 'progress', on: false },
+        { id: 'people', on: true },
+      ],
+    });
+    expect(second).toEqual({ ...defaults, groupsOff: ['courses', 'progress'], version: 2 });
+    expect(await getMcpSettings(t.db, org)).toEqual(second);
+    expect(await details()).toEqual(
+      expect.arrayContaining([
+        { changed: ['tools'], toolsOff: ['courses'] },
+        { changed: ['tools'], toolsOn: ['people'] },
+      ]),
+    );
+  });
+
+  it.each([
+    ['no groups', undefined],
+    ['an empty list', []],
+  ])('stay as they are with %s', async (_what, groups) => {
+    const { save, details } = await world();
+    const saved = await save({ ...start, claude: false, groups });
+    expect(saved).toEqual({ ...defaults, claude: false, version: 1 });
+    expect(await details()).toEqual([{ changed: ['claude'] }]);
+  });
+
+  it('are no change when they are named as they are', async () => {
+    const { save, details } = await world();
+    const saved = await save({ ...start, groups: [{ id: 'people', on: false }] });
+    expect(saved).toEqual(defaults);
+    expect(await details()).toEqual([]);
+  });
 });

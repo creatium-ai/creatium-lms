@@ -70,7 +70,7 @@
   min-width: 0;
   padding: 8px 8px 14px;
   background: var(--sheet);
-  border: 1px solid #fff;
+  border: 1px solid color-mix(in srgb, var(--teal) 11%, transparent);
   border-radius: 20px;
 }
 
@@ -187,6 +187,17 @@
   stroke-linejoin: round;
 }
 
+/* How far and by when stay together, with a quiet dot between them. */
+.facts {
+  display: inline-flex;
+}
+
+.fact + .fact::before {
+  margin: 0 5px;
+  content: '\00b7';
+  content: '\00b7' / '';
+}
+
 .fact {
   font-size: 13px;
   line-height: 20px;
@@ -194,9 +205,10 @@
   white-space: nowrap;
 }
 
-/* On a phone only a day to be on time for is shown. The rest stays for a screen reader. */
+/* On a phone only a day to be on time for is shown, with how far it is. The rest stays for a
+   screen reader. */
 @media (width < 700px) {
-  .fact:not([data-due]) {
+  .fact:not([data-due], :has(+ [data-due])) {
     position: absolute;
     width: 1px;
     height: 1px;

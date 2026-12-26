@@ -13,6 +13,7 @@ import { memoryMediaStore } from '../../storage/memory-multipart.js';
 import { memoryStore } from '../../storage/memory-store.js';
 import { testLaunchKey } from '../launch-key.js';
 import { ltiOptions } from '../lti-tool.js';
+import { asBytes, readZip } from '../read-zip.js';
 import { signedInAs } from '../test-app.js';
 import {
   openUpload,
@@ -35,7 +36,7 @@ export interface Reply {
   status: number;
   text: string;
 }
-/** What came of one request: the answer, and for a write both organisations' rows after it. */
+/** What came of one request: the answer, and when it writes both organisations' rows after it. */
 interface Outcome {
   reply: Reply;
   mine: string[];
@@ -50,12 +51,21 @@ export interface Swapped {
 }
 
 export const isRead = ({ route }: Ask): boolean => route.startsWith('GET');
+/** Reads that the audit log keeps a record of. */
+const RECORDED = new Set([
+  'GET /progress/courses/:courseId/learners/export',
+  'GET /people/:id/data-export',
+  'GET /me/data-export',
+  'GET /progress/learners/export',
+]);
+export const writesRows = (ask: Ask): boolean => !isRead(ask) || RECORDED.has(ask.route);
 
 class Undo extends Error {}
 
 const INSTALL_KEY = Buffer.alloc(32, 7);
 /** Different in every answer, whoever asks. */
-const CHANGES = /"(requestId|asOf|from|to|updatedAt|lastModified|created)":"[^"]*"/g;
+const CHANGES =
+  /"(requestId|asOf|from|to|updatedAt|lastModified|created)":"[^"]*"|, as of [^.]*\./g;
 /** They refuse an update. None of them holds a setting that is read as one row. */
 const FIXED = new Set(['audit_events', 'consent_events', 'org_unit_ancestors']);
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
@@ -145,6 +155,12 @@ async function rowsOf(db: Db, tables: string[], org: string): Promise<string[]> 
   return found.rows.map(({ line }) => line);
 }
 
+/** An answer without a text of its own: what is in the files of a ZIP, or a picture. */
+const textOf = async (file: unknown): Promise<string> =>
+  Buffer.isBuffer(file) && file.toString('latin1', 0, 2) === 'PK'
+    ? JSON.stringify(await readZip(file))
+    : String(file);
+
 async function send(server: Server, ask: Ask, things: Things): Promise<Reply> {
   const { path, body, type } = ask.with(things);
   const method = ask.route.split(' ')[0].toLowerCase() as 'get';
@@ -153,9 +169,11 @@ async function send(server: Server, ask: Ask, things: Things): Promise<Reply> {
   if (body) {
     call.set('content-type', type ?? 'application/json').send(body);
   }
+  if (path.endsWith('/data-export')) {
+    call.buffer(true).parse(asBytes);
+  }
   const { status, text, body: file } = await call;
-  // A picture has no text.
-  return { status, text: (text ?? String(file)).replace(CHANGES, '') };
+  return { status, text: (text ?? (await textOf(file))).replace(CHANGES, '') };
 }
 
 /** The ids a request names, found by watching which ones it reads. */
@@ -198,7 +216,27 @@ export async function openTwoOrganisations(
   const before = await start();
   await openUpload(t.db, media, mine);
   await storeVideo(t.db, media, mine);
-  await whileAlone((one) => send(before, one, mine), t.db, mineOrg, mine);
+
+  /** Sends one request, reads what is asked of the rows after it, and undoes it. */
+  async function undone<T>(server: Server, one: Ask, things: Things, after: (r: Reply) => T) {
+    let seen: Awaited<T> | undefined;
+    const running = t.db.transaction(async (tx) => {
+      current = tx as unknown as Db;
+      seen = await after(await send(server, one, things));
+      throw new Undo();
+    });
+    await running
+      .catch((err: unknown) => {
+        if (!(err instanceof Undo)) {
+          throw err;
+        }
+      })
+      .finally(() => {
+        current = t.db;
+      });
+    return seen!;
+  }
+  await whileAlone((one) => undone(before, one, mine, (reply) => reply), t.db, mineOrg, mine);
 
   // A new one, because the API keeps some answers for a while.
   const server = await start();
@@ -216,27 +254,11 @@ export async function openTwoOrganisations(
   const theirRows = await rowsOf(t.db, tables, theirOrg);
   const theirIds = new Set(theirRows.join('\n').match(UUID));
 
-  /** Sends one request and undoes it. */
-  async function ask(one: Ask, things: Things = mine): Promise<Outcome> {
-    let seen: Outcome | undefined;
-    const running = t.db.transaction(async (tx) => {
-      current = tx as unknown as Db;
-      const reply = await send(server, one, things);
-      const rows = (org: string) => (isRead(one) ? [] : rowsOf(current, tables, org));
-      seen = { reply, mine: await rows(mineOrg), theirs: await rows(theirOrg) };
-      throw new Undo();
+  const ask = (one: Ask, things: Things = mine): Promise<Outcome> =>
+    undone(server, one, things, async (reply) => {
+      const rows = (org: string) => (writesRows(one) ? rowsOf(current, tables, org) : []);
+      return { reply, mine: await rows(mineOrg), theirs: await rows(theirOrg) };
     });
-    await running
-      .catch((err: unknown) => {
-        if (!(err instanceof Undo)) {
-          throw err;
-        }
-      })
-      .finally(() => {
-        current = t.db;
-      });
-    return seen!;
-  }
 
   /** Sends it with other ids of some things. An id in an answer is `it`. */
   async function askNaming(one: Ask, ids: Partial<Things>): Promise<Outcome> {

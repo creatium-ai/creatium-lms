@@ -62,9 +62,12 @@ describe('a request that names a deleted course, or something in it', () => {
     videoCourse: true,
     ltiCourse: true,
     playedCourse: true,
+    playedVideo: true,
     module: true,
     item: true,
     pageItem: true,
+    page: true,
+    pagePicture: true,
     itemPicture: true,
     video: true,
   };

@@ -1,17 +1,26 @@
 import { z } from 'zod';
+import { McpGroupMoves, McpGroupSetting, McpGroupTools } from './mcp-tools.js';
 
-/** Full preference snapshot. Installation settings are never client inputs. */
-export const UpdateMcpSettings = z.strictObject({
+const Preferences = z.object({
   enabled: z.boolean(),
   chatgpt: z.boolean(),
   claude: z.boolean(),
   version: z.int().nonnegative(),
 });
+
+/** Full preference snapshot. Installation settings are never client inputs. */
+export const UpdateMcpSettings = z.strictObject({
+  ...Preferences.shape,
+  /** Only the groups to move, by the names the answer gives them. */
+  groups: McpGroupMoves.optional(),
+});
 export type UpdateMcpSettings = z.infer<typeof UpdateMcpSettings>;
 
-export const McpSettings = UpdateMcpSettings.extend({
+export const McpSettings = Preferences.extend({
   serverEnabled: z.boolean(),
   url: z.url().nullable(),
+  /** Left out by an older API. */
+  groups: z.array(McpGroupSetting).optional(),
 });
 export type McpSettings = z.infer<typeof McpSettings>;
 
@@ -26,5 +35,7 @@ export const McpConnection = z.object({
   providers: z.array(McpProvider),
   /** This person can change drafts through an assistant. Left out by an API that has no such tools. */
   writes: z.boolean().optional(),
+  /** The tools this person is offered now. Left out by an older API. */
+  groups: z.array(McpGroupTools).optional(),
 });
 export type McpConnection = z.infer<typeof McpConnection>;

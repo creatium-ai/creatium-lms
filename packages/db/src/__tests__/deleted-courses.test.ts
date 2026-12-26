@@ -8,6 +8,8 @@ import { findingsIn, sourcesIn } from './course-reads.js';
 // a deleted course never has. The others are here, each with the reason why it needs neither.
 const NEEDS_NEITHER: Record<string, string[]> = {
   'the caller holds the course, and found it with the condition': [
+    'courses/copy/modules.ts addModules',
+    'courses/copy/modules.ts copyModules',
     'courses/cover.ts dropPicture',
     'courses/cover.ts removeCoursePicture',
     'courses/delete.ts deleteCourse',
@@ -26,6 +28,9 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/modules/write.ts writePlan',
     'courses/cmi5/packages.ts nextVersion',
     'courses/scorm/insert.ts nextVersion',
+    'lesson-pages/change.ts holdCourseOf',
+    'lesson-pages/change.ts savePage',
+    'lesson-pages/copy.ts copyPage',
   ],
   'it looks for the course first, with the condition': [
     'courses/modules/removed.ts listRemovedItems',
@@ -46,27 +51,38 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/items/outline.ts modulesOf',
     'courses/my-course.ts itemCounts',
     'lesson-pages/pictures.ts findMyLessonPicture',
+    'lesson-search/search.ts found',
   ],
   'only published courses, and the database lets no deleted one be published': [
     'learning-paths/mine.ts NEXT_COURSE',
     'learning-paths/mine.ts findMyPath',
     'learning-paths/standing.ts PROGRESS',
     'lesson-pages/change.ts isLive',
+    'mail-queue/sendable.ts mayBeTold',
   ],
   'files are kept, and counted, for as long as the course can come back': [
     'company-storage.ts companyStorageBytes',
     'company-storage.ts replacedBytes',
-    'company-storage.ts scormBytes',
+    'company-storage.ts videoBytes',
     'lesson-pages/copy.ts isPageTaken',
     'lesson-pages/sweep.ts sweepPages',
     'videos/sweep.ts claimVideoGarbage',
   ],
+  'it is the condition for pages and pictures itself': [
+    'lesson-pages/findable.ts isInCourse',
+    'lesson-pages/findable.ts isOnPage',
+  ],
   'it is about deleted courses, too': [
     // A lesson taken out of a course that was deleted since does not wait for the course.
     'courses/modules/removed.ts deleteOldItems',
+    'courses/import-drafts.ts importAll',
     'courses/delete-for-good.ts removeHeld',
+    'videos/captions.ts isPlayedBy',
     // They move to another LMS with the rest, and can be brought back there.
     'move/course-tables.ts COURSE_TABLES',
+    // What happened to a person keeps its name in the file of their data.
+    'person-data/names.ts courseTitle',
+    'person-data/names.ts itemTitle',
   ],
 };
 

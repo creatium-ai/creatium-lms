@@ -78,6 +78,10 @@ const says = (text: string, more: object = {}) => ({
 });
 const linkTo = (href: string) => says('x', { marks: [{ type: 'link', attrs: { href } }] });
 const video = (url: string) => ({ type: 'video', attrs: { url } });
+const embed = (more: object) => ({
+  type: 'embed',
+  attrs: { url: 'https://e.org/', title: 'Chart', ...more },
+});
 
 /** What would run in the browser of a learner, if a page could hold it. */
 const HARMFUL: [string, unknown][] = [
@@ -90,6 +94,10 @@ const HARMFUL: [string, unknown][] = [
   ['a javascript: video', video('javascript:alert(1)')],
   ['a data: video', video('data:text/html,<script>alert(1)</script>')],
   ['a video by HTML', { type: 'video', attrs: { url: 'https://e.org/', srcdoc: '<script>' } }],
+  ['a javascript: embed', embed({ url: 'javascript:alert(1)' })],
+  ['an embed by HTML', embed({ srcdoc: '<script>alert(1)</script>' })],
+  ['an embed code', embed({ url: '<iframe src="https://e.org/" onload="alert(1)"></iframe>' })],
+  ['an embed that asks for the microphone', embed({ allow: 'microphone' })],
   ['a picture by its address', { type: 'image', attrs: { src: 'https://e.org/a.svg' } }],
 ];
 const pageOf = (block: unknown) => ({ type: 'doc' as const, content: [block] });

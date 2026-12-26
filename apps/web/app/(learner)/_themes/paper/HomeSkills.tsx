@@ -27,7 +27,7 @@ function PulseIcon(): JSX.Element {
 function SkillCard({ skill }: { skill: Skill }): JSX.Element {
   const level = levelOf(skill);
   return (
-    <li className={cards.card}>
+    <li className={`${cards.card} ${cards.skill}`}>
       <h3>
         <ShellLink href={skill.href}>{skill.title}</ShellLink>
       </h3>

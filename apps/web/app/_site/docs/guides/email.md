@@ -43,6 +43,17 @@ docker compose -f deploy/compose/docker-compose.yml --env-file .env up -d --wait
 
 4. Invite an address of your own that is not in the LMS yet. The link in the email works for 7 days.
 
+## Emails about new courses
+
+Once email works, learners can get an email when they get a course.
+
+1. Open **Settings**, then **Email**.
+2. Turn on **Course emails**.
+
+It is off until you do. Nobody gets an email about courses they had before, and people you invite get their invite first.
+
+The email goes out about 10 minutes after the course is given, so courses given together are in one email. If the mail server is down, it is tried again for 12 hours. The page says when emails have not gone out.
+
 ## If an email does not arrive
 
 The invite is still made, and the admin can copy its link. The API log has a line `invite mail failed` with a reason.

@@ -87,13 +87,13 @@ test.describe('a course made of modules', () => {
     const learner = new LearnerModulesPage(page);
     const token = await signInAs('modules-learner');
     await learner.open(item(4));
-    await learner.start('Start the item');
+    await learner.start('Start the lesson');
     await learner.inLesson('Finish the lesson').click();
     await expect(learner.itemCompleted).toBeVisible(SAVE_WITHIN);
     await expect(learner.frame).toBeVisible();
     await learner.next.click();
     await expect(learner.heading('Renewal call')).toBeVisible();
-    await learner.start('Start the item');
+    await learner.start('Start the lesson');
     await learner.inLesson('Read on').click();
     await learner.previous.click();
     await expect(learner.heading('Pricing game')).toBeVisible();
@@ -193,8 +193,8 @@ test.describe('a course made of modules, when something goes wrong', () => {
     const gone = { courseId: ONBOARDING, itemId: itemId('onboarding', 2) };
     await change(request, token, { action: 'remove-item', ...gone });
     await learner.button('Play video').click();
-    await expect(learner.message('This item is not in the course')).toBeVisible();
-    expect(await learner.focusIsOn('This item is not in the course')).toBe(true);
+    await expect(learner.message('This lesson is not in the course')).toBeVisible();
+    expect(await learner.focusIsOn('This lesson is not in the course')).toBe(true);
     await learner.link('Back to Sales onboarding').click();
     await expect(learner.details).toContainText('1 of 5 lessons done');
   });

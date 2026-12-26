@@ -305,6 +305,8 @@ describe('the rest of the menu', () => {
     const asked = within(screen.getByRole('alertdialog', { name: 'Remove Practice coach?' }));
     await actor.click(asked.getByRole('button', { name: 'Remove tool' }));
     expect(removeToolAction).toHaveBeenCalledWith(TOOL_ID);
-    expect((await screen.findByRole('alert')).textContent).toMatch(/because a course opens it/);
+    expect((await screen.findByRole('alert')).textContent).toMatch(
+      /because a course or the library opens it/,
+    );
   });
 });

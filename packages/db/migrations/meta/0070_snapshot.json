@@ -1,6 +1,6 @@
 {
-  "id": "8dc93dde-cc79-4600-b462-c8d165bcc688",
-  "prevId": "a81701e5-af92-48e5-a279-e2c722e59451",
+  "id": "e5bf8583-ab55-4d4a-8501-ffc838adbc8f",
+  "prevId": "87797959-da42-4b44-a017-b217e6485e3b",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2791,18 +2791,6 @@
           "notNull": true,
           "default": 0
         },
-        "deleted_at": {
-          "name": "deleted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "deleted_by": {
-          "name": "deleted_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -2867,22 +2855,6 @@
           "method": "btree",
           "with": {}
         },
-        "courses_deleted": {
-          "name": "courses_deleted",
-          "columns": [
-            {
-              "expression": "deleted_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"courses\".\"deleted_at\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "courses_lti_tool": {
           "name": "courses_lti_tool",
           "columns": [
@@ -2911,19 +2883,6 @@
             "id"
           ],
           "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "courses_deleted_by_users_id_fk": {
-          "name": "courses_deleted_by_users_id_fk",
-          "tableFrom": "courses",
-          "tableTo": "users",
-          "columnsFrom": [
-            "deleted_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
           "onUpdate": "no action"
         },
         "courses_video_organisation_fk": {
@@ -2973,10 +2932,6 @@
         "courses_title_length": {
           "name": "courses_title_length",
           "value": "char_length(\"courses\".\"title\") between 1 and 200"
-        },
-        "courses_deleted_is_draft": {
-          "name": "courses_deleted_is_draft",
-          "value": "\"courses\".\"deleted_at\" is null or not \"courses\".\"published\""
         },
         "courses_objectives_count": {
           "name": "courses_objectives_count",
@@ -3091,6 +3046,12 @@
         },
         "due_at": {
           "name": "due_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ends_at": {
+          "name": "ends_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
@@ -4362,22 +4323,6 @@
           ],
           "isUnique": false,
           "where": "\"course_items\".\"library_item_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "course_items_removed": {
-          "name": "course_items_removed",
-          "columns": [
-            {
-              "expression": "removed_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"course_items\".\"removed_at\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}

@@ -5,6 +5,7 @@ describe('the choices of the add menu', () => {
   it('are those with a word that starts with what is typed', () => {
     expect(choicesFor('')).toEqual(ADD_NAMES);
     expect(choicesFor('VI')).toEqual(['video']);
+    expect(choicesFor('em')).toEqual(['embed']);
     expect(choicesFor('ideo')).toEqual([]);
   });
 

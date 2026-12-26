@@ -26,7 +26,7 @@ import { decodeCursor, encodeCursor } from '../cursor.js';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
-import { duePassed, EnrolmentListKey, iso, noSuchCourse } from './course-shapes.js';
+import { dueMoved, duePassed, EnrolmentListKey, iso, noSuchCourse } from './course-shapes.js';
 
 const ACCESS = 'enrolments.manage';
 const RULES = '/courses/:courseId/enrolment-rules';
@@ -44,6 +44,8 @@ function missing(what: 'course_not_found' | 'target_not_found', target: Enrolmen
 }
 
 const noSuchRule = () => new ApiError('not_found', 'There is no such rule on this course');
+
+const NOT_CHANGED = { not_found: noSuchRule, due_passed: duePassed, due_moved: dueMoved };
 
 function notSaved(
   { status }: Exclude<RuleCreateResult, { rule: unknown }>,
@@ -123,7 +125,7 @@ function registerChange(api: Api, db: () => Database): void {
       const actor = actorOf(principal, requestId);
       const result = await changeRuleDue(db(), actor, { ...params, ...body });
       if (result.status !== 'changed') {
-        throw result.status === 'not_found' ? noSuchRule() : duePassed();
+        throw NOT_CHANGED[result.status]();
       }
       return toRule(result.rule);
     },

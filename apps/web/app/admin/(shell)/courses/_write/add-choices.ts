@@ -4,12 +4,16 @@ import { WRITE_COPY as C } from './write-copy';
 export const ADD_NAMES = [
   'picture',
   'video',
+  'embed',
   'note',
   'table',
   'fold',
   'button',
   'quote',
   'line',
+  'math',
+  'footnote',
+  'contents',
 ] as const;
 export type AddName = (typeof ADD_NAMES)[number];
 

@@ -82,6 +82,11 @@ export const courses = pgTable(
      * `course_items`, and `kind` and what follows it above stay empty.
      */
     hasModules: boolean('has_modules').notNull().default(false),
+    /**
+     * Whether a lesson opens only once every lesson before it is completed. It says nothing about
+     * a course that is one thing of its own.
+     */
+    inOrder: boolean('in_order').notNull().default(false),
     /** One more after each change of its modules: a save from an older one is refused. */
     modulesRevision: integer('modules_revision').notNull().default(0),
     /** Set while it can still be brought back. `notDeleted` leaves it out of every read. */
@@ -101,6 +106,10 @@ export const courses = pgTable(
     index('courses_deleted')
       .on(t.deletedAt)
       .where(sql`${t.deletedAt} is not null`),
+    // For the person who goes: the database takes them out of what they deleted.
+    index('courses_deleted_by')
+      .on(t.deletedBy)
+      .where(sql`${t.deletedBy} is not null`),
     // A server from before knows nothing of `deleted_at`: this keeps it from publishing one.
     check('courses_deleted_is_draft', sql`${t.deletedAt} is null or not ${t.published}`),
     check('courses_objectives_count', sql`cardinality(${t.objectives}) <= 8`),
@@ -206,6 +215,8 @@ export const enrolments = pgTable(
     byHand: boolean('by_hand').notNull().default(true),
     /** By when, for this person alone. Counts while `byHand` is true; a rule has its own. */
     dueAt: timestamp('due_at', { withTimezone: true }),
+    /** From then on nothing of the course opens. Empty: no end. Read it through `stillOpen`. */
+    endsAt: timestamp('ends_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   // The composite keys make Postgres reject a user and course from different organisations.
