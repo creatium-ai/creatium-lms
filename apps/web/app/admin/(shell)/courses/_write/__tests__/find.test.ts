@@ -39,6 +39,18 @@ describe('finding words', () => {
     expect(editor.view.dom.querySelector('.is-found')).toBeNull();
   });
 
+  it('finds text across non-breaking spaces and clears old replacement counts', () => {
+    open('<p>two&nbsp;words and two words</p>');
+    look('two words');
+    expect(replaceAll(editor, 'two words!')).toBe(2);
+    expect(foundIn(editor).replaced).toBe(2);
+    findNext(editor, 1);
+    expect(foundIn(editor).replaced).toBeUndefined();
+    replaceAll(editor, 'two words?');
+    look('two words', true);
+    expect(foundIn(editor).replaced).toBeUndefined();
+  });
+
   it('puts other words in one place after the other, in the same look', () => {
     open('<p>cat <b>cat</b> cat</p>');
     look('cat');
@@ -57,6 +69,7 @@ describe('finding words', () => {
     expect(replaceAll(editor, 'aa')).toBe(3);
     expect(words()).toBe('aa b aa|aa~c');
     editor.commands.undo();
+    expect(foundIn(editor).replaced).toBeUndefined();
     expect(words()).toBe('a b a|a~c');
     look('a');
     replaceAll(editor, '');
