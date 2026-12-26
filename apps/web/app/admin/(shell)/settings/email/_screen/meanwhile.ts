@@ -1,6 +1,6 @@
 import type { MailSettings } from '@open-lms/contracts';
 import { isChanged, keepParts, type Clash, type Part } from '../../../courses/_form/keep-parts';
-import { providerOf, valuesOf, type MailDraft, type Values } from './account';
+import { hasNoLogin, providerOf, valuesOf, type MailDraft, type Values } from './account';
 import type { MailAction } from './change';
 import { MEANWHILE as C } from './copy';
 
@@ -62,7 +62,8 @@ export function withTheirs(
   lost: readonly Values[],
 ): Meanwhile {
   if (!now.settings) {
-    const message = `${C.lead('removed', what)} ${C.setUpAgain}`;
+    const needsPassword = !values.password && !hasNoLogin(provider, values);
+    const message = `${C.lead('removed', what)} ${C.setUpAgain(needsPassword)}`;
     return { settings: now, provider, values, message };
   }
   const was = valuesOf(settings.settings, undefined, company);

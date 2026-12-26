@@ -97,8 +97,10 @@ describe('the groups API: changing', () => {
 
   it('deletes a group, reading the empty answer as done', async () => {
     const send = answering(204);
-    expect(await deleteGroup(GROUP_ID, session(send))).toEqual({ ok: true, data: null });
-    expect(request(send)).toEqual(['DELETE', BASE, undefined]);
+    const seen = { seenMembersHash: 'a'.repeat(64) };
+    expect(await deleteGroup(GROUP_ID, seen, session(send))).toEqual({ ok: true, data: null });
+    const path = `${BASE}?seenMembersHash=${seen.seenMembersHash}`;
+    expect(request(send)).toEqual(['DELETE', path, undefined]);
   });
 
   it('adds and removes people by id', async () => {

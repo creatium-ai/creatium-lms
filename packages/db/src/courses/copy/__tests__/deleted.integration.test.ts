@@ -9,7 +9,7 @@ import { seedCourseFile } from '../../../__tests__/video-seeds.js';
 import { companyStorageBytes } from '../../../company-storage.js';
 import * as schema from '../../../schema.js';
 import { claimVideoGarbage } from '../../../videos/index.js';
-import { NO_CONTENT } from '../../content-values.js';
+import { type CourseRow, NO_CONTENT } from '../../content-values.js';
 import { deleteCourse } from '../../delete.js';
 import { deleteOldCourses } from '../../delete-for-good.js';
 import { packageLeftoversOf } from '../../package-leftovers.js';
@@ -30,7 +30,8 @@ beforeEach(async () => {
 afterAll(() => t.close());
 
 const actor = () => unnamed(org);
-const copyOf = async (id: string) => (await copyCourse(t.db, actor(), id))!;
+const copyOf = async (id: string) =>
+  ((await copyCourse(t.db, actor(), id)) as { course: CourseRow }).course;
 const remove = async (id: string) => expect(await deleteCourse(t.db, actor(), id)).toBe('deleted');
 /** What the daily clean-up does once the 30 days are over. */
 async function monthLater(id: string): Promise<void> {

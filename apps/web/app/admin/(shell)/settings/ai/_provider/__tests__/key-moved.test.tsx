@@ -121,3 +121,60 @@ it('checks nothing with a page that is out of date', async () => {
   await press('Check key');
   expect((await screen.findByRole('alert')).textContent).toMatch(/Nothing was checked/);
 });
+
+describe('an old value typed back after a save without an answer', () => {
+  const lostOnce = () => action.mockResolvedValueOnce({ kind: 'unreachable' });
+  const movedTo = (changes: Partial<AiProviderState>) =>
+    action.mockResolvedValueOnce({
+      kind: 'moved',
+      what: 'save',
+      settings: azure({
+        key: { lastFour: '0001', changedAt: LATER, changedBy: 'Asha Rao', unreadable: false },
+        ...changes,
+      }),
+    });
+
+  it('stays, whether mine is stored now or another', async () => {
+    for (const model of ['mine', 'theirs']) {
+      lostOnce();
+      movedTo({ model });
+      show(azure());
+      await type('Deployment name', 'mine');
+      await press('Save');
+      await type('Deployment name', 'first');
+      await press('Save');
+      expect((await screen.findByRole('alert')).textContent).toMatch(CHANGED);
+      expect(value('Deployment name')).toBe('first');
+      cleanup();
+    }
+  });
+
+  it('goes along with what is saved once an answer came', async () => {
+    lostOnce();
+    action.mockResolvedValueOnce({ kind: 'saved', settings: azure({ model: 'second' }) });
+    movedTo({ model: 'theirs' });
+    show(azure());
+    await type('Deployment name', 'mine');
+    await press('Save');
+    await type('Deployment name', 'second');
+    await press('Save');
+    await press('Save');
+    expect((await screen.findByRole('alert')).textContent).toMatch(CHANGED);
+    expect(value('Deployment name')).toBe('theirs');
+  });
+
+  it('is only what was typed since the provider was picked', async () => {
+    lostOnce();
+    movedTo({ model: 'theirs' });
+    const other = { provider: 'openai', model: 'other', endpoint: null, key: null } as const;
+    const opened = azure();
+    show({ ...opened, providers: [...opened.providers, other] });
+    await type('Deployment name', 'mine');
+    await press('Save');
+    await userEvent.click(screen.getByRole('radio', { name: 'OpenAI' }));
+    await userEvent.click(screen.getByRole('radio', { name: 'Azure OpenAI' }));
+    await press('Save');
+    expect((await screen.findByRole('alert')).textContent).toMatch(CHANGED);
+    expect(value('Deployment name')).toBe('theirs');
+  });
+});

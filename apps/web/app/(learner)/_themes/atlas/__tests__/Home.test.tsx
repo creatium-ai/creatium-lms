@@ -73,6 +73,10 @@ const cards = () =>
   within(screen.getByRole('list', { name: 'Your courses' }))
     .getAllByRole('listitem')
     .map(({ textContent }) => textContent);
+const figures = () =>
+  screen.getAllByRole('definition').map(({ textContent, firstElementChild }) => {
+    return firstElementChild?.getAttribute('aria-label') ?? textContent;
+  });
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
 afterEach(cleanup);
@@ -121,11 +125,6 @@ describe('the active course', () => {
 });
 
 describe('the numbers', () => {
-  const figures = () =>
-    screen.getAllByRole('definition').map(({ textContent, firstElementChild }) => {
-      return firstElementChild?.getAttribute('aria-label') ?? textContent;
-    });
-
   it('are those of the server, for all their courses', () => {
     show();
     expect(screen.getAllByRole('term').map(({ textContent }) => textContent)).toEqual([
@@ -241,6 +240,19 @@ describe('with no course to show', () => {
     );
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
     expect(container.querySelector('path')?.getAttribute('d')).toBe(SECTION_ICONS.courses);
+  });
+
+  it('keeps the numbers beside the courses once none can be opened', () => {
+    show({ courses: [PRIVACY], active: null, hasHistory: true });
+    expect(figures()).toEqual(['3', '5', '2', '6h 40m']);
+    expect(screen.getByText('No courses are open right now.')).toBeTruthy();
+    expect(cards()).toHaveLength(1);
+  });
+
+  it('has no numbers for somebody who never had a course', () => {
+    show({ courses: [], active: null, hasHistory: false });
+    expect(screen.getByText('Your first course will show up here.')).toBeTruthy();
+    expect(screen.queryByText('Completed', { selector: 'dt' })).toBeNull();
   });
 
   it('says so when all are finished and none is left to open', () => {

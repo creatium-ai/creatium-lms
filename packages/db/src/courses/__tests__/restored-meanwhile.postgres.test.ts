@@ -4,15 +4,16 @@ import type pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seedCourse, unnamed } from '../../__tests__/course-seeds.js';
 import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
-import { seedOrganisation } from '../../__tests__/test-db.js';
+import { seedOrganisation, seedPerson } from '../../__tests__/test-db.js';
 import { type AuditActor } from '../../audit.js';
 import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { startVideoUpload } from '../../videos/uploads.js';
-import { updateCourse } from '../authoring.js';
+import { setPublished, updateCourse } from '../authoring.js';
 import { copyCourse } from '../copy/index.js';
 import { saveCoursePicture } from '../cover.js';
 import { deleteCourse } from '../delete.js';
+import { enrol } from '../enrolments.js';
 import { saveCourseModules } from '../modules/index.js';
 import { placePackage } from '../modules/packages.js';
 import { restoreCourse } from '../restore.js';
@@ -21,28 +22,30 @@ import { restoreCourse } from '../restore.js';
 const url = process.env.TEST_POSTGRES_URL;
 const LIMITS = { maxBytes: 100, partSize: 100, openPerCourse: 3, openPerOrganisation: 9 };
 const HOLDS_THE_COURSE = /from "courses".* for (update|share)/s;
+const TURNS_THE_COURSE = /update "courses" set "published"/;
+const ENROLS = /insert into enrolments/;
 
-/** The same database, where `change` is final as soon as a transaction looked for its course. */
-function changedAfterTheLook(pool: pg.Pool, change: () => Promise<unknown>): Database {
+/** The same database, where `change` is final as soon as someone looked for the course. */
+function changedAfter(look: RegExp, pool: pg.Pool, change: () => Promise<unknown>): Database {
   let isDone = false;
-  const looked = async (query: unknown) => {
-    const text = typeof query === 'string' ? query : (query as { text: string }).text;
-    if (!isDone && HOLDS_THE_COURSE.test(text)) {
-      isDone = true;
-      await change();
-    }
-  };
-  const connect = async () => {
-    const client = await pool.connect();
-    const query = async (...args: Parameters<typeof client.query>) => {
-      const result: unknown = await client.query(...args);
-      await looked(args[0]);
+  const seen =
+    (on: Pick<pg.ClientBase, 'query'>) =>
+    async (...args: Parameters<typeof on.query>) => {
+      const result: unknown = await on.query(...args);
+      const query = args[0] as unknown as string | { text: string };
+      if (!isDone && look.test(typeof query === 'string' ? query : query.text)) {
+        isDone = true;
+        await change();
+      }
       return result;
     };
-    return { query, release: () => client.release() };
+  const connect = async () => {
+    const client = await pool.connect();
+    return { query: seen(client), release: () => client.release() };
   };
+  const own: Partial<Record<string | symbol, unknown>> = { connect, query: seen(pool) };
   const held = new Proxy(pool, {
-    get: (target, key) => (key === 'connect' ? connect : (Reflect.get(target, key) as unknown)),
+    get: (target, key) => own[key] ?? (Reflect.get(target, key) as unknown),
   });
   return drizzle(held, { schema }) as unknown as Database;
 }
@@ -109,7 +112,7 @@ describe.skipIf(!url)(
       const courseId = await seedCourse(db, organisationId, { title: 'Old' });
       expect(await deleteCourse(db, actor, courseId)).toBe('deleted');
       let restored: string | undefined;
-      const on = changedAfterTheLook(real.pool, async () => {
+      const on = changedAfter(HOLDS_THE_COURSE, real.pool, async () => {
         restored = (await restoreCourse(db, actor, courseId)).status;
       });
 
@@ -126,6 +129,31 @@ describe.skipIf(!url)(
           coverVersion: null,
         }),
       ]);
+    });
+
+    /** A deleted course, and a database where it is back once `look` was done. */
+    async function backAfter(look: RegExp) {
+      const courseId = await seedCourse(db, actor.organisationId, { published: false });
+      expect(await deleteCourse(db, actor, courseId)).toBe('deleted');
+      const on = changedAfter(look, real.pool, () => restoreCourse(db, actor, courseId));
+      return { courseId, on };
+    }
+
+    it('is published, as nothing is in the way of it', async () => {
+      const { courseId, on } = await backAfter(TURNS_THE_COURSE);
+      expect(await setPublished(on, actor, courseId, true)).toMatchObject({
+        status: 'updated',
+        course: { published: true, deletedAt: null },
+      });
+    });
+
+    it('is what was missing for an enrolment, not the person', async () => {
+      const { courseId, on } = await backAfter(ENROLS);
+      const { organisationId } = actor;
+      const userId = await seedPerson(db, organisationId);
+      const target = { organisationId, courseId, userId };
+      expect(await enrol(on, target)).toEqual({ status: 'course_not_found' });
+      expect(await enrol(db, target)).toMatchObject({ status: 'enrolled', changed: true });
     });
   },
 );

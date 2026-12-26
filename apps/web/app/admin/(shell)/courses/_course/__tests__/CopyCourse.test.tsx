@@ -37,7 +37,10 @@ beforeEach(() => {
   router.push.mockReset();
   Element.prototype.scrollIntoView = vi.fn();
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe('copying a course from its page', () => {
   it('opens the copy, and sends one request however often it is pressed', async () => {
@@ -52,7 +55,63 @@ describe('copying a course from its page', () => {
     );
     fireEvent.click(copyButton());
     expect(copyCourseAction).toHaveBeenCalledTimes(1);
-    expect(copyCourseAction).toHaveBeenCalledWith(COURSE_ID, defaultPhotoOf(COURSE.title)?.name);
+    const photo = defaultPhotoOf(COURSE.title)?.name;
+    expect(copyCourseAction).toHaveBeenCalledWith(COURSE_ID, photo, expect.any(String));
+  });
+
+  const keys = () => vi.mocked(copyCourseAction).mock.calls.map(([, , key]) => key);
+  async function pressTwice(first: CopyResult | Error, words: RegExp): Promise<void> {
+    const action = vi.mocked(copyCourseAction);
+    if (first instanceof Error) {
+      action.mockRejectedValueOnce(first);
+    } else {
+      action.mockResolvedValueOnce(first);
+    }
+    show();
+    fireEvent.click(copyButton());
+    await screen.findByText(words);
+    fireEvent.click(copyButton());
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+  }
+
+  it('asks with the same key again while no answer has come', async () => {
+    await pressTwice(new Error('lost'), /could not be reached/);
+    expect(keys()[1]).toBe(keys()[0]);
+  });
+
+  it('works over plain http, where there is no randomUUID', async () => {
+    const { getRandomValues } = crypto;
+    vi.stubGlobal('crypto', { getRandomValues: getRandomValues.bind(crypto) });
+    show();
+    fireEvent.click(copyButton());
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(keys()[0]).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it('can be pressed again when the press itself fails', async () => {
+    vi.stubGlobal('crypto', {});
+    show();
+    fireEvent.click(copyButton());
+    expect(await screen.findByText(/could not be reached/)).toBeTruthy();
+    vi.unstubAllGlobals();
+    fireEvent.click(copyButton());
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+  });
+
+  it('asks with a new key once the copy of the last one is deleted', async () => {
+    await pressTwice({ kind: 'copy_deleted' }, /has been deleted/);
+    expect(keys()[1]).not.toBe(keys()[0]);
+  });
+
+  it('asks for another copy with a new key, when the page is opened again', async () => {
+    show();
+    fireEvent.click(copyButton());
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    cleanup();
+    show();
+    fireEvent.click(copyButton());
+    await waitFor(() => expect(copyCourseAction).toHaveBeenCalledTimes(2));
+    expect(keys()[1]).not.toBe(keys()[0]);
   });
 
   it.each<[CopyResult, RegExp]>([
@@ -77,8 +136,18 @@ describe('copying a course from its page', () => {
   });
 
   it('says on the new page that it is the copy', () => {
-    show('copied');
-    expect(screen.getByText(/This is your copy/).textContent).not.toMatch(/may not read/);
+    show('copied', { ...COURSE, published: false });
+    const said = screen.getByText(/This is your copy/).textContent;
+    expect(said).toMatch(/It is a draft, and nobody is enrolled/);
+    expect(said).not.toMatch(/may not read/);
+  });
+
+  // A press after a lost answer opens the copy as it is by now.
+  it('says nothing of a draft when the copy has been published meanwhile', () => {
+    show('copied', { ...COURSE, published: true });
+    const said = screen.getByText(/This is your copy/).textContent;
+    expect(said).toMatch(/published since it was made/);
+    expect(said).not.toMatch(/draft|nobody/);
   });
 
   it('says of a copied coach that it may read nothing about a learner yet', () => {

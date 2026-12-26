@@ -5,6 +5,7 @@ import type { JSX } from 'react';
 import { namesOf } from '../../../_mcp/assistants.data';
 import { ConnectCard } from '../../../_mcp/ConnectCard';
 import type { ConnectOffer } from '../../../_mcp/offer';
+import { ownToolsTitle } from '../../../_mcp/tool-groups.data';
 import { ToolGroups } from '../../../_mcp/ToolGroups';
 import { ProblemCard } from '../../_list/ProblemCard';
 import type { ListProblem } from '../../_list/problem';
@@ -27,7 +28,13 @@ function Offer({ offer }: { offer: ConnectOffer }): JSX.Element {
   return (
     <>
       <ConnectCard view="own" {...offer} />
-      {offer.groups ? <ToolGroups view="own" groups={offer.groups} /> : null}
+      {offer.groups ? (
+        <ToolGroups
+          view="own"
+          groups={offer.groups}
+          title={ownToolsTitle(namesOf(offer.assistants, 'and'))}
+        />
+      ) : null}
     </>
   );
 }

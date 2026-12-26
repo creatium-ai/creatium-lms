@@ -4,6 +4,7 @@ import { openRealPostgres, type RealPostgres } from '../../../__tests__/real-pos
 import { type AuditActor } from '../../../audit.js';
 import * as schema from '../../../schema.js';
 import { type Database } from '../../../sign-in.js';
+import { type CourseRow } from '../../content-values.js';
 import { deleteCourse } from '../../delete.js';
 import { copyCourse } from '../index.js';
 
@@ -84,10 +85,10 @@ describe.skipIf(!url)(
       await untilWaiting(2);
       await finish();
 
-      const copy = await copying;
+      const { course: copy } = (await copying) as { course: CourseRow };
       expect(copy).toMatchObject({ title: 'Copy of Fire safety', deletedAt: null });
       expect(await deleting).toBe('deleted');
-      const ofCopy = eq(courseModules.courseId, copy?.id ?? '');
+      const ofCopy = eq(courseModules.courseId, copy.id);
       expect(await db.$count(courseModules, ofCopy)).toBe(1);
       expect(await titles()).toEqual(['Copy of Fire safety', 'Fire safety']);
     });
