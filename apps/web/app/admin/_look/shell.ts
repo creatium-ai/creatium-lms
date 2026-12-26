@@ -2,7 +2,7 @@ import type { CSSObject, Theme } from '@mui/material/styles';
 import { SHORT_SCREEN, type MakerSkin } from '@open-lms/maker-ui';
 import { COMPANY_VEIL } from '../../_brand/palette';
 import { firstMain, firstShell } from './first-paint';
-import { GROUND_SIZE } from './ground';
+import { paperGround } from './ground';
 
 /** The bar along the bottom of a phone, with what is under it: Maker's own numbers for it. */
 const TABS_HEIGHT = 62;
@@ -76,13 +76,12 @@ const clearOfTopBar = ({ maker }: Theme): CSSObject => ({
 
 /** The menu, the bars and the page's frame. */
 export const shellSkin: MakerSkin = {
-  // Keep the standard sketch untouched unless the company chose its own colors.
+  // Keep the texture stationary behind the page and its bottom bar.
   shell: (theme) => ({
     ...clearOfTopBar(theme),
     '&[data-ground="pattern"]::before': {
       position: 'fixed',
-      backgroundSize: GROUND_SIZE,
-      backgroundPosition: 'center top',
+      background: paperGround(theme.maker.surface.page, 'var(--maker-ground-image)'),
     },
     // This picture needs no second copy to hide where it repeats.
     '&[data-ground="pattern"]::after': { content: 'none' },
@@ -92,15 +91,13 @@ export const shellSkin: MakerSkin = {
       content: '""',
       position: 'fixed',
       zIndex: theme.zIndex.appBar - 1,
-      backgroundColor: theme.maker.surface.page,
-      backgroundSize: GROUND_SIZE,
-      backgroundPosition: 'center top',
+      background: paperGround(theme.maker.surface.page, 'var(--maker-ground-image)'),
       transform: 'none',
       maskImage: `linear-gradient(to top, #000 ${FADED}, transparent ${FADE})`,
       WebkitMaskImage: `linear-gradient(to top, #000 ${FADED}, transparent ${FADE})`,
     },
     // Paint both layers alike so the picture stays in place under the fading phone bar.
-    '&[data-company-look]::before, &[data-company-look]::after': {
+    '&[data-company-look]::before, &[data-company-look]:has(> [data-phone-tabs])::after': {
       backgroundImage: `linear-gradient(${COMPANY_VEIL}, ${COMPANY_VEIL}), var(--maker-ground-image)`,
       filter: 'grayscale(1) brightness(1.03)',
     },
