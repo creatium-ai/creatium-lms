@@ -48,6 +48,7 @@ import {
   type CallName,
   type Session,
 } from './sessions.ts';
+import { answerTool } from './tool-page.ts';
 
 const ID = '([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})';
 const ANY = '([^/]+)';
@@ -405,6 +406,7 @@ export function answerLearner(req: IncomingMessage, res: ServerResponse, url: UR
     answerUploaded(req, res, url) ||
     answerPreview(req, res, url, sessionFor(tokenOf(req.headers.authorization))) ||
     answerPackage(req, res, url) ||
+    answerTool(req, res, url) ||
     answerMedia(req, res, url)
   );
 }

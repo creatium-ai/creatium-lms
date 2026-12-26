@@ -38,7 +38,7 @@ export class LearnerModulesPage extends PackagePage {
   }
 
   get itemCompleted(): Locator {
-    return this.main.getByRole('status').filter({ hasText: 'Item completed' });
+    return this.main.getByRole('status').filter({ hasText: 'Lesson completed' });
   }
 
   /** Opens a module on the page of the course, where each starts closed. */

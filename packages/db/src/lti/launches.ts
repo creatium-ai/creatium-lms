@@ -17,6 +17,8 @@ export interface NewLaunch {
   organisationId: string;
   userId: string;
   courseId: string;
+  /** The lesson that opens the tool. Left out when the whole course is the tool. */
+  itemId?: string;
   attemptId: string;
   toolId: string;
   /** SHA-256 of the start secret the learner's browser posts. */
@@ -41,14 +43,17 @@ async function subjectOf(tx: Transaction, launch: NewLaunch): Promise<string> {
   return row.subject;
 }
 
+// A lesson's score column names no course, so it is never taken for the course's own.
 async function lineItemOf(tx: Transaction, launch: NewLaunch): Promise<string> {
-  await tx.execute(sql`insert into lti_line_items (organisation_id, tool_id, course_id)
-    values (${launch.organisationId}, ${launch.toolId}, ${launch.courseId})
-    on conflict (tool_id, course_id) do nothing`);
+  const { organisationId, toolId, courseId, itemId } = launch;
+  const of = itemId ? sql`item_id` : sql`course_id`;
+  const id = itemId ?? courseId;
+  await tx.execute(sql`insert into lti_line_items (organisation_id, tool_id, ${of})
+    values (${organisationId}, ${toolId}, ${id})
+    on conflict (tool_id, ${of}) do nothing`);
   const [row] = await rowsIn<{ id: string }>(
     tx,
-    sql`select id::text as "id" from lti_line_items
-        where tool_id = ${launch.toolId} and course_id = ${launch.courseId}`,
+    sql`select id::text as "id" from lti_line_items where tool_id = ${toolId} and ${of} = ${id}`,
   );
   return row.id;
 }
@@ -65,9 +70,10 @@ export function openLtiLaunch(db: Database, launch: NewLaunch): Promise<OpenedLa
     const [row] = await rowsIn<{ id: string }>(
       tx,
       sql`insert into lti_launches
-            (organisation_id, tool_id, user_id, course_id, attempt_id, start_hash, expires_at)
+            (organisation_id, tool_id, user_id, course_id, item_id, attempt_id, start_hash,
+             expires_at)
           values (${launch.organisationId}, ${launch.toolId}, ${launch.userId}, ${launch.courseId},
-            ${launch.attemptId}, ${launch.startHash},
+            ${launch.itemId ?? null}, ${launch.attemptId}, ${launch.startHash},
             now() + make_interval(secs => ${LAUNCH_LIFETIME_SECONDS}))
           returning id::text as "id"`,
     );
@@ -80,7 +86,9 @@ export interface StartedLaunch {
   toolId: string;
   organisationId: string;
   subject: string;
-  /** The course's address, kept with the launch so that a later edit cannot change this one. */
+  /** Null when the whole course is the tool. */
+  itemId: string | null;
+  /** The address of the course or lesson, kept with the launch so that a later edit cannot change this one. */
   targetLinkUri: string | null;
 }
 
@@ -94,7 +102,9 @@ export async function spendLtiStart(
   const [row] = await rowsIn<StartedLaunch>(
     db,
     sql`update lti_launches l set started_at = now(), bind_hash = ${bindHash},
-          target_link_uri = c.content_url
+          target_link_uri = case when l.item_id is null then c.content_url else (
+            select i.content_url from course_items i
+            where i.id = l.item_id and i.lti_tool_id = l.tool_id and i.removed_at is null) end
         from lti_subjects s, courses c
         where l.id = ${launchId}
           and exists (select 1 from organisations o where o.id = l.organisation_id and o.closed_at is null)
@@ -104,7 +114,7 @@ export async function spendLtiStart(
           and c.id = l.course_id
         returning l.id::text as "launchId", l.tool_id::text as "toolId",
           l.organisation_id::text as "organisationId", s.subject::text as "subject",
-          l.target_link_uri as "targetLinkUri"`,
+          l.item_id::text as "itemId", l.target_link_uri as "targetLinkUri"`,
   );
   return row;
 }

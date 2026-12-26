@@ -18,6 +18,7 @@ export type LessonKind =
   | 'Roleplay'
   | 'Assessment'
   | 'Simulation'
+  | 'Outside tool'
   | 'From the library';
 
 /** Page object for the admin course screens: the list, one course, the form and the report. */

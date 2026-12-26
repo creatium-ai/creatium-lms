@@ -30,7 +30,7 @@ function Finished({ outline, place }: AfterItemProps): JSX.Element {
       {state === 'completed' ? (
         <DoneBanner>
           <CheckCircleIcon size={20} />
-          <b>{isCourse ? 'Course completed' : 'Item completed'}</b>
+          <b>{isCourse ? 'Course completed' : 'Lesson completed'}</b>
           {completedAt === null ? null : (
             <span>
               on <LocalDate iso={completedAt} />
@@ -56,7 +56,7 @@ export function Steps({ outline, place }: AfterItemProps): JSX.Element | null {
   }
   return (
     <StepsRow
-      aria-label="Previous and next item"
+      aria-label="Previous and next lesson"
       data-in-reach
       data-done={item.state === 'completed'}
     >
@@ -88,7 +88,7 @@ function whereTo(left: number): string {
   if (left === 0) {
     return 'Back to the course';
   }
-  return left === 1 ? 'See the item still to do' : `See the ${left} items still to do`;
+  return left === 1 ? 'See the lesson still to do' : `See the ${left} lessons still to do`;
 }
 
 /** The last item is done: back to the rest of the course, or on to the other courses. */
