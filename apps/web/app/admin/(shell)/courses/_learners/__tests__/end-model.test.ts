@@ -1,3 +1,4 @@
+import type { OwnDueDate } from '@open-lms/contracts';
 import { describe, expect, it } from 'vitest';
 import { draftOf } from '../../_due/model';
 import { endDraftOf, planDates, type Dates } from '../end-model';
@@ -12,7 +13,12 @@ const dueOn = (date: string) => ({ ...draftOf({ kind: 'none' }), on: true, date 
 function opened(dueAt: string | null, endsAt: string | null, changes: Partial<Dates> = {}) {
   const due = draftOf(dueAt === null ? { kind: 'none' } : { kind: 'fixed', at: dueAt });
   const before = { due, end: endDraftOf(endsAt) };
-  return planDates({ ...before, ...changes }, { ...before, endsAt }, NOW);
+  const dueWas = dueAt === null ? { kind: 'none' } : ({ kind: 'fixed', at: dueAt } as const);
+  return planDates(
+    { ...before, ...changes },
+    { ...before, dueWas: dueWas as OwnDueDate, endsAt },
+    NOW,
+  );
 }
 
 describe('what saving the two dates sends', () => {
@@ -39,7 +45,7 @@ describe('what saving the two dates sends', () => {
   it('is only the due date when only that was touched', () => {
     expect(opened(null, FEB, { due: dueOn('2027-01-14') })).toEqual({
       kind: 'send',
-      body: { due: { kind: 'fixed', at: JAN } },
+      body: { due: { kind: 'fixed', at: JAN }, dueWas: { kind: 'none' } },
     });
   });
 
@@ -59,6 +65,18 @@ describe('what saving the two dates sends', () => {
     expect(opened(null, JAN, { due: dueOn('2027-02-14') })).toEqual({
       kind: 'wrong',
       due: 'after_end',
+    });
+  });
+
+  it('sends the instant the form opened with beside a changed due date, as it was answered', () => {
+    const noon = '2027-01-14T12:00:00.000Z';
+    expect(opened(noon, null, { due: dueOn('2027-02-14'), end: on('2027-03-01') })).toMatchObject({
+      kind: 'send',
+      body: {
+        due: { kind: 'fixed', at: FEB },
+        dueWas: { kind: 'fixed', at: noon },
+        endsAtWas: null,
+      },
     });
   });
 

@@ -3,7 +3,7 @@
 import { styled } from '@mui/material/styles';
 import type { JSX } from 'react';
 import { DateDialog } from '../_due/DateDialog';
-import { DUE_COPY, dueTitle } from '../_due/due-copy';
+import { DUE_COPY } from '../_due/due-copy';
 import { DueField } from '../_due/DueField';
 import { accessTitle, DATES_COPY as C, datesTitle } from './dates-copy';
 import { EndField } from './EndField';
@@ -17,12 +17,8 @@ export interface ChangeDatesProps extends DatesAsked {
 const DUE_WRONG = { past: DUE_COPY.dateWrong, after_end: C.afterEnd };
 const END_WRONG = { past: C.endWrong, before_due: C.beforeDue };
 
-function titleOf({ name, due, endsAt }: ChangeDatesProps): string {
-  if (due === undefined) {
-    return accessTitle(name);
-  }
-  return endsAt === undefined ? dueTitle(name) : datesTitle(name);
-}
+const titleOf = ({ name, due }: ChangeDatesProps): string =>
+  due === undefined ? accessTitle(name) : datesTitle(name);
 
 /** Both days are as wide as the dialog, whatever hint or error stands under one of them. */
 const SameWidth = styled('div')({
@@ -32,7 +28,7 @@ const SameWidth = styled('div')({
 
 /** The due date and the day access ends of one person, in one dialog. */
 export function ChangeDates(props: ChangeDatesProps): JSX.Element {
-  const { note, due, endsAt, onClose } = props;
+  const { note, due, onClose } = props;
   const { form, change, wrong, saving, problem, save } = useDates(props);
   const dueError = wrong?.due && DUE_WRONG[wrong.due];
   return (
@@ -52,14 +48,12 @@ export function ChangeDates(props: ChangeDatesProps): JSX.Element {
             disabled={saving}
           />
         )}
-        {endsAt === undefined ? null : (
-          <EndField
-            draft={form.end}
-            error={wrong?.end && END_WRONG[wrong.end]}
-            disabled={saving}
-            onChange={(end) => change({ end })}
-          />
-        )}
+        <EndField
+          draft={form.end}
+          error={wrong?.end && END_WRONG[wrong.end]}
+          disabled={saving}
+          onChange={(end) => change({ end })}
+        />
       </SameWidth>
     </DateDialog>
   );

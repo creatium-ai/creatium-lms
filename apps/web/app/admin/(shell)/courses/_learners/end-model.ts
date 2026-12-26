@@ -1,4 +1,4 @@
-import type { ChangeEnrolmentBody } from '@open-lms/contracts';
+import type { ChangeEnrolmentBody, OwnDueDate } from '@open-lms/contracts';
 import { dueOf, type DueDraft } from '../_due/model';
 
 /** What the switch and the date of the end hold. */
@@ -14,8 +14,9 @@ export interface Dates {
   end: EndDraft;
 }
 
-/** What the form opened with: the drafts, and the end exactly as it was answered. */
+/** What the form goes by: the drafts, and both days exactly as they were answered. */
 export interface Opened extends Dates {
+  dueWas: OwnDueDate;
   endsAt: string | null;
 }
 
@@ -50,10 +51,10 @@ interface Asked {
 }
 
 /** The due date and end that would stand after saving. */
-function fallsPast({ due, endsAt }: Asked, form: Dates, opened: Opened): boolean {
+function fallsPast({ due, endsAt }: Asked, opened: Opened): boolean {
   const end = endsAt === undefined ? opened.endsAt : endsAt;
-  const held = due ?? dueOf(form.due, new Date(0));
-  return end !== null && held?.kind === 'fixed' && Date.parse(held.at) > Date.parse(end);
+  const held = due ?? opened.dueWas;
+  return end !== null && held.kind === 'fixed' && Date.parse(held.at) > Date.parse(end);
 }
 
 function askedOf(form: Dates, opened: Opened, now: Date): Asked | (Plan & { kind: 'wrong' }) {
@@ -78,11 +79,13 @@ export function planDates(form: Dates, opened: Opened, now = new Date()): Plan {
   if (!due && endsAt === undefined) {
     return { kind: 'nothing' };
   }
-  if (fallsPast(asked, form, opened)) {
+  if (fallsPast(asked, opened)) {
     return endsAt === undefined
       ? { kind: 'wrong', due: 'after_end' }
       : { kind: 'wrong', end: 'before_due' };
   }
   const end = endsAt === undefined ? {} : { endsAt, endsAtWas: opened.endsAt };
-  return { kind: 'send', body: { ...(due ? { due } : {}), ...end } };
+  // Each day goes with the one that was seen, so a newer one is refused and not written over.
+  const dueDate = due ? { due, dueWas: opened.dueWas } : {};
+  return { kind: 'send', body: { ...dueDate, ...end } };
 }
