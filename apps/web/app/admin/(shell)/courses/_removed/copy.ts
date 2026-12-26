@@ -1,4 +1,5 @@
 import { MAX_COURSE_ITEMS, MAX_MODULE_ITEMS, REMOVED_ITEM_DAYS } from '@open-lms/contracts';
+import type { Failure } from '../_actions/outcome';
 import { failureText } from '../_copy/reasons';
 import type { InTheWay, RestoreLessonResult } from './change';
 
@@ -12,11 +13,22 @@ export const REMOVED_COPY = {
   keptUntil: 'Kept until',
   started: 'What people did in it comes back too.',
   none: 'There is nothing to restore in this course now.',
-  more: 'Older ones are listed once these are restored.',
+  more: 'Show more',
+  again: 'Try again',
   done: 'Done',
 } as const;
 
 export const restoreLessonLabel = (lesson: string): string => `Restore ${lesson}`;
+
+/** For a screen reader, which is not told that a list grew. */
+export const shownText = (count: number, loading: boolean): string =>
+  loading ? 'Loading older lessons.' : `${count} ${count === 1 ? 'lesson' : 'lessons'} shown.`;
+
+/** Reading changes nothing, so nothing is said to be lost. */
+export const olderFailed = (failure: Failure): string =>
+  failure.kind === 'unreachable'
+    ? 'The older lessons could not be loaded. Check your connection, then try again.'
+    : failureText(failure, CONFLICT);
 
 const IN_THE_WAY: Readonly<Record<InTheWay, string>> = {
   module_full: `The last module already has ${MAX_MODULE_ITEMS} lessons, the most it can hold. Add a module after it, then restore this lesson.`,

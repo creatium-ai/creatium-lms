@@ -3,16 +3,22 @@ import { RemovedItemList } from '@open-lms/contracts';
 import { callAdminApi, type ApiResult, type ApiSession } from './admin-call';
 import { CourseModules } from './course-shape';
 
-const MOST = 100;
+const PAGE = '20';
 const removedOf = (courseId: string): string =>
   `/courses/${encodeURIComponent(courseId)}/removed-items`;
 
-/** The lessons that were taken out of a course last and can still be brought back. */
+/** The lessons that can still be brought back, a page at a time: the one removed last is first. */
 export const fetchRemovedItems = (
   courseId: string,
+  cursor?: string,
   session?: ApiSession,
-): Promise<ApiResult<RemovedItemList>> =>
-  callAdminApi({ path: `${removedOf(courseId)}?limit=${MOST}`, shape: RemovedItemList }, session);
+): Promise<ApiResult<RemovedItemList>> => {
+  const query = new URLSearchParams({ limit: PAGE, ...(cursor ? { cursor } : {}) });
+  return callAdminApi(
+    { path: `${removedOf(courseId)}?${query.toString()}`, shape: RemovedItemList },
+    session,
+  );
+};
 
 /**
  * Puts one at the end of the last module. The API refuses (409) where it does not fit, with the

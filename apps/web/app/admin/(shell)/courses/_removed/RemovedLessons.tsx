@@ -10,7 +10,9 @@ import { ChangeMessage } from '../_course/section-parts';
 import { EditButton } from '../_outline/details-styles';
 import { REMOVED_COPY as C, restoreLessonLabel } from './copy';
 import type { RemovedView } from './load';
+import { Older } from './Older';
 import * as S from './styles';
+import { useRemovedList, type RemovedList } from './useRemovedList';
 import { useRestoring, type Restoring, type RestoringOf } from './useRestoring';
 
 type RowProps = Pick<Restoring, 'busy' | 'restore'> & { lesson: RemovedItem };
@@ -44,20 +46,21 @@ function Row({ lesson, busy, restore }: RowProps): JSX.Element {
   );
 }
 
-function Lessons({ view, ...restoring }: { view: RemovedView } & Restoring): JSX.Element {
-  const { lessons, hasMore } = view;
+function Lessons({ removed, ...restoring }: { removed: RemovedList } & Restoring): JSX.Element {
+  const { lessons, next } = removed.list;
+  const rows = useRef<HTMLUListElement>(null);
   return (
     <S.Body>
       <S.Message ref={restoring.message} tabIndex={-1}>
         <ChangeMessage message={restoring.said} />
       </S.Message>
-      {lessons.length === 0 ? <S.Facts>{C.none}</S.Facts> : null}
-      <S.Rows aria-label={C.title}>
+      {lessons.length === 0 && next === null ? <S.Facts>{C.none}</S.Facts> : null}
+      <S.Rows ref={rows} tabIndex={-1} aria-label={C.title}>
         {lessons.map((lesson) => (
           <Row key={lesson.id} lesson={lesson} busy={restoring.busy} restore={restoring.restore} />
         ))}
       </S.Rows>
-      {hasMore ? <S.Facts>{C.more}</S.Facts> : null}
+      <Older removed={removed} rows={rows} />
     </S.Body>
   );
 }
@@ -74,7 +77,8 @@ export function RemovedLessons({ view, ...of }: RemovedLessonsProps): JSX.Elemen
   const hadSome = useRef(false);
   hadSome.current ||= view.lessons.length > 0;
   const [open, setOpen] = useState(false);
-  const { clear, ...restoring } = useRestoring(of);
+  const removed = useRemovedList(of.courseId, view);
+  const { clear, ...restoring } = useRestoring({ ...of, onGone: removed.drop });
   const close = () => {
     setOpen(false);
     clear();
@@ -93,7 +97,7 @@ export function RemovedLessons({ view, ...of }: RemovedLessonsProps): JSX.Elemen
         phone="sheet"
         actions={<Button onClick={close}>{C.done}</Button>}
       >
-        <Lessons view={view} clear={clear} {...restoring} />
+        <Lessons removed={removed} clear={clear} {...restoring} />
       </Dialog>
     </>
   ) : null;

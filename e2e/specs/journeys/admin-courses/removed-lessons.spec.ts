@@ -3,7 +3,7 @@ import { expect, test } from '../../../fixtures/test';
 import { courseRequests } from '../../../helpers/courses-api';
 import { atEverySize } from '../../../helpers/every-size';
 import { noMockApi } from '../../../helpers/mock-api';
-import { removeLessonAndItsTool } from '../../../helpers/removed-lesson-api';
+import { removeLessonAndItsTool, removeManyLessons } from '../../../helpers/removed-lesson-api';
 import { expectSound } from '../../../helpers/sound';
 import { expectTouchTarget } from '../../../helpers/targets';
 import { COURSES } from '../../../mock-api/courses-data';
@@ -105,6 +105,41 @@ test('one that learners could not open stays out of a published course, with the
   await expectSound(page);
 });
 
+test('older ones come on demand, and stay while one of them is restored', async ({
+  page,
+  signInAs,
+  request,
+  isMobile,
+}) => {
+  const { courses } = new ModulesPage(page);
+  const token = await signInAs('author');
+  await removeManyLessons(request, token, { courseId: COURSES.divided, count: 23 });
+  await courses.openCourse(COURSES.divided);
+  await courses.button(REMOVED).click();
+  const rows = courses.dialog.getByRole('listitem');
+  await expect(rows).toHaveCount(20);
+  const more = courses.dialogButton('Show more');
+  if (isMobile) {
+    await expectTouchTarget(more, 'Show more');
+  }
+  await more.scrollIntoViewIfNeeded();
+  await expectSound(page);
+
+  await more.click();
+  await expect(rows).toHaveCount(23);
+  await expect(more).toHaveCount(0);
+  await expect(courses.dialogButton('Restore Lesson 21')).toBeFocused();
+  await expectSound(page);
+
+  await courses.dialogButton('Restore Lesson 2').click();
+  await expect(courses.dialog.getByRole('status')).toContainText('“Lesson 2” is back');
+  await expect(rows).toHaveCount(22);
+  await courses.dialogButton('Restore Lesson 23').click();
+  await expect(courses.dialog.getByRole('status')).toContainText('“Lesson 23” is back');
+  await expect(rows).toHaveCount(21);
+  await expectSound(page);
+});
+
 test('a course with nothing removed has no such button', async ({ page, signInAs }) => {
   const { courses } = new ModulesPage(page);
   await signInAs('author');
@@ -113,10 +148,11 @@ test('a course with nothing removed has no such button', async ({ page, signInAs
   await expect(courses.button(REMOVED)).toHaveCount(0);
 });
 
-test('the removed lessons fit every size', async ({ page, signInAs, isMobile }) => {
+test('the removed lessons fit every size', async ({ page, signInAs, request, isMobile }) => {
   test.skip(isMobile, 'sets its own sizes');
   test.setTimeout(240_000);
-  await signInAs('author');
+  const token = await signInAs('author');
+  await removeManyLessons(request, token, { courseId: COURSES.divided, count: 23 });
   const { courses } = await removeLessons(page, D.welcome, D.lab);
   await atEverySize(page, async () => {
     await expect(courses.button(REMOVED)).toBeVisible();
@@ -124,5 +160,7 @@ test('the removed lessons fit every size', async ({ page, signInAs, isMobile }) 
   await courses.button(REMOVED).click();
   await atEverySize(page, async () => {
     await expect(courses.dialogButton(`Restore ${D.welcome}`)).toBeVisible();
+    await courses.dialogButton('Show more').scrollIntoViewIfNeeded();
+    await expect(courses.dialogButton('Show more')).toBeInViewport();
   });
 });

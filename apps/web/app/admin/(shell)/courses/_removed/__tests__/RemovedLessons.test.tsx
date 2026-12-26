@@ -33,7 +33,7 @@ const panel = (lessons: RemovedItem[] | null, changes: Partial<CoursePanelProps>
     course={aCourse({ published: false, moduleCounts: { modules: 2, items: 2 } })}
     state="ready"
     content={{ kind: 'modules', modules: theModules() }}
-    removed={lessons && { lessons, hasMore: false }}
+    removed={lessons && { lessons, next: null }}
     {...changes}
   />
 );
@@ -82,12 +82,6 @@ describe('the removed lessons', () => {
     expect(ladders).toContain(C.started);
     expect(ropes).toContain('Page Removed 5 Nov 2024');
     expect(ropes).not.toContain(C.started);
-  });
-
-  it('say that there are older ones', async () => {
-    show([ROPES], { removed: { lessons: [ROPES], hasMore: true } });
-    await open();
-    expect(dialog().getByText(C.more)).toBeTruthy();
   });
 
   it('come back one by one; what is said has the focus, and the way in stays', async () => {

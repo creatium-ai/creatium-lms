@@ -7,7 +7,7 @@ import type { ApiFailure } from '../../../../../_api/admin-call';
 import { fetchRemovedItems, restoreRemovedItem } from '../../../../../_api/removed-items';
 import { restoreLesson } from '../change';
 import { answerText } from '../copy';
-import { loadRemoved } from '../load';
+import { loadOlder, loadRemoved } from '../load';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('../../../../../_api/removed-items', () => ({
@@ -85,7 +85,32 @@ describe('the lessons that can come back', () => {
   it('say whether there are more of them', async () => {
     const data = { items: [], nextCursor: 'more' };
     vi.mocked(fetchRemovedItems).mockResolvedValue({ ok: true, data });
-    expect(await loadRemoved(divided)).toEqual({ lessons: [], hasMore: true });
+    expect(await loadRemoved(divided)).toEqual({ lessons: [], next: 'more' });
+  });
+
+  it('go on where the page before ended', async () => {
+    const data = { items: [], nextCursor: null };
+    vi.mocked(fetchRemovedItems).mockResolvedValue({ ok: true, data });
+    const page = { lessons: [], next: null };
+    expect(await loadOlder(COURSE_ID, 'more')).toEqual({ kind: 'older', page });
+    expect(fetchRemovedItems).toHaveBeenLastCalledWith(COURSE_ID, 'more');
+  });
+
+  it.each([
+    ['the course is gone', { kind: 'not_found' } as const, { kind: 'gone' }],
+    ['no answer came', { kind: 'unavailable' } as const, { kind: 'unreachable' }],
+  ])('say why the next page did not come: %s', async (_why, failure, told) => {
+    vi.mocked(fetchRemovedItems).mockResolvedValue({ ok: false, ...failure });
+    expect(await loadOlder(COURSE_ID, 'more')).toEqual(told);
+  });
+
+  it.each([
+    ['../courses', 'more'],
+    [COURSE_ID, ''],
+    [COURSE_ID, undefined],
+  ])('are not asked for with %j and %j', async (course, cursor) => {
+    expect(await loadOlder(course, cursor)).toEqual({ kind: 'failed', requestId: null });
+    expect(fetchRemovedItems).not.toHaveBeenCalled();
   });
 
   it('are left out when an older API does not know them', async () => {

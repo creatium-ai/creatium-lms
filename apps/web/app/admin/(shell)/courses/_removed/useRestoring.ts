@@ -12,10 +12,15 @@ export interface RestoringOf {
   isLive: boolean;
 }
 
+interface Restores extends RestoringOf {
+  /** The lesson is not among the removed ones any more, whoever restored it. */
+  onGone: (id: string) => void;
+}
+
 const UNREACHABLE = { kind: 'unreachable' } as const;
 
 /** Restores one lesson at a time, and says what came of it. */
-export function useRestoring({ courseId, isLive }: RestoringOf) {
+export function useRestoring({ courseId, isLive, onGone }: Restores) {
   const [said, setSaid] = useState<SectionMessage | null>(null);
   /** The id of the lesson that is on its way back. */
   const [busy, setBusy] = useState<string | null>(null);
@@ -38,6 +43,9 @@ export function useRestoring({ courseId, isLive }: RestoringOf) {
     const result = await restoreLessonAction(courseId, id).catch(() => UNREACHABLE);
     sending.current = false;
     setBusy(null);
+    if (result.kind === 'restored' || result.kind === 'gone') {
+      onGone(id);
+    }
     setSaid({ ok: result.kind === 'restored', text: answerText(title, result, isLive) });
   };
   return { said, busy, message, restore, clear: () => setSaid(null) };
