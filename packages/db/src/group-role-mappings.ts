@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import { faultOf, FOREIGN_KEY_VIOLATION } from './db-fault.js';
-import { movedSince } from './moved-since.js';
+import { movedSince, type SeenChange } from './moved-since.js';
 import { openScene, roleNames, type Scene } from './people/change.js';
 import { readRolesAlone } from './people/holders.js';
 import { roleLossRefusal } from './people/roles.js';
@@ -139,8 +139,20 @@ async function checkWithdrawal(scene: Scene, row: GroupRoleMappingRow) {
   return undefined;
 }
 
-const roleMoved = (row: GroupRoleMappingRow, { role, seenRole }: Changes): boolean =>
-  movedSince<string | undefined>(Object.is, row.role, { at: role, was: seenRole });
+/** Why this mapping stays as it is, whatever is asked: it gives a role that is not to be touched. */
+function untouchable(
+  policy: Policy,
+  roles: string[],
+  row: GroupRoleMappingRow,
+  { role, seenRole }: Changes,
+): GroupRoleMappingRefusal | undefined {
+  // Renaming a group can give its role to a different set of people.
+  if (!policy.mayAssign(roles, row.role)) {
+    return { refused: 'not_allowed' };
+  }
+  const asked: SeenChange<string | undefined> = { at: role, was: seenRole };
+  return movedSince(Object.is, row.role, asked) ? { refused: 'role_moved' } : undefined;
+}
 
 function edit(
   db: Database,
@@ -157,12 +169,9 @@ function edit(
     }
     const scene = { ...opened, tx, me: await readRolesAlone(tx, opened.me) };
     const roles = roleNames(scene.me);
-    // Renaming a group can give its role to a different set of people.
-    if (!policy.mayAssign(roles, current.role)) {
-      return { refused: 'not_allowed' };
-    }
-    if (roleMoved(current, { role: changes?.role, seenRole })) {
-      return { refused: 'role_moved' };
+    const kept = untouchable(policy, roles, current, { role: changes?.role, seenRole });
+    if (kept) {
+      return kept;
     }
     const next = changes && merged(current, changes);
     if (next && unchanged(current, next)) {
