@@ -4,6 +4,7 @@ import {
   GroupRoleMappingChangesBody,
   GroupRoleMappingList,
   GroupRoleMappingParams,
+  GroupRoleMappingSeen,
   NewGroupRoleMappingBody,
   Role,
   UnitRole,
@@ -41,6 +42,10 @@ function policyFor(requestRoles: string[]) {
 const REFUSALS: Record<GroupRoleMappingRefusal['refused'], () => ApiError> = {
   not_found: () => new ApiError('not_found', 'There is no such group role mapping'),
   not_allowed: () => new ApiError('forbidden', 'You are not allowed to do this'),
+  role_moved: () =>
+    new ApiError('conflict', 'This group gives another role by now. Look at it again.', [
+      { path: 'seenRole', message: 'This is not the role it gives any more' },
+    ]),
   unit_not_found: noUnit,
   duplicate: () => new ApiError('conflict', 'This group already gives this role at this scope'),
   invalid_scope: () => new ApiError('validation_failed', 'This role cannot be held over a unit'),
@@ -128,11 +133,13 @@ export function registerGroupRoleMappingRoutes(api: Api, db: UseDb): void {
     path: ONE,
     access: ACCESS,
     params: GroupRoleMappingParams,
+    query: GroupRoleMappingSeen,
     response: z.null(),
     status: 204,
-    handler: async ({ principal, requestId, params }) => {
+    handler: async ({ principal, requestId, params: { id }, query: { seenRole } }) => {
       const actor = actorOf(principal, requestId);
-      mappingOr(await deleteGroupRoleMapping(db(), actor, policyFor(principal.roles), params.id));
+      const rules = policyFor(principal.roles);
+      mappingOr(await deleteGroupRoleMapping(db(), actor, rules, id, seenRole));
       return null;
     },
   });

@@ -1,5 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import { faultOf, FOREIGN_KEY_VIOLATION } from './db-fault.js';
+import { movedSince } from './moved-since.js';
 import { openScene, roleNames, type Scene } from './people/change.js';
 import { readRolesAlone } from './people/holders.js';
 import { roleLossRefusal } from './people/roles.js';
@@ -13,6 +14,8 @@ export interface GroupRoleMappingRefusal {
   refused:
     | 'not_found'
     | 'not_allowed'
+    /** It gives another role than the sender saw. */
+    | 'role_moved'
     | 'unit_not_found'
     | 'duplicate'
     | 'invalid_scope'
@@ -28,6 +31,9 @@ interface Grant {
   role: string;
   orgUnitId?: string | null;
 }
+
+/** `seenRole` is the role the sender saw it give; without it nothing is compared. */
+type Changes = Partial<Grant> & { seenRole?: string };
 
 function refusalFor(
   policy: Policy,
@@ -133,12 +139,15 @@ async function checkWithdrawal(scene: Scene, row: GroupRoleMappingRow) {
   return undefined;
 }
 
+const roleMoved = (row: GroupRoleMappingRow, { role, seenRole }: Changes): boolean =>
+  movedSince<string | undefined>(Object.is, row.role, { at: role, was: seenRole });
+
 function edit(
   db: Database,
   actor: PeopleActor,
   policy: Policy,
   id: string,
-  changes: Partial<Grant> | null,
+  { to: changes, seenRole }: { to: Partial<Grant> | null; seenRole?: string },
 ): Promise<Outcome> {
   return write(db, actor, policy, async ({ tx, ...opened }) => {
     const where = target(actor.organisationId, id);
@@ -151,6 +160,9 @@ function edit(
     // Renaming a group can give its role to a different set of people.
     if (!policy.mayAssign(roles, current.role)) {
       return { refused: 'not_allowed' };
+    }
+    if (roleMoved(current, { role: changes?.role, seenRole })) {
+      return { refused: 'role_moved' };
     }
     const next = changes && merged(current, changes);
     if (next && unchanged(current, next)) {
@@ -178,9 +190,9 @@ export function updateGroupRoleMapping(
   actor: PeopleActor,
   policy: Policy,
   id: string,
-  changes: Partial<Grant>,
+  { seenRole, ...to }: Changes,
 ): Promise<Outcome> {
-  return edit(db, actor, policy, id, changes);
+  return edit(db, actor, policy, id, { to, seenRole });
 }
 
 export function deleteGroupRoleMapping(
@@ -188,6 +200,7 @@ export function deleteGroupRoleMapping(
   actor: PeopleActor,
   policy: Policy,
   id: string,
+  seenRole?: string,
 ): Promise<Outcome> {
-  return edit(db, actor, policy, id, null);
+  return edit(db, actor, policy, id, { to: null, seenRole });
 }
