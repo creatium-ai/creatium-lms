@@ -67,6 +67,8 @@ export const PEOPLE_TABLES: readonly MovedTable[] = [
   {
     table: schema.roleAssignments,
     moves: columns('id organisation_id user_id role org_unit_id source created_at'),
+    // They have not signed in on the new server.
+    leaves: columns('signed_in_at'),
   },
   {
     table: schema.groupRoleMappings,

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MyCourseFigures } from './attempt.js';
 
 const count = z.int().nonnegative();
 
@@ -25,12 +26,7 @@ export type MyRecentCourse = z.infer<typeof MyRecentCourse>;
 /** What the signed-in person's own courses add up to: the same courses as `GET /me/courses`. */
 export const MyLearningSummary = z.object({
   asOf: z.iso.datetime(),
-  courses: z.object({
-    total: count,
-    notStarted: count,
-    inProgress: count,
-    completed: count,
-  }),
+  courses: MyCourseFigures,
   /**
    * How many of `courses.completed` have something to do again: lessons were added since. An API
    * from before this number leaves it out while both are updated: then it is 0.
