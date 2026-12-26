@@ -9,10 +9,11 @@ import { rulesOf, type FormValues } from '../_form/course-form';
 import { taken } from '../_form/keep-parts';
 import { linesOf } from '../_form/objectives';
 import { MOST_UNANSWERED, seenFormOf } from '../_form/seen-form';
+import { hasLostPicture, type MaybePictured } from './lost-picture';
 import { failureOf, type Failure } from './outcome';
 
 /** What the form knows of the course it changes. */
-interface Opened {
+interface Opened extends MaybePictured {
   values: FormValues;
   /** Its uploaded video. */
   videoId: string | null;
@@ -20,8 +21,6 @@ interface Opened {
   updatedAt: string;
   /** Earlier saves that got no answer: each of them may have been stored. */
   unanswered: readonly FormValues[];
-  /** Its uploaded picture before another was sent, when that got no answer. */
-  coverBefore?: string | null;
 }
 
 export const openedWith = <Values extends z.ZodType>(values: Values) =>
@@ -34,9 +33,8 @@ export const openedWith = <Values extends z.ZodType>(values: Values) =>
   });
 
 /** Nothing was saved since the form opened, but for its own picture whose answer was lost. */
-const isAsOpened = (now: Course, { updatedAt, coverBefore }: Opened): boolean =>
-  now.updatedAt === updatedAt ||
-  (coverBefore !== undefined && (now.coverVersion ?? null) !== coverBefore);
+const isAsOpened = (now: Course, opened: Opened): boolean =>
+  now.updatedAt === opened.updatedAt || hasLostPicture(now, opened);
 
 /**
  * What the course had before this change, as far as the form can know. Fields of a save that got

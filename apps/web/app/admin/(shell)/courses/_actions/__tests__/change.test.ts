@@ -231,7 +231,8 @@ describe('changing a course', () => {
     const LATER = '2026-12-01T09:00:00.000Z';
     const again = async (
       category: string,
-      stored: { category: string | null; updatedAt: string },
+      stored: { category: string | null; updatedAt: string; coverVersion?: string },
+      coverBefore?: string,
     ) => {
       vi.mocked(updateCourse).mockResolvedValue({ ok: true, data: aCourse() });
       vi.mocked(fetchCourse).mockResolvedValue({ ok: true, data: { ...aCourse(), ...stored } });
@@ -240,6 +241,13 @@ describe('changing a course', () => {
         rules: { contentFixed: true },
         shownCategory: 'Sales',
         unansweredSince: OPENED_AT,
+        opened: {
+          values: { ...VALUES, title: 'Before', category: 'Sales' },
+          videoId: null,
+          updatedAt: OPENED_AT,
+          unanswered: [],
+          coverBefore,
+        },
       });
       return { result, sent: vi.mocked(updateCourse).mock.calls[0]?.[1] };
     };
@@ -278,6 +286,25 @@ describe('changing a course', () => {
         expect(sent).toBeUndefined();
       },
     );
+
+    describe('and one of a picture that got none either', () => {
+      it('sends it when that picture is all that was stored since', async () => {
+        const stored = { category: 'Sales', updatedAt: LATER, coverVersion: 'mine' };
+        const { result, sent } = await again('Safety', stored, 'before');
+        expect(result).toMatchObject({ kind: 'saved' });
+        expect(sent?.category).toBe('Safety');
+      });
+
+      it.each([
+        ['someone renamed it beside my picture', 'Compliance', 'mine'],
+        ['the picture is the one from before', 'Sales', 'before'],
+      ])('asks when %s', async (_why, category, coverVersion) => {
+        const stored = { category, updatedAt: LATER, coverVersion };
+        const { result, sent } = await again('Safety', stored, 'before');
+        expect(result).toEqual({ kind: 'category_moved', category });
+        expect(sent).toBeUndefined();
+      });
+    });
 
     it('saves nothing when the course cannot be read', async () => {
       vi.mocked(fetchCourse).mockResolvedValue({
