@@ -6,6 +6,7 @@ import {
   saveItems,
   seedInModules,
 } from '../../__tests__/course-item-seeds.js';
+import { ENDED, setEnd } from '../../__tests__/access-end.js';
 import { deactivate, seedCourse } from '../../__tests__/course-seeds.js';
 import {
   applyAll,
@@ -362,6 +363,62 @@ describe('the look for those who were missed', () => {
     expect(await companiesOwedCourses(t.db, { all: false })).toContain(org);
     await giveOwedCourses(t.db, org, { all: false });
     expect(await companiesOwedCourses(t.db, { all: false })).not.toContain(org);
+  });
+});
+
+describe('someone whose access to a course has ended', () => {
+  const endOf = async (userId: string, courseId = next) => {
+    const rows = await t.db.query.enrolments.findMany({
+      where: and(eq(enrolments.userId, userId), eq(enrolments.courseId, courseId)),
+    });
+    return rows.map(({ endsAt, removedAt }) => ({ endsAt, removedAt }));
+  };
+  /** Someone with the next course by hand, who can no longer open it. */
+  async function endedPerson() {
+    const userId = await person();
+    await enrol(t.db, { organisationId: org, userId, courseId: next });
+    await setEnd(t.db, { userId, courseId: next }, ENDED);
+    return { userId, before: await endOf(userId) };
+  }
+
+  it.each([
+    ['without a due date', {}],
+    ['with a due date', { due: { kind: 'relative', days: 14 } as const }],
+  ])('is not given the next course again, by the answer or a look, %s', async (_what, due) => {
+    await create(basics, next, due);
+    const { userId, before } = await endedPerson();
+    expect(before).toEqual([{ endsAt: expect.any(Date), removedAt: null }]);
+    await finish(userId);
+
+    // The answer was missed, so the first look is the one that meets this person.
+    await look();
+    expect(await look()).toBe('nobody');
+    expect(await look(true)).toBe('nobody');
+    expect(await nudge(userId)).toEqual(gave(0));
+
+    expect(await endOf(userId)).toEqual(before);
+  });
+
+  it('is counted as having it, and stays ended when the rule is saved', async () => {
+    const { userId, before } = await endedPerson();
+    await finish(userId);
+
+    expect(await dry()).toMatchObject({ people: 1, alreadyEnrolled: 1 });
+    await create();
+
+    expect(await look(true)).toBe('nobody');
+    expect(await endOf(userId)).toEqual(before);
+  });
+
+  it('gets the next course, open, when it is the first one that ended after they finished', async () => {
+    await create();
+    const userId = await finished();
+    await setEnd(t.db, { userId, courseId: basics }, ENDED);
+
+    expect(await look()).toEqual(gave(1));
+    expect(await look()).toBe('nobody');
+
+    expect(await endOf(userId)).toEqual([{ endsAt: null, removedAt: null }]);
   });
 });
 
