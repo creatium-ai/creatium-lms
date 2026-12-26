@@ -63,6 +63,22 @@ describe('the exported file', () => {
     ]);
   });
 
+  it('is byte for byte what it was before Export had a menu', async () => {
+    const response = await get('?days=30');
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    const lines = [
+      '"Counted","Name","Enrolled","Completed","Completion rate (%)"',
+      '"Last 30 days, including enrollments removed since","All teams",3912,97,',
+      '"The 30 days before, including enrollments removed since","All teams",3000,100,',
+      '"Now, without removed enrollments, deactivated people and unpublished courses","All teams",122,60,49',
+      `"Now, by team at the top","'=HYPERLINK(""x"")",40,30,75`,
+      '"Now, by course","Handling price objections",50,42,84',
+      '"By day","24 hours to 2026-12-21 10:00 UTC",3900,90,',
+      '"By day","24 hours to 2026-12-22 10:00 UTC",12,7,',
+    ];
+    expect(bytes).toEqual(new TextEncoder().encode(`\ufeff${lines.join('\r\n')}\r\n`));
+  });
+
   it('holds every team, not only the first page', async () => {
     const page = (name: string, nextCursor: string | null) => ({
       ok: true as const,

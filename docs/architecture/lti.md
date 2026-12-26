@@ -54,8 +54,12 @@ save holds it, so a removal waits. The address it will open has to be https, unl
 `LTI_ALLOW_HTTP_TOOLS` says otherwise: that is looked at where the address is final, the same for a
 lesson that is sent, one that is copied from the library, and one that takes the address of its
 tool. A lesson that keeps what it opens is not looked at in a save, but its launch does so again
-and opens nothing over http. A course that is a tool as a whole keeps the address it has. A course that is a tool as a whole
-stays one: it is not divided into modules.
+and opens nothing over http. A course that is a tool as a whole keeps the address it has, and stays
+one: it is not divided into modules.
+
+**The signed launch** goes to one of the redirect addresses of the tool. That address is looked at
+again before anything is signed or sent, for a lesson and for a whole course: one that was saved
+while http was allowed gets nothing, neither the launch nor an error, once it is not.
 
 | Table            | For a tool as a lesson                                                          |
 | ---------------- | ------------------------------------------------------------------------------- |

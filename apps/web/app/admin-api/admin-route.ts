@@ -4,4 +4,5 @@ import 'server-only';
 export {
   learnerPicture as adminPicture,
   learnerRoute as adminRoute,
+  learnerZip as adminZip,
 } from '../learner-api/learner-route';

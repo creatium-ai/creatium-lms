@@ -131,6 +131,14 @@ describe('writing a company into a new LMS', () => {
     expect(here).toMatchObject({ enrolled: 0 });
   });
 
+  it('sends nobody an email about the courses they had', async () => {
+    await arrive(t.db, adminId, copy, () =>
+      t.db.insert(schema.courseEmailSettings).values({ organisationId: oak }),
+    );
+    expect(await t.db.select().from(enrolments)).not.toEqual([]);
+    expect(await t.db.select().from(schema.mailQueue)).toEqual([]);
+  });
+
   it('enrolls people by itself again afterwards', async () => {
     await arrive(t.db, adminId, copy);
     expect(await finish()).toEqual({ status: 'finished' });

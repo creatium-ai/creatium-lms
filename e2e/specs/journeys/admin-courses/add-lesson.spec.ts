@@ -65,7 +65,14 @@ test('every kind can be reached at every size', async ({ page, signInAs, isMobil
   const { courses } = modules;
   await signInAs('author');
   await modules.open(COURSES.divided);
-  await modules.addItemTo(D.practice).click();
+  const add = modules.addItemTo(D.practice);
+  await add.click();
+  await expect(courses.dialog).toBeVisible();
+  const covered = courses.main.locator('[inert] [data-module]');
+  await expect(covered.first()).toBeAttached();
+  await expect(
+    courses.main.locator('[inert]').getByText('New module', { exact: true }),
+  ).toBeAttached();
   for (const { width, height } of isMobile ? [] : [...SIZES, ...EDGE_SIZES]) {
     await page.setViewportSize({ width, height });
     await expectSound(page);
@@ -75,6 +82,11 @@ test('every kind can be reached at every size', async ({ page, signInAs, isMobil
     await expect(courses.tile(kind)).toBeInViewport({ ratio: WHOLE });
     await expectTouchTarget(courses.tile(kind), kind);
   }
+  await page.keyboard.press('Escape');
+  await expect(courses.dialog).toBeHidden();
+  await expect(covered).toHaveCount(0);
+  await expect(add).toBeFocused();
+  await expect(courses.button('New module')).toBeEnabled();
 });
 
 test('only the chosen one of link and embed code is a white key', async ({ page, signInAs }) => {

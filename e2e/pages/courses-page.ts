@@ -272,6 +272,48 @@ export class CoursesPage {
     return this.learners.getByRole('button');
   }
 
+  /** The menu that says whom the list shows. */
+  get learnerFilter(): Locator {
+    return this.main.getByRole('button', { name: /^Show: / });
+  }
+
+  async showLearners(which: string): Promise<void> {
+    await this.learnerFilter.click();
+    await this.page.getByRole('menuitemradio', { name: which, exact: true }).click();
+    await expect(this.learnerFilter).toHaveAccessibleName(`Show: ${which}`);
+  }
+
+  /** The search that narrows the list to one team or group. */
+  get amongFilter(): Locator {
+    return this.main.getByRole('button', { name: /^Team( or group)?: / });
+  }
+
+  get amongSearch(): Locator {
+    return this.page.getByRole('combobox', { name: /^Search teams/ });
+  }
+
+  /** The card around the words that say why a list is empty. */
+  get emptyCard(): Locator {
+    return this.main.locator('[data-empty-state]').locator('xpath=..');
+  }
+
+  get amongChoices(): Locator {
+    return this.page.getByRole('option');
+  }
+
+  /** `words` are the button's once it is chosen. */
+  async showPeopleOf(name: string, words = name): Promise<void> {
+    await this.amongFilter.click();
+    if (name !== 'Everyone') {
+      await this.amongSearch.fill(name);
+    }
+    await this.amongChoices
+      .filter({ hasText: new RegExp(`^${name}`) })
+      .first()
+      .click();
+    await expect(this.amongFilter).toHaveAccessibleName(`Team or group: ${words}`);
+  }
+
   /** Opens one learner, and gives the dialog about them. */
   async openLearner(name: string): Promise<Locator> {
     await this.learnerNames.filter({ hasText: name }).click();

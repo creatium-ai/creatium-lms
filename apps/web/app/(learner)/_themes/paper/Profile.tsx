@@ -5,7 +5,7 @@ import type { JSX, KeyboardEvent } from 'react';
 import { VisuallyHidden } from '../../../admin/_ui/parts';
 import type { LearnerPerson } from '../types';
 import { useAccount, useSelf } from '../_shared/account-context';
-import { NameForm } from './parts';
+import { DownloadMyData, NameForm } from './parts';
 import { NAME_COPY } from '../_shared/own-name-copy';
 import styles from './profile.module.css';
 import ui from './ui.module.css';
@@ -28,6 +28,7 @@ function Known({ own, email }: { own: OwnName; email: string | null }): JSX.Elem
       <div className={styles.who}>
         <h2>{own.name}</h2>
         {email === null ? null : <p className={styles.email}>{email}</p>}
+        <DownloadMyData />
       </div>
       {account?.canChangeName ? (
         <button

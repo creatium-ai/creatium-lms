@@ -112,9 +112,9 @@ export interface CheckedProps {
 function mailNote(check: ImportCheckResponse): string {
   const { counts } = check;
   if (counts.new > 0) {
-    return C.NO_EMAILS_SENT;
+    return C.NO_INVITES_SENT;
   }
-  return counts.changed > 0 ? Change.NO_EMAILS : Change.wordsFor(check).nothing;
+  return counts.changed > 0 ? Change.NO_INVITES : Change.wordsFor(check).nothing;
 }
 
 /** What an import of the file will do, before it does it. */

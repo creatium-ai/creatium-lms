@@ -1,6 +1,7 @@
 import { type Request, type Response } from 'express';
 import {
   type AuthenticatedLaunch,
+  type PendingLaunch,
   type ScoreRecordResult,
   type StartedLaunch,
   type ToolAccess,
@@ -23,6 +24,12 @@ export function logOverHttp(ctx: LtiContext, res: Response, launch: StartedLaunc
   const ids = { organisationId, itemId, toolId, launchId };
   const line = { level: 'info', msg: 'lti launch refused', reason: 'http_address' } as const;
   requestLog(ctx.log, res)({ ...line, ...ids });
+}
+
+/** The tool asked for its signed launch at an http address, which this install no longer allows. */
+export function logHttpRedirect(ctx: LtiContext, res: Response, { launchId }: PendingLaunch): void {
+  const line = { level: 'info', msg: 'lti launch refused', reason: 'http_redirect' } as const;
+  requestLog(ctx.log, res)({ ...line, launchId });
 }
 
 const REFUSED = 'lti score refused';
