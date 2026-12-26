@@ -114,17 +114,20 @@ export const enrolPerson = (
     session,
   );
 
-/** Another due date, or none, for one person who was enrolled by hand. */
+/** Another due date, or none, for one person enrolled by hand. Refused if `was` is not theirs now. */
 export const changeOwnDue = (
   courseId: string,
   userId: string,
   due: OwnDueDate,
+  was: OwnDueDate,
   session?: ApiSession,
-): Promise<ApiResult<Enrolment>> =>
-  callAdminApi(
-    { method: 'PATCH', path: enrolmentOf(courseId, userId), body: { due }, shape: Enrolment },
+): Promise<ApiResult<Enrolment>> => {
+  const body = { due, dueWas: was };
+  return callAdminApi(
+    { method: 'PATCH', path: enrolmentOf(courseId, userId), body, shape: Enrolment },
     session,
   );
+};
 
 /** Takes the course away from one person. What they did stays recorded. */
 export const removeEnrolment = (
