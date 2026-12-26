@@ -2,7 +2,7 @@
 
 import { MyPasswordBody, type MySignIn } from '@open-lms/contracts';
 import { Button, Dialog, Notice } from '@open-lms/maker-ui';
-import { useId, useRef, useState, type FormEvent, type JSX } from 'react';
+import { useId, useRef, useState, type FormEvent, type JSX, type RefObject } from 'react';
 import { NewPassword } from '../../../../_ui/NewPassword';
 import { PASSWORD_PROBLEMS } from '../../../../invite/_ui/copy';
 import { Form } from '../sign-in/_screen/styles';
@@ -15,6 +15,8 @@ export interface ChangeDialogProps {
   /** Whether the person signed in a moment ago. */
   fresh: boolean;
   againHref: string;
+  /** The form can open by itself, and a change can take the button away that opened it. */
+  returnFocus: RefObject<HTMLElement | null>;
   onClose: () => void;
   onSaved: (signIn: MySignIn) => void;
 }
@@ -54,7 +56,7 @@ function usePasswordForm({ fresh, onSaved }: ChangeDialogProps) {
 /** One field. The old password is not asked for: a fresh sign-in is. */
 export function PasswordDialog(props: ChangeDialogProps & { title: string }): JSX.Element {
   const id = useId();
-  const { title, againHref, onClose } = props;
+  const { title, againHref, returnFocus, onClose } = props;
   const { field, typed, busy, problem, type, submit, error } = usePasswordForm(props);
   if (problem === 'sign_in_again') {
     return <AgainDialog href={againHref} onClose={onClose} />;
@@ -69,7 +71,7 @@ export function PasswordDialog(props: ChangeDialogProps & { title: string }): JS
       </Button>
     </>
   );
-  const dialog = { title, busy, onClose, actions, initialFocus: field };
+  const dialog = { title, busy, onClose, actions, initialFocus: field, returnFocus };
   return (
     <Dialog open size="sm" phone="sheet" {...dialog}>
       <Form id={id} method="post" noValidate onSubmit={submit}>

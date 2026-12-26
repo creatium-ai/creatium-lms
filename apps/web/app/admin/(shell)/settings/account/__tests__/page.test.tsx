@@ -175,6 +175,18 @@ it('opens the form after signing in again, and only then', async () => {
   expect(screen.queryByRole('dialog')).toBeNull();
 });
 
+it.each(['Escape', 'Cancel', 'Save password'])(
+  'gives the focus to its button when the form that opened by itself ends with %s',
+  async (way) => {
+    vi.mocked(putMyPassword).mockResolvedValue({ ok: true, data: ON });
+    await open(ON, { password: '1' });
+    await userEvent.type(field(), TYPED);
+    await (way === 'Escape' ? userEvent.keyboard('{Escape}') : click(way));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Change password' }));
+  },
+);
+
 it('turns two-step sign-in off after one question', async () => {
   vi.mocked(deleteMyTwoStep).mockResolvedValue({ ok: true, data: START });
   await open(ON);
@@ -184,7 +196,7 @@ it('turns two-step sign-in off after one question', async () => {
   const asked = within(screen.getByRole('alertdialog'));
   await userEvent.click(asked.getByRole('button', { name: 'Turn off' }));
   await waitFor(() => expect(screen.getByText('Two-step sign-in is off.')).toBeTruthy());
-  expect(screen.getByRole('button', { name: 'Turn on' })).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Turn on' }));
 });
 
 it('offers nothing that someone else decides', async () => {
