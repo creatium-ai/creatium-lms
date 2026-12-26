@@ -87,8 +87,8 @@ export interface SettingsProps {
   google?: boolean;
   /** Their account's LMSs, once there are two or more. */
   lms?: readonly LmsRow[];
-  /** Left out with an API that has no calendar links yet. */
-  calendar?: CalendarLink;
+  /** Left out with an API that has no calendar links yet, and `failed` when it could not be read. */
+  calendar?: CalendarLink | 'failed';
 }
 
 /**
