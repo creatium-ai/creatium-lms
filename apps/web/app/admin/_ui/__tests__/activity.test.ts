@@ -192,7 +192,7 @@ describe('an audit record as a sentence', () => {
 
   it.each([
     ['video_upload.started', 'Asha Rao started to upload the video ladders.mp4'],
-    ['video_upload.cancelled', 'Asha Rao cancelled the upload of the video ladders.mp4'],
+    ['video_upload.cancelled', 'Asha Rao canceled the upload of the video ladders.mp4'],
     ['video_upload.refused', 'Asha Rao could not upload the video ladders.mp4'],
   ])('names the file an upload is for (%s)', (action, expected) => {
     const subject = { ...PERSON, type: 'video', name: 'ladders.mp4' };
@@ -210,7 +210,7 @@ describe('an audit record as a sentence', () => {
   it('has words for an upload that is gone', () => {
     const subject = { ...PERSON, type: 'video', name: null };
     expect(sentence(event({ action: 'video_upload.cancelled', subject }))).toBe(
-      'Asha Rao cancelled the upload of a video',
+      'Asha Rao canceled the upload of a video',
     );
   });
 
@@ -225,6 +225,13 @@ describe('an audit record as a sentence', () => {
   ])('names the course that was changed (%s)', (action, expected) => {
     const subject = { ...PERSON, type: 'course', name: 'Safety basics' };
     expect(sentence(event({ action, subject }))).toBe(expected);
+  });
+
+  it('says that a category of courses got another name', () => {
+    const subject = { ...PERSON, type: 'organisation', name: 'Acme' };
+    expect(sentence(event({ action: 'course.category_renamed', subject }))).toBe(
+      'Asha Rao renamed a course category of Acme',
+    );
   });
 
   it('says that a course is gone', () => {

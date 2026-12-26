@@ -10,6 +10,7 @@ describe('what the log calls each change', () => {
 
   it('lets the log be filtered by what was done to courses', () => {
     expect([...ACTION_GROUPS.courses].sort()).toEqual([
+      'course.category_renamed',
       'course.cmi5_package_added',
       'course.created',
       'course.deleted',
@@ -24,6 +25,9 @@ describe('what the log calls each change', () => {
       'library_item.created',
       'library_item.restored',
       'library_item.updated',
+      'video_captions.added',
+      'video_captions.removed',
+      'video_captions.replaced',
       'video_upload.cancelled',
       'video_upload.refused',
       'video_upload.started',
@@ -35,6 +39,7 @@ describe('what the log calls each change', () => {
     expect(enrolling.sort()).toEqual([
       'enrolment.added',
       'enrolment.due_changed',
+      'enrolment.end_changed',
       'enrolment.removed',
       'enrolment_rule.created',
       'enrolment_rule.deleted',

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CaptionLanguage } from './captions.js';
 import { VideoType } from './content.js';
 
 /** Parts are this size, the last one the remainder. 8 MiB passes Node's 300 s request limit at 220 kbit/s. */
@@ -89,6 +90,11 @@ export const Playback = z.object({
   contentType: VideoType,
   /** Another id than before means that the file was replaced: play the new one from its start. */
   videoId: z.guid(),
+  /**
+   * The languages it has captions in, each at `GET /me/videos/{videoId}/captions/{language}`. Left
+   * out when it has none.
+   */
+  captions: z.array(CaptionLanguage).optional(),
 });
 export type Playback = z.infer<typeof Playback>;
 
