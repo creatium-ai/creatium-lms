@@ -67,6 +67,46 @@ describe('the search in a course whose lessons open in order', () => {
     expect(await search(who, 'heading1 hidden1')).toEqual([]);
   });
 
+  it('keeps a locked checklist and footnote out of search until the lesson opens', async () => {
+    const who = await start();
+    const [item] = await t.db
+      .select()
+      .from(schema.courseItems)
+      .where(eq(schema.courseItems.id, who.lessons[1]));
+    if (!item.pageId) {
+      throw new Error('Expected a page lesson');
+    }
+    const words = [
+      { type: 'text', text: 'Wear gloves' },
+      { type: 'footnote', attrs: { text: 'Nitrile' } },
+    ];
+    const task = {
+      type: 'taskItem',
+      attrs: { checked: false },
+      content: [{ type: 'paragraph', content: words }],
+    };
+    const list = { type: 'taskList', content: [task] };
+    await t.db
+      .update(schema.lessonPages)
+      .set({ doc: { type: 'doc', content: [list] } })
+      .where(eq(schema.lessonPages.id, item.pageId));
+    for (const term of ['gloves', 'nitrile', 'heading1 gloves']) {
+      expect(await search(who, term)).toEqual([]);
+    }
+    const [preview] = await search(who, 'heading1');
+    expect(preview.piece?.text ?? '').not.toMatch(/gloves|nitrile/i);
+    const launched = await launchItem(t.db, { ...who, itemId: who.lessons[0] });
+    if (launched.status !== 'launched') {
+      throw new Error(launched.status);
+    }
+    await confirmCompletion(t.db, { ...who, attemptId: launched.attempt.id });
+    for (const term of ['gloves', 'nitrile']) {
+      const hits = await search(who, term);
+      expect(hits.map(({ itemId }) => itemId)).toEqual([who.lessons[1]]);
+      expect(hits[0].piece?.text.toLowerCase()).toContain(term);
+    }
+  });
+
   it('finds the page as soon as the lesson before is completed', async () => {
     const who = await start();
     const launched = await launchItem(t.db, { ...who, itemId: who.lessons[0] });
