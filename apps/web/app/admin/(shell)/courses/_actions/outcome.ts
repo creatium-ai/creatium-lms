@@ -13,8 +13,11 @@ export type Failure =
   | { kind: 'conflict' }
   /** The library no longer offers something the author added. Null: which one is not known. */
   | { kind: 'not_in_library'; title: string | null }
-  /** Everything was saved but the picture of the course. `why` when trying again cannot help. */
-  | { kind: 'no_picture'; why?: string }
+  /**
+   * Everything was saved but the picture of the course. `why` when trying again cannot help.
+   * `updatedAt` is that of the rest, when it was saved with it.
+   */
+  | { kind: 'no_picture'; why?: string; updatedAt?: string }
   /** After a lost answer: the course has another category by now, and nothing was saved. */
   | { kind: 'category_moved'; category: string }
   /** Someone else changed the same fields. `now`: the course as it is, null when it was not read. */

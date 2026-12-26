@@ -32,7 +32,9 @@ import { changesToSave, openedWith, refusalOf } from './changes-to-save';
 import { failureOf, type Failure } from './outcome';
 
 export type SaveResult =
-  { kind: 'saved'; id: string } | { kind: 'invalid'; errors: FieldErrors } | Failure;
+  | { kind: 'saved'; id: string; updatedAt?: string }
+  | { kind: 'invalid'; errors: FieldErrors }
+  | Failure;
 
 export type PublishResult = { kind: 'done'; state: CourseState } | Failure;
 
@@ -76,10 +78,10 @@ const BROKEN = { kind: 'failed', requestId: null } as const;
 const photoFor = ({ coverPhoto, title }: z.infer<typeof Values>): CoverPhoto | undefined =>
   coverPhoto || defaultPhotoOf(title)?.name;
 
-function done(id: string): SaveResult {
+function done(id: string, updatedAt?: string): SaveResult {
   revalidatePath(COURSES_PATH);
   revalidatePath(coursePath(id));
-  return { kind: 'saved', id };
+  return { kind: 'saved', id, updatedAt };
 }
 
 /** Creates a course from the form, as a draft. It may have nothing to open yet. */
@@ -170,7 +172,7 @@ async function send(
   }
   const answer = asked.changes && (await updateCourse(courseId, asked.changes));
   if (answer === null || answer.ok) {
-    return done(courseId);
+    return done(courseId, answer?.data.updatedAt);
   }
   return answer.kind === 'invalid'
     ? { kind: 'invalid', errors: errorsOfPaths(answer.paths) }

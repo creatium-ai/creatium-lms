@@ -6,6 +6,9 @@ import { aCourse } from '../../../../../../test/courses';
 import { renderInTheme } from '../../../../../../test/render';
 import type { Course } from '../../../../../_api/course-shape';
 import { fetchCourse, updateCourse } from '../../../../../_api/courses';
+import { sendPictureAction } from '../../_actions/actions';
+import { COVER_COPY } from '../../_cover/cover-copy';
+import { shrink } from '../../../brand/_screen/shrink';
 import { CourseForm } from '../CourseForm';
 import { seenFormOf } from '../seen-form';
 
@@ -25,13 +28,22 @@ vi.mock('../../_actions/actions', async () => {
   const { changeCourse } = await import('../../_actions/change');
   return { changeCourseAction: changeCourse, sendPictureAction: vi.fn() };
 });
-const api = vi.hoisted(() => ({ course: undefined as unknown, isLost: false }));
+vi.mock('../../../brand/_screen/shrink', () => ({ shrink: vi.fn() }));
+const api = vi.hoisted(() => {
+  let changes = 0;
+  const later = () => new Date(Date.UTC(2027, 0, 1, 0, 0, (changes += 1))).toISOString();
+  return { course: undefined as unknown, isLost: false, isDown: false, later };
+});
 vi.mock('../../../../../_api/courses', () => ({
   createCourse: vi.fn(),
   setCoursePublished: vi.fn(),
   fetchCourse: vi.fn(),
   // By the rule of the real one: a field that is neither what it was nor the new value is refused.
   updateCourse: vi.fn(async (_id: string, { was = {}, ...changes }: UpdateCourseBody) => {
+    const noAnswer = { ok: false, kind: 'unavailable', reason: 'network' };
+    if (api.isDown) {
+      return noAnswer;
+    }
     const now = api.course as Record<string, unknown>;
     const sent = Object.entries(changes).filter(([, value]) => value !== undefined);
     const same = (one: unknown, other: unknown) =>
@@ -44,32 +56,32 @@ vi.mock('../../../../../_api/courses', () => ({
     if (paths.length > 0) {
       return { ok: false, kind: 'conflict', paths };
     }
-    api.course = { ...now, ...Object.fromEntries(sent) };
-    return api.isLost
-      ? { ok: false, kind: 'unavailable', reason: 'network' }
-      : { ok: true, data: api.course };
+    api.course = { ...now, ...Object.fromEntries(sent), updatedAt: api.later() };
+    return api.isLost ? noAnswer : { ok: true, data: api.course };
   }),
 }));
 
 const stored = () => api.course as Course;
 const elsewhere = (changes: Partial<Course>) => {
-  api.course = { ...stored(), ...changes };
+  api.course = { ...stored(), ...changes, updatedAt: api.later() };
 };
 const field = (name: string) => screen.getByRole('textbox', { name: new RegExp(`^${name}`) });
 const type = (name: string, value: string) => fireEvent.change(field(name), { target: { value } });
 const value = (name: string) => (field(name) as HTMLInputElement).value;
 const message = () => screen.getByRole('alert').textContent;
-const save = () => userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+const press = (name: string) => userEvent.click(screen.getByRole('button', { name }));
+const save = () => press('Save changes');
 
-function open(course: Course): void {
+function open(course: Course, categories?: string[]): void {
   api.course = course;
-  renderInTheme(<CourseForm {...seenFormOf(course)} />);
+  renderInTheme(<CourseForm {...seenFormOf(course)} categories={categories} />);
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(fetchCourse).mockImplementation(async () => ({ ok: true, data: stored() }));
   api.isLost = false;
+  api.isDown = false;
 });
 afterEach(cleanup);
 
@@ -169,6 +181,36 @@ describe('a course somebody else changed while its form was open', () => {
     await waitFor(() => expect(router.push).toHaveBeenCalled());
     expect(stored().title).toBe('Price talk');
   });
+
+  it.each([['name', () => type('Course name', 'Mine'), { title: 'Mine' }]])(
+    'is not named when only the picture failed and the next save of the %s never arrived',
+    async (_, change, mine) => {
+      Element.prototype.scrollIntoView = vi.fn();
+      vi.mocked(shrink).mockResolvedValue({ contentType: 'image/png', data: 'iVBORw0KGgo=' });
+      vi.mocked(sendPictureAction).mockResolvedValue({ kind: 'unreachable' });
+      open(aCourse({ title: 'Price talk', category: 'Sales' }), ['Safety', 'Sales']);
+      type('Description', 'About it');
+      await press(COVER_COPY.changeLabel);
+      const input = document.querySelector<HTMLInputElement>('input[type=file]');
+      await userEvent.upload(
+        input as HTMLInputElement,
+        new File(['x'], 'a.png', { type: 'image/png' }),
+      );
+      await save();
+      await waitFor(() => expect(message()).toContain('but not the picture'));
+
+      api.isDown = true;
+      await change();
+      await save();
+      await waitFor(() => expect(message()).toContain('could not be reached'));
+      api.isDown = false;
+      vi.mocked(sendPictureAction).mockResolvedValue({ kind: 'saved', id: stored().id });
+      await save();
+      await waitFor(() => expect(router.push).toHaveBeenCalled());
+      expect(message()).toBe('');
+      expect(stored()).toMatchObject({ description: 'About it', ...mine });
+    },
+  );
 
   it('keeps what was typed when the course cannot be read again', async () => {
     open(aCourse({ title: 'Price talk' }));

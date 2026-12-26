@@ -51,7 +51,8 @@ export function useSavedCover(
     if (sent.kind === 'saved') {
       return result;
     }
-    return sent.kind === 'no_picture' ? sent : { kind: 'no_picture' };
+    const { updatedAt } = result;
+    return { kind: 'no_picture', ...(sent.kind === 'no_picture' ? sent : {}), updatedAt };
   };
   return { own, photoOf, setUpload, hasUpload: upload !== null, save };
 }

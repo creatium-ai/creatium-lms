@@ -32,7 +32,9 @@ export function useSeenForm(opened: SeenForm) {
     }
     setTheirs(null);
     if (result.kind === 'saved' || result.kind === 'no_picture') {
-      know({ ...seen, initial: typed }, null);
+      // What a later save finds newer than this is someone else's.
+      const { updatedAt = seen.course.updatedAt } = result;
+      know({ ...seen, course: { ...seen.course, updatedAt }, initial: typed }, null);
     } else if (isUncertain(result)) {
       setUnanswered((before) => [...before, typed].slice(-MOST_UNANSWERED));
     }
