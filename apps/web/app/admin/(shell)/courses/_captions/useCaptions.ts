@@ -3,6 +3,7 @@
 import { CAPTIONS_MAX_BYTES, type CaptionLanguage, type CaptionsList } from '@open-lms/contracts';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
 import type { SectionMessage } from '../_course/section-parts';
 import { afterLost, isLost, type Settled } from './after-lost';
 import { removeCaptions, sendCaptions, type CaptionsAnswer } from './api';
@@ -18,6 +19,8 @@ import { useSeen, type SeenCaptions } from './useSeen';
 
 export interface CaptionsDesk {
   languages: readonly CaptionLanguage[];
+  /** When those the video has now were saved, also after an answer was lost. */
+  savedAt: CaptionsList['savedAt'];
   /** The language something is being done to right now. */
   busy: CaptionLanguage | null;
   /** What came of the last change. */
@@ -67,6 +70,7 @@ interface Ask {
 /** Waits for one change at a time, and keeps what came of it. */
 function useChange(videoId: string, found: CaptionsList) {
   const router = useRouter();
+  const leaveStale = useFreshAfterLeaving();
   const [list, setList] = useNewest(found);
   const known = useSeen(list);
   const [busy, setBusy] = useState<CaptionLanguage | null>(null);
@@ -87,7 +91,8 @@ function useChange(videoId: string, found: CaptionsList) {
   const run = async (asked: Ask, answer: Promise<CaptionsAnswer>): Promise<boolean> => {
     setBusy(asked.seen.language);
     setMessage(null);
-    const settled = await settle(await answer, asked);
+    const given = await answer;
+    const settled = await settle(given, asked);
     setBusy(null);
     if (settled.list) {
       setList(settled.list);
@@ -95,11 +100,13 @@ function useChange(videoId: string, found: CaptionsList) {
     if (settled.list || settled.isOld) {
       // Refresh the server list as well, so Back cannot restore an out-of-date picker.
       router.refresh();
+    } else if (isLost(given)) {
+      leaveStale();
     }
     setMessage(settled.message);
     return settled.message.ok;
   };
-  return { languages: list.languages, seen: known.of, busy, message, run };
+  return { ...list, seen: known.of, busy, message, run };
 }
 
 /** The captions of one video, whatever page shows them. */

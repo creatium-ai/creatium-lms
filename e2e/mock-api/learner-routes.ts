@@ -32,9 +32,9 @@ import { withItems, type MockEnrolment } from './courses.ts';
 import { launchItem, readOutline } from './outline.ts';
 import {
   answerCalendar,
+  answerCalendarLink,
   endCalendarLink,
   makeCalendarLink,
-  readCalendarLink,
 } from './calendar-link.ts';
 import { readOwnName, saveOwnName } from './own-name.ts';
 import {
@@ -81,7 +81,7 @@ const withId = (run: (call: Call) => Answer) => (call: Call) =>
 
 const CALENDAR_ROUTES: readonly Route[] = (
   [
-    ['GET', (c) => readCalendarLink(c.session)],
+    ['GET', (c) => answerCalendarLink(c.session)],
     ['POST', (c) => makeCalendarLink(c.session, c.body)],
     ['DELETE', (c) => endCalendarLink(c.session)],
   ] as const satisfies readonly [Route['method'], Route['run']][]
@@ -319,6 +319,7 @@ const CONTROLS: Record<string, (session: Session, control: Control) => void> = {
   'lose-answers': (session, { count }) => void (session.loseAnswers = count ?? 1),
   'fail-saves': (session, { count }) => void (session.failSaves = count ?? 1),
   'fail-names': (session, { count }) => void (session.failNames = count ?? 1),
+  'fail-calendar': (session, { count }) => void (session.failCalendar = count ?? 1),
   'fail-choices': (session, { count }) => void (session.choice.fail = count ?? 1),
   'no-choices': (session) => void (session.choice.isKept = false),
   'short-launches': (session, { count }) => void (session.launchLastsSeconds = count ?? 1),

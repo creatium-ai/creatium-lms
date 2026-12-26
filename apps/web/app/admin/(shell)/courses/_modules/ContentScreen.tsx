@@ -19,6 +19,7 @@ import {
   type ContentCourse,
   type HeaderProps,
 } from './ContentSteps';
+import { LessonsInOrder } from './lessons-in-order';
 import { ModulesEditor } from './ModulesEditor';
 import { useAlertFocus } from './useAlertFocus';
 import { useContent, type ContentState } from './useContent';
@@ -115,12 +116,14 @@ function Editing({ course, owner, modules }: EditingProps): JSX.Element {
       )}
       <S.Body>
         <Notices {...content} undo={undo} isLive={course.published} />
-        <ModulesEditor
-          draft={edit.draft}
-          apply={content.apply}
-          packages={content.packages}
-          busy={isSaving}
-        />
+        <LessonsInOrder.Provider value={course.inOrder}>
+          <ModulesEditor
+            draft={edit.draft}
+            apply={content.apply}
+            packages={content.packages}
+            busy={isSaving}
+          />
+        </LessonsInOrder.Provider>
       </S.Body>
       <S.Bar>
         <Leave course={course} isDirty={isDirty} />
