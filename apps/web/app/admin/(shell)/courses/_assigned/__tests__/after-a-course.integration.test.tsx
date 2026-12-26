@@ -27,7 +27,7 @@ const TARGET = { kind: 'course', afterCourseId: FIRST };
 const ROW = {
   id: RULE_ID,
   name: 'Sales basics',
-  caption: 'People who finish this course',
+  caption: 'People who finish it',
   due: { kind: 'none' },
   afterCourse: true,
 } as const;
@@ -38,6 +38,7 @@ const counts = (people: number, alreadyEnrolled = 0) =>
 const dialog = () => within(screen.getByRole('dialog', { name: 'Assign this course' }));
 const save = () => dialog().getByRole<HTMLButtonElement>('button', { name: 'Assign' });
 const say = (name: string) => dialog().getByRole('radio', { name });
+const GONE = 'One of the two courses no longer exists. Choose another one.';
 const COURSE_FIELD = { name: /^The course to finish first/ };
 
 const show = () =>
@@ -57,6 +58,12 @@ async function openOnCourses() {
   return screen.findByRole('option', { name: /Sales basics/ });
 }
 const pickFirst = async () => fireEvent.click(await openOnCourses());
+async function pickGroup() {
+  show();
+  fireEvent.click(screen.getByRole('button', { name: 'Assign' }));
+  fireEvent.click(dialog().getByRole('button', { name: /^Group or team/ }));
+  fireEvent.click(await screen.findByRole('option', { name: /Field sales/ }));
+}
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -93,9 +100,37 @@ describe('giving a course to whoever finishes another one', () => {
     expect(save().disabled).toBe(true);
   });
 
+  it.each([
+    ['People who finish a course', pickFirst, /3 people have finished/, /Sales basics/],
+    ['A group or team', pickGroup, /2 people will get/, /Field sales/],
+  ])('keeps what is chosen when “%s” is pressed again', async (way, pick, count, picked) => {
+    await pick();
+    await dialog().findByText(count);
+    fireEvent.click(say(way));
+    expect(dialog().getByText(count)).toBeTruthy();
+    expect(dialog().getByRole('button', { name: picked })).toBeTruthy();
+    expect(save().disabled).toBe(false);
+    expect(dryRunRule).toHaveBeenCalledTimes(1);
+  });
+
   it('does not offer the course itself', async () => {
     await openOnCourses();
     expect(screen.getAllByRole('option')).toHaveLength(1);
+  });
+
+  it('goes on to the next page when the course itself was all there was on this one', async () => {
+    const [own, first] = [aCourse(), aCourse({ id: FIRST, title: 'Sales basics' })];
+    vi.mocked(fetchCourses)
+      .mockResolvedValueOnce(answer({ items: [own], nextCursor: 'more' }))
+      .mockResolvedValueOnce(page(first));
+    show();
+    fireEvent.click(screen.getByRole('button', { name: 'Assign' }));
+    fireEvent.click(say('People who finish a course'));
+    fireEvent.click(dialog().getByRole('button', COURSE_FIELD));
+    await screen.findByText('No matches');
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(await screen.findByRole('option', { name: /Sales basics/ })).toBeTruthy();
+    expect(fetchCourses).toHaveBeenLastCalledWith('cursor=more&limit=20');
   });
 
   it('names the circle while counting, and cannot be saved', async () => {
@@ -107,6 +142,31 @@ describe('giving a course to whoever finishes another one', () => {
     expect((await dialog().findByText(text)).closest('[role="alert"]')).toBeTruthy();
     expect(dialog().queryByRole('button', { name: 'Try again' })).toBeNull();
     expect(save().disabled).toBe(true);
+  });
+
+  it('names the circle when only saving finds it', async () => {
+    const circle = ['Sales basics', 'Objections', 'Sales basics'];
+    vi.mocked(createRule).mockResolvedValue({ ok: false, kind: 'conflict', circle });
+    await pickFirst();
+    await dialog().findByText(/3 people have finished/);
+    fireEvent.click(save());
+    const text = /^This would go in a circle: Sales basics, Objections, Sales basics\./;
+    expect((await dialog().findByText(text)).closest('[role="alert"]')).toBeTruthy();
+  });
+
+  it('says that one of the two courses is gone when counting', async () => {
+    vi.mocked(dryRunRule).mockResolvedValue({ ok: false, kind: 'not_found' });
+    await pickFirst();
+    await dialog().findByText(GONE);
+    expect(save().disabled).toBe(true);
+  });
+
+  it('says that one of the two courses is gone when saving', async () => {
+    vi.mocked(createRule).mockResolvedValue({ ok: false, kind: 'not_found' });
+    await pickFirst();
+    await dialog().findByText(/3 people have finished/);
+    fireEvent.click(save());
+    await dialog().findByText(GONE);
   });
 
   it('says where to change the date when the rule is there with another one', async () => {

@@ -29,7 +29,7 @@ describe('the groups and teams a course is assigned to', () => {
         {
           id: 'after',
           name: 'Sales basics',
-          caption: 'People who finish this course',
+          caption: 'People who finish it',
           due: NONE,
           afterCourse: true,
         },

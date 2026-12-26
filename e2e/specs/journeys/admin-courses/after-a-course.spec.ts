@@ -61,6 +61,8 @@ test('an admin gives a course to whoever finishes another one, and takes that ba
         /^55 people have finished Data privacy\. All of them get this course now\./,
       ),
     ).toBeVisible();
+    await choice.press('Space');
+    await expect(courses.dialog.getByText(/^55 people have finished/)).toBeVisible();
     await expectSound(page);
     const sent = await courseRequests(request, token);
     expect(sent.filter((line) => /^POST .*-rules$/.test(line))).toEqual([]);
@@ -71,7 +73,7 @@ test('an admin gives a course to whoever finishes another one, and takes that ba
     await expect(
       courses.assigned.getByText(`Everyone who finishes ${FIRST} now gets this course.`),
     ).toBeVisible();
-    await expect(courses.assigned.getByText('People who finish this course')).toBeVisible();
+    await expect(courses.assigned.getByText('People who finish it', { exact: true })).toBeVisible();
     await expectSound(page);
   });
 

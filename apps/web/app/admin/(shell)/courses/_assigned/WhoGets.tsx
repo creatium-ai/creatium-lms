@@ -65,6 +65,10 @@ export function WhoGets(props: PickerProps): JSX.Element {
         value={way}
         disabled={saving}
         onChange={(value) => {
+          // The group also tells of a press on what is chosen already: nothing changes then.
+          if (value === way) {
+            return;
+          }
           setWay(value === 'finishers' ? 'finishers' : 'members');
           clear();
         }}

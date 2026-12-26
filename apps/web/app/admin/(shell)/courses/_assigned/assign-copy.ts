@@ -49,7 +49,7 @@ export const ASSIGN_COPY = {
   teamAlone: 'Team, without the teams below it',
   everyone: 'Everyone',
   everyoneCaption: 'All people in your organization',
-  afterCourse: 'People who finish this course',
+  afterCourse: 'People who finish it',
   more: 'There are more than can be shown here.',
 } as const;
 
