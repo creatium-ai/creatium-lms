@@ -14,6 +14,7 @@ export async function readAnalytics(page: Page, course: string): Promise<void> {
 
   const saved = page.waitForEvent('download');
   await courses.button('Export').click();
+  await page.getByRole('menuitem', { name: 'Totals, last 30 days' }).click();
   const text = await readFile(await (await saved).path(), 'utf8');
   // Someone was enrolled and someone finished within the last month, on this same install.
   expect(text).toMatch(/"Last 30 days, [^"]+","All teams",[1-9]\d*,[1-9]\d*,/);

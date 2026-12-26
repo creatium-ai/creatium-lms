@@ -1,7 +1,9 @@
-// The organisation's coach, as its admins set it. Each signed-in test keeps its own.
+// The organisation's coach, as its admins set it. Each test keeps its own, for
+// everyone who signs in with it.
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AiCoach, AiCoachBody, AiCoachPicture, PictureBody } from '@open-lms/contracts';
+import { keyOf } from './brand.ts';
 import { BROKEN_REQUEST_ID, PEOPLE } from './personas.ts';
 
 interface Kept {
@@ -31,7 +33,7 @@ async function bodyOf(req: IncomingMessage): Promise<unknown> {
   return JSON.parse(Buffer.concat(chunks).toString() || 'null') as unknown;
 }
 
-const coachOf = (token: string): Kept => kept.get(token) ?? UNCHANGED;
+const coachOf = (token: string): Kept => kept.get(keyOf(token)) ?? UNCHANGED;
 
 function sendCoach(res: ServerResponse, token: string): void {
   const { values, picture } = coachOf(token);
@@ -43,7 +45,7 @@ async function change(req: IncomingMessage, token: string, isPicture: boolean): 
   const body = await bodyOf(req);
   const now = coachOf(token);
   const picture = body === null ? null : { ...(body as PictureBody), version: randomUUID() };
-  kept.set(token, isPicture ? { ...now, picture } : { ...now, values: body as AiCoachBody });
+  kept.set(keyOf(token), isPicture ? { ...now, picture } : { ...now, values: body as AiCoachBody });
 }
 
 function permissionsOf(token: string): readonly string[] | null {

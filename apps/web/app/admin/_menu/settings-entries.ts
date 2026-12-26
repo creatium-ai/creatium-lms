@@ -39,7 +39,7 @@ export const SETTINGS_ENTRIES: readonly AdminMenuEntry[] = [
     permission: PLATFORM,
     section: 'settings',
     tab: 'company',
-    summary: 'The account that sends invites and other email.',
+    summary: 'How email is sent, and emails about new courses.',
   },
   {
     key: 'audit',

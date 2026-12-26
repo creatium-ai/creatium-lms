@@ -35,6 +35,12 @@ export const DueDate = z.discriminatedUnion('kind', [
 ]);
 export type DueDate = z.infer<typeof DueDate>;
 
+/**
+ * Another due date for many people. `dueWas` is the one the sender saw, so that a newer one is not
+ * undone unseen. Left out, the due date is saved over whatever is there.
+ */
+export const ChangeDueBody = z.strictObject({ due: DueDate, dueWas: DueDate.optional() });
+
 /** For one person assigned by hand: a day, or none. */
 export const OwnDueDate = z.discriminatedUnion('kind', [NoDue, FixedDue]);
 export type OwnDueDate = z.infer<typeof OwnDueDate>;

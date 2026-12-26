@@ -26,8 +26,8 @@ themes can place the same things in different ways. Everything lives in
 2. Make a folder next to `paper` with your own version of everything in `types.ts`, and list it in
    `_themes/index.ts`. Leave one out and the type check fails. A part of `_shared` gets the theme's own
    styles with `withLook`: see `paper/look.ts` and `paper/parts.ts`.
-3. Take a picture of its home with sample courses, 960 by 600 pixels, for the choice on
-   **Admin > Brand**: `apps/web/app/admin/(shell)/brand/_screen/previews/<id>.webp`.
+3. Take the picture of its home for the choice on **Admin > Brand** (see below), and list it in
+   `apps/web/app/admin/(shell)/brand/_screen/previews.ts`.
 4. Put its pictures in its own folder and import them, so browsers can keep them. Give the one behind
    the pages as `picture`: it loads first. Use only pictures the project may publish.
 5. Run `pnpm --filter @open-lms/web test`. The theme tests run on every theme in the list.
@@ -53,6 +53,21 @@ While a page loads, its `loading.tsx` shows the theme's `Loading` with the shape
 each shape from the page's own classes and parts, so nothing moves once the page is there, and put
 nothing in it that takes the focus. `LOADING_SCREENS` in `types.ts` lists the shapes; pages with the
 same layout share one.
+
+## Take the sample pictures
+
+**Admin > Brand** shows a small picture of each theme's home, with a sample learner's courses. When
+a home or its colors change, take all pictures again and look at them before you commit them:
+
+```bash
+pnpm --filter @open-lms/e2e take:look-previews
+```
+
+It builds the web app, opens each home with the mock API at 1440 by 900 pixels, and writes to
+`apps/web/app/admin/(shell)/brand/_screen/previews/`: `<id>.webp`, 960 by 600 pixels, and
+`<id>.json`, which says where the photos, the large card, the accent and the dark glass are. There
+the page draws a company's own colors (`preview-colors.ts`). `look-pictures.spec.ts` compares each
+picture with the home learners get, and is red when one is out of date.
 
 ## Use a theme
 
