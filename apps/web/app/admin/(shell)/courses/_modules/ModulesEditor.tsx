@@ -89,9 +89,11 @@ export function ModulesEditor(props: ModulesEditorProps): JSX.Element {
   const isReady = useIsClient();
   const busy = props.busy || !isReady;
   const editor = useEditor(draft, apply);
+  // The chooser opens in a portal above the editor, including the New module button.
+  const addingTo = editor.asking?.kind === 'add' ? editor.asking.moduleKey : null;
   const moduleKey = draft[0]?.key ?? '';
   return (
-    <S.Editor aria-label={C.editor}>
+    <S.Editor aria-label={C.editor} inert={draft.some(({ key }) => key === addingTo)}>
       {first ? (
         <div data-menu={moduleKey}>
           {first((as) => editor.ask({ kind: 'add', moduleKey, as }), busy)}

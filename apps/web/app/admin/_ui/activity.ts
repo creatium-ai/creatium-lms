@@ -51,6 +51,7 @@ const DID: Readonly<Record<string, string>> = {
   'person.updated': 'changed the details of',
   'person.deactivated': 'turned off the account of',
   'person.reactivated': 'turned on the account of',
+  'person.data_exported': 'downloaded the data of',
   'person.removed': 'removed',
   'person.restored': 'brought back',
   'role.given': 'gave',
