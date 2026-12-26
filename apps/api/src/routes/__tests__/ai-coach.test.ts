@@ -93,6 +93,50 @@ describe('the coach of an organisation', () => {
   });
 });
 
+describe('a change made from what the admin saw', () => {
+  const OFF = { ...COACH, isOn: false };
+  const changes = async () => (await auditAbout(t, org)).length;
+
+  it('is refused when a colleague saved meanwhile, and writes and records nothing', async () => {
+    await save(admin, OFF);
+    const before = await changes();
+    const refused = await save(admin, { ...COACH, name: 'Bea', was: COACH });
+    expect(refused.status).toBe(409);
+    expect(ErrorBody.parse(refused.body).error).toMatchObject({
+      code: 'conflict',
+      details: [{ path: 'isOn' }],
+    });
+    expect(await coachOf(learner)).toMatchObject(OFF);
+    expect(await changes()).toBe(before);
+  });
+
+  it('is saved when all is as it was, whatever became of the picture', async () => {
+    await save(admin, OFF);
+    await savePicture(admin);
+    expect((await save(admin, { ...OFF, name: 'Bea', was: OFF })).status).toBe(200);
+    expect(await coachOf(learner)).toMatchObject({ ...OFF, name: 'Bea' });
+  });
+
+  it('is no conflict when it is there already, as after a lost answer', async () => {
+    await save(admin, OFF);
+    const before = await changes();
+    expect((await save(admin, { ...OFF, was: COACH })).status).toBe(200);
+    expect(await changes()).toBe(before);
+  });
+
+  it('is saved over anything when nobody says what they saw', async () => {
+    await save(admin, OFF);
+    expect((await save(admin, { ...COACH, name: 'Bea' })).status).toBe(200);
+    expect(await coachOf(learner)).toMatchObject({ ...COACH, name: 'Bea' });
+  });
+
+  it('is of the first coach too, which nobody changed yet', async () => {
+    const first = await seedPrincipal(t, await seedOrganisation(t.db), 'admin');
+    const { picture: _, ...was } = UNCHANGED;
+    expect((await save(first, { ...was, name: 'Bea', was })).status).toBe(200);
+  });
+});
+
 describe('what is refused', () => {
   it.each([
     'http://coach.example.org',
