@@ -4,7 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { managerOfATeam, personWith } from '../../../../../../../test/me';
 import { TEAM_ID } from '../../../../../../../test/progress';
 import { loadMe, type Me } from '../../../../../../_api/me';
-import { fetchAllLearnersCsv } from '../../../../../../_api/progress';
+import { fetchAllLearnersCsv, fetchLearningSummary } from '../../../../../../_api/progress';
+import { paramsOf } from '../../../../../_list/search-state';
+import { parseAnalyticsState } from '../../../_screen/address';
 import { GET as getTotals } from '../../../export/route';
 import { GET } from '../route';
 
@@ -14,7 +16,7 @@ vi.mock('../../../../../../_api/courses', () => ({
 }));
 vi.mock('../../../../../../_api/progress', () => ({
   fetchAllLearnersCsv: vi.fn(),
-  fetchLearningSummary: async () => ({ ok: false }),
+  fetchLearningSummary: vi.fn(async () => ({ ok: false })),
   fetchUnitProgress: async () => ({ ok: false }),
 }));
 
@@ -23,6 +25,7 @@ const signIn = (me: Me) => vi.mocked(loadMe).mockResolvedValue({ kind: 'ok', me 
 const asked = (query = '') =>
   new Request(`http://web.test/admin/analytics/learners/export${query}`);
 const get = (query?: string) => GET(asked(query));
+const OTHER_TEAM = '99999999-9999-4999-8999-999999999909';
 const FILE = '\ufeff"Name"\r\n';
 
 beforeEach(() => {
@@ -51,10 +54,28 @@ describe('the learners of every course as a file', () => {
     expect(api.mock.calls).toEqual([[{ status: 'late', unit: TEAM_ID }], [{ status: 'all' }]]);
   });
 
-  it('is never of more people than asked: an address it cannot read gives no file', async () => {
-    const answers = [await get('?team=sales'), await get('?status=overdue')];
-    expect(answers.map(({ status }) => status)).toEqual([404, 404]);
+  it('gives no file for a filter it cannot read', async () => {
+    expect((await get('?status=overdue')).status).toBe(404);
     expect(api).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['no team', '', null],
+    ['an empty one', '?team=', null],
+    ['no id', '?team=sales', null],
+    ['one', `?team=${TEAM_ID}`, TEAM_ID],
+    ['one in capitals', `?team=${TEAM_ID.toUpperCase()}`, TEAM_ID],
+    ['two', `?team=${TEAM_ID}&team=${OTHER_TEAM}`, TEAM_ID],
+    ['an empty one first', `?team=&team=${TEAM_ID}`, null],
+  ])('is of the team the page and the totals show: %s', async (_what, query, team) => {
+    const params = paramsOf(new URL(asked(query).url).searchParams);
+    expect(parseAnalyticsState(params).team).toBe(team);
+    expect((await get(query)).status).toBe(200);
+    expect(api).toHaveBeenCalledWith({ status: 'all', ...(team === null ? {} : { unit: team }) });
+    await getTotals(asked(query));
+    expect(vi.mocked(fetchLearningSummary)).toHaveBeenCalledWith(
+      team === null ? 'days=30' : `days=30&unit=${team}`,
+    );
   });
 
   // Whoever has the menu gets both kinds of file, or neither: one permission opens them.

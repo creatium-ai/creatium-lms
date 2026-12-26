@@ -2,7 +2,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { aCourse, aLearner, anEnrolment, COURSE_ID, LEARNER_ID } from '../../../test/courses';
 import {
+  changeCourseTool,
   createCourse,
+  createToolCourse,
   enrolPerson,
   fetchCourse,
   fetchCourseLearners,
@@ -144,5 +146,26 @@ describe('the courses API: changes', () => {
     const del = answering(200, anEnrolment({ removedAt: '2026-11-04T00:00:00.000Z' }));
     await removeEnrolment(COURSE_ID, LEARNER_ID, session(del));
     expect(request(del)).toEqual(['DELETE', `${ONE}/enrolments/${LEARNER_ID}`]);
+  });
+});
+
+describe('the courses API: a course that is an outside tool', () => {
+  const content = { kind: 'lti' as const, toolId: COURSE_ID };
+
+  it('is added, and gets another tool', async () => {
+    const add = answering(201, COURSE);
+    expect((await createToolCourse({ title: 'Call', content }, session(add))).ok).toBe(true);
+    expect(request(add)).toEqual(['POST', 'http://api.test/courses']);
+    const change = answering(200, COURSE);
+    expect((await changeCourseTool(COURSE_ID, content, session(change))).ok).toBe(true);
+    expect(request(change)).toEqual(['PATCH', ONE]);
+    expect(JSON.parse(String(sent(change)[1].body))).toEqual({ content });
+  });
+
+  it('tells a server that opens no tools from one that fails', async () => {
+    const off = answering(503, { error: { code: 'lti_unavailable', message: 'x' } });
+    const refused = { ok: false, kind: 'tools_off' };
+    expect(await createToolCourse({ title: 'Call', content }, session(off))).toEqual(refused);
+    expect(await changeCourseTool(COURSE_ID, content, session(off))).toEqual(refused);
   });
 });

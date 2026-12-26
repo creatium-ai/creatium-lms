@@ -142,6 +142,22 @@ describe('callAdminApi: a refusal', () => {
     });
   });
 
+  it('names the courses of a circle, in order, and nothing else of the answer', async () => {
+    const details = [
+      { path: 'c2', message: 'Sales basics' },
+      { path: 'c1', message: 'Objections' },
+      { path: 'c2', message: 'Sales basics' },
+    ];
+    const result = await ask(answering(409, failure('course_circle', details)));
+    const circle = ['Sales basics', 'Objections', 'Sales basics'];
+    expect(result).toEqual({ ok: false, kind: 'conflict', circle });
+    expect(await ask(answering(409, failure('course_circle')))).toEqual({
+      ok: false,
+      kind: 'conflict',
+      circle: [],
+    });
+  });
+
   it('names what a conflict is about, never its text', async () => {
     const details = [
       { path: 'children', message: 'SECRET Units directly under it: 3' },

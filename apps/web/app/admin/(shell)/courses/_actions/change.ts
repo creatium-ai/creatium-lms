@@ -11,6 +11,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import {
   createCourse,
+  createToolCourse,
   fetchCourse,
   setCoursePublished,
   updateCourse,
@@ -22,13 +23,12 @@ import {
   checkForm,
   errorsOfPaths,
   FORM_KINDS,
-  rulesOf,
   type FieldErrors,
   type FormValues,
 } from '../_form/course-form';
 import { COURSES_PATH } from '../_list/list-state';
 import { categoryToSave } from './category-to-save';
-import { changesToSave, openedWith, refusalOf } from './changes-to-save';
+import { changesToSave, contentRefused, openedWith, refusalOf } from './changes-to-save';
 import { failureOf, type Failure } from './outcome';
 
 export type SaveResult =
@@ -118,7 +118,7 @@ export async function addToolCourse(input: unknown, tool: unknown): Promise<Save
     return { kind: 'invalid', errors: checked.errors };
   }
   const content = { kind: 'lti', toolId: params.data.toolId } as const;
-  const answer = await createCourse({
+  const answer = await createToolCourse({
     ...checked.body,
     content,
     coverPhoto: photoFor(values.data),
@@ -126,24 +126,15 @@ export async function addToolCourse(input: unknown, tool: unknown): Promise<Save
   if (answer.ok) {
     return done(answer.data.id);
   }
+  if (answer.kind === 'tools_off') {
+    return { kind: answer.kind, title: null };
+  }
   if (answer.kind !== 'invalid') {
     return failureOf(answer);
   }
   return answer.paths.some((path) => path.includes('content'))
     ? { kind: 'conflict' }
     : refusedFor(answer.paths);
-}
-
-/**
- * Why content must not be sent. A form that was opened before the course became a coach or got
- * a package still holds a link, and saving that would replace what the course opens now.
- */
-async function contentRefused(id: string): Promise<Failure | null> {
-  const now = await fetchCourse(id);
-  if (!now.ok) {
-    return failureOf(now);
-  }
-  return rulesOf(now.data).contentFixed ? { kind: 'conflict' } : null;
 }
 
 /**
@@ -163,11 +154,15 @@ async function photoToSave(
   return isBare ? shownPhoto : undefined;
 }
 
-/** Saves what is new in `body`, if anything is. */
+/**
+ * Saves what is new in `body`, if anything is. When an earlier save had stored all of it, the form
+ * learns when: it would take that change for someone else's otherwise.
+ */
 async function send(
   courseId: string,
   body: UpdateCourseBody,
   given: z.infer<typeof SaveInput>,
+  readAt?: string,
 ): Promise<SaveResult> {
   const asked = await changesToSave(courseId, body, given);
   if (!asked.ok) {
@@ -175,7 +170,7 @@ async function send(
   }
   const answer = asked.changes && (await updateCourse(courseId, asked.changes));
   if (answer === null || answer.ok) {
-    return done(courseId, answer?.data.updatedAt);
+    return done(courseId, answer?.data.updatedAt ?? asked.readAt ?? readAt);
   }
   return answer.kind === 'invalid' ? refusedFor(answer.paths) : refusalOf(courseId, answer);
 }
@@ -206,7 +201,7 @@ export async function changeCourse(id: unknown, input: unknown): Promise<SaveRes
   }
   const coverPhoto = await photoToSave(courseId, given.data);
   const details = { title, description, objectives, category: category.category, inOrder };
-  return send(courseId, { ...details, content, coverPhoto }, given.data);
+  return send(courseId, { ...details, content, coverPhoto }, given.data, category.readAt);
 }
 
 /** Sets the person's own picture for a course that is there. */

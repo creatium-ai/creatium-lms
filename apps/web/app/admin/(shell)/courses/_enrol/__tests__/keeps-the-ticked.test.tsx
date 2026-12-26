@@ -29,7 +29,7 @@ const person = (id: string, name: string) => ({
 const GROUP = { kind: 'group', id: 'g1', name: 'Book club', memberCount: 3 } as const;
 const said = vi.fn();
 const people = () => within(screen.getByRole('dialog', { name: 'Enroll people in Price talk' }));
-const assign = () => within(screen.getByRole('dialog', { name: 'Assign to a group or team' }));
+const assign = () => within(screen.getByRole('dialog', { name: 'Assign this course' }));
 
 async function openPeople() {
   fireEvent.click(screen.getByRole('button', { name: 'Enroll people' }));

@@ -27,7 +27,7 @@ export const dueChanged = (name: string): string => `The due date for ${name} is
 // that was chosen. See docs/course-due-dates.md.
 export const dueOn = (at: string): string => `Due ${readableDate(at)}`;
 export const earlierDue = (at: string): string =>
-  `A group or team makes this due on ${readableDate(at)}. The earliest date counts.`;
+  `A group, a team or a finished course makes this due on ${readableDate(at)}. The earliest date counts.`;
 
 const afterDays = (days: number): string =>
   `${days === 1 ? '1 day' : `${days} days`} after each person gets it`;

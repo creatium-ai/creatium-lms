@@ -99,6 +99,17 @@ const message = () => screen.getByRole('alert').textContent;
 const press = (name: string) => userEvent.click(screen.getByRole('button', { name }));
 const save = () => press('Save changes');
 
+async function addPicture(): Promise<void> {
+  Element.prototype.scrollIntoView = vi.fn();
+  vi.mocked(shrink).mockResolvedValue({ contentType: 'image/png', data: 'iVBORw0KGgo=' });
+  await press(COVER_COPY.changeLabel);
+  const input = document.querySelector<HTMLInputElement>('input[type=file]');
+  await userEvent.upload(
+    input as HTMLInputElement,
+    new File(['x'], 'a.png', { type: 'image/png' }),
+  );
+}
+
 function open(course: Course, categories?: string[]): void {
   api.course = course;
   renderInTheme(<CourseForm {...seenFormOf(course)} categories={categories} />);
@@ -228,8 +239,6 @@ describe('a course somebody else changed while its form was open', () => {
     ],
     ['is stored without an answer and the name', true, () => type('Course name', 'Mine'), NEW_NAME],
   ])('is not named when only the picture %s never arrived', async (_, isStored, change, mine) => {
-    Element.prototype.scrollIntoView = vi.fn();
-    vi.mocked(shrink).mockResolvedValue({ contentType: 'image/png', data: 'iVBORw0KGgo=' });
     vi.mocked(sendPictureAction).mockImplementation(async () => {
       if (isStored) {
         elsewhere({ coverVersion: 'mine' });
@@ -238,12 +247,7 @@ describe('a course somebody else changed while its form was open', () => {
     });
     open(aCourse({ title: 'Price talk', category: 'Sales' }), ['Safety', 'Sales']);
     type('Description', 'About it');
-    await press(COVER_COPY.changeLabel);
-    const input = document.querySelector<HTMLInputElement>('input[type=file]');
-    await userEvent.upload(
-      input as HTMLInputElement,
-      new File(['x'], 'a.png', { type: 'image/png' }),
-    );
+    await addPicture();
     await save();
     await waitFor(() => expect(message()).toContain('but not the picture'));
 
@@ -257,6 +261,33 @@ describe('a course somebody else changed while its form was open', () => {
     await waitFor(() => expect(router.push).toHaveBeenCalled());
     expect(message()).toBe('');
     expect(stored()).toMatchObject({ description: 'About it', ...mine });
+  });
+
+  it.each([
+    ['text', () => type('Description', 'About it'), { description: 'About it' }],
+    ['category', () => press('Safety'), { category: 'Safety' }],
+  ])('is not named when a lost save of the %s was found stored', async (_, change, mine) => {
+    vi.mocked(sendPictureAction).mockResolvedValue({ kind: 'unreachable' });
+    open(aCourse({ title: 'Price talk', category: 'Sales' }), ['Safety', 'Sales']);
+    await change();
+    await addPicture();
+    api.isLost = true;
+    await save();
+    await waitFor(() => expect(message()).toContain('could not be reached'));
+    api.isLost = false;
+    await save();
+    await waitFor(() => expect(message()).toContain('but not the picture'));
+    expect(updateCourse).toHaveBeenCalledTimes(1);
+
+    api.isDown = true;
+    type('Course name', 'Mine');
+    await save();
+    await waitFor(() => expect(message()).toContain('could not be reached'));
+    api.isDown = false;
+    vi.mocked(sendPictureAction).mockResolvedValue({ kind: 'saved', id: stored().id });
+    await save();
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(stored()).toMatchObject({ title: 'Mine', ...mine });
   });
 
   it.each([
