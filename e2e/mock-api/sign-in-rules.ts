@@ -22,6 +22,12 @@ const pathsOf = (issues: readonly { path: PropertyKey[] }[]): string[] => [
   ...new Set(issues.map(({ path }) => ['body', ...path.map(String)].join('.'))),
 ];
 
+/** Somebody else changed the role since it was seen. */
+function roleMoved(current: GroupRoleMapping, seenRole: string | undefined) {
+  const isMoved = seenRole !== undefined && seenRole !== current.role;
+  return isMoved ? failure('conflict', [{ path: 'seenRole', message: 'Not the role now' }]) : null;
+}
+
 type Grant = Pick<GroupRoleMapping, 'groupPath' | 'role' | 'orgUnitId'>;
 const sameGrant = (one: Grant, other: Grant): boolean =>
   one.groupPath === other.groupPath && one.role === other.role && one.orgUnitId === other.orgUnitId;
@@ -56,20 +62,30 @@ export function changeMapping(state: SignInState, id: string, body: unknown): An
   if (!current) {
     return failure('not_found');
   }
+  const { seenRole, ...asked } = read.data;
   const changes = Object.fromEntries(
-    Object.entries(read.data).filter(([, value]) => value !== undefined),
+    Object.entries(asked).filter(([, value]) => value !== undefined),
   );
   const next: GroupRoleMapping = { ...current, ...changes };
+  // Asking for what is there already is a retry.
+  const moved = sameGrant(current, next) ? null : roleMoved(current, seenRole);
+  if (moved) {
+    return moved;
+  }
   if (state.mappings.some((mapping) => mapping !== current && sameGrant(mapping, next))) {
     return failure('conflict');
   }
   return ok(Object.assign(current, next));
 }
 
-export function removeMapping(state: SignInState, id: string): Answer {
+export function removeMapping(state: SignInState, id: string, query: URLSearchParams): Answer {
   const at = state.mappings.findIndex((mapping) => mapping.id === id);
   if (at < 0) {
     return failure('not_found');
+  }
+  const moved = roleMoved(state.mappings[at], query.get('seenRole') ?? undefined);
+  if (moved) {
+    return moved;
   }
   state.mappings.splice(at, 1);
   return ok(null, 204);

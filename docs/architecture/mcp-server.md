@@ -427,9 +427,22 @@ An assistant sign-in reads the roles already stored for the person. It never syn
   `assistantAccess` must pass the assistant loader too.
 - **Not the mapper:** the groups mapper is deliberately left off the assistant clients. It
   would send the person's group names to the assistant's provider.
+- **For 24 hours:** a mapped role counts for an assistant for 24 hours after the person's last web
+  sign-in. An assistant can stay connected for weeks, and nothing in its token would tell the LMS
+  that the person has left the group. Each mapped role keeps the time of that sign-in in
+  `role_assignments.signed_in_at`, read from `auth_time` in the web token, so a renewed session
+  does not count. Without `auth_time` the time stays empty, and the role doesn't count for an
+  assistant. Roles given by hand or by a directory have no limit.
+- **What the person sees:** the tools of that role are gone from the list, and `get_current_user`
+  answers `rolesNeedSignIn: true`. After they sign in and open the LMS in a browser, the same
+  connection has the role again. Someone with several LMSs has to open the first one, which is the
+  one an assistant uses.
 - **What follows:** a change in someone's group membership reaches their assistant after
-  their next web sign-in. Someone whose first sign-in is from an assistant holds no mapped
-  roles until then. Editing or deleting a mapping still withdraws its roles at once.
+  their next web sign-in, or after those 24 hours. Someone whose first sign-in is from an assistant
+  holds no mapped roles until they use the web. Editing or deleting a mapping still withdraws its
+  roles at once.
+- **After an upgrade:** nobody's time is known yet, so mapped roles count for an assistant again from
+  the person's next visit to the web, or their next sign-in if the last one is over 24 hours old.
 
 The signed-in learner reads `GET /me/mcp-connection` to get `{enabled, url, providers, groups}`.
 The list contains only providers allowed by the learner's organization, in the order

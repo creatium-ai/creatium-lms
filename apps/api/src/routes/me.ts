@@ -23,7 +23,8 @@ export function registerMeRoutes(
       name: 'get_current_user',
       description:
         "Get the signed-in user's name, email, organization, roles and permissions. " +
-        'Use this to check account identity or access.',
+        'Use this to check account identity or access. With rolesNeedSignIn, some roles are left ' +
+        'out until the user signs in again in a browser and opens this LMS.',
     },
     handler: async ({ principal, log }) => {
       const signIn = principal.adminNeedsCode;

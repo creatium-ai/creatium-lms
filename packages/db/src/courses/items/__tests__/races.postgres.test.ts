@@ -18,7 +18,7 @@ import { confirmCompletion } from '../../progress.js';
 import { launchItem } from '../launch.js';
 import { holdAttempt } from '../total.js';
 
-const { attempts } = schema;
+const { attempts, courses } = schema;
 
 // The in-process database has one connection. These need TEST_POSTGRES_URL, as CI sets it.
 const url = process.env.TEST_POSTGRES_URL;
@@ -111,6 +111,22 @@ describe.skipIf(!url)('items of one course at the same moment', { timeout: 120_0
       });
       await Promise.all([reported, confirm(db, who, open[1])]);
       expect(await finishedAt(db, who.id)).toBeInstanceOf(Date);
+    }
+  });
+
+  it('in order, one opens as soon as the one before it is finished, and never before', async () => {
+    for (let round = 0; round < ROUNDS; round += 1) {
+      const who = await seedInModules(db, org, [{}, {}, {}]);
+      await db.update(courses).set({ inOrder: true }).where(eq(courses.id, who.courseId));
+      const first = await opened(who, who.items[0]);
+      const next = { ...who, itemId: who.items[1] };
+      const [, early] = await Promise.all([confirm(db, who, first), launchItem(db, next)]);
+
+      expect(['launched', 'opens_after']).toContain(early.status);
+      const made = await db.$count(attempts, eq(attempts.itemId, next.itemId));
+      expect(made).toBe(early.status === 'launched' ? 1 : 0);
+      expect((await launchItem(db, next)).status).toBe('launched');
+      expect((await launchItem(db, { ...who, itemId: who.items[2] })).status).toBe('opens_after');
     }
   });
 

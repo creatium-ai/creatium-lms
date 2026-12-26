@@ -47,20 +47,17 @@ export function canBeItem<T extends Playing>(
  * The kinds a learner can open as an item. A coach or roleplay opens only as a whole course yet,
  * so with one as an item nobody could finish the course.
  */
-export const OPENED_ITEM_KINDS = ['link', 'video', 'scorm', 'cmi5', 'page'] as const;
-
-/**
- * What can come into a course that is not published. A tool is written down here before learners
- * can open it: its course cannot be published yet.
- */
-export const DRAFT_ITEM_KINDS = [...OPENED_ITEM_KINDS, 'lti'] as const;
+export const OPENED_ITEM_KINDS = ['link', 'video', 'scorm', 'cmi5', 'page', 'lti'] as const;
 
 const canBeOpened = ({ kind }: { kind: CourseKindName }): boolean =>
   (OPENED_ITEM_KINDS as readonly CourseKindName[]).includes(kind);
 
-/** Whether a course that was never divided can become one with what it plays as its first item. */
+/**
+ * Whether a course that was never divided can become one with what it plays as its first item. A
+ * course that is a tool stays one: its scores are kept for the whole course.
+ */
 export const canBeFirstItem = (content: Playing): boolean =>
-  canBeItem(content) && canBeOpened(content);
+  canBeItem(content) && canBeOpened(content) && content.kind !== 'lti';
 
 /** An item as an author knows it. */
 export interface NamedItem {
@@ -68,12 +65,11 @@ export interface NamedItem {
   title: string;
 }
 
-/** The first item that nobody could open, or that is not one of the kinds given. */
+/** The first item that nobody could open. */
 export function closedItem(
   modules: readonly { items: readonly (NamedItem & { kind: CourseKindName })[] }[],
-  open: readonly CourseKindName[] = OPENED_ITEM_KINDS,
 ): NamedItem | undefined {
-  const closed = modules.flatMap(({ items }) => items).find(({ kind }) => !open.includes(kind));
+  const closed = modules.flatMap(({ items }) => items).find((item) => !canBeOpened(item));
   return closed && { id: closed.id, title: closed.title };
 }
 

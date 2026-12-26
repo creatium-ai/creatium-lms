@@ -118,7 +118,7 @@ export class SafetyLearner {
     const title = PACKAGES.scorm;
     const link = this.learner.link(new RegExp(`^(Start|Open) ${title}`));
     await this.open(link, SECOND, title);
-    await this.learner.button('Start the item').click();
+    await this.learner.button('Start the lesson').click();
     await (await inLesson(this.page, 'button', 'Read on')).click();
     await inLesson(this.page, 'heading', 'Page 2 of 2');
     await this.page.waitForTimeout(3000);
@@ -142,7 +142,7 @@ export class SafetyLearner {
 
   async comesBackToScorm(): Promise<void> {
     await this.goTo(SECOND, PACKAGES.scorm);
-    await this.learner.button('Continue the item').click();
+    await this.learner.button('Continue the lesson').click();
     await inLesson(this.page, 'heading', 'Page 2 of 2');
     await (await inLesson(this.page, 'button', 'Finish the lesson')).click();
     await expect(this.learner.itemCompleted).toBeVisible(SAVED_WITHIN);
@@ -151,7 +151,7 @@ export class SafetyLearner {
 
   async doesCmi5(): Promise<void> {
     await this.goTo(SECOND, PACKAGES.cmi5);
-    await this.learner.button('Start the item').click();
+    await this.learner.button('Start the lesson').click();
     await (await inLesson(this.page, 'button', 'Read on')).click();
     await (await inLesson(this.page, 'button', 'Finish the lesson')).click();
     await expect(this.learner.itemCompleted).toBeVisible(SAVED_WITHIN);

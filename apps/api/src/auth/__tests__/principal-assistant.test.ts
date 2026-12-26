@@ -28,6 +28,16 @@ describe('loadAssistantPrincipal', () => {
     expect(principal.permissions).toContain('courses.manage');
   });
 
+  it('leaves the role out a day after the last web sign-in, and says so', async () => {
+    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const person = await seedMappedRole(t.db, org, 'author', yesterday);
+
+    const principal = await loadAssistantPrincipal(t.db, withoutGroups(person.subject));
+
+    expect(principal).toMatchObject({ roles: [], permissions: [], rolesNeedSignIn: true });
+    expect(await roleRowsOf(t.db, person.userId)).toMatchObject([{ role: 'author' }]);
+  });
+
   it('leaves the role rows as they were when the claims carry no groups', async () => {
     const person = await seedMappedRole(t.db, org, 'author');
     const before = await roleRowsOf(t.db, person.userId);
@@ -73,6 +83,23 @@ describe('loadAssistantPrincipal', () => {
 });
 
 describe('loadPrincipal, for a web token', () => {
+  it('notes the sign-in the token names, and never one that is still to come', async () => {
+    const person = await seedMappedRole(t.db, org, 'author', new Date(0));
+    const visit = async (authTime: number) => {
+      const claims = { ...withoutGroups(person.subject), groups: [person.groupPath], authTime };
+      await loadPrincipal(t.db, claims);
+      const [{ signedInAt }] = await roleRowsOf(t.db, person.userId);
+      return signedInAt?.getTime() ?? 0;
+    };
+    const now = Date.now();
+    const anHourAgo = Math.floor(now / 1000) - 3600;
+
+    expect(await visit(anHourAgo)).toBe(anHourAgo * 1000);
+    const ahead = await visit(anHourAgo + 7200);
+    expect(ahead).toBeGreaterThanOrEqual(now);
+    expect(ahead).toBeLessThanOrEqual(Date.now());
+  });
+
   it('still withdraws a mapped role when the claims carry no groups', async () => {
     const person = await seedMappedRole(t.db, org, 'author');
 

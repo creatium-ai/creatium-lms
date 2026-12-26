@@ -13,16 +13,23 @@ export interface ToolFieldProps {
   value: string | null;
   isMissing: boolean;
   disabled: boolean;
+  /** In place of who keeps the list. */
+  hint?: string;
   onChange: (toolId: string) => void;
 }
 
 /** Which tool the course opens. A long list can be searched. */
-export function ToolField({ tools, isMissing, ...field }: ToolFieldProps): JSX.Element {
+export function ToolField({
+  tools,
+  isMissing,
+  hint = C.toolHint,
+  ...field
+}: ToolFieldProps): JSX.Element {
   const shared = {
     ...field,
     id: TOOL_FIELD_ID,
     label: C.tool,
-    hint: C.toolHint,
+    hint,
     placeholder: C.chooseTool,
     error: isMissing ? C.toolNeeded : undefined,
     options: tools.map(({ id, name }) => ({ value: id, label: name })),

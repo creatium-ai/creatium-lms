@@ -62,6 +62,9 @@ function problemOf(failure: ClientFailure): LaunchProblem | null {
   if (failure.code === 'content_unavailable') {
     return 'not_set_up';
   }
+  if (failure.code === 'lti_unavailable') {
+    return 'tools_off';
+  }
   if (failure.code === OFFLINE) {
     return 'offline';
   }

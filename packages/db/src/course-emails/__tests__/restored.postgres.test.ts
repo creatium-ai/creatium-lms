@@ -3,7 +3,11 @@ import { asc, eq, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
+import {
+  dropOnceFree,
+  openRealPostgres,
+  type RealPostgres,
+} from '../../__tests__/real-postgres.js';
 import { seedPerson, type TestDb } from '../../__tests__/test-db.js';
 import { endRestoredEmails } from '../../mail-queue/index.js';
 import { emailSent } from '../../mail-queue/index.js';
@@ -54,7 +58,7 @@ async function restored<T>(use: (db: TestDb) => Promise<T>): Promise<T> {
     return await use(drizzle(pool, { schema }) as unknown as TestDb);
   } finally {
     await pool.end();
-    await live.db.execute(sql.raw(`drop database "${name}" with (force)`));
+    await dropOnceFree(live.pool, name);
   }
 }
 
