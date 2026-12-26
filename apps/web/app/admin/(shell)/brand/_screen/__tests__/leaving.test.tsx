@@ -24,7 +24,7 @@ const THEMES = [
   { id: 'studio', name: 'Room', picture: null },
 ] as const;
 
-const question = () => screen.queryByRole('dialog', { name: 'Leave without publishing?' });
+const question = () => screen.queryByRole('alertdialog', { name: 'Leave without publishing?' });
 const press = (name: string) => userEvent.click(screen.getByRole('button', { name }));
 const chooseRoom = () => userEvent.click(screen.getByRole('radio', { name: 'Room' }));
 /** A click on a link of the menu. In a test no page is loaded, so only a held click is stopped. */
@@ -93,6 +93,6 @@ it('says what is lost while it is being published', async () => {
   await press('Publish');
   expect(await goToPeople()).toBe(true);
   expect(
-    screen.getByRole('dialog', { name: 'Leave while it is being published?' }).textContent,
+    screen.getByRole('alertdialog', { name: 'Leave while it is being published?' }).textContent,
   ).toContain('you will not see whether your changes are live');
 });

@@ -18,7 +18,7 @@ test('Brand asks before another page takes changes that are not live yet', async
     }
     await shell.menuLink('People').click();
   };
-  const question = page.getByRole('dialog', { name: 'Leave without publishing?' });
+  const question = page.getByRole('alertdialog', { name: 'Leave without publishing?' });
   await signInAs('it-admin');
   await shell.openShell('/admin/brand');
   await brand.look('Room').check({ force: true });
