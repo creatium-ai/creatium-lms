@@ -130,3 +130,21 @@ export async function callAdminApi<T>(
   const answer = await callApi({ ...request, method }, session);
   return answer.ok ? answer : { ok: false, ...reasonOf(answer.failure, method) };
 }
+
+export type Told<T, Kind extends string> = ApiResult<T> | { ok: false; kind: Kind };
+
+/** One call whose answer has a code of its own to tell apart. */
+export async function telling<T, Kind extends string>(
+  call: ApiCall<T>,
+  code: string,
+  kind: Kind,
+  session?: ApiSession,
+): Promise<Told<T, Kind>> {
+  const answer = await callApi(call, session);
+  if (answer.ok) {
+    return answer;
+  }
+  return answer.failure.code === code
+    ? { ok: false, kind }
+    : { ok: false, ...reasonOf(answer.failure, call.method) };
+}

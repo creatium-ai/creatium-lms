@@ -13,6 +13,7 @@ import {
 } from '../../../../../../test/courses';
 import {
   createCourse,
+  createToolCourse,
   fetchCourse,
   setCoursePublished,
   updateCourse,
@@ -26,6 +27,7 @@ import { addCourse, addToolCourse, changeCourse, publishCourse, sendPicture } fr
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('../../../../../_api/courses', () => ({
   createCourse: vi.fn(),
+  createToolCourse: vi.fn(),
   fetchCourse: vi.fn(),
   setCoursePublished: vi.fn(),
   updateCourse: vi.fn(),
@@ -46,12 +48,12 @@ beforeEach(() => {
 describe('adding a course that opens an outside tool', () => {
   const TOOL_ID = '3f0a6f52-8a43-4c1c-9d0f-5d8c1b0f7a11';
   const refuse = (paths: string[]) =>
-    vi.mocked(createCourse).mockResolvedValue({ ok: false, kind: 'invalid', paths });
+    vi.mocked(createToolCourse).mockResolvedValue({ ok: false, kind: 'invalid', paths });
 
   it('creates it with the tool, whatever address the form held', async () => {
-    vi.mocked(createCourse).mockResolvedValue({ ok: true, data: aToolCourse() });
+    vi.mocked(createToolCourse).mockResolvedValue({ ok: true, data: aToolCourse() });
     expect(await addToolCourse(VALUES, TOOL_ID)).toEqual({ kind: 'saved', id: aToolCourse().id });
-    expect(createCourse).toHaveBeenCalledWith({
+    expect(createToolCourse).toHaveBeenCalledWith({
       coverPhoto: PHOTO,
       title: 'Price talk',
       description: null,
@@ -68,7 +70,7 @@ describe('adding a course that opens an outside tool', () => {
     for (const tool of [null, 'coach', '../me']) {
       expect(await addToolCourse(VALUES, tool)).toEqual({ kind: 'failed', requestId: null });
     }
-    expect(createCourse).not.toHaveBeenCalled();
+    expect(createToolCourse).not.toHaveBeenCalled();
   });
 
   it('tells a tool that is gone from a field that is wrong', async () => {
@@ -79,6 +81,11 @@ describe('adding a course that opens an outside tool', () => {
       kind: 'invalid',
       errors: { title: FIELD_ERRORS.title },
     });
+  });
+
+  it('says that this server opens no tools', async () => {
+    vi.mocked(createToolCourse).mockResolvedValue({ ok: false, kind: 'tools_off' });
+    expect(await addToolCourse(VALUES, TOOL_ID)).toEqual({ kind: 'tools_off', title: null });
   });
 });
 

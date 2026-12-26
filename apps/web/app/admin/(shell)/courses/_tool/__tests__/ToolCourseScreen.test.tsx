@@ -5,6 +5,7 @@ import { navigation, resetNavigation } from '../../../../../../test/next-navigat
 import { renderInTheme } from '../../../../../../test/render';
 import { addToolCourseAction } from '../../_actions/actions';
 import { FIELD_ERRORS } from '../../_form/form-copy';
+import { OFF } from '../../../settings/outside-tools/_copy/screen';
 import { TOOL_COPY } from '../tool-copy';
 import { ToolCourseScreen, type ToolCourseScreenProps } from '../ToolCourseScreen';
 
@@ -115,6 +116,23 @@ describe('an outside tool, assigned on its own', () => {
     await waitFor(() =>
       expect(screen.getByRole('alert').textContent).toContain(TOOL_COPY.lookFirst),
     );
+    expect(nameField().value).toBe('Hard talks');
+  });
+
+  it('offers no form while tools are off, and says who can switch them on', () => {
+    show({ asked: COACH.id, view: { kind: 'list', tools: [COACH], isOff: true } });
+    expect(screen.getByText(OFF.title)).toBeTruthy();
+    expect(screen.getByText(OFF.body)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save as draft' })).toBeNull();
+    expect(screen.getByRole('link', { name: TOOL_COPY.back })).toBeTruthy();
+  });
+
+  it('says that tools were switched off while the form was open, and keeps what was typed', async () => {
+    vi.mocked(addToolCourseAction).mockResolvedValue({ kind: 'tools_off', title: null });
+    show({ asked: COACH.id });
+    await actor.type(nameField(), 'Hard talks');
+    await save();
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain(OFF.title));
     expect(nameField().value).toBe('Hard talks');
   });
 
