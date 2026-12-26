@@ -1,7 +1,7 @@
 import { type EnrolBody, type Enrolment, type OwnDueDate } from '@open-lms/contracts';
 import { type AskedDays, type ChangeResult, type EnrolmentRow } from '@open-lms/db';
 import { ApiError } from '../errors.js';
-import { duePassed, iso, isoOrNull } from './course-shapes.js';
+import { dueMoved, duePassed, iso, isoOrNull } from './course-shapes.js';
 
 const instant = (at: string | null): Date | null => (at === null ? null : new Date(at));
 
@@ -33,10 +33,7 @@ const REFUSED: Record<Exclude<DatesRefusal, 'due_passed'>, () => ApiError> = {
       'conflict',
       'When this person’s access ends was changed meanwhile. Look at it again.',
     ),
-  due_moved: () =>
-    new ApiError('conflict', 'This person’s due date was changed meanwhile. Look at it again.', [
-      { path: 'body.dueWas', message: 'This is not their due date any more' },
-    ]),
+  due_moved: () => dueMoved('This person’s due date'),
 };
 
 export const datesRefused = (status: DatesRefusal): ApiError =>

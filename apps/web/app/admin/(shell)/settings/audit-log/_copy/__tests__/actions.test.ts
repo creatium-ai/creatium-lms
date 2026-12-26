@@ -78,8 +78,12 @@ describe('what the log calls each change', () => {
     expect(GROUP_LABELS.ai).toBe('AI and data');
   });
 
-  it('lets the log be filtered by changes to the mail server', () => {
-    expect(ACTION_GROUPS.email).toEqual(['mail_settings.saved', 'mail_settings.removed']);
+  it('lets the log be filtered by changes to the emails', () => {
+    expect(ACTION_GROUPS.email).toEqual([
+      'mail_settings.saved',
+      'mail_settings.removed',
+      'course_emails.changed',
+    ]);
     expect(GROUP_LABELS.email).toBe('Email');
   });
 

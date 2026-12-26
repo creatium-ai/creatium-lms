@@ -1,0 +1,215 @@
+import { randomUUID } from 'node:crypto';
+import { eq } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { anyone } from '../../__tests__/every-table-seeds.js';
+import { seedPersonData, type SeededPersonData } from '../../__tests__/person-data-seeds.js';
+import {
+  openTestDb,
+  seedOrganisation,
+  seedPerson,
+  type OpenTestDb,
+} from '../../__tests__/test-db.js';
+import { recordAudit } from '../../audit.js';
+import * as schema from '../../schema.js';
+import { exportOwnData, exportPersonData } from '../export.js';
+import { GIVEN_TABLES } from '../tables.js';
+import { type PersonRow } from '../types.js';
+
+let t: OpenTestDb;
+let org: string;
+let seeded: SeededPersonData;
+let admin: { id: string; organisationId: string; requestId: string };
+
+beforeAll(async () => {
+  t = await openTestDb();
+  org = await seedOrganisation(t.db);
+  seeded = await seedPersonData(t.db, org);
+  // The same again beside them, so rows of the wrong person would show.
+  await seedPersonData(t.db, org);
+  admin = { id: seeded.others[0].id, organisationId: org, requestId: 'req-1' };
+});
+afterAll(() => t.close());
+
+type Read = Record<string, PersonRow[]>;
+
+async function readAs(actor: typeof admin, personId?: string) {
+  const data: Read = {};
+  const take = ({ as }: { as: string }, rows: PersonRow[]) => {
+    data[as] = [...(data[as] ?? []), ...rows];
+  };
+  const file = { take, finish: () => Promise.resolve('the file') };
+  const outcome = await (personId === undefined
+    ? exportOwnData(t.db, actor, file)
+    : exportPersonData(t.db, { actor, policy: anyone, personId }, file));
+  return { outcome, data };
+}
+const records = () =>
+  t.db
+    .select()
+    .from(schema.auditEvents)
+    .where(eq(schema.auditEvents.action, 'person.data_exported'));
+
+describe("one person's data", () => {
+  it('has rows of every table in the list', async () => {
+    const { outcome, data } = await readAs(admin, seeded.person.id);
+    expect(outcome).toEqual({ ok: true, file: 'the file' });
+    expect(Object.keys(data)).toEqual(GIVEN_TABLES.map(({ as }) => as));
+    expect(Object.keys(data).filter((as) => data[as].length === 0)).toEqual([]);
+  });
+
+  it('names nobody else, and has no secret', async () => {
+    const text = JSON.stringify((await readAs(admin, seeded.person.id)).data);
+    const everybody = await t.db.select().from(schema.users);
+    const others = everybody.filter(({ id }) => id !== seeded.person.id);
+    expect(others.length).toBeGreaterThanOrEqual(5);
+    const theirs = others.flatMap(({ id, displayName, email }) => [
+      id,
+      displayName ?? email,
+      email,
+    ]);
+    expect(theirs.filter((one) => text.includes(one))).toEqual([]);
+    expect(seeded.secrets.filter((one) => text.includes(one))).toEqual([]);
+    expect(text).toContain(seeded.person.email);
+  });
+
+  it('says where, what and by whom, in names', async () => {
+    const { data } = await readAs(admin, seeded.person.id);
+    expect(data.details).toEqual([
+      expect.objectContaining({ email: seeded.person.email, organization: expect.any(String) }),
+    ]);
+    expect(data.roles).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ role: 'manager', team: expect.stringMatching(/^Bakery/) }),
+        expect.objectContaining({ role: 'author', source: 'idp-group', team: null }),
+      ]),
+    );
+    const added = data.log.filter(({ action }) => action !== 'person.data_exported');
+    expect(added).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ course: expect.stringMatching(/^Bread/), by: 'an admin' }),
+        expect.objectContaining({ group: expect.stringMatching(/^Night shift/), details: {} }),
+        expect.objectContaining({ team: expect.stringMatching(/^Bakery/) }),
+      ]),
+    );
+    expect(added).toHaveLength(4);
+    expect(data.consent_history.map(({ by }) => by).sort()).toEqual(['an admin', 'the person']);
+  });
+
+  it('keeps what lessons saved, without launch addresses', async () => {
+    const { data } = await readAs(admin, seeded.person.id);
+    expect(data.scorm).toEqual([
+      expect.objectContaining({
+        live: {
+          suspendData: 'at https://play.example.test/scorm/play/-/a.html, [left out]',
+          comments: 'I like \u0000 ovens',
+        },
+        score_raw: 70,
+      }),
+    ]);
+    expect(data.documents).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ content: 'page 4, ask [left out]' }),
+        expect.objectContaining({ content_base64: 'AAEC' }),
+      ]),
+    );
+    // The launch data of the open launch is not among them.
+    expect(data.documents).toHaveLength(4);
+    expect(data.statements.map(({ statement }) => statement)).toContainEqual(
+      expect.objectContaining({
+        result: {
+          score: { scaled: 0.7 },
+          response: `I asked [left out], or write ${seeded.person.email}`,
+        },
+        timestamp: '2026-12-01T10:00:00Z',
+      }),
+    );
+  });
+
+  it('is of this company only', async () => {
+    const elsewhere = await seedOrganisation(t.db);
+    const outsider = { ...admin, organisationId: elsewhere, id: await seedPerson(t.db, elsewhere) };
+    const { outcome, data } = await readAs(outsider, seeded.person.id);
+    expect(outcome).toEqual({ ok: false, refused: 'not_found' });
+    expect(data).toEqual({});
+  });
+});
+
+describe('the record of an export', () => {
+  it('says who asked, about whom', async () => {
+    const before = (await records()).length;
+    await readAs(admin, seeded.person.id);
+    await readAs({ ...admin, id: seeded.person.id });
+    const made = (await records()).slice(before);
+    const targetId = seeded.person.id;
+    expect(made.map((one) => one.actorId).sort()).toEqual([admin.id, targetId].sort());
+    expect(made).toEqual([
+      expect.objectContaining({ targetId, targetType: 'person', details: {}, requestId: 'req-1' }),
+      expect.objectContaining({ targetId, targetType: 'person', details: {} }),
+    ]);
+  });
+
+  it('is not made for somebody who may not, and nothing is read for them', async () => {
+    const before = (await records()).length;
+    let taken = 0;
+    const policy = { ...anyone, mayManage: () => false };
+    const ask = { actor: admin, policy, personId: seeded.person.id };
+    const count = () => void (taken += 1);
+    const finish = () => Promise.resolve(count());
+    const outcome = await exportPersonData(t.db, ask, { take: count, finish });
+    expect([outcome, taken]).toEqual([{ ok: false, refused: 'above_actor' }, 0]);
+    expect((await records()).length).toBe(before);
+  });
+
+  it('is not made, and no file either, when the right is lost while it is read', async () => {
+    const before = (await records()).length;
+    let isAllowed = true;
+    const policy = { ...anyone, mayAct: () => isAllowed };
+    const outcome = await exportPersonData(
+      t.db,
+      { actor: admin, policy, personId: seeded.person.id },
+      { take: () => void (isAllowed = false), finish: () => Promise.resolve() },
+    );
+    expect(outcome).toEqual({ ok: false, refused: 'not_allowed' });
+    expect((await records()).length).toBe(before);
+  });
+
+  it('is not made when the file cannot be finished', async () => {
+    const before = (await records()).length;
+    const finish = () => Promise.reject(new Error('too large'));
+    const ask = { actor: admin, policy: anyone, personId: seeded.person.id };
+    const made = exportPersonData(t.db, ask, { take: () => undefined, finish });
+    await expect(made).rejects.toThrow('too large');
+    expect((await records()).length).toBe(before);
+  });
+});
+
+it('includes a personal connection even after it is gone, and no company changes', async () => {
+  const id = await seedPerson(t.db, org, { status: 'active' });
+  const actor = { ...admin, id };
+  const targetId = randomUUID();
+  const details = { provider: 'google_drive' };
+  await t.db.transaction(async (tx) => {
+    await recordAudit(tx, actor, [
+      { action: 'connector.own_connected', targetId, details },
+      { action: 'connector.own_disconnected', targetId, details },
+      { action: 'connector.connected', targetId: randomUUID(), details },
+      { action: 'person.password_changed', targetId: id, details: {} },
+      { action: 'person.updated', targetId: admin.id, details: { changed: ['email'] } },
+    ]);
+    await recordAudit(tx, admin, {
+      action: 'connector.own_connected',
+      targetId: randomUUID(),
+      details,
+    });
+  });
+  const { data } = await readAs(actor);
+  expect(data.log.map(({ action }) => action).sort()).toEqual([
+    'connector.own_connected',
+    'connector.own_disconnected',
+    'person.password_changed',
+  ]);
+  expect(data.log.map(({ by }) => by)).toEqual(['the person', 'the person', 'the person']);
+  expect(data.log.find(({ action }) => action === 'connector.own_disconnected')?.details).toEqual(
+    details,
+  );
+});

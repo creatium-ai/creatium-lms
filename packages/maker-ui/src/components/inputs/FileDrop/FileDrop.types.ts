@@ -18,7 +18,7 @@ export interface FileDropProps {
   messages?: Partial<FileMessages>;
   /** Renders a preview of the selected file, for example an image thumbnail. */
   preview?: (file: File) => ReactNode;
-  /** Text inside the zone. Defaults to "Drag a file here". */
+  /** Text about dragging, not shown on a touch screen. Defaults to "Drag a file here". */
   dropText?: ReactNode;
   /** Upload button text. Defaults to "Upload". */
   buttonLabel?: string;

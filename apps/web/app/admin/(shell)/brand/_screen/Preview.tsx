@@ -2,18 +2,21 @@
 
 import type { BrandLook, LearnerThemeId } from '@open-lms/contracts';
 import { useId, type JSX } from 'react';
-import { recolorFor, type Matrix } from './preview-colors';
-import { PREVIEWS, SIZE } from './previews';
+import { CoverLightSteps } from '../../../../_brand/CoverLight';
+import { hasCompanyLook } from '../../../../_brand/palette';
+import { recolorFor } from './preview-colors';
+import { PREVIEWS, SIZE, type PreviewZone } from './previews';
 
 interface RecoloredProps {
   src: string;
   /** Where, as an SVG path. */
   path: string;
-  matrix: Matrix;
+  /** The steps of the filter that gives it them. */
+  steps: JSX.Element;
 }
 
 /** A part of the picture again, in other colors. */
-function Recolored({ src, path, matrix }: RecoloredProps): JSX.Element {
+function Recolored({ src, path, steps }: RecoloredProps): JSX.Element {
   const id = useId();
   return (
     <g clipPath={`url(#${id}-where)`}>
@@ -28,11 +31,20 @@ function Recolored({ src, path, matrix }: RecoloredProps): JSX.Element {
         height="100%"
         colorInterpolationFilters="sRGB"
       >
-        <feColorMatrix values={matrix.join(' ')} />
+        {steps}
       </filter>
       <image href={src} {...SIZE} filter={`url(#${id}-colors)`} />
     </g>
   );
+}
+
+/** Nothing for the standard look, which the pictures show. */
+function stepsFor(zone: PreviewZone, look: BrandLook): JSX.Element | null {
+  if (zone === 'photo') {
+    return hasCompanyLook(look) ? <CoverLightSteps mainColor={look.mainColor} /> : null;
+  }
+  const matrix = recolorFor(zone, look);
+  return matrix && <feColorMatrix values={matrix.join(' ')} />;
 }
 
 interface PreviewProps {
@@ -47,8 +59,8 @@ export function Preview({ theme, look }: PreviewProps): JSX.Element {
     <svg viewBox={`0 0 ${SIZE.width} ${SIZE.height}`} aria-hidden="true">
       <image href={src} {...SIZE} />
       {zones.map(({ zone, path }) => {
-        const matrix = recolorFor(zone, look);
-        return matrix ? <Recolored key={zone} src={src} path={path} matrix={matrix} /> : null;
+        const steps = stepsFor(zone, look);
+        return steps && <Recolored key={zone} src={src} path={path} steps={steps} />;
       })}
     </svg>
   );
