@@ -6,7 +6,15 @@ import { useState } from 'react';
 import type { SectionMessage } from '../_course/section-parts';
 import { afterLost, isLost, type Settled } from './after-lost';
 import { removeCaptions, sendCaptions, type CaptionsAnswer } from './api';
-import { doneText, isMoved, movedText, problemText, type Change } from './captions-copy';
+import {
+  doneText,
+  isMoved,
+  movedText,
+  perhapsOwnText,
+  problemText,
+  type Change,
+} from './captions-copy';
+import { useSeen } from './useSeen';
 
 export interface CaptionsDesk {
   languages: readonly CaptionLanguage[];
@@ -30,19 +38,30 @@ function useNewest(found: CaptionsList) {
   return [list, setList] as const;
 }
 
-function settledBy(answer: CaptionsAnswer, language: CaptionLanguage, change: Change): Settled {
+interface Asked {
+  language: CaptionLanguage;
+  change: Change;
+  /** What is there now may be a file the author sent before. */
+  isPerhapsOwn: boolean;
+}
+
+function settledBy(answer: CaptionsAnswer, { language, change, isPerhapsOwn }: Asked): Settled {
   if (answer.ok) {
     return { list: answer.list, message: { ok: true, text: doneText(language, change) } };
   }
-  const isOther = isMoved(answer.problem);
-  const text = isOther ? movedText(language, change) : problemText(answer.problem);
-  return { list: null, isOld: isOther, message: { ok: false, text } };
+  if (isMoved(answer.problem)) {
+    const text = (isPerhapsOwn ? perhapsOwnText : movedText)(language, change);
+    return { list: null, isOld: true, message: { ok: false, text } };
+  }
+  return { list: null, message: { ok: false, text: problemText(answer.problem) } };
 }
 
 /** The captions of one video, whatever page shows them. */
 export function useCaptions(videoId: string, found: CaptionsList): CaptionsDesk {
   const router = useRouter();
-  const [{ languages, savedAt }, setList] = useNewest(found);
+  const [list, setList] = useNewest(found);
+  const { languages } = list;
+  const seen = useSeen(list);
   const [busy, setBusy] = useState<CaptionLanguage | null>(null);
   const [message, setMessage] = useState<SectionMessage | null>(null);
   const run = async (language: CaptionLanguage, change: Change, ask: Promise<CaptionsAnswer>) => {
@@ -51,7 +70,12 @@ export function useCaptions(videoId: string, found: CaptionsList): CaptionsDesk 
     const answer = await ask;
     const settled = isLost(answer)
       ? await afterLost(videoId, language, change)
-      : settledBy(answer, language, change);
+      : settledBy(answer, { language, change, isPerhapsOwn: seen.isPerhapsOwn(language) });
+    if (isLost(answer)) {
+      seen.lose(language, change);
+    } else if (settled.list || settled.isOld) {
+      seen.settle(language);
+    }
     setBusy(null);
     if (settled.list) {
       setList(settled.list);
@@ -66,7 +90,7 @@ export function useCaptions(videoId: string, found: CaptionsList): CaptionsDesk 
   const asked = (language: CaptionLanguage) => ({
     videoId,
     language,
-    savedAt: savedAt[language] ?? 'none',
+    savedAt: seen.of(language),
   });
   const send: CaptionsDesk['send'] = (language, file) => {
     const answer =
