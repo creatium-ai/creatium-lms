@@ -4,11 +4,11 @@ import { type Actor } from '../../__tests__/world.js';
 import { CMI5_MANIFEST } from '../../cmi5/course-structure.js';
 import { courseXml } from '../../cmi5/__tests__/cmi5-world.js';
 import { manifest12 } from '../../scorm/package/__tests__/packages.js';
+import { jsonBytes } from '../../http/json-bytes.js';
 import { DEFAULT_LIMITS } from '../../scorm/package/limits.js';
 import { SCORM_MANIFEST } from '../../scorm/package/manifest.js';
 import { checkPackages } from '../check-packages.js';
 import { MAX_KEPT_BYTES, MAX_MANIFEST_BYTES } from '../limits.js';
-import { jsonBytes } from '../manifests.js';
 import { checkSize } from '../size.js';
 import { type CourseWorld, openCourseWorld } from './course-world.js';
 import { type Content, courseOf, filesOf, LESSONS } from './one-package.js';
@@ -76,7 +76,7 @@ describe.each(KINDS)('what lessons keep of a shared $content.kind manifest', (on
   });
 });
 
-it('counts what blocks inside of blocks make of a small manifest', async () => {
+it('counts a block again in each block around it, as it is stored', async () => {
   const words =
     '<title><langstring>x</langstring></title><description><langstring>x</langstring></description>';
   const [start, au, end] = courseXml().split(/(<au[^]*<\/au>)/);
@@ -88,14 +88,6 @@ it('counts what blocks inside of blocks make of a small manifest', async () => {
   const course = courseOf({ kind: 'cmi5', package: 'packages/1' });
   course.modules?.[0].lessons.splice(1);
   await expect(checkPackages(files, course)).rejects.toThrow(TOO_LARGE);
-});
-
-it.each([
-  [{ a: ['ü', 1, null, { b: true }], 'a"b': {}, c: [], d: 0.5, e: undefined }],
-  ['\n'],
-  [[]],
-])('knows the bytes of the JSON of %j', (value) => {
-  expect(jsonBytes(value)).toBe(Buffer.byteLength(JSON.stringify(value)));
 });
 
 describe('the manifests of all packages, on the way out', () => {

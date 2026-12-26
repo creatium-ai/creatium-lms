@@ -1,5 +1,6 @@
 import { type NewPackageRow } from '@open-lms/db';
 import { CMI5_MANIFEST } from '../cmi5/course-structure.js';
+import { jsonBytes } from '../http/json-bytes.js';
 import { checkPackage } from '../scorm/package/import.js';
 import { DEFAULT_LIMITS } from '../scorm/package/limits.js';
 import {
@@ -13,7 +14,7 @@ import { type ZipListing } from '../scorm/package/zip.js';
 import { type Files } from './files.js';
 import { type CourseFile, lessonsOf } from './format.js';
 import { MAX_KEPT_BYTES, MAX_LISTED_FILES, MAX_MANIFEST_BYTES } from './limits.js';
-import { jsonBytes, MANIFEST_NAMES } from './manifests.js';
+import { MANIFEST_NAMES } from './manifests.js';
 import { refusedFile, withPackage } from './refused.js';
 
 type Playing = Extract<ReturnType<typeof lessonsOf>[number]['content'], { package: string }>;
