@@ -21,7 +21,7 @@ export interface SignedInPerson {
   unitRoles?: UnitRoleRow[];
   /** Set when the same account may use another organisation too. */
   elsewhere?: true;
-  /** For an assistant: a role from a sign-in group is left out until they sign in to the LMS again. */
+  /** For an assistant: a role from a sign-in group is left out until they open this LMS again. */
   rolesNeedSignIn?: true;
 }
 
@@ -148,6 +148,9 @@ export function personIn(all: Rows, rows: Rows): SignedInPerson | undefined {
   };
 }
 
+const howMany = ({ roles, unitRoles = [] }: SignedInPerson): number =>
+  roles.length + unitRoles.length;
+
 /**
  * The person as stored, for an assistant. It never syncs sign-in groups, as its token names none,
  * so a role from one counts only for a while after the person signed in to the LMS itself.
@@ -159,10 +162,14 @@ export async function findPersonBySubject(
 ): Promise<SignedInPerson | undefined> {
   const all = await signInRows(db, subject);
   const rows = rowsOfOne(all, which);
-  const counted = rows.map((row) => (countsForAssistant(row) ? row : { ...row, role: null }));
-  const person = personIn(all, counted);
-  const isLess = rows.some(({ role }, at) => role !== counted[at].role);
-  return person && isLess ? { ...person, rolesNeedSignIn: true } : person;
+  const stored = personIn(all, rows);
+  const person = personIn(
+    all,
+    rows.map((row) => (countsForAssistant(row) ? row : { ...row, role: null })),
+  );
+  return stored && person && howMany(person) < howMany(stored)
+    ? { ...person, rolesNeedSignIn: true }
+    : person;
 }
 
 /**

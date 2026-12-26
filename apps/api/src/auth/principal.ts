@@ -42,8 +42,8 @@ export interface Principal {
   /** Set when the same sign-in account is a person in another organisation they may open. Never answered. */
   elsewhere?: true;
   /**
-   * For an AI assistant: a role from a sign-in group is left out, as the person last signed in to
-   * the LMS over a day ago.
+   * For an AI assistant: a role from a sign-in group is left out, as the person did not sign in and
+   * open this LMS in a browser in the last day, or nobody can tell.
    */
   rolesNeedSignIn?: true;
   /** For an AI assistant: the groups of tools the organisation turned off. Never answered. */

@@ -77,9 +77,13 @@ function difference<T extends Held>(missing: Awaited<ReturnType<typeof wanted>>,
   return { remove, keep, add: [...missing.values()] };
 }
 
+// While the sign-in server's clock is ahead of ours, each request of one sign-in seems a bit later.
+const SAME_SIGN_IN_MS = 60_000;
+
 /** From before this sign-in. An older token that is still good never takes the time back. */
 const isOlder = ({ signedInAt }: Held, signIn: Date | undefined): boolean =>
-  signIn !== undefined && (signedInAt === null || signedInAt < signIn);
+  signIn !== undefined &&
+  (signedInAt === null || signIn.getTime() - signedInAt.getTime() >= SAME_SIGN_IN_MS);
 
 /** `signIn`: when the person signed in. Left out, the times of their roles are not looked at. */
 export async function grantsMatch(

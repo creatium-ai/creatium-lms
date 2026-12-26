@@ -79,6 +79,36 @@ describe('a role from a sign-in group, for an assistant', () => {
     expect(await assistant(100)).toMatchObject({ roles: ['author'], rolesNeedSignIn: true });
   });
 
+  it('says nothing is missing when the role is also held by hand', async () => {
+    const { organisationId, id, assistant } = await editor();
+    await giveRoleRow(t.db, organisationId, id, 'author');
+
+    expect(await assistant(100)).not.toHaveProperty('rolesNeedSignIn');
+  });
+
+  it('counts from the next sign-in for a role from before the time was kept', async () => {
+    const { map, web, assistant } = await editor();
+    await map('/IT', 'auditor');
+    await web(undefined, '/IT');
+    await web(at(5), '/IT');
+
+    expect((await assistant(6))?.roles).toEqual(['auditor']);
+  });
+
+  it('writes once for one sign-in while the clock of the sign-in server is ahead', async () => {
+    const { web } = await editor();
+    await web(at(2), '/Editors');
+    const transaction = vi.spyOn(t.db, 'transaction');
+    try {
+      for (const seconds of [1, 2, 3]) {
+        await web(new Date(at(2).getTime() + seconds * 1000), '/Editors');
+      }
+      expect(transaction).not.toHaveBeenCalled();
+    } finally {
+      transaction.mockRestore();
+    }
+  });
+
   it('ends for a role over one unit too', async () => {
     const { organisationId, map, web, assistant } = await editor();
     const orgUnitId = await seedUnit(t.db, organisationId);

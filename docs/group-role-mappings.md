@@ -133,7 +133,8 @@ Move or remove its mapping before deleting the unit.
    The API checks the token on each authenticated request. An older, still-valid token can
    continue to grant the access it describes until it expires.
 3. For Claude and ChatGPT, a mapped role counts for 24 hours after the person last signed in on the
-   web. See [the assistant guide](architecture/mcp-server.md#roles-and-sign-in-groups).
+   web. Your Keycloak has to send `auth_time`, which the `basic` client scope of `lms-web` adds.
+   Without it a mapped role never counts there. See [the assistant guide](architecture/mcp-server.md#roles-and-sign-in-groups).
 
 A missing, empty or malformed claim gives no memberships from that source. Valid memberships
 from the other source still count. Each mapping has its own

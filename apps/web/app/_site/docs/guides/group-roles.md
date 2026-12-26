@@ -20,6 +20,6 @@ Give everyone in a group the same LMS role. When someone joins the group, they g
 - People need an LMS account first. A mapping gives a role, not an account.
 - Anyone who can add people to the group can give its role. Keep the list of who may do that short.
 - If you [require two-step sign-in](two-step.md#require-it-of-every-admin), Admin and Auditor also need it set up in Keycloak.
-- In Claude and ChatGPT, a role from a group counts for 24 hours after the person last signed in to the LMS in a browser. After that they sign in there once more.
+- In Claude and ChatGPT, a role from a group counts for 24 hours after the person last signed in and opened the LMS in a browser. After that they do so once more.
 - Removing a mapping takes the role away at once. People who also have it another way keep it.
 - An existing Keycloak needs a **Group Membership** mapper. The settings are in `docs/group-role-mappings.md`.

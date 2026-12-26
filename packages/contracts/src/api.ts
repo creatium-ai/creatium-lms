@@ -117,7 +117,8 @@ export const MeResponse = z.object({
   adminNeedsCode: AdminNeedsCode.optional(),
   /**
    * Only for an AI assistant. Set when a role from a sign-in group is left out of `roles` and
-   * `unitRoles`, as the person last signed in to the LMS itself over 24 hours ago.
+   * `unitRoles`: the person did not sign in and open this LMS in a browser in the last 24 hours, or
+   * nobody can tell.
    */
   rolesNeedSignIn: z.literal(true).optional(),
   /** Set when the account has, or may make, more than this one LMS. The menu then shows them. */
