@@ -59,6 +59,9 @@ export const MOVE_FINISHING_MESSAGE = 'A move is finishing. Try again in a minut
 export const MOVE_WAITING_MESSAGE =
   'A move is waiting for the old LMS to answer. If that is gone for good, whoever runs this server can open your LMS here.';
 
+/** In the message about a full storage. The admin pages have the way to those courses after it. */
+export const DELETED_COURSES_COUNT = 'Deleted courses count until they are gone for good.';
+
 export function companyLimitMessage(
   kind: 'people' | 'storage',
   limit: number,
@@ -67,7 +70,7 @@ export function companyLimitMessage(
   const size =
     kind === 'people' ? `${limit} ${limit === 1 ? 'person' : 'people'}` : `${limit} MB of storage`;
   const count = refused ? ` ${refused} ${refused === 1 ? 'person' : 'people'} did not fit.` : '';
-  const deleted = kind === 'storage' ? ' Deleted courses count until they are gone for good.' : '';
+  const deleted = kind === 'storage' ? ` ${DELETED_COURSES_COUNT}` : '';
   return `This LMS has a limit of ${size}.${count}${deleted} Ask the person who runs this LMS.`;
 }
 

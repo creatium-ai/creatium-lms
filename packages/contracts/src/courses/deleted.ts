@@ -2,6 +2,9 @@ import { z } from 'zod';
 import { Course, CourseListQuery } from './course.js';
 import { pageOf, PageQuery } from './paging.js';
 
+/** How long a deleted course is kept. The database has the same number, and a test holds them equal. */
+export const DELETED_COURSE_DAYS = 30;
+
 /** A deleted course while it can still be brought back. Nothing else of the API finds it. */
 export const RestorableCourse = Course.pick({ id: true, title: true, category: true }).extend({
   /** Left out unless the course is made of modules. */
