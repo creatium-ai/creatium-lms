@@ -76,6 +76,7 @@ describe('captions that are as the sender saw them', () => {
     const ahead = new Date(Date.now() + 60_000);
     await t.db.update(videoCaptions).set({ updatedAt: ahead });
     expect(await save('second', ahead)).toBe('saved');
+    expect((await now())?.getTime()).toBeGreaterThan(ahead.getTime());
     expect(await save('third', ahead)).toBe('moved');
     expect(await words()).toEqual(['second']);
   });
