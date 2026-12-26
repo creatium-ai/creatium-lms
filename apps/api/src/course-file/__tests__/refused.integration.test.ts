@@ -322,6 +322,21 @@ describe('nothing of a good file stays either', () => {
     });
   });
 
+  it('when the database refuses the course after its files were stored', async () => {
+    const store = vi.spyOn(w.media, 'put');
+    const change = w.db.transaction.bind(w.db);
+    let refused = 0;
+    vi.spyOn(w.db, 'transaction').mockImplementation((...asked) => {
+      if (store.mock.calls.length > 0 && refused === 0) {
+        refused += 1;
+        return Promise.reject(new Error('the database refuses'));
+      }
+      return change(...asked);
+    });
+    expect(await refusedWith(buildZip(specs(whole)))).toMatchObject({ status: 500 });
+    expect(refused).toBe(1);
+  });
+
   it('when storage stops halfway', async () => {
     const { put: store } = w.media;
     let count = 0;

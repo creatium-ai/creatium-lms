@@ -1,49 +1,20 @@
 import { type CourseContents, readCourseContents } from '@open-lms/db';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type Actor } from '../../__tests__/world.js';
 import { courseXml } from '../../cmi5/__tests__/cmi5-world.js';
-import { manifest12, onDisk } from '../../scorm/package/__tests__/packages.js';
-import { buildZip } from '../../scorm/package/__tests__/zip-builder.js';
-import { listZip } from '../../scorm/package/zip.js';
+import { manifest12 } from '../../scorm/package/__tests__/packages.js';
 import { checkPackages } from '../check-packages.js';
-import { Files } from '../files.js';
-import { type CourseFile, HEADER } from '../format.js';
-import { COURSE_FILE_LIMITS, MAX_MANIFEST_BYTES } from '../limits.js';
+import { MAX_MANIFEST_BYTES } from '../limits.js';
 import { checkSize } from '../size.js';
 import { type CourseWorld, openCourseWorld } from './course-world.js';
+import { type Content, courseOf, filesOf, LESSONS } from './one-package.js';
 
-const LESSONS = 40;
 const SHARE = MAX_MANIFEST_BYTES / LESSONS;
 const TOO_LARGE = 'The manifests of its packages are too large together';
 
-type Content = NonNullable<CourseFile['modules']>[number]['lessons'][number]['content'];
-const about = { title: 'All', description: null, objectives: [], category: null, cover: null };
-/** A course whose lessons all play from one package. */
-const courseOf = (content: Content): CourseFile => ({
-  ...{ ...HEADER, ...about, inOrder: false, content: null },
-  modules: [
-    {
-      title: 'All',
-      lessons: Array.from({ length: LESSONS }, () => ({
-        title: 'One',
-        description: null,
-        content,
-      })),
-    },
-  ],
-});
 /** The same text, made longer where nobody reads it. */
 const padded = (xml: string, bytes: number) =>
   `${xml}<!--${'x'.repeat(bytes - Buffer.byteLength(xml) - 7)}-->`;
-
-async function filesOf(name: string, manifest: string) {
-  const entries = [
-    { name: `packages/1/${name}`, data: manifest, method: 0 },
-    { name: 'packages/1/index.html', data: 'x' },
-  ];
-  const listing = await listZip(await onDisk(buildZip(entries)), COURSE_FILE_LIMITS);
-  return { open: vi.spyOn(listing, 'open'), files: new Files(listing) };
-}
 
 describe('the manifests of all packages, on the way in', () => {
   const cmi5: Content = { kind: 'cmi5', package: 'packages/1' };
