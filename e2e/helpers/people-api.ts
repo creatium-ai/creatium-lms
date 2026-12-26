@@ -32,6 +32,20 @@ export const CURSOR_PAST_THE_END = Buffer.from(
   JSON.stringify(['zzzz', 'ffffffff-ffff-4fff-8fff-ffffffffffff']),
 ).toString('base64url');
 
+/** Another admin corrects the email of somebody who has not signed in yet. */
+export async function changeEmail(
+  request: APIRequestContext,
+  token: string,
+  id: string,
+  email: string,
+): Promise<void> {
+  const response = await request.patch(`${MOCK_API_URL}/people/${id}`, {
+    headers: { authorization: `Bearer ${token}` },
+    data: { email },
+  });
+  expect(response.ok(), 'mock API changed the email').toBe(true);
+}
+
 /** Another admin adds a person. Answers with their id. */
 export async function addPerson(
   request: APIRequestContext,
