@@ -26,7 +26,12 @@ beforeEach(async () => {
 
 const key = (lastFour: string) => ({ sealedKey: `sealed-${lastFour}`, sealedWith: 'k1', lastFour });
 const save = (input: Partial<AiProviderInput> = {}) =>
-  saveAiProvider(t.db, admin, access, { provider: 'openai', model: 'm1', endpoint: null, ...input });
+  saveAiProvider(t.db, admin, access, {
+    provider: 'openai',
+    model: 'm1',
+    endpoint: null,
+    ...input,
+  });
 const remove = (seenChangedAt?: Date | null) =>
   removeAiProvider(t.db, admin, access, 'openai', seenChangedAt);
 const stored = () => findAiKey(t.db, org, 'openai');
