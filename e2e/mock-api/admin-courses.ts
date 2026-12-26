@@ -27,6 +27,7 @@ import {
   stored,
 } from './admin-modules.ts';
 import { failure, type Answer, type SentCode } from './answers.ts';
+import { changedMeanwhile, type SeenBefore } from './changed-meanwhile.ts';
 import { changeOwnDue, changeRuleDue, daysFromNow, removeOwn, withDue } from './course-due.ts';
 import {
   COURSES,
@@ -268,7 +269,11 @@ function savePicture({ token, state, body }: Call, course: Course): Answer {
 }
 
 function change(call: Call, course: Course): Answer {
-  const { body } = call;
+  const refused = changedMeanwhile(course, call.body);
+  if (refused) {
+    return refused;
+  }
+  const { was: _, ...body } = call.body as Call['body'] & SeenBefore;
   const content =
     body.content === undefined ? course.content : stored(body.content, course.content);
   const next = {
