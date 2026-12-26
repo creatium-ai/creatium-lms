@@ -66,6 +66,9 @@ function toolsOf(token: string): LtiTool[] {
   return tools;
 }
 
+/** Whether this token's install opens no tools now. */
+export const toolsAreOff = (token: string): boolean => installs.get(token) === 'off';
+
 export const hasTool = (token: string, toolId: string): boolean =>
   toolsOf(token).some(({ id }) => id === toolId);
 
@@ -127,7 +130,7 @@ function choices(token: string): Answer {
     return failure('forbidden');
   }
   const items = toolsOf(token).map(({ id, name }) => ({ id, name }));
-  return { status: 200, body: { items } };
+  return { status: 200, body: { items, isOff: toolsAreOff(token) } };
 }
 
 async function answerAdmin(
