@@ -84,12 +84,27 @@ type CourseCreated = { copiedFrom?: string };
 
 const KEEPERS = ['rule', 'path'] as const;
 export type EnrolmentGiven = { courseId: string; due?: DueKind };
+/** UTC days, or `none`. */
+export type EnrolmentEnd = { courseId: string; from: string; to: string };
 /** `keptBy` is there when a rule or a learning path still covers the person, who stays enrolled. */
 export type EnrolmentTaken = { courseId: string; keptBy?: (typeof KEEPERS)[number] };
 
 const enrolmentGiven = ({ courseId, due }: EnrolmentGiven): EnrolmentGiven => ({
   courseId: id(courseId),
   ...dueKind(due),
+});
+
+function day(value: unknown): string {
+  if (typeof value !== 'string' || !/^(none|\d{4}-\d{2}-\d{2})$/.test(value)) {
+    throw new Error('audit: an end of access is recorded by its days only');
+  }
+  return value;
+}
+
+const enrolmentEnd = ({ courseId, from, to }: EnrolmentEnd): EnrolmentEnd => ({
+  courseId: id(courseId),
+  from: day(from),
+  to: day(to),
 });
 
 const enrolmentTaken = ({ courseId, keptBy }: EnrolmentTaken): EnrolmentTaken => ({
@@ -138,6 +153,7 @@ export interface CourseAudit {
   'enrolment.added': EnrolmentGiven;
   'enrolment.removed': EnrolmentTaken;
   'enrolment.due_changed': EnrolmentGiven;
+  'enrolment.end_changed': EnrolmentEnd;
   'enrolment.exported': AllLearnersExported;
   'enrolment_rule.created': RuleOnCourse;
   'enrolment_rule.deleted': RuleOnCourse;
@@ -157,6 +173,7 @@ export const COURSE_DETAILS = {
   'enrolment.added': enrolmentGiven,
   'enrolment.removed': enrolmentTaken,
   'enrolment.due_changed': enrolmentGiven,
+  'enrolment.end_changed': enrolmentEnd,
   'enrolment.exported': allLearnersExported,
   'enrolment_rule.created': ruleOnCourse,
   'enrolment_rule.deleted': ruleOnCourse,
@@ -176,6 +193,7 @@ export const COURSE_TARGETS = {
   'enrolment.added': 'person',
   'enrolment.removed': 'person',
   'enrolment.due_changed': 'person',
+  'enrolment.end_changed': 'person',
   'enrolment.exported': 'organisation',
   'enrolment_rule.created': 'course',
   'enrolment_rule.deleted': 'course',

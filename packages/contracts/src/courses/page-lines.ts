@@ -16,7 +16,14 @@ export interface LineLook {
   indent?: number;
   spacing?: LineSpacing;
 }
-export type PageInline = { type: 'text'; text: string; marks?: PageMark[] } | { type: 'hardBreak' };
+export const MAX_EQUATION_LENGTH = 1000;
+/** An equation among the words, as its author typed it in LaTeX. */
+export interface PageEquation {
+  type: 'math';
+  attrs: { tex: string };
+}
+export type PageInline =
+  { type: 'text'; text: string; marks?: PageMark[] } | { type: 'hardBreak' } | PageEquation;
 export interface PageParagraph {
   type: 'paragraph';
   attrs?: LineLook;
@@ -55,6 +62,10 @@ export const paragraphWith = (href: z.ZodType<string, string>) => {
       marks: marksWith(href).optional(),
     }),
     z.strictObject({ type: z.literal('hardBreak') }),
+    z.strictObject({
+      type: z.literal('math'),
+      attrs: z.strictObject({ tex: PageText.max(MAX_EQUATION_LENGTH).regex(/\S/) }),
+    }),
   ]);
   return {
     inline,

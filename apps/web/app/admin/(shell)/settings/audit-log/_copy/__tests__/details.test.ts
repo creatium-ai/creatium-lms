@@ -115,6 +115,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'enrolment.added': ['person', { courseId: ID }],
   'enrolment.removed': ['person', { courseId: ID, keptBy: 'rule' }],
   'enrolment.due_changed': ['person', { courseId: ID, due: 'fixed' }],
+  'enrolment.end_changed': ['person', { courseId: ID, from: 'none', to: '2027-01-14' }],
   'enrolment.exported': ['organisation', { filter: 'late', lines: '3', unitId: ID }],
   'enrolment_rule.created': ['course', RULE],
   'enrolment_rule.deleted': ['course', RULE],
@@ -211,6 +212,13 @@ describe('the details of a record', () => {
   ])('says who an enrolment rule for a %s covers, without its id', (kind, words) => {
     const ruleId = '11111111-1111-4111-8111-111111111109';
     expect(linesOf({ ruleId, kind })).toEqual([words]);
+  });
+
+  it.each([
+    ['none', '2027-01-14', ['Before: no end', 'Access ends: 14 Jan 2027']],
+    ['2027-01-14', 'none', ['Before: 14 Jan 2027', 'Access ends: no end']],
+  ])('says when access ended before, %s, and ends now, %s', (from, to, said) => {
+    expect(linesOf({ from, to }, {}, 'person')).toEqual(said);
   });
 
   it.each([

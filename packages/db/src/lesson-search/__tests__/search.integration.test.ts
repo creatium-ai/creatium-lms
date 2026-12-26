@@ -5,6 +5,7 @@ import { LINK_CONTENT, seedCourse, seedEnrolment } from '../../__tests__/course-
 import { LINK_ITEM } from '../../__tests__/module-seeds.js';
 import { PAGE_ITEM, seedPage } from '../../__tests__/page-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
+import { ENDED, setEnd } from '../../__tests__/access-end.js';
 import { removeEnrolment } from '../../courses/enrolments.js';
 import * as schema from '../../schema.js';
 import { searchMyLessons } from '../search.js';
@@ -169,6 +170,7 @@ describe('what a search in lessons never finds', () => {
       },
     ],
     ['the lesson was removed', (who) => hideItem(t.db, who.items[0])],
+    ['access has ended', (who) => setEnd(t.db, who, ENDED)],
   ])('is a lesson once %s', async (_what, change) => {
     const who = await withPage('Secret words');
     expect(await titles(who, 'secret')).toEqual(['A page']);

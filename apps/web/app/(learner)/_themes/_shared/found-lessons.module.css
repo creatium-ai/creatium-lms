@@ -1,0 +1,79 @@
+/* Lessons found by the search, in one glass card. Sizes and colors come from the theme. */
+.lessons {
+  overflow: hidden;
+  background: var(--glass);
+  backdrop-filter: blur(22px) saturate(1.35);
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--corner);
+}
+
+.lesson {
+  position: relative;
+  padding: 14px 16px;
+}
+
+.lesson + .lesson {
+  border-top: 1px solid var(--glass-edge);
+}
+
+.lesson:hover {
+  background: var(--hover);
+}
+
+.lesson h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: inherit;
+  font-weight: 500;
+  color: var(--teal);
+}
+
+/* All of the row is the link. */
+.lesson h3 a::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.lesson h3 a:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.lesson:has(a:focus-visible) {
+  outline: 3px solid var(--teal);
+  outline-offset: -3px;
+  border-radius: var(--corner-small);
+}
+
+.lesson mark {
+  font-weight: 600;
+  color: var(--teal);
+  background: none;
+}
+
+.lesson p {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+
+/* Keep the course name to distinguish lessons with the same title. */
+@media (width < 700px) {
+  .lesson .piece {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+@media (width >= 700px) {
+  .lesson {
+    padding: 18px 24px;
+  }
+
+  .lesson .piece {
+    margin-top: 8px;
+  }
+}

@@ -20,6 +20,9 @@ export const PAGE_HEADING_LEVELS = [2, 3] as const;
 /** How much of the page a picture takes. One without a size is as large as it can be. */
 export const PICTURE_SIZES = ['small', 'medium', 'full'] as const;
 export type PictureSize = (typeof PICTURE_SIZES)[number];
+/** Beside the words, which go around it. Without one, a picture has its lines to itself. */
+export const PICTURE_SIDES = ['start', 'end'] as const;
+export type PictureSide = (typeof PICTURE_SIDES)[number];
 
 export const MAX_EMBED_TITLE_LENGTH = 200;
 /** How high another site stands in a page. One without a height is of the middle one. */
@@ -28,7 +31,13 @@ export type EmbedHeight = (typeof EMBED_HEIGHTS)[number];
 
 export interface PagePicture {
   type: 'image';
-  attrs: { pictureId: string; alt: string; size?: PictureSize; caption?: string };
+  attrs: {
+    pictureId: string;
+    alt: string;
+    size?: PictureSize;
+    side?: PictureSide;
+    caption?: string;
+  };
 }
 export interface PageButton {
   type: 'button';
@@ -71,12 +80,18 @@ export type PageBlock =
   | { type: 'video'; attrs: { url: string } };
 const picture = z.strictObject({
   type: z.literal('image'),
-  attrs: z.strictObject({
-    pictureId: z.guid(),
-    alt: PageText.max(MAX_PICTURE_TEXT_LENGTH).or(z.literal('')),
-    size: z.enum(PICTURE_SIZES).optional(),
-    caption: PageText.max(MAX_PICTURE_TEXT_LENGTH).optional(),
-  }),
+  attrs: z
+    .strictObject({
+      pictureId: z.guid(),
+      alt: PageText.max(MAX_PICTURE_TEXT_LENGTH).or(z.literal('')),
+      size: z.enum(PICTURE_SIZES).optional(),
+      side: z.enum(PICTURE_SIDES).optional(),
+      caption: PageText.max(MAX_PICTURE_TEXT_LENGTH).optional(),
+    })
+    .refine(({ side, size }) => !side || size === 'small' || size === 'medium', {
+      path: ['side'],
+      message: 'A full-width picture has no room for text beside it.',
+    }),
 });
 
 const buttonTo = (url: z.ZodType<string, string>) =>

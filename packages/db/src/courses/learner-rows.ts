@@ -15,6 +15,7 @@ export interface LearnerProgress extends EnrolmentProgress {
   byHand: boolean;
   /** The due date given to this person alone. A rule can make `dueAt` earlier. */
   ownDueAt: Date | null;
+  endsAt: Date | null;
 }
 
 /** Which enrolments to read. The first ones by `first`, or any where the limit is not reached. */
@@ -80,4 +81,5 @@ export const toLearner = (row: LearnerRow): LearnerProgress => ({
   email: row.email,
   byHand: row.enrolment.byHand,
   ownDueAt: row.enrolment.dueAt,
+  endsAt: row.enrolment.removedAt ? null : row.enrolment.endsAt,
 });
