@@ -59,7 +59,7 @@ describe('a lesson that got locked while its page stood open', () => {
     // The video can be opened on the page as it was read; the order was set just after.
     vi.mocked(readOutline).mockResolvedValue({ ok: true, data: inOrder(outline()) });
     show(ITEMS.game, outline());
-    await act(async () => screen.getByRole('button', { name: 'Start the item' }).click());
+    await act(async () => screen.getByRole('button', { name: 'Start the lesson' }).click());
     expect(screen.getByText('This lesson is not open yet')).toBeTruthy();
   });
 });
