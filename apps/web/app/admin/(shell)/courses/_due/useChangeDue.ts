@@ -1,6 +1,5 @@
 'use client';
 
-import type { DueDate } from '@open-lms/contracts';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import type { DueResult } from '../_actions/due';

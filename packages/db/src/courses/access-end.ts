@@ -59,15 +59,19 @@ export interface AskedDays {
   end?: EndChange;
 }
 
+const dueMovedSince = (current: Days, { dueAt, dueWas }: AskedDays): boolean =>
+  dueAt !== undefined && movedSince(current.dueAt, { at: dueAt, was: dueWas });
+
 /** The dates an enrolment held by the caller is to have, or why it may not have them. */
 export async function nextDays(
   tx: Transaction,
   current: Days,
-  { dueAt, dueWas, end }: AskedDays,
+  asked: AskedDays,
 ): Promise<Days | EndRefusal> {
-  if (dueAt !== undefined && movedSince(current.dueAt, { at: dueAt, was: dueWas })) {
+  if (dueMovedSince(current, asked)) {
     return 'due_moved';
   }
+  const { dueAt, end } = asked;
   const next = {
     dueAt: dueAt === undefined ? current.dueAt : dueAt,
     endsAt: end ? end.at : current.endsAt,
