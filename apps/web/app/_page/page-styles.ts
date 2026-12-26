@@ -1,6 +1,7 @@
 'use client';
 
 import { styled, type CSSObject, type Theme } from '@mui/material/styles';
+import { beside } from './beside';
 import { lineLooks } from './line-look';
 import { CORNER, fold, lead, note, table } from './part-styles';
 import { wordMarks } from './word-colors';
@@ -48,6 +49,9 @@ export const pageText = (theme: Theme): CSSObject => ({
   ...lists,
   ...headings(theme),
   '& p': { margin: '0 0 1em' },
+  '& math': { fontSize: '1.15em', maxWidth: '100%', overflowX: 'auto', overflowY: 'hidden' },
+  '& mtable[columnalign="right left"] mtd:first-child': { textAlign: 'right' },
+  '& mtable[columnalign="right left"] mtd:last-child': { textAlign: 'left' },
   '& strong': { fontWeight: 600 },
   ...wordMarks(theme),
   ...lineLooks(theme),
@@ -74,7 +78,7 @@ export const pageText = (theme: Theme): CSSObject => ({
   '& > :last-child': { marginBottom: 0 },
 });
 
-export const PageText = styled('div')(({ theme }) => pageText(theme));
+export const PageText = styled('div')(({ theme }) => ({ ...pageText(theme), ...beside(theme) }));
 
 /** A picture, a video or an embed, with the same room above and under it. */
 export const Figure = styled('figure')({ margin: '1.5em 0' });

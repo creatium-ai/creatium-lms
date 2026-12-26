@@ -112,9 +112,14 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
     },
   ],
   'course.learners_exported': ['course', { filter: 'late', rows: '3' }],
+  'course.category_renamed': [
+    'organisation',
+    { category: 'Field sales', previousCategory: 'Sales', courses: '5' },
+  ],
   'enrolment.added': ['person', { courseId: ID }],
   'enrolment.removed': ['person', { courseId: ID, keptBy: 'rule' }],
   'enrolment.due_changed': ['person', { courseId: ID, due: 'fixed' }],
+  'enrolment.end_changed': ['person', { courseId: ID, from: 'none', to: '2027-01-14' }],
   'enrolment.exported': ['organisation', { filter: 'late', lines: '3', unitId: ID }],
   'enrolment_rule.created': ['course', RULE],
   'enrolment_rule.deleted': ['course', RULE],
@@ -214,6 +219,13 @@ describe('the details of a record', () => {
   });
 
   it.each([
+    ['none', '2027-01-14', ['Before: no end', 'Access ends: 14 Jan 2027']],
+    ['2027-01-14', 'none', ['Before: 14 Jan 2027', 'Access ends: no end']],
+  ])('says when access ended before, %s, and ends now, %s', (from, to, said) => {
+    expect(linesOf({ from, to }, {}, 'person')).toEqual(said);
+  });
+
+  it.each([
     ['person', 'none', 'Assigned to: a person', 'No due date'],
     ['group', 'fixed', 'Assigned to: a group', 'Due on a fixed date'],
     ['unit', 'relative', 'Assigned to: a team or division', 'Due a number of days after it starts'],
@@ -249,6 +261,16 @@ describe('the details of a record', () => {
       'Course: a course',
       'Still enrolled by a learning path',
     ]);
+  });
+
+  it('says both names of a category and how many courses it is on, also when only a capital changed', () => {
+    const details = { category: 'Sales', previousCategory: 'sales', courses: '1' };
+    expect(linesOf(details, {}, 'organisation')).toEqual([
+      'Category: Sales',
+      'Category before: sales',
+      '1 course',
+    ]);
+    expect(linesOf({ ...details, courses: '5' }, {}, 'organisation')).toContain('5 courses');
   });
 
   it('names the course that another is a copy of', () => {

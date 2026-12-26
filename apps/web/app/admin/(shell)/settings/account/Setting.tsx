@@ -8,7 +8,7 @@ import * as S from './styles';
 export function Setting(props: {
   icon: ReactNode;
   name: string;
-  state: string;
+  state: ReactNode;
   /** A screen reader hears the state when it changes. */
   live?: boolean;
   children: ReactNode;

@@ -4,10 +4,12 @@ import {
   DeletedCourse,
   EnrolledByHand,
   Enrolment,
+  RenamedCategory,
   ReportCourseList,
   type CreateCourseBody,
   type LearnersFileQuery,
   type OwnDueDate,
+  type RenameCategoryBody,
   type UpdateCourseBody,
 } from '@open-lms/contracts';
 import { cache } from 'react';
@@ -36,6 +38,16 @@ export const loadCourseCategories = cache(
     return answer.ok ? answer.data.items : null;
   },
 );
+
+/** Another name for a category on all its courses. A 409 says that it is in use, without `merge`. */
+export const renameCourseCategory = (
+  body: RenameCategoryBody,
+  session?: ApiSession,
+): Promise<ApiResult<RenamedCategory>> =>
+  callAdminApi(
+    { method: 'PATCH', path: '/course-categories', body, shape: RenamedCategory },
+    session,
+  );
 
 /** The names in use, to offer them in the course form. */
 export const loadCategoryNames = async (): Promise<string[]> =>

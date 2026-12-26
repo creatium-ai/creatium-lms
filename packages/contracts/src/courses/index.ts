@@ -1,5 +1,6 @@
 export * from './active-course.js';
 export * from './attempt.js';
+export * from './category.js';
 export * from './cmi5.js';
 export * from './content.js';
 export * from './course.js';
@@ -16,4 +17,5 @@ export * from './page.js';
 export * from './paging.js';
 export * from './scorm.js';
 export * from './seen.js';
+export * from './spreadsheet.js';
 export * from './video.js';

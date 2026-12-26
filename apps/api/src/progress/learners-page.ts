@@ -36,6 +36,10 @@ export async function learnersPage(db: Database, asked: CourseLearnersRequest) {
   if (!page) {
     throw noSuchCourse();
   }
-  const items = page.items.map((item) => ({ ...item, ownDueAt: isoOrNull(item.ownDueAt) }));
+  const items = page.items.map((item) => ({
+    ...item,
+    ownDueAt: isoOrNull(item.ownDueAt),
+    endsAt: isoOrNull(item.endsAt),
+  }));
   return progressPage(db, asked.scope, { ...page, items });
 }
