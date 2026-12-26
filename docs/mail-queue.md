@@ -67,7 +67,8 @@ Then add a writer for the kind in the same file. It is called at the moment of
 sending, reads what is true then, and answers nothing when there is nothing left to say.
 
 All that waits for one person, and is of one kind, goes into one email. Only what failed before waits
-for its own next try. The writer reads what it says through `readForEmail`, as `readCourseLetter`
+for its own next try. While one is on its way, nothing else of that kind is taken for the same person:
+what the next one says can depend on how the first one went. The writer reads what it says through `readForEmail`, as `readCourseLetter`
 does. That first puts back what may not be sent any more since the email was taken, as its course is
 not published now. The writer finds the rest by `claim`, and nothing changes in between.
 

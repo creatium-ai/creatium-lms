@@ -204,4 +204,37 @@ describe('several courses in one reminder', () => {
     await dropEmail(t.db, again);
     expect(await w.look(t.db, org)).toEqual([]);
   });
+
+  describe('while one of that day is on its way', () => {
+    const retryIsDue = () =>
+      t.db.update(mailQueue).set({ sendAt: past }).where(eq(mailQueue.state, 'waiting'));
+    /** Another server looks for something to send before the first one said how it went. */
+    const onItsWay = async () => {
+      const first = await give(7);
+      await emailFailed(t.db, await taken(), { failure: 'EENVELOPE 550', is: 'refused' });
+      const second = await give(-1);
+      const email = await taken();
+      expect(await named(email)).toEqual([second, first]);
+      await retryIsDue();
+      expect(await w.next(t.db)).toBeUndefined();
+      return { email, both: [second, first] };
+    };
+
+    it('says nothing more once that one was sent', async () => {
+      const { email } = await onItsWay();
+      await emailSent(t.db, email);
+      expect(await readDueLetter(t.db, (await w.next(t.db))!)).toBeUndefined();
+    });
+
+    it('names both courses once when that one failed', async () => {
+      const { email, both } = await onItsWay();
+      await emailFailed(t.db, email, { failure: 'ETIMEDOUT', is: 'later' });
+      const retry = (await w.next(t.db))!;
+      expect(await named(retry)).toEqual(both);
+      await retryIsDue();
+      expect(await w.next(t.db)).toBeUndefined();
+      await emailSent(t.db, retry);
+      expect(await readDueLetter(t.db, (await w.next(t.db))!)).toBeUndefined();
+    });
+  });
 });
