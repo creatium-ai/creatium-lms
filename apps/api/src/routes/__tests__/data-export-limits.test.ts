@@ -12,6 +12,7 @@ let t: OpenTestDb;
 let admin: Principal;
 let learner: Principal;
 let another: Principal;
+let third: Principal;
 
 beforeAll(async () => {
   t = await openTestDb();
@@ -19,6 +20,7 @@ beforeAll(async () => {
   admin = await seedPrincipal(t, company, 'admin');
   learner = await seedPrincipal(t, company);
   another = await seedPrincipal(t, await seedOrganisation(t.db));
+  third = await seedPrincipal(t, await seedOrganisation(t.db));
 });
 afterAll(() => t.close());
 
@@ -40,12 +42,12 @@ function server() {
     });
 }
 
-it('lets each caller make only one file at a time across both routes', async () => {
+it('makes one file at a time for a company, and leaves the other place to others', async () => {
   const ask = server();
   const [own, other, independent] = await Promise.all([
     ask(admin),
     ask(admin, `/people/${learner.id}/data-export`),
-    ask(learner),
+    ask(another),
   ]);
   expect([own.status, other.status, independent.status]).toEqual([200, 429, 200]);
   expect(ErrorBody.parse(other.body).error.message).toMatch(/at once.*try again/i);
@@ -56,7 +58,7 @@ it('does not count tries turned away while two other files are being made', asyn
   const ask = server();
   const [first, second, ...busy] = await Promise.all([
     ask(admin),
-    ask(learner),
+    ask(third),
     ...Array.from({ length: 10 }, () => ask(another)),
   ]);
   expect([first.status, second.status]).toEqual([200, 200]);

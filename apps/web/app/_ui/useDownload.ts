@@ -25,6 +25,7 @@ export function saveFile(file: Blob, name: string): void {
 
 const SIGNED_OUT = 401;
 const FORBIDDEN = 403;
+const TOO_LARGE = 413;
 const TOO_MANY_REQUESTS = 429;
 
 /** The status of an answer that is no file; 0 when there was none. */
@@ -56,6 +57,8 @@ function messageOf(status: number | null): string {
       return 'Your sign-in has changed. Reloading.';
     case FORBIDDEN:
       return 'You no longer have permission to do this.';
+    case TOO_LARGE:
+      return 'There is too much data for one file. Ask whoever runs this LMS for a copy.';
     case TOO_MANY_REQUESTS:
       return 'Too many downloads. Try again in a few minutes.';
     default:
