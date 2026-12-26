@@ -1,0 +1,194 @@
+import { and, eq, sql, type SQL } from 'drizzle-orm';
+import { recordAudit, type AuditActor, type Transaction } from '../audit.js';
+import { rowsOf } from '../courses/raw.js';
+import { enrolmentRules } from '../schema.js';
+import { type Database } from '../sign-in.js';
+
+interface Owed {
+  userId: string;
+  courseId: string;
+}
+
+/**
+ * Who has finished a course that gives another one, and is not given it yet or has no start of its
+ * due date. The people are those of the "course" branch of the view "enrolment_rule_matches",
+ * without the deactivated, whom an apply leaves out: they would be found again each time.
+ */
+const owed = (what: SQL, where: SQL): SQL => sql`select distinct ${what}
+  from enrolment_rules r
+  join enrolments e on e.organisation_id = r.organisation_id and e.course_id = r.after_course_id
+  join users u on u.id = e.user_id and u.status <> 'deactivated'
+  where r.kind = 'course' and e.completed_at is not null
+    and (e.removed_at is null or e.completed_at <= e.removed_at)
+    and (
+      not exists (select 1 from enrolments given
+        where given.user_id = e.user_id and given.course_id = r.course_id
+          and given.removed_at is null)
+      or (coalesce(r.due_at::text, r.due_days::text) is not null
+        and not exists (select 1 from enrolment_rule_coverage c
+          where c.rule_id = r.id and c.user_id = e.user_id and c.ended_at is null))
+    )
+    and ${where}`;
+
+const PEOPLE = sql`e.user_id::text as "userId", r.course_id::text as "courseId"`;
+
+/** `all`: whenever they finished. Otherwise only those of the last day, which an index finds. */
+export interface Look {
+  all: boolean;
+}
+
+const lately = ({ all }: Look): SQL =>
+  all ? sql`true` : sql`e.completed_at > now() - interval '1 day'`;
+
+/** Applies the rules of these courses to these people. Gives how many courses were given. */
+async function apply(
+  tx: Transaction,
+  organisationId: string,
+  people: string[],
+  courses: string[],
+): Promise<number> {
+  const [{ given }] = await rowsOf<{ given: number }>(
+    tx,
+    sql`select enrolled + restored as "given" from enrolment_rules_apply(${organisationId},
+      ${sql.param(people)}::uuid[], ${sql.param(courses)}::uuid[])`,
+  );
+  return given;
+}
+
+async function applyOwed(tx: Transaction, organisationId: string, where: SQL): Promise<number> {
+  const found = await rowsOf<Owed>(
+    tx,
+    owed(PEOPLE, sql`r.organisation_id = ${organisationId} and ${where}`),
+  );
+  if (found.length === 0) {
+    return 0;
+  }
+  const people = [...new Set(found.map(({ userId }) => userId))];
+  const courses = [...new Set(found.map(({ courseId }) => courseId))];
+  return apply(tx, organisationId, people, courses);
+}
+
+/**
+ * Holds an open company and the lock of its rules, or answers false at once: nobody who finishes a
+ * course, and no second server, waits here. Closing the company waits for the holder.
+ */
+async function holdIfFree(tx: Transaction, organisationId: string): Promise<boolean> {
+  const open = await rowsOf(
+    tx,
+    sql`select 1 from organisations where id = ${organisationId} and closed_at is null
+      for share skip locked`,
+  );
+  if (open.length === 0) {
+    return false;
+  }
+  // A company that came from another LMS has rules and no such row yet. Asked first, because an
+  // insert that finds the row waits for whoever is changing it.
+  await tx.execute(sql`insert into enrolment_rule_versions (organisation_id, version)
+    select ${organisationId}, 1 where not exists (
+      select 1 from enrolment_rule_versions where organisation_id = ${organisationId})
+    on conflict do nothing`);
+  const free = await rowsOf(
+    tx,
+    sql`select 1 from enrolment_rule_versions where organisation_id = ${organisationId}
+      for update skip locked`,
+  );
+  return free.length > 0;
+}
+
+export interface FinishedCourse {
+  organisationId: string;
+  userId: string;
+  courseId: string;
+}
+
+/** `busy`: the company's rules were being applied, so the next look gives it. */
+export type GivenAfter = { status: 'applied'; given: number } | { status: 'no_rule' | 'busy' };
+
+/** Gives a person the courses that come after one they have just finished, once that is saved. */
+export async function giveCoursesAfter(
+  db: Database,
+  { organisationId, userId, courseId }: FinishedCourse,
+): Promise<GivenAfter> {
+  const next = await db
+    .select({ courseId: enrolmentRules.courseId })
+    .from(enrolmentRules)
+    .where(
+      and(
+        eq(enrolmentRules.afterCourseId, courseId),
+        eq(enrolmentRules.organisationId, organisationId),
+      ),
+    );
+  if (next.length === 0) {
+    return { status: 'no_rule' };
+  }
+  return db.transaction(async (tx) => {
+    if (!(await holdIfFree(tx, organisationId))) {
+      return { status: 'busy' };
+    }
+    const courses = next.map((rule) => rule.courseId);
+    return { status: 'applied', given: await apply(tx, organisationId, [userId], courses) };
+  });
+}
+
+/** After an author's change finished people. The caller holds the lock of the rules. */
+export async function giveAfterSettling(tx: Transaction, courseId: string): Promise<void> {
+  const [rule] = await tx
+    .select({ organisationId: enrolmentRules.organisationId })
+    .from(enrolmentRules)
+    .where(eq(enrolmentRules.afterCourseId, courseId))
+    .limit(1);
+  if (rule) {
+    await applyOwed(tx, rule.organisationId, sql`r.after_course_id = ${courseId}`);
+  }
+}
+
+/** The open companies with someone who finished a course and was not given the next one. */
+export async function companiesOwedCourses(db: Database, look: Look): Promise<string[]> {
+  const found = await rowsOf<{ id: string }>(
+    db,
+    owed(
+      sql`r.organisation_id::text as "id"`,
+      sql`${lately(look)} and exists (select 1 from organisations o
+        where o.id = r.organisation_id and o.closed_at is null)`,
+    ),
+  );
+  return found.map(({ id }) => id);
+}
+
+/**
+ * Gives one company's people what they are owed. Looked up again under the lock, so what another
+ * server gave a moment ago is not given twice. Nothing when someone else is busy there.
+ */
+export const giveOwedCourses = (
+  db: Database,
+  organisationId: string,
+  look: Look,
+): Promise<number> =>
+  db.transaction(async (tx) =>
+    (await holdIfFree(tx, organisationId)) ? applyOwed(tx, organisationId, lately(look)) : 0,
+  );
+
+interface RuleAfter {
+  ruleId: string;
+  given: string;
+}
+
+/** The rules that wait for this course. The caller holds the lock of the rules. */
+export const rulesAfter = (tx: Transaction, courseId: string): Promise<RuleAfter[]> =>
+  tx
+    .select({ ruleId: enrolmentRules.id, given: enrolmentRules.courseId })
+    .from(enrolmentRules)
+    .where(eq(enrolmentRules.afterCourseId, courseId));
+
+/** The rules that waited for a deleted course went with it. Each is recorded on what it gave. */
+export async function recordRulesGone(
+  tx: Transaction,
+  actor: AuditActor,
+  afterCourseId: string,
+  rules: readonly RuleAfter[],
+): Promise<void> {
+  for (const { ruleId, given } of rules) {
+    const details = { ruleId, kind: 'course' as const, afterCourseId };
+    await recordAudit(tx, actor, { action: 'enrolment_rule.deleted', targetId: given, details });
+  }
+}

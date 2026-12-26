@@ -27,4 +27,5 @@ export {
   startedAgo,
 } from './__tests__/scorm-seeds.js';
 export * from './__tests__/video-seeds.js';
+export { finishCourse, seedRule, standing } from './__tests__/enrolment-rules.js';
 export { openRealPostgres, type RealPostgres } from './__tests__/real-postgres.js';

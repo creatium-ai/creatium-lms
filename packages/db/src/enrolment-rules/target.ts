@@ -14,6 +14,9 @@ async function targetExists(
   if (target.kind === 'organisation') {
     return true;
   }
+  if (target.kind === 'course') {
+    return (await findCourse(db, organisationId, target.afterCourseId)) !== undefined;
+  }
   const [found] =
     target.kind === 'group'
       ? await db

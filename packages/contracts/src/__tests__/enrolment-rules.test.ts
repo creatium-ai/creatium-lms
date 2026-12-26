@@ -18,8 +18,8 @@ const NOW = '2026-12-21T10:00:00.000Z';
 const target = (value: unknown) => NewEnrolmentRuleBody.safeParse({ target: value });
 
 describe('the kinds of rule', () => {
-  it('are a group, a unit and the organisation', () => {
-    expect(ENROLMENT_RULE_KINDS).toEqual(['group', 'unit', 'organisation']);
+  it('are a group, a unit, the organisation and another course', () => {
+    expect(ENROLMENT_RULE_KINDS).toEqual(['group', 'unit', 'organisation', 'course']);
   });
 });
 
@@ -29,6 +29,7 @@ describe('the target of a new rule', () => {
     ['a unit alone', { kind: 'unit', orgUnitId: ID, includeDescendants: false }],
     ['a unit with the units below', { kind: 'unit', orgUnitId: ID, includeDescendants: true }],
     ['the organisation', { kind: 'organisation' }],
+    ['whoever finishes another course', { kind: 'course', afterCourseId: ID }],
   ])('can be %s', (_what, value) => {
     expect(target(value)).toEqual({ success: true, data: { target: value } });
   });
@@ -46,6 +47,8 @@ describe('the target of a new rule', () => {
     ],
     ['a group that also names a unit', { kind: 'group', groupId: ID, orgUnitId: OTHER }],
     ['a group with the units below', { kind: 'group', groupId: ID, includeDescendants: true }],
+    ['a course without its id', { kind: 'course' }],
+    ['a course that also names a group', { kind: 'course', afterCourseId: ID, groupId: OTHER }],
     ['the organisation with an id', { kind: 'organisation', organisationId: ID }],
   ])('cannot be %s', (_what, value) => {
     expect(target(value).success).toBe(false);
@@ -103,6 +106,7 @@ describe('a rule as it is answered', () => {
       { kind: 'unit', orgUnitId: ID, name: 'North', includeDescendants: true },
     ],
     ['the organisation', { kind: 'organisation' }],
+    ['another course with its title', { kind: 'course', afterCourseId: ID, name: 'Basics' }],
   ])('names %s', (_what, ruleTarget) => {
     expect(EnrolmentRule.parse(rule(ruleTarget))).toEqual(rule(ruleTarget));
   });

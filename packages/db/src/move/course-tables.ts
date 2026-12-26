@@ -113,8 +113,8 @@ export const COURSE_TABLES: readonly MovedTable[] = [
   {
     table: schema.enrolmentRules,
     moves: columns(
-      `id organisation_id course_id kind group_id org_unit_id include_descendants due_at due_days
-       created_at`,
+      `id organisation_id course_id kind group_id org_unit_id after_course_id include_descendants
+       due_at due_days created_at`,
     ),
   },
   {

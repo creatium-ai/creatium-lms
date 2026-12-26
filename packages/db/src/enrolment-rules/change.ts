@@ -6,6 +6,7 @@ import { duePassed } from '../learning-paths/assignments.js';
 import { type DueValues } from '../learning-paths/types.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { circleOf, type Circle } from './circle.js';
 import { lockRules } from './due.js';
 import { findEnrolmentRule } from './read.js';
 import { missingOf, type Missing } from './target.js';
@@ -19,12 +20,14 @@ export type NewRule = RuleOfCourse & { due?: DueValues };
 /** `differs`: the target has the course already, with another due date. */
 export type RuleCreateResult =
   | { status: 'created' | 'exists'; rule: RuleRecord }
-  | { status: Missing | 'differs' | 'due_passed' };
+  | { status: Missing | 'differs' | 'due_passed' }
+  | Circle;
 
 const columnsOf = (target: RuleTarget) => ({
   kind: target.kind,
   groupId: target.kind === 'group' ? target.groupId : null,
   orgUnitId: target.kind === 'unit' ? target.orgUnitId : null,
+  afterCourseId: target.kind === 'course' ? target.afterCourseId : null,
   includeDescendants: target.kind === 'unit' && target.includeDescendants,
 });
 
@@ -42,6 +45,7 @@ async function existingId(
         eq(enrolmentRules.kind, columns.kind),
         same(enrolmentRules.groupId, columns.groupId),
         same(enrolmentRules.orgUnitId, columns.orgUnitId),
+        same(enrolmentRules.afterCourseId, columns.afterCourseId),
         eq(enrolmentRules.includeDescendants, columns.includeDescendants),
       ),
     );
@@ -52,6 +56,7 @@ const GONE: Record<string, Missing> = {
   enrolment_rules_course_organisation_fk: 'course_not_found',
   enrolment_rules_group_organisation_fk: 'target_not_found',
   enrolment_rules_unit_organisation_fk: 'target_not_found',
+  enrolment_rules_after_course_organisation_fk: 'target_not_found',
 };
 
 const sameDue = (left: DueValues, right: DueValues): boolean => {
@@ -84,7 +89,8 @@ async function insertRule(tx: Transaction, actor: AuditActor, rule: NewRule) {
     return undefined;
   }
   const dated = due.kind === 'none' ? {} : { due: due.kind };
-  const details = { ruleId: made.id, kind: target.kind, ...dated };
+  const after = target.kind === 'course' ? { afterCourseId: target.afterCourseId } : {};
+  const details = { ruleId: made.id, kind: target.kind, ...after, ...dated };
   await recordAudit(tx, actor, { action: 'enrolment_rule.created', targetId: courseId, details });
   return findEnrolmentRule(tx, made.id);
 }
@@ -96,9 +102,17 @@ function saveOnce(
   rule: NewRule,
 ): Promise<RuleCreateResult | undefined> {
   return db.transaction(async (tx) => {
+    if (rule.target.kind === 'course') {
+      // Two rules saved at once could close a circle that neither of them sees.
+      await lockRules(tx, rule.organisationId);
+    }
     const missing = await missingOf(tx, rule);
     if (missing) {
       return { status: missing };
+    }
+    const circle = await circleOf(tx, rule);
+    if (circle) {
+      return circle;
     }
     if (rule.due && (await duePassed(tx, rule.due))) {
       // Asking again answers the same, also once its due date has passed.
@@ -145,11 +159,16 @@ export function deleteEnrolmentRule(
           eq(enrolmentRules.organisationId, actor.organisationId),
         ),
       )
-      .returning({ id: enrolmentRules.id, kind: enrolmentRules.kind });
+      .returning({
+        id: enrolmentRules.id,
+        kind: enrolmentRules.kind,
+        after: enrolmentRules.afterCourseId,
+      });
     if (!gone) {
       return 'not_found';
     }
-    const details = { ruleId: gone.id, kind: gone.kind };
+    const after = gone.after === null ? {} : { afterCourseId: gone.after };
+    const details = { ruleId: gone.id, kind: gone.kind, ...after };
     await recordAudit(tx, actor, { action: 'enrolment_rule.deleted', targetId: courseId, details });
     return 'deleted';
   });

@@ -7,7 +7,8 @@ const { enrolmentRules, enrolments, groupMembers, orgUnitMembers, orgUnits, user
 export type RuleTargetValues =
   | { kind: 'group'; groupId: string }
   | { kind: 'unit'; orgUnitId: string; includeDescendants?: boolean }
-  | { kind: 'organisation' };
+  | { kind: 'organisation' }
+  | { kind: 'course'; afterCourseId: string };
 
 /** A rule written straight to the table, as any writer could. */
 export async function seedRule(
@@ -43,6 +44,19 @@ export async function enrolmentOf(db: TestDb, userId: string, courseId: string) 
     .from(enrolments)
     .where(and(eq(enrolments.userId, userId), eq(enrolments.courseId, courseId)));
   return row;
+}
+
+/** Someone who has a course and finished it, without the nudge that follows in a real request. */
+export async function finishCourse(
+  db: TestDb,
+  who: { organisationId: string; userId: string; courseId: string },
+  values: { completedAt?: Date; removedAt?: Date } = {},
+): Promise<void> {
+  const finished = { completedAt: new Date(), ...values };
+  await db
+    .insert(enrolments)
+    .values({ ...who, ...finished })
+    .onConflictDoUpdate({ target: [enrolments.userId, enrolments.courseId], set: finished });
 }
 
 interface Place {

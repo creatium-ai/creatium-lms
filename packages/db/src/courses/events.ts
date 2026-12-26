@@ -13,7 +13,7 @@ export interface LearningEvent {
 }
 
 /** Is told what happened once it is saved: never of a change that was taken back. */
-export type OnLearned = (events: readonly LearningEvent[]) => void;
+export type OnLearned = (events: readonly LearningEvent[]) => void | Promise<void>;
 
 /** What one statement on an attempt says about it, beside the attempt itself. */
 export interface ChangeSeen {

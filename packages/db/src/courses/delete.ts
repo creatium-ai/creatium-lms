@@ -1,5 +1,7 @@
 import { and, eq, exists, notExists } from 'drizzle-orm';
 import { type AuditActor, recordAudit } from '../audit.js';
+import { recordRulesGone, rulesAfter } from '../enrolment-rules/after-course.js';
+import { lockRules } from '../enrolment-rules/due.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { isForeignKeyViolation } from './paging.js';
@@ -21,12 +23,16 @@ export async function deleteCourse(
     .where(eq(enrolments.courseId, courses.id));
   try {
     const deleted = await db.transaction(async (tx) => {
+      // Before the course's row, which an apply asks for while it holds this lock.
+      await lockRules(tx, actor.organisationId);
+      const waiting = await rulesAfter(tx, id);
       const gone = await tx
         .delete(courses)
         .where(and(mine, notExists(enrolled)))
         .returning({ name: courses.title });
       for (const details of gone) {
         await recordAudit(tx, actor, { action: 'course.deleted', targetId: id, details });
+        await recordRulesGone(tx, actor, id, waiting);
       }
       return gone.length > 0;
     });
