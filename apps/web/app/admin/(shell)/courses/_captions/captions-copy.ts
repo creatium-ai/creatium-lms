@@ -31,6 +31,9 @@ export const CAPTIONS_COPY = {
   notThere: 'No answer came back. The list shows what the video has now.',
   eitherFile:
     'No answer came back, so the video may have the old file or the new one. Choose the file again to be sure.',
+  // The list says which languages there are, not whose file each one has.
+  listed: (language: string): string =>
+    `${language} is in the list, but no answer came back, so the file may not be yours. Choose it again in its row to be sure.`,
   unknown: 'No answer came back, so whether this was saved is not known. Reload to see.',
 } as const;
 

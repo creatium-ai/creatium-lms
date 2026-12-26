@@ -1,7 +1,7 @@
 import type { CaptionLanguage } from '@open-lms/contracts';
 import type { SectionMessage } from '../_course/section-parts';
 import { readCaptions, type CaptionsAnswer } from './api';
-import { CAPTIONS_COPY as C, doneText, type Change } from './captions-copy';
+import { CAPTIONS_COPY as C, doneText, languageName, type Change } from './captions-copy';
 
 /** A change that may have been made: nothing came back, or nothing that is an answer of ours. */
 export const isLost = (answer: CaptionsAnswer): boolean =>
@@ -25,10 +25,19 @@ export async function afterLost(
   }
   const { languages } = now;
   const isThere = languages.includes(language);
-  if (isThere !== (change === 'removed')) {
-    const done = { ok: true, text: doneText(language, change) };
-    // The language was there before too, so it being there says nothing of the new file.
-    return { languages, message: change === 'replaced' ? { ok: false, text: C.eitherFile } : done };
+  if (isThere === (change === 'removed')) {
+    return { languages, message: { ok: false, text: C.notThere } };
   }
-  return { languages, message: { ok: false, text: C.notThere } };
+  return { languages, message: messageOf(language, change) };
+}
+
+/** What the list shows the change to have come to. */
+function messageOf(language: CaptionLanguage, change: Change): SectionMessage {
+  if (change === 'removed') {
+    return { ok: true, text: doneText(language, change) };
+  }
+  // It was there before a replacement too, so it being there says nothing of the new file.
+  return change === 'replaced'
+    ? { ok: false, text: C.eitherFile }
+    : { ok: true, text: C.listed(languageName(language)) };
 }

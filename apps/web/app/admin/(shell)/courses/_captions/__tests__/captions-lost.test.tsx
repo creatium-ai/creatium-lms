@@ -57,16 +57,15 @@ afterEach(() => {
 });
 
 describe('captions added with the answer lost', () => {
-  it.each(['cut', 'gateway'] as const)(
-    'are shown as added when they are there: %s',
-    async (how) => {
-      loses(['de'], how);
-      show([]);
-      await add();
-      expect(await screen.findByText('German added.')).toBeTruthy();
-      expect(listed()).not.toBeNull();
-    },
-  );
+  // The same language may be there from a colleague, while this file never arrived.
+  it.each(['cut', 'gateway'] as const)('are not claimed to be this file: %s', async (how) => {
+    loses(['de'], how);
+    show([]);
+    await add();
+    expect(await screen.findByText(C.listed('German'))).toBeTruthy();
+    expect(screen.queryByText('German added.')).toBeNull();
+    expect(listed()).not.toBeNull();
+  });
 
   it('are said not to be there when the video has none', async () => {
     loses([]);
