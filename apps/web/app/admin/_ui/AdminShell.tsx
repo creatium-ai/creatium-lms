@@ -13,6 +13,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState, type JSX, type MouseEvent, type ReactNode } from 'react';
 import { ADMIN_HOME } from '../_menu/menu';
 import { ACCOUNT_PATH, CONNECT_PATH } from '../_menu/settings-entries';
+import { CoverLight } from '../../_brand/CoverLight';
 import { hasCompanyLook } from '../../_brand/palette';
 import { useIsOnLight } from '../../_brand/logo-ground';
 import { AccountMenu } from './AccountMenu';
@@ -171,6 +172,7 @@ export function AdminShell(props: AdminShellProps): JSX.Element {
       {...shellGround(props)}
       labels={{ nav: 'Admin', ...MENU_LABELS }}
     >
+      <CoverLight look={props.look ?? null} />
       <ShellEffects pathname={pathname} />
       {isFullScreen && brand ? <CornerBrand logo={logo} brand={brand} /> : null}
       <ShellMenuProvider groups={data.groups}>{children}</ShellMenuProvider>
