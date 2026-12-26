@@ -18,6 +18,7 @@ import { Outcomes } from './Outcomes';
 import { Column, Split } from './Outline.styles';
 import { PLAYERS } from './players';
 import { useCourse, type Playable } from './use-course';
+import { completedOn } from '../_courses/completed-on';
 
 export interface CourseViewProps {
   course: MyCourse;
@@ -36,6 +37,7 @@ const facts = ({ course }: Playable): string =>
 /** Announced when it appears, without moving focus: the learner may still be watching. */
 function Completed({ course }: { course: Playable }): JSX.Element {
   const done = course.state === 'completed';
+  const day = completedOn(course);
   return (
     <Outcome>
       <div role="status">
@@ -43,9 +45,9 @@ function Completed({ course }: { course: Playable }): JSX.Element {
           <DoneBanner>
             <CheckCircleIcon size={20} />
             <b>Course completed</b>
-            {course.completedAt === null ? null : (
+            {day === null ? null : (
               <span>
-                on <LocalDate iso={course.completedAt} />
+                on <LocalDate iso={day} />
               </span>
             )}
           </DoneBanner>

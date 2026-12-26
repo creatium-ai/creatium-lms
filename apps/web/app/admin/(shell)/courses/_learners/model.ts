@@ -21,7 +21,7 @@ export interface LearnerRow {
   progress: string;
   /** Null while nothing measured any: a link never does. */
   watched: string | null;
-  /** Keep the instants so the browser can show the reader's calendar day. */
+  /** An instant, so the browser can show the reader's calendar day, or the day of a mark. */
   completedAt: string | null;
   /** Somebody marked it as completed by hand. Null when the person completed it themselves. */
   mark: CompletionMark | null;
@@ -85,7 +85,7 @@ const dueWords = (at: string | null): Pick<LearnerRow, 'due' | 'dueInList'> =>
     : { due: readableDate(at), dueInList: briefDate(at) };
 
 export function toRow(learner: LearnerProgress): LearnerRow {
-  const { attempt } = learner;
+  const { attempt, completionMark: mark = null } = learner;
   const watched = attempt?.timeSpentSeconds ?? 0;
   return {
     key: learner.enrolmentId,
@@ -95,8 +95,8 @@ export function toRow(learner: LearnerProgress): LearnerRow {
     share: learner.completedAt === null ? shareSoFar(attempt?.progress ?? 0) : 1,
     progress: progressOf(learner),
     watched: watched >= 1 ? readableTime(watched) : null,
-    completedAt: learner.completedAt,
-    mark: learner.completionMark ?? null,
+    completedAt: mark?.day ?? learner.completedAt,
+    mark,
     lastActiveAt: lastActiveOf(learner),
     enrolledAt: learner.enrolledAt,
     ...dueWords(learner.dueAt),

@@ -19,7 +19,7 @@ vi.mock('../../_actions/actions', () => ({
 const AT = '2026-12-01T10:00:00.000Z';
 const MARKED = {
   completedAt: AT,
-  completionMark: { byName: 'Robin Vale', reason: 'Attended the class' },
+  completionMark: { byName: 'Robin Vale', reason: 'Attended the class', day: '2026-12-01' },
 };
 
 const show = (learner = aLearner()) =>

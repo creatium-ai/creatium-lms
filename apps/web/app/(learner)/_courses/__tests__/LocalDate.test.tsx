@@ -29,6 +29,14 @@ describe('a date on a page', () => {
     expect(said(NEW_YEAR, { brief: true })).toBe('1 Jan 2027');
   });
 
+  it('is a day of the calendar as it stands, wherever the reader is', () => {
+    for (const zone of ['Asia/Kolkata', 'Pacific/Honolulu']) {
+      vi.stubEnv('TZ', zone);
+      expect(said('2026-12-26')).toBe('26 Dec 2026');
+      expect(said('2026-12-26', { short: true })).toBe('Dec 26');
+    }
+  });
+
   it('is the month first where it is short', () => {
     expect(said('2026-12-05T10:00:00.000Z', { short: true })).toBe('Dec 5');
     expect(said('2027-12-05T10:00:00.000Z', { short: true })).toBe('Dec 5, 2027');

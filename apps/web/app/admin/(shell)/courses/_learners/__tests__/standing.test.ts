@@ -10,7 +10,10 @@ const attempt = aLearner().attempt as AttemptProgress;
 const at = (progress: number) => ({ attempt: { ...attempt, progress } });
 const FAILED = { scores: [aScore({ scaled: 0.9 }), aScore({ verdict: 'failed', final: false })] };
 
-const MARKED = { completedAt: DAY, completionMark: { byName: null, reason: 'On site' } };
+const MARKED = {
+  completedAt: DAY,
+  completionMark: { byName: null, reason: 'On site', day: '2026-11-05' },
+};
 
 type Over = Parameters<typeof aLearner>[0];
 const wordOf = (over?: Over): string => standingOf(toRow(aLearner(over))).word;

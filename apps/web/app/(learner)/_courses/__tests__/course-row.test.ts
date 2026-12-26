@@ -149,6 +149,11 @@ describe('a row of My courses', () => {
     });
   });
 
+  it('has the day somebody marked, not the date of the time that was kept for it', () => {
+    const marked = { state: 'completed', completedAt: DONE, completedDay: '2026-12-26' } as const;
+    expect(toCourseRow(myCourse(marked)).completedAt).toBe('2026-12-26');
+  });
+
   it('falls back to when the attempt was completed', () => {
     const attempt = attemptProgress({ completedAt: DONE });
     const row = toCourseRow(myCourse({ state: 'completed', attempt }));

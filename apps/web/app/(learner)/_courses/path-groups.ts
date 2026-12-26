@@ -2,6 +2,7 @@ import type { MyCourse } from '../../_api/my-course';
 import type { LearnerPath } from '../_learning/paths';
 import { coursePath } from '../_ui/routes';
 import { toCourseRow, type CourseRow } from './course-row';
+import { completedOn } from './completed-on';
 
 export interface PathDue {
   at: string;
@@ -44,6 +45,7 @@ function groupOf(path: LearnerPath, rows: ReadonlyMap<string, CourseRow>): PathG
   const isWhole = path.courses.length === totalCourses;
   const steps = path.courses.map((course, index) => ({
     ...course,
+    completedAt: completedOn(course),
     place: isWhole ? index + 1 : null,
     href: coursePath(course.id),
     row: rows.get(course.id) ?? null,

@@ -6,6 +6,7 @@ import { durationText, itemLabel } from '../_courses/course-row';
 import { dueOfCourse } from '../_courses/path-groups';
 import { itemPath } from '../_ui/routes';
 import type { Course, CourseItem } from './model';
+import { completedOn } from '../_courses/completed-on';
 
 const FULL = 100;
 
@@ -50,7 +51,7 @@ function percentOf({ state, completedByHand, itemCounts, attempt }: MyOutline): 
 
 /** A course made of modules, as the API tells it, for the theme's course screen. */
 export function toCourse(outline: MyOutline, summary: string | null): Course {
-  const { courseId, title, completedAt, dueAt, modules } = outline;
+  const { courseId, title, dueAt, modules } = outline;
   const due = dueOfCourse(outline, outline.state === 'completed');
   return {
     id: courseId,
@@ -62,7 +63,7 @@ export function toCourse(outline: MyOutline, summary: string | null): Course {
     due: due?.at ?? dueAt,
     overdue: due?.overdue,
     certificateAt: null,
-    finishedOn: completedAt,
+    finishedOn: completedOn(outline),
     percent: percentOf(outline),
     // Items open in any order, so no module waits for another.
     modules: visibleModules(modules).map(({ id, title: name, items }) => ({

@@ -9,9 +9,10 @@ import { toRow } from '../model';
 import type { LearnerActions } from '../useLearnerActions';
 
 const DAY = '2026-11-05T09:00:00.000Z';
+// Marked for 6 Nov shortly after midnight in India, when it was still 5 Nov in UTC.
 const MARKED = {
-  completedAt: DAY,
-  completionMark: { byName: 'Robin Vale', reason: 'Attended the class on site' },
+  completedAt: '2026-11-05T20:00:00.000Z',
+  completionMark: { byName: 'Robin Vale', reason: 'Attended the class on site', day: '2026-11-06' },
 };
 const marks = { mark: vi.fn(), undo: vi.fn() };
 const actions = { start: vi.fn(), changeDue: vi.fn(), marks } as unknown as LearnerActions;
@@ -46,6 +47,7 @@ const lesson = (index: number, over: Partial<ReportedScore>): ReportedScore =>
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.unstubAllEnvs();
 });
 
 describe('one learner', () => {
@@ -60,9 +62,11 @@ describe('one learner', () => {
     ]);
   });
 
-  it('says that somebody marked it, who and why', () => {
+  it('says that somebody marked it, for which day, who and why', () => {
+    // Where the time kept for the mark is still on the day before.
+    vi.stubEnv('TZ', 'Europe/London');
     show(aLearner({ ...MARKED, attempt: null }));
-    expect(dialog().textContent).toContain('Completed by hand 5 Nov 2026');
+    expect(dialog().textContent).toContain('Completed by hand 6 Nov 2026');
     expect(facts()).toEqual([
       'Marked by: Robin Vale',
       'Reason: Attended the class on site',
@@ -73,7 +77,7 @@ describe('one learner', () => {
 
   it('says that nobody can be named for a mark, and still why', () => {
     const { reason } = MARKED.completionMark;
-    show(aLearner({ ...MARKED, completionMark: { byName: null, reason } }));
+    show(aLearner({ ...MARKED, completionMark: { ...MARKED.completionMark, byName: null } }));
     expect(facts().slice(0, 2)).toEqual(['Marked by: Name not given', `Reason: ${reason}`]);
   });
 

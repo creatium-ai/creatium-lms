@@ -3,6 +3,7 @@ import type { MyCourse, MyCourseKind } from '../../_api/my-course';
 import { percentOfAll, percentSoFar } from '../../admin/_ui/percent';
 import { coverOf } from './cover';
 import { coursePath } from '../_ui/routes';
+import { completedOn } from './completed-on';
 
 export type CourseState = MyCourse['state'];
 
@@ -113,7 +114,7 @@ type Standing = Pick<CourseRow, 'state' | 'percent' | 'completedAt' | 'added'>;
 function stateOf(item: MyCourse): Standing {
   const { state, itemCounts } = item;
   const started = state === 'in_progress';
-  const completedAt = started ? null : (item.completedAt ?? item.attempt?.completedAt ?? null);
+  const completedAt = started ? null : (completedOn(item) ?? item.attempt?.completedAt ?? null);
   const added = addedTo(item);
   if (itemCounts && added > 0) {
     const percent = percentOfAll(itemCounts.completed, itemCounts.total);

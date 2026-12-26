@@ -9,6 +9,7 @@ import { coursePath, itemPath, MY_COURSES_PATH, MY_COURSES_TITLE } from '../_ui/
 import { Step, StepsRow } from './AfterItem.styles';
 import { DoneBanner, Outcome } from './CourseView.styles';
 import { doneIn, itemsOf, type Place } from './outline-model';
+import { completedOn } from '../_courses/completed-on';
 
 interface AfterItemProps {
   outline: MyOutline;
@@ -24,7 +25,7 @@ const allDone = (outline: MyOutline): boolean => {
 function Finished({ outline, place }: AfterItemProps): JSX.Element {
   const { state, attempt } = place.item;
   const isCourse = allDone(outline);
-  const completedAt = isCourse ? outline.completedAt : (attempt?.completedAt ?? null);
+  const completedAt = isCourse ? completedOn(outline) : (attempt?.completedAt ?? null);
   return (
     <div role="status">
       {state === 'completed' ? (
