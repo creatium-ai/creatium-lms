@@ -33,6 +33,8 @@ export const ERROR_CODES = [
   'course_not_published',
   /** Its lessons open in order, and one before this lesson is not completed yet. */
   'opens_after',
+  /** The day the person's access to the course ends has passed. Nothing of it opens or saves. */
+  'access_ended',
   'launch_superseded',
   'precondition_failed',
   'package_refused',

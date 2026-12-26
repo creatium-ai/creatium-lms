@@ -3,8 +3,9 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const ROOT = join(import.meta.dirname, '..', 'me');
-const HANDLER = /^export const (GET|POST|DELETE) = learner(Route|Redirect|Picture)[<(]/m;
-const OTHER_EXPORT = /^export (?!const (GET|POST|DELETE) = learner(Route|Redirect|Picture)[<(])/m;
+const HANDLER = /^export const (GET|POST|DELETE) = learner(Route|Redirect|Picture|Captions)[<(]/m;
+const OTHER_EXPORT =
+  /^export (?!const (GET|POST|DELETE) = learner(Route|Redirect|Picture|Captions)[<(])/m;
 
 function routeFiles(folder: string): string[] {
   return readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {

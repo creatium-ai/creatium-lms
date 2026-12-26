@@ -1,5 +1,9 @@
 import { sql, type SQL } from 'drizzle-orm';
+import { stillOpen } from '../courses/access.js';
 import { type Learner, visibleTo } from '../courses/my-course.js';
+
+const openTo = (learner: Learner): SQL => sql`${visibleTo(learner)} and courses.published
+  and ${stillOpen(sql`enrolments`)}`;
 
 /**
  * Whether the lesson waits for another: the rule of `opensAfterIn`, held to the same table of
@@ -28,7 +32,7 @@ export const lessonsSearched = (learner: Learner): SQL => sql`
   join course_items i on i.course_id = courses.id and i.removed_at is null
   join course_modules m on m.id = i.module_id
   left join attempts a on a.enrolment_id = enrolments.id and a.item_id = i.id
-  where ${visibleTo(learner)} and courses.published and courses.has_modules
+  where ${openTo(learner)} and courses.has_modules
   window before_it as (partition by enrolments.id order by m.position, i.position
     rows between unbounded preceding and 1 preceding)
   union all
@@ -36,5 +40,5 @@ export const lessonsSearched = (learner: Learner): SQL => sql`
     enrolments.created_at, 0, 0
   from enrolments
   join courses on courses.id = enrolments.course_id
-  where ${visibleTo(learner)} and courses.published and not courses.has_modules
+  where ${openTo(learner)} and not courses.has_modules
     and courses.kind is not null`;

@@ -8,10 +8,28 @@ import { useLook } from './look';
 
 const TITLE = 'Sign-in';
 
+function DisconnectButton({ onClick }: { onClick: () => void }): JSX.Element {
+  const { settings, ui } = useLook();
+  return (
+    <button
+      type="button"
+      className={`${ui.button} ${settings.quiet} ${settings.action}`}
+      aria-label={C.disconnectLabel}
+      onClick={onClick}
+    >
+      {C.disconnect}
+    </button>
+  );
+}
+
 /** Shows that Google opens this account, and ends that. Only there while it does. */
-export function GoogleSignIn(): JSX.Element {
+export function GoogleSignIn({ linked }: { linked: boolean }): JSX.Element | null {
   const { myLms: styles, connectors, settings, ui } = useLook();
   const link = useGoogleLink();
+  // Keep the confirmation and keyboard focus after the settings data refreshes.
+  if (!linked && link.connected) {
+    return null;
+  }
   return (
     <section className={styles.panel} aria-label={TITLE}>
       <div className={styles.head}>
@@ -24,18 +42,11 @@ export function GoogleSignIn(): JSX.Element {
           </span>
           <span className={ui.text}>
             <b>{C.name}</b>
-            <span role="status">{link.connected ? C.connected : C.notConnected}</span>
+            <span ref={link.status} role="status" tabIndex={-1}>
+              {link.connected ? C.connected : C.notConnected}
+            </span>
           </span>
-          {link.connected ? (
-            <button
-              type="button"
-              className={`${ui.button} ${settings.quiet} ${settings.action}`}
-              aria-label={C.disconnectLabel}
-              onClick={link.ask}
-            >
-              {C.disconnect}
-            </button>
-          ) : null}
+          {link.connected ? <DisconnectButton onClick={link.ask} /> : null}
         </li>
       </ul>
       <p role="alert" className={settings.note}>

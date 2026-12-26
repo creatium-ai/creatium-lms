@@ -203,6 +203,8 @@ export const enrolments = pgTable(
     byHand: boolean('by_hand').notNull().default(true),
     /** By when, for this person alone. Counts while `byHand` is true; a rule has its own. */
     dueAt: timestamp('due_at', { withTimezone: true }),
+    /** From then on nothing of the course opens. Empty: no end. Read it through `stillOpen`. */
+    endsAt: timestamp('ends_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   // The composite keys make Postgres reject a user and course from different organisations.
