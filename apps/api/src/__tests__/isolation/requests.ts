@@ -67,6 +67,8 @@ const requests: Record<string, With | With[]> = {
   'GET /admin/learners/:userId/profile': at((a) => `/admin/learners/${a.person}/profile`),
   'GET /people': [at(() => '/people'), at(() => '/people?q=example')],
   'GET /people/:id': at((a) => `/people/${a.person}`),
+  'GET /people/:id/data-export': at((a) => `/people/${a.person}/data-export`),
+  'GET /me/data-export': at(() => '/me/data-export'),
   'POST /people': at(
     () => '/people',
     () => ({ email: 'new@example.test', displayName: 'New' }),
@@ -557,6 +559,11 @@ const requests: Record<string, With | With[]> = {
   'PATCH /admin/mcp': at(
     () => '/admin/mcp',
     () => ({ enabled: false, chatgpt: false, claude: false, version: 1 }),
+  ),
+  'GET /admin/course-emails': at(() => '/admin/course-emails'),
+  'PUT /admin/course-emails': at(
+    () => '/admin/course-emails',
+    () => ({ enabled: false }),
   ),
   'POST /admin/scim/tokens': at(
     () => '/admin/scim/tokens',

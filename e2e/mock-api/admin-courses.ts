@@ -7,7 +7,6 @@ import type {
   BrandPicture,
   Course,
   CourseCover,
-  DueDate,
   Enrolment,
   EnrolmentRule,
   Permission,
@@ -28,8 +27,16 @@ import {
   stored,
 } from './admin-modules.ts';
 import { failure, type Answer, type SentCode } from './answers.ts';
+import {
+  changeDates,
+  changeRuleDue,
+  daysFromNow,
+  dueRefused,
+  type DueSent,
+  removeOwn,
+  withDue,
+} from './course-due.ts';
 import { checkSpreadsheet, importSpreadsheet, type GivenCourse } from './course-spreadsheet.ts';
-import { changeOwnDue, changeRuleDue, daysFromNow, removeOwn, withDue } from './course-due.ts';
 import {
   COURSES,
   completedEarlier,
@@ -44,7 +51,7 @@ import {
   watched,
   type Enrolled,
 } from './courses-data.ts';
-import { dueProblem, ownDueOf } from './due-body.ts';
+import { ownDueOf } from './due-body.ts';
 import { createRule, deleteRule, dryRun, type RuleBook } from './enrolment-rules.ts';
 import { fileOf, fileOfAll, standing } from './learner-file.ts';
 import { amongAsked } from './learners-among.ts';
@@ -115,7 +122,7 @@ interface Call {
   mine: ReadonlySet<string> | null;
   state: State;
   query: URLSearchParams;
-  body: Partial<Course> & { due?: DueDate };
+  body: Partial<Course> & DueSent & { endsAt?: string | null; endsAtWas?: string | null };
   /** The body when it is a file. */
   text?: string;
 }
@@ -352,6 +359,7 @@ const changes = (call: Call, row: Enrolled, dueAt: Enrolled['ownDueAt']): boolea
 
 function enrol(call: Call, course: Course, userId: string | undefined): Answer {
   const { due } = call.body;
+  const known = rowOf(call, course, userId);
   const person = peopleNow(call.token).find((candidate) => candidate.id === userId);
   if (!person) {
     return failure('not_found');
@@ -359,11 +367,10 @@ function enrol(call: Call, course: Course, userId: string | undefined): Answer {
   if (person.status === 'deactivated') {
     return failure('conflict');
   }
-  const problem = due && dueProblem(due, false);
+  const problem = dueRefused(known, call.body);
   if (problem) {
     return problem;
   }
-  const known = rowOf(call, course, person.id);
   const row = known ?? enrolled(course.id, person, randomUUID());
   if (!known) {
     call.state.enrolments.push(row);
@@ -387,7 +394,7 @@ function remove(call: Call, course: Course, userId: string | undefined): Answer 
 
 function redate(call: Call, course: Course, userId: string | undefined): Answer {
   const row = rowOf(call, course, userId);
-  const refused = changeOwnDue(bookOf(call), row, call.body.due);
+  const refused = changeDates(bookOf(call), row, call.body);
   return refused || !row ? (refused ?? failure('not_found')) : ok(enrolmentOf(shown(call, row)));
 }
 
@@ -746,9 +753,7 @@ const ROUTES: readonly Route[] = [
     pattern: at(`${RULES}\\/([^/]+)`),
     access: ENROL,
     run: (call, [id, ruleId]) =>
-      withCourse(call, id, (course) =>
-        changeRuleDue(bookOf(call), course.id, ruleId, call.body.due),
-      ),
+      withCourse(call, id, (course) => changeRuleDue(bookOf(call), course.id, ruleId, call.body)),
   },
   {
     method: 'DELETE',

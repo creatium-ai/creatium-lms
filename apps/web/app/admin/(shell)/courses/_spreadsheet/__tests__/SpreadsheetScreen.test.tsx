@@ -173,8 +173,8 @@ describe('importing', () => {
     const pressed = button('Save 2 courses as drafts');
     fireEvent.click(pressed);
     fireEvent.click(pressed);
-    await heading('2 courses saved as drafts');
-    expect(document.activeElement?.textContent).toBe('2 courses saved as drafts');
+    const title = await heading('2 courses saved as drafts');
+    await waitFor(() => expect(document.activeElement).toBe(title));
     expect(sendImport).toHaveBeenCalledTimes(1);
     expect(sendImport).toHaveBeenCalledWith(expect.any(Blob), KEYS);
     expect(router.refresh).toHaveBeenCalled();

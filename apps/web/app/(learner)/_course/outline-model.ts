@@ -50,6 +50,8 @@ export function placeOf(outline: MyOutline, itemId: string): Place | null {
 export const playableOf = (outline: MyOutline, item: MyItem): Playable => ({
   state: item.state,
   available: outline.available,
+  endsAt: outline.endsAt,
+  ended: outline.ended,
   completedAt: item.attempt?.completedAt ?? null,
   attempt: item.attempt,
   course: item,
