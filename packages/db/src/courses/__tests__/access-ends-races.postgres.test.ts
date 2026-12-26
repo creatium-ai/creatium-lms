@@ -177,24 +177,6 @@ describe.runIf(url)('access taken away between a write’s check and its write',
     });
   });
 
-  it('makes a second admin wait for the first end, and refuses what they had not seen', async () => {
-    const who = await seedEnrolment(db, org, COACH_CONTENT);
-    const { courseId, userId } = who;
-    const end = { at: new Date('2990-05-10T23:59:59.000Z'), was: null };
-    const write = async () =>
-      (await changeByHand(db, unnamed(org), { courseId, userId, end })).status;
-    expect(await whileChanging((other) => setEnd(other, who, OPEN), write)).toBe('end_moved');
-  });
-
-  it('makes a second admin who enrolls them again wait and be refused the same way', async () => {
-    const who = await seedEnrolment(db, org, COACH_CONTENT);
-    const { courseId, userId } = who;
-    const end = { at: new Date('2990-05-10T23:59:59.000Z'), was: null };
-    const write = async () =>
-      (await enrolByHand(db, unnamed(org), { courseId, userId, end })).status;
-    expect(await whileChanging((other) => setEnd(other, who, OPEN), write)).toBe('end_moved');
-  });
-
   // Every writer holds the attempt and then the enrolment. A score that held the enrolment while it
   // waits here would wait for ever for a writer that wants the enrolment next.
   it('a score of an outside tool waits for the attempt before it holds the enrolment', async () => {
@@ -213,6 +195,24 @@ describe.runIf(url)('access taken away between a write’s check and its write',
     );
     expect(free).toBe(1);
     expect(answer).toBe('recorded');
+  });
+
+  it('makes a second admin wait for the first end, and refuses what they had not seen', async () => {
+    const who = await seedEnrolment(db, org, COACH_CONTENT);
+    const { courseId, userId } = who;
+    const end = { at: new Date('2990-05-10T23:59:59.000Z'), was: null };
+    const write = async () =>
+      (await changeByHand(db, unnamed(org), { courseId, userId, end })).status;
+    expect(await whileChanging((other) => setEnd(other, who, OPEN), write)).toBe('end_moved');
+  });
+
+  it('makes a second admin who enrolls them again wait and be refused the same way', async () => {
+    const who = await seedEnrolment(db, org, COACH_CONTENT);
+    const { courseId, userId } = who;
+    const end = { at: new Date('2990-05-10T23:59:59.000Z'), was: null };
+    const write = async () =>
+      (await enrolByHand(db, unnamed(org), { courseId, userId, end })).status;
+    expect(await whileChanging((other) => setEnd(other, who, OPEN), write)).toBe('end_moved');
   });
 
   describe('a lesson launch refused at the last check', () => {

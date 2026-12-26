@@ -13,7 +13,7 @@ import * as S from './tool-styles';
 
 /** What a tool asks for under the toolbar. */
 export type Panel =
-  'link' | 'video' | 'embed' | 'button' | 'color' | 'highlight' | 'find' | 'symbol';
+  'link' | 'video' | 'embed' | 'button' | 'color' | 'highlight' | 'find' | 'symbol' | 'math';
 
 const STYLES = [
   { value: 'text', label: C.text },
