@@ -25,7 +25,7 @@ type TotalsProps = { totals: HomeTotals | null };
 type BoardCoursesProps = Pick<LearnerHome, 'courses' | 'hasMore'> &
   TotalsProps & {
     /** The course the home is open on. */
-    openId: string;
+    openId?: string;
   };
 
 /** The way to all of them, with how many there are when that is known. */
@@ -61,7 +61,11 @@ export function BoardCourses(props: BoardCoursesProps): JSX.Element {
           {courses.slice(0, MOST_CARDS).map((course) => (
             <BoardCard
               key={course.id}
-              course={{ ...course, access: course.closed, href: coursePath(course.id) }}
+              course={{
+                ...course,
+                access: course.closed,
+                href: course.closed === null ? null : coursePath(course.id),
+              }}
             />
           ))}
         </ul>

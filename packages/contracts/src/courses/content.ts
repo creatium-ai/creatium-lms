@@ -33,12 +33,15 @@ function isOpenableByABrowser(value: string): boolean {
   return url.username === '' && url.password === '';
 }
 
+/** An address as it is stored: the way the URL parser writes it out. */
+export const storedAddress = (value: string): string => parsed(value)?.href ?? value;
+
 /** An http or https address with no name or password, stored as the URL parser writes it out. */
 export const ContentUrl = z
   .string({ error: ({ input }) => (input === undefined ? 'Give an address' : undefined) })
   .max(MAX_URL_LENGTH)
   .refine(isOpenableByABrowser, 'Give a full http or https address, without a name or password')
-  .transform((value) => new URL(value).href)
+  .transform(storedAddress)
   .pipe(z.string().max(MAX_URL_LENGTH));
 
 /** A link opens somewhere the LMS cannot see into, so it is done when opened or when confirmed. */

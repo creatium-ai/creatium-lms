@@ -32,6 +32,7 @@ vi.mock('../../../../../_api/my-sign-in', () => ({
 }));
 
 const TYPED = ['Cloud', 'Grove', '47'].join(' ');
+const SHORTEST = 'Use at least 8 characters.';
 const PATH = '/admin/settings/account';
 const START: MySignIn = {
   password: { set: false, canChange: true },
@@ -72,6 +73,8 @@ it('makes a first password from one field, for anyone who may open the admin are
   await userEvent.type(field(), 'short');
   await click('Save password');
   expect(field()).toBe(document.activeElement);
+  // Once, and as the error.
+  expect(screen.getByText(SHORTEST).getAttribute('role')).toBe('alert');
   expect(putMyPassword).not.toHaveBeenCalled();
   await userEvent.clear(field());
   await userEvent.type(field(), TYPED);
@@ -172,6 +175,28 @@ it('opens the form after signing in again, and only then', async () => {
   expect(screen.queryByRole('dialog')).toBeNull();
 });
 
+it.each(['Escape', 'Cancel', 'Save password'])(
+  'gives the focus to its button when the form that opened by itself ends with %s',
+  async (way) => {
+    vi.mocked(putMyPassword).mockResolvedValue({ ok: true, data: ON });
+    await open(ON, { password: '1' });
+    await userEvent.type(field(), TYPED);
+    await (way === 'Escape' ? userEvent.keyboard('{Escape}') : click(way));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Change password' }));
+  },
+);
+
+it.each([true, false])(
+  'leaves an address that does not open it again, signed in just now: %s',
+  async (fresh) => {
+    window.history.replaceState(null, '', `${PATH}?password=1`);
+    await open({ ...START, fresh }, { password: '1' });
+    expect(window.location.pathname + window.location.search).toBe(PATH);
+    expect(screen.queryByRole('dialog') !== null).toBe(fresh);
+  },
+);
+
 it('turns two-step sign-in off after one question', async () => {
   vi.mocked(deleteMyTwoStep).mockResolvedValue({ ok: true, data: START });
   await open(ON);
@@ -181,7 +206,7 @@ it('turns two-step sign-in off after one question', async () => {
   const asked = within(screen.getByRole('alertdialog'));
   await userEvent.click(asked.getByRole('button', { name: 'Turn off' }));
   await waitFor(() => expect(screen.getByText('Two-step sign-in is off.')).toBeTruthy());
-  expect(screen.getByRole('button', { name: 'Turn on' })).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Turn on' }));
 });
 
 it('offers nothing that someone else decides', async () => {
