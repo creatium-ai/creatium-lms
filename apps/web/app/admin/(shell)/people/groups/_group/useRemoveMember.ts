@@ -30,8 +30,8 @@ export interface RemoveMember {
 }
 
 /**
- * The Remove button goes with the person it removed, and focus would go with it. Once the list
- * is drawn without that button, focus moves to the list, so a keyboard user keeps their place.
+ * The menu goes with the person it removed, and focus would go with it. Once the list
+ * is drawn without it, focus moves to the list, so a keyboard user keeps their place.
  */
 function useFocusKept(list: RefObject<HTMLElement | null>, shown: unknown, open: boolean) {
   const removed = useRef(false);

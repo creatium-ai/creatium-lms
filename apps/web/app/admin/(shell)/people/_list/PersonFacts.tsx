@@ -2,13 +2,12 @@
 
 import { ADMIN_ROLES, type PeopleRoleFilter } from '@open-lms/contracts';
 import type { JSX } from 'react';
-import { useIsClient } from '../../../../_ui/useIsClient';
 import { VisuallyHidden } from '../../../_ui/parts';
 import { INVITED, NO_INVITE } from '../_copy/invites';
 import { NEVER, STATUS_COPY } from '../_copy/people';
 import { LEARNER, roleLabel } from '../_copy/roles';
 import { InvitedWhen } from '../_invite/InvitedWhen';
-import { lastActiveDay } from './last-active';
+import { ActiveDay } from './ActiveDay';
 import type { PersonRow } from './load';
 import * as S from './styles';
 
@@ -74,12 +73,6 @@ export function ShortWord(props: RoleProps): JSX.Element {
   );
 }
 
-/** The day they last learned, on the reader's own calendar once the browser has drawn it. */
-function LastActive({ at, day }: { at: string; day: string }): JSX.Element {
-  const isClient = useIsClient();
-  return <time dateTime={at}>{isClient ? lastActiveDay(at, new Date(), 'reader') : day}</time>;
-}
-
 /** When they were last active or, for who cannot learn now, why not. */
 export function ActiveWord({ person }: PersonProps): JSX.Element {
   const { status, learning, invite } = person;
@@ -89,5 +82,5 @@ export function ActiveWord({ person }: PersonProps): JSX.Element {
   if (status === 'deactivated' || learning === null) {
     return <span>{STATUS_COPY[status].label}</span>;
   }
-  return learning.lastActive ? <LastActive {...learning.lastActive} /> : <span>{NEVER}</span>;
+  return learning.lastActive ? <ActiveDay {...learning.lastActive} /> : <span>{NEVER}</span>;
 }

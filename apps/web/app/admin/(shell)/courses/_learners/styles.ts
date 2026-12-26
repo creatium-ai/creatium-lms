@@ -1,6 +1,7 @@
 'use client';
 
 import { styled } from '@mui/material/styles';
+import { WARNING } from '../../../../_brand/warning';
 
 /** The learners. It takes focus after a page change, so it has no outline of its own. */
 export const Stack = styled('div')(({ theme }) => ({
@@ -64,5 +65,5 @@ export const Word = styled('span')(({ theme }) => ({
     color: theme.maker.scale.teal['700'],
     fontWeight: theme.typography.fontWeightMedium,
   },
-  '&[data-tone="bad"]': { color: theme.maker.scale.gold['700'], fontWeight: 600 },
+  '&[data-tone="bad"]': { color: WARNING.words, fontWeight: 600 },
 }));

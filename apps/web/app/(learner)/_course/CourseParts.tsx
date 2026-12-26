@@ -43,7 +43,7 @@ export function BackLink({
   return (
     <Back href={href}>
       <ChevronLeftIcon />
-      <OneLine>{title}</OneLine>
+      <OneLine title={title}>{title}</OneLine>
     </Back>
   );
 }

@@ -58,7 +58,9 @@ describe('the page with all courses', () => {
   it('says by when to finish one in progress too, also when it is not late', () => {
     show([course(9, 'Fire safety', { ...STARTED, dueAt: '2099-01-04T12:00:00.000Z' })]);
     expect(cards()).toEqual(['Fire safety: In progress40%due Jan 4, 2099']);
-    expect(document.querySelector('[data-due]')?.textContent).toBe('due Jan 4, 2099');
+    const day = document.querySelector('[data-due]');
+    expect(day?.textContent).toBe('due Jan 4, 2099');
+    expect(day?.previousElementSibling?.textContent).toBe('40%');
   });
 
   it('says what was added to a course they had finished', () => {

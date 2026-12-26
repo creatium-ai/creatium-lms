@@ -10,7 +10,22 @@ export const ListRoot = styled('ul')({ display: 'grid', margin: 0, padding: 0, l
 export const ListItem = styled('li')(({ theme }) => ({
   '& + &': { boxShadow: `0 -1px 0 ${theme.maker.border.default}` },
   '&:hover, &:hover + &': { boxShadow: 'none' },
+  '&[data-selected]': { background: theme.maker.surface.selectedSubtle },
+  '&:has(> [data-tick])': { display: 'flex', alignItems: 'center', gap: theme.maker.space.xs },
+  '&:has(> [data-tick]) > :last-child': { flex: '1 1 0', minWidth: 0 },
 }));
+
+/** As wide and tall as a finger needs. */
+export const TickCell = styled('span')({
+  display: 'grid',
+  placeItems: 'center',
+  flex: 'none',
+  width: 44,
+  minHeight: 44,
+  // A thumb anywhere in the cell ticks the box.
+  '& label': { display: 'flex', justifyContent: 'center', width: 44, minHeight: 44, gap: 0 },
+  '& label > span:first-of-type': { margin: 0, alignSelf: 'center' },
+});
 
 // v14 `.row`: 12/8 padding bled into the card gutter, 10px corners, hover wash when interactive.
 export const Row = styled('div')(({ theme }) => {

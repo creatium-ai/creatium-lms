@@ -13,6 +13,11 @@
   --on-gold-on-teal: var(--on-gold);
   --gold-tint: rgb(243 210 139 / 50%);
   --number: #7e5f2c;
+  /* What asks for attention, such as "Overdue". Never a brand's own: it would look like "Done". */
+  --warning: #e2bc6a;
+  --warning-soft: #f3d084;
+  --on-warning: #10454b;
+  --warning-ink: #7e5f2c;
   --paper: #fcf5ea;
   --veil: color-mix(in srgb, var(--paper) 90%, transparent);
   --cream: #f8ebd0;
@@ -38,6 +43,12 @@
   --track: rgb(16 69 75 / 12%);
   --corner: 24px;
   --corner-small: 14px;
+  /* Buttons are squarish, and only they are: a larger one is a little rounder. */
+  --button-small: 8px;
+  --button-medium: 10px;
+  --button-large: 12px;
+  --words-weight: 450;
+  --title-spacing: -0.03em;
   --gap: 12px;
   --tabs: 64px;
   /* What a course teaches is shown here: see `Outcomes`. */
@@ -52,7 +63,7 @@
   padding: max(8px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
     calc(var(--tabs) + 44px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
   font-family: var(--font, 'Inter Variable'), Inter, system-ui, sans-serif;
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.45;
   color: var(--ink);
   background: var(--paper);
@@ -215,9 +226,10 @@
   place-content: center;
   place-items: center;
   height: calc(var(--tabs) - 12px);
-  font-size: 11.5px;
+  /* As large as the names beside each other fit on the phone. */
+  font-size: clamp(11.5px, 3.6vw, 13px);
   font-weight: 500;
-  line-height: 14px;
+  line-height: 16px;
   color: rgb(255 255 255 / 80%);
   border-radius: var(--menu-item-corner, 99px);
 }
@@ -319,7 +331,7 @@
   font-size: 28px;
   font-weight: 500;
   line-height: 1.15;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.03em;
   color: var(--teal);
 }
 
@@ -327,7 +339,7 @@
   max-width: 420px;
   margin: 12px 0 24px;
   font-size: 16px;
-  font-weight: 400;
+  font-weight: 450;
   line-height: 22px;
   color: var(--ink-soft);
 }
@@ -346,7 +358,7 @@
   text-decoration: none;
   background: var(--white);
   border: 1px solid var(--glass-edge);
-  border-radius: 99px;
+  border-radius: var(--button-large);
   box-shadow: none;
 }
 
@@ -470,7 +482,7 @@
     height: 44px;
     padding: 0 24px;
     font-size: 15px;
-    line-height: 20px;
+    line-height: 22px;
     color: var(--ink-soft);
   }
 
@@ -516,7 +528,7 @@
   }
 
   .main [data-message] > h1 {
-    font-size: 34px;
+    font-size: 36px;
   }
 }
 

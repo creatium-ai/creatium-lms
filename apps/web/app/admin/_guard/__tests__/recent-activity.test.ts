@@ -20,7 +20,7 @@ describe('recent activity for Home', () => {
   it('asks for the newest changes for a person who may read the log', async () => {
     ask.mockResolvedValue({ ok: true, data: { items: [], nextCursor: null } });
     expect(await recentActivityFor(personWith('admin'))).toEqual({ kind: 'ok', rows: [] });
-    expect(ask).toHaveBeenCalledWith(50);
+    expect(ask).toHaveBeenCalledWith({ limit: 50, cursor: undefined });
     expect(fetchScimTokens).not.toHaveBeenCalled();
   });
 
@@ -41,10 +41,52 @@ describe('recent activity for Home', () => {
       ...starts.map((action, at) => record(action, 'Asha Rao', 30 + at)),
       ...starts.map((action, at) => record(action, 'Li Wei', 40 + at)),
     ];
-    ask.mockResolvedValue({ ok: true, data: { items, nextCursor: null } } as never);
+    const starter = Array.from({ length: 50 }, (_, at) => record('course.created', null, at));
+    ask.mockResolvedValueOnce({ ok: true, data: { items: starter, nextCursor: 'older' } } as never);
+    ask.mockResolvedValueOnce({ ok: true, data: { items, nextCursor: 'unused' } } as never);
     const shown = await recentActivityFor(personWith('admin'));
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(ask).toHaveBeenLastCalledWith({ limit: 50, cursor: 'older' });
     const names = shown?.kind === 'ok' ? shown.rows.map(({ who }) => who) : [];
     expect(names).toEqual(['The system', 'Asha Rao', 'Asha Rao', 'Asha Rao', 'Li Wei']);
+  });
+
+  it('reads at most ten pages even if there is always an older page', async () => {
+    let page = 0;
+    ask.mockImplementation(async () => {
+      page += 1;
+      return { ok: true as const, data: { items: [], nextCursor: String(page) } };
+    });
+    expect(await recentActivityFor(personWith('admin'))).toEqual({ kind: 'ok', rows: [] });
+    expect(ask).toHaveBeenCalledTimes(10);
+  });
+
+  it('keeps the changes already found when an older page fails', async () => {
+    const event = {
+      id: '0c1d7e2b-6c0a-4e59-b0a4-1f2a3b4c5d66',
+      at: '2026-12-22T09:00:00.000000Z',
+      action: 'library_item.archived',
+      actor: null,
+      subject: { type: 'library_item', id: 'v', name: 'Good questions', status: 'active' },
+      details: {},
+      requestId: null,
+    } as const;
+    ask.mockResolvedValueOnce({ ok: true, data: { items: [event], nextCursor: 'older' } });
+    ask.mockResolvedValueOnce({
+      ok: false,
+      failure: { code: 'internal', status: 500, requestId: 'req-1' },
+    });
+    expect(await recentActivityFor(personWith('admin'))).toMatchObject({
+      kind: 'ok',
+      rows: [{ who: 'The system' }],
+    });
+    expect(ask).toHaveBeenCalledTimes(2);
+  });
+
+  it('stops if the log repeats its cursor', async () => {
+    ask.mockResolvedValue({ ok: true, data: { items: [], nextCursor: 'same' } });
+    expect(await recentActivityFor(personWith('admin'))).toEqual({ kind: 'ok', rows: [] });
+    expect(ask).toHaveBeenCalledTimes(2);
   });
 
   it('looks up when a directory connection with no name was made', async () => {
