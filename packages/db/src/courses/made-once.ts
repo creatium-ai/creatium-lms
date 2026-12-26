@@ -7,7 +7,8 @@ import { notDeleted } from './not-deleted.js';
 
 /**
  * The course that has this id already, for a call that is asked again after its answer was lost.
- * `deleted`: it was made, and somebody deleted it since, whether it can still come back or not. Undefined when there never was one.
+ * `deleted`: it was made, and somebody deleted it since, whether it can still come back or not.
+ * Undefined when there never was one.
  */
 export async function madeBefore(
   db: Database | Transaction,
