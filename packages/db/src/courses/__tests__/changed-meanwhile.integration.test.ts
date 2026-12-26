@@ -1,0 +1,86 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { seedCourse, unnamed } from '../../__tests__/course-seeds.js';
+import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
+import { updateCourse, type CourseChanges } from '../authoring.js';
+import { type CourseSeen } from '../changed-meanwhile.js';
+
+const NOW = {
+  title: 'Theirs',
+  description: 'About it',
+  objectives: ['Ask', 'Listen'],
+  category: 'Sales',
+};
+
+let t: OpenTestDb;
+let org: string;
+
+beforeAll(async () => {
+  t = await openTestDb();
+  org = await seedOrganisation(t.db);
+});
+afterAll(() => t.close());
+
+const save = async (changes: CourseChanges, was?: CourseSeen, now = {}) => {
+  const id = await seedCourse(t.db, org, { ...NOW, ...now });
+  return updateCourse(t.db, unnamed(org), id, changes, was);
+};
+
+describe('a course that was changed since the change to it was begun', () => {
+  it.each([
+    ['title', { title: 'Mine' }, { title: 'Old' }],
+    ['description', { description: 'Mine' }, { description: null }],
+    ['objectives', { objectives: [] }, { objectives: ['Ask'] }],
+    ['category', { category: null }, { category: 'Service' }],
+  ])('is left as it is when both changed the %s', async (field, changes, was) => {
+    expect(await save(changes, was)).toEqual({ status: 'changed_meanwhile', fields: [field] });
+  });
+
+  it('names every field both changed, and saves none of the others', async () => {
+    const id = await seedCourse(t.db, org, NOW);
+    const changes = { title: 'Mine', description: 'Mine', category: 'Mine' };
+    const was = { title: 'Old', description: 'About it', category: 'Old' };
+    expect(await updateCourse(t.db, unnamed(org), id, changes, was)).toEqual({
+      status: 'changed_meanwhile',
+      fields: ['title', 'category'],
+    });
+    const after = await updateCourse(t.db, unnamed(org), id, { title: 'Later' });
+    expect(after).toMatchObject({ course: { ...NOW, title: 'Later' } });
+  });
+
+  it('is changed when only other fields are not as they were', async () => {
+    const result = await save({ description: 'Mine' }, { title: 'Old', description: 'About it' });
+    expect(result).toMatchObject({ status: 'updated', course: { ...NOW, description: 'Mine' } });
+  });
+
+  it('takes a change that is there already, as after an answer that was lost', async () => {
+    const result = await save({ title: 'Theirs' }, { title: 'Old' });
+    expect(result).toMatchObject({ status: 'updated', course: NOW });
+  });
+
+  it.each([
+    ['spaces around it', { title: ' Theirs ' }, { title: 'Theirs' }],
+    ['an empty text for none', { category: '' }, { category: null }],
+    ['none for an empty text', { category: null }, { category: '' }],
+    [
+      'spaces around a line',
+      { objectives: [' Ask', 'Listen', ''] },
+      { objectives: NOW.objectives },
+    ],
+  ])('counts %s as the same', async (_, now, was) => {
+    const changes = { title: 'Mine', category: 'Mine', objectives: ['Mine'] };
+    const same = Object.fromEntries(Object.keys(was).map((field) => [field, true]));
+    const sent = Object.fromEntries(Object.entries(changes).filter(([field]) => same[field]));
+    expect(await save(sent, was, now)).toMatchObject({ status: 'updated', course: sent });
+  });
+
+  it('is changed whatever it was when nobody says what they saw', async () => {
+    expect(await save({ title: 'Mine' })).toMatchObject({ status: 'updated' });
+    expect(await save({ title: 'Mine' }, {})).toMatchObject({ status: 'updated' });
+  });
+
+  it('is not there for someone else', async () => {
+    const id = await seedCourse(t.db, await seedOrganisation(t.db), NOW);
+    const result = await updateCourse(t.db, unnamed(org), id, { title: 'Mine' }, { title: 'Old' });
+    expect(result).toEqual({ status: 'not_found' });
+  });
+});

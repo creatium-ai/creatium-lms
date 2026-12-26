@@ -13,6 +13,7 @@ import {
   updateCourse,
   type CourseChangeResult,
   type CourseRow,
+  type CourseUpdateResult,
   type Database,
   type PublishResult,
 } from '@open-lms/db';
@@ -22,7 +23,13 @@ import { type Api } from '../http/route.js';
 import { logPublished } from '../learning/log-events.js';
 import { type LtiContext } from '../lti/context.js';
 import { describeCourse } from './course-answers.js';
-import { changesOf, logThumbnail, noSuchTool, valuesOf } from './course-content.js';
+import {
+  changedMeanwhile,
+  changesOf,
+  logThumbnail,
+  noSuchTool,
+  valuesOf,
+} from './course-content.js';
 import { registerCourseCopyRoute } from './course-copy.js';
 import { registerCourseLists } from './course-lists.js';
 import { registerCourseSpreadsheet } from './course-spreadsheet.js';
@@ -47,12 +54,15 @@ export function refusedChange(status: Exclude<CourseChangeResult['status'], 'upd
   return status === 'not_found' ? noSuchCourse() : new ApiError('conflict', REFUSED[status]);
 }
 
-function changed(result: PublishResult): CourseRow {
+function changed(result: PublishResult | CourseUpdateResult): CourseRow {
   if (result.status === 'updated') {
     return result.course;
   }
   if (result.status === 'not_openable') {
     throw notOpenable(result.item);
+  }
+  if (result.status === 'changed_meanwhile') {
+    throw changedMeanwhile(result.fields);
   }
   throw refusedChange(result.status);
 }
@@ -115,13 +125,15 @@ function registerChange(api: Api, db: () => Database, lti: () => LtiContext): vo
     body: UpdateCourseBody,
     response: Course,
     handler: async ({ principal, requestId, params, body, log }) => {
-      const { content } = body;
+      const { content, was } = body;
       const changes = {
         ...changesOf(body),
         ...(content === undefined ? {} : { content: await valuesOf(db, principal, content, lti) }),
       };
       const actor = actorOf(principal, requestId);
-      const course = changed(await updateCourse(db(), actor, params.courseId, changes));
+      const course = changed(
+        await updateCourse(db(), actor, params.courseId, changes, was && changesOf(was)),
+      );
       if (body.thumbnailUrl !== undefined) {
         logThumbnail(log, course);
       }

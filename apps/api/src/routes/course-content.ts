@@ -10,6 +10,14 @@ export const noSuchTool = (): ApiError =>
     { path: 'content.toolId', message: 'Choose a registered LTI tool' },
   ]);
 
+/** Names the fields, not what is in them now: whoever may read the course asks for that. */
+export const changedMeanwhile = (fields: readonly string[]): ApiError =>
+  new ApiError(
+    'conflict',
+    'Someone else changed this course, so nothing was saved',
+    fields.map((path) => ({ path, message: 'Someone else changed this' })),
+  );
+
 // An LTI launch hands over a signed token, so it goes to an https address like the tool's own. A
 // course without one takes the tool's, which may date from when http was allowed.
 export async function valuesOf(
@@ -49,7 +57,7 @@ export const changesOf = ({
   objectives,
   title,
   thumbnailUrl,
-}: UpdateCourseBody) => ({
+}: Omit<UpdateCourseBody, 'was'>) => ({
   ...(title === undefined ? {} : { title }),
   ...(description === undefined ? {} : { description: description || null }),
   ...(objectives === undefined ? {} : { objectives }),

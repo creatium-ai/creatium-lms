@@ -3,6 +3,7 @@ import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { recordChange, recordDetached } from './change-records.js';
+import { changedMeanwhile, type ComparedField, type CourseSeen } from './changed-meanwhile.js';
 import {
   contentColumns,
   newContent,
@@ -97,16 +98,29 @@ const isLaunchable = (content: CourseContentValues): boolean =>
   content.contentUrl === undefined ||
   (content.durationSeconds ?? null) !== null;
 
-/** What an author changed. A save that leaves the course as it was is no change. */
+export type CourseUpdateResult =
+  | CourseChangeResult
+  /** Someone else changed these since the author saw them, so nothing was saved. */
+  | { status: 'changed_meanwhile'; fields: ComparedField[] };
+
+/**
+ * What an author changed. A save that leaves the course as it was is no change. `was` holds what
+ * they saw before: a field that is something else by now is not replaced.
+ */
 export const updateCourse = (
   db: Database,
   actor: AuditActor,
   id: string,
   changes: CourseChanges,
-): Promise<CourseChangeResult> =>
+  was: CourseSeen = {},
+): Promise<CourseUpdateResult> =>
   db.transaction(async (tx) => {
     const mine = inOrganisation(actor.organisationId, id);
     const [before] = await tx.select().from(courses).where(mine).for('update');
+    const fields = before ? changedMeanwhile(before, changes, was) : [];
+    if (fields.length > 0) {
+      return { status: 'changed_meanwhile', fields };
+    }
     const result = await changeCourse(tx, actor.organisationId, id, changes, actor);
     if (result.status === 'updated') {
       await recordChange(tx, actor, before, result.course);

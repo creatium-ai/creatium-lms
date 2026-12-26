@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { AskTotal, ListTotal } from '../list-total.js';
 import { ContentUrl, CourseContent, CourseContentInput, CourseKind } from './content.js';
+import { CourseWas } from './course-was.js';
 import { CourseCover, CoverPhoto } from './cover.js';
 import { pageOf, PageQuery } from './paging.js';
 
@@ -82,9 +83,14 @@ export const UpdateCourseBody = z
     /** Setting this or `coverPhoto` takes the place of any other picture, an uploaded one too. */
     thumbnailUrl: ThumbnailUrl.optional(),
     coverPhoto: CoverPhoto.nullable().optional(),
+    /** Left out, the fields sent are replaced whatever they are now. */
+    was: CourseWas.optional(),
   })
   .refine(oneCover, ONE_COVER)
-  .refine((body) => Object.values(body).some((value) => value !== undefined), 'Nothing to change');
+  .refine(
+    ({ was: _was, ...changes }) => Object.values(changes).some((value) => value !== undefined),
+    'Nothing to change',
+  );
 export type UpdateCourseBody = z.infer<typeof UpdateCourseBody>;
 
 /** How many modules a course is made of, and how many items they hold together. */
