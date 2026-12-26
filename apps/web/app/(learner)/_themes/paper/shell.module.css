@@ -77,6 +77,12 @@
     var(--paper);
 }
 
+/* Mute both the standard sketch and company photos behind text when custom colors are active. */
+.shell[data-company-look]::before,
+.shell[data-company-look] .main::after {
+  filter: grayscale(1) brightness(1.03);
+}
+
 /* An organization's own picture can be any color: paper over it, so dark words still read well.
    A page that shows the picture itself (`data-shows-picture`) has the plain paper behind it. */
 .shell[data-picture='own']:not(:has([data-shows-picture]))::before,
@@ -213,7 +219,7 @@
   padding: 5px;
   background: var(--teal-glow);
   border: 1px solid rgb(255 255 255 / 25%);
-  border-radius: var(--menu-corner, 16px);
+  border-radius: var(--menu-corner, 12px);
 }
 
 .nav a {
@@ -227,7 +233,7 @@
   font-weight: 500;
   line-height: 16px;
   color: rgb(255 255 255 / 80%);
-  border-radius: var(--menu-item-corner, 11px);
+  border-radius: var(--menu-item-corner, 8px);
 }
 
 .nav a:hover,
@@ -473,7 +479,7 @@
     background: rgb(255 251 245 / 60%);
     backdrop-filter: blur(18px);
     border-color: var(--glass-edge);
-    border-radius: var(--menu-corner, 12px);
+    border-radius: var(--menu-corner, 10px);
   }
 
   .nav a {
@@ -482,7 +488,7 @@
     font-size: 15px;
     line-height: 22px;
     color: var(--ink-soft);
-    border-radius: var(--menu-item-corner, 9px);
+    border-radius: var(--menu-item-corner, 10px);
   }
 
   .nav a:hover {

@@ -1,7 +1,7 @@
 import type { CSSObject, Theme } from '@mui/material/styles';
 import { SHORT_SCREEN, type MakerSkin } from '@open-lms/maker-ui';
 import { firstMain, firstShell } from './first-paint';
-import { paperGround } from './ground';
+import { companyGround, companyPhoto, paperGround } from './ground';
 
 /** The bar along the bottom of a phone, with what is under it: Maker's own numbers for it. */
 const TABS_HEIGHT = 62;
@@ -95,27 +95,33 @@ export const shellSkin: MakerSkin = {
       maskImage: `linear-gradient(to top, #000 ${FADED}, transparent ${FADE})`,
       WebkitMaskImage: `linear-gradient(to top, #000 ${FADED}, transparent ${FADE})`,
     },
+    // Paint both layers alike so the picture stays in place under the fading phone bar.
+    '&[data-company-look]::before, &[data-company-look]:has(> [data-phone-tabs])::after':
+      companyGround,
+    '&[data-company-photo]::before, &[data-company-photo]:has(> [data-phone-tabs])::after':
+      companyPhoto,
     ...firstShell(theme),
   }),
   shellMain,
   rail: ({ maker }) => ({
-    borderRadius: 28,
+    borderRadius: 12,
     background: `linear-gradient(180deg, ${maker.additive.shell.rail.barTop}, ${maker.rail.bg} 45%, ${maker.additive.shell.rail.barBottom})`,
   }),
   // Where someone is shows once: a gold tile and a stronger word, and nothing behind them.
   navLink: () => ({
+    borderRadius: 8,
     '&[aria-current="page"], &[aria-current="page"]:hover': {
       background: 'transparent',
       fontWeight: 600,
     },
   }),
   navTile: ({ maker }) => ({
-    borderRadius: 12,
+    borderRadius: 8,
     width: 34,
     height: 34,
     [CURRENT]: { background: maker.rail.tileSelected, boxShadow: 'none', color: maker.rail.bg },
   }),
-  drawer: () => ({ borderRadius: '0 28px 28px 0' }),
+  drawer: () => ({ borderRadius: '0 12px 12px 0' }),
   topbar: ({ maker }) => ({
     '&[data-layout="phone"]': {
       background: `linear-gradient(${maker.surface.page} calc(100% - ${BAR_FADE}px), color-mix(in srgb, ${maker.surface.page} 0%, transparent))`,
@@ -134,6 +140,8 @@ export const shellSkin: MakerSkin = {
   // The page's own title is right under the bar.
   topbarTitle: () => ({ '[data-layout="phone"] &': { visibility: 'hidden' } }),
   phoneTabs: ({ maker }) => ({
+    borderRadius: 12,
+    '&& > *, && > * > :first-of-type': { borderRadius: 8 },
     // As large as five words beside each other fit on the phone.
     '&& > *': { fontSize: 'clamp(11px, 3.5vw, 13px)' },
     background: `linear-gradient(120deg, ${maker.additive.shell.rail.barTop}, ${maker.additive.shell.rail.barBottom})`,

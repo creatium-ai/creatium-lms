@@ -505,6 +505,20 @@
       "when": 1798258946828,
       "tag": "0071_video_captions",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1798260663203,
+      "tag": "0072_mcp_tool_groups",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1798265516721,
+      "tag": "0073_mail_queue",
+      "breakpoints": true
     }
   ]
 }

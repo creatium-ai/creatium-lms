@@ -219,9 +219,23 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await db
     .insert(schema.groupRoleMappings)
     .values({ organisationId: org, groupPath: '/Real', role: 'author' });
+  await db.insert(schema.mcpSettings).values({
+    organisationId: org,
+    enabled: true,
+    chatgpt: false,
+    claude: true,
+    groupsOff: ['people'],
+    version: 1,
+  });
+  // One for the whole server, so they are there already when a second company is seeded.
+  await db.insert(schema.mailQueueTurn).values({}).onConflictDoNothing();
   await db
-    .insert(schema.mcpSettings)
-    .values({ organisationId: org, enabled: true, chatgpt: false, claude: true, version: 1 });
+    .insert(schema.mailQueueLook)
+    .values({ lookedAt: new Date(), writtenBy: '0' })
+    .onConflictDoNothing();
+  await db
+    .insert(schema.mailQueue)
+    .values({ organisationId: org, userId: lead, kind: 'news', courseId: course.id, key: 'one' });
   const picture = {
     organisationId: org,
     contentType: 'image/png',
