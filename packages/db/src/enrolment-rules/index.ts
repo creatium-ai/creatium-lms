@@ -4,6 +4,7 @@ export {
   giveOwedCourses,
   type FinishedCourse,
   type GivenAfter,
+  type GivenOwed,
   type Look,
 } from './after-course.js';
 export * from './change.js';

@@ -37,6 +37,7 @@ import {
   dryRunEnrolmentRule,
   giveCoursesAfter,
   giveOwedCourses,
+  type GivenOwed,
   companiesOwedCourses,
   listEnrolmentRules,
   type RuleTarget,
@@ -87,12 +88,11 @@ const finished = async (courseId = basics, values = {}) => {
 };
 const nudge = (userId: string, courseId = basics) =>
   giveCoursesAfter(t.db, { organisationId: org, userId, courseId });
-const look = async (all = false) => {
-  const given = (await companiesOwedCourses(t.db, { all })).includes(org)
-    ? await giveOwedCourses(t.db, org, { all })
-    : 0;
-  return given;
-};
+const look = async (all = false): Promise<GivenOwed | 'nobody'> =>
+  (await companiesOwedCourses(t.db, { all })).includes(org)
+    ? giveOwedCourses(t.db, org, { all })
+    : 'nobody';
+const gave = (given: number) => ({ status: 'applied', given });
 const sorted = (...ids: string[]) => [...ids].sort();
 
 describe('a rule for the people who finish a course', () => {
@@ -312,8 +312,9 @@ describe('someone who finishes the first course later', () => {
     const userId = await finished();
     await t.db.update(organisations).set({ closedAt: new Date() }).where(eq(organisations.id, org));
 
-    expect(await nudge(userId)).toEqual({ status: 'busy' });
-    expect(await look()).toBe(0);
+    expect(await nudge(userId)).toEqual({ status: 'closed' });
+    // It is found, so that whoever looks can keep it for when it opens.
+    expect(await look()).toEqual({ status: 'closed' });
     expect(await standing(t.db, next)).toEqual([]);
   });
 });
@@ -326,10 +327,10 @@ describe('the look for those who were missed', () => {
     const userId = await finished();
     const before = await finished(basics, { completedAt: daysAgo(3) });
 
-    expect(await look()).toBe(1);
+    expect(await look()).toEqual(gave(1));
     expect(await standing(t.db, next)).toEqual([userId]);
     expect(await companiesOwedCourses(t.db, { all: false })).not.toContain(org);
-    expect(await look(true)).toBe(1);
+    expect(await look(true)).toEqual(gave(1));
     expect(await standing(t.db, next)).toEqual(sorted(userId, before));
     expect(await companiesOwedCourses(t.db, { all: true })).not.toContain(org);
   });

@@ -68,18 +68,29 @@ async function applyOwed(tx: Transaction, organisationId: string, where: SQL): P
   return apply(tx, organisationId, people, courses);
 }
 
+/** Someone else holds the company or its rules, or it is closed. Either way nothing was given. */
+type NotHeld = 'busy' | 'closed';
+
+async function isClosed(tx: Transaction, organisationId: string): Promise<boolean> {
+  const open = await rowsOf(
+    tx,
+    sql`select 1 from organisations where id = ${organisationId} and closed_at is null`,
+  );
+  return open.length === 0;
+}
+
 /**
- * Holds an open company and the lock of its rules, or answers false at once: nobody who finishes a
+ * Holds an open company and the lock of its rules, or says at once why not: nobody who finishes a
  * course, and no second server, waits here. Closing the company waits for the holder.
  */
-async function holdIfFree(tx: Transaction, organisationId: string): Promise<boolean> {
+async function holdIfFree(tx: Transaction, organisationId: string): Promise<'held' | NotHeld> {
   const open = await rowsOf(
     tx,
     sql`select 1 from organisations where id = ${organisationId} and closed_at is null
       for share skip locked`,
   );
   if (open.length === 0) {
-    return false;
+    return (await isClosed(tx, organisationId)) ? 'closed' : 'busy';
   }
   // A company that came from another LMS has rules and no such row yet. Asked first, because an
   // insert that finds the row waits for whoever is changing it.
@@ -92,7 +103,7 @@ async function holdIfFree(tx: Transaction, organisationId: string): Promise<bool
     sql`select 1 from enrolment_rule_versions where organisation_id = ${organisationId}
       for update skip locked`,
   );
-  return free.length > 0;
+  return free.length > 0 ? 'held' : 'busy';
 }
 
 export interface FinishedCourse {
@@ -101,8 +112,9 @@ export interface FinishedCourse {
   courseId: string;
 }
 
-/** `busy`: the company's rules were being applied, so the next look gives it. */
-export type GivenAfter = { status: 'applied'; given: number } | { status: 'no_rule' | 'busy' };
+/** `busy`: the company's rules were being applied. A later look gives what is left out here. */
+export type GivenOwed = { status: 'applied'; given: number } | { status: NotHeld };
+export type GivenAfter = GivenOwed | { status: 'no_rule' };
 
 /** Gives a person the courses that come after one they have just finished, once that is saved. */
 export async function giveCoursesAfter(
@@ -122,8 +134,9 @@ export async function giveCoursesAfter(
     return { status: 'no_rule' };
   }
   return db.transaction(async (tx) => {
-    if (!(await holdIfFree(tx, organisationId))) {
-      return { status: 'busy' };
+    const hold = await holdIfFree(tx, organisationId);
+    if (hold !== 'held') {
+      return { status: hold };
     }
     const courses = next.map((rule) => rule.courseId);
     return { status: 'applied', given: await apply(tx, organisationId, [userId], courses) };
@@ -142,31 +155,33 @@ export async function giveAfterSettling(tx: Transaction, courseId: string): Prom
   }
 }
 
-/** The open companies with someone who finished a course and was not given the next one. */
+/**
+ * The companies with someone who finished a course and was not given the next one. Also closed
+ * ones: whoever looks has to know of them for when they open again.
+ */
 export async function companiesOwedCourses(db: Database, look: Look): Promise<string[]> {
   const found = await rowsOf<{ id: string }>(
     db,
-    owed(
-      sql`r.organisation_id::text as "id"`,
-      sql`${lately(look)} and exists (select 1 from organisations o
-        where o.id = r.organisation_id and o.closed_at is null)`,
-    ),
+    owed(sql`r.organisation_id::text as "id"`, lately(look)),
   );
   return found.map(({ id }) => id);
 }
 
 /**
  * Gives one company's people what they are owed. Looked up again under the lock, so what another
- * server gave a moment ago is not given twice. Nothing when someone else is busy there.
+ * server gave a moment ago is not given twice.
  */
 export const giveOwedCourses = (
   db: Database,
   organisationId: string,
   look: Look,
-): Promise<number> =>
-  db.transaction(async (tx) =>
-    (await holdIfFree(tx, organisationId)) ? applyOwed(tx, organisationId, lately(look)) : 0,
-  );
+): Promise<GivenOwed> =>
+  db.transaction(async (tx) => {
+    const hold = await holdIfFree(tx, organisationId);
+    return hold === 'held'
+      ? { status: 'applied', given: await applyOwed(tx, organisationId, lately(look)) }
+      : { status: hold };
+  });
 
 interface RuleAfter {
   ruleId: string;
