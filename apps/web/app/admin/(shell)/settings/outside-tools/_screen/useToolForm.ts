@@ -6,14 +6,16 @@ import { addToolAction, changeToolAction } from '../_actions/actions';
 import type { AddResult, ChangeResult } from '../_actions/tools';
 import { reasonText } from '../_copy/reasons';
 import { SAID } from '../_copy/screen';
-import { checkTool, TOOL_FIELDS, valuesOf, type ToolField, type ToolValues } from '../_state/form';
+import { TOOL_FIELDS, valuesOf, type ToolField, type ToolValues } from '../_state/form';
 import type { OutsideTool } from '../_state/tool';
+import { useSeenTool } from './useSeenTool';
 
 interface FormState {
   wrong: readonly ToolField[];
   /** A problem that is not about one field. */
   problem: string | null;
 }
+const isEmpty = (body: object): boolean => Object.keys(body).length === 0;
 const CLEAN: FormState = { wrong: [], problem: null };
 
 export interface ToolForm extends FormState {
@@ -44,13 +46,14 @@ function useFocusOnWrong(wrong: readonly ToolField[], base: string): void {
 /** The form that adds a tool, or changes one. */
 export function useToolForm({ tool, changes, onChanged }: ToolFormOptions): ToolForm {
   const base = useId();
+  const seen = useSeenTool(tool);
   const [values, setValues] = useState(() => valuesOf(tool));
   const [state, setState] = useState<FormState>(CLEAN);
   const [added, setAdded] = useState<OutsideTool | null>(null);
   useFocusOnWrong(state.wrong, base);
   const send = async (body: unknown): Promise<void> => {
     const result = await changes.run<AddResult | ChangeResult>(() =>
-      tool ? changeToolAction(tool.id, body) : addToolAction(body),
+      tool ? changeToolAction(tool.id, body, seen.allowedBefore(values)) : addToolAction(body),
     );
     if (result?.kind === 'added') {
       setAdded(result.tool);
@@ -60,14 +63,17 @@ export function useToolForm({ tool, changes, onChanged }: ToolFormOptions): Tool
     } else if (result?.kind === 'invalid') {
       setState({ wrong: result.fields, problem: null });
     } else if (result?.kind === 'refused') {
+      seen.hear(result, values);
       setState({ wrong: [], problem: reasonText(result.reason, result.requestId) });
     }
   };
   const submit = (event: FormEvent): void => {
     event.preventDefault();
-    const checked = checkTool(values, tool);
+    const checked = seen.check(values);
     setState(checked.ok ? CLEAN : { wrong: checked.fields, problem: null });
-    if (checked.ok) {
+    if (checked.ok && isEmpty(checked.body)) {
+      onChanged();
+    } else if (checked.ok) {
       void send(checked.body);
     }
   };

@@ -1,5 +1,7 @@
 import { PersonChangesBody, type Person } from '@open-lms/contracts';
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
+import { fieldsToSend } from '../../../_form/fields-to-send';
+import { useLostSaves } from '../../../_form/useLostSaves';
 import { FIELDS, type Field } from '../_actions/fields';
 import { FIELD_COPY, REASON_COPY } from '../_copy/reasons';
 import type { PersonEdit } from './rules';
@@ -7,15 +9,21 @@ import type { PersonChanges, SentResult } from './usePersonChanges';
 
 type Errors = Partial<Record<Field, string>>;
 
-/** Only what differs from the person as shown; null when nothing does. */
-export function editOf(person: Person, name: string, email: string): PersonEdit | null {
-  const typedName = name.trim();
-  const typedEmail = email.trim().toLowerCase();
-  const edit: PersonEdit = {
-    ...(typedName === (person.displayName ?? '') ? {} : { displayName: typedName }),
-    ...(person.hasSignedIn || typedEmail === person.email ? {} : { email: typedEmail }),
-  };
-  return Object.keys(edit).length > 0 ? edit : null;
+type Details = Required<PersonEdit>;
+
+/** Both as a save stores them. What is stored already can be older than that. */
+const cleaned = (name: string, email: string): Details => ({
+  displayName: name.trim(),
+  email: email.trim().toLowerCase(),
+});
+
+/** Only what the form has to send; null when that is nothing. */
+function editOf(mine: Details, opened: Details, lost: readonly Details[], isEmailFixed: boolean) {
+  const fields = fieldsToSend(mine, opened, lost).filter(
+    (field) => !(field === 'email' && isEmailFixed),
+  );
+  const edit: PersonEdit = Object.fromEntries(fields.map((field) => [field, mine[field]]));
+  return fields.length > 0 ? edit : null;
 }
 
 const errorsFor = (fields: readonly string[]): Errors =>
@@ -33,6 +41,10 @@ function errorsOf(result: SentResult | null): Errors | null {
     (result.reason === 'email_taken' || result.reason === 'email_fixed');
   return onEmail ? { email: REASON_COPY[result.reason] } : null;
 }
+
+/** The email as a first sign-in has fixed it meanwhile. */
+const fixedEmailOf = (result: SentResult | null): string | undefined =>
+  result?.kind === 'refused' && result.reason === 'email_fixed' ? result.person?.email : undefined;
 
 export interface EditFormProps {
   person: Person;
@@ -53,6 +65,9 @@ function useFocusFirstError(errors: Errors, inputs: Inputs): void {
 }
 
 export function useEditForm({ person, changes, onClose }: EditFormProps) {
+  // The page can be drawn again with someone else's change while this is open.
+  const [opened] = useState(() => cleaned(person.displayName ?? '', person.email));
+  const { lost, lose } = useLostSaves<Details>();
   const [name, setName] = useState(person.displayName ?? '');
   const [email, setEmail] = useState(person.email);
   const [errors, setErrors] = useState<Errors>({});
@@ -60,9 +75,21 @@ export function useEditForm({ person, changes, onClose }: EditFormProps) {
   const emailInput = useRef<HTMLInputElement>(null);
   const [inputs] = useState<Inputs>(() => ({ displayName, email: emailInput }));
   useFocusFirstError(errors, inputs);
+  const hear = (result: SentResult | null, sent: Details): void => {
+    if (result?.kind === 'done') {
+      onClose();
+      return;
+    }
+    if (result?.kind === 'unreachable') {
+      lose(sent);
+    }
+    setEmail((typed) => fixedEmailOf(result) ?? typed);
+    setErrors(errorsOf(result) ?? {});
+  };
   const submit = async (event: FormEvent): Promise<void> => {
     event.preventDefault();
-    const edit = editOf(person, name, email);
+    const mine = cleaned(name, email);
+    const edit = editOf(mine, opened, lost, person.hasSignedIn);
     if (edit === null) {
       onClose();
       return;
@@ -73,15 +100,7 @@ export function useEditForm({ person, changes, onClose }: EditFormProps) {
       return;
     }
     setErrors({});
-    const result = await changes.run({ kind: 'edit', changes: edit });
-    if (result?.kind === 'done') {
-      onClose();
-      return;
-    }
-    if (result?.kind === 'refused' && result.reason === 'email_fixed' && result.person) {
-      setEmail(result.person.email);
-    }
-    setErrors(errorsOf(result) ?? {});
+    hear(await changes.run({ kind: 'edit', changes: edit }), mine);
   };
   return { name, setName, email, setEmail, errors, submit, inputs };
 }

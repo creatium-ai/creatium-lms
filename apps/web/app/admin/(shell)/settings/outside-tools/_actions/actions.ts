@@ -9,8 +9,12 @@ export async function addToolAction(input: unknown): Promise<AddResult> {
   return addTool(input);
 }
 
-export async function changeToolAction(id: unknown, input: unknown): Promise<ChangeResult> {
-  return changeTool(id, input);
+export async function changeToolAction(
+  id: unknown,
+  input: unknown,
+  openedWith: unknown,
+): Promise<ChangeResult> {
+  return changeTool(id, input, openedWith);
 }
 
 export async function removeToolAction(id: unknown): Promise<RemoveResult> {

@@ -1,4 +1,5 @@
 // @vitest-environment node
+import type { LtiField, LtiToolChange } from '@open-lms/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   anLtiTool,
@@ -10,6 +11,7 @@ import {
 import { addTool, changeTool, removeTool, testTool } from '../tools';
 
 const api = vi.hoisted(() => ({
+  fetchLtiTools: vi.fn(),
   createLtiTool: vi.fn(),
   changeLtiTool: vi.fn(),
   removeLtiTool: vi.fn(),
@@ -78,20 +80,94 @@ describe('adding a tool', () => {
 });
 
 describe('changing a tool', () => {
+  const now = (allowedFields: LtiField[]) =>
+    api.fetchLtiTools.mockResolvedValue(ok({ items: [anLtiTool({ allowedFields })] }));
+
   it('sends the change', async () => {
     api.changeLtiTool.mockResolvedValue(ok(anLtiTool()));
-    expect(await changeTool(TOOL_ID, { allowedFields: ['name'] })).toEqual({ kind: 'changed' });
-    expect(api.changeLtiTool).toHaveBeenCalledWith(TOOL_ID, { allowedFields: ['name'] });
+    expect(await changeTool(TOOL_ID, { name: 'Sales coach' }, [])).toEqual({ kind: 'changed' });
+    expect(api.changeLtiTool).toHaveBeenCalledWith(TOOL_ID, { name: 'Sales coach' });
     expect(api.revalidatePath).toHaveBeenCalledWith(PAGE);
+  });
+
+  it('puts what was ticked on the personal fields as they are now', async () => {
+    now(['name']);
+    api.changeLtiTool.mockResolvedValue(ok(anLtiTool()));
+    const ticked = { allowedFields: ['name', 'email', 'roles'] };
+    expect(await changeTool(TOOL_ID, ticked, ['name', 'email'])).toEqual({ kind: 'changed' });
+    expect(api.changeLtiTool).toHaveBeenCalledWith(TOOL_ID, {
+      allowedFields: ['name', 'roles'],
+      was: { allowedFields: ['name'] },
+    });
+  });
+
+  it.each([
+    [no('unavailable', { reason: 'network' }), refused('failed')],
+    [no('off'), refused('failed')],
+    [no('forbidden'), refused('not_allowed')],
+    [ok({ items: [] }), refused('gone')],
+  ])('sends nothing when the personal fields cannot be read now: %j', async (answer, result) => {
+    api.fetchLtiTools.mockResolvedValue(answer);
+    expect(await changeTool(TOOL_ID, { allowedFields: ['name'] }, [])).toEqual(result);
+    expect(api.changeLtiTool).not.toHaveBeenCalled();
   });
 
   it.each([
     ['../me', { name: 'x' }],
     [TOOL_ID, {}],
     [TOOL_ID, { owner: 'x' }],
+    // Without what they were, what was ticked is not known.
+    [TOOL_ID, { allowedFields: ['name'] }],
   ])('asks the API for nothing about %s with %j', async (id, input) => {
-    expect(await changeTool(id, input)).toEqual(refused('failed'));
+    expect(await changeTool(id, input, undefined)).toEqual(refused('failed'));
     expect(api.changeLtiTool).not.toHaveBeenCalled();
+  });
+});
+
+describe('two admins who change what a tool is told', () => {
+  /** An API that has one tool and, as the real one, compares what was seen. */
+  function anApi(allowedFields: LtiField[]) {
+    const stored = { allowedFields };
+    const plain = (list: readonly LtiField[]) => [...list].sort().join();
+    api.fetchLtiTools.mockImplementation(() =>
+      Promise.resolve(ok({ items: [anLtiTool({ allowedFields: stored.allowedFields })] })),
+    );
+    api.changeLtiTool.mockImplementation(
+      (_id: string, { allowedFields: next, was }: Required<LtiToolChange>) => {
+        const isKnown = [was.allowedFields, next].map(plain).includes(plain(stored.allowedFields));
+        if (!isKnown) {
+          return Promise.resolve(no('conflict', { paths: ['allowedFields'] }));
+        }
+        stored.allowedFields = next;
+        return Promise.resolve(ok(anLtiTool(stored)));
+      },
+    );
+    return stored;
+  }
+  const save = (allowedFields: LtiField[]) => changeTool(TOOL_ID, { allowedFields }, ['email']);
+
+  it.each<[string, LtiField[][]]>([
+    ['takes the email away', [[], ['email', 'roles']]],
+    ['adds the roles', [['email', 'roles'], []]],
+  ])('both keep their ticks when the one who %s is first', async (_, lists) => {
+    const stored = anApi(['email']);
+    expect(await Promise.all(lists.map(save))).toEqual([{ kind: 'changed' }, { kind: 'changed' }]);
+    expect(stored.allowedFields).toEqual(['roles']);
+    expect(api.changeLtiTool).toHaveBeenCalledTimes(3);
+  });
+
+  it('gives up after three tries, and says no more than that it failed', async () => {
+    anApi(['email']);
+    api.changeLtiTool.mockResolvedValue(no('conflict', { paths: ['allowedFields'] }));
+    expect(await save([])).toEqual(refused('failed'));
+    expect(api.changeLtiTool).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not send again what got no answer', async () => {
+    anApi(['email']);
+    api.changeLtiTool.mockResolvedValue(no('unavailable', { reason: 'network' }));
+    expect(await save([])).toEqual(refused('unreachable'));
+    expect(api.changeLtiTool).toHaveBeenCalledTimes(1);
   });
 });
 

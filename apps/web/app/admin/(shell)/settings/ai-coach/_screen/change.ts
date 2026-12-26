@@ -1,9 +1,10 @@
 import 'server-only';
 import { AiCoachBody, PictureBody, type AiCoach } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
-import type { ApiResult } from '../../../../../_api/admin-call';
+import type { ApiFailure, ApiResult } from '../../../../../_api/admin-call';
 import {
   coachViewOf,
+  readAiCoachToEdit,
   removeAiCoachPicture,
   saveAiCoach,
   saveAiCoachPicture,
@@ -27,16 +28,32 @@ function outcomeOf(answer: ApiResult<AiCoach>): AiCoachResult {
   return { kind: 'done', coach: coachViewOf(answer.data) };
 }
 
+/** Nothing was sent, so there is nothing to go and check. */
+function notRead(failure: ApiFailure): AiCoachResult {
+  const why = pictureFailure(failure);
+  return why.kind === 'unreachable' ? { kind: 'failed' } : why;
+}
+
+const Change = AiCoachBody.partial().refine((change) => Object.keys(change).length > 0);
+
 // The inputs are read as untrusted, like any server action's.
 
-/** Switches the coach on or off, and sets its name and link. */
+/**
+ * Switches the coach on or off, or sets its name or link: whichever is given. The API replaces all
+ * three, so the coach is read again first, and what someone else changed since stays.
+ */
 export async function changeCoach(input: unknown): Promise<AiCoachResult> {
-  const body = AiCoachBody.safeParse(input);
+  const change = Change.safeParse(input);
   // A page of the LMS in the coach's frame could act as the learner.
-  if (!body.success || (body.data.url !== null && isOwnSite(body.data.url))) {
+  if (!change.success || (change.data.url && isOwnSite(change.data.url))) {
     return INVALID;
   }
-  return outcomeOf(await saveAiCoach(body.data));
+  const now = await readAiCoachToEdit();
+  if (!now.ok) {
+    return notRead(now);
+  }
+  const { isOn, name, url } = now.data;
+  return outcomeOf(await saveAiCoach({ isOn, name, url, ...change.data }));
 }
 
 /** Sets the picture; null goes back to the one of the install. */
