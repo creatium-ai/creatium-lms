@@ -87,6 +87,28 @@ test('a name taken after the dialog opened is asked about, and a category that i
   await expect(courses.section('Field sales')).toBeVisible();
 });
 
+test('a rename pressed again after a lost answer is not put on somebody else', async ({
+  page,
+  signInAs,
+  request,
+}) => {
+  const courses = new CoursesPage(page);
+  await controlCourses(request, await signInAs('admin'), { op: 'file' });
+  await courses.open();
+  await courses.button('Rename Leadership').click();
+  await expect(courses.dialog.getByText(/^This changes/)).toBeVisible();
+  await courses.dialogField('Name').fill('Coaching');
+  const answerAgain = await loseAnswers(page, COURSES_PATH);
+  await courses.dialogButton('Rename').click();
+  await expect(courses.dialog.getByText(/could not be reached/)).toBeVisible();
+  await answerAgain();
+
+  await courses.dialogButton('Rename').click();
+  await expect(courses.main.getByText('Leadership is now Coaching.')).toBeInViewport();
+  await expect(courses.section('Coaching')).toBeVisible();
+  await expectSound(page);
+});
+
 test('a course form that was open keeps its course under the new name', async ({
   page,
   signInAs,

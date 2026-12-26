@@ -1,11 +1,12 @@
 import { expect, test } from '../../../fixtures/test';
 import { courseRequests } from '../../../helpers/courses-api';
 import { atEverySize } from '../../../helpers/every-size';
+import { loseAnswers } from '../../../helpers/lose-answers';
 import { noMockApi } from '../../../helpers/mock-api';
 import { expectSound } from '../../../helpers/sound';
 import { expectTouchTarget } from '../../../helpers/targets';
 import { COURSES } from '../../../mock-api/courses-data';
-import { CoursesPage, OWN_PATH } from '../../../pages/courses-page';
+import { CoursesPage } from '../../../pages/courses-page';
 
 test.skip(noMockApi, 'signs in through the mock API');
 
@@ -44,26 +45,17 @@ test('a copy whose answer was lost is not made a second time', async ({
   const token = await signInAs('author');
   await courses.openCourse(COURSES.divided);
   await courses.openTab('Details');
-  let lose = true;
-  await page.route('**/admin/courses/**', async (route) => {
-    if (lose && route.request().headers()['next-action']) {
-      lose = false;
-      // The server does its work, and the browser never hears of it.
-      await route.fetch();
-      return route.abort();
-    }
-    return route.continue();
-  });
-
+  const answerAgain = await loseAnswers(page, new URL(page.url()).pathname);
   await courses.button(COPY).click();
   await expect(courses.main.getByText(/could not be reached/)).toBeVisible();
+  await answerAgain();
   await courses.button(COPY).click();
   await expect(courses.heading(COPIED)).toBeVisible();
 
   const asked = (await courseRequests(request, token)).filter((line) => line.endsWith('/copy'));
   expect(asked).toHaveLength(2);
-  await courses.open(`${OWN_PATH}`);
-  await expect(courses.main.getByRole('link', { name: COPIED })).toHaveCount(1);
+  await courses.open();
+  await expect(courses.main.getByRole('link', { name: new RegExp(`^${COPIED}`) })).toHaveCount(1);
 });
 
 test('the ways to change a course fit every size, with this one', async ({

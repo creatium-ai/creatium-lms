@@ -27,6 +27,31 @@ test('an admin turns on emails about new courses, and off again', async ({ page,
   await expect(toggle).not.toBeChecked();
 });
 
+test('a change whose answer was lost is shown as it was saved', async ({ page, signInAs }) => {
+  await signInAs('it-admin');
+  await page.goto(PATH);
+  const toggle = page.getByRole('main').getByRole('switch', { name: 'Course emails' });
+  await expect(toggle).not.toBeChecked();
+  let isLost = false;
+  await page.route(`**${PATH}`, async (route) => {
+    if (route.request().method() !== 'POST' || isLost) {
+      return route.continue();
+    }
+    isLost = true;
+    await route.fetch();
+    return route.fulfill({ contentType: 'text/html', body: '' });
+  });
+
+  await toggle.click();
+  await expect(toggle).toBeChecked();
+  await expect(toggle).toBeEnabled();
+  await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
+  await page.unroute(`**${PATH}`);
+  await page.reload();
+  await expect(toggle).toBeChecked();
+  await toggle.click();
+});
+
 test('an LMS without email says so, and has no switch', async ({ page, signInAs, request }) => {
   const token = await signInAs('it-admin');
   await controlPeople(request, token, { op: 'mail', mode: 'not_configured' });
