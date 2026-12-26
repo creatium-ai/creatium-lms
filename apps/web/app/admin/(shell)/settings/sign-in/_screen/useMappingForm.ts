@@ -4,11 +4,10 @@ import { NewGroupRoleMappingBody, type Role } from '@open-lms/contracts';
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { addMappingAction, changeMappingRoleAction } from '../_actions/actions';
 import type { AddResult, ChangeResult, MappingField } from '../_actions/mappings';
-import type { Refused } from '../_actions/outcome';
 import { DONE, FIELDS } from '../_copy/mappings';
 import { reasonText } from '../_copy/reasons';
 import type { MappingRow } from '../_state/load';
-import { movedOf, type Changes } from './useChanges';
+import { movedOf, type Changes, type Said } from './useChanges';
 
 type Errors = Partial<Record<MappingField, string>>;
 
@@ -47,10 +46,21 @@ function check(groupPath: string, role: Role | null): Errors {
   return checked.success ? {} : errorsFor(checked.error.issues.map(({ path }) => String(path[0])));
 }
 
-const stateOf = (result: { kind: 'invalid'; fields: MappingField[] } | Refused): FormState =>
-  result.kind === 'invalid'
-    ? { errors: errorsFor(result.fields), problem: null }
-    : { errors: {}, problem: reasonText(result.reason, result.requestId) };
+/** What the card says when the form is done, or what the form says when it stays open. */
+function endOf(
+  result: AddResult | ChangeResult,
+  row: MappingRow | null,
+): { said: Said } | { state: FormState } {
+  if (result.kind === 'invalid') {
+    return { state: { errors: errorsFor(result.fields), problem: null } };
+  }
+  if (result.kind !== 'refused') {
+    return { said: { tone: 'done', text: DONE[result.kind] } };
+  }
+  return row && result.reason === 'moved'
+    ? { said: movedOf(row.groupPath) }
+    : { state: { errors: {}, problem: reasonText(result.reason, result.requestId) } };
+}
 
 function useFocusOnError(errors: Errors, ids: MappingForm['ids']): void {
   useEffect(() => {
@@ -73,17 +83,13 @@ export function useMappingForm({ row, changes, onDone }: MappingFormOptions): Ma
     if (result === null) {
       return;
     }
-    if (result.kind === 'added' || result.kind === 'changed') {
-      changes.say({ tone: 'done', text: DONE[result.kind] });
+    const end = endOf(result, row);
+    if ('said' in end) {
+      changes.say(end.said);
       onDone();
       return;
     }
-    if (row && result.kind === 'refused' && result.reason === 'moved') {
-      changes.say(movedOf(row.groupPath));
-      onDone();
-      return;
-    }
-    setState(stateOf(result));
+    setState(end.state);
   };
   const submit = (event: FormEvent): void => {
     event.preventDefault();
