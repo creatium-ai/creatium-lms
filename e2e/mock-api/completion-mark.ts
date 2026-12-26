@@ -18,7 +18,7 @@ export function mark(row: Enrolled | undefined, { day, reason }: MarkCompleteBod
     return failure('validation_failed', [{ path: 'body.day', message: 'mock: a day to come' }]);
   }
   row.completedAt = at;
-  row.completionMark = { byName: MARKED_BY, reason };
+  row.completionMark = { byName: MARKED_BY, reason, day };
   return null;
 }
 

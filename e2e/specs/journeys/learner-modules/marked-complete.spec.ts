@@ -8,6 +8,9 @@ import { LearnerModulesPage } from '../../../pages/learner-modules-page';
 
 const COURSE = 'Sales onboarding';
 
+// There, the time kept for the mark is on December 10.
+test.use({ timezoneId: 'America/New_York' });
+
 for (const theme of LEARNER_THEMES) {
   test(`a course marked as completed is finished for its learner: ${theme}`, async ({
     page,
@@ -23,6 +26,7 @@ for (const theme of LEARNER_THEMES) {
     await learner.showFinished();
     await expect(learner.row(COURSE)).toBeVisible();
     await expect(learner.row(COURSE)).not.toContainText(/new lesson/);
+    await expect(learner.row(COURSE)).toContainText(/11 Dec|Dec 11/);
     await expectNoA11yViolations(page);
 
     await learner.openCourse(MODULE_COURSES.onboarding);

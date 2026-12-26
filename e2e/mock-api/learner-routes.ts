@@ -322,12 +322,13 @@ const CONTROLS: Record<string, (session: Session, control: Control) => void> = {
     heldIn(session, courseId).forEach((held) => void (held.course.published = false)),
   remove: (session, { courseId }) =>
     heldIn(session, courseId).forEach((held) => void (held.removed = true)),
-  // An admin marks the course as completed.
+  // An admin marks the course as completed, at 01:30 in India: still the day before in UTC.
   'mark-complete': (session, { courseId }) =>
     session.enrolments
       .filter(({ course }) => course.id === courseId)
       .forEach((held) => {
-        held.completedAt = new Date().toISOString();
+        held.completedAt = '2026-12-10T20:00:00.000Z';
+        held.completedDay = '2026-12-11';
         held.completedByHand = true;
       }),
   // An admin gives the course another due date.

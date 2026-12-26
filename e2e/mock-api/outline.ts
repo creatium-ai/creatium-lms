@@ -71,6 +71,7 @@ export function readOutline(session: Session, courseId: string): Answer {
     state,
     completedAt: found.completedAt,
     completedByHand: found.completedByHand,
+    completedDay: found.completedDay,
     dueAt: found.dueAt,
     ...pathDayOf(session, found),
     available: found.course.published,
