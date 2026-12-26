@@ -18,17 +18,25 @@ const drawn = ({ width, height, color, words = color }: LogoShape): Buffer =>
       `height="${height * 0.4}" fill="${words}"/></svg>`,
   );
 
+// A previous copy of the page can still be hidden during navigation.
+const logoSection = (page: Page) =>
+  page.getByRole('region', { name: 'Logo and color', exact: true });
+
+export const logoPreview = (page: Page) => logoSection(page).locator('[data-kind="logo"] img');
+
 /**
  * On the Brand page: picks a logo, which is not published yet. It is there once the row shows
  * another picture than before: the way to reset it is there for the logo before it, too.
  */
 export async function pickLogo(page: Page, shape: LogoShape): Promise<void> {
-  const logo = page.locator('[data-kind="logo"] img');
+  const section = logoSection(page);
+  await expect(section).toBeVisible();
+  const logo = logoPreview(page);
   const before = (await logo.count()) > 0 ? await logo.getAttribute('src') : null;
   await pickFile(
-    page.locator('input[type=file][aria-label="Change Your logo"]'),
+    section.locator('input[type=file][aria-label="Change Your logo"]'),
     { name: 'logo.svg', mimeType: 'image/svg+xml', buffer: drawn(shape) },
-    page.locator(`[data-kind="logo"] img:not([src="${before}"])`),
+    section.locator(`[data-kind="logo"] img:not([src="${before}"])`),
   );
 }
 

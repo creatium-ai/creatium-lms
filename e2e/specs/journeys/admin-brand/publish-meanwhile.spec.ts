@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
-import { pickLogo } from '../../../helpers/brand';
+import { logoPreview, pickLogo } from '../../../helpers/brand';
 import { noMockApi } from '../../../helpers/mock-api';
 import { expectSound } from '../../../helpers/sound';
 import { BrandPage } from '../../../pages/brand-page';
@@ -13,9 +13,7 @@ const WAITS = '1 change is not live yet: Logo';
 
 /** How wide the logo on the page is for its height, which tells the two apart. */
 const shapeOf = (page: Page) =>
-  page
-    .locator('[data-kind="logo"] img')
-    .evaluate((logo: HTMLImageElement) => logo.naturalWidth / logo.naturalHeight);
+  logoPreview(page).evaluate((logo: HTMLImageElement) => logo.naturalWidth / logo.naturalHeight);
 
 /** Holds the next answer to Publish until it is let go. */
 async function holdPublish(page: Page): Promise<() => void> {
