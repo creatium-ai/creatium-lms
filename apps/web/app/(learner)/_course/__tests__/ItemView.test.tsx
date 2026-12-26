@@ -260,6 +260,12 @@ describe('a course that changed', () => {
     expect(screen.queryByText('Course completed')).toBeNull();
   });
 
+  it('says nothing of it to somebody whose course was marked, as the item was there before', () => {
+    const marked = { state: 'completed', completedByHand: true, completedAt: DONE } as const;
+    show(ITEMS.objections, { ...outline(), ...marked });
+    expect(screen.queryByText(/was added later/)).toBeNull();
+  });
+
   it('says an item is gone, and leads back to the course', async () => {
     vi.mocked(launchItem).mockResolvedValue(refused('not_found', 404));
     show(ITEMS.objections);

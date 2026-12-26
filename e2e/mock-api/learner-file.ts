@@ -20,7 +20,7 @@ const howFarOf = (row: Enrolled): string[] => [
   row.enrolledAt.slice(0, 10),
   row.dueAt?.slice(0, 10) ?? '',
   row.overdue ? 'Yes' : 'No',
-  row.completedAt?.slice(0, 10) ?? '',
+  row.completionMark?.day ?? row.completedAt?.slice(0, 10) ?? '',
   '',
 ];
 
