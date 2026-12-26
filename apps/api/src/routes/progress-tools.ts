@@ -21,7 +21,7 @@ const HOW_FAR =
 const LONG =
   'When the scores make a page too long for one answer, they are left out and leftOut says so: ask again with the same cursor and a smaller limit.';
 const SCORES_LEFT_OUT =
-  'The scores: this page is too long with them. Ask again with the same cursor and a smaller limit, such as 10.';
+  'The scores: this page is too long with them. Ask again with the same cursor and a smaller limit than now, down to 1.';
 
 const courseOf = ({ id, title, published }: Pick<ReportCourse, 'id' | 'title' | 'published'>) => ({
   id,

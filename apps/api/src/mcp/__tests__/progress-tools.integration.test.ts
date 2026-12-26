@@ -188,6 +188,15 @@ describe('list_course_learners', () => {
     });
     expect(items).toHaveLength(2);
   });
+
+  it.each([
+    ['finished', () => [ada]],
+    ['not_finished', () => [bo]],
+    ['late', () => [bo]],
+  ])('gives only those who are %s when asked', async (status, who) => {
+    const { items } = await read(manager, 'list_course_learners', { courseId: everyone, status });
+    expect(items.map(({ id }) => id)).toEqual(who());
+  });
 });
 
 describe('get_person_progress', () => {

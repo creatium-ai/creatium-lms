@@ -64,7 +64,7 @@ describe.each(SCORED)('an answer of %s', (_name, { description, select }) => {
   it('leaves the scores out, and says so, where they make it too long', () => {
     const answer = page(100, manyScores(40, QUIZ));
     expect(JSON.stringify(answer).length).toBeLessThanOrEqual(MAX_PART_LENGTH);
-    expect(answer.leftOut).toMatch(/^The scores: .* smaller limit/);
+    expect(answer.leftOut).toMatch(/^The scores: .* smaller limit than now, down to 1/);
     expect(answer.items).toHaveLength(100);
     expect(answer.items.filter((item) => 'scores' in item)).toEqual([]);
     expect(answer.nextCursor).toBe('next');
