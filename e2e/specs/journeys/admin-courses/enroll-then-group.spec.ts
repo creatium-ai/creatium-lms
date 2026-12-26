@@ -47,7 +47,7 @@ test('people who were ticked are still ticked after the dialog of groups', async
   await test.step('when the dialog of groups is closed', async () => {
     await courses.dialogButton(TO_GROUP).click();
     await page
-      .getByRole('dialog', { name: TO_GROUP })
+      .getByRole('dialog', { name: 'Assign this course' })
       .getByRole('button', { name: 'Cancel' })
       .click();
     await expectStillTicked();

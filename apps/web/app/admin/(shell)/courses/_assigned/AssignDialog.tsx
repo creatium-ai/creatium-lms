@@ -3,29 +3,34 @@
 import { Button, Checkbox, Dialog, Notice } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import type { CountResult } from '../_actions/assign';
-import type { Failure } from '../_actions/outcome';
 import { DueField } from '../_due/DueField';
 import {
   ASSIGN_COPY as C,
   assignFailed,
   countFailed,
-  countText,
+  countTextFor,
   giveHeading,
-  OTHER_DUE,
+  type GivenFrom,
 } from './assign-copy';
 import { Subject, type AssignSubject } from './AssignSubject';
 import * as S from './styles';
-import { useAssign, type Assign, type OnAssigned } from './useAssign';
+import { useAssign, type Assign, type Choice, type OnAssigned } from './useAssign';
 
-const WORTH_RETRYING: ReadonlySet<Failure['kind']> = new Set(['unreachable', 'failed', 'conflict']);
+const WORTH_RETRYING: ReadonlySet<CountResult['kind']> = new Set([
+  'unreachable',
+  'failed',
+  'conflict',
+]);
 
 interface CountProps {
   count: CountResult | null;
+  who: Choice['audience'];
+  from: GivenFrom;
   onRetry: () => void;
 }
 
 /** How many people get the course. Both regions stay in the page, so the answer is read out. */
-function Count({ count, onRetry }: CountProps): JSX.Element {
+function Count({ count, who, from, onRetry }: CountProps): JSX.Element {
   const failure = count === null || count.kind === 'counted' ? null : count;
   const again =
     failure !== null && WORTH_RETRYING.has(failure.kind) ? (
@@ -37,12 +42,12 @@ function Count({ count, onRetry }: CountProps): JSX.Element {
     <>
       <div role="status">
         {count === null ? <S.Text>{C.counting}</S.Text> : null}
-        {count?.kind === 'counted' ? <S.Count>{countText(count)}</S.Count> : null}
+        {count?.kind === 'counted' ? <S.Count>{countTextFor(count, who)}</S.Count> : null}
       </div>
       <div role="alert">
         {failure === null ? null : (
           <Notice tone="warning" action={again}>
-            {countFailed(failure)}
+            {countFailed(failure, from)}
           </Notice>
         )}
       </div>
@@ -50,8 +55,16 @@ function Count({ count, onRetry }: CountProps): JSX.Element {
   );
 }
 
+function fromOf({ group }: AssignSubject, choice: Choice | null): GivenFrom {
+  if (group !== undefined) {
+    return 'fromGroup';
+  }
+  return choice?.audience.kind === 'course' ? 'afterCourse' : 'inList';
+}
+
 function Body({ assign, subject }: { assign: Assign; subject: AssignSubject }): JSX.Element {
   const { choice, count, due, failure, saving, choose } = assign;
+  const from = fromOf(subject, choice);
   return (
     <S.Stack>
       <Subject subject={subject} assign={assign} />
@@ -65,16 +78,13 @@ function Body({ assign, subject }: { assign: Assign; subject: AssignSubject }): 
       ) : null}
       {choice === null ? null : (
         <div>
-          <Count count={count} onRetry={() => choose(choice)} />
+          <Count count={count} who={choice.audience} from={from} onRetry={() => choose(choice)} />
         </div>
       )}
       <DueField withDays due={due} disabled={saving} />
       {failure === null ? null : (
         <Notice tone="warning" role="alert">
-          {assignFailed(
-            failure,
-            subject.group === undefined ? OTHER_DUE.inList : OTHER_DUE.fromGroup,
-          )}
+          {assignFailed(failure, from)}
         </Notice>
       )}
     </S.Stack>
@@ -87,8 +97,8 @@ export type AssignDialogProps = AssignSubject & {
 };
 
 /**
- * Asks which group or team gets a course, or which course a group gets, and says how many people
- * that is before saving.
+ * Asks who gets a course, or which course a group gets, and says how many people that is before
+ * saving.
  */
 export function AssignDialog(props: AssignDialogProps): JSX.Element {
   const { group, onAssigned, onClose } = props;
