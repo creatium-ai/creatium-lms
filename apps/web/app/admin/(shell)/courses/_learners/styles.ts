@@ -1,7 +1,7 @@
 'use client';
 
 import { styled, type Theme } from '@mui/material/styles';
-import { ROOMY_CONTENT } from '../../../_list/styles';
+import { DESKTOP_CONTENT } from '../../../_list/styles';
 import { WARNING } from '../../../../_brand/warning';
 
 /** The learners. It takes focus after a page change, so it has no outline of its own. */
@@ -27,9 +27,20 @@ export const Head = styled('div')(({ theme }) => ({
   flexWrap: 'wrap',
   // All are as tall as the tallest, which is the file's button.
   alignItems: 'stretch',
-  justifyContent: 'flex-end',
   gap: theme.maker.space.sm,
+  // Enrolling stands at the end where there is no list to filter.
+  '& > button': { marginInlineStart: 'auto' },
   [theme.breakpoints.down('sm')]: { '& > button': { flex: '1 1 100%', minHeight: 44 } },
+}));
+
+/** The file, and enrolling after it. Where the row is full both go to the next one, never one alone. */
+export const Ends = styled('div')(({ theme }) => ({
+  display: 'flex',
+  gap: theme.maker.space.sm,
+  [theme.breakpoints.down('sm')]: {
+    display: 'contents',
+    '& > button': { flex: '1 1 100%', minHeight: 44 },
+  },
 }));
 
 /** On a phone the filter and the file each have half of the row. */
@@ -48,6 +59,13 @@ export const Filter = styled('div')(({ theme }) => ({
   ...half(theme),
 }));
 
+/** As wide as most names, and a row of its own on a phone. The line beside it has all of a longer one. */
+export const Among = styled('div')(({ theme }) => ({
+  flex: '0 1 220px',
+  minWidth: 0,
+  [theme.breakpoints.down('sm')]: { flex: '1 1 100%', '& button': { minHeight: 44 } },
+}));
+
 /** Wide enough for the words of both states, so nothing moves while a file is made. */
 export const Export = styled('div')(({ theme }) => ({
   display: 'flex',
@@ -55,7 +73,7 @@ export const Export = styled('div')(({ theme }) => ({
   ...half(theme),
 }));
 
-/** Who the list is of. Beside the filter where it fits whole, else under the row. */
+/** Who the list is of. Beside the filters where it fits whole, else under the row, as a team's name is. */
 export const Lead = styled('p')(({ theme }) => ({
   ...theme.typography.bodySm,
   order: 1,
@@ -63,7 +81,8 @@ export const Lead = styled('p')(({ theme }) => ({
   alignSelf: 'center',
   margin: 0,
   color: theme.maker.text.secondary,
-  [ROOMY_CONTENT]: { order: 0, flex: '1 1 0' },
+  overflowWrap: 'anywhere',
+  [DESKTOP_CONTENT]: { '&:not([data-names])': { order: 0, flex: '1 1 0' } },
 }));
 
 /** The word, then a short bar. A phone has the bar first, so the words end on one line. */

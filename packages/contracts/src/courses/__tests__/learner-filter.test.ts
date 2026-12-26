@@ -31,6 +31,31 @@ describe('which learners of a course are asked for', () => {
     expect(AllLearnersFileQuery.safeParse({ limit: '5' }).success).toBe(false);
     expect(LearnersFileQuery.safeParse({ unit }).success).toBe(false);
   });
+
+  describe.each([CourseLearnersQuery, LearnersFileQuery])('in one course', (Query) => {
+    const unitId = '11111111-1111-4111-8111-111111111111';
+    const groupId = '22222222-2222-4222-8222-222222222222';
+
+    it('can be of one team, or of one group', () => {
+      expect(Query.parse({ unitId, status: 'late' })).toMatchObject({ unitId, status: 'late' });
+      expect(Query.parse({ groupId })).toMatchObject({ groupId, status: 'all' });
+      expect(Query.safeParse({ unitId: 'Sales' }).success).toBe(false);
+      expect(Query.safeParse({ groupId: 'March class' }).success).toBe(false);
+    });
+
+    it('is never of both, and says so', () => {
+      const { error } = Query.safeParse({ unitId, groupId });
+      expect(error?.issues).toMatchObject([
+        { path: ['groupId'], message: 'Choose a team or a group, not both' },
+      ]);
+    });
+  });
+
+  it('is of no group in the file with every course', () => {
+    const groupId = '22222222-2222-4222-8222-222222222222';
+    expect(AllLearnersFileQuery.safeParse({ groupId }).success).toBe(false);
+    expect(AllLearnersFileQuery.safeParse({ unitId: groupId }).success).toBe(false);
+  });
 });
 
 it.each([

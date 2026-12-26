@@ -12,7 +12,7 @@ import { allLearnersCsv, learnersCsv } from './learners-csv.js';
 import { learnersPage, progressPage } from './learners-page.js';
 
 const MOST = LEARNERS_FILE_ROWS.toLocaleString('en-US');
-const TOO_MANY = `One file holds up to ${MOST} people. Choose fewer with the status filter.`;
+const TOO_MANY = `One file holds up to ${MOST} people. Choose a team or a group, or fewer with the status filter.`;
 const TOO_MANY_IN_ALL = `One file holds up to ${MOST} lines, one for each person and course. Choose a team, or only those who are late.`;
 
 /** A file, and how many lines it has under its header. */
@@ -35,7 +35,7 @@ async function withTeams<T extends { userId: string }>(
 /** All the learners asked for as one file. Refused rather than cut short. */
 export async function learnersFile(
   db: Database,
-  asked: Pick<CourseLearnersRequest, 'scope' | 'courseId' | 'status'>,
+  asked: Omit<CourseLearnersRequest, 'after' | 'limit'>,
 ): Promise<LearnersFile> {
   const { items, nextCursor } = await learnersPage(db, { ...asked, limit: LEARNERS_FILE_ROWS });
   if (nextCursor !== null) {
