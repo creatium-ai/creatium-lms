@@ -8,6 +8,7 @@ import type {
   PageParagraph,
 } from '@open-lms/contracts';
 import { Fragment, type JSX, type ReactNode } from 'react';
+import { FootnoteMark } from './Footnotes';
 import { placed } from './line-look';
 import { PageMath } from './PageMath';
 import { readPart } from './read-part';
@@ -27,6 +28,8 @@ function Part({ part }: { part: PageInline }): ReactNode {
   switch (part.type) {
     case 'text':
       return markedWords(part.text, part.marks);
+    case 'footnote':
+      return <FootnoteMark note={part} />;
     case 'math':
       return <PageMath tex={part.attrs.tex} />;
     default:
