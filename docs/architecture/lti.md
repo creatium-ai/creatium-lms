@@ -19,7 +19,9 @@ at `/lti` (like SCIM), because LTI has its own wire formats.
 | `LTI_ALLOW_HTTP_TOOLS`            | `true` allows http tool addresses, for development only                                        |
 
 Until the first two are set, `/lti/*`, the admin LTI routes and the launch of an LTI course
-answer 503 `lti_unavailable`, and the API logs why at start.
+answer 503 `lti_unavailable`, and the API logs why at start. So does a save that would add a tool to
+a course, a lesson or the library, or change one: `details` names it. What opens a tool already stays,
+and `GET /lti-tools` still names the tools, with `isOff`.
 
 An admin (`platform.manage`) registers a tool in Settings > Connections > Outside tools, or at
 `POST /admin/lti/tools` with its login initiation URL, redirect URIs (matched exactly), target
