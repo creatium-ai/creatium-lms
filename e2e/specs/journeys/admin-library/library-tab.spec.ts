@@ -41,9 +41,49 @@ test('a long library comes a page at a time', async ({ page, request, signInAs }
   await expect(dialog.getByText(/^Nothing found\./)).toBeVisible();
   await search(dialog).fill('Handout 40');
   await expect(items).toHaveCount(1);
-  await courses.dialogButton('Add Handout 40').click();
+  await courses.libraryItem('Handout 40').click();
+  await courses.dialogButton('Add lesson').click();
   await courses.dialogButton('Done').click();
   await expect(modules.itemMenu('Handout 40')).toBeVisible();
+});
+
+test('the items are side by side, and only they scroll', async ({
+  page,
+  request,
+  signInAs,
+  isMobile,
+}) => {
+  const { courses } = new ModulesPage(page);
+  const token = await signInAs('author');
+  await controlLibrary(request, token, { op: 'fill', count: PAGE });
+  await courses.open(`/admin/courses/${COURSES.divided}/content`);
+  await courses.startItem(D.practice, 'From the library');
+  const { dialog } = courses;
+  const items = dialog.getByRole('listitem');
+  await expect(items).toHaveCount(PAGE);
+  const sizes = isMobile
+    ? [{ width: 390, height: 844, across: 1 }]
+    : [
+        { width: 1440, height: 900, across: 4 },
+        { width: 880, height: 900, across: 3 },
+        { width: 640, height: 900, across: 2 },
+      ];
+  for (const { across, ...size } of sizes) {
+    await page.setViewportSize(size);
+    const tops = await items.evaluateAll((all) =>
+      all.map((one) => Math.round(one.getBoundingClientRect().top)),
+    );
+    expect(tops.filter((top) => top === tops[0])).toHaveLength(across);
+    await items.last().scrollIntoViewIfNeeded();
+    await expect(search(dialog)).toBeInViewport();
+    await expect(dialog.getByRole('combobox', { name: 'Type' })).toBeInViewport();
+    await expect(courses.dialogButton('Add lesson')).toBeInViewport();
+    const box = await dialog.boundingBox();
+    if (!isMobile) {
+      expect(box?.height).toBeLessThanOrEqual(size.height * 0.7 + 1);
+    }
+    await expectSound(page);
+  }
 });
 
 test('a library that failed comes back on another try, and an empty one says so', async ({

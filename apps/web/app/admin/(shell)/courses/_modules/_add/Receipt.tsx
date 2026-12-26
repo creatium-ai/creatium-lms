@@ -7,10 +7,12 @@ import { isBlank, nameOfNew } from './adding';
 import { LessonIcon } from './ChooseStep';
 import { isLinked, TO_PRACTICE, type Choice, type Tiled } from './choices';
 import type { AddForm } from './useAddForm';
+import type { Picking } from './usePicking';
 
 interface ReceiptProps {
   choice: Choice | null;
   form: AddForm;
+  picking: Pick<Picking, 'chosen'>;
   /** The module it goes to. */
   into: string;
   /** Why nothing more fits, or null. */
@@ -18,7 +20,14 @@ interface ReceiptProps {
 }
 
 /** What is about to be added, and where. */
-function about({ choice, form, into }: ReceiptProps): { what: string; where: string } {
+function about({ choice, form, picking, into }: ReceiptProps): { what: string; where: string } {
+  if (choice === 'library') {
+    const { chosen } = picking;
+    // By name: a search or a type can hide what is chosen.
+    return chosen.length > 0
+      ? { what: R.chosen(chosen.length), where: chosen.map(({ title }) => title).join(', ') }
+      : { what: R.choose, where: R.place('', into) };
+  }
   if (choice === 'package') {
     return { what: R.package, where: R.place(R.allLessons, into) };
   }
@@ -34,9 +43,10 @@ const isPractice = (choice: Choice | null): boolean =>
   TO_PRACTICE.some((practice) => practice === choice);
 
 /** What the last press did, while there is nothing new to tell about. */
-function saidOf({ choice, form, limit }: ReceiptProps): string {
+function saidOf({ choice, form, picking, limit }: ReceiptProps): string {
   const isTyping = isLinked(choice) && !isBlank(form.values);
-  return limit ?? (isTyping ? '' : (form.added.at(-1) ?? ''));
+  const isChoosing = choice === 'library' && picking.chosen.length > 0;
+  return limit ?? (isTyping || isChoosing ? '' : (form.added.at(-1) ?? ''));
 }
 
 /** The start of the bottom bar: what is added and where, or what just was. */

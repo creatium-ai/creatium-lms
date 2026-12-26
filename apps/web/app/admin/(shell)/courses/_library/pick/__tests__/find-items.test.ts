@@ -23,7 +23,7 @@ describe('finding items for a course', () => {
         total: 40,
       },
     });
-    expect(await findItems({ search: 'price', cursor: 'n0' })).toEqual({
+    expect(await findItems({ search: 'price', kind: 'link', cursor: 'n0' })).toEqual({
       kind: 'found',
       items: [
         {
@@ -31,16 +31,18 @@ describe('finding items for a course', () => {
           title: 'Our pricing page',
           description: null,
           content: page,
-          thumbnailUrl: null,
         },
       ],
       next: 'n1',
     });
-    expect(fetchLibrary).toHaveBeenCalledWith('search=price&cursor=n0&forCourse=true&limit=20');
+    expect(fetchLibrary).toHaveBeenCalledWith(
+      'search=price&kind=link&cursor=n0&forCourse=true&limit=20',
+    );
   });
 
   it('refuses a question that is not one, and says why there is no answer', async () => {
     expect(await findItems({ search: 'x'.repeat(101) })).toMatchObject({ kind: 'failed' });
+    expect(await findItems({ kind: 'song' })).toMatchObject({ kind: 'failed' });
     expect(fetchLibrary).not.toHaveBeenCalled();
     vi.mocked(fetchLibrary).mockResolvedValue({ ok: false, kind: 'forbidden' });
     expect(await findItems({})).toEqual({ kind: 'forbidden' });

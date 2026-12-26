@@ -3,20 +3,16 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../../test/render';
 import type { FindResult, LibraryPick } from '../find-items';
-import { FromLibrary } from '../FromLibrary';
+import { FromLibrary, type FromLibraryProps } from '../FromLibrary';
 
 const actions = vi.hoisted(() => ({ findItemsAction: vi.fn() }));
 vi.mock('../actions', () => actions);
-vi.mock('../../../_cover/defaults', () => ({
-  DEFAULT_PICTURES: [{ name: 'desk-forest', src: '/one.webp', shows: 'Photo' }],
-}));
 
 const pick = (id: string, title: string): LibraryPick => ({
   id,
   title,
   description: null,
   content: { kind: 'link', url: `https://example.org/${id}`, completionRule: 'on_confirm' },
-  thumbnailUrl: null,
 });
 const SALES = pick('1', 'Sales guide');
 const MANAGER = pick('2', 'Manager guide');
@@ -27,11 +23,12 @@ const found = (items: LibraryPick[], next: string | null = null): FindResult => 
 });
 const answers = (...results: FindResult[]) =>
   results.forEach((result) => actions.findItemsAction.mockResolvedValueOnce(result));
-const show = () => {
-  const onAdd = vi.fn();
-  renderInTheme(<FromLibrary onAdd={onAdd} />);
-  return onAdd;
+const show = (props: Partial<FromLibraryProps> = {}) => {
+  const onToggle = vi.fn();
+  renderInTheme(<FromLibrary chosen={[]} onToggle={onToggle} {...props} />);
+  return onToggle;
 };
+const tile = (name: string) => screen.findByRole<HTMLButtonElement>('button', { name });
 const list = () => screen.findByRole('list', { name: 'Library items' });
 const rows = async () =>
   within(await list())
@@ -44,13 +41,44 @@ const type = (text: string) =>
 beforeEach(() => void actions.findItemsAction.mockReset());
 afterEach(cleanup);
 
-describe('the From library tab', () => {
+describe('the library in the Add lesson popup', () => {
   it('shows the library and hands the chosen item to the popup', async () => {
     answers(found([SALES, MANAGER]));
-    const onAdd = show();
-    expect(await rows()).toEqual(['Sales guideWeb pageAdd', 'Manager guideWeb pageAdd']);
-    await press('Add Manager guide');
-    expect(onAdd).toHaveBeenCalledExactlyOnceWith(MANAGER);
+    const onToggle = show();
+    expect(await rows()).toEqual(['Sales guide Web page', 'Manager guide Web page']);
+    await press('Manager guide Web page');
+    expect(onToggle).toHaveBeenCalledExactlyOnceWith(MANAGER);
+  });
+
+  it('shows an icon and no picture, what is chosen, and what went in already', async () => {
+    answers(found([SALES, MANAGER]));
+    show({ chosen: [SALES], added: [MANAGER.id] });
+    expect((await tile('Sales guide Web page')).getAttribute('aria-pressed')).toBe('true');
+    const other = await tile('Manager guide Web page, added');
+    expect(other.getAttribute('aria-pressed')).toBe('false');
+    expect(document.querySelectorAll('img')).toHaveLength(0);
+    expect(other.querySelector('svg')).toBeTruthy();
+  });
+
+  it('takes no more than fits, and lets go of what is chosen', async () => {
+    answers(found([SALES, MANAGER]));
+    show({ chosen: [SALES], isFull: true });
+    expect((await tile('Sales guide Web page')).disabled).toBe(false);
+    expect((await tile('Manager guide Web page')).disabled).toBe(true);
+  });
+
+  it('shows one type only, and keeps to it for a search', async () => {
+    answers(found([SALES]), found([]), found([]));
+    show();
+    await list();
+    await userEvent.click(screen.getByRole('combobox', { name: 'Type' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Videos' }));
+    expect(actions.findItemsAction).toHaveBeenLastCalledWith({ kind: 'video' });
+    expect(await screen.findByText(/Nothing found/)).toBeTruthy();
+    await type('sales');
+    await waitFor(() =>
+      expect(actions.findItemsAction).toHaveBeenLastCalledWith({ kind: 'video', search: 'sales' }),
+    );
   });
 
   it('says that it is loading, for everyone to see', async () => {

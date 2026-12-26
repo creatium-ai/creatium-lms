@@ -73,7 +73,8 @@ export class ModulesPage {
     await this.courses.startItem(module, 'From the library');
     await dialog.getByRole('searchbox', { name: 'Search the library' }).fill(title);
     await expect(dialog.getByRole('listitem')).toHaveCount(1);
-    await dialog.getByRole('button', { name: `Add ${title}`, exact: true }).click();
+    await this.courses.libraryItem(title).click();
+    await this.courses.dialogButton('Add lesson').click();
     await expect(dialog.getByText(`${title} added to ${module}.`)).toBeVisible();
     await this.courses.dialogButton('Done').click();
   }

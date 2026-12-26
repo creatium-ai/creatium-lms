@@ -87,6 +87,14 @@ export class CoursesPage {
     return this.dialog.getByRole('button', { name: new RegExp(`^${kind}`) });
   }
 
+  /** An item in the library of that dialog. */
+  libraryItem(title: string): Locator {
+    return this.dialog
+      .getByRole('list', { name: 'Library items' })
+      .getByRole('button')
+      .filter({ has: this.page.getByText(title, { exact: true }) });
+  }
+
   /** Opens the dialog for a new lesson of a module, where it asks what is added. */
   async askForItem(module = 'Untitled'): Promise<void> {
     await this.addItemTo(module).click();

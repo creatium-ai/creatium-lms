@@ -37,12 +37,14 @@ test('an author puts an item in the library, and from there in a course', async 
     const rows = courses.dialog.getByRole('listitem');
     await expect(rows.first()).toContainText(TITLE);
     await expect(courses.dialog.getByText('Coach', { exact: true })).toHaveCount(0);
-    const add = courses.dialogButton(`Add ${TITLE}`);
+    const item = courses.libraryItem(TITLE);
     if (isMobile) {
-      await expectTouchTarget(add, 'add');
+      await expectTouchTarget(item, 'item');
     }
     await expectSound(page);
-    await add.click();
+    await item.click();
+    await expect(item).toHaveAttribute('aria-pressed', 'true');
+    await courses.dialogButton('Add lesson').click();
     await expect(courses.dialog.getByText(`${TITLE} added to Untitled.`)).toBeVisible();
     await courses.dialogButton('Done').click();
     await modules.expectOutline([['Untitled', TITLE]]);
