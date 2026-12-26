@@ -5,7 +5,7 @@ import type { JSX, ReactNode } from 'react';
 import { VisuallyHidden } from '../../../_ui/parts';
 import { useIsClient } from '../../../../_ui/useIsClient';
 import type { Choice } from './_add/choices';
-import { Asked } from './Asked';
+import { dialogFor } from './Asked';
 import { canAddModule, isCourseFull, type Change } from './changes';
 import type { Draft } from './draft';
 import { markOf } from './drop';
@@ -89,20 +89,22 @@ export function ModulesEditor(props: ModulesEditorProps): JSX.Element {
   const isReady = useIsClient();
   const busy = props.busy || !isReady;
   const editor = useEditor(draft, apply);
-  // The chooser opens in a portal above the editor, including the New module button.
-  const addingTo = editor.asking?.kind === 'add' ? editor.asking.moduleKey : null;
+  // A stale request whose item has gone must never leave the editor inert.
+  const dialog = dialogFor({ draft, editor, packages });
   const moduleKey = draft[0]?.key ?? '';
   return (
-    <S.Editor aria-label={C.editor} inert={draft.some(({ key }) => key === addingTo)}>
-      {first ? (
-        <div data-menu={moduleKey}>
-          {first((as) => editor.ask({ kind: 'add', moduleKey, as }), busy)}
-        </div>
-      ) : (
-        <List {...{ draft, editor, busy }} />
-      )}
+    <>
+      <S.Editor aria-label={C.editor} inert={dialog !== null}>
+        {first ? (
+          <div data-menu={moduleKey}>
+            {first((as) => editor.ask({ kind: 'add', moduleKey, as }), busy)}
+          </div>
+        ) : (
+          <List {...{ draft, editor, busy }} />
+        )}
+      </S.Editor>
       <VisuallyHidden role="status">{editor.said}</VisuallyHidden>
-      <Asked {...{ draft, editor, packages }} />
-    </S.Editor>
+      {dialog}
+    </>
   );
 }

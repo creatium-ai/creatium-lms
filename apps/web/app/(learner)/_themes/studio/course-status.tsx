@@ -1,4 +1,5 @@
 import type { JSX } from 'react';
+import { AccessLine } from '../../_courses/AccessLine';
 import { addedText, type CourseRow } from '../../_courses/course-row';
 import { LocalDate } from '../../_courses/LocalDate';
 import type { PathDue } from '../../_courses/path-groups';
@@ -35,6 +36,7 @@ export function CourseStatus({ row, due }: { row: CourseRow; due?: PathDue }): J
       </span>
       {row.added > 0 ? <strong>{addedText(row.added)}</strong> : null}
       {due === undefined || wasFinished(row) ? null : <Due due={due} />}
+      <AccessLine access={row.access} />
       {row.href === null ? <span>No longer available</span> : null}
     </>
   );

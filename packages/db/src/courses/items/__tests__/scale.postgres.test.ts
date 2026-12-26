@@ -16,9 +16,10 @@ import { listCourseLearners } from '../../lists.js';
 import { confirmCompletion } from '../../progress.js';
 import { listKeptResults } from '../../scores.js';
 import { launchItem } from '../launch.js';
+import { searchMyLessons } from '../../../lesson-search/search.js';
 import { findMyOutline } from '../outline.js';
 
-const { attempts, enrolments } = schema;
+const { attempts, courses, enrolments } = schema;
 
 const url = process.env.TEST_POSTGRES_URL;
 const PEOPLE = 20_000;
@@ -137,6 +138,29 @@ describe.skipIf(!url)(`${ITEMS} items and ${PEOPLE} people`, { timeout: 180_000 
     expect(took.outline).toBeLessThan(1_000);
     expect(took.learners).toBeLessThan(1_000);
     expect(took.scores).toBeLessThan(1_000);
+  });
+
+  it('a search of its lessons is as quick when they open in order', async () => {
+    const { rows } = await pg.pool.query<{ user_id: string }>(
+      `select e.user_id from enrolments e join attempts a on a.enrolment_id = e.id
+       where e.course_id = $1 and a.item_id is not null and e.id <> $2
+       group by e.user_id having count(*) = $3 limit 1`,
+      [who.courseId, who.id, DONE],
+    );
+    const request = { ...who, userId: rows[0].user_id, typed: 'guide', skip: 0, limit: 10 };
+    for (const inOrder of [false, true]) {
+      await db.update(courses).set({ inOrder }).where(eq(courses.id, who.courseId));
+      const each: number[] = [];
+      for (let round = 0; round < 21; round += 1) {
+        const started = performance.now();
+        expect((await searchMyLessons(db, request)).items).toHaveLength(10);
+        each.push(performance.now() - started);
+      }
+      each.sort((a, b) => a - b);
+      took[inOrder ? 'searchInOrder' : 'search'] = Math.round(each[10] * 10) / 10;
+    }
+    await db.update(courses).set({ inOrder: false }).where(eq(courses.id, who.courseId));
+    expect(took.searchInOrder).toBeLessThan(200);
   });
 
   it('a save works out everyone again, and finishes those who had done the rest', async () => {

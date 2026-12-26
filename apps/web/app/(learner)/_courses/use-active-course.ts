@@ -6,7 +6,7 @@ import { reopenedIn, type Grouped } from './path-groups';
 import { useSavedChoice } from './use-saved-choice';
 
 type OpenRow = CourseRow & { href: string };
-const canOpen = (row: CourseRow): row is OpenRow => row.href !== null;
+const canOpen = (row: CourseRow): row is OpenRow => row.href !== null && !row.access?.ended;
 
 interface Listed extends Grouped {
   /** With nothing started, the one due soonest comes first, as on a home that opens on it. */

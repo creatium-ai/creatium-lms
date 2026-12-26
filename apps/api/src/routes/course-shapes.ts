@@ -31,8 +31,8 @@ export const notOpenable = ({ id, title }: NamedItem): ApiError =>
     id === undefined ? undefined : [{ path: id, message: title }],
   );
 
-const iso = (time: Date): string => time.toISOString();
-const isoOrNull = (time: Date | null): string | null => (time === null ? null : iso(time));
+export const iso = (time: Date): string => time.toISOString();
+export const isoOrNull = (time: Date | null): string | null => (time === null ? null : iso(time));
 
 export function toContentValues(content: CourseContentInput): CourseContentValues {
   if (content.kind === 'link') {
@@ -144,6 +144,7 @@ export function toCourse(
     published: course.published,
     content: toContent(course, file),
     ...(moduleCounts ? { moduleCounts } : {}),
+    inOrder: course.inOrder,
     thumbnailUrl: course.thumbnailUrl,
     coverPhoto: course.coverPhoto,
     coverVersion: course.coverVersion,
@@ -183,12 +184,16 @@ export function toMyCourse(item: MyCourseRow): MyCourse {
   };
 }
 
-export { iso, isoOrNull };
-
 /** A due date later than now is all a person or a rule can be given. */
 export const duePassed = (): ApiError =>
   new ApiError('validation_failed', 'Some of the input is not valid', [
     { path: 'body.due.at', message: 'The due date has to be later than now' },
+  ]);
+
+/** `whose` begins the sentence, as "This person’s due date". */
+export const dueMoved = (whose = 'This due date'): ApiError =>
+  new ApiError('conflict', `${whose} was changed meanwhile. Look at it again.`, [
+    { path: 'body.dueWas', message: 'This is not the due date any more' },
   ]);
 
 /** Where a page of the course list starts: the last title, as the database lower-cased it. */
