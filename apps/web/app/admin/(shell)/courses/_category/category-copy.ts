@@ -36,6 +36,9 @@ export const renamedAlreadyText = (from: string, to: string): string => `${from}
 export const mergedAlreadyText = (from: string, to: string): string =>
   `No course is in ${from} any more, and ${to} is there. Look in it for the courses.`;
 
+export const eitherText = (from: string, names: readonly string[]): string =>
+  `No course is in ${from} any more. ${names.join(' and ')} are there: look in them for the courses.`;
+
 export const unknownText = (category: string): string =>
   `No answer came back, so whether ${category} was renamed is not known. Reload to see.`;
 
