@@ -41,7 +41,7 @@ export interface DueSent {
 }
 
 /** Refused when their own due date is neither the one the sender saw nor the one that is sent. */
-export function dueMoved(row: Enrolled, { due, dueWas }: DueSent): Answer | null {
+function dueMoved(row: Enrolled, { due, dueWas }: DueSent): Answer | null {
   if (due === undefined || dueWas === undefined) {
     return null;
   }
@@ -50,6 +50,12 @@ export function dueMoved(row: Enrolled, { due, dueWas }: DueSent): Answer | null
   return instants.some((at) => Object.is(at, now))
     ? null
     : failure('conflict', [{ path: 'body.dueWas', message: 'mock: changed meanwhile' }]);
+}
+
+/** Why PUT of an enrolment cannot save this due date, or null when it can, or when none was sent. */
+export function dueRefused(row: Enrolled | undefined, sent: DueSent): Answer | null {
+  const problem = sent.due ? dueProblem(sent.due, false) : null;
+  return problem ?? (row ? dueMoved(row, sent) : null);
 }
 
 /** PATCH of one enrolment: another due date, or none, for someone enrolled by hand. */

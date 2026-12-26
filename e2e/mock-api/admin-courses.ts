@@ -7,7 +7,6 @@ import type {
   BrandPicture,
   Course,
   CourseCover,
-  DueDate,
   Enrolment,
   EnrolmentRule,
   Permission,
@@ -32,7 +31,7 @@ import {
   changeOwnDue,
   changeRuleDue,
   daysFromNow,
-  dueMoved,
+  dueRefused,
   type DueSent,
   removeOwn,
   withDue,
@@ -52,7 +51,7 @@ import {
   watched,
   type Enrolled,
 } from './courses-data.ts';
-import { dueProblem, ownDueOf } from './due-body.ts';
+import { ownDueOf } from './due-body.ts';
 import { createRule, deleteRule, dryRun, type RuleBook } from './enrolment-rules.ts';
 import { readUploadsWith } from './library.ts';
 import { findUnit } from './org-tree-read.ts';
@@ -354,6 +353,7 @@ const changes = (call: Call, row: Enrolled, dueAt: Enrolled['ownDueAt']): boolea
 
 function enrol(call: Call, course: Course, userId: string | undefined): Answer {
   const { due } = call.body;
+  const known = rowOf(call, course, userId);
   const person = peopleNow(call.token).find((candidate) => candidate.id === userId);
   if (!person) {
     return failure('not_found');
@@ -361,14 +361,9 @@ function enrol(call: Call, course: Course, userId: string | undefined): Answer {
   if (person.status === 'deactivated') {
     return failure('conflict');
   }
-  const problem = due && dueProblem(due, false);
+  const problem = dueRefused(known, call.body);
   if (problem) {
     return problem;
-  }
-  const known = rowOf(call, course, person.id);
-  const moved = known && dueMoved(known, call.body);
-  if (moved) {
-    return moved;
   }
   const row = known ?? enrolled(course.id, person, randomUUID());
   if (!known) {
