@@ -88,9 +88,9 @@ export const next = (db: TestDb): Promise<TakenEmail | undefined> =>
 /** So many days pass for one course that waits in the queue: its due date with the key of it. */
 export async function moveQueue(db: TestDb, userId: string, courseId: string, inDays: number) {
   await moveDue(db, userId, courseId, inDays);
-  const at = endOfDay(inDays).toISOString().replace('Z', '000Z');
+  const day = endOfDay(inDays).toISOString().slice(0, 10);
   await db
     .update(mailQueue)
-    .set({ key: sql`regexp_replace(${mailQueue.key}, ' [^ ]+T[^ ]+ ', ${` ${at} `})` })
+    .set({ key: sql`regexp_replace(${mailQueue.key}, ' [0-9-]{10} ', ${` ${day} `})` })
     .where(and(eq(mailQueue.userId, userId), eq(mailQueue.courseId, courseId)));
 }

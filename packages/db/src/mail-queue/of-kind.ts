@@ -5,14 +5,12 @@ import { type Database } from '../sign-in.js';
 
 // What the settings of one kind of email need of the queue.
 
-/**
- * What is not over is gone, also what a server took just now: that would wait again when the mail
- * server does not take it.
- */
+/** By default also drop what a server took, so a refusal cannot put it back in the queue. */
 export async function dropWaiting(
   tx: Transaction,
   organisationId: string,
   kind: string,
+  { keepSending = false } = {},
 ): Promise<void> {
   await tx
     .delete(mailQueue)
@@ -20,7 +18,7 @@ export async function dropWaiting(
       and(
         eq(mailQueue.organisationId, organisationId),
         eq(mailQueue.kind, kind),
-        isNull(mailQueue.endedAt),
+        keepSending ? eq(mailQueue.state, 'waiting') : isNull(mailQueue.endedAt),
       ),
     );
 }

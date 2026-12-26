@@ -59,7 +59,8 @@ async function write(
       },
     });
   if (!to.enabled) {
-    await dropWaiting(tx, organisationId, COURSE_DUE);
+    // The mail server may accept it. Keep the row so it counts toward today's limit.
+    await dropWaiting(tx, organisationId, COURSE_DUE, { keepSending: true });
   }
 }
 

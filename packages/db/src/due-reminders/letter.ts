@@ -4,7 +4,7 @@ import { dueAtOfEnrolment } from '../courses/due.js';
 import { rowsOf, timeText } from '../courses/raw.js';
 import { readForEmail, type TakenEmail } from '../mail-queue/index.js';
 import { type Database } from '../sign-in.js';
-import { dayOf, keyOf, remindedToday, TODAY } from './days.js';
+import { dayOf, keyOf, RECENT_REMINDERS, remindedToday, TODAY } from './days.js';
 import { COURSE_DUE } from './settings.js';
 
 export interface DueLetterCourse {
@@ -42,9 +42,10 @@ const DAYS_TO_DUE = sql`(${dayOf(sql`due.at`)} - ${TODAY})`;
 const SOON_OR_LATE = sql`${DAYS_TO_DUE} between
   -greatest(0, s.days_after[cardinality(s.days_after)]) and greatest(0, s.days_before[1])`;
 
-/** With this due date still. After a change the reminder of the old one is for nothing. */
-const isAsked = (claim: string) => sql`exists (select 1 from mail_queue q where q.claim = ${claim}
-  and starts_with(q.key, ${keyOf(sql`enrolments.id`, DUE_AT)}))`;
+/** Only a reminder the company still wants can cause an email. */
+const isAsked = (claim: string) => sql`exists (select 1 from mail_queue q
+  cross join lateral ${RECENT_REMINDERS} reminder
+  where q.claim = ${claim} and q.key = ${keyOf(sql`enrolments.id`)})`;
 
 const readRows = (db: Database, { claim, userId }: TakenEmail): Promise<Row[]> =>
   rowsOf<Row>(

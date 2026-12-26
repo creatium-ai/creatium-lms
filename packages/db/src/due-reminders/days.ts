@@ -5,9 +5,17 @@ import { sql, type SQL } from 'drizzle-orm';
 export const dayOf = (time: SQL): SQL => sql`(${time} at time zone 'UTC')::date`;
 export const TODAY = dayOf(sql`now()`);
 
-/** What each key begins with that is about this enrolment and due date. Then the reminder follows. */
-export const keyOf = (enrolment: SQL, dueAt: SQL<string>): SQL =>
-  sql`'course_due ' || ${enrolment} || ' ' || ${dueAt} || ' '`;
+const CATCH_UP_DAYS = 7;
+
+/** Check the scheduled day both when adding a reminder and after a hold. */
+export const RECENT_REMINDERS = sql`(
+  select days from (select -unnest(s.days_before) as days union all select unnest(s.days_after)) every
+  where ${dayOf(sql`due.at`)} + days between ${TODAY} - ${CATCH_UP_DAYS}::int and ${TODAY})`;
+
+/** Moving the time within the same UTC day does not start the reminders over. */
+export const keyOf = (enrolment: SQL): SQL =>
+  sql`'course_due ' || ${enrolment} || ' ' || to_char(due.at at time zone 'UTC', 'YYYY-MM-DD')
+    || ' ' || reminder.days`;
 
 /**
  * Whether the person got such an email today, or may have: it is one a day at most. That one named

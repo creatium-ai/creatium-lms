@@ -28,11 +28,11 @@ it.runIf(process.env.CI)('has a real Postgres to run on in CI', () => {
   expect(url).toBeTruthy();
 });
 
-describe.skipIf(!url)('reminders on a real Postgres', { timeout: 240_000 }, () => {
-  let real: RealPostgres;
-  let pool: pg.Pool;
-  let db: TestDb;
+let real: RealPostgres;
+let pool: pg.Pool;
+let db: TestDb;
 
+describe.skipIf(!url)('reminders on a real Postgres', { timeout: 240_000 }, () => {
   beforeAll(async () => {
     real = await openRealPostgres(url ?? '', 'due_reminders');
     const { connectionString } = real.pool.options;
@@ -72,56 +72,69 @@ describe.skipIf(!url)('reminders on a real Postgres', { timeout: 240_000 }, () =
     expect(told.sort()).toEqual([...people].sort());
   });
 
-  describe('of a company with many people', () => {
-    let org: string;
-
-    beforeAll(async () => {
-      org = await seedOrganisation(db);
-      await remindersOn(db, org);
-      await real.pool.query(
-        `insert into users (organisation_id, email, status)
-          select $1::uuid, gen_random_uuid() || '@example.test', 'active'
-          from generate_series(1, $2::int)`,
-        [org, PEOPLE],
-      );
-      for (let n = 0; n < DUE + NOT_DUE; n += 1) {
-        const rule = { organisationId: org, kind: 'organisation' } as const;
-        const courseId = await seedCourse(db, org);
-        const dueDays = n < DUE ? 7 : 30;
-        await real.db.insert(schema.enrolmentRules).values({ ...rule, courseId, dueDays });
-      }
-      expect(await db.$count(schema.enrolments, sql`organisation_id = ${org}`)).toBe(
-        PEOPLE * (DUE + NOT_DUE),
-      );
-      await real.pool.query('analyze');
-    }, 240_000);
-
-    const timed = async <T>(what: string, run: () => Promise<T>): Promise<T> => {
-      const started = Date.now();
-      const result = await run();
-      console.info(`${what}: ${Date.now() - started} ms`);
-      return result;
-    };
-    const lookAgain = async (what: string) => {
-      await goBy(db, org);
-      return timed(what, () => queueReminders(db, org));
-    };
-
-    it('looks at all of them in one go, while somebody is enrolled', async () => {
-      const looking = timed('all due on one day', () => queueReminders(db, org));
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      const userId = await seedPerson(db, org, { status: 'active' });
-      const courseId = await seedCourse(db, org);
-      await timed('enrolled meanwhile', () => enrolByHand(db, unnamed(org), { courseId, userId }));
-      expect(await db.$count(schema.mailQueue, sql`organisation_id = ${org}`)).toBe(0);
-      expect(await looking).toBe(PEOPLE * DUE);
-      expect(await lookAgain('an hour later')).toBeLessThanOrEqual(DUE);
-      await timed('looked for what is over', () => endOverdueEmails(db, [COURSE_DUE]));
-      const email = await timed('taken', () => takeEmail(db, { kinds: [COURSE_DUE] }));
-      const letter = await timed('read', () => readDueLetter(db, email!));
-      expect(letter?.courses).toHaveLength(DUE);
-      await db.execute(sql`update mail_queue set state = 'sent', ended_at = now()`);
-      expect(await lookAgain('once all were sent')).toBeLessThanOrEqual(DUE);
-    });
-  });
+  describe('of a company with many people', manyPeople);
 });
+
+async function seedCompany(): Promise<string> {
+  const org = await seedOrganisation(db);
+  await remindersOn(db, org);
+  await real.pool.query(
+    `insert into users (organisation_id, email, status)
+      select $1::uuid, gen_random_uuid() || '@example.test', 'active'
+      from generate_series(1, $2::int)`,
+    [org, PEOPLE],
+  );
+  for (let n = 0; n < DUE + NOT_DUE; n += 1) {
+    const rule = { organisationId: org, kind: 'organisation' } as const;
+    const courseId = await seedCourse(db, org);
+    const dueDays = n < DUE ? 7 : 30;
+    await real.db.insert(schema.enrolmentRules).values({ ...rule, courseId, dueDays });
+  }
+  expect(await db.$count(schema.enrolments, sql`organisation_id = ${org}`)).toBe(
+    PEOPLE * (DUE + NOT_DUE),
+  );
+  await real.pool.query('analyze');
+  return org;
+}
+
+const timed = async <T>(what: string, run: () => Promise<T>): Promise<T> => {
+  const started = Date.now();
+  const result = await run();
+  console.info(`${what}: ${Date.now() - started} ms`);
+  return result;
+};
+
+function manyPeople() {
+  let org: string;
+
+  beforeAll(async () => {
+    org = await seedCompany();
+  }, 240_000);
+
+  const lookAgain = async (what: string) => {
+    await goBy(db, org);
+    return timed(what, () => queueReminders(db, org));
+  };
+
+  it('looks at all of them in one go, while somebody is enrolled', async () => {
+    const looking = timed('all due on one day', () => queueReminders(db, org));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const userId = await seedPerson(db, org, { status: 'active' });
+    const courseId = await seedCourse(db, org);
+    await timed('enrolled meanwhile', () => enrolByHand(db, unnamed(org), { courseId, userId }));
+    expect(await db.$count(schema.mailQueue, sql`organisation_id = ${org}`)).toBe(0);
+    expect(await looking).toBe(PEOPLE * DUE);
+    expect(await lookAgain('an hour later')).toBeLessThanOrEqual(DUE);
+    await timed('looked for what is over', () => endOverdueEmails(db, [COURSE_DUE]));
+    const email = await timed('taken', () => takeEmail(db, { kinds: [COURSE_DUE] }));
+    const letter = await timed('read', () => readDueLetter(db, email!));
+    expect(letter?.courses).toHaveLength(DUE);
+    await db.execute(sql`update mail_queue set state = 'sent', ended_at = now()`);
+    expect(await lookAgain('once all were sent')).toBeLessThanOrEqual(DUE);
+  });
+
+  it('fills an empty, analyzed queue within the statement time limit', async () => {
+    await real.pool.query('truncate mail_queue; analyze mail_queue');
+    expect(await lookAgain('empty queue')).toBeGreaterThanOrEqual(PEOPLE * DUE);
+  });
+}

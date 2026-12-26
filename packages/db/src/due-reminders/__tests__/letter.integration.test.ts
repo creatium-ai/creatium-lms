@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { openTestDb, seedPerson, type OpenTestDb } from '../../__tests__/test-db.js';
 import {
@@ -26,11 +26,13 @@ beforeAll(async () => {
 afterAll(() => t.close());
 beforeEach(async () => {
   await t.db.delete(mailQueue);
+  await t.db.delete(schema.mailQueueTurn);
   ({ org, someone } = await w.companyWithReminders(t.db));
 });
 
 const give = (inDays: number, title?: string, userId = someone) =>
   w.giveDue(t.db, { org, userId, title }, inDays);
+const ofCompany = () => eq(dueReminderSettings.organisationId, org);
 const taken = async (): Promise<TakenEmail> => {
   await w.look(t.db, org);
   const email = await w.next(t.db);
@@ -74,24 +76,47 @@ describe('what a reminder says', () => {
     expect(letter?.courses[4]).toMatchObject({ title: 'Zoo safety', dueAt: w.endOfDay(7) });
     expect(await w.next(t.db)).toBeUndefined();
   });
+});
 
-  it('is told once to somebody whose invite was held until it was too late', async () => {
+describe('when a reminder has to wait', () => {
+  const afterWaitingForInvite = async (days: number) => {
     const invited = await seedPerson(t.db, org, { status: 'invited' });
     const course = await give(7, undefined, invited);
     await w.look(t.db, org);
     expect(await w.next(t.db)).toBeUndefined();
     await endOverdueEmails(t.db, [COURSE_DUE]);
-    // They sign in after twenty days.
-    await w.moveQueue(t.db, invited, course, -13);
+    await w.moveQueue(t.db, invited, course, 7 - days);
     await t.db.update(users).set({ status: 'active' }).where(eq(users.id, invited));
     await endOverdueEmails(t.db, [COURSE_DUE]);
-    const letter = await readDueLetter(t.db, (await w.next(t.db))!);
-    expect(letter?.courses).toMatchObject([{ id: course, inDays: -13 }]);
+    return readDueLetter(t.db, (await w.next(t.db))!);
+  };
+
+  it('still goes out seven days after the reminder day when the person signs in', async () => {
+    expect((await afterWaitingForInvite(7))?.courses).toMatchObject([{ inDays: 0 }]);
+  });
+
+  it('does not go out eight days after the reminder day when the person signs in', async () => {
+    expect(await afterWaitingForInvite(8)).toBeUndefined();
+  });
+
+  it('loses only that reminder after more than twelve hours without a mail server', async () => {
+    const course = await give(7);
+    await emailFailed(t.db, await taken(), { failure: 'ECONNREFUSED', is: 'unusable' });
+    await t.db.update(mailQueue).set({ giveUpAt: sql`give_up_at - interval '13 hours'` });
+    await t.db.update(schema.mailQueueTurn).set({
+      pausedSince: sql`paused_since - interval '13 hours'`,
+      pausedUntil: past,
+    });
+    expect(await endOverdueEmails(t.db, [COURSE_DUE])).toMatchObject([{ state: 'failed' }]);
+    expect(await w.look(t.db, org)).toEqual([]);
+    await w.moveQueue(t.db, someone, course, 2);
+    expect(await w.look(t.db, org)).toEqual([]);
+    await w.moveQueue(t.db, someone, course, 1);
+    expect(await named(await taken())).toEqual([course]);
   });
 });
 
 describe('right before it is sent', () => {
-  const ofCompany = () => eq(dueReminderSettings.organisationId, org);
   const reasons: [string, (course: string) => Promise<unknown>][] = [
     ['the course was completed', () => t.db.update(enrolments).set({ completedAt: past })],
     ['the course was taken away', () => t.db.update(enrolments).set({ removedAt: past })],
@@ -119,7 +144,34 @@ describe('right before it is sent', () => {
     await change(course);
     expect(await readDueLetter(t.db, email)).toBeUndefined();
   });
+});
 
+describe('changes while a reminder waits', () => {
+  it.each([1, -1])(
+    'skips a reminder removed while it waited (days to due date %i)',
+    async (days) => {
+      await give(days);
+      await w.look(t.db, org);
+      const change = days > 0 ? { daysBefore: [7] } : { daysAfter: [7] };
+      await t.db.update(dueReminderSettings).set(change).where(ofCompany());
+      expect(await readDueLetter(t.db, (await w.next(t.db))!)).toBeUndefined();
+    },
+  );
+
+  it('keeps the same reminder when only the time of the UTC due day changes', async () => {
+    const course = await give(7);
+    expect(await w.look(t.db, org)).toEqual([[course, -7]]);
+    const dueAt = w.endOfDay(7);
+    dueAt.setUTCHours(0, 0, 0, 0);
+    await t.db.update(enrolments).set({ dueAt }).where(eq(enrolments.courseId, course));
+    expect(await w.look(t.db, org)).toEqual([]);
+    expect((await readDueLetter(t.db, (await w.next(t.db))!))?.courses).toMatchObject([
+      { id: course, dueAt },
+    ]);
+  });
+});
+
+describe('several courses in one reminder', () => {
   it('leaves out one that was completed, and names the other', async () => {
     const [done, open] = [await give(7), await give(7)];
     const email = await taken();

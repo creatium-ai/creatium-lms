@@ -10,20 +10,23 @@ what is missing.
 
 ## When a reminder is sent
 
-- **A day begins and ends at midnight UTC**, as for the due date itself. The reminders of a day begin
-  to go out within an hour after that.
+- **A day begins and ends at midnight UTC**, as for the due date itself. Within an hour the LMS
+  starts adding that day's reminders to the queue.
 - **One email a person a day**, at most. It names all of their courses that are due soon or late, the
   soonest first, each with a button. "Soon or late" goes by the days the company chose: with 7 before
   and 7 after, these are the courses due in the next 7 days or the last 7.
 - **It begins with the day it is turned on.** Nobody hears about reminders of days before that. A course
   that was due 2 days earlier has its next reminder when it is 7 days late.
-- **A reminder is for its own day only.** Somebody who gets a course 3 days before its due date gets
-  the one of 1 day before, and none for the 7 days.
+- **When the LMS checks every day**, somebody who gets a course 3 days before it is due gets
+  the 1-day reminder and misses the 7-day one, with the usual settings.
 - **Somebody who had their email of the day** and then gets a course due in 7 days hears of it the next
   day.
-- **A changed due date** has reminders of its own. Those of the old date are not sent any more.
-- **After days in which the LMS did not run**, or had no email, only the newest reminder of each course
-  is sent, and none that is more than 7 days old.
+- **A new due day in UTC** has reminders of its own. Those of the old day are dropped. Changing
+  only the time on the same UTC day does not start the reminders over.
+- **After days when the LMS did not run or email was not set up**, the LMS adds only the newest
+  missed reminder for each course, and none more than 7 days old.
+- **If the mail server cannot be reached for more than 12 hours**, a reminder that waited all
+  that time is lost. The next reminder goes out on its own day.
 
 A course email and a reminder can come on the same day. They are two emails.
 
@@ -37,9 +40,14 @@ This is checked when a reminder is added, and again right before sending.
   no reminders.
 
 People added by hand or from a file get reminders after their invite was emailed, or once they sign
-in. Until then the reminders wait, as [course emails](course-emails.md) do.
+in. A queued reminder also waits if the course is no longer published. In either case the LMS skips
+the reminder if more than 7 UTC days have passed since the day it was meant to go out.
 
-Turning the reminders off also drops those that still wait. The days are kept.
+Right before sending, the LMS checks the days the company chose. If an admin removed the reminder
+for 7 days before the due date, for example, the LMS skips it even if it was already in the queue.
+
+Turning reminders off drops those still waiting and keeps the days. A reminder already on its way
+may arrive. The LMS does not retry it while reminders are off.
 
 ## In the API
 
@@ -49,8 +57,9 @@ all.
 
 ## On the server
 
-The reminders wait in the [mail queue](mail-queue.md), which sends up to 30 emails a minute from each
-API server. With one server, reminders to 20,000 people take about 11 hours.
+Reminders and [course emails](course-emails.md) share the [mail queue](mail-queue.md). Each API
+server sends up to 30 emails a minute in all. With one server and no other mail, reminders to
+20,000 people take about 11 hours.
 
 - **After a dump of the database is put back** the reminders begin again the next day, because those
   of today may have been sent already.
@@ -66,6 +75,7 @@ The first API server that comes by adds the reminders of a company, once an hour
 mail queue sends. `queueReminders` in `packages/db/src/due-reminders` does it in one statement for the
 whole company, with the due date from `packages/db/src/courses/due.ts`. It locks no enrollment.
 
-The `key` in the queue is the enrollment, the due date and the reminder, so each is added once.
+The `key` in the queue is the enrollment, the UTC due day and the number of days before or after it,
+so each reminder is added once.
 `looked_at` in `due_reminder_settings` says until when it was looked. The next look begins with that
 day. `readDueLetter` reads what the email says when it is sent.

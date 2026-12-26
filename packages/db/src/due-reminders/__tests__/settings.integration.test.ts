@@ -8,9 +8,10 @@ import {
   seedPerson,
   type OpenTestDb,
 } from '../../__tests__/test-db.js';
-import { emailFailed, endRestoredEmails } from '../../mail-queue/index.js';
+import { dropEmail, emailFailed, emailSent, endRestoredEmails } from '../../mail-queue/index.js';
 import { type PeopleActor } from '../../people/types.js';
 import { dueReminderSettings, mailQueue, mailQueueLook } from '../../schema.js';
+import { readDueLetter } from '../letter.js';
 import { findReminderSettings, saveReminderSettings, type ReminderSettings } from '../settings.js';
 import * as w from './world.js';
 
@@ -34,6 +35,10 @@ const save = (settings: ReminderSettings) =>
   saveReminderSettings(t.db, admin, policy('roles'), settings);
 const find = () => findReminderSettings(t.db, org);
 const waiting = () => t.db.$count(mailQueue, eq(mailQueue.state, 'waiting'));
+const give = async (inDays: number) => {
+  const userId = await seedPerson(t.db, org, { status: 'active' });
+  return w.giveDue(t.db, { org, userId }, inDays);
+};
 
 describe('the settings of the reminders', () => {
   it('are off until an admin turns them on, and the audit log says so', async () => {
@@ -81,10 +86,6 @@ describe('the settings of the reminders', () => {
 });
 
 describe('turning them on and off', () => {
-  const give = async (inDays: number) => {
-    const userId = await seedPerson(t.db, org, { status: 'active' });
-    return w.giveDue(t.db, { org, userId }, inDays);
-  };
   /** The first look, an hour after they were turned on. */
   const firstLook = async () => {
     const [{ lookedAt }] = await t.db
@@ -109,19 +110,40 @@ describe('turning them on and off', () => {
     await save(ON);
     expect(await firstLook()).toEqual([]);
   });
+});
 
-  it('sends nothing that waited, not even once they are on again', async () => {
+describe('turning reminders off while one is at the mail server', () => {
+  const sending = async () => {
     await save(ON);
     await give(7);
     await w.look(t.db, org);
     const email = (await w.next(t.db))!;
+    expect(await readDueLetter(t.db, email)).toBeDefined();
+    return email;
+  };
+
+  it('counts the accepted email toward the daily limit after switching back on', async () => {
+    const email = await sending();
+    await save(AT_FIRST);
+    await save(ON);
+    await emailSent(t.db, email);
+    await w.giveDue(t.db, { org, userId: email.userId }, 1);
+    expect(await w.look(t.db, org)).toEqual([]);
+  });
+
+  it('drops waiting reminders and sends no retry while off', async () => {
+    const email = await sending();
     await give(7);
     await w.look(t.db, org);
     expect(await waiting()).toBe(1);
     await save(AT_FIRST);
     expect(await waiting()).toBe(0);
     await emailFailed(t.db, email, { failure: 'EENVELOPE 451', is: 'later' });
-    expect(await waiting()).toBe(0);
+    await t.db.update(mailQueue).set({ sendAt: sql`now()` });
+    const retry = await w.next(t.db);
+    expect(retry).toBeDefined();
+    expect(await readDueLetter(t.db, retry!)).toBeUndefined();
+    await dropEmail(t.db, retry!);
     expect(await w.look(t.db, org)).toEqual([]);
   });
 });

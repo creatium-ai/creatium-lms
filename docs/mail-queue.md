@@ -8,6 +8,9 @@ emails do not: they are sent at once, while somebody waits for the answer.
 Each API server looks once a minute and sends up to 30 emails, one after the other. Several servers
 share the work, and the database keeps two of them from sending the same email.
 
+Companies take turns. On each turn the server shuffles the kinds of email, so a course email can
+go out even when thousands of reminders are ahead of it.
+
 - **The mail server cannot be used, or does not answer.** All sending pauses, and goes on after 1, 5, 15
   and then every 60 minutes, until an email goes out. After 12 hours the emails that waited all that
   time have failed.
@@ -18,8 +21,9 @@ share the work, and the database keeps two of them from sending the same email.
   time it has failed.
 - **It asks to come back later.** The email is tried again after 1, 5, 15 and then every 60 minutes. It
   has failed after 12 hours and at least 4 tries.
-- **An email may not be sent yet**, as its course is not published or the invite is not out. It is held,
-  for as long as it takes, and is in line about a minute after it may. Its 12 hours start then.
+- **An email may not be sent yet**, as its course is not published or the invite is not out. It is
+  back in line about a minute after it may be sent. Its 12 hours start then. A reminder more than
+  7 UTC days past its scheduled day is skipped.
 - **There is no mail server**, or no `LMS_WEB_URL` for the links. The emails wait for 12 hours as well.
 - **A company is closed, or a person is deactivated.** Their emails wait for a day, in case that is undone.
   Then they have failed, so somebody who is activated again after months gets no old news.

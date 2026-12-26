@@ -2,13 +2,10 @@ import { sql, type SQL } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { stillOpen } from '../courses/access.js';
 import { dueAtOfEnrolment } from '../courses/due.js';
-import { rowsOf, timeText } from '../courses/raw.js';
+import { rowsOf } from '../courses/raw.js';
 import { type Database } from '../sign-in.js';
-import { dayOf, keyOf, remindedToday, TODAY } from './days.js';
+import { dayOf, keyOf, RECENT_REMINDERS, remindedToday } from './days.js';
 import { COURSE_DUE } from './settings.js';
-
-/** Of days without a look, as when the LMS did not run. A reminder older than this is old news. */
-const CATCH_UP_DAYS = 7;
 
 const LOOK_EVERY_MINUTES = 60;
 
@@ -42,27 +39,27 @@ const dueCourses = (organisationId: string): SQL => sql`due as materialized (
  * as a course may have got its due date after it. Of several for one course only the newest.
  */
 const NEWEST = sql`(
-    select days from (select -unnest(s.days_before) as days union all select unnest(s.days_after)) every
-    where ${dayOf(sql`due.at`)} + days
-      between greatest(${dayOf(sql`s.looked_at`)}, ${TODAY} - ${sql.raw(String(CATCH_UP_DAYS))}) and ${TODAY}
+    select days from ${RECENT_REMINDERS} recent
+    where ${dayOf(sql`due.at`)} + days >= ${dayOf(sql`s.looked_at`)}
     order by days desc limit 1)`;
 
 /**
  * The key says what was sent, so each is added once, however often this runs. Somebody who got an
  * email today gets the next one tomorrow: the first look of a day still sees the day before.
+ * Sort before inserting so an empty queue is not scanned again as it fills.
  */
 const addReminders = (tx: Transaction, organisationId: string) =>
   rowsOf<{ count: number }>(
     tx,
     sql`with ${dueCourses(organisationId)}, added as (insert into mail_queue (organisation_id, user_id, kind, course_id, key)
-    select s.organisation_id, due.user_id, ${COURSE_DUE}, due.course_id,
-      ${keyOf(sql`due.id`, timeText(sql`due.at`))} || reminder.days
+    select s.organisation_id, due.user_id, ${COURSE_DUE}, due.course_id, ${keyOf(sql`due.id`)}
     from due_reminder_settings s
     cross join due
     cross join lateral ${NEWEST} reminder
     where s.organisation_id = ${organisationId}
       and (select u.status <> 'deactivated' from users u where u.id = due.user_id)
       and not ${remindedToday(sql`due.user_id`, COURSE_DUE)}
+    order by due.user_id
     on conflict (organisation_id, key) do nothing returning 1)
     select count(*)::int as "count" from added`,
   );
