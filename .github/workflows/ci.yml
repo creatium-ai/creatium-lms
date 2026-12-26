@@ -56,7 +56,7 @@ jobs:
           PRIVATE_NAMES: '${{ secrets.PRIVATE_NAMES }}'
           PR_FROM_FORK: '${{ github.event.pull_request.head.repo.fork }}'
       - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version-file: .nvmrc, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - name: Licences

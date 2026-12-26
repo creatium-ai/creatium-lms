@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with: { persist-credentials: false }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version-file: .nvmrc }
       - run: shellcheck -x scripts/__tests__/ldap-test.sh scripts/__tests__/ldap-test-common.sh
       - run: bash scripts/__tests__/ldap-test.sh
@@ -24,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with: { persist-credentials: false }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version-file: .nvmrc }
       - run: shellcheck -x scripts/__tests__/ldap-ad-test.sh scripts/__tests__/ldap-test-common.sh
       - run: node --test scripts/__tests__/ldap.test.mjs scripts/__tests__/ldap-ad.test.mjs
