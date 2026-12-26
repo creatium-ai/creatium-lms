@@ -15,11 +15,7 @@ import * as roles from './audit-roles.js';
 import { type AuditActor, type ScimActor } from './audit-actor.js';
 import { PATH_DETAILS, PATH_TARGETS, type PathAuditDetails } from './audit-learning-paths.js';
 import { LIBRARY_DETAILS, LIBRARY_TARGETS, type LibraryAudit } from './audit-library.js';
-import {
-  ORGANISATION_DETAILS,
-  ORGANISATION_TARGETS,
-  type OrganisationAudit,
-} from './audit-organisation.js';
+import * as organisation from './audit-organisation.js';
 import * as own from './audit-own.js';
 import { UNIT_DETAILS, UNIT_TARGETS, type UnitAuditDetails } from './audit-units.js';
 import { VIDEO_DETAILS, VIDEO_TARGETS, type VideoDetails } from './audit-videos.js';
@@ -51,7 +47,7 @@ export interface AuditDetails
     GroupAuditDetails,
     LibraryAudit,
     LtiAuditDetails,
-    OrganisationAudit,
+    organisation.OrganisationAudit,
     own.OwnAudit,
     PathAuditDetails,
     UnitAuditDetails,
@@ -122,7 +118,7 @@ const DETAILS: { [A in AuditAction]: (given: AuditDetails[A]) => AuditDetails[A]
   ...emails.COURSE_EMAILS_DETAILS,
   ...GROUP_DETAILS,
   ...LIBRARY_DETAILS,
-  ...ORGANISATION_DETAILS,
+  ...organisation.ORGANISATION_DETAILS,
   ...own.OWN_DETAILS,
   ...PATH_DETAILS,
   ...VIDEO_DETAILS,
@@ -162,7 +158,7 @@ const TARGET_TYPE: Record<AuditAction, string> = {
   ...emails.COURSE_EMAILS_TARGETS,
   ...GROUP_TARGETS,
   ...LIBRARY_TARGETS,
-  ...ORGANISATION_TARGETS,
+  ...organisation.ORGANISATION_TARGETS,
   ...own.OWN_TARGETS,
   ...PATH_TARGETS,
   ...VIDEO_TARGETS,
