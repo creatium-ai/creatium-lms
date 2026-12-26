@@ -18,23 +18,6 @@ const asked = (ids: string[]): SQL =>
 // plans that join for one person and then compares every person with every id.
 const isAsked = (column: SQL, ids: string[]): SQL => sql`${column} = any (${listOf(ids)})`;
 
-/**
- * How many people are in a group that is about to be deleted. Nobody leaves it before the
- * transaction ends: the rows are locked in the order a removal locks them, after the group itself,
- * which the caller has locked already so that nobody comes in either.
- */
-export async function lockAndCountMembers(tx: Database, groupId: string): Promise<number> {
-  const { rows } = (await tx.execute(sql`
-    select count(distinct held.user_id)::int as members
-    from (
-      select m.user_id from group_members m
-      where m.group_id = ${groupId}::uuid
-      order by m.user_id
-      for update of m
-    ) held`)) as unknown as { rows: { members: number }[] };
-  return rows[0].members;
-}
-
 // With nobody asked for, the statement has no row to say whether there is such a group.
 async function nobodyAsked<T>(db: Database, organisationId: string, groupId: string, answer: T) {
   return (await sourceOfGroup(db, organisationId, groupId)) === undefined ? undefined : answer;
