@@ -26,14 +26,14 @@ const topsOf = (theme: Theme) => ({
 
 /**
  * What a browser keeps free at the top, so a focused control is never under the bar. The frame has a
- * rule of its own for a phone's bar (`clearOfTopBar`). The class named twice makes these stronger.
+ * rule of its own for a phone's bar (`clearOfTopBar`). The second attribute makes this one stronger.
  */
 function scrollRoom(theme: Theme): CSSObject {
   const { wide, phone, short } = topsOf(theme);
   const room = (top: number) => ({ scrollPaddingTop: top + TWO_ROWS + theme.maker.space.sm });
   return {
-    'html:has(&&[data-stays])': room(wide),
-    'html:has([data-layout="phone"] &&[data-stays])': {
+    'html:has(&[data-stays])': room(wide),
+    'html:has([data-layout="phone"] &[data-live-state][data-stays])': {
       ...room(phone),
       [SHORT_SCREEN]: room(short),
     },
