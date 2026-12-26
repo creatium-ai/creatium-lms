@@ -71,6 +71,25 @@ test('a creator connects an assistant from their picture', async ({
   });
 });
 
+test('with one assistant on, the page names that one only', async ({
+  page,
+  request,
+  signInAs,
+  isMobile,
+}) => {
+  const connect = new ConnectPage(page);
+  await chooseAssistants(request, await signInAs('author'), { chatgpt: true, claude: false });
+  await page.goto(CONNECT_PATH);
+  await expect(connect.shell.heading('ChatGPT')).toBeVisible();
+  await expect(page).toHaveTitle(/^ChatGPT/);
+  await expect(connect.card('What ChatGPT can do for you')).toBeVisible();
+  if (isMobile) {
+    await expect(page.getByRole('banner').getByText('ChatGPT', { exact: true })).toBeVisible();
+  }
+  await expect(page.getByText('Claude', { exact: false })).toHaveCount(0);
+  await expectSound(page);
+});
+
 // A manager of the whole company reads what an auditor does: the page of settings says so too. Who
 // manages one team only may not see the groups of people, so has two tools less.
 for (const [who, name, tools] of [

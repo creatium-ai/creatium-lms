@@ -278,7 +278,7 @@ describe('on a phone', () => {
 
 describe('the way to connect an assistant, in the account menu', () => {
   const NAME = 'Connect Claude or ChatGPT';
-  const WAY: ConnectWay = { label: NAME, path: '/admin/connect' };
+  const WAY: ConnectWay = { label: NAME, names: 'Claude and ChatGPT', path: '/admin/connect' };
   const show = (connect?: Promise<ConnectWay | null>) => {
     navigation.pathname = '/admin';
     renderInTheme(

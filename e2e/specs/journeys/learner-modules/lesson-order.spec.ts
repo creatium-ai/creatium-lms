@@ -146,6 +146,10 @@ test('finishing a lesson begun ahead offers nothing that is still locked', async
   await expect(learner.itemCompleted).toBeVisible(SAVE_WITHIN);
   await expect(learner.previous).toHaveCount(0);
   await expect(learner.next).toHaveCount(0);
+  const onwards = learner.link(/^See the .*still to do$/);
+  await expect(onwards).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await expectNoA11yViolations(page);
   await learner.showItems();
   await expect(learner.inOutline('The one-page guide')).toHaveCount(0);
   await expect(learner.outline).toContainText('Opens after Plan your next call');
