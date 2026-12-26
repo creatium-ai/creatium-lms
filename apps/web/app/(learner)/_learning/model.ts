@@ -114,6 +114,7 @@ export interface CourseTotals {
   timeSpentSeconds: number;
   /** The latest months, oldest first, each with the courses finished in it. */
   months: readonly MonthFinished[];
+  lastUnfinishedCourseId?: string;
   /** Newest first. */
   recent: readonly RecentCourse[];
 }

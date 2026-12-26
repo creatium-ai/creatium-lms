@@ -1,0 +1,181 @@
+import type { FoundLesson } from '@open-lms/contracts';
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { myCourse } from '../../../../../test/learning';
+import { resetNavigation } from '../../../../../test/next-navigation';
+import { renderInTheme } from '../../../../../test/render';
+import { findLessons } from '../../../_client/lesson-search';
+import { Courses as AtlasCourses } from '../../atlas/Courses';
+import { Courses as PaperCourses } from '../../paper/Courses';
+
+vi.mock(
+  'next/navigation',
+  async () => (await import('../../../../../test/next-navigation')).navigationMock,
+);
+vi.mock('../../../_client/learner-api', () => ({ fetchCourses: vi.fn() }));
+vi.mock('../../../_client/lesson-search', () => ({ findLessons: vi.fn() }));
+
+const COURSE = '00000000-0000-4000-8000-000000000001';
+const ITEM = '00000000-0000-4000-8000-000000000002';
+const lesson = (over: Partial<FoundLesson> = {}): FoundLesson => ({
+  courseId: COURSE,
+  courseTitle: 'Warehouse start',
+  itemId: ITEM,
+  kind: 'page',
+  title: 'Lifting a box',
+  piece: {
+    text: 'Keep the box close. A box is heavy.',
+    marks: [
+      [9, 12],
+      [22, 25],
+    ],
+  },
+  ...over,
+});
+type Answer = Awaited<ReturnType<typeof findLessons>>;
+const page = (items: FoundLesson[], nextCursor: string | null = null): Answer => ({
+  ok: true,
+  data: { items, nextCursor },
+});
+const FAILED: Answer = { ok: false, failure: { code: 'offline', status: 0, requestId: null } };
+const answers = (...all: Answer[]) =>
+  all.forEach((one) => vi.mocked(findLessons).mockResolvedValueOnce(one));
+
+const type = (value: string) =>
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value } });
+const wait = (ms = 300) => act(() => vi.advanceTimersByTimeAsync(ms));
+const group = () => screen.queryByRole('region', { name: 'In lessons' });
+const NOTHING = 'No course or lesson found.';
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.mocked(findLessons).mockReset();
+  resetNavigation('/courses');
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+describe.each([
+  ['Atlas', AtlasCourses],
+  ['Paper', PaperCourses],
+])('the lessons found in %s', (_theme, Courses) => {
+  const show = () => renderInTheme(<Courses first={{ items: [myCourse()], nextCursor: null }} />);
+
+  it('come once the person stops typing, each a link with the words marked', async () => {
+    answers(page([lesson()]));
+    show();
+    type('bo');
+    await wait(200);
+    type(' box ');
+    await wait(299);
+    expect(findLessons).not.toHaveBeenCalled();
+    expect(screen.queryByText(NOTHING)).toBeNull();
+    await wait(1);
+    expect(vi.mocked(findLessons).mock.calls).toEqual([['box', null]]);
+    expect(group()?.textContent).toBe(
+      'In lessonsLifting a boxWarehouse startKeep the box close. A box is heavy.',
+    );
+    expect([...document.querySelectorAll('mark')].map((one) => one.textContent)).toEqual([
+      'box',
+      'box',
+    ]);
+    expect(screen.getByRole('link', { name: 'Lifting a box' }).getAttribute('href')).toBe(
+      `/courses/${COURSE}/items/${ITEM}`,
+    );
+    expect(screen.getByText('1 lesson found.')).toBeTruthy();
+    expect(screen.queryByText(NOTHING)).toBeNull();
+  });
+
+  it('are not looked for with one letter, nor under a state', async () => {
+    show();
+    type('b');
+    await wait();
+    fireEvent.click(screen.getByRole('button', { name: 'In progress' }));
+    type('box');
+    await wait();
+    expect(findLessons).not.toHaveBeenCalled();
+    expect(screen.getByText('No course has that name.')).toBeTruthy();
+  });
+
+  it('say nothing of their own when there are none', async () => {
+    answers(page([]));
+    show();
+    type('box');
+    await wait();
+    expect(group()).toBeNull();
+    expect(screen.getByText(NOTHING)).toBeTruthy();
+  });
+});
+
+describe('the lessons found', () => {
+  const show = () =>
+    renderInTheme(<AtlasCourses first={{ items: [myCourse()], nextCursor: null }} />);
+  const press = async (name: string) => {
+    fireEvent.click(screen.getByRole('button', { name }));
+    await wait(0);
+  };
+
+  it('open an undivided course at its own address, named once', async () => {
+    answers(page([lesson({ itemId: null, title: 'Warehouse start', piece: null })]));
+    show();
+    type('ware');
+    await wait();
+    expect(group()?.textContent).toBe('In lessonsWarehouse start');
+    expect(screen.getByRole('link', { name: 'Warehouse start' }).getAttribute('href')).toBe(
+      `/courses/${COURSE}`,
+    );
+  });
+
+  it('go on with the next ones, and focus the first of them', async () => {
+    answers(page([lesson()], 'next'), page([lesson({ itemId: COURSE, title: 'Box cutters' })]));
+    show();
+    type('box');
+    await wait();
+    await press('Show more lessons');
+    expect(vi.mocked(findLessons).mock.calls[1]).toEqual(['box', 'next']);
+    expect(document.activeElement?.textContent).toBe('Box cutters');
+    expect(screen.getByText('2 lessons found.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Show more lessons' })).toBeNull();
+  });
+
+  it('can be looked for again after it failed', async () => {
+    answers(FAILED, page([lesson()]));
+    show();
+    type('box');
+    await wait();
+    expect(screen.getByRole('alert').textContent).toContain('Lessons could not be searched.');
+    expect(screen.queryByText(NOTHING)).toBeNull();
+    await press('Try again');
+    expect(group()).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('are those of the words typed last, however late an answer comes', async () => {
+    let late: (answer: Answer) => void = () => undefined;
+    vi.mocked(findLessons).mockReturnValueOnce(new Promise((resolve) => (late = resolve)));
+    answers(page([lesson({ title: 'Ladders' })]));
+    show();
+    type('box');
+    await wait();
+    type('ladd');
+    await wait();
+    await act(async () => late(page([lesson()])));
+    expect(screen.getByRole('link', { name: 'Ladders' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Lifting a box' })).toBeNull();
+  });
+
+  it('are listed once when the same words are typed again, and go with the words', async () => {
+    answers(page([lesson()]), page([lesson()]));
+    show();
+    type('box');
+    await wait();
+    type('boxe');
+    type('box');
+    await wait();
+    expect(screen.getAllByRole('link', { name: 'Lifting a box' })).toHaveLength(1);
+    type('');
+    expect(group()).toBeNull();
+  });
+});

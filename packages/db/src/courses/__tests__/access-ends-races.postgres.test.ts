@@ -55,6 +55,24 @@ describe.runIf(url)('access taken away between a write’s check and its write',
     return who;
   };
 
+  const aScore = async () => {
+    const who = await seedLtiLearner(db, org);
+    const launch = await startedLaunch(db, who);
+    const score = {
+      lineItemId: launch.lineItemId,
+      subject: launch.subject,
+      scoreGiven: 1,
+      scoreMaximum: 1,
+      comment: null,
+      timestamp: new Date().toISOString(),
+      activityProgress: 'Completed',
+      gradingProgress: 'FullyGraded',
+      completed: true,
+    };
+    const scope = { toolId: who.toolId, organisationId: org };
+    return { who, write: () => recordLtiScore(db, scope, score) };
+  };
+
   const WRITES: [string, Write, refused: string][] = [
     [
       'launching a lesson',
@@ -98,27 +116,7 @@ describe.runIf(url)('access taken away between a write’s check and its write',
       },
       'refused',
     ],
-    [
-      'a score of an outside tool',
-      async () => {
-        const who = await seedLtiLearner(db, org);
-        const launch = await startedLaunch(db, who);
-        const score = {
-          lineItemId: launch.lineItemId,
-          subject: launch.subject,
-          scoreGiven: 1,
-          scoreMaximum: 1,
-          comment: null,
-          timestamp: new Date().toISOString(),
-          activityProgress: 'Completed',
-          gradingProgress: 'FullyGraded',
-          completed: true,
-        };
-        const scope = { toolId: who.toolId, organisationId: org };
-        return { who, write: () => recordLtiScore(db, scope, score) };
-      },
-      'refused',
-    ],
+    ['a score of an outside tool', aScore, 'refused'],
   ];
 
   const isWaiting = async (): Promise<boolean> => {
@@ -127,17 +125,24 @@ describe.runIf(url)('access taken away between a write’s check and its write',
     return rows.length > 0;
   };
 
-  /** Makes a change and keeps it uncommitted until the write is waiting for it. */
-  async function whileChanging(change: (other: TestDb) => Promise<unknown>, write: () => unknown) {
+  type Change = (other: TestDb) => Promise<unknown>;
+
+  /**
+   * Makes a change and keeps it uncommitted until the write is waiting for it. What `meanwhile`
+   * does then is part of the change.
+   */
+  async function whileChanging(change: Change, write: () => unknown, meanwhile?: Change) {
     const client = await real.pool.connect();
     try {
       await client.query('begin');
-      await change(drizzle(client, { schema }) as unknown as TestDb);
+      const other = drizzle(client, { schema }) as unknown as TestDb;
+      await change(other);
       let done = false;
       const answer = Promise.resolve(write()).finally(() => (done = true));
       while (!done && !(await isWaiting())) {
         await sleep(20);
       }
+      await meanwhile?.(other);
       await client.query('commit');
       return await answer;
     } finally {
@@ -188,6 +193,26 @@ describe.runIf(url)('access taken away between a write’s check and its write',
     const write = async () =>
       (await enrolByHand(db, unnamed(org), { courseId, userId, end })).status;
     expect(await whileChanging((other) => setEnd(other, who, OPEN), write)).toBe('end_moved');
+  });
+
+  // Every writer holds the attempt and then the enrolment. A score that held the enrolment while it
+  // waits here would wait for ever for a writer that wants the enrolment next.
+  it('a score of an outside tool waits for the attempt before it holds the enrolment', async () => {
+    const { who, write } = await aScore();
+    let free = 0;
+    const answer = await whileChanging(
+      (other) =>
+        other.execute(sql`select 1 from attempts where enrolment_id = ${who.enrolmentId}
+          for no key update`),
+      write,
+      async (other) => {
+        const found = await other.execute(sql`select 1 from enrolments
+          where id = ${who.enrolmentId} for no key update skip locked`);
+        free = (found as unknown as { rows: object[] }).rows.length;
+      },
+    );
+    expect(free).toBe(1);
+    expect(answer).toBe('recorded');
   });
 
   describe('a lesson launch refused at the last check', () => {

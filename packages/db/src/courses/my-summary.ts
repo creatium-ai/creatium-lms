@@ -28,6 +28,7 @@ export interface MySummary {
   timeSpentSeconds: number;
   /** Oldest first, the month of `asOf` last. */
   months: { month: string; completed: number }[];
+  lastUnfinishedCourseId?: string;
   recent: RecentlyIn[];
 }
 
@@ -125,6 +126,8 @@ const latestFirst = (a: RecentlyIn, b: RecentlyIn): number =>
 /** What a person's own courses add up to: the courses `listMyCourses` lists. */
 export async function readMySummary(db: Database, request: MySummaryRequest): Promise<MySummary> {
   const rows = await mine(db, request);
+  const visits = rows.flatMap(recentlyIn).sort(latestFirst);
+  const lastOpen = visits.find((visit) => visit.state === 'in_progress' || (visit.added ?? 0) > 0);
   const completed = rows.filter((row) => row.completedAt).length;
   const inProgress = rows.filter((row) => !row.completedAt && row.lastActivityAt).length;
   return {
@@ -138,6 +141,7 @@ export async function readMySummary(db: Database, request: MySummaryRequest): Pr
     dueSoon: rows.filter((row) => isDueSoon(row, request)).length,
     timeSpentSeconds: rows.reduce((sum, row) => sum + (row.timeSpentSeconds ?? 0), 0),
     months: monthsOf(rows, request),
-    recent: rows.flatMap(recentlyIn).sort(latestFirst).slice(0, request.recent),
+    ...(lastOpen ? { lastUnfinishedCourseId: lastOpen.courseId } : {}),
+    recent: visits.slice(0, request.recent),
   };
 }
