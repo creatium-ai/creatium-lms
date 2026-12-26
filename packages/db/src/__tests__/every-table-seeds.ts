@@ -12,7 +12,7 @@ import { LINK_ITEM, seedItem, seedModule } from './module-seeds.js';
 import { PAGE_ITEM, seedPage } from './page-seeds.js';
 import { launchScorm, seedScormPackage } from './scorm-seeds.js';
 import { seedOrganisation, seedPerson, seedUnit, type TestDb } from './test-db.js';
-import { seedFileEnrolment, seedVideo } from './video-seeds.js';
+import { seedCaptions, seedFileEnrolment, seedVideo } from './video-seeds.js';
 
 // The people functions take their rules from the API; any rule will do to make one change.
 export const anyone: PeoplePolicy = {
@@ -44,6 +44,7 @@ async function someoneWatching(db: TestDb, org: string): Promise<void> {
     tokenHash: tokenFor(`playing ${org}`).tokenHash,
     expiresAt: new Date(Date.now() + 60_000),
   });
+  await seedCaptions(db, org, videoId);
 }
 
 async function seedCoursePicture(db: TestDb, organisationId: string, courseId: string) {
@@ -218,9 +219,23 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await db
     .insert(schema.groupRoleMappings)
     .values({ organisationId: org, groupPath: '/Real', role: 'author' });
+  await db.insert(schema.mcpSettings).values({
+    organisationId: org,
+    enabled: true,
+    chatgpt: false,
+    claude: true,
+    groupsOff: ['people'],
+    version: 1,
+  });
+  // One for the whole server, so they are there already when a second company is seeded.
+  await db.insert(schema.mailQueueTurn).values({}).onConflictDoNothing();
   await db
-    .insert(schema.mcpSettings)
-    .values({ organisationId: org, enabled: true, chatgpt: false, claude: true, version: 1 });
+    .insert(schema.mailQueueLook)
+    .values({ lookedAt: new Date(), writtenBy: '0' })
+    .onConflictDoNothing();
+  await db
+    .insert(schema.mailQueue)
+    .values({ organisationId: org, userId: lead, kind: 'news', courseId: course.id, key: 'one' });
   const picture = {
     organisationId: org,
     contentType: 'image/png',

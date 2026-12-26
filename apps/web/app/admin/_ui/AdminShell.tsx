@@ -1,5 +1,6 @@
 'use client';
 
+import type { BrandLook } from '@open-lms/contracts';
 import {
   AppShell,
   ShellLockup,
@@ -12,6 +13,8 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState, type JSX, type MouseEvent, type ReactNode } from 'react';
 import { ADMIN_HOME } from '../_menu/menu';
 import { ACCOUNT_PATH } from '../_menu/settings-entries';
+import { CoverLight } from '../../_brand/CoverLight';
+import { hasCompanyLook } from '../../_brand/palette';
 import { useIsOnLight } from '../../_brand/logo-ground';
 import { AccountMenu } from './AccountMenu';
 import { AdminIcon } from './AdminIcon';
@@ -115,18 +118,28 @@ export interface AdminShellProps {
   data: ShellData;
   /** The organisation's own logo; null shows the standard mark. */
   logo?: string | null;
+  look?: BrandLook | null;
+  /** The same versioned picture as on learner pages. */
+  background?: string | null;
   /** The install's name or logo, for a page that has no menu. */
   brand?: EntryBrand | null;
   children: ReactNode;
 }
 
+function shellGround({ look, background }: AdminShellProps) {
+  if (!hasCompanyLook(look ?? null)) {
+    return { ground: makerGround.src };
+  }
+  return {
+    ground: background ?? makerGround.src,
+    'data-company-look': true,
+    'data-company-photo': background ? true : undefined,
+  };
+}
+
 /** The admin frame: the rail, the signed-in person at its foot, and the page. */
-export function AdminShell({
-  data,
-  logo = null,
-  brand = null,
-  children,
-}: AdminShellProps): JSX.Element {
+export function AdminShell(props: AdminShellProps): JSX.Element {
+  const { data, logo = null, brand = null, children } = props;
   const pathname = usePathname();
   const navMode = useNavMode(data.initialLayout);
   const isFullScreen = FULL_SCREEN.test(pathname);
@@ -150,9 +163,10 @@ export function AdminShell({
       phoneTabs={PHONE_TABS}
       chrome={isFullScreen ? 'none' : 'all'}
       mainId={MAIN_ID}
-      ground={makerGround.src}
+      {...shellGround(props)}
       labels={{ nav: 'Admin', ...MENU_LABELS }}
     >
+      <CoverLight look={props.look ?? null} />
       <ShellEffects pathname={pathname} />
       {isFullScreen && brand ? <CornerBrand logo={logo} brand={brand} /> : null}
       <ShellMenuProvider groups={data.groups}>{children}</ShellMenuProvider>
