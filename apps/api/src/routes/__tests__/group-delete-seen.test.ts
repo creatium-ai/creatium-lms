@@ -11,10 +11,7 @@ const admin = () => as(t, caller(org, 'admin'));
 const join = async () =>
   hold(t, { organisationId: org, groupId: id, userId: await seedPerson(t.db, org) });
 const read = async () => Group.parse((await admin().get(`/groups/${id}`)).body);
-const seenOf = ({ memberCount, lastAddedAt }: Group) => ({
-  seenMembers: String(memberCount),
-  seenLastAddedAt: lastAddedAt ?? 'none',
-});
+const seenNow = async () => ({ seenMembersHash: (await read()).membersHash! });
 const remove = (seen: Record<string, string>) =>
   admin().delete(`/groups/${id}?${new URLSearchParams(seen)}`);
 
@@ -30,48 +27,47 @@ beforeEach(async () => {
 });
 
 describe('DELETE /groups/:id with the people that were seen', () => {
-  it('says 409 at seenMembers when somebody came in, and deletes with what is there now', async () => {
+  it('says 409 at seenMembersHash when somebody came in, and deletes with what is there now', async () => {
     await join();
-    const seen = seenOf(await read());
+    const seen = await seenNow();
     await join();
     const res = await remove(seen);
     expect(res.status).toBe(409);
     const { error } = ErrorBody.parse(res.body);
     expect([error.code, error.details?.map(({ path }) => path)]).toEqual([
       'conflict',
-      ['seenMembers'],
+      ['seenMembersHash'],
     ]);
     expect(await groupRow(t, id)).toBeDefined();
-    expect((await remove(seenOf(await read()))).status).toBe(204);
+    expect((await remove(await seenNow())).status).toBe(204);
   });
 
-  it('takes the time as it was given out, and `none` for an empty group', async () => {
-    expect(await read()).toMatchObject({ memberCount: 0, lastAddedAt: null });
-    const empty = seenOf(await read());
+  it('compares an empty group too', async () => {
+    const empty = await seenNow();
     await join();
-    expect((await remove({ seenLastAddedAt: empty.seenLastAddedAt })).status).toBe(409);
-    const { seenLastAddedAt } = seenOf(await read());
-    expect((await remove({ seenLastAddedAt })).status).toBe(204);
+    expect((await remove(empty)).status).toBe(409);
   });
 
-  it('says 404 to another organisation, whatever number it guesses', async () => {
+  it('says 404 to another organisation, whatever it says it saw', async () => {
     const other = as(t, caller(await seedOrganisation(t.db), 'admin'));
-    for (const seenMembers of ['0', '7']) {
-      expect((await other.delete(`/groups/${id}?seenMembers=${seenMembers}`)).status).toBe(404);
+    for (const seen of [(await seenNow()).seenMembersHash, '0'.repeat(64)]) {
+      expect((await other.delete(`/groups/${id}?seenMembersHash=${seen}`)).status).toBe(404);
     }
     expect(await groupRow(t, id)).toBeDefined();
   });
 
-  it.each([{ seenMembers: '-1' }, { seenMembers: 'x' }, { seenLastAddedAt: 'x' }, { other: '1' }])(
-    'refuses %o with 400',
-    async (seen: Record<string, string>) => {
-      expect((await remove(seen)).status).toBe(400);
-    },
-  );
+  it.each([
+    { seenMembersHash: 'x' },
+    { seenMembers: '0', seenLastAddedAt: 'none' },
+    { other: '1' },
+  ])('refuses %o with 400, and deletes nothing', async (seen: Record<string, string>) => {
+    expect((await remove(seen)).status).toBe(400);
+    expect(await groupRow(t, id)).toBeDefined();
+  });
 });
 
-it('says when the newest came in for one group only, not in the list', async () => {
+it('says what stands for the people for one group only, not in the list', async () => {
   await join();
   const page = GroupsPage.parse((await admin().get('/groups')).body);
-  expect(page.items.map(({ lastAddedAt }) => lastAddedAt)).toEqual([undefined]);
+  expect(page.items.map(({ membersHash }) => membersHash)).toEqual([undefined]);
 });

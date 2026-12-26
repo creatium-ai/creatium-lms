@@ -5,14 +5,13 @@ import { type Database } from '../sign-in.js';
 import { createGroup, deleteGroup, updateGroup } from './change.js';
 import { retryOnDeadlock } from './failures.js';
 import { addMembersFrom, removeMembersFrom } from './member-changes.js';
-import { lockAndCountMembers, othersIn } from './people-seen.js';
+import { lockMembers } from './people-seen.js';
 import { inOrganisation } from './read.js';
 import {
   type AddedMembers,
   type GroupChanges,
   type GroupDeletion,
   type GroupOutcome,
-  type GroupSeen,
   type NewGroup,
   type RemovedMembers,
 } from './types.js';
@@ -70,19 +69,19 @@ export const updateGroupByHand = (
   });
 
 /**
- * Deletes a group, unless other people are in it than the caller saw. The record keeps its name and
- * how many people were in it.
+ * Deletes a group, unless other people are in it than the caller saw: `seen` is the `membersHash` of
+ * the group. Left out, nothing is compared. The record keeps its name and how many were in it.
  */
 export const deleteGroupByHand = (
   db: Database,
   actor: AuditActor,
   id: string,
-  seen: GroupSeen = {},
+  seen?: string,
 ): Promise<GroupDeletion> =>
   db.transaction(async (tx) => {
     const group = await locked(tx, actor.organisationId, id);
-    const people = group && (await lockAndCountMembers(tx, id));
-    if (group?.source === MANUAL && people && othersIn(people, seen)) {
+    const people = group && (await lockMembers(tx, id));
+    if (group?.source === MANUAL && seen !== undefined && seen !== people?.hash) {
       return 'members_moved';
     }
     const outcome = await deleteGroup(tx, actor.organisationId, id);

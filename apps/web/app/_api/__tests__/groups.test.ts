@@ -97,9 +97,9 @@ describe('the groups API: changing', () => {
 
   it('deletes a group, reading the empty answer as done', async () => {
     const send = answering(204);
-    const seen = { seenMembers: 2, seenLastAddedAt: 'none' } as const;
+    const seen = { seenMembersHash: 'a'.repeat(64) };
     expect(await deleteGroup(GROUP_ID, seen, session(send))).toEqual({ ok: true, data: null });
-    const path = `${BASE}?seenMembers=2&seenLastAddedAt=none`;
+    const path = `${BASE}?seenMembersHash=${seen.seenMembersHash}`;
     expect(request(send)).toEqual(['DELETE', path, undefined]);
   });
 

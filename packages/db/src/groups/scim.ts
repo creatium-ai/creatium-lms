@@ -6,7 +6,7 @@ import { type Database } from '../sign-in.js';
 import { createGroupFrom, deleteOwnedGroup } from './change.js';
 import { constraintOf, retryOnDeadlock, SQLSTATE, sqlStateOf } from './failures.js';
 import { addMembersFrom, removeMembersFrom } from './member-changes.js';
-import { lockAndCountMembers } from './people-seen.js';
+import { lockMembers } from './people-seen.js';
 import { inOrganisation } from './read.js';
 import { memberDelta, type ScimMemberEdit } from './scim-delta.js';
 import { findScimGroup, scimHolds, type ScimGroup } from './scim-read.js';
@@ -197,7 +197,7 @@ export async function deleteScimGroup(
     await retryOnDeadlock(() =>
       db.transaction(async (tx) => {
         const { name } = await lockGroup(tx, actor.organisationId, id, check);
-        const { members } = await lockAndCountMembers(tx, id);
+        const { members } = await lockMembers(tx, id);
         if (!(await deleteOwnedGroup(tx, actor.organisationId, id, 'scim'))) {
           throw new ScimGroupRefused('not_owned');
         }

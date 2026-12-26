@@ -23,11 +23,6 @@ const inIt = (count: number): string =>
     ? 'Nobody is in it.'
     : `${memberCount(count)} ${count === 1 ? 'is' : 'are'} in it. They stay in your organization.`;
 
-const seenOf = ({ memberCount: seenMembers, lastAddedAt }: Group) => ({
-  seenMembers,
-  seenLastAddedAt: lastAddedAt ?? ('none' as const),
-});
-
 function useDelete({ group, changes, onLeaving }: DeleteSectionProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -40,7 +35,8 @@ function useDelete({ group, changes, onLeaving }: DeleteSectionProps) {
   };
   const confirm = async (): Promise<void> => {
     onLeaving(true);
-    const result = await changes.run('delete', () => deleteGroupAction(group.id, seenOf(asked)));
+    const seen = { seenMembersHash: asked.membersHash };
+    const result = await changes.run('delete', () => deleteGroupAction(group.id, seen));
     if (result?.kind === 'deleted') {
       router.push(`${GROUPS_PATH}?deleted=1`);
       return;

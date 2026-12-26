@@ -31,7 +31,7 @@ const now = (): string => new Date().toISOString();
 
 const DETAILS: Partial<Record<GroupRefusal | 'members_moved', ErrorDetail[]>> = {
   name_taken: NAME_TAKEN,
-  members_moved: [{ path: 'seenMembers', message: 'mock: other people are in it' }],
+  members_moved: [{ path: 'seenMembersHash', message: 'mock: other people are in it' }],
 };
 const refusalOf = (refused: GroupRefusal | 'members_moved'): Answer =>
   refused === 'not_found' ? failure('not_found') : failure('conflict', DETAILS[refused]);
@@ -115,10 +115,7 @@ const CHANGES: Route[] = [
     access: MANAGE,
     run: ({ state, query }, parts) =>
       withId(parts, (id) => {
-        const outcome = deleteGroup(state.groups, id, {
-          members: query.get('seenMembers'),
-          lastAddedAt: query.get('seenLastAddedAt'),
-        });
+        const outcome = deleteGroup(state.groups, id, query.get('seenMembersHash'));
         return outcome === 'deleted' ? ok(null, 204) : refusalOf(outcome);
       }),
   },

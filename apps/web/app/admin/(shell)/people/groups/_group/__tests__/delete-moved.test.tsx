@@ -12,8 +12,8 @@ vi.mock('next/navigation', () => ({ useRouter: () => router }));
 const action = vi.hoisted(() => vi.fn());
 vi.mock('../../_actions/actions', () => ({ deleteGroupAction: action }));
 
-const FIRST = '2026-10-02T09:00:00.123Z';
-const LATER = '2026-10-09T10:30:00.456Z';
+const FIRST = 'a'.repeat(64);
+const LATER = 'b'.repeat(64);
 
 function Section({ group }: { group: Group }) {
   return <DeleteSection group={group} changes={useGroupChanges()} onLeaving={vi.fn()} />;
@@ -32,13 +32,13 @@ afterEach(cleanup);
 it('keeps the question open with the new number, and a second press is about that one', async () => {
   action.mockResolvedValueOnce({
     kind: 'moved',
-    group: aGroup({ memberCount: 3, lastAddedAt: LATER }),
+    group: aGroup({ memberCount: 3, membersHash: LATER }),
   });
   show();
   await ask();
   expect(question().getByText(/^2 people are in it/)).toBeTruthy();
   await confirm();
-  expect(action).toHaveBeenCalledWith(GROUP_ID, { seenMembers: 2, seenLastAddedAt: FIRST });
+  expect(action).toHaveBeenCalledWith(GROUP_ID, { seenMembersHash: FIRST });
 
   const told = (await question().findByRole('alert')).textContent;
   expect(told).toMatch(/were changed after you opened it, so the group was not deleted/);
@@ -47,12 +47,12 @@ it('keeps the question open with the new number, and a second press is about tha
 
   action.mockResolvedValueOnce({ kind: 'deleted' });
   await confirm();
-  expect(action).toHaveBeenLastCalledWith(GROUP_ID, { seenMembers: 3, seenLastAddedAt: LATER });
+  expect(action).toHaveBeenLastCalledWith(GROUP_ID, { seenMembersHash: LATER });
   await waitFor(() => expect(router.push).toHaveBeenCalled());
 });
 
 it('says it for the same number too, when other people are in it', async () => {
-  action.mockResolvedValueOnce({ kind: 'moved', group: aGroup({ lastAddedAt: LATER }) });
+  action.mockResolvedValueOnce({ kind: 'moved', group: aGroup({ membersHash: LATER }) });
   show();
   await ask();
   await confirm();
@@ -72,12 +72,4 @@ it('asks anew after it was closed, with the number on the page', async () => {
   await ask();
   expect(question().queryByRole('alert')).toBeNull();
   expect(question().getByText(/^4 people are in it/)).toBeTruthy();
-});
-
-it('sends `none` for a group nobody is in', async () => {
-  action.mockResolvedValueOnce({ kind: 'deleted' });
-  show(aGroup({ memberCount: 0, lastAddedAt: null }));
-  await ask();
-  await confirm();
-  expect(action).toHaveBeenCalledWith(GROUP_ID, { seenMembers: 0, seenLastAddedAt: 'none' });
 });

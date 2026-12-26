@@ -102,7 +102,7 @@ export async function removeGroup(id: unknown, seen: unknown): Promise<DeleteRes
   }
   if (answer.kind === 'conflict') {
     forgetShownGroups();
-    return whyNotDeleted(params.data.id, answer.paths?.includes('seenMembers') === true);
+    return whyNotDeleted(params.data.id, answer.paths?.includes('seenMembersHash') === true);
   }
   const result = refusal(answer, 'in_use');
   return result.kind === 'invalid' ? FAILED : result;

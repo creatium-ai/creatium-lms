@@ -59,12 +59,13 @@ export const updateGroup = (
 /** Deletes the group with the people in it that were seen, and not with others. */
 export const deleteGroup = (
   id: string,
-  { seenMembers, seenLastAddedAt }: Required<GroupSeen>,
+  seen: Required<GroupSeen>,
   session?: ApiSession,
-): Promise<ApiResult<null>> => {
-  const seen = new URLSearchParams({ seenMembers: String(seenMembers), seenLastAddedAt });
-  return callAdminApi({ method: 'DELETE', path: `${one(id)}?${seen}`, shape: z.null() }, session);
-};
+): Promise<ApiResult<null>> =>
+  callAdminApi(
+    { method: 'DELETE', path: `${one(id)}?${new URLSearchParams(seen)}`, shape: z.null() },
+    session,
+  );
 
 export const addGroupMembers = (
   id: string,

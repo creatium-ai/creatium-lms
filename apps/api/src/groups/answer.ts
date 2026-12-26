@@ -35,7 +35,7 @@ export function refusalOf(refused: GroupRefusal | Exclude<GroupDeletion, 'delete
       );
     case 'members_moved':
       return new ApiError('conflict', 'Other people are in this group by now. Look at it again.', [
-        { path: 'seenMembers', message: 'These are not the people in it any more' },
+        { path: 'seenMembersHash', message: 'These are not the people in it any more' },
       ]);
     case 'in_use':
       return new ApiError(
@@ -51,9 +51,7 @@ export const toGroup = (group: GroupRecord): Group => ({
   description: group.description,
   source: group.source,
   memberCount: group.memberCount,
-  ...(group.lastAddedAt !== undefined && {
-    lastAddedAt: group.lastAddedAt?.toISOString() ?? null,
-  }),
+  membersHash: group.membersHash,
   createdAt: group.createdAt.toISOString(),
   updatedAt: group.updatedAt.toISOString(),
 });

@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { AskTotal, ListTotal } from './list-total.js';
 import { searchText } from './search-text.js';
-import { SeenTime } from './seen-time.js';
 
 export const GROUP_LIMITS = {
   name: 200,
@@ -62,14 +61,14 @@ export type GroupParams = z.infer<typeof GroupParams>;
 export const GroupsOfPersonParams = IdParams;
 export type GroupsOfPersonParams = z.infer<typeof GroupsOfPersonParams>;
 
+/** Stands for exactly the people in a group: it is another one as soon as one of them is. */
+const MembersHash = z.string().regex(/^[0-9a-f]{64}$/);
+
 /**
- * How many people the group had, and when the newest came in, as the sender saw it. A deletion is
- * refused when either is no longer so. What is left out is not compared.
+ * The `membersHash` of the group as the sender saw it. A deletion is refused when it is no longer
+ * so. Left out, nothing is compared.
  */
-export const GroupSeen = z.strictObject({
-  seenMembers: z.coerce.number().int().nonnegative().optional(),
-  seenLastAddedAt: SeenTime.optional(),
-});
+export const GroupSeen = z.strictObject({ seenMembersHash: MembersHash.optional() });
 export type GroupSeen = z.infer<typeof GroupSeen>;
 
 export const NewGroupBody = z.strictObject({
@@ -131,8 +130,8 @@ export const Group = z.object({
   source: z.string(),
   /** Each person once, deactivated people included: the number of rows the member list has. */
   memberCount: z.number().int().nonnegative(),
-  /** When the newest of them came in, null for nobody. Only when one group is asked for. */
-  lastAddedAt: z.iso.datetime().nullable().optional(),
+  /** Stands for exactly these people. Only when one group is asked for. */
+  membersHash: MembersHash.optional(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });

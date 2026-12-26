@@ -14,7 +14,6 @@ import {
   deleteGroupByHand,
   findGroupToChange,
   removeMembersByHand,
-  type GroupSeen,
 } from '../index.js';
 
 let t: OpenTestDb;
@@ -35,10 +34,7 @@ beforeEach(async () => {
 const person = () => seedPerson(t.db, org, { status: 'active' });
 const add = (id: string, ...people: string[]) => addMembersByHand(t.db, actor, id, people);
 const takeOut = (id: string, ...people: string[]) => removeMembersByHand(t.db, actor, id, people);
-const seenNow = async (id: string): Promise<GroupSeen> => {
-  const group = await findGroupToChange(t.db, org, id);
-  return { members: group?.memberCount, lastAddedAt: group?.lastAddedAt };
-};
+const seenNow = async (id: string) => (await findGroupToChange(t.db, org, id))?.membersHash;
 const deletions = async () => {
   const rows = await t.db.select().from(auditEvents).where(eq(auditEvents.organisationId, org));
   return rows.filter(({ action }) => action === 'group.deleted').map(({ details }) => details);
@@ -47,7 +43,7 @@ const deletions = async () => {
 describe('deleting a group whose people changed since it was seen', () => {
   let id: string;
   let ada: string;
-  let seen: GroupSeen;
+  let seen: string | undefined;
 
   beforeEach(async () => {
     id = await seedGroup(t.db, org, { name: 'Wardens' });
@@ -82,14 +78,26 @@ describe('deleting a group whose people changed since it was seen', () => {
     expect(await deletions()).toEqual([{ name: 'Wardens', members: '2' }]);
   });
 
+  it('deletes it when one left and came back, as they are the people who were seen', async () => {
+    await takeOut(id, ada);
+    await add(id, ada);
+    expect(await deleteGroupByHand(t.db, actor, id, seen)).toBe('deleted');
+  });
+
+  it('is not taken in by the same number of people in another group', async () => {
+    const other = await seedGroup(t.db, org);
+    await add(other, ada, await person());
+    expect(await deleteGroupByHand(t.db, actor, other, seen)).toBe('members_moved');
+  });
+
   it('compares nothing for a caller who does not say what they saw', async () => {
     await add(id, await person());
     expect(await deleteGroupByHand(t.db, actor, id)).toBe('deleted');
   });
 
-  it('says first what no other number would change', async () => {
+  it('says first what no other people would change', async () => {
     const synced = await seedGroup(t.db, org, { source: 'scim' });
-    const old = { members: 9, lastAddedAt: null };
+    const old = '0'.repeat(64);
     expect(await deleteGroupByHand(t.db, actor, synced, old)).toBe('not_manual');
     expect(await deleteGroupByHand(t.db, actor, crypto.randomUUID(), old)).toBe('not_found');
   });
@@ -98,7 +106,7 @@ describe('deleting a group whose people changed since it was seen', () => {
 it('compares an empty group too', async () => {
   const id = await seedGroup(t.db, org);
   const seen = await seenNow(id);
-  expect(seen).toEqual({ members: 0, lastAddedAt: null });
+  expect(seen).toMatch(/^[0-9a-f]{64}$/);
   await add(id, await person());
   expect(await deleteGroupByHand(t.db, actor, id, seen)).toBe('members_moved');
   const [left] = await t.db.select().from(groupMembers).where(eq(groupMembers.groupId, id));

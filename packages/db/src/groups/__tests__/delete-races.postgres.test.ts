@@ -52,6 +52,7 @@ describe.skipIf(!url)('a group deleted while its people change', { timeout: TIME
   };
   const one = async <Row>(text: string, values: unknown[] = []): Promise<Row> =>
     (await pg.pool.query(text, values)).rows[0] as Row;
+  const seenNow = async (id: string) => (await findGroupToChange(db, org, id))?.membersHash;
   const untilOneWaits = async (): Promise<void> => {
     for (let tries = 0; tries < 200; tries += 1) {
       const { waiting } = await one<{ waiting: number }>(
@@ -97,8 +98,7 @@ describe.skipIf(!url)('a group deleted while its people change', { timeout: TIME
 
   it('is left alone when somebody came in while the deletion waited', async () => {
     const id = await groupOf(await person());
-    const group = await findGroupToChange(db, org, id);
-    const seen = { members: group?.memberCount, lastAddedAt: group?.lastAddedAt };
+    const seen = await seenNow(id);
     const adding = await pg.pool.connect();
     await adding.query('begin');
     await adding.query('select 1 from groups where id = $1 for key share', [id]);
@@ -113,6 +113,26 @@ describe.skipIf(!url)('a group deleted while its people change', { timeout: TIME
     adding.release();
 
     expect(await deleting).toBe('members_moved');
+    expect(await findGroupToChange(db, org, id)).toMatchObject({ memberCount: 2 });
+  });
+
+  it('is left alone when the one who came in belongs to an older change than the newest seen', async () => {
+    const [ada, bo, cy] = [await person(), await person(), await person()];
+    const id = await groupOf(ada);
+    const older = await pg.pool.connect();
+    // Every row a transaction writes has the time it began.
+    await older.query('begin');
+    await addMembersByHand(db, actor(), id, [bo]);
+    const seen = await seenNow(id);
+    await older.query(
+      'insert into group_members (organisation_id, group_id, user_id) values ($1, $2, $3)',
+      [org, id, cy],
+    );
+    await older.query('commit');
+    older.release();
+    await removeMembersByHand(db, actor(), id, [ada]);
+
+    expect(await deleteGroupByHand(db, actor(), id, seen)).toBe('members_moved');
     expect(await findGroupToChange(db, org, id)).toMatchObject({ memberCount: 2 });
   });
 

@@ -11,7 +11,7 @@ export function aGroup(changes: Partial<Group> = {}): Group {
     description: 'Everyone who sells on the road.',
     source: 'manual',
     memberCount: 2,
-    lastAddedAt: '2026-10-02T09:00:00.123Z',
+    membersHash: 'a'.repeat(64),
     createdAt: '2026-10-01T09:00:00.000Z',
     updatedAt: '2026-10-01T09:00:00.000Z',
     ...changes,

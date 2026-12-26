@@ -121,21 +121,21 @@ describe('changing a group', () => {
   });
 });
 
-const SEEN = { seenMembers: 2, seenLastAddedAt: '2026-10-02T09:00:00.123Z' };
+const SEEN = { seenMembersHash: 'a'.repeat(64) };
 describe('deleting a group', () => {
   it('sends the people the page showed, and nothing that is not an answer to that', async () => {
     api.deleteGroup.mockResolvedValue(ok(null));
     await removeGroup(GROUP_ID, SEEN);
     expect(api.deleteGroup).toHaveBeenCalledWith(GROUP_ID, SEEN);
     api.deleteGroup.mockClear();
-    for (const seen of [undefined, {}, { seenMembers: 2 }, { ...SEEN, seenMembers: 'x' }]) {
+    for (const seen of [undefined, {}, { seenMembers: 2 }, { seenMembersHash: 'x' }]) {
       expect(await removeGroup(GROUP_ID, seen)).toEqual(refused('failed'));
     }
     expect(api.deleteGroup).not.toHaveBeenCalled();
   });
 
   it('hands back the group as it is now when other people are in it', async () => {
-    api.deleteGroup.mockResolvedValue(no('conflict', { paths: ['seenMembers'] }));
+    api.deleteGroup.mockResolvedValue(no('conflict', { paths: ['seenMembersHash'] }));
     const group = aGroup({ memberCount: 3 });
     api.fetchGroup.mockResolvedValue(ok(group));
     expect(await removeGroup(GROUP_ID, SEEN)).toEqual({ kind: 'moved', group });

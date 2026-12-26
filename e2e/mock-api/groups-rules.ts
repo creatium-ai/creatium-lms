@@ -1,6 +1,6 @@
 // The groups API's rules, in the order the real one checks them (packages/db/src/groups and
 // apps/api/src/groups). Typed against the contracts, so a changed shape fails type-check.
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type {
   Group,
   GROUP_LIMITS as ContractLimits,
@@ -38,13 +38,6 @@ export interface GroupFields {
   description?: string | null;
 }
 export type GroupRefusal = 'not_found' | 'name_taken' | 'not_manual' | 'in_use';
-/** The people a page saw in a group, as the query of a deletion gives them. */
-export interface PeopleSeen {
-  members: string | null;
-  lastAddedAt: string | null;
-}
-/** A caller that says neither deletes the group as it is. */
-const NOTHING_SEEN: PeopleSeen = { members: null, lastAddedAt: null };
 
 export type GroupOutcome = { ok: true; group: Group } | { ok: false; refused: GroupRefusal };
 
@@ -56,21 +49,21 @@ export const toGroup = ({ members, inUse: _inUse, ...group }: MockGroup): Group 
   memberCount: members.length,
 });
 
-const lastAddedTo = ({ members }: MockGroup): string | null =>
-  members
-    .map(({ addedAt }) => addedAt)
-    .sort((a, b) => a.localeCompare(b))
-    .at(-1) ?? null;
+const membersHashOf = ({ members }: MockGroup): string =>
+  createHash('sha256')
+    .update(
+      members
+        .map(({ personId }) => personId)
+        .sort((a, b) => a.localeCompare(b))
+        .join(),
+    )
+    .digest('hex');
 
-/** One group on its own also says when the newest came in. */
+/** One group on its own also has what stands for its people. */
 export const toOneGroup = (group: MockGroup): Group => ({
   ...toGroup(group),
-  lastAddedAt: lastAddedTo(group),
+  membersHash: membersHashOf(group),
 });
-
-const othersIn = (group: MockGroup, { members, lastAddedAt }: PeopleSeen): boolean =>
-  (members !== null && Number(members) !== group.members.length) ||
-  (lastAddedAt !== null && lastAddedAt !== (lastAddedTo(group) ?? 'none'));
 
 /** One page of `rows` in order, and where the next one starts. */
 function pageOf<T>(
@@ -167,7 +160,7 @@ export function updateGroup(
 export function deleteGroup(
   groups: MockGroup[],
   id: string,
-  seen = NOTHING_SEEN,
+  seen: string | null = null,
 ): GroupRefusal | 'members_moved' | 'deleted' {
   const index = groups.findIndex((candidate) => candidate.id === id);
   const group = groups[index];
@@ -177,7 +170,7 @@ export function deleteGroup(
   if (group.source !== BY_HAND) {
     return 'not_manual';
   }
-  if (othersIn(group, seen)) {
+  if (seen !== null && seen !== membersHashOf(group)) {
     return 'members_moved';
   }
   if (group.inUse) {
