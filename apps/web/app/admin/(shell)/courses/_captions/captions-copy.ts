@@ -22,6 +22,7 @@ export const CAPTIONS_COPY = {
   chooseFile: 'Choose a file',
   noLanguage: 'Choose a language.',
   noFile: 'Choose a file.',
+  saved: 'Saved',
   replace: 'Replace',
   remove: 'Remove',
   removeBody: 'Learners can no longer turn them on.',
