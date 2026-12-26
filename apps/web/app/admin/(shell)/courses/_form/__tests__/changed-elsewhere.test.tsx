@@ -238,6 +238,12 @@ describe('a course somebody else changed while its form was open', () => {
       { category: 'Safety' },
     ],
     ['is stored without an answer and the name', true, () => type('Course name', 'Mine'), NEW_NAME],
+    [
+      'is stored without an answer and the category',
+      true,
+      () => press('Safety'),
+      { category: 'Safety' },
+    ],
   ])('is not named when only the picture %s never arrived', async (_, isStored, change, mine) => {
     vi.mocked(sendPictureAction).mockImplementation(async () => {
       if (isStored) {
@@ -262,6 +268,37 @@ describe('a course somebody else changed while its form was open', () => {
     expect(message()).toBe('');
     expect(stored()).toMatchObject({ description: 'About it', ...mine });
   });
+
+  it.each([
+    ['name', () => type('Course name', 'Mine'), NEW_NAME],
+    ['category', () => press('Safety'), { category: 'Safety' }],
+  ])(
+    'is not named after a stored picture, a refused one and a lost %s',
+    async (_, change, mine) => {
+      vi.mocked(sendPictureAction).mockImplementationOnce(async () => {
+        elsewhere({ coverVersion: 'mine' });
+        return { kind: 'unreachable' };
+      });
+      open(aCourse({ title: 'Price talk', category: 'Sales' }), ['Safety', 'Sales']);
+      type('Description', 'About it');
+      await addPicture();
+      await save();
+      await waitFor(() => expect(message()).toContain('but not the picture'));
+      vi.mocked(sendPictureAction).mockResolvedValueOnce({ kind: 'no_picture', why: 'Full.' });
+      await save();
+      await waitFor(() => expect(message()).toContain('Full.'));
+
+      api.isDown = true;
+      await change();
+      await save();
+      await waitFor(() => expect(message()).toContain('could not be reached'));
+      api.isDown = false;
+      vi.mocked(sendPictureAction).mockResolvedValue({ kind: 'saved', id: stored().id });
+      await save();
+      await waitFor(() => expect(router.push).toHaveBeenCalled());
+      expect(stored()).toMatchObject({ description: 'About it', ...mine });
+    },
+  );
 
   it.each([
     ['text', () => type('Description', 'About it'), { description: 'About it' }],

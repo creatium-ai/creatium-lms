@@ -9,5 +9,6 @@ export {
 } from './line-items.js';
 export * from './platform-keys.js';
 export * from './scores.js';
+export * from './tool-results.js';
 export { type LtiToolUse } from './tool-use.js';
 export * from './tools.js';

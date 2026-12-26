@@ -33,8 +33,8 @@ export interface Cmi5LaunchSession {
   userId: string;
   attemptId: string;
   registrationId: string;
-  /** The course structure, the registration and the grant, in the standards library's terms. */
-  structure: unknown;
+  packageId: string;
+  /** The registration and the grant, in the standards library's terms. */
   record: unknown;
   grant: unknown;
   refusal: Cmi5Refusal | undefined;
@@ -89,7 +89,7 @@ export async function findCmi5Session(
       userId: enrolments.userId,
       attemptId: cmi5Registrations.attemptId,
       registrationId: cmi5Registrations.id,
-      structure: cmi5Packages.structure,
+      packageId: cmi5Registrations.packageId,
       record: cmi5Registrations.record,
       grant: cmi5Launches.grant,
       personStatus: users.status,
@@ -100,7 +100,6 @@ export async function findCmi5Session(
     })
     .from(cmi5Launches)
     .innerJoin(cmi5Registrations, eq(cmi5Registrations.id, cmi5Launches.registrationId))
-    .innerJoin(cmi5Packages, eq(cmi5Packages.id, cmi5Registrations.packageId))
     .innerJoin(attempts, eq(attempts.id, cmi5Registrations.attemptId))
     .innerJoin(enrolments, eq(enrolments.id, attempts.enrolmentId))
     .innerJoin(courses, eq(courses.id, enrolments.courseId))
