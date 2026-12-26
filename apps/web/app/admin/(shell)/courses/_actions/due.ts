@@ -46,7 +46,7 @@ export async function setOwnDue(
 ): Promise<DueResult> {
   const params = EnrolmentParams.safeParse({ courseId, userId });
   const body = ChangeEnrolmentBody.safeParse({ due });
-  return params.success && body.success
+  return params.success && body.success && body.data.due
     ? resultOf(await changeOwnDue(params.data.courseId, params.data.userId, body.data.due))
     : BROKEN;
 }

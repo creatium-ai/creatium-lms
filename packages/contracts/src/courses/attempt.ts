@@ -203,6 +203,8 @@ export const LearnerProgress = z.object({
   byHand: z.boolean(),
   /** The due date given to this person alone, which can be changed while `byHand` is true. */
   ownDueAt: Timestamp.nullable(),
+  /** When their access ends, null for no end or for a removed person. */
+  endsAt: Timestamp.nullable().optional(),
   attempt: AttemptProgress.nullable(),
   /** One for the course, or one for each item that reported any, in the order of the course. */
   scores: z.array(ReportedScore),
@@ -219,6 +221,7 @@ export const PersonCourse = LearnerProgress.omit({
   email: true,
   byHand: true,
   ownDueAt: true,
+  endsAt: true,
 }).extend({
   course: ReportCourse.omit({ learners: true, completed: true }),
 });
