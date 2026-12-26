@@ -14,6 +14,7 @@ CREATE TABLE "lesson_files" (
 	"uploaded_by" uuid,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"ready_at" timestamp with time zone,
+	"unused_since" timestamp with time zone,
 	CONSTRAINT "lesson_files_storage_key_unique" UNIQUE("storage_key"),
 	CONSTRAINT "lesson_files_id_organisation_id_unique" UNIQUE("id","organisation_id"),
 	CONSTRAINT "lesson_files_state_known" CHECK ("lesson_files"."state" in ('storing', 'ready', 'deleting')),

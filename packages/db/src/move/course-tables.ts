@@ -74,6 +74,8 @@ export const COURSE_TABLES: readonly MovedTable[] = [
       `id organisation_id state file_name byte_size content_type storage_key uploaded_by created_at
        ready_at`,
     ),
+    // The new LMS finds out by itself what nothing uses, and waits its own day.
+    leaves: columns('unused_since'),
     // One that is still coming in has no file yet. It is uploaded again on the new LMS.
     whose: (organisationId) =>
       sql`lesson_files.organisation_id = ${organisationId} and lesson_files.state = 'ready'`,

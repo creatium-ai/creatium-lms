@@ -12,8 +12,23 @@ export interface LessonFileGarbage {
 }
 
 /**
+ * Keeps since when nothing names a file, and forgets it once something does. Saving a lesson writes
+ * nothing here: a file that a save holds just now is passed over until the next sweep.
+ */
+const noteUnused = (db: Database) =>
+  db.execute(
+    sql`update lesson_files set unused_since = case when unused_since is null then now() end
+        where id in (
+          select f.id from lesson_files f
+          where f.state = 'ready' and ${openOrganisation(sql`f.organisation_id`)}
+            and (f.unused_since is null) <> ${NAMED}
+          for no key update skip locked)`,
+  );
+
+/**
  * Marks up to `limit` files that are not wanted and returns them: ones nothing named for a day,
- * uploads that never ended, and ones an earlier sweep marked but could not finish.
+ * uploads that never ended, and ones an earlier sweep marked but could not finish. An upload that
+ * storage may still finish waits its day too, or its bytes could appear after the row is gone.
  *
  * Ones that failed before come last and in no order, so a few that storage never lets go of do not
  * keep the others waiting.
@@ -23,15 +38,19 @@ export interface LessonFileGarbage {
  * every save that has ended, whether something names them. A save that comes later waits for this
  * to end, and finds the file gone.
  */
-export const claimLessonFileGarbage = (db: Database, limit = 50): Promise<LessonFileGarbage[]> =>
-  db.transaction(async (tx) => {
+export async function claimLessonFileGarbage(
+  db: Database,
+  limit = 50,
+): Promise<LessonFileGarbage[]> {
+  await noteUnused(db);
+  return db.transaction(async (tx) => {
     const locked = await rowsOf<{ id: string }>(
       tx,
       sql`select f.id::text as "id" from lesson_files f
           where ${openOrganisation(sql`f.organisation_id`)}
-            and (f.state = 'deleting'
+            and ((f.state = 'deleting' and (f.unused_since is null or f.unused_since < ${AWAITED_SINCE}))
               or (f.state = 'storing' and f.created_at < ${AWAITED_SINCE})
-              or (f.state = 'ready' and f.ready_at < ${AWAITED_SINCE} and not ${NAMED}))
+              or (f.state = 'ready' and f.unused_since < ${AWAITED_SINCE} and not ${NAMED}))
           order by f.state = 'deleting', case when f.state = 'deleting' then random() end,
             f.created_at
           limit ${limit}
@@ -52,6 +71,7 @@ export const claimLessonFileGarbage = (db: Database, limit = 50): Promise<Lesson
             f.storage_key as "storageKey"`,
     );
   });
+}
 
 /** After storage has let go of their files. A row no longer marked is left alone. */
 export async function forgetLessonFiles(db: Database, ids: readonly string[]): Promise<void> {

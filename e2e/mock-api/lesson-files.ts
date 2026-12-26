@@ -30,7 +30,10 @@ type Refused = keyof typeof STATUS;
 /** What a test can make the upload do for one token (see helpers/lesson-files-api.ts). */
 export type LessonFilesControl =
   /** `sending`: nothing of the file is read until the test lets it go. */
-  { op: 'hold'; at: 'sending' | null } | { op: 'refuse'; code: Refused | null };
+  | { op: 'hold'; at: 'sending' | null }
+  | { op: 'refuse'; code: Refused | null }
+  /** Files are kept, and the connection goes before the answer. */
+  | { op: 'lose'; answers: boolean };
 
 interface Kept {
   file: LessonFile;
@@ -39,6 +42,7 @@ interface Kept {
 interface State {
   isHeld: boolean;
   refuse: Refused | null;
+  losesAnswers: boolean;
   kept: Map<string, Kept>;
   /** Uploads whose sender went away before the answer. */
   cut: number;
@@ -66,7 +70,13 @@ function stateFor(token: string): State {
   if (known) {
     return known;
   }
-  const fresh: State = { isHeld: false, refuse: null, kept: new Map(), cut: 0 };
+  const fresh: State = {
+    isHeld: false,
+    refuse: null,
+    losesAnswers: false,
+    kept: new Map(),
+    cut: 0,
+  };
   states.set(token, fresh);
   return fresh;
 }
@@ -221,6 +231,8 @@ export function answerLearnerFile(
 function control(state: State, command: LessonFilesControl): void {
   if (command.op === 'hold') {
     state.isHeld = command.at !== null;
+  } else if (command.op === 'lose') {
+    state.losesAnswers = command.answers;
   } else {
     state.refuse = command.code;
   }
@@ -264,9 +276,12 @@ export async function answerLessonFiles(
   }
   // A browser that goes away in the middle of a file is a case to serve, not a crash.
   const fileName = url.searchParams.get('fileName') ?? '';
+  const state = stateFor(token);
   const result = await take(req, token, fileName).catch(() => null);
   if (result === null) {
-    stateFor(token).cut += 1;
+    state.cut += 1;
+    req.socket.destroy();
+  } else if (state.losesAnswers) {
     req.socket.destroy();
   } else {
     send(res, result);

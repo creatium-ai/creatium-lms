@@ -162,6 +162,28 @@ test('without room the same file can be sent again', async ({
   await expect(upload.field('Name')).toHaveValue('Prices');
 });
 
+test('an answer that got lost says the file may be kept, and it can be sent again', async ({
+  pageExpecting,
+  request,
+  signInAs,
+}, testInfo) => {
+  const page = await pageExpecting(answered(500));
+  const modules = new ModulesPage(page);
+  const upload = new LessonFilePage(page);
+  const token = await signInAs('author');
+  await controlLessonFiles(request, token, { op: 'lose', answers: true });
+  await modules.open(COURSES.divided);
+  await modules.courses.startItem(D.practice, 'File');
+  await upload.choose(await aPdfFile(testInfo, 'Prices.pdf'));
+  await expect(upload.dialog.getByText(/The LMS may keep it for a day\./)).toBeVisible();
+  expect(await lessonFilesLog(request, token)).toEqual({ kept: 1, cut: 0 });
+  await expectSound(page);
+
+  await controlLessonFiles(request, token, { op: 'lose', answers: false });
+  await upload.button('Try again').click();
+  await expect(upload.button('Add file')).toBeEnabled();
+});
+
 test('closing the window asks first, then stops the upload', async ({
   pageExpecting,
   request,

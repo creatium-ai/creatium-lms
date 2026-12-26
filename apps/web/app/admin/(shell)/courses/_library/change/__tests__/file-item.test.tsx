@@ -52,6 +52,26 @@ afterEach(() => {
 });
 
 describe('a file of the library', () => {
+  it('cannot be let go of while its new file is being saved', async () => {
+    sendFile.mockResolvedValue({ ok: true, file: aLessonFile({ fileId: OTHER }) });
+    let answer: (end: unknown) => void = () => undefined;
+    actions.changeItemAction.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await choose(F.replace);
+    await userEvent.upload(
+      document.querySelector<HTMLInputElement>('input[type="file"]')!,
+      new File(['%PDF-'], 'New.pdf'),
+    );
+    await userEvent.click(dialog().getByRole('button', { name: F.replaceButton }));
+    const isOff = (name: string) =>
+      dialog().getByRole<HTMLButtonElement>('button', { name }).disabled;
+    expect([isOff('Cancel'), isOff(F.another)]).toEqual([true, true]);
+    await userEvent.keyboard('{Escape}');
+    expect(screen.getByRole('dialog')).toBeTruthy();
+
+    answer({ kind: 'unreachable' });
+    await waitFor(() => expect([isOff('Cancel'), isOff(F.another)]).toEqual([false, false]));
+  });
+
   it('opens in a new tab', async () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
     await choose(F.open);

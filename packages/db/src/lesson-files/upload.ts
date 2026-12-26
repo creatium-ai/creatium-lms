@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
-import { recordAudit, type AuditActor } from '../audit.js';
+import { recordAudit, type AuditActor, type Transaction } from '../audit.js';
+import { requireNoMoveFinishing } from '../company-access.js';
 import { holdCompanyStorage } from '../company-storage.js';
 import { lessonFiles } from '../schema.js';
 import { type Database } from '../sign-in.js';
@@ -13,6 +14,15 @@ export interface NewLessonFile {
   byteSize: number;
 }
 
+/**
+ * Holds the company last, as everywhere, and only then asks about a move: the check before a move
+ * finishes holds it too. What is kept after that check would go with the empty company.
+ */
+async function holdRoom(tx: Transaction, organisationId: string, bytes: number): Promise<void> {
+  await holdCompanyStorage(tx, organisationId, bytes);
+  await requireNoMoveFinishing(tx, organisationId);
+}
+
 /** Writes the row before storage hears of the file, so every stored file has had a row. */
 export const startLessonFile = (
   db: Database,
@@ -21,7 +31,7 @@ export const startLessonFile = (
 ): Promise<LessonFileRow> =>
   db.transaction(async (tx) => {
     // Held until the row is there: the next upload of the company counts this one too.
-    await holdCompanyStorage(tx, actor.organisationId, byteSize);
+    await holdRoom(tx, actor.organisationId, byteSize);
     const id = randomUUID();
     const [file] = await tx
       .insert(lessonFiles)
@@ -45,14 +55,15 @@ export const finishLessonFile = (
   contentType: LessonFileTypeName,
 ): Promise<LessonFileRow | undefined> =>
   db.transaction(async (tx) => {
+    // Before the row is held: the end of a move holds the company and then takes its files.
+    await requireNoMoveFinishing(tx, actor.organisationId);
     const [file] = await tx
       .update(lessonFiles)
       .set({ state: 'ready', contentType, readyAt: sql`now()` })
       .where(and(eq(lessonFiles.id, id), eq(lessonFiles.state, 'storing')))
       .returning();
     // Its room is reserved. This finds a limit that was lowered since, and a company that closed.
-    // The company is held last, as everywhere.
-    await holdCompanyStorage(tx, actor.organisationId, 0);
+    await holdRoom(tx, actor.organisationId, 0);
     if (file) {
       const details = { contentType };
       await recordAudit(tx, actor, { action: 'lesson_file.uploaded', targetId: id, details });
@@ -60,21 +71,27 @@ export const finishLessonFile = (
     return file;
   });
 
+export interface WhyDropped {
+  /** It was no file we take, which is recorded. Otherwise the upload broke off. */
+  refused: boolean;
+  /** Storage did not say whether it kept the file, so the row waits a day to find it by. */
+  mayAppear?: boolean;
+}
+
 /**
- * Hands an upload that will not be a lesson to the clean-up. `refused`: it was no file we take,
- * which is recorded. Otherwise it broke off. False when it was not on its way any more: a file that
- * was kept stays, and what is in storage must stay with it.
+ * Hands an upload that will not be a lesson to the clean-up. False when it was not on its way any
+ * more: a file that was kept stays, and what is in storage must stay with it.
  */
 export const dropLessonFile = (
   db: Database,
   actor: AuditActor,
   id: string,
-  { refused }: { refused: boolean },
+  { refused, mayAppear }: WhyDropped,
 ): Promise<boolean> =>
   db.transaction(async (tx) => {
     const dropped = await tx
       .update(lessonFiles)
-      .set({ state: 'deleting' })
+      .set({ state: 'deleting', unusedSince: mayAppear ? sql`now()` : null })
       .where(and(eq(lessonFiles.id, id), eq(lessonFiles.state, 'storing')))
       .returning({ id: lessonFiles.id });
     if (refused && dropped.length > 0) {

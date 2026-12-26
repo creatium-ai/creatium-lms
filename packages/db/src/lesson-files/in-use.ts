@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 
-/** How long a file waits for the lesson it was uploaded for, and an upload for its end. */
+/** How long a file waits for a lesson once nothing names it, and an upload for its end. */
 export const AWAITED_SINCE = sql`(now() - interval '24 hours')`;
 
 /** Whether an item of a course or of the library, archived ones too, has the file `f`. */

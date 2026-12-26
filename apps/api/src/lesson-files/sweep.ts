@@ -21,8 +21,7 @@ export async function sweepLessonFiles(db: Database, store: MediaStore, log: Log
     try {
       // It can close while storage is working on an earlier one.
       await requireOpenCompany(db, organisationId);
-      // The key ends in a whole id, so no other file's key starts with it.
-      await store.deletePrefix(storageKey);
+      await store.delete(storageKey);
       removed.push(id);
     } catch (err) {
       if (!(err instanceof CompanyClosedError)) {

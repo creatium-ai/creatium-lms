@@ -42,6 +42,25 @@ describe('sending the file of a lesson', () => {
     });
   });
 
+  it.each(['unreachable', 'unexpected'])(
+    'says the file may be kept when all of it went and the answer was %s',
+    async (code) => {
+      const { last } = await run({ ok: false, code });
+      expect(last?.refused).toEqual({ fileName: PDF.name, code: 'lost_after' });
+    },
+  );
+
+  it('says the connection was lost when only a part of it went', async () => {
+    const onChange = vi.fn<(state: FileState) => void>();
+    const send: SendFile = async ({ size }, onSent) => {
+      onSent(size / 2);
+      return { ok: false, code: 'unreachable' };
+    };
+    const { signal } = new AbortController();
+    await runFile({ file: PDF, send, now: () => 0, signal, onChange });
+    expect(onChange.mock.lastCall?.[0].refused?.code).toBe('unreachable');
+  });
+
   it.each([
     ['empty', 0],
     ['payload_too_large', MAX_LESSON_FILE_BYTES + 1],

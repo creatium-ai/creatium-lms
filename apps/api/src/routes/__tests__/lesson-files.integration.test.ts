@@ -1,7 +1,7 @@
 import { request as httpRequest, type Server } from 'node:http';
 import { type AddressInfo } from 'node:net';
 import { Readable } from 'node:stream';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { CourseModules, LaunchResponse, LessonFile, LibraryItem } from '@open-lms/contracts';
@@ -155,16 +155,22 @@ describe('uploading a file for a lesson', () => {
     expect((await upload(pdf(), 'a.pdf', await w.actor(['learner']))).status).toBe(403);
   });
 
-  it('leaves nothing when storage or the check of the bytes fails', async () => {
-    const before = await left();
-    for (const part of ['put', 'get'] as const) {
-      const failing = vi.spyOn(store, part).mockRejectedValue(new Error('down'));
+  it.each(['put', 'get'] as const)(
+    'leaves nothing in use when storage fails to %s',
+    async (part) => {
+      const [objects, rows] = await left();
+      vi.spyOn(store, part).mockRejectedValueOnce(new Error('down'));
       const res = await upload(pdf());
       expect([res.status, codeOf(res)]).toEqual([503, 'storage_unavailable']);
-      failing.mockRestore();
-      expect(await left()).toEqual(before);
-    }
-  });
+      const waiting = await w.db
+        .delete(lessonFiles)
+        .where(eq(lessonFiles.state, 'deleting'))
+        .returning();
+      // Bytes of a failed `put` may still appear, so its row waits for them.
+      expect(waiting).toHaveLength(part === 'put' ? 1 : 0);
+      expect(await left()).toEqual([objects, rows]);
+    },
+  );
 });
 
 describe('an upload that does not end well', () => {
@@ -397,6 +403,18 @@ describe('reading the file', () => {
     ])('ends for an author who %s', async (_, change) => {
       const reader = await w.actor(['author']);
       const { file, asked } = await whileReading(() => change(reader.id));
+      await brokenOff(reader, `/lesson-files/${file.fileId}/file`);
+      expect(asked).toHaveBeenCalledTimes(1);
+    });
+
+    it('ends for an admin without a code who is an author no more', async () => {
+      vi.stubEnv('REQUIRE_ADMIN_MFA', 'true');
+      const reader = await w.actor(['admin', 'author']);
+      const { file, asked } = await whileReading(() =>
+        w.db
+          .delete(roleAssignments)
+          .where(and(eq(roleAssignments.userId, reader.id), eq(roleAssignments.role, 'author'))),
+      );
       await brokenOff(reader, `/lesson-files/${file.fileId}/file`);
       expect(asked).toHaveBeenCalledTimes(1);
     });

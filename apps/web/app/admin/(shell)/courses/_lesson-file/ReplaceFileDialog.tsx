@@ -38,7 +38,7 @@ export function ReplaceFileDialog(props: ReplaceFileDialogProps): JSX.Element {
         returnFocus={returnFocus}
         actions={
           <>
-            <Button variant="tertiary" onClick={closing.close}>
+            <Button variant="tertiary" disabled={busy} onClick={closing.close}>
               Cancel
             </Button>
             <Button
@@ -53,7 +53,7 @@ export function ReplaceFileDialog(props: ReplaceFileDialogProps): JSX.Element {
         }
       >
         <Soft>{lead}</Soft>
-        <FilePart upload={upload} />
+        <FilePart upload={upload} busy={busy} />
         <Problem text={problem} />
       </Dialog>
       {closing.question}

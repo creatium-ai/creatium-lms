@@ -39,7 +39,7 @@ export function AddFileDialog(props: Omit<AddItemDialogProps, 'kind'>): JSX.Elem
       <ItemFormDialog
         title={ITEM_TITLE.file}
         form={form}
-        first={<FilePart upload={upload} />}
+        first={<FilePart upload={upload} busy={form.busy} />}
         isUnready={upload.file === null}
         problem={form.problem && failureText(form.problem, NOT_ADDED)}
         submit={{ label: C.add, busy: C.adding }}

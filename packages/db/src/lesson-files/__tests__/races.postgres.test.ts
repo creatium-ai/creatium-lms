@@ -1,13 +1,16 @@
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { seedCourse, unnamed } from '../../__tests__/course-seeds.js';
 import { DAYS_AGO, seedLessonFile } from '../../__tests__/file-seeds.js';
+import { type TestDb } from '../../__tests__/test-db.js';
 import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
 import { saveCourseModules } from '../../courses/modules/index.js';
 import * as schema from '../../schema.js';
-import { claimLessonFileGarbage, startLessonFile } from '../index.js';
+import { newLms } from '../../move/new-lms.js';
+import { newLms as seedNewLms } from '../../move/__tests__/arriving.js';
+import { claimLessonFileGarbage, finishLessonFile, startLessonFile } from '../index.js';
 
-const { courseItems, lessonFiles, organisations } = schema;
+const { companyArrivals, courseItems, lessonFiles, organisations, users } = schema;
 
 // The in-process database has one connection. These need TEST_POSTGRES_URL, as CI sets it.
 const url = process.env.TEST_POSTGRES_URL;
@@ -32,7 +35,7 @@ describe.skipIf(!url)('lesson files at the same moment', { timeout: 120_000 }, (
       const fileId = await seedLessonFile(real.db, org);
       await real.db
         .update(lessonFiles)
-        .set({ createdAt: DAYS_AGO, readyAt: DAYS_AGO })
+        .set({ createdAt: DAYS_AGO, readyAt: DAYS_AGO, unusedSince: DAYS_AGO })
         .where(eq(lessonFiles.id, fileId));
       const courseId = await seedCourse(real.db, org, EMPTY);
       const content = {
@@ -52,6 +55,36 @@ describe.skipIf(!url)('lesson files at the same moment', { timeout: 120_000 }, (
       expect([saved.status, file.state, named]).toEqual(
         named > 0 ? ['saved', 'ready', 1] : ['no_such_file', 'deleting', 0],
       );
+    }
+  });
+
+  it('keeps no upload that a move which is finishing did not see', async () => {
+    // Of its own: an LMS that has other companies is not a new one.
+    const fresh = await openRealPostgres(url as string, 'lesson_files_move');
+    onTestFinished(() => fresh.close());
+    const adminId = await seedNewLms(fresh.db as unknown as TestDb, 'mover@example.test');
+    const [{ organisationId }] = await fresh.db.select().from(users).where(eq(users.id, adminId));
+    const file = { fileName: 'a.pdf', byteSize: 10 };
+    const arrival = { organisationId, adminId, origin: 'https://old.example.test', company: 'Oak' };
+    const sealed = { sealedKey: 'sealed', sealedWith: 'key', counts: {}, files: 0, bytes: 0 };
+    for (let round = 0; round < 25; round += 1) {
+      await fresh.db.delete(companyArrivals);
+      await fresh.db.delete(lessonFiles).where(eq(lessonFiles.organisationId, organisationId));
+      await fresh.db.insert(companyArrivals).values({ ...arrival, ...sealed, step: 'copying' });
+      const { id } = await startLessonFile(fresh.db, unnamed(organisationId), file);
+      const check = fresh.db.transaction(async (tx) => {
+        const empty = !!(await newLms(tx, adminId));
+        if (empty) {
+          await tx.update(companyArrivals).set({ step: 'finishing' });
+        }
+        return empty;
+      });
+      const [upload, empty] = await Promise.allSettled([
+        finishLessonFile(fresh.db, unnamed(organisationId), id, 'application/pdf'),
+        check,
+      ]);
+      // Either the check saw the file, or its upload is refused and says so.
+      expect(empty).toEqual({ status: 'fulfilled', value: upload.status === 'rejected' });
     }
   });
 

@@ -46,6 +46,10 @@ const FileToSend = z.object({
 });
 type FileToSend = z.infer<typeof FileToSend>;
 
+/** With the roles that counted for this sign-in: an admin role without a code does not. */
+const AuthorFile = FileToSend.extend({ roles: z.array(z.string()) });
+type AuthorFile = z.infer<typeof AuthorFile>;
+
 export interface LessonFileOptions {
   media?: MediaStore;
   /** The largest file taken, in bytes; see `lessonFileMaxBytes`. */
@@ -122,11 +126,14 @@ async function ownFile(
   return { ...file, organisationId, userId, contentType: LessonFileType.parse(file.contentType) };
 }
 
-/** For a long answer: the roles are asked for again, as they are stored now. */
-async function requireAuthor(db: Database, organisationId: string, userId: string): Promise<void> {
+/** For a long answer: which of the roles it began with the person still has. */
+async function requireAuthor(
+  db: Database,
+  { organisationId, userId, roles }: AuthorFile,
+): Promise<void> {
   const person = await findPerson(db, { organisationId, units: 'all' }, userId);
-  const roles = person?.status === 'active' ? person.roles.map(({ role }) => role) : [];
-  if (!permissionsOf(roles).includes(ACCESS)) {
+  const stored = person?.status === 'active' ? person.roles.map(({ role }) => role) : [];
+  if (!permissionsOf(roles.filter((role) => stored.some((one) => one === role))).includes(ACCESS)) {
     throw noSuchFile();
   }
 }
@@ -141,17 +148,17 @@ function registerAuthorFile(api: Api, context: Context): void {
     access: ACCESS,
     params: FileParams,
     query: FileQuery,
-    response: FileToSend,
-    handler: ({ principal, params }) => {
+    response: AuthorFile,
+    handler: async ({ principal, params }) => {
       store();
-      const { organisationId, id: userId } = principal;
-      return ownFile(db(), { organisationId, userId, ...params });
+      const { organisationId, id: userId, roles } = principal;
+      return { ...(await ownFile(db(), { organisationId, userId, ...params })), roles };
     },
     send: (file, req, res) => {
       const { organisationId, userId } = file;
       const check = async () => {
         await requireOpenCompany(db(), organisationId);
-        await requireAuthor(db(), organisationId, userId);
+        await requireAuthor(db(), file);
         await ownFile(db(), { organisationId, userId, ...FileParams.parse(req.params) });
       };
       return send(context, file, check, [req, res]);

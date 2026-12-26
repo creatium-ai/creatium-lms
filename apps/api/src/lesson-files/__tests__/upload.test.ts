@@ -1,9 +1,10 @@
 import { Readable } from 'node:stream';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { schema } from '@open-lms/db';
-import { openTestDb, seedOrganisation, type OpenTestDb } from '@open-lms/db/testing';
+import { DAYS_AGO, openTestDb, seedOrganisation, type OpenTestDb } from '@open-lms/db/testing';
 import { type RawBody } from '../../http/raw-body.js';
 import { memoryMediaStore } from '../../storage/memory-multipart.js';
+import { sweepLessonFiles } from '../sweep.js';
 import { uploadLessonFile } from '../upload.js';
 import { pdf } from './file-bytes.js';
 
@@ -81,4 +82,50 @@ it('gives up an upload that sends nothing any more, and leaves nothing of it', a
   });
   expect(store.keys()).toEqual([]);
   expect(await t.db.$count(schema.lessonFiles)).toBe(0);
+});
+
+it('finds bytes that appear after storage seemed to fail', async () => {
+  const organisationId = await seedOrganisation(t.db);
+  const store = memoryMediaStore();
+  let appear = () => Promise.resolve();
+  const unsure = {
+    ...store,
+    put: async (...[key, body, options]: Parameters<typeof store.put>) => {
+      const bytes = await body.toArray();
+      appear = () => store.put(key, Readable.from(bytes), options);
+      throw new Error('socket hang up');
+    },
+  };
+  const actor = { id: null, organisationId, requestId: null };
+  const log = () => undefined;
+  const upload = { db: t.db, store: unsure, actor, maxBytes: 10_000, log };
+  await expect(uploadLessonFile(upload, 'a.pdf', arriving(pdf()))).rejects.toMatchObject({
+    code: 'storage_unavailable',
+  });
+  await appear();
+  await sweepLessonFiles(t.db, store, log);
+  expect(await t.db.$count(schema.lessonFiles)).toBe(1);
+  await t.db.update(schema.lessonFiles).set({ unusedSince: DAYS_AGO });
+  await sweepLessonFiles(t.db, store, log);
+  expect(store.keys()).toEqual([]);
+  expect(await t.db.$count(schema.lessonFiles)).toBe(0);
+});
+
+it('leaves no bytes when the row went while storage was busy', async () => {
+  const organisationId = await seedOrganisation(t.db);
+  const store = memoryMediaStore();
+  const slow = {
+    ...store,
+    put: async (...given: Parameters<typeof store.put>) => {
+      await store.put(...given);
+      // The sweep, or a move that ended and took the empty company away.
+      await t.db.delete(schema.lessonFiles);
+    },
+  };
+  const actor = { id: null, organisationId, requestId: null };
+  const upload = { db: t.db, store: slow, actor, maxBytes: 10_000, log: () => undefined };
+  await expect(uploadLessonFile(upload, 'a.pdf', arriving(pdf()))).rejects.toMatchObject({
+    code: 'conflict',
+  });
+  expect(store.keys()).toEqual([]);
 });

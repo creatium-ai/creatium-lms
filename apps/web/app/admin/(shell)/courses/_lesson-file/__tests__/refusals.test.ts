@@ -11,6 +11,7 @@ describe('why a file was not taken', () => {
     ['unreachable', /connection was lost/, true],
     ['validation_failed', /Rename it/, false],
     ['interrupted', /connection was lost/, true],
+    ['lost_after', /No clear answer came back.*may keep it for a day/, true],
     ['a_new_code', /our side/, true],
     ['constructor', /our side/, true],
   ])('%s is said in one line, and can be tried again only when that helps', (code, text, retry) => {

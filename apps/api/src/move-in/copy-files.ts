@@ -1,7 +1,7 @@
 import { Readable } from 'node:stream';
 import { readMovedFiles, type Database, type MovedFile, type MovedFileName } from '@open-lms/db';
 import { type MediaStore } from '../storage/media-store.js';
-import { KINDS } from './clear-files.js';
+import { PLACES } from './clear-files.js';
 import { inParts } from './in-parts.js';
 import { OldLmsTrouble, type OldFile, type OldLms, type Trouble } from './old-lms.js';
 import { patiently, type Enough, type Patience } from './patiently.js';
@@ -46,12 +46,13 @@ export interface FilesCopy {
 
 /**
  * The list comes from the rows that were copied, but those came from another server too. So a file
- * only ever goes to a place of the company that arrives.
+ * only ever goes to a place of the company that arrives, among files of its own kind: the clean-up of
+ * another kind would take it away with one of theirs.
  */
-function requireOwnPlace({ key }: MovedFile, organisationId: string): void {
+function requireOwnPlace({ of, key }: MovedFile, organisationId: string): void {
   const [kind, owner, ...rest] = key.split('/');
   const plain = rest.length > 0 && !rest.some((part) => part === '..' || part === '.');
-  if (!KINDS.includes(kind) || owner !== organisationId || !plain) {
+  if (kind !== PLACES[of] || owner !== organisationId || !plain) {
     throw new Error('A file outside the place of its company was refused');
   }
 }

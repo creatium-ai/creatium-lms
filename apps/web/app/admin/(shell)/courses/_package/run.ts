@@ -44,7 +44,8 @@ export interface PackageRun extends PackageUse {
 type Show = (state: PackageState) => void;
 const at = (stage: Stage): PackageState => ({ stage, refused: null });
 
-const isLost = (code: string): boolean => code === 'unreachable' || code === 'unexpected';
+/** Whether no clear answer came. */
+export const isLost = (code: string): boolean => code === 'unreachable' || code === 'unexpected';
 
 /** Sends the file to its place. Null: it is there now. */
 async function sendTo(run: PackageRun, what: PackageToSend, show: Show): Promise<string[] | null> {

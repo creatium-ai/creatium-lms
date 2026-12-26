@@ -2,6 +2,9 @@ import type { LessonFile } from '@open-lms/contracts';
 import { FILE_LABEL } from '../../../../_api/lesson-file';
 import { readableSize } from '../_upload/amounts';
 
+/** What becomes of a file that got there and is in no lesson. */
+export const MAY_BE_KEPT = 'The LMS may keep it for a day.';
+
 export const FILE_COPY = {
   file: 'File',
   hint: 'PDF, Word (.docx) or PowerPoint (.pptx).',
@@ -22,7 +25,7 @@ export const FILE_COPY = {
     /** All of it is there by then, whatever becomes of the answer. */
     checking: {
       title: 'Close before the check is done?',
-      message: 'The file is not added. The LMS may keep it for a day.',
+      message: `The file is not added. ${MAY_BE_KEPT}`,
     },
   },
   open: 'Open the file',

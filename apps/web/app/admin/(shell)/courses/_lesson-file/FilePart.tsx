@@ -134,20 +134,32 @@ function Sending({ stage, retry, cancel }: SendingProps): JSX.Element {
   );
 }
 
-const Ready = ({ file, onAnother }: { file: LessonFile; onAnother: () => void }): JSX.Element => (
+interface ReadyProps {
+  file: LessonFile;
+  busy: boolean;
+  onAnother: () => void;
+}
+
+const Ready = ({ file, busy, onAnother }: ReadyProps): JSX.Element => (
   <FileCard
     name={file.fileName}
     about={aboutFile(file)}
     at="ready"
     action={
-      <Button size="sm" variant="secondary" onClick={onAnother}>
+      <Button size="sm" variant="secondary" disabled={busy} onClick={onAnother}>
         {C.another}
       </Button>
     }
   />
 );
 
-function Shown({ upload }: { upload: FileUpload }): JSX.Element {
+export interface FilePartProps {
+  upload: FileUpload;
+  /** What has the file is being saved, so no other can be chosen now. */
+  busy?: boolean;
+}
+
+function Shown({ upload, busy = false }: FilePartProps): JSX.Element {
   const { stage, retry, cancel, again } = upload;
   switch (stage.kind) {
     case 'choosing':
@@ -157,7 +169,7 @@ function Shown({ upload }: { upload: FileUpload }): JSX.Element {
     case 'checking':
       return <FileCard name={stage.fileName} about={`${C.checking}…`} at={stage.kind} />;
     default:
-      return <Ready file={stage.file} onAnother={again} />;
+      return <Ready file={stage.file} busy={busy} onAnother={again} />;
   }
 }
 
@@ -175,11 +187,11 @@ function saidOf({ stage, said }: FileUpload): string {
 }
 
 /** Choosing a file, sending it, and the file once the LMS has it. */
-export function FilePart({ upload }: { upload: FileUpload }): JSX.Element {
+export function FilePart({ upload, busy }: FilePartProps): JSX.Element {
   return (
     <PackageArea>
       <NotTaken upload={upload} />
-      <Shown upload={upload} />
+      <Shown upload={upload} busy={busy} />
       <VisuallyHidden role="status">{saidOf(upload)}</VisuallyHidden>
     </PackageArea>
   );

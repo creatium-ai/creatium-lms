@@ -212,6 +212,7 @@ export function s3Store(settings: S3Settings): ObjectStore {
   return {
     put: (key, body, options) => putObject(target, key, body, options),
     get: (key, range, signal) => getObject(target, key, range, signal),
+    delete: (key) => deleteBatch(target, [key]),
     deletePrefix: (prefix, mayGoOn) => deletePrefix(target, prefix, mayGoOn),
   };
 }

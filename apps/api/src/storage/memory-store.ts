@@ -52,6 +52,10 @@ export function memoryStore(): MemoryStore {
         ...(range && { range }),
       });
     },
+    delete(key: string): Promise<void> {
+      objects.delete(key);
+      return Promise.resolve();
+    },
     async deletePrefix(prefix: string, mayGoOn?: () => Promise<void>): Promise<void> {
       await mayGoOn?.();
       for (const key of [...objects.keys()]) {

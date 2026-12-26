@@ -1,11 +1,17 @@
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { seedInModules } from '../../__tests__/course-item-seeds.js';
 import { LINK_CONTENT, seedCourse, unnamed } from '../../__tests__/course-seeds.js';
 import { DAYS_AGO, FILE_ITEM, seedLessonFile } from '../../__tests__/file-seeds.js';
 import { seedLibraryItem } from '../../__tests__/library-seeds.js';
 import { newPackage } from '../../__tests__/scorm-seeds.js';
-import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
+import {
+  openTestDb,
+  seedOrganisation,
+  seedPerson,
+  type OpenTestDb,
+} from '../../__tests__/test-db.js';
+import { MoveFinishingError } from '../../company-access.js';
 import { companyStorageBytes } from '../../company-storage.js';
 import { copyCourse } from '../../courses/copy/index.js';
 import { deleteCourse } from '../../courses/delete.js';
@@ -26,10 +32,14 @@ import {
   startLessonFile,
 } from '../index.js';
 
-const { attempts, auditEvents, courseItems, lessonFiles, organisations } = schema;
+const { attempts, auditEvents, companyArrivals, courseItems, lessonFiles, organisations } = schema;
 const MiB = 1024 * 1024;
 const EMPTY = { published: false, kind: null, contentUrl: null, completionRule: null };
-const OLD = { createdAt: DAYS_AGO, readyAt: DAYS_AGO } as unknown as { readyAt: Date };
+const OLD = {
+  createdAt: DAYS_AGO,
+  readyAt: DAYS_AGO,
+  unusedSince: DAYS_AGO,
+} as unknown as { readyAt: Date };
 const NO_ID = '00000000-0000-4000-8000-000000000000';
 
 let t: OpenTestDb;
@@ -57,6 +67,12 @@ const lesson = (fileId: string) => ({
   description: null,
   content: fileContent(fileId),
 });
+/** As if a day went by since a sweep first saw that nothing names it. */
+const aDayLater = (id: string) =>
+  t.db
+    .update(lessonFiles)
+    .set({ unusedSince: DAYS_AGO })
+    .where(and(eq(lessonFiles.id, id), isNotNull(lessonFiles.unusedSince)));
 const save = (courseId: string, items: SentModule['items'], revision = 0) =>
   saveCourseModules(t.db, unnamed(org), { courseId, revision, modules: [{ title: 'One', items }] });
 const itemsOf = (courseId: string) =>
@@ -133,6 +149,26 @@ describe('uploading a file', () => {
     await expect(start(11)).rejects.toMatchObject({ kind: 'storage' });
     await dropLessonFile(t.db, unnamed(org), id, { refused: false });
     expect((await start(MiB)).state).toBe('storing');
+  });
+});
+
+describe('uploading while a company moves here', () => {
+  const file = { fileName: 'Rules.pdf', byteSize: 10 };
+  const PDF = 'application/pdf' as const;
+
+  it.each(['finishing', 'opening'] as const)('is refused while the move is %s', async (step) => {
+    const { id } = await startLessonFile(t.db, unnamed(org), file);
+    const adminId = await seedPerson(t.db, org);
+    const arrival = { organisationId: org, adminId, origin: 'https://old.example.test' };
+    const sealed = { sealedKey: 'sealed', sealedWith: 'key', counts: {}, files: 0, bytes: 0 };
+    await t.db.insert(companyArrivals).values({ ...arrival, ...sealed, company: 'Oak', step });
+    const start = startLessonFile(t.db, unnamed(org), file);
+    await expect(start).rejects.toThrow(MoveFinishingError);
+    const finish = finishLessonFile(t.db, unnamed(org), id, PDF);
+    await expect(finish).rejects.toThrow(MoveFinishingError);
+    expect(await rowOf(id)).toMatchObject({ state: 'storing' });
+    await t.db.update(companyArrivals).set({ step: 'copying' });
+    expect(await finishLessonFile(t.db, unnamed(org), id, PDF)).toMatchObject({ state: 'ready' });
   });
 });
 
@@ -267,16 +303,48 @@ describe('the clean-up', () => {
     expect(hidden).toMatchObject({ kind: 'file', fileId: null, removedAt: expect.any(Date) });
     expect(await swept(fileId)).toEqual([]);
     await deleteCourse(t.db, unnamed(org), second);
+    // The day starts now, however old the file is.
+    expect(await swept(fileId)).toEqual([]);
+    await aDayLater(fileId);
     expect(await swept(fileId)).toEqual([fileId]);
   });
 
+  it('starts the day again for a file that was put in a lesson in between', async () => {
+    const fileId = await seedLessonFile(t.db, org, { readyAt: OLD.readyAt });
+    expect(await swept(fileId)).toEqual([]);
+    expect(await rowOf(fileId)).toMatchObject({ unusedSince: expect.any(Date) });
+    await aDayLater(fileId);
+    const courseId = await seedCourse(t.db, org, EMPTY);
+    await save(courseId, [lesson(fileId)]);
+    expect(await swept(fileId)).toEqual([]);
+    expect(await rowOf(fileId)).toMatchObject({ state: 'ready', unusedSince: null });
+    await deleteCourse(t.db, unnamed(org), courseId);
+    expect(await swept(fileId)).toEqual([]);
+    expect(await rowOf(fileId)).toMatchObject({ state: 'ready' });
+    expect(await used()).toBe(1000);
+  });
+
+  it('waits a day with an upload whose bytes may still appear in storage', async () => {
+    const file = { fileName: 'a.pdf', byteSize: 10 };
+    const { id } = await startLessonFile(t.db, unnamed(org), file);
+    const why = { refused: false, mayAppear: true };
+    expect(await dropLessonFile(t.db, unnamed(org), id, why)).toBe(true);
+    expect(await used()).toBe(0);
+    expect(await swept(id)).toEqual([]);
+    expect(await rowOf(id)).toMatchObject({ state: 'deleting' });
+    await aDayLater(id);
+    expect(await swept(id)).toEqual([id]);
+  });
+
   it('takes it after a package took the place of the lesson', async () => {
-    const fileId = await seedLessonFile(t.db, org, OLD);
+    const fileId = await seedLessonFile(t.db, org, { readyAt: OLD.readyAt });
     const { courseId, items } = await seedInModules(t.db, org, [{ ...FILE_ITEM, fileId }]);
     const target = { itemId: items[0] };
     const added = await addScormPackage(t.db, unnamed(org), newPackage(courseId, { target }));
     expect(added.status).toBe('added');
     expect(await itemsOf(courseId)).toMatchObject([{ kind: 'scorm', fileId: null }]);
+    expect(await swept(fileId)).toEqual([]);
+    await aDayLater(fileId);
     expect(await swept(fileId)).toEqual([fileId]);
   });
 
@@ -286,7 +354,7 @@ describe('the clean-up', () => {
     for (let at = 0; at < 3; at += 1) {
       stuck.push(await seedLessonFile(t.db, org, { ...OLD, state: 'deleting' }));
     }
-    const later = { createdAt: new Date(Date.now() - 1000), readyAt: DAYS_AGO as unknown as Date };
+    const later = { ...OLD, createdAt: new Date(Date.now() - 1000) };
     const fresh = await seedLessonFile(t.db, org, later);
     const first = await claimLessonFileGarbage(t.db, 2);
     expect(first).toHaveLength(2);

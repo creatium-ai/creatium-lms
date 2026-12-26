@@ -76,6 +76,17 @@ describe('a file in the library', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
+  it('takes no other file while it is being added', async () => {
+    sendFile.mockResolvedValue({ ok: true, file: aLessonFile() });
+    actions.addItemAction.mockReturnValue(new Promise(() => undefined));
+    await choose();
+    const another = () =>
+      dialog().getByRole<HTMLButtonElement>('button', { name: 'Choose another' });
+    expect(another().disabled).toBe(false);
+    await userEvent.click(add());
+    expect(another().disabled).toBe(true);
+  });
+
   it('keeps a title someone typed', async () => {
     sendFile.mockResolvedValue({ ok: true, file: aLessonFile() });
     await userEvent.type(title(), 'Prices');

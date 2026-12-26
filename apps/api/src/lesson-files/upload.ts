@@ -7,6 +7,7 @@ import {
   type AuditActor,
   type Database,
   type LessonFileRow,
+  type WhyDropped,
 } from '@open-lms/db';
 import { ApiError, reasonOf } from '../errors.js';
 import { type RawBody } from '../http/raw-body.js';
@@ -75,7 +76,7 @@ async function storeBody(
 }
 
 async function checkAndKeep(
-  { db, store, actor }: LessonFileUpload,
+  { db, store, actor, log }: LessonFileUpload,
   { id, storageKey, byteSize }: LessonFileRow,
 ): Promise<LessonFileRow> {
   const type = await lessonFileTypeOf(storedFile(store, storageKey, byteSize));
@@ -84,6 +85,10 @@ async function checkAndKeep(
   }
   const kept = await finishLessonFile(db, actor, id, type);
   if (!kept) {
+    // Its row is taken or gone, with nobody else to come for what was stored since.
+    await store.delete(storageKey).catch((err: unknown) => {
+      log({ level: 'error', msg: 'lesson file left behind', fileId: id, error: reasonOf(err) });
+    });
     throw new ApiError('conflict', 'The upload took too long, so it was removed. Try again.');
   }
   return kept;
@@ -93,16 +98,17 @@ async function checkAndKeep(
 async function undo(
   { db, store, actor, log }: LessonFileUpload,
   { id, storageKey }: LessonFileRow,
-  refused: boolean,
+  why: WhyDropped,
 ): Promise<void> {
   try {
     // Nothing dropped: it was kept after all and only the answer was lost, or the sweep has it.
-    if (!(await dropLessonFile(db, actor, id, { refused }))) {
+    if (!(await dropLessonFile(db, actor, id, why))) {
       return;
     }
-    // The key ends in a whole id, so no other file's key starts with it.
-    await store.deletePrefix(storageKey);
-    await forgetLessonFiles(db, [id]);
+    await store.delete(storageKey);
+    if (!why.mayAppear) {
+      await forgetLessonFiles(db, [id]);
+    }
   } catch (err) {
     log({ level: 'error', msg: 'lesson file left behind', fileId: id, error: reasonOf(err) });
   }
@@ -113,12 +119,16 @@ async function storeOrUndo(
   row: LessonFileRow,
   body: RawBody,
 ): Promise<LessonFileRow> {
+  let stored = false;
   try {
     await storeBody(upload, row, body);
+    stored = true;
     return await checkAndKeep(upload, row);
   } catch (err) {
-    const refused = err instanceof ApiError && err.code === 'unsupported_file';
-    await undo(upload, row, refused);
+    const code = err instanceof ApiError ? err.code : undefined;
+    const refused = code === 'unsupported_file';
+    // Storage can have every byte and still be at it when the connection to it fails.
+    await undo(upload, row, { refused, mayAppear: !stored && code === 'storage_unavailable' });
     if (refused) {
       const { id: fileId, byteSize } = row;
       upload.log({ level: 'info', msg: 'lesson file refused', fileId, byteSize });

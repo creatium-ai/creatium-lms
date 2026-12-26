@@ -1,5 +1,6 @@
 import type { LessonFile } from '@open-lms/contracts';
 import { MAX_LESSON_FILE_BYTES } from '../../../../_api/lesson-file';
+import { isLost } from '../_package/run';
 import { follow, type Moving } from '../_upload/follow';
 import type { UploadRun } from '../_upload/useOneUpload';
 import type { FileRefusal } from './refusals';
@@ -55,6 +56,8 @@ export async function runFile({ file, send, now, signal, onChange }: FileRun): P
   if (end.ok) {
     at({ kind: 'ready', file: end.file });
   } else {
-    refuse({ code: end.code, limit: end.limit });
+    // Every byte had gone, so the LMS may have kept the file without being heard.
+    const isLostAfter = progress.allSent() && isLost(end.code);
+    refuse({ code: isLostAfter ? 'lost_after' : end.code, limit: end.limit });
   }
 }

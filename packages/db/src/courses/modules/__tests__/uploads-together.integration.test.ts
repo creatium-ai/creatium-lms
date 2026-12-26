@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seedInModules } from '../../../__tests__/course-item-seeds.js';
 import { LINK_CONTENT, seedCourse, unnamed } from '../../../__tests__/course-seeds.js';
@@ -13,7 +13,7 @@ import { attachVideo, claimVideoGarbage } from '../../../videos/index.js';
 import { copyCourse } from '../../copy/index.js';
 import { saveCourseModules, type SentModule } from '../index.js';
 
-const { attempts, courseItems, courses, organisations } = schema;
+const { attempts, courseItems, courses, lessonFiles, organisations } = schema;
 const EMPTY = { published: false, kind: null, contentUrl: null, completionRule: null } as const;
 
 let t: OpenTestDb;
@@ -30,7 +30,7 @@ afterAll(() => t.close());
 const OLD_VIDEO = { ...READY, byteSize: 500, readyAt: DAYS_AGO as unknown as Date };
 const PROBED = { contentType: 'video/mp4', codecs: 'avc1.64001f', durationSeconds: 300 } as const;
 
-/** A video and a document nobody added in the last day, so only a lesson keeps them. */
+/** A video and a document added more than a day ago. */
 async function files() {
   const { id: videoId } = await seedVideo(t.db, org, null, OLD_VIDEO);
   const readyAt = DAYS_AGO as unknown as Date;
@@ -61,6 +61,16 @@ async function swept({ videoId, fileId }: Awaited<ReturnType<typeof files>>) {
     video: isIn(await claimVideoGarbage(t.db, 1000), videoId),
     file: isIn(await claimLessonFileGarbage(t.db, 1000), fileId),
   };
+}
+
+/** As the last one, a day after a first sweep saw that nothing names the document. */
+async function sweptADayLater(both: Awaited<ReturnType<typeof files>>) {
+  await claimLessonFileGarbage(t.db, 1000);
+  await t.db
+    .update(lessonFiles)
+    .set({ unusedSince: DAYS_AGO })
+    .where(and(eq(lessonFiles.id, both.fileId), isNotNull(lessonFiles.unusedSince)));
+  return swept(both);
 }
 
 const document = (fileId: string) => ({
@@ -99,7 +109,7 @@ describe('a course with an uploaded video and a document', () => {
     ]);
     // Nothing plays the video. The document waits for a lesson until the clean-up takes it.
     expect(await used()).toBe(1000);
-    expect(await swept(both)).toEqual({ video: true, file: true });
+    expect(await sweptADayLater(both)).toEqual({ video: true, file: true });
     expect(await used()).toBe(0);
   });
 
@@ -135,7 +145,7 @@ describe('a course with an uploaded video and a document', () => {
     expect(await shownIn(courseId)).toMatchObject([
       { id: items[0], kind: 'video', videoId: id, fileId: null },
     ]);
-    expect(await swept(both)).toEqual({ video: true, file: true });
+    expect(await sweptADayLater(both)).toEqual({ video: true, file: true });
   });
 
   it('saves neither when the document is not there', async () => {

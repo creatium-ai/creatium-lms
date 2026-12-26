@@ -43,7 +43,7 @@ async function forgotten(organisationId = org) {
   const id = await seedLessonFile(t.db, organisationId);
   await t.db
     .update(lessonFiles)
-    .set({ createdAt: DAYS_AGO, readyAt: DAYS_AGO })
+    .set({ createdAt: DAYS_AGO, readyAt: DAYS_AGO, unusedSince: DAYS_AGO })
     .where(eq(lessonFiles.id, id));
   const key = `lesson-files/${organisationId}/${id}`;
   await store.put(key, Readable.from(['x']), { length: 1, contentType: 'application/pdf' });
@@ -61,9 +61,17 @@ it('removes a file nothing names, and leaves one that is in use', async () => {
   expect(lines).toEqual([{ level: 'info', msg: 'unused lesson files removed', files: 1 }]);
 });
 
+it('removes only the very place of a file', async () => {
+  const { key } = await forgotten();
+  const longer = `${key}0/clip.mp4`;
+  await store.put(longer, Readable.from(['x']), { length: 1, contentType: 'video/mp4' });
+  await sweep();
+  expect(store.keys()).toEqual([longer]);
+});
+
 it('keeps the row of a file storage would not remove, for the next sweep', async () => {
   const { id, key } = await forgotten();
-  const refusing = vi.spyOn(store, 'deletePrefix').mockRejectedValue(new Error('down'));
+  const refusing = vi.spyOn(store, 'delete').mockRejectedValue(new Error('down'));
   await sweep();
   expect([store.keys(), await rows()]).toEqual([[key], [id]]);
   expect(lines).toMatchObject([{ level: 'error', msg: 'lesson file not removed', fileId: id }]);
@@ -75,9 +83,9 @@ it('keeps the row of a file storage would not remove, for the next sweep', async
 it('stops for a company that closes in between, without a word', async () => {
   const first = await forgotten();
   const second = await forgotten();
-  const { deletePrefix } = store;
-  vi.spyOn(store, 'deletePrefix').mockImplementation(async (prefix) => {
-    await deletePrefix(prefix);
+  const { delete: remove } = store;
+  vi.spyOn(store, 'delete').mockImplementation(async (key) => {
+    await remove(key);
     await t.db.update(organisations).set({ closedAt: new Date() }).where(eq(organisations.id, org));
   });
   await sweep();
