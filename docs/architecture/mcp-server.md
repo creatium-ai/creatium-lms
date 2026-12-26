@@ -3,7 +3,9 @@
 Learners can use their LMS from AI assistants such as Claude and ChatGPT. The API serves the
 [Model Context Protocol](https://modelcontextprotocol.io) at `POST /mcp`, so an assistant can
 ask who the learner is, read their profile, and check their enrolled courses and progress.
-People who make courses can also have it read the courses of their company, drafts too.
+People who make courses can also have it read the courses of their company, drafts too. Once an
+admin turns that on, people who can view others, such as admins, managers and auditors, can have it
+find people, groups and teams.
 
 The tools are not written separately. They are the API's own read routes, flagged with one line.
 Each tool call runs through the same route steps as the HTTP request, so a tool can't skip
@@ -122,6 +124,19 @@ and a call by name is "not found".
 | `get_course_content`    | `GET /courses/:courseId/content`     | Details, modules and lessons in order, and the revision of the course and pages |
 | `get_lesson_page`       | `GET /lesson-pages/:pageId/markdown` | One written page as Markdown, with its revision                                 |
 
+Six more read people, groups and teams. They are the group `people`, which is off until an admin turns
+it on. Then admins, managers of the whole company and auditors have all six. The manager of a team has
+the four that know about teams, and sees only their own teams and the people in them.
+
+| Tool                 | Route                        | Who             | What the assistant gets                                                 |
+| -------------------- | ---------------------------- | --------------- | ----------------------------------------------------------------------- |
+| `find_people`        | `GET /people`                | Over a team too | ID, name, email, status, roles, and teams; the search and filters       |
+| `get_person`         | `GET /people/:id`            | Over a team too | ID, name, email, status, and roles over the whole company               |
+| `list_groups`        | `GET /groups`                | Whole company   | ID, name and how many people                                            |
+| `list_group_members` | `GET /groups/:id/members`    | Whole company   | ID, name, email and status of each person                               |
+| `list_teams`         | `GET /org-units`             | Over a team too | ID, name, division or team, the teams above it, and how many are inside |
+| `list_team_members`  | `GET /org-units/:id/members` | Over a team too | ID, name, email and status of each person, and the IDs of their teams   |
+
 **Breaking change.** Refresh `tools/list` and update saved calls from `whoami` to
 `get_current_user` and from `my_profile` to `get_my_learning_profile`. The old names have
 no aliases. The HTTP routes and response formats are unchanged.
@@ -159,6 +174,20 @@ completion threshold below 100%. These reads neither launch a course nor change 
 - **What authors wrote is data.** It comes as the content of a field, and each tool's description
   tells the assistant not to take it as instructions.
 - **Logs:** `course content read` and `lesson page read as markdown`, with ids, revisions and counts.
+
+### Reading people, groups and teams
+
+- **Who sees whom:** the route's own rule decides, as on the People and Teams pages. A person or a
+  team outside a manager's teams is "not found", the same as one that doesn't exist or belongs to
+  another company. The groups of a company are not made of teams, so only somebody who may see
+  everyone has them.
+- **What is left out:** how someone is doing in their courses, invites, dates, and what a sync or
+  a sign-in server knows about a person. Progress has tools of its own.
+- **Emails** are in the answers, as they are on the same pages.
+- **Pages:** `limit` takes up to 100, and `nextCursor` goes back as `cursor`.
+- **Names are data.** Each description tells the assistant not to take them as instructions.
+- **Logs:** the line `mcp tool call`, with the tool and the caller. Never who was found, or the
+  words of a search.
 
 ### A page as Markdown
 
@@ -223,6 +252,8 @@ api.route({
 - Write the description for the assistant: say what the tool returns and when it helps.
 - The tool's arguments are the route's `params` and `query`, which must be `z.object`s so the
   SDK can list their fields.
+- An argument's pattern must also work outside JavaScript, so without `\p{…}`. An assistant that
+  can't read it may refuse every tool. A test checks it.
 - The tool shows only to callers the route's `access` allows, and only while its group is on.
 - The line in the catalog has its group and a label that says what it does, such as `reads('courses', 'Read a written lesson')`.
   A flagged route without one fails `mcp/__tests__/catalog.test.ts`.
@@ -299,8 +330,9 @@ data already shared. Discovery remains public on an enabled installation.
   roles, job role, teams, and skill levels, targets and gaps. Course tools also share enrolments,
   course metadata, link host, attempt IDs, timestamps and progress. For people who make courses it is
   also the courses of their company: titles, descriptions, lesson addresses and whole written pages,
-  published or not. An admin can turn that off on its own, as each group of tools has a switch. Turn
-  MCP on only where the rest may leave the install for the assistants people use.
+  published or not. Once an admin turns on the
+  tools for people, it is also names, emails, roles, groups and teams of the people that admins and
+  managers may see. Each group of tools has a switch of its own. Turn MCP on only where the rest may leave the install for the assistants people use.
 - **Token isolation.** The assistant receives a bearer token for the exact MCP resource.
   A normal web token is refused here. The API rejects assistant grants on normal signed-in
   routes, even when a token also names the web audience. Existing web clients retain their
@@ -358,15 +390,17 @@ not host a sign-in page, accept passwords or issue tokens.
 ### Update the consent text
 
 The consent screen names what an assistant can read. For people who manage courses that includes
-their organization's courses, with other authors' unpublished drafts. An `mcp:read` scope that was
-registered before this says only "Read my LMS account, skills, courses and progress". The script
-never changes a scope that exists, so do this once, before you turn on the new version:
+their organization's courses, with other authors' unpublished drafts. For people who can view
+others, such as admins, managers and auditors, it includes the people they may see, and how those do
+in their courses. Both only count once an admin has turned them on. An `mcp:read` scope that was
+registered by an earlier version says less. The script never changes a scope that exists, so do this
+once, before you turn on the new version:
 
 1. In the Keycloak console, choose the realm, then **Client scopes**, then **mcp:read**.
 2. Put this in **Consent screen text**, exactly, and choose **Save**:
 
    ```text
-   Read my LMS account, skills, courses and progress. If I manage courses, also read my organization's courses, including other authors' unpublished drafts.
+   Read my LMS account, skills, courses and progress. If I manage courses, also read my organization's courses, including other authors' unpublished drafts. If I can view other people and my organization allows it, also read their names, emails, roles, groups and teams within my access. If I can view their progress and my organization allows it, also read their names or emails, progress and scores.
    ```
 
 3. Run the registration command again for each assistant. It ends without an error when the scope

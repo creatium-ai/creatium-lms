@@ -81,7 +81,8 @@ describe('a group of tools the company turned off', () => {
     const { author, learner, settings } = await company();
     expect(await (await assistantOf(author)).tools()).toEqual(sorted(ALL));
     expect(await (await assistantOf(learner)).tools()).toEqual(sorted(LEARNING));
-    expect((await settings()).groups?.every(({ on }) => on)).toBe(true);
+    const on = (await settings()).groups?.filter((group) => group.on);
+    expect(idsOf(on)).toEqual(['learning', 'courses']);
   });
 
   it('is not listed, and a call by name is the same as for a tool there is not', async () => {
@@ -130,8 +131,9 @@ describe('the settings of the groups', () => {
     expect(groups?.map(({ id, on }) => [id, on])).toEqual([
       ['learning', true],
       ['courses', false],
+      ['people', false],
     ]);
-    expect(namesOf(groups)).toEqual(ALL);
+    expect(namesOf(groups?.slice(0, 2))).toEqual(ALL);
     expect(groups?.[1].tools[2]).toEqual({
       name: 'get_lesson_page',
       label: 'Read a written lesson',
@@ -143,7 +145,7 @@ describe('the settings of the groups', () => {
     const { id, admin, settings, turnOff, turnOn } = await company();
     const startsOff = ['people', 'progress'];
     expect((await getMcpSettings(w.db, id)).groupsOff).toEqual(startsOff);
-    expect(idsOf((await settings()).groups)).toEqual(['learning', 'courses']);
+    expect(idsOf((await settings()).groups)).toEqual(['learning', 'courses', 'people']);
 
     await turnOff('courses');
     expect((await getMcpSettings(w.db, id)).groupsOff).toEqual(['courses', ...startsOff]);
@@ -161,12 +163,23 @@ describe('the settings of the groups', () => {
     );
   });
 
+  it('leave people off when a page from before their tools saves another group', async () => {
+    const { admin, turnOff, turnOn, settings } = await company();
+    const assistant = await assistantOf(admin);
+    await turnOff('courses');
+    expect(idsOf((await settings()).groups?.filter(({ on }) => on))).toEqual(['learning']);
+    expect(await assistant.tools()).toEqual(sorted(LEARNING));
+    await turnOn('people');
+    expect(await assistant.tools()).toContain('find_people');
+  });
+
   it('stay as they are when an older page saves without them', async () => {
     const { admin, turnOff, settings } = await company();
     const { version } = await turnOff('courses');
     const older = { enabled: true, chatgpt: true, claude: false, version };
     expect((await admin.call('patch', SETTINGS, older)).status).toBe(200);
-    expect((await settings()).groups?.map(({ on }) => on)).toEqual([true, false]);
+    const off = (await settings()).groups?.filter(({ on }) => !on);
+    expect(idsOf(off)).toEqual(['courses', 'people']);
   });
 
   it('are kept in the log by their ids alone', async () => {
