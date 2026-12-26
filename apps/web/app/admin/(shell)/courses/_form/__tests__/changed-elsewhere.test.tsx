@@ -253,15 +253,16 @@ describe('a course somebody else changed while its form was open', () => {
   it.each([
     ['two spaces', 'Ask  twice'],
     ['a fixed space', '10\u00a0% off'],
-  ])('takes one line more, and then another, below a line with %s', async (_, line) => {
+  ])('takes one line more below a line with %s, and the same save again', async (_, line) => {
     open(aCourse({ title: 'Price talk', objectives: [line] }));
-    for (const [count, more] of ['\nListen', '\nListen\nRepeat'].entries()) {
-      type('What will people learn', `${line}${more}`);
-      await save();
-      await waitFor(() => expect(router.push).toHaveBeenCalledTimes(count + 1));
-      expect(message()).toBe('');
-    }
-    expect(stored().objectives).toEqual([line.replace(/\s+/g, ' '), 'Listen', 'Repeat']);
+    type('What will people learn', `${line}\nListen`);
+    api.isLost = true;
+    await save();
+    await waitFor(() => expect(message()).toContain('could not be reached'));
+    api.isLost = false;
+    await save();
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(stored().objectives).toEqual([line.replace(/\s+/g, ' '), 'Listen']);
   });
 
   it('knows its own address again, saved without the last slash and an answer', async () => {
