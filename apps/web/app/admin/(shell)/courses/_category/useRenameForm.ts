@@ -17,6 +17,7 @@ interface RenameForm {
   category: string;
   onEnd: (end: RenameEnd) => void;
   onClose: () => void;
+  onLost: (to: string, merge: boolean) => void;
 }
 
 /** What saving would do: to how many courses, and with which other category they become one. */
@@ -51,11 +52,17 @@ function useName(category: string) {
   };
 }
 
+interface Asked {
+  from: string;
+  to: string;
+  merge?: true;
+}
+
 /** Sends one new name at a time. */
-function useSending(take: (result: RenameResult) => void) {
+function useSending(take: (result: RenameResult, asked: Asked) => void) {
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);
-  const send = async (asked: { from: string; to: string; merge?: true }) => {
+  const send = async (asked: Asked) => {
     if (sending.current) {
       return;
     }
@@ -64,19 +71,22 @@ function useSending(take: (result: RenameResult) => void) {
     const result = await renameCategoryAction(asked).catch((): RenameResult => UNREACHABLE);
     sending.current = false;
     setBusy(false);
-    take(result);
+    take(result, asked);
   };
   return { busy, send };
 }
 
 /** The new name of a category, what it would do, and sending it. */
-export function useRenameForm({ category, onEnd, onClose }: RenameForm) {
+export function useRenameForm({ category, onEnd, onClose, onLost }: RenameForm) {
   const { refuse, ...field } = useName(category);
   const [problem, setProblem] = useState<Failure | null>(null);
   const [inUse, setInUse] = useInUse();
   const effect = effectOf(inUse, category, field.name);
 
-  const { busy, send } = useSending((result) => {
+  const { busy, send } = useSending((result, asked) => {
+    if (result.kind === 'unreachable' || result.kind === 'failed') {
+      onLost(asked.to, asked.merge === true);
+    }
     if (result.kind === 'renamed') {
       onEnd({ kind: 'renamed', as: result });
     } else if (result.kind === 'gone') {
