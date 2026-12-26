@@ -54,6 +54,7 @@ describe('the reminder fields', () => {
       { ...BODY, daysAfter: [1, 2, 3, 4] },
       { ...BODY, daysAfter: [7, 7] },
       { ...BODY, daysBefore: [], daysAfter: [] },
+      { ...BODY, was: { enabled: true } },
     ];
     for (const body of wrong) {
       expect((await admin.call('put', PATH, body)).status).toBe(400);
@@ -64,6 +65,19 @@ describe('the reminder fields', () => {
       day: schema.MAX_REMINDER_DAY,
       reminders: schema.MAX_REMINDERS,
     });
+  });
+});
+
+describe('a page that shows what no longer stands', () => {
+  it('saves nothing', async () => {
+    const on = { ...BODY, enabled: true };
+    const first = await admin.call('put', PATH, { ...on, was: BODY });
+    expect(first.status).toBe(200);
+    await admin.call('put', PATH, { ...BODY, was: on });
+    const late = await admin.call('put', PATH, { ...on, daysBefore: [14, 7, 1], was: on });
+    expect(late.status).toBe(409);
+    expect((late.body as { error: unknown }).error).toMatchObject({ details: [{ path: 'was' }] });
+    expect((await admin.call('get', PATH)).body).toEqual(OFF);
   });
 });
 

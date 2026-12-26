@@ -33,8 +33,8 @@ beforeEach(async () => {
   org = await seedOrganisation(t.db);
   admin = await seedActor(t.db, org, 'it_admin');
 });
-const save = (settings: ReminderSettings) =>
-  saveReminderSettings(t.db, admin, policy('roles'), settings);
+const save = (to: ReminderSettings, was?: ReminderSettings) =>
+  saveReminderSettings(t.db, admin, policy('roles'), { to, was });
 const find = () => findReminderSettings(t.db, org);
 const waiting = () => t.db.$count(mailQueue, eq(mailQueue.state, 'waiting'));
 const give = async (inDays: number) => {
@@ -136,6 +136,43 @@ it.each([ON, { ...BOTH, enabled: false }])('drops waiting manager mail with %o',
   expect(await find()).toEqual(to);
   const rows = await t.db.select({ key: mailQueue.key }).from(mailQueue);
   expect(rows.map(({ key }) => key).sort()).toEqual(to.enabled ? ['learner', 'sent'] : ['sent']);
+});
+
+describe('a page that was opened before a colleague changed the reminders', () => {
+  const MORE_DAYS = { ...ON, daysBefore: [14, 7, 1] };
+
+  it('does not turn on again what is off now, nor undo the days', async () => {
+    await save(ON);
+    await save(AT_FIRST);
+    expect(await save(MORE_DAYS, ON)).toBe('changed_meanwhile');
+    expect(await find()).toEqual(AT_FIRST);
+    await save({ ...ON, daysAfter: [3] });
+    expect(await save(MORE_DAYS, ON)).toBe('changed_meanwhile');
+    expect(await find()).toEqual({ ...ON, daysAfter: [3] });
+    expect(await auditAbout(t.db, org)).toHaveLength(3);
+  });
+
+  it('does not undo the choice about managers', async () => {
+    await save(ON);
+    await save(BOTH);
+    expect(await save(MORE_DAYS, ON)).toBe('changed_meanwhile');
+    expect(await find()).toEqual(BOTH);
+  });
+
+  it('saves when it shows what stands, in whatever order, or wants what stands', async () => {
+    await save(ON);
+    expect(await save(MORE_DAYS, { ...ON, daysBefore: [1, 7], daysAfter: [7, 1] })).toBe('saved');
+    expect(await find()).toEqual(MORE_DAYS);
+    expect(await save(MORE_DAYS, ON)).toBe('saved');
+    expect(await auditAbout(t.db, org)).toHaveLength(2);
+  });
+
+  it('can be the first of all, before anything was saved', async () => {
+    expect(await save(ON, ON)).toBe('changed_meanwhile');
+    expect(await find()).toEqual(AT_FIRST);
+    expect(await save(ON, AT_FIRST)).toBe('saved');
+    expect(await find()).toEqual(ON);
+  });
 });
 
 describe('turning them on and off', () => {

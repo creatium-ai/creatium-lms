@@ -9,14 +9,14 @@ import { RemindersCard } from '../RemindersCard';
 vi.mock('../actions', () => ({ changeRemindersAction: vi.fn() }));
 const action = vi.mocked(changeRemindersAction);
 
-const SETTINGS = { enabled: true, managers: false, daysBefore: [7, 1], daysAfter: [1, 7] };
+const ON = { enabled: true, managers: false, daysBefore: [7, 1], daysAfter: [1, 7] };
 const NOTHING = { problem: null, notSent: 0, unsure: 0 };
-const done = (body: unknown): RemindersResult => ({
-  kind: 'done',
-  emails: { ...NOTHING, ...(body as RemindersBody) },
-});
+const done = (body: unknown): RemindersResult => {
+  const { was: _was, ...settings } = body as RemindersBody;
+  return { kind: 'done', emails: { ...NOTHING, ...settings } };
+};
 const show = (current: Partial<Reminders> = {}) =>
-  renderInTheme(<RemindersCard current={{ ...SETTINGS, ...NOTHING, ...current }} />);
+  renderInTheme(<RemindersCard current={{ ...ON, ...NOTHING, ...current }} />);
 const toggle = () => screen.getByRole<HTMLInputElement>('switch', { name: 'Due date reminders' });
 const managers = () =>
   screen.getByRole<HTMLInputElement>('checkbox', {
@@ -44,7 +44,9 @@ it('is only a switch while it is off, and shows the days once it is on', async (
   expect(isOn()).toBe(false);
   expect(screen.queryByRole('checkbox')).toBeNull();
   fireEvent.click(toggle());
-  await vi.waitFor(() => expect(action).toHaveBeenCalledWith(SETTINGS));
+  await vi.waitFor(() =>
+    expect(action).toHaveBeenCalledWith({ ...ON, was: { ...ON, enabled: false } }),
+  );
   expect(ticked('Before')).toEqual([false, true, true]);
   expect(ticked('After')).toEqual([true, true, false]);
   expect(managers().checked).toBe(false);
@@ -52,17 +54,18 @@ it('is only a switch while it is off, and shows the days once it is on', async (
 
 it('saves the choice to email team managers and keeps it while reminders are off', async () => {
   show();
-  const weekly = { ...SETTINGS, managers: true };
+  const weekly = { ...ON, managers: true };
   fireEvent.click(managers());
-  await vi.waitFor(() => expect(action).toHaveBeenLastCalledWith(weekly));
+  await vi.waitFor(() => expect(action).toHaveBeenLastCalledWith({ ...weekly, was: ON }));
   fireEvent.click(toggle());
-  await vi.waitFor(() => expect(action).toHaveBeenLastCalledWith({ ...weekly, enabled: false }));
+  const off = { ...weekly, enabled: false };
+  await vi.waitFor(() => expect(action).toHaveBeenLastCalledWith({ ...off, was: weekly }));
   expect(screen.queryByRole('checkbox')).toBeNull();
   fireEvent.click(toggle());
-  await vi.waitFor(() => expect(action).toHaveBeenLastCalledWith(weekly));
+  await vi.waitFor(() => expect(action).toHaveBeenLastCalledWith({ ...weekly, was: off }));
   expect(managers().checked).toBe(true);
   fireEvent.click(managers());
-  await vi.waitFor(() => expect(action).toHaveBeenLastCalledWith(SETTINGS));
+  await vi.waitFor(() => expect(action).toHaveBeenLastCalledWith({ ...ON, was: weekly }));
 });
 
 it('restores the saved manager choice when a change fails', async () => {
@@ -77,10 +80,13 @@ it('saves each day at once', async () => {
   show();
   fireEvent.click(box('After', '14 days'));
   const daysAfter = [1, 7, 14];
-  await vi.waitFor(() => expect(action).toHaveBeenCalledWith({ ...SETTINGS, daysAfter }));
+  await vi.waitFor(() => expect(action).toHaveBeenCalledWith({ ...ON, daysAfter, was: ON }));
   fireEvent.click(box('Before', '1 day'));
   await vi.waitFor(() =>
-    expect(action).toHaveBeenLastCalledWith({ ...SETTINGS, daysBefore: [7], daysAfter }),
+    expect(action).toHaveBeenLastCalledWith({
+      ...{ ...ON, daysBefore: [7], daysAfter },
+      was: { ...ON, daysAfter },
+    }),
   );
 });
 
@@ -93,10 +99,11 @@ it('keeps the days and manager choice ticked while a day is being saved', async 
   fireEvent.click(box('After', '14 days'));
   fireEvent.click(box('After', '1 day'));
   expect(action).toHaveBeenCalledTimes(1);
-  first.resolve(done({ ...SETTINGS, daysBefore: [14, 7, 1] }));
+  first.resolve(done({ ...ON, daysBefore: [14, 7, 1] }));
   await vi.waitFor(() => expect(action).toHaveBeenCalledTimes(2));
   const wanted = { enabled: true, managers: true, daysBefore: [7, 1, 14], daysAfter: [7, 14] };
-  expect(action).toHaveBeenLastCalledWith(wanted);
+  const was = { ...ON, daysBefore: [14, 7, 1] };
+  expect(action).toHaveBeenLastCalledWith({ ...wanted, was });
   expect(ticked('Before')).toEqual([true, true, true]);
   expect(ticked('After')).toEqual([false, true, true]);
   expect(managers().checked).toBe(true);
@@ -121,6 +128,29 @@ it.each([
   fireEvent.click(box('After', '14 days'));
   expect(await screen.findByText(words)).toBeTruthy();
   expect(box('After', '14 days').checked).toBe(false);
+});
+
+it('shows what a colleague changed meanwhile, and goes on from there', async () => {
+  const now = { enabled: true, managers: false, daysBefore: [3], daysAfter: [] };
+  action.mockResolvedValueOnce({ kind: 'changed', emails: { ...now, ...NOTHING } });
+  show();
+  fireEvent.click(box('After', '14 days'));
+  expect(await screen.findByText(/Someone else changed the reminders/)).toBeTruthy();
+  expect(ticked('Before')).toEqual([false, false, true, false]);
+  expect(ticked('After')).toEqual([false, false, false]);
+  fireEvent.click(box('After', '14 days'));
+  await vi.waitFor(() =>
+    expect(action).toHaveBeenLastCalledWith({ ...now, daysAfter: [14], was: now }),
+  );
+  expect(screen.queryByText(/Someone else changed/)).toBeNull();
+});
+
+it('is off when a colleague turned them off meanwhile', async () => {
+  action.mockResolvedValueOnce({ kind: 'changed', emails: { ...ON, ...NOTHING, enabled: false } });
+  show();
+  fireEvent.click(box('Before', '14 days'));
+  expect(await screen.findByText(/Someone else changed the reminders/)).toBeTruthy();
+  expect(isOn()).toBe(false);
 });
 
 it('says so when no answer came', async () => {

@@ -8,6 +8,7 @@ import {
   type Database,
 } from '@open-lms/db';
 import { checkCanSend, sendProblem, type SendSetup } from '../course-emails/can-send.js';
+import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { actorOf, refusalOf } from '../people/answer.js';
 import { peoplePolicy } from '../people/policy.js';
@@ -15,6 +16,12 @@ import { peoplePolicy } from '../people/policy.js';
 const access = 'platform.manage';
 const path = '/admin/reminders';
 const policy = peoplePolicy(access);
+
+// The path tells it apart from an LMS that cannot send email.
+const changedMeanwhile = () =>
+  new ApiError('conflict', 'Someone else changed the reminders, so nothing was saved', [
+    { path: 'was', message: 'This is no longer how the reminders are set' },
+  ]);
 
 /** Whether and when learners and managers get emails about due dates. */
 export function registerReminderRoutes(api: Api, db: () => Database, setup: SendSetup): void {
@@ -39,17 +46,17 @@ export function registerReminderRoutes(api: Api, db: () => Database, setup: Send
     body: RemindersBody,
     response: Reminders,
     errors: ['conflict'],
-    handler: async ({ principal, requestId, body }) => {
+    handler: async ({ principal, requestId, body: { was, ...to } }) => {
       const actor = actorOf(principal, requestId);
-      const result = await saveReminderSettings(db(), actor, policy, body, (before) => {
+      const result = await saveReminderSettings(db(), actor, policy, { to, was }, (before) => {
         // Either switch can be turned off even when mail is no longer set up.
-        const stoppingManagers = before.enabled && before.managers && !body.managers;
-        if (body.enabled && !stoppingManagers) {
+        const stoppingManagers = before.enabled && before.managers && !to.managers;
+        if (to.enabled && !stoppingManagers) {
           checkCanSend(setup);
         }
       });
-      if (result === 'not_allowed') {
-        throw refusalOf('not_allowed');
+      if (result !== 'saved') {
+        throw result === 'not_allowed' ? refusalOf(result) : changedMeanwhile();
       }
       return describe(principal.organisationId);
     },

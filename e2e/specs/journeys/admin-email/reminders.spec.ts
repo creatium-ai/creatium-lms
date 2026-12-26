@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
+import { expectNoA11yViolations } from '../../../helpers/a11y';
 import { atEverySize } from '../../../helpers/every-size';
 
 const PATH = '/admin/settings/email';
@@ -46,6 +47,26 @@ test('an admin chooses days and weekly manager emails', async ({ page, signInAs 
   await saved(page, () => managers.uncheck());
   await page.reload();
   await expect(managers).not.toBeChecked();
+});
+
+test('a page opened earlier does not turn them on again', async ({ page, signInAs }) => {
+  await signInAs('it-admin');
+  const early = await page.context().newPage();
+  const toggleOn = (one: typeof page) => one.getByRole('switch', { name: 'Due date reminders' });
+  await page.goto(PATH);
+  await toggleOn(page).click();
+  await expect(page.getByRole('checkbox', { name: '14 days' })).toHaveCount(2);
+  await early.goto(PATH);
+  await expect(toggleOn(early)).toBeChecked();
+  const answer = page.waitForResponse((response) => response.request().method() === 'POST');
+  await toggleOn(page).click();
+  await (await answer).finished();
+  await early.getByRole('checkbox', { name: '14 days' }).first().click();
+  await expect(early.getByText('Someone else changed the reminders')).toBeVisible();
+  await expect(toggleOn(early)).not.toBeChecked();
+  await expectNoA11yViolations(early);
+  await page.reload();
+  await expect(toggleOn(page)).not.toBeChecked();
 });
 
 test('where companies share a mail server, each has its own switch', async ({ page, signInAs }) => {
