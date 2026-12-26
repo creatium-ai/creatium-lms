@@ -40,6 +40,15 @@ import {
   watched,
   type Enrolled,
 } from './courses-data.ts';
+import {
+  deletedOf,
+  dropDeleted,
+  listDeleted,
+  restoreDeleted,
+  withDeleted,
+  type DeletedChange,
+  type DeletedOne,
+} from './deleted-courses.ts';
 import { dueProblem, ownDueOf } from './due-body.ts';
 import { createRule, deleteRule, dryRun, type RuleBook } from './enrolment-rules.ts';
 import { readUploadsWith } from './library.ts';
@@ -66,6 +75,7 @@ import { teamClasses } from './team-classes.ts';
 export type CoursesControl =
   | { op: 'fail'; mode: 'down' | 'broken' | 'forbidden' | null }
   | { op: 'delete'; id: string }
+  | ({ op: 'deleted'; id: string } & DeletedChange)
   /** Someone else adds a module to a course. */
   | { op: 'add_module'; id: string; title: string }
   /** Someone else makes a draft with nothing in it. */
@@ -80,6 +90,8 @@ type CoursePicture = BrandPicture;
 
 interface State {
   courses: Course[];
+  /** Those that can be brought back, the one deleted last first. */
+  deleted: DeletedOne[];
   /** The ids of the courses this token made. */
   made: Set<string>;
   enrolments: Enrolled[];
@@ -158,6 +170,7 @@ function stateFor(token: string): State {
   }
   const fresh: State = {
     courses: seedCourses(),
+    deleted: [],
     made: new Set(),
     enrolments: seedEnrolments(token),
     rules: [],
@@ -283,11 +296,15 @@ function change(call: Call, course: Course): Answer {
 }
 
 /** As in the real API: a course that anyone was ever enrolled in stays, also after they left it. */
-function deleteCourse({ state }: Call, { id }: Course): Answer {
+function deleteCourse({ token, state }: Call, course: Course): Answer {
+  const { id } = course;
   if (state.enrolments.some((row) => row.courseId === id)) {
     return failure('conflict');
   }
-  state.courses = state.courses.filter((course) => course.id !== id);
+  const rules = state.rules.filter((rule) => rule.courseId === id).length;
+  state.deleted.unshift(deletedOf(counted(token, course), rules));
+  state.rules = state.rules.filter((rule) => rule.courseId !== id);
+  state.courses = state.courses.filter((one) => one.id !== id);
   return ok({ id });
 }
 
@@ -549,6 +566,24 @@ const ROUTES: readonly Route[] = [
   },
   {
     method: 'GET',
+    pattern: at('/deleted-courses'),
+    access: MANAGE,
+    run: ({ state, query }) => pageOf(listDeleted(state.deleted, query.get('search')), query),
+  },
+  {
+    method: 'POST',
+    pattern: at('/deleted-courses/([^/]+)/restore'),
+    access: MANAGE,
+    run: ({ state }, [id]) => restoreDeleted(state, id),
+  },
+  {
+    method: 'DELETE',
+    pattern: at('/deleted-courses/([^/]+)'),
+    access: MANAGE,
+    run: ({ state }, [id]) => dropDeleted(state, id),
+  },
+  {
+    method: 'GET',
     pattern: at(`${ONE}\\/picture`),
     access: MANAGE,
     run: (call, [id]) => withCourse(call, id, (course) => readPicture(call, course)),
@@ -743,6 +778,19 @@ async function answer(req: IncomingMessage, url: URL): Promise<Answer | null> {
   return failure('not_found');
 }
 
+/** Behind the back of the page: a course that is gone, or a deleted one that is older or gone. */
+function takeAway(
+  state: State,
+  command: Extract<CoursesControl, { op: 'delete' | 'deleted' }>,
+): void {
+  const { id } = command;
+  if (command.op === 'delete') {
+    state.courses = state.courses.filter((course) => course.id !== id);
+  } else {
+    state.deleted = withDeleted(state.deleted, id, command);
+  }
+}
+
 async function answerControl(req: IncomingMessage, url: URL): Promise<Answer> {
   const token = url.searchParams.get('token') ?? '';
   const state = stateFor(token);
@@ -766,13 +814,13 @@ async function answerControl(req: IncomingMessage, url: URL): Promise<Answer> {
       addModuleBehind(token, course, command.title);
     }
   } else {
-    state.courses = state.courses.filter((course) => course.id !== command.id);
+    takeAway(state, command);
   }
   return ok({ status: 'ok' });
 }
 
 export const isCoursesPath = (pathname: string): boolean =>
-  /^\/(__courses|courses|course-categories|progress)(\/|$)/.test(pathname);
+  /^\/(__courses|courses|deleted-courses|course-categories|progress)(\/|$)/.test(pathname);
 
 /** Answers one course, enrolment or progress request, or one of a test's control requests. */
 export async function answerCourses(
