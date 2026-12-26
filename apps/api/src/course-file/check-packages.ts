@@ -1,0 +1,108 @@
+import { type NewPackageRow } from '@open-lms/db';
+import { CMI5_MANIFEST, type Cmi5Contents } from '../cmi5/course-structure.js';
+import { checkPackage, type FoundPackage } from '../scorm/package/import.js';
+import { DEFAULT_LIMITS } from '../scorm/package/limits.js';
+import { type PackageLaunch, SCORM_MANIFEST } from '../scorm/package/manifest.js';
+import { type ZipListing } from '../scorm/package/zip.js';
+import { type Files } from './files.js';
+import { type CourseFile, lessonsOf } from './format.js';
+import { MAX_LISTED_FILES } from './limits.js';
+import { refusedFile } from './refused.js';
+
+type Playing = Extract<ReturnType<typeof lessonsOf>[number], { package: string }>;
+type Found =
+  | ({ kind: 'scorm' } & FoundPackage<PackageLaunch>)
+  | ({ kind: 'cmi5' } & FoundPackage<Cmi5Contents>);
+
+/** One package of the file, checked as an upload of it alone would be. */
+export type CheckedPackage = Found & { folder: string; listing: ZipListing };
+
+/** What a row of a package says about what it plays. */
+export type Played<K extends NewPackageRow = NewPackageRow> = K extends NewPackageRow
+  ? Omit<K, 'id' | 'itemId' | 'totalBytes' | 'storagePrefix' | 'files'>
+  : never;
+
+const isPlaying = (content: ReturnType<typeof lessonsOf>[number]): content is Playing =>
+  content.kind === 'scorm' || content.kind === 'cmi5';
+
+/** The files below one folder, by the names they have in their package. */
+function within({ listing }: Files, folder: string): ZipListing {
+  const start = `${folder}/`;
+  const files = listing.files
+    .filter(({ name }) => name.startsWith(start))
+    .map((file) => ({ ...file, name: file.name.slice(start.length) }));
+  return { files, open: listing.open };
+}
+
+function checkLimits({ files }: ZipListing, folder: string): void {
+  const { maxFiles, maxNameBytes, maxNameSegments } = DEFAULT_LIMITS;
+  const isLong = ({ name }: { name: string }) =>
+    Buffer.byteLength(name) > maxNameBytes || name.split('/').length > maxNameSegments;
+  if (files.length > maxFiles || files.some(isLong)) {
+    throw refusedFile('This package has more files, or longer names, than allowed', folder);
+  }
+}
+
+async function checkOne(files: Files, folder: string, kind: Playing['kind']) {
+  const listing = within(files, folder);
+  checkLimits(listing, folder);
+  const found =
+    kind === 'scorm'
+      ? { kind, ...(await checkPackage(SCORM_MANIFEST, listing, DEFAULT_LIMITS)) }
+      : { kind, ...(await checkPackage(CMI5_MANIFEST, listing, DEFAULT_LIMITS)) };
+  return { ...found, folder, listing } as CheckedPackage;
+}
+
+/** The lesson of a SCORM package with that address. Of several, the one that has its turn. */
+function lessonAt({ groups, ...only }: PackageLaunch, launch: string, turn: number) {
+  const lessons = groups?.flatMap((group) => group.lessons) ?? [only];
+  const same = lessons.filter(({ launchHref }) => launchHref === launch);
+  return same[Math.min(turn, same.length - 1)];
+}
+
+/** Picks the lessons of packages by their addresses, as `course.json` names them. */
+export function lessonPicker(packages: readonly CheckedPackage[]) {
+  const byFolder = new Map(packages.map((one) => [one.folder, one]));
+  const turns = new Map<string, number>();
+  return (content: Playing): { from: CheckedPackage; played: Played } => {
+    const from = byFolder.get(content.package) as CheckedPackage;
+    const { warnings } = from.launch;
+    if (from.kind === 'cmi5' || content.kind === 'cmi5') {
+      const { title, course: structure } = from.launch as Cmi5Contents;
+      return { from, played: { kind: 'cmi5', title, structure, warnings } };
+    }
+    // Two lessons of a package can have one address: they come in the order of the package.
+    const key = `${content.package} ${content.launch}`;
+    const turn = turns.get(key) ?? 0;
+    turns.set(key, turn + 1);
+    const lesson = lessonAt(from.launch, content.launch, turn);
+    if (!lesson) {
+      throw refusedFile('A lesson is not in its package', content.package);
+    }
+    const { title, launchHref, settings } = lesson;
+    const { scormVersion } = settings;
+    const played = { title, launchHref, scormVersion, settings: { ...settings }, warnings };
+    return { from, played: { kind: 'scorm', ...played } };
+  };
+}
+
+/** Checks every package that a lesson plays. Several lessons can play from one. */
+export async function checkPackages(files: Files, course: CourseFile): Promise<CheckedPackage[]> {
+  const playing = lessonsOf(course).filter(isPlaying);
+  const kinds = new Map(playing.map((one) => [one.package, one.kind]));
+  if (playing.some((one) => kinds.get(one.package) !== one.kind)) {
+    throw refusedFile('A package is named as SCORM and as cmi5', 'course.json');
+  }
+  const checked: CheckedPackage[] = [];
+  for (const [folder, kind] of kinds) {
+    checked.push(await checkOne(files, folder, kind));
+  }
+  const sizes = new Map(checked.map((one) => [one.folder, one.fileCount]));
+  const listed = playing.reduce((sum, one) => sum + (sizes.get(one.package) ?? 0), 0);
+  if (listed > MAX_LISTED_FILES) {
+    throw refusedFile('The packages have too many lessons and files for one course', 'packages');
+  }
+  // Whether each lesson is in its package, while nothing is stored yet.
+  playing.forEach(lessonPicker(checked));
+  return checked;
+}

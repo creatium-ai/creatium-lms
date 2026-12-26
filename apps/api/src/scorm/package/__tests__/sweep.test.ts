@@ -153,12 +153,25 @@ it('keeps files that a package uses again', async () => {
   expect(store.keys()).toEqual([key]);
 });
 
+it('removes the video of a course that never came to be from its file', async () => {
+  const id = randomUUID();
+  const [gone, kept] = [`videos/${org}/${id}`, `videos/${org}/${randomUUID()}`];
+  for (const key of [gone, kept]) {
+    await store.put(key, Readable.from(['x']), { length: 1, contentType: 'video/mp4' });
+  }
+  await t.db.insert(packageLeftovers).values({ organisationId: org, storagePrefix: gone });
+  await sweep();
+  expect(store.keys()).toEqual([kept]);
+  expect(await left()).toEqual([]);
+});
+
 it('never removes more than one package of the company that had it', async () => {
   const other = await seedOrganisation(t.db);
   const { key } = await upload('scorm', await newCourse(other), { organisationId: other });
   const wide = [
     key.replace('Index.html', '').replace(/[^/]+\/$/, ''),
     `scorm/${org}/`,
+    `videos/${org}/`,
     'scorm/',
     '',
   ];

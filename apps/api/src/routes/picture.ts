@@ -14,6 +14,10 @@ const LOOKS_LIKE: Record<PictureType, (bytes: Buffer) => boolean> = {
   'image/webp': (bytes) => textAt(bytes, 0) === 'RIFF' && textAt(bytes, 8) === 'WEBP',
 };
 
+/** Whether the bytes start as a picture of that type does. */
+export const looksLike = (contentType: PictureType, bytes: Buffer): boolean =>
+  LOOKS_LIKE[contentType](bytes);
+
 const refused = (message: string) =>
   new ApiError('validation_failed', 'Some of the input is not valid', [
     { path: 'body.data', message },
@@ -25,7 +29,7 @@ export function pictureOf({ contentType, data }: PictureBody) {
   if (bytes.length > PICTURE_MAX_BYTES) {
     throw refused('The picture is too large');
   }
-  if (!LOOKS_LIKE[contentType](bytes)) {
+  if (!looksLike(contentType, bytes)) {
     throw refused('The file is not a picture of that type');
   }
   return { contentType, bytes };

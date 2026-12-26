@@ -1,0 +1,122 @@
+import { type CaptionLanguage, type CoverPhoto } from '@open-lms/contracts';
+import { type CourseContents, type PlayedPackage } from '@open-lms/db';
+import { toLinkShown } from '../routes/link-shown.js';
+import { type ContentInFile, type CourseFile, HEADER, type ItemContentInFile } from './format.js';
+import { captionsName, foldersOf, pagesOf, videoName } from './names.js';
+
+type Row = CourseContents['course'] | CourseContents['items'][number];
+
+/** The names that the lessons of one course have for what they play. */
+interface Names {
+  pages: ReadonlyMap<string, string>;
+  folders: ReadonlyMap<string, string>;
+  played: ReadonlyMap<string | null, PlayedPackage>;
+}
+
+function packageContent(names: Names, kind: 'scorm' | 'cmi5', itemId: string | null) {
+  const played = names.played.get(itemId);
+  const folder = played && names.folders.get(played.storagePrefix);
+  if (!folder) {
+    return null;
+  }
+  return kind === 'scorm'
+    ? { kind, package: folder, launch: played.launchHref ?? '' }
+    : { kind, package: folder };
+}
+
+/** What is at an address: the columns that say how it is opened and when it is done. */
+function addressed(row: Row, url: string): ItemContentInFile | null {
+  switch (row.kind) {
+    case 'link': {
+      const completionRule = row.completionRule === 'on_open' ? 'on_open' : 'on_confirm';
+      const shown = 'openIn' in row ? toLinkShown(row) : {};
+      return { kind: 'link', url, completionRule, ...shown };
+    }
+    case 'video': {
+      const { durationSeconds, completionPercent } = row;
+      return {
+        kind: 'video',
+        url,
+        durationSeconds,
+        completionPercent: completionPercent as number,
+      };
+    }
+    case 'coach':
+    case 'roleplay':
+      return { kind: row.kind, url, targetId: row.launchTargetId as string };
+    default:
+      return null;
+  }
+}
+
+function contentOf(row: Row, itemId: string | null, names: Names): ItemContentInFile | null {
+  if (row.kind === 'scorm' || row.kind === 'cmi5') {
+    return packageContent(names, row.kind, itemId);
+  }
+  if ('pageId' in row && row.pageId) {
+    return { kind: 'page', page: names.pages.get(row.pageId) as string };
+  }
+  return row.contentUrl === null ? null : addressed(row, row.contentUrl);
+}
+
+function courseContent({ course, video }: CourseContents, names: Names): ContentInFile | null {
+  if (course.kind === 'lti') {
+    return { kind: 'tool' };
+  }
+  if (video) {
+    const captions = video.captions.map(({ language }) => ({
+      language: language as CaptionLanguage,
+      file: captionsName(language),
+    }));
+    const completionPercent = course.completionPercent as number;
+    return { kind: 'video-file', file: videoName(video.contentType), completionPercent, captions };
+  }
+  return contentOf(course, null, names) as ContentInFile | null;
+}
+
+function coverOf(course: CourseContents['course'], picture: string | undefined) {
+  if (picture) {
+    return { picture };
+  }
+  if (course.coverPhoto) {
+    return { photo: course.coverPhoto as CoverPhoto };
+  }
+  return course.thumbnailUrl ? { address: course.thumbnailUrl } : null;
+}
+
+const required = <T>(content: T | null, itemId: string): T => {
+  if (content === null) {
+    throw new Error(`lesson ${itemId} has nothing to open`);
+  }
+  return content;
+};
+
+/** What `course.json` says. `cover` is the name of its uploaded picture, when it has one. */
+export function describe(contents: CourseContents, cover?: string): CourseFile {
+  const { course, modules, items, played, uploads } = contents;
+  const names: Names = {
+    pages: pagesOf(items),
+    folders: foldersOf(uploads),
+    played: new Map(played.map((one) => [one.itemId, one])),
+  };
+  const lessonsIn = (moduleId: string) =>
+    items
+      .filter((item) => item.moduleId === moduleId)
+      .map((item) => ({
+        title: item.title,
+        description: item.description,
+        content: required(contentOf(item, item.id, names), item.id),
+      }));
+  return {
+    ...HEADER,
+    title: course.title,
+    description: course.description,
+    objectives: course.objectives,
+    category: course.category,
+    cover: coverOf(course, cover),
+    content: course.hasModules ? null : courseContent(contents, names),
+    modules: course.hasModules
+      ? modules.map(({ id, title }) => ({ title, lessons: lessonsIn(id) }))
+      : null,
+  };
+}

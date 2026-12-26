@@ -336,6 +336,8 @@ describe('the routes', () => {
       'get /packages/status': 'courses.manage',
       'get /courses/:courseId': 'courses.manage',
       'patch /courses/:courseId': 'courses.manage',
+      'get /courses/:courseId/export': 'courses.manage',
+      'post /courses/import': 'courses.manage',
       'post /courses/:courseId/copy': 'courses.manage',
       'post /courses/:courseId/publish': 'courses.manage',
       'post /courses/:courseId/unpublish': 'courses.manage',

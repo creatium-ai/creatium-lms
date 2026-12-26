@@ -2,7 +2,9 @@ import { type Database } from '@open-lms/db';
 import { type Api } from '../http/route.js';
 import { type LtiContext } from '../lti/context.js';
 import { type ScormContent } from '../scorm/launch.js';
+import { type MediaStore } from '../storage/media-store.js';
 import { registerCmi5PackageRoutes } from './cmi5-packages.js';
+import { registerCourseFileRoutes } from './course-file.js';
 import { registerCourseForAssistants } from './course-for-assistants.js';
 import { registerCourseModuleRoutes } from './course-modules.js';
 import { registerCoursePictureRoutes } from './course-pictures.js';
@@ -22,16 +24,23 @@ import { registerProgressSummaryRoutes } from './progress-summary.js';
 import { registerSampleCourseRoute, type SampleOptions } from './sample-course.js';
 import { registerScormPackageRoutes } from './scorm-packages.js';
 
+/** Where uploads are kept, and played from. */
+interface Uploads {
+  media?: MediaStore;
+  scorm?: ScormContent;
+}
+
 /** Courses, enrolments, learning, progress and learning paths. */
 export function registerContentRoutes(
   api: Api,
   db: () => Database,
   lti: () => LtiContext,
-  { scorm, ...sample }: { scorm?: ScormContent } & SampleOptions,
+  { media, scorm, ...sample }: Uploads & SampleOptions,
 ): void {
   registerSampleCourseRoute(api, db, sample);
   registerCourseRoutes(api, db, lti, sample.webOrigin);
   registerCoursePictureRoutes(api, db);
+  registerCourseFileRoutes(api, db, { packages: scorm?.store, videos: media });
   registerCourseModuleRoutes(api, db);
   registerCourseForAssistants(api, db, sample.webOrigin);
   registerLessonPageRoutes(api, db);

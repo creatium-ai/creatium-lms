@@ -23,6 +23,7 @@ import {
 import { DEFAULT_LIMITS } from '../scorm/package/limits.js';
 import { PackageRefused } from '../scorm/package/problems.js';
 import { MAX_UPLOADS_OF_ONE, receiveUpload, type UploadRules } from '../scorm/package/receive.js';
+import { type StoredFile } from '../scorm/package/store-files.js';
 import { type ObjectStore } from '../storage/object-store.js';
 import { type Place, refusedPlace } from './package-place.js';
 
@@ -77,7 +78,7 @@ interface Target extends Place {
   log: Log;
 }
 
-const refusal = ({ code, problems }: PackageRefused): ApiError =>
+export const refusal = ({ code, problems }: PackageRefused): ApiError =>
   new ApiError(
     code === 'too_large' ? 'payload_too_large' : 'package_refused',
     problems[0].message,
@@ -95,22 +96,26 @@ const leftover =
       error: reasonOf(err),
     });
 
+/** The files of a package as its record lists them. */
+export const listedFiles = (files: readonly StoredFile[]): StoredPackage['files'] =>
+  files.map(({ name, size, contentType }) => ({
+    path: name,
+    pathKey: collisionKey(name),
+    size,
+    contentType,
+  }));
+
 const storedAs = (
   ids: Pick<StoredPackage, 'id' | 'courseId' | 'target' | 'storagePrefix'>,
   { files, totalBytes }: ImportedPackage<Launchable>,
 ): StoredPackage => ({
   ...ids,
   totalBytes,
-  files: files.map(({ name, size, contentType }) => ({
-    path: name,
-    pathKey: collisionKey(name),
-    size,
-    contentType,
-  })),
+  files: listedFiles(files),
 });
 
 /** Where companies sign themselves up, no single one may take every place there is. */
-const uploadRules = (owner: string): UploadRules => ({
+export const uploadRules = (owner: string): UploadRules => ({
   maxBytes: DEFAULT_LIMITS.maxUploadBytes,
   owner,
   ...(companiesSignUp(process.env) ? { mostOfOwner: MAX_UPLOADS_OF_ONE } : {}),
