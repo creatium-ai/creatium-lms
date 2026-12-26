@@ -38,6 +38,11 @@ export interface GroupFields {
   description?: string | null;
 }
 export type GroupRefusal = 'not_found' | 'name_taken' | 'not_manual' | 'in_use';
+/** The people a page saw in a group, as the query of a deletion gives them. */
+export interface PeopleSeen {
+  members: string | null;
+  lastAddedAt: string | null;
+}
 export type GroupOutcome = { ok: true; group: Group } | { ok: false; refused: GroupRefusal };
 
 const refused = (reason: GroupRefusal): GroupOutcome => ({ ok: false, refused: reason });
@@ -47,6 +52,22 @@ export const toGroup = ({ members, inUse: _inUse, ...group }: MockGroup): Group 
   ...group,
   memberCount: members.length,
 });
+
+const lastAddedTo = ({ members }: MockGroup): string | null =>
+  members
+    .map(({ addedAt }) => addedAt)
+    .sort((a, b) => a.localeCompare(b))
+    .at(-1) ?? null;
+
+/** One group on its own also says when the newest came in. */
+export const toOneGroup = (group: MockGroup): Group => ({
+  ...toGroup(group),
+  lastAddedAt: lastAddedTo(group),
+});
+
+const othersIn = (group: MockGroup, { members, lastAddedAt }: PeopleSeen): boolean =>
+  (members !== null && Number(members) !== group.members.length) ||
+  (lastAddedAt !== null && lastAddedAt !== (lastAddedTo(group) ?? 'none'));
 
 /** One page of `rows` in order, and where the next one starts. */
 function pageOf<T>(
@@ -140,7 +161,11 @@ export function updateGroup(
   return { ok: true, group: toGroup(group) };
 }
 
-export function deleteGroup(groups: MockGroup[], id: string): GroupRefusal | 'deleted' {
+export function deleteGroup(
+  groups: MockGroup[],
+  id: string,
+  seen: PeopleSeen,
+): GroupRefusal | 'members_moved' | 'deleted' {
   const index = groups.findIndex((candidate) => candidate.id === id);
   const group = groups[index];
   if (!group) {
@@ -148,6 +173,9 @@ export function deleteGroup(groups: MockGroup[], id: string): GroupRefusal | 'de
   }
   if (group.source !== BY_HAND) {
     return 'not_manual';
+  }
+  if (othersIn(group, seen)) {
+    return 'members_moved';
   }
   if (group.inUse) {
     return 'in_use';
