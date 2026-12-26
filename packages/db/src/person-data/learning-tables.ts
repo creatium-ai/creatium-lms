@@ -21,8 +21,10 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
     file: 'learning',
     as: 'enrollments',
     why: 'the courses they are or were enrolled in',
-    gives: columns('id completed_at removed_at by_hand due_at ends_at created_at'),
-    leaves: IN_COURSE,
+    gives: columns(
+      'id completed_at completed_day completed_reason removed_at by_hand due_at ends_at created_at',
+    ),
+    leaves: [...IN_COURSE, 'completed_by'],
     reads: COURSE,
     whose: own,
   },

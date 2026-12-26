@@ -94,6 +94,25 @@ describe("one person's data", () => {
     expect(data.consent_history.map(({ by }) => by).sort()).toEqual(['an admin', 'the person']);
   });
 
+  it('says when and why a course was marked as completed, and not by whom', async () => {
+    const day = '2026-12-01';
+    const reason = 'Took the course at another site';
+    await t.db
+      .update(schema.enrolments)
+      .set({
+        completedAt: new Date(`${day}T12:00:00Z`),
+        completedDay: day,
+        completedReason: reason,
+        completedBy: seeded.others[1].id,
+      })
+      .where(eq(schema.enrolments.userId, seeded.person.id));
+    const { data } = await readAs(admin, seeded.person.id);
+    expect(data.enrollments).toContainEqual(
+      expect.objectContaining({ completed_day: day, completed_reason: reason }),
+    );
+    expect(JSON.stringify(data)).not.toContain(seeded.others[1].id);
+  });
+
   it('keeps what lessons saved, without launch addresses', async () => {
     const { data } = await readAs(admin, seeded.person.id);
     expect(data.scorm).toEqual([
