@@ -18,6 +18,16 @@ const styleOf = (style: Record<string, string> = {}): { style?: string } => {
   return text.length > 0 ? { style: text.join(';') } : {};
 };
 
+/** A color as the editor writes it out. Nothing for one that a page does not know. */
+export function attributesOf(kind: Colored | 'cell', value: unknown): Record<string, string> {
+  const known = colorOf(value);
+  if (known === null) {
+    return {};
+  }
+  const { style, ...data } = colored(kind, known) as { style?: Record<string, string> };
+  return { ...data, 'data-page-color': known, ...styleOf(style) };
+}
+
 /**
  * The color says its name in an attribute of its own, and only that is read again: a color that is
  * pasted from another program is left out, so a page keeps to the look of the company.
@@ -29,14 +39,7 @@ const colorMark = (name: Colored, tag: 'span' | 'mark') =>
       color: {
         default: null,
         parseHTML: (element: HTMLElement) => colorOf(element.dataset['pageColor']),
-        renderHTML: ({ color }: Record<string, unknown>) => {
-          const known = colorOf(color);
-          if (known === null) {
-            return {};
-          }
-          const { style, ...data } = colored(name, known) as { style?: Record<string, string> };
-          return { ...data, 'data-page-color': known, ...styleOf(style) };
-        },
+        renderHTML: ({ color }: Record<string, unknown>) => attributesOf(name, color),
       },
     }),
     parseHTML: () => [{ tag: `${tag}[data-${name}][data-page-color]` }],

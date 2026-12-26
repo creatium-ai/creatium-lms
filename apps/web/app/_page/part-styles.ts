@@ -50,6 +50,8 @@ export const table = (theme: Theme): CSSObject => ({
   borderRadius: CORNER,
   '&:focus-visible': { outline: `2px solid ${theme.maker.border.focused}`, outlineOffset: 2 },
   '& table': { width: '100%', borderCollapse: 'collapse', fontSize: 16, lineHeight: 1.45 },
+  // A column with a width keeps it, whatever is in it.
+  '& table:has(col[style^="width"])': { tableLayout: 'fixed' },
   '& :is(td, th)': {
     boxSizing: 'border-box',
     minWidth: 96,
@@ -65,8 +67,9 @@ export const table = (theme: Theme): CSSObject => ({
   '& th': {
     fontWeight: 600,
     color: lead(theme),
-    background: `color-mix(in srgb, ${lead(theme)} 8%, transparent)`,
   },
+  // A color of its own comes before the color of a heading.
+  '& th:not([data-cell])': { background: `color-mix(in srgb, ${lead(theme)} 8%, transparent)` },
   '& p': { margin: '0 0 0.4em' },
   '& p:last-child': { marginBottom: 0 },
 });

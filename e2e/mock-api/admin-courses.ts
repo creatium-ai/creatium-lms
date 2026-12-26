@@ -19,6 +19,7 @@ import type {
 import {
   addModuleBehind,
   canOpen,
+  copyModules,
   counted,
   isDivided,
   readModules,
@@ -407,6 +408,21 @@ function create({ state, body }: Call): Answer {
   return ok(course, CREATED);
 }
 
+/** A draft with the same words, picture and modules, under ids of its own. */
+function copyCourse(call: Call, course: Course): Answer {
+  const { token, state } = call;
+  const made = create({ ...call, body: { ...course, content: undefined } }).body as Course;
+  const copy = Object.assign(made, { title: `Copy of ${course.title}`, content: course.content });
+  const picture = state.pictures.get(course.id);
+  if (picture) {
+    const version = randomUUID();
+    state.pictures.set(copy.id, { ...picture, version });
+    copy.coverVersion = version;
+  }
+  copyModules(token, course, copy);
+  return ok(counted(token, copy), CREATED);
+}
+
 const SAMPLE_TITLE = 'A short welcome';
 
 /** One sample course, however often it is asked for. */
@@ -613,6 +629,12 @@ const ROUTES: readonly Route[] = [
       withCourse(call, id, (course) =>
         saveModules(call.token, course, isStarted(call, course), call.body),
       ),
+  },
+  {
+    method: 'POST',
+    pattern: at(`${ONE}\\/copy`),
+    access: MANAGE,
+    run: (call, [id]) => withCourse(call, id, (course) => copyCourse(call, course)),
   },
   {
     method: 'POST',

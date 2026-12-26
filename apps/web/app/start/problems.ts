@@ -10,6 +10,7 @@ export const ERROR = {
   email: 'Enter your work email. It has an @ in it.',
   code: 'This code is not right. Check the email and type it again, or send a new code.',
   old: 'That took too long. Press “Send a new code” and use that one.',
+  google: 'Continue with Google again to finish.',
   short: PASSWORD_PROBLEMS.short,
   password: NOT_ACCEPTED,
   full: 'No more companies can sign up here right now.',
@@ -27,6 +28,14 @@ export function waitFor(minutes?: number): string {
   return `Too many tries. Wait ${count} ${unit}${count === 1 ? '' : 's'}, then try again.`;
 }
 
+/** A Google sign-in that is too old, the first wrong field, or else the code. */
+function notValid(paths: ApiFailure['paths'] = []): Problem {
+  const field = (['ticket', 'name', 'slug', 'email', 'password', 'code'] as const).find((key) =>
+    paths.includes(`body.${key}`),
+  );
+  return field === 'ticket' ? 'google' : (field ?? 'code');
+}
+
 export function problemOf({ code, paths }: ApiFailure): Problem {
   if (code === 'too_many_requests') {
     return 'wait';
@@ -37,11 +46,5 @@ export function problemOf({ code, paths }: ApiFailure): Problem {
     }
     return paths?.includes('companies') ? 'full' : 'unavailable';
   }
-  if (code === 'validation_failed') {
-    const field = (['name', 'slug', 'email', 'password', 'code'] as const).find((key) =>
-      paths?.includes(`body.${key}`),
-    );
-    return field ?? 'code';
-  }
-  return 'unavailable';
+  return code === 'validation_failed' ? notValid(paths) : 'unavailable';
 }
