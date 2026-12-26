@@ -24,7 +24,13 @@ export const Facts = styled('dl')(({ theme }) => ({
   borderTop: `1px solid ${line}`,
   '& > div': { display: 'flex', justifyContent: 'space-between', gap: 24, padding: '8px 0' },
   '& dt': { minWidth: 0, overflowWrap: 'anywhere', color: theme.maker.text.secondary },
-  '& dd': { margin: 0, textAlign: 'right', fontWeight: theme.typography.fontWeightMedium },
+  '& dd': {
+    margin: 0,
+    minWidth: 0,
+    overflowWrap: 'anywhere',
+    textAlign: 'right',
+    fontWeight: theme.typography.fontWeightMedium,
+  },
   '& dd[data-tone="bad"]': { color: WARNING.words },
 }));
 
@@ -50,8 +56,18 @@ export const Changes = styled('div')(({ theme }) => ({
   '& > :only-child': { marginRight: 'auto' },
   [theme.breakpoints.down('sm')]: {
     flexDirection: 'column',
-    '& > button': { width: '100%', height: 46 },
+    '& button': { width: '100%', height: 46 },
   },
+}));
+
+/** What changes how the course stands for them, side by side. A phone has each on its own line. */
+export const Group = styled('div')(({ theme }) => ({
+  display: 'flex',
+  flexWrap: 'wrap',
+  justifyContent: 'flex-end',
+  gap: theme.maker.space.xs,
+  '&:empty': { display: 'none' },
+  [theme.breakpoints.down('sm')]: { display: 'contents' },
 }));
 
 /** Brown, as everywhere in the admin where something is taken away. */

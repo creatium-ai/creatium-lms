@@ -5,6 +5,7 @@ import { useRef, useState } from 'react';
 import { enrolRoundAction, removeLearnerAction } from '../_actions/actions';
 import { failureText } from '../_copy/reasons';
 import { outcomeText } from '../_enrol/enrol-copy';
+import { useMarks } from '../_mark/useMarks';
 import { LEARNERS_COPY } from './learners-copy';
 import type { LearnerRow } from './model';
 
@@ -47,6 +48,7 @@ export function useLearnerActions(courseId: string) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<LearnerMessage | null>(null);
   const sending = useRef(false);
+  const marks = useMarks(courseId, setMessage);
 
   const run = async (change: typeof removed, row: LearnerRow) => {
     if (sending.current) {
@@ -67,6 +69,7 @@ export function useLearnerActions(courseId: string) {
     /** Whose due date is being changed. */
     dating,
     changeDue: setDating,
+    marks,
     say: (text: string) => setMessage({ ok: true, text }),
     busy,
     message,

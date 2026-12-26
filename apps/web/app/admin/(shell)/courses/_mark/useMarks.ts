@@ -1,0 +1,56 @@
+import type { EnrolmentParams, MarkCompleteBody } from '@open-lms/contracts';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { markLearnerAction, unmarkLearnerAction } from '../_actions/actions';
+import type { MarkResult } from '../_actions/mark';
+import { marked, takeBackFailed, takenBack } from './mark-copy';
+
+/** Somebody in the list of learners. */
+export type Markable = Pick<EnrolmentParams, 'userId'> & { name: string };
+
+type Say = (message: { text: string; ok: boolean }) => void;
+
+const said = (result: MarkResult, name: string) =>
+  result.kind === 'done'
+    ? { ok: true, text: takenBack(name, result.completedAt) }
+    : { ok: false, text: takeBackFailed(result, name) };
+
+/** Marking a learner as complete, and taking that back, which is asked first. */
+export function useMarks(courseId: string, say: Say) {
+  const router = useRouter();
+  const [marking, setMarking] = useState<Markable | null>(null);
+  const [undoing, setUndoing] = useState<Markable | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const takeBack = async ({ userId, name }: Markable): Promise<void> => {
+    setBusy(true);
+    const unreachable = { kind: 'unreachable' } as const;
+    const result = await unmarkLearnerAction(courseId, userId).catch(() => unreachable);
+    say(said(result, name));
+    setBusy(false);
+    setUndoing(null);
+    router.refresh();
+  };
+
+  return {
+    marking,
+    undoing,
+    busy,
+    mark: (who: Markable) => setMarking(who),
+    undo: (who: Markable) => setUndoing(who),
+    close: () => {
+      setMarking(null);
+      setUndoing(null);
+    },
+    send: ({ userId }: Markable, mark: MarkCompleteBody) =>
+      markLearnerAction(courseId, userId, mark),
+    onMarked: ({ name }: Markable) => {
+      say({ ok: true, text: marked(name) });
+      setMarking(null);
+      router.refresh();
+    },
+    takeBack: () => (undoing && !busy ? takeBack(undoing) : Promise.resolve()),
+  };
+}
+
+export type Marks = ReturnType<typeof useMarks>;

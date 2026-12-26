@@ -1,0 +1,83 @@
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { aLearner, LEARNER_ID } from '../../../../../../test/courses';
+import { renderInTheme } from '../../../../../../test/render';
+import { markLearnerAction, unmarkLearnerAction } from '../../_actions/actions';
+import { LearnersSection } from '../../_learners/LearnersSection';
+import { toRow } from '../../_learners/model';
+
+const refresh = vi.fn();
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh }),
+  usePathname: () => '/admin/courses/c1',
+}));
+vi.mock('../../_actions/actions', () => ({
+  markLearnerAction: vi.fn(),
+  unmarkLearnerAction: vi.fn(),
+}));
+
+const AT = '2026-12-01T10:00:00.000Z';
+const MARKED = {
+  completedAt: AT,
+  completionMark: { byName: 'Robin Vale', reason: 'Attended the class' },
+};
+
+const show = (learner = aLearner()) =>
+  renderInTheme(
+    <LearnersSection
+      course={{ id: 'c1', title: 'Price talk' }}
+      view={{ kind: 'learners', rows: [toRow(learner)], after: null, next: null }}
+      base="/admin/courses/c1?tab=people"
+      abilities={{ enrol: true, remove: true } as never}
+    />,
+  );
+const press = (name: string) =>
+  act(async () => {
+    fireEvent.click(screen.getByRole('button', { name }));
+    await Promise.resolve();
+  });
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+describe('a mark, from the list of learners', () => {
+  it('is made in a dialog of its own, and said on the page', async () => {
+    vi.mocked(markLearnerAction).mockResolvedValue({ kind: 'done', completedAt: AT });
+    show();
+    await press('Grace Mbeki');
+    await press('Mark as complete');
+    fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'On site' } });
+    await press('Mark as complete');
+    expect(markLearnerAction).toHaveBeenCalledWith(
+      'c1',
+      LEARNER_ID,
+      expect.objectContaining({ reason: 'On site' }),
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('Grace Mbeki is marked as complete.')).toBeTruthy();
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it.each([
+    [{ kind: 'done', completedAt: null } as const, 'The mark of Grace Mbeki is taken back.'],
+    [
+      { kind: 'done', completedAt: '2026-11-20T10:00:00.000Z' } as const,
+      'The mark is taken back. Grace Mbeki finished the course on 20 Nov 2026.',
+    ],
+    [{ kind: 'conflict' } as const, 'Grace Mbeki has no mark any more. Reload the page.'],
+  ])('is taken back once that is confirmed', async (answer, words) => {
+    vi.mocked(unmarkLearnerAction).mockResolvedValue(answer);
+    show(aLearner(MARKED));
+    await press('Grace Mbeki');
+    await press('Take back the mark');
+    const question = screen.getByRole('alertdialog');
+    expect(question.textContent).toContain('Grace Mbeki is then as far as their lessons say.');
+    expect(unmarkLearnerAction).not.toHaveBeenCalled();
+    await press('Take back the mark');
+    expect(unmarkLearnerAction).toHaveBeenCalledWith('c1', LEARNER_ID);
+    expect(screen.getByText(words)).toBeTruthy();
+    expect(refresh).toHaveBeenCalled();
+  });
+});
