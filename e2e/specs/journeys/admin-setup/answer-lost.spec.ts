@@ -175,5 +175,11 @@ test('a mail account and a test email each say what may have happened', async ({
 
   await answersCome();
   await button(page, 'Save').click();
+  // The first save reached the API. Confirm the warning before replacing the saved password.
+  await expect(main(page).getByRole('alert')).toContainText(
+    'Your password would replace the saved one.',
+  );
+  await expect(main(page).getByLabel('App password', { exact: true })).toHaveValue(PASSWORD);
+  await button(page, 'Save').click();
   await expect(main(page).getByRole('status')).toContainText('Saved.');
 });
