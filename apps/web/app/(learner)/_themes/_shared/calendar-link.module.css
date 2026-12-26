@@ -18,6 +18,11 @@
   margin: 8px 0 4px;
 }
 
+/* Empty it takes no room. */
+.said:not(:empty) {
+  margin-top: 10px;
+}
+
 /* One line, cut at its end: the button copies all of it. */
 .link input {
   flex: 1 1 200px;
@@ -29,7 +34,8 @@
   font-size: 16px;
   color: var(--ink);
   text-overflow: ellipsis;
-  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  /* As the field of the person's name: white, and dark in the Room, which has no such white. */
+  background: var(--white, rgb(0 0 0 / 28%));
   border: 1px solid color-mix(in srgb, var(--ink) 60%, transparent);
   border-radius: 8px;
 }

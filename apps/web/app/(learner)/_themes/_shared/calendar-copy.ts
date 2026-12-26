@@ -33,7 +33,7 @@ export const QUESTIONS: Readonly<
 > = {
   renew: {
     title: 'Make a new link?',
-    message: 'The link you have now stops working. Add the new one to your calendar app.',
+    message: 'The link you use now stops working. Add the new one to your calendar app.',
     confirmLabel: 'Make a new link',
   },
   end: {

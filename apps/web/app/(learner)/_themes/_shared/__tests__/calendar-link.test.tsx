@@ -72,6 +72,10 @@ describe.each(THEMES)('due dates in your calendar, in $name', ({ Settings }) => 
     expect(card().getByRole('status').textContent).toBe('Your calendar link is ready.');
     expect(document.activeElement).toBe(button('Copy link'));
     expect(card().getByText(/shown only this once/)).toBeTruthy();
+    // Only what is of use now: a new one again, and since when, come once this one is copied.
+    expect(button('Make a new link')).toBeNull();
+    expect(card().queryByText(/^On since/)).toBeNull();
+    expect(button('Turn off')).not.toBeNull();
     expect(card().getByText(ANYONE)).toBeTruthy();
     // Other pages the browser keeps would still say that there is none.
     expect(navigation.refresh).toHaveBeenCalled();
@@ -113,7 +117,9 @@ describe.each(THEMES)('due dates in your calendar, in $name', ({ Settings }) => 
     open(SINCE);
     await press('Make a new link');
     expect(makeCalendarLink).not.toHaveBeenCalled();
-    expect(screen.getByRole('alertdialog').textContent).toMatch(/now stops working/);
+    expect(screen.getByRole('alertdialog').textContent).toContain(
+      'The link you use now stops working. Add the new one to your calendar app.',
+    );
     await agree('Make a new link');
     expect(field()?.value).toBe(linkTo('two'));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());

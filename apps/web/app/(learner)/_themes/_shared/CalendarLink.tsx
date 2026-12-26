@@ -17,23 +17,21 @@ interface PartProps {
   next: Ref<HTMLButtonElement>;
 }
 
-function About({ since }: { since: string | null }): JSX.Element {
+function About({ since, url }: Pick<CalendarLinkState, 'since' | 'url'>): JSX.Element {
   return (
     <div className={styles.about}>
-      <p>
-        {since === null ? (
-          COPY.offer
-        ) : (
-          <>
-            {COPY.since} <LocalDate iso={since} brief />
-          </>
-        )}
-      </p>
+      {since === null ? <p>{COPY.offer}</p> : null}
+      {since === null || url !== null ? null : (
+        <p>
+          {COPY.since} <LocalDate iso={since} brief />
+        </p>
+      )}
       <p>{COPY.anyone}</p>
     </div>
   );
 }
 
+/** A link that was just made is there to be copied, so it offers no other one beside it. */
 function Actions({ link, next }: PartProps): JSX.Element {
   const { since, url, busy, ask, make } = link;
   return (
@@ -42,12 +40,9 @@ function Actions({ link, next }: PartProps): JSX.Element {
         <Press ref={next} label={COPY.make} busy={busy} onPress={() => void make()} />
       ) : (
         <>
-          <Press
-            ref={url === null ? next : undefined}
-            label={COPY.renew}
-            busy={busy}
-            onPress={() => ask('renew')}
-          />
+          {url === null ? (
+            <Press ref={next} label={COPY.renew} busy={busy} onPress={() => ask('renew')} />
+          ) : null}
           <Press label={COPY.end} busy={busy} onPress={() => ask('end')} />
         </>
       )}
@@ -59,10 +54,10 @@ function Said({ said, problem }: Pick<CalendarLinkState, 'said' | 'problem'>): J
   const { settings } = useLook();
   return (
     <>
-      <p role="status" className={settings.note}>
+      <p role="status" className={`${settings.note} ${styles.said}`}>
         {said}
       </p>
-      <p role="alert" className={settings.note}>
+      <p role="alert" className={`${settings.note} ${styles.said}`}>
         {problem}
       </p>
     </>
@@ -101,7 +96,7 @@ export function CalendarLink({ since }: Link): JSX.Element {
         <h2>{COPY.title}</h2>
       </div>
       {url === null ? null : <FreshLink key={url} url={url} next={next} tell={link.tell} />}
-      <About since={link.since} />
+      <About since={link.since} url={url} />
       <Actions link={link} next={next} />
       <Said said={link.said} problem={link.problem} />
       <Question link={link} />
