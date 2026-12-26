@@ -74,8 +74,10 @@ export function ToolLessonFields(props: ToolLessonFieldsProps): JSX.Element {
         error={errors.url}
         onChange={(event) => set({ url: event.target.value })}
       />
-      <S.Note>{`${SETTINGS_TEXT.tab} ${SETTINGS_TEXT.onResult}`}</S.Note>
-      <NoResultYet tool={view.tools.find(({ id }) => id === values.toolId)} />
+      <div>
+        <S.Note>{`${SETTINGS_TEXT.tab} ${SETTINGS_TEXT.onResult}`}</S.Note>
+        <NoResultYet tool={view.tools.find(({ id }) => id === values.toolId)} />
+      </div>
     </S.Steps>
   );
 }

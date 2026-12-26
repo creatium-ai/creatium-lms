@@ -3,6 +3,7 @@
 import { MAX_DESCRIPTION_LENGTH, MAX_EMBED_LENGTH, MAX_TITLE_LENGTH } from '@open-lms/contracts';
 import { Notice, RadioGroup, Switch, TextField } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
+import { NoResultNote } from '../_tool/NoResultNote';
 import { noResultFrom } from '../_tool/tool-copy';
 import { CategoryField } from './CategoryField';
 import { isKeepingFile, type FieldErrors, type FormRules, type FormValues } from './course-form';
@@ -174,9 +175,7 @@ function OrderField({ values, set, disabled, silentTools = [] }: FieldsProps): J
         disabled={disabled}
         onChange={(inOrder) => set({ inOrder })}
       />
-      <div role="status">
-        {isTold ? <Notice tone="info">{noResultFrom(silentTools)}</Notice> : null}
-      </div>
+      <NoResultNote text={isTold ? noResultFrom(silentTools) : null} />
     </S.Order>
   );
 }
