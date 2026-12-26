@@ -45,7 +45,7 @@ test('the People tab shows who is overdue, and gives them as a file', async ({
 
   await test.step('the file has them and no one else', async () => {
     const { name, header, people } = await exported(page, courses);
-    expect(name).toMatch(/^Data privacy-\d{4}-\d{2}-\d{2}\.csv$/);
+    expect(name).toMatch(/^Overdue, Data privacy-\d{4}-\d{2}-\d{2}\.csv$/);
     expect(header).toContain('Name');
     expect(people).toHaveLength(1);
     expect(people[0]).toContain(OVERDUE);

@@ -142,6 +142,28 @@ describe('the learners of a course as a CSV file', () => {
   });
 });
 
+describe('people whose account is deactivated', () => {
+  it('are in the file, marked, so that nobody writes to them by mistake', async () => {
+    const left = await seedCourse(w.db, tree.org);
+    const enrolled = async (displayName: string, completedAt?: Date) => {
+      const userId = await seedPerson(w.db, tree.org, {
+        displayName,
+        status: 'deactivated',
+        deactivatedAt: PAST,
+      });
+      const values = { organisationId: tree.org, userId, courseId: left, createdAt: JOINED };
+      await w.db.insert(schema.enrolments).values({ ...values, dueAt: PAST, completedAt });
+    };
+    await enrolled('Gone');
+    await enrolled('Gone and done', PAST);
+    const lines = linesOf((await take({ status: 'all' }, admin, left)).text).slice(1);
+    expect(lines.sort()).toEqual([
+      '"Gone and done","","Deactivated","2025-12-01","2026-01-10","No","2026-01-10",""',
+      '"Gone","","Deactivated","2025-12-01","2026-01-10","No","",""',
+    ]);
+  });
+});
+
 describe('the file of a manager of some teams', () => {
   it('holds only people in those teams, and only the teams they manage', async () => {
     const { text } = await take({ status: 'all' }, manager);

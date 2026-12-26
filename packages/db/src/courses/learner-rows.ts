@@ -11,6 +11,8 @@ export interface LearnerProgress extends EnrolmentProgress {
   displayName: string | null;
   /** Only for someone without a name. */
   email: string | null;
+  /** Their account is, whatever they did in the course. */
+  deactivated: boolean;
   /** False while only a rule or a learning path keeps them enrolled. */
   byHand: boolean;
   /** The due date given to this person alone. A rule can make `dueAt` earlier. */
@@ -59,6 +61,7 @@ export function learnerRows(db: Database, chosen: Chosen, order: SQL[]) {
       course: { id: courses.id, title: courses.title },
       displayName: users.displayName,
       email: sql<string | null>`case when ${users.displayName} is null then ${users.email} end`,
+      deactivated: sql<boolean>`${users.status} = 'deactivated'`,
       attempt: attempts,
       due: dueOfEnrolment,
       at: enrolledAtText,
@@ -79,6 +82,7 @@ export const toLearner = (row: LearnerRow): LearnerProgress => ({
   userId: row.enrolment.userId,
   displayName: row.displayName,
   email: row.email,
+  deactivated: row.deactivated,
   byHand: row.enrolment.byHand,
   ownDueAt: row.enrolment.dueAt,
   endsAt: row.enrolment.removedAt ? null : row.enrolment.endsAt,

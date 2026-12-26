@@ -29,8 +29,8 @@ const NO_NAME = 'learners';
 const NOT_IN_A_NAME = /[\\/:*?"<>|\p{Cc}\s]+/gu;
 const ENDS = /^[. ]+|[. ]+$/g;
 
-/** The course's name as the start of a file's name. */
-export function fileNameOf(title: string): string {
-  const plain = title.replaceAll(NOT_IN_A_NAME, ' ').replaceAll(ENDS, '');
+/** What a file holds, in words, as the start of its name. */
+export function fileNameOf(words: string): string {
+  const plain = words.replaceAll(NOT_IN_A_NAME, ' ').replaceAll(ENDS, '');
   return [...plain].slice(0, LONGEST).join('').trimEnd() || NO_NAME;
 }
