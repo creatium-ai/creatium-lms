@@ -48,6 +48,7 @@ import {
   type CallName,
   type Session,
 } from './sessions.ts';
+import { answerTool } from './tool-page.ts';
 
 const ID = '([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})';
 const ANY = '([^/]+)';
@@ -281,6 +282,7 @@ interface Control {
   itemId?: string;
   count?: number;
   dueAt?: string;
+  endsAt?: string | null;
 }
 
 /** The course and, when it is made of modules, everything in it. */
@@ -318,6 +320,9 @@ const CONTROLS: Record<string, (session: Session, control: Control) => void> = {
         course.content = { ...course.content, file: uploadedFile(randomUUID()) };
       }
     }),
+  // An admin turns on that the lessons of a course open in order.
+  'in-order': (session, { courseId }) =>
+    heldIn(session, courseId).forEach((held) => void (held.course.inOrder = true)),
   unpublish: (session, { courseId }) =>
     heldIn(session, courseId).forEach((held) => void (held.course.published = false)),
   remove: (session, { courseId }) =>
@@ -336,6 +341,11 @@ const CONTROLS: Record<string, (session: Session, control: Control) => void> = {
     session.enrolments
       .filter(({ course }) => course.id === courseId)
       .forEach((held) => void (held.dueAt = dueAt ?? null)),
+  // An admin sets or takes away the day the person's access ends.
+  'set-end': (session, { courseId, endsAt }) =>
+    session.enrolments
+      .filter(({ course }) => course.id === courseId)
+      .forEach((held) => void (held.endsAt = endsAt ?? null)),
   // An author takes one item out of a course.
   'remove-item': (session, { courseId, itemId }) =>
     heldIn(session, courseId)
@@ -405,6 +415,7 @@ export function answerLearner(req: IncomingMessage, res: ServerResponse, url: UR
     answerUploaded(req, res, url) ||
     answerPreview(req, res, url, sessionFor(tokenOf(req.headers.authorization))) ||
     answerPackage(req, res, url) ||
+    answerTool(req, res, url) ||
     answerMedia(req, res, url)
   );
 }

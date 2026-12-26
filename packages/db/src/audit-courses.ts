@@ -83,6 +83,7 @@ export const COURSE_FIELDS = [
   'category',
   'thumbnailUrl',
   'content',
+  'inOrder',
 ] as const;
 export type CourseField = (typeof COURSE_FIELDS)[number];
 type CourseChange = { changed: CourseField[] };

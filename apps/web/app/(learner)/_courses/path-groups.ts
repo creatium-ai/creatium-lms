@@ -95,16 +95,27 @@ export const ownDue = (dueAt: string | null, isFinished: boolean): PathDue | nul
 
 /** The same for a course read by itself, which says what its learning paths ask for too. */
 export const dueOfCourse = (
-  { dueAt, pathDueAt }: Pick<MyCourse, 'dueAt' | 'pathDueAt'>,
+  { dueAt, pathDueAt, ended }: Pick<MyCourse, 'dueAt' | 'pathDueAt' | 'ended'>,
   isFinished: boolean,
 ): PathDue | null =>
-  soonest([dueAt, pathDueAt ?? null].flatMap((day) => ownDue(day, isFinished) ?? [])) ?? null;
+  // Nothing can be done in a course that has closed, so nothing in it is due.
+  ended
+    ? null
+    : (soonest([dueAt, pathDueAt ?? null].flatMap((day) => ownDue(day, isFinished) ?? [])) ?? null);
 
 /** When the course has to be done: its own date or that of a path that holds it, the soonest. */
-export const dueOfRow = (groups: readonly PathGroup[], row: CourseRow): PathDue | undefined =>
-  soonest(
+export function dueOfRow(groups: readonly PathGroup[], row: CourseRow): PathDue | undefined {
+  if (row.access?.ended) {
+    return undefined;
+  }
+  return soonest(
     groups
       .filter((group) => group.steps.some((step) => step.row?.key === row.key))
       .flatMap(({ isDone, due }) => (isDone || due === null ? [] : [due]))
       .concat(ownDue(row.dueAt, row.state === 'completed' || row.added > 0) ?? []),
   );
+}
+
+/** Whether the home can be opened on it: something left to do, and a way in. */
+export const canPick = ({ state, href, access }: CourseRow): boolean =>
+  state !== 'completed' && href !== null && !access?.ended;

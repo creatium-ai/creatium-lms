@@ -567,6 +567,11 @@ const requests: Record<string, With | With[]> = {
     () => '/admin/mcp',
     () => ({ enabled: false, chatgpt: false, claude: false, version: 1 }),
   ),
+  'GET /admin/course-emails': at(() => '/admin/course-emails'),
+  'PUT /admin/course-emails': at(
+    () => '/admin/course-emails',
+    () => ({ enabled: false }),
+  ),
   'POST /admin/scim/tokens': at(
     () => '/admin/scim/tokens',
     () => ({ label: 'New' }),

@@ -163,3 +163,22 @@ describe('what can be changed of a learner', () => {
     expect(facts()).toContain('Reason: Attended the class on site');
   });
 });
+
+describe('a learner whose access ends', () => {
+  it('says the day, and offers both dates to change', () => {
+    show(aLearner({ endsAt: '2999-01-14T23:59:59.000Z' }));
+    expect(facts()).toContain('Access ends: 14 Jan 2999');
+    expect(buttons()).toContain('Change dates');
+  });
+
+  it('says it has ended', () => {
+    show(aLearner({ endsAt: '2020-01-14T23:59:59.000Z' }));
+    expect(facts()).toContain('Access ended: 14 Jan 2020');
+  });
+
+  it('offers only the end where the due date comes from a rule', () => {
+    show(aLearner({ byHand: false, endsAt: null }));
+    expect(buttons()).toContain('Change when access ends');
+    expect(buttons()).not.toContain('Change dates');
+  });
+});

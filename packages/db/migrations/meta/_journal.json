@@ -523,8 +523,29 @@
     {
       "idx": 74,
       "version": "7",
-      "when": 1798271007424,
-      "tag": "0074_completion_marks",
+      "when": 1798266019743,
+      "tag": "0074_course_emails",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1798282144308,
+      "tag": "0075_tool_lessons",
+      "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1798282173000,
+      "tag": "0076_lessons_open_in_order",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1798285124055,
+      "tag": "0077_completion_marks",
       "breakpoints": true
     }
   ]

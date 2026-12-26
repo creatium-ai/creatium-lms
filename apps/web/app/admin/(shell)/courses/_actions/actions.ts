@@ -21,6 +21,7 @@ import {
 } from './change';
 import { makeCopy, type CopyResult } from './copy';
 import { removeCourse, type DeleteResult } from './delete';
+import { setDates, type DatesResult } from './dates';
 import { setOwnDue, setRuleDue, type DueResult } from './due';
 import { markLearner, unmarkLearner, type MarkResult } from './mark';
 import {
@@ -103,6 +104,14 @@ export async function enrolRoundAction(
   return enrolRound(courseId, userIds, due);
 }
 
+export async function changeDatesAction(
+  courseId: string,
+  userId: string,
+  change: unknown,
+): Promise<DatesResult> {
+  return setDates(courseId, userId, change);
+}
+
 export async function changeOwnDueAction(
   courseId: string,
   userId: string,
@@ -132,8 +141,9 @@ export async function changeRuleDueAction(
   courseId: string,
   ruleId: string,
   due: unknown,
+  was: unknown,
 ): Promise<DueResult> {
-  return setRuleDue(courseId, ruleId, due);
+  return setRuleDue(courseId, ruleId, due, was);
 }
 
 export async function removeLearnerAction(courseId: string, userId: string): Promise<RemoveResult> {

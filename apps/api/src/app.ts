@@ -164,9 +164,9 @@ function registerDataRoutes(
   registerAuditEventRoutes(api, db);
   registerContentRoutes(api, db, lti, { scorm, sampleCourses, webOrigin: invites.webOrigin });
   registerLtiToolRoutes(api, db, lti);
-  registerLibraryRoutes(api, db);
+  registerLibraryRoutes(api, db, lti);
   registerAiProviderRoutes(api, db, options.aiProviders ?? NO_AI_PROVIDERS);
-  registerMailRoutes(api, db, options.mail);
+  registerMailRoutes(api, db, options.mail, invites);
 }
 
 /** The launch routes exist only on an install that holds a launch key. */

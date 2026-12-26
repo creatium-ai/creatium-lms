@@ -37,9 +37,10 @@ async function readAs(actor: typeof admin, personId?: string) {
   const take = ({ as }: { as: string }, rows: PersonRow[]) => {
     data[as] = [...(data[as] ?? []), ...rows];
   };
+  const file = { take, finish: () => Promise.resolve('the file') };
   const outcome = await (personId === undefined
-    ? exportOwnData(t.db, actor, take)
-    : exportPersonData(t.db, { actor, policy: anyone, personId }, take));
+    ? exportOwnData(t.db, actor, file)
+    : exportPersonData(t.db, { actor, policy: anyone, personId }, file));
   return { outcome, data };
 }
 const records = () =>
@@ -51,7 +52,7 @@ const records = () =>
 describe("one person's data", () => {
   it('has rows of every table in the list', async () => {
     const { outcome, data } = await readAs(admin, seeded.person.id);
-    expect(outcome).toEqual({ ok: true });
+    expect(outcome).toEqual({ ok: true, file: 'the file' });
     expect(Object.keys(data)).toEqual(GIVEN_TABLES.map(({ as }) => as));
     expect(Object.keys(data).filter((as) => data[as].length === 0)).toEqual([]);
   });
@@ -181,7 +182,9 @@ describe('the record of an export', () => {
     let taken = 0;
     const policy = { ...anyone, mayManage: () => false };
     const ask = { actor: admin, policy, personId: seeded.person.id };
-    const outcome = await exportPersonData(t.db, ask, () => void (taken += 1));
+    const count = () => void (taken += 1);
+    const finish = () => Promise.resolve(count());
+    const outcome = await exportPersonData(t.db, ask, { take: count, finish });
     expect([outcome, taken]).toEqual([{ ok: false, refused: 'above_actor' }, 0]);
     expect((await records()).length).toBe(before);
   });
@@ -193,9 +196,18 @@ describe('the record of an export', () => {
     const outcome = await exportPersonData(
       t.db,
       { actor: admin, policy, personId: seeded.person.id },
-      () => void (isAllowed = false),
+      { take: () => void (isAllowed = false), finish: () => Promise.resolve() },
     );
     expect(outcome).toEqual({ ok: false, refused: 'not_allowed' });
+    expect((await records()).length).toBe(before);
+  });
+
+  it('is not made when the file cannot be finished', async () => {
+    const before = (await records()).length;
+    const finish = () => Promise.reject(new Error('too large'));
+    const ask = { actor: admin, policy: anyone, personId: seeded.person.id };
+    const made = exportPersonData(t.db, ask, { take: () => undefined, finish });
+    await expect(made).rejects.toThrow('too large');
     expect((await records()).length).toBe(before);
   });
 });

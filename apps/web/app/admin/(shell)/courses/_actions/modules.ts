@@ -1,5 +1,10 @@
 import 'server-only';
-import { CourseParams, MAX_SEARCH_LENGTH, SaveModulesBody } from '@open-lms/contracts';
+import {
+  CourseParams,
+  MAX_SEARCH_LENGTH,
+  SaveModulesBody,
+  type SavedItem,
+} from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { fetchModules, saveModules, type ModulesResult } from '../../../../_api/course-modules';
@@ -21,10 +26,23 @@ const BROKEN = { kind: 'failed', requestId: null } as const;
 
 const PLACE = /\bmodules\.(\d+)\.items\.(\d+)\./;
 
-/** What the item at this place of a save is called. */
-function titleAt(path: string, sent: SaveModulesBody | undefined): string | null {
+/** The item at this place of a save. */
+function itemAt(path: string, sent: SaveModulesBody | undefined): SavedItem | undefined {
   const [, module, item] = PLACE.exec(path) ?? [];
-  return sent?.modules[Number(module)]?.items[Number(item)]?.title ?? null;
+  return sent?.modules[Number(module)]?.items[Number(item)];
+}
+
+const titleAt = (path: string, sent: SaveModulesBody | undefined): string | null =>
+  itemAt(path, sent)?.title ?? null;
+
+/** The lesson whose tool the API refused. One from the library has its tool from there. */
+function refusedTool(
+  { paths }: { paths: readonly string[] },
+  sent: SaveModulesBody | undefined,
+): Failure | null {
+  const item = paths.map((path) => itemAt(path, sent)).find((found) => found !== undefined);
+  const hasTool = item?.content?.kind === 'lti' || item?.libraryItemId !== undefined;
+  return hasTool ? { kind: 'tool_refused', title: item?.title ?? null } : null;
 }
 
 function answerOf(result: ModulesResult, sent?: SaveModulesBody): ModulesAnswer {
@@ -34,7 +52,11 @@ function answerOf(result: ModulesResult, sent?: SaveModulesBody): ModulesAnswer 
   if (result.kind === 'not_in_library') {
     return { kind: result.kind, title: titleAt(result.path, sent) };
   }
-  return result.kind === 'modules_changed' ? { kind: result.kind } : failureOf(result);
+  if (result.kind === 'modules_changed') {
+    return { kind: result.kind };
+  }
+  const refused = result.kind === 'invalid' ? refusedTool(result, sent) : null;
+  return refused ?? failureOf(result);
 }
 
 export async function readCourseModules(id: unknown): Promise<ModulesAnswer> {
