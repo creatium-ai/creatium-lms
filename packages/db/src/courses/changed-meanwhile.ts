@@ -28,12 +28,18 @@ type ContentSeen = CourseContentValues & { videoId?: string };
 
 type Text = CourseRow[TextField];
 
-/** A text as a save would store it, so spaces, or an empty text for none, are no difference. */
+/** Lines as a form reads them back: one space for each run of any kind, and no empty ones. */
+const plainLines = (lines: readonly string[]): string[] =>
+  lines
+    .join('\n')
+    .split(/[\r\n]+/)
+    .map((line) => line.replace(/\s+/g, ' ').trim())
+    .filter((line) => line !== '');
+
+/** A text without what a form does not keep, so spaces, or an empty text for none, are no difference. */
 const plain = (value: Text): string =>
   JSON.stringify(
-    Array.isArray(value)
-      ? value.map((line) => line.trim()).filter((line) => line !== '')
-      : value?.trim() || null,
+    Array.isArray(value) ? plainLines(value) : value?.replace(/\r\n?/g, '\n').trim() || null,
   );
 
 const isSame = (one: Text, other: Text): boolean => plain(one) === plain(other);
