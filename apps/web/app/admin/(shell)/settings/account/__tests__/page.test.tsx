@@ -111,15 +111,8 @@ const UNREADABLE = {
   failure: { code: 'unexpected', status: 200, requestId: null },
 } as const;
 
-const CUT_OFF = {
-  ok: false,
-  failure: {
-    code: 'auth_unavailable',
-    status: 503,
-    requestId: null,
-    paths: [CHANGE_CUT_OFF],
-  },
-} as const;
+const DOWN = refused('auth_unavailable', 503);
+const CUT_OFF = { ...DOWN, failure: { ...DOWN.failure, paths: [CHANGE_CUT_OFF] } };
 
 it.each([
   ['no answer came', () => Promise.resolve(LOST)],
