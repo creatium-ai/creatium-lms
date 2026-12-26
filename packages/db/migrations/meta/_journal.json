@@ -544,8 +544,15 @@
     {
       "idx": 77,
       "version": "7",
-      "when": 1798283908657,
-      "tag": "0077_deleted_courses",
+      "when": 1798287930924,
+      "tag": "0077_search_checklists",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1798289837820,
+      "tag": "0078_deleted_courses",
       "breakpoints": true
     }
   ]
