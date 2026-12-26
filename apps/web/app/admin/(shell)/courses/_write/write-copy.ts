@@ -70,10 +70,32 @@ export const WRITE_COPY = {
   removeRow: 'Remove row',
   removeColumn: 'Remove column',
   removeTable: 'Remove table',
+  merge: 'Merge or split cells',
+  wider: 'Wider column',
+  narrower: 'Narrower column',
+  sortUp: 'Sort A to Z',
+  sortDown: 'Sort Z to A',
+  cellColor: 'Cell color',
   fold: 'Fold-out',
   foldTitle: 'Title',
   foldOpen: 'Open',
   foldClose: 'Close',
+  math: 'Equation',
+  mathTyped: 'Equation in LaTeX',
+  mathHint: 'E = mc^2',
+  fraction: 'Fraction',
+  power: 'Power',
+  root: 'Root',
+  sum: 'Sum',
+  change: 'Change',
+  find: 'Find and replace',
+  previous: 'Previous',
+  next: 'Next',
+  exact: 'Match capitals',
+  replaceWith: 'Replace with',
+  replace: 'Replace',
+  replaceAll: 'Replace all',
+  symbol: 'Special characters',
   undo: 'Undo',
   redo: 'Redo',
   linkAddress: 'Link address',
@@ -98,6 +120,10 @@ export const WRITE_COPY = {
   small: 'Small',
   medium: 'Medium',
   full: 'Full',
+  position: 'Position',
+  left: 'Left',
+  middle: 'Middle',
+  right: 'Right',
   buttonLabel: 'Button text',
   buttonBad: 'Write what the button says.',
   adding: 'Adding the picture',
@@ -107,6 +133,13 @@ export const WRITE_COPY = {
   tableConverted: 'Nested or oversized tables were pasted as text and links.',
   leftOut: 'Pictures were left out. Add them with Picture.',
 } as const;
+
+const wordsOf = (count: number): string => (count === 1 ? '1 word' : `${count} words`);
+export const countText = (all: number, chosen?: number): string =>
+  chosen === undefined ? wordsOf(all) : `${chosen} of ${wordsOf(all)}`;
+export const foundText = (at: number, count: number): string =>
+  count === 0 ? 'Not found' : `${at} of ${count}`;
+export const replacedText = (count: number): string => `${count} replaced`;
 
 export type SaveState =
   'quiet' | 'waiting' | 'saved' | 'failed' | 'changed' | 'too_long' | 'too_many_embeds' | 'refused';

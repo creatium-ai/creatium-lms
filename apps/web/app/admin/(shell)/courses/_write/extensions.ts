@@ -6,6 +6,8 @@ import { StarterKit } from '@tiptap/starter-kit';
 import { linkOf } from './addresses';
 import { BOXES } from './boxes';
 import { PageEmbedNode } from './embed-node';
+import { FindWords } from './find';
+import { PageMathNode } from './inline-parts';
 import { LineMark } from './line-here';
 import { itemKeys, LineLooks } from './line-look';
 import { PageButtonNode, PageNoteNode, PagePicture, PageVideoNode } from './nodes';
@@ -45,9 +47,11 @@ export const EXTENSIONS = [
   PageEmbedNode,
   PageButtonNode,
   PageNoteNode,
+  PageMathNode,
   ...BOXES,
   ...WORD_MARKS,
   LineLooks,
+  FindWords,
   LineMark,
   // It is there before the first press, too: the styles show it on an empty page only.
   Placeholder.configure({

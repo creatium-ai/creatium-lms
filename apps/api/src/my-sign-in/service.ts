@@ -1,6 +1,8 @@
 import { needsCode, type MySignIn } from '@open-lms/contracts';
 import {
   changeOwnSignIn,
+  endGoogleLink,
+  googleSince,
   lmsOfAccount,
   noteTwoStepOn,
   type Database,
@@ -83,11 +85,25 @@ async function needOf(db: Database, principal: Principal): Promise<CodeNeed | un
   };
 }
 
+/** A link from before the password they have now no longer opens anything, so it is not shown. */
+async function googleOf(
+  db: Database,
+  subject: string,
+  { passwordSince = 0 }: OwnAccount,
+): Promise<Pick<MySignIn, 'google'>> {
+  const since = await googleSince(db, subject);
+  return since && since.getTime() >= passwordSince
+    ? { google: { since: since.toISOString() } }
+    : {};
+}
+
 async function look({ db, own }: MySignInDeps, { principal, log }: Me) {
   const moment = signInOf(principal);
   const account = own && moment && (await ask(log, () => own.look(moment.subject)));
   const need = await needOf(db(), principal);
-  return { moment, account, need, state: stateOf(need, moment, account) };
+  const state = stateOf(need, moment, account);
+  const google = account && moment ? await googleOf(db(), moment.subject, account) : {};
+  return { moment, account, need, state: { ...state, ...google } };
 }
 
 const isRecent = ({ twoStepSince: since = 0 }: OwnAccount): boolean => Date.now() - since < DAY_MS;
@@ -135,7 +151,11 @@ async function change(deps: MySignInDeps, me: Me, what: Change): Promise<MySignI
   tell(deps, me, action);
   // Not read again: were the sign-in server to fail there, a change that was made would be
   // answered as one that was not.
-  return stateOf(need, moment, what.after(account));
+  const updated = stateOf(need, moment, what.after(account));
+  // Changing the password retires an earlier link. Turning off two-step sign-in leaves it alone.
+  return action === 'person.two_step_off' && state.google
+    ? { ...updated, google: state.google }
+    : updated;
 }
 
 export const savePassword = (deps: MySignInDeps, me: Me, password: string): Promise<MySignIn> =>
@@ -176,5 +196,32 @@ export async function countMyCode(deps: MySignInDeps, me: Me): Promise<MySignIn>
   }
   await ask(me.log, () => own.askForCode(moment.subject));
   me.log({ level: 'info', msg: 'own sign-in: the code counts from now on' });
+  return state;
+}
+
+/**
+ * End the current link. An older sign-in may do it too, and doing it twice is no fault.
+ */
+export async function disconnectGoogle(deps: MySignInDeps, me: Me): Promise<MySignIn> {
+  const moment = signInOf(me.principal);
+  if (!moment?.subject) {
+    throw notHere();
+  }
+  const { subject } = moment;
+  const { own } = deps;
+  // Prepare the answer before writing. The sign-in server can describe the other ways in,
+  // but a temporary outage there must not stop someone disconnecting a local link.
+  const account =
+    own &&
+    (await ask(me.log, () => own.look(subject)).catch((error: unknown) => {
+      if (error instanceof ApiError && error.code === 'auth_unavailable') {
+        return undefined;
+      }
+      throw error;
+    }));
+  const state = stateOf(await needOf(deps.db(), me.principal), moment, account);
+  if (await endGoogleLink(deps.db(), actorOf(me.principal, me.requestId), subject)) {
+    tell(deps, me, 'person.google_unlinked');
+  }
   return state;
 }

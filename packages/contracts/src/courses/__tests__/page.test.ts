@@ -103,6 +103,22 @@ describe('how words look', () => {
   });
 });
 
+it('takes a picture beside the words, on a side it knows', () => {
+  expect(takes(doc(picture({ size: 'small', side: 'end' })))).toBe(true);
+  expect(takes(doc(picture({ size: 'small', side: 'left' })))).toBe(false);
+  expect(takes(doc(picture({ side: 'start' })))).toBe(false);
+  expect(takes(doc(picture({ size: 'full', side: 'end' })))).toBe(false);
+});
+
+it('takes an equation as its author typed it, and nothing more with it', () => {
+  const math = (attrs: unknown) =>
+    takes(doc({ type: 'paragraph', content: [{ type: 'math', attrs }] }));
+  expect(math({ tex: 'E = mc^2' })).toBe(true);
+  expect(math({ tex: ' ' })).toBe(false);
+  expect(math({ tex: 'x'.repeat(1001) })).toBe(false);
+  expect(math({ tex: 'x', html: '<b>' })).toBe(false);
+});
+
 describe('how lines stand', () => {
   const line = (attrs: unknown) => takes(doc({ type: 'paragraph', attrs }));
   const checks = (attrs: unknown) =>
@@ -124,6 +140,38 @@ describe('how lines stand', () => {
     expect(checks({})).toBe(false);
     expect(checks({ checked: 'yes' })).toBe(false);
     expect(checks({ checked: false, name: 'x' })).toBe(false);
+  });
+});
+
+describe('merged cells, widths and colors in a table', () => {
+  const cell = (attrs?: object) => ({
+    type: 'tableCell',
+    ...(attrs && { attrs }),
+    content: [says('x')],
+  });
+  const rows = (...lines: object[][]) =>
+    takes(doc({ type: 'table', content: lines.map((content) => ({ type: 'tableRow', content })) }));
+
+  it('takes a table that its cells fill, a row of nothing but merged ones too', () => {
+    expect(rows([cell({ colspan: 2 }), cell()], [cell(), cell(), cell()])).toBe(true);
+    expect(rows([cell({ rowspan: 2 }), cell()], [cell()])).toBe(true);
+    expect(rows([cell({ colspan: 2, rowspan: 2 })], [])).toBe(true);
+    expect(rows([cell({ colwidth: [120], color: 'main' }), cell({ color: '#FFEE00' })])).toBe(true);
+  });
+
+  it.each<[string, object[][]]>([
+    ['a hole', [[cell({ colspan: 2 })], [cell()]]],
+    ['a cell out of the side', [[cell()], [cell({ colspan: 2 })]]],
+    ['a cell out of the end', [[cell({ rowspan: 3 })], []]],
+    ['two cells in one place', [[cell(), cell({ rowspan: 2 })], [cell({ colspan: 2 })]]],
+    ['more columns than there can be', [[cell({ colspan: 12 }), cell()]]],
+    ['a width too many', [[cell({ colwidth: [100, 100] })]]],
+    ['a width that is no number', [[cell({ colwidth: ['1px;x'] })]]],
+    ['a color by another name', [[cell({ color: 'red' })]]],
+    ['a style', [[cell({ style: 'top:0' })]]],
+    ['nothing', [[]]],
+  ])('refuses %s', (_, lines) => {
+    expect(rows(...lines)).toBe(false);
   });
 });
 

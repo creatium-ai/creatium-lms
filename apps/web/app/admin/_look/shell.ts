@@ -33,11 +33,14 @@ const shellMain = (theme: Theme): CSSObject => {
     // A message brought into view does not end at the very edge of the screen: it would look cut off.
     [MESSAGE]: { scrollMarginBlock: maker.space.xl },
     // The room a browser leaves around what it brings into view, a focused control or a message, so
-    // that neither bar lies over it.
+    // that neither bar lies over it. The bar at the top has its own room: see `clearOfTopBar`.
     [BESIDE_BARS]: {
       [BROUGHT_INTO_VIEW]: {
-        scrollMarginTop: maker.additive.shell.phoneBarHeight + maker.space.sm,
+        scrollMarginTop: maker.space.sm,
         scrollMarginBottom: TABS_ROOM,
+        [SHORT_SCREEN]: {
+          scrollMarginTop: maker.additive.shell.phoneBarHeight + maker.space.sm,
+        },
       },
     },
     paddingInline: sides,
@@ -58,10 +61,24 @@ const shellMain = (theme: Theme): CSSObject => {
   };
 };
 
+/**
+ * The window counts what is behind the bar at the top as out of sight. A page change needs that: the
+ * router leaves the window where it is while the top of the new page is in sight, and the focus on
+ * the page then brings that top to the edge of the window. Without this its title is behind the bar.
+ */
+const clearOfTopBar = ({ maker }: Theme): CSSObject => ({
+  'html:has(&[data-layout="phone"]:not([data-chrome="none"]))': {
+    scrollPaddingTop: `calc(${maker.additive.shell.phoneBarHeight}px + env(safe-area-inset-top, 0px))`,
+    // On its side the bar scrolls away with the page.
+    [SHORT_SCREEN]: { scrollPaddingTop: 0 },
+  },
+});
+
 /** The menu, the bars and the page's frame. */
 export const shellSkin: MakerSkin = {
   // Keep the standard sketch untouched unless the company chose its own colors.
   shell: (theme) => ({
+    ...clearOfTopBar(theme),
     '&[data-ground="pattern"]::before': {
       position: 'fixed',
       backgroundSize: GROUND_SIZE,

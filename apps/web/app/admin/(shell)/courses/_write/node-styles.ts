@@ -16,10 +16,13 @@ export const Chosen = styled('div')({
 export const Sizes = styled('div')(({ theme }) => ({
   ...glass(theme),
   display: 'flex',
+  flexWrap: 'wrap',
+  maxWidth: '100%',
   gap: 2,
   padding: 3,
   '& button': {
     ...theme.typography.label,
+    whiteSpace: 'nowrap',
     minHeight: 32,
     paddingInline: 12,
     border: 0,
@@ -40,15 +43,48 @@ export const TableBar = styled('div')(({ theme }) => ({
   ...glass(theme),
   position: 'absolute',
   insetInlineStart: 0,
+  zIndex: 1,
   display: 'flex',
+  flexWrap: 'wrap',
   gap: 2,
+  maxWidth: '100%',
+  boxSizing: 'border-box',
   padding: 3,
 }));
 
+export const CellColors = styled('div')(({ theme }) => ({
+  display: 'flex',
+  flex: '1 0 100%',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  gap: 8,
+  padding: '6px 5px 3px',
+  borderTop: `1px solid ${theme.maker.border.default}`,
+}));
+
+const writtenTable = (theme: Theme): CSSObject => ({
+  '& > .tableWrapper.is-here': {
+    marginBottom: 64,
+    [theme.breakpoints.down('sm')]: { marginBottom: 150 },
+  },
+  '& .tableWrapper :is(td, th)': { position: 'relative' },
+  // The edge of a column, to drag it by.
+  '& .column-resize-handle': {
+    position: 'absolute',
+    insetInlineEnd: -2,
+    top: 0,
+    bottom: 0,
+    width: 4,
+    background: theme.maker.scale.gold['400'],
+    pointerEvents: 'none',
+  },
+  '&.resize-cursor': { cursor: 'col-resize' },
+  '& .selectedCell': { background: theme.maker.scale.gold['100'] },
+});
+
 /** Two parts of a page that are not the same while they are written: a table and a fold-out. */
 export const writtenBoxes = (theme: Theme): CSSObject => ({
-  '& > .tableWrapper.is-here': { marginBottom: 64 },
-  '& .selectedCell': { background: theme.maker.scale.gold['100'] },
+  ...writtenTable(theme),
   '& [data-type="details"]': {
     position: 'relative',
     '& > button': {

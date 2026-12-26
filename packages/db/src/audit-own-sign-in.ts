@@ -5,6 +5,7 @@ export interface OwnSignInAudit {
   'person.two_step_on': Record<string, never>;
   'person.two_step_off': Record<string, never>;
   'person.google_linked': Record<string, never>;
+  'person.google_unlinked': Record<string, never>;
 }
 
 /** The changes a person makes on the page of their own account. Each is mailed to them too. */
@@ -18,6 +19,7 @@ export const OWN_SIGN_IN_DETAILS = {
   'person.two_step_on': none,
   'person.two_step_off': none,
   'person.google_linked': none,
+  'person.google_unlinked': none,
 };
 
 export const OWN_SIGN_IN_TARGETS = {
@@ -26,4 +28,5 @@ export const OWN_SIGN_IN_TARGETS = {
   'person.two_step_on': 'person',
   'person.two_step_off': 'person',
   'person.google_linked': 'person',
+  'person.google_unlinked': 'person',
 } as const satisfies Record<keyof OwnSignInAudit, string>;
