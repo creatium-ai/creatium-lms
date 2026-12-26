@@ -156,4 +156,14 @@ describe('who is named', () => {
     const own = row({ action: 'person.password_changed', actor: self, subject: self, details: {} });
     expect(said(own)).toBe('Farid Haddad changed the password of their own account');
   });
+
+  it.each([
+    ['person.calendar_link_made', 'made a calendar link for'],
+    ['person.calendar_link_renewed', 'replaced the calendar link of'],
+    ['person.calendar_link_ended', 'turned off the calendar link of'],
+  ] as const)('says %s about the person themselves', (action, did) => {
+    const self = { type: 'person', id: PERSON_ID, name: 'Farid Haddad', status: 'active' } as const;
+    const own = row({ action, actor: self, subject: self, details: {} });
+    expect(said(own)).toBe(`Farid Haddad ${did} their own account`);
+  });
 });
