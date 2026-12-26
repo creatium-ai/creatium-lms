@@ -4,6 +4,7 @@ import { type Launchable, type PackageManifest } from '../scorm/package/import.j
 import { type PackageLimits } from '../scorm/package/limits.js';
 import { fileOfHref, refuseManifest } from '../scorm/package/manifest-text.js';
 import { refuse } from '../scorm/package/problems.js';
+import { shortTitle } from '../scorm/package/title.js';
 
 const COURSE_STRUCTURE = 'cmi5.xml';
 /** Of the structure of one course as JSON, as it is stored. */
@@ -53,7 +54,7 @@ function readCourseStructure(
   const au = onlyAu(course);
   checkSize(course);
   return {
-    title: textOf(course.title) ?? textOf(au.title) ?? course.id,
+    title: shortTitle(textOf(course.title) ?? textOf(au.title) ?? course.id),
     course,
     launchFile: fileOf(au),
     warnings: [...new Set(warnings.map((warning) => warning.code))],
