@@ -66,14 +66,19 @@ describe('a mark, from the list of learners', () => {
       { kind: 'done', completedAt: '2026-11-20T10:00:00.000Z' } as const,
       'The completion by hand is undone. Grace Mbeki finished the course on 20 Nov 2026.',
     ],
-    [{ kind: 'conflict' } as const, 'Grace Mbeki has no mark any more. Reload the page.'],
+    [
+      { kind: 'conflict' } as const,
+      'Grace Mbeki has no completion by hand any more. Reload the page.',
+    ],
   ])('is undone once that is confirmed', async (answer, words) => {
     vi.mocked(unmarkLearnerAction).mockResolvedValue(answer);
     show(aLearner(MARKED));
     await press('Grace Mbeki');
     await press('Undo completion');
     const question = screen.getByRole('alertdialog');
-    expect(question.textContent).toContain('Their progress goes back to what they did in the lessons.');
+    expect(question.textContent).toContain(
+      'Their progress goes back to what they did in the lessons.',
+    );
     expect(unmarkLearnerAction).not.toHaveBeenCalled();
     await press('Undo completion');
     expect(unmarkLearnerAction).toHaveBeenCalledWith('c1', LEARNER_ID);
