@@ -2,6 +2,8 @@ import type { AuditEvent, AuditParty } from '@open-lms/contracts';
 import { placeName } from '../../../../_ui/place-name';
 import { providerDetail } from '../../../../_ui/providers';
 import { roleLabel } from '../../../people/_copy/roles';
+import { CATEGORY_DETAILS } from './category-details';
+import { languageName } from './language-name';
 import { MEMBERSHIP_DETAILS, PEOPLE_COUNTS } from './membership-details';
 import { MODULE_COUNTS, moduleLines } from './module-details';
 
@@ -117,7 +119,12 @@ const unitText = ([unit = '']: string[], units: UnitNames): string => {
 const roleNames = (roles: string[]): string => roles.map(roleLabel).join(', ');
 const list = (value: string | string[]): string[] => (Array.isArray(value) ? value : [value]);
 
-/** One line per detail. They are names only: which field, role or status, never a value. */
+const DAY = { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' } as const;
+/** The day access ends, as recorded: a UTC day, or `none`. */
+const endDay = (day: string): string =>
+  day === 'none' ? 'no end' : new Intl.DateTimeFormat('en-GB', DAY).format(new Date(day));
+
+/** One line per detail. They are names only: which field, role or status, and for an end its days. */
 const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => string>> = {
   role: (roles) => `Role: ${roleNames(roles)}`,
   unitId: (unit, units) => `Where: ${unitText(unit, units)}`,
@@ -134,6 +141,9 @@ const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => st
   allowedFields: (fields) => `May read: ${learnerFields(fields)}`,
   previousAllowedFields: (fields) => `Could read before: ${learnerFields(fields)}`,
   due: ([due = '']) => DUE[due] ?? `Due: ${due}`,
+  language: ([language = '']) => `Language: ${languageName(language)}`,
+  from: ([day = '']) => `Before: ${endDay(day)}`,
+  to: ([day = '']) => `Access ends: ${endDay(day)}`,
   reason: ([reason = '']) => `Why: ${VIDEO_REFUSED[reason] ?? reason}`,
   version: ([version]) => `Package version ${version}`,
   scormVersion: ([version]) => `SCORM ${version}`,
@@ -141,6 +151,7 @@ const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => st
   itemId: () => 'For one item of the course',
   ruleIds: (rules) => `Enrollment rules removed: ${rules.join(', ')}`,
   pathIds: (paths) => `Taken out of learning paths: ${paths.join(', ')}`,
+  ...CATEGORY_DETAILS,
   ...MEMBERSHIP_DETAILS,
 };
 

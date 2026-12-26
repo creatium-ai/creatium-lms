@@ -80,6 +80,35 @@ describe('the writing screen', () => {
     expect((await body()).textContent).toBe('As it is');
   });
 
+  it('puts an equation among the words', async () => {
+    show();
+    const page = await body();
+    await add(C.math);
+    await userEvent.type(screen.getByRole('textbox', { name: C.mathTyped }), 'a+b');
+    await press(C.add);
+    const typed = () => calls.add.mock.lastCall?.[0].content[0].content;
+    await waitFor(() => expect(typed()).toEqual([{ type: 'math', attrs: { tex: 'a+b' } }]), {
+      timeout: 5000,
+    });
+    expect(page.querySelector('[data-part]')).toBeTruthy();
+  });
+
+  it('lists the headings as they are written', async () => {
+    const heading = {
+      type: 'heading',
+      attrs: { level: 2 },
+      content: [{ type: 'text', text: 'Why' }],
+    };
+    const content = [{ type: 'contents' }, heading];
+    calls.read.mockResolvedValue({
+      ok: true,
+      data: { id: ONE, revision: 3, doc: { ...doc, content } },
+    });
+    show({ title: 'Kept', pageId: ONE });
+    await body();
+    expect(await screen.findByRole('link', { name: 'Why', hidden: true })).toBeTruthy();
+  });
+
   it('makes nothing when nothing was written', async () => {
     show();
     const line = (await body()).querySelector('p');
