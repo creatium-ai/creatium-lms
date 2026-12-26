@@ -27,6 +27,7 @@ import {
   stored,
 } from './admin-modules.ts';
 import { failure, type Answer, type SentCode } from './answers.ts';
+import { changedMeanwhile, type SeenBefore } from './changed-meanwhile.ts';
 import {
   changeDates,
   changeRuleDue,
@@ -85,6 +86,8 @@ export type CoursesControl =
   | { op: 'too_many' }
   /** Someone else adds a module to a course. */
   | { op: 'add_module'; id: string; title: string }
+  /** Someone else uploads another file in place of a course's video. */
+  | { op: 'replace_file'; id: string; fileName: string }
   /** Someone else makes a draft with nothing in it. */
   | { op: 'draft'; id: string; title: string }
   /** Some people were tested in two of the courses. */
@@ -294,7 +297,11 @@ function savePicture({ token, state, body }: Call, course: Course): Answer {
 }
 
 function change(call: Call, course: Course): Answer {
-  const { body } = call;
+  const refused = changedMeanwhile(course, call.body);
+  if (refused) {
+    return refused;
+  }
+  const { was: _, ...body } = call.body as Call['body'] & SeenBefore;
   const content =
     body.content === undefined ? course.content : stored(body.content, course.content);
   const next = {
@@ -894,6 +901,23 @@ const isSwitch = (
   command: CoursesControl,
 ): command is Extract<CoursesControl, { op: keyof typeof SWITCHES }> => command.op in SWITCHES;
 
+type CourseCommand = Extract<CoursesControl, { op: 'add_module' | 'replace_file' }>;
+
+/** Someone else changes one course. */
+function changeBehind(token: string, command: CourseCommand): void {
+  const course = courseNow(token, command.id);
+  if (!course) {
+    return;
+  }
+  if (command.op === 'add_module') {
+    addModuleBehind(token, course, command.title);
+  } else if (course.content?.kind === 'video' && course.content.file) {
+    const file = { ...course.content.file, videoId: randomUUID(), fileName: command.fileName };
+    const updatedAt = new Date().toISOString();
+    Object.assign(course, { content: { ...course.content, file }, updatedAt });
+  }
+}
+
 async function answerControl(req: IncomingMessage, url: URL): Promise<Answer> {
   const token = url.searchParams.get('token') ?? '';
   const state = stateFor(token);
@@ -911,11 +935,8 @@ async function answerControl(req: IncomingMessage, url: URL): Promise<Answer> {
     state.courses.push({ ...newCourse({ title: command.title }), id: command.id });
   } else if (command.op === 'score') {
     state.enrolments.push(...scoredClasses([GRACE, ...peopleNow(token).slice(-CROWD)]));
-  } else if (command.op === 'add_module') {
-    const course = courseNow(token, command.id);
-    if (course) {
-      addModuleBehind(token, course, command.title);
-    }
+  } else if (command.op === 'add_module' || command.op === 'replace_file') {
+    changeBehind(token, command);
   } else {
     state.courses = state.courses.filter((course) => course.id !== command.id);
   }
