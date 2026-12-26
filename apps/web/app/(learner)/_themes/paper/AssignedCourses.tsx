@@ -1,4 +1,4 @@
-import { useState, type JSX, type ReactNode } from 'react';
+import { useRef, useState, type JSX, type ReactNode } from 'react';
 import type { CourseRow } from '../../_courses/course-row';
 import {
   filterGroups,
@@ -78,6 +78,7 @@ function firstWhere<T>(all: readonly T[], isFirst: (one: T) => boolean): T[] {
 export function AssignedCourses(props: AssignedCoursesProps): JSX.Element {
   const { groups, singles, dueOf, moreToLoad, active, onMakeActive, parts, note } = props;
   const [filter, setFilter] = useState<CourseFilter>({ shown: 'all', query: '' });
+  const search = useRef<HTMLInputElement>(null);
   const found = useFoundLessons(filter);
   const activity = { active, onMakeActive, parts };
   const isActive = (row: CourseRow | null): boolean => row !== null && row.key === active?.key;
@@ -91,7 +92,7 @@ export function AssignedCourses(props: AssignedCoursesProps): JSX.Element {
   const leads = rows.some(isActive);
   return (
     <>
-      <parts.Filters filter={filter} onChange={setFilter} />
+      <parts.Filters search={search} filter={filter} onChange={setFilter} />
       {note}
       {leads ? others : null}
       <PathList groups={paths.filter(({ isDone }) => !isDone)} {...activity} />
@@ -100,7 +101,7 @@ export function AssignedCourses(props: AssignedCoursesProps): JSX.Element {
       {paths.length + rows.length === 0 ? (
         <Empty filter={filter} found={found} moreToLoad={moreToLoad} />
       ) : null}
-      <FoundLessons found={found} />
+      <FoundLessons search={search} found={found} />
     </>
   );
 }
