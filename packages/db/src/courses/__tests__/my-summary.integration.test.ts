@@ -90,7 +90,13 @@ describe('what a person’s own courses add up to', () => {
 
     const summary = await summaryOf(me);
 
-    expect(summary.courses).toEqual({ total: 5, notStarted: 1, inProgress: 1, completed: 3 });
+    expect(summary.courses).toEqual({
+      total: 5,
+      notStarted: 1,
+      inProgress: 1,
+      completed: 3,
+      ended: 0,
+    });
     expect(summary.courses).toEqual(await summariseMyCourses(t.db, { organisationId, userId: me }));
     const list = await listMyCourses(t.db, { organisationId, userId: me, limit: 50 });
     expect(summary.courses.total).toBe(list.items.length);
@@ -219,7 +225,13 @@ describe('what a person’s own courses add up to', () => {
 
   it('is all zeros for someone with no courses', async () => {
     const summary = await summaryOf(await seedPerson(t.db, organisationId));
-    expect(summary.courses).toEqual({ total: 0, notStarted: 0, inProgress: 0, completed: 0 });
+    expect(summary.courses).toEqual({
+      total: 0,
+      notStarted: 0,
+      inProgress: 0,
+      completed: 0,
+      ended: 0,
+    });
     expect(summary.dueSoon).toBe(0);
     expect(summary.timeSpentSeconds).toBe(0);
     expect(summary.months.map((month) => month.completed)).toEqual([0, 0, 0, 0, 0, 0]);
