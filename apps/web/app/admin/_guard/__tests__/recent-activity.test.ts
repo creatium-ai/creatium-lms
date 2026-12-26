@@ -51,6 +51,38 @@ describe('recent activity for Home', () => {
     expect(names).toEqual(['The system', 'Asha Rao', 'Asha Rao', 'Asha Rao', 'Li Wei']);
   });
 
+  it('reads at most ten pages even if there is always an older page', async () => {
+    let page = 0;
+    ask.mockImplementation(async () => {
+      page += 1;
+      return { ok: true as const, data: { items: [], nextCursor: String(page) } };
+    });
+    expect(await recentActivityFor(personWith('admin'))).toEqual({ kind: 'ok', rows: [] });
+    expect(ask).toHaveBeenCalledTimes(10);
+  });
+
+  it('keeps the changes already found when an older page fails', async () => {
+    const event = {
+      id: '0c1d7e2b-6c0a-4e59-b0a4-1f2a3b4c5d66',
+      at: '2026-12-22T09:00:00.000000Z',
+      action: 'library_item.archived',
+      actor: null,
+      subject: { type: 'library_item', id: 'v', name: 'Good questions', status: 'active' },
+      details: {},
+      requestId: null,
+    } as const;
+    ask.mockResolvedValueOnce({ ok: true, data: { items: [event], nextCursor: 'older' } });
+    ask.mockResolvedValueOnce({
+      ok: false,
+      failure: { code: 'internal', status: 500, requestId: 'req-1' },
+    });
+    expect(await recentActivityFor(personWith('admin'))).toMatchObject({
+      kind: 'ok',
+      rows: [{ who: 'The system' }],
+    });
+    expect(ask).toHaveBeenCalledTimes(2);
+  });
+
   it('stops if the log repeats its cursor', async () => {
     ask.mockResolvedValue({ ok: true, data: { items: [], nextCursor: 'same' } });
     expect(await recentActivityFor(personWith('admin'))).toEqual({ kind: 'ok', rows: [] });

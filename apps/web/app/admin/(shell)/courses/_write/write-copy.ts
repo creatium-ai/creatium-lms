@@ -1,4 +1,4 @@
-import { MAX_TABLE_COLUMNS, MAX_TABLE_ROWS } from '@open-lms/contracts';
+import { MAX_PAGE_EMBEDS, MAX_TABLE_COLUMNS, MAX_TABLE_ROWS } from '@open-lms/contracts';
 
 /** Every word on the writing screen. */
 export const WRITE_COPY = {
@@ -26,8 +26,35 @@ export const WRITE_COPY = {
   bold: 'Bold',
   italic: 'Italic',
   underline: 'Underline',
+  strike: 'Strikethrough',
+  superscript: 'Superscript',
+  subscript: 'Subscript',
+  code: 'Code',
+  plain: 'Clear formatting',
+  color: 'Text color',
+  highlight: 'Highlight',
+  mainColor: 'Main color',
+  accentColor: 'Second color',
+  gray: 'Gray',
+  ownColor: 'Your own color',
+  noColor: 'No color',
+  wordSize: 'Text size',
+  normal: 'Normal',
+  large: 'Large',
+  huge: 'Very large',
   bullets: 'List',
   numbers: 'Numbered list',
+  checks: 'Check list',
+  alignStart: 'Align left',
+  alignCenter: 'Center',
+  alignEnd: 'Align right',
+  alignJustify: 'Justify',
+  indent: 'Indent',
+  outdent: 'Less indent',
+  spacing: 'Line spacing',
+  normalSpacing: 'Normal spacing',
+  tightSpacing: 'Tight spacing',
+  wideSpacing: 'Wide spacing',
   quote: 'Quote',
   link: 'Link',
   picture: 'Picture',
@@ -43,6 +70,12 @@ export const WRITE_COPY = {
   removeRow: 'Remove row',
   removeColumn: 'Remove column',
   removeTable: 'Remove table',
+  merge: 'Merge or split cells',
+  wider: 'Wider column',
+  narrower: 'Narrower column',
+  sortUp: 'Sort A to Z',
+  sortDown: 'Sort Z to A',
+  cellColor: 'Cell color',
   fold: 'Fold-out',
   foldTitle: 'Title',
   foldOpen: 'Open',
@@ -58,6 +91,7 @@ export const WRITE_COPY = {
   embedHint: 'Paste a link or embed code',
   embedBad: 'Give the https:// link of another site.',
   embedName: 'Name',
+  embedNameBad: 'Give the embed a name.',
   height: 'Height',
   tall: 'Tall',
   add: 'Add',
@@ -81,7 +115,7 @@ export const WRITE_COPY = {
 } as const;
 
 export type SaveState =
-  'quiet' | 'waiting' | 'saved' | 'failed' | 'changed' | 'too_long' | 'refused';
+  'quiet' | 'waiting' | 'saved' | 'failed' | 'changed' | 'too_long' | 'too_many_embeds' | 'refused';
 
 export const STATE_TEXT: Readonly<Record<SaveState, string>> = {
   quiet: '',
@@ -89,6 +123,7 @@ export const STATE_TEXT: Readonly<Record<SaveState, string>> = {
   saved: 'Saved',
   failed: 'Not saved yet. Trying again.',
   changed: 'Someone else changed this page.',
+  too_many_embeds: `Keep up to ${MAX_PAGE_EMBEDS} embeds on this page. Remove the extra ones to save.`,
   too_long: 'This page is too long to save.',
   refused: 'Not saved. Check the pictures, videos, embeds, buttons and tables.',
 };

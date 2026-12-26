@@ -1,31 +1,24 @@
 'use client';
 
-import type { PageInline, PageList, PageParagraph } from '@open-lms/contracts';
+import type {
+  PageCheckItem,
+  PageInline,
+  PageList,
+  PageMark,
+  PageParagraph,
+} from '@open-lms/contracts';
 import { Fragment, type JSX, type ReactNode } from 'react';
+import { placed } from './line-look';
+import { marked } from './word-mark';
 
-type Text = Extract<PageInline, { type: 'text' }>;
-type Mark = NonNullable<Text['marks']>[number];
-
-export const isWeb = (href: string): boolean => /^https?:\/\//i.test(href);
-
-function marked(inside: ReactNode, mark: Mark): ReactNode {
-  switch (mark.type) {
-    case 'bold':
-      return <strong>{inside}</strong>;
-    case 'italic':
-      return <em>{inside}</em>;
-    case 'underline':
-      return <u>{inside}</u>;
-    case 'link':
-      // The API lets no other address in. This is the last place one could do harm.
-      return isWeb(mark.attrs.href) ? (
-        <a href={mark.attrs.href} target="_blank" rel="noopener noreferrer">
-          {inside}
-        </a>
-      ) : (
-        inside
-      );
-  }
+// The editor puts the color inside the link. Keep that order even for older pages.
+function markedWords(text: string, marks: readonly PageMark[] = []): ReactNode {
+  const link = marks.find((mark) => mark.type === 'link');
+  const words = marks.reduce<ReactNode>(
+    (inside, mark) => (mark.type === 'link' ? inside : marked(inside, mark)),
+    text,
+  );
+  return link ? marked(words, link) : words;
 }
 
 /** A page never changes while it is read, so a part's place in it is its key. */
@@ -33,21 +26,53 @@ export const Words = ({ content = [] }: { content?: readonly PageInline[] }): JS
   <>
     {content.map((part, at) => (
       <Fragment key={at}>
-        {part.type === 'text' ? (part.marks ?? []).reduce<ReactNode>(marked, part.text) : <br />}
+        {part.type === 'text' ? markedWords(part.text, part.marks) : <br />}
       </Fragment>
     ))}
   </>
 );
 
-export const Paragraph = ({ content }: PageParagraph): JSX.Element => (
-  <p>{content?.length ? <Words content={content} /> : <br />}</p>
+export const Paragraph = ({ attrs, content }: PageParagraph): JSX.Element => (
+  <p {...placed(attrs)}>{content?.length ? <Words content={content} /> : <br />}</p>
 );
 
-export function List({ type, content }: PageList): JSX.Element {
-  const Tag = type === 'bulletList' ? 'ul' : 'ol';
+const wordsIn = ({ content }: PageCheckItem, index: number): string =>
+  content
+    .filter((part) => part.type === 'paragraph')
+    .map((line) => line.content?.map((part) => (part.type === 'text' ? part.text : ' ')).join(''))
+    .join(' ')
+    .trim() || `Checklist item ${index + 1}`;
+
+/** A learner can tick these for themselves. What they tick is not kept. */
+const Check = ({ item, index }: { item: PageCheckItem; index: number }): JSX.Element => (
+  <li>
+    <label>
+      <input
+        type="checkbox"
+        aria-label={wordsIn(item, index)}
+        defaultChecked={item.attrs.checked}
+      />
+    </label>
+    <div>
+      <Parts content={item.content} />
+    </div>
+  </li>
+);
+
+export function List(list: PageList): JSX.Element {
+  if (list.type === 'taskList') {
+    return (
+      <ul data-type={list.type}>
+        {list.content.map((item, at) => (
+          <Check key={at} item={item} index={at} />
+        ))}
+      </ul>
+    );
+  }
+  const Tag = list.type === 'bulletList' ? 'ul' : 'ol';
   return (
     <Tag>
-      {content.map((item, at) => (
+      {list.content.map((item, at) => (
         <li key={at}>
           <Parts content={item.content} />
         </li>
