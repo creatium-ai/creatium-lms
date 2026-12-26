@@ -4,7 +4,7 @@ import type { CourseModules } from '../../../../../_api/course-shape';
 import type { ModulesAnswer } from '../../_actions/modules';
 import type { Change } from '../changes';
 import { editOf, withChange, type Edit } from '../edit';
-import { saveEdit } from '../save-edit';
+import { saveEdit, type SaveEnd } from '../save-edit';
 
 const COURSE = '22222222-2222-4222-8222-222222222201';
 const page = (id: string) => ({
@@ -238,6 +238,43 @@ describe('a lesson in a tool, sent without a link in a save that got no answer',
       save: [said(holding(6, call(START)))],
     });
     expect(bodies[0]?.modules[0]?.items[1]?.content).toEqual({ kind: 'lti', toolId: TOOL });
+  });
+});
+
+describe('a tool lesson without a link, lost on the way, and another in the same tool', () => {
+  /** What is done with what comes of it: the titles, and which lesson is still to be saved. */
+  const lessonsOf = (end: SaveEnd) =>
+    end.kind === 'merged' ? end.edit.draft[0]?.items.map(({ id, title }) => [id, title]) : end.kind;
+  const BOTH = [
+    ['a', 'a'],
+    ['b', 'Their graded call'],
+    [null, 'call'],
+  ];
+
+  it('adds no second one when it did arrive and they added something else', async () => {
+    const stored = holding(6, call(START), page('c'));
+    const { end, calls } = await saving(await lostAfter(added()), { read: [said(stored)] });
+    expect(calls).toEqual(['read']);
+    expect(lessonsOf(end)).toEqual([
+      ['a', 'a'],
+      ['b', 'call'],
+      ['c', 'c'],
+    ]);
+  });
+
+  it('keeps both when a colleague added theirs and this one never arrived', async () => {
+    const theirs = holding(5, call(START, 'Their graded call'));
+    const { end, calls } = await saving(await lostAfter(added()), { read: [said(theirs)] });
+    expect(calls).toEqual(['read']);
+    expect(lessonsOf(end)).toEqual(BOTH);
+  });
+
+  // It reads the same as the case above, so two to choose from is better than one gone unseen.
+  it('keeps both, and sends nothing by itself, when it may be this one renamed', async () => {
+    const renamed = holding(6, call(START, 'Their graded call'));
+    const { end, calls } = await saving(await lostAfter(added()), { read: [said(renamed)] });
+    expect(calls).toEqual(['read']);
+    expect(lessonsOf(end)).toEqual(BOTH);
   });
 });
 

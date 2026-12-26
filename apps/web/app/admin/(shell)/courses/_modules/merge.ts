@@ -2,7 +2,6 @@ import { applyChange, itemAt, type Change } from './changes';
 import {
   arrivedAs,
   isPackage,
-  isStoredAs,
   sameContent,
   sameItem,
   UNTITLED,
@@ -197,7 +196,9 @@ export function idsOfArrived(sent: readonly Draft[], { base, stored }: Sides): M
   };
   const items = newThings(sent.flatMap(itemsOf));
   pair(items, itemsOf(stored), arrivedAs);
-  pair(items, itemsOf(stored), (one, other) => isStoredAs(one.content, other.content));
+  // Renamed by them: the same content says it is that one. A tool sent without a link has no
+  // content to go by, so another lesson in the same tool is never taken for it.
+  pair(items, itemsOf(stored), (one, other) => sameContent(one.content, other.content));
   const modules = newThings(sent.flat());
   const holds = (one: DraftModule, other: DraftModule) =>
     one.items.some(({ key }) => other.items.some((item) => item.key === ids.get(key)));
