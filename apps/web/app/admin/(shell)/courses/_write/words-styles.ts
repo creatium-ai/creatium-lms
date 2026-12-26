@@ -26,7 +26,8 @@ export const Words = styled('div')(({ theme }) => ({
     ...beside(theme, (figure) => `.node-image:has(> ${figure})`),
     '& .is-found': { background: theme.maker.scale.gold['100'] },
     '& .is-now': { background: theme.maker.scale.gold['400'], color: '#1A1D1C' },
-    '& figure:not([data-side])': { margin: '1.5em 0' },
+    '& figure': { margin: '1.5em 0' },
+    '& figure[data-side]': { [theme.breakpoints.up('sm')]: { margin: 0 } },
     '& figure[data-chosen] > :first-child': {
       outline: `3px solid ${theme.maker.scale.gold['400']}`,
       outlineOffset: 2,
