@@ -1,5 +1,5 @@
 import { CourseLearnersQuery, LearnerStatus } from '@open-lms/contracts';
-import { PROGRESS_PATH } from '../_list/list-state';
+import { PROGRESS_PATH, type AddressParams } from '../_list/list-state';
 
 export const LEARNER_STATUSES = LearnerStatus.options;
 
@@ -26,19 +26,25 @@ export interface ChosenAmong extends Among {
   gone?: true;
 }
 
-const { unitId: TeamId, groupId: GroupId } = CourseLearnersQuery.shape;
+const { unitId, groupId } = CourseLearnersQuery.shape;
+const ID_OF = { team: unitId, group: groupId };
 
-/** Nobody has this id: a cut or mistyped one leaves an empty list, and never everyone. */
+/** Nobody has this id, so what names no one team or group leaves an empty list, never everyone. */
 const NOT_ONE = '00000000-0000-0000-0000-000000000000';
 
-/** The team or group an address asks for. An address with both has its team. */
-export function amongOf(params: { team?: unknown; group?: unknown }): Among | null {
-  if (params.team) {
-    return { kind: 'team', id: TeamId.safeParse(params.team).data ?? NOT_ONE };
+/**
+ * The team or group an address asks for: null only where it names neither. One that is empty, cut
+ * short or there twice is nobody's, and so are a team and a group together. The page and its file
+ * both read the address here.
+ */
+export function amongOf({ team, group }: AddressParams): Among | null {
+  if (team === undefined && group === undefined) {
+    return null;
   }
-  return params.group
-    ? { kind: 'group', id: GroupId.safeParse(params.group).data ?? NOT_ONE }
-    : null;
+  const kind = team === undefined ? 'group' : 'team';
+  const isOne = team === undefined || group === undefined;
+  const id = isOne ? ID_OF[kind].safeParse(team ?? group).data : undefined;
+  return { kind, id: id ?? NOT_ONE };
 }
 
 /** What the API calls the choice. */

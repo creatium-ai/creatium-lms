@@ -60,7 +60,8 @@ overdue while the due date is past and the course is not done, so a person whose
 The search beside it narrows the list to one team or one group. Type part of a name to find it. A
 team includes the teams under it. The address of the page keeps both choices, so a link opens the
 same people. Someone who manages some teams finds those teams only, and no groups, and never sees
-anyone from another team.
+anyone from another team. An address that does not name exactly one team or group, such as one with
+an empty `team`, shows nobody, and no file is made for it.
 
 **Export CSV** saves everyone the two choices leave, not only the page on screen: name, team,
 status, enrolled, due, late, finished and score. Someone who manages some teams gets the people of

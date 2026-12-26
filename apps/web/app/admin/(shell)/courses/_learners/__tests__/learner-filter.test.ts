@@ -40,14 +40,24 @@ describe('the team or group in the address', () => {
   it.each([
     [{ team: ID }, TEAM],
     [{ group: ID }, GROUP],
-    [{ team: ID, group: ID }, TEAM],
     [{}, null],
     [{ team: 'sales' }, { kind: 'team', id: NOT_ONE }],
     [{ group: ID.slice(0, 20) }, { kind: 'group', id: NOT_ONE }],
     [{ team: [ID, ID] }, { kind: 'team', id: NOT_ONE }],
-    [{ team: '', group: ID }, GROUP],
   ])('%j is read as %j', (params, among) => {
     expect(amongOf(params)).toEqual(among);
+  });
+
+  it.each([
+    ['an empty one', { team: '' }],
+    ['an empty group', { group: '' }],
+    ['an empty one and then one that is there', { team: ['', ID] }],
+    ['a group twice', { group: [ID, ID] }],
+    ['a team and a group', { team: ID, group: ID }],
+    ['an empty team and a group', { team: '', group: ID }],
+    ['a team and an empty group', { team: ID, group: '' }],
+  ])('with %s is nobody, and never everyone', (_case, params) => {
+    expect(amongOf(params)?.id).toBe(NOT_ONE);
   });
 
   it('stands beside the status, and is left out for everyone', () => {

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { aLearner, COURSE_ID } from '../../../../../../test/courses';
 import { fetchCourseLearners } from '../../../../../_api/courses';
 import { loadAmong } from '../among';
+import { amongOf } from '../learner-filter';
 import { loadLearners } from '../load';
 
 vi.mock('../../../../../_api/courses', () => ({ fetchCourseLearners: vi.fn() }));
@@ -108,6 +109,21 @@ describe('the learners of one team or group', () => {
       rows: [],
       after: null,
       next: null,
+    });
+  });
+
+  it.each([
+    { team: '' },
+    { group: '' },
+    { team: ['', TEAM.id] },
+    { team: TEAM.id, group: TEAM.id },
+  ])('are nobody for the address %j, which names no one team or group', async (params) => {
+    api.mockImplementation(async (_id, query) =>
+      /(unit|group)Id=0{8}-/.test(query) ? GONE : page,
+    );
+    expect(await loadLearners(COURSE_ID, undefined, undefined, amongOf(params))).toMatchObject({
+      among: { gone: true },
+      rows: [],
     });
   });
 

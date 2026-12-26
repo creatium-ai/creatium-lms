@@ -4,6 +4,7 @@ import { COURSE_ID } from '../../../../../../../test/courses';
 import { managerOfATeam, personWith } from '../../../../../../../test/me';
 import { fetchLearnersCsv } from '../../../../../../_api/courses';
 import { loadMe, type Me } from '../../../../../../_api/me';
+import { statusOf } from '../../../../courses/_learners/learner-filter';
 import { GET } from '../route';
 
 vi.mock('../../../../../../_api/me', () => ({ loadMe: vi.fn() }));
@@ -62,6 +63,25 @@ describe('the learners of a course as a file', () => {
       [COURSE_ID, { status: 'all', unitId: nobodys }],
       [COURSE_ID, { status: 'all', groupId: nobodys }],
     ]);
+  });
+
+  it.each([
+    ['?team=', 'unitId'],
+    ['?group=', 'groupId'],
+    [`?team=&team=${COURSE_ID}`, 'unitId'],
+    [`?group=${COURSE_ID}&group=${COURSE_ID}`, 'groupId'],
+    [`?team=${COURSE_ID}&group=${COURSE_ID}`, 'unitId'],
+    [`?team=&group=${COURSE_ID}`, 'unitId'],
+  ])('is of nobody for %s, which names no one team or group', async (query, name) => {
+    await get(query);
+    const nobodys = '00000000-0000-0000-0000-000000000000';
+    expect(api.mock.calls).toEqual([[COURSE_ID, { status: 'all', [name]: nobodys }]]);
+  });
+
+  it('reads a status that is there twice as the page does', async () => {
+    const twice = '?status=late&status=finished';
+    await get(twice);
+    expect(api.mock.calls).toEqual([[COURSE_ID, { status: statusOf(['late', 'finished']) }]]);
   });
 
   it('is refused, unread, to someone who may not open the page', async () => {
