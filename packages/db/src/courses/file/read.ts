@@ -164,10 +164,13 @@ export const readCourseContents = (
     if (!course) {
       return undefined;
     }
-    const items = await itemsIn(tx, courseId);
+    const modules = await modulesIn(tx, courseId);
+    const placed = await itemsIn(tx, courseId);
+    // The files are numbered in this order, so the same course always makes the same file.
+    const items = modules.flatMap(({ id }) => placed.filter(({ moduleId }) => moduleId === id));
     const contents = {
       course,
-      modules: await modulesIn(tx, courseId),
+      modules,
       items,
       ...(await packagesIn(tx, course, items)),
       video: course.videoId === null ? undefined : await videoOf(tx, course.videoId),

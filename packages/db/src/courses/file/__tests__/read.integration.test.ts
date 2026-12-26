@@ -48,6 +48,18 @@ describe('what goes in the file of a course', () => {
     expect(contents?.written).toEqual({ pages: 0, pictures: 0, bytes: 0 });
   });
 
+  it('has the lessons module by module, also where they have the same place', async () => {
+    const courseId = await seedCourse(t.db, org, EMPTY);
+    const at = { organisationId: org, courseId };
+    const [first, last] = [await seedModule(t.db, at), await seedModule(t.db, at, 1, 'Later')];
+    for (const place of [0, 1]) {
+      await seedItem(t.db, last, place, { title: `Later ${place}` });
+      await seedItem(t.db, first, place, { title: `First ${place}` });
+    }
+    const titles = (await read(courseId))?.items.map(({ title }) => title);
+    expect(titles).toEqual(['First 0', 'First 1', 'Later 0', 'Later 1']);
+  });
+
   it('counts the pages and their pictures, and the picture of the course', async () => {
     const courseId = await seedCourse(t.db, org, EMPTY);
     const module = await seedModule(t.db, { organisationId: org, courseId });
