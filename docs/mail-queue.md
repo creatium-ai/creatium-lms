@@ -50,17 +50,22 @@ The API log says how each one went, by the person's id and never with an address
 | `email not written`          | A fault in the LMS. It is tried again                                                                                              |
 | `mail queue not looked at`   | The database did not answer. The next look is a minute later                                                                       |
 
+[Due date reminders](due-reminders.md) have two lines of their own.
+
 ## For developers
 
 Add a row in the same transaction as what it tells of, with a `kind`, a `key` and a `send_at`. The
 `key` names what is told, so that it is not added twice in a company while the row is there.
-Then add a writer for the kind in `apps/api/src/mail-queue/writers.ts`. It is called at the moment of
+What comes with time and not with a change, as a reminder does, is added by `fill` in
+`apps/api/src/mail-queue/writers.ts`, before each round.
+
+Then add a writer for the kind in the same file. It is called at the moment of
 sending, reads what is true then, and answers nothing when there is nothing left to say.
 
 All that waits for one person, and is of one kind, goes into one email. Only what failed before waits
-for its own next try. The writer first calls `putBackEmails`, which puts back what may not be sent any
-more since the email was taken, as its course is not published now. Then it finds the rest by `claim`,
-in the same transaction at repeatable read, as `readCourseLetter` does. So nothing changes in between.
+for its own next try. The writer reads what it says through `readForEmail`, as `readCourseLetter`
+does. That first puts back what may not be sent any more since the email was taken, as its course is
+not published now. The writer finds the rest by `claim`, and nothing changes in between.
 
 A row that is over stays for 90 days, so the table is mostly those. Read it through the index of what
 can be sent (`ended_at is null and not held`), and look up what else a row needs by its key, as `sendable` does. A
