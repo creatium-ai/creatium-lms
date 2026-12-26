@@ -1,6 +1,19 @@
 import { expect, it } from 'vitest';
-import { takeMailTest } from '../mail-settings.js';
-import { mailTestAttempts, organisations, users } from '../schema.js';
+import {
+  findMailSettings,
+  removeMailSettings,
+  saveMailSettings,
+  takeMailTest,
+  type MailSettingsInput,
+} from '../mail-settings.js';
+import {
+  mailSettings,
+  mailTestAttempts,
+  organisations,
+  roleAssignments,
+  users,
+} from '../schema.js';
+import { policy, seedActor } from './people.js';
 import { openRealPostgres } from './real-postgres.js';
 
 const url = process.env.TEST_POSTGRES_URL;
@@ -20,6 +33,66 @@ it.skipIf(!url)(
       );
       expect(results.filter(Boolean)).toHaveLength(5);
       expect(await db.select().from(mailTestAttempts)).toHaveLength(5);
+    } finally {
+      await close();
+    }
+  },
+);
+
+const input: MailSettingsInput = {
+  host: 'smtp.example.test',
+  port: 465,
+  secure: true,
+  username: 'delivery',
+  sealedPassword: 'sealed',
+  sealedWith: 'k1',
+  fromName: 'Learning',
+  fromAddress: 'courses@example.test',
+};
+const ROUNDS = 10;
+const AT_ONCE = 6;
+
+it.skipIf(!url)(
+  'lets one of several saves at once through, with settings there before and without',
+  { timeout: 120_000 },
+  async () => {
+    const { db, close } = await openRealPostgres(url ?? '', 'mail_saves');
+    try {
+      const [org] = await db.insert(organisations).values({ name: 'Training' }).returning();
+      const admins = await Promise.all(
+        Array.from({ length: AT_ONCE }, () => seedActor(db, org.id, 'it_admin')),
+      );
+      expect(await db.select().from(roleAssignments)).toHaveLength(AT_ONCE);
+      const access = policy('roles');
+      const race = (seen: Date | null) =>
+        Promise.all(
+          admins.map((admin, n) =>
+            saveMailSettings(db, admin, access, { ...input, fromName: `Admin ${n}` }, { seen }),
+          ),
+        );
+      for (let round = 0; round < ROUNDS; round++) {
+        await db.delete(mailSettings);
+        for (const seen of [null, 'saved'] as const) {
+          const before = seen && ((await findMailSettings(db))?.updatedAt ?? null);
+          const answers = await race(before);
+          const saved = answers.filter((answer) => typeof answer !== 'string');
+          expect(saved).toHaveLength(1);
+          expect(answers.filter((answer) => answer === 'changed_meanwhile')).toHaveLength(
+            AT_ONCE - 1,
+          );
+          expect(await findMailSettings(db)).toEqual(saved[0]);
+        }
+      }
+
+      const seen = (await findMailSettings(db))?.updatedAt;
+      const [removed, saved] = await Promise.all([
+        removeMailSettings(db, admins[0], access, seen),
+        saveMailSettings(db, admins[1], access, input, { seen }),
+      ]);
+      // Whichever came second is told of the first.
+      expect([removed, typeof saved]).toEqual(
+        removed === 'done' ? ['done', 'string'] : ['changed_meanwhile', 'object'],
+      );
     } finally {
       await close();
     }

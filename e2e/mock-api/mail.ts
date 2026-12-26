@@ -20,7 +20,18 @@ function missingPassword(saved: MailSettings['settings'], fields: MailSettingsBo
   return Boolean(saved?.hasPassword && !same && !fields.password);
 }
 
-function change({ body, state }: Call, test: boolean): Answer {
+/** Whether they are no longer what the caller had on screen, as the API compares it. */
+function isChanged({ query, state }: Call): boolean {
+  const seen = query.get('savedAt');
+  return seen !== null && seen !== (state.mailSettings?.savedAt ?? 'none');
+}
+// A test with a password of its own uses nothing that is saved.
+const isOutdated = (call: Call, test: boolean, password?: string): boolean =>
+  !(test && password) && isChanged(call);
+const changed = () => failure('conflict', [{ path: 'savedAt', message: 'Changed' }]);
+
+function change(call: Call, test: boolean): Answer {
+  const { body, state } = call;
   if (!test && view(state).source === 'server') {
     return failure('conflict', [{ path: 'server', message: 'Set on server' }]);
   }
@@ -29,6 +40,9 @@ function change({ body, state }: Call, test: boolean): Answer {
     return failure('validation_failed');
   }
   const { password, ...fields } = input.data;
+  if (isOutdated(call, test, password)) {
+    return changed();
+  }
   const saved = state.mailSettings;
   if (missingPassword(saved, input.data)) {
     return failure('validation_failed', [{ path: 'body.password', message: 'Enter a password' }]);
@@ -36,14 +50,19 @@ function change({ body, state }: Call, test: boolean): Answer {
   if (test) {
     return { status: 200, body: { result: 'ok' } };
   }
-  state.mailSettings = { ...fields, hasPassword: Boolean(password || saved?.hasPassword) };
+  const hasPassword = Boolean(password || saved?.hasPassword);
+  state.mailSettings = { ...fields, hasPassword, savedAt: new Date().toISOString() };
   state.mail = 'sent';
   return { status: 200, body: view(state) };
 }
 
-function remove({ state }: Call): Answer {
+function remove(call: Call): Answer {
+  const { state } = call;
   if (view(state).source === 'server') {
     return failure('conflict', [{ path: 'server', message: 'Set on server' }]);
+  }
+  if (state.mailSettings && isChanged(call)) {
+    return changed();
   }
   delete state.mailSettings;
   state.mail = 'not_configured';
