@@ -8,7 +8,6 @@ import { findingsIn, sourcesIn } from './course-reads.js';
 // a deleted course never has. The others are here, each with the reason why it needs neither.
 const NEEDS_NEITHER: Record<string, string[]> = {
   'the caller holds the course, and found it with the condition': [
-    'courses/copy/index.ts copyPicture',
     'courses/copy/modules.ts addModules',
     'courses/copy/modules.ts copyModules',
     'courses/cover.ts dropPicture',
