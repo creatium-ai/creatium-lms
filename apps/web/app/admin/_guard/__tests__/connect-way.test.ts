@@ -21,6 +21,7 @@ describe('the way to connect an assistant, in the profile menu', () => {
   it('leads whoever sets assistants up to the page with the switches', async () => {
     expect(await connectWay(personWith('admin'))).toEqual({
       label: 'Connect Claude or ChatGPT',
+      names: 'Claude and ChatGPT',
       path: '/admin/settings/mcp',
     });
   });

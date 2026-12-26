@@ -247,6 +247,17 @@ describe('on a phone', () => {
     expect(within(screen.getByRole('banner')).getByText(name)).toBeTruthy();
   });
 
+  it('the bar over the connect page names only the assistant that is on', async () => {
+    navigation.pathname = '/admin/connect';
+    const connect = Promise.resolve({ label: 'Connect Claude', names: 'Claude', path: '/x' });
+    renderInTheme(
+      <AdminShell data={IT_ADMIN} connect={connect}>
+        <h1>Page</h1>
+      </AdminShell>,
+    );
+    expect(await within(screen.getByRole('banner')).findByText('Claude')).toBeTruthy();
+  });
+
   it('the open menu says who is signed in and lets them sign out', async () => {
     renderShell({ ...MANAGER, signOutPath: '/auth/sign-out' });
     await userEvent.click(screen.getByRole('button', { name: 'Open menu' }));

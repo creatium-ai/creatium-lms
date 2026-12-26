@@ -18,5 +18,6 @@ export async function connectWay(me: Access): Promise<ConnectWay | null> {
   }
   const settings = entryByKey('mcp');
   const { path } = canOpen(me, settings) ? settings : entryByKey('connect');
-  return { label: `Connect ${namesOf(offer.assistants)}`, path };
+  const { assistants } = offer;
+  return { label: `Connect ${namesOf(assistants)}`, names: namesOf(assistants, 'and'), path };
 }

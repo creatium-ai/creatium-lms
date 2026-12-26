@@ -10,13 +10,14 @@ import {
 } from '@open-lms/maker-ui';
 import { styled } from '@mui/material/styles';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type JSX } from 'react';
+import { useRef, type JSX } from 'react';
 import { ACCOUNT_PATH } from '../_menu/settings-entries';
 import { LEARNER_HOME } from '../../(learner)/_ui/routes';
 import { MY_LMS_PATH, MY_LMS_TITLE } from '../../_lms/paths';
 import type { AdminIconName } from '../_menu/menu';
 import { AdminIcon } from './AdminIcon';
 import type { ConnectWay, ShellPerson } from './shell-model';
+import { useWay } from './use-way';
 
 const AVATAR = 36;
 /** From the picture, in the middle of the rail, to just past the rail's edge. */
@@ -57,19 +58,6 @@ function accountItems(person: ShellPerson, go: Handlers): MenuEntry[] {
     items.push({ id: 'sign-out', label: 'Sign out', icon: icon('signOut'), onSelect: go.signOut });
   }
   return items;
-}
-
-/** The menu opens without it meanwhile: nobody waits for a line of it. */
-function useWay(coming: Promise<ConnectWay | null> | undefined): ConnectWay | null {
-  const [way, setWay] = useState<ConnectWay | null>(null);
-  useEffect(() => {
-    let isCurrent = true;
-    void coming?.then((known) => isCurrent && setWay(known));
-    return () => {
-      isCurrent = false;
-    };
-  }, [coming]);
-  return way;
 }
 
 /** The signed-in person in the top bar: their name and roles, their account, the way to learning, sign out. */

@@ -23,6 +23,8 @@ export interface ShellPerson {
 /** The way to connect an assistant, in the menu of the person's picture. */
 export interface ConnectWay {
   label: string;
+  /** The assistants that are on, as the name of their page: "Claude and ChatGPT". */
+  names: string;
   path: string;
 }
 
