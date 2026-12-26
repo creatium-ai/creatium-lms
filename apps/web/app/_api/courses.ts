@@ -66,6 +66,10 @@ export const createCourse = (
 export const addSample = (session?: ApiSession): Promise<ApiResult<Course>> =>
   callAdminApi({ method: 'POST', path: `${COURSES}/sample`, shape: Course }, session);
 
+/** A draft with all that is in the course, and nothing of its learners. */
+export const copyCourse = (id: string, session?: ApiSession): Promise<ApiResult<Course>> =>
+  callAdminApi({ method: 'POST', path: `${one(id)}/copy`, shape: Course }, session);
+
 export const updateCourse = (
   id: string,
   changes: UpdateCourseBody,

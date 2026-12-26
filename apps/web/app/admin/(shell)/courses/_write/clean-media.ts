@@ -49,9 +49,11 @@ function embedOf({ url, height, ...attrs }: Record<string, unknown>): PageBlock[
     : [];
 }
 
-/** A picture, a video, an embed or a button. One that is not whole is left out. */
+/** A divider, a picture, a video, an embed or a button. One that is not whole is left out. */
 export function mediaOf({ type, attrs = {} }: EditorNode): PageBlock[] {
   switch (type) {
+    case 'horizontalRule':
+      return [{ type }];
     case 'image':
       return pictureOf(attrs);
     case 'button':

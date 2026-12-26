@@ -5,6 +5,7 @@ import type { Ended as End, Ending } from '../_state/password-messages';
 import {
   CreatedCard,
   HasPasswordCard,
+  InviteGoogle,
   InvitedCard,
   JoinedCard,
   NotValidCard,
@@ -37,12 +38,14 @@ export interface CreatePasswordProps extends OpenCardProps {
   join: Join;
 }
 
-function Ask({ invite, join, onEnd }: CreatePasswordProps & { onEnd: (end: End) => void }) {
+function Ask({ join, onEnd, ...card }: CreatePasswordProps & { onEnd: (end: End) => void }) {
+  const { invite } = card;
   const { asksName = false, passwordOptional = false } = invite;
   const form = usePasswordForm({ join, onEnd, asks: { asksName, passwordOptional } });
   return (
     <InviteCard title={C.joinTitle(invite.organisationName)} lead={<Wrap>{invite.email}</Wrap>}>
       <PasswordForm form={form} email={invite.email} />
+      {passwordOptional ? <InviteGoogle {...card} /> : null}
     </InviteCard>
   );
 }
