@@ -33,6 +33,7 @@ const TOOL_NAME = /^[a-z][a-z0-9_]{2,63}$/;
 const PATH_PARAM = /:\w+/;
 
 const READ_PEOPLE = 'people.read';
+const READ_PROGRESS = overUnits('progress.read');
 
 // An assistant chooses the id it sends. So only these reads take one, each with the access and
 // the id shape it was allowed with.
@@ -43,6 +44,8 @@ const PARAM_READS: Pick<Flagged, 'path' | 'access' | 'params'>[] = [
   { path: '/people/:id', access: overUnits(READ_PEOPLE), params: PersonParams },
   { path: '/groups/:id/members', access: READ_PEOPLE, params: GroupParams },
   { path: '/org-units/:id/members', access: overUnits(READ_PEOPLE), params: OrgUnitParams },
+  { path: '/progress/courses/:courseId/learners', access: READ_PROGRESS, params: CourseParams },
+  { path: '/progress/people/:id/courses', access: READ_PROGRESS, params: PersonParams },
 ];
 
 // The arguments of a tool are one list, so a query field with the id's name would hide it.
