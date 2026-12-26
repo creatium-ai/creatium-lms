@@ -1,4 +1,4 @@
-/* A module or a skill: a warm yellow card that stands out from the paper, never with a picture. */
+/* Modules and skills share the same layout. */
 .card {
   position: relative;
   display: flex;
@@ -13,6 +13,11 @@
   );
   border: 1px solid color-mix(in srgb, var(--gold) 34%, transparent);
   border-radius: var(--corner);
+}
+
+.skill {
+  background: var(--white);
+  border-color: color-mix(in srgb, var(--teal) 11%, transparent);
 }
 
 .card:hover {
