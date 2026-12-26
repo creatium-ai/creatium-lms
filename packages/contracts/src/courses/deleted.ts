@@ -14,7 +14,7 @@ export const RestorableCourse = Course.pick({ id: true, title: true, category: t
   moduleCounts: Course.shape.moduleCounts,
   deletedAt: z.iso.datetime(),
   deletion: Deletion,
-  /** Who deleted it, by name. Null when that person is gone, or was not a person. */
+  /** Who deleted it: their name, or their email address without one. Null when that person is gone, or was not a person. */
   deletedBy: z.string().nullable(),
   /** From then on it can go for good at any moment. */
   keptUntil: z.iso.datetime(),

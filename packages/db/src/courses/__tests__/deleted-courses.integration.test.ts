@@ -243,15 +243,28 @@ describe('the list of deleted courses', () => {
   it('has the last one first, with who deleted it and until when it is kept', async () => {
     const [first, second] = [await seeded({ title: 'First' }), await withEverything()];
     await seeded({ title: 'Still there' });
+    const isAuthor = eq(schema.users.id, author.id);
+    await t.db.update(schema.users).set({ displayName: 'Ann' }).where(isAuthor);
     await remove(first);
     await remove(second);
     const { items } = await list();
     expect(items.map(({ id }) => id)).toEqual([second, first]);
-    const name = (await t.db.select().from(schema.users).where(eq(schema.users.id, author.id)))[0]
-      .displayName;
-    expect(items[0]).toMatchObject({ deletedBy: name, moduleCounts: { modules: 1, items: 2 } });
+    expect(items[0]).toMatchObject({ deletedBy: 'Ann', moduleCounts: { modules: 1, items: 2 } });
     const days = (items[0].keptUntil.getTime() - items[0].deletedAt.getTime()) / 86_400_000;
     expect(days).toBe(30);
+  });
+
+  it('tells by the address who deleted it when they have no name', async () => {
+    const courseId = await seeded();
+    const nameless = await seedActor(t.db, org, 'author');
+    const [{ email }] = await t.db
+      .update(schema.users)
+      .set({ displayName: null })
+      .where(eq(schema.users.id, nameless.id))
+      .returning();
+    expect(email).toMatch(/@/);
+    await deleteCourse(t.db, nameless, courseId);
+    expect((await list()).items[0]).toMatchObject({ id: courseId, deletedBy: email });
   });
 
   // Each person who goes is taken out of the courses they deleted, by the database.
