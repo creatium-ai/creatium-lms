@@ -1,0 +1,11 @@
+import type { DaysKey } from './days';
+
+export const TITLE = 'Due date reminders';
+export const NOTE =
+  'Learners get an email when a course is due soon or late. One a day at most, with all of these courses.';
+export const LEGENDS: Readonly<Record<DaysKey, string>> = {
+  daysBefore: 'Before the due date',
+  daysAfter: 'After the due date',
+};
+
+export const dayLabel = (day: number): string => (day === 1 ? '1 day' : `${day} days`);

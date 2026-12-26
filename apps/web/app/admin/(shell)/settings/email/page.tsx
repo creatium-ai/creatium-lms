@@ -1,4 +1,5 @@
 import { fetchCourseEmails } from '../../../../_api/course-emails';
+import { fetchReminders } from '../../../../_api/reminders';
 import { adminPage, adminTitle } from '../../../_guard/admin-page';
 import { mailSettingsFor } from '../../../_guard/mail';
 import { PageRefused } from '../../../_ui/pages';
@@ -17,7 +18,11 @@ function settingsOf(mail: Mail) {
 }
 
 export default adminPage('email', async ({ entry, me }) => {
-  const [mail, courseEmails] = await Promise.all([mailSettingsFor(me), fetchCourseEmails()]);
+  const [mail, courseEmails, reminders] = await Promise.all([
+    mailSettingsFor(me),
+    fetchCourseEmails(),
+    fetchReminders(),
+  ]);
   if (!mail.ok && (mail.kind === 'signed_out' || mail.kind === 'account')) {
     return <PageRefused label={entry.label} />;
   }
@@ -25,6 +30,7 @@ export default adminPage('email', async ({ entry, me }) => {
     <EmailScreen
       settings={settingsOf(mail)}
       courseEmails={courseEmails.ok ? courseEmails.data : null}
+      reminders={reminders.ok ? reminders.data : null}
     />
   );
 });

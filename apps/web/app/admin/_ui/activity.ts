@@ -106,6 +106,7 @@ const DID: Readonly<Record<string, string>> = {
   'mail_settings.saved': 'changed the mail server for',
   'mail_settings.removed': 'removed the mail server for',
   'course_emails.changed': 'changed the course emails of',
+  'reminders.changed': 'changed the due date reminders of',
   'ai_provider.saved': 'changed the AI settings for',
   'ai_provider.removed': 'removed the key for',
   'ai_provider.chosen': 'chose the AI provider',

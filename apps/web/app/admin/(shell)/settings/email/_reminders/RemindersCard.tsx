@@ -1,0 +1,59 @@
+'use client';
+
+import type { Reminders, RemindersBody } from '@open-lms/contracts';
+import { Checkbox } from '@open-lms/maker-ui';
+import type { JSX } from 'react';
+import { EmailsCard, UnreadableCard } from '../_course-emails/EmailsCard';
+import { dayLabel, LEGENDS, NOTE, TITLE } from './copy';
+import { choicesOf, withDay, type DaysKey } from './days';
+import * as S from './styles';
+import { useReminders } from './useReminders';
+
+interface DaysProps {
+  of: DaysKey;
+  settings: RemindersBody;
+  onChange: (settings: RemindersBody) => void;
+}
+
+function Days({ of, settings, onChange }: DaysProps): JSX.Element {
+  return (
+    <S.DaysField>
+      <S.Legend>{LEGENDS[of]}</S.Legend>
+      <S.DayRow>
+        {choicesOf(settings, of).map((choice) => (
+          <Checkbox
+            key={choice.day}
+            label={dayLabel(choice.day)}
+            checked={choice.isChosen}
+            disabled={choice.isFixed}
+            onChange={() => onChange(withDay(settings, of, choice))}
+          />
+        ))}
+      </S.DayRow>
+    </S.DaysField>
+  );
+}
+
+function Card({ current }: { current: Reminders }): JSX.Element {
+  const { shown, failure, change } = useReminders(current);
+  const onChange = (settings: RemindersBody) => void change(settings);
+  return (
+    <EmailsCard
+      title={TITLE}
+      note={NOTE}
+      current={current}
+      isOn={shown.enabled}
+      onTurn={(enabled) => onChange({ ...shown, enabled })}
+      failure={failure}
+    >
+      <S.Days>
+        <Days of="daysBefore" settings={shown} onChange={onChange} />
+        <Days of="daysAfter" settings={shown} onChange={onChange} />
+      </S.Days>
+    </EmailsCard>
+  );
+}
+
+/** Whether and when learners are reminded of a due date. Null when that could not be read. */
+export const RemindersCard = ({ current }: { current: Reminders | null }): JSX.Element =>
+  current ? <Card current={current} /> : <UnreadableCard title={TITLE} />;

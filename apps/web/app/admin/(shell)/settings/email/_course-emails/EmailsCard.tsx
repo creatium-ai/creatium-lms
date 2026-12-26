@@ -1,0 +1,64 @@
+'use client';
+
+import type { CourseEmails } from '@open-lms/contracts';
+import { Notice, SectionCard, Switch } from '@open-lms/maker-ui';
+import { useId, type JSX, type ReactNode } from 'react';
+import { PROBLEMS, troubleOf, UNREADABLE } from './copy';
+
+interface EmailsCardProps {
+  title: string;
+  note: string;
+  current: Pick<CourseEmails, 'problem' | 'notSent' | 'unsure'>;
+  isOn: boolean;
+  onTurn: (on: boolean) => void;
+  /** Why the last change was not saved. */
+  failure: string | null;
+  /** What more can be chosen while they are on. */
+  children?: ReactNode;
+}
+
+type Said = Pick<EmailsCardProps, 'current' | 'failure'>;
+
+/** What the admin has to know, or nothing: an empty card body would leave a gap. */
+function said({ current, failure }: Said) {
+  if (failure) {
+    return (
+      <Notice tone="warning" role="alert">
+        {failure}
+      </Notice>
+    );
+  }
+  if (current.problem) {
+    return <Notice>{PROBLEMS[current.problem]}</Notice>;
+  }
+  const trouble = troubleOf(current);
+  return trouble ? <Notice tone="warning">{trouble}</Notice> : null;
+}
+
+/** One kind of emails to learners, with its switch. */
+export function EmailsCard(props: EmailsCardProps): JSX.Element {
+  const { title, note, current, isOn, onTurn, children } = props;
+  const noteId = useId();
+  // What is on can be turned off, also while no email can go out.
+  const isOffered = !current.problem || isOn;
+  return (
+    <SectionCard
+      title={title}
+      description={<span id={noteId}>{note}</span>}
+      actions={
+        isOffered ? (
+          <Switch aria-label={title} aria-describedby={noteId} checked={isOn} onChange={onTurn} />
+        ) : undefined
+      }
+    >
+      {said(props)}
+      {isOn ? children : null}
+    </SectionCard>
+  );
+}
+
+export const UnreadableCard = ({ title }: Pick<EmailsCardProps, 'title'>): JSX.Element => (
+  <SectionCard title={title}>
+    <Notice tone="warning">{UNREADABLE}</Notice>
+  </SectionCard>
+);
