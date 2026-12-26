@@ -10,6 +10,7 @@ import { itemsOf, type MockEnrolment } from './courses.ts';
 import {
   attemptOf,
   completionOf,
+  accessOf,
   courseRefusal,
   coverOf,
   launchFound,
@@ -72,7 +73,7 @@ export function readOutline(session: Session, courseId: string): Answer {
     completedAt: found.completedAt,
     dueAt: found.dueAt,
     ...pathDayOf(session, found),
-    available: found.course.published,
+    ...accessOf(found),
     itemCounts: {
       total: items.length,
       completed: items.filter((item) => item.completedAt !== null).length,

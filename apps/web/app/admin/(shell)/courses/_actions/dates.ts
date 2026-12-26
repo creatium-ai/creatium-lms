@@ -9,7 +9,12 @@ import { failureOf } from './outcome';
  * `after_end`: the due date is after the day access ends. `before_due`: access would end before the
  * due date. `end_past`: the end has passed. `moved`: someone changed the end meanwhile.
  */
-export type DatesResult = DueResult | { kind: 'after_end' | 'before_due' | 'end_past' | 'moved' };
+export type DatesResult =
+  | DueResult
+  | { kind: 'after_end' }
+  | { kind: 'before_due' }
+  | { kind: 'end_past' }
+  | { kind: 'moved' };
 
 const isAhead = (at: string): boolean => Date.parse(at) > Date.now();
 

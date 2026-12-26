@@ -37,6 +37,7 @@ const MIDWAY: Readonly<Record<string, MessageKind>> = {
   unauthenticated: 'signed_out_midway',
   not_enrolled: 'unenrolled_midway',
   course_not_published: 'unpublished_midway',
+  access_ended: 'access_ended_midway',
   not_found: 'course_not_found',
   item_not_found: 'item_not_found',
 };

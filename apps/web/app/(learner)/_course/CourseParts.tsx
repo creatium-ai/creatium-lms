@@ -3,6 +3,7 @@
 import { ChevronLeftIcon, Notice } from '@open-lms/maker-ui';
 import { useEffect, useRef, type JSX } from 'react';
 import type { AuthPaths } from '../../admin/_ui/StateActions';
+import { closedWords } from '../_courses/access';
 import { LearnerMessage, type LearnerMessageProps } from '../_ui/LearnerMessage';
 import { MY_COURSES_PATH, MY_COURSES_TITLE } from '../_ui/routes';
 import { Back, MidwayRoot, OneLine } from './CourseView.styles';
@@ -11,15 +12,23 @@ import type { Midway } from './use-live';
 interface MidwayMessageProps extends Pick<LearnerMessageProps, 'course'> {
   midway: Midway;
   paths: AuthPaths;
+  /** When the person's access ends, as the page last heard it. */
+  endsAt?: string;
 }
 
 /** What is on screen stopped being available while the learner was in it; the message takes focus. */
-export function MidwayMessage({ midway, paths, course }: MidwayMessageProps): JSX.Element {
+export function MidwayMessage({ midway, paths, course, endsAt }: MidwayMessageProps): JSX.Element {
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => root.current?.focus(), []);
   return (
     <MidwayRoot ref={root} tabIndex={-1}>
-      <LearnerMessage kind={midway.kind} requestId={midway.requestId} course={course} {...paths} />
+      <LearnerMessage
+        kind={midway.kind}
+        requestId={midway.requestId}
+        body={midway.kind === 'access_ended_midway' ? closedWords(endsAt) : undefined}
+        course={course}
+        {...paths}
+      />
     </MidwayRoot>
   );
 }

@@ -25,7 +25,7 @@ import {
   stored,
 } from './admin-modules.ts';
 import { failure, type Answer, type SentCode } from './answers.ts';
-import { changeOwnDue, changeRuleDue, daysFromNow, removeOwn, withDue } from './course-due.ts';
+import { changeDates, changeRuleDue, daysFromNow, removeOwn, withDue } from './course-due.ts';
 import {
   COURSES,
   completedEarlier,
@@ -99,7 +99,7 @@ interface Call {
   mine: ReadonlySet<string> | null;
   state: State;
   query: URLSearchParams;
-  body: Partial<Course> & { due?: DueDate };
+  body: Partial<Course> & { due?: DueDate; endsAt?: string | null; endsAtWas?: string | null };
 }
 interface Route {
   method: string;
@@ -365,7 +365,7 @@ function remove(call: Call, course: Course, userId: string | undefined): Answer 
 
 function redate(call: Call, course: Course, userId: string | undefined): Answer {
   const row = rowOf(call, course, userId);
-  const refused = changeOwnDue(bookOf(call), row, call.body.due);
+  const refused = changeDates(bookOf(call), row, call.body);
   return refused || !row ? (refused ?? failure('not_found')) : ok(enrolmentOf(shown(call, row)));
 }
 
