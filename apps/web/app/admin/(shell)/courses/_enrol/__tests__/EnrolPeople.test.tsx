@@ -72,7 +72,7 @@ describe('a dialog that opened with the page', () => {
   it('gives it there from the dialog of groups too', async () => {
     openWithPage();
     fireEvent.click(screen.getByRole('button', { name: 'Assign to a group or team' }));
-    const groups = await screen.findByRole('dialog', { name: 'Assign to a group or team' });
+    const groups = await screen.findByRole('dialog', { name: 'Assign this course' });
     fireEvent.click(within(groups).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(document.activeElement).toBe(button());
