@@ -77,7 +77,7 @@ export const copyCourse = (
     const [copy] = await tx
       .insert(courses)
       .values({ ...columnsToCopy(course), id: copyId })
-      .onConflictDoNothing({ target: courses.id })
+      .onConflictDoNothing()
       .returning();
     if (!copy) {
       return copyId === undefined ? undefined : madeBefore(tx, actor, copyId);

@@ -1,11 +1,13 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { eq } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/node-postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCourse, unnamed } from '../../../__tests__/course-seeds.js';
 import { seedItem, seedModule, storedModules } from '../../../__tests__/module-seeds.js';
 import { openRealPostgres, type RealPostgres } from '../../../__tests__/real-postgres.js';
 import { seedOrganisation, type TestDb } from '../../../__tests__/test-db.js';
 import * as schema from '../../../schema.js';
+import { addSampleCourse } from '../../sample.js';
 import { copyCourse } from '../index.js';
 
 const { auditEvents, courses } = schema;
@@ -15,10 +17,12 @@ const KEY = crypto.randomUUID();
 describe.runIf(url)('a copy asked for again while the first try still runs', () => {
   let real: RealPostgres;
   let db: TestDb;
+  const sent: string[] = [];
 
   beforeAll(async () => {
     real = await openRealPostgres(url as string, 'copy_once');
-    db = real.db as unknown as TestDb;
+    const logger = { logQuery: (query: string) => void sent.push(query) };
+    db = drizzle(real.pool, { schema, logger }) as unknown as TestDb;
   });
   afterAll(async () => {
     await real.close();
@@ -60,5 +64,20 @@ describe.runIf(url)('a copy asked for again while the first try still runs', () 
     expect(await db.$count(auditEvents, eq(auditEvents.organisationId, org))).toBe(1);
     const { id } = ((await second) as { course: { id: string } }).course;
     expect(await storedModules.modulesOf(db, id)).toHaveLength(1);
+  });
+
+  // Two presses at the same instant can meet on either unique key of a course, not on the id alone.
+  it('takes a taken id on any of its unique keys as made already', async () => {
+    const org = await seedOrganisation(db);
+    const courseId = await divided(org);
+    sent.length = 0;
+    await copyCourse(db, unnamed(org), courseId, KEY);
+    await addSampleCourse(db, unnamed(org), 'https://learn.example.org/start');
+
+    const inserts = sent.filter((query) => query.startsWith('insert into "courses"'));
+    expect(inserts).toHaveLength(2);
+    for (const insert of inserts) {
+      expect(insert).toContain('on conflict do nothing');
+    }
   });
 });

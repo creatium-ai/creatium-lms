@@ -36,7 +36,7 @@ export async function addPublished(
   const [course] = await tx
     .insert(courses)
     .values({ ...values, organisationId, published: true })
-    .onConflictDoNothing({ target: courses.id })
+    .onConflictDoNothing()
     .returning();
   if (course) {
     const about = { targetId: course.id, details: {} };
