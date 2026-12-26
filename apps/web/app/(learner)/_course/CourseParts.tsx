@@ -25,7 +25,7 @@ export function MidwayMessage({ midway, paths, course, endsAt }: MidwayMessagePr
       <LearnerMessage
         kind={midway.kind}
         requestId={midway.requestId}
-        body={midway.kind === 'access_ended_midway' ? closedWords(endsAt) : undefined}
+        body={midway.kind === 'access_ended' ? closedWords(endsAt) : undefined}
         course={course}
         {...paths}
       />

@@ -1,0 +1,68 @@
+import { expect, test } from '../../../fixtures/learner';
+import { expectNoA11yViolations } from '../../../helpers/a11y';
+import { pickTheme } from '../../../helpers/learner-theme';
+import { change } from '../../../helpers/learning';
+import { COURSE_IDS } from '../../../mock-api/courses';
+import { MODULE_COURSES } from '../../../mock-api/module-courses';
+import { LearnerPage } from '../../../pages/learner-page';
+
+const AHEAD = '2099-01-14T23:59:59.000Z';
+const PASSED = '2026-01-14T23:59:59.000Z';
+const OPEN_UNTIL = 'Open until 14 Jan 2099';
+const ENDED = 'Your access ended on 14 Jan 2026';
+const THEMES = ['paper', 'atlas', 'studio'] as const;
+
+for (const theme of THEMES) {
+  test(`${theme}: a course says until when it is open, and afterwards opens nothing`, async ({
+    page,
+    request,
+    signInAs,
+  }) => {
+    const learner = new LearnerPage(page);
+    await pickTheme(request, await signInAs('admin'), theme);
+    const token = await signInAs('modules-learner');
+    const courseId = MODULE_COURSES.onboarding;
+    const lessons = learner.main.locator(`a[href*="${courseId}/items/"]`);
+    const set = (endsAt: string) => change(request, token, { action: 'set-end', courseId, endsAt });
+
+    await set(AHEAD);
+    await learner.openCourse(courseId);
+    await expect(learner.main).toContainText(OPEN_UNTIL);
+    await expect(lessons.first()).toBeVisible();
+
+    await set(PASSED);
+    await learner.openCourse(courseId);
+    await expect(learner.main).toContainText(ENDED);
+    await expect(learner.main).not.toContainText('Overdue');
+    await expect(lessons).toHaveCount(0);
+    await expectNoA11yViolations(page);
+
+    await page.goto('/courses');
+    await expect(learner.main).toContainText(ENDED);
+    await expectNoA11yViolations(page);
+  });
+}
+
+const REFUSED = [
+  new RegExp(`^HTTP 403: [^?]+/learner-api/me/courses/${COURSE_IDS.conduct}`),
+  /^console error: Failed to load resource: .* status of 403 /,
+];
+
+test('someone on a course when access ends is told that it has closed', async ({
+  context,
+  pageExpecting,
+  request,
+  signInAs,
+}) => {
+  const page = await pageExpecting(REFUSED);
+  const learner = new LearnerPage(page);
+  const token = await signInAs('learner');
+  const courseId = COURSE_IDS.conduct;
+  await learner.openCourse(courseId);
+  await change(request, token, { action: 'set-end', courseId, endsAt: PASSED });
+  const [tab] = await Promise.all([
+    context.waitForEvent('page'),
+    learner.button(/^Open the page/).click(),
+  ]);
+  await expect(new LearnerPage(tab).heading('This course has closed for you')).toBeVisible();
+});

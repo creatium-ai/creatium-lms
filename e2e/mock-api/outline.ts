@@ -53,7 +53,9 @@ const byCourse = (session: Session, courseId: string): MockEnrolment | undefined
 export function readOutline(session: Session, courseId: string): Answer {
   const found = byCourse(session, courseId);
   // As the API does: a course taken offline can still be read by whoever completed it.
-  const stillTheirs = found !== undefined && !found.removed && found.completedAt !== null;
+  // And one whose access ended is listed with its lessons, which no longer open.
+  const stillTheirs =
+    found !== undefined && !found.removed && (found.completedAt !== null || accessOf(found).ended);
   const refused = stillTheirs ? null : courseRefusal(found, courseId);
   if (refused || !found?.modules) {
     return refused ?? NOT_FOUND;

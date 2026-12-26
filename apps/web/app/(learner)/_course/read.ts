@@ -13,6 +13,7 @@ const COURSE_STATES: Partial<Record<FailureCode, CourseStateKind>> = {
   not_found: 'course_not_found',
   not_enrolled: 'not_enrolled',
   course_not_published: 'course_unavailable',
+  access_ended: 'access_ended',
 };
 
 /** Why this course cannot be shown, when the reason is about the course and not the person. */

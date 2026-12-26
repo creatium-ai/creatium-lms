@@ -14,7 +14,7 @@ export type CourseStateKind =
   | 'course_unavailable'
   | 'unenrolled_midway'
   | 'unpublished_midway'
-  | 'access_ended_midway'
+  | 'access_ended'
   | 'signed_out_midway'
   | 'error_midway';
 
@@ -122,7 +122,7 @@ export const LEARNER_COPY: Readonly<Record<MessageKind, LearnerCopy>> = {
     body: 'It has been taken offline. Anything you did in it is saved.',
     actions: TO_COURSES,
   },
-  access_ended_midway: {
+  access_ended: {
     icon: 'clock',
     title: 'This course has closed for you',
     body: 'Your access ended. What you did before then is saved.',

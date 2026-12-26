@@ -1,0 +1,57 @@
+import { expect, test } from '../../../fixtures/test';
+import { noMockApi } from '../../../helpers/mock-api';
+import { expectSound } from '../../../helpers/sound';
+import { expectTouchTarget } from '../../../helpers/targets';
+import { COURSES } from '../../../mock-api/courses-data';
+import { CoursesPage } from '../../../pages/courses-page';
+
+test.skip(noMockApi, 'signs in through the mock API');
+
+test('an admin sets the day access ends, and is told when it was changed meanwhile', async ({
+  page,
+  signInAs,
+  isMobile,
+}) => {
+  const courses = new CoursesPage(page);
+  await signInAs('admin');
+  await courses.openCourse(COURSES.watched);
+  await courses.openTab('People');
+  const change = async (dates: CoursesPage, day: string) => {
+    await dates.dialogButton('Change dates').click();
+    const end = dates.dialog.getByRole('switch', { name: 'Access ends' });
+    if (!(await end.isChecked())) {
+      await end.click();
+    }
+    await dates.dialog.getByLabel('Last day of access').fill(day);
+  };
+
+  await test.step('set beside the due date, and shown in the list', async () => {
+    await courses.openLearner('Grace Mbeki');
+    await change(courses, '2999-01-14');
+    await expect(courses.dialog.getByRole('checkbox', { name: 'Set a due date' })).toBeVisible();
+    await expectSound(page);
+    if (isMobile) {
+      await expectTouchTarget(courses.dialogButton('Save'), 'save the dates');
+    }
+    await courses.dialogButton('Save').click();
+    await expect(courses.dialog).toHaveCount(0);
+    await expect(courses.learners).toContainText('Access ends 14 Jan 2999');
+  });
+
+  await test.step('a change made elsewhere is not written over', async () => {
+    await courses.openLearner('Grace Mbeki');
+    await change(courses, '2999-03-14');
+    const elsewhere = new CoursesPage(await page.context().newPage());
+    await elsewhere.openCourse(COURSES.watched);
+    await elsewhere.openTab('People');
+    await elsewhere.openLearner('Grace Mbeki');
+    await change(elsewhere, '2999-02-14');
+    await elsewhere.dialogButton('Save').click();
+    await expect(elsewhere.dialog).toHaveCount(0);
+
+    await courses.dialogButton('Save').click();
+    await expect(courses.dialog).toContainText('Someone else changed when access ends');
+    await expectSound(page);
+    await expect(courses.learners).toContainText('Access ends 14 Feb 2999');
+  });
+});
