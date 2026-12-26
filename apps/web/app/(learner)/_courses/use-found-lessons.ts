@@ -64,7 +64,7 @@ export function useFoundLessons(filter: CourseFilter): LessonsFound {
     }
   };
   useEffect(() => {
-    setFound(NONE);
+    setFound((old) => (words === '' ? NONE : { ...NONE, items: old.items }));
     if (words === '') {
       return undefined;
     }
@@ -82,7 +82,7 @@ export function useFoundLessons(filter: CourseFilter): LessonsFound {
     }
   };
   return {
-    ...(words === '' || words !== found.words ? NONE : found),
+    ...(words === '' ? NONE : found),
     isSearching: words !== '' && (found.words !== words || found.status === 'loading'),
     more,
   };

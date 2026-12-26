@@ -153,6 +153,44 @@ describe('the lessons found', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('keeps retry focus after another failure and returns to search when empty', async () => {
+    answers(FAILED, FAILED, page([]));
+    show();
+    type('box');
+    await wait();
+    await press('Try again');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Try again' }));
+    await press('Try again');
+    expect(document.activeElement).toBe(screen.getByRole('searchbox'));
+  });
+
+  it('leaves focus in the search box if the learner returned to it', async () => {
+    answers(FAILED);
+    let finish: (answer: Answer) => void = () => undefined;
+    vi.mocked(findLessons).mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    show();
+    type('box');
+    await wait();
+    await press('Try again');
+    const input = screen.getByRole('searchbox');
+    input.focus();
+    await act(async () => finish(page([lesson()])));
+    expect(document.activeElement).toBe(input);
+  });
+
+  it('keeps matches in place while typing and removes the old paging button', async () => {
+    answers(page([lesson()], 'next'), page([]));
+    show();
+    type('box');
+    await wait();
+    type('boxe');
+    expect(group()?.getAttribute('aria-busy')).toBe('true');
+    expect(screen.getByRole('link', { name: 'Lifting a box' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Show more lessons' })).toBeNull();
+    await wait();
+    expect(group()).toBeNull();
+  });
+
   it('clears the previous error before the next search starts', async () => {
     answers(FAILED, page([]));
     show();
