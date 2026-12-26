@@ -7,9 +7,9 @@ export type Played = 'course' | 'item';
 
 export const PlayedContext = createContext<Played>('course');
 
-/** The players' sentences are written for a course; of an item they say the same. */
+/** The players' sentences are written for a course; of an item, a lesson to those who read it, they say the same. */
 export const inWordsOf = (played: Played, text: string): string =>
-  played === 'course' ? text : text.replaceAll(/\bcourse\b/g, 'item');
+  played === 'course' ? text : text.replaceAll(/\bcourse\b/g, 'lesson');
 
 export function useWords(): (text: string) => string {
   const played = useContext(PlayedContext);

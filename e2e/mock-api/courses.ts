@@ -26,6 +26,8 @@ export interface MockCourse {
   published: boolean;
   /** A cmi5 package that asks for a window of its own. */
   ownWindow?: boolean;
+  /** Left out: a course's lessons open at any time. */
+  inOrder?: boolean;
 }
 
 export interface MockAttempt extends AttemptProgress {
@@ -48,6 +50,8 @@ export interface MockEnrolment {
   completedAt: string | null;
   removed: boolean;
   dueAt: string | null;
+  /** The day the person's access ends, where an admin set one. */
+  endsAt?: string | null;
   course: MockCourse;
   attempt: MockAttempt | null;
   /** What the course is made of, each item an enrolment of its own. Left out: it holds one thing. */

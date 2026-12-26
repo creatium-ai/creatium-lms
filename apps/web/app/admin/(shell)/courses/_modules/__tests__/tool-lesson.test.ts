@@ -1,0 +1,75 @@
+import { MAX_TITLE_LENGTH } from '@open-lms/contracts';
+import { describe, expect, it } from 'vitest';
+import type { DraftItem } from '../draft';
+import { checkTool, nameOfTool, toolValuesOf, type ToolValues } from '../tool-lesson';
+
+const COACH = '44444444-4444-4444-8444-444444444401';
+const LINK = 'https://coach.example.org/call?id=7';
+const typed = (changes: Partial<ToolValues> = {}): ToolValues => ({
+  toolId: COACH,
+  title: 'First call',
+  url: LINK,
+  ...changes,
+});
+const check = (values: ToolValues, was: DraftItem | null = null) =>
+  checkTool({ values, tool: 'Practice coach', was, key: 'new-1' });
+const added = (values: ToolValues) => {
+  const checked = check(values);
+  return checked.ok ? checked.item : checked.errors;
+};
+
+describe('a new lesson in an outside tool', () => {
+  it('has the tool, the name and the link that were given', () => {
+    expect(added(typed())).toEqual({
+      key: 'new-1',
+      id: null,
+      started: false,
+      title: 'First call',
+      description: null,
+      content: { kind: 'lti', toolId: COACH, url: LINK },
+    });
+  });
+
+  it('is called as its tool, and starts where that does, when nothing else was typed', () => {
+    const content = { kind: 'lti', toolId: COACH, url: '' };
+    expect(added(typed({ title: '  ', url: ' ' }))).toMatchObject({
+      title: 'Practice coach',
+      content,
+    });
+    expect(nameOfTool(typed({ title: '' }), 'x'.repeat(300))).toHaveLength(MAX_TITLE_LENGTH);
+  });
+
+  it.each([
+    ['no tool', { toolId: null }, { tool: true }],
+    ['words for a link', { url: 'the call' }, { url: expect.stringContaining('https://') }],
+    ['a link too long', { url: `${LINK}${'x'.repeat(5000)}` }, { url: expect.any(String) }],
+  ])('is not taken with %s', (_, change, errors) => {
+    expect(added(typed(change))).toEqual(errors);
+  });
+});
+
+describe('a lesson in an outside tool that is changed', () => {
+  const was: DraftItem = {
+    key: 'a',
+    id: 'a',
+    title: 'First call',
+    description: 'Ten minutes.',
+    content: { kind: 'lti', toolId: COACH, url: LINK },
+    started: true,
+    libraryItemId: 'b',
+  };
+
+  it('is shown as it is, and keeps what is not asked', () => {
+    expect(toolValuesOf(was)).toEqual(typed());
+    expect(check(typed({ title: 'Second call' }), was)).toEqual({
+      ok: true,
+      item: { ...was, title: 'Second call' },
+    });
+  });
+
+  it('is no longer the one from the library once it starts elsewhere', () => {
+    const checked = check(typed({ url: '' }), was);
+    expect(checked).toMatchObject({ ok: true, item: { content: { url: '' } } });
+    expect(checked.ok && checked.item.libraryItemId).toBeUndefined();
+  });
+});

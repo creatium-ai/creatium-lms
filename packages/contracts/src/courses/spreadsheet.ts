@@ -79,7 +79,7 @@ export type SpreadsheetCourse = z.infer<typeof SpreadsheetCourse>;
 const Checked = z.object({
   /** Stands for this one import. Sent again, it makes nothing twice. */
   send: z.guid(),
-  /** Stands for the file and for the titles that were here. */
+  /** Stands for the file and for how many courses had each of its titles. */
   seen: z.string().regex(/^[\da-f]{64}$/),
 });
 
