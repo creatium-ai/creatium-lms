@@ -71,11 +71,28 @@ describe('captions that are as the sender saw them', () => {
     expect(await words()).toEqual([]);
   });
 
+  it('get a later time with each save, so that two in one moment are told apart', async () => {
+    await save('first');
+    const ahead = new Date(Date.now() + 60_000);
+    await t.db.update(videoCaptions).set({ updatedAt: ahead });
+    expect(await save('second', ahead)).toBe('saved');
+    expect(await save('third', ahead)).toBe('moved');
+    expect(await words()).toEqual(['second']);
+  });
+
   it('are told by a time of their own for each language', async () => {
     await save('first');
     const before = await captionsSavedAt(t.db, videoId);
     await save('erste', undefined, 'de');
     expect(await captionsSavedAt(t.db, videoId)).toEqual({ ...before, de: expect.any(Date) });
+  });
+
+  it('are compared with those of the same language only', async () => {
+    await save('first');
+    await t.db.update(videoCaptions).set({ updatedAt: LONG_AGO });
+    await save('erste', undefined, 'de');
+    expect(await save('zweite', LONG_AGO, 'de')).toBe('moved');
+    expect(await save('second', LONG_AGO)).toBe('saved');
   });
 });
 
