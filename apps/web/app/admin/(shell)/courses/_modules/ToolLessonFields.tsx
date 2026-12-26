@@ -11,6 +11,7 @@ import { ToolField } from '../_tool/ToolField';
 import { ADD_COPY, SETTINGS_TEXT } from './_add/add-copy';
 import * as S from './_add/add-styles';
 import { EDITOR_COPY as C } from './editor-copy';
+import { NoResultYet } from './NoResultYet';
 import type { ToolLesson } from './useToolLesson';
 
 export interface ToolLessonFieldsProps {
@@ -73,7 +74,10 @@ export function ToolLessonFields(props: ToolLessonFieldsProps): JSX.Element {
         error={errors.url}
         onChange={(event) => set({ url: event.target.value })}
       />
-      <S.Note>{`${SETTINGS_TEXT.tab} ${SETTINGS_TEXT.onResult}`}</S.Note>
+      <div>
+        <S.Note>{`${SETTINGS_TEXT.tab} ${SETTINGS_TEXT.onResult}`}</S.Note>
+        <NoResultYet tool={view.tools.find(({ id }) => id === values.toolId)} />
+      </div>
     </S.Steps>
   );
 }
