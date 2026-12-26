@@ -1,0 +1,179 @@
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { type AuditActor, recordAudit, type Transaction } from '../../audit.js';
+import {
+  cmi5PackageFiles,
+  coursePictures,
+  courses,
+  lessonPages,
+  lessonPictures,
+  scormPackageFiles,
+  videoCaptions,
+  videos,
+} from '../../schema.js';
+import { type Database } from '../../sign-in.js';
+import { type CourseRow } from '../content-values.js';
+import {
+  isPackageKind,
+  itemsIn,
+  modulesIn,
+  type PackageKind,
+  packageNow,
+} from '../copy/contents.js';
+import { type CourseItemRow, type CourseModuleRow } from '../modules/values.js';
+
+/** The stored files of one upload. Several lessons can play from it. */
+export interface StoredFiles {
+  kind: PackageKind;
+  storagePrefix: string;
+  files: { path: string; size: number }[];
+}
+
+/** What one lesson, or the course itself, plays of an upload. */
+export interface PlayedPackage {
+  /** Null for a course without modules. */
+  itemId: string | null;
+  storagePrefix: string;
+  /** Which lesson of a SCORM package it is. A cmi5 package has only one. */
+  launchHref: string | null;
+}
+
+export interface FileOfVideo {
+  id: string;
+  storageKey: string;
+  byteSize: number;
+  contentType: 'video/mp4' | 'video/webm';
+  /** The languages of its captions, and the bytes of each. */
+  captions: { language: string; bytes: number }[];
+}
+
+/** All an author put in a course, less the words, pictures and files, which are read one by one. */
+export interface CourseContents {
+  course: CourseRow;
+  modules: CourseModuleRow[];
+  items: CourseItemRow[];
+  played: PlayedPackage[];
+  uploads: StoredFiles[];
+  video?: FileOfVideo;
+  /** What the pages and pictures take, never less: a page has at least this many bytes as text. */
+  written: { pages: number; pictures: number; bytes: number };
+}
+
+const FILES = { scorm: scormPackageFiles, cmi5: cmi5PackageFiles } as const;
+
+async function filesOf(tx: Transaction, kind: PackageKind, packageId: string) {
+  const files = FILES[kind] as typeof scormPackageFiles;
+  return tx
+    .select({ path: files.path, size: files.size })
+    .from(files)
+    .where(eq(files.packageId, packageId))
+    .orderBy(asc(files.pathKey));
+}
+
+async function packagesIn(tx: Transaction, course: CourseRow, items: readonly CourseItemRow[]) {
+  const places = [
+    { kind: course.kind, itemId: null },
+    ...items.map(({ id, kind }) => ({ kind, itemId: id })),
+  ];
+  const played: PlayedPackage[] = [];
+  const uploads = new Map<string, StoredFiles>();
+  for (const { kind, itemId } of places) {
+    const row = isPackageKind(kind) ? await packageNow(tx, kind, course.id, itemId) : undefined;
+    if (!row || !isPackageKind(kind)) {
+      continue;
+    }
+    const { id, storagePrefix } = row;
+    played.push({ itemId, storagePrefix, launchHref: 'launchHref' in row ? row.launchHref : null });
+    if (!uploads.has(storagePrefix)) {
+      uploads.set(storagePrefix, { kind, storagePrefix, files: await filesOf(tx, kind, id) });
+    }
+  }
+  return { played, uploads: [...uploads.values()] };
+}
+
+async function videoOf(tx: Transaction, videoId: string): Promise<FileOfVideo | undefined> {
+  const [video] = await tx.select().from(videos).where(eq(videos.id, videoId));
+  if (!video?.contentType) {
+    return undefined;
+  }
+  const { language } = videoCaptions;
+  const captions = await tx
+    .select({ language, bytes: sql<number>`octet_length(${videoCaptions.vtt})`.mapWith(Number) })
+    .from(videoCaptions)
+    .where(eq(videoCaptions.videoId, videoId))
+    .orderBy(asc(language));
+  const { id, storageKey, byteSize, contentType } = video;
+  return { id, storageKey, byteSize, contentType, captions };
+}
+
+const bytesOf = sql<number>`coalesce(sum(octet_length(bytes)), 0)`.mapWith(Number);
+
+async function writtenIn(tx: Transaction, course: CourseRow, items: readonly CourseItemRow[]) {
+  const pageIds = items.flatMap(({ pageId }) => pageId ?? []);
+  const [cover] = await tx
+    .select({ bytes: bytesOf })
+    .from(coursePictures)
+    .where(eq(coursePictures.courseId, course.id));
+  if (pageIds.length === 0) {
+    return { pages: 0, pictures: course.coverVersion === null ? 0 : 1, bytes: cover.bytes };
+  }
+  const { doc, id, pictureIds } = lessonPages;
+  const pages = await tx
+    .select({ pictureIds, bytes: sql<number>`octet_length(${doc}::text)`.mapWith(Number) })
+    .from(lessonPages)
+    .where(inArray(id, pageIds));
+  const inPages = [...new Set(pages.flatMap((page) => page.pictureIds))];
+  const [shown] = await tx
+    .select({ bytes: bytesOf })
+    .from(lessonPictures)
+    .where(inArray(lessonPictures.id, inPages));
+  return {
+    pages: pages.length,
+    pictures: inPages.length + (course.coverVersion === null ? 0 : 1),
+    bytes: pages.reduce((sum, page) => sum + page.bytes, cover.bytes + shown.bytes),
+  };
+}
+
+const countsOf = ({ course, modules, items }: CourseContents) => ({
+  modules: String(modules.length),
+  lessons: String(course.hasModules ? items.length : Number(course.kind !== null)),
+});
+
+/**
+ * Reads what goes in the file of a course, as it is at one moment, and records that someone took
+ * it. `check` can refuse it by throwing: then nothing is recorded. Undefined when the company has
+ * no such course.
+ */
+export const readCourseContents = (
+  db: Database,
+  actor: AuditActor,
+  courseId: string,
+  check: (contents: CourseContents) => void,
+): Promise<CourseContents | undefined> =>
+  db.transaction(async (tx) => {
+    const { organisationId } = actor;
+    // Held to the end: a save of its modules waits, so its lessons and their files fit together.
+    const [course] = await tx
+      .select()
+      .from(courses)
+      .where(and(eq(courses.id, courseId), eq(courses.organisationId, organisationId)))
+      .for('share');
+    if (!course) {
+      return undefined;
+    }
+    const items = await itemsIn(tx, courseId);
+    const contents = {
+      course,
+      modules: await modulesIn(tx, courseId),
+      items,
+      ...(await packagesIn(tx, course, items)),
+      video: course.videoId === null ? undefined : await videoOf(tx, course.videoId),
+      written: await writtenIn(tx, course, items),
+    };
+    check(contents);
+    await recordAudit(tx, actor, {
+      action: 'course.exported',
+      targetId: courseId,
+      details: countsOf(contents),
+    });
+    return contents;
+  });

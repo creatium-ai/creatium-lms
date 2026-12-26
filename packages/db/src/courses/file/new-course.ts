@@ -1,0 +1,72 @@
+import { type WrittenPage } from '../../lesson-pages/change.js';
+import { type ProbedVideo } from '../../videos/attach.js';
+import { type CourseContentValues, type CourseRow } from '../content-values.js';
+import { type NewCoursePicture } from '../cover.js';
+import { type ItemContentValues } from '../modules/values.js';
+import { type PackageFileRow } from '../package-files.js';
+import { type ScormVersionName } from '../scorm/packages.js';
+
+/** Read when it is written, so that only one is in memory. */
+export type Later<T> = { id: string; read: () => Promise<T> };
+
+interface PackageBase {
+  id: string;
+  /** The lesson that plays it. Null for a course without modules. */
+  itemId: string | null;
+  title: string;
+  warnings: string[];
+  totalBytes: number;
+  storagePrefix: string;
+  files: readonly PackageFileRow[];
+}
+export type NewPackageRow = PackageBase &
+  (
+    | {
+        kind: 'scorm';
+        scormVersion: ScormVersionName;
+        launchHref: string;
+        settings: Record<string, unknown>;
+      }
+    | { kind: 'cmi5'; structure: unknown }
+  );
+
+export interface NewVideoFile extends ProbedVideo {
+  id: string;
+  storageKey: string;
+  fileName: string;
+  byteSize: number;
+  partSize: number;
+  completionPercent: number;
+  captions: { language: string; vtt: string }[];
+}
+
+export interface NewCourseItem {
+  id: string;
+  title: string;
+  description: string | null;
+  content: ItemContentValues;
+}
+
+/** A whole course that is not there yet. Its files are stored already. */
+export interface CourseFromFile {
+  id: string;
+  title: string;
+  description: string | null;
+  objectives: string[];
+  category: string | null;
+  thumbnailUrl: string | null;
+  coverPhoto: string | null;
+  cover?: Later<NewCoursePicture>;
+  /** What a course without modules plays, unless that is an uploaded video. */
+  content: CourseContentValues | null;
+  modules: { title: string; items: NewCourseItem[] }[] | null;
+  pictures: Later<NewCoursePicture>[];
+  pages: Later<WrittenPage>[];
+  packages: NewPackageRow[];
+  video?: NewVideoFile;
+  /** What the company stores more with it. */
+  bytes: number;
+}
+
+/** `files_gone`: storing took so long that the files may have been swept away. */
+export type CourseFromFileResult = { status: 'made'; course: CourseRow } | { status: 'files_gone' };

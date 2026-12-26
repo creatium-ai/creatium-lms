@@ -1,0 +1,11 @@
+export { captionsIn } from './captions.js';
+export * from './new-course.js';
+export { expectFiles } from './new-files.js';
+export {
+  type CourseContents,
+  type FileOfVideo,
+  type PlayedPackage,
+  readCourseContents,
+  type StoredFiles,
+} from './read.js';
+export { addCourseFromFile } from './write.js';

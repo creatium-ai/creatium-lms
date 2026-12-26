@@ -1,0 +1,121 @@
+import { eq } from 'drizzle-orm';
+import { type AuditActor, recordAudit, type Transaction } from '../../audit.js';
+import { holdCompanyStorage } from '../../company-storage.js';
+import { courseItems, courseModules, courses, videos } from '../../schema.js';
+import { type Database } from '../../sign-in.js';
+import { holdCategories } from '../category-lock.js';
+import { contentColumns, type CourseRow } from '../content-values.js';
+import { itemColumns } from '../modules/values.js';
+import { type CourseFromFile, type CourseFromFileResult, type NewVideoFile } from './new-course.js';
+import { keepFiles } from './new-files.js';
+import { addPackages, addPages, addPictures, addVideo } from './write-files.js';
+
+const videoColumns = ({ id, durationSeconds, completionPercent }: NewVideoFile) =>
+  ({
+    kind: 'video',
+    videoId: id,
+    durationSeconds,
+    completionRule: 'watched_share',
+    completionPercent,
+  }) as const;
+
+async function addCourse(
+  tx: Transaction,
+  organisationId: string,
+  made: CourseFromFile,
+): Promise<CourseRow> {
+  const { id, title, description, objectives, category, thumbnailUrl, coverPhoto } = made;
+  const { content, cover, modules, video } = made;
+  const [course] = await tx
+    .insert(courses)
+    .values({
+      ...{ id, organisationId, title, description, objectives, category, thumbnailUrl, coverPhoto },
+      ...(content && contentColumns(content)),
+      ...(video && videoColumns(video)),
+      hasModules: modules !== null,
+      coverVersion: cover?.id ?? null,
+    })
+    .returning();
+  if (video) {
+    await tx.update(videos).set({ courseId: id }).where(eq(videos.id, video.id));
+  }
+  return course;
+}
+
+async function addModules(
+  tx: Transaction,
+  { id: courseId, organisationId }: CourseRow,
+  modules: NonNullable<CourseFromFile['modules']>,
+): Promise<void> {
+  const placed = modules.map(({ title, items }, position) => ({
+    row: { id: crypto.randomUUID(), organisationId, courseId, title, position },
+    items,
+  }));
+  if (placed.length > 0) {
+    await tx.insert(courseModules).values(placed.map(({ row }) => row));
+  }
+  const items = placed.flatMap(({ row: { id: moduleId }, items }) =>
+    items.map(({ content, ...item }, position) => ({
+      ...item,
+      ...itemColumns(content),
+      ...{ organisationId, courseId, moduleId, position },
+    })),
+  );
+  if (items.length > 0) {
+    await tx.insert(courseItems).values(items);
+  }
+}
+
+const countsOf = ({ modules, content, video }: CourseFromFile) => ({
+  modules: String(modules?.length ?? 0),
+  lessons: String(
+    modules
+      ? modules.reduce((sum, { items }) => sum + items.length, 0)
+      : Number(content !== null || video !== undefined),
+  ),
+});
+
+/** Nothing is written: it says so to the caller of the transaction. */
+class FilesGone extends Error {}
+
+async function write(tx: Transaction, actor: AuditActor, made: CourseFromFile): Promise<CourseRow> {
+  const { organisationId } = actor;
+  // The order of the locks: the categories, the company, then rows.
+  await holdCategories(tx, organisationId, made);
+  await holdCompanyStorage(tx, organisationId, made.bytes);
+  const places = [
+    ...new Set(made.packages.map(({ storagePrefix }) => storagePrefix)),
+    ...(made.video ? [made.video.storageKey] : []),
+  ];
+  if (!(await keepFiles(tx, organisationId, places))) {
+    throw new FilesGone();
+  }
+  if (made.video) {
+    await addVideo(tx, actor, made.video);
+  }
+  const course = await addCourse(tx, organisationId, made);
+  await addPictures(tx, course, made);
+  await addPages(tx, organisationId, made.pages);
+  await addModules(tx, course, made.modules ?? []);
+  await addPackages(tx, actor, course, made.packages);
+  const details = countsOf(made);
+  await recordAudit(tx, actor, { action: 'course.created', targetId: course.id, details });
+  return course;
+}
+
+/** Makes a draft with everything in it, or nothing at all. Nobody is enrolled. */
+export async function addCourseFromFile(
+  db: Database,
+  actor: AuditActor,
+  made: CourseFromFile,
+): Promise<CourseFromFileResult> {
+  try {
+    const course = await db.transaction((tx) => write(tx, actor, made));
+    return { status: 'made', course };
+  } catch (err) {
+    if (err instanceof FilesGone) {
+      return { status: 'files_gone' };
+    }
+    throw err;
+  }
+}

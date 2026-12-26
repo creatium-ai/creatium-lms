@@ -1,0 +1,203 @@
+import { randomUUID } from 'node:crypto';
+import { eq, sql } from 'drizzle-orm';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { unnamed } from '../../../__tests__/course-seeds.js';
+import { storedModules } from '../../../__tests__/module-seeds.js';
+import { openTestDb, type OpenTestDb, seedOrganisation } from '../../../__tests__/test-db.js';
+import { PART } from '../../../__tests__/video-seeds.js';
+import { companyStorageBytes } from '../../../company-storage.js';
+import * as schema from '../../../schema.js';
+import { packageLeftoversOf } from '../../package-leftovers.js';
+import { type CourseFromFile, type NewVideoFile } from '../new-course.js';
+import { expectFiles } from '../new-files.js';
+import { addCourseFromFile } from '../write.js';
+import { bareCourse, scormRow, wholeCourse } from './new-course.js';
+
+const { auditEvents, coursePictures, courses, lessonPages, lessonPictures } = schema;
+const { organisations, packageLeftovers, scormPackageFiles, scormPackages } = schema;
+const { videoCaptions, videos } = schema;
+const MiB = 1024 ** 2;
+
+let t: OpenTestDb;
+let org: string;
+
+beforeAll(async () => {
+  t = await openTestDb();
+});
+beforeEach(async () => {
+  org = await seedOrganisation(t.db);
+});
+afterEach(() => vi.unstubAllEnvs());
+afterAll(() => t.close());
+
+const place = () => `scorm/${org}/${randomUUID()}/${randomUUID()}/`;
+const add = (made: CourseFromFile) => addCourseFromFile(t.db, unnamed(org), made);
+const noted = () => t.db.$count(packageLeftovers, eq(packageLeftovers.organisationId, org));
+const usedBytes = async () => {
+  const [{ bytes }] = await t.db
+    .select({ bytes: companyStorageBytes })
+    .from(organisations)
+    .where(eq(organisations.id, org));
+  return bytes;
+};
+async function expectNothingMade() {
+  const tables = [courses, coursePictures, lessonPages, lessonPictures, scormPackages, videos];
+  for (const table of [...tables, auditEvents]) {
+    expect(await t.db.$count(table, eq(table.organisationId, org))).toBe(0);
+  }
+}
+
+const video = (): NewVideoFile => {
+  const id = randomUUID();
+  return {
+    ...{
+      id,
+      storageKey: `videos/${org}/${id}`,
+      fileName: 'video.mp4',
+      byteSize: 50,
+      partSize: PART,
+    },
+    ...{ contentType: 'video/mp4', codecs: 'avc1.64001f', durationSeconds: 7 },
+    completionPercent: 80,
+    captions: [{ language: 'en', vtt: 'WEBVTT\n' }],
+  };
+};
+
+describe('a course from a file', () => {
+  it('is a draft with its modules, lessons, page, pictures and package', async () => {
+    const files = place();
+    await expectFiles(t.db, org, [files]);
+    const made = wholeCourse(files);
+    const result = await add(made);
+    expect(result).toMatchObject({
+      status: 'made',
+      course: { id: made.id, published: false, hasModules: true, coverVersion: made.cover?.id },
+    });
+    const modules = await storedModules.modulesOf(t.db, made.id);
+    expect(modules.map(({ title }) => title)).toEqual(['First steps', 'Nothing yet']);
+    const items = await storedModules.itemsOf(t.db, made.id);
+    expect(items).toMatchObject([
+      { title: 'Read this', kind: 'page', pageId: made.pages[0].id, position: 0 },
+      { title: 'Play this', kind: 'scorm', position: 1 },
+    ]);
+    const packages = await t.db
+      .select()
+      .from(scormPackages)
+      .where(eq(scormPackages.courseId, made.id));
+    expect(packages).toMatchObject([
+      { itemId: items[1].id, version: 1, fileCount: 1, warnings: ['One thing'] },
+    ]);
+    const listed = eq(scormPackageFiles.packageId, packages[0].id);
+    expect(await t.db.$count(scormPackageFiles, listed)).toBe(1);
+    // Ten of the package, four of each picture. Its files belong to a course now.
+    expect(await usedBytes()).toBe(18);
+    expect(await noted()).toBe(0);
+  });
+
+  it('is on record as made, with how much it was', async () => {
+    const files = place();
+    await expectFiles(t.db, org, [files]);
+    const made = wholeCourse(files);
+    await add(made);
+    const records = await t.db
+      .select({ action: auditEvents.action, details: auditEvents.details })
+      .from(auditEvents)
+      .where(eq(auditEvents.targetId, made.id));
+    expect(records).toEqual([
+      { action: 'course.created', details: { modules: '2', lessons: '2' } },
+    ]);
+  });
+
+  it('plays its uploaded video, with captions', async () => {
+    const file = video();
+    await expectFiles(t.db, org, [file.storageKey]);
+    const made = bareCourse({ video: file, bytes: 57 });
+    const result = await add(made);
+    expect(result).toMatchObject({
+      course: {
+        ...{ kind: 'video', videoId: file.id, contentUrl: null, durationSeconds: 7 },
+        ...{ completionRule: 'watched_share', completionPercent: 80 },
+      },
+    });
+    const [row] = await t.db.select().from(videos).where(eq(videos.id, file.id));
+    expect(row).toMatchObject({ courseId: made.id, state: 'ready' });
+    expect(await t.db.$count(videoCaptions, eq(videoCaptions.videoId, file.id))).toBe(1);
+    expect(await usedBytes()).toBe(57);
+  });
+
+  it('can be empty', async () => {
+    expect(await add(bareCourse())).toMatchObject({ status: 'made', course: { kind: null } });
+  });
+});
+
+describe('nothing is made', () => {
+  const later = (hours: number) =>
+    t.db
+      .update(packageLeftovers)
+      .set({ removedAt: sql`now() - make_interval(hours => ${hours})` })
+      .where(eq(packageLeftovers.organisationId, org));
+
+  it('when storing the files took so long that they may be swept away', async () => {
+    const files = place();
+    await expectFiles(t.db, org, [files]);
+    await later(1);
+    expect(await add(wholeCourse(files))).toEqual({ status: 'files_gone' });
+    await expectNothingMade();
+    expect(await noted()).toBe(1);
+  });
+
+  it('when they were swept away', async () => {
+    const files = [place(), place()];
+    await expectFiles(t.db, org, [files[0]]);
+    const made = bareCourse({ packages: files.map((prefix) => scormRow(prefix)) });
+    expect(await add(made)).toEqual({ status: 'files_gone' });
+    await expectNothingMade();
+    expect(await noted()).toBe(1);
+  });
+
+  it('when the company has no room', async () => {
+    vi.stubEnv('COMPANY_MAX_STORAGE_MB', '1');
+    const files = place();
+    await expectFiles(t.db, org, [files]);
+    const made = { ...wholeCourse(files), bytes: MiB + 1 };
+    await expect(add(made)).rejects.toMatchObject({ kind: 'storage' });
+    await expectNothingMade();
+    expect(await noted()).toBe(1);
+  });
+
+  it('when one of its pages cannot be read again', async () => {
+    const files = place();
+    await expectFiles(t.db, org, [files]);
+    const made = wholeCourse(files);
+    made.pages[0].read = () => Promise.reject(new Error('unreadable'));
+    await expect(add(made)).rejects.toThrow('unreadable');
+    await expectNothingMade();
+  });
+});
+
+describe('files that are being stored', () => {
+  const swept = async () =>
+    (await packageLeftoversOf(t.db)).filter(({ organisationId }) => organisationId === org);
+  const now = () =>
+    t.db
+      .update(packageLeftovers)
+      .set({ removedAt: sql`now()` })
+      .where(eq(packageLeftovers.organisationId, org));
+
+  it('are left alone by the sweep until their time is over', async () => {
+    const files = place();
+    await expectFiles(t.db, org, [files]);
+    expect(await swept()).toEqual([]);
+    await now();
+    expect(await swept()).toEqual([{ organisationId: org, storagePrefix: files }]);
+  });
+
+  it('are left alone for good when a video plays them', async () => {
+    const file = video();
+    await expectFiles(t.db, org, [file.storageKey]);
+    await add(bareCourse({ video: file, bytes: 57 }));
+    await expectFiles(t.db, org, [file.storageKey]);
+    await now();
+    expect(await swept()).toEqual([]);
+  });
+});
