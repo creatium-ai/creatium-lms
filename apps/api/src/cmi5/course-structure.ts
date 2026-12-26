@@ -35,7 +35,7 @@ function checkSize(course: cmi5.Cmi5Course): void {
   if (jsonBytes(course) > MAX_STRUCTURE_BYTES) {
     refuse(
       'manifest_too_large',
-      `The course in ${COURSE_STRUCTURE} takes more than the ${MAX_STRUCTURE_BYTES / 1024 ** 2} MiB it may have when it is stored. Export it again with fewer blocks, or split it into smaller courses.`,
+      `The course in ${COURSE_STRUCTURE} takes more than the ${MAX_STRUCTURE_BYTES / 1024 ** 2} MiB it may have when it is stored. Export it again with shorter texts or fewer blocks, or split it into smaller courses.`,
       COURSE_STRUCTURE,
     );
   }
