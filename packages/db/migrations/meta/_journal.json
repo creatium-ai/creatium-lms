@@ -547,6 +547,13 @@
       "when": 1798287930924,
       "tag": "0077_search_checklists",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1798293329689,
+      "tag": "0078_assistant_group_roles",
+      "breakpoints": true
     }
   ]
 }
