@@ -1,0 +1,14 @@
+import { type AuditActor, recordAudit } from '../audit.js';
+import { type LearnersExported } from '../audit-courses.js';
+import { type Database } from '../sign-in.js';
+
+/** Notes that someone took the learners of a course as a file. */
+export const recordLearnersFile = (
+  db: Database,
+  actor: AuditActor,
+  courseId: string,
+  details: LearnersExported,
+): Promise<void> =>
+  db.transaction((tx) =>
+    recordAudit(tx, actor, { action: 'course.learners_exported', targetId: courseId, details }),
+  );

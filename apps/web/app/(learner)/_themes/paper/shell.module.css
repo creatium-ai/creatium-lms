@@ -77,7 +77,7 @@
     var(--paper);
 }
 
-/* Keep the standard sketch for a company without a photo, with the same light paper over it. */
+/* Mute both the standard sketch and company photos behind text when custom colors are active. */
 .shell[data-company-look]::before,
 .shell[data-company-look] .main::after {
   filter: grayscale(1) brightness(1.03);

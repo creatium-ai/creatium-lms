@@ -53,6 +53,18 @@ own page under **People**. When the content reported a score for somebody on the
 
 Only SCORM and cmi5 packages and LTI tools report scores. A video, a page or a PDF has none.
 
+The menu above the list shows all of them, or only who is done, overdue or not done. Someone is
+overdue while the due date is past and the course is not done, so a person whose score says
+`Failed` can be among them. Only "All learners" has the people who were removed.
+
+**Export CSV** saves everyone the menu leaves, not only the page on screen: name, team, status,
+enrolled, due, late, finished and score. Someone who manages some teams gets the people of those
+teams, and no other team's name. Days are in UTC. An email stands only in place of a name that is
+missing. Somebody whose account is deactivated has the status "Deactivated", also when they
+finished; the numbers of a course leave them out. The name of the file says what the menu showed.
+One file holds up to 10,000 people; with more, no file is made and the page says so. Each export is
+in the audit log, with the course, the filter and how many people the file holds.
+
 ## Export
 
 **Export** saves the chosen team and period as a CSV file, with every course and every team at that
@@ -66,11 +78,13 @@ courses, no file is made and the page says so.
 
 ## API
 
-| Route                                     | Gives                                              |
-| ----------------------------------------- | -------------------------------------------------- |
-| `GET /progress/summary?days=30&unit=<id>` | The figures, each day, and the period before       |
-| `GET /progress/units?parentId=<id>&q=`    | Teams, with enrollments and how many are completed |
-| `GET /progress/courses?unit=<id>`         | Courses, with learners and how many have completed |
+| Route                                                    | Gives                                                                 |
+| -------------------------------------------------------- | --------------------------------------------------------------------- |
+| `GET /progress/summary?days=30&unit=<id>`                | The figures, each day, and the period before                          |
+| `GET /progress/units?parentId=<id>&q=`                   | Teams, with enrollments and how many are completed                    |
+| `GET /progress/courses?unit=<id>`                        | Courses, with learners and how many have completed                    |
+| `GET /progress/courses/<id>/learners?status=late`        | The learners of a course: `all`, `finished`, `late` or `not_finished` |
+| `GET /progress/courses/<id>/learners/export?status=late` | The same people as a CSV file                                         |
 
 Someone with `progress.read` over some teams only gets the courses the people in those teams have,
 and counts of those people alone. The lists of the learners of a course and of a learning path give an
