@@ -27,7 +27,7 @@ test('a due date somebody else changed meanwhile is shown before it is saved ove
 
   await test.step('the save is refused, with what was typed kept', async () => {
     await courses.openLearner('Grace Mbeki');
-    await courses.dialogButton('Change due date').click();
+    await courses.dialogButton('Change dates').click();
     await courses.dialog.getByRole('checkbox', { name: 'Set a due date' }).check();
     await date.fill('2990-08-02');
     await elsewhere('2990-05-12');
@@ -39,7 +39,7 @@ test('a due date somebody else changed meanwhile is shown before it is saved ove
 
   await test.step('another save goes over the date that was shown', async () => {
     await courses.dialogButton('Save').click();
-    await expect(courses.main.getByText('The due date for Grace Mbeki is saved.')).toBeVisible();
+    await expect(courses.main.getByText('The dates for Grace Mbeki are saved.')).toBeVisible();
     await expect(courses.dialog).toHaveCount(0);
     const grace = await courses.openLearner('Grace Mbeki');
     await expect(grace.getByText('2 Aug 2990')).toBeVisible();
