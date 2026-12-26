@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { AskTotal, ListTotal } from '../list-total.js';
 import { ContentUrl, CourseContent, CourseContentInput, CourseKind } from './content.js';
+import { CourseWas } from './course-was.js';
 import { CourseCover, CoverPhoto } from './cover.js';
 import { pageOf, PageQuery } from './paging.js';
 
@@ -51,6 +52,10 @@ const ThumbnailUrl = ContentUrl.nullable();
 export const CourseParams = z.object({ courseId: z.guid() });
 export type CourseParams = z.infer<typeof CourseParams>;
 
+/** `key` stands for one press: asked again with it, the answer is the copy already made. */
+export const CopyCourseBody = z.strictObject({ key: z.guid().optional() });
+export type CopyCourseBody = z.infer<typeof CopyCourseBody>;
+
 const oneCover = (body: { thumbnailUrl?: string | null; coverPhoto?: string | null }): boolean =>
   !(body.thumbnailUrl && body.coverPhoto);
 const ONE_COVER = 'A course has one picture: a photo or an address';
@@ -85,9 +90,14 @@ export const UpdateCourseBody = z
     thumbnailUrl: ThumbnailUrl.optional(),
     coverPhoto: CoverPhoto.nullable().optional(),
     inOrder: z.boolean().optional(),
+    /** Left out, the fields sent are replaced whatever they are now. */
+    was: CourseWas.optional(),
   })
   .refine(oneCover, ONE_COVER)
-  .refine((body) => Object.values(body).some((value) => value !== undefined), 'Nothing to change');
+  .refine(
+    ({ was: _was, ...changes }) => Object.values(changes).some((value) => value !== undefined),
+    'Nothing to change',
+  );
 export type UpdateCourseBody = z.infer<typeof UpdateCourseBody>;
 
 /** How many modules a course is made of, and how many items they hold together. */

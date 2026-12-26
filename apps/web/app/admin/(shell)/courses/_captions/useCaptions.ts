@@ -4,6 +4,7 @@ import { CAPTIONS_MAX_BYTES, type CaptionLanguage, type CaptionsList } from '@op
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { SectionMessage } from '../_course/section-parts';
+import { afterLost, isLost, type Settled } from './after-lost';
 import { removeCaptions, sendCaptions, type CaptionsAnswer } from './api';
 import { doneText, isMoved, movedText, problemText, type Change } from './captions-copy';
 
@@ -29,6 +30,15 @@ function useNewest(found: CaptionsList) {
   return [list, setList] as const;
 }
 
+function settledBy(answer: CaptionsAnswer, language: CaptionLanguage, change: Change): Settled {
+  if (answer.ok) {
+    return { list: answer.list, message: { ok: true, text: doneText(language, change) } };
+  }
+  const isOther = isMoved(answer.problem);
+  const text = isOther ? movedText(language, change) : problemText(answer.problem);
+  return { list: null, isOld: isOther, message: { ok: false, text } };
+}
+
 /** The captions of one video, whatever page shows them. */
 export function useCaptions(videoId: string, found: CaptionsList): CaptionsDesk {
   const router = useRouter();
@@ -39,19 +49,19 @@ export function useCaptions(videoId: string, found: CaptionsList): CaptionsDesk 
     setBusy(language);
     setMessage(null);
     const answer = await ask;
+    const settled = isLost(answer)
+      ? await afterLost(videoId, language, change)
+      : settledBy(answer, language, change);
     setBusy(null);
-    if (answer.ok) {
-      setList(answer.list);
+    if (settled.list) {
+      setList(settled.list);
+    }
+    if (settled.list || settled.isOld) {
       // Refresh the server list as well, so Back cannot restore an out-of-date picker.
       router.refresh();
-      setMessage({ ok: true, text: doneText(language, change) });
-    } else if (isMoved(answer.problem)) {
-      router.refresh();
-      setMessage({ ok: false, text: movedText(language, change) });
-    } else {
-      setMessage({ ok: false, text: problemText(answer.problem) });
     }
-    return answer.ok;
+    setMessage(settled.message);
+    return settled.message.ok;
   };
   const asked = (language: CaptionLanguage) => ({
     videoId,
