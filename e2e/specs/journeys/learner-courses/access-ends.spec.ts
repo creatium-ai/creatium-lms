@@ -36,6 +36,13 @@ for (const theme of THEMES) {
     await expect(learner.main).not.toContainText('Overdue');
     await expect(lessons).toHaveCount(0);
     await expectNoA11yViolations(page);
+    if (theme === 'studio') {
+      // On the smallest phones a finished lesson keeps its name where the others have theirs.
+      await page.setViewportSize({ width: 360, height: 780 });
+      const names = learner.main.getByRole('listitem').getByText(/^(Welcome|Pricing game)$/);
+      const [done, other] = await names.all();
+      expect((await done!.boundingBox())!.x).toBe((await other!.boundingBox())!.x);
+    }
 
     await page.goto('/courses');
     await expect(learner.main).toContainText(ENDED);
