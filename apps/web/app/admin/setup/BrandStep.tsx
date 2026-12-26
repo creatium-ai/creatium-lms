@@ -135,22 +135,35 @@ function whyNot(brand: SetupBrand, name: NameDraft | null): ReactNode {
   );
 }
 
-/** The logo and the color, with the company's own LMS next to them as they change. */
-export function BrandStep(props: BrandStepProps): JSX.Element {
-  const { brand, name, preview, standard, onNext, ...frame } = props;
-  const [reading, setReading] = useState(false);
-  const busy = reading || brand.busy || (name?.busy ?? false);
+/** Saves the name, then the brand, and goes on once nothing is left. */
+function useSave(brand: SetupBrand, name: NameDraft | null, onNext: () => void) {
+  const [saving, setSaving] = useState(false);
+  const saveAll = async (): Promise<boolean> => {
+    // A large picture may still be on its way in, and another one can be dropped at any moment.
+    const settled = brand.watchReads();
+    if (!(await settled()) || (name !== null && !(await name.save()))) {
+      return false;
+    }
+    return (await settled()) && (await brand.publish()) && (await settled()) && brand.isAllLive();
+  };
   const save = async () => {
-    // A large picture may still be on its way in.
-    setReading(true);
-    const read = await brand.settled();
-    setReading(false);
-    if (read && (name === null || (await name.save())) && (await brand.publish())) {
+    setSaving(true);
+    const isDone = await saveAll();
+    setSaving(false);
+    if (isDone) {
       onNext();
     } else {
       brand.keepOnSkip();
     }
   };
+  return { saving, save };
+}
+
+/** The logo and the color, with the company's own LMS next to them as they change. */
+export function BrandStep(props: BrandStepProps): JSX.Element {
+  const { brand, name, preview, standard, onNext, ...frame } = props;
+  const { saving, save } = useSave(brand, name, onNext);
+  const busy = saving || brand.busy || (name?.busy ?? false);
   const gone = brand.lost.length > 0 ? C.lost(brand.lost) : null;
   return (
     <StepFrame
