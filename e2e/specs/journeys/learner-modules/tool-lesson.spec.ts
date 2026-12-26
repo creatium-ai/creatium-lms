@@ -10,7 +10,7 @@ const SECOND = 'Second practice call';
 const LESSON = `/courses/${MODULE_COURSES.withTool}/items/${itemId('withTool', 2)}`;
 const DONE_BY = 'This lesson is done when the tool sends your result.';
 const WAITS = /^Waiting for your result from the tool/;
-const NOT_YET = /^The tool has sent a result, but says that the lesson is not done yet/;
+const NOT_YET = 'This lesson is not done yet.';
 
 /** Opens the tool in its tab, has it send one result, and closes that tab again. */
 async function sendResult(

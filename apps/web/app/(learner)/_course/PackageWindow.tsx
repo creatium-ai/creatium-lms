@@ -80,7 +80,7 @@ function NotOpenedYet({ opening, onOpen }: OpenerProps): JSX.Element {
 
 const COMES_WITH_YOU = 'Your progress here is brought up to date when you come back to this page.';
 
-/** What is known while it is open. Only a result moves the attempt at an outside tool on. */
+/** What is known while it is open. An attempt that moved on is no longer one that just waits. */
 function useStanding({ course, state, attempt }: Playable): string {
   const lastActivityAt = attempt?.lastActivityAt;
   const [launchedAt] = useState(lastActivityAt);

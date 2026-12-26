@@ -4,7 +4,7 @@ import type { Playable } from './use-course';
 export type CoverNote = 'closed' | 'taken_over' | 'elsewhere' | 'expired' | 'ended' | 'refused';
 
 /** Why a launch did not work, when pressing again may help or somebody else has to. */
-export type LaunchProblem = 'offline' | 'busy' | 'not_set_up';
+export type LaunchProblem = 'offline' | 'busy' | 'not_set_up' | 'tools_off';
 
 export const START_LABEL: Readonly<Record<Playable['state'], string>> = {
   not_started: 'Start the course',
@@ -23,9 +23,11 @@ export const DONE_BY_TOOL = 'This course is done when the tool sends your result
 export const WAITS_FOR_TOOL =
   'Waiting for your result from the tool. It shows here when you come back to this page.';
 
-/** A test begun, or work that somebody still has to grade. */
-export const NOT_DONE_YET =
-  'The tool has sent a result, but says that the course is not done yet. It shows here once it is.';
+/**
+ * The attempt moved on and is not completed: a result that is not the last one, or only that the
+ * lesson was opened on another device. So it claims neither.
+ */
+export const NOT_DONE_YET = 'This course is not done yet.';
 
 interface Note {
   tone: 'info' | 'warning';
@@ -62,6 +64,8 @@ export const LAUNCH_PROBLEM: Readonly<Record<LaunchProblem, string>> = {
   busy: 'The course could not start. Try again.',
   not_set_up:
     'This server cannot play this kind of course yet. Tell the person who runs your courses.',
+  tools_off:
+    'This LMS cannot open a course of an outside tool at the moment. Tell the person who runs it.',
 };
 
 export const LOADING = 'The course is loading.';
