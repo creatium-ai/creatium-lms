@@ -13,6 +13,7 @@ import {
   type EnrolmentProgress,
   type MyCoursesKey,
 } from './enrolment-page.js';
+import { standsAs, type LearnerStatus } from './learner-status.js';
 import { markedByName } from './mark-read.js';
 import {
   currentAttempt,
@@ -85,6 +86,8 @@ export interface LearnerProgress extends EnrolmentProgress {
   displayName: string | null;
   /** Only for someone without a name. */
   email: string | null;
+  /** Their account is, whatever they did in the course. */
+  deactivated: boolean;
   /** False while only a rule or a learning path keeps them enrolled. */
   byHand: boolean;
   /** The due date given to this person alone. A rule can make `dueAt` earlier. */
@@ -95,6 +98,8 @@ export interface LearnerProgress extends EnrolmentProgress {
 export interface CourseLearnersRequest {
   scope: UnitScope;
   courseId: string;
+  /** Everyone without it. */
+  status?: LearnerStatus;
   after?: EnrolmentKey;
   limit: number;
 }
@@ -120,7 +125,10 @@ const oldestFirst = [asc(enrolments.createdAt), asc(enrolments.id)];
  * rest, Postgres looks up everyone in the course first when it has no figures about the table yet,
  * such as right after many people were added.
  */
-const pageOfCourse = (db: Database, { scope, courseId, after, limit }: CourseLearnersRequest) =>
+const pageOfCourse = (
+  db: Database,
+  { scope, courseId, status, after, limit }: CourseLearnersRequest,
+) =>
   db
     .select({ id: enrolments.id })
     .from(enrolments)
@@ -129,6 +137,7 @@ const pageOfCourse = (db: Database, { scope, courseId, after, limit }: CourseLea
         eq(enrolments.courseId, courseId),
         eq(enrolments.organisationId, scope.organisationId),
         personInScope(scope, enrolments.userId),
+        standsAs(status),
         beyond(after, '>'),
       ),
     )
@@ -146,7 +155,7 @@ const newestAttempt = (db: Database) =>
     .limit(1)
     .as('newest');
 
-/** Everyone in scope ever enrolled, oldest first. Undefined when the scope has no such course. */
+/** Everyone in scope ever enrolled, or those who stand as asked, oldest first. Undefined when the scope has no such course. */
 export async function listCourseLearners(
   db: Database,
   request: CourseLearnersRequest,
@@ -161,6 +170,7 @@ export async function listCourseLearners(
       enrolment: enrolments,
       displayName: users.displayName,
       email: sql<string | null>`case when ${users.displayName} is null then ${users.email} end`,
+      deactivated: sql<boolean>`${users.status} = 'deactivated'`,
       attempt: attempts,
       due: dueOfEnrolment,
       markedByName,
@@ -178,6 +188,7 @@ export async function listCourseLearners(
     userId: row.enrolment.userId,
     displayName: row.displayName,
     email: row.email,
+    deactivated: row.deactivated,
     byHand: row.enrolment.byHand,
     ownDueAt: row.enrolment.dueAt,
     endsAt: row.enrolment.removedAt ? null : row.enrolment.endsAt,

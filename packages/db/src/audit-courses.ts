@@ -1,6 +1,7 @@
 import { type Deleted, deleted } from './audit-names.js';
-import { count as anyCount } from './audit-people.js';
+import { count as countOf } from './audit-people.js';
 import { id, oneOf } from './audit-roles.js';
+import { LEARNER_STATUSES, type LearnerStatus } from './courses/learner-status.js';
 import { type ModuleCounts } from './courses/modules/plan.js';
 import { SCORM_VERSIONS } from './schema.js';
 import { ENROLMENT_RULE_KINDS } from './schema/enrolment-rules.js';
@@ -95,7 +96,7 @@ function categoryName(value: unknown): string {
 const categoryRenamed = (given: CategoryRenamed): CategoryRenamed => ({
   category: categoryName(given.category),
   previousCategory: categoryName(given.previousCategory),
-  courses: anyCount(given.courses),
+  courses: countOf(given.courses),
 });
 
 const KEEPERS = ['rule', 'path'] as const;
@@ -144,6 +145,14 @@ function markedComplete({ courseId, day, reason }: MarkedComplete): MarkedComple
 
 const markRemoved = ({ courseId }: MarkRemoved): MarkRemoved => ({ courseId: id(courseId) });
 
+/** Which people of the course a file was asked for, and how many it held. Never who. */
+export type LearnersExported = { filter: LearnerStatus; rows: string };
+
+const learnersExported = ({ filter, rows }: LearnersExported): LearnersExported => ({
+  filter: oneOf(LEARNER_STATUSES, filter, 'a filter of learners'),
+  rows: countOf(rows),
+});
+
 const courseCreated = ({ copiedFrom }: CourseCreated): CourseCreated =>
   copiedFrom === undefined ? {} : { copiedFrom: id(copiedFrom) };
 
@@ -161,6 +170,7 @@ export interface CourseAudit {
   'course.scorm_package_added': ScormPackage;
   'course.cmi5_package_added': Cmi5Package;
   'course.modules_changed': ModulesChanged;
+  'course.learners_exported': LearnersExported;
   'course.category_renamed': CategoryRenamed;
   'enrolment.added': EnrolmentGiven;
   'enrolment.removed': EnrolmentTaken;
@@ -182,6 +192,7 @@ export const COURSE_DETAILS = {
   'course.scorm_package_added': scormPackage,
   'course.cmi5_package_added': cmi5Package,
   'course.modules_changed': modulesChanged,
+  'course.learners_exported': learnersExported,
   'course.category_renamed': categoryRenamed,
   'enrolment.added': enrolmentGiven,
   'enrolment.removed': enrolmentTaken,
@@ -203,6 +214,7 @@ export const COURSE_TARGETS = {
   'course.scorm_package_added': 'course',
   'course.cmi5_package_added': 'course',
   'course.modules_changed': 'course',
+  'course.learners_exported': 'course',
   'course.category_renamed': 'organisation',
   'enrolment.added': 'person',
   'enrolment.removed': 'person',

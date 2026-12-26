@@ -30,8 +30,13 @@ vi.mock('../../_mayread/load', () => ({ loadMayRead: vi.fn() }));
 vi.mock('../../_modules/load', () => ({ loadModules: vi.fn() }));
 vi.mock('../../_actions/actions', () => ({}));
 
-const open = async () =>
-  renderInTheme(await CoursePage({ params: Promise.resolve({ id: COURSE_ID }) }));
+const open = async (query?: Record<string, string>) =>
+  renderInTheme(
+    await CoursePage({
+      params: Promise.resolve({ id: COURSE_ID }),
+      searchParams: Promise.resolve(query ?? {}),
+    }),
+  );
 const heading = () => screen.getByRole('heading', { level: 1 }).textContent;
 
 beforeEach(() => {
@@ -40,6 +45,7 @@ beforeEach(() => {
   vi.mocked(loadModules).mockResolvedValue({ kind: 'whole' });
   vi.mocked(loadLearners).mockResolvedValue({
     kind: 'learners',
+    status: 'all',
     rows: [],
     after: null,
     next: null,
@@ -54,6 +60,19 @@ describe('the page of one course', () => {
     await open();
     expect(heading()).toBe(aCourse().title);
     expect(screen.getByText('Assigned to')).toBeTruthy();
+  });
+
+  it.each([
+    [{}, 'Course'],
+    [{ status: 'late' }, 'People'],
+    [{ after: 'c2' }, 'People'],
+  ])('opens for %j at %s, with the learners it asks for', async (query, tab) => {
+    vi.mocked(loadCountsOf).mockResolvedValue(null);
+    vi.mocked(loadAssigned).mockResolvedValue({ kind: 'assigned', rows: [], more: false });
+    await open(query as Record<string, string>);
+    expect(screen.getByRole('tab', { selected: true }).textContent).toBe(tab);
+    const { after, status } = query as Record<string, string>;
+    expect(loadLearners).toHaveBeenLastCalledWith(COURSE_ID, after, status);
   });
 
   it('says who does not see a draft, but not to someone who may not read that', async () => {

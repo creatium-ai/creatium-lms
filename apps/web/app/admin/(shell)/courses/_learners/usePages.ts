@@ -24,10 +24,15 @@ export function usePages(base: string, after: string | null) {
       paged.current = false;
       list.current?.focus();
     }
-  }, [after]);
+  }, [base, after]);
   const go = (to: string | null) => {
     paged.current = true;
     start(() => router.push(pageHref(base, to), { scroll: false }));
   };
-  return { pending, list, go };
+  /** Another list at this address. `leave`: what was pressed goes away, so the list takes focus. */
+  const open = (href: string, { leave = false } = {}) => {
+    paged.current = leave;
+    start(() => router.push(href, { scroll: false }));
+  };
+  return { pending, list, go, open };
 }

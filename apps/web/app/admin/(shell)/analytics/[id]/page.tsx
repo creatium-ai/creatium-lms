@@ -26,7 +26,7 @@ export default adminPage('analytics', async ({ me }, props: PageProps | undefine
   const id = course.data.courseId;
   const [title, view] = await Promise.all([
     loadReportTitle(id, query?.course),
-    loadLearners(id, query?.after),
+    loadLearners(id, query?.after, query?.status),
   ]);
   return <ReportScreen report={{ id, title, view }} {...viewer} />;
 });
