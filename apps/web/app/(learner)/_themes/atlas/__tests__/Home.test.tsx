@@ -42,7 +42,15 @@ const ACTIVE: HomeCourse = {
     href: '/courses/a/items/During',
   },
 };
-const TOTALS = { inProgress: 3, finished: 5, notStarted: 4, dueSoon: 2, timeSpentSeconds: 24_000 };
+// One of the 13 closed before it was finished.
+const TOTALS = {
+  all: 13,
+  inProgress: 3,
+  finished: 5,
+  notStarted: 4,
+  dueSoon: 2,
+  timeSpentSeconds: 24_000,
+};
 const NOTHING: LearnerHome = {
   coach: null,
   skills: [],
@@ -193,7 +201,7 @@ describe('the courses', () => {
     show({ courses: [FIRE], hasMore: true });
     press('Completed');
     expect(screen.getByRole('status').textContent).toBe('None among your latest courses.');
-    expect(hrefOf('See all 12')).toBe('/courses');
+    expect(hrefOf('See all 13')).toBe('/courses');
   });
 
   it('are four at most, with a way to the rest', () => {
@@ -204,10 +212,18 @@ describe('the courses', () => {
     cleanup();
     show({ courses: many });
     expect(cards()).toHaveLength(4);
-    expect(hrefOf('See all 12')).toBe('/courses');
+    expect(hrefOf('See all 13')).toBe('/courses');
     cleanup();
     show({ courses: many, totals: null });
     expect(hrefOf('See all')).toBe('/courses');
+  });
+
+  it('say on a finished one that access to it ended, and still open its page', () => {
+    show({
+      courses: [{ ...PRIVACY, closed: { endsAt: '2026-01-14T23:59:59.000Z', ended: true } }],
+    });
+    expect(cards()[0]).toContain('Your access ended on 14 Jan 2026');
+    expect(hrefOf('Data privacy')).toBe('/courses/d');
   });
 
   it('show the picture the admin area shows', () => {
