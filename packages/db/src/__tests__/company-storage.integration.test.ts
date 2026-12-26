@@ -12,7 +12,7 @@ import { organisations } from '../schema.js';
 import { attachVideo } from '../videos/attach.js';
 import { claimCompletion, endVideoUpload, startVideoUpload } from '../videos/uploads.js';
 import { launchCmi5, seedCmi5Package, textDocument } from './cmi5-seeds.js';
-import { seedCourse, seedEnrolment, unnamed } from './course-seeds.js';
+import { seedCourse, seedEnrolment, stored, unnamed } from './course-seeds.js';
 import { newPackage, seedScormPackage } from './scorm-seeds.js';
 import { openTestDb, seedOrganisation, seedPerson, type OpenTestDb } from './test-db.js';
 import { expire, MiB, PART, seedVideo } from './video-seeds.js';
@@ -48,9 +48,10 @@ const start = async (id: string, byteSize: number) => {
 };
 
 /** Until then its files are kept, and count. */
-async function gone(...course: Parameters<typeof deleteCourse>) {
-  expect(await deleteCourse(...course)).toBe('deleted');
-  expect(await deleteCourseForGood(...course)).toBe('deleted');
+async function gone(...[db, actor, id]: Parameters<typeof deleteCourse>) {
+  expect(await deleteCourse(db, actor, id)).toBe('deleted');
+  const deletion = await stored.deletion(t.db, id);
+  expect(await deleteCourseForGood(db, actor, id, deletion)).toBe('deleted');
 }
 
 describe('all files of one company', () => {

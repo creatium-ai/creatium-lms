@@ -36,7 +36,7 @@ afterAll(() => t.close());
 const copyOf = async (id: string) => (await copyCourse(t.db, unnamed(org), id))!;
 async function remove(id: string) {
   await deleteCourse(t.db, unnamed(org), id);
-  return deleteCourseForGood(t.db, unnamed(org), id);
+  return deleteCourseForGood(t.db, unnamed(org), id, await stored.deletion(t.db, id));
 }
 const usedBytes = async () => {
   const [{ bytes }] = await t.db

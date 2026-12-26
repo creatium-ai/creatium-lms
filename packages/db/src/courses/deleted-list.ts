@@ -15,6 +15,8 @@ export interface DeletedCourseRow {
   category: string | null;
   moduleCounts?: ModuleTotals;
   deletedAt: Date;
+  /** Tells this deletion from an earlier or later one of the same course. */
+  deletion: string;
   deletedBy: string | null;
   keptUntil: Date;
 }
@@ -63,12 +65,13 @@ export async function listDeletedCourses(
     db,
     page.items.map(({ course }) => course),
   );
-  const items = page.items.map(({ course, deletedAt, deletedBy }) => ({
+  const items = page.items.map(({ course, at, deletedAt, deletedBy }) => ({
     id: course.id,
     title: course.title,
     category: course.category,
     moduleCounts: totals.get(course.id),
     deletedAt,
+    deletion: at,
     deletedBy,
     keptUntil: keptUntil(deletedAt),
   }));

@@ -29,15 +29,25 @@ async function removeHeld(
   return 'deleted';
 }
 
-/** Deletes a deleted course now, without waiting for the month to pass. */
+/** `deleted_again`: it came back since the deletion that was seen, and what is there now is newer. */
+export type ForGoodResult = CourseDeleteResult | 'deleted_again';
+
+/**
+ * Deletes a deleted course now, without waiting for the month to pass. `deletion` is the one the
+ * caller saw in the list: what somebody restored, changed and deleted again was never seen.
+ */
 export const deleteCourseForGood = (
   db: Database,
   actor: AuditActor,
   id: string,
-): Promise<CourseDeleteResult> =>
+  deletion: string,
+): Promise<ForGoodResult> =>
   db.transaction(async (tx) => {
     const course = await holdDeleted(tx, actor.organisationId, id);
-    return course ? removeHeld(tx, actor, course) : 'not_found';
+    if (!course) {
+      return 'not_found';
+    }
+    return course.deletion === deletion ? removeHeld(tx, actor, course) : 'deleted_again';
   });
 
 /** What the clean-up may take. It is asked for the list, and again for each course once held. */

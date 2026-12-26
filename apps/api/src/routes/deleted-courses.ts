@@ -1,6 +1,7 @@
 import {
   CourseParams,
   DeletedCourse,
+  ForGoodQuery,
   type RestorableCourse,
   RestorableCourseList,
   RestorableCoursesQuery,
@@ -10,6 +11,7 @@ import {
   type Database,
   type DeletedCourseRow,
   deleteCourseForGood,
+  type ForGoodResult,
   listDeletedCourses,
   restoreCourse,
 } from '@open-lms/db';
@@ -26,6 +28,18 @@ const ONE = `${DELETED}/:courseId`;
 
 const noSuchDeletedCourse = (): ApiError =>
   new ApiError('not_found', 'There is no such deleted course. It may be back, or gone for good.');
+
+const NOT_DELETED: Record<Exclude<ForGoodResult, 'deleted'>, () => ApiError> = {
+  not_found: noSuchDeletedCourse,
+  has_enrolments: () =>
+    new ApiError('conflict', 'People are enrolled in this course. Restore it instead.'),
+  deleted_again: () =>
+    new ApiError(
+      'conflict',
+      'This course was restored and deleted again since you saw it. Look at it again.',
+      [{ path: 'query.deletion', message: 'This is not its latest deletion' }],
+    ),
+};
 
 const toRestorable = ({ deletedAt, keptUntil, ...course }: DeletedCourseRow): RestorableCourse => ({
   ...course,
@@ -80,15 +94,14 @@ export function registerDeletedCourses(api: Api, db: () => Database): void {
     path: ONE,
     access: ACCESS,
     params: CourseParams,
+    query: ForGoodQuery,
     response: DeletedCourse,
     errors: ['not_found', 'conflict'],
-    handler: async ({ principal, params: { courseId }, requestId, log }) => {
-      const result = await deleteCourseForGood(db(), actorOf(principal, requestId), courseId);
-      if (result === 'not_found') {
-        throw noSuchDeletedCourse();
-      }
-      if (result === 'has_enrolments') {
-        throw new ApiError('conflict', 'People are enrolled in this course. Restore it instead.');
+    handler: async ({ principal, params: { courseId }, query, requestId, log }) => {
+      const actor = actorOf(principal, requestId);
+      const result = await deleteCourseForGood(db(), actor, courseId, query.deletion);
+      if (result !== 'deleted') {
+        throw NOT_DELETED[result]();
       }
       log({ level: 'info', msg: 'deleted course removed for good', courseId });
       return { id: courseId };

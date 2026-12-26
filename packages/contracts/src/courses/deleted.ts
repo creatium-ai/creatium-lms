@@ -5,11 +5,18 @@ import { pageOf, PageQuery } from './paging.js';
 /** How long a deleted course is kept. The database has the same number, and a test holds them equal. */
 export const DELETED_COURSE_DAYS = 30;
 
+/**
+ * Which deletion of a course it is, down to the millionth of a second. It goes back as it came: a
+ * Date would lose the last digits.
+ */
+const Deletion = z.iso.datetime({ precision: 6 });
+
 /** A deleted course while it can still be brought back. Nothing else of the API finds it. */
 export const RestorableCourse = Course.pick({ id: true, title: true, category: true }).extend({
   /** Left out unless the course is made of modules. */
   moduleCounts: Course.shape.moduleCounts,
   deletedAt: z.iso.datetime(),
+  deletion: Deletion,
   /** Who deleted it, by name. Null when that person is gone, or was not a person. */
   deletedBy: z.string().nullable(),
   /** From then on it can go for good at any moment. */
@@ -25,6 +32,10 @@ export type RestorableCoursesQuery = z.infer<typeof RestorableCoursesQuery>;
 /** The one deleted last comes first. */
 export const RestorableCourseList = pageOf(RestorableCourse);
 export type RestorableCourseList = z.infer<typeof RestorableCourseList>;
+
+/** The one the caller saw. One that was restored and deleted again since has another. */
+export const ForGoodQuery = z.strictObject({ deletion: Deletion });
+export type ForGoodQuery = z.infer<typeof ForGoodQuery>;
 
 export const RestoredCourse = z.object({
   /** A draft again, whatever it was before. */

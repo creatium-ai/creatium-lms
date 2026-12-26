@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { AuditEventsPage, RestorableCourseList, RestoredCourse } from '@open-lms/contracts';
+import {
+  AuditEventsPage,
+  ErrorBody,
+  RestorableCourseList,
+  RestoredCourse,
+} from '@open-lms/contracts';
 import { seedCourse, seedEnrolment } from '@open-lms/db/testing';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { openWorld, type Actor, type World } from '../../__tests__/world.js';
@@ -22,6 +27,16 @@ async function deletedCourse(title: string): Promise<string> {
 }
 const list = async (query = '') =>
   RestorableCourseList.parse((await author.call('get', `/deleted-courses${query}`)).body);
+/** The way to it for someone who sees the deletion of the list. */
+const seenIn = ({ items: [{ id, deletion }] }: RestorableCourseList) =>
+  `/deleted-courses/${id}?deletion=${deletion}`;
+/** One that the list never gave. */
+const A_DELETION = '2026-03-01T10:00:00.123456Z';
+const actionsOf = async (courseId: string) => {
+  const admin = await w.actor(['admin']);
+  const page = await admin.call('get', `/audit-events?subjectType=course&subjectId=${courseId}`);
+  return AuditEventsPage.parse(page.body).items;
+};
 const linesOf = (courseId: string) =>
   w
     .logLines()
@@ -65,13 +80,11 @@ it('brings one back as a draft, which is a course like any other again', async (
 
 it('deletes one now, and records that apart', async () => {
   const id = await deletedCourse('Forklifts');
-  const answer = await author.call('delete', `/deleted-courses/${id}`);
+  const answer = await author.call('delete', seenIn(await list('?search=forklifts')));
   expect([answer.status, answer.body]).toEqual([200, { id }]);
   expect((await author.call('post', `/deleted-courses/${id}/restore`)).status).toBe(404);
   expect(linesOf(id)).toContain('deleted course removed for good');
-  const admin = await w.actor(['admin']);
-  const page = await admin.call('get', `/audit-events?subjectType=course&subjectId=${id}`);
-  const records = AuditEventsPage.parse(page.body).items;
+  const records = await actionsOf(id);
   expect(records.map(({ action }) => action)).toEqual([
     'course.deleted_for_good',
     'course.deleted',
@@ -79,11 +92,57 @@ it('deletes one now, and records that apart', async () => {
   expect(records[0].subject).toMatchObject({ name: 'Forklifts', status: 'deleted' });
 });
 
+it('keeps a course that was restored, changed and deleted again since the list was read', async () => {
+  const id = await deletedCourse('Scaffolds');
+  const old = seenIn(await list('?search=scaffolds'));
+  await author.call('post', `/deleted-courses/${id}/restore`);
+  await author.call('patch', `/courses/${id}`, { title: 'Scaffolds, edited' });
+  await author.call('delete', `/courses/${id}`);
+
+  const refused = await author.call('delete', old);
+  expect(refused.status).toBe(409);
+  expect(ErrorBody.parse(refused.body).error).toMatchObject({
+    code: 'conflict',
+    message: expect.stringContaining('deleted again') as string,
+    details: [{ path: 'query.deletion' }],
+  });
+  const now = await list('?search=scaffolds');
+  expect(now.items).toMatchObject([{ id, title: 'Scaffolds, edited' }]);
+  const forGood = async () =>
+    (await actionsOf(id)).filter(({ action }) => action === 'course.deleted_for_good').length;
+  expect(await forGood()).toBe(0);
+
+  expect((await author.call('delete', seenIn(now))).status).toBe(200);
+  // As after an answer that got lost.
+  for (const way of [seenIn(now), old]) {
+    expect((await author.call('delete', way)).status).toBe(404);
+  }
+  expect(await forGood()).toBe(1);
+});
+
+it('deletes for good only with the deletion that was seen', async () => {
+  const id = await deletedCourse('Hoists');
+  for (const query of ['', '?deletion=', '?deletion=2026-03-01T10:00:00Z', '?deletion=now']) {
+    expect((await author.call('delete', `/deleted-courses/${id}${query}`)).status).toBe(400);
+  }
+  expect((await list('?search=hoists')).items).toHaveLength(1);
+});
+
+it('brings back a course as it was deleted last, also for someone with an older list', async () => {
+  const id = await deletedCourse('Winches');
+  await author.call('post', `/deleted-courses/${id}/restore`);
+  await author.call('patch', `/courses/${id}`, { title: 'Winches, edited' });
+  await author.call('delete', `/courses/${id}`);
+  const answer = await author.call('post', `/deleted-courses/${id}/restore`);
+  expect(RestoredCourse.parse(answer.body).course.title).toBe('Winches, edited');
+});
+
 it('knows only deleted courses, and only those of the caller', async () => {
   const live = await seedCourse(w.db, w.org);
   const { courseId: enrolled } = await seedEnrolment(w.db, w.org);
   for (const id of [live, enrolled, randomUUID()]) {
-    expect((await author.call('delete', `/deleted-courses/${id}`)).status).toBe(404);
+    const way = `/deleted-courses/${id}?deletion=${A_DELETION}`;
+    expect((await author.call('delete', way)).status).toBe(404);
     expect((await author.call('post', `/deleted-courses/${id}/restore`)).status).toBe(404);
   }
   expect((await author.call('get', `/courses/${live}`)).status).toBe(200);
@@ -96,7 +155,7 @@ it('is not for people who cannot manage courses', async () => {
     const answers = await Promise.all([
       person.call('get', '/deleted-courses'),
       person.call('post', `/deleted-courses/${id}/restore`),
-      person.call('delete', `/deleted-courses/${id}`),
+      person.call('delete', `/deleted-courses/${id}?deletion=${A_DELETION}`),
     ]);
     expect(answers.map(({ status }) => status)).toEqual([403, 403, 403]);
   }

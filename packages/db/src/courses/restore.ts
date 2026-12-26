@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, sql } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
 import { type CourseDeleted } from '../audit-courses.js';
 import { holdLiveLtiTool } from '../lti/tools.js';
@@ -7,6 +7,7 @@ import { type Database } from '../sign-in.js';
 import { setPublished } from './authoring.js';
 import { type CourseRow, NO_CONTENT } from './content-values.js';
 import { isDeleted } from './not-deleted.js';
+import { timeText } from './raw.js';
 
 /** What the course had when it was deleted, and does not have again. */
 export interface NotRestored {
@@ -18,14 +19,17 @@ export interface NotRestored {
 export type CourseRestoreResult =
   { status: 'restored'; course: CourseRow; lost?: NotRestored } | { status: 'not_found' };
 
+/** `deletion` tells this deletion from an earlier one: its time as text, as a Date loses digits. */
+type DeletedCourse = CourseRow & { deletion: string };
+
 /** A deleted course, held to the end: the clean-up passes over it. */
 export async function holdDeleted(
   tx: Transaction,
   organisationId: string,
   id: string,
-): Promise<CourseRow | undefined> {
+): Promise<DeletedCourse | undefined> {
   const [course] = await tx
-    .select()
+    .select({ ...getTableColumns(courses), deletion: timeText(sql`${courses.deletedAt}`) })
     .from(courses)
     .where(and(eq(courses.id, id), eq(courses.organisationId, organisationId), isDeleted))
     .for('update');
