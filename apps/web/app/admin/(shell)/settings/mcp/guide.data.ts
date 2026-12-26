@@ -98,7 +98,7 @@ export const ROLES: readonly GuideRole[] = [
   {
     key: 'admins',
     who: 'Admins',
-    where: 'Profile menu, or Settings\u00a0›\u00a0MCP',
+    where: 'Profile menu, or Settings\u00a0›\u00a0Claude and ChatGPT',
     asks: 'Courses, people, teams and reports',
   },
   {

@@ -45,7 +45,7 @@ afterEach(() => {
 describe('the switch of each group of tools', () => {
   it('shows which are on, in the order of the API', () => {
     show();
-    expect(screen.getByRole('heading', { name: 'What MCP assistants can do' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'What Claude and ChatGPT can do' })).toBeTruthy();
     const names = screen.getAllByRole('switch').map((one) => one.getAttribute('aria-label'));
     expect(names).toEqual([
       'Assistants',
@@ -145,12 +145,12 @@ it.each([
 describe('without groups to show', () => {
   it('an older API leaves the rest of the page as it was', () => {
     show({ groups: undefined });
-    expect(screen.queryByText('What MCP assistants can do')).toBeNull();
+    expect(screen.queryByText('What Claude and ChatGPT can do')).toBeNull();
     expect(screen.getAllByRole('switch')).toHaveLength(3);
   });
 
   it('a server with assistants off shows no card', () => {
     show({ serverEnabled: false, url: null });
-    expect(screen.queryByText('What MCP assistants can do')).toBeNull();
+    expect(screen.queryByText('What Claude and ChatGPT can do')).toBeNull();
   });
 });

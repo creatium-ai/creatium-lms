@@ -83,7 +83,11 @@ describe('who connects where', () => {
       [...row.querySelectorAll('[role="rowheader"], [role="cell"]')].map((c) => c.textContent),
     );
     expect(cells).toEqual([
-      ['Admins', 'Profile menu, or Settings\u00a0›\u00a0MCP', 'Courses, people, teams and reports'],
+      [
+        'Admins',
+        'Profile menu, or Settings\u00a0›\u00a0Claude and ChatGPT',
+        'Courses, people, teams and reports',
+      ],
       [
         'Managers and creators',
         'Profile menu in the admin area',
