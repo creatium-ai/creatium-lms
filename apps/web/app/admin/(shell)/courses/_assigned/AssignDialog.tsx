@@ -1,7 +1,7 @@
 'use client';
 
 import { Button, Checkbox, Dialog, Notice } from '@open-lms/maker-ui';
-import type { JSX } from 'react';
+import type { JSX, RefObject } from 'react';
 import type { CountResult } from '../_actions/assign';
 import type { Failure } from '../_actions/outcome';
 import { DueField } from '../_due/DueField';
@@ -84,6 +84,8 @@ function Body({ assign, subject }: { assign: Assign; subject: AssignSubject }): 
 export type AssignDialogProps = AssignSubject & {
   onAssigned: OnAssigned;
   onClose: () => void;
+  /** Left out: what had the focus before. */
+  returnFocus?: RefObject<HTMLElement | null>;
 };
 
 /**
@@ -91,7 +93,7 @@ export type AssignDialogProps = AssignSubject & {
  * that is before saving.
  */
 export function AssignDialog(props: AssignDialogProps): JSX.Element {
-  const { group, onAssigned, onClose } = props;
+  const { group, onAssigned, onClose, returnFocus } = props;
   const assign = useAssign(onAssigned);
   const { count, choice, saving, save, leave } = assign;
   const close = (): void => {
@@ -105,6 +107,7 @@ export function AssignDialog(props: AssignDialogProps): JSX.Element {
       title={group === undefined ? C.heading : giveHeading(group.name)}
       busy={saving}
       onClose={close}
+      returnFocus={returnFocus}
       actions={
         <>
           <Button variant="tertiary" disabled={saving} onClick={close}>

@@ -1,7 +1,7 @@
 'use client';
 
 import { ConfirmDialog } from '@open-lms/maker-ui';
-import { useState, type JSX } from 'react';
+import { useEffect, useState, type JSX } from 'react';
 import { COACHES_LINE, COACHES_SWITCH, CONNECTED } from '../../_connections/connection-copy';
 import { useConnections, type Connections } from '../../_connections/use-connections';
 import type { Connector } from '../../_learning/model';
@@ -175,12 +175,26 @@ function Offered({ connections, onLeave }: OfferedProps): JSX.Element {
   );
 }
 
+/** What the address says of the last sign-in, once: a reload or a bookmark does not repeat it. */
+function useSaidOnce(name: string | undefined): string | null {
+  // Kept: the page reads itself again, and its address then says nothing of it.
+  const [said] = useState(name);
+  useEffect(() => {
+    if (said !== undefined) {
+      // Null, not the state Next keeps there: only then does the router take the new address too.
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+  }, [said]);
+  return said === undefined ? null : `${said} is connected.`;
+}
+
 type ConnectorsProps = Pick<SettingsProps, 'connectors' | 'justConnected'>;
 
 /** The person's own accounts: connect one, see how it is doing, disconnect it. */
 export function Connectors({ connectors, justConnected }: ConnectorsProps): JSX.Element {
   const { connectors: css } = useLook();
   const connections = useConnections(connectors);
+  const news = useSaidOnce(justConnected);
   const [leaving, setLeaving] = useState<Connector | null>(null);
   const leave = async (connector: Connector): Promise<void> => {
     await connections.remove(connector);
@@ -188,10 +202,7 @@ export function Connectors({ connectors, justConnected }: ConnectorsProps): JSX.
   };
   return (
     <>
-      <News
-        connections={connections}
-        news={justConnected === undefined ? null : `${justConnected} is connected.`}
-      />
+      <News connections={connections} news={news} />
       {connectors.length === 0 ? (
         <p className={css.none}>Your admin has not turned on any connectors yet.</p>
       ) : (
