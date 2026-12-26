@@ -106,8 +106,17 @@ describe('a page as it is read', () => {
     expect(page.querySelector('[data-cell="main"]')?.textContent).toBe('One');
   });
 
-  it.each(['wheel', 'scroll'])(
-    'follows a shared heading until the reader moves on via %s',
+  function moveHeading(heading: HTMLElement, top: number, pageTop: number) {
+    const owner = heading.parentElement;
+    if (!owner) {
+      throw new Error('Expected the heading on the lesson page');
+    }
+    vi.spyOn(owner, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, pageTop, 320, 2500));
+    vi.spyOn(heading, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, top, 160, 30));
+  }
+
+  it.each(['wheel', 'scroll', 'resize'])(
+    'tracks a shared heading through late pictures and handles %s',
     (event) => {
       const before = window.location.href;
       const original = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
@@ -129,15 +138,19 @@ describe('a page as it is read', () => {
         screen.getByRole('img', { name: 'Three' }).dispatchEvent(new Event('load'));
         expect(scroll).toHaveBeenCalledTimes(1);
         const heading = screen.getByRole('heading', { name: 'Second' });
+        // The first picture has dimensions before its load event.
+        moveHeading(heading, 320, 0);
         window.dispatchEvent(new Event('scroll'));
         screen.getByRole('img', { name: 'One' }).dispatchEvent(new Event('load'));
         expect(scroll).toHaveBeenCalledTimes(2);
         if (event === 'scroll') {
-          vi.spyOn(heading, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, -304, 160, 30));
+          moveHeading(heading, 16, -304);
+        } else if (event === 'resize') {
+          moveHeading(heading, 640, 0);
         }
-        window.dispatchEvent(new Event(event));
+        window.dispatchEvent(new Event(event === 'resize' ? 'scroll' : event));
         screen.getByRole('img', { name: 'Two' }).dispatchEvent(new Event('load'));
-        expect(scroll).toHaveBeenCalledTimes(2);
+        expect(scroll).toHaveBeenCalledTimes(event === 'resize' ? 3 : 2);
       } finally {
         window.history.replaceState(null, '', before);
         if (original) {

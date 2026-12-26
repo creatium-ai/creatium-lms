@@ -129,9 +129,8 @@ function followHeading(page: HTMLElement | null) {
     if (window.location.hash === hash) {
       heading.scrollIntoView({ block: 'start' });
     }
-    return heading.getBoundingClientRect().top;
   };
-  const top = align();
+  align();
   const pending = [...page.querySelectorAll('img')].filter(
     (image) =>
       !image.complete &&
@@ -140,14 +139,17 @@ function followHeading(page: HTMLElement | null) {
   if (!pending.length) {
     return;
   }
-  return trackPictures(pending, heading, top, align);
+  const place = () => {
+    const { top } = heading.getBoundingClientRect();
+    return { top, offset: top - page.getBoundingClientRect().top };
+  };
+  return trackPictures(pending, place, align);
 }
 
 function trackPictures(
   pending: HTMLImageElement[],
-  heading: Element,
-  top: number,
-  align: () => number,
+  place: () => { top: number; offset: number },
+  align: () => void,
 ) {
   const controller = new AbortController();
   const stop = () => controller.abort();
@@ -156,15 +158,21 @@ function trackPictures(
     window.addEventListener(event, stop, options);
   }
   // Wheel and touch events inside an embedded site do not reach this window.
-  // A scroll from our own alignment leaves the heading in the same place.
+  // An image can resize before load. That changes the offset within the page,
+  // while a reader scrolling only changes the position on screen.
+  let previous = place();
   const checkPosition = () => {
-    if (Math.abs(heading.getBoundingClientRect().top - top) > 2) {
+    const current = place();
+    if (Math.abs(current.offset - previous.offset) > 2) {
+      previous = current;
+    } else if (Math.abs(current.top - previous.top) > 2) {
       stop();
     }
   };
   window.addEventListener('scroll', checkPosition, { ...options, once: false, capture: true });
   const realign = () => {
-    top = align();
+    align();
+    previous = place();
   };
   for (const image of pending) {
     image.addEventListener('load', realign, options);
