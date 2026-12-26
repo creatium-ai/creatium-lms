@@ -43,6 +43,9 @@ export interface PeopleSeen {
   members: string | null;
   lastAddedAt: string | null;
 }
+/** A caller that says neither deletes the group as it is. */
+const NOTHING_SEEN: PeopleSeen = { members: null, lastAddedAt: null };
+
 export type GroupOutcome = { ok: true; group: Group } | { ok: false; refused: GroupRefusal };
 
 const refused = (reason: GroupRefusal): GroupOutcome => ({ ok: false, refused: reason });
@@ -164,7 +167,7 @@ export function updateGroup(
 export function deleteGroup(
   groups: MockGroup[],
   id: string,
-  seen: PeopleSeen,
+  seen = NOTHING_SEEN,
 ): GroupRefusal | 'members_moved' | 'deleted' {
   const index = groups.findIndex((candidate) => candidate.id === id);
   const group = groups[index];

@@ -80,6 +80,14 @@ test('a group a sync keeps is neither changed nor deleted by hand', () => {
   assert.equal(deleteGroup(groups, GROUP_FIXTURES.byHand), 'not_found');
 });
 
+test('a group with other people in it than were seen is not deleted', () => {
+  const { groups, one } = organisation();
+  const { id, members } = one('byHand');
+  const seen = (count) => ({ members: String(count), lastAddedAt: null });
+  assert.equal(deleteGroup(groups, id, seen(members.length + 1)), 'members_moved');
+  assert.equal(deleteGroup(groups, id, seen(members.length)), 'deleted');
+});
+
 test('adding says what became of each person', () => {
   const { people, one } = organisation();
   const asked = [FIXTURES.longName, FIXTURES.plain, FIXTURES.deactivated, NOBODY];
