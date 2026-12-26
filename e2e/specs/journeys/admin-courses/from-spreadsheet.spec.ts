@@ -43,6 +43,8 @@ test.describe('making many courses from a file', () => {
       await file.openFromNewCourse();
       await expect(file.heading('Courses from a spreadsheet')).toBeVisible();
       await expect(page).toHaveTitle('Courses from a spreadsheet · Your LMS admin');
+      const drag = file.main.getByText('Drag your file here');
+      await expect(drag).toBeVisible({ visible: !isMobile });
       await expectSound(page);
       if (isMobile) {
         await expectTouchTarget(file.button('Choose a file'), 'choose a file');

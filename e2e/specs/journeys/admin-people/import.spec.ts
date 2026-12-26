@@ -44,6 +44,8 @@ test.describe('importing people from a CSV file', () => {
       await people.openImport();
       await expect(file.heading('Import people')).toBeVisible();
       await expect(page).toHaveTitle('Import people · Your LMS admin');
+      const drag = file.main.getByText('Drag your file here');
+      await expect(drag).toBeVisible({ visible: !isMobile });
       await expectSound(page);
       if (isMobile) {
         await expectTouchTarget(file.button('Choose a file'), 'choose a file');
