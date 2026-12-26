@@ -11,24 +11,28 @@ import { GroupsCard } from './GroupsCard';
 import { askedName, isOn, usePreferences } from './preferences';
 import { ServerOff } from './ServerOff';
 
+function Failed({ error }: { error: string }) {
+  return (
+    <Notice
+      tone="warning"
+      action={
+        <Button size="sm" variant="secondary" onClick={reloadPage}>
+          Reload
+        </Button>
+      }
+    >
+      <span role="alert">{error}</span>
+    </Notice>
+  );
+}
+
 export function Controls({ settings }: { settings: McpSettings }) {
   const state = usePreferences(settings);
   const { current, asked, error, busy, confirm, setAsked } = state;
   const verb = asked && isOn(current, asked) ? 'Turn off' : 'Turn on';
   return (
     <>
-      {error ? (
-        <Notice
-          tone="warning"
-          action={
-            <Button size="sm" variant="secondary" onClick={reloadPage}>
-              Reload
-            </Button>
-          }
-        >
-          <span role="alert">{error}</span>
-        </Notice>
-      ) : null}
+      {error ? <Failed error={error} /> : null}
       {current.serverEnabled ? (
         <Access>
           <AccessCards {...state} />

@@ -1,5 +1,11 @@
 import type { JWTPayload } from 'jose';
 
+export interface ActingAssistant {
+  client: 'claude' | 'chatgpt';
+  /** The person agreed to changes, and their organisation and this installation allow them. */
+  mayWrite: boolean;
+}
+
 export const ASSISTANT_SCOPE = 'mcp:read';
 /** Asked for beside the first, never instead of it. Alone it opens nothing. */
 export const ASSISTANT_WRITE_SCOPE = 'mcp:write';

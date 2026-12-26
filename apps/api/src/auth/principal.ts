@@ -20,6 +20,7 @@ import {
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { silentLog, type Log } from '../http/request-context.js';
+import { type ActingAssistant } from './assistant-grant.js';
 import { checkInvite, checkPage, whichOrganisation, type Asked } from './asked.js';
 import { forAssistant, reachOf, tiesOf, type Reach } from './reach.js';
 import { adminMfaRequired } from './settings.js';
@@ -50,12 +51,6 @@ export interface Principal {
   toolsOff?: readonly McpToolGroup[];
   /** Set when an AI assistant is calling for the person. Never answered. */
   assistant?: ActingAssistant;
-}
-
-export interface ActingAssistant {
-  client: 'claude' | 'chatgpt';
-  /** The person agreed to changes, and their organisation and this installation allow them. */
-  mayWrite: boolean;
 }
 
 // A stored role that cannot be held over a unit gives nothing there, so it is not carried.

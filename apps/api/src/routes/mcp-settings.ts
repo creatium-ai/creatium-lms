@@ -41,8 +41,9 @@ function checkGroups(tools: Api['tools'], named: McpGroupMoves = []): void {
 type Server = Pick<AssistantAccess, 'resource' | 'writes'>;
 
 /** Report saved preferences separately from the installation's ability to serve MCP. */
-export function registerMcpSettings(api: Api, db: () => Database, server?: Server): void {
-  const describe = ({ groupsOff, ...settings }: Saved): McpSettings => ({
+const describer =
+  (api: Api, server?: Server) =>
+  ({ groupsOff, ...settings }: Saved): McpSettings => ({
     ...settings,
     serverEnabled: !!server,
     serverWrites: server?.writes ?? false,
@@ -53,6 +54,9 @@ export function registerMcpSettings(api: Api, db: () => Database, server?: Serve
       groupsOff,
     ),
   });
+
+export function registerMcpSettings(api: Api, db: () => Database, server?: Server): void {
+  const describe = describer(api, server);
 
   api.route({
     method: 'get',
