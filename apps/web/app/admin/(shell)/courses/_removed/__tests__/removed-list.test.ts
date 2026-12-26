@@ -46,7 +46,7 @@ describe('the removed lessons on screen', () => {
   });
 
   it('keep their order when one save removed several', () => {
-    const [c, b, a] = [3, 2, 1].map((n) => lesson(n, 5));
+    const [c, b, a] = [lesson(3, 5), lesson(2, 5), lesson(1, 5)];
     const shown = { lessons: [c, b, a], next: null };
     expect(withFirstPage(shown, { lessons: [c, b], next: 'b' })).toEqual(shown);
   });

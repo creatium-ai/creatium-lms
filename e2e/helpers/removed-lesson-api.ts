@@ -34,7 +34,8 @@ export const removeManyLessons = (
   token: string,
   { courseId, count }: { courseId: string; count: number },
 ): Promise<void> => {
-  const content = { kind: 'link', contentUrl: 'https://example.org/lesson' } as const;
+  const url = 'https://example.org/lesson';
+  const content = { kind: 'link', url, completionRule: 'on_open' } as const;
   const added = Array.from({ length: count }, (_, i) => ({ title: `Lesson ${i + 1}`, content }));
   return removeAdded(request, token, courseId, added);
 };

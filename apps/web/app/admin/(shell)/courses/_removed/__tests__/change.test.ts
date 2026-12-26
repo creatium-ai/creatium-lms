@@ -98,7 +98,11 @@ describe('the lessons that can come back', () => {
 
   it.each([
     ['the course is gone', { kind: 'not_found' } as const, { kind: 'gone' }],
-    ['no answer came', { kind: 'unavailable' } as const, { kind: 'unreachable' }],
+    [
+      'no answer came',
+      { kind: 'unavailable', reason: 'network' } as const,
+      { kind: 'unreachable' },
+    ],
   ])('say why the next page did not come: %s', async (_why, failure, told) => {
     vi.mocked(fetchRemovedItems).mockResolvedValue({ ok: false, ...failure });
     expect(await loadOlder(COURSE_ID, 'more')).toEqual(told);
