@@ -20,7 +20,9 @@ const NO_ANSWER = { ok: false, kind: 'unavailable', reason: 'network' } as const
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(fetchContextPolicy).mockResolvedValue(policy(['role', 'deals']));
-  vi.mocked(saveContextPolicy).mockImplementation(async (_id, fields) => policy(fields));
+  vi.mocked(saveContextPolicy).mockImplementation(async (_id, { allowedFields }) =>
+    policy(allowedFields),
+  );
 });
 
 describe('changing one field', () => {
@@ -38,7 +40,10 @@ describe('changing one field', () => {
 
   it('never sends a field twice, which the API refuses', async () => {
     await changeField({ ...ALLOW_TEAM, field: 'role' });
-    expect(saveContextPolicy).toHaveBeenCalledWith(COURSE_ID, ['deals', 'role']);
+    expect(saveContextPolicy).toHaveBeenCalledWith(COURSE_ID, {
+      allowedFields: ['deals', 'role'],
+      was: { allowedFields: ['role', 'deals'] },
+    });
   });
 
   it.each([
@@ -76,5 +81,53 @@ describe('a change that did not go through', () => {
     const broken = { ok: false, kind: 'error', requestId: 'req-1' } as const;
     vi.mocked(saveContextPolicy).mockResolvedValueOnce(broken);
     expect(await changeField(ALLOW_TEAM)).toEqual({ kind: 'failed', requestId: 'req-1' });
+  });
+});
+
+describe('two admins who change what one item may read', () => {
+  const OUTDATED = { ok: false, kind: 'conflict', paths: ['allowedFields'] } as const;
+  const STOP_DEALS = { ...ALLOW_TEAM, field: 'deals', allow: false };
+
+  /** An API that, as the real one, compares what was seen. The first two reads end together. */
+  function anApi() {
+    const stored = { list: ['role', 'deals'] as ContextField[] };
+    const plain = (list: readonly ContextField[]) => [...list].sort().join();
+    const waiting: (() => void)[] = [];
+    let reads = 0;
+    vi.mocked(fetchContextPolicy).mockImplementation(async () => {
+      const read = policy(stored.list);
+      reads += 1;
+      if (reads < 2) {
+        await new Promise<void>((go) => waiting.push(go));
+      }
+      waiting.splice(0).forEach((go) => go());
+      return read;
+    });
+    vi.mocked(saveContextPolicy).mockImplementation(async (_id, { allowedFields, was }) => {
+      const known = [was?.allowedFields ?? stored.list, allowedFields].map(plain);
+      if (!known.includes(plain(stored.list))) {
+        return OUTDATED;
+      }
+      stored.list = allowedFields;
+      return policy(allowedFields);
+    });
+    return stored;
+  }
+
+  it.each([
+    ['stops the deals', [STOP_DEALS, ALLOW_TEAM]],
+    ['allows the team', [ALLOW_TEAM, STOP_DEALS]],
+  ])('both keep their change when the one who %s is first', async (_, changes) => {
+    const stored = anApi();
+    const results = await Promise.all(changes.map((change) => changeField(change)));
+    expect(results.map(({ kind }) => kind)).toEqual(['saved', 'saved']);
+    expect([...stored.list].sort()).toEqual(['role', 'team']);
+    expect(saveContextPolicy).toHaveBeenCalledTimes(3);
+  });
+
+  it('give up after three tries, and are told that it failed', async () => {
+    vi.mocked(saveContextPolicy).mockResolvedValue(OUTDATED);
+    expect(await changeField(ALLOW_TEAM)).toEqual({ kind: 'failed', requestId: null });
+    expect(saveContextPolicy).toHaveBeenCalledTimes(3);
   });
 });
