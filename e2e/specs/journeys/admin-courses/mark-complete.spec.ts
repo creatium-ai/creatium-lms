@@ -1,4 +1,5 @@
 import { expect, test } from '../../../fixtures/test';
+import { untilStill } from '../../../helpers/a11y';
 import { courseRequests } from '../../../helpers/courses-api';
 import { expectEqualSplit, expectRowEach } from '../../../helpers/layout';
 import { noMockApi } from '../../../helpers/mock-api';
@@ -69,19 +70,19 @@ test.describe('a course marked as complete by hand', () => {
     await courses.openCourse(COURSES.watched);
     await courses.openTab('People');
     const facts = (await courses.openLearner(GRACE)).locator('dl').first();
-    const changes = ['Mark as complete', 'Change due date'].map((name) =>
-      courses.dialogButton(name),
-    );
+    const changes = ['Change dates', 'Mark as complete'].map((name) => courses.dialogButton(name));
     const remove = courses.dialogButton('Remove from course');
+    // The popup slides in, so each button would be measured at another height.
+    await untilStill(page);
     await expectEqualSplit(facts, changes);
     await expectRowEach(facts, [changes[0]!, remove]);
 
     // The longest words such a button gets: then each has the whole width.
-    await changes[1]!.evaluate((node) => (node.textContent = 'Change when access ends'));
+    await changes[0]!.evaluate((node) => (node.textContent = 'Change when access ends'));
     const wide = courses.dialogButton('Change when access ends');
-    await expectEqualSplit(facts, [changes[0]!]);
     await expectEqualSplit(facts, [wide]);
-    await expectRowEach(facts, [changes[0]!, wide, remove]);
+    await expectEqualSplit(facts, [changes[1]!]);
+    await expectRowEach(facts, [wide, changes[1]!, remove]);
   });
 
   test('is not offered to a manager', async ({ page, signInAs }) => {
