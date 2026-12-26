@@ -1,12 +1,15 @@
 'use client';
 
-import type { Group } from '@open-lms/contracts';
+import type { Group, NewGroupBody } from '@open-lms/contracts';
 import { SectionCard } from '@open-lms/maker-ui';
 import { useState, type JSX } from 'react';
+import { fieldsToSend } from '../../../../_form/fields-to-send';
+import { useLostSaves } from '../../../../_form/useLostSaves';
 import { TouchButton } from '../../../../_ui/TouchButton';
 import * as S from '../../_person/styles';
 import { useFocusBack } from '../../_person/useFocusBack';
 import { changeGroupAction } from '../_actions/actions';
+import type { EditResult } from '../_actions/change';
 import { GroupFields } from '../_form/GroupFields';
 import { useGroupForm, type GroupForm } from '../_form/useGroupForm';
 import { ChangeMessage, problemMessage } from './ChangeMessage';
@@ -18,21 +21,27 @@ interface EditFormProps {
   onClose: () => void;
 }
 
+type Details = Pick<Group, 'name' | 'description'>;
+
+const detailsOf = ({ name, description }: NewGroupBody): Details => ({
+  name,
+  description: description ?? null,
+});
+
 /** Only what this form changed, so nobody else's change is undone. */
-function editOf(group: Group, body: { name: string; description?: string | null }) {
-  const description = body.description ?? null;
-  return {
-    ...(body.name === group.name ? {} : { name: body.name }),
-    ...(description === group.description ? {} : { description }),
-  };
-}
+const editOf = (mine: Details, opened: Details, lost: readonly Details[]): Partial<Details> =>
+  Object.fromEntries(fieldsToSend(mine, opened, lost).map((field) => [field, mine[field]]));
+
+const isUnanswered = (result: EditResult | null): boolean =>
+  result?.kind === 'refused' && result.reason === 'unreachable';
 
 function useEditForm({ group, changes, onClose }: EditFormProps): GroupForm {
   // The page can be drawn again with someone else's change while this is open.
-  const [opened] = useState(group);
+  const [opened] = useState(() => detailsOf(group));
+  const { lost, lose } = useLostSaves<Details>();
   const initial = { name: group.name, description: group.description ?? '' };
   return useGroupForm(initial, async (body) => {
-    const edit = editOf(opened, body);
+    const edit = editOf(detailsOf(body), opened, lost);
     if (Object.keys(edit).length === 0) {
       onClose();
       return null;
@@ -42,6 +51,9 @@ function useEditForm({ group, changes, onClose }: EditFormProps): GroupForm {
       changes.say({ place: 'details', tone: 'done', text: 'Saved.' });
       onClose();
       return null;
+    }
+    if (isUnanswered(result)) {
+      lose(detailsOf(body));
     }
     const problem = result?.kind === 'refused' ? problemMessage('details', result) : null;
     if (problem?.place === 'page') {

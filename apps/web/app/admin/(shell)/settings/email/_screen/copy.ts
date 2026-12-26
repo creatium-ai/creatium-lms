@@ -66,7 +66,10 @@ export const MEANWHILE = {
   decide: 'Yours is still in the form. Save again to use it instead.',
   others: 'The other changes are in the form too.',
   look: 'The form shows what is there now, with what you typed. Check it, then try again.',
-  setUpAgain: 'The form still shows them. Save again to set them up once more.',
+  setUpAgain: (needsPassword: boolean): string =>
+    needsPassword
+      ? 'The form still shows them. Enter the password, then save again to set them up once more.'
+      : 'The form still shows them. Save again to set them up once more.',
   notRead: 'Try again in a moment. What you typed stays here.',
 } as const;
 

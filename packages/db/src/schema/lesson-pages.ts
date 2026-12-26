@@ -47,6 +47,8 @@ export const lessonPages = pgTable(
     /** The words in `doc`. Postgres writes them itself, whoever writes the page. */
     words: tsvector('words').generatedAlwaysAs((): SQL => wordsOfPage(lessonPages.doc)),
     revision: integer('revision').notNull().default(1),
+    /** When its lesson was deleted for good, with its course or before it: it is not found since. */
+    courseGoneAt: timestamp('course_gone_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

@@ -226,6 +226,7 @@ describe('loading', () => {
       company_moves: 0,
       // None: an invite ends in a link someone could open.
       person_invites: 0,
+      calendar_links: 0,
       role_assignments: counts.roles,
       role_skill_targets: counts['skill targets'],
       skills: counts.skills,

@@ -2,6 +2,7 @@
 
 import type { AiProviderId, AiProviderSettings, AiProviderState } from '@open-lms/contracts';
 import { useRef, useState } from 'react';
+import { useLostSaves } from '../../../../_form/useLostSaves';
 import { aiProviderAction } from './actions';
 import type { AiField, AiProviderAction, AiProviderAnswer } from './change';
 import { lost } from './lost';
@@ -58,12 +59,19 @@ function actionOf(what: Doing, { provider, key: saved }: AiProviderState, values
   return { do: what, provider, body: { model, ...(key && { key }), ...address, seenChangedAt } };
 }
 
-/** What was typed, over what is saved now. A field nobody touched goes along with what is saved. */
-function mergedOver(now: AiProviderState, before: AiProviderState, typed: Values): Values {
-  const [next, opened] = [valuesOf(now), valuesOf(before)];
-  const mine = (field: AiField) => (typed[field] === opened[field] ? next[field] : typed[field]);
+/**
+ * What was typed, over what is saved now. A field nobody touched goes along with what is saved.
+ * `before` is what the form opened with, and each save of it that got no answer.
+ */
+function mergedOver(now: AiProviderState, before: readonly Values[], typed: Values): Values {
+  const next = valuesOf(now);
+  const mine = (field: AiField) =>
+    before.some((one) => one[field] !== typed[field]) ? typed[field] : next[field];
   return { model: mine('model'), endpoint: mine('endpoint'), key: typed.key };
 }
+
+const isLostSave = (answer: AiProviderAnswer | null, what: Doing): boolean =>
+  answer?.kind === 'unreachable' && what === 'save';
 
 /** The providers as stored, the one shown, and what is typed for it. */
 function useShown(initial: AiProviderSettings) {
@@ -87,13 +95,21 @@ export function useProviderForm(initial: AiProviderSettings) {
   const { id, show, setValues, replacing, setReplacing, ...state } = useShown(initial);
   const { settings, shown, values } = state;
   const { send, clear, ...sending } = useSend();
+  const { lost: tried, lose, forget } = useLostSaves<Values>();
+  const settle = (from: AiProviderSettings, provider: AiProviderId, typed?: Values): void => {
+    forget();
+    show(from, provider, typed);
+  };
   const run = async (what: Doing): Promise<void> => {
     const answer = await send(actionOf(what, shown, values));
     if (answer?.kind === 'saved') {
       // Drops the key from the page as soon as it is stored.
-      show(answer.settings, id);
+      settle(answer.settings, id);
     } else if (answer?.kind === 'moved') {
-      show(answer.settings, id, mergedOver(stateIn(answer.settings, id), shown, values));
+      const before = [valuesOf(shown), ...tried];
+      settle(answer.settings, id, mergedOver(stateIn(answer.settings, id), before, values));
+    } else if (isLostSave(answer, what)) {
+      lose({ ...values, key: '' });
     } else if (answer?.kind === 'invalid' && answer.fields.includes('key')) {
       // A new address needs the key again: its field is closed while a key is saved.
       setReplacing(true);
@@ -104,7 +120,7 @@ export function useProviderForm(initial: AiProviderSettings) {
     ...sending,
     pick: (provider: AiProviderId) => {
       clear();
-      show(settings, provider);
+      settle(settings, provider);
     },
     type: (field: AiField, value: string) => {
       clear();

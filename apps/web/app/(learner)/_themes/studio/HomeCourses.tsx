@@ -3,6 +3,7 @@
 import type { JSX } from 'react';
 import { ShellLink } from '../../../admin/_ui/parts';
 import { RetryButton } from '../../../admin/_ui/StateActions';
+import { AccessLine } from '../../_courses/AccessLine';
 import { addedText } from '../../_courses/course-row';
 import type { CourseCard, HomeCourses as HomeData } from '../../_home/model';
 import { coursePath, MY_COURSES_PATH, upskillPath } from '../../_ui/routes';
@@ -36,6 +37,14 @@ function CourseState({ course }: { course: CourseCard }): JSX.Element {
   );
 }
 
+/** In the words of the page with all courses. */
+const Ended = ({ closed }: Pick<CourseCard, 'closed'>): JSX.Element | null =>
+  closed ? (
+    <p className={styles.ended}>
+      <AccessLine access={closed} />
+    </p>
+  ) : null;
+
 function Card({ course }: { course: CourseCard }): JSX.Element {
   const action = ACTION[course.state];
   const name = useCardTitle<HTMLHeadingElement>(course.title);
@@ -43,6 +52,7 @@ function Card({ course }: { course: CourseCard }): JSX.Element {
     <li className={styles.card}>
       {name.onTitle(<h2 {...name.title}>{course.title}</h2>)}
       <CourseState course={course} />
+      <Ended closed={course.closed} />
       <Score score={course.percent} none="Not started yet" />
       <div className={styles.actions}>
         {course.closed === null ? (
