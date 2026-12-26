@@ -81,3 +81,11 @@ describe('what is said of a course that is too large', () => {
     expect(() => checkSize(contents())).toThrow(words);
   });
 });
+
+describe('the names of the files of its packages', () => {
+  it('are counted in bytes, so letters of three bytes count three times', () => {
+    // Over in bytes and under in characters.
+    const names = numbered(200).map((name) => long(name, '€', 200));
+    expect(() => checkSize(playedOften(LESSONS, names))).toThrow(/names of the files/);
+  });
+});
