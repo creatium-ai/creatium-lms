@@ -8,17 +8,16 @@ const DAY_LENGTH = 'YYYY-MM-DD'.length;
 /** One person of the file, with the names of the teams that whoever takes it may see. */
 export type LearnerOfFile = Omit<LearnerProgress, 'ownDueAt' | 'endsAt'> & {
   teams: readonly string[];
-  deactivated: boolean;
 };
 export type LearnerOfAllFile = LearnerOfFile & { course: { title: string } };
 
 const dayOf = (at: string | null): string | null => at && at.slice(0, DAY_LENGTH);
 
-function statusOf({ removedAt, deactivated, completedAt, attempt }: LearnerOfFile): string {
+function statusOf({ removedAt, status, completedAt, attempt }: LearnerOfFile): string {
   if (removedAt !== null) {
     return 'Removed';
   }
-  if (deactivated) {
+  if (status === 'deactivated') {
     return 'Deactivated';
   }
   if (completedAt !== null) {
