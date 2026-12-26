@@ -7,6 +7,7 @@ import { EMAIL_DETAILS } from './email-details';
 import { languageName } from './language-name';
 import { MEMBERSHIP_DETAILS, PEOPLE_COUNTS } from './membership-details';
 import { MODULE_COUNTS, moduleLines } from './module-details';
+import { TOOL_FIELDS } from './tool-fields';
 import { TOOL_GROUP_DETAILS } from './tool-group-details';
 
 const FIELDS: Readonly<Record<string, string>> = {
@@ -47,16 +48,6 @@ const ORGANISATION_FIELDS: Readonly<Record<string, string>> = {
   coachLink: 'link',
   coachPicture: 'picture',
 };
-const TOOL_FIELDS: Readonly<Record<string, string>> = {
-  name: 'name',
-  loginUrl: 'sign-in address',
-  redirectUris: 'return addresses',
-  jwksUrl: 'key address',
-  publicJwk: 'public key',
-  targetLinkUri: 'launch address',
-  custom: 'custom settings',
-  allowedFields: 'what it may know about learners',
-};
 const FIELDS_OF: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   unit: UNIT_FIELDS,
   course: COURSE_FIELDS,
@@ -73,6 +64,7 @@ const COVERS: Readonly<Record<string, string>> = {
   group: 'a group',
   unit: 'a team or division',
   organisation: 'everyone',
+  course: 'whoever finishes another course',
 };
 const LEARNER_FIELDS: Readonly<Record<string, string>> = {
   role: 'job role',
@@ -89,6 +81,7 @@ const learnerFields = (fields: string[]): string =>
 const UNSAID: readonly string[] = [
   'name',
   'ruleId',
+  'afterCourseId',
   'assignmentId',
   'videoId',
   'replacedVideoId',

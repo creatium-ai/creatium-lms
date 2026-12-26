@@ -7,6 +7,8 @@ import type { RemindersResult } from '../change';
 import { RemindersCard } from '../RemindersCard';
 
 vi.mock('../actions', () => ({ changeRemindersAction: vi.fn(), readRemindersAction: vi.fn() }));
+const router = { refresh: vi.fn() };
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
 const action = vi.mocked(changeRemindersAction);
 const read = vi.mocked(readRemindersAction);
 
@@ -177,6 +179,31 @@ it.each<[string, () => Promise<null>]>([
   expect(await screen.findByText(/how the reminders are saved is not known/)).toBeTruthy();
   expect(screen.queryByRole('switch')).toBeNull();
   expect(screen.queryByRole('checkbox')).toBeNull();
+  // Drawing it anew at once would take the message away, while the LMS is down.
+  expect(router.refresh).not.toHaveBeenCalled();
+  cleanup();
+  expect(router.refresh).toHaveBeenCalledTimes(1);
+});
+
+it('has Back read what is saved, also when the admin left before that was known', async () => {
+  const reading = Promise.withResolvers<null>();
+  action.mockResolvedValueOnce({ kind: 'unreachable' });
+  read.mockReturnValueOnce(reading.promise);
+  show();
+  fireEvent.click(toggle());
+  await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+  cleanup();
+  expect(router.refresh).not.toHaveBeenCalled();
+  reading.resolve(null);
+  await vi.waitFor(() => expect(router.refresh).toHaveBeenCalledTimes(1));
+});
+
+it('leaves the pages kept for Back alone where it is known what is saved', async () => {
+  show();
+  fireEvent.click(toggle());
+  await vi.waitFor(() => expect(isOn()).toBe(false));
+  cleanup();
+  expect(router.refresh).not.toHaveBeenCalled();
 });
 
 it('has no switch, and says why, while this LMS cannot send email', () => {

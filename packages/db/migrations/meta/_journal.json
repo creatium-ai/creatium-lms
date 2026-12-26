@@ -579,8 +579,15 @@
     {
       "idx": 82,
       "version": "7",
-      "when": 1798316072529,
-      "tag": "0082_due_reminders",
+      "when": 1798316325419,
+      "tag": "0082_course_after_a_course",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1798320802844,
+      "tag": "0083_due_reminders",
       "breakpoints": true
     }
   ]

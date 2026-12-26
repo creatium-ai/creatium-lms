@@ -7,6 +7,7 @@ import { UNSURE_MESSAGE } from '../../../../../_ui/state-copy';
 import { mailAction } from '../actions';
 import { EmailScreen } from '../EmailScreen';
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('../actions', () => ({ mailAction: vi.fn() }));
 vi.mock('../../_course-emails/actions', () => ({ changeCourseEmailsAction: vi.fn() }));
 vi.mock('../../_reminders/actions', () => ({ changeRemindersAction: vi.fn() }));
