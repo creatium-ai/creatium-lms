@@ -1,6 +1,6 @@
 'use client';
 
-import type { Reminders, RemindersBody } from '@open-lms/contracts';
+import type { Reminders, ReminderSettings } from '@open-lms/contracts';
 import { Checkbox } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { EmailsCard, UnreadableCard } from '../_course-emails/EmailsCard';
@@ -11,8 +11,8 @@ import { useReminders } from './useReminders';
 
 interface DaysProps {
   of: DaysKey;
-  settings: RemindersBody;
-  onChange: (settings: RemindersBody) => void;
+  settings: ReminderSettings;
+  onChange: (settings: ReminderSettings) => void;
 }
 
 function Days({ of, settings, onChange }: DaysProps): JSX.Element {
@@ -36,7 +36,7 @@ function Days({ of, settings, onChange }: DaysProps): JSX.Element {
 
 function Card({ current }: { current: Reminders }): JSX.Element {
   const { shown, failure, change } = useReminders(current);
-  const onChange = (settings: RemindersBody) => void change(settings);
+  const onChange = (settings: ReminderSettings) => void change(settings);
   return (
     <EmailsCard
       title={TITLE}

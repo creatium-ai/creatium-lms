@@ -1,11 +1,14 @@
 // @vitest-environment node
 import { revalidatePath } from 'next/cache';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { changeReminders } from '../../../../../../_api/reminders';
+import { changeReminders, fetchReminders } from '../../../../../../_api/reminders';
 import { saveReminders } from '../change';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
-vi.mock('../../../../../../_api/reminders', () => ({ changeReminders: vi.fn() }));
+vi.mock('../../../../../../_api/reminders', () => ({
+  changeReminders: vi.fn(),
+  fetchReminders: vi.fn(),
+}));
 
 const BODY = { enabled: true, daysBefore: [7, 1], daysAfter: [1, 7] };
 const REMINDERS = { ...BODY, problem: null, notSent: 0, unsure: 0 };
@@ -31,4 +34,14 @@ it('says when this LMS cannot send email any more', async () => {
   const failure = { ok: false, kind: 'conflict', paths: ['problem'] };
   vi.mocked(changeReminders).mockResolvedValue(failure as never);
   expect(await saveReminders(BODY)).toEqual({ kind: 'cannot_send' });
+});
+
+it('says how they are now when someone else changed them', async () => {
+  const failure = { ok: false, kind: 'conflict', paths: ['was'] };
+  vi.mocked(changeReminders).mockResolvedValue(failure as never);
+  const now = { ...REMINDERS, enabled: false };
+  vi.mocked(fetchReminders).mockResolvedValueOnce({ ok: true, data: now });
+  expect(await saveReminders({ ...BODY, was: BODY })).toEqual({ kind: 'changed', emails: now });
+  vi.mocked(fetchReminders).mockResolvedValueOnce({ ok: false, kind: 'unavailable' } as never);
+  expect(await saveReminders({ ...BODY, was: BODY })).toEqual({ kind: 'failed' });
 });

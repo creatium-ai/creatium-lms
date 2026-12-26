@@ -1,4 +1,4 @@
-import { REMINDER_LIMITS, type RemindersBody } from '@open-lms/contracts';
+import { REMINDER_LIMITS, type ReminderSettings } from '@open-lms/contracts';
 
 export type DaysKey = 'daysBefore' | 'daysAfter';
 
@@ -15,7 +15,7 @@ export interface DayChoice {
 }
 
 /** The days to choose from, in the order in which they come. Those set through the API too. */
-export function choicesOf(settings: RemindersBody, key: DaysKey): DayChoice[] {
+export function choicesOf(settings: ReminderSettings, key: DaysKey): DayChoice[] {
   const chosen = settings[key];
   const isLast = settings.daysBefore.length + settings.daysAfter.length === 1;
   const isFull = chosen.length >= REMINDER_LIMITS.reminders;
@@ -29,10 +29,10 @@ export function choicesOf(settings: RemindersBody, key: DaysKey): DayChoice[] {
 }
 
 export function withDay(
-  settings: RemindersBody,
+  settings: ReminderSettings,
   key: DaysKey,
   { day, isChosen }: DayChoice,
-): RemindersBody {
+): ReminderSettings {
   const others = settings[key].filter((other) => other !== day);
   return { ...settings, [key]: isChosen ? others : [...others, day] };
 }

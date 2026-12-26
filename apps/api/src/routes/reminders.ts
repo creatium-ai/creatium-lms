@@ -7,6 +7,7 @@ import {
   type Database,
 } from '@open-lms/db';
 import { checkCanSend, sendProblem, type SendSetup } from '../course-emails/can-send.js';
+import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { actorOf, refusalOf } from '../people/answer.js';
 import { peoplePolicy } from '../people/policy.js';
@@ -14,6 +15,12 @@ import { peoplePolicy } from '../people/policy.js';
 const access = 'platform.manage';
 const path = '/admin/reminders';
 const policy = peoplePolicy(access);
+
+// The path tells it apart from an LMS that cannot send email.
+const changedMeanwhile = () =>
+  new ApiError('conflict', 'Someone else changed the reminders, so nothing was saved', [
+    { path: 'was', message: 'This is no longer how the reminders are set' },
+  ]);
 
 /** Whether and when learners get an email about the due date of a course. */
 export function registerReminderRoutes(api: Api, db: () => Database, setup: SendSetup): void {
@@ -38,14 +45,15 @@ export function registerReminderRoutes(api: Api, db: () => Database, setup: Send
     body: RemindersBody,
     response: Reminders,
     errors: ['conflict'],
-    handler: async ({ principal, requestId, body }) => {
+    handler: async ({ principal, requestId, body: { was, ...to } }) => {
       // Turning them off always works.
-      if (body.enabled) {
+      if (to.enabled) {
         checkCanSend(setup);
       }
       const actor = actorOf(principal, requestId);
-      if ((await saveReminderSettings(db(), actor, policy, body)) === 'not_allowed') {
-        throw refusalOf('not_allowed');
+      const result = await saveReminderSettings(db(), actor, policy, { to, was });
+      if (result !== 'saved') {
+        throw result === 'not_allowed' ? refusalOf(result) : changedMeanwhile();
       }
       return describe(principal.organisationId);
     },

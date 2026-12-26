@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { RemindersBody, type Reminders } from '@open-lms/contracts';
 import { failure, type Answer } from './answers.ts';
 import type { Call, Route, State } from './people.ts';
@@ -20,7 +21,12 @@ function change({ body, state }: Call): Answer {
   if (input.data.enabled && state.mail === 'not_configured') {
     return failure('conflict', [{ path: 'problem', message: 'no_email' }]);
   }
-  state.reminders = input.data;
+  const { was, ...to } = input.data;
+  const { enabled, daysBefore, daysAfter } = view(state);
+  if (was && !isDeepStrictEqual(was, { enabled, daysBefore, daysAfter })) {
+    return failure('conflict', [{ path: 'was', message: 'changed' }]);
+  }
+  state.reminders = to;
   return { status: 200, body: view(state) };
 }
 

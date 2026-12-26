@@ -55,6 +55,10 @@ may arrive. The LMS does not retry it while reminders are off.
 a whole number from 1 to 60. There are at most 3 before and 3 after, each once, and at least one in
 all.
 
+`PUT` replaces all three. With `was`, the same three as the caller last saw them, it does so only
+while they still stand. Otherwise the answer is 409 with the path `was`, and nothing is saved. The
+page always sends it, so one that was opened earlier can't turn on again what a colleague turned off.
+
 ## On the server
 
 Reminders and [course emails](course-emails.md) share the [mail queue](mail-queue.md). Each API

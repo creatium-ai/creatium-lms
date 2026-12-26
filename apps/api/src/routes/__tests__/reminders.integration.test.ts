@@ -50,6 +50,7 @@ describe('the settings of the reminders', () => {
       { ...BODY, daysAfter: [1, 2, 3, 4] },
       { ...BODY, daysAfter: [7, 7] },
       { ...BODY, daysBefore: [], daysAfter: [] },
+      { ...BODY, was: { enabled: true } },
     ];
     for (const body of wrong) {
       expect((await admin.call('put', PATH, body)).status).toBe(400);
@@ -60,6 +61,18 @@ describe('the settings of the reminders', () => {
       day: schema.MAX_REMINDER_DAY,
       reminders: schema.MAX_REMINDERS,
     });
+  });
+
+  it('are not saved by a page that shows what no longer stands', async () => {
+    const on = { ...BODY, enabled: true };
+    await admin
+      .call('put', PATH, { ...on, was: BODY })
+      .then(({ status }) => expect(status).toBe(200));
+    await admin.call('put', PATH, { ...BODY, was: on });
+    const late = await admin.call('put', PATH, { ...on, daysBefore: [14, 7, 1], was: on });
+    expect(late.status).toBe(409);
+    expect((late.body as { error: unknown }).error).toMatchObject({ details: [{ path: 'was' }] });
+    expect((await admin.call('get', PATH)).body).toEqual(OFF);
   });
 
   it('come with how many people did not get their reminder', async () => {

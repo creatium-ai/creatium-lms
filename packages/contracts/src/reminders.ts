@@ -18,10 +18,18 @@ const settings = z.strictObject({
   daysAfter: days,
 });
 
-export const RemindersBody = settings.refine(
-  ({ daysBefore, daysAfter }) => daysBefore.length + daysAfter.length > 0,
-  { path: ['daysBefore'], message: 'At least one day, before or after' },
-);
+export type ReminderSettings = z.infer<typeof settings>;
+
+export const RemindersBody = z
+  .strictObject({
+    ...settings.shape,
+    /** What the caller saw. When it is no longer so, nothing is saved. */
+    was: settings.optional(),
+  })
+  .refine(({ daysBefore, daysAfter }) => daysBefore.length + daysAfter.length > 0, {
+    path: ['daysBefore'],
+    message: 'At least one day, before or after',
+  });
 export type RemindersBody = z.infer<typeof RemindersBody>;
 
 /** The reminders of due dates a company sends its learners. Off until an admin turns them on. */

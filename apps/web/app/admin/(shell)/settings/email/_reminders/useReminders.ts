@@ -1,10 +1,11 @@
-import type { Reminders, RemindersBody } from '@open-lms/contracts';
+import type { Reminders, ReminderSettings, RemindersBody } from '@open-lms/contracts';
 import { useRef, useState } from 'react';
 import { failureText } from '../_course-emails/copy';
 import { changeRemindersAction } from './actions';
 import type { RemindersResult } from './change';
+import { CHANGED } from './copy';
 
-const bodyOf = ({ enabled, daysBefore, daysAfter }: Reminders): RemindersBody => ({
+const settingsOf = ({ enabled, daysBefore, daysAfter }: Reminders): ReminderSettings => ({
   ...{ enabled, daysBefore, daysAfter },
 });
 
@@ -14,33 +15,35 @@ const send = (body: RemindersBody): Promise<RemindersResult> =>
 
 /**
  * Each change saves at once, and shows what was asked for. What is changed while one is on its way
- * is sent after it, so that several days can be ticked in a row.
+ * is sent after it, so that several days can be ticked in a row. Each says what it was before, so a
+ * page that was opened earlier undoes nothing a colleague changed.
  */
 export function useReminders(saved: Reminders) {
-  const [shown, setShown] = useState(bodyOf(saved));
+  const [shown, setShown] = useState(settingsOf(saved));
   const [failure, setFailure] = useState<string | null>(null);
   const stored = useRef(shown);
-  const waiting = useRef<RemindersBody | null>(null);
+  const waiting = useRef<ReminderSettings | null>(null);
   const sending = useRef(false);
 
   const sendAll = async (): Promise<void> => {
     while (waiting.current) {
-      const body = waiting.current;
+      const wanted = waiting.current;
       waiting.current = null;
-      const result = await send(body);
+      const result = await send({ ...wanted, was: stored.current });
+      if (result.kind === 'done' || result.kind === 'changed') {
+        stored.current = settingsOf(result.emails);
+      }
       if (result.kind !== 'done') {
         waiting.current = null;
-        setFailure(failureText(result));
-        return;
+        setFailure(result.kind === 'changed' ? CHANGED : failureText(result));
       }
-      stored.current = bodyOf(result.emails);
     }
   };
 
-  const change = async (body: RemindersBody): Promise<void> => {
-    setShown(body);
+  const change = async (wanted: ReminderSettings): Promise<void> => {
+    setShown(wanted);
     setFailure(null);
-    waiting.current = body;
+    waiting.current = wanted;
     if (sending.current) {
       return;
     }
