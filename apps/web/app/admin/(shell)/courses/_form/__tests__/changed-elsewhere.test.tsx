@@ -217,38 +217,47 @@ describe('a course somebody else changed while its form was open', () => {
     expect(stored().title).toBe('Price talk');
   });
 
+  const NEW_NAME = { title: 'Mine' };
   it.each([
-    ['name', () => type('Course name', 'Mine'), { title: 'Mine' }],
-    ['category', () => press('Safety'), { category: 'Safety' }],
-  ])(
-    'is not named when only the picture failed and the next save of the %s never arrived',
-    async (_, change, mine) => {
-      Element.prototype.scrollIntoView = vi.fn();
-      vi.mocked(shrink).mockResolvedValue({ contentType: 'image/png', data: 'iVBORw0KGgo=' });
-      vi.mocked(sendPictureAction).mockResolvedValue({ kind: 'unreachable' });
-      open(aCourse({ title: 'Price talk', category: 'Sales' }), ['Safety', 'Sales']);
-      type('Description', 'About it');
-      await press(COVER_COPY.changeLabel);
-      const input = document.querySelector<HTMLInputElement>('input[type=file]');
-      await userEvent.upload(
-        input as HTMLInputElement,
-        new File(['x'], 'a.png', { type: 'image/png' }),
-      );
-      await save();
-      await waitFor(() => expect(message()).toContain('but not the picture'));
+    ['failed and the next save of the name', false, () => type('Course name', 'Mine'), NEW_NAME],
+    [
+      'failed and the next save of the category',
+      false,
+      () => press('Safety'),
+      { category: 'Safety' },
+    ],
+    ['is stored without an answer and the name', true, () => type('Course name', 'Mine'), NEW_NAME],
+  ])('is not named when only the picture %s never arrived', async (_, isStored, change, mine) => {
+    Element.prototype.scrollIntoView = vi.fn();
+    vi.mocked(shrink).mockResolvedValue({ contentType: 'image/png', data: 'iVBORw0KGgo=' });
+    vi.mocked(sendPictureAction).mockImplementation(async () => {
+      if (isStored) {
+        elsewhere({ coverVersion: 'mine' });
+      }
+      return { kind: 'unreachable' };
+    });
+    open(aCourse({ title: 'Price talk', category: 'Sales' }), ['Safety', 'Sales']);
+    type('Description', 'About it');
+    await press(COVER_COPY.changeLabel);
+    const input = document.querySelector<HTMLInputElement>('input[type=file]');
+    await userEvent.upload(
+      input as HTMLInputElement,
+      new File(['x'], 'a.png', { type: 'image/png' }),
+    );
+    await save();
+    await waitFor(() => expect(message()).toContain('but not the picture'));
 
-      api.isDown = true;
-      await change();
-      await save();
-      await waitFor(() => expect(message()).toContain('could not be reached'));
-      api.isDown = false;
-      vi.mocked(sendPictureAction).mockResolvedValue({ kind: 'saved', id: stored().id });
-      await save();
-      await waitFor(() => expect(router.push).toHaveBeenCalled());
-      expect(message()).toBe('');
-      expect(stored()).toMatchObject({ description: 'About it', ...mine });
-    },
-  );
+    api.isDown = true;
+    await change();
+    await save();
+    await waitFor(() => expect(message()).toContain('could not be reached'));
+    api.isDown = false;
+    vi.mocked(sendPictureAction).mockResolvedValue({ kind: 'saved', id: stored().id });
+    await save();
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(message()).toBe('');
+    expect(stored()).toMatchObject({ description: 'About it', ...mine });
+  });
 
   it.each([
     ['two spaces', 'Ask  twice'],
@@ -263,6 +272,14 @@ describe('a course somebody else changed while its form was open', () => {
     await save();
     await waitFor(() => expect(router.push).toHaveBeenCalled());
     expect(stored().objectives).toEqual([line.replace(/\s+/g, ' '), 'Listen']);
+  });
+
+  it('stores a line whose spaces were tidied', async () => {
+    open(aCourse({ title: 'Price talk', objectives: ['Ask  twice', 'Listen'] }));
+    type('What will people learn', 'Ask twice\nListen');
+    await save();
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(stored().objectives).toEqual(['Ask twice', 'Listen']);
   });
 
   it('knows its own address again, saved without the last slash and an answer', async () => {

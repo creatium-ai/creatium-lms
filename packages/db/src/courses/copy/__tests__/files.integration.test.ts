@@ -33,7 +33,8 @@ beforeEach(async () => {
 });
 afterAll(() => t.close());
 
-const copyOf = async (id: string) => (await copyCourse(t.db, unnamed(org), id))!;
+const copyOf = async (id: string) =>
+  ((await copyCourse(t.db, unnamed(org), id)) as { course: { id: string } }).course;
 async function remove(id: string) {
   await deleteCourse(t.db, unnamed(org), id);
   return deleteCourseForGood(t.db, unnamed(org), id, await stored.deletion(t.db, id));
