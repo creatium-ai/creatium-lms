@@ -1,5 +1,7 @@
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
+import { giveAfterMarking } from '../enrolment-rules/after-course.js';
+import { lockRules } from '../enrolment-rules/due.js';
 import { attempts, enrolments } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { type ByHand } from './enrol-by-hand.js';
@@ -17,8 +19,10 @@ export interface Mark {
  */
 type MarkRefusal = 'not_enrolled' | 'completed' | 'day_to_come' | 'mark_changed';
 
+/** `given`: how many courses the person got that come after this one. */
 export type MarkResult =
-  { status: 'marked'; enrolment: EnrolmentRow; changed: boolean } | { status: MarkRefusal };
+  | { status: 'marked'; enrolment: EnrolmentRow; changed: boolean; given: number }
+  | { status: MarkRefusal };
 
 export type TakeBackResult =
   | { status: 'taken_back'; enrolment: EnrolmentRow; changed: boolean }
@@ -72,7 +76,8 @@ function whyNotMarked(before: EnrolmentRow, asked: MarkAsked): MarkRefusal | und
 /**
  * Marks one person as having completed the course on a day, and keeps a record of who did and why.
  * Marking again puts the new day and reason in place of the old ones. It writes no attempt and no
- * score, so what the person did themselves stays as it was.
+ * score, so what the person did themselves stays as it was. Courses that come after this one are
+ * given in the same step.
  */
 export const markComplete = (
   db: Database,
@@ -81,6 +86,8 @@ export const markComplete = (
 ): Promise<MarkResult> =>
   db.transaction(async (tx) => {
     const { courseId, userId, day, reason } = asked;
+    // First of all: an apply holds this lock while it writes enrolments.
+    await lockRules(tx, actor.organisationId);
     const [held] = await tx
       .select({ enrolment: enrolments, isToCome: isToCome(day) })
       .from(enrolments)
@@ -95,7 +102,7 @@ export const markComplete = (
       return { status: why };
     }
     if (sameMark(asked, markOn(before))) {
-      return { status: 'marked', enrolment: before, changed: false };
+      return { status: 'marked', enrolment: before, changed: false, given: 0 };
     }
     const [enrolment] = await tx
       .update(enrolments)
@@ -108,7 +115,8 @@ export const markComplete = (
       targetId: userId,
       details,
     });
-    return { status: 'marked', enrolment, changed: true };
+    const given = await giveAfterMarking(tx, enrolment);
+    return { status: 'marked', enrolment, changed: true, given };
   });
 
 /**
@@ -129,7 +137,8 @@ async function holdMarked(tx: Transaction, actor: AuditActor, who: ByHand) {
 
 /**
  * Takes a mark back. The course is then completed only if the person completed it themselves. With
- * `was`, the mark the sender saw, it is that mark or none: gone already is what was asked for.
+ * `was`, the mark the sender saw, it is that mark or none: gone already is what was asked for. A
+ * course they have only because they had completed this one goes with it.
  */
 export const takeBackMark = (
   db: Database,
@@ -137,6 +146,7 @@ export const takeBackMark = (
   { courseId, userId, was }: ByHand & { was?: Mark },
 ): Promise<TakeBackResult> =>
   db.transaction(async (tx) => {
+    await lockRules(tx, actor.organisationId);
     const held = await holdMarked(tx, actor, { courseId, userId });
     if (!held) {
       return { status: 'not_enrolled' };
@@ -164,5 +174,6 @@ export const takeBackMark = (
       .returning();
     const details = { courseId };
     await recordAudit(tx, actor, { action: 'enrolment.mark_removed', targetId: userId, details });
+    await giveAfterMarking(tx, enrolment);
     return { status: 'taken_back', enrolment, changed: true };
   });

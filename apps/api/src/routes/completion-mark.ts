@@ -69,7 +69,9 @@ const registerMarking = (api: Api, db: () => Database): void =>
       }
       if (result.changed) {
         const { courseId, userId: personId } = params;
-        log({ level: 'info', msg: 'course marked as completed by hand', courseId, personId });
+        const { given } = result;
+        const msg = 'course marked as completed by hand';
+        log({ level: 'info', msg, courseId, personId, nextCoursesGiven: given });
       }
       return toEnrolment(result.enrolment);
     },
