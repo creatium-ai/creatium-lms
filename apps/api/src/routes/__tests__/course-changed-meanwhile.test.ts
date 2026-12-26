@@ -82,6 +82,25 @@ describe('PATCH /courses/:courseId with what the course was', () => {
     expect((await save({ videoId: theirs.id.toUpperCase() })).status).toBe(200);
   });
 
+  it.each([['with the file it saw'], ['without it']])(
+    'keeps an uploaded video when only its share to watch changes, %s',
+    async (how) => {
+      const id = await seedCourse(w.db, w.org);
+      const file = await seedCourseFile(w.db, w.org, id);
+      const now = Course.parse((await author.call('get', `/courses/${id}`)).body).content;
+      expect(now).toMatchObject({ kind: 'video', durationSeconds: expect.any(Number) as number });
+
+      // As the course form sends it: the length of a file is not its to say.
+      const seen = { kind: 'video', completionPercent: 90, durationSeconds: null };
+      const res = await author.call('patch', `/courses/${id}`, {
+        content: { kind: 'video', completionPercent: 75, durationSeconds: null },
+        was: { content: how === 'without it' ? seen : { ...seen, videoId: file.id } },
+      });
+      expect(res.status).toBe(200);
+      expect(Course.parse(res.body).content).toEqual({ ...now, completionPercent: 75 });
+    },
+  );
+
   it('takes any file from a caller that does not say which it saw', async () => {
     const id = await seedCourse(w.db, w.org);
     await seedCourseFile(w.db, w.org, id);
