@@ -8,6 +8,7 @@ import { courseItems, courseModules, courses } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { holdAnyCategory } from './category-lock.js';
 import { type LinkedCourse, rowsOf } from './linked-modules.js';
+import { notDeleted } from './not-deleted.js';
 import { sameId } from './sample.js';
 
 export interface DraftImport {
@@ -41,7 +42,8 @@ export async function titlesHere(
     .where(
       sql`exists (select 1 from ${courses}
         where ${courses.organisationId} = ${organisationId}
-          and lower(${courses.title}) = lower(given.title))`,
+          and lower(${courses.title}) = lower(given.title)
+          and ${notDeleted})`,
     )
     .orderBy(sql`given.place`);
   return rows.map(({ title }) => title);
@@ -91,6 +93,7 @@ async function importAll(
     id: sameId('course-import', organisationId, key, course.title),
   }));
   const ids = drafts.map(({ id }) => id);
+  // Also those that are deleted: their ids are taken for as long as they can come back.
   const made = await tx.select({ id: courses.id }).from(courses).where(inArray(courses.id, ids));
   if (made.length > 0) {
     return { status: 'already_made', courses: made.length };
