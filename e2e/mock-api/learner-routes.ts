@@ -396,6 +396,9 @@ function answerStoppedMe(req: IncomingMessage, res: ServerResponse): boolean {
   return failure !== null;
 }
 
+// Each knows its own addresses, and is false for any other.
+const CONTENT = [answerCalendar, answerUploaded, answerPackage, answerTool, answerMedia];
+
 /** Answers a learner route, test address or content address. False when it is none of them. */
 export function answerLearner(req: IncomingMessage, res: ServerResponse, url: URL): boolean {
   if (url.pathname === '/me') {
@@ -417,12 +420,8 @@ export function answerLearner(req: IncomingMessage, res: ServerResponse, url: UR
     return true;
   }
   return (
-    answerCalendar(req, res, url) ||
     answerCoach(res, url) ||
-    answerUploaded(req, res, url) ||
     answerPreview(req, res, url, sessionFor(tokenOf(req.headers.authorization))) ||
-    answerPackage(req, res, url) ||
-    answerTool(req, res, url) ||
-    answerMedia(req, res, url)
+    CONTENT.some((answer) => answer(req, res, url))
   );
 }
