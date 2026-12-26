@@ -25,7 +25,8 @@ const HAPPENED: Record<OwnSignInAction, { title: string; before: string }> = {
   },
   'person.google_unlinked': {
     title: 'Google was disconnected from your account',
-    before: 'A Google account no longer signs in to your account.',
+    before:
+      'Google was disconnected. You can still sign in with your email. Signing in again with “Continue with Google” reconnects your Google account.',
   },
 };
 

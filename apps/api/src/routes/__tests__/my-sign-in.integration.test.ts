@@ -409,6 +409,36 @@ describe('a Google account that opens it', () => {
       'person.google_unlinked',
     ]);
     expect(subjects()).toEqual(['Google was disconnected from your account']);
+    for (const content of [mailer.sent[0].text, mailer.sent[0].html]) {
+      expect(content).toContain('“Continue with Google” reconnects your Google account');
+    }
+  });
+
+  it('returns the other sign-in settings unchanged after disconnecting', async () => {
+    const me = await connected({ credentials: [OLD, otp()] });
+    const before = await read(me.token);
+    expect(before.google).toBeDefined();
+    const res = await disconnect(me.token);
+    expect(res.status).toBe(200);
+    expect(MySignIn.parse(res.body)).toEqual({ ...before, google: undefined });
+  });
+
+  it('confirms a disconnect when the sign-in server is unavailable', async () => {
+    const me = await connected();
+    keycloak.failing = { status: 500 };
+    const res = await disconnect(me.token);
+    expect(res.status).toBe(200);
+    const state = MySignIn.parse(res.body);
+    expect(state.google).toBeUndefined();
+    expect(state.password).toEqual({ set: null, canChange: false });
+    keycloak.failing = {};
+    expect((await read(me.token)).google).toBeUndefined();
+    expect((await disconnect(me.token)).status).toBe(200);
+    expect(subjects()).toEqual(['Google was disconnected from your account']);
+    expect((await actions(me.userId)).sort()).toEqual([
+      'person.google_linked',
+      'person.google_unlinked',
+    ]);
   });
 
   it('is only ever the caller’s own', async () => {

@@ -10,7 +10,8 @@ export const GOOGLE_COPY = {
   disconnect: 'Disconnect',
   disconnectLabel: 'Disconnect Google',
   title: 'Disconnect Google?',
-  message: 'You can still sign in with your email.',
+  message:
+    'You can still sign in with your email. Signing in again with “Continue with Google” reconnects your Google account.',
   done: 'Google is disconnected.',
   failed: 'It did not work this time. Try again in a moment.',
 } as const;

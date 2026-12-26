@@ -278,6 +278,9 @@ it('shows that Google opens the account, and ends that after a question', async 
 
   vi.mocked(deleteMyGoogle).mockResolvedValueOnce(refused('internal'));
   await click('Disconnect Google');
+  expect(
+    await screen.findByText(/“Continue with Google” reconnects your Google account/),
+  ).toBeTruthy();
   await click('Disconnect');
   await waitFor(() => expect(screen.getByText(/did not work this time/)).toBeTruthy());
 

@@ -84,6 +84,9 @@ it('shows a connected Google account, and disconnects it', async () => {
   vi.mocked(deleteMyGoogle).mockResolvedValue({ ok: true, data: MINE });
   await open();
   fireEvent.click(screen.getByRole('button', { name: 'Disconnect Google' }));
+  expect(
+    await screen.findByText(/“Continue with Google” reconnects your Google account/),
+  ).toBeTruthy();
   fireEvent.click(await screen.findByRole('button', { name: 'Disconnect' }));
   await waitFor(() => expect(screen.getByText('Not connected')).toBeTruthy());
 });

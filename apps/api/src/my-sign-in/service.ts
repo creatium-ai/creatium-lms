@@ -200,16 +200,28 @@ export async function countMyCode(deps: MySignInDeps, me: Me): Promise<MySignIn>
 }
 
 /**
- * Google no longer opens this account by itself. It only takes a way in away, so an older sign-in
- * may do it too, and doing it twice is no fault.
+ * End the current link. An older sign-in may do it too, and doing it twice is no fault.
  */
 export async function disconnectGoogle(deps: MySignInDeps, me: Me): Promise<MySignIn> {
-  const subject = signInOf(me.principal)?.subject;
-  if (!subject) {
+  const moment = signInOf(me.principal);
+  if (!moment?.subject) {
     throw notHere();
   }
+  const { subject } = moment;
+  const { own } = deps;
+  // Prepare the answer before writing. The sign-in server can describe the other ways in,
+  // but a temporary outage there must not stop someone disconnecting a local link.
+  const account =
+    own &&
+    (await ask(me.log, () => own.look(subject)).catch((error: unknown) => {
+      if (error instanceof ApiError && error.code === 'auth_unavailable') {
+        return undefined;
+      }
+      throw error;
+    }));
+  const state = stateOf(await needOf(deps.db(), me.principal), moment, account);
   if (await endGoogleLink(deps.db(), actorOf(me.principal, me.requestId), subject)) {
     tell(deps, me, 'person.google_unlinked');
   }
-  return (await look(deps, me)).state;
+  return state;
 }
