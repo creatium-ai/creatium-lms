@@ -37,6 +37,17 @@ function toScore(kept: KeptResult): ReportedScore[] {
   return says ? [{ item: kept.item, ...reported }] : [];
 }
 
+// Everyone's score names its lesson, and a file is made from all of them: one lesson, one object.
+function oncePerItem(): (item: KeptResult['item']) => KeptResult['item'] {
+  const seen = new Map<string, KeptResult['item']>();
+  return (item) => {
+    if (item && !seen.has(item.id)) {
+      seen.set(item.id, item);
+    }
+    return item && (seen.get(item.id) ?? item);
+  };
+}
+
 type Scored<T> = T & { scores: ReportedScore[] };
 
 async function scoredAtOnce<T extends { enrolmentId: string }>(
@@ -46,8 +57,9 @@ async function scoredAtOnce<T extends { enrolmentId: string }>(
 ): Promise<Scored<T>[]> {
   const ids = items.map(({ enrolmentId }) => enrolmentId);
   const scores = new Map(ids.map((id): [string, ReportedScore[]] => [id, []]));
+  const itemOf = oncePerItem();
   for (const kept of await listKeptResults(db, organisationId, ids)) {
-    scores.get(kept.enrolmentId)?.push(...toScore(kept));
+    scores.get(kept.enrolmentId)?.push(...toScore({ ...kept, item: itemOf(kept.item) }));
   }
   return items.map((item) => ({ ...item, scores: scores.get(item.enrolmentId) ?? [] }));
 }

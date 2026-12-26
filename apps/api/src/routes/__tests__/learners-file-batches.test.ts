@@ -1,20 +1,20 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CourseProgress, MAX_PAGE_SIZE } from '@open-lms/contracts';
+import type * as Db from '@open-lms/db';
 import { listKeptResults, schema } from '@open-lms/db';
 import { seedCourse, seedScormPackage } from '@open-lms/db/testing';
 import { openWorld, type Actor, type World } from '../../__tests__/world.js';
 import { withScores } from '../reported-scores.js';
 
 vi.mock('@open-lms/db', async (load) => {
-  const db = await load<typeof import('@open-lms/db')>();
+  const db = await load<typeof Db>();
   return { ...db, listKeptResults: vi.fn(db.listKeptResults) };
 });
 
 const PEOPLE = 2 * MAX_PAGE_SIZE + 30;
 const read = vi.mocked(listKeptResults);
-const { listKeptResults: real } =
-  await vi.importActual<typeof import('@open-lms/db')>('@open-lms/db');
+const { listKeptResults: real } = await vi.importActual<typeof Db>('@open-lms/db');
 const batches = (): number[] => read.mock.calls.map(([, , ids]) => ids.length);
 
 let w: World;
