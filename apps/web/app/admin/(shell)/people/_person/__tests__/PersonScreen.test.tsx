@@ -289,6 +289,38 @@ describe('editing the details', () => {
     expect(field('Name').value).toBe('Farid H');
   });
 
+  it("does not send back a colleague's new name that came while the form was open", async () => {
+    const invited = aPerson({ status: 'invited', hasSignedIn: false });
+    answer(done({ ...invited, displayName: 'New name', email: 'new@example.org' }));
+    const { rerender } = show(invited);
+    await edit();
+    await retype('Email', 'new@example.org');
+    const view: PersonView = { kind: 'person', person: { ...invited, displayName: 'New name' } };
+    rerender(<PersonScreen view={view} viewer={ADMIN} added={false} />);
+    await save();
+    expect(action).toHaveBeenCalledWith(PERSON_ID, {
+      kind: 'edit',
+      changes: { email: 'new@example.org' },
+    });
+  });
+
+  it('sends no email once the person signed in while the form was open', async () => {
+    const invited = aPerson({ status: 'invited', hasSignedIn: false });
+    answer(done(aPerson({ displayName: 'Farid H' })));
+    const { rerender } = show(invited);
+    await edit();
+    await retype('Email', 'new@example.org');
+    await retype('Name', 'Farid H');
+    rerender(
+      <PersonScreen view={{ kind: 'person', person: aPerson() }} viewer={ADMIN} added={false} />,
+    );
+    await save();
+    expect(action).toHaveBeenCalledWith(PERSON_ID, {
+      kind: 'edit',
+      changes: { displayName: 'Farid H' },
+    });
+  });
+
   it('can be cancelled without sending anything', async () => {
     show();
     await edit();

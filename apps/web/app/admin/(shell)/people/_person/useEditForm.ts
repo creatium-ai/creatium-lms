@@ -7,7 +7,7 @@ import type { PersonChanges, SentResult } from './usePersonChanges';
 
 type Errors = Partial<Record<Field, string>>;
 
-/** Only what differs from the person as shown; null when nothing does. */
+/** Only what differs from the person as the form opened with them; null when nothing does. */
 export function editOf(person: Person, name: string, email: string): PersonEdit | null {
   const typedName = name.trim();
   const typedEmail = email.trim().toLowerCase();
@@ -53,6 +53,8 @@ function useFocusFirstError(errors: Errors, inputs: Inputs): void {
 }
 
 export function useEditForm({ person, changes, onClose }: EditFormProps) {
+  // The page can be drawn again with someone else's change while this is open.
+  const [opened] = useState(person);
   const [name, setName] = useState(person.displayName ?? '');
   const [email, setEmail] = useState(person.email);
   const [errors, setErrors] = useState<Errors>({});
@@ -62,7 +64,7 @@ export function useEditForm({ person, changes, onClose }: EditFormProps) {
   useFocusFirstError(errors, inputs);
   const submit = async (event: FormEvent): Promise<void> => {
     event.preventDefault();
-    const edit = editOf(person, name, email);
+    const edit = editOf({ ...opened, hasSignedIn: person.hasSignedIn }, name, email);
     if (edit === null) {
       onClose();
       return;
