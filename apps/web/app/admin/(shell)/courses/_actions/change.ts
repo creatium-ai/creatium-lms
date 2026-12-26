@@ -175,7 +175,7 @@ async function send(
   }
   const answer = asked.changes && (await updateCourse(courseId, asked.changes));
   if (answer === null || answer.ok) {
-    return done(courseId, answer?.data.updatedAt);
+    return done(courseId, answer ? answer.data.updatedAt : asked.updatedAt);
   }
   return answer.kind === 'invalid' ? refusedFor(answer.paths) : refusalOf(courseId, answer);
 }

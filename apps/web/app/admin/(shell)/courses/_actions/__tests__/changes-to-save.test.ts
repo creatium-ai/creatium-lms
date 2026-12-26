@@ -207,6 +207,27 @@ describe('a change after a save that got no answer', () => {
     expect(sent()).toEqual(body);
   });
 
+  it('takes nobody else for its own later save, when a try found all of it stored', async () => {
+    stored(landed);
+    const found = await change(lost, lost);
+    expect(found).toEqual({ ...SAVED, updatedAt: LATER });
+    // The next name never arrives. The one after it stands on the time that was answered.
+    const next = { ...OPENED, title: 'Next' };
+    const again = await changeCourse(COURSE_ID, {
+      values: next,
+      rules: { contentFixed: true },
+      shownCategory: OPENED.category,
+      opened: {
+        values: { ...OPENED, ...lost },
+        videoId: null,
+        updatedAt: 'updatedAt' in found ? found.updatedAt : '',
+        unanswered: [next],
+      },
+    });
+    expect(again.kind).toBe('saved');
+    expect(sent()).toEqual({ title: 'Next', was: { title: 'Mine' } });
+  });
+
   it('knows the older of two such saves too', async () => {
     stored({ title: 'First', updatedAt: LATER });
     await change({ title: 'Third' }, { title: 'First' }, { title: 'Second' });

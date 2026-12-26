@@ -47,7 +47,7 @@ async function knownNow(
   id: string,
   values: FormValues,
   opened: Opened,
-): Promise<{ ok: true; was: Known } | { ok: false; refusal: Failure }> {
+): Promise<{ ok: true; was: Known; updatedAt?: string } | { ok: false; refusal: Failure }> {
   const { videoId } = opened;
   const unanswered = opened.unanswered.map((sent) => ({ values: sent, videoId }));
   const unsure = DETAILS.filter((field) => unanswered.some((sent) => !isSame(sent, opened, field)));
@@ -65,6 +65,7 @@ async function knownNow(
   return unsure.every((field) => mine.some((one) => isSame(one, stored, field)))
     ? {
         ok: true,
+        updatedAt: now.data.updatedAt,
         was: { videoId, values: { ...opened.values, ...taken(initial, unsure.flatMap(fieldsOf)) } },
       }
     : { ok: false, refusal: { kind: 'changed_meanwhile', now: seenFormOf(now.data) } };
@@ -101,9 +102,13 @@ const orderToSave = ({ inOrder }: FormValues, { values, unanswered }: Opened) =>
 const isNothing = (body: UpdateCourseBody): boolean =>
   Object.values(body).every((value) => value === undefined);
 
-/** `changes` is null when there is nothing to send. */
+/**
+ * `changes` is null when there is nothing to send. `updatedAt` is the course's time where it was
+ * read: with nothing to send, no other answer brings it.
+ */
 export type ChangesToSave =
-  { ok: true; changes: UpdateCourseBody | null } | { ok: false; refusal: Failure };
+  | { ok: true; changes: UpdateCourseBody | null; updatedAt?: string }
+  | { ok: false; refusal: Failure };
 
 /**
  * A field nobody touched on the form is left out, so it undoes nothing that someone else changed
@@ -123,7 +128,7 @@ export async function changesToSave(
   }
   const own = { ...body, inOrder: orderToSave(values, opened) };
   const changes = changesSince(own, values, known.was);
-  return { ok: true, changes: isNothing(changes) ? null : changes };
+  return { ok: true, changes: isNothing(changes) ? null : changes, updatedAt: known.updatedAt };
 }
 
 /** A refusal that names fields is about someone else's change to them. */
