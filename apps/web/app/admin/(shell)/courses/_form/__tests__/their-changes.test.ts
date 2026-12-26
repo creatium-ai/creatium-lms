@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { EMPTY_FORM, type FormValues } from '../course-form';
 import { withTheirs } from '../their-changes';
 
-const WAS: FormValues = { ...EMPTY_FORM, title: 'Price talk', url: 'https://a.example.org/' };
+const WAS: FormValues = {
+  ...EMPTY_FORM,
+  title: 'Price talk',
+  objectives: 'Ask first',
+  url: 'https://a.example.org/',
+};
 const over = (typed: Partial<FormValues>, now: Partial<FormValues>) =>
   withTheirs(WAS, { ...WAS, ...typed }, { ...WAS, ...now });
 const said = (typed: Partial<FormValues>, now: Partial<FormValues>) =>
@@ -37,8 +42,9 @@ describe('what someone else saved while a course form was open', () => {
     expect(said({ title: 'Mine' }, { title: '🧯'.repeat(81) })).toEqual([
       `Course name is now “${'🧯'.repeat(80)}…”`,
     ]);
-    const objectives = said({ objectives: 'Mine' }, { objectives: '' });
-    expect(objectives).toEqual(['What people learn is now empty']);
+    const learn = (objectives: string) => said({ objectives: 'Mine' }, { objectives });
+    expect(learn('')).toEqual(['What people learn is now empty']);
+    expect(learn('Ask\nListen')).toEqual(['What people learn is now “Ask Listen”']);
   });
 
   it('takes what the course opens from one of the two, never half of each', () => {

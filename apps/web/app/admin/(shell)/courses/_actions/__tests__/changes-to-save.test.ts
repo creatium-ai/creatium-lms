@@ -21,9 +21,18 @@ const COURSE = aCourse({
   objectives: ['Ask', 'Listen'],
   category: 'Sales',
 });
-const was = valuesOf(COURSE);
-const change = (typed: Partial<FormValues>, rules = { contentFixed: true }) =>
-  changeCourse(COURSE_ID, { values: { ...was, ...typed }, was, rules });
+const OPENED = valuesOf(COURSE);
+const change = (typed: Partial<FormValues>, ...lost: Partial<FormValues>[]) =>
+  changeCourse(COURSE_ID, {
+    values: { ...OPENED, ...typed },
+    rules: { contentFixed: true },
+    shownCategory: OPENED.category,
+    opened: {
+      values: OPENED,
+      updatedAt: COURSE.updatedAt,
+      unanswered: lost.map((sent) => ({ ...OPENED, ...sent })),
+    },
+  });
 const sent = () => vi.mocked(updateCourse).mock.calls[0]?.[1];
 
 beforeEach(() => {
@@ -37,7 +46,8 @@ describe('a change of a course, with what its form opened with', () => {
     [{ title: 'Mine' }, { title: 'Mine', was: { title: 'Price talk' } }],
     [{ description: 'Mine' }, { description: 'Mine', was: { description: '' } }],
     [{ objectives: 'Ask' }, { objectives: ['Ask'], was: { objectives: ['Ask', 'Listen'] } }],
-    [{ category: '' }, { category: null, was: { category: 'Sales' } }],
+    [{ category: '' }, { category: null }],
+    [{ title: ' Price talk ', category: 'Safety' }, { category: 'Safety' }],
   ])('sends only %o', async (typed, body) => {
     expect(await change(typed)).toEqual({ kind: 'saved', id: COURSE_ID });
     expect(sent()).toEqual(body);
@@ -72,5 +82,55 @@ describe('a change of a course, with what its form opened with', () => {
     vi.mocked(updateCourse).mockResolvedValue({ ok: false, kind: 'conflict' });
     expect(await change({ title: 'Mine' })).toEqual({ kind: 'conflict' });
     expect(fetchCourse).not.toHaveBeenCalled();
+  });
+});
+
+describe('a change after a save that got no answer', () => {
+  const LATER = '2026-12-24T10:00:00.000Z';
+  const stored = (now: Partial<typeof COURSE>) =>
+    vi.mocked(fetchCourse).mockResolvedValue({ ok: true, data: { ...COURSE, ...now } });
+  const landed = { title: 'Mine', updatedAt: LATER };
+  const lost = { title: 'Mine' };
+
+  it('puts the old text back over what that save had stored', async () => {
+    stored(landed);
+    expect(await change({}, lost)).toEqual({ kind: 'saved', id: COURSE_ID });
+    expect(sent()).toEqual({ title: 'Price talk', was: { title: 'Mine' } });
+  });
+
+  it.each([
+    ['is not sent again when it was stored', landed, undefined],
+    ['is sent again when it never arrived', {}, { title: 'Mine', was: { title: 'Price talk' } }],
+  ])('%s', async (_, now, body) => {
+    stored(now);
+    expect(await change(lost, lost)).toEqual({ kind: 'saved', id: COURSE_ID });
+    expect(sent()).toEqual(body);
+  });
+
+  it('knows the older of two such saves too', async () => {
+    stored({ title: 'First', updatedAt: LATER });
+    await change({ title: 'Third' }, { title: 'First' }, { title: 'Second' });
+    expect(sent()).toEqual({ title: 'Third', was: { title: 'First' } });
+  });
+
+  it.each([
+    ['changed it since', { title: 'Theirs', updatedAt: LATER }],
+    ['put the old one back since', { updatedAt: LATER }],
+  ])('leaves it to the author when someone else %s', async (_, now) => {
+    stored(now);
+    const course = { ...COURSE, ...now };
+    expect(await change(lost, lost)).toEqual({ kind: 'conflict', now: seenFormOf(course) });
+    expect(updateCourse).not.toHaveBeenCalled();
+  });
+
+  it('does not look when that save had changed none of these', async () => {
+    await change({ title: 'Mine' }, { category: 'Safety' });
+    expect(fetchCourse).not.toHaveBeenCalled();
+  });
+
+  it('saves nothing when the course cannot be read', async () => {
+    vi.mocked(fetchCourse).mockResolvedValue({ ok: false, kind: 'unavailable', reason: 'network' });
+    expect(await change(lost, lost)).toEqual({ kind: 'unreachable' });
+    expect(updateCourse).not.toHaveBeenCalled();
   });
 });

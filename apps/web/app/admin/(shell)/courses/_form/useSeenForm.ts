@@ -1,31 +1,44 @@
 import { useState } from 'react';
 import type { SaveResult } from '../_actions/change';
 import type { FormValues } from './course-form';
-import type { SeenForm } from './seen-form';
+import { MOST_UNANSWERED, type SeenForm } from './seen-form';
 import { withTheirs, type TheirChanges } from './their-changes';
 
+const isUncertain = ({ kind }: SaveResult): boolean => kind === 'unreachable' || kind === 'failed';
+
 /**
- * The course the form changes. When someone else saved the same field first, the form takes the
- * course as it is now around what was typed, and the person decides by saving again.
+ * The course the form changes, as it opened, however often the page is drawn since. When someone
+ * else saved the same field first, the form takes the course as it is now around what was typed,
+ * and the person decides by saving again.
  */
 export function useSeenForm(opened: SeenForm) {
   const [seen, setSeen] = useState(opened);
+  const [unanswered, setUnanswered] = useState<FormValues[]>([]);
   const [theirs, setTheirs] = useState<TheirChanges | null>(null);
 
-  const catchUp = (
-    typed: FormValues,
-    result: SaveResult,
-    replace: (values: FormValues) => void,
-  ): void => {
-    if (!('now' in result) || result.now === null) {
-      setTheirs(null);
-      return;
-    }
-    const kept = withTheirs(seen.initial, typed, result.now.initial);
-    replace(kept.values);
-    setSeen(result.now);
-    setTheirs(kept);
+  const know = (now: SeenForm, changed: TheirChanges | null): void => {
+    setSeen(now);
+    setUnanswered([]);
+    setTheirs(changed);
   };
 
-  return { seen, theirs, catchUp };
+  /** Takes in what a save of `typed` came to. Answers what the form has to show then, if not that. */
+  const hear = (typed: FormValues, result: SaveResult): FormValues | null => {
+    if ('now' in result && result.now) {
+      const kept = withTheirs(seen.initial, typed, result.now.initial);
+      const { category } = seen.initial;
+      know({ ...result.now, initial: { ...result.now.initial, category } }, kept);
+      return kept.values;
+    }
+    setTheirs(null);
+    if (result.kind === 'saved' || result.kind === 'no_picture') {
+      know({ ...seen, initial: typed }, null);
+    } else if (isUncertain(result)) {
+      setUnanswered((before) => [...before, typed].slice(-MOST_UNANSWERED));
+    }
+    return null;
+  };
+
+  const { updatedAt } = seen.course;
+  return { seen, theirs, asked: { values: seen.initial, updatedAt, unanswered }, hear };
 }

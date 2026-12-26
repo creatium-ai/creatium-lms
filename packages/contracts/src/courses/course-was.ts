@@ -12,7 +12,6 @@ export const CourseWas = z
     title: Text,
     description: Text.nullable(),
     objectives: z.array(Text).transform((lines) => lines.filter((line) => line !== '')),
-    category: Text.nullable(),
   })
   .partial();
 export type CourseWas = z.infer<typeof CourseWas>;

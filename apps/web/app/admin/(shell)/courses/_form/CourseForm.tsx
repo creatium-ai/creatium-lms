@@ -84,12 +84,12 @@ const WhyNot = ({ problem, theirs }: WhyNotProps): JSX.Element =>
 
 /** The form, its picture, and a file on its way to being that picture. */
 function useFormWithCover(opened: SeenForm) {
-  const { seen, theirs, catchUp } = useSeenForm(opened);
+  const { seen, theirs, asked, hear } = useSeenForm(opened);
   const { rules, initial } = seen;
-  const cover = useSavedCover(seen.course, rules, initial);
+  const cover = useSavedCover(seen, asked);
   const save = async (values: FormValues): Promise<SaveResult> => {
     const result = await cover.save(values);
-    catchUp(values, result, form.set);
+    form.set(hear(values, result) ?? {});
     return result;
   };
   const form: CourseFormState = useCourseForm({

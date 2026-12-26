@@ -81,15 +81,18 @@ describe('a course somebody else changed while its form was open', () => {
   });
 
   it('saves nothing when both changed the name, and says what it is now', async () => {
-    open(aCourse({ title: 'Price talk', category: null }));
-    elsewhere({ title: 'Price talk, second edition', category: 'Sales' });
+    open(aCourse({ title: 'Price talk', objectives: [] }));
+    elsewhere({ title: 'Price talk, second edition', objectives: ['Listen first'] });
     type('Course name', 'Talking about price');
     type('Description', 'Mine');
     await save();
     await waitFor(() => expect(message()).toContain('so nothing was saved.'));
     expect(message()).toContain('Course name is now “Price talk, second edition”.');
     expect(message()).toContain('Their other changes are in the form too.');
-    expect(stored()).toMatchObject({ title: 'Price talk, second edition', category: 'Sales' });
+    expect(stored()).toMatchObject({
+      title: 'Price talk, second edition',
+      objectives: ['Listen first'],
+    });
     expect(stored().description).not.toBe('Mine');
     expect(value('Course name')).toBe('Talking about price');
     expect(value('Description')).toBe('Mine');
@@ -130,6 +133,20 @@ describe('a course somebody else changed while its form was open', () => {
     await waitFor(() => expect(router.push).toHaveBeenCalled());
     expect(message()).toBe('');
     expect(stored().title).toBe('Mine');
+  });
+
+  it('has its old name again when that is put back after a save whose answer was lost', async () => {
+    open(aCourse({ title: 'Price talk' }));
+    api.isLost = true;
+    type('Course name', 'Mine');
+    await save();
+    await waitFor(() => expect(message()).toContain('could not be reached'));
+    expect(stored().title).toBe('Mine');
+    api.isLost = false;
+    type('Course name', 'Price talk');
+    await save();
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(stored().title).toBe('Price talk');
   });
 
   it('keeps what was typed when the course cannot be read again', async () => {

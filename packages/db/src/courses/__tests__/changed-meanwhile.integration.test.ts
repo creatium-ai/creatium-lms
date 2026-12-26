@@ -30,18 +30,17 @@ describe('a course that was changed since the change to it was begun', () => {
     ['title', { title: 'Mine' }, { title: 'Old' }],
     ['description', { description: 'Mine' }, { description: null }],
     ['objectives', { objectives: [] }, { objectives: ['Ask'] }],
-    ['category', { category: null }, { category: 'Service' }],
   ])('is left as it is when both changed the %s', async (field, changes, was) => {
     expect(await save(changes, was)).toEqual({ status: 'changed_meanwhile', fields: [field] });
   });
 
   it('names every field both changed, and saves none of the others', async () => {
     const id = await seedCourse(t.db, org, NOW);
-    const changes = { title: 'Mine', description: 'Mine', category: 'Mine' };
-    const was = { title: 'Old', description: 'About it', category: 'Old' };
+    const changes = { title: 'Mine', description: 'Mine', objectives: ['Mine'] };
+    const was = { title: 'Old', description: 'About it', objectives: ['Old'] };
     expect(await updateCourse(t.db, unnamed(org), id, changes, was)).toEqual({
       status: 'changed_meanwhile',
-      fields: ['title', 'category'],
+      fields: ['title', 'objectives'],
     });
     const after = await updateCourse(t.db, unnamed(org), id, { title: 'Later' });
     expect(after).toMatchObject({ course: { ...NOW, title: 'Later' } });
@@ -59,15 +58,15 @@ describe('a course that was changed since the change to it was begun', () => {
 
   it.each([
     ['spaces around it', { title: ' Theirs ' }, { title: 'Theirs' }],
-    ['an empty text for none', { category: '' }, { category: null }],
-    ['none for an empty text', { category: null }, { category: '' }],
+    ['an empty text for none', { description: '' }, { description: null }],
+    ['none for an empty text', { description: null }, { description: '' }],
     [
       'spaces around a line',
       { objectives: [' Ask', 'Listen', ''] },
       { objectives: NOW.objectives },
     ],
   ])('counts %s as the same', async (_, now, was) => {
-    const changes = { title: 'Mine', category: 'Mine', objectives: ['Mine'] };
+    const changes = { title: 'Mine', description: 'Mine', objectives: ['Mine'] };
     const same = Object.fromEntries(Object.keys(was).map((field) => [field, true]));
     const sent = Object.fromEntries(Object.entries(changes).filter(([field]) => same[field]));
     expect(await save(sent, was, now)).toMatchObject({ status: 'updated', course: sent });

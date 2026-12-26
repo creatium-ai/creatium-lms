@@ -1,6 +1,6 @@
 import 'server-only';
 import { MY_COURSES_PATH } from '../(learner)/_ui/routes';
-import type { BrandPicture } from '@open-lms/contracts';
+import type { BrandPicture, Captions } from '@open-lms/contracts';
 import type { ApiFailure, ApiResult } from '../_api/call';
 
 /**
@@ -126,7 +126,7 @@ export function learnerRoute<T, P = object>(run: Run<T, P>, options: RouteOption
 }
 
 // Even a versioned link has to check again in case the organisation closed.
-const PICTURE_CACHE = 'private, no-store';
+const FILE_CACHE = 'private, no-store';
 
 const ANY_SITE = { 'cross-origin-resource-policy': 'cross-origin' };
 
@@ -135,9 +135,12 @@ export interface PictureOptions {
   anySite?: boolean;
 }
 
-/** Declares a learner route that answers a picture's own bytes. */
-export function learnerPicture<P = object>(
-  read: (params: P) => Promise<ApiResult<BrandPicture>>,
+type Reading<T, P> = (params: P) => Promise<ApiResult<T>>;
+
+/** Declares a route that answers a file itself, made by `toFile` from what the API said. */
+function fileRoute<T, P>(
+  read: Reading<T, P>,
+  toFile: (data: T) => { type: string; body: BodyInit },
   { anySite = false }: PictureOptions = {},
 ) {
   return async function handler(
@@ -152,13 +155,13 @@ export function learnerPicture<P = object>(
       if (!result.ok) {
         return refuse(statusOf(result.failure), result.failure.code, result.failure.requestId);
       }
-      const { contentType, data } = result.data;
-      return new Response(Buffer.from(data, 'base64'), {
+      const { type, body } = toFile(result.data);
+      return new Response(body, {
         headers: {
           ...ANSWER_HEADERS,
           ...(anySite ? ANY_SITE : {}),
-          'cache-control': PICTURE_CACHE,
-          'content-type': contentType,
+          'cache-control': FILE_CACHE,
+          'content-type': type,
         },
       });
     } catch (error) {
@@ -167,6 +170,21 @@ export function learnerPicture<P = object>(
     }
   };
 }
+
+/** Declares a learner route that answers a picture's own bytes. */
+export const learnerPicture = <P = object>(
+  read: Reading<BrandPicture, P>,
+  options?: PictureOptions,
+) =>
+  fileRoute(
+    read,
+    ({ contentType, data }) => ({ type: contentType, body: Buffer.from(data, 'base64') }),
+    options,
+  );
+
+/** Declares a learner route that answers captions as the browser's player loads them. */
+export const learnerCaptions = <P = object>(read: Reading<Captions, P>) =>
+  fileRoute(read, ({ vtt }) => ({ type: 'text/vtt; charset=utf-8', body: vtt }));
 
 const SEE_OTHER = 303;
 

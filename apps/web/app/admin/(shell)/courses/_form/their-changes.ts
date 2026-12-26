@@ -5,16 +5,18 @@ const SHOWN = 80;
 
 /** On one line, and short enough for a phone. */
 function brief(text: string): string {
-  const letters = [...text.replace(/\s+/g, ' ').trim()];
-  return letters.length > SHOWN ? `${letters.slice(0, SHOWN).join('').trimEnd()}…` : text.trim();
+  const line = text.replace(/\s+/g, ' ').trim();
+  const letters = [...line];
+  return letters.length > SHOWN ? `${letters.slice(0, SHOWN).join('').trimEnd()}…` : line;
 }
 
 const quoted = (text: string): string => (text.trim() === '' ? 'empty' : `“${brief(text)}”`);
 
-const words = (
-  label: string,
-  field: 'title' | 'description' | 'objectives' | 'category',
-): Part<FormValues> => ({ label, fields: [field], say: (values) => quoted(values[field]) });
+const words = (label: string, field: 'title' | 'description' | 'objectives'): Part<FormValues> => ({
+  label,
+  fields: [field],
+  say: (values) => quoted(values[field]),
+});
 
 const RULES = {
   on_open: 'done once it is opened',
@@ -38,7 +40,6 @@ const PARTS: readonly Part<FormValues>[] = [
   words('Course name', 'title'),
   words('Description', 'description'),
   words('What people learn', 'objectives'),
-  words('Category', 'category'),
   { label: 'What it opens', fields: CONTENT_FIELDS, say: sayContent },
 ];
 
@@ -51,8 +52,8 @@ export interface TheirChanges extends Kept<FormValues> {
 export function withTheirs(was: FormValues, typed: FormValues, now: FormValues): TheirChanges {
   const { values, clashes } = keepParts(was, typed, now, PARTS);
   return {
-    // The photo chosen here is no part of what is read from the course.
-    values: { ...values, coverPhoto: typed.coverPhoto },
+    // Neither is compared here: the category has a way of its own, and a course says no chosen photo.
+    values: { ...values, category: typed.category, coverPhoto: typed.coverPhoto },
     clashes,
     hasOthers: PARTS.some(
       ({ fields }) => !differs(was, typed, fields) && differs(was, now, fields),

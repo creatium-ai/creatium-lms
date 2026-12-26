@@ -2,10 +2,12 @@ import { and, eq, inArray, isNotNull, ne, or, sql } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { holdCategories } from './category-lock.js';
 import { recordChange, recordDetached } from './change-records.js';
 import { changedMeanwhile, type ComparedField, type CourseSeen } from './changed-meanwhile.js';
 import {
   contentColumns,
+  isLaunchable,
   newContent,
   withLiveTool,
   type CourseContentValues,
@@ -43,6 +45,7 @@ export function createCourse(
   const { content, ...rest } = values;
   const { organisationId } = actor;
   return db.transaction(async (tx) => {
+    await holdCategories(tx, organisationId, rest);
     const held = content && (await withLiveTool(tx, organisationId, content));
     if (content && !held) {
       return undefined;
@@ -93,11 +96,6 @@ const launchable = or(
   and(eq(courses.kind, 'video'), isNotNull(courses.durationSeconds)),
 );
 
-const isLaunchable = (content: CourseContentValues): boolean =>
-  content.kind !== 'video' ||
-  content.contentUrl === undefined ||
-  (content.durationSeconds ?? null) !== null;
-
 export type CourseUpdateResult =
   | CourseChangeResult
   /** Someone else changed these since the author saw them, so nothing was saved. */
@@ -115,6 +113,7 @@ export const updateCourse = (
   was: CourseSeen = {},
 ): Promise<CourseUpdateResult> =>
   db.transaction(async (tx) => {
+    await holdCategories(tx, actor.organisationId, changes);
     const mine = inOrganisation(actor.organisationId, id);
     const [before] = await tx.select().from(courses).where(mine).for('update');
     const fields = before ? changedMeanwhile(before, changes, was) : [];

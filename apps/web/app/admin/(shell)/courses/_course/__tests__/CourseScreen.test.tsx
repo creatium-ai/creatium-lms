@@ -214,7 +214,7 @@ describe('changing a course from its page', () => {
 describe('uploading from a course', () => {
   const uploads = () =>
     screen
-      .queryAllByRole('link', { name: /^(Upload|Replace) / })
+      .queryAllByRole('link', { name: /^(Upload |Replace |Captions$)/ })
       .map((link) => [link.textContent, link.getAttribute('href')]);
 
   it.each([
@@ -235,7 +235,10 @@ describe('uploading from a course', () => {
     [
       'an uploaded video',
       anUploadedVideo(),
-      [['Replace the video', `/admin/courses/${COURSE_ID}/video`]],
+      [
+        ['Captions', `/admin/courses/${COURSE_ID}/captions`],
+        ['Replace the video', `/admin/courses/${COURSE_ID}/video`],
+      ],
     ],
     ['a coach', aCoach(), []],
     ['a type it does not know', anOtherCourse(), []],

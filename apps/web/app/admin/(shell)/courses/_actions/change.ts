@@ -8,7 +8,12 @@ import {
 } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
-import { createCourse, fetchCourse, setCoursePublished } from '../../../../_api/courses';
+import {
+  createCourse,
+  fetchCourse,
+  setCoursePublished,
+  updateCourse,
+} from '../../../../_api/courses';
 import { saveCoursePicture } from '../../../../_api/course-pictures';
 import { coursePath, stateOf, type CourseState } from '../_course/model';
 import { defaultPhotoOf, loadedPictureOf } from '../_cover/picture';
@@ -20,8 +25,10 @@ import {
   type FieldErrors,
   type FormValues,
 } from '../_form/course-form';
+import { MOST_UNANSWERED } from '../_form/seen-form';
 import { COURSES_PATH } from '../_list/list-state';
-import { refusalOf, sendChange, type ChangedMeanwhile } from './changes-since';
+import { categoryToSave } from './category-to-save';
+import { changesToSave, refusalOf, type ChangedMeanwhile } from './changes-to-save';
 import { failureOf, type Failure } from './outcome';
 
 export type SaveResult =
@@ -53,12 +60,20 @@ const Rules = z.strictObject({
   keepsFile: z.boolean().optional(),
   contentFixed: z.boolean().optional(),
 });
+const Opened = z.strictObject({
+  values: Values,
+  updatedAt: Text,
+  unanswered: z.array(Values).max(MOST_UNANSWERED),
+});
 const SaveInput = z.strictObject({
   values: Values,
   rules: Rules,
   shownPhoto: CoverPhoto.optional(),
-  /** What the form opened with. Left out, every detail is saved as it is on the form. */
-  was: Values.optional(),
+  shownCategory: Text.optional(),
+  /** Set when an earlier save of another category got no answer. */
+  unansweredSince: Text.optional(),
+  /** What the form knows of the course. Left out, its other details are saved whole. */
+  opened: Opened.optional(),
 });
 const BROKEN = { kind: 'failed', requestId: null } as const;
 
@@ -165,15 +180,23 @@ export async function changeCourse(id: unknown, input: unknown): Promise<SaveRes
   if (!checked.ok) {
     return { kind: 'invalid', errors: checked.errors };
   }
-  const { title, description, objectives, category, content } = checked.body;
-  const refused = content === undefined ? null : await contentRefused(params.data.courseId);
+  const { title, description, objectives, content } = checked.body;
+  const { courseId } = params.data;
+  const refused = content === undefined ? null : await contentRefused(courseId);
   if (refused) {
     return refused;
   }
-  const { courseId } = params.data;
+  const category = await categoryToSave(courseId, given.data);
+  if (!category.ok) {
+    return category.failure;
+  }
   const coverPhoto = await photoToSave(courseId, given.data);
-  const body = { title, description, objectives, category, content, coverPhoto };
-  const answer = await sendChange(courseId, body, given.data);
+  const details = { title, description, objectives, category: category.category };
+  const asked = await changesToSave(courseId, { ...details, content, coverPhoto }, given.data);
+  if (!asked.ok) {
+    return asked.refusal;
+  }
+  const answer = asked.changes && (await updateCourse(courseId, asked.changes));
   if (answer === null || answer.ok) {
     return done(courseId);
   }

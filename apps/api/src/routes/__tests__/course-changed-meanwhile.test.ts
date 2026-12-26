@@ -20,7 +20,7 @@ const change = async (body: object) => {
 
 describe('PATCH /courses/:courseId with what the course was', () => {
   it('refuses a field someone else changed, names it, and saves nothing', async () => {
-    const body = { title: 'Mine', category: 'Mine', was: { title: 'Old', category: 'Sales' } };
+    const body = { title: 'Mine', description: 'Mine', was: { title: 'Old', description: null } };
     const { id, res } = await change(body);
 
     expect(res.status).toBe(409);

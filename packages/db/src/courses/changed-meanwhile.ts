@@ -1,6 +1,6 @@
 import { type CourseRow } from './content-values.js';
 
-const TEXTS = ['title', 'description', 'objectives', 'category'] as const;
+const TEXTS = ['title', 'description', 'objectives'] as const;
 type TextField = (typeof TEXTS)[number];
 export type ComparedField = TextField;
 

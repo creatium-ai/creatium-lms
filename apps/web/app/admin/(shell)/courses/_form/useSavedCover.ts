@@ -6,10 +6,13 @@ import { changeCourseAction, sendPictureAction } from '../_actions/actions';
 import type { SaveResult } from '../_actions/change';
 import { addressOf } from '../_cover/own-picture';
 import { defaultPhotoOf, loadedPictureOf, type Pictured } from '../_cover/picture';
-import { rulesToSave, type FormRules, type FormValues } from './course-form';
+import { rulesToSave, type FormValues } from './course-form';
+import type { SeenForm } from './seen-form';
+import type { useSeenForm } from './useSeenForm';
+import { useShownCategory } from './useShownCategory';
 
 /** A saved course, with the picture it has now. */
-export type SavedCourse = Pictured & { id: string };
+export type SavedCourse = Pictured & { id: string; updatedAt: string };
 
 const UNANSWERED: SaveResult = { kind: 'unreachable' };
 
@@ -20,7 +23,12 @@ function shownPhoto(course: SavedCourse, values: FormValues): string | undefined
 }
 
 /** The picture of a saved course while it is changed, and saving it with the rest. */
-export function useSavedCover(course: SavedCourse, rules: FormRules, initial: FormValues) {
+export function useSavedCover(
+  { course, rules, initial }: SeenForm,
+  opened: ReturnType<typeof useSeenForm>['asked'],
+) {
+  const [openedAt] = useState(course.updatedAt);
+  const category = useShownCategory(initial.category, openedAt);
   const [upload, setUpload] = useState<PictureBody | null>(null);
   const own = addressOf(upload) ?? loadedPictureOf(course);
   /** What is chosen now: here, or before. */
@@ -32,8 +40,10 @@ export function useSavedCover(course: SavedCourse, rules: FormRules, initial: Fo
       values,
       rules: rulesToSave(rules, initial, values),
       shownPhoto: shownPhoto(course, values),
-      was: initial,
-    });
+      ...category.asked,
+      opened,
+    }).catch(() => UNANSWERED);
+    category.hear(result, values.category);
     if (result.kind !== 'saved' || upload === null || values.coverPhoto !== '') {
       return result;
     }
