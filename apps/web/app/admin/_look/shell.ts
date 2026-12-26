@@ -1,5 +1,6 @@
 import type { CSSObject, Theme } from '@mui/material/styles';
 import { SHORT_SCREEN, type MakerSkin } from '@open-lms/maker-ui';
+import { COMPANY_VEIL } from '../../_brand/palette';
 import { firstMain, firstShell } from './first-paint';
 import { GROUND_SIZE } from './ground';
 
@@ -59,7 +60,7 @@ const shellMain = (theme: Theme): CSSObject => {
 
 /** The menu, the bars and the page's frame. */
 export const shellSkin: MakerSkin = {
-  // One picture, still behind every page, with no light or tint over it.
+  // Keep the standard sketch untouched unless the company chose its own colors.
   shell: (theme) => ({
     '&[data-ground="pattern"]::before': {
       position: 'fixed',
@@ -80,6 +81,16 @@ export const shellSkin: MakerSkin = {
       transform: 'none',
       maskImage: `linear-gradient(to top, #000 ${FADED}, transparent ${FADE})`,
       WebkitMaskImage: `linear-gradient(to top, #000 ${FADED}, transparent ${FADE})`,
+    },
+    // Paint both layers alike so the picture stays in place under the fading phone bar.
+    '&[data-company-look]::before, &[data-company-look]::after': {
+      backgroundImage: `linear-gradient(${COMPANY_VEIL}, ${COMPANY_VEIL}), var(--maker-ground-image)`,
+      filter: 'grayscale(1) brightness(1.03)',
+    },
+    '&[data-company-photo]::before, &[data-company-photo]:has(> [data-phone-tabs])::after': {
+      backgroundSize: 'cover',
+      backgroundPosition: 'center',
+      backgroundRepeat: 'no-repeat',
     },
     ...firstShell(theme),
   }),

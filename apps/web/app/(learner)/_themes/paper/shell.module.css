@@ -81,6 +81,14 @@
     var(--paper);
 }
 
+/* Keep the standard sketch for a company without a photo, with the same light paper over it. */
+.shell[data-company-look]::before,
+.shell[data-company-look] .main::after {
+  background-image:
+    linear-gradient(var(--veil), var(--veil)), url('../../../admin/_ui/maker-ground.webp');
+  filter: grayscale(1) brightness(1.03);
+}
+
 /* An organization's own picture can be any color: paper over it, so dark words still read well.
    A page that shows the picture itself (`data-shows-picture`) has the plain paper behind it. */
 .shell[data-picture='own']:not(:has([data-shows-picture]))::before,
