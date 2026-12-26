@@ -30,5 +30,10 @@ export async function changeEmails(input: unknown): Promise<CourseEmailsResult> 
 /** The setting as it is saved now, for after a change whose answer was lost. */
 export async function readEmails(): Promise<CourseEmails | null> {
   const answer = await fetchCourseEmails();
-  return answer.ok ? answer.data : null;
+  if (!answer.ok) {
+    return null;
+  }
+  // A change whose answer was lost did not get this far: Back would show the page from before it.
+  revalidatePath('/admin/settings/email');
+  return answer.data;
 }

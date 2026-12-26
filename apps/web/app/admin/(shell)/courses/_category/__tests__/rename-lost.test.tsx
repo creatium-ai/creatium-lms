@@ -5,8 +5,16 @@ import { renderInTheme } from '../../../../../../test/render';
 import { Renaming } from '../Renaming';
 import { useRenaming } from '../useRenaming';
 
-const { inUse, rename } = vi.hoisted(() => ({ inUse: vi.fn(), rename: vi.fn() }));
-vi.mock('../actions', () => ({ categoriesInUseAction: inUse, renameCategoryAction: rename }));
+const { inUse, rename, redraw } = vi.hoisted(() => ({
+  inUse: vi.fn(),
+  rename: vi.fn(),
+  redraw: vi.fn(),
+}));
+vi.mock('../actions', () => ({
+  categoriesInUseAction: inUse,
+  renameCategoryAction: rename,
+  redrawCategoriesAction: redraw,
+}));
 
 function List() {
   const renaming = useRenaming();
@@ -33,6 +41,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   inUse.mockResolvedValue(named('Safety first'));
   rename.mockResolvedValue({ kind: 'gone' });
+  redraw.mockResolvedValue(undefined);
 });
 afterEach(cleanup);
 
@@ -65,6 +74,16 @@ describe('a rename pressed again after its answer was lost', () => {
     await open('Safety');
     await press('Rename');
     expect(await screen.findByText('Safety first is now Safety.')).toBeTruthy();
+  });
+
+  it('has the list drawn anew at once, so that Back shows no old name', async () => {
+    rename.mockRejectedValueOnce(new Error('lost'));
+    renderInTheme(<List />);
+    await open('Safety');
+    expect(redraw).not.toHaveBeenCalled();
+    await press('Rename');
+    await dialog().findByText(/could not be reached/);
+    expect(redraw).toHaveBeenCalledTimes(1);
   });
 
   it('claims no merge it cannot see', async () => {

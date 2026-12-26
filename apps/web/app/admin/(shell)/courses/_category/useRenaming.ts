@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 import type { SectionMessage } from '../_course/section-parts';
 import { goneText, renamedText } from './category-copy';
+import { redrawCategoriesAction } from './actions';
 import { afterTries, type Tried } from './lost-rename';
 import type { RenameEnd } from './useRenameForm';
 
@@ -26,7 +27,11 @@ export function useRenaming() {
       setAsked(category);
     },
     close: () => setAsked(null),
-    lose: (tried: Tried) => tries.current.push(tried),
+    lose: (tried: Tried) => {
+      tries.current.push(tried);
+      // It may have been saved. Where this cannot be sent either, the next press does it.
+      void redrawCategoriesAction().catch(() => undefined);
+    },
     end: (category: string, end: RenameEnd) => {
       setAsked(null);
       if (end.kind === 'renamed') {

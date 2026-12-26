@@ -41,6 +41,10 @@ it.each([
 it('reads what is saved now, or nothing where that cannot be read', async () => {
   vi.mocked(fetchCourseEmails).mockResolvedValueOnce({ ok: true, data: EMAILS });
   expect(await readEmails()).toEqual(EMAILS);
+  // Back and Forward must not bring the page back as it was before the change.
+  expect(revalidatePath).toHaveBeenCalledWith('/admin/settings/email');
+  vi.mocked(revalidatePath).mockClear();
   vi.mocked(fetchCourseEmails).mockResolvedValueOnce({ ok: false, kind: 'not_found' });
   expect(await readEmails()).toBeNull();
+  expect(revalidatePath).not.toHaveBeenCalled();
 });
