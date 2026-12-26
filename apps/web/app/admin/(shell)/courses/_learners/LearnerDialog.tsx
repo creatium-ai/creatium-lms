@@ -3,9 +3,11 @@
 import { Button, Dialog, Meter } from '@open-lms/maker-ui';
 import type { JSX, ReactNode } from 'react';
 import { LocalDate } from '../../../../(learner)/_courses/LocalDate';
+import { readableDate } from '../_course/model';
 import { DUE_COPY } from '../_due/due-copy';
 import { scoreText } from '../_scores/score-words';
 import * as S from './dialog-styles';
+import { DATES_COPY } from './dates-copy';
 import { LEARNERS_COPY as C } from './learners-copy';
 import { LessonScores } from './LessonScores';
 import type { LearnerRow } from './model';
@@ -81,6 +83,9 @@ function Facts({ row }: { row: LearnerRow }): JSX.Element {
       <Fact name={C.due} bad={overdue}>
         {due !== null && overdue ? `${due}, ${C.overdue}` : due}
       </Fact>
+      <Fact name={row.end?.ended ? DATES_COPY.ended : DATES_COPY.ends}>
+        {row.end?.at ? readableDate(row.end.at) : null}
+      </Fact>
       <Fact name={C.lastActive}>
         {lastActiveAt === null ? C.nothingYet : <LocalDate iso={lastActiveAt} />}
       </Fact>
@@ -90,6 +95,13 @@ function Facts({ row }: { row: LearnerRow }): JSX.Element {
       </Fact>
     </S.Facts>
   );
+}
+
+function changeWords({ own, end }: LearnerRow): string {
+  if (own === undefined) {
+    return DATES_COPY.changeEnd;
+  }
+  return end === undefined ? DUE_COPY.change : DATES_COPY.changeDates;
 }
 
 /** Each closes the dialog first: a question, a form or a message on the page comes next. */
@@ -108,9 +120,9 @@ function Changes(props: Required<LearnerDialogProps>): JSX.Element {
   }
   return (
     <S.Changes>
-      {row.own ? (
+      {row.own || row.end ? (
         <Button variant="secondary" onClick={leaveTo(actions.changeDue)}>
-          {DUE_COPY.change}
+          {changeWords(row)}
         </Button>
       ) : null}
       <S.RemoveButton variant="tertiary" onClick={leaveTo(actions.start)}>

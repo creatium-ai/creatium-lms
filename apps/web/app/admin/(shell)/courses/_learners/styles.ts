@@ -67,3 +67,10 @@ export const Word = styled('span')(({ theme }) => ({
   },
   '&[data-tone="bad"]': { color: WARNING.words, fontWeight: 600 },
 }));
+
+/** Under a name: when this person's access ends or ended. */
+export const End = styled('span')(({ theme }) => ({
+  ...theme.typography.bodySm,
+  display: 'block',
+  color: theme.maker.text.secondary,
+}));

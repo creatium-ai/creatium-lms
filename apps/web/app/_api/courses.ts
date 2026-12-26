@@ -6,6 +6,7 @@ import {
   Enrolment,
   ReportCourseList,
   type CreateCourseBody,
+  type ChangeEnrolmentBody,
   type OwnDueDate,
   type UpdateCourseBody,
 } from '@open-lms/contracts';
@@ -95,15 +96,15 @@ export const enrolPerson = (
     session,
   );
 
-/** Another due date, or none, for one person who was enrolled by hand. */
-export const changeOwnDue = (
+/** Another due date or day access ends, or none, for one person. */
+export const changeEnrolment = (
   courseId: string,
   userId: string,
-  due: OwnDueDate,
+  body: ChangeEnrolmentBody,
   session?: ApiSession,
 ): Promise<ApiResult<Enrolment>> =>
   callAdminApi(
-    { method: 'PATCH', path: enrolmentOf(courseId, userId), body: { due }, shape: Enrolment },
+    { method: 'PATCH', path: enrolmentOf(courseId, userId), body, shape: Enrolment },
     session,
   );
 

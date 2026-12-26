@@ -1,12 +1,6 @@
 import 'server-only';
-import {
-  ChangeEnrolmentBody,
-  ChangeEnrolmentRuleBody,
-  EnrolmentParams,
-  EnrolmentRuleParams,
-} from '@open-lms/contracts';
+import { ChangeEnrolmentRuleBody, EnrolmentRuleParams } from '@open-lms/contracts';
 import type { ApiFailure, ApiResult } from '../../../../_api/admin-call';
-import { changeOwnDue } from '../../../../_api/courses';
 import { changeRuleDue } from '../../../../_api/enrolment-rules';
 import { failureOf, type Failure } from './outcome';
 
@@ -35,18 +29,5 @@ export async function setRuleDue(
   const body = ChangeEnrolmentRuleBody.safeParse({ due });
   return params.success && body.success
     ? resultOf(await changeRuleDue(params.data.courseId, params.data.ruleId, body.data.due))
-    : BROKEN;
-}
-
-/** Another due date, or none, for one person who was enrolled by hand. */
-export async function setOwnDue(
-  courseId: unknown,
-  userId: unknown,
-  due: unknown,
-): Promise<DueResult> {
-  const params = EnrolmentParams.safeParse({ courseId, userId });
-  const body = ChangeEnrolmentBody.safeParse({ due });
-  return params.success && body.success && body.data.due
-    ? resultOf(await changeOwnDue(params.data.courseId, params.data.userId, body.data.due))
     : BROKEN;
 }

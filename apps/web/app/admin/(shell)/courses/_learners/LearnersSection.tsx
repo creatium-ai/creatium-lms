@@ -4,8 +4,7 @@ import { ConfirmDialog, EmptyState, UsersIcon } from '@open-lms/maker-ui';
 import { useState, type JSX } from 'react';
 import type { Abilities } from '../_course/abilities';
 import { ChangeMessage, SectionProblem, useLast } from '../_course/section-parts';
-import { changeOwnDueAction } from '../_actions/actions';
-import { ChangeDue } from '../_due/ChangeDue';
+import { changeDatesAction } from '../_actions/actions';
 import { dueChanged } from '../_due/due-copy';
 import { EnrolPeople } from '../_enrol/EnrolPeople';
 import { PastEnd } from '../../../_list/PastEnd';
@@ -13,6 +12,8 @@ import { Card } from '../../../_ui/parts';
 import { Pager } from '../_list/Pager';
 import { LEARNERS_COPY as C, learnersCount, learnersProblem, removeTitle } from './learners-copy';
 import { LearnerDialog } from './LearnerDialog';
+import { ChangeDates } from './ChangeDates';
+import { datesSaved } from './dates-copy';
 import { LearnersList } from './LearnersList';
 import type { LearnersView } from './load';
 import * as S from './styles';
@@ -76,22 +77,23 @@ function Learners({ view, base, actions }: LearnersProps): JSX.Element {
   );
 }
 
-interface OwnDueProps {
+interface PersonDatesProps {
   courseId: string;
   actions: LearnerActions;
 }
 
-function OwnDue({ courseId, actions }: OwnDueProps): JSX.Element | null {
+function PersonDates({ courseId, actions }: PersonDatesProps): JSX.Element | null {
   const { dating: row, changeDue, say } = actions;
   const close = () => changeDue(null);
-  return row?.own ? (
-    <ChangeDue
+  return row && (row.own || row.end) ? (
+    <ChangeDates
       name={row.name}
-      due={row.own.due}
-      note={row.own.note}
-      send={(due) => changeOwnDueAction(courseId, row.userId, due)}
+      due={row.own?.due}
+      note={row.own?.note}
+      endsAt={row.end?.at}
+      send={(change) => changeDatesAction(courseId, row.userId, change)}
       onSaved={() => {
-        say(dueChanged(row.name));
+        say(row.end ? datesSaved(row.name) : dueChanged(row.name));
         close();
       }}
       onClose={close}
@@ -132,7 +134,7 @@ export function LearnersSection(props: LearnersSectionProps): JSX.Element {
       ) : (
         <Learners view={view} base={base} actions={abilities.remove ? actions : undefined} />
       )}
-      <OwnDue courseId={course.id} actions={actions} />
+      <PersonDates courseId={course.id} actions={actions} />
       <ConfirmDialog
         open={actions.asking !== null}
         onClose={actions.cancel}
