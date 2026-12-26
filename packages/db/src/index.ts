@@ -32,6 +32,7 @@ export * from './company-limits.js';
 export { companyStorageBytes, checkCompanyStorage } from './company-storage.js';
 export * from './company-access.js';
 export * from './people/index.js';
+export * from './person-data/index.js';
 export * from './invites/index.js';
 export * from './library/index.js';
 export * from './lesson-pages/index.js';

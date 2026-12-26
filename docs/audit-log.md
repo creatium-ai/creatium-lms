@@ -8,6 +8,7 @@ admins and auditors can read it. Nobody can change or delete a record from the L
 - People: added, added or changed by a file, changed, deactivated and reactivated, by hand or by the directory sync
 - People who created or changed their own password, or turned two-step sign-in on or off. Never the
   password. An authenticator set up in Keycloak itself is recorded when the person next opens **Your account**
+- Every file made of [a person's data](#the-file-of-a-persons-data), by an admin or by the person
 - Roles: given and removed, for the whole organization or for one unit
 - Sign-in groups that give a role
 - Groups: made, changed and deleted, by hand or by the directory sync, and how many people were added
@@ -34,7 +35,8 @@ What was deleted before this was added stays without a name.
 
 - Which people the directory sync puts in a group or takes out: only how many
 - Who an enrollment rule or a learning path enrolls. The rule or the path itself is recorded
-- Reading: opening a page, or a coach reading a learner's data, leaves no record
+- Reading: opening a page, or a coach reading a learner's data, leaves no record. Only the file of a
+  person's data does
 
 ## Find a record
 
@@ -66,3 +68,17 @@ A script can get the same file from `GET /audit-events/export`, with the filters
 curl --fail -H "Authorization: Bearer $TOKEN" \
   "$API_URL/audit-events/export?action=role.given&from=2026-12-01T00:00:00Z" -o audit-log.csv
 ```
+
+## The file of a person's data
+
+**Download their data** on a person's page, and **Download my data** in a learner's settings, save
+one ZIP: a page to read, and JSON files with the same in full. The record says who made it and about
+whom. It does not keep the file.
+
+A script can get it from `GET /people/:id/data-export` with the token of someone who may manage
+people, or from `GET /me/data-export` with one's own. One person can make one file at a
+time, up to 10 in 15 minutes. The server makes at most two at once. A request turned away because
+it is busy does not count toward the limit.
+
+Which tables go into it, and why the others do not, is one list in
+`packages/db/src/person-data`. A test fails for a new table with a person in it that is not there.
