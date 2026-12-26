@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as C from '../_copy/import';
 import { refusalText } from '../_copy/import-refusal';
 import { findOut, type Found } from './find-out';
-import { refusal, sendCheck, sendImport, type Refused } from './send';
+import { bytesOf, FOR_GOOD, NO_ANSWER, refusal, sendCheck, sendImport, type Refused } from './send';
 
 /** The file as it was when it was chosen, so what is imported is what was checked. */
 interface Chosen {
@@ -32,17 +32,10 @@ export interface ImportProblem {
 }
 
 const START: ImportStage = { kind: 'choosing' };
-// Another try with the same file cannot end differently for these.
-const FOR_GOOD = new Set(['validation_failed', 'payload_too_large', 'file_unreadable']);
-// The import may have gone through all the same: only its answer is missing.
-const NO_ANSWER = new Set(['unreachable', 'unexpected']);
 
 async function hold(file: File, update: boolean): Promise<Chosen | null> {
-  try {
-    return { name: file.name, bytes: new Blob([await file.arrayBuffer()]), update };
-  } catch {
-    return null;
-  }
+  const bytes = await bytesOf(file);
+  return bytes && { name: file.name, bytes, update };
 }
 
 export interface ImportRun {
