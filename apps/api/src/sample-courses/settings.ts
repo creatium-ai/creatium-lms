@@ -1,16 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import {
-  ContentUrl,
-  CreateCourseBody,
-  ItemDescription,
-  LINK_ACTIVITIES,
-  LinkOpening,
-  canRecord,
-  MAX_COURSE_ITEMS,
-  MAX_COURSE_MODULES,
-  MAX_MODULE_ITEMS,
-  Title,
-} from '@open-lms/contracts';
+import { fitsInCourse, linkedCourseFields } from '@open-lms/contracts';
 import { type ReadyCourse } from '@open-lms/db';
 import { z } from 'zod';
 import { type Log } from '../http/request-context.js';
@@ -19,43 +8,22 @@ const FILE_VAR = 'LMS_SAMPLE_COURSE_FILE';
 const MAX_COURSES = 20;
 const MAX_COMPANIES = 100;
 
-const Item = z
-  .strictObject({
-    type: z.enum(['link', ...LINK_ACTIVITIES]),
-    title: Title,
-    description: ItemDescription.default(null),
-    url: ContentUrl.refine((url) => url.startsWith('https:'), 'Give an https address'),
-    openIn: LinkOpening.optional(),
-    mayRecord: z.boolean().optional(),
-  })
-  .refine(
-    ({ type, openIn, mayRecord }) =>
-      !mayRecord || (type !== 'link' && canRecord({ activity: type, openIn })),
-    { path: ['mayRecord'], message: 'Only a coach, roleplay or simulation in a frame can record' },
-  );
-
 /** Not its address: that belongs to whoever signs up with it first. */
 const CompanyId = z.guid('Give the id of a company, not its address').toLowerCase();
 
-const { description, category, objectives } = CreateCourseBody.shape;
+const { title, description, category, objectives, modules } = linkedCourseFields;
 
-const SampleCourse = z
-  .strictObject({
-    title: Title,
-    description: description.transform((text) => text || null),
-    category: category.transform((text) => text || null),
+const SampleCourse = fitsInCourse(
+  z.strictObject({
+    title,
+    description,
+    category,
     /** An empty list is refused: it would be easy to take for "every company". */
     onlyFor: z.array(CompanyId).min(1).max(MAX_COMPANIES).optional(),
-    objectives: objectives.transform((lines) => lines ?? []),
-    modules: z
-      .array(z.strictObject({ title: Title, items: z.array(Item).min(1).max(MAX_MODULE_ITEMS) }))
-      .min(1)
-      .max(MAX_COURSE_MODULES),
-  })
-  .refine(({ modules }) => modules.flatMap(({ items }) => items).length <= MAX_COURSE_ITEMS, {
-    path: ['modules'],
-    message: `A course holds at most ${MAX_COURSE_ITEMS} items`,
-  });
+    objectives,
+    modules,
+  }),
+);
 
 const SampleFile = z.strictObject({
   courses: z

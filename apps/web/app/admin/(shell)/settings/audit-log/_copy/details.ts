@@ -207,6 +207,9 @@ export function detailLines(
     if (key === 'courseId') {
       return `Course: ${placeName('course', within)}`;
     }
+    if (key === 'copiedFrom') {
+      return `Copied from: ${placeName('course', within)}`;
+    }
     if (key === 'groupId') {
       return `Group: ${placeName('group', within)}`;
     }

@@ -2,6 +2,7 @@ export { detailsRevision } from './details-revision.js';
 export { type AttemptState } from './attempt-state.js';
 export { type LearningEvent, type OnLearned } from './events.js';
 export * from './authoring.js';
+export { copyCourse } from './copy/index.js';
 export { deleteCourse, type CourseDeleteResult } from './delete.js';
 export * from './delete-for-good.js';
 export * from './deleted-list.js';

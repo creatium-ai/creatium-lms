@@ -19,6 +19,7 @@ import {
   type PublishResult,
   type SaveResult,
 } from './change';
+import { makeCopy, type CopyResult } from './copy';
 import { removeCourse, type DeleteResult } from './delete';
 import { setOwnDue, setRuleDue, type DueResult } from './due';
 import {
@@ -64,6 +65,10 @@ export async function sendPictureAction(id: string, picture: unknown): Promise<S
 
 export async function publishCourseAction(id: string, published: boolean): Promise<PublishResult> {
   return publishCourse(id, published);
+}
+
+export async function copyCourseAction(id: string, shownPhoto?: string): Promise<CopyResult> {
+  return makeCopy(id, shownPhoto);
 }
 
 export async function deleteCourseAction(id: string): Promise<DeleteResult> {
