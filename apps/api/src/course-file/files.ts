@@ -1,8 +1,17 @@
 import { type Readable } from 'node:stream';
 import { buffer } from 'node:stream/consumers';
+import { hasTooManyValues } from '../http/json-values.js';
 import { PackageRefused } from '../scorm/package/problems.js';
 import { type ZipListing } from '../scorm/package/zip.js';
 import { refusedFile } from './refused.js';
+
+function parsed(bytes: Buffer, name: string): unknown {
+  try {
+    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+  } catch {
+    throw refusedFile('This file in the course file is not JSON', name);
+  }
+}
 
 /** The files of an upload by name, so that whoever reads one also says how large it may be. */
 export class Files {
@@ -30,12 +39,11 @@ export class Files {
   }
 
   async json(name: string, maxBytes: number): Promise<unknown> {
-    const bytes = await this.read(name, maxBytes);
-    try {
-      return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
-    } catch {
-      throw refusedFile('This file in the course file is not JSON', name);
+    const value = parsed(await this.read(name, maxBytes), name);
+    if (hasTooManyValues(value)) {
+      throw refusedFile('This file in the course file has too many values', name);
     }
+    return value;
   }
 
   open = (name: string): Readable => this.listing.open(this.of(name));
