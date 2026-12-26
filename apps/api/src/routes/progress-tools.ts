@@ -23,7 +23,7 @@ const LONG =
 const scoresLeftOut = (rows: number): string =>
   rows > 0
     ? `The scores: this page is too long with them. Ask again with the same cursor and limit ${rows} to get them.`
-    : 'The scores: those of the first one here are too long for an answer even alone, but people can see them on the course’s page in the LMS. For the scores of those after it, go on with limit 1.';
+    : 'The scores: they are too long for an answer even alone, but people can see them on the course’s page in the LMS. Go on from nextCursor.';
 
 const courseOf = ({ id, title, published }: Pick<ReportCourse, 'id' | 'title' | 'published'>) => ({
   id,
@@ -60,7 +60,6 @@ const howFar = ({ attempt, scores, ...item }: HowFar) => ({
 
 interface Scored {
   items: { scores: unknown }[];
-  nextCursor: string | null;
 }
 
 // A shorter page ends at another row, whose cursor may be longer. No cursor has more characters.
@@ -75,16 +74,12 @@ function rowsWithScores({ items, ...rest }: Scored): number {
   });
 }
 
-// Without a cursor, as the one of a shorter page is not known here.
-const isFirstTooLong = ({ items, ...rest }: Scored): boolean =>
-  JSON.stringify({ ...rest, nextCursor: null, items: items.slice(0, 1) }).length > MAX_PART_LENGTH;
-
-/** The limit to ask again with. 0 when no answer has room for the scores of the first row. */
-function limitWithScores(page: Scored): number {
-  const rows = rowsWithScores(page);
-  const mayFitAlone = page.items.length > 1 && !isFirstTooLong(page);
-  return rows === 0 && mayFitAlone ? 1 : rows;
-}
+/**
+ * The limit to ask again with. 0 when this page is one row, which is too long alone. Of more rows it
+ * is at least 1: only the page of the first row alone has the cursor that leads to the second.
+ */
+const limitWithScores = (page: Scored): number =>
+  page.items.length > 1 ? Math.max(1, rowsWithScores(page)) : 0;
 
 /** The page whole when it is short enough. Else all of its rows without scores, and it says so. */
 const fitting = <T extends Scored>(page: T) =>
