@@ -4,7 +4,7 @@ export const TITLE = 'Due date reminders';
 export const NOTE =
   'Learners get an email when a course is due soon or late. One a day at most, with all of these courses.';
 export const CHANGED =
-  'Someone else changed the reminders, so your change was not saved. This is how they are now.';
+  'The reminders were changed since you opened this page, so your change was not saved. This is how they are now.';
 export const LEGENDS: Readonly<Record<DaysKey, string>> = {
   daysBefore: 'Before the due date',
   daysAfter: 'After the due date',

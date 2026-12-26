@@ -108,7 +108,9 @@ it('shows what a colleague changed meanwhile, and goes on from there', async () 
   action.mockResolvedValueOnce({ kind: 'changed', emails: { ...now, ...NOTHING } });
   show();
   fireEvent.click(box('After', '14 days'));
-  expect(await screen.findByText(/Someone else changed the reminders/)).toBeTruthy();
+  expect(
+    await screen.findByText(/The reminders were changed since you opened this page/),
+  ).toBeTruthy();
   expect(ticked('Before')).toEqual([false, false, true, false]);
   expect(ticked('After')).toEqual([false, false, false]);
   fireEvent.click(box('After', '14 days'));
@@ -122,7 +124,9 @@ it('is off when a colleague turned them off meanwhile', async () => {
   action.mockResolvedValueOnce({ kind: 'changed', emails: { ...ON, ...NOTHING, enabled: false } });
   show();
   fireEvent.click(box('Before', '14 days'));
-  expect(await screen.findByText(/Someone else changed the reminders/)).toBeTruthy();
+  expect(
+    await screen.findByText(/The reminders were changed since you opened this page/),
+  ).toBeTruthy();
   expect(isOn()).toBe(false);
 });
 
