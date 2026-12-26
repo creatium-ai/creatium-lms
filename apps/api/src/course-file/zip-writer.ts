@@ -1,4 +1,5 @@
 import { crc32 } from 'node:zlib';
+import { bytes as fields, CENTRAL, endRecord, type Field, LOCAL, VERSION } from '../zip/records.js';
 
 /** One file to go in. Its size has to be known before, its bytes only as they pass. */
 export interface ZipEntry {
@@ -7,14 +8,10 @@ export interface ZipEntry {
   bytes: AsyncIterable<Buffer> | Iterable<Buffer>;
 }
 
-const LOCAL = 0x04034b50;
 const DESCRIPTOR = 0x08074b50;
-const CENTRAL = 0x02014b50;
-const END = 0x06054b50;
 /** Names are UTF-8, and the checksum comes after the bytes. */
 const FLAGS = 0x0808;
-/** Version 2.0, and not compressed: videos, pictures and most packages would not get smaller. */
-const VERSION = 20;
+/** Not compressed: videos, pictures and most packages would not get smaller. */
 const STORED = 0;
 /** Made on Unix, as a plain file: `unzip` on Windows misreads UTF-8 names of any other zip. */
 const MADE_BY = (3 << 8) | VERSION;
@@ -27,18 +24,6 @@ const LOCAL_BYTES = 30;
 const DESCRIPTOR_BYTES = 16;
 const CENTRAL_BYTES = 46;
 const END_BYTES = 22;
-
-type Field = [value: number, bytes: 2 | 4];
-
-function fields(...all: Field[]): Buffer {
-  const buffer = Buffer.alloc(all.reduce((sum, [, bytes]) => sum + bytes, 0));
-  let at = 0;
-  for (const [value, bytes] of all) {
-    buffer.writeUIntLE(value, at, bytes);
-    at += bytes;
-  }
-  return buffer;
-}
 
 const shared = (crc: number, size: number, name: Buffer): Field[] => [
   [VERSION, 2],
@@ -74,9 +59,6 @@ const centralHeader = (name: Buffer, crc: number, size: number, offset: number) 
     ),
     name,
   ]);
-
-const endRecord = (count: number, size: number, offset: number) =>
-  fields([END, 4], [0, 2], [0, 2], [count, 2], [count, 2], [size, 4], [offset, 4], [0, 2]);
 
 /** How large a zip of these becomes, to the byte. */
 export const zipBytes = (entries: readonly Pick<ZipEntry, 'name' | 'size'>[]): number =>
