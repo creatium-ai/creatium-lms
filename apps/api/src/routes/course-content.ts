@@ -15,7 +15,7 @@ import {
 import { ApiError } from '../errors.js';
 import { type Log } from '../http/request-context.js';
 import { type LtiContext } from '../lti/context.js';
-import { mayOpenAt } from '../lti/opens-at.js';
+import { mayOpenAt, toolsAreOff } from '../lti/opens-at.js';
 import { toContentValues } from './course-shapes.js';
 
 /** `at` is where the content is in what was sent. */
@@ -42,8 +42,14 @@ export const notOverHttps = (hasAddress: boolean, at = 'content'): ApiError =>
       : { path: `${at}.toolId`, message: 'This tool has an http address; change it first' },
   ]);
 
-/** Refuses a course or a library item that would open its tool over http. */
-export async function requireHttps(
+/** `path` is what names the tool in what was sent. */
+export const toolsOff = (path = 'content.toolId'): ApiError =>
+  new ApiError('lti_unavailable', 'LTI is not set up on this install, so nothing was saved', [
+    { path, message: 'An outside tool cannot be opened here' },
+  ]);
+
+/** Refuses a course or a library item whose tool cannot be opened: over http, or at all. */
+export async function requireOpenTool(
   db: () => Database,
   { organisationId }: { organisationId: string },
   content: SentContent | undefined,
@@ -55,7 +61,7 @@ export async function requireHttps(
   const url =
     content.url ?? (await findLtiTool(db(), organisationId, content.toolId))?.targetLinkUri;
   if (url && !mayOpenAt(lti)(url)) {
-    throw notOverHttps(content.url !== undefined);
+    throw toolsAreOff(lti) ? toolsOff() : notOverHttps(content.url !== undefined);
   }
 }
 
@@ -65,7 +71,7 @@ export async function valuesOf(
   content: CourseContentInput,
   lti: () => LtiContext,
 ): Promise<CourseContentValues> {
-  await requireHttps(db, principal, content, lti);
+  await requireOpenTool(db, principal, content, lti);
   return toContentValues(content);
 }
 

@@ -40,6 +40,14 @@ describe('the modules of a course', () => {
     expect(result).toEqual({ ok: false, kind: 'not_in_library', path });
   });
 
+  it('says where the lesson is that opens a tool while this server opens none', async () => {
+    const path = 'modules.0.items.0.content.toolId';
+    const { error } = refusal('lti_unavailable');
+    answers(503, { error: { ...error, details: [{ path, message: 'x' }] } });
+    const result = await saveModules(COURSE_ID, { revision: 4, modules: [] }, SESSION);
+    expect(result).toEqual({ ok: false, kind: 'tools_off', path });
+  });
+
   it.each([
     ['modules_changed', 'modules_changed'],
     ['conflict', 'conflict'],

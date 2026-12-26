@@ -32,7 +32,7 @@ const counted = (people: number, alreadyEnrolled = 0): CountResult => ({
   wouldEnrol: people - alreadyEnrolled,
 });
 const OPEN = 'Assign';
-const HEADING = 'Assign to a group or team';
+const HEADING = 'Assign this course';
 
 const show = (changes: Partial<AssignedSectionProps> = {}) =>
   renderInTheme(

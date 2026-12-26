@@ -8,11 +8,9 @@ import { findingsIn, sourcesIn } from './course-reads.js';
 // a deleted course never has. The others are here, each with the reason why it needs neither.
 const NEEDS_NEITHER: Record<string, string[]> = {
   'the caller holds the course, and found it with the condition': [
-    'courses/copy/modules.ts addModules',
-    'courses/copy/modules.ts copyModules',
-    // Both read the tables of one list; the files are those of the package just found.
-    'courses/copy/packages.ts copyFiles',
-    'courses/copy/packages.ts copyLatest',
+    'courses/copy/contents.ts itemsIn',
+    'courses/copy/contents.ts modulesIn',
+    'courses/copy/contents.ts packageNow',
     'courses/cover.ts dropPicture',
     'courses/cover.ts removeCoursePicture',
     'courses/delete.ts deleteCourse',
@@ -76,6 +74,8 @@ const NEEDS_NEITHER: Record<string, string[]> = {
   ],
   'its callers leave deleted courses out with SQL of their own': ['move/ready-made.ts touched'],
   'it is about deleted courses, too': [
+    // Its files must stay when it was made and deleted before anyone heard of it.
+    'courses/file/once.ts courseAfterFailure',
     'courses/import-drafts.ts importAll',
     'courses/delete-for-good.ts removeHeld',
     'videos/captions.ts isPlayedBy',

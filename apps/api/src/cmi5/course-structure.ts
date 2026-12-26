@@ -4,6 +4,7 @@ import { type Launchable, type PackageManifest } from '../scorm/package/import.j
 import { type PackageLimits } from '../scorm/package/limits.js';
 import { fileOfHref, refuseManifest } from '../scorm/package/manifest-text.js';
 import { refuse } from '../scorm/package/problems.js';
+import { shortTitle } from '../scorm/package/title.js';
 
 const COURSE_STRUCTURE = 'cmi5.xml';
 /** Of the structure of one course as JSON, as it is stored. */
@@ -34,7 +35,7 @@ function checkSize(course: cmi5.Cmi5Course): void {
   if (jsonBytes(course) > MAX_STRUCTURE_BYTES) {
     refuse(
       'manifest_too_large',
-      `The course in ${COURSE_STRUCTURE} takes more than the ${MAX_STRUCTURE_BYTES / 1024 ** 2} MiB it may have when it is stored. Export it again with fewer blocks, or split it into smaller courses.`,
+      `The course in ${COURSE_STRUCTURE} takes more than the ${MAX_STRUCTURE_BYTES / 1024 ** 2} MiB it may have when it is stored. Export it again with shorter texts or fewer blocks, or split it into smaller courses.`,
       COURSE_STRUCTURE,
     );
   }
@@ -53,7 +54,7 @@ function readCourseStructure(
   const au = onlyAu(course);
   checkSize(course);
   return {
-    title: textOf(course.title) ?? textOf(au.title) ?? course.id,
+    title: shortTitle(textOf(course.title) ?? textOf(au.title) ?? course.id),
     course,
     launchFile: fileOf(au),
     warnings: [...new Set(warnings.map((warning) => warning.code))],

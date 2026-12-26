@@ -9,6 +9,7 @@ import {
   type OrgUnitKind,
 } from '@open-lms/contracts';
 import { z } from 'zod';
+import type { ApiFailure } from '../../../../_api/admin-call';
 import { createRule, deleteRule, dryRunRule } from '../../../../_api/enrolment-rules';
 import { fetchGroups } from '../../../../_api/groups';
 import {
@@ -29,9 +30,22 @@ export type Audience =
   /** `path` is the units above it, from the top, as "Sales / North". Empty at the top. */
   | { kind: 'unit'; id: string; name: string; unitKind: OrgUnitKind; path: string };
 
-export type CountResult = ({ kind: 'counted' } & EnrolmentRuleDryRun) | Failure;
+/** Whoever finishes another course, with the name of that course. */
+export interface Finishers {
+  kind: 'course';
+  id: string;
+  name: string;
+}
+/** The two courses would give each other. The titles are in the order of the circle. */
+export interface Circle {
+  kind: 'circle';
+  courses: string[];
+}
+
+export type CountResult = ({ kind: 'counted' } & EnrolmentRuleDryRun) | Circle | Failure;
 /** `created` is false when the course was assigned to them already. */
-export type AssignResult = { kind: 'assigned'; created: boolean } | { kind: 'past' } | Failure;
+export type AssignResult =
+  { kind: 'assigned'; created: boolean } | { kind: 'past' } | Circle | Failure;
 export type UnassignResult = { kind: 'done' } | Failure;
 
 const NO_DUE = { kind: 'none' } as const;
@@ -106,6 +120,11 @@ function read(courseId: unknown, target: unknown) {
     : null;
 }
 
+const refusalOf = (failure: ApiFailure): Circle | Failure =>
+  failure.kind === 'conflict' && failure.circle
+    ? { kind: 'circle', courses: failure.circle }
+    : failureOf(failure);
+
 /** How many people would get the course, before anything is saved. */
 export async function countAssignment(courseId: unknown, target: unknown): Promise<CountResult> {
   const given = read(courseId, target);
@@ -113,10 +132,10 @@ export async function countAssignment(courseId: unknown, target: unknown): Promi
     return BROKEN;
   }
   const answer = await dryRunRule(given.courseId, given.target);
-  return answer.ok ? { kind: 'counted', ...answer.data } : failureOf(answer);
+  return answer.ok ? { kind: 'counted', ...answer.data } : refusalOf(answer);
 }
 
-/** Gives the course to everyone in a group or team, now and as they join. */
+/** Gives the course to everyone a target covers, now and as they join or finish. */
 export async function assignCourse(
   courseId: unknown,
   target: unknown,
@@ -132,10 +151,10 @@ export async function assignCourse(
   if (answer.ok) {
     return { kind: 'assigned', created: answer.data.created };
   }
-  return isPast(answer) ? { kind: 'past' } : failureOf(answer);
+  return isPast(answer) ? { kind: 'past' } : refusalOf(answer);
 }
 
-/** Takes the course from a group or team. */
+/** Takes the course from whoever a rule gives it to. */
 export async function unassignCourse(courseId: unknown, ruleId: unknown): Promise<UnassignResult> {
   const params = EnrolmentRuleParams.safeParse({ courseId, ruleId });
   if (!params.success) {
