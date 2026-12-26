@@ -11,18 +11,24 @@ import { type LinkedCourse, rowsOf } from './linked-modules.js';
 import { sameText } from './same-text.js';
 import { sameId } from './sample.js';
 
+/** A title of the file that courses of the company have already, and how many of them do. */
+export interface TitleHere {
+  title: string;
+  courses: number;
+}
+
 export interface DraftImport {
   /** Stands for this one import: the same key makes the same courses, so it makes them once. */
   key: string;
   /** No two have the same title. */
   courses: readonly LinkedCourse[];
-  /** Whether these titles of the file, which are here now, are those the caller was told of. */
-  isSeen: (titles: string[]) => boolean;
+  /** Whether the titles that are here now are as they were when the caller was told of them. */
+  isSeen: (here: TitleHere[]) => boolean;
 }
 
 /**
  * `already_made`: courses of this import are here, however they were changed since. `changed_since`:
- * a title came or went after the check. `busy`: something else held the company for too long.
+ * a course with one of the titles came or went after the check. `busy`: something else held the company for too long.
  */
 export type DraftImportResult =
   | { status: 'made'; ids: string[] }
@@ -34,13 +40,20 @@ export async function titlesHere(
   db: Database | Transaction,
   organisationId: string,
   titles: readonly string[],
-): Promise<string[]> {
+): Promise<TitleHere[]> {
   const rows = await db
     .select({ title: courses.title })
     .from(courses)
     .where(eq(courses.organisationId, organisationId));
-  const here = new Set(rows.map(({ title }) => sameText(title)));
-  return titles.filter((title) => here.has(sameText(title)));
+  const count = new Map<string, number>();
+  for (const { title } of rows) {
+    const key = sameText(title);
+    count.set(key, (count.get(key) ?? 0) + 1);
+  }
+  return titles.flatMap((title) => {
+    const found = count.get(sameText(title));
+    return found === undefined ? [] : [{ title, courses: found }];
+  });
 }
 
 type Draft = LinkedCourse & { id: string };
