@@ -1,6 +1,6 @@
 import { styled } from '@mui/material/styles';
 import type { ElementType, JSX, MouseEvent, ReactNode } from 'react';
-import { focusRing } from '../../internal';
+import { focusRing, touchTarget } from '../../internal';
 
 export interface ShellLockupProps {
   href: string;
@@ -17,6 +17,8 @@ export interface ShellLockupProps {
   onClick?: (event: MouseEvent<HTMLElement>) => void;
 }
 
+const MARK = 40;
+
 // v14 `.lockup`: framed mark with the gold word; stacked in the rail.
 const LockupRoot = styled('a')(({ theme }) => {
   const { scale, corner, space } = theme.maker;
@@ -27,6 +29,7 @@ const LockupRoot = styled('a')(({ theme }) => {
     borderRadius: corner.controlSm,
     color: scale.gold['400'],
     textDecoration: 'none',
+    ...touchTarget(MARK),
     '&:focus-visible': focusRing(theme, 'onDark'),
     '[data-layout="rail"] &': { flexDirection: 'column' },
   };
@@ -37,8 +40,8 @@ const Mark = styled('span')(({ theme }) => {
   return {
     display: 'grid',
     placeItems: 'center',
-    width: 40,
-    height: 40,
+    width: MARK,
+    height: MARK,
     boxSizing: 'border-box',
     borderRadius: corner.controlLg,
     border: `1px solid ${scale.gold['400']}`,
