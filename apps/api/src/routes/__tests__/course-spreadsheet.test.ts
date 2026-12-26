@@ -115,6 +115,15 @@ describe('importing it', () => {
     expect(await coursesOf()).toHaveLength(2);
   });
 
+  it('knows it is the same send when it comes back in capitals', async () => {
+    const { checked } = await check(FILE);
+    await made(importAs(checked, FILE));
+    const inCapitals = checked && { ...checked, send: checked.send.toUpperCase() };
+
+    expect(await made(importAs(inCapitals, FILE))).toEqual({ outcome: 'already_made', courses: 2 });
+    expect(await coursesOf()).toHaveLength(2);
+  });
+
   it('saves only one of two tabs, also when the titles were here already', async () => {
     await made(importAs((await check(FILE)).checked, FILE));
     const [one, two] = [await check(FILE), await check(FILE)];

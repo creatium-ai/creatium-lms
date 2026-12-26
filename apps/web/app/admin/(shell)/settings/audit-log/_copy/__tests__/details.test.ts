@@ -253,6 +253,13 @@ describe('the details of a record', () => {
     expect(linesOf({ ruleId, kind })).toEqual([words]);
   });
 
+  it('says that a rule is for whoever finishes another course, without the ids', () => {
+    const afterCourseId = '11111111-1111-4111-8111-111111111107';
+    expect(linesOf({ ...RULE, kind: 'course', afterCourseId })).toEqual([
+      'Enrolls: whoever finishes another course',
+    ]);
+  });
+
   it.each([
     ['none', '2027-01-14', ['Before: no end', 'Access ends: 14 Jan 2027']],
     ['2027-01-14', 'none', ['Before: 14 Jan 2027', 'Access ends: no end']],

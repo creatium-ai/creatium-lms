@@ -41,13 +41,13 @@ const isAsOpened = (now: Course, { updatedAt, coverBefore }: Opened): boolean =>
 /**
  * What the course had before this change, as far as the form can know. Fields of a save that got
  * no answer are looked up: they have what was sent then, or nothing at all was changed since.
- * Otherwise someone else was there, and the author decides.
+ * Otherwise someone else was there, and the author decides. `readAt` is the course's own time then.
  */
 async function knownNow(
   id: string,
   values: FormValues,
   opened: Opened,
-): Promise<{ ok: true; was: Known } | { ok: false; refusal: Failure }> {
+): Promise<{ ok: true; was: Known; readAt?: string } | { ok: false; refusal: Failure }> {
   const { videoId } = opened;
   const unanswered = opened.unanswered.map((sent) => ({ values: sent, videoId }));
   const unsure = DETAILS.filter((field) => unanswered.some((sent) => !isSame(sent, opened, field)));
@@ -66,6 +66,7 @@ async function knownNow(
     ? {
         ok: true,
         was: { videoId, values: { ...opened.values, ...taken(initial, unsure.flatMap(fieldsOf)) } },
+        readAt: now.data.updatedAt,
       }
     : { ok: false, refusal: { kind: 'changed_meanwhile', now: seenFormOf(now.data) } };
 }
@@ -101,9 +102,12 @@ const orderToSave = ({ inOrder }: FormValues, { values, unanswered }: Opened) =>
 const isNothing = (body: UpdateCourseBody): boolean =>
   Object.values(body).every((value) => value === undefined);
 
-/** `changes` is null when there is nothing to send. */
+/**
+ * `changes` is null when there is nothing to send. `readAt`: when the course was last changed, if
+ * it had to be read for this.
+ */
 export type ChangesToSave =
-  { ok: true; changes: UpdateCourseBody | null } | { ok: false; refusal: Failure };
+  { ok: true; changes: UpdateCourseBody | null; readAt?: string } | { ok: false; refusal: Failure };
 
 /**
  * A field nobody touched on the form is left out, so it undoes nothing that someone else changed
@@ -123,7 +127,7 @@ export async function changesToSave(
   }
   const own = { ...body, inOrder: orderToSave(values, opened) };
   const changes = changesSince(own, values, known.was);
-  return { ok: true, changes: isNothing(changes) ? null : changes };
+  return { ok: true, changes: isNothing(changes) ? null : changes, readAt: known.readAt };
 }
 
 /** A refusal that names fields is about someone else's change to them. */
@@ -140,4 +144,16 @@ export async function refusalOf(id: string, failure: ApiFailure): Promise<Failur
     return { kind: 'conflict' };
   }
   return { kind: 'changed_meanwhile', now: now.ok ? seenFormOf(now.data) : null };
+}
+
+/**
+ * Why content must not be sent. A form that was opened before the course became a coach or got
+ * a package still holds a link, and saving that would replace what the course opens now.
+ */
+export async function contentRefused(id: string): Promise<Failure | null> {
+  const now = await fetchCourse(id);
+  if (!now.ok) {
+    return failureOf(now);
+  }
+  return rulesOf(now.data).contentFixed ? { kind: 'conflict' } : null;
 }

@@ -88,6 +88,8 @@ export interface State {
   nobodyListed: boolean;
   mail: MailOutcome;
   mailSettings?: MailSettings['settings'];
+  /** The made-up password of those settings. No answer has it. */
+  mailPassword?: string;
   courseEmails?: CourseEmailsBody;
   reminders?: RemindersBody;
   /** The install has no key to seal a mail password with. */

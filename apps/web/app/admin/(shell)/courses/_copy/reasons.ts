@@ -1,3 +1,4 @@
+import { OFF } from '../../settings/outside-tools/_copy/screen';
 import type { Failure } from '../_actions/outcome';
 
 /** One item is in the way of the whole save, so its name is what helps. */
@@ -7,6 +8,10 @@ export const notInLibrary = (title: string | null): string =>
 /** The same for a lesson in an outside tool. */
 export const toolRefused = (title: string | null): string =>
   `The outside tool of ${title ? `“${title}”` : 'a lesson'} cannot be opened. It may have been removed, or its link does not start with https://.`;
+
+/** The same while this server opens no tools at all. */
+export const toolsOff = (title: string | null): string =>
+  `${title ? `“${title}”` : 'A lesson you added'} opens an outside tool, and those are switched off on this server.`;
 
 const onOurSide = (requestId: string | null): string =>
   requestId
@@ -42,6 +47,8 @@ export function failureText(failure: Failure, conflict: string): string {
       return `${notInLibrary(failure.title)} Take it out of the course, then try again.`;
     case 'tool_refused':
       return `${toolRefused(failure.title)} Change the lesson, then try again.`;
+    case 'tools_off':
+      return `${OFF.title}. ${OFF.body}`;
     case 'no_picture':
       return noPicture(failure.why);
     case 'category_moved':

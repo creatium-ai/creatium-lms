@@ -1,5 +1,5 @@
 {
-  "id": "a76191f3-b983-4c4d-9730-a204c4e7bbbd",
+  "id": "0e9cfb73-56de-4e79-860c-6a125e7651b0",
   "prevId": "e17f9cb3-e3be-476f-949e-1ae01120f77b",
   "version": "7",
   "dialect": "postgresql",
@@ -3727,86 +3727,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.calendar_links": {
-      "name": "calendar_links",
-      "schema": "",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "key_hash": {
-          "name": "key_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "calendar_links_organisation_id_organisations_id_fk": {
-          "name": "calendar_links_organisation_id_organisations_id_fk",
-          "tableFrom": "calendar_links",
-          "tableTo": "organisations",
-          "columnsFrom": [
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "calendar_links_user_organisation_fk": {
-          "name": "calendar_links_user_organisation_fk",
-          "tableFrom": "calendar_links",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "calendar_links_key_hash_unique": {
-          "name": "calendar_links_key_hash_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "key_hash"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "calendar_links_key_is_a_hash": {
-          "name": "calendar_links_key_is_a_hash",
-          "value": "\"calendar_links\".\"key_hash\" ~ '^[0-9a-f]{64}$'"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.lesson_pages": {
@@ -9571,6 +9491,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "after_course_id": {
+          "name": "after_course_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "include_descendants": {
           "name": "include_descendants",
           "type": "boolean",
@@ -9656,6 +9582,22 @@
           "method": "btree",
           "with": {}
         },
+        "enrolment_rules_after_course": {
+          "name": "enrolment_rules_after_course",
+          "columns": [
+            {
+              "expression": "after_course_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"enrolment_rules\".\"after_course_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "enrolment_rules_org_kind": {
           "name": "enrolment_rules_org_kind",
           "columns": [
@@ -9736,6 +9678,21 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "enrolment_rules_after_course_organisation_fk": {
+          "name": "enrolment_rules_after_course_organisation_fk",
+          "tableFrom": "enrolment_rules",
+          "tableTo": "courses",
+          "columnsFrom": [
+            "after_course_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -9748,7 +9705,8 @@
             "kind",
             "group_id",
             "org_unit_id",
-            "include_descendants"
+            "include_descendants",
+            "after_course_id"
           ]
         }
       },
@@ -9756,11 +9714,15 @@
       "checkConstraints": {
         "enrolment_rules_kind_known": {
           "name": "enrolment_rules_kind_known",
-          "value": "\"enrolment_rules\".\"kind\" in ('group', 'unit', 'organisation')"
+          "value": "\"enrolment_rules\".\"kind\" in ('group', 'unit', 'organisation', 'course')"
         },
         "enrolment_rules_target_fits_kind": {
           "name": "enrolment_rules_target_fits_kind",
-          "value": "(\"enrolment_rules\".\"kind\" = 'group') = (\"enrolment_rules\".\"group_id\" is not null) and (\"enrolment_rules\".\"kind\" = 'unit') = (\"enrolment_rules\".\"org_unit_id\" is not null)"
+          "value": "(\"enrolment_rules\".\"kind\" = 'group') = (\"enrolment_rules\".\"group_id\" is not null)\n      and (\"enrolment_rules\".\"kind\" = 'unit') = (\"enrolment_rules\".\"org_unit_id\" is not null)\n      and (\"enrolment_rules\".\"kind\" = 'course') = (\"enrolment_rules\".\"after_course_id\" is not null)"
+        },
+        "enrolment_rules_not_after_itself": {
+          "name": "enrolment_rules_not_after_itself",
+          "value": "\"enrolment_rules\".\"after_course_id\" <> \"enrolment_rules\".\"course_id\""
         },
         "enrolment_rules_descendants_only_of_unit": {
           "name": "enrolment_rules_descendants_only_of_unit",
@@ -12069,36 +12031,30 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.due_reminder_settings": {
-      "name": "due_reminder_settings",
+    "public.calendar_links": {
+      "name": "calendar_links",
       "schema": "",
       "columns": {
-        "organisation_id": {
-          "name": "organisation_id",
+        "user_id": {
+          "name": "user_id",
           "type": "uuid",
           "primaryKey": true,
           "notNull": true
         },
-        "enabled": {
-          "name": "enabled",
-          "type": "boolean",
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "days_before": {
-          "name": "days_before",
-          "type": "integer[]",
+        "key_hash": {
+          "name": "key_hash",
+          "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "days_after": {
-          "name": "days_after",
-          "type": "integer[]",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "looked_at": {
-          "name": "looked_at",
+        "created_at": {
+          "name": "created_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,
@@ -12107,9 +12063,9 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "due_reminder_settings_organisation_id_organisations_id_fk": {
-          "name": "due_reminder_settings_organisation_id_organisations_id_fk",
-          "tableFrom": "due_reminder_settings",
+        "calendar_links_organisation_id_organisations_id_fk": {
+          "name": "calendar_links_organisation_id_organisations_id_fk",
+          "tableFrom": "calendar_links",
           "tableTo": "organisations",
           "columnsFrom": [
             "organisation_id"
@@ -12119,23 +12075,38 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "calendar_links_user_organisation_fk": {
+          "name": "calendar_links_user_organisation_fk",
+          "tableFrom": "calendar_links",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "calendar_links_key_hash_unique": {
+          "name": "calendar_links_key_hash_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "key_hash"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {
-        "due_reminder_settings_days_before": {
-          "name": "due_reminder_settings_days_before",
-          "value": "cardinality(\"due_reminder_settings\".\"days_before\") <= 3\n    and array_position(\"due_reminder_settings\".\"days_before\", null) is null\n    and 1 <= all (\"due_reminder_settings\".\"days_before\") and 60 >= all (\"due_reminder_settings\".\"days_before\")\n    and (\"due_reminder_settings\".\"days_before\"[1] > \"due_reminder_settings\".\"days_before\"[2]) is not false\n    and (\"due_reminder_settings\".\"days_before\"[2] > \"due_reminder_settings\".\"days_before\"[3]) is not false"
-        },
-        "due_reminder_settings_days_after": {
-          "name": "due_reminder_settings_days_after",
-          "value": "cardinality(\"due_reminder_settings\".\"days_after\") <= 3\n    and array_position(\"due_reminder_settings\".\"days_after\", null) is null\n    and 1 <= all (\"due_reminder_settings\".\"days_after\") and 60 >= all (\"due_reminder_settings\".\"days_after\")\n    and (\"due_reminder_settings\".\"days_after\"[1] < \"due_reminder_settings\".\"days_after\"[2]) is not false\n    and (\"due_reminder_settings\".\"days_after\"[2] < \"due_reminder_settings\".\"days_after\"[3]) is not false"
-        },
-        "due_reminder_settings_some_day": {
-          "name": "due_reminder_settings_some_day",
-          "value": "cardinality(\"due_reminder_settings\".\"days_before\") + cardinality(\"due_reminder_settings\".\"days_after\") > 0"
+        "calendar_links_key_is_a_hash": {
+          "name": "calendar_links_key_is_a_hash",
+          "value": "\"calendar_links\".\"key_hash\" ~ '^[0-9a-f]{64}$'"
         }
       },
       "isRLSEnabled": false

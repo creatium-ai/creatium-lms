@@ -1,5 +1,6 @@
 import type { Reminders, ReminderSettings } from '@open-lms/contracts';
 import { useRef, useState } from 'react';
+import { useFreshAfterLeaving } from '../../../../../_ui/useFreshAfterLeaving';
 import { failureText } from '../_course-emails/copy';
 import { changeRemindersAction, readRemindersAction } from './actions';
 import type { RemindersResult } from './change';
@@ -58,6 +59,7 @@ export function useReminders(saved: Reminders) {
   const stored = useRef(shown);
   const waiting = useRef<ReminderSettings | null>(null);
   const sending = useRef(false);
+  const leaveStale = useFreshAfterLeaving();
 
   const sendAll = async (): Promise<void> => {
     while (waiting.current) {
@@ -65,6 +67,9 @@ export function useReminders(saved: Reminders) {
       waiting.current = null;
       const outcome = await outcomeOf(wanted, stored.current);
       stored.current = outcome.saved ?? stored.current;
+      if (outcome.saved === null) {
+        leaveStale();
+      }
       if (outcome.said !== null) {
         waiting.current = null;
         setIsUnknown(outcome.saved === null);

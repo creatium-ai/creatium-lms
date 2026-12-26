@@ -5,6 +5,7 @@ import { renderInTheme } from '../../../../../../test/render';
 import { changeToolAction } from '../../_actions/actions';
 import { abilitiesOf } from '../../_course/abilities';
 import { CourseScreen, type CourseScreenProps } from '../../_course/CourseScreen';
+import { OFF } from '../../../settings/outside-tools/_copy/screen';
 
 const reveal = vi.fn();
 const router = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() };
@@ -59,6 +60,14 @@ describe('the way to another tool', () => {
     show({ tools: { kind: 'problem', problem: { kind: 'unavailable', reason: 'network' } } });
     press('Change tool');
     expect(screen.getByRole('dialog').textContent).toContain('could not be loaded');
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+
+  it('says that tools are off, offers nothing to save, and still names the tool', () => {
+    show({ tools: { kind: 'list', tools: [OLD, NEW], isOff: true } });
+    expect(screen.getByText(OLD.name)).toBeTruthy();
+    press('Change tool');
+    expect(screen.getByRole('dialog').textContent).toContain(OFF.title);
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
   });
 });
