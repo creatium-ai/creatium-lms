@@ -117,22 +117,33 @@ function RemoveQuestion({ asked, isBusy, onClose, onRemove }: QuestionProps): JS
   );
 }
 
-/** The languages the video has captions in, each with the ways to change it. */
-export function CaptionsRows({ desk }: { desk: CaptionsDesk }): JSX.Element {
+/** Asks before the captions of one language go, and keeps what was seen when it asked. */
+function useRemove({ seen, remove }: CaptionsDesk) {
   const title = useRef<HTMLHeadingElement>(null);
   const [asked, setAsked] = useState<SeenCaptions | null>(null);
-  const { open, picker } = useReplace(desk);
-  const remove = async (seen: SeenCaptions) => {
-    const isGone = await desk.remove(seen);
-    setAsked(null);
-    if (isGone) {
-      // The row that was pressed is gone, and the focus with it.
-      requestAnimationFrame(() => title.current?.focus());
-    }
+  return {
+    title,
+    asked,
+    ask: (language: CaptionLanguage) => setAsked(seen(language)),
+    close: () => setAsked(null),
+    confirm: async (confirmed: SeenCaptions) => {
+      const isGone = await remove(confirmed);
+      setAsked(null);
+      if (isGone) {
+        // The row that was pressed is gone, and the focus with it.
+        requestAnimationFrame(() => title.current?.focus());
+      }
+    },
   };
+}
+
+/** The languages the video has captions in, each with the ways to change it. */
+export function CaptionsRows({ desk }: { desk: CaptionsDesk }): JSX.Element {
+  const removal = useRemove(desk);
+  const { open, picker } = useReplace(desk);
   return (
     <S.Body>
-      <S.Title ref={title} tabIndex={-1}>
+      <S.Title ref={removal.title} tabIndex={-1}>
         {C.languages}
       </S.Title>
       {desk.languages.length === 0 ? (
@@ -145,16 +156,16 @@ export function CaptionsRows({ desk }: { desk: CaptionsDesk }): JSX.Element {
               language={language}
               desk={desk}
               onReplace={() => open(language)}
-              onRemove={() => setAsked(desk.seen(language))}
+              onRemove={() => removal.ask(language)}
             />
           ))}
         </Open>
       )}
       <RemoveQuestion
-        asked={asked}
+        asked={removal.asked}
         isBusy={desk.busy !== null}
-        onClose={() => setAsked(null)}
-        onRemove={(seen) => void remove(seen)}
+        onClose={removal.close}
+        onRemove={(seen) => void removal.confirm(seen)}
       />
       {picker}
     </S.Body>
