@@ -15,6 +15,7 @@ import { companyStorageBytes } from '../../../company-storage.js';
 import * as schema from '../../../schema.js';
 import { claimVideoGarbage, findAttachedCourse } from '../../../videos/index.js';
 import { deleteCourse } from '../../delete.js';
+import { deleteCourseForGood } from '../../delete-for-good.js';
 import { packageLeftoversOf } from '../../package-leftovers.js';
 import { copyCourse } from '../index.js';
 
@@ -33,7 +34,10 @@ beforeEach(async () => {
 afterAll(() => t.close());
 
 const copyOf = async (id: string) => (await copyCourse(t.db, unnamed(org), id))!;
-const remove = (id: string) => deleteCourse(t.db, unnamed(org), id);
+async function remove(id: string) {
+  await deleteCourse(t.db, unnamed(org), id);
+  return deleteCourseForGood(t.db, unnamed(org), id);
+}
 const usedBytes = async () => {
   const [{ bytes }] = await t.db
     .select({ bytes: companyStorageBytes })
