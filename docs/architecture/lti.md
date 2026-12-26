@@ -48,7 +48,8 @@ A course author (`courses.manage`) picks a tool from `GET /lti-tools` and sets t
 content to `{ "kind": "lti", "toolId": "…", "url": "…" }`; the URL is optional and is
 filled in with the tool's target link when the course is saved. Such a course is completed by the
 tool (`tool_reports`). `hasResults` in that list says whether a tool ever sent this organisation a score
-with the activity completed. No part of LTI says so beforehand, and where lessons open in order, the
+with the activity completed, also when newer work on the same lesson has replaced that score: the
+attempt keeps when it was completed. No part of LTI says so beforehand, and where lessons open in order, the
 next one waits for that score: the web app tells the author of a course in order.
 
 **A tool as a lesson.** A lesson of a course made of modules takes the same content, in
