@@ -1,6 +1,7 @@
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { stillOpen } from './access.js';
 import { dueOfEnrolment, pathDayOfEnrolment, toDue, type DueJson } from './due.js';
 import { type Learner, type MyCourse, visibleTo } from './my-course.js';
 
@@ -9,7 +10,7 @@ const { courses, enrolments } = schema;
 /** A course the person still has to do, with the days its own page shows. */
 export type DueCourse = Pick<MyCourse, 'dueAt' | 'pathDueAt'> & { id: string; title: string };
 
-/** The person's unfinished courses, to join to what says that they may be read. */
+/** The person's unfinished courses that still open for them, to join to what says that they may be read. */
 export const unfinishedCourses = (db: Database, learner: Learner) =>
   db
     .select({
@@ -20,7 +21,7 @@ export const unfinishedCourses = (db: Database, learner: Learner) =>
     })
     .from(enrolments)
     .innerJoin(courses, eq(courses.id, enrolments.courseId))
-    .where(and(visibleTo(learner), isNull(enrolments.completedAt)))
+    .where(and(visibleTo(learner), isNull(enrolments.completedAt), stillOpen(sql`${enrolments}`)))
     .as('unfinished');
 
 interface UnfinishedCourse {

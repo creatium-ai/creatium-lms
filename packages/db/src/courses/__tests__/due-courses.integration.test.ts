@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { seedCourse, unnamed } from '../../__tests__/course-seeds.js';
+import { ENDED, OPEN, setEnd } from '../../__tests__/access-end.js';
 import { withStatus } from '../../__tests__/enrolment-rules.js';
 import {
   completeCourse,
@@ -18,7 +19,7 @@ import {
 } from '../../__tests__/test-db.js';
 import { listDueCourses, saveCalendarLink } from '../../calendar-links.js';
 import { courses, enrolments } from '../../schema.js';
-import { changeOwnDue, enrolByHand, removeByHand } from '../enrol-by-hand.js';
+import { changeByHand, enrolByHand, removeByHand } from '../enrol-by-hand.js';
 import { findMyCourse } from '../my-course.js';
 
 const DAY = 24;
@@ -68,7 +69,7 @@ it('has the title and day of each course that has one, late ones too', async () 
 
 it('has a new day once the date moves', async () => {
   const id = await given('Moved', inDays(5));
-  await changeOwnDue(t.db, unnamed(org), { courseId: id, userId, dueAt: inDays(9) });
+  await changeByHand(t.db, unnamed(org), { courseId: id, userId, dueAt: inDays(9) });
   expect(await listed()).toEqual([{ id, title: 'Moved', dueAt: inDays(9) }]);
 });
 
@@ -83,6 +84,13 @@ it('leaves out a course that is finished, removed or not published, as the list 
   await removeByHand(t.db, unnamed(org), { courseId: removed, userId });
   await t.db.update(courses).set({ published: false }).where(eq(courses.id, hidden));
   expect(await titles()).toEqual([]);
+});
+
+it('leaves out a course once the person’s access to it has ended', async () => {
+  const [ended, open] = [await given('Ended', inDays(1)), await given('Still open', inDays(1))];
+  await setEnd(t.db, { ...me(), courseId: ended }, ENDED);
+  await setEnd(t.db, { ...me(), courseId: open }, OPEN);
+  expect(await titles()).toEqual(['Still open']);
 });
 
 it('is only about that person', async () => {
