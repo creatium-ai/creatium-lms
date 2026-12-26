@@ -1,11 +1,11 @@
 import 'server-only';
-import type { CourseWas, UpdateCourseBody } from '@open-lms/contracts';
+import type { UpdateCourseBody } from '@open-lms/contracts';
 import { z } from 'zod';
 import { fetchCourse } from '../../../../_api/courses';
 import type { ApiFailure } from '../../../../_api/admin-call';
-import { CONTENT_FIELDS, rulesOf, type FormValues } from '../_form/course-form';
+import { contentIn, DETAILS, fieldsOf, isSame, type Known } from '../_form/as-stored';
+import { rulesOf, type FormValues } from '../_form/course-form';
 import { taken } from '../_form/keep-parts';
-import { secondsOf } from '../_form/length';
 import { linesOf } from '../_form/objectives';
 import { MOST_UNANSWERED, seenFormOf } from '../_form/seen-form';
 import { failureOf, type Failure } from './outcome';
@@ -28,41 +28,6 @@ export const openedWith = <Values extends z.ZodType>(values: Values) =>
     updatedAt: z.string().max(40),
     unanswered: z.array(values).max(MOST_UNANSWERED),
   });
-
-// The category has a way of its own, `categoryToSave`: its new name is shown in place of the old.
-const DETAILS = ['title', 'description', 'objectives', 'content'] as const;
-type Detail = (typeof DETAILS)[number];
-
-const fieldsOf = (detail: Detail): readonly (keyof FormValues)[] =>
-  detail === 'content' ? CONTENT_FIELDS : [detail];
-
-/** The values of a form, and the uploaded video the course had with them. */
-type Known = Pick<Opened, 'values' | 'videoId'>;
-
-/** What the course opens, as one value. A video without an address is an uploaded file. */
-function contentIn({ values, videoId }: Known): CourseWas['content'] {
-  const url = values.url.trim();
-  if (values.kind === 'link') {
-    return url === '' ? null : { kind: 'link', url, completionRule: values.completionRule };
-  }
-  const video = { kind: 'video', completionPercent: Number(values.percent) } as const;
-  return url === ''
-    ? { ...video, durationSeconds: null, ...(videoId ? { videoId } : {}) }
-    : { ...video, url, durationSeconds: secondsOf(values) };
-}
-
-/** A detail as it would be stored, so that spaces around it are no change. */
-function plain(known: Known, detail: Detail): string {
-  const { values } = known;
-  if (detail === 'content') {
-    return JSON.stringify(contentIn(known));
-  }
-  return detail === 'objectives'
-    ? linesOf(values.objectives).filter(Boolean).join('\n')
-    : values[detail].trim();
-}
-const isSame = (one: Known, other: Known, field: Detail): boolean =>
-  plain(one, field) === plain(other, field);
 
 /**
  * What the course had before this change, as far as the form can know. Fields of a save that got

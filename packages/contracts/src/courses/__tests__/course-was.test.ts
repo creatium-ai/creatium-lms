@@ -44,6 +44,29 @@ describe('what a course was when a change to it was begun', () => {
     expect(UpdateCourseBody.parse(change).was).toEqual({ content });
   });
 
+  it.each([
+    ['https://mine.example.org', 'https://mine.example.org/'],
+    [' https://mine.example.org/My file.pdf ', 'https://mine.example.org/My%20file.pdf'],
+    ['HTTPS://Mine.Example.org:443/Ok', 'https://mine.example.org/Ok'],
+    ['http://mine.example.org:80/a/../b', 'http://mine.example.org/b'],
+    ['https://mine.example.org/ok', 'https://mine.example.org/ok'],
+  ])('has the address %s as a save stores it', (typed, stored) => {
+    const link = (url: string) => ({ kind: 'link', url, completionRule: 'on_open' });
+    const video = (url: string) => ({ kind: 'video', url, completionPercent: 80 });
+    for (const of of [link, video]) {
+      const { was, content } = UpdateCourseBody.parse({
+        content: of(typed),
+        was: { content: of(typed) },
+      });
+      expect([was?.content, content]).toMatchObject([{ url: stored }, { url: stored }]);
+    }
+  });
+
+  it('keeps what is no address, as it is only compared', () => {
+    const content = { kind: 'link', url: 'not one', completionRule: 'on_open' };
+    expect(UpdateCourseBody.parse({ title: 'New', was: { content } }).was).toEqual({ content });
+  });
+
   it('reads the id of a file in either case, and refuses what is none', () => {
     const was = (videoId: string) =>
       UpdateCourseBody.safeParse({

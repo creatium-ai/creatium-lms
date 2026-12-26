@@ -151,6 +151,16 @@ describe('what a course opens, changed since the change to it was begun', () => 
     });
   });
 
+  it.each([
+    ['as it was typed', 'https://a.example.org', 'https://a.example.org/'],
+    ['with a space', 'https://a.example.org/My file.pdf', 'https://a.example.org/My%20file.pdf'],
+    ['in capitals', 'https://A.Example.org/Ok', 'https://a.example.org/Ok'],
+  ])('is the same address where an older row has it %s', async (_, contentUrl, writtenOut) => {
+    const was = { content: { ...LINK, contentUrl: writtenOut } };
+    const result = await save({ content: MINE }, was, { ...LINK, contentUrl });
+    expect(result).toMatchObject({ status: 'updated', course: MINE });
+  });
+
   it('is taken again when it is there already', async () => {
     const result = await save({ content: MINE }, { content: LINK }, MINE);
     expect(result).toMatchObject({ status: 'updated', course: MINE });

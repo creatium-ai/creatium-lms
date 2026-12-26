@@ -48,6 +48,10 @@ const isFile = ({ contentUrl }: ContentSeen): boolean => contentUrl === undefine
 const hasFile = ({ videoId }: CourseRow, seen: string | undefined): boolean =>
   seen === undefined ? videoId !== null : videoId === seen;
 
+/** An address the way it is written out for a save. A row can be older than that rule. */
+const written = (value: unknown): unknown =>
+  typeof value === 'string' && URL.canParse(value) ? new URL(value).href : value;
+
 /** Whether it opens just that: an address belongs to its type, its length and how it is done. */
 function opens(stored: CourseRow, content: ContentSeen | null): boolean {
   if (content === null) {
@@ -56,7 +60,9 @@ function opens(stored: CourseRow, content: ContentSeen | null): boolean {
   const columns = Object.entries(contentColumns(content));
   return (
     (!isFile(content) || hasFile(stored, content.videoId)) &&
-    columns.every(([column, value]) => stored[column as keyof CourseRow] === value)
+    columns.every(
+      ([column, value]) => written(stored[column as keyof CourseRow]) === written(value),
+    )
   );
 }
 

@@ -80,6 +80,71 @@ describe('a change of a course, with what its form opened with', () => {
     expect(sent()?.was).not.toHaveProperty('inOrder');
   });
 
+  it.each([
+    ['without its last slash', 'https://mine.example.org', 'https://mine.example.org/'],
+    [
+      'with a space',
+      'https://mine.example.org/My file.pdf',
+      'https://mine.example.org/My%20file.pdf',
+    ],
+    ['in capitals', 'https://MINE.Example.org/ok', 'https://mine.example.org/ok'],
+    ['with the usual port', 'https://mine.example.org:443/ok', 'https://mine.example.org/ok'],
+    ['of a video page', 'https://youtu.be/abc?t=9', 'https://youtu.be/abc?t=9'],
+    ['as it is stored', 'https://mine.example.org/ok', 'https://mine.example.org/ok'],
+  ])('knows its own address %s after an answer that was lost', async (_, typed, url) => {
+    const link = { kind: 'link', url, completionRule: 'on_confirm' } as const;
+    const stored = aCourse({ ...COURSE, content: link, updatedAt: '2027-01-02T00:00:00.000Z' });
+    vi.mocked(fetchCourse).mockResolvedValue({ ok: true, data: stored });
+    const mine = { ...OPENED, url: typed };
+    const given = (values: FormValues) => ({
+      values,
+      rules: {},
+      shownCategory: OPENED.category,
+      opened: { values: OPENED, videoId: null, updatedAt: COURSE.updatedAt, unanswered: [mine] },
+    });
+    expect((await changeCourse(COURSE_ID, given(mine))).kind).toBe('saved');
+    expect(updateCourse).not.toHaveBeenCalled();
+    // The next address, typed over the lost one.
+    const next = { ...mine, url: 'https://next.example.org/' };
+    expect((await changeCourse(COURSE_ID, given(next))).kind).toBe('saved');
+    expect(sent()?.was).toEqual({ content: link });
+  });
+
+  it.each([
+    ['two spaces in a line', { objectives: ['Ask  twice'] }, { objectives: 'Ask  twice\nMine' }],
+    ['a fixed space', { objectives: ['10\u00a0% off'] }, { objectives: '10\u00a0% off\nMine' }],
+    ['breaks of Windows', { description: 'One\r\nTwo' }, { description: 'One\nTwo\nMine' }],
+    ['spaces around the name', { title: '\u00a0Price  talk ' }, { title: 'Mine' }],
+  ])('sends one field of a course with %s, and of the others none', async (_, awkward, typed) => {
+    const opened = valuesOf(aCourse({ ...COURSE, ...awkward }));
+    const given = (values: FormValues) => ({
+      values,
+      rules: { contentFixed: true },
+      shownCategory: opened.category,
+      opened: { values: opened, videoId: null, updatedAt: COURSE.updatedAt, unanswered: [] },
+    });
+    await changeCourse(COURSE_ID, given({ ...opened, ...typed }));
+    const [field] = Object.keys(typed);
+    expect(sent()).toEqual({
+      [field as string]: expect.anything(),
+      was: { [field as string]: expect.anything() },
+    });
+    vi.mocked(updateCourse).mockClear();
+    await changeCourse(COURSE_ID, given({ ...opened, category: 'Safety' }));
+    expect(sent()).toEqual({ category: 'Safety' });
+  });
+
+  it('is no change to type the line breaks of a text the other way', async () => {
+    const opened = { ...OPENED, description: 'One\r\nTwo' };
+    await changeCourse(COURSE_ID, {
+      values: { ...opened, description: 'One\nTwo' },
+      rules: { contentFixed: true },
+      shownCategory: OPENED.category,
+      opened: { values: opened, videoId: null, updatedAt: COURSE.updatedAt, unanswered: [] },
+    });
+    expect(updateCourse).not.toHaveBeenCalled();
+  });
+
   it('sends nothing when nothing was changed', async () => {
     expect(await change({})).toEqual({ kind: 'saved', id: COURSE_ID });
     expect(updateCourse).not.toHaveBeenCalled();
