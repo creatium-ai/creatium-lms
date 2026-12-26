@@ -176,6 +176,52 @@ describe('editing the details', () => {
     expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull();
   });
 
+  it('sends the old name again after a save without an answer, which may have stored another', async () => {
+    const { rerender } = show();
+    await edit();
+    const name = field('Name').value;
+    await retype('Name', 'Farid Wrong');
+    answer({ kind: 'unreachable' });
+    await save();
+    await waitFor(() => expect(button('Save')).toBeTruthy());
+    const stored = aPerson({ displayName: 'Farid Wrong' });
+    const view: PersonView = { kind: 'person', person: stored };
+    rerender(<PersonScreen view={view} viewer={ADMIN} added={false} />);
+    await retype('Name', name);
+    answer(done(aPerson()));
+    await save();
+    expect(action).toHaveBeenLastCalledWith(PERSON_ID, {
+      kind: 'edit',
+      changes: { displayName: name },
+    });
+    expect(action).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['spaces around the name', { displayName: ' Farid Haddad\u00a0' }, 'Email', 'new@example.com'],
+    ['capitals in the email', { email: 'Farid@Example.com' }, 'Name', 'Farid New'],
+  ])('sends only what was changed of a person stored with %s', async (_, stored, label, typed) => {
+    show(aPerson({ hasSignedIn: false, ...stored }));
+    answer(done(aPerson()));
+    await edit();
+    await retype(label, typed);
+    await save();
+    const field = label === 'Name' ? 'displayName' : 'email';
+    expect(action).toHaveBeenCalledWith(PERSON_ID, { kind: 'edit', changes: { [field]: typed } });
+  });
+
+  it('sends nothing after a save that was refused, when all is as it was again', async () => {
+    show();
+    await edit();
+    const name = field('Name').value;
+    await retype('Name', 'Farid Wrong');
+    answer({ kind: 'failed', requestId: null });
+    await save();
+    await retype('Name', name);
+    await save();
+    expect(action).toHaveBeenCalledTimes(1);
+  });
+
   it('lets the email of a person who never signed in be changed', async () => {
     const invited = aPerson({ status: 'invited', hasSignedIn: false });
     answer(done({ ...invited, email: 'new@example.org' }));
@@ -287,6 +333,38 @@ describe('editing the details', () => {
     await save();
     expect(await alertText()).toBe(REASON_COPY.permission_lost);
     expect(field('Name').value).toBe('Farid H');
+  });
+
+  it("does not send back a colleague's new name that came while the form was open", async () => {
+    const invited = aPerson({ status: 'invited', hasSignedIn: false });
+    answer(done({ ...invited, displayName: 'New name', email: 'new@example.org' }));
+    const { rerender } = show(invited);
+    await edit();
+    await retype('Email', 'new@example.org');
+    const view: PersonView = { kind: 'person', person: { ...invited, displayName: 'New name' } };
+    rerender(<PersonScreen view={view} viewer={ADMIN} added={false} />);
+    await save();
+    expect(action).toHaveBeenCalledWith(PERSON_ID, {
+      kind: 'edit',
+      changes: { email: 'new@example.org' },
+    });
+  });
+
+  it('sends no email once the person signed in while the form was open', async () => {
+    const invited = aPerson({ status: 'invited', hasSignedIn: false });
+    answer(done(aPerson({ displayName: 'Farid H' })));
+    const { rerender } = show(invited);
+    await edit();
+    await retype('Email', 'new@example.org');
+    await retype('Name', 'Farid H');
+    rerender(
+      <PersonScreen view={{ kind: 'person', person: aPerson() }} viewer={ADMIN} added={false} />,
+    );
+    await save();
+    expect(action).toHaveBeenCalledWith(PERSON_ID, {
+      kind: 'edit',
+      changes: { displayName: 'Farid H' },
+    });
   });
 
   it('can be cancelled without sending anything', async () => {

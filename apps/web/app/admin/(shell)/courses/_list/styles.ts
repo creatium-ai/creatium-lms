@@ -68,7 +68,7 @@ export const Pills = styled(ToggleGroup)(({ theme }) => ({
     border: `1px solid ${theme.maker.border.default}`,
     borderRadius: 10,
     '@media (pointer: coarse)': { minHeight: 44, padding: '0 16px' },
-    [TABLET]: { padding: '0 8px' },
+    [TABLET]: { padding: '0 6px' },
   },
   [TABLET]: { gap: 4 },
   '& button[aria-pressed="true"]': { borderColor: theme.maker.surface.action },

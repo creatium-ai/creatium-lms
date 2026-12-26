@@ -6,6 +6,7 @@ export * from './cmi5.js';
 export * from './content.js';
 export * from './course-grade.js';
 export * from './course.js';
+export { type CourseWas } from './course-was.js';
 export * from './cover.js';
 export * from './embed.js';
 export * from './enrolment.js';

@@ -1,5 +1,6 @@
 import 'server-only';
 import type { ApiFailure } from '../../../../_api/admin-call';
+import type { SeenForm } from '../_form/seen-form';
 
 /** Why an action did not happen, in the few words the screens have for it. */
 export type Failure =
@@ -16,16 +17,26 @@ export type Failure =
   | { kind: 'file_gone'; title: string | null }
   /** A lesson, by its title, opens a tool that is gone, or at an address that is not allowed. */
   | { kind: 'tool_refused'; title: string | null }
-  /** Everything was saved but the picture of the course. `why` when trying again cannot help. */
-  | { kind: 'no_picture'; why?: string }
+  /**
+   * Everything was saved but the picture of the course. `why` when trying again cannot help.
+   * `updatedAt` is that of the rest, when it was saved with it.
+   */
+  | { kind: 'no_picture'; why?: string; updatedAt?: string }
   /** After a lost answer: the course has another category by now, and nothing was saved. */
   | { kind: 'category_moved'; category: string }
+  /** Someone else changed the same fields. `now`: the course as it is, null when it was not read. */
+  | { kind: 'changed_meanwhile'; now: SeenForm | null }
   /** No answer came, so the change may or may not have been saved. */
   | { kind: 'unreachable' }
   | { kind: 'failed'; requestId: string | null };
 
 type OfOneScreen =
-  'not_in_library' | 'file_gone' | 'tool_refused' | 'no_picture' | 'category_moved';
+  | 'not_in_library'
+  | 'file_gone'
+  | 'tool_refused'
+  | 'no_picture'
+  | 'category_moved'
+  | 'changed_meanwhile';
 
 /** The path of the uploaded file the API no longer has, when that is why a save was refused. */
 export const goneFile = (failure: ApiFailure): string | undefined =>

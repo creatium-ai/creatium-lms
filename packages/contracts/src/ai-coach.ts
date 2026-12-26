@@ -20,6 +20,17 @@ export const AiCoachBody = z.strictObject({
 });
 export type AiCoachBody = z.infer<typeof AiCoachBody>;
 
+/** What the caller saw before. It is only compared, so today's rules for a name do not hold here. */
+const AiCoachWas = z.strictObject({
+  isOn: z.boolean(),
+  name: z.string().nullable(),
+  url: z.string().nullable(),
+});
+
+/** Made from what `was` there: refused (409) when it is another by now. Left out, it always counts. */
+export const AiCoachChange = AiCoachBody.extend({ was: AiCoachWas.optional() });
+export type AiCoachChange = z.infer<typeof AiCoachChange>;
+
 /** The coach the organisation's learners see. One that nobody changed is on, with all else null. */
 export const AiCoach = z.object({
   isOn: z.boolean(),

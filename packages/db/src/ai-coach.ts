@@ -99,20 +99,41 @@ const FIELDS = [
   ['url', 'coachLink'],
 ] as const;
 
-/** Sets everything but the picture. Saving what is there already changes and records nothing. */
-export async function saveAiCoach(
+const differing = (one: AiCoachValues, other: AiCoachValues) =>
+  FIELDS.filter(([field]) => one[field] !== other[field]);
+
+export type AiCoachSaved =
+  | { status: 'saved' }
+  /** Someone else changed these since the admin saw them, so nothing was saved. */
+  | { status: 'changed_meanwhile'; fields: (keyof AiCoachValues)[] };
+
+/**
+ * Sets everything but the picture. Saving what is there already changes and records nothing, also
+ * when it is no longer what `was` there: the same save may have been made before.
+ */
+export function saveAiCoach(
   db: Database,
   actor: AuditActor,
   values: AiCoachValues,
-): Promise<void> {
-  await db.transaction(async (tx) => {
+  was?: AiCoachValues,
+): Promise<AiCoachSaved> {
+  return db.transaction(async (tx) => {
     const now = await holdCoach(tx, actor.organisationId);
-    const changed = FIELDS.filter(([field]) => now[field] !== values[field]).map(
-      ([, said]) => said,
-    );
-    if (changed.length > 0) {
-      await write(tx, actor, values, changed);
+    const changed = differing(now, values);
+    if (changed.length === 0) {
+      return { status: 'saved' };
     }
+    const theirs = differing(now, was ?? now);
+    if (theirs.length > 0) {
+      return { status: 'changed_meanwhile', fields: theirs.map(([field]) => field) };
+    }
+    await write(
+      tx,
+      actor,
+      values,
+      changed.map(([, said]) => said),
+    );
+    return { status: 'saved' };
   });
 }
 
