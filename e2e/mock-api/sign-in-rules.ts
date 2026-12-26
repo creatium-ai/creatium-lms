@@ -22,6 +22,12 @@ const pathsOf = (issues: readonly { path: PropertyKey[] }[]): string[] => [
   ...new Set(issues.map(({ path }) => ['body', ...path.map(String)].join('.'))),
 ];
 
+/** Somebody else changed the role since it was seen; asking for the one it gives is a retry. */
+function roleMoved(current: GroupRoleMapping, seenRole: string | undefined, role?: string) {
+  const isMoved = seenRole !== undefined && ![seenRole, role].includes(current.role);
+  return isMoved ? failure('conflict', [{ path: 'seenRole', message: 'Not the role now' }]) : null;
+}
+
 type Grant = Pick<GroupRoleMapping, 'groupPath' | 'role' | 'orgUnitId'>;
 const sameGrant = (one: Grant, other: Grant): boolean =>
   one.groupPath === other.groupPath && one.role === other.role && one.orgUnitId === other.orgUnitId;
@@ -56,8 +62,13 @@ export function changeMapping(state: SignInState, id: string, body: unknown): An
   if (!current) {
     return failure('not_found');
   }
+  const { seenRole, ...asked } = read.data;
+  const moved = roleMoved(current, seenRole, asked.role);
+  if (moved) {
+    return moved;
+  }
   const changes = Object.fromEntries(
-    Object.entries(read.data).filter(([, value]) => value !== undefined),
+    Object.entries(asked).filter(([, value]) => value !== undefined),
   );
   const next: GroupRoleMapping = { ...current, ...changes };
   if (state.mappings.some((mapping) => mapping !== current && sameGrant(mapping, next))) {
@@ -66,10 +77,14 @@ export function changeMapping(state: SignInState, id: string, body: unknown): An
   return ok(Object.assign(current, next));
 }
 
-export function removeMapping(state: SignInState, id: string): Answer {
+export function removeMapping(state: SignInState, id: string, query: URLSearchParams): Answer {
   const at = state.mappings.findIndex((mapping) => mapping.id === id);
   if (at < 0) {
     return failure('not_found');
+  }
+  const moved = roleMoved(state.mappings[at], query.get('seenRole') ?? undefined);
+  if (moved) {
+    return moved;
   }
   state.mappings.splice(at, 1);
   return ok(null, 204);
