@@ -7,7 +7,7 @@ import {
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { type Log } from '../http/request-context.js';
-import { logLearned } from '../learning/log-events.js';
+import { afterLearning, giveNextIn } from '../next-courses/give.js';
 
 export const MEDIA_PATH = '/media/videos';
 
@@ -32,7 +32,7 @@ export async function playbackFor(
   if (granted.status !== 'granted') {
     throw REFUSED[granted.status]();
   }
-  logLearned(log, granted.events);
+  await afterLearning(log, granted.events, giveNextIn(db));
   return {
     url: `${MEDIA_PATH}/${granted.token}`,
     expiresAt: granted.expiresAt.toISOString(),

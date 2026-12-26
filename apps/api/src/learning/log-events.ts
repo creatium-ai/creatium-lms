@@ -9,9 +9,9 @@ const MESSAGES: Record<LearningEvent['type'], string> = {
 };
 
 // What it tells of is saved by now, so a line that cannot be written must not fail the request.
-function write(log: Log, msg: string, ids: object): void {
+export function write(log: Log, level: 'info' | 'error', msg: string, ids: object): void {
   try {
-    log({ level: 'info', msg, ...ids });
+    log({ level, msg, ...ids });
   } catch {
     // There is nowhere left to say so.
   }
@@ -20,7 +20,7 @@ function write(log: Log, msg: string, ids: object): void {
 /** One line for each thing that happened, after it was saved. */
 export function logLearned(log: Log, events: readonly LearningEvent[] = []): void {
   for (const { type, ...ids } of events) {
-    write(log, MESSAGES[type], ids);
+    write(log, 'info', MESSAGES[type], ids);
   }
 }
 
@@ -32,7 +32,7 @@ export function logFinished(
   people: number | undefined,
 ): void {
   if (people) {
-    write(log, 'course completed for people', { organisationId, courseId, people });
+    write(log, 'info', 'course completed for people', { organisationId, courseId, people });
   }
 }
 

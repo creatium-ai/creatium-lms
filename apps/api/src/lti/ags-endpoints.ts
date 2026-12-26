@@ -11,7 +11,7 @@ import {
 } from '@open-lms/db';
 import { lti } from '@open-lms/standards';
 import { requestLog } from '../http/request-context.js';
-import { logLearned } from '../learning/log-events.js';
+import { afterLearning, giveNextIn } from '../next-courses/give.js';
 import { type LtiContext } from './context.js';
 import { bearerOf, hashOf, UUID } from './http.js';
 import { logScoreRefused, logScoreResult } from './log-lines.js';
@@ -132,7 +132,7 @@ async function postScore(ctx: LtiContext, req: Request, res: Response): Promise<
     return;
   }
   const result = await recordLtiScore(ctx.db(), accessOf(res), recordOf(id, score), (events) =>
-    logLearned(requestLog(ctx.log, res), events),
+    afterLearning(requestLog(ctx.log, res), events, giveNextIn(ctx.db())),
   );
   const [status, error] = SCORE_ANSWER[result];
   logScoreResult(ctx, req, res, { result, subject: score.userId });
