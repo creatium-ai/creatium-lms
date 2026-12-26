@@ -266,12 +266,14 @@ describe('a calendar that is asked for too often', () => {
     expect((await open(await made())).status).toBe(200);
   });
 
-  it('is refused to an address that tried 300 links that open nothing', async () => {
+  it('still opens for somebody at an address that tried 300 links that open nothing', async () => {
     const key = await made();
     for (let guess = 0; guess < 300; guess += 1) {
       expect((await open(`guess-${guess}`)).status).toBe(404);
     }
     await refusedAs('one-more');
-    await refusedAs(key);
+    expect((await open(key)).status).toBe(200);
+    // The link that opened gives the address no new tries.
+    await refusedAs('and-another');
   }, 60_000);
 });
