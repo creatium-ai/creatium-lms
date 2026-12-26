@@ -1,3 +1,4 @@
+import { registerCreatiumCourseRoutes } from './creatium-courses.js';
 import {
   CreatiumCheckBody,
   CreatiumCheckResult,
@@ -110,7 +111,13 @@ function registerCheck(api: Api, db: GetDb, creatium: Creatium): void {
 }
 
 /** The organisation's Creatium key, which is taken in and never given out. */
-export function registerCreatiumRoutes(api: Api, db: GetDb, creatium: Creatium): void {
+export function registerCreatiumRoutes(
+  api: Api,
+  db: GetDb,
+  creatium: Creatium,
+  /** This server can play the packages that courses arrive as. */
+  playable: boolean,
+): void {
   api.route({
     method: 'get',
     path: PATH,
@@ -120,4 +127,5 @@ export function registerCreatiumRoutes(api: Api, db: GetDb, creatium: Creatium):
   });
   registerKey(api, db, creatium);
   registerCheck(api, db, creatium);
+  registerCreatiumCourseRoutes(api, db, creatium, playable);
 }
