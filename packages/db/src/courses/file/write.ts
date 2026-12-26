@@ -41,8 +41,9 @@ async function addCourse(
       inOrder,
       coverVersion: cover?.id ?? null,
     })
-    // Another try with this id that is still running is waited for here.
-    .onConflictDoNothing({ target: courses.id })
+    // Another try with this id that is still running is waited for here. The id is in two unique
+    // keys, and either can be the one that says no.
+    .onConflictDoNothing()
     .returning();
   if (!course) {
     throw new MadeBefore();

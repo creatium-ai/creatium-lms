@@ -13,14 +13,8 @@ export async function madeBefore(
   organisationId: string,
   id: string,
 ): Promise<CourseRow | 'deleted' | undefined> {
-  const [course] = await db
-    .select()
-    .from(courses)
-    .where(and(eq(courses.id, id), eq(courses.organisationId, organisationId)));
-  if (course) {
-    return course;
-  }
-  // The record of its making outlives a course. The kind of target is what the index needs.
+  // First the record, which outlives a course: read after it, a course that is saved between the two
+  // would pass for a deleted one. The kind of target is what the index needs.
   const [record] = await db
     .select({ id: auditEvents.id })
     .from(auditEvents)
@@ -32,5 +26,9 @@ export async function madeBefore(
       ),
     )
     .limit(1);
-  return record ? 'deleted' : undefined;
+  const [course] = await db
+    .select()
+    .from(courses)
+    .where(and(eq(courses.id, id), eq(courses.organisationId, organisationId)));
+  return course ?? (record ? 'deleted' : undefined);
 }
