@@ -164,9 +164,11 @@ export function removeEnrolment(db: Database, target: EnrolmentTarget): Promise<
     if (covered && !current.byHand) {
       return { status: byRule ? 'held_by_rule' : 'held_by_path' };
     }
+    // This began before it had the lock: a course finished meanwhile was finished before it was lost.
+    const removedAt = covered ? null : sql`greatest(now(), ${enrolments.completedAt})`;
     const [enrolment] = await tx
       .update(enrolments)
-      .set({ byHand: !covered, dueAt: null, removedAt: covered ? null : sql`now()` })
+      .set({ byHand: !covered, dueAt: null, removedAt })
       .where(eq(enrolments.id, current.id))
       .returning();
     return covered

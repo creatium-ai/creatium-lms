@@ -41,13 +41,13 @@ const isAsOpened = (now: Course, { updatedAt, coverBefore }: Opened): boolean =>
 /**
  * What the course had before this change, as far as the form can know. Fields of a save that got
  * no answer are looked up: they have what was sent then, or nothing at all was changed since.
- * Otherwise someone else was there, and the author decides.
+ * Otherwise someone else was there, and the author decides. `readAt` is the course's own time then.
  */
 async function knownNow(
   id: string,
   values: FormValues,
   opened: Opened,
-): Promise<{ ok: true; was: Known; updatedAt?: string } | { ok: false; refusal: Failure }> {
+): Promise<{ ok: true; was: Known; readAt?: string } | { ok: false; refusal: Failure }> {
   const { videoId } = opened;
   const unanswered = opened.unanswered.map((sent) => ({ values: sent, videoId }));
   const unsure = DETAILS.filter((field) => unanswered.some((sent) => !isSame(sent, opened, field)));
@@ -65,8 +65,8 @@ async function knownNow(
   return unsure.every((field) => mine.some((one) => isSame(one, stored, field)))
     ? {
         ok: true,
-        updatedAt: now.data.updatedAt,
         was: { videoId, values: { ...opened.values, ...taken(initial, unsure.flatMap(fieldsOf)) } },
+        readAt: now.data.updatedAt,
       }
     : { ok: false, refusal: { kind: 'changed_meanwhile', now: seenFormOf(now.data) } };
 }
@@ -103,12 +103,11 @@ const isNothing = (body: UpdateCourseBody): boolean =>
   Object.values(body).every((value) => value === undefined);
 
 /**
- * `changes` is null when there is nothing to send. `updatedAt` is the course's time where it was
- * read: with nothing to send, no other answer brings it.
+ * `changes` is null when there is nothing to send. `readAt`: when the course was last changed, if
+ * it had to be read for this.
  */
 export type ChangesToSave =
-  | { ok: true; changes: UpdateCourseBody | null; updatedAt?: string }
-  | { ok: false; refusal: Failure };
+  { ok: true; changes: UpdateCourseBody | null; readAt?: string } | { ok: false; refusal: Failure };
 
 /**
  * A field nobody touched on the form is left out, so it undoes nothing that someone else changed
@@ -128,7 +127,7 @@ export async function changesToSave(
   }
   const own = { ...body, inOrder: orderToSave(values, opened) };
   const changes = changesSince(own, values, known.was);
-  return { ok: true, changes: isNothing(changes) ? null : changes, updatedAt: known.updatedAt };
+  return { ok: true, changes: isNothing(changes) ? null : changes, readAt: known.readAt };
 }
 
 /** A refusal that names fields is about someone else's change to them. */

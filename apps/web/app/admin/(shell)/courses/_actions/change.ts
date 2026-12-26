@@ -163,11 +163,15 @@ async function photoToSave(
   return isBare ? shownPhoto : undefined;
 }
 
-/** Saves what is new in `body`, if anything is. */
+/**
+ * Saves what is new in `body`, if anything is. When an earlier save had stored all of it, the form
+ * learns when: it would take that change for someone else's otherwise.
+ */
 async function send(
   courseId: string,
   body: UpdateCourseBody,
   given: z.infer<typeof SaveInput>,
+  readAt?: string,
 ): Promise<SaveResult> {
   const asked = await changesToSave(courseId, body, given);
   if (!asked.ok) {
@@ -175,7 +179,7 @@ async function send(
   }
   const answer = asked.changes && (await updateCourse(courseId, asked.changes));
   if (answer === null || answer.ok) {
-    return done(courseId, answer ? answer.data.updatedAt : asked.updatedAt);
+    return done(courseId, answer?.data.updatedAt ?? asked.readAt ?? readAt);
   }
   return answer.kind === 'invalid' ? refusedFor(answer.paths) : refusalOf(courseId, answer);
 }
@@ -206,7 +210,7 @@ export async function changeCourse(id: unknown, input: unknown): Promise<SaveRes
   }
   const coverPhoto = await photoToSave(courseId, given.data);
   const details = { title, description, objectives, category: category.category, inOrder };
-  return send(courseId, { ...details, content, coverPhoto }, given.data);
+  return send(courseId, { ...details, content, coverPhoto }, given.data, category.readAt);
 }
 
 /** Sets the person's own picture for a course that is there. */
