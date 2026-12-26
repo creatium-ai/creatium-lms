@@ -31,6 +31,8 @@ const NEEDS_NEITHER: Record<string, string[]> = {
   'part of a launch, which holds the course and needs an enrolment': [
     'courses/attempt-content.ts AN_ITEM',
     'courses/attempt-content.ts THE_COURSE',
+    // A package by its id, from the launch or from a session that is open.
+    'courses/cmi5/course.ts reading',
     'courses/cmi5/launch.ts begun',
     'courses/cmi5/launch.ts newestPackage',
     'courses/items/launch.ts findItem',
