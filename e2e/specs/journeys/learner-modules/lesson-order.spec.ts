@@ -55,6 +55,13 @@ test.describe('a course whose lessons open in order', () => {
       await go.click();
     });
 
+    await test.step('a page that could not be opened adds nothing to a locked lesson', async () => {
+      await learner.open(`${lesson(3)}?open=failed`);
+      await expect(learner.main.getByText('This lesson is not open yet')).toBeVisible();
+      await expect(learner.main).not.toContainText('could not be opened');
+      await learner.open(lesson(2));
+    });
+
     await test.step('finishing it opens the next one, without a reload', async () => {
       await expect(learner.heading('Why price objections happen')).toBeVisible();
       await expect(learner.next).toHaveCount(0);
