@@ -66,13 +66,15 @@ describe('the page of one course', () => {
     [{}, 'Course'],
     [{ status: 'late' }, 'People'],
     [{ after: 'c2' }, 'People'],
+    [{ team: COURSE_ID }, 'People'],
   ])('opens for %j at %s, with the learners it asks for', async (query, tab) => {
     vi.mocked(loadCountsOf).mockResolvedValue(null);
     vi.mocked(loadAssigned).mockResolvedValue({ kind: 'assigned', rows: [], more: false });
     await open(query as Record<string, string>);
     expect(screen.getByRole('tab', { selected: true }).textContent).toBe(tab);
-    const { after, status } = query as Record<string, string>;
-    expect(loadLearners).toHaveBeenLastCalledWith(COURSE_ID, after, status);
+    const { after, status, team } = query as Record<string, string>;
+    const among = team ? { kind: 'team', id: team } : null;
+    expect(loadLearners).toHaveBeenLastCalledWith(COURSE_ID, after, status, among);
   });
 
   it('says who does not see a draft, but not to someone who may not read that', async () => {

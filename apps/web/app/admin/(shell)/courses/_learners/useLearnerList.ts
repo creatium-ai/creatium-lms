@@ -1,11 +1,30 @@
 'use client';
 
 import type { LearnerStatus } from '@open-lms/contracts';
+import { useRef } from 'react';
 import { useFileExport } from '../../../_ui/useFileExport';
-import { fileNameOf, learnersFileHref, withStatus } from './learner-filter';
+import { fileNameOf, learnersFileHref, withAmong, withStatus, type Among } from './learner-filter';
 import { EXPORT_PROBLEMS, STATUS_WORDS } from './learners-copy';
-import type { LearnersView } from './load';
+import type { LearnersView, Listed } from './load';
 import { usePages } from './usePages';
+
+const UNREAD: Pick<Listed, 'status' | 'among' | 'after'> = { status: 'all', after: null };
+
+type Filters = { among: Among | null; status: LearnerStatus };
+
+/**
+ * What to open next. A choice can be made while the page of the last one is on its way, and then
+ * it adds to that one. The page that comes decides again.
+ */
+function useAsked(view: object, shown: Filters) {
+  const asked = useRef({ view, filters: shown });
+  return (change: Partial<Filters>): Filters => {
+    const from = asked.current.view === view ? asked.current.filters : shown;
+    const filters = { ...from, ...change };
+    asked.current = { view, filters };
+    return filters;
+  };
+}
 
 /** The list as it is filtered: its address, its pages, and the file with all of it. */
 export function useLearnerList(
@@ -13,18 +32,22 @@ export function useLearnerList(
   view: Exclude<LearnersView, { kind: 'missing' }>,
   base: string,
 ) {
-  const { status, after } =
-    view.kind === 'learners' ? view : { status: 'all' as const, after: null };
-  const address = withStatus(base, status);
+  const { status, among = null, after } = view.kind === 'learners' ? view : UNREAD;
+  const at = (filters: Filters) => withStatus(withAmong(base, filters.among), filters.status);
+  const address = at({ among, status });
+  const next = useAsked(view, { among, status });
   const pages = usePages(address, after);
-  const name = fileNameOf(`${STATUS_WORDS[status]}, ${course.title}`);
-  const file = useFileExport(learnersFileHref(course.id, status), name);
+  const words = [STATUS_WORDS[status], among?.name, course.title].filter(Boolean).join(', ');
+  const file = useFileExport(learnersFileHref(course.id, status, among), fileNameOf(words));
   return {
     address,
     pages,
     file,
     refused: file.problem && { ok: false, text: EXPORT_PROBLEMS[file.problem] },
-    filter: (chosen: LearnerStatus) => pages.open(withStatus(base, chosen)),
-    everyone: () => pages.open(base, { leave: true }),
+    filter: (chosen: LearnerStatus) => pages.open(at(next({ status: chosen }))),
+    choose: (chosen: Among | null) => pages.open(at(next({ among: chosen }))),
+    /** Out of the team or group, where one is chosen, and else out of the status. */
+    everyone: () =>
+      pages.open(at(next({ among: null, ...(among ? {} : { status: 'all' }) })), { leave: true }),
   };
 }

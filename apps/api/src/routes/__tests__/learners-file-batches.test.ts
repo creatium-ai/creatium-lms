@@ -21,38 +21,52 @@ let w: World;
 let admin: Actor;
 let course: string;
 
-/** One person after the other, each with their own number as the name and as the points. */
-async function seedPlayers(packageId: string): Promise<void> {
+/** One person after the other, each with their own number as the name. */
+const seedPeople = () =>
+  w.db.execute(`
+    insert into users (organisation_id, email, display_name, status)
+    select '${w.org}', 'p' || n || '@example.test', 'P' || n, 'active'
+    from generate_series(1, ${PEOPLE}) n`);
+
+/** A course that everyone played. Their points are their number, and this many more. */
+async function seedPlayed(title: string, more = 0): Promise<string> {
+  const id = await seedCourse(w.db, w.org, { title });
+  const played = await seedScormPackage(w.db, w.org, id);
   await w.db.execute(`
     with person as (
-      insert into users (organisation_id, email, display_name, status)
-      select '${w.org}', 'p' || n || '@example.test', 'P' || n, 'active'
-      from generate_series(1, ${PEOPLE}) n returning id, substr(display_name, 2)::int as n),
+      select id, substr(display_name, 2)::int as n from users
+      where organisation_id = '${w.org}' and display_name ~ '^P[0-9]+$'),
     enrolled as (
       insert into enrolments (organisation_id, user_id, course_id, created_at)
-      select '${w.org}', id, '${course}', timestamptz '2026-01-01' + n * interval '1 minute'
+      select '${w.org}', id, '${id}', timestamptz '2026-01-01' + n * interval '1 minute'
       from person returning id, user_id),
     attempt as (
       insert into attempts (organisation_id, enrolment_id, number)
       select '${w.org}', id, 1 from enrolled returning id, enrolment_id)
     insert into scorm_attempts
       (attempt_id, organisation_id, package_id, launch_id, success, score_raw)
-    select a.id, '${w.org}', '${packageId}', gen_random_uuid(), 'passed', p.n
+    select a.id, '${w.org}', '${played.id}', gen_random_uuid(), 'passed', p.n + ${more}
     from attempt a join enrolled e on e.id = a.enrolment_id join person p on p.id = e.user_id`);
+  return id;
 }
 
 beforeAll(async () => {
   w = await openWorld();
   admin = await w.actor(['admin']);
-  course = await seedCourse(w.db, w.org);
-  const { id } = await seedScormPackage(w.db, w.org, course);
-  await seedPlayers(id);
+  await seedPeople();
+  course = await seedPlayed('Fire safety');
 });
 afterAll(() => w.close());
 beforeEach(() => {
   read.mockReset();
 });
 
+const cellsOf = (text: string): string[][] =>
+  text
+    .trimEnd()
+    .split('\r\n')
+    .slice(1)
+    .map((line) => line.slice(1, -1).split('","'));
 const file = (id = course) => admin.call('get', `/progress/courses/${id}/learners/export`);
 const records = async () =>
   w.db
@@ -76,8 +90,7 @@ describe('the scores of a file with many people', () => {
   });
 
   it('stand beside the right people, in the order of the list, across the batches', async () => {
-    const lines = (await file()).text.trimEnd().split('\r\n').slice(1);
-    const cells = lines.map((line) => line.slice(1, -1).split('","'));
+    const cells = cellsOf((await file()).text);
     expect(cells.map(([name, , , , , , , score]) => `${name}: ${score}`)).toEqual(
       Array.from({ length: PEOPLE }, (_, at) => {
         const points = at + 1;
@@ -112,5 +125,44 @@ describe('the scores of a file with many people', () => {
     expect((await file(await seedCourse(w.db, w.org))).status).toBe(200);
     expect(await withScores(w.db, w.org, [])).toEqual([]);
     expect(batches()).toEqual([]);
+  });
+});
+
+describe('the scores of a file of every course', () => {
+  const MORE = 1000;
+
+  it('stand beside the right person and course, across the batches', async () => {
+    await seedPlayed('Night shift', MORE);
+    const { status, text } = await admin.call('get', '/progress/learners/export');
+    expect(status).toBe(200);
+    const said = cellsOf(text).map(([name, , title, , , , , , score]) => [name, title, score]);
+    const names = said.filter((_, at) => at % 2 === 0).map(([name]) => name);
+    expect(new Set(names).size).toBe(PEOPLE);
+    expect(said).toEqual(
+      names.flatMap((name) => {
+        const points = Number(name.slice(1));
+        return [
+          [name, 'Fire safety', `${points} ${points === 1 ? 'point' : 'points'}, passed`],
+          [name, 'Night shift', `${points + MORE} points, passed`],
+        ];
+      }),
+    );
+    expect(names).toEqual(names.toSorted((one, other) => (one < other ? -1 : 1)));
+    expect(Math.max(...batches())).toBeLessThanOrEqual(MAX_PAGE_SIZE);
+    expect(batches().reduce((sum, size) => sum + size)).toBe(2 * PEOPLE);
+  });
+
+  it('give no file and no record when a later read fails', async () => {
+    read.mockResolvedValueOnce([]).mockRejectedValueOnce(new Error('the connection was lost'));
+    const res = await admin.call('get', '/progress/learners/export');
+    expect(res.status).toBe(500);
+    expect(res.headers['content-disposition']).toBeUndefined();
+    const { auditEvents } = schema;
+    const kept = await w.db
+      .select()
+      .from(auditEvents)
+      .where(eq(auditEvents.action, 'enrolment.exported'));
+    // The one of the test before.
+    expect(kept).toHaveLength(1);
   });
 });
