@@ -23,7 +23,7 @@ const LONG =
 const scoresLeftOut = (rows: number): string =>
   rows > 0
     ? `The scores: this page is too long with them. Ask again with the same cursor and limit ${rows} to get them.`
-    : 'The scores: those of the first one here are too long for an answer even alone, but people can see them on the course’s page in the LMS. For the scores of those after it, go on with limit 1.';
+    : 'The scores: they are too long for an answer even alone, but people can see them on the course’s page in the LMS. Go on from nextCursor.';
 
 const courseOf = ({ id, title, published }: Pick<ReportCourse, 'id' | 'title' | 'published'>) => ({
   id,
@@ -74,6 +74,13 @@ function rowsWithScores({ items, ...rest }: Scored): number {
   });
 }
 
+/**
+ * The limit to ask again with. 0 when this page is one row, which is too long alone. Of more rows it
+ * is at least 1: only the page of the first row alone has the cursor that leads to the second.
+ */
+const limitWithScores = (page: Scored): number =>
+  page.items.length > 1 ? Math.max(1, rowsWithScores(page)) : 0;
+
 /** The page whole when it is short enough. Else all of its rows without scores, and it says so. */
 const fitting = <T extends Scored>(page: T) =>
   JSON.stringify(page).length <= MAX_PART_LENGTH
@@ -81,7 +88,7 @@ const fitting = <T extends Scored>(page: T) =>
     : {
         ...page,
         items: page.items.map(({ scores: _, ...item }) => item),
-        leftOut: scoresLeftOut(rowsWithScores(page)),
+        leftOut: scoresLeftOut(limitWithScores(page)),
       };
 
 const countsOf = ({ enrolled, completed }: LearningSummary['previous']) => ({
