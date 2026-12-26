@@ -47,15 +47,17 @@ function Card({ course }: { course: CourseCard }): JSX.Element {
             {action}
           </ShellLink>,
         )}
-        {name.onLink(
-          <ShellLink
-            className={styles.upskill}
-            href={upskillPath(course.id)}
-            aria-label={`Upskill in ${course.title}`}
-          >
-            Upskill
-          </ShellLink>,
-        )}
+        {course.closed
+          ? null
+          : name.onLink(
+              <ShellLink
+                className={styles.upskill}
+                href={upskillPath(course.id)}
+                aria-label={`Upskill in ${course.title}`}
+              >
+                Upskill
+              </ShellLink>,
+            )}
       </div>
     </li>
   );
