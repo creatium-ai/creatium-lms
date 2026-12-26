@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { seedCmi5Package } from '../../../__tests__/cmi5-seeds.js';
 import { seedCourse, unnamed } from '../../../__tests__/course-seeds.js';
 import { SCORM_ITEM, seedItem, seedModule } from '../../../__tests__/module-seeds.js';
@@ -10,7 +10,7 @@ import { seedCaptions, seedCourseFile } from '../../../__tests__/video-seeds.js'
 import { auditEvents, scormPackages } from '../../../schema.js';
 import { saveCoursePicture } from '../../cover.js';
 import { captionsIn } from '../captions.js';
-import { type CourseContents, readCourseContents } from '../read.js';
+import { type CourseLimits, readCourseContents } from '../read.js';
 
 const EMPTY = { kind: null, contentUrl: null, completionRule: null, published: false };
 
@@ -23,8 +23,9 @@ beforeAll(async () => {
 });
 afterAll(() => t.close());
 
-const read = (courseId: string, check: (contents: CourseContents) => void = () => {}) =>
-  readCourseContents(t.db, unnamed(org), courseId, check);
+const NO_LIMITS: CourseLimits = { take: () => undefined, check: () => undefined };
+const read = (courseId: string, limits: Partial<CourseLimits> = {}) =>
+  readCourseContents(t.db, unnamed(org), courseId, { ...NO_LIMITS, ...limits });
 const recordsOf = (courseId: string) =>
   t.db
     .select({ action: auditEvents.action, details: auditEvents.details })
@@ -90,9 +91,7 @@ describe('what goes in the file of a course', () => {
     });
 
     const contents = await read(courseId);
-    const { settings } = contents?.played[0] ?? {};
-    const keptBytes = JSON.stringify(settings).length;
-    const about = { title: expect.any(String), settings: expect.any(Object), keptBytes };
+    const about = { title: expect.any(String), settings: expect.any(Object) };
     expect(contents?.played).toEqual([
       { ...about, itemId: one, storagePrefix: upload, launchHref: 'one.html' },
       { ...about, itemId: two, storagePrefix: upload, launchHref: 'two.html' },
@@ -110,7 +109,7 @@ describe('what goes in the file of a course', () => {
     expect(contents?.played).toEqual([
       {
         ...{ itemId: null, storagePrefix, title: expect.any(String), launchHref: null },
-        ...{ settings: null, keptBytes: expect.any(Number) },
+        settings: null,
       },
     ]);
     expect(contents?.uploads).toMatchObject([{ kind: 'cmi5', storagePrefix }]);
@@ -149,8 +148,26 @@ describe('taking a course along', () => {
     const refuse = () => {
       throw new Error('too large');
     };
-    await expect(read(courseId, refuse)).rejects.toThrow('too large');
+    await expect(read(courseId, { check: refuse })).rejects.toThrow('too large');
     expect(await recordsOf(courseId)).toEqual([]);
+  });
+
+  it('reads no package after the one that is refused', async () => {
+    const courseId = await seedCourse(t.db, org, EMPTY);
+    const module = await seedModule(t.db, { organisationId: org, courseId });
+    for (const place of [0, 1, 2]) {
+      const itemId = await seedItem(t.db, module, place, SCORM_ITEM);
+      await seedScormPackage(t.db, org, courseId, { target: { itemId } });
+    }
+    const take = vi.fn(() => {
+      if (take.mock.calls.length === 2) {
+        throw new Error('too large');
+      }
+    });
+    await expect(read(courseId, { take })).rejects.toThrow('too large');
+    expect(take).toHaveBeenCalledTimes(2);
+    const actions = (await recordsOf(courseId)).map(({ action }) => action);
+    expect(actions).not.toContain('course.exported');
   });
 
   it('finds no course of another company', async () => {

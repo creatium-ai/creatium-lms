@@ -4,6 +4,7 @@ export { courseAfterFailure, fromFileId } from './once.js';
 export { expectFiles } from './new-files.js';
 export {
   type CourseContents,
+  type CourseLimits,
   type FileOfVideo,
   type PlayedPackage,
   readCourseContents,

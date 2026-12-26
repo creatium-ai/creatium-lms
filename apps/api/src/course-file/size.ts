@@ -1,4 +1,4 @@
-import { type CourseContents } from '@open-lms/db';
+import { type CourseContents, type CourseLimits } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { describe } from './describe.js';
 import { COURSE_JSON } from './format.js';
@@ -6,10 +6,10 @@ import {
   COURSE_FILE_LIMITS,
   MAX_COURSE_JSON,
   MAX_IDENTIFIER_BYTES,
-  MAX_KEPT_BYTES,
-  MAX_LISTED_FILES,
   MAX_MANIFEST_BYTES,
 } from './limits.js';
+import { Room } from './kept.js';
+import { isListedTooOften } from './listed.js';
 import { MANIFEST_NAMES } from './manifests.js';
 import { hasMoreFolders } from './folders.js';
 import { captionsName, foldersOf, pageName, pictureName, videoName } from './names.js';
@@ -45,10 +45,11 @@ function sizesOf(contents: CourseContents): Sized[] {
   ];
 }
 
-const listedFiles = ({ played, uploads }: CourseContents): number => {
-  const counts = new Map(uploads.map(({ storagePrefix, files }) => [storagePrefix, files.length]));
-  return played.reduce((sum, { storagePrefix }) => sum + (counts.get(storagePrefix) ?? 0), 0);
-};
+const listsOf = ({ played, uploads }: CourseContents) =>
+  uploads.map(({ storagePrefix, files }) => ({
+    paths: files.map(({ path }) => path),
+    lessons: played.filter((one) => one.storagePrefix === storagePrefix).length,
+  }));
 
 const tooLarge = (): ApiError => {
   const { maxFiles, maxUploadBytes } = COURSE_FILE_LIMITS;
@@ -60,18 +61,19 @@ const tooLarge = (): ApiError => {
   );
 };
 
+const manifestsTooLarge = (): ApiError => {
+  const most = `${MAX_MANIFEST_BYTES / 1024 ** 2} MiB`;
+  const text = `The manifests of its packages are too large for one file: ${most} together at most`;
+  return new ApiError('payload_too_large', text);
+};
+
 /** The same limit as on the way in, so that what is sent also comes back. */
-function checkManifests({ played, uploads }: CourseContents): void {
+function checkManifests({ uploads }: CourseContents): void {
   const manifests = uploads.map(
     ({ kind, files }) => files.find(({ path }) => path === MANIFEST_NAMES[kind])?.size ?? 0,
   );
-  const isOver =
-    manifests.reduce((sum, size) => sum + size, 0) > MAX_MANIFEST_BYTES ||
-    played.reduce((sum, { keptBytes }) => sum + keptBytes, 0) > MAX_KEPT_BYTES;
-  if (isOver) {
-    const most = `${MAX_MANIFEST_BYTES / 1024 ** 2} MiB`;
-    const text = `The manifests of its packages are too large for one file: ${most} together at most`;
-    throw new ApiError('payload_too_large', text);
+  if (manifests.reduce((sum, size) => sum + size, 0) > MAX_MANIFEST_BYTES) {
+    throw manifestsTooLarge();
   }
 }
 
@@ -86,9 +88,27 @@ export function checkSize(contents: CourseContents): void {
     sizes.length > maxFiles ||
     zipBytes(sizes) > maxUploadBytes ||
     files.some(({ size }) => size > maxFileBytes) ||
-    listedFiles(contents) > MAX_LISTED_FILES ||
+    isListedTooOften(listsOf(contents)) ||
     hasMoreFolders([ANY_PAGE, ...sizes.map(({ name }) => name)], maxFiles)
   ) {
     throw tooLarge();
   }
+}
+
+/** Counts while the lessons are read, so that no more is read of a course that is too large. */
+export function exportLimits(): CourseLimits {
+  const room = new Room(manifestsTooLarge);
+  const files = new Map<string, number>();
+  return {
+    take: (row) => {
+      room.take([row]);
+      files.set(row.storagePrefix, row.fileCount);
+      if (
+        [...files.values()].reduce((sum, count) => sum + count, 0) > COURSE_FILE_LIMITS.maxFiles
+      ) {
+        throw tooLarge();
+      }
+    },
+    check: checkSize,
+  };
 }

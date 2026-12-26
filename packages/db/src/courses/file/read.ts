@@ -11,6 +11,7 @@ import {
   videos,
 } from '../../schema.js';
 import { type Database } from '../../sign-in.js';
+import { type Cmi5PackageRow } from '../cmi5/packages.js';
 import { type CourseRow } from '../content-values.js';
 import {
   isPackageKind,
@@ -21,6 +22,7 @@ import {
 } from '../copy/contents.js';
 import { type CourseItemRow, type CourseModuleRow } from '../modules/values.js';
 import { notDeleted } from '../not-deleted.js';
+import { type ScormPackageRow } from '../scorm/packages.js';
 
 /** The stored files of one upload. Several lessons can play from it. */
 export interface StoredFiles {
@@ -38,8 +40,6 @@ export interface PlayedPackage {
   /** What the manifest says of this lesson of a SCORM package. A cmi5 package has only one. */
   launchHref: string | null;
   settings: Record<string, unknown> | null;
-  /** What is stored with it of its manifest, as JSON. */
-  keptBytes: number;
 }
 
 export interface FileOfVideo {
@@ -64,6 +64,13 @@ export interface CourseContents {
   written: { pages: number; pictures: number; bytes: number };
 }
 
+/** Each can refuse the course by throwing. Then nothing is recorded. */
+export interface CourseLimits {
+  /** The package of each lesson as it is stored, before its files and the next one are read. */
+  take: (row: ScormPackageRow | Cmi5PackageRow) => void;
+  check: (contents: CourseContents) => void;
+}
+
 const FILES = { scorm: scormPackageFiles, cmi5: cmi5PackageFiles } as const;
 
 async function filesOf(tx: Transaction, kind: PackageKind, packageId: string) {
@@ -75,7 +82,12 @@ async function filesOf(tx: Transaction, kind: PackageKind, packageId: string) {
     .orderBy(asc(files.pathKey));
 }
 
-async function packagesIn(tx: Transaction, course: CourseRow, items: readonly CourseItemRow[]) {
+async function packagesIn(
+  tx: Transaction,
+  course: CourseRow,
+  items: readonly CourseItemRow[],
+  take: CourseLimits['take'],
+) {
   const places = [
     { kind: course.kind, itemId: null },
     ...items.map(({ id, kind }) => ({ kind, itemId: id })),
@@ -87,12 +99,10 @@ async function packagesIn(tx: Transaction, course: CourseRow, items: readonly Co
     if (!row || !isPackageKind(kind)) {
       continue;
     }
+    take(row);
     const { id, storagePrefix, title } = row;
     const { launchHref, settings } = kind === 'scorm' ? row : { launchHref: null, settings: null };
-    const keptBytes = Buffer.byteLength(
-      JSON.stringify('structure' in row ? row.structure : settings),
-    );
-    played.push({ itemId, storagePrefix, title, launchHref, settings, keptBytes });
+    played.push({ itemId, storagePrefix, title, launchHref, settings });
     if (!uploads.has(storagePrefix)) {
       uploads.set(storagePrefix, { kind, storagePrefix, files: await filesOf(tx, kind, id) });
     }
@@ -150,14 +160,13 @@ const countsOf = ({ course, modules, items }: CourseContents) => ({
 
 /**
  * Reads what goes in the file of a course, as it is at one moment, and records that someone took
- * it. `check` can refuse it by throwing: then nothing is recorded. Undefined when the company has
- * no such course, or has deleted it.
+ * it. Undefined when the company has no such course, or has deleted it.
  */
 export const readCourseContents = (
   db: Database,
   actor: AuditActor,
   courseId: string,
-  check: (contents: CourseContents) => void,
+  { take, check }: CourseLimits,
 ): Promise<CourseContents | undefined> =>
   db.transaction(async (tx) => {
     const { organisationId } = actor;
@@ -178,7 +187,7 @@ export const readCourseContents = (
       course,
       modules,
       items,
-      ...(await packagesIn(tx, course, items)),
+      ...(await packagesIn(tx, course, items, take)),
       video: course.videoId === null ? undefined : await videoOf(tx, course.videoId),
       written: await writtenIn(tx, course, items),
     };

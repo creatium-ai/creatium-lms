@@ -1,19 +1,19 @@
 import { type NewPackageRow } from '@open-lms/db';
 import { CMI5_MANIFEST } from '../cmi5/course-structure.js';
-import { jsonBytes } from '../http/json-bytes.js';
 import { checkPackage } from '../scorm/package/import.js';
 import { DEFAULT_LIMITS } from '../scorm/package/limits.js';
 import {
   type Lesson as ScormLesson,
   lessonsIn,
-  type PackageLaunch,
   SCORM_MANIFEST,
 } from '../scorm/package/manifest.js';
 import { refuseSeveral } from '../routes/scorm-packages.js';
 import { type ZipListing } from '../scorm/package/zip.js';
 import { type Files } from './files.js';
 import { type CourseFile, lessonsOf } from './format.js';
-import { MAX_KEPT_BYTES, MAX_LISTED_FILES, MAX_MANIFEST_BYTES } from './limits.js';
+import { Room } from './kept.js';
+import { MAX_MANIFEST_BYTES } from './limits.js';
+import { isListedTooOften } from './listed.js';
 import { MANIFEST_NAMES } from './manifests.js';
 import { refusedFile, withPackage } from './refused.js';
 
@@ -69,12 +69,11 @@ function lessonAt(all: readonly ScormLesson[], { launch, identifier }: PlayingSc
     : same.find(({ itemIdentifier }) => itemIdentifier === identifier);
 }
 
-function scormPlayed(launch: PackageLaunch, playing: readonly PlayingScorm[], isWhole: boolean) {
-  const { warnings } = launch;
-  const all = lessonsIn(launch);
-  if (isWhole && all.length > 1) {
-    refuseSeveral(all.length);
-  }
+/** The lesson of its package that each plays. */
+function lessonsPlayed(
+  all: readonly ScormLesson[],
+  playing: readonly PlayingScorm[],
+): ScormLesson[] {
   return playing.map((content, at) => {
     // Two lessons of a package can have one address: they come in the order of the package.
     const turn = playing.slice(0, at).filter((one) => one.launch === content.launch).length;
@@ -82,41 +81,42 @@ function scormPlayed(launch: PackageLaunch, playing: readonly PlayingScorm[], is
     if (!lesson) {
       throw refusedFile('A lesson is not in its package', content.package);
     }
-    const { title, launchHref, settings } = lesson;
-    const { scormVersion } = settings;
-    const played = { title, launchHref, scormVersion, settings: { ...settings }, warnings };
-    return { kind: 'scorm', ...played } as const;
+    return lesson;
   });
+}
+
+function scormRow({ title, launchHref, settings }: ScormLesson, warnings: string[]) {
+  const { scormVersion } = settings;
+  const row = { title, launchHref, scormVersion, settings: { ...settings }, warnings };
+  return { kind: 'scorm', ...row } as const;
 }
 
 const tooLargeTogether = () =>
   refusedFile('The manifests of its packages are too large together', 'packages');
 
-/** What the lessons of all packages keep. Several can play one, and each keeps all that is its own. */
-class Room {
-  private bytes = 0;
+type Playable = Pick<Package, 'playing' | 'isWhole'>;
+// Both give a copy of what is kept: a part of a text would keep the whole manifest in memory.
 
-  take(bytes: number): void {
-    this.bytes += bytes;
-    if (this.bytes > MAX_KEPT_BYTES) {
-      throw tooLargeTogether();
-    }
+async function readScorm(listing: ZipListing, { playing, isWhole }: Playable, room: Room) {
+  const { launch, ...sizes } = await checkPackage(SCORM_MANIFEST, listing, DEFAULT_LIMITS);
+  const all = lessonsIn(launch);
+  if (isWhole && all.length > 1) {
+    refuseSeveral(all.length);
   }
+  const lessons = lessonsPlayed(all, playing as PlayingScorm[]);
+  // Lessons that play the same share a row, here and in the copy.
+  const rows = new Map(lessons.map((lesson) => [lesson, scormRow(lesson, launch.warnings)]));
+  const played = lessons.map((lesson) => rows.get(lesson) as ReturnType<typeof scormRow>);
+  room.take(played);
+  return { ...sizes, played: structuredClone(played) };
 }
 
-/** What a manifest says of the lessons that play, in copies: a part of a text would keep it all. */
-async function readPackage(listing: ZipListing, { playing, isWhole }: Package, room: Room) {
-  const scorm = playing.filter((one) => one.kind === 'scorm');
-  if (scorm.length > 0) {
-    const { launch, ...sizes } = await checkPackage(SCORM_MANIFEST, listing, DEFAULT_LIMITS);
-    const played = scormPlayed(launch, scorm, isWhole);
-    played.forEach(({ settings }) => room.take(jsonBytes(settings)));
-    return { ...sizes, played: structuredClone(played) };
-  }
+async function readCmi5(listing: ZipListing, { playing }: Playable, room: Room) {
   const { launch, ...sizes } = await checkPackage(CMI5_MANIFEST, listing, DEFAULT_LIMITS);
   const { title, course, warnings } = launch;
-  room.take(jsonBytes(course) * playing.length);
-  const one: Played = { kind: 'cmi5', title, structure: JSON.stringify(course), warnings };
+  const row = { title, structure: course, warnings };
+  room.take(playing.map(() => row));
+  const one = { ...row, kind: 'cmi5', structure: JSON.stringify(course) } as const;
   return { ...sizes, played: structuredClone(playing.map(() => one)) };
 }
 
@@ -133,8 +133,9 @@ async function checkOne(files: Files, all: Package, room: Room) {
   const listing = within(files, folder);
   const one = { title, folder, listing };
   checkLimits(listing, folder);
-  const read = await withPackage(one, () => readPackage(listing, all, room));
-  return { ...one, kind: playing[0].kind, ...read };
+  const [{ kind }] = playing;
+  const read = kind === 'scorm' ? readScorm : readCmi5;
+  return { ...one, kind, ...(await withPackage(one, () => read(listing, all, room))) };
 }
 
 /** The packages that lessons play. Several lessons can play from one. */
@@ -167,13 +168,16 @@ function checkManifests(files: Files, packages: readonly Package[]): void {
 export async function checkPackages(files: Files, course: CourseFile): Promise<CheckedPackage[]> {
   const packages = packagesOf(course);
   checkManifests(files, packages);
-  const room = new Room();
+  const room = new Room(tooLargeTogether);
   const checked: CheckedPackage[] = [];
   for (const one of packages) {
     checked.push(await checkOne(files, one, room));
   }
-  const listed = checked.reduce((sum, { fileCount, played }) => sum + fileCount * played.length, 0);
-  if (listed > MAX_LISTED_FILES) {
+  const lists = checked.map(({ listing, played }) => ({
+    paths: listing.files.map(({ name }) => name),
+    lessons: played.length,
+  }));
+  if (isListedTooOften(lists)) {
     throw refusedFile('The packages have too many lessons and files for one course', 'packages');
   }
   return checked;

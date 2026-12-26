@@ -8,7 +8,7 @@ import { noSuchCourse } from '../routes/course-shapes.js';
 import { contentOff } from '../scorm/off.js';
 import { limitStreams } from '../storage/stream-limits.js';
 import { entriesOf, type Source } from './entries.js';
-import { checkSize } from './size.js';
+import { exportLimits } from './size.js';
 import { zipOf } from './zip-writer.js';
 
 /** Someone who takes nothing for this long is cut off, and can ask again. */
@@ -26,11 +26,15 @@ async function takeCourse(
   { db, stores }: Omit<Source, 'gone'>,
   { actor, courseId }: Asked,
 ): Promise<CourseContents> {
-  const contents = await readCourseContents(db, actor, courseId, (found) => {
-    checkSize(found);
-    if ((found.uploads.length > 0 && !stores.packages) || (found.video && !stores.videos)) {
-      throw contentOff('Uploaded');
-    }
+  const { take, check } = exportLimits();
+  const contents = await readCourseContents(db, actor, courseId, {
+    take,
+    check: (found) => {
+      check(found);
+      if ((found.uploads.length > 0 && !stores.packages) || (found.video && !stores.videos)) {
+        throw contentOff('Uploaded');
+      }
+    },
   });
   if (!contents) {
     throw noSuchCourse();
