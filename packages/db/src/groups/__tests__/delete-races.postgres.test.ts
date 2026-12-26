@@ -3,6 +3,7 @@ import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgr
 import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { addMembersByHand, deleteGroupByHand, removeMembersByHand } from '../by-hand.js';
+import { findGroupToChange } from '../people-seen.js';
 
 const { groupMembers, groups, organisations, users } = schema;
 
@@ -51,6 +52,7 @@ describe.skipIf(!url)('a group deleted while its people change', { timeout: TIME
   };
   const one = async <Row>(text: string, values: unknown[] = []): Promise<Row> =>
     (await pg.pool.query(text, values)).rows[0] as Row;
+  const seenNow = async (id: string) => (await findGroupToChange(db, org, id))?.membersHash;
   const untilOneWaits = async (): Promise<void> => {
     for (let tries = 0; tries < 200; tries += 1) {
       const { waiting } = await one<{ waiting: number }>(
@@ -92,6 +94,46 @@ describe.skipIf(!url)('a group deleted while its people change', { timeout: TIME
 
     expect(await deleting).toBe('deleted');
     expect(await kept(id)).toMatchObject({ members: 1 });
+  });
+
+  it('is left alone when somebody came in while the deletion waited', async () => {
+    const id = await groupOf(await person());
+    const seen = await seenNow(id);
+    const adding = await pg.pool.connect();
+    await adding.query('begin');
+    await adding.query('select 1 from groups where id = $1 for key share', [id]);
+    await adding.query(
+      'insert into group_members (organisation_id, group_id, user_id) values ($1, $2, $3)',
+      [org, id, await person()],
+    );
+
+    const deleting = deleteGroupByHand(db, actor(), id, seen);
+    await untilOneWaits();
+    await adding.query('commit');
+    adding.release();
+
+    expect(await deleting).toBe('members_moved');
+    expect(await findGroupToChange(db, org, id)).toMatchObject({ memberCount: 2 });
+  });
+
+  it('is left alone when the one who came in belongs to an older change than the newest seen', async () => {
+    const [ada, bo, cy] = [await person(), await person(), await person()];
+    const id = await groupOf(ada);
+    const older = await pg.pool.connect();
+    // Every row a transaction writes has the time it began.
+    await older.query('begin');
+    await addMembersByHand(db, actor(), id, [bo]);
+    const seen = await seenNow(id);
+    await older.query(
+      'insert into group_members (organisation_id, group_id, user_id) values ($1, $2, $3)',
+      [org, id, cy],
+    );
+    await older.query('commit');
+    older.release();
+    await removeMembersByHand(db, actor(), id, [ada]);
+
+    expect(await deleteGroupByHand(db, actor(), id, seen)).toBe('members_moved');
+    expect(await findGroupToChange(db, org, id)).toMatchObject({ memberCount: 2 });
   });
 
   it('counts right and never deadlocks when people come and go at the same moment', async () => {

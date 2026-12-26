@@ -33,6 +33,10 @@ export function MidwayMessage({ midway, paths, course, endsAt }: MidwayMessagePr
   );
 }
 
+/** Whether opening a page of this course again could work: a closed or withdrawn one says why. */
+export const canTryAgain = (course: { available: boolean; ended?: boolean }): boolean =>
+  course.available && !course.ended;
+
 /** Says the page did not open, once: a reload or a bookmark of this address does not repeat it. */
 export function OpenFailed(): JSX.Element {
   // Null, not the state Next keeps there: only then does the router take the new address too.

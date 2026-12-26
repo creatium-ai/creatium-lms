@@ -7,6 +7,7 @@ import {
   bodyOf,
   canReuse,
   draftOf,
+  hasNoLogin,
   OTHER,
   PROVIDERS,
   seenOf,
@@ -97,7 +98,7 @@ function withoutUser(password: string, saved?: boolean): MailFailure | null {
 
 function loginProblem(account: Account): MailFailure | null {
   const { values, settings, provider, reuse } = account;
-  if (provider === OTHER && !values.username.trim()) {
+  if (hasNoLogin(provider, values)) {
     return withoutUser(values.password, settings.settings?.hasPassword);
   }
   const fields: MailField[] = [];

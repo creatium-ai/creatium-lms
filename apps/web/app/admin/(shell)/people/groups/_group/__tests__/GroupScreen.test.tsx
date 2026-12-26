@@ -139,6 +139,22 @@ describe('a group made by hand', () => {
     await click('Save');
     expect(await screen.findByText(/we do not know whether this was saved/)).toBeTruthy();
   });
+
+  it('sends the old name that is put back after a save without an answer', async () => {
+    actions.changeGroupAction.mockResolvedValueOnce(refused('unreachable'));
+    actions.changeGroupAction.mockResolvedValueOnce({ kind: 'saved', group: aGroup() });
+    show();
+    await click('Edit group');
+    const name = screen.getByRole('textbox', { name: 'Name' });
+    await userEvent.type(name, ' 2');
+    await click('Save');
+    await screen.findByText(/we do not know whether this was saved/);
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Field sales');
+    await click('Save');
+    expect(actions.changeGroupAction).toHaveBeenLastCalledWith(GROUP_ID, { name: 'Field sales' });
+    expect(await screen.findByText('Saved.')).toBeTruthy();
+  });
 });
 
 describe('what a row says of a person', () => {

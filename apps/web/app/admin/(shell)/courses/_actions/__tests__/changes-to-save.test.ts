@@ -226,6 +226,22 @@ describe('a change after a save that got no answer', () => {
     expect(updateCourse).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['is saved when only a lost picture of mine came in between', { coverVersion: 'new' }, 'saved'],
+    ['is left to the author when that picture never arrived', {}, 'changed_meanwhile'],
+  ])('%s', async (_, now, kind) => {
+    stored({ ...now, updatedAt: LATER });
+    const values = { ...OPENED, ...lost };
+    const opened = { values: OPENED, videoId: null, updatedAt: COURSE.updatedAt };
+    const result = await changeCourse(COURSE_ID, {
+      values,
+      rules: { contentFixed: true },
+      shownCategory: OPENED.category,
+      opened: { ...opened, unanswered: [values], coverBefore: COURSE.coverVersion ?? null },
+    });
+    expect(result.kind).toBe(kind);
+  });
+
   it('does not look when that save had changed none of these', async () => {
     await change({ title: 'Mine' }, { category: 'Safety' });
     expect(fetchCourse).not.toHaveBeenCalled();
