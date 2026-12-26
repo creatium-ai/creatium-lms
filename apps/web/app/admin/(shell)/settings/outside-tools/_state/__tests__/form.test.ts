@@ -77,6 +77,40 @@ describe('a tool that is there', () => {
     });
   });
 
+  it.each<[Partial<ToolValues>, object]>([
+    [{ name: ' Sales coach ' }, { name: 'Sales coach' }],
+    [{ loginUrl: 'https://b.example.org/in' }, { loginUrl: 'https://b.example.org/in' }],
+    [{ targetLinkUri: 'https://b.example.org/x' }, { targetLinkUri: 'https://b.example.org/x' }],
+    [{ redirectUris: 'https://b.example.org/y' }, { redirectUris: ['https://b.example.org/y'] }],
+    [
+      { keyUrl: 'https://b.example.org/jwks' },
+      { key: { kind: 'jwks_url', url: 'https://b.example.org/jwks' } },
+    ],
+    [{ custom: 'level=two' }, { custom: { level: 'two' } }],
+    [{ allowedFields: ['name', 'roles'] }, { allowedFields: ['name', 'roles'] }],
+  ])('sends only what was changed: %j', (typed, sent) => {
+    const tool = aTool({ allowedFields: ['name'] });
+    expect(bodyOf({ ...valuesOf(tool), ...typed }, tool)).toEqual(sent);
+  });
+
+  it('sends the old values too when a save without an answer may have changed them', () => {
+    const tool = aTool({ keyUrl: null });
+    const opened = valuesOf(tool);
+    const tried = { ...opened, name: 'Sales coach', custom: 'level=one', keyText: 'new' };
+    const checked = checkTool(opened, tool, [tried]);
+    expect(checked).toEqual({ ok: true, body: { name: 'Practice coach', custom: {} } });
+    expect(checkTool({ ...opened, name: 'Sales coach' }, tool, [tried])).toMatchObject({
+      body: { name: 'Sales coach' },
+    });
+  });
+
+  it('has nothing to send when all is as it was, in whatever order it was ticked', () => {
+    const tool = aTool({ allowedFields: ['name', 'roles'] });
+    expect(bodyOf(valuesOf(tool), tool)).toEqual({});
+    const ticked = { ...valuesOf(tool), allowedFields: ['roles', 'name'] as const };
+    expect(bodyOf(ticked, tool)).toEqual({});
+  });
+
   it('keeps its pasted key unless a new one is pasted', () => {
     const tool = aTool({ keyUrl: null });
     const values = valuesOf(tool);

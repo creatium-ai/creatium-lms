@@ -177,6 +177,49 @@ describe('adding a tool', () => {
 });
 
 describe('editing a tool', () => {
+  it('does not give back a personal field that a colleague took away meanwhile', async () => {
+    vi.mocked(changeToolAction).mockResolvedValue({ kind: 'changed' });
+    const { rerender } = list([aTool({ allowedFields: ['name', 'email'] })]);
+    await choose('Edit');
+    await actor.type(field('Name'), ' 2');
+    const view: ToolsView = { kind: 'list', tools: [aTool()], sharesPersonData: true };
+    rerender(<ToolsScreen entry={ENTRY} view={view} canMakeCourse={false} />);
+    await press('Save');
+    expect(vi.mocked(changeToolAction).mock.lastCall?.[1]).toEqual({ name: 'Practice coach 2' });
+  });
+
+  it('says with a change of the personal fields what they were when it opened', async () => {
+    vi.mocked(changeToolAction).mockResolvedValue({ kind: 'changed' });
+    list([aTool({ allowedFields: ['name', 'email'] })]);
+    await choose('Edit');
+    await actor.click(dialog().getByRole('checkbox', { name: 'Role' }));
+    await press('Save');
+    const sent = { allowedFields: ['name', 'email', 'roles'] };
+    expect(changeToolAction).toHaveBeenCalledWith(TOOL_ID, sent, ['name', 'email']);
+  });
+
+  it('takes a personal field back that a save without an answer may have given', async () => {
+    const lost = { kind: 'refused', reason: 'unreachable', requestId: null } as const;
+    vi.mocked(changeToolAction).mockResolvedValue(lost);
+    list();
+    await choose('Edit');
+    const email = dialog().getByRole('checkbox', { name: 'Email address' });
+    await actor.click(email);
+    await press('Save');
+    expect(await dialog().findByRole('alert')).toBeTruthy();
+    await actor.click(email);
+    await press('Save');
+    expect(changeToolAction).toHaveBeenLastCalledWith(TOOL_ID, { allowedFields: [] }, ['email']);
+  });
+
+  it('closes and sends nothing when nothing was changed', async () => {
+    list();
+    await choose('Edit');
+    await press('Save');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(changeToolAction).not.toHaveBeenCalled();
+  });
+
   it('keeps a pasted key, which is not shown', async () => {
     vi.mocked(changeToolAction).mockResolvedValue({ kind: 'changed' });
     list([aTool({ keyUrl: null })]);
@@ -185,10 +228,7 @@ describe('editing a tool', () => {
     expect(dialog().getByText(/^A key is saved, and is not shown again/)).toBeTruthy();
     await actor.click(dialog().getByRole('checkbox', { name: 'Name' }));
     await press('Save');
-    expect(changeToolAction).toHaveBeenCalledWith(
-      TOOL_ID,
-      expect.objectContaining({ allowedFields: ['name'] }),
-    );
+    expect(changeToolAction).toHaveBeenCalledWith(TOOL_ID, { allowedFields: ['name'] }, []);
     expect(vi.mocked(changeToolAction).mock.lastCall?.[1]).not.toHaveProperty('key');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.getAllByText('The tool was changed.').length).toBeGreaterThan(0);
@@ -242,6 +282,7 @@ describe('the custom parameters of a tool', () => {
     await choose('Edit');
     expect(dialog().queryByRole('textbox', { name: 'Custom parameters' })).toBeNull();
     expect(dialog().getByText(/set through the API.*are kept/)).toBeTruthy();
+    await actor.type(field('Name'), ' 2');
     await press('Save');
     expect(vi.mocked(changeToolAction).mock.lastCall?.[1]).not.toHaveProperty('custom');
   });

@@ -1,4 +1,5 @@
 // @vitest-environment node
+import type { LtiField } from '@open-lms/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   anLtiTool,
@@ -10,6 +11,7 @@ import {
 import { addTool, changeTool, removeTool, testTool } from '../tools';
 
 const api = vi.hoisted(() => ({
+  fetchLtiTools: vi.fn(),
   createLtiTool: vi.fn(),
   changeLtiTool: vi.fn(),
   removeLtiTool: vi.fn(),
@@ -78,19 +80,43 @@ describe('adding a tool', () => {
 });
 
 describe('changing a tool', () => {
+  const now = (allowedFields: LtiField[]) =>
+    api.fetchLtiTools.mockResolvedValue(ok({ items: [anLtiTool({ allowedFields })] }));
+
   it('sends the change', async () => {
     api.changeLtiTool.mockResolvedValue(ok(anLtiTool()));
-    expect(await changeTool(TOOL_ID, { allowedFields: ['name'] })).toEqual({ kind: 'changed' });
-    expect(api.changeLtiTool).toHaveBeenCalledWith(TOOL_ID, { allowedFields: ['name'] });
+    expect(await changeTool(TOOL_ID, { name: 'Sales coach' }, [])).toEqual({ kind: 'changed' });
+    expect(api.changeLtiTool).toHaveBeenCalledWith(TOOL_ID, { name: 'Sales coach' });
     expect(api.revalidatePath).toHaveBeenCalledWith(PAGE);
+  });
+
+  it('puts what was ticked on the personal fields as they are now', async () => {
+    now(['name']);
+    api.changeLtiTool.mockResolvedValue(ok(anLtiTool()));
+    const ticked = { allowedFields: ['name', 'email', 'roles'] };
+    expect(await changeTool(TOOL_ID, ticked, ['name', 'email'])).toEqual({ kind: 'changed' });
+    expect(api.changeLtiTool).toHaveBeenCalledWith(TOOL_ID, { allowedFields: ['name', 'roles'] });
+  });
+
+  it.each([
+    [no('unavailable', { reason: 'network' }), refused('failed')],
+    [no('off'), refused('failed')],
+    [no('forbidden'), refused('not_allowed')],
+    [ok({ items: [] }), refused('gone')],
+  ])('sends nothing when the personal fields cannot be read now: %j', async (answer, result) => {
+    api.fetchLtiTools.mockResolvedValue(answer);
+    expect(await changeTool(TOOL_ID, { allowedFields: ['name'] }, [])).toEqual(result);
+    expect(api.changeLtiTool).not.toHaveBeenCalled();
   });
 
   it.each([
     ['../me', { name: 'x' }],
     [TOOL_ID, {}],
     [TOOL_ID, { owner: 'x' }],
+    // Without what they were, what was ticked is not known.
+    [TOOL_ID, { allowedFields: ['name'] }],
   ])('asks the API for nothing about %s with %j', async (id, input) => {
-    expect(await changeTool(id, input)).toEqual(refused('failed'));
+    expect(await changeTool(id, input, undefined)).toEqual(refused('failed'));
     expect(api.changeLtiTool).not.toHaveBeenCalled();
   });
 });

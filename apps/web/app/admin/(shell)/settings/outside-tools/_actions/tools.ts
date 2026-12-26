@@ -1,5 +1,12 @@
 import 'server-only';
-import { LtiToolChange, LtiToolInput, LtiToolParams, type LtiToolCheck } from '@open-lms/contracts';
+import {
+  LtiField,
+  LtiToolChange,
+  LtiToolInput,
+  LtiToolParams,
+  type LtiToolCheck,
+} from '@open-lms/contracts';
+import { z } from 'zod';
 import {
   changeLtiTool,
   createLtiTool,
@@ -10,6 +17,7 @@ import type { ApiFailure } from '../../../../../_api/admin-call';
 import { fieldsOf, type ToolField } from '../_state/form';
 import { toOutsideTool, type OutsideTool } from '../_state/tool';
 import { changed, reasonOf, refused, type Refused } from './outcome';
+import { fieldsToAllow } from './personal-fields';
 
 export type Invalid = { kind: 'invalid'; fields: ToolField[] };
 export type AddResult = { kind: 'added'; tool: OutsideTool } | Invalid | Refused;
@@ -18,6 +26,7 @@ export type RemoveResult = { kind: 'removed' } | Refused;
 export type TestResult = { kind: 'tested'; check: LtiToolCheck } | Refused;
 
 const FAILED = refused('failed');
+const PersonalFields = z.array(LtiField);
 
 const idOf = (id: unknown): string | null => {
   const params = LtiToolParams.safeParse({ toolId: id });
@@ -42,13 +51,39 @@ export async function addTool(input: unknown): Promise<AddResult> {
   return { kind: 'added', tool: toOutsideTool(answer.data) };
 }
 
-export async function changeTool(id: unknown, input: unknown): Promise<ChangeResult> {
+/** The change to send, with the personal fields as they are now and my ticks on them. */
+async function changeToSend(
+  toolId: string,
+  change: LtiToolChange,
+  openedWith: unknown,
+): Promise<LtiToolChange | Refused> {
+  if (change.allowedFields === undefined) {
+    return change;
+  }
+  const was = PersonalFields.safeParse(openedWith);
+  if (!was.success) {
+    return FAILED;
+  }
+  const allowedFields = await fieldsToAllow(toolId, was.data, change.allowedFields);
+  return 'kind' in allowedFields ? allowedFields : { ...change, allowedFields };
+}
+
+/** `openedWith`: the personal fields the tool was allowed when the form opened. */
+export async function changeTool(
+  id: unknown,
+  input: unknown,
+  openedWith: unknown,
+): Promise<ChangeResult> {
   const toolId = idOf(id);
   const body = LtiToolChange.safeParse(input);
   if (toolId === null || !body.success) {
     return FAILED;
   }
-  const answer = await changeLtiTool(toolId, body.data);
+  const change = await changeToSend(toolId, body.data, openedWith);
+  if ('kind' in change) {
+    return change;
+  }
+  const answer = await changeLtiTool(toolId, change);
   if (!answer.ok) {
     return notSaved(answer);
   }
