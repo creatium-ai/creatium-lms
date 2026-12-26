@@ -4,6 +4,7 @@ import { type AuditActor, recordAudit, type Transaction } from '../../audit.js';
 import { holdCompanyStorage } from '../../company-storage.js';
 import { coursePictures, courses } from '../../schema.js';
 import { type Database } from '../../sign-in.js';
+import { holdAnyCategory } from '../category-lock.js';
 import { type CourseRow } from '../content-values.js';
 import { notDeleted } from '../not-deleted.js';
 import { copyModules } from './modules.js';
@@ -55,6 +56,8 @@ export const copyCourse = (
   id: string,
 ): Promise<CourseRow | undefined> =>
   db.transaction(async (tx) => {
+    // Before the course is read: a rename of its category would not find a copy that is not final.
+    await holdAnyCategory(tx, actor.organisationId);
     // Held to the end: a delete or another change waits, so its files and lessons are all there.
     const [course] = await tx
       .select()

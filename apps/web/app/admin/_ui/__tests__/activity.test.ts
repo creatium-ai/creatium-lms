@@ -229,6 +229,13 @@ describe('an audit record as a sentence', () => {
     expect(sentence(event({ action, subject }))).toBe(expected);
   });
 
+  it('says that a category of courses got another name', () => {
+    const subject = { ...PERSON, type: 'organisation', name: 'Acme' };
+    expect(sentence(event({ action: 'course.category_renamed', subject }))).toBe(
+      'Asha Rao renamed a course category of Acme',
+    );
+  });
+
   it('says that a course is gone', () => {
     const subject = { ...PERSON, type: 'course', name: null };
     expect(sentence(event({ action: 'course.deleted', subject }))).toBe(

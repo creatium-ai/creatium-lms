@@ -1,6 +1,7 @@
 import { and, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { accessOf, toAccess, type AccessJson, type CourseAccess } from './access.js';
 import { type AttemptState } from './attempt-state.js';
 import { type CourseKindName } from './authoring.js';
 import { type CoverRow } from './cover.js';
@@ -20,7 +21,10 @@ export interface Learner {
   userId: string;
 }
 
-/** The enrolments a person sees as theirs. For a read of `enrolments` with `courses`. */
+/** For a read of `enrolments`: the day their access ends, if it has one. */
+export const accessOfEnrolment = accessOf(sql`${enrolments}`);
+
+/** The enrolments a person sees as theirs, one whose access has ended among them. For a read of `enrolments` with `courses`. */
 export function visibleTo({ userId, organisationId }: Learner) {
   return and(
     eq(enrolments.userId, userId),
@@ -73,7 +77,7 @@ export type LearnerCompletion =
   | { rule: 'watched_share'; percent: number };
 
 /** A course as its learner sees it before opening it. The address comes only with a launch. */
-export interface MyCourse {
+export interface MyCourse extends CourseAccess {
   enrolmentId: string;
   enrolledAt: Date;
   completedAt: Date | null;
@@ -82,7 +86,7 @@ export interface MyCourse {
   /** Left out where it was not looked up, and when no learning path asks for a day. */
   pathDueAt?: Date;
   state: 'not_started' | 'in_progress' | 'completed';
-  /** False once the course is unpublished: it is shown because it was completed. */
+  /** False once the course is unpublished or the person's access ended. It stays in their lists. */
   available: boolean;
   course: CoverRow & {
     id: string;
@@ -108,6 +112,7 @@ interface MyCourseRow {
   attempt: AttemptRecord | null;
   itemCounts: ItemCounts | null;
   due: DueJson;
+  access?: AccessJson;
   pathDay?: string | null;
 }
 
@@ -149,14 +154,16 @@ function stateOf({ enrolment, attempt }: MyCourseRow): MyCourse['state'] {
 export function toMyCourse(row: MyCourseRow): MyCourse {
   const { enrolment, course, attempt, itemCounts: counts } = row;
   const { kind } = course;
+  const access = toAccess(row.access);
   return {
     enrolmentId: enrolment.id,
     enrolledAt: enrolment.createdAt,
     completedAt: enrolment.completedAt,
     dueAt: toDue(row.due).dueAt,
     ...(row.pathDay ? { pathDueAt: new Date(row.pathDay) } : {}),
+    ...access,
     state: stateOf(row),
-    available: course.published,
+    available: course.published && !access.ended,
     course: {
       id: course.id,
       title: course.title,
@@ -179,6 +186,9 @@ export type MyCourseResult =
   | { status: 'found'; course: MyCourse }
   | { status: 'not_found' | 'not_enrolled' | 'not_published' };
 
+const askedCourse = ({ courseId, organisationId }: LaunchRequest) =>
+  and(eq(courses.id, courseId), eq(courses.organisationId, organisationId), notDeleted);
+
 /** One of the person's courses as their list shows it. It only reads: nothing starts or completes. */
 export async function findMyCourse(db: Database, request: LaunchRequest): Promise<MyCourseResult> {
   const [row] = await db
@@ -188,6 +198,7 @@ export async function findMyCourse(db: Database, request: LaunchRequest): Promis
       attempt: attempts,
       itemCounts,
       due: dueOfEnrolment,
+      access: accessOfEnrolment,
       pathDay: pathDayOfEnrolment,
     })
     .from(courses)
@@ -201,13 +212,7 @@ export async function findMyCourse(db: Database, request: LaunchRequest): Promis
       ),
     )
     .leftJoin(attempts, currentAttempt)
-    .where(
-      and(
-        eq(courses.id, request.courseId),
-        eq(courses.organisationId, request.organisationId),
-        notDeleted,
-      ),
-    );
+    .where(askedCourse(request));
   if (!row) {
     return { status: 'not_found' };
   }

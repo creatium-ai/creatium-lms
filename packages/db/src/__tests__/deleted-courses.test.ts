@@ -58,7 +58,9 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'videos/sweep.ts claimVideoGarbage',
   ],
   'it is about deleted courses, too': [
+    'courses/import-drafts.ts importAll',
     'courses/delete-for-good.ts removeHeld',
+    'videos/captions.ts isPlayedBy',
     // They move to another LMS with the rest, and can be brought back there.
     'move/course-tables.ts COURSE_TABLES',
   ],

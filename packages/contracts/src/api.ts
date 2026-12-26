@@ -31,6 +31,8 @@ export const ERROR_CODES = [
   'notice_outdated',
   'not_enrolled',
   'course_not_published',
+  /** The day the person's access to the course ends has passed. Nothing of it opens or saves. */
+  'access_ended',
   'launch_superseded',
   'precondition_failed',
   'package_refused',

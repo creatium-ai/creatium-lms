@@ -4,6 +4,7 @@ import { deleteCourse, schema } from '@open-lms/db';
 import {
   LINK_CONTENT,
   PAGE_ITEM,
+  seedCaptions,
   seedCmi5Package,
   seedCourse,
   seedCourseFile,
@@ -24,6 +25,7 @@ export type DeletedThings = Pick<
   | 'videoCourse'
   | 'ltiCourse'
   | 'playedCourse'
+  | 'playedVideo'
   | 'module'
   | 'item'
   | 'pageItem'
@@ -65,13 +67,15 @@ export async function seedDeletedThings(
   const linkCourse = () => seedCourse(db, organisationId, DELETED);
   const videoCourse = await linkCourse();
   const playedCourse = await linkCourse();
-  await seedCourseFile(db, organisationId, playedCourse);
+  const played = await seedCourseFile(db, organisationId, playedCourse);
+  await seedCaptions(db, organisationId, played.id);
   const things = {
     course: await withPicture(db, organisationId),
     ...(await divided(db, organisationId, libraryItem)),
     videoCourse,
     video: (await seedVideo(db, organisationId, videoCourse, { storageUploadId: 'deleted' })).id,
     playedCourse,
+    playedVideo: played.id,
     ltiCourse: await seedCourse(db, organisationId, {
       ...DELETED,
       ...LINK_CONTENT,

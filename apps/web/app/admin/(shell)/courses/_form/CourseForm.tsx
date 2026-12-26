@@ -1,7 +1,7 @@
 'use client';
 
 import { Breadcrumbs, Button, Notice, PageHeader } from '@open-lms/maker-ui';
-import type { FormEvent, JSX } from 'react';
+import { useState, type FormEvent, type JSX } from 'react';
 import { ActionLink, Fact, ShellLink } from '../../../_ui/parts';
 import { CONFLICTS, failureText } from '../_copy/reasons';
 import { StorageText } from '../_deleted/StorageText';
@@ -77,9 +77,11 @@ function SavedCover({ title, cover, reading, form }: SavedCoverProps): JSX.Eleme
 
 /** The form, its picture, and a file on its way to being that picture. */
 function useFormWithCover({ course, rules, initial }: CourseFormProps) {
-  const cover = useSavedCover(course, rules, initial);
+  // The page may be drawn again while the form is open, with what somebody saved in between.
+  const [opened] = useState(initial);
+  const cover = useSavedCover(course, rules, opened);
   const { save, hasUpload } = cover;
-  const form = useCourseForm({ initial, rules, hasMore: hasUpload, save });
+  const form = useCourseForm({ initial: opened, rules, hasMore: hasUpload, save });
   const reading = useReading((picture) => {
     cover.setUpload(picture);
     form.set({ coverPhoto: '' });
