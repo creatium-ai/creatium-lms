@@ -40,8 +40,8 @@ export interface CourseCard {
   due?: PathDue;
   /** The moment it was completed. Left out while there is something to do in it. */
   completedAt?: string;
-  /** The access to it ended: its page is there, and the home cannot open on it. */
-  closed?: Access;
+  /** Undefined while open, access dates when ended, null when taken offline with no page. */
+  closed?: Access | null;
 }
 
 /** One card beside the course. Only one of them is `current`: where Continue leads. */
@@ -88,6 +88,8 @@ export interface HomeCourses {
   courses: readonly CourseCard[] | null;
   /** There are more than these: the page with all courses has them. */
   hasMore: boolean;
+  /** Includes past courses even if there are no cards left to show. */
+  hasHistory?: boolean;
   /** They had courses and finished every one. */
   hasFinishedAll: boolean;
   /** Null when there is no course to open. */

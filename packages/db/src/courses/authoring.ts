@@ -6,6 +6,12 @@ import { holdCategories } from './category-lock.js';
 import { recordChange, recordDetached } from './change-records.js';
 import { contentRefused, type ContentRefusal } from './content-refused.js';
 import {
+  changedMeanwhile,
+  type ChangedMeanwhile,
+  type CourseChanges,
+  type CourseSeen,
+} from './changed-meanwhile.js';
+import {
   contentColumns,
   launchable,
   newContent,
@@ -20,6 +26,7 @@ import { publishModules, type PublishResult } from './modules/publish.js';
 import { notDeleted } from './not-deleted.js';
 
 export { type CourseContentValues, type CourseKindName, type CourseRow, type LinkShown };
+export { type CourseChanges };
 
 const { courses } = schema;
 
@@ -69,19 +76,6 @@ export async function findCourse(
   return course;
 }
 
-export interface CourseChanges {
-  title?: string;
-  description?: string | null;
-  /** Replaces them all. */
-  objectives?: string[];
-  category?: string | null;
-  content?: CourseContentValues;
-  /** Null takes the picture away. Setting this or the photo replaces any other picture. */
-  thumbnailUrl?: string | null;
-  coverPhoto?: string | null;
-  inOrder?: boolean;
-}
-
 /**
  * `kind_in_use`: someone has started it. `not_launchable`: it is published and would be empty.
  * `no_file`: the content keeps an uploaded file the course does not have.
@@ -91,13 +85,19 @@ export type CourseChangeResult =
   | { status: 'updated'; course: CourseRow }
   | { status: 'not_found' | 'no_such_tool' | ContentRefusal };
 
-/** What an author changed. A save that leaves the course as it was is no change. */
+export type CourseUpdateResult = CourseChangeResult | ChangedMeanwhile;
+
+/**
+ * What an author changed. A save that leaves the course as it was is no change. `was` holds what
+ * they saw before: a field that is something else by now is not replaced.
+ */
 export const updateCourse = (
   db: Database,
   actor: AuditActor,
   id: string,
   changes: CourseChanges,
-): Promise<CourseChangeResult> =>
+  was: CourseSeen = {},
+): Promise<CourseUpdateResult> =>
   db.transaction(async (tx) => {
     await holdCategories(tx, actor.organisationId, changes);
     const mine = inOrganisation(actor.organisationId, id);
@@ -105,6 +105,10 @@ export const updateCourse = (
     // `changeCourse` looks again, and would find a course that was restored since.
     if (!before) {
       return { status: 'not_found' };
+    }
+    const refused = changedMeanwhile(before, changes, was);
+    if (refused) {
+      return refused;
     }
     const result = await changeCourse(tx, actor.organisationId, id, changes, actor);
     if (result.status === 'updated') {
