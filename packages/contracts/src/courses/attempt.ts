@@ -70,7 +70,8 @@ export const ProgressReportBody = z.strictObject({
   seen: z.array(Stretch).max(MAX_SENT_STRETCHES).optional(),
   /**
    * The `playback.videoId` this player shows. A report of a file the attempt no longer plays counts
-   * for nothing, and is answered with the attempt as it is. Left out, that is not looked at.
+   * for nothing, and is answered with the attempt as it is. So is one that leaves this out, once
+   * the file was replaced since the launch: it could be of either.
    */
   videoId: z.guid().optional(),
 });

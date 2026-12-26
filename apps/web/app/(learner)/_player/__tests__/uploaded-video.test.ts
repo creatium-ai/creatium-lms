@@ -250,6 +250,23 @@ describe('a file that was replaced', () => {
     expect(bodies.every(({ seen }) => seen !== undefined)).toBe(true);
   });
 
+  it('is named again to an API that refused the id of the one before', async () => {
+    const refusedId = { code: 'validation_failed', status: 400, requestId: null };
+    vi.mocked(sendProgress).mockResolvedValueOnce({ ok: false, failure: refusedId });
+    answers(next('second', { videoId: OTHER_FILE }));
+    const { play, breaks, loaded } = await open();
+    const ids = () => vi.mocked(sendProgress).mock.calls.map(([, body]) => body.videoId);
+    await play(61);
+    expect(ids()).toEqual([playback().videoId, undefined, undefined]);
+    await breaks();
+    const before = ids().length;
+    await loaded();
+    // One instance is still old: only that report goes again without it.
+    vi.mocked(sendProgress).mockResolvedValueOnce({ ok: false, failure: refusedId });
+    await play(61);
+    expect(ids().slice(before)).toEqual([OTHER_FILE, undefined, OTHER_FILE]);
+  });
+
   it('keeps its parts when only the address is new', async () => {
     const { play, breaks, loaded, session } = await open();
     await play(200);

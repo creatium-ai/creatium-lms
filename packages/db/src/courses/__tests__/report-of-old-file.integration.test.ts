@@ -56,25 +56,24 @@ const PLACES = {
 describe.each(Object.entries(PLACES))('a late report of the file %s had before', (_, place) => {
   async function replaced() {
     const { who, itemId, videoId, replace } = await place();
-    const launched = await launchItem(t.db, { ...who, itemId });
-    if (launched.status !== 'launched') {
-      throw new Error(launched.status);
-    }
-    const { launchId, attempt } = launched;
-    const at = {
-      organisationId: org,
-      userId: who.userId,
-      attemptId: attempt.id,
-      launchId,
+    const open = async () => {
+      const launched = await launchItem(t.db, { ...who, itemId });
+      if (launched.status !== 'launched') {
+        throw new Error(launched.status);
+      }
+      const { launchId, attempt } = launched;
+      return { organisationId: org, userId: who.userId, attemptId: attempt.id, launchId };
     };
+    let at = await open();
     const report = async (watchedSeconds: number, of?: string) => {
-      await ageAttempt(t.db, attempt.id, 90);
+      await ageAttempt(t.db, at.attemptId, 90);
       return reportProgress(t.db, { ...at, watchedSeconds, positionSeconds: 20, videoId: of });
     };
     await report(80, videoId);
     const next = await replace();
     expect((await grantPlayback(t.db, at)).status).toBe('granted');
-    return { report, old: videoId, next };
+    const reopen = async () => void (at = await open());
+    return { report, old: videoId, next, reopen };
   }
 
   it('changes nothing, and is answered with the attempt as it is', async () => {
@@ -89,8 +88,19 @@ describe.each(Object.entries(PLACES))('a late report of the file %s had before',
     expect(done.status === 'ok' && done.attempt.completedAt).toBeInstanceOf(Date);
   });
 
-  it('counts as it did before from a page that does not say which file it shows', async () => {
-    const { report } = await replaced();
-    expect(await report(160)).toMatchObject({ status: 'ok', attempt: { timeSpentSeconds: 160 } });
+  it('is told apart from one of the new file also when it does not say which file it is of', async () => {
+    const { report, next, reopen } = await replaced();
+    // Enough to finish the new file, were it of that.
+    const late = await report(110);
+    expect(late).toMatchObject({
+      status: 'ok',
+      attempt: { completedAt: null, timeSpentSeconds: 80, positionSeconds: 0 },
+    });
+    expect(await report(90, next)).toMatchObject({ attempt: { timeSpentSeconds: 90 } });
+
+    // A page from before this counts again once it is opened again.
+    await reopen();
+    const done = await report(120);
+    expect(done.status === 'ok' && done.attempt.completedAt).toBeInstanceOf(Date);
   });
 });

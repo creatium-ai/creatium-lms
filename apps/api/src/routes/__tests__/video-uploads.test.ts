@@ -6,6 +6,7 @@ import { S3ServiceException } from '@aws-sdk/client-s3';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { schema } from '@open-lms/db';
 import { seedCourse, seedEnrolment, LINK_CONTENT, VIDEO_CONTENT } from '@open-lms/db/testing';
+import { eq } from 'drizzle-orm';
 import { openWorld, type Actor, type World } from '../../__tests__/world.js';
 import { memoryMediaStore } from '../../storage/memory-multipart.js';
 import { box, h264, mp4, pictures } from '../../videos/probe/__tests__/media-bytes.js';
@@ -251,6 +252,44 @@ describe('uploading a video', () => {
     await w.db.insert(schema.attempts).values(attempt);
     const link = await start(10, author, enrolment.courseId);
     expect([link.status, codeOf(link)]).toEqual([409, 'conflict']);
+  });
+
+  it.each([
+    [
+      'was divided into modules',
+      (id: string) =>
+        w.db
+          .update(schema.courses)
+          .set({ kind: null, contentUrl: null, completionRule: null, hasModules: true })
+          .where(eq(schema.courses.id, id)),
+      'This course is made of modules, so its content is changed there',
+    ],
+    [
+      'was started as a link',
+      async (id: string) => {
+        await w.db.update(schema.courses).set(LINK_CONTENT).where(eq(schema.courses.id, id));
+        const { id: userId } = await w.actor(['learner']);
+        const [enrolment] = await w.db
+          .insert(schema.enrolments)
+          .values({ organisationId: w.org, userId, courseId: id })
+          .returning();
+        const attempt = { organisationId: w.org, enrolmentId: enrolment.id };
+        await w.db.insert(schema.attempts).values(attempt);
+      },
+      'People have started this course, so its kind cannot change',
+    ],
+  ])('ends when its course %s meanwhile', async (_, change, message) => {
+    const uploadId = await uploaded(mp4());
+    await change(courseId);
+    const res = await complete(uploadId);
+    expect([res.status, codeOf(res)]).toEqual([409, 'conflict']);
+    expect((res.body as { error: { message: string } }).error.message).toBe(message);
+    expect((await author.call('get', `/video-uploads/${uploadId}`)).status).toBe(404);
+    const [{ state }] = await w.db
+      .select({ state: schema.videos.state })
+      .from(schema.videos)
+      .where(eq(schema.videos.id, uploadId));
+    expect(state).toBe('deleting');
   });
 
   it('can be cancelled', async () => {

@@ -38,6 +38,8 @@ export interface MockAttempt extends AttemptProgress {
   seen?: Stretch[];
   /** The time spent before its file was replaced, which counts nothing in the new one. */
   spentBefore?: number;
+  /** The launch during which its file was replaced, if one did. */
+  replacedDuring?: string | null;
   /** The latest launch: a report from any other changes nothing. */
   launchId: string | null;
   /** The uploaded file the place belongs to; null before one has played. */

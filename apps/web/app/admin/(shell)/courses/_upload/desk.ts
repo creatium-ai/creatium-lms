@@ -1,11 +1,12 @@
 import type { VideoUpload } from '@open-lms/contracts';
 import type { UploadProblem } from './api';
-import { progressOf, type DeskState, type Stage } from './desk-state';
+import { deskWith, isAt, progressOf, type DeskState, type Stage } from './desk-state';
 import type { DeskTools } from './desk-tools';
-import { hasEnded, whatBecameOf, type RunEnd } from './ending';
+import { hasEnded, throwAway, whatBecameOf, type RunEnd } from './ending';
 import { createPace } from './pace';
 import { runUpload, type Progress } from './run';
 import { forget, remember, uploadOf } from './same-file';
+import { Store } from './store';
 import { refusalText, UPLOAD_COPY as C } from './upload-copy';
 import { whyNot } from './why-not';
 
@@ -15,9 +16,7 @@ export type { DeskState, DeskTools, Stage };
 const CAN_CARRY_ON = 'unauthenticated';
 
 /** One page's uploads: the file being sent, and those left open earlier. React only draws it. */
-export class UploadDesk {
-  #state: DeskState;
-  #listeners = new Set<() => void>();
+export class UploadDesk extends Store<DeskState> {
   #run: AbortController | null = null;
   #ended: Promise<unknown> = Promise.resolve();
   #file: File | null = null;
@@ -27,37 +26,17 @@ export class UploadDesk {
     private readonly tools: DeskTools,
     found: readonly VideoUpload[],
   ) {
-    this.#state = {
-      stage: { kind: 'choosing' },
-      open: found,
-      problem: null,
-      canRetry: false,
-      said: '',
-    };
-  }
-
-  readonly subscribe = (listener: () => void): (() => void) => {
-    this.#left = false;
-    this.#listeners.add(listener);
-    return () => {
-      this.#listeners.delete(listener);
-      if (this.#listeners.size === 0) {
+    super(deskWith(found), (isWatched) => {
+      this.#left = !isWatched;
+      if (!isWatched) {
         // The page is gone: stop sending. What was sent stays on the LMS.
-        this.#left = true;
         this.#run?.abort();
       }
-    };
-  };
-
-  readonly state = (): DeskState => this.#state;
-
-  #set(change: Partial<DeskState>): void {
-    this.#state = { ...this.#state, ...change };
-    this.#listeners.forEach((listener) => listener());
+    });
   }
 
   #refuse(problem: string, canRetry = false): void {
-    this.#set({ stage: { kind: 'choosing' }, problem, canRetry });
+    this.set({ stage: { kind: 'choosing' }, problem, canRetry });
   }
 
   #why({ code, limit }: UploadProblem): string {
@@ -66,12 +45,12 @@ export class UploadDesk {
 
   #drop(uploadId: string): void {
     forget(uploadId);
-    this.#set({ open: this.#state.open.filter((upload) => upload.uploadId !== uploadId) });
+    this.set({ open: this.state().open.filter((upload) => upload.uploadId !== uploadId) });
   }
 
   /** Back to choosing, for one more. */
   readonly again = (): void => {
-    this.#set({ stage: { kind: 'choosing' }, problem: null, said: '' });
+    this.set({ stage: { kind: 'choosing' }, problem: null, said: '' });
   };
 
   /**
@@ -80,15 +59,15 @@ export class UploadDesk {
    */
   readonly choose = async (file: File, only?: VideoUpload): Promise<void> => {
     this.#file = file;
-    this.#set({ stage: { kind: 'starting', fileName: file.name }, problem: null, said: '' });
+    this.set({ stage: { kind: 'starting', fileName: file.name }, problem: null, said: '' });
     const wrong = await whyNot(file, only);
     if (wrong !== null) {
       this.#refuse(wrong);
       return;
     }
-    const known = only ?? (this.tools.looksItself ? null : uploadOf(file, this.#state.open));
+    const known = only ?? (this.tools.looksItself ? null : await uploadOf(file, this.state().open));
     if (known) {
-      remember(known.uploadId, file);
+      await remember(known.uploadId, file);
       await this.#carryOn(known, file);
       return;
     }
@@ -100,7 +79,8 @@ export class UploadDesk {
 
   async #start(file: File): Promise<void> {
     const body = { fileName: file.name.trim(), byteSize: file.size };
-    const started = await this.tools.start(body, file);
+    const { open } = this.state();
+    const started = await this.tools.start(body, file, open);
     if (!started) {
       this.again();
       return;
@@ -110,9 +90,13 @@ export class UploadDesk {
       return;
     }
     const { uploadId } = started.data;
-    remember(uploadId, file);
-    const others = this.#state.open.filter((upload) => upload.uploadId !== uploadId);
-    this.#set({ open: [...others, started.data] });
+    await remember(uploadId, file);
+    if (this.tools.looksItself && open.some((upload) => upload.uploadId === uploadId)) {
+      // Known from before, so it may have become a video meanwhile.
+      await this.#carryOn(started.data, file);
+      return;
+    }
+    this.set({ open: [...this.state().open, started.data] });
     await this.#send(started.data, file);
   }
 
@@ -139,7 +123,7 @@ export class UploadDesk {
     const { tools } = this;
     const pace = createPace();
     const show = (progress: Progress, secondsLeft: number | null) =>
-      this.#set({ stage: { kind: 'sending', upload, progress, secondsLeft }, problem: null });
+      this.set({ stage: { kind: 'sending', upload, progress, secondsLeft }, problem: null });
     show(progressOf(upload), null);
     // A paused run may still wait for an answer, and holds the lock that keeps other tabs out.
     await this.#ended;
@@ -171,25 +155,35 @@ export class UploadDesk {
     }
     if (end.kind === 'done') {
       this.#drop(upload.uploadId);
-      this.#set({ stage: { kind: 'done', course: end.course }, problem: null });
+      this.set({ stage: { kind: 'done', course: end.course }, problem: null });
       return;
     }
     if (end.kind === 'stopped') {
-      if (end.code === CAN_CARRY_ON && this.#state.stage.kind === 'sending') {
+      if (end.code === CAN_CARRY_ON && this.state().stage.kind === 'sending') {
         this.#pauseWith(this.#why(end));
         return;
       }
-      if (hasEnded(end.code)) {
+      if (hasEnded(end)) {
         this.#drop(upload.uploadId);
       }
       this.#refuse(this.#why(end));
     }
   }
 
+  /** It was to be thrown away, and became a video before that. Another file may be on its way. */
+  #finishedFirst(upload: VideoUpload, end: RunEnd): void {
+    const { stage } = this.state();
+    if (stage.kind === 'choosing' || isAt(stage, upload.uploadId)) {
+      this.#settle(upload, end);
+    } else {
+      this.#drop(upload.uploadId);
+    }
+  }
+
   #pauseWith(problem: string | null): void {
-    const { stage } = this.#state;
+    const { stage } = this.state();
     if (stage.kind === 'sending') {
-      this.#set({ stage: { ...stage, kind: 'paused', secondsLeft: null }, problem });
+      this.set({ stage: { ...stage, kind: 'paused', secondsLeft: null }, problem });
     }
   }
 
@@ -199,29 +193,34 @@ export class UploadDesk {
   };
 
   readonly resume = async (): Promise<void> => {
-    const { stage } = this.#state;
+    const { stage } = this.state();
     if (stage.kind === 'paused' && this.#file) {
-      this.#set({ stage: { kind: 'starting', fileName: stage.upload.fileName }, problem: null });
+      this.set({ stage: { kind: 'starting', fileName: stage.upload.fileName }, problem: null });
       await this.#carryOn(stage.upload, this.#file);
     }
   };
 
-  /** Removes what was sent, and says whether it is gone. The course stays as it is. */
+  /** Removes what was sent, and says whether it did. One that is a video by now is not touched. */
   readonly cancel = async (uploadId: string): Promise<boolean> => {
-    const { stage } = this.#state;
-    const isMine =
-      (stage.kind === 'sending' || stage.kind === 'paused') && stage.upload.uploadId === uploadId;
+    const upload = this.state().open.find((one) => one.uploadId === uploadId);
+    if (!upload) {
+      return false;
+    }
+    const isMine = isAt(this.state().stage, uploadId);
     if (isMine) {
       this.pause();
     }
-    const answer = await this.tools.cancel(uploadId);
-    // Not found is what was asked for: it is gone.
-    if (!answer.ok && answer.code !== 'not_found') {
-      this.#set({ problem: C.notCancelled, canRetry: false });
+    const result = await throwAway(this.tools, uploadId);
+    if (result === 'kept') {
+      this.set({ problem: C.notCancelled, canRetry: false });
+      return false;
+    }
+    if (result !== 'cancelled') {
+      this.#finishedFirst(upload, result);
       return false;
     }
     this.#drop(uploadId);
-    this.#set({
+    this.set({
       problem: null,
       said: C.cancelled,
       ...(isMine ? { stage: { kind: 'choosing' } } : {}),

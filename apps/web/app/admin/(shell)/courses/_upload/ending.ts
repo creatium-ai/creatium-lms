@@ -1,16 +1,17 @@
 import type { CompletedUpload } from '../../../../_api/course-shape';
-import type { UploadApi, UploadProblem } from './api';
+import type { Answer, UploadApi, UploadProblem } from './api';
 
 export type RunEnd =
   | { kind: 'done'; course: CompletedUpload }
-  /** It cannot go on: `code` is the API's, or `file_unreadable`. */
-  | ({ kind: 'stopped' } & UploadProblem)
+  /** It cannot go on: `code` is the API's, or `file_unreadable`. `isOver`: that ended it, too. */
+  | ({ kind: 'stopped'; isOver?: true } & UploadProblem)
   /** The caller asked it to stop: paused, cancelled or gone from the page. */
   | { kind: 'left' };
 
 // After any other code the upload stays on the list, to carry on or cancel.
 const ENDED = new Set(['not_found', 'unsupported_video', 'video_unreadable']);
-export const hasEnded = (code: string): boolean => ENDED.has(code);
+export const hasEnded = ({ code, isOver }: Extract<RunEnd, { kind: 'stopped' }>): boolean =>
+  isOver === true || ENDED.has(code);
 
 /**
  * An upload that cannot be read any more: just made the course's video, in another browser or by
@@ -26,4 +27,30 @@ export async function whatBecameOf(api: UploadApi, uploadId: string): Promise<Ru
     code: answer.code === 'conflict' ? 'not_found' : answer.code,
     limit: answer.limit,
   };
+}
+
+export interface CancelTools extends UploadApi {
+  cancel: (uploadId: string) => Promise<Answer<unknown>>;
+}
+
+/**
+ * Throws an upload away. One that the API does not know any more may have become a video first,
+ * in another tab or browser, and nothing was canceled then.
+ */
+export async function throwAway(
+  tools: CancelTools,
+  uploadId: string,
+): Promise<'cancelled' | 'kept' | Extract<RunEnd, { kind: 'done' }>> {
+  const answer = await tools.cancel(uploadId);
+  if (answer.ok) {
+    return 'cancelled';
+  }
+  if (answer.code !== 'not_found') {
+    return 'kept';
+  }
+  const end = await whatBecameOf(tools, uploadId);
+  if (end.kind === 'done') {
+    return end;
+  }
+  return end.kind === 'stopped' && hasEnded(end) ? 'cancelled' : 'kept';
 }

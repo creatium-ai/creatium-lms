@@ -1,12 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { and, asc, count, eq, inArray, or, sql } from 'drizzle-orm';
-import { holdCompanyStorage } from '../company-storage.js';
 import { type VideoRefusal } from '../audit-videos.js';
 import { recordAudit, type AuditActor, type Transaction } from '../audit.js';
 import { type PackageTarget } from '../courses/modules/packages.js';
-import { holdForItems } from '../courses/modules/publish.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { givingWay, holdCompanyLast, holdCourseOfUpload } from './give-way.js';
 import { refusalOfPlace, type UploadPlaceRefusal } from './place.js';
 
 const { videos } = schema;
@@ -70,7 +69,7 @@ async function refusalToStart(
   limits: UploadLimits,
 ): Promise<StartRefusal | undefined> {
   // Held to the end, so two starts for one course are counted one after the other.
-  const course = await holdForItems(tx, actor.organisationId, upload.courseId);
+  const course = await holdCourseOfUpload(tx, actor.organisationId, upload.courseId);
   if (!course) {
     return 'not_found';
   }
@@ -94,12 +93,12 @@ export function startVideoUpload(
   upload: NewUpload,
   limits: UploadLimits,
 ): Promise<StartResult> {
-  return db.transaction(async (tx) => {
+  return givingWay(db, async (tx) => {
     const refusal = await refusalToStart(tx, actor, upload, limits);
     if (refusal) {
       return { status: refusal };
     }
-    await holdCompanyStorage(tx, actor.organisationId, upload.byteSize);
+    await holdCompanyLast(tx, actor.organisationId, upload.byteSize);
     const id = randomUUID();
     const [video] = await tx
       .insert(videos)

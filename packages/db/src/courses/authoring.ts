@@ -154,13 +154,14 @@ export async function changeCourse(
 ): Promise<CourseChangeResult> {
   const { content } = changes;
   // Held to the end, and a launch asks for a share of the same row: the kind cannot change
-  // between this look at the attempts and the write.
+  // between this look at the attempts and the write. No key update: a package asks for the company
+  // next, and whoever adds a person holds that while the rules enrol them in this course.
   const { kind, published, hasModules, videoId } = courses;
   const [current] = await tx
     .select({ kind, published, hasModules, videoId })
     .from(courses)
     .where(inOrganisation(organisationId, id))
-    .for('update');
+    .for('no key update');
   if (!current) {
     return { status: 'not_found' };
   }

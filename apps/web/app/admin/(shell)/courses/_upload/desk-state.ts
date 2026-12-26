@@ -24,6 +24,24 @@ export interface DeskState {
   said: string;
 }
 
+/** How a page starts, with the uploads that were found open. */
+export const deskWith = (open: readonly VideoUpload[]): DeskState => ({
+  stage: { kind: 'choosing' },
+  open,
+  problem: null,
+  canRetry: false,
+  said: '',
+});
+
+/** Whether this upload is the one that the page is at. */
+export const isAt = (stage: Stage, uploadId: string): boolean =>
+  (stage.kind === 'sending' || stage.kind === 'paused') && stage.upload.uploadId === uploadId;
+
+/** Whether an upload can still be thrown away: not once it is in the course, or being checked. */
+export const canCancel = ({ stage, open }: DeskState, uploadId: string | null): boolean =>
+  open.some((upload) => upload.uploadId === uploadId) &&
+  !(stage.kind === 'sending' && stage.progress.phase === 'checking' && isAt(stage, uploadId ?? ''));
+
 /** How far an upload is before anything more of it is sent. */
 export const progressOf = (upload: VideoUpload): Progress => ({
   phase: 'sending',

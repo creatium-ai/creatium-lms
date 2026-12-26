@@ -12,7 +12,8 @@ import { startUpload } from './api';
 import { useCloseWarning, useHeldBack, useHeldLinks, useScreenOn } from './browser';
 import { CancelQuestion } from './CancelQuestion';
 import { Choosing, saidOf } from './Choosing';
-import type { DeskState, Stage, UploadDesk } from './desk';
+import type { DeskState, UploadDesk } from './desk';
+import { canCancel } from './desk-state';
 import { Done } from './Done';
 import { OpenUploads } from './OpenUploads';
 import { Sending } from './Sending';
@@ -45,7 +46,8 @@ function Header({ course, has }: Omit<UploadScreenProps, 'open'>): JSX.Element {
   );
 }
 
-function useQuestions(desk: UploadDesk, stage: Stage) {
+function useQuestions(desk: UploadDesk, state: DeskState) {
+  const { stage } = state;
   const router = useRouter();
   const [leaving, setLeaving] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState<string | null>(null);
@@ -68,7 +70,7 @@ function useQuestions(desk: UploadDesk, stage: Stage) {
         onConfirm={() => router.push(leaving ?? COURSES_PATH)}
       />
       <CancelQuestion
-        uploadId={cancelling}
+        uploadId={canCancel(state, cancelling) ? cancelling : null}
         onCancel={(id) => void desk.cancel(id)}
         onClose={() => setCancelling(null)}
       />
@@ -124,7 +126,7 @@ export function UploadScreen({ course, has, hasCaptions, open }: UploadScreenPro
     open,
   );
   const { stage, problem } = state;
-  const { questions, askCancel } = useQuestions(desk, stage);
+  const { questions, askCancel } = useQuestions(desk, state);
   const running = stage.kind === 'sending' || stage.kind === 'paused' ? stage : null;
   const picker = useSameFile(desk);
   const isBusy = running !== null || stage.kind === 'starting';

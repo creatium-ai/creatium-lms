@@ -6,6 +6,7 @@ import type { JSX } from 'react';
 import * as O from './open-styles';
 import * as S from './styles';
 import { keptFor, receivedText, UPLOAD_COPY as C } from './upload-copy';
+import { useStalled } from './useStalled';
 
 export interface OpenUploadsProps {
   uploads: readonly VideoUpload[];
@@ -20,6 +21,7 @@ export interface OpenUploadsProps {
 function Row(props: OpenUploadsProps & { upload: VideoUpload }): JSX.Element {
   const { upload, about, onGoOn, canGoOn, onCancel } = props;
   const { fileName } = upload;
+  const isStalled = useStalled(upload);
   return (
     <O.OpenRow>
       <div>
@@ -29,7 +31,7 @@ function Row(props: OpenUploadsProps & { upload: VideoUpload }): JSX.Element {
           {receivedText(upload)}. {keptFor(upload, Date.now())}.
         </S.Soft>
       </div>
-      {upload.state === 'completing' ? null : (
+      {upload.state === 'completing' && !isStalled ? null : (
         <S.Buttons>
           {onGoOn && canGoOn?.(upload) ? (
             <Button aria-label={`${C.carryOn}: ${fileName}`} onClick={() => onGoOn(upload)}>

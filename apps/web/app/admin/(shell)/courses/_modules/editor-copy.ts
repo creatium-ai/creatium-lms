@@ -55,6 +55,7 @@ export const EDITOR_COPY = {
   sameFile: (fileName: string): string => `Choose ${quoted(fileName)} again.`,
   uploadInto: (module: string): string => `New lesson in ${module}`,
   uploadFor: (title: string): string => `New video for ${quoted(title)}`,
+  finishedFirst: 'This video is in the course already. Load this page again if you do not see it.',
   uploadNowhere: 'The module or lesson it was for is gone.',
   closeCheckingTitle: 'Close before the check is done?',
   closeChecking: 'The video may still be added. Load this page again to see it.',

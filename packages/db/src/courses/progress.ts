@@ -11,7 +11,7 @@ import {
   type AttemptState,
 } from './attempt-state.js';
 import { holdAttempt } from './items/total.js';
-import { spentOnThis, whilePlaying } from './played-file.js';
+import { hasOneFileSince, spentOnThis, whilePlaying } from './played-file.js';
 import { rowsOf } from './raw.js';
 import { seenWith, type AddSeen, type SeenParts } from './seen.js';
 
@@ -38,7 +38,10 @@ export interface ProgressReport extends AttemptOwner {
   /** Play time of the whole attempt so far, as the player counts it. */
   watchedSeconds: number;
   positionSeconds: number;
-  /** The uploaded file this player shows. Of a file the attempt no longer plays, nothing counts. */
+  /**
+   * The uploaded file this player shows. Of a file the attempt no longer plays, nothing counts, and
+   * nor does a report without this once the file was replaced during the launch.
+   */
   videoId?: string;
   /** Adds the parts this player showed. Without it all play time counts, as it did before. */
   addSeen?: AddSeen;
@@ -167,10 +170,11 @@ const isConfirmed = ({ row }: Content): SQL => sql`${row}.completion_rule = 'on_
 const isCurrent = ({ launchId }: ProgressReport): SQL =>
   sql`attempts.state->>'launchId' = ${launchId}::text`;
 
-// A page from before this does not say which file it shows.
-const isOfFile = ({ videoId }: ProgressReport): SQL =>
+// A page from before this does not say which file it shows. That is known only while its launch
+// has had one: after a replacement, its reports count again from the next launch.
+const isOfFile = ({ videoId, launchId }: ProgressReport): SQL =>
   videoId === undefined
-    ? sql`true`
+    ? hasOneFileSince(launchId)
     : sql`attempts.state->>'videoId' = ${videoId.toLowerCase()}::text`;
 
 function recorded(report: ProgressReport, content: Content, seen: SeenParts | undefined): SQL {

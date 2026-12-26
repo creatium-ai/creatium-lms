@@ -13,9 +13,19 @@ export function playFile(attempt: MockAttempt, { videoId }: VideoFile): void {
     attempt.positionSeconds = 0;
     delete attempt.seen;
     attempt.spentBefore = attempt.timeSpentSeconds;
+    attempt.replacedDuring = attempt.launchId;
   }
   attempt.videoId = videoId;
 }
+
+/**
+ * Whether a report is of the file that the attempt plays. One that does not say so is taken for it,
+ * unless its launch has had another file.
+ */
+export const isOfFile = (attempt: MockAttempt, { videoId }: ProgressReportBody): boolean =>
+  videoId === undefined
+    ? typeof attempt.replacedDuring !== 'string' || attempt.replacedDuring !== attempt.launchId
+    : videoId === attempt.videoId;
 
 const spentOnThis = ({ spentBefore = 0 }: MockAttempt, total: number): number =>
   total - spentBefore;
