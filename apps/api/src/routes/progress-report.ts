@@ -30,6 +30,7 @@ import { learnersPage, progressPage } from '../progress/learners-page.js';
 import { mustSee, mustSeeAmong } from '../progress/must-see.js';
 import { coursePage } from './course-page.js';
 import { EnrolmentListKey } from './course-shapes.js';
+import { courseLearnersTool, courseProgressTool, personProgressTool } from './progress-tools.js';
 
 // Someone who holds it over a unit reads about the people in it and below it, and nobody else:
 // no name, no count and no course that only others have.
@@ -58,6 +59,7 @@ function registerCourseReports(api: Api, db: () => Database): void {
     access: ACCESS,
     query: ReportCourseListQuery,
     response: ReportCourseList,
+    mcp: courseProgressTool,
     // The response shape keeps only what a progress reader may see of a course.
     handler: ({ scope, query }) => reportPage(db(), scope, query),
   });
@@ -74,6 +76,7 @@ function registerCourseReports(api: Api, db: () => Database): void {
     params: CourseParams,
     query: CourseLearnersQuery,
     response: CourseProgress,
+    mcp: courseLearnersTool,
     handler: async ({ principal, scope, params, query: { cursor, ...query } }) => {
       await mustSeeAmong(db(), { principal, scope }, query);
       const after = decodeCursor(EnrolmentListKey, cursor);
@@ -140,6 +143,7 @@ function registerPersonReport(api: Api, db: () => Database): void {
     params: PersonParams,
     query: CourseProgressQuery,
     response: PersonCourseList,
+    mcp: personProgressTool,
     errors: ['not_found'],
     handler: async ({ scope, params, query }) => {
       const page = await listPersonCourses(db(), {

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { AUDIT_LIMITS } from '../audit.js';
+import { PersonStatus } from '../people.js';
 import { Cmi5Launch } from './cmi5.js';
 import { CourseContent, CourseKind, MAX_VIDEO_SECONDS } from './content.js';
 import { CourseCover } from './cover.js';
@@ -235,6 +236,8 @@ export const LearnerProgress = z.object({
   displayName: z.string().nullable(),
   /** Only for someone without a name, to tell them apart. Null for everyone else. */
   email: z.string().nullable(),
+  /** Someone deactivated is still listed, though no count has them. */
+  status: PersonStatus.optional(),
   enrolledAt: Timestamp,
   removedAt: Timestamp.nullable(),
   completedAt: Timestamp.nullable(),
@@ -262,9 +265,9 @@ export const PersonCourse = LearnerProgress.omit({
   userId: true,
   displayName: true,
   email: true,
+  status: true,
   byHand: true,
   ownDueAt: true,
-  endsAt: true,
 }).extend({
   course: ReportCourse.omit({ learners: true, completed: true }),
 });

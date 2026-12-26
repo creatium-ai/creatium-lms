@@ -17,6 +17,7 @@ const toProgress = <T extends EnrolmentProgress>(item: T) => ({
   removedAt: isoOrNull(item.removedAt),
   completedAt: isoOrNull(item.completedAt),
   dueAt: isoOrNull(item.dueAt),
+  endsAt: isoOrNull(item.endsAt),
   attempt: toAttemptProgressOrNull(item.attempt),
 });
 
@@ -39,7 +40,6 @@ export async function learnersPage(db: Database, asked: CourseLearnersRequest) {
   const items = page.items.map((item) => ({
     ...item,
     ownDueAt: isoOrNull(item.ownDueAt),
-    endsAt: isoOrNull(item.endsAt),
   }));
   return progressPage(db, asked.scope, { ...page, items });
 }

@@ -24,6 +24,7 @@ import { peoplePolicy } from '../people/policy.js';
 import { type CodeSetup } from '../people/sign-in-code.js';
 import { registerPeopleAccessRoutes } from './people-access.js';
 import { registerPeopleImportRoutes } from './people-import.js';
+import { findPeopleTool, personTool } from './people-tools.js';
 
 const PERSON_PATH = '/people/:id';
 const MANAGE_PEOPLE = 'people.manage';
@@ -54,6 +55,7 @@ function registerReading(api: Api, db: () => Database): void {
     access: READ_PEOPLE,
     query: PeopleQuery,
     response: PeoplePage,
+    mcp: findPeopleTool,
     handler: async ({ principal, scope, query }) => {
       const page = await listPeople(db(), scope, {
         search: query.q,
@@ -75,6 +77,7 @@ function registerReading(api: Api, db: () => Database): void {
     access: READ_PEOPLE,
     params: PersonParams,
     response: Person,
+    mcp: personTool,
     handler: async ({ principal, scope, params }) => {
       const person = await findPerson(db(), scope, params.id);
       if (!person) {

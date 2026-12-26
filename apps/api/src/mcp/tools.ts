@@ -42,13 +42,13 @@ export const toolsFor = (principal: Principal, tools: readonly PreparedTool[]): 
 
 /**
  * The arguments of a read as a request would send them. The SDK has already read them with the
- * route's schemas, and those know yes and no only as text.
+ * route's schemas, and some of those know yes, no and a number only as text.
  */
 export const asText = (args: Record<string, unknown>): Record<string, unknown> =>
   Object.fromEntries(
     Object.entries(args).map(([name, value]) => [
       name,
-      typeof value === 'boolean' ? String(value) : value,
+      typeof value === 'boolean' || typeof value === 'number' ? String(value) : value,
     ]),
   );
 

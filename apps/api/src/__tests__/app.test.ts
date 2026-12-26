@@ -173,19 +173,30 @@ describe('the routes', () => {
   });
 
   // Adding a tool lets an AI assistant call the route for the signed-in person, so it is on purpose.
-  it('offer only five reads for learners and three for who makes courses as MCP tools', () => {
+  it('offer only these reads as MCP tools', () => {
     const tools = declared.flatMap((r) =>
       [r.mcp ?? []].flat().map((tool) => `${tool.name} ${r.method} ${r.path}`),
     );
     expect(tools).toEqual([
       'get_current_user get /me',
+      'find_people get /people',
+      'get_person get /people/:id',
       'get_my_learning_profile get /me/profile',
+      'list_groups get /groups',
+      'list_group_members get /groups/:id/members',
+      'list_teams get /org-units',
+      'list_team_members get /org-units/:id/members',
       'list_courses_i_manage get /courses',
       'get_course_content get /courses/:courseId/content',
       'get_lesson_page get /lesson-pages/:pageId/markdown',
       'list_my_courses get /me/courses',
       'get_course get /me/courses/:courseId',
       'get_my_progress get /me/progress',
+      'list_course_progress get /progress/courses',
+      'list_course_learners get /progress/courses/:courseId/learners',
+      'get_person_progress get /progress/people/:id/courses',
+      'get_progress_summary get /progress/summary',
+      'list_team_progress get /progress/units',
     ]);
   });
 

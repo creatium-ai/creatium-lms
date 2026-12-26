@@ -169,7 +169,7 @@ describe('the learners of a course by how they stand', () => {
   });
 
   it('say whose account is deactivated', async () => {
-    const marked = (await listed('all')).filter(({ deactivated }) => deactivated);
+    const marked = (await listed('all')).filter(({ status }) => status === 'deactivated');
     expect(names(marked)).toEqual(['late but deactivated']);
   });
 

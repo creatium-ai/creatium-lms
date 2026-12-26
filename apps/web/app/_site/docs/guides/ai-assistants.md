@@ -4,7 +4,7 @@ Learners can ask an assistant "Which courses do I have?" or "How far am I?" It r
 
 ## Before you start
 
-The assistant gets the learner's name, email, skills, courses and progress. From people who make courses it also gets the courses of your company, drafts too. Turn this on only if your organization allows that. Your LMS needs a public https address, and you need access to [Keycloak's console](own-server.md#open-the-keycloak-console).
+The assistant gets the learner's name, email, skills, courses and progress. From people who make courses it also gets the courses of your company, drafts too. Once you turn on the tools for people, admins, managers and auditors also share other people's names, emails, roles, groups and teams. Once you turn on the tools for progress, they share other people's results, and whose they are: the name, or the email of someone without a name. That is so with the tools for people off, too. Turn this on only if your organization allows that. Your LMS needs a public https address, and you need access to [Keycloak's console](own-server.md#open-the-keycloak-console).
 
 ## Turn it on
 
@@ -41,6 +41,13 @@ People who make courses can ask "What is in our fire safety course?" Their assis
 - The modules and lessons in them, and the pages written here
 - The full address of each lesson that is a link. Some addresses open a document for anyone who has them
 
-Learners and team managers don't get this. It has no switch of its own: turning assistants off turns it off too.
+Learners and team managers don't get this.
+
+Admins, managers and auditors can ask "Who still has to finish the fire course?" An admin turns this on first, under **Settings**, **Connections**, **MCP**. Their assistant can then also read, only for the people they may see:
+
+- With **People** on: names, emails, roles, groups and teams
+- With **Progress** on: how each person does in their courses, with dates, time spent and scores, and their name, or their email when they have no name
+
+A manager of a team gets this for their own team only. Each group of tools has a switch there.
 
 The full guides are `docs/connect-claude.md` and `docs/connect-chatgpt.md`.
