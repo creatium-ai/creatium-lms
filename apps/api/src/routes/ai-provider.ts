@@ -7,7 +7,7 @@ import {
 import { chooseAiProvider, removeAiProvider, saveAiProvider, type Database } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
-import { timeSeen } from '../http/time-seen.js';
+import { seenOf } from '../http/seen.js';
 import { settingsOf } from '../modules/ai-provider/describe.js';
 import { boxOf, endpointFor, keyMoved, keyNeeded } from '../modules/ai-provider/input.js';
 import { ownerOf, type AiProviders } from '../modules/ai-provider/settings.js';
@@ -47,7 +47,7 @@ function registerSave(api: Api, db: GetDb, ai: AiProviders): void {
         provider,
         model,
         endpoint,
-        seenChangedAt: timeSeen(seenChangedAt),
+        seenChangedAt: seenOf({ savedAt: seenChangedAt }),
         ...(key && { key: { ...box.seal(key, owner), lastFour: key.slice(-4) } }),
       });
       if (result !== 'saved') {
@@ -89,7 +89,7 @@ function registerRemove(api: Api, db: GetDb, ai: AiProviders): void {
     errors: ['not_found', 'conflict'],
     handler: async ({ principal, requestId, params: { provider }, query }) => {
       const actor = actorOf(principal, requestId);
-      const seen = timeSeen(query.seenChangedAt);
+      const seen = seenOf({ savedAt: query.seenChangedAt });
       const result = await removeAiProvider(db(), actor, policy, provider, seen);
       if (result !== 'done') {
         throw REFUSALS[result]();

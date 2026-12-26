@@ -7,7 +7,7 @@ import {
 import { aiKeyMoved, findAiKey, type Database } from '@open-lms/db';
 import { type Log } from '../http/request-context.js';
 import { type Api } from '../http/route.js';
-import { timeSeen } from '../http/time-seen.js';
+import { seenOf } from '../http/seen.js';
 import { AiProviderError, callProvider } from '../modules/ai-provider/call.js';
 import { boxOf, endpointFor, keyMoved, keyNeeded } from '../modules/ai-provider/input.js';
 import { ownerOf, type AiProviders } from '../modules/ai-provider/settings.js';
@@ -70,7 +70,7 @@ export function registerAiProviderCheck(api: Api, db: () => Database, ai: AiProv
     handler: async ({ principal, params: { provider }, body, log }) => {
       const box = boxOf(ai);
       const endpoint = endpointFor(provider, body);
-      const seen = timeSeen(body.seenChangedAt);
+      const seen = seenOf({ savedAt: body.seenChangedAt });
       const asked = { provider, endpoint, key: body.key, seen };
       const key = await keyToCheck(db(), box, principal.organisationId, asked);
       const request = { model: body.model, key, endpoint, prompt: 'Say yes.' };

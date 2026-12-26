@@ -8,7 +8,7 @@ import {
 import { listApps, removeApp, saveApp, type ConnectorApp, type Database } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
-import { timeSeen } from '../http/time-seen.js';
+import { seenOf } from '../http/seen.js';
 import { isUnknownApp, personalProvider } from '../modules/connectors/personal.js';
 import { type Connectors } from '../modules/connectors/settings.js';
 import { actorOf } from '../people/answer.js';
@@ -92,7 +92,7 @@ function registerSave(api: Api, db: () => Database, connectors: Connectors): voi
         ...connectors.box.seal(body.clientSecret, owner),
       };
       const actor = actorOf(principal, requestId);
-      const result = await saveApp(db(), actor, policy, app, timeSeen(query.savedAt));
+      const result = await saveApp(db(), actor, policy, app, seenOf(query));
       if (result !== 'saved') {
         throw result === 'changed' ? changed() : forbidden();
       }
@@ -123,7 +123,7 @@ function registerReadyMade(api: Api, db: () => Database, connectors: Connectors)
       }
       const actor = actorOf(principal, requestId);
       const choice = { provider, clientId: null };
-      const result = await saveApp(db(), actor, policy, choice, timeSeen(query.savedAt));
+      const result = await saveApp(db(), actor, policy, choice, seenOf(query));
       if (result !== 'saved') {
         throw result === 'changed' ? changed() : forbidden();
       }
@@ -144,7 +144,7 @@ function registerRemove(api: Api, db: () => Database): void {
     errors: ['not_found', 'conflict'],
     handler: async ({ principal, requestId, params: { provider }, query }) => {
       const actor = actorOf(principal, requestId);
-      const result = await removeApp(db(), actor, policy, provider, timeSeen(query.savedAt));
+      const result = await removeApp(db(), actor, policy, provider, seenOf(query));
       if (result === 'changed') {
         throw changed();
       }
