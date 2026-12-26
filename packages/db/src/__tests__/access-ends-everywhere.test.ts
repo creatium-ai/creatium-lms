@@ -66,6 +66,12 @@ describe('the look for an enrolment that stands', () => {
     ['SQL with a table filled in', 'from ${enrolments} held where held.removed_at is null'],
     ['an alias', "const held = alias(enrolments, 'held'); isNull(held.removedAt);"],
     ['a table in a variable', 'const table = schema.enrolments; isNull(table.removedAt);'],
+    ['SQL with no name before the column', 'from enrolments where removed_at is null'],
+    [
+      'such a column after another condition',
+      'from ${enrolments} where user_id = ${id} and removed_at is null',
+    ],
+    ['such a column in a change', 'update enrolments set due_at = null where removed_at is null'],
     [
       'the relational way',
       'db.query.enrolments.findMany({ where: (row, { isNull }) => isNull(row.removedAt) });',
@@ -79,6 +85,11 @@ describe('the look for an enrolment that stands', () => {
     ['a name from no enrolment', 'isNull(courseItems.removedAt)'],
     ['a column in a variable', 'const id = enrolments.id; isNull(id.removedAt);'],
     ['a word of SQL after the table', 'delete from enrolments where removed_at < now()'],
+    ['such a column of another table', 'from course_items where removed_at is null'],
+    [
+      'one further on in the file',
+      'from enrolments e`; sql`from course_items where removed_at is null',
+    ],
   ])('leaves alone %s', (_what, source) => {
     expect(questionsIn(source)).toBe(0);
   });
