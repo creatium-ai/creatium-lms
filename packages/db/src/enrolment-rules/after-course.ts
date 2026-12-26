@@ -183,26 +183,14 @@ export const giveOwedCourses = (
       : { status: hold };
   });
 
-interface RuleAfter {
-  ruleId: string;
-  given: string;
-}
-
-/** The rules that wait for this course. The caller holds the lock of the rules. */
-export const rulesAfter = (tx: Transaction, courseId: string): Promise<RuleAfter[]> =>
-  tx
-    .select({ ruleId: enrolmentRules.id, given: enrolmentRules.courseId })
-    .from(enrolmentRules)
-    .where(eq(enrolmentRules.afterCourseId, courseId));
-
 /** The rules that waited for a deleted course went with it. Each is recorded on what it gave. */
 export async function recordRulesGone(
   tx: Transaction,
   actor: AuditActor,
   afterCourseId: string,
-  rules: readonly RuleAfter[],
+  rules: readonly { id: string; given: string }[],
 ): Promise<void> {
-  for (const { ruleId, given } of rules) {
+  for (const { id: ruleId, given } of rules) {
     const details = { ruleId, kind: 'course' as const, afterCourseId };
     await recordAudit(tx, actor, { action: 'enrolment_rule.deleted', targetId: given, details });
   }

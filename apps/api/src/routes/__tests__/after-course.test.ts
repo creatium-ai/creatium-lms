@@ -2,8 +2,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   EnrolmentRuleDryRun,
   EnrolmentRuleSaved,
+  AuditEventsPage,
   EnrolmentRulesPage,
   ErrorBody,
+  RestoredCourse,
   type LaunchResponse,
 } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
@@ -122,6 +124,21 @@ describe('a course that comes after another', () => {
         'There is no such course to finish first',
       );
     }
+  });
+
+  it('is not given any more after the first one was deleted, also when that is back', async () => {
+    await save();
+    expect((await admin.call('delete', `/courses/${basics}`)).status).toBe(200);
+    expect((await admin.call('get', rulesOf(next))).body).toMatchObject({ items: [] });
+
+    const back = await admin.call('post', `/deleted-courses/${basics}/restore`);
+    expect(RestoredCourse.parse(back.body).lost).toEqual({ enrolmentRules: 1, learningPaths: 0 });
+    expect((await admin.call('get', rulesOf(next))).body).toMatchObject({ items: [] });
+    const log = await admin.call('get', `/audit-events?subjectType=course&subjectId=${next}`);
+    expect(AuditEventsPage.parse(log.body).items.map(({ action }) => action)).toEqual([
+      'enrolment_rule.deleted',
+      'enrolment_rule.created',
+    ]);
   });
 
   it('is not for a learning path', async () => {

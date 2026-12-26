@@ -13,9 +13,12 @@ import {
   enrolmentOf,
   finishCourse,
   rulesVersion,
+  seedRule,
   setStatus,
   standing,
 } from '../../__tests__/enrolment-rules.js';
+import { seedGroup } from '../../__tests__/groups.js';
+import { seedActor } from '../../__tests__/people.js';
 import {
   constraintOf,
   openTestDb,
@@ -30,6 +33,7 @@ import {
   enrol,
   launchItem,
   removeEnrolment,
+  restoreCourse,
 } from '../../courses/index.js';
 import * as schema from '../../schema.js';
 import {
@@ -494,6 +498,11 @@ describe('losing the next course', () => {
 });
 
 describe('the first course', () => {
+  // A deleted course names who deleted it.
+  beforeEach(async () => {
+    actor = await seedActor(t.db, org, 'admin');
+  });
+
   it('can be deleted while nobody has it, and its rules go with a record', async () => {
     const ruleId = idOf(await create());
 
@@ -507,6 +516,36 @@ describe('the first course', () => {
     expect(
       await t.db.select().from(enrolmentRules).where(eq(enrolmentRules.courseId, next)),
     ).toEqual([]);
+  });
+
+  it('comes back without the rules that waited for it, and says how many there were', async () => {
+    const other = await seedCourse(t.db, org);
+    await create();
+    await create(basics, other);
+    const staying = idOf(await create(next, other));
+    await seedRule(t.db, org, basics, { kind: 'group', groupId: await seedGroup(t.db, org) });
+
+    await deleteCourse(t.db, actor, basics);
+    expect(await restoreCourse(t.db, actor, basics)).toMatchObject({
+      status: 'restored',
+      lost: { enrolmentRules: 3, learningPaths: 0 },
+    });
+
+    const left = await t.db
+      .select()
+      .from(enrolmentRules)
+      .where(eq(enrolmentRules.organisationId, org));
+    expect(left.map(({ id }) => id)).toEqual([staying]);
+    const userId = await finished();
+    expect(await nudge(userId)).toEqual({ status: 'no_rule' });
+    expect(await look(true)).toBe('nobody');
+    expect(await standing(t.db, next)).toEqual([]);
+  });
+
+  it('is not waited for by a new rule once it is deleted', async () => {
+    await deleteCourse(t.db, actor, basics);
+    expect(await create()).toEqual({ status: 'target_not_found' });
+    expect(await dry()).toEqual({ status: 'target_not_found' });
   });
 
   it('keeps its rules when it cannot be deleted', async () => {
