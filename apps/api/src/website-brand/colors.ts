@@ -80,9 +80,9 @@ function strongestOf(
     .slice(0, MOST_STRONGEST);
 }
 
+/** Only the plain color of the page is proposed, so the words must read on that too. */
 function reads(text: string, styles: Styles, page: string | null): boolean {
-  const painted = groundsOf(styles, PAGE);
-  const grounds = painted.length > 0 ? painted : [page ?? '#FFFFFF'];
+  const grounds = [page ?? '#FFFFFF', ...groundsOf(styles, PAGE)];
   return grounds.every((ground) => contrast(text, ground) >= READABLE);
 }
 

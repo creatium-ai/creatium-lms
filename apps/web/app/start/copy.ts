@@ -17,6 +17,9 @@ export const START = {
   use: (free: string) => `Use ${free}`,
 } as const;
 
+/** After "Continue with Google". */
+export const COMPANY_ONLY = { title: 'Name your company' } as const;
+
 export const CODE = {
   title: 'Check your email',
   /** The same for everyone, with an account or without. */

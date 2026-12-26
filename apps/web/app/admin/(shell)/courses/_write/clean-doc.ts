@@ -1,14 +1,14 @@
 import {
-  ContentUrl,
-  MAX_LIST_DEPTH,
   type PageBlock,
   type PageDoc,
   type PageInline,
-  type PageList,
-  type PageListItem,
-  type PageMark,
   type PageParagraph,
 } from '@open-lms/contracts';
+import { isList, listOf } from './clean-list';
+import { lookOf } from './line-look';
+import { markOf } from './clean-mark';
+import { mediaOf, textOf, UNKEPT } from './clean-media';
+import { tableOf } from './clean-table';
 
 /** A part of what the editor holds. It adds things of its own, which are not kept. */
 export interface EditorNode {
@@ -17,17 +17,6 @@ export interface EditorNode {
   attrs?: Record<string, unknown>;
   marks?: { type: string; attrs?: Record<string, unknown> }[];
   content?: EditorNode[];
-}
-
-const PLAIN_MARKS = ['bold', 'italic', 'underline'] as const;
-const UNKEPT = /[\0\p{Cs}]/gu;
-
-function markOf({ type, attrs }: NonNullable<EditorNode['marks']>[number]): PageMark[] {
-  if (type === 'link') {
-    const href = ContentUrl.safeParse(attrs?.href);
-    return href.success ? [{ type, attrs: { href: href.data } }] : [];
-  }
-  return PLAIN_MARKS.filter((plain) => plain === type).map((plain) => ({ type: plain }));
 }
 
 function inlineOf(node: EditorNode): PageInline[] {
@@ -47,61 +36,51 @@ const wordsOf = ({ content = [] }: EditorNode): { content?: PageInline[] } => {
   return words.length > 0 ? { content: words } : {};
 };
 
-const paragraphOf = (node: EditorNode): PageParagraph => ({
-  type: 'paragraph',
-  ...wordsOf(node),
-});
-
-const isList = ({ type }: EditorNode): boolean => type === 'bulletList' || type === 'orderedList';
-
-/** The items of a list. What is in a list too deep to keep comes up into the one around it. */
-function itemsOf({ content = [] }: EditorNode, depth: number): PageListItem[] {
-  return content.flatMap((item) => {
-    const parts = item.content ?? [];
-    const kept = parts.flatMap((part): PageListItem['content'] => {
-      if (!isList(part)) {
-        return [paragraphOf(part)];
-      }
-      return depth > 1 ? [listOf(part, depth - 1)] : [];
-    });
-    const raised = depth > 1 ? [] : parts.filter(isList).flatMap((part) => itemsOf(part, depth));
-    const own: PageListItem = {
-      type: 'listItem',
-      content: kept.length > 0 ? kept : [{ type: 'paragraph' }],
-    };
-    return [own, ...raised];
-  });
-}
-
-const listOf = (node: EditorNode, depth: number): PageList => ({
-  type: node.type === 'orderedList' ? 'orderedList' : 'bulletList',
-  content: itemsOf(node, depth),
-});
-
-function mediaOf({ type, attrs = {} }: EditorNode): PageBlock[] {
-  if (type === 'image' && typeof attrs.pictureId === 'string') {
-    const alt = typeof attrs.alt === 'string' ? attrs.alt.replace(UNKEPT, '') : '';
-    return [{ type, attrs: { pictureId: attrs.pictureId, alt } }];
-  }
-  return type === 'video' && typeof attrs.url === 'string'
-    ? [{ type, attrs: { url: attrs.url } }]
-    : [];
+/** Where a line stands, left out when it says nothing. */
+function paragraphOf(node: EditorNode): PageParagraph {
+  const attrs = lookOf(node.attrs);
+  const isPlain = Object.keys(attrs).length === 0;
+  return { type: 'paragraph', ...(isPlain ? {} : { attrs }), ...wordsOf(node) };
 }
 
 const headingOf = (node: EditorNode): PageBlock => ({
   type: 'heading',
-  attrs: { level: node.attrs?.level === 3 ? 3 : 2 },
+  attrs: { level: node.attrs?.level === 3 ? 3 : 2, ...lookOf(node.attrs) },
   ...wordsOf(node),
 });
 
-/** A list or a quote. One with nothing in it is left out. */
+/** The lines and lists in a part that holds only those. */
+const partsOf = (content: EditorNode[]) =>
+  content.map((part) => (isList(part) ? listOf(part, paragraphOf) : paragraphOf(part)));
+
+const EMPTY_LINE: PageParagraph = { type: 'paragraph' };
+
+/** A title with no look of its own, and what opens under it. */
+function foldOf({ content = [] }: EditorNode): PageBlock {
+  const [title, body] = content;
+  const text = (title?.content ?? []).map((part) => textOf(part.text, Infinity)).join('');
+  const parts = partsOf(body?.content ?? []);
+  return {
+    type: 'details',
+    content: [
+      { type: 'detailsSummary', ...(text ? { content: [{ type: 'text', text }] } : {}) },
+      { type: 'detailsContent', content: parts.length > 0 ? parts : [EMPTY_LINE] },
+    ],
+  };
+}
+
+/** A list, a quote or a note. One with nothing in it is left out. */
 function groupOf(node: EditorNode): PageBlock[] {
-  if (!node.content?.length) {
+  const { type, content } = node;
+  if (!content?.length) {
     return [];
   }
+  if (type === 'note') {
+    return [{ type, content: partsOf(content) }];
+  }
   return isList(node)
-    ? [listOf(node, MAX_LIST_DEPTH)]
-    : [{ type: 'blockquote', content: node.content.map(paragraphOf) }];
+    ? [listOf(node, paragraphOf)]
+    : [{ type: 'blockquote', content: content.map(paragraphOf) }];
 }
 
 function blockOf(node: EditorNode): PageBlock[] {
@@ -112,10 +91,14 @@ function blockOf(node: EditorNode): PageBlock[] {
       return [headingOf(node)];
     case 'bulletList':
     case 'orderedList':
+    case 'taskList':
     case 'blockquote':
+    case 'note':
       return groupOf(node);
-    case 'horizontalRule':
-      return [{ type: 'horizontalRule' }];
+    case 'table':
+      return tableOf(node, paragraphOf);
+    case 'details':
+      return [foldOf(node)];
     default:
       return mediaOf(node);
   }

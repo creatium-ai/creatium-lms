@@ -183,6 +183,10 @@ describe('a look', () => {
       [at('--number'), at('--cream')],
       [at('--teal'), at('--surface')],
       [at('--number'), at('--surface')],
+      [at('--teal'), at('--hover')],
+      [at('--number'), at('--hover')],
+      [LEARNER_INK, at('--hover')],
+      [LEARNER_SOFT_INK, at('--hover')],
       [LEARNER_INK, at('--surface')],
       [LEARNER_SOFT_INK, at('--surface')],
       [LEARNER_INK, paper],
@@ -197,6 +201,9 @@ describe('a look', () => {
     }
     // A large card has only a trace of the color.
     expect(contrastRatio('#FFFFFF', at('--surface'))).toBeLessThan(1.06);
+    // Seen under the pointer.
+    expect(contrastRatio(at('--hover'), at('--surface'))).toBeGreaterThan(1.02);
+    expect(at('--surface-hover')).toBe(at('--hover'));
     // Shapes without words: a button on a teal card, and a progress bar on paper.
     expect(contrastRatio(at('--gold-on-teal'), at('--teal-mid'))).toBeGreaterThanOrEqual(2.9);
     expect(contrastRatio(at('--gold'), paper)).toBeGreaterThanOrEqual(1.5);

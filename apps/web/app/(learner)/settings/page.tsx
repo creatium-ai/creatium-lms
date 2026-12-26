@@ -1,3 +1,5 @@
+import { readMySignIn } from '../../_api/my-sign-in';
+import { offersGoogle } from '../../_auth/google';
 import { loadLmsRows } from '../../_lms/rows';
 import { learnerFailure, learnerPage, learnerTitle } from '../_guard/learner-page';
 import { loadConnectors } from '../_learning/load';
@@ -10,8 +12,21 @@ interface Props {
 
 export const generateMetadata = learnerTitle<Props>(SETTINGS_TITLE);
 
+/** Asked only where Google is set up. The page stands without the answer. */
+async function opensWithGoogle(): Promise<boolean> {
+  if (!(await offersGoogle())) {
+    return false;
+  }
+  const signIn = await readMySignIn();
+  return signIn.ok && signIn.data.google !== undefined;
+}
+
 export default learnerPage<Props>(async ({ me }, { searchParams }) => {
-  const [own, lms] = await Promise.all([loadConnectors(), loadLmsRows(me.manyLms)]);
+  const [own, lms, google] = await Promise.all([
+    loadConnectors(),
+    loadLmsRows(me.manyLms),
+    opensWithGoogle(),
+  ]);
   if (!own.ok) {
     return learnerFailure(own.failure);
   }
@@ -19,5 +34,5 @@ export default learnerPage<Props>(async ({ me }, { searchParams }) => {
   const { connected: provider } = await searchParams;
   // Anyone can write the address, so it is believed only when the account really is connected.
   const fresh = own.data.find(({ id, connected }) => connected && id === provider);
-  return <Settings connectors={own.data} justConnected={fresh?.name} lms={lms} />;
+  return <Settings connectors={own.data} justConnected={fresh?.name} google={google} lms={lms} />;
 });

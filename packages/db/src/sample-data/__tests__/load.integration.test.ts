@@ -76,7 +76,7 @@ describe('loading', () => {
       .select()
       .from(schema.organisations)
       .where(eq(schema.organisations.id, SAMPLE_ORGANISATION_ID));
-    expect(org.name).toBe('Sample organisation');
+    expect(org.name).toBe('Sample organization');
     expect(org.createdAt).toEqual(new Date('2026-05-25T09:00:00Z'));
     expect(await t.db.select().from(schema.organisationSetups)).toEqual([
       {

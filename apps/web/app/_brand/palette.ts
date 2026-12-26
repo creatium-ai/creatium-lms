@@ -84,3 +84,9 @@ export function paletteOf(look: BrandLook): Palette {
     accent: readable(accentColor, page, SMALL_WORDS),
   };
 }
+
+/** The same accent tint in the editor and on learners' pages. */
+export function accentLight(accent: string): string {
+  const color = toHsl(accent);
+  return toHex({ ...color, l: Math.max(color.l, 0.66) });
+}

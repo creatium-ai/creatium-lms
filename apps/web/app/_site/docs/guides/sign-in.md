@@ -1,5 +1,7 @@
 # Sign-in with Google, Microsoft or Okta
 
+For Google alone, [Continue with Google](google.md) is simpler.
+
 Add a sign-in button next to the password. It takes about 15 minutes and happens in Keycloak, the sign-in service that comes with the LMS.
 
 ## Before you start

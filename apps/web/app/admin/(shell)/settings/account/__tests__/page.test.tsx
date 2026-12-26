@@ -7,7 +7,12 @@ import { resetNavigation } from '../../../../../../test/next-navigation';
 import { renderInTheme } from '../../../../../../test/render';
 import type { ApiFailure } from '../../../../../_api/call';
 import { loadMe } from '../../../../../_api/me';
-import { deleteMyTwoStep, putMyPassword, readMySignIn } from '../../../../../_api/my-sign-in';
+import {
+  deleteMyGoogle,
+  deleteMyTwoStep,
+  putMyPassword,
+  readMySignIn,
+} from '../../../../../_api/my-sign-in';
 import { loadLmsRows } from '../../../../../_lms/rows';
 import { addressesOf } from '../addresses';
 import AccountPage from '../page';
@@ -23,6 +28,7 @@ vi.mock('../../../../../_api/my-sign-in', () => ({
   readMySignIn: vi.fn(),
   putMyPassword: vi.fn(),
   deleteMyTwoStep: vi.fn(),
+  deleteMyGoogle: vi.fn(),
 }));
 
 const TYPED = ['Cloud', 'Grove', '47'].join(' ');
@@ -37,9 +43,9 @@ const ON: MySignIn = {
   password: { set: true, canChange: true },
   twoStep: { on: true, canTurnOn: false, canTurnOff: true },
 };
-const refused = (code: ApiFailure['code']) => ({
+const refused = (code: ApiFailure['code'], status = 400) => ({
   ok: false as const,
-  failure: { code, status: 400, requestId: null },
+  failure: { code, status, requestId: null },
 });
 const open = async (signIn: MySignIn, query: Record<string, string> = {}) => {
   vi.mocked(readMySignIn).mockResolvedValue({ ok: true, data: signIn });
@@ -218,6 +224,28 @@ it('offers a retry when it could not be read', async () => {
   expect(screen.queryByText('Two-step sign-in')).toBeNull();
 });
 
+it('goes on saying that the password is saved when it cannot be read again after that', async () => {
+  vi.mocked(putMyPassword).mockResolvedValue({ ok: true, data: ON });
+  vi.mocked(readMySignIn).mockResolvedValue({ ok: true, data: START });
+  const props = { searchParams: Promise.resolve({}) };
+  const { rerender } = renderInTheme(await AccountPage(props));
+  await click('Create password');
+  await userEvent.type(field(), TYPED);
+  await click('Save password');
+  await screen.findByText('Your password is saved.');
+
+  vi.mocked(readMySignIn).mockResolvedValue(refused('auth_unavailable', 503));
+  rerender(await AccountPage(props));
+
+  expect(screen.getByText('Your password is saved.')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Change password' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+
+  vi.mocked(readMySignIn).mockResolvedValue(refused('unauthenticated', 401));
+  rerender(await AccountPage(props));
+  expect(screen.queryByText('Your password is saved.')).toBeNull();
+});
+
 it('lists the LMSs of the account, for someone who has more than this one', async () => {
   const pine = { name: 'Pine School', address: null, logo: null, role: 'Admin', runs: true };
   vi.mocked(loadLmsRows).mockResolvedValue([
@@ -239,4 +267,26 @@ it('comes back to this page from every way to sign in', () => {
   expect(read(to.again)).toEqual({ again: '1', returnTo: PATH });
   expect(read(to.passwordAgain)).toEqual({ again: '1', returnTo: `${PATH}?password=1` });
   expect(read(to.turnOn)).toEqual({ setup: 'two-step', returnTo: PATH });
+});
+
+it('shows that Google opens the account, and ends that after a question', async () => {
+  await open(START);
+  expect(screen.queryByText('Google')).toBeNull();
+  cleanup();
+  await open({ ...START, google: { since: '2026-01-05T10:00:00.000Z' } });
+  expect(screen.getByText('Connected')).toBeTruthy();
+
+  vi.mocked(deleteMyGoogle).mockResolvedValueOnce(refused('internal'));
+  await click('Disconnect Google');
+  expect(
+    await screen.findByText(/“Continue with Google” reconnects your Google account/),
+  ).toBeTruthy();
+  await click('Disconnect');
+  await waitFor(() => expect(screen.getByText(/did not work this time/)).toBeTruthy());
+
+  vi.mocked(deleteMyGoogle).mockResolvedValueOnce({ ok: true, data: START });
+  await click('Disconnect Google');
+  await click('Disconnect');
+  await waitFor(() => expect(screen.getByText('Not connected')).toBeTruthy());
+  expect(screen.queryByRole('button', { name: 'Disconnect Google' })).toBeNull();
 });

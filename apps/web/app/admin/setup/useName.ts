@@ -1,4 +1,4 @@
-import { CompleteSetup, UNNAMED_ORGANISATION, type Setup } from '@open-lms/contracts';
+import { CompleteSetup, isUnnamedOrganisation, type Setup } from '@open-lms/contracts';
 import { useMemo, useRef, useState, type RefObject } from 'react';
 import { z } from 'zod';
 import { UNSURE_MESSAGE } from '../_ui/state-copy';
@@ -37,7 +37,7 @@ const WORDS: Record<SaveProblem, string | null> = {
 /** Another LMS is open, or the name is wrong: the last page could not save it either. */
 const MAY_WORK_LATER = new Set<string>(['refused', 'conflict', 'unreachable', 'failed']);
 
-const typedFrom = ({ name }: Setup): string => (name === UNNAMED_ORGANISATION ? '' : name);
+const typedFrom = ({ name }: Setup): string => (isUnnamedOrganisation(name) ? '' : name);
 
 const rename = (
   company: string,

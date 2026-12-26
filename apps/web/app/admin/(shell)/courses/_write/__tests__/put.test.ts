@@ -3,13 +3,17 @@ import { Editor } from '@tiptap/core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanDoc } from '../clean-doc';
 import { EXTENSIONS } from '../extensions';
-import { putPart, putQuote } from '../put';
+import { putFold, putNote, putPart, putQuote, putTable } from '../put';
 
 const PICTURE: PageBlock = {
   type: 'image',
   attrs: { pictureId: '9b2e6a55-4d0e-9d55-8d0d-5f8f6a010001', alt: '' },
 };
 const VIDEO: PageBlock = { type: 'video', attrs: { url: 'https://youtu.be/abc123DEF45' } };
+const BUTTON: PageBlock = {
+  type: 'button',
+  attrs: { label: 'Practice', url: 'https://example.org/practice' },
+};
 const line = (text: string): PageBlock => ({
   type: 'paragraph',
   content: [{ type: 'text', text }],
@@ -30,6 +34,10 @@ const PUTS: [string, PageBlock['type'], () => void][] = [
   ['a picture', 'image', () => putPart(editor, PICTURE)],
   ['a video', 'video', () => putPart(editor, VIDEO)],
   ['a divider', 'horizontalRule', () => putPart(editor, { type: 'horizontalRule' })],
+  ['a button', 'button', () => putPart(editor, BUTTON)],
+  ['a note', 'note', () => putNote(editor)],
+  ['a table', 'table', () => putTable(editor)],
+  ['a fold-out', 'details', () => putFold(editor)],
   ['a quote', 'blockquote', () => putQuote(editor)],
 ];
 const isPart = (type: string) => ['image', 'video', 'button', 'horizontalRule'].includes(type);

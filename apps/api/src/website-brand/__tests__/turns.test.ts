@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { TooBusy, turns } from '../turns.js';
 
 const soon = () => new Promise((resolve) => setTimeout(resolve));
@@ -32,6 +32,23 @@ describe('taking turns', () => {
     end('a2');
     end('b1');
     await expect(Promise.all([second, other])).resolves.toEqual(['a2', 'b1']);
+  });
+
+  it('forgets who has gone while waiting', async () => {
+    const inTurn = turns(1, 1);
+    let end = () => {};
+    const first = inTurn('a', () => new Promise<void>((resolve) => (end = resolve)));
+    const gone = new AbortController();
+    const work = vi.fn(() => Promise.resolve());
+    const waiting = inTurn('a', work, gone.signal);
+    gone.abort();
+    await expect(waiting).rejects.toBeInstanceOf(TooBusy);
+    await expect(inTurn('b', work, gone.signal)).rejects.toBeInstanceOf(TooBusy);
+    expect(work).not.toHaveBeenCalled();
+    const next = inTurn('a', () => Promise.resolve('next'));
+    end();
+    await first;
+    expect(await next).toBe('next');
   });
 
   it('refuses more than may wait', async () => {

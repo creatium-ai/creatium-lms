@@ -138,15 +138,19 @@ export async function videoFiles(
   return new Map(rows.map((row) => [row.id, row]));
 }
 
-/** The course that plays this file now, to answer a completion that is asked for again. */
+/**
+ * The course this file was uploaded to, while it plays it, to answer a completion that is asked for
+ * again. A copy of that course plays the same file.
+ */
 export async function findAttachedCourse(
   db: Database,
   organisationId: string,
   videoId: string,
 ): Promise<CourseRow | undefined> {
-  const [course] = await db
-    .select()
+  const [found] = await db
+    .select({ course: courses })
     .from(courses)
-    .where(and(eq(courses.videoId, videoId), eq(courses.organisationId, organisationId)));
-  return course;
+    .innerJoin(videos, and(eq(videos.id, courses.videoId), eq(videos.courseId, courses.id)))
+    .where(and(eq(videos.id, videoId), eq(courses.organisationId, organisationId)));
+  return found?.course;
 }

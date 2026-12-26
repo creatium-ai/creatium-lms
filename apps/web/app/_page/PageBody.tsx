@@ -1,68 +1,14 @@
 'use client';
 
-import type { PageBlock, PageDoc, PageInline, PageList, PageParagraph } from '@open-lms/contracts';
-import { Fragment, type JSX, type ReactNode } from 'react';
+import type { PageBlock, PageButton, PageDoc, PagePicture } from '@open-lms/contracts';
+import type { JSX } from 'react';
+import { EmbedHere } from './EmbedHere';
+import { FoldOut, Note, TableHere } from './PageBoxes';
 import * as S from './page-styles';
 import { PageVideo } from './PageVideo';
-
-type Text = Extract<PageInline, { type: 'text' }>;
-type Mark = NonNullable<Text['marks']>[number];
-
-const isWeb = (href: string): boolean => /^https?:\/\//i.test(href);
-
-function marked(inside: ReactNode, mark: Mark): ReactNode {
-  switch (mark.type) {
-    case 'bold':
-      return <strong>{inside}</strong>;
-    case 'italic':
-      return <em>{inside}</em>;
-    case 'underline':
-      return <u>{inside}</u>;
-    case 'link':
-      // The API lets no other address in. This is the last place one could do harm.
-      return isWeb(mark.attrs.href) ? (
-        <a href={mark.attrs.href} target="_blank" rel="noopener noreferrer">
-          {inside}
-        </a>
-      ) : (
-        inside
-      );
-  }
-}
-
-/** A page never changes while it is read, so a part's place in it is its key. */
-const Words = ({ content = [] }: { content?: readonly PageInline[] }): JSX.Element => (
-  <>
-    {content.map((part, at) => (
-      <Fragment key={at}>
-        {part.type === 'text' ? (part.marks ?? []).reduce<ReactNode>(marked, part.text) : <br />}
-      </Fragment>
-    ))}
-  </>
-);
-
-const Paragraph = ({ content }: PageParagraph): JSX.Element => (
-  <p>{content?.length ? <Words content={content} /> : <br />}</p>
-);
-
-function List({ type, content }: PageList): JSX.Element {
-  const Tag = type === 'bulletList' ? 'ul' : 'ol';
-  return (
-    <Tag>
-      {content.map((item, at) => (
-        <li key={at}>
-          {item.content.map((part, place) =>
-            part.type === 'paragraph' ? (
-              <Paragraph key={place} {...part} />
-            ) : (
-              <List key={place} {...part} />
-            ),
-          )}
-        </li>
-      ))}
-    </Tag>
-  );
-}
+import { placed } from './line-look';
+import { List, Paragraph, Parts, Words } from './PageWords';
+import { isWeb } from './word-mark';
 
 export interface PageBodyProps {
   doc: PageDoc;
@@ -70,46 +16,88 @@ export interface PageBodyProps {
   pictureAt: (pictureId: string) => string;
 }
 
-function Media({ block, pictureAt }: Pick<PageBodyProps, 'pictureAt'> & { block: PageBlock }) {
-  if (block.type === 'video') {
-    return (
-      <S.Figure>
-        <PageVideo url={block.attrs.url} />
-      </S.Figure>
-    );
-  }
-  return block.type === 'image' ? (
+type PartProps = Pick<PageBodyProps, 'pictureAt'> & { block: PageBlock };
+
+/** A link only to a web page, as for the links among the words. */
+const ButtonTo = ({ label, url }: PageButton['attrs']): JSX.Element =>
+  isWeb(url) ? (
+    <S.GoTo href={url} target="_blank" rel="noopener noreferrer">
+      {label}
+    </S.GoTo>
+  ) : (
+    <>{label}</>
+  );
+
+function PictureHere({ attrs, pictureAt }: PagePicture & Pick<PageBodyProps, 'pictureAt'>) {
+  const { pictureId, alt, size, caption } = attrs;
+  return (
     <S.Figure>
-      <S.Picture src={pictureAt(block.attrs.pictureId)} alt={block.attrs.alt} loading="lazy" />
+      <S.Picture src={pictureAt(pictureId)} alt={alt} data-size={size} loading="lazy" />
+      {caption ? <S.Caption>{caption}</S.Caption> : null}
     </S.Figure>
-  ) : null;
+  );
 }
 
-function Block({ block, pictureAt }: Pick<PageBodyProps, 'pictureAt'> & { block: PageBlock }) {
+function Media({ block, pictureAt }: PartProps): JSX.Element | null {
+  switch (block.type) {
+    case 'horizontalRule':
+      return <hr />;
+    case 'video':
+      return (
+        <S.Figure>
+          <PageVideo url={block.attrs.url} />
+        </S.Figure>
+      );
+    case 'embed':
+      return (
+        <S.Figure>
+          <EmbedHere {...block.attrs} />
+        </S.Figure>
+      );
+    case 'image':
+      return <PictureHere {...block} pictureAt={pictureAt} />;
+    case 'button':
+      return (
+        <S.Figure>
+          <ButtonTo {...block.attrs} />
+        </S.Figure>
+      );
+    default:
+      return null;
+  }
+}
+
+function Heading({ attrs, content }: Extract<PageBlock, { type: 'heading' }>): JSX.Element {
+  const Tag = attrs.level === 2 ? 'h2' : 'h3';
+  return (
+    <Tag {...placed(attrs)}>
+      <Words content={content} />
+    </Tag>
+  );
+}
+
+function Block({ block, pictureAt }: PartProps): JSX.Element {
   switch (block.type) {
     case 'paragraph':
       return <Paragraph {...block} />;
-    case 'heading': {
-      const Tag = block.attrs.level === 2 ? 'h2' : 'h3';
-      return (
-        <Tag>
-          <Words content={block.content} />
-        </Tag>
-      );
-    }
+    case 'heading':
+      return <Heading {...block} />;
     case 'bulletList':
     case 'orderedList':
+    case 'taskList':
       return <List {...block} />;
     case 'blockquote':
       return (
         <blockquote>
-          {block.content.map((part, at) => (
-            <Paragraph key={at} {...part} />
-          ))}
+          <Parts content={block.content} />
         </blockquote>
       );
-    case 'horizontalRule':
-      return <hr />;
+    case 'note':
+      return <Note {...block} />;
+    case 'table':
+      return <TableHere {...block} />;
+    case 'details':
+      return <FoldOut {...block} />;
     default:
       return <Media block={block} pictureAt={pictureAt} />;
   }

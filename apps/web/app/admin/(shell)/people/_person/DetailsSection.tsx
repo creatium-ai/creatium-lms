@@ -7,6 +7,7 @@ import { TouchButton } from '../../../_ui/TouchButton';
 import { nameOf } from '../_copy/people';
 import { EMAIL_FIXED_HINT } from '../_copy/reasons';
 import { ActionMessage } from './ActionMessage';
+import { EmailText } from './EmailText';
 import * as L from './layout';
 import * as S from './styles';
 import { useEditForm, type EditFormProps } from './useEditForm';
@@ -83,6 +84,7 @@ export function DetailsSection(props: DetailsSectionProps): JSX.Element {
     </TouchButton>
   );
   const name = nameOf({ name: person.displayName, email: person.email });
+  const email = <EmailText email={person.email} />;
   return (
     <>
       <L.Top>
@@ -90,8 +92,8 @@ export function DetailsSection(props: DetailsSectionProps): JSX.Element {
         <L.Head>
           <Avatar name={name} />
           <L.HeadText>
-            <L.HeadName>{name}</L.HeadName>
-            {person.displayName === null ? null : <L.HeadLine>{person.email}</L.HeadLine>}
+            <L.HeadName>{person.displayName === null ? email : name}</L.HeadName>
+            {person.displayName === null ? null : <L.HeadLine>{email}</L.HeadLine>}
           </L.HeadText>
           {canEdit && !editing ? button : null}
         </L.Head>
