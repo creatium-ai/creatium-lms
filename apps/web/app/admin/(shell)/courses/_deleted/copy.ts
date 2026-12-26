@@ -2,8 +2,10 @@ import { DELETED_COURSE_DAYS, type RestoredCourse } from '@open-lms/contracts';
 import type { Failure } from '../_actions/outcome';
 import { failureText } from '../_copy/reasons';
 
+export const DELETED_TITLE = 'Deleted courses';
+
 export const DELETED_COPY = {
-  title: 'Deleted courses',
+  title: DELETED_TITLE,
   intro: `A deleted course is kept for ${DELETED_COURSE_DAYS} days with everything in it. Its files count towards your storage until it is gone for good.`,
   back: 'Back to courses',
   search: 'Search deleted courses by title',
