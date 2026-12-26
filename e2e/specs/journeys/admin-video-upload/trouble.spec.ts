@@ -1,7 +1,7 @@
 import { expect, test } from '../../../fixtures/learner';
 import { noMockApi } from '../../../helpers/mock-api';
 import { expectSound } from '../../../helpers/sound';
-import { controlUploads, partsSeen } from '../../../helpers/uploads-api';
+import { controlUploads, partsHeld, partsSeen } from '../../../helpers/uploads-api';
 import { aFile, PARTS } from '../../../helpers/video-files';
 import { COURSES } from '../../../mock-api/courses-data';
 import { VideoUploadPage } from '../../../pages/video-upload-page';
@@ -98,6 +98,8 @@ test('a tab closed halfway: the same file carries on, and only the rest is sent'
     await upload.open(COURSES.empty);
     await upload.choose(file);
     await expect.poll(async () => (await partsSeen(request, token)).length).toBe(4);
+    // Three parts go at once: they are all here before the tab is closed, so none follows it.
+    await expect.poll(() => partsHeld(request, token)).toBe(3);
     await page.close();
   });
 
@@ -109,10 +111,10 @@ test('a tab closed halfway: the same file carries on, and only the rest is sent'
     await expect(upload.openUploads.getByText('renewal.mp4')).toBeVisible();
     await expect(upload.openUploads.getByText(/40% sent/)).toBeVisible();
     await expectSound(page);
-    // The parts that were on their way ended with the tab, on the web server too.
-    await page.waitForTimeout(500);
+    // The parts that were on their way ended with the tab, on the web server too. Only then are
+    // parts let through again: before, one of them would still be taken.
+    await expect.poll(() => partsHeld(request, token)).toBe(0);
     await controlUploads(request, token, { op: 'hold', after: null });
-    await page.waitForTimeout(500);
     expect(await partsSeen(request, token)).toHaveLength(4);
     await upload.choose(file);
     await expect(upload.done).toBeVisible();

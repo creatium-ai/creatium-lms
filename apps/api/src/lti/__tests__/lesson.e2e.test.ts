@@ -67,6 +67,14 @@ interface Start {
   lti: { launchId: string; startKey: string };
 }
 
+/** What the learner's browser is answered when it opens the launch it was given. */
+async function startOf({ body }: { body: unknown }) {
+  const { launchId, startKey } = (body as Start).lti;
+  const form = { launch: launchId, key: startKey };
+  const res = await w.tool.raw().post('/lti/start').set('Origin', WEB).type('form').send(form);
+  return { launchId, res };
+}
+
 /** The learner's browser opens the lesson, and the tool learns who came and for what. */
 async function open(learner: Actor, courseId: string, itemId: string, { clientId }: Tool) {
   const res = await launch(learner, courseId, itemId);
@@ -219,19 +227,16 @@ describe('a lesson that opens an outside tool', () => {
     const learner = await enrol(courseId);
     const plain = { contentUrl: 'http://tool.example.test/launch' };
     await w.db.update(schema.courseItems).set(plain).where(eq(schema.courseItems.id, call.id));
-    const started = (await launch(learner, courseId, call.id)).body as Start;
-    const { launchId, startKey } = started.lti;
-    const form = { launch: launchId, key: startKey };
-    const res = await w.tool.raw().post('/lti/start').set('Origin', WEB).type('form').send(form);
+    const { launchId, res } = await startOf(await launch(learner, courseId, call.id));
     expect(res.status).toBe(409);
     expect(res.text).toContain('problem with the LMS');
     expect(res.headers['set-cookie']).toBeUndefined();
     expect(w.logLines().filter((line) => line.launchId === launchId)).toMatchObject([
-      { msg: 'lti launch refused', reason: 'http_address', itemId: call.id, toolId: tool.toolId },
+      { reason: 'http_address', courseId, itemId: call.id, toolId: tool.toolId },
     ]);
   });
 
-  it('leaves a course that is a tool as a whole at the http address it has', async () => {
+  it('nor does a course that is a tool as a whole', async () => {
     const { toolId } = await register();
     const courseId = await seedCourse(w.db, w.org, {
       kind: 'lti',
@@ -240,8 +245,17 @@ describe('a lesson that opens an outside tool', () => {
       completionRule: 'tool_reports',
     });
     const learner = await enrol(courseId);
-    const { body } = await learner.call('post', `/me/courses/${courseId}/launch`);
-    await expect(w.tool.start((body as Start).lti)).resolves.toBeDefined();
+    const { launchId, res } = await startOf(
+      await learner.call('post', `/me/courses/${courseId}/launch`),
+    );
+    expect(res.status).toBe(409);
+    expect(res.text).toContain('problem with the LMS');
+    expect(res.headers['set-cookie']).toBeUndefined();
+    const lines = w.logLines().filter((line) => line.launchId === launchId);
+    expect(lines).toMatchObject([
+      { msg: 'lti launch refused', reason: 'http_address', courseId, toolId },
+    ]);
+    expect(lines[0]).not.toHaveProperty('itemId');
   });
 
   it('writes lines with ids only, and the lesson among them', async () => {

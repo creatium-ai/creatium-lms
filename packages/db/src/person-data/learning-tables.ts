@@ -37,7 +37,7 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
     reads: {
       course: sql`(select ${courseTitle(sql`r.course_id`)} from enrolment_rules r where r.id = rule_id)`,
       because_of: sql`(select coalesce(${groupName(sql`r.group_id`)}, ${teamName(sql`r.org_unit_id`)},
-        'everyone') from enrolment_rules r where r.id = rule_id)`,
+        ${courseTitle(sql`r.after_course_id`)}, 'everyone') from enrolment_rules r where r.id = rule_id)`,
     },
     whose: own,
   },

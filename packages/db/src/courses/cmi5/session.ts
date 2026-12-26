@@ -181,7 +181,7 @@ export async function changeCmi5Session<T>(
     return answer;
   });
   if (events.length > 0) {
-    onLearned?.(events);
+    await onLearned?.(events);
   }
   return given;
 }

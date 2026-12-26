@@ -7,25 +7,14 @@ import {
 import { type Deleted, deleted } from './audit-names.js';
 import { count as countOf } from './audit-people.js';
 import { id, oneOf } from './audit-roles.js';
+import { type DueKind, dueKind, type RuleOnCourse, ruleOnCourse } from './audit-rules.js';
 import { type Among } from './courses/course-scope.js';
 import { LEARNER_STATUSES, type LearnerStatus } from './courses/learner-status.js';
 import { SCORM_VERSIONS } from './schema.js';
-import { ENROLMENT_RULE_KINDS } from './schema/enrolment-rules.js';
 
 /** `itemId` is there when the package went to an item of a course made of modules. */
 export type Cmi5Package = { version: string; itemId?: string };
 export type ScormPackage = Cmi5Package & { scormVersion: string };
-const DUE_KINDS = ['none', 'fixed', 'relative'] as const;
-type DueKind = (typeof DUE_KINDS)[number];
-/** `due` is there when the rule came with a due date, or got another one. */
-export type RuleOnCourse = {
-  ruleId: string;
-  kind: (typeof ENROLMENT_RULE_KINDS)[number];
-  due?: DueKind;
-};
-
-const dueKind = (due: DueKind | undefined): { due?: DueKind } =>
-  due === undefined ? {} : { due: oneOf(DUE_KINDS, due, 'a due date kind') };
 
 function versionNumber(value: unknown): string {
   if (typeof value !== 'string' || !/^[1-9]\d{0,8}$/.test(value)) {
@@ -42,12 +31,6 @@ export const cmi5Package = (given: Cmi5Package): Cmi5Package => ({
 export const scormPackage = (given: ScormPackage): ScormPackage => ({
   ...cmi5Package(given),
   scormVersion: oneOf(SCORM_VERSIONS, given.scormVersion, 'a SCORM version'),
-});
-
-export const ruleOnCourse = (given: RuleOnCourse): RuleOnCourse => ({
-  ruleId: id(given.ruleId),
-  kind: oneOf(ENROLMENT_RULE_KINDS, given.kind, 'a rule kind'),
-  ...dueKind(given.due),
 });
 
 /** `content` is all that a course without modules plays: its kind, address and completion rule. */

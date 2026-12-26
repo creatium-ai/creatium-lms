@@ -1,5 +1,6 @@
-import { eq, sql } from 'drizzle-orm';
+import { eq, or, sql } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
+import { recordRulesGone } from '../enrolment-rules/after-course.js';
 import { enrolmentRules, enrolments, courses, learningPathCourses } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { endUploadsOf } from '../videos/end-uploads.js';
@@ -17,12 +18,18 @@ export async function wasEnrolledIn(tx: Transaction, courseId: string): Promise<
   return one !== undefined;
 }
 
-/** A rule of a deleted course would go on enrolling people in it, and a path would name it. */
-async function letGo(tx: Transaction, courseId: string) {
+/**
+ * A rule of a deleted course would go on enrolling people in it, and a path would name it. A rule
+ * for whoever finishes it would wait for nobody, and is recorded on the course it gave, too.
+ */
+async function letGo(tx: Transaction, actor: AuditActor, courseId: string) {
+  const { afterCourseId } = enrolmentRules;
   const rules = await tx
     .delete(enrolmentRules)
-    .where(eq(enrolmentRules.courseId, courseId))
-    .returning({ id: enrolmentRules.id });
+    .where(or(eq(enrolmentRules.courseId, courseId), eq(afterCourseId, courseId)))
+    .returning({ id: enrolmentRules.id, given: enrolmentRules.courseId });
+  const waiting = rules.filter(({ given }) => given !== courseId);
+  await recordRulesGone(tx, actor, courseId, waiting);
   const paths = await tx
     .delete(learningPathCourses)
     .where(eq(learningPathCourses.courseId, courseId))
@@ -32,8 +39,8 @@ async function letGo(tx: Transaction, courseId: string) {
 
 /**
  * Only a course nobody was ever enrolled in goes; anything else would hide what people did. All of
- * it is kept for `restoreCourse`, but for its enrolment rules, its places in learning paths and
- * the uploads that were not finished.
+ * it is kept for `restoreCourse`, but for its enrolment rules, those that wait for it, its places
+ * in learning paths and the uploads that were not finished.
  */
 export const deleteCourse = (
   db: Database,
@@ -49,7 +56,7 @@ export const deleteCourse = (
     if (await wasEnrolledIn(tx, id)) {
       return 'has_enrolments';
     }
-    const gone = await letGo(tx, id);
+    const gone = await letGo(tx, actor, id);
     await endUploadsOf(tx, id);
     const deletedBy = actor.type === 'scim_token' ? null : actor.id;
     await tx

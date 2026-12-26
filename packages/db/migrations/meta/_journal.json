@@ -577,10 +577,17 @@
       "breakpoints": true
     },
     {
-      "idx": 85,
+      "idx": 82,
       "version": "7",
-      "when": 1798317747842,
-      "tag": "0085_removed_lessons",
+      "when": 1798316325419,
+      "tag": "0082_course_after_a_course",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1798322883843,
+      "tag": "0083_removed_lessons",
       "breakpoints": true
     }
   ]

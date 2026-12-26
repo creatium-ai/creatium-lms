@@ -59,6 +59,10 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'lesson-pages/change.ts isLive',
     'mail-queue/sendable.ts mayBeTold',
   ],
+  'only courses that a rule names, and a deleted one took its rules along': [
+    'enrolment-rules/circle.ts circleOf',
+    'enrolment-rules/read.ts namedRules',
+  ],
   'files are kept, and counted, for as long as the course can come back': [
     'company-storage.ts companyStorageBytes',
     'company-storage.ts replacedBytes',

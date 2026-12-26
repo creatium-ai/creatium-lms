@@ -72,6 +72,7 @@ const COVERS: Readonly<Record<string, string>> = {
   group: 'a group',
   unit: 'a team or division',
   organisation: 'everyone',
+  course: 'whoever finishes another course',
 };
 const LEARNER_FIELDS: Readonly<Record<string, string>> = {
   role: 'job role',
@@ -88,6 +89,7 @@ const learnerFields = (fields: string[]): string =>
 const UNSAID: readonly string[] = [
   'name',
   'ruleId',
+  'afterCourseId',
   'assignmentId',
   'videoId',
   'replacedVideoId',

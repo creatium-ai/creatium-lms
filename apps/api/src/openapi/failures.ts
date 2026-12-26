@@ -30,6 +30,7 @@ const MEANING: Partial<Record<ErrorCode, string>> = {
   conflict: 'the change clashes with what is stored.',
   provider_unavailable: 'the connected system did not answer.',
   storage_unavailable: 'files cannot be stored or read right now.',
+  course_circle: 'finishing the courses would lead back to the first, and `details` names them.',
   modules_changed: 'someone else changed the modules, so nothing was saved.',
   module_full: 'the module holds as many items as it can.',
   course_full: 'the course holds as many items as it can.',
