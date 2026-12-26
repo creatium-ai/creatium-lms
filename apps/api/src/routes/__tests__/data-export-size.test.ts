@@ -15,7 +15,7 @@ import { auditAbout, seedPrincipal } from '../../__tests__/people.js';
 import { asBytes, readZip } from '../../__tests__/read-zip.js';
 import { signedInAs, testApp } from '../../__tests__/test-app.js';
 import { type Principal } from '../../auth/principal.js';
-import { registerDataExportRoutes } from '../data-export.js';
+import { registerDataExportRoutes, type ExportLimits } from '../data-export.js';
 
 // Random, so it hardly packs: as hex about 100,000 bytes.
 const saved = randomBytes(100_000).toString('hex');
@@ -32,12 +32,12 @@ beforeAll(async () => {
 });
 afterAll(() => t.close());
 
-const serverWith = (most?: number) =>
-  testApp((api) => registerDataExportRoutes(api, () => t.db, most), signedInAs(admin)).app;
+const serverWith = (limits?: ExportLimits) =>
+  testApp((api) => registerDataExportRoutes(api, () => t.db, limits), signedInAs(admin)).app;
 
 it('refuses a file that gets too large, does not log it, and frees the place', async () => {
   const before = await auditAbout(t, person);
-  const app = serverWith(50_000);
+  const app = serverWith({ most: 50_000 });
   for (let tries = 0; tries < 2; tries += 1) {
     const reply = await request(app).get(`/people/${person}/data-export`);
     expect(reply.status).toBe(413);
@@ -52,7 +52,7 @@ it('refuses a file that gets too large, does not log it, and frees the place', a
 it('does not log a file that only turns out too large as it is finished', async () => {
   const before = await auditAbout(t, admin.id);
   // This person has little, so nothing is packed before the end.
-  expect((await request(serverWith(10)).get('/me/data-export')).status).toBe(413);
+  expect((await request(serverWith({ most: 10 })).get('/me/data-export')).status).toBe(413);
   expect(await auditAbout(t, admin.id)).toEqual(before);
 });
 
@@ -75,8 +75,8 @@ it('sends the pieces one after the other, with the length of all, and never join
 });
 
 /** A server whose first answer stops at its first piece, as for a reader who takes nothing more. */
-async function withPausedReader() {
-  const app = serverWith();
+async function withPausedReader(limits?: ExportLimits) {
+  const app = serverWith(limits);
   let paused: (res: ServerResponse) => void = () => undefined;
   const stopped = new Promise<ServerResponse>((resolve) => (paused = resolve));
   let isFirst = true;
@@ -107,5 +107,14 @@ it('keeps the place until the file is sent or the reader left', async () => {
   expect((await again()).status).toBe(200);
   // One that was read to its end lets go as well.
   expect((await again()).status).toBe(200);
+  await new Promise((resolve) => server.close(resolve));
+});
+
+it('gives the place to others when a reader takes nothing more but stays', async () => {
+  const { server, reader, closed, again } = await withPausedReader({ quietMs: 200 });
+  expect((await again()).status).toBe(429);
+  await closed;
+  expect((await again()).status).toBe(200);
+  reader.destroy();
   await new Promise((resolve) => server.close(resolve));
 });

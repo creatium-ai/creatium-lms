@@ -4,11 +4,14 @@ import { Notice } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import type { MyItem, MyOutline } from '../../_api/my-outline';
 import type { AuthPaths } from '../../admin/_ui/StateActions';
+import { accessOf } from '../_courses/access';
+import { AndAccess } from '../_courses/AccessLine';
 import { durationText, itemLabel } from '../_courses/course-row';
 import { AndDueDay } from '../_courses/DueDay';
 import { dueOfCourse } from '../_courses/path-groups';
 import { coursePath, MY_COURSES_PATH, MY_COURSES_TITLE } from '../_ui/routes';
 import { AfterItem, Steps } from './AfterItem';
+import { ClosedNotice } from './ClosedNotice';
 import { BackLink, MidwayMessage, OpenFailed } from './CourseParts';
 import { Description, Title, TitleRow } from './CourseView.styles';
 import { LockedLesson } from './LockedLesson';
@@ -49,6 +52,7 @@ function Where({ outline, place }: { outline: MyOutline; place: Place }): JSX.El
       <p>
         {facts.filter(Boolean).join(' · ')}
         <AndDueDay due={dueOf(outline, place)} />
+        <AndAccess access={outline.ended ? null : accessOf(outline)} />
       </p>
     );
   }
@@ -92,7 +96,7 @@ function Stage({ live, place, paths }: StageProps): JSX.Element {
   const { item } = place;
   const played = useItem(live, item);
   if (!outline.available) {
-    return <Notice tone="neutral">This course is no longer available.</Notice>;
+    return <ClosedNotice endsAt={outline.endsAt} ended={outline.ended} />;
   }
   if (item.opensAfter) {
     return <LockedLesson outline={outline} after={item.opensAfter.title} />;
@@ -110,7 +114,7 @@ function Opened({ live, place, paths, openFailed }: OpenItemProps): JSX.Element 
   const player = (
     <>
       <AddedLater outline={outline} place={place} />
-      {openFailed ? <OpenFailed /> : null}
+      {openFailed && !outline.ended ? <OpenFailed /> : null}
       <Stage live={live} place={place} paths={paths} />
     </>
   );
@@ -194,7 +198,7 @@ export function ItemView(props: ItemViewProps): JSX.Element {
   if (live.midway !== null || place === null) {
     const midway = live.midway ?? GONE;
     const back = midway.kind === GONE.kind ? linkTo(outline) : undefined;
-    return <MidwayMessage midway={midway} paths={paths} course={back} />;
+    return <MidwayMessage {...{ midway, paths }} course={back} endsAt={source.endsAt} />;
   }
   const failed = openFailed && outline === source;
   return <ItemPage {...{ live, outline, place, about, paths }} openFailed={failed} />;

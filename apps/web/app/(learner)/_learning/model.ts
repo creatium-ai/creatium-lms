@@ -1,3 +1,5 @@
+import type { Access } from '../_courses/access';
+
 /** What the learner's other screens show. Themes decide how it looks, never what it holds. */
 export interface CourseItem {
   id: string;
@@ -35,6 +37,8 @@ export interface Course {
   cover?: string;
   /** `YYYY-MM-DD`, or the moment that day ends. */
   due: string | null;
+  /** When the person's access ends. Left out or null: it does not. Once ended nothing opens. */
+  access?: Access | null;
   /** That day has passed, and the course is not finished. */
   overdue?: boolean;
   /** The moment it was completed. It stays, also when an item is added later. */
@@ -181,7 +185,13 @@ export function progressOf({
 }
 
 /** The item to carry on with, else the first one still to do, in a module that is open. */
-export function nextItemOf({ modules }: Pick<Course, 'modules'>): CourseItem | undefined {
+export function nextItemOf({
+  modules,
+  access,
+}: Pick<Course, 'modules' | 'access'>): CourseItem | undefined {
+  if (access?.ended) {
+    return undefined;
+  }
   const toDo = modules
     .filter((module) => module.opensAfter === null)
     .flatMap((module) => module.items)

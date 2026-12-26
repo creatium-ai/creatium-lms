@@ -37,6 +37,7 @@ export type Control =
     }
   | { action: 'unpublish' | 'remove' | 'replace-file'; courseId: string }
   | { action: 'set-due'; courseId: string; dueAt: string }
+  | { action: 'set-end'; courseId: string; endsAt: string | null }
   | { action: 'remove-item'; courseId: string; itemId: string };
 
 /** Makes something change behind the learner's back: what a test needs to go wrong. */

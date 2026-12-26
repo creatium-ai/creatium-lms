@@ -51,6 +51,7 @@ export function searchFailed(failure: Failure): string {
 const OUTCOME_TEXT: Readonly<Record<EnrolOutcome, string>> = {
   enrolled: 'enrolled.',
   deactivated: 'their account may be deactivated, or another change was being made. Try again.',
+  ends_before: 'their access ends before that due date. Change when it ends first.',
   gone: 'the person or the course no longer exists.',
   forbidden: 'you can no longer enroll people. Your roles may have changed.',
   signed_out: 'your session has ended. Reload the page to sign in again.',

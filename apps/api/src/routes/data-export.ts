@@ -1,5 +1,4 @@
 import { once } from 'node:events';
-import { pipeline } from 'node:stream/promises';
 import { type Response } from 'express';
 import { z } from 'zod';
 import { PersonParams } from '@open-lms/contracts';
@@ -17,6 +16,7 @@ import { attemptCap } from '../invites/attempts.js';
 import { actorOf, refusalOf } from '../people/answer.js';
 import { peoplePolicy } from '../people/policy.js';
 import { personFile } from '../person-data/file.js';
+import { sendPieces } from '../person-data/send.js';
 import { atMostAtOnce } from '../scorm/content/at-once.js';
 
 const ZIP_TYPE = 'application/zip';
@@ -24,24 +24,9 @@ const ZIP_TYPE = 'application/zip';
 const FILES = { most: 10, windowMs: 15 * 60_000 };
 /** Each holds a database connection while it reads. */
 const AT_ONCE = 2;
-/** Whoever reads slower than this lets go of the place, as others wait for it. */
-const SENT_WITHIN_MS = 10 * 60_000;
 
 const File = z.object({ pieces: z.array(z.instanceof(Buffer)), at: z.date() });
 type File = z.infer<typeof File>;
-
-/**
- * Sent piece by piece, as joining them would hold the file in memory twice. The name says the day,
- * and not whose data it is: it stays in lists of downloads.
- */
-async function sendFile({ pieces, at }: File, res: Response): Promise<void> {
-  const day = at.toISOString().slice(0, 10);
-  const length = pieces.reduce((sum, piece) => sum + piece.length, 0);
-  res.attachment(`personal-data-${day}.zip`).type(ZIP_TYPE).set('Content-Length', String(length));
-  const signal = AbortSignal.timeout(SENT_WITHIN_MS);
-  // It fails only when the caller left or was too slow. Nothing else can be answered then.
-  await pipeline(pieces, res, { signal }).catch(() => res.destroy());
-}
 
 /**
  * Gives the file as soon as it is made, and keeps the place until it is sent or the caller left:
@@ -115,19 +100,33 @@ const zip = {
   sends: [ZIP_TYPE],
   statuses: [200],
   cacheControl: 'no-store',
-  send: (file: File, _req: unknown, res: Response) => sendFile(file, res),
 } as const;
 
-/**
- * Everything the LMS keeps about one person, as a file. Every file that is made is in the log.
- * `most`: the bytes a file can have.
- */
-export function registerDataExportRoutes(api: Api, db: () => Database, most?: number): void {
+/** What a test sets lower. */
+export interface ExportLimits {
+  /** The bytes a file can have. */
+  most?: number;
+  /** How long a reader may take nothing. */
+  quietMs?: number;
+}
+
+/** Everything the LMS keeps about one person, as a file. Every file that is made is in the log. */
+export function registerDataExportRoutes(
+  api: Api,
+  db: () => Database,
+  { most, quietMs }: ExportLimits = {},
+): void {
   const policy = peoplePolicy('people.manage');
   const fileFor = filesFor(most);
+  // The name says the day, and not whose data it is: it stays in lists of downloads.
+  const send = async ({ pieces, at }: File, _req: unknown, res: Response): Promise<void> => {
+    res.attachment(`personal-data-${at.toISOString().slice(0, 10)}.zip`).type(ZIP_TYPE);
+    await sendPieces(pieces, res, quietMs);
+  };
 
   api.route({
     ...zip,
+    send,
     path: '/people/:id/data-export',
     access: 'people.manage',
     params: PersonParams,
@@ -141,6 +140,7 @@ export function registerDataExportRoutes(api: Api, db: () => Database, most?: nu
   /** The caller's own. Whose data it is comes from the token, never from the input. */
   api.route({
     ...zip,
+    send,
     path: '/me/data-export',
     access: 'signed-in',
     errors: ['payload_too_large', 'too_many_requests'],

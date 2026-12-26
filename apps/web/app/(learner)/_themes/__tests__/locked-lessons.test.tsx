@@ -34,6 +34,13 @@ describe.each(THEMES)('a locked lesson in the course screen of $name', ({ Course
     expect(row.querySelector('a')).toBeNull();
   });
 
+  it('waits for nothing once access to the course ended: none of them opens', () => {
+    show({ ...inOrder(), available: false, ended: true, endsAt: '2026-01-08T23:59:59.000Z' });
+    const row = rowOf('Our pricing page');
+    expect(row.textContent).not.toContain('Opens after');
+    expect(row.querySelector('a')).toBeNull();
+  });
+
   it('is as any other where the course has no order', () => {
     show(outline());
     expect(rowOf('Our pricing page').querySelector('a')).toBeTruthy();
