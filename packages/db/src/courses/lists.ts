@@ -1,8 +1,8 @@
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { personInScope, type UnitScope } from '../unit-scope.js';
-import { courseInScope } from './course-scope.js';
+import { type UnitScope } from '../unit-scope.js';
+import { courseInScope, enrolledAmong, type Among } from './course-scope.js';
 import { dueOfEnrolment, isLate } from './due.js';
 import {
   beyond,
@@ -81,7 +81,8 @@ export async function listMyCourses(
 
 export { type LearnerProgress };
 
-export interface CourseLearnersRequest {
+/** Without a team or a group it is everyone the scope covers. */
+export interface CourseLearnersRequest extends Among {
   scope: UnitScope;
   courseId: string;
   /** Everyone without it. */
@@ -106,11 +107,11 @@ async function covers(db: Database, scope: UnitScope, courseId: string): Promise
 
 const oldestFirst = [asc(enrolments.createdAt), asc(enrolments.id)];
 
-const ofCourse = ({ scope, courseId, status, after }: CourseLearnersRequest) =>
+const ofCourse = ({ scope, courseId, status, after, ...among }: CourseLearnersRequest) =>
   and(
     eq(enrolments.courseId, courseId),
     eq(enrolments.organisationId, scope.organisationId),
-    personInScope(scope, enrolments.userId),
+    enrolledAmong(scope, among),
     standsAs(status),
     beyond(after, '>'),
   );
