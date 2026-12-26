@@ -18,7 +18,7 @@ export interface Cmi5Contents extends Launchable {
 }
 
 /** The one AU this server launches. */
-export function onlyAu({ aus }: cmi5.Cmi5Course): cmi5.Cmi5Au {
+export function onlyAu<Au>({ aus }: { aus: readonly Au[] }): Au {
   if (aus.length > 1) {
     refuse('multi_au_unsupported', 'The course has more than one AU; only one is supported');
   }
