@@ -49,7 +49,12 @@ export interface CourseWork {
 }
 
 const Job = z.discriminatedUnion('status', [
-  z.object({ status: z.enum(['queued', 'running', 'failed']) }),
+  z.object({ status: z.enum(['queued', 'running']) }),
+  // Why is a help and not needed: without it, or with one that is new here, it still failed.
+  z.object({
+    status: z.literal('failed'),
+    error: z.object({ code: z.string() }).nullish().catch(undefined),
+  }),
   z.object({ status: z.literal('succeeded'), result: z.object({ lessonId: CreatiumId }) }),
 ]);
 
@@ -76,7 +81,8 @@ async function madeLesson(jobId: string, call: CreatiumCall): Promise<string | u
   });
   const job = Job.parse(answer);
   if (job.status === 'failed') {
-    throw new Stopped('not_made');
+    const applied = job.error?.code !== 'remix_not_applied';
+    throw new Stopped(applied ? 'not_made' : 'remix_not_applied');
   }
   return job.status === 'succeeded' ? job.result.lessonId : undefined;
 }

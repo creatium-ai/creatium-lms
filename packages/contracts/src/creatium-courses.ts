@@ -90,6 +90,8 @@ export const CREATIUM_COURSE_PROBLEMS = [
   'lesson_gone',
   /** Creatium began and could not finish. */
   'not_made',
+  /** Creatium copied the lesson and could not make the change that was asked for. */
+  'remix_not_applied',
   /** Creatium no longer knows the job. */
   'lost',
   'package_refused',

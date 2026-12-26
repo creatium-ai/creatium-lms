@@ -16,7 +16,8 @@ export const OPTIONS = words(`
 export const REMIX = words(`
   Makes a new course from one that Creatium made before, with the changes the person describes. The
   first course stays as it is. It works from the lesson at Creatium, so changes made to the course
-  in the LMS are not in it. It spends Creatium tokens for new narration, a new video and new pictures,
+  in the LMS are not in it. It can change what the slides say and show, but it cannot add a
+  knowledge check or a simulation, so do not offer that. It spends Creatium tokens for new narration, a new video and new pictures,
   so agree the title and the changes first and get a clear yes. Creatium also publishes the new lesson
   at a link that anyone who has it can open, so tell them not to include anything confidential. It
   takes a while, and arrives under Courses as an unpublished draft that a person has to check and
@@ -39,6 +40,8 @@ export const FAILED: Record<CreatiumCourseProblem, string> = {
   lesson_gone:
     'Creatium could not find the lesson to start from. It may be deleted, or belong to another Creatium account than the saved key. If neither, Creatium may not offer this yet. Start from another course, or make a new one.',
   not_made: 'Creatium could not finish this course. Look for the lesson in Creatium, or ask again.',
+  remix_not_applied:
+    'Creatium could not make this change, and asking for the same again will not help. An unchanged copy of the lesson is in Creatium. Describe what the slides should say instead. A knowledge check or a simulation cannot be added this way.',
   lost: 'Creatium no longer knows this course. Look for the lesson in Creatium before asking again.',
   package_refused: 'The LMS could not open the finished course. The lesson is still in Creatium.',
   no_room: 'The LMS has no storage left for this course. The lesson is still in Creatium.',

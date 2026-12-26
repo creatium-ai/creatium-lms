@@ -314,6 +314,34 @@ describe('asking for a course', () => {
   });
 });
 
+describe('a remix that Creatium could not do', () => {
+  const failedWith = (error?: unknown) => data({ status: 'failed', error });
+  it.each<[string, Answer, string, RegExp]>([
+    [
+      'says why',
+      failedWith({ code: 'remix_not_applied', message: 'Not possible', status: 422 }),
+      'remix_not_applied',
+      /asking for the same again will not help.*unchanged copy/,
+    ],
+    ['gives another reason', failedWith({ code: 'interrupted' }), 'not_made', /could not finish/],
+    ['gives no reason', failedWith(), 'not_made', /could not finish/],
+    ['gives one of another shape', failedWith('no'), 'not_made', /could not finish/],
+  ])('is told in words that help when it %s', async (_when, answer, problem, words) => {
+    const { answers, use, work, rows, status, drafts } = await world();
+    await use('create_creatium_course', ASKED);
+    await work();
+    const { courseId } = await status();
+    answers['/jobs/job_2'] = answer;
+    const changes = 'Add a quiz at the end';
+    await use('remix_creatium_course', { courseId, title: 'Ladders 2', changes });
+    await work();
+    const remix = (await rows()).find(({ title }) => title === 'Ladders 2');
+    expect(remix).toMatchObject({ status: 'failed', problem, courseId: null });
+    expect((await status()).message).toMatch(words);
+    expect(await drafts()).toHaveLength(1);
+  });
+});
+
 describe('a 404 from the gateway and not from Creatium', () => {
   it.each([
     ['the request is sent', '/lessons', null],

@@ -14,6 +14,7 @@ const PROBLEMS = [
   'not_accepted',
   'lesson_gone',
   'not_made',
+  'remix_not_applied',
   'lost',
   'package_refused',
   'no_room',
