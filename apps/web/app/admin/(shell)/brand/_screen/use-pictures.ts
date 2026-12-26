@@ -100,5 +100,5 @@ export function usePictures(say: Say) {
     BRAND_PICTURE_KINDS.forEach(moveOn);
     change(pictures);
   };
-  return { ...chosen, pick, watchReads, remove, putBack, clear: () => putBack({}) };
+  return { ...chosen, change, pick, watchReads, remove, putBack, clear: () => putBack({}) };
 }

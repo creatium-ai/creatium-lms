@@ -63,7 +63,35 @@ export function partsOf(choice: Choice, inUse: Choice, picked: Picked): Part[] {
   return [...parts, ...pictures];
 }
 
-export type OnSaved = (part: Part, brand: BrandView) => void;
+const isAmong = (parts: readonly Part[], of: PartOf): boolean => parts.some((one) => one.of === of);
+
+/**
+ * What was chosen here, once an answer says how the brand is now. Another tab can have changed a
+ * part since. One that was not changed here goes along with it, and one that is being sent does not.
+ */
+export function choiceAfter(
+  { look, theme }: Choice,
+  before: Choice,
+  now: Choice,
+  sent: readonly Part[],
+): Choice {
+  return {
+    look: !isAmong(sent, 'look') && sameLook(look, before.look) ? now.look : look,
+    theme: !isAmong(sent, 'theme') && theme === before.theme ? now.theme : theme,
+  };
+}
+
+/** The same for pictures: going back to none was no change where none was in use. */
+export function picturesAfter(picked: Picked, before: BrandView, sent: readonly Part[]): Picked {
+  const own = BRAND_PICTURE_KINDS.filter((kind) => isAmong(sent, kind));
+  return {
+    ...changedPictures(picked, before),
+    ...Object.fromEntries(own.map((kind) => [kind, picked[kind]])),
+  };
+}
+
+/** `sent` is that part and those that are sent after it. */
+export type OnSaved = (part: Part, brand: BrandView, sent: readonly Part[]) => void;
 
 /** Stops at the first part that fails. Publishing again then sends only what is not saved yet. */
 export async function sendAll(
@@ -71,13 +99,13 @@ export async function sendAll(
   onSaved: OnSaved,
 ): Promise<BrandResult | null> {
   let last: BrandResult | null = null;
-  for (const part of parts) {
+  for (const [at, part] of parts.entries()) {
     // A call that never left throws; the person needs the same words as for no answer.
     last = await part.send().catch((): BrandResult => ({ kind: 'unreachable' }));
     if (last.kind !== 'done') {
       return last;
     }
-    onSaved(part, last.brand);
+    onSaved(part, last.brand, parts.slice(at));
   }
   return last;
 }

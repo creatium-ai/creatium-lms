@@ -6,9 +6,11 @@ import type { BrandView, PictureKind } from '../../../../_api/brand';
 import { sameLook } from '../../../../_brand/palette';
 import {
   changedPictures,
+  choiceAfter,
   choiceOf,
   lookFor,
   partsOf,
+  picturesAfter,
   sendAll,
   type Choice,
   type OnSaved,
@@ -113,10 +115,10 @@ function usePublish(
     setOnWay(parts.map(({ of }) => of));
     setMessage(null);
     let someSaved = false;
-    const result = await sendAll(parts, (part, brand) => {
+    const result = await sendAll(parts, (part, brand, sent) => {
       someSaved = true;
       setOnWay((before) => before.filter((of) => of !== part.of));
-      onSaved(part, brand);
+      onSaved(part, brand, sent);
     });
     setBusy(false);
     setOnWay([]);
@@ -168,7 +170,10 @@ function useChosen(current: BrandView, fallback: LearnerThemeId, say: Say) {
   const pictures = usePictures(say);
   const partsIn = (choice: Choice, picked: Picked, inUse: BrandView) =>
     partsOf(choice, choiceOf(inUse, fallback), changedPictures(picked, inUse));
-  const onSaved: OnSaved = ({ picture }, brand) => {
+  const onSaved: OnSaved = ({ picture }, brand, sent) => {
+    const [before, now] = [choiceOf(live.current, fallback), choiceOf(brand, fallback)];
+    chosen.change(choiceAfter(chosen.now.current, before, now, sent));
+    pictures.change(picturesAfter(pictures.now.current, live.current, sent));
     live.current = brand;
     setSaved(brand);
     if (picture) {
