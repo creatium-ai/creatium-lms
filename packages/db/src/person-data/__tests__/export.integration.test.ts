@@ -89,9 +89,10 @@ describe("one person's data", () => {
         expect.objectContaining({ course: expect.stringMatching(/^Bread/), by: 'an admin' }),
         expect.objectContaining({ group: expect.stringMatching(/^Night shift/), details: {} }),
         expect.objectContaining({ team: expect.stringMatching(/^Bakery/) }),
+        expect.objectContaining({ action: 'person.calendar_link_made', by: 'the person' }),
       ]),
     );
-    expect(added).toHaveLength(4);
+    expect(added).toHaveLength(5);
     expect(data.consent_history.map(({ by }) => by).sort()).toEqual(['an admin', 'the person']);
   });
 
