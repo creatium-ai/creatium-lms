@@ -1,7 +1,7 @@
 import type { APIRequestContext, Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
 import { expectClearOfTabs } from '../../../helpers/clear-of-tabs';
-import { changeElsewhere } from '../../../helpers/courses-api';
+import { changeElsewhere, controlCourses } from '../../../helpers/courses-api';
 import { atEverySize } from '../../../helpers/every-size';
 import { noMockApi } from '../../../helpers/mock-api';
 import { expectSound } from '../../../helpers/sound';
@@ -57,6 +57,28 @@ test('two new names: the second person is told, and saves on purpose', async ({
 
   await courses.button('Save changes').click();
   await expect(courses.heading('My price talks')).toBeVisible();
+});
+
+test('an uploaded video someone else replaced is named before a link goes over it', async ({
+  page,
+  request,
+  signInAs,
+}) => {
+  const token = await signInAs('admin');
+  const courses = new CoursesPage(page);
+  await courses.open(`${COURSES_PATH}/${COURSES.uploaded}/edit`);
+  const fileName = 'warehouse-safety-second-edition.mp4';
+  await controlCourses(request, token, { op: 'replace_file', id: COURSES.uploaded, fileName });
+  await courses.field('Address').fill('https://mine.example.org/safety.mp4');
+  await courses.field('Minutes').fill('9');
+  await courses.button('Save changes').click();
+  const message = courses.main.getByRole('alert');
+  await expect(message).toContainText(`What it opens is now “${fileName}”, an uploaded video`);
+  await expectClearOfTabs(message);
+  await expect(courses.field('Address')).toHaveValue('https://mine.example.org/safety.mp4');
+
+  await courses.button('Save changes').click();
+  await expect(courses.heading('Warehouse safety')).toBeVisible();
 });
 
 test('the message fits every size with a long name', async ({
