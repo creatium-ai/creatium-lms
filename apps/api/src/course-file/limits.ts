@@ -24,6 +24,8 @@ export const MAX_IDENTIFIER_BYTES = 3 * MAX_IDENTIFIER + 20;
 
 /** Each lesson of a package has a list of all its files. This is over all of them together. */
 export const MAX_LISTED_FILES = 200_000;
+/** And of their names, with the folders in them. */
+export const MAX_LISTED_BYTES = 20 * 1024 * 1024;
 
 /** Of the manifests of all packages together. Each is read into memory as a whole. */
 export const MAX_MANIFEST_BYTES = 20 * 1024 * 1024;

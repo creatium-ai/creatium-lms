@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { courseXml } from '../../cmi5/__tests__/cmi5-world.js';
 import { DEFAULT_LIMITS } from '../../scorm/package/limits.js';
 import { checkPackages } from '../check-packages.js';
-import { MAX_LISTED_FILES } from '../limits.js';
+import { MAX_LISTED_BYTES, MAX_LISTED_FILES } from '../limits.js';
 import { courseOf, filesOf, LESSONS } from './one-package.js';
 
 const course = courseOf({ kind: 'cmi5', package: 'packages/1' });
@@ -40,4 +40,16 @@ it('refuses lessons and files that are too many together, and takes the most the
     message: 'The packages have too many lessons and files for one course',
     details: [{ path: 'packages' }],
   });
+});
+
+it('refuses lists of files whose names are too long together', async () => {
+  const letters = 700;
+  const named = (count: number) =>
+    more(numbered(count).map((name) => `${'n'.repeat(letters - name.length)}${name}`));
+  const own = Buffer.byteLength('cmi5.xml') + Buffer.byteLength('index.html');
+  const most = Math.floor((MAX_LISTED_BYTES / LESSONS - own) / letters);
+  const full = await named(most);
+  await expect(checkPackages(full.files, course)).resolves.toHaveLength(1);
+  const over = await named(most + 1);
+  await expect(checkPackages(over.files, course)).rejects.toThrow(/too many lessons and files/);
 });
