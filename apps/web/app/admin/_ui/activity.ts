@@ -45,7 +45,7 @@ export interface ActivityRow {
 export type ActivityResult = { kind: 'ok'; rows: ActivityRow[] } | { kind: 'failed' };
 
 const DID: Readonly<Record<string, string>> = {
-  'mcp.settings_updated': 'changed MCP settings for',
+  'mcp.settings_updated': 'changed the Claude and ChatGPT settings for',
   'context_policy.updated': 'changed what learner data is shared with',
   'person.created': 'added',
   'person.imported': 'imported people from a file to',

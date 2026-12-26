@@ -24,7 +24,7 @@ admins and auditors can read it. Nobody can change or delete a record from the L
 - Learning paths: their courses, and who they are assigned to
 - Items in the content library
 - What a coach or roleplay may read about a learner
-- LTI tools and keys, directory sync tokens, assistant (MCP) settings and the first setup
+- LTI tools and keys, directory sync tokens, Claude and ChatGPT settings, and the first setup
 
 A record names the fields that changed, never what was in them. "Changed: name" does not say the
 old or the new name.

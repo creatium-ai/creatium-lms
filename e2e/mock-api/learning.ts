@@ -43,6 +43,7 @@ export const refuse = (status: number, code: string): Answer => ({
 });
 export const NOT_FOUND = refuse(404, 'not_found');
 const NOT_ENROLLED = refuse(403, 'not_enrolled');
+const ACCESS_ENDED = refuse(403, 'access_ended');
 const NOT_PUBLISHED = refuse(409, 'course_not_published');
 const CONFLICT = refuse(409, 'conflict');
 const SUPERSEDED = refuse(409, 'launch_superseded');
@@ -154,7 +155,7 @@ function toMyCourse(enrolment: MockEnrolment): MyCourse {
     completedAt: enrolment.completedAt,
     dueAt: enrolment.dueAt,
     state,
-    available: course.published,
+    ...accessOf(enrolment),
     course: {
       id: course.id,
       title: course.title,
@@ -249,12 +250,21 @@ export function readCourse(session: Session, courseId: string): Answer {
 }
 
 // Enrolment is looked at before the course's state, as the real API does.
+/** As the API says it: nothing is available once the end has passed. */
+export function accessOf({ endsAt, course }: MockEnrolment) {
+  const ended = !!endsAt && Date.parse(endsAt) <= Date.now();
+  return { available: course.published && !ended, ...(endsAt ? { endsAt, ended } : {}) };
+}
+
 export function courseRefusal(found: MockEnrolment | undefined, courseId = ''): Answer | null {
   if (!found) {
     return isKnownCourse(courseId) ? NOT_ENROLLED : NOT_FOUND;
   }
   if (found.removed) {
     return NOT_ENROLLED;
+  }
+  if (accessOf(found).ended) {
+    return ACCESS_ENDED;
   }
   return found.course.published ? null : NOT_PUBLISHED;
 }

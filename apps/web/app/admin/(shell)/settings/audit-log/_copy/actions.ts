@@ -73,6 +73,6 @@ export const GROUP_LABELS: Readonly<Record<ActionGroup, string>> = {
   tools: 'Outside tools',
   organisation: 'Organization',
   email: 'Email',
-  mcp: 'MCP',
+  mcp: 'Claude and ChatGPT',
   ai: 'AI and data',
 };

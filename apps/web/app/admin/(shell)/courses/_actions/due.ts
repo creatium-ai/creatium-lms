@@ -18,7 +18,7 @@ const BROKEN = { kind: 'failed', requestId: null } as const;
 export const isPast = (failure: ApiFailure): boolean =>
   failure.kind === 'invalid' && failure.paths.includes('body.due.at');
 
-const isMoved = (failure: ApiFailure): boolean =>
+export const isMoved = (failure: ApiFailure): boolean =>
   failure.kind === 'conflict' && (failure.paths ?? []).includes('body.dueWas');
 
 function resultOf(answer: ApiResult<unknown>): DueResult {

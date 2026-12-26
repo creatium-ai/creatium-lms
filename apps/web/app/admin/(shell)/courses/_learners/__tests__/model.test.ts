@@ -96,3 +96,21 @@ describe('a learner in the report', () => {
     expect(toRow(aLearner({ displayName: null })).name).toBe('Name not given');
   });
 });
+
+describe('when access ends, in the report', () => {
+  const ends = (endsAt: string | null | undefined) => toRow(aLearner({ endsAt })).end;
+
+  it('says whether the day is still to come', () => {
+    const ahead = '2999-01-14T23:59:59.000Z';
+    const past = '2020-01-14T23:59:59.000Z';
+    expect(ends(ahead)).toEqual({ at: ahead, ended: false });
+    expect(ends(past)).toEqual({ at: past, ended: true });
+    expect(ends(null)).toEqual({ at: null, ended: false });
+  });
+
+  it('is not asked about a removed person, or of a server without it', () => {
+    expect(ends(undefined)).toBeUndefined();
+    const removed = aLearner({ endsAt: null, removedAt: '2026-11-04T00:00:00.000Z' });
+    expect(toRow(removed).end).toBeUndefined();
+  });
+});

@@ -6,6 +6,8 @@ import { ShellLink } from '../../../admin/_ui/parts';
 import { UnderFrame, type LessonFrameProps } from '../../_course/look';
 import { shareOf } from '../../_course/use-course';
 import { percentOf } from '../../_courses/course-row';
+import { accessOf } from '../../_courses/access';
+import { AndAccess } from '../../_courses/AccessLine';
 import { AndDueDay, DueDay } from '../../_courses/DueDay';
 import { LocalDate } from '../../_courses/LocalDate';
 import styles from './lesson.module.css';
@@ -40,6 +42,7 @@ function Standing({ lesson, due = null }: Pick<LessonFrameProps, 'lesson' | 'due
         <p>
           {facts}
           {due === null ? null : <Due due={due} />}
+          <AndAccess access={accessOf(lesson)} />
         </p>
       )}
     </div>
