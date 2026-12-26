@@ -145,6 +145,11 @@ describe('a change of a course, with what its form opened with', () => {
     expect(updateCourse).not.toHaveBeenCalled();
   });
 
+  it('says no more than that it failed when an older API does not know the comparison', async () => {
+    vi.mocked(updateCourse).mockResolvedValue({ ok: false, kind: 'invalid', paths: ['body'] });
+    expect(await change({ title: 'Mine' })).toEqual({ kind: 'failed', requestId: null });
+  });
+
   it('sends nothing when nothing was changed', async () => {
     expect(await change({})).toEqual({ kind: 'saved', id: COURSE_ID });
     expect(updateCourse).not.toHaveBeenCalled();

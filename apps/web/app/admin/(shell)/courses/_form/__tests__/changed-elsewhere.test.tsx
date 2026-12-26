@@ -256,7 +256,7 @@ describe('a course somebody else changed while its form was open', () => {
   ])('takes one line more, and then another, below a line with %s', async (_, line) => {
     open(aCourse({ title: 'Price talk', objectives: [line] }));
     for (const [count, more] of ['\nListen', '\nListen\nRepeat'].entries()) {
-      type('What people learn', `${line}${more}`);
+      type('What will people learn', `${line}${more}`);
       await save();
       await waitFor(() => expect(router.push).toHaveBeenCalledTimes(count + 1));
       expect(message()).toBe('');
@@ -294,6 +294,22 @@ describe('a course somebody else changed while its form was open', () => {
     await save();
     await waitFor(() => expect(router.push).toHaveBeenCalled());
     expect(stored()).toMatchObject({ title: 'Price talk', description: 'Mine too' });
+  });
+
+  it('has the category I chose after a clash about the name and a save that never arrived', async () => {
+    open(aCourse({ title: 'Price talk', category: 'Sales' }), ['Safety', 'Sales']);
+    elsewhere({ title: 'Theirs' });
+    type('Course name', 'Mine');
+    await save();
+    await waitFor(() => expect(message()).toContain('Course name is now “Theirs”'));
+    api.isDown = true;
+    await press('Safety');
+    await save();
+    await waitFor(() => expect(message()).toContain('could not be reached'));
+    api.isDown = false;
+    await save();
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(stored()).toMatchObject({ title: 'Mine', category: 'Safety' });
   });
 
   it('keeps what was typed when the course cannot be read again', async () => {

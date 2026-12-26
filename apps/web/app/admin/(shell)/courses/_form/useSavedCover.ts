@@ -47,6 +47,10 @@ export function useSavedCover(
     if (result.kind === 'saved') {
       setKnownAt((before) => result.updatedAt ?? before);
     }
+    // What they saved is seen now. While a category of ours may be stored, it still has to be asked.
+    if (result.kind === 'changed_meanwhile' && category.asked.unansweredSince === undefined) {
+      setKnownAt((before) => result.now?.course.updatedAt ?? before);
+    }
     if (result.kind !== 'saved' || upload === null || values.coverPhoto !== '') {
       return result;
     }
