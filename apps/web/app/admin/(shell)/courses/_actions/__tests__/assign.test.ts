@@ -122,6 +122,12 @@ describe('assigning a course', () => {
     expect(await countAssignment(COURSE_ID, after)).toEqual({ kind: 'circle', courses: circle });
     expect(await assignCourse(COURSE_ID, after)).toEqual({ kind: 'circle', courses: circle });
   });
+
+  it('still says that it is a circle when the API names no courses', async () => {
+    const after = { kind: 'course', afterCourseId: UNIT_ID };
+    vi.mocked(dryRunRule).mockResolvedValue({ ok: false, kind: 'conflict', circle: [] });
+    expect(await countAssignment(COURSE_ID, after)).toEqual({ kind: 'circle', courses: [] });
+  });
 });
 
 describe('taking a course from a group or team', () => {
