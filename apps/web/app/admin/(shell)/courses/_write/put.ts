@@ -2,7 +2,7 @@ import type { Editor, JSONContent } from '@tiptap/core';
 import { NodeSelection, Selection } from '@tiptap/pm/state';
 import { putBlock } from './put-block';
 
-const BOXES = ['blockquote', 'note'];
+const BOXES = ['blockquote', 'note', 'details', 'table'];
 
 /**
  * A new line after the box with the cursor, or after what is chosen as one thing, such as a picture.
@@ -58,4 +58,31 @@ export function putNote(editor: Editor): void {
   if (!editor.chain().focus().wrapIn('note').run()) {
     putBox(editor, { type: 'note', content: [LINE] });
   }
+}
+
+const FOLD = {
+  type: 'details',
+  content: [{ type: 'detailsSummary' }, { type: 'detailsContent', content: [LINE] }],
+};
+
+/** The same for a fold-out, whose title is what to write first. */
+export function putFold(editor: Editor): void {
+  leaveBox(editor);
+  const { $from, $to } = editor.state.selection;
+  const isWhole = $from.blockRange($to)?.depth === 0;
+  if (!isWhole || !editor.chain().focus().setDetails().run()) {
+    putBox(editor, FOLD);
+  }
+}
+
+const rowOf = (type: 'tableHeader' | 'tableCell') => ({
+  type: 'tableRow',
+  content: Array.from({ length: 3 }, () => ({ type, content: [LINE] })),
+});
+
+/** Three by three, with a row of headings. */
+export function putTable(editor: Editor): void {
+  leaveBox(editor);
+  const content = [rowOf('tableHeader'), rowOf('tableCell'), rowOf('tableCell')];
+  putBox(editor, { type: 'table', content });
 }

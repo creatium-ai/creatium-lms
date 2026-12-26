@@ -281,3 +281,17 @@ export function putLessons(
   const itemIds = itemsOf(packed).map(({ id }) => id);
   return { itemId: itemIds[0] ?? '', itemIds, course: readModules(token, course, false) };
 }
+
+/** Gives a copied course the same modules and lessons, which nobody has started. */
+export function copyModules(token: string, from: Course, to: Course): void {
+  const divided = dividedFor(token).get(from.id);
+  if (!divided) {
+    return;
+  }
+  const modules = structuredClone(divided.modules).map((module) => ({
+    ...module,
+    id: randomUUID(),
+    items: module.items.map((item) => ({ ...item, id: randomUUID(), started: false })),
+  }));
+  dividedFor(token).set(to.id, { revision: 0, modules });
+}

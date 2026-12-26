@@ -1,30 +1,31 @@
 import { z } from 'zod';
+import {
+  lineLook,
+  listOf,
+  MAX_LIST_DEPTH,
+  PageText,
+  paragraphWith,
+  type LineLook,
+  type PageInline,
+  type PageList,
+  type PageParagraph,
+  type Paragraph,
+} from './page-lines.js';
+import { tableOf, type PageTable } from './page-table.js';
 
 export const MAX_PICTURE_TEXT_LENGTH = 300;
 export const MAX_BUTTON_LENGTH = 80;
-/** A list in a list in a list. What is deeper is refused, so no page can nest without end. */
-export const MAX_LIST_DEPTH = 5;
 /** The title of the lesson is the first heading of its page, so these come under it. */
 export const PAGE_HEADING_LEVELS = [2, 3] as const;
 /** How much of the page a picture takes. One without a size is as large as it can be. */
 export const PICTURE_SIZES = ['small', 'medium', 'full'] as const;
 export type PictureSize = (typeof PICTURE_SIZES)[number];
 
-export type PageMark =
-  { type: 'bold' | 'italic' | 'underline' } | { type: 'link'; attrs: { href: string } };
-export type PageInline = { type: 'text'; text: string; marks?: PageMark[] } | { type: 'hardBreak' };
-export interface PageParagraph {
-  type: 'paragraph';
-  content?: PageInline[];
-}
-export interface PageListItem {
-  type: 'listItem';
-  content: (PageParagraph | PageList)[];
-}
-export interface PageList {
-  type: 'bulletList' | 'orderedList';
-  content: PageListItem[];
-}
+export const MAX_EMBED_TITLE_LENGTH = 200;
+/** How high another site stands in a page. One without a height is of the middle one. */
+export const EMBED_HEIGHTS = ['small', 'medium', 'tall'] as const;
+export type EmbedHeight = (typeof EMBED_HEIGHTS)[number];
+
 export interface PagePicture {
   type: 'image';
   attrs: { pictureId: string; alt: string; size?: PictureSize; caption?: string };
@@ -33,17 +34,30 @@ export interface PageButton {
   type: 'button';
   attrs: { label: string; url: string };
 }
+/** Another site in a frame, by its address alone: no code of an author is ever kept. */
+export interface PageEmbed {
+  type: 'embed';
+  attrs: { url: string; title: string; height?: EmbedHeight };
+}
 /** Something to stand out from the words around it. */
 export interface PageNote {
   type: 'note';
   content: (PageParagraph | PageList)[];
+}
+/** Closed until it is pressed: a title, and what opens under it. */
+export interface PageFold {
+  type: 'details';
+  content: [
+    { type: 'detailsSummary'; content?: { type: 'text'; text: string }[] },
+    { type: 'detailsContent'; content: (PageParagraph | PageList)[] },
+  ];
 }
 export type PageBlock =
   | PageParagraph
   | PageList
   | {
       type: 'heading';
-      attrs: { level: (typeof PAGE_HEADING_LEVELS)[number] };
+      attrs: LineLook & { level: (typeof PAGE_HEADING_LEVELS)[number] };
       content?: PageInline[];
     }
   | { type: 'blockquote'; content: PageParagraph[] }
@@ -51,48 +65,10 @@ export type PageBlock =
   | PagePicture
   | PageButton
   | PageNote
+  | PageTable
+  | PageFold
+  | PageEmbed
   | { type: 'video'; attrs: { url: string } };
-/** Neither a NUL nor half a character: the database keeps neither. */
-const PageText = z
-  .string()
-  .min(1)
-  .refine((text) => !/[\0\p{Cs}]/u.test(text), 'Some characters cannot be kept');
-
-const paragraphWith = (href: z.ZodType<string, string>) => {
-  const mark = z.discriminatedUnion('type', [
-    z.strictObject({ type: z.enum(['bold', 'italic', 'underline']) }),
-    z.strictObject({ type: z.literal('link'), attrs: z.strictObject({ href }) }),
-  ]);
-  const inline = z.discriminatedUnion('type', [
-    z.strictObject({
-      type: z.literal('text'),
-      text: PageText,
-      marks: z.array(mark).max(4).optional(),
-    }),
-    z.strictObject({ type: z.literal('hardBreak') }),
-  ]);
-  return {
-    inline,
-    paragraph: z.strictObject({
-      type: z.literal('paragraph'),
-      content: z.array(inline).optional(),
-    }),
-  };
-};
-
-type Paragraph = ReturnType<typeof paragraphWith>['paragraph'];
-
-function listOf(paragraph: Paragraph, depth: number): z.ZodType<PageList, PageList> {
-  const part: z.ZodType<PageParagraph | PageList, PageParagraph | PageList> =
-    depth > 1 ? z.union([paragraph, listOf(paragraph, depth - 1)]) : paragraph;
-  return z.strictObject({
-    type: z.enum(['bulletList', 'orderedList']),
-    content: z
-      .array(z.strictObject({ type: z.literal('listItem'), content: z.array(part).min(1) }))
-      .min(1),
-  });
-}
-
 const picture = z.strictObject({
   type: z.literal('image'),
   attrs: z.strictObject({
@@ -109,26 +85,48 @@ const buttonTo = (url: z.ZodType<string, string>) =>
     attrs: z.strictObject({ label: PageText.max(MAX_BUTTON_LENGTH).regex(/\S/), url }),
   });
 
-/** What a page can hold, with its links and its videos held to these addresses. */
-export function blockWith(href: z.ZodType<string, string>, video: z.ZodType<string, string>) {
+/** It says nothing of what the frame may use: that is not for a page to decide. */
+const embedOf = (url: z.ZodType<string, string>) =>
+  z.strictObject({
+    type: z.literal('embed'),
+    attrs: z.strictObject({
+      url,
+      title: PageText.max(MAX_EMBED_TITLE_LENGTH).regex(/\S/),
+      height: z.enum(EMBED_HEIGHTS).optional(),
+    }),
+  });
+
+/** A note and a fold-out hold lines and lists, and no box of any kind. */
+function boxesOf(paragraph: Paragraph, list: ReturnType<typeof listOf>) {
+  const content = z.array(z.union([paragraph, list])).min(1);
+  const title = z.strictObject({
+    type: z.literal('detailsSummary'),
+    content: z.array(z.strictObject({ type: z.literal('text'), text: PageText })).optional(),
+  });
+  const body = z.strictObject({ type: z.literal('detailsContent'), content });
+  return [
+    z.strictObject({ type: z.literal('note'), content }),
+    z.strictObject({ type: z.literal('details'), content: z.tuple([title, body]) }),
+  ] as const;
+}
+
+/** What a page can hold, with its links and what it frames held to these addresses. */
+export function blockWith(href: z.ZodType<string, string>, framed: z.ZodType<string, string>) {
   const { inline, paragraph } = paragraphWith(href);
   const plain = z.discriminatedUnion('type', [
     paragraph,
     z.strictObject({
       type: z.literal('heading'),
-      attrs: z.strictObject({ level: z.literal(PAGE_HEADING_LEVELS) }),
+      attrs: z.strictObject({ level: z.literal(PAGE_HEADING_LEVELS), ...lineLook }),
       content: z.array(inline).optional(),
     }),
     z.strictObject({ type: z.literal('blockquote'), content: z.array(paragraph).min(1) }),
     z.strictObject({ type: z.literal('horizontalRule') }),
     picture,
     buttonTo(href),
-    z.strictObject({ type: z.literal('video'), attrs: z.strictObject({ url: video }) }),
+    z.strictObject({ type: z.literal('video'), attrs: z.strictObject({ url: framed }) }),
+    embedOf(framed),
   ]);
   const list = listOf(paragraph, MAX_LIST_DEPTH);
-  const note = z.strictObject({
-    type: z.literal('note'),
-    content: z.array(z.union([paragraph, list])).min(1),
-  });
-  return z.union([plain, list, note]);
+  return z.union([plain, list, tableOf(paragraph), ...boxesOf(paragraph, list)]);
 }

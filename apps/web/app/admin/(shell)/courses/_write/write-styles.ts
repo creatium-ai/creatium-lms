@@ -1,7 +1,6 @@
 'use client';
 
 import { styled, type CSSObject, type Theme } from '@mui/material/styles';
-import { pageText } from '../../../../_page/page-styles';
 import { GROUND_SIZE } from '../../../_look/ground';
 import makerGround from '../../../_ui/maker-ground.webp';
 
@@ -153,29 +152,6 @@ export const Title = styled('textarea')(({ theme }) => ({
   color: theme.maker.scale.teal['700'],
   '&::placeholder': { color: theme.maker.text.secondary, opacity: 0.6 },
   [theme.breakpoints.down('sm')]: { fontSize: 28 },
-}));
-
-export const Words = styled('div')(({ theme }) => ({
-  position: 'relative',
-  '& .ProseMirror': {
-    ...pageText(theme),
-    minHeight: '46dvh',
-    outline: 0,
-    '& figure': { margin: '1.5em 0' },
-    '& figure[data-chosen] > :first-child': {
-      outline: `3px solid ${theme.maker.scale.gold['400']}`,
-      outlineOffset: 2,
-    },
-    '& > .is-empty:only-child::before': {
-      content: 'attr(data-placeholder)',
-      float: 'left',
-      height: 0,
-      color: theme.maker.text.secondary,
-      pointerEvents: 'none',
-    },
-    // The button to add something is at the start of the line.
-    [theme.breakpoints.down('sm')]: { '& > .is-here': { paddingInlineStart: TARGET + 12 } },
-  },
 }));
 
 export const Center = styled('div')({

@@ -1,14 +1,9 @@
 'use client';
 
 import { styled, type CSSObject, type Theme } from '@mui/material/styles';
-
-const CORNER = 16;
-/** Set by the learner's frame. The admin area has the brand's own tone. */
-const lead = (theme: Theme): string => `var(--teal, ${theme.maker.scale.teal['700']})`;
-
-const BULB = `url("data:image/svg+xml,${encodeURIComponent(
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M8.500 15c-1.700-1.200-2.500-2.900-2.500-5a6 6 0 0 1 12 0c0 2.100-.8 3.800-2.500 5z"/></svg>',
-)}") center / contain no-repeat`;
+import { lineLooks } from './line-look';
+import { CORNER, fold, lead, note, table } from './part-styles';
+import { wordMarks } from './word-colors';
 
 const media: CSSObject = {
   display: 'block',
@@ -43,32 +38,6 @@ const headings = (theme: Theme): CSSObject => ({
   '& h3': { fontSize: 20, [theme.breakpoints.down('sm')]: { fontSize: 19 } },
 });
 
-/** The words in gold's own light tint, or in white's where a theme has no gold. */
-const goldOf = (percent: number, theme: Theme): string =>
-  `color-mix(in srgb, var(--gold, ${theme.maker.scale.gold['400']}) ${percent}%, transparent)`;
-
-const note = (theme: Theme): CSSObject => ({
-  position: 'relative',
-  margin: '0 0 1em',
-  paddingBlock: 16,
-  paddingInline: '54px 20px',
-  border: `1px solid ${goldOf(60, theme)}`,
-  borderRadius: CORNER,
-  background: goldOf(12, theme),
-  // The bulb is only a sign. What it stands for is in the words.
-  '&::before': {
-    content: '""',
-    position: 'absolute',
-    insetInlineStart: 19,
-    top: 19,
-    width: 22,
-    height: 22,
-    background: lead(theme),
-    mask: BULB,
-  },
-  '& > :last-child': { marginBottom: 0 },
-});
-
 /** How a page reads, for its learner and while it is written. */
 export const pageText = (theme: Theme): CSSObject => ({
   ...theme.typography.body,
@@ -80,7 +49,8 @@ export const pageText = (theme: Theme): CSSObject => ({
   ...headings(theme),
   '& p': { margin: '0 0 1em' },
   '& strong': { fontWeight: 600 },
-  '& a': { color: lead(theme), textDecoration: 'underline', textUnderlineOffset: 3 },
+  ...wordMarks(theme),
+  ...lineLooks(theme),
   '& a:focus-visible': {
     outline: `2px solid ${theme.maker.border.focused}`,
     outlineOffset: 2,
@@ -93,6 +63,8 @@ export const pageText = (theme: Theme): CSSObject => ({
     color: theme.maker.text.secondary,
   },
   '& aside': note(theme),
+  '& :is(.tableWrapper, [data-table])': table(theme),
+  '& :is(details, [data-type="details"])': fold(theme),
   '& hr': {
     margin: '2em 0',
     border: 0,
@@ -104,7 +76,7 @@ export const pageText = (theme: Theme): CSSObject => ({
 
 export const PageText = styled('div')(({ theme }) => pageText(theme));
 
-/** A picture or a video, with the same room above and under it. */
+/** A picture, a video or an embed, with the same room above and under it. */
 export const Figure = styled('figure')({ margin: '1.5em 0' });
 
 export const Picture = styled('img')(({ theme }) => ({
@@ -155,6 +127,18 @@ export const Frame = styled('iframe')(({ theme }) => ({
   ...media,
   background: theme.maker.scale.ink['900'],
   // A press on it chooses the video, so it can be taken out.
+  '&[data-still]': { pointerEvents: 'none' },
+}));
+
+/** Another site. It never fills a phone, so there is always page left to scroll by. */
+export const Site = styled('iframe')(({ theme }) => ({
+  ...media,
+  aspectRatio: 'auto',
+  height: 'min(440px, 75dvh)',
+  border: `1px solid ${theme.maker.border.default}`,
+  background: theme.maker.surface.card,
+  '&[data-height="small"]': { height: 260 },
+  '&[data-height="tall"]': { height: 'min(720px, 80dvh)' },
   '&[data-still]': { pointerEvents: 'none' },
 }));
 
