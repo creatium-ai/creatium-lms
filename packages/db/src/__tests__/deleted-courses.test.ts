@@ -64,6 +64,9 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'videos/captions.ts isPlayedBy',
     // They move to another LMS with the rest, and can be brought back there.
     'move/course-tables.ts COURSE_TABLES',
+    // What happened to a person keeps its name in the file of their data.
+    'person-data/names.ts courseTitle',
+    'person-data/names.ts itemTitle',
   ],
 };
 
