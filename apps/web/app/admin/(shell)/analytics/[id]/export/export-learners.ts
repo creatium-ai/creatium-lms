@@ -4,7 +4,8 @@ import { fetchLearnersCsv } from '../../../../../_api/courses';
 import type { Me } from '../../../../../_api/me';
 import type { RouteParams } from '../../../../_guard/admin-data';
 import { csvAnswer, noFile } from '../../../../_guard/csv-answer';
-import { statusOf } from '../../../courses/_learners/learner-filter';
+import { paramsOf } from '../../../../_list/search-state';
+import { amongOf, amongQuery, statusOf } from '../../../courses/_learners/learner-filter';
 
 const FORBIDDEN = 403;
 const NOT_FOUND = 404;
@@ -21,6 +22,8 @@ export async function exportLearners(
   if (!course.success) {
     return noFile(NOT_FOUND);
   }
-  const answer = await fetchLearnersCsv(course.data.courseId, statusOf(query.get('status')));
+  const address = paramsOf(query);
+  const asked = { status: statusOf(address.status), ...amongQuery(amongOf(address)) };
+  const answer = await fetchLearnersCsv(course.data.courseId, asked);
   return csvAnswer(answer, 'learners.csv');
 }

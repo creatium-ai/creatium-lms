@@ -1,6 +1,6 @@
 import { and, eq, sql, type SQL } from 'drizzle-orm';
 import { type PgColumn } from 'drizzle-orm/pg-core';
-import { enrolments } from '../schema.js';
+import { enrolments, groupMembers } from '../schema.js';
 import { personInScope, unitInScope, type UnitScope } from '../unit-scope.js';
 
 /**
@@ -33,3 +33,20 @@ export function enrolledIn(scope: UnitScope, unitId?: string): SQL | undefined {
     unitInScope(scope, sql`${unitId}::uuid`),
   );
 }
+
+/** One team with the teams below it, one group, or neither. */
+export interface Among {
+  unitId?: string;
+  groupId?: string;
+}
+
+const inGroup = ({ organisationId }: UnitScope, groupId: string): SQL =>
+  sql`exists (select 1 from ${groupMembers} where ${and(
+    eq(groupMembers.groupId, groupId),
+    eq(groupMembers.userId, enrolments.userId),
+    eq(groupMembers.organisationId, organisationId),
+  )})`;
+
+/** `enrolledIn`, and with a group only the people in it: those of them the scope covers. */
+export const enrolledAmong = (scope: UnitScope, { unitId, groupId }: Among): SQL | undefined =>
+  and(enrolledIn(scope, unitId), groupId === undefined ? undefined : inGroup(scope, groupId));
