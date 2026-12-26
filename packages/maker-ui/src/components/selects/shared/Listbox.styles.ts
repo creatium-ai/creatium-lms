@@ -4,6 +4,8 @@ import { styled } from '@mui/material/styles';
 export const ListRoot = styled('ul')(({ theme }) => ({
   display: 'grid',
   alignContent: 'start',
+  // Without this a full list squeezes every row to its least height, and longer names overlap.
+  gridAutoRows: 'max-content',
   gap: 2,
   minHeight: 0,
   maxHeight: 320,
