@@ -137,6 +137,18 @@ describe('a row of My courses', () => {
     expect(withLessons(3, false)).toMatchObject({ state: 'completed', added: 0 });
   });
 
+  it('has nothing new when somebody marked it as completed, whatever was not opened', () => {
+    const marked = { state: 'completed', completedByHand: true, completedAt: DONE } as const;
+    const itemCounts = { total: 3, completed: 1 };
+    expect(toCourseRow(myCourse({ ...marked, attempt: null, itemCounts }))).toMatchObject({
+      state: 'completed',
+      percent: null,
+      added: 0,
+      completedAt: DONE,
+      kind: '3 lessons',
+    });
+  });
+
   it('falls back to when the attempt was completed', () => {
     const attempt = attemptProgress({ completedAt: DONE });
     const row = toCourseRow(myCourse({ state: 'completed', attempt }));

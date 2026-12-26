@@ -36,13 +36,16 @@ function totalOf(items: readonly MyItem[]): string | null {
   return lengths.includes(0) ? null : durationText(lengths.reduce((sum, one) => sum + one, 0));
 }
 
-/** How far. A finished course counts its lessons, as some can have been added since. */
-function percentOf({ state, itemCounts, attempt }: MyOutline): number {
+/**
+ * How far. A finished course counts its lessons, as some can have been added since. One that was
+ * marked as completed by hand is done, whatever was opened.
+ */
+function percentOf({ state, completedByHand, itemCounts, attempt }: MyOutline): number {
   if (state !== 'completed') {
     return percentSoFar(attempt?.progress ?? 0);
   }
   const { completed, total } = itemCounts;
-  return total === 0 ? FULL : percentOfAll(completed, total);
+  return completedByHand || total === 0 ? FULL : percentOfAll(completed, total);
 }
 
 /** A course made of modules, as the API tells it, for the theme's course screen. */

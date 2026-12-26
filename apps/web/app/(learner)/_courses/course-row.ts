@@ -85,9 +85,14 @@ export function clockText(seconds: number): string {
 export const percentOf = (share: number): number =>
   share >= 1 ? FULL : Math.max(0, percentSoFar(share));
 
-/** What a finished course has that its learner has not done: the API keeps such a course completed. */
-const addedTo = ({ state, available, itemCounts }: MyCourse): number =>
-  state === 'completed' && available && itemCounts ? itemCounts.total - itemCounts.completed : 0;
+/**
+ * What a finished course has that its learner has not done: the API keeps such a course completed.
+ * One that was marked as completed by hand has nothing new.
+ */
+const addedTo = ({ state, available, completedByHand, itemCounts }: MyCourse): number =>
+  state === 'completed' && available && !completedByHand && itemCounts
+    ? itemCounts.total - itemCounts.completed
+    : 0;
 
 export const addedText = (added: number): string =>
   added === 1 ? '1 new lesson' : `${added} new lessons`;
