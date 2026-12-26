@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedInModules } from '../../__tests__/course-item-seeds.js';
-import { ageAttempt, seedCourse, seedEnrolment, unnamed } from '../../__tests__/course-seeds.js';
+import { ageAttempt, seedCourse, unnamed } from '../../__tests__/course-seeds.js';
 import {
   LINK_ITEM,
   SCORM_ITEM,
@@ -10,8 +10,15 @@ import {
   VIDEO_ITEM,
 } from '../../__tests__/module-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
-import { fileItem, PART, READY, seedCourseFile, seedVideo } from '../../__tests__/video-seeds.js';
+import {
+  fileItem,
+  PART,
+  READY,
+  seedFileEnrolment,
+  seedVideo,
+} from '../../__tests__/video-seeds.js';
 import { launchItem } from '../../courses/items/launch.js';
+import { launchCourse } from '../../courses/launch.js';
 import { findMyOutline } from '../../courses/items/outline.js';
 import { findCourseModules, type PackageTarget, saveCourseModules } from '../../courses/index.js';
 import { reportProgress } from '../../courses/progress.js';
@@ -306,8 +313,26 @@ describe('people in the middle of an item whose file is replaced', () => {
   });
 });
 
-it('leaves an upload to a course as it was, also with people in it', async () => {
-  const who = await seedEnrolment(t.db, org, EMPTY);
-  const video = await seedCourseFile(t.db, org, who.courseId);
-  expect(await findAttachedItem(t.db, org, video.id)).toBeUndefined();
+it('puts an upload to a course in the course itself, also with people in the middle of it', async () => {
+  const who = await seedFileEnrolment(t.db, org);
+  const launched = await launchCourse(t.db, who);
+  const attempt = launched.status === 'launched' ? launched.attempt.id : '';
+  const place = { positionSeconds: 80, watchedSeconds: 80 };
+  const launchId = launched.status === 'launched' ? launched.launchId : '';
+  await ageAttempt(t.db, attempt, 90);
+  await reportProgress(t.db, { ...who, attemptId: attempt, launchId, ...place });
+
+  const upload = await seedVideo(t.db, org, who.courseId, { state: 'completing' });
+  expect(await attach(upload.id)).toMatchObject({
+    status: 'attached',
+    itemId: null,
+    replacedVideoId: who.videoId,
+    course: { id: who.courseId, videoId: upload.id, hasModules: false, durationSeconds: 300 },
+  });
+  expect(await findAttachedItem(t.db, org, upload.id)).toBeUndefined();
+  expect(await t.db.$count(courseItems, eq(courseItems.courseId, who.courseId))).toBe(0);
+  expect(await launchCourse(t.db, who)).toMatchObject({
+    status: 'launched',
+    attempt: { id: attempt, positionSeconds: 0, timeSpentSeconds: 80 },
+  });
 });

@@ -17,4 +17,16 @@ ALTER TABLE "course_items" ADD CONSTRAINT "course_items_rule_fits_kind" CHECK ((
     or ("course_items"."kind" in ('scorm', 'cmi5') and "course_items"."completion_rule" = 'content_reports'
       and "course_items"."content_url" is null and "course_items"."duration_seconds" is null and "course_items"."completion_percent" is null)
     or ("course_items"."kind" = 'page' and "course_items"."completion_rule" = 'on_confirm'
-      and "course_items"."content_url" is null and "course_items"."duration_seconds" is null and "course_items"."completion_percent" is null));
+      and "course_items"."content_url" is null and "course_items"."duration_seconds" is null and "course_items"."completion_percent" is null));--> statement-breakpoint
+-- Written by hand from here on: drizzle-kit does not generate functions or triggers.
+-- An API server from before this looks only at "courses" when it sweeps, and would delete the file
+-- of an item. The row is skipped, so its sweep neither fails nor is told to delete the file.
+CREATE FUNCTION "videos_keep_of_items"() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+	IF EXISTS (SELECT 1 FROM "public"."course_items" WHERE "video_id" = OLD."id") THEN
+		RETURN NULL;
+	END IF;
+	RETURN NEW;
+END;
+$$;--> statement-breakpoint
+CREATE TRIGGER "videos_keep_of_items" BEFORE UPDATE OF "state" ON "videos" FOR EACH ROW WHEN (NEW."state" = 'deleting') EXECUTE FUNCTION "videos_keep_of_items"();

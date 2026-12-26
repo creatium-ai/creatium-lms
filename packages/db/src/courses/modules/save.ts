@@ -3,14 +3,8 @@ import { countsToRecord } from '../../audit-courses.js';
 import { type Database } from '../../sign-in.js';
 import { type CourseRow } from '../authoring.js';
 import { settleCourse } from '../items/total.js';
-import { recordLetGo, withoutFile } from './files.js';
-import {
-  copiedIn,
-  type CopiedItem,
-  type CopiedModule,
-  type ItemAt,
-  type SentModule,
-} from './library.js';
+import { allFilledIn, type HeldItems, recordLetGo, withoutFile } from './files.js';
+import { copiedIn, type CopiedModule, type ItemAt, type SentModule } from './library.js';
 import { countsOf, isUnchanged, type ModuleCounts, type ModulePlan, planModules } from './plan.js';
 import { holdForItems } from './publish.js';
 import { type ReadItem, type ReadModule, readModules, type ReadModules } from './read.js';
@@ -22,10 +16,7 @@ import {
   canBeItem,
   canBePublished,
   closedItem,
-  type IncomingItem,
   type IncomingModule,
-  itemColumns,
-  keepsFile,
   type NamedItem,
 } from './values.js';
 import { divide, writePlan } from './write.js';
@@ -63,37 +54,11 @@ export type SaveModulesResult =
   | { status: 'not_offered' | 'no_file'; at: ItemAt }
   | { status: SaveRefusal };
 
-type HeldItems = ReadonlyMap<string, ReadItem>;
 type HeldModule = Omit<ReadModule, 'items'> & { items: ReadItem[] };
 
 interface Ready {
   plan: ModulePlan;
   modules: IncomingModule[];
-}
-
-/** The item as it should be, or undefined when it keeps something the course does not have. */
-function filledIn({ content, ...item }: CopiedItem, held: HeldItems): IncomingItem | undefined {
-  if (content && !keepsFile(content)) {
-    return { ...item, ...itemColumns(content) };
-  }
-  const kept = held.get(item.id ?? '');
-  if (!kept) {
-    return undefined;
-  }
-  const { started: _started, ...values } = kept;
-  return { ...values, ...item, ...(content && { completionPercent: content.completionPercent }) };
-}
-
-function allFilledIn(sent: readonly CopiedModule[], held: HeldItems): IncomingModule[] | undefined {
-  const modules: IncomingModule[] = [];
-  for (const module of sent) {
-    const items = module.items.map((item) => filledIn(item, held));
-    if (items.includes(undefined)) {
-      return undefined;
-    }
-    modules.push({ ...module, items: items as IncomingItem[] });
-  }
-  return modules;
 }
 
 /** What is there, as items can be. What a course without modules plays cannot always be one. */
@@ -214,15 +179,34 @@ async function saveInto(
   return { status: 'saved', ...saved, counts };
 }
 
+/** Thrown to take back what a refused save wrote on its way, such as copies of library pages. */
+class NotSaved extends Error {
+  constructor(readonly result: SaveModulesResult) {
+    super(result.status);
+  }
+}
+
 /** Makes the modules of a course the ones sent: all of it, or nothing. */
-export const saveCourseModules = (
+export async function saveCourseModules(
   db: Database,
   actor: AuditActor,
   saved: SavedModules,
-): Promise<SaveModulesResult> =>
-  db.transaction(async (tx) => {
-    // Held to the end, and a launch asks for a share of the course: nobody starts an item or saves
-    // another list between this look and the write.
-    const course = await holdForItems(tx, actor.organisationId, saved.courseId);
-    return course ? saveInto(tx, actor, course, saved) : { status: 'not_found' };
-  });
+): Promise<SaveModulesResult> {
+  try {
+    return await db.transaction(async (tx) => {
+      // Held to the end, and a launch asks for a share of the course: nobody starts an item or
+      // saves another list between this look and the write.
+      const course = await holdForItems(tx, actor.organisationId, saved.courseId);
+      const result = course && (await saveInto(tx, actor, course, saved));
+      if (result?.status !== 'saved') {
+        throw new NotSaved(result ?? { status: 'not_found' });
+      }
+      return result;
+    });
+  } catch (error) {
+    if (error instanceof NotSaved) {
+      return error.result;
+    }
+    throw error;
+  }
+}

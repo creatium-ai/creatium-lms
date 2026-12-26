@@ -19,8 +19,8 @@ const streamVideo = limitStreams(8);
 export interface Sending {
   store: MediaStore;
   file: MediaFile;
-  /** Throws once whoever holds the address may no longer watch. */
-  check: () => Promise<unknown>;
+  /** The file to be sent now. Throws once whoever holds the address may no longer watch. */
+  check: () => Promise<Pick<MediaFile, 'storageKey'>>;
 }
 
 type Reading = Sending & { signal: AbortSignal };
@@ -57,11 +57,12 @@ async function stretchAt(
   return found.body;
 }
 
-async function stillAllowed({ check }: Sending): Promise<void> {
-  try {
-    await check();
-  } catch (err) {
+async function stillAllowed({ file, check }: Sending): Promise<void> {
+  const now = await check().catch((err: unknown) => {
     throw toApiError(err);
+  });
+  if (now.storageKey !== file.storageKey) {
+    throw new ApiError('playback_expired', 'This video was replaced');
   }
 }
 

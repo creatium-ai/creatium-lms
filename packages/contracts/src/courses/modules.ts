@@ -97,8 +97,7 @@ export const SavedItem = z
     { path: ['content'], message: 'A new item needs content' },
   )
   .refine(
-    ({ id, content }) =>
-      id !== undefined || content?.kind !== 'video' || content.url !== undefined,
+    ({ id, content }) => id !== undefined || content?.kind !== 'video' || content.url !== undefined,
     { path: ['content', 'url'], message: 'Give an address, or upload the video' },
   );
 export type SavedItem = z.infer<typeof SavedItem>;

@@ -5,17 +5,19 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { MIGRATIONS_FOLDER } from '../../__tests__/test-db.js';
 import { newPackage } from '../../__tests__/scorm-seeds.js';
-import { MiB } from '../../__tests__/video-seeds.js';
+import { fileItem, MiB, READY } from '../../__tests__/video-seeds.js';
 import { type AuditActor } from '../../audit.js';
 import { addScormPackage } from '../../courses/scorm/packages.js';
 import { companyStorageBytes } from '../../company-storage.js';
 import { deleteCourse } from '../../courses/delete.js';
+import { saveCourseModules } from '../../courses/modules/index.js';
+import { insertPerson } from '../../people/edit.js';
 import * as schema from '../../schema.js';
 import { attachVideo } from '../attach.js';
 import { claimVideoGarbage } from '../sweep.js';
 import { claimCompletion, startVideoUpload } from '../uploads.js';
 
-const { courses, organisations, users, videos } = schema;
+const { courseItems, courses, organisations, users, videos } = schema;
 
 // The in-process database has one connection. These need TEST_POSTGRES_URL, as CI sets it.
 const url = process.env.TEST_POSTGRES_URL;
@@ -151,5 +153,66 @@ describe.skipIf(!url)('videos at the same moment, on real Postgres', { timeout: 
       .from(courses)
       .innerJoin(videos, eq(videos.id, courses.videoId));
     expect(played.filter(({ state }) => state !== 'ready')).toEqual([]);
+  });
+
+  it('never sweeps a library video that a module takes as its course lets it go', async () => {
+    const { organisationId } = actor;
+    const take = async () => {
+      const id = crypto.randomUUID();
+      const file = { id, organisationId, storageKey: `videos/${id}`, fileName: 'a.mp4' };
+      const sizes = { byteSize: 10, partSize: LIMITS.partSize, expiresAt: new Date() };
+      await db.insert(videos).values({ ...file, ...sizes, ...READY });
+      const { title, ...content } = fileItem(id);
+      const [source] = await db
+        .insert(courses)
+        .values({ organisationId, title, ...content })
+        .returning();
+      return { source: source.id, target: await emptyCourse() };
+    };
+    const all = await Promise.all(Array.from({ length: AT_ONCE }, take));
+    const statuses = await Promise.all(
+      all.flatMap(({ source, target }) => [
+        saveCourseModules(db, actor, {
+          courseId: target,
+          revision: 0,
+          modules: [{ title: 'One', items: [{ libraryItemId: source }] }],
+        }).then(({ status }) => status),
+        db
+          .update(courses)
+          .set({ videoId: null, contentUrl: 'https://example.test/v.mp4' })
+          .where(eq(courses.id, source))
+          .then(() => 'let go'),
+        claimVideoGarbage(db, 1000).then(() => 'swept'),
+      ]),
+    );
+    expect(
+      statuses.filter((one) => !['saved', 'not_offered', 'let go', 'swept'].includes(one)),
+    ).toEqual([]);
+    const played = await db
+      .select({ state: videos.state })
+      .from(courseItems)
+      .innerJoin(videos, eq(videos.id, courseItems.videoId));
+    expect(played).toHaveLength(statuses.filter((one) => one === 'saved').length);
+    expect(played.filter(({ state }) => state !== 'ready')).toEqual([]);
+  });
+
+  it('completes uploads while people are added, and neither waits for the other forever', async () => {
+    vi.stubEnv('COMPANY_MAX_STORAGE_MB', '1000');
+    vi.stubEnv('COMPANY_MAX_PEOPLE', '1000');
+    try {
+      const all = await Promise.all(Array.from({ length: AT_ONCE }, completing));
+      const added = all.map((_, at) =>
+        db.transaction((tx) =>
+          insertPerson(tx, actor, { email: `p${at}@example.test`, displayName: null }),
+        ),
+      );
+      const attached = all.map(({ videoId }) => attachVideo(db, actor, videoId, PROBED));
+      const failed = (await Promise.allSettled([...added, ...attached])).filter(
+        ({ status }) => status === 'rejected',
+      );
+      expect(failed).toEqual([]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

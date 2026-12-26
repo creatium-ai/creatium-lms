@@ -141,7 +141,10 @@ function registerFile(api: Api, db: () => Database, slowDown: SlowDown, media?: 
       return;
     }
     await requireStored(media, file);
-    const check = () => fileOf(db(), req.body as MoveFileBody);
+    const check = async () => {
+      const { key: storageKey } = await fileOf(db(), req.body as MoveFileBody);
+      return { storageKey };
+    };
     const stored = {
       userId: `move ${hashOf((req.body as MoveFileBody).key)}`,
       storageKey: file.key,

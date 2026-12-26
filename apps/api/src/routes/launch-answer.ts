@@ -5,6 +5,7 @@ import {
   videoFiles,
   type Database,
   type LaunchResult,
+  type PlaybackRequest,
 } from '@open-lms/db';
 import { type Log } from '../http/request-context.js';
 import { playbackFor } from '../videos/playback.js';
@@ -17,6 +18,20 @@ type Owner = { organisationId: string; userId: string };
 async function writtenIn(db: Database, { organisationId }: Owner, pageId: string | null) {
   const page = pageId === null ? undefined : await findPage(db, organisationId, pageId);
   return page ? { page: PageDoc.parse(page.doc) } : {};
+}
+
+/** Undefined when the file was replaced since the launch: the answer is about the one from before. */
+async function playbackOf(
+  db: Database,
+  request: PlaybackRequest,
+  videoId: string | null,
+  log: Log,
+) {
+  if (videoId === null) {
+    return null;
+  }
+  const playback = await playbackFor(db, request, log);
+  return playback.videoId === videoId ? playback : undefined;
 }
 
 /** What a player needs, less what only a package has. Undefined when the course changed since the launch. */
@@ -34,6 +49,10 @@ export async function launchAnswer(
   }
   const opened = item ?? course;
   const request = { ...owner, attemptId: attempt.id, launchId };
+  const playback = await playbackOf(db, request, videoId, log);
+  if (playback === undefined) {
+    return undefined;
+  }
   return {
     attempt: toAttemptProgress(attempt),
     course: { id: course.id, title: course.title },
@@ -43,6 +62,6 @@ export async function launchAnswer(
     reportEverySeconds: REPORT_EVERY_SECONDS,
     launchId,
     ...(await writtenIn(db, owner, item?.pageId ?? null)),
-    playback: videoId ? await playbackFor(db, request, log) : null,
+    playback,
   };
 }

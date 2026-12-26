@@ -4,11 +4,12 @@ import { holdCompanyStorage } from '../company-storage.js';
 import { type VideoRefusal } from '../audit-videos.js';
 import { recordAudit, type AuditActor, type Transaction } from '../audit.js';
 import { type PackageTarget } from '../courses/modules/packages.js';
+import { holdForItems } from '../courses/modules/publish.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { refusalOfPlace, type UploadPlaceRefusal } from './place.js';
 
-const { courses, videos } = schema;
+const { videos } = schema;
 
 export type VideoRow = typeof videos.$inferSelect;
 
@@ -69,11 +70,7 @@ async function refusalToStart(
   limits: UploadLimits,
 ): Promise<StartRefusal | undefined> {
   // Held to the end, so two starts for one course are counted one after the other.
-  const [course] = await tx
-    .select({ id: courses.id, kind: courses.kind, hasModules: courses.hasModules })
-    .from(courses)
-    .where(and(eq(courses.id, upload.courseId), eq(courses.organisationId, actor.organisationId)))
-    .for('update');
+  const course = await holdForItems(tx, actor.organisationId, upload.courseId);
   if (!course) {
     return 'not_found';
   }

@@ -6,6 +6,8 @@ export const VIDEO_REFUSALS = [
   'duration',
   'too_long',
   'unreadable',
+  // Not about the file: the course, module or item it was for is gone.
+  'no_place',
 ] as const;
 export type VideoRefusal = (typeof VIDEO_REFUSALS)[number];
 const VIDEO_TYPES = ['video/mp4', 'video/webm'] as const;
