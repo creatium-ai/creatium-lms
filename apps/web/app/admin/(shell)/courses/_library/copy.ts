@@ -136,7 +136,7 @@ export const ITEM_COPY = {
   minutes: 'Minutes',
   seconds: 'Seconds',
   add: 'Add to library',
-  adding: 'Adding…',
+  adding: 'Addingâ€¦',
 } as const;
 
 /** The title of the form, by what is added. */
