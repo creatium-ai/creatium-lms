@@ -10,7 +10,7 @@ import {
   storedModules,
   toolItem,
 } from '../../../__tests__/module-seeds.js';
-import { PAGE_ITEM, seedPage } from '../../../__tests__/page-seeds.js';
+import { PAGE_ITEM, pageDoc, seedPage } from '../../../__tests__/page-seeds.js';
 import { auditAbout, seedActor } from '../../../__tests__/people.js';
 import { seedScormPackage } from '../../../__tests__/scorm-seeds.js';
 import {
@@ -20,8 +20,9 @@ import {
   type OpenTestDb,
 } from '../../../__tests__/test-db.js';
 import { type AuditActor } from '../../../audit.js';
-import { sweepPages } from '../../../lesson-pages/sweep.js';
+import { findPage, savePage, sweepPages } from '../../../lesson-pages/index.js';
 import * as schema from '../../../schema.js';
+import { setPublished } from '../../authoring.js';
 import { deleteCourse } from '../../delete.js';
 import {
   deleteOldItems,
@@ -30,6 +31,7 @@ import {
   restoreItem,
   saveCourseModules,
 } from '../index.js';
+import { placePackage } from '../packages.js';
 
 const { attempts, courseItems, courses, enrolments, organisations, scormPackages } = schema;
 const EMPTY = { kind: null, contentUrl: null, completionRule: null, published: false };
@@ -253,6 +255,44 @@ describe('a lesson brought back', () => {
     expect(await restore(courseId, coach)).toEqual({ status: 'not_openable', item });
     await t.db.update(courses).set({ published: false }).where(eq(courses.id, courseId));
     expect(await restore(courseId, coach)).toMatchObject({ status: 'restored' });
+  });
+
+  it('shows learners the text they had, whatever was written since it was taken out', async () => {
+    const { courseId, basics } = await seeded();
+    const { pageId } = await seedPage(t.db, org, 'Approved copy');
+    const id = await seedItem(t.db, basics, 2, { ...PAGE_ITEM, pageId });
+    const { revision } = (await findPage(t.db, org, pageId))!;
+    const stale = { doc: pageDoc('Stale draft'), pictureIds: [] };
+    const save = async () => (await savePage(t.db, org, { id: pageId, revision }, stale)).status;
+    expect((await setPublished(t.db, author, courseId, true)).status).toBe('updated');
+    expect(await save()).toBe('live');
+
+    await takeOut(courseId, id);
+    const whileOut = await save();
+    expect((await restore(courseId, id)).status).toBe('restored');
+    const { doc } = (await findPage(t.db, org, pageId))!;
+    expect(JSON.stringify(doc)).toContain('Approved copy');
+    expect(JSON.stringify(doc)).not.toContain('Stale draft');
+    expect(whileOut).toBe('live');
+  });
+
+  it('gets no other content while it is out of the course', async () => {
+    const { courseId, a, b } = await seeded();
+    await takeOut(courseId, a);
+    const place = {
+      organisationId: org,
+      courseId,
+      kind: 'scorm',
+      title: 'New',
+      target: { itemId: a },
+    } as const;
+    const uploaded = await t.db.transaction((tx) => placePackage(tx, place));
+    expect(uploaded).toEqual({ status: 'no_place' });
+    const { revision, modules } = await read(courseId);
+    const items = [a, b].map((id) => ({ id, title: 'New', description: null }));
+    const sent = { courseId, revision, modules: [{ id: modules[0].id, title: 'Basics', items }] };
+    expect((await saveCourseModules(t.db, author, sent)).status).toBe('unknown');
+    expect((await list(courseId))!.items).toMatchObject([{ id: a, title: 'A', kind: 'link' }]);
   });
 
   it('needs the tool it opens, when the course is published', async () => {
