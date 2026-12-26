@@ -1,3 +1,9 @@
+import {
+  type CourseCreated,
+  courseCreated,
+  type FileCounts,
+  fileCounts,
+} from './audit-course-files.js';
 import { type Deleted, deleted } from './audit-names.js';
 import { count as countOf } from './audit-people.js';
 import { id, oneOf } from './audit-roles.js';
@@ -81,10 +87,6 @@ export const COURSE_FIELDS = [
 ] as const;
 export type CourseField = (typeof COURSE_FIELDS)[number];
 type CourseChange = { changed: CourseField[] };
-/** What the file of a course held, on its way out or in. */
-export type FileCounts = { modules: string; lessons: string };
-/** With what says how it was made: as a copy of another course, or from the file of one. */
-type CourseCreated = { copiedFrom?: string } | FileCounts;
 
 /** The rules and paths it was taken out of, so an admin finds in the log what they were. */
 export type CourseDeleted = Deleted & { ruleIds?: string[]; pathIds?: string[] };
@@ -167,18 +169,6 @@ const allLearnersExported = (given: AllLearnersExported): AllLearnersExported =>
   lines: countOf(given.lines),
   ...(given.unitId === undefined ? {} : { unitId: id(given.unitId) }),
 });
-
-const fileCounts = ({ modules, lessons }: FileCounts): FileCounts => ({
-  modules: countOf(modules),
-  lessons: countOf(lessons),
-});
-
-const courseCreated = (given: CourseCreated): CourseCreated => {
-  if ('lessons' in given) {
-    return fileCounts(given);
-  }
-  return given.copiedFrom === undefined ? {} : { copiedFrom: id(given.copiedFrom) };
-};
 
 const none = (): Record<string, never> => ({});
 const courseChange = ({ changed }: CourseChange): CourseChange => ({
