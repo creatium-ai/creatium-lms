@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
-import { cutByBar, isBehindBar, isFreeOnceScrolled, type Edges } from './under-bar';
+import { cutByBar, isBehindBar, isBehindModal, isFreeOnceScrolled, type Edges } from './under-bar';
 
 /** WCAG 2.2 level AA, including the A and AA rules carried over from 2.0 and 2.1. */
 export const WCAG_22_AA_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -39,16 +39,19 @@ const stuckBars = (page: Page): Promise<Edges[]> =>
   );
 
 /**
- * Whether only a bar makes the control look too small. One wholly behind a bar shows nothing of
- * where the bar ends, so that one has to come out when it is scrolled. A control that cannot be
- * measured stays a finding.
+ * Whether only a bar or an open modal makes the control look too small. One wholly behind a bar
+ * shows nothing of where the bar ends, so that one has to come out when it is scrolled. A control
+ * that cannot be measured stays a finding.
  */
-async function isHiddenByBar(page: Page, found: Found, bars: readonly Edges[]): Promise<boolean> {
+async function isOnlyCovered(page: Page, found: Found, bars: readonly Edges[]): Promise<boolean> {
   const [selector] = found.target;
   const control = typeof selector === 'string' ? page.locator(selector) : null;
   const box = await control?.boundingBox();
   if (!control || !box) {
     return false;
+  }
+  if (await control.evaluate(isBehindModal)) {
+    return true;
   }
   const edges = { top: box.y, bottom: box.y + box.height };
   return (
@@ -61,9 +64,10 @@ async function isHiddenByBar(page: Page, found: Found, bars: readonly Edges[]): 
 /**
  * A control scrolled under a sticky bar, in part or wholly, reads to axe as too small a target. It
  * is reached by scrolling, and only the page's length decides where it lands, so that one finding
- * was a lottery. Every other finding stays, a control that is too small in plain view included.
+ * was a lottery. So was a control of the page behind a modal, cut by the modal's edge. Every other
+ * finding stays, a control that is too small in plain view included.
  */
-async function withoutThoseUnderBars(page: Page, violations: Violations): Promise<Violations> {
+async function withoutThoseCovered(page: Page, violations: Violations): Promise<Violations> {
   const sized = violations.find((violation) => violation.id === TARGET_SIZE);
   if (sized === undefined) {
     return violations;
@@ -72,7 +76,7 @@ async function withoutThoseUnderBars(page: Page, violations: Violations): Promis
   const nodes: Found[] = [];
   // One after the other: looking at a control may scroll the page for a moment.
   for (const found of sized.nodes) {
-    if (!(await isHiddenByBar(page, found, bars))) {
+    if (!(await isOnlyCovered(page, found, bars))) {
       nodes.push(found);
     }
   }
@@ -88,7 +92,7 @@ export async function expectNoA11yViolations(page: Page): Promise<void> {
   const axe = new AxeBuilder({ page }).withTags(WCAG_22_AA_TAGS).disableRules(['document-title']);
   const found = await axe.analyze();
   await expect(page).toHaveTitle(/\S/);
-  const violations = await withoutThoseUnderBars(page, found.violations);
+  const violations = await withoutThoseCovered(page, found.violations);
   const summary = violations.map(
     (violation) => `${violation.id} (${violation.nodes.length}): ${violation.help}`,
   );

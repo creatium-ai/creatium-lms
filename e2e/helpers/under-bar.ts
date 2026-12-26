@@ -50,3 +50,20 @@ export function isFreeOnceScrolled(control: Element, smallest: number): boolean 
   window.scrollTo({ left: scrollX, top: scrollY, behavior: 'instant' });
   return isInFront && width >= smallest && height >= smallest;
 }
+
+/**
+ * Runs in the page. True for a control behind an open modal, where a press cannot get to it. The
+ * modal has to be the front one and the control outside it, and nothing of the control may be in
+ * front: a menu over the modal, or a page that the modal fails to cover, is still judged.
+ */
+export function isBehindModal(control: Element): boolean {
+  const INSIDE = 2;
+  const front = [...document.querySelectorAll('[aria-modal="true"]')].at(-1);
+  if (front === undefined || front.contains(control)) {
+    return false;
+  }
+  const { left, right, top, bottom } = control.getBoundingClientRect();
+  const across = [left + INSIDE, (left + right) / 2, right - INSIDE];
+  const down = [top + INSIDE, (top + bottom) / 2, bottom - INSIDE];
+  return !across.some((x) => down.some((y) => control.contains(document.elementFromPoint(x, y))));
+}
