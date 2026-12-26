@@ -14,7 +14,7 @@ import { failure, type Answer } from './answers.ts';
 import { libraryContent } from './library.ts';
 import { hasTool, withAddress } from './lti-tools.ts';
 import { seedModules } from './modules-data.ts';
-import { rememberRemoved, takeRemoved } from './removed-items.ts';
+import { findRemoved, rememberRemoved, takeRemoved } from './removed-items.ts';
 
 interface Divided {
   revision: number;
@@ -219,10 +219,15 @@ function keep(token: string, course: Course, divided: Divided): Answer {
 /** Puts a removed item at the end of the last module, made when there is none. */
 export function restoreItem(token: string, course: Course, itemId?: string): Answer {
   const { revision, modules } = readModules(token, course, false);
-  const item = takeRemoved(token, course.id, itemId);
+  const item = findRemoved(token, course.id, itemId);
   if (!item) {
     return failure('not_found');
   }
+  const { id, title, content } = item;
+  if (course.published && content.kind === 'lti' && !hasTool(token, content.toolId)) {
+    return failure('item_not_openable', [{ path: id, message: title }]);
+  }
+  takeRemoved(token, course.id, id);
   const last = modules.pop() ?? { id: randomUUID(), title: course.title, items: [] };
   const next = [...modules, { ...last, items: [...last.items, item] }];
   return keep(token, course, { revision: revision + 1, modules: next });

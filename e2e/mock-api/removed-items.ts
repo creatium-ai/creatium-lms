@@ -26,13 +26,11 @@ export const listRemoved = (token: string, courseId: string): RemovedItem[] =>
     keptUntil: new Date(Date.parse(removedAt) + REMOVED_ITEM_DAYS * DAY_MS).toISOString(),
   }));
 
-/** Takes one off the list, to put it back. */
-export function takeRemoved(token: string, courseId: string, id?: string): CourseItem | undefined {
-  const all = removedFrom(token, courseId);
-  const found = all.find(({ item }) => item.id === id);
-  removed.set(
-    keyOf(token, courseId),
-    all.filter((one) => one !== found),
-  );
-  return found?.item;
+export const findRemoved = (token: string, courseId: string, id?: string): CourseItem | undefined =>
+  removedFrom(token, courseId).find(({ item }) => item.id === id)?.item;
+
+/** Takes one off the list, once it is back. */
+export function takeRemoved(token: string, courseId: string, id: string): void {
+  const left = removedFrom(token, courseId).filter(({ item }) => item.id !== id);
+  removed.set(keyOf(token, courseId), left);
 }

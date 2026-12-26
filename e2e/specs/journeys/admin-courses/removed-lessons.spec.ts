@@ -3,6 +3,7 @@ import { expect, test } from '../../../fixtures/test';
 import { courseRequests } from '../../../helpers/courses-api';
 import { atEverySize } from '../../../helpers/every-size';
 import { noMockApi } from '../../../helpers/mock-api';
+import { removeLessonAndItsTool } from '../../../helpers/removed-lesson-api';
 import { expectSound } from '../../../helpers/sound';
 import { expectTouchTarget } from '../../../helpers/targets';
 import { COURSES } from '../../../mock-api/courses-data';
@@ -82,6 +83,25 @@ test('one that someone else brought back is said to be gone from the list', asyn
   await courses.dialogButton(`Restore ${D.lab}`).click();
   await expect(courses.dialog.getByRole('alert')).toContainText('no longer here');
   await expect(courses.dialog.getByRole('listitem')).toHaveCount(0);
+  await expectSound(page);
+});
+
+test('one that learners could not open stays out of a published course, with the reason', async ({
+  page,
+  signInAs,
+  request,
+}) => {
+  const { courses } = new ModulesPage(page);
+  const token = await signInAs('admin');
+  const title = 'Quiz of the week';
+  await removeLessonAndItsTool(request, token, { courseId: COURSES.divided, title });
+  await courses.openCourse(COURSES.divided);
+  await courses.button(REMOVED).click();
+  await courses.dialogButton(`Restore ${title}`).click();
+  await expect(courses.dialog.getByRole('alert')).toContainText(
+    'people could not open this lesson',
+  );
+  await expect(courses.dialogButton(`Restore ${title}`)).toBeVisible();
   await expectSound(page);
 });
 

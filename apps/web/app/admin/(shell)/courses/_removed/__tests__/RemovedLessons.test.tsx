@@ -78,7 +78,7 @@ describe('the removed lessons', () => {
     const [ladders, ropes] = dialog()
       .getAllByRole('listitem')
       .map((row) => row.textContent);
-    expect(ladders).toContain('Video Removed 5 Nov 2024 Kept until 5 Dec 2024');
+    expect(ladders).toContain('Video Removed 5 Nov 2024Kept until 5 Dec 2024');
     expect(ladders).toContain(C.started);
     expect(ropes).toContain('Page Removed 5 Nov 2024');
     expect(ropes).not.toContain(C.started);
