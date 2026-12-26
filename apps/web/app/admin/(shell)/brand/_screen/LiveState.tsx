@@ -1,6 +1,5 @@
 'use client';
 
-import GlobalStyles from '@mui/material/GlobalStyles';
 import { Button, Lozenge, Notice } from '@open-lms/maker-ui';
 import { useEffect, useRef, type JSX, type ReactNode, type RefObject } from 'react';
 import { VisuallyHidden } from '../../../_ui/parts';
@@ -52,7 +51,6 @@ function Waiting({ changes }: { changes: readonly PartOf[] }): JSX.Element {
 function Bar({ brand, failed }: { brand: BrandDraft; failed: Message }): JSX.Element {
   return (
     <S.Bar tone="warning" action={brand.changed ? <Buttons brand={brand} /> : null}>
-      <GlobalStyles styles={{ html: { scrollPaddingTop: S.SCROLL_ROOM } }} />
       <div role="alert">{failed ? <Failure message={failed} /> : null}</div>
       {failed ? null : <Waiting changes={brand.changes} />}
     </S.Bar>

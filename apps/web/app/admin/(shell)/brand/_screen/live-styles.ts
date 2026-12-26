@@ -1,6 +1,6 @@
 'use client';
 
-import { styled, type Theme } from '@mui/material/styles';
+import { styled, type CSSObject, type Theme } from '@mui/material/styles';
 import { Notice, SHORT_SCREEN } from '@open-lms/maker-ui';
 
 /** The bar's own height, in one row or in two. Its place is as high before it comes, so nothing jumps. */
@@ -16,23 +16,42 @@ const TINY = '@container live (max-width: 299.95px)';
 const MARK = 26;
 const ON_PHONE = '[data-layout="phone"] &';
 
-/** What a browser keeps free at the top, so a focused control is never under the bar. */
-export const SCROLL_ROOM = TWO_ROWS + 24;
+/** How far from the top the bar stands while the page scrolls. */
+const topsOf = (theme: Theme) => ({
+  wide: theme.maker.space.sm,
+  // Under a phone's own bar, which scrolls away when the phone is held sideways.
+  phone: theme.maker.additive.shell.phoneBarHeight + theme.maker.space.xs,
+  short: theme.maker.space.xs,
+});
 
-const under = (theme: Theme) => theme.maker.additive.shell.phoneBarHeight + theme.maker.space.xs;
+/**
+ * What a browser keeps free at the top, so a focused control is never under the bar. The frame has a
+ * rule of its own for a phone's bar (`clearOfTopBar`). The class named twice makes these stronger.
+ */
+function scrollRoom(theme: Theme): CSSObject {
+  const { wide, phone, short } = topsOf(theme);
+  const room = (top: number) => ({ scrollPaddingTop: top + TWO_ROWS + theme.maker.space.sm });
+  return {
+    'html:has(&&[data-stays])': room(wide),
+    'html:has([data-layout="phone"] &&[data-stays])': {
+      ...room(phone),
+      [SHORT_SCREEN]: room(short),
+    },
+  };
+}
 
 /** Its place at the top of the page. While it says something it stays there as the page scrolls. */
 export const Place = styled('div')(({ theme }) => ({
+  ...scrollRoom(theme),
   containerType: 'inline-size',
   containerName: 'live',
   // As near to the cards as they are to each other: it is about them.
   marginBottom: `calc(${theme.maker.space.lg}px - var(--maker-page-gap, ${theme.maker.space.lg}px))`,
   '&[data-stays]': {
     position: 'sticky',
-    top: theme.maker.space.sm,
+    top: topsOf(theme).wide,
     zIndex: theme.zIndex.appBar - 2,
-    // Under a phone's own bar, which scrolls away when the phone is held sideways.
-    [ON_PHONE]: { top: under(theme), [SHORT_SCREEN]: { top: theme.maker.space.xs } },
+    [ON_PHONE]: { top: topsOf(theme).phone, [SHORT_SCREEN]: { top: topsOf(theme).short } },
   },
 }));
 
@@ -73,7 +92,7 @@ export const Actions = styled('span')(({ theme }) => ({
   '& > button': { minHeight: 44, flex: '1 1 auto' },
 }));
 
-/** What came of publishing, at the height of the bar it takes the place of. */
+/** What came of publishing: in the bar, or at its height where it takes the bar's place. */
 export const Said = styled('div')({ outline: 0 });
 
 /** A title, and beside it whether the part is live. As high with the mark as without. */
