@@ -33,8 +33,10 @@ async function readPage(
   idOf: (picture: string) => string,
 ): Promise<WrittenPage> {
   const value = (await files.json(name, MAX_PAGE_BYTES)) as { content?: unknown } | null;
-  const content = Array.isArray(value?.content) ? value.content : [];
-  const page = PageDocInput.safeParse(value && withPictures({ ...value, content }, idOf));
+  const content = value?.content;
+  const page = PageDocInput.safeParse(
+    Array.isArray(content) ? withPictures({ ...value, content }, idOf) : value,
+  );
   if (!page.success) {
     throw refusedShape(name, page.error);
   }
@@ -99,16 +101,24 @@ export interface Captions {
   vtt: string;
 }
 
+function writtenAnew(bytes: Buffer, file: string): string {
+  try {
+    return toVtt(bytes);
+  } catch (err) {
+    throw err instanceof NotCaptions ? refusedFile('These are not captions', file) : err;
+  }
+}
+
 /** The captions of an uploaded video, written anew as those of any other upload are. */
 export async function readCaptions(files: Files, { captions }: Uploaded) {
   const read: Captions[] = [];
   for (const { language, file } of captions) {
-    const bytes = await files.read(file, MAX_STORED_CAPTIONS);
-    try {
-      read.push({ language, vtt: toVtt(bytes) });
-    } catch (err) {
-      throw err instanceof NotCaptions ? refusedFile('These are not captions', file) : err;
+    // More than an upload may have: the LMS keeps captions a little larger than they were sent.
+    const vtt = writtenAnew(await files.read(file, MAX_STORED_CAPTIONS), file);
+    if (Buffer.byteLength(vtt) > MAX_STORED_CAPTIONS) {
+      throw refusedFile('These captions are too large', file);
     }
+    read.push({ language, vtt });
   }
   return read;
 }

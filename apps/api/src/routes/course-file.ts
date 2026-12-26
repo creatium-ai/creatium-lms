@@ -6,6 +6,7 @@ import {
 } from '@open-lms/contracts';
 import { type CourseContents, type Database } from '@open-lms/db';
 import { z } from 'zod';
+import { type TakenHere } from '../course-file/check-file.js';
 import { type Stores } from '../course-file/entries.js';
 import { sendCourse, takeCourse } from '../course-file/export.js';
 import { importCourse } from '../course-file/import.js';
@@ -50,7 +51,12 @@ function registerCourseExport(api: Api, db: () => Database, stores: Stores): voi
 }
 
 /** Makes a new draft from such a file. It never changes a course that is there. */
-function registerCourseImport(api: Api, db: () => Database, stores: Stores): void {
+function registerCourseImport(
+  api: Api,
+  db: () => Database,
+  { maxVideoBytes, ...stores }: CourseFileOptions,
+): void {
+  const here = { maxVideoBytes };
   api.route({
     method: 'post',
     path: '/courses/import',
@@ -61,7 +67,7 @@ function registerCourseImport(api: Api, db: () => Database, stores: Stores): voi
     errors: ['package_refused', 'company_storage_limit', ...ERRORS],
     handler: async ({ principal, requestId, raw, log }) => {
       const actor = actorOf(principal, requestId);
-      const made = await importCourse({ db: db(), stores, actor, log }, raw);
+      const made = await importCourse({ db: db(), stores, actor, log, here }, raw);
       const { course, toolsLeftOut } = made;
       log({ level: 'info', msg: 'course made from a file', courseId: course.id });
       return { course: await describeCourse(db(), course), toolsLeftOut };
@@ -69,7 +75,13 @@ function registerCourseImport(api: Api, db: () => Database, stores: Stores): voi
   });
 }
 
-export function registerCourseFileRoutes(api: Api, db: () => Database, stores: Stores): void {
-  registerCourseExport(api, db, stores);
-  registerCourseImport(api, db, stores);
+type CourseFileOptions = Stores & TakenHere;
+
+export function registerCourseFileRoutes(
+  api: Api,
+  db: () => Database,
+  options: CourseFileOptions,
+): void {
+  registerCourseExport(api, db, options);
+  registerCourseImport(api, db, options);
 }

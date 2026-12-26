@@ -1,8 +1,10 @@
+import { randomBytes } from 'node:crypto';
 import { schema } from '@open-lms/db';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { type Actor } from '../../__tests__/world.js';
 import { buildZip, type ZipEntrySpec } from '../../scorm/package/__tests__/zip-builder.js';
-import { type CourseWorld, filesIn, openCourseWorld, png } from './course-world.js';
+import { videoLimits } from '../../videos/settings.js';
+import { type CourseWorld, filesIn, openCourseWorld, png, VTT } from './course-world.js';
 
 const { auditEvents, coursePictures, courses, cmi5Packages, lessonPages, lessonPictures } = schema;
 const { packageLeftovers, scormPackages, videoCaptions, videos } = schema;
@@ -74,6 +76,51 @@ it('is taken when nothing is wrong with it, also when another program packed it'
   expect((await w.send(author, buildZip(specs(film)))).status).toBe(201);
 });
 
+it('has no category and no description when they are empty', async () => {
+  const zip = buildZip(
+    changed(
+      whole,
+      said((c) => Object.assign(c, { category: ' ', description: '' })),
+    ),
+  );
+  const { course } = await w.bringIn(author, zip);
+  expect(course).toMatchObject({ category: null, description: null });
+});
+
+it.each(['coach', 'roleplay'])(
+  'names the lesson that is a %s, which no module can have',
+  async (kind) => {
+    const change = lesson(0, 1, (content) => {
+      delete content.completionRule;
+      Object.assign(content, { kind, url: 'https://talk.example.test/', targetId: 'one' });
+    });
+    const refused = await refusedWith(buildZip(changed(whole, change)));
+    expect(refused).toMatchObject({ status: 422, message: expect.stringContaining('"A site"') });
+    expect(refused.details?.[0].path).toBe('course.json.modules.0.lessons.1.content.kind');
+  },
+);
+
+describe('a video that an upload of it would not take', () => {
+  it('is refused with its size, before anything is stored', async () => {
+    const small = await openCourseWorld({ videoLimits: { ...videoLimits(), maxBytes: 1024 ** 2 } });
+    const someone = await small.actor(['author']);
+    const store = vi.spyOn(small.media, 'put');
+    const large = Buffer.concat([film.get('videos/1.mp4') as Buffer, randomBytes(3 * 1024 ** 2)]);
+    const { status, body } = await small.send(
+      someone,
+      buildZip(changed(film, put('videos/1.mp4', large))),
+    );
+    expect([status, body.error.message]).toEqual([
+      422,
+      'The video in this file has 4 MiB. This LMS takes videos of up to 1 MiB.',
+    ]);
+    expect(body.error.details[0].path).toBe('videos/1.mp4');
+    expect(store).not.toHaveBeenCalled();
+    expect((await small.send(someone, buildZip(specs(film)))).status).toBe(201);
+    await small.close();
+  });
+});
+
 describe('the file of a course is refused, and nothing of it stays', () => {
   const COURSE = 'course.json';
   const [PAGE, PICTURE] = ['pages/1.json', 'pictures/2.png'];
@@ -108,6 +155,8 @@ describe('the file of a course is refused, and nothing of it stays', () => {
     ],
     ['misses a page', without(PAGE), PAGE],
     ['has a page that is not JSON', put(PAGE, 'words'), PAGE],
+    ['has a page without its words', said((p) => delete p.content, PAGE), `${PAGE}.content`],
+    ['has a page that is no list', said((p) => (p.content = 'words'), PAGE), `${PAGE}.content`],
     ['has a page with a script', said((p) => p.content.push({ type: 'script' }), PAGE), PAGE],
     [
       'has a page with a picture from elsewhere',
@@ -154,6 +203,11 @@ describe('the file of a course is refused, and nothing of it stays', () => {
 
   it.each<[string, Change, string]>([
     ['that is not a video', put('videos/1.mp4', 'words'), 'videos/1.mp4'],
+    [
+      'with captions that are too large as the LMS writes them',
+      put('videos/1.de.vtt', VTT.replace('Hello', '&'.repeat(500_000))),
+      'videos/1.de.vtt',
+    ],
     ['with captions that are none', put('videos/1.de.vtt', 'words'), 'videos/1.de.vtt'],
     ['without its captions', without('videos/1.de.vtt'), 'videos/1.de.vtt'],
     [

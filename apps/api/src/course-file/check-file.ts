@@ -5,6 +5,8 @@ import { type Files } from './files.js';
 import { type ContentInFile, COURSE_JSON, type CourseFile } from './format.js';
 import { refusedFile } from './refused.js';
 
+const MIB = 1024 ** 2;
+
 export type UploadedVideo = Extract<ContentInFile, { kind: 'video-file' }>;
 
 /** A whole course file that passed every check that can be made before anything is stored. */
@@ -30,21 +32,39 @@ function checkAllNamed({ files, course, written, packages, video }: Omit<Checked
   }
 }
 
-async function readVideo(files: Files, { content }: CourseFile): Promise<CheckedFile['video']> {
+/** What this install takes, which is set for each. */
+export interface TakenHere {
+  maxVideoBytes: number;
+}
+
+const tooLarge = (size: number, { maxVideoBytes }: TakenHere, name: string) => {
+  const [has, takes] = [Math.ceil(size / MIB), Math.floor(maxVideoBytes / MIB)];
+  const text = `The video in this file has ${has} MiB. This LMS takes videos of up to ${takes} MiB.`;
+  return refusedFile(text, name);
+};
+
+async function readVideo(
+  files: Files,
+  { content }: CourseFile,
+  here: TakenHere,
+): Promise<CheckedFile['video']> {
   if (content?.kind !== 'video-file') {
     return undefined;
   }
   const size = files.sizeOf(content.file);
+  if (size > here.maxVideoBytes) {
+    throw tooLarge(size, here, content.file);
+  }
   return { content, size, captions: await readCaptions(files, content) };
 }
 
 const sum = (sizes: readonly number[]): number => sizes.reduce((all, size) => all + size, 0);
 
-export async function checkFile(files: Files): Promise<CheckedFile> {
+export async function checkFile(files: Files, here: TakenHere): Promise<CheckedFile> {
   const course = await readCourse(files);
   const written = await checkWritten(files, course);
   const packages = await checkPackages(files, course);
-  const video = await readVideo(files, course);
+  const video = await readVideo(files, course, here);
   const checked = { course, files, written, packages, ...(video && { video }) };
   checkAllNamed(checked);
   const captions = video?.captions.map(({ vtt }) => Buffer.byteLength(vtt)) ?? [];

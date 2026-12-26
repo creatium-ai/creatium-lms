@@ -48,7 +48,7 @@ describe('downloading a course', () => {
       'cache-control': 'no-store',
     });
     expect(await records(id)).toEqual([
-      { actorId: author.id, details: { modules: '3', lessons: '10' } },
+      { actorId: author.id, details: { modules: '3', lessons: '8' } },
     ]);
   });
 

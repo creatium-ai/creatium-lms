@@ -5,10 +5,10 @@ import { join } from 'node:path';
 import { type CourseModules, ImportedCourse } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
 import {
-  COACH_ITEM,
+  type COACH_ITEM,
   PAGE_ITEM,
   pageDoc,
-  ROLEPLAY_ITEM,
+  type ROLEPLAY_ITEM,
   seedCourse,
   seedCourseFile,
   seedItem,
@@ -20,6 +20,7 @@ import { Readable } from 'node:stream';
 import { buffer } from 'node:stream/consumers';
 import request from 'supertest';
 import { type Actor, openWorld } from '../../__tests__/world.js';
+import { type AppOptions } from '../../app.js';
 import { cmi5Zip } from '../../cmi5/__tests__/cmi5-world.js';
 import { SETTINGS } from '../../scorm/__tests__/player-world.js';
 import { manifest12, SECOND_SCO, validEntries } from '../../scorm/package/__tests__/packages.js';
@@ -72,9 +73,9 @@ export const jsonIn = (files: ReadonlyMap<string, Buffer>, name = 'course.json')
   JSON.parse((files.get(name) ?? '').toString());
 
 /** The real app on real tables, with storage in memory, and courses that hold everything. */
-export async function openCourseWorld() {
+export async function openCourseWorld(options: Pick<AppOptions, 'videoLimits'> = {}) {
   const media = memoryMediaStore();
-  const w = await openWorld({ media, scorm: { store: media, settings: SETTINGS } });
+  const w = await openWorld({ ...options, media, scorm: { store: media, settings: SETTINGS } });
 
   const exported = ({ token }: Actor, courseId: string) =>
     request(w.server)
@@ -148,10 +149,6 @@ export async function openCourseWorld() {
     await seedItem(w.db, first, 2, { ...PAGE_ITEM, pageId: pages[0] });
     await seedItem(w.db, first, 3, { ...PAGE_ITEM, pageId: pages[1] });
     await seedItem(w.db, first, 4, { ...VIDEO_ITEM, completionPercent: 75 });
-    // Written as an address is kept: with the slash after the server.
-    const onServer = (item: { contentUrl: string }) => ({ contentUrl: `${item.contentUrl}/` });
-    await seedItem(w.db, first, 5, { ...COACH_ITEM, ...onServer(COACH_ITEM) });
-    await seedItem(w.db, first, 6, { ...ROLEPLAY_ITEM, ...onServer(ROLEPLAY_ITEM) });
     await upload(author, courseId, second.id, 'scorm', twoLessons());
     await upload(author, courseId, second.id, 'cmi5', cmi5Zip());
     const cover = { contentType: 'image/png', data: png('cover').bytes.toString('base64') };
@@ -162,8 +159,16 @@ export async function openCourseWorld() {
     return courseId;
   }
 
+  /** A course that is a coach or a roleplay: they only open as a whole course. */
+  const launchedCourse = (item: typeof COACH_ITEM | typeof ROLEPLAY_ITEM) => {
+    const { title, kind, contentUrl, completionRule, launchTargetId } = item;
+    // Written as an address is kept: with the slash after the server.
+    const values = { title, kind, contentUrl: `${contentUrl}/`, completionRule, launchTargetId };
+    return seedCourse(w.db, w.org, values);
+  };
+
   /** A course that plays an uploaded video, with captions in two languages. */
-  async function videoCourse(bytes = mp4()): Promise<string> {
+  async function videoCourse(bytes = mp4(), vtt = VTT): Promise<string> {
     const courseId = await seedCourse(w.db, w.org, { title: 'The talk' });
     const { id: videoId, storageKey } = await seedCourseFile(w.db, w.org, courseId);
     const { videos } = schema;
@@ -175,13 +180,23 @@ export async function openCourseWorld() {
       .where(eq(schema.courses.id, courseId));
     const options = { length: bytes.length, contentType: 'video/mp4' };
     await media.put(storageKey, Readable.from([bytes]), options);
-    const captions = ['de', 'en'].map((language) => ({ language, vtt: VTT }));
+    const captions = ['de', 'en'].map((language) => ({ language, vtt }));
     await w.db
       .insert(schema.videoCaptions)
       .values(captions.map((one) => ({ ...one, videoId, organisationId: w.org })));
     return courseId;
   }
 
-  return { ...w, media, exported, download, send, bringIn, wholeCourse, videoCourse };
+  return {
+    ...w,
+    media,
+    exported,
+    download,
+    send,
+    bringIn,
+    wholeCourse,
+    launchedCourse,
+    videoCourse,
+  };
 }
 export type CourseWorld = Awaited<ReturnType<typeof openCourseWorld>>;

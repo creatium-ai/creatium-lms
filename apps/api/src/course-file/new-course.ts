@@ -91,9 +91,10 @@ function contentOf({ content }: CourseFile, lessons: Lessons): CourseContentValu
 const modulesOf = ({ modules }: CourseFile, lessons: Lessons): CourseFromFile['modules'] =>
   modules?.map(({ title, lessons: all }) => ({
     title,
-    items: all.flatMap(({ content, ...about }): NewCourseItem[] => {
+    items: all.flatMap(({ content, title, description }): NewCourseItem[] => {
       const id = randomUUID();
-      return isTool(content) ? [] : [{ ...about, id, content: lessons.valuesOf(content, id) }];
+      const about = { id, title, description: description || null };
+      return isTool(content) ? [] : [{ ...about, content: lessons.valuesOf(content, id) }];
     }),
   })) ?? null;
 
@@ -104,7 +105,9 @@ export function newCourse(id: string, made: Made): CourseFromFile {
   const lessons = new Lessons(made);
   const video = videoOf(made);
   return {
-    ...{ id, title, description, objectives, category, inOrder, bytes },
+    ...{ id, title, objectives, inOrder, bytes },
+    // Empty is the same as none, as in any other save.
+    ...{ description: description || null, category: category || null },
     ...coverOf(course.cover),
     ...(written.cover && { cover: written.cover }),
     content: contentOf(course, lessons),

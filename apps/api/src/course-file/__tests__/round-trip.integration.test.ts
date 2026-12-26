@@ -1,6 +1,15 @@
+import { CAPTIONS_MAX_BYTES } from '@open-lms/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type Actor } from '../../__tests__/world.js';
-import { type CourseWorld, filesIn, jsonIn, openCourseWorld, WITH_KEY } from './course-world.js';
+import { COACH_ITEM, ROLEPLAY_ITEM } from '@open-lms/db/testing';
+import {
+  type CourseWorld,
+  filesIn,
+  jsonIn,
+  openCourseWorld,
+  VTT,
+  WITH_KEY,
+} from './course-world.js';
 
 let w: CourseWorld;
 let author: Actor;
@@ -19,7 +28,7 @@ describe('a course that is downloaded and brought in again', () => {
     expect(course).toMatchObject({
       title: 'Brände löschen',
       published: false,
-      moduleCounts: { modules: 3, items: 10 },
+      moduleCounts: { modules: 3, items: 8 },
     });
     const again = await w.download(author, course.id);
     // Said first, as it names what differs.
@@ -48,6 +57,21 @@ describe('a course that is downloaded and brought in again', () => {
   it('keeps an address as its author typed it, with a key in it', async () => {
     const files = await filesIn(await w.download(author, await w.wholeCourse(author)));
     expect(jsonIn(files).modules[0].lessons[0].content.url).toBe(WITH_KEY);
+  });
+
+  it.each([COACH_ITEM, ROLEPLAY_ITEM])('can be a $kind as a whole', async (item) => {
+    const zip = await w.download(author, await w.launchedCourse(item));
+    const { course } = await w.bringIn(author, zip);
+    expect(course.content).toMatchObject({ kind: item.kind, targetId: item.launchTargetId });
+    expect((await w.download(author, course.id)).equals(zip)).toBe(true);
+  });
+
+  it('keeps captions as large as the LMS keeps any', async () => {
+    const large = `${VTT.trimEnd()}${'\nHello'.repeat(300_000)}\n`;
+    expect(Buffer.byteLength(large)).toBeGreaterThan(CAPTIONS_MAX_BYTES);
+    const zip = await w.download(author, await w.videoCourse(undefined, large));
+    const { course } = await w.bringIn(author, zip);
+    expect((await w.download(author, course.id)).equals(zip)).toBe(true);
   });
 
   it('keeps an uploaded video and its captions', async () => {

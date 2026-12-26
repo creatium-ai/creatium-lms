@@ -75,21 +75,15 @@ const CourseContent = z.discriminatedUnion('kind', [
 ]);
 export type ContentInFile = z.infer<typeof CourseContent>;
 
-const ItemContent = z.discriminatedUnion('kind', [
-  ItemLink,
-  Video,
-  Coach,
-  Roleplay,
-  Scorm,
-  Cmi5,
-  Page,
-  Tool,
-]);
+/** What a module can have. A coach or roleplay only opens as a whole course. */
+const ItemContent = z.discriminatedUnion('kind', [ItemLink, Video, Scorm, Cmi5, Page, Tool], {
+  error: 'A module has no lessons of this kind',
+});
 export type ItemContentInFile = z.infer<typeof ItemContent>;
 
 type Tool = z.infer<typeof Tool>;
-/** A lesson that the new course has too. */
-export type ComingAlong = Exclude<ItemContentInFile, Tool>;
+/** What a lesson of the new course has too, or the course itself, unless it is a video's file. */
+export type ComingAlong = Exclude<ContentInFile | ItemContentInFile, Tool | { kind: 'video-file' }>;
 export const isTool = (content: ContentInFile | ItemContentInFile): content is Tool =>
   content.kind === 'tool';
 

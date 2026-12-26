@@ -4,6 +4,7 @@ import { toLinkShown } from '../routes/link-shown.js';
 import { type ContentInFile, type CourseFile, HEADER, type ItemContentInFile } from './format.js';
 import { captionsName, foldersOf, pagesOf, videoName } from './names.js';
 
+type InFile = ContentInFile | ItemContentInFile;
 type Row = CourseContents['course'] | CourseContents['items'][number];
 
 /** The names that the lessons of one course have for what they play. */
@@ -25,7 +26,7 @@ function packageContent(names: Names, kind: 'scorm' | 'cmi5', itemId: string | n
 }
 
 /** What is at an address: the columns that say how it is opened and when it is done. */
-function addressed(row: Row, url: string): ItemContentInFile | null {
+function addressed(row: Row, url: string): InFile | null {
   switch (row.kind) {
     case 'link': {
       const completionRule = row.completionRule === 'on_open' ? 'on_open' : 'on_confirm';
@@ -49,7 +50,7 @@ function addressed(row: Row, url: string): ItemContentInFile | null {
   }
 }
 
-function contentOf(row: Row, itemId: string | null, names: Names): ItemContentInFile | null {
+function contentOf(row: Row, itemId: string | null, names: Names): InFile | null {
   if (row.kind === 'lti') {
     return { kind: 'tool' };
   }
@@ -105,7 +106,7 @@ export function describe(contents: CourseContents, cover?: string): CourseFile {
       .map((item) => ({
         title: item.title,
         description: item.description,
-        content: required(contentOf(item, item.id, names), item.id),
+        content: required(contentOf(item, item.id, names), item.id) as ItemContentInFile,
       }));
   return {
     ...HEADER,

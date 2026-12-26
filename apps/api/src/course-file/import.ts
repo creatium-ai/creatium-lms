@@ -15,7 +15,7 @@ import { refusal, uploadRules } from '../routes/package-import.js';
 import { PackageRefused } from '../scorm/package/problems.js';
 import { receiveUpload } from '../scorm/package/receive.js';
 import { listZip } from '../scorm/package/zip.js';
-import { type CheckedFile, checkFile } from './check-file.js';
+import { type CheckedFile, checkFile, type TakenHere } from './check-file.js';
 import { type Stores } from './entries.js';
 import { Files } from './files.js';
 import { toolsIn } from './format.js';
@@ -34,6 +34,7 @@ export interface ImportContext {
   stores: Stores;
   actor: AuditActor;
   log: Log;
+  here: TakenHere;
 }
 
 const tookTooLong = (): ApiError =>
@@ -100,13 +101,14 @@ export interface MadeFromFile {
 
 /** Makes a new draft from the file of a course. Whatever is wrong with the file, nothing stays. */
 export async function importCourse(context: ImportContext, raw: RawBody): Promise<MadeFromFile> {
-  const { db, stores, log } = context;
+  const { db, stores, log, here } = context;
   const { organisationId } = context.actor;
   await checkCompanyStorage(db, organisationId, raw.length ?? 1);
   try {
     const received = await receiveUpload(raw, uploadRules(organisationId));
     try {
-      const checked = await checkFile(new Files(await listZip(received.path, COURSE_FILE_LIMITS)));
+      const files = new Files(await listZip(received.path, COURSE_FILE_LIMITS));
+      const checked = await checkFile(files, here);
       requireStores(stores, checked);
       await checkCompanyStorage(db, organisationId, checked.bytes);
       const course = await addCourse(context, checked);
