@@ -207,6 +207,11 @@ describe('a change after a save that got no answer', () => {
     expect(sent()).toEqual(body);
   });
 
+  it('answers with when it was stored once nothing is left to send', async () => {
+    stored(landed);
+    expect(await change(lost, lost)).toEqual({ ...SAVED, updatedAt: LATER });
+  });
+
   it('knows the older of two such saves too', async () => {
     stored({ title: 'First', updatedAt: LATER });
     await change({ title: 'Third' }, { title: 'First' }, { title: 'Second' });

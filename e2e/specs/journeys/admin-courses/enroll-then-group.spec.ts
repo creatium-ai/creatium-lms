@@ -69,6 +69,19 @@ test('people who were ticked are still ticked after the dialog of groups', async
   });
 });
 
+test('a dialog that opened with the page gives the focus to its button', async ({
+  page,
+  signInAs,
+}) => {
+  const courses = new CoursesPage(page);
+  await signInAs('admin');
+  await courses.open(`/admin/courses/${COURSES.link}?enrol=1`);
+  await expect(courses.dialogButton(TO_GROUP)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(courses.dialog).toHaveCount(0);
+  await expect(courses.button('Enroll people')).toBeFocused();
+});
+
 test('the way to a group begins where the text around it begins', async ({ page, signInAs }) => {
   const courses = new CoursesPage(page);
   await signInAs('admin');

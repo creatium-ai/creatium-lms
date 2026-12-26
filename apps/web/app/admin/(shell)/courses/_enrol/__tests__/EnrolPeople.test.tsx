@@ -50,6 +50,35 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+describe('a dialog that opened with the page', () => {
+  const button = () => screen.getByRole('button', { name: 'Enroll people' });
+  const openWithPage = () =>
+    renderInTheme(
+      <EnrolPeople course={{ id: 'c1', title: 'Price talk' }} startOpen onSaid={said} />,
+    );
+
+  it.each(['Escape', 'Cancel'])('gives the focus to its button after %s', async (way) => {
+    openWithPage();
+    const dialog = screen.getByRole('dialog', { name: 'Enroll people in Price talk' });
+    if (way === 'Escape') {
+      fireEvent.keyDown(document.activeElement ?? dialog, { key: 'Escape' });
+    } else {
+      fireEvent.click(within(dialog).getByRole('button', { name: way }));
+    }
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.activeElement).toBe(button());
+  });
+
+  it('gives it there from the dialog of groups too', async () => {
+    openWithPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Assign to a group or team' }));
+    const groups = await screen.findByRole('dialog', { name: 'Assign to a group or team' });
+    fireEvent.click(within(groups).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.activeElement).toBe(button());
+  });
+});
+
 describe('enrolling people', () => {
   it('enrols everyone shown at once, but not a deactivated person', async () => {
     vi.mocked(enrolRoundAction).mockImplementation((_, ids) =>

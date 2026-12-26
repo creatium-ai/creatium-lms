@@ -22,6 +22,12 @@ export function sameId(...words: readonly string[]): string {
   return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
 }
 
+/**
+ * For a uuid that a caller sends, before it is one of the words of an id: in capitals it is the same
+ * uuid. Not for other words: a title keeps its letters.
+ */
+export const inSmallLetters = (sent: string): string => sent.toLowerCase();
+
 export const sampleCourseId = (organisationId: string): string =>
   sameId('sample-course', organisationId);
 

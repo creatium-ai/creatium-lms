@@ -1,7 +1,7 @@
 'use client';
 
 import { Button, Dialog } from '@open-lms/maker-ui';
-import { useState, type JSX } from 'react';
+import { useRef, useState, type JSX, type RefObject } from 'react';
 import { AssignDialog } from '../_assigned/AssignDialog';
 import { ASSIGN_COPY, assignedText } from '../_assigned/assign-copy';
 import { ChoosePeople } from './ChoosePeople';
@@ -17,6 +17,8 @@ interface EnrolDialogProps {
   onClose: () => void;
   /** Leaves for the dialog that gives the course to a group or team. */
   onToGroup: () => void;
+  /** The dialog can open with the page, and then nothing had the focus before. */
+  returnFocus: RefObject<HTMLButtonElement | null>;
 }
 
 type ActionsProps = Pick<EnrolDialogProps, 'enrolment' | 'onClose'>;
@@ -76,7 +78,7 @@ function Body({ enrolment, onToGroup }: Pick<EnrolDialogProps, 'enrolment' | 'on
 }
 
 function EnrolDialog(props: EnrolDialogProps): JSX.Element {
-  const { course, enrolment, onClose, onToGroup } = props;
+  const { course, enrolment, onClose, onToGroup, returnFocus } = props;
   const { kind } = enrolment.step;
   return (
     <Dialog
@@ -87,6 +89,7 @@ function EnrolDialog(props: EnrolDialogProps): JSX.Element {
       description={kind === 'choosing' ? C.intro : undefined}
       busy={kind === 'running'}
       onClose={onClose}
+      returnFocus={returnFocus}
       actions={<Actions enrolment={enrolment} onClose={onClose} />}
     >
       <Body enrolment={enrolment} onToGroup={onToGroup} />
@@ -102,7 +105,9 @@ export interface EnrolPeopleProps extends Pick<EnrolDialogProps, 'course'> {
   onSaid: (text: string) => void;
 }
 
-interface DialogsProps extends Pick<EnrolPeopleProps, 'course' | 'onSaid'> {
+type FromPage = Pick<EnrolPeopleProps, 'course' | 'onSaid'> & Pick<EnrolDialogProps, 'returnFocus'>;
+
+interface DialogsProps extends FromPage {
   open: Open;
   onOpen: (open: Open) => void;
   /** The dialog of people is done with, so who was ticked is too. */
@@ -110,13 +115,15 @@ interface DialogsProps extends Pick<EnrolPeopleProps, 'course' | 'onSaid'> {
 }
 
 /** The two dialogs. Who is ticked is held here, so it outlives a look at the groups and teams. */
-function Dialogs({ course, open, onOpen, onDone, onSaid }: DialogsProps): JSX.Element | null {
+function Dialogs(props: DialogsProps): JSX.Element | null {
+  const { course, open, onOpen, onDone, onSaid, returnFocus } = props;
   const enrolment = useEnrolment(course.id);
   if (open === 'people') {
     return (
       <EnrolDialog
         course={course}
         enrolment={enrolment}
+        returnFocus={returnFocus}
         onClose={onDone}
         onToGroup={() => onOpen('group')}
       />
@@ -125,6 +132,7 @@ function Dialogs({ course, open, onOpen, onDone, onSaid }: DialogsProps): JSX.El
   return open === 'group' ? (
     <AssignDialog
       courseId={course.id}
+      returnFocus={returnFocus}
       onClose={() => onOpen(null)}
       onAssigned={({ audience }, created) => {
         onOpen(null);
@@ -138,13 +146,16 @@ function Dialogs({ course, open, onOpen, onDone, onSaid }: DialogsProps): JSX.El
 export function EnrolPeople({ course, startOpen = false, onSaid }: EnrolPeopleProps): JSX.Element {
   const [open, setOpen] = useState<Open>(startOpen ? 'people' : null);
   const [round, setRound] = useState(0);
+  const button = useRef<HTMLButtonElement>(null);
   const done = (): void => {
     setOpen(null);
     setRound(round + 1);
   };
   return (
     <>
-      <Button onClick={() => setOpen('people')}>{C.open}</Button>
+      <Button ref={button} onClick={() => setOpen('people')}>
+        {C.open}
+      </Button>
       <Dialogs
         key={round}
         course={course}
@@ -152,6 +163,7 @@ export function EnrolPeople({ course, startOpen = false, onSaid }: EnrolPeoplePr
         onOpen={setOpen}
         onDone={done}
         onSaid={onSaid}
+        returnFocus={button}
       />
     </>
   );

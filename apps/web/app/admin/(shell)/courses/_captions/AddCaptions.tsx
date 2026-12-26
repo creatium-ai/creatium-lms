@@ -8,8 +8,10 @@ import { ACCEPT } from './accept';
 import { CAPTIONS_COPY as C, FILE_MESSAGES, languageName } from './captions-copy';
 import type { CaptionsDesk } from './useCaptions';
 
-function useAdd({ send, busy }: CaptionsDesk) {
-  const [language, setLanguage] = useState<CaptionLanguage | null>(null);
+function useAdd({ languages, seen, add, busy }: CaptionsDesk) {
+  const [chosen, setLanguage] = useState<CaptionLanguage | null>(null);
+  // Someone else can have added it since. Replacing theirs is for the list to do.
+  const language = chosen !== null && languages.includes(chosen) ? null : chosen;
   const [file, setFile] = useState<File | null>(null);
   const [tried, setTried] = useState(false);
   const submit = async (event: FormEvent) => {
@@ -18,10 +20,11 @@ function useAdd({ send, busy }: CaptionsDesk) {
     if (language === null || file === null) {
       return;
     }
-    if (await send(language, file)) {
+    // Only a language that is not listed gets here, so what was seen is that there are none.
+    if (await add(seen(language), file)) {
       setLanguage(null);
-      setTried(false);
     }
+    setTried(false);
     // One that was refused has to be changed first, and then the browser wants it chosen again.
     setFile(null);
   };
@@ -61,7 +64,7 @@ export function AddCaptions({ desk }: { desk: CaptionsDesk }): JSX.Element {
           maxBytes={CAPTIONS_MAX_BYTES}
           messages={FILE_MESSAGES}
           disabled={add.isSending}
-          error={add.tried && add.file === null && !desk.message ? C.noFile : undefined}
+          error={add.tried && add.file === null ? C.noFile : undefined}
           value={add.file}
           onChange={add.setFile}
         />

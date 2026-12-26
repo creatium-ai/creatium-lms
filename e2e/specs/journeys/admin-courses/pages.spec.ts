@@ -107,6 +107,8 @@ test('a link saved before pages had numbers still opens its page', async ({ page
   await courses.open();
   await courses.button('Next page').click();
   await expect(courses.pages).toContainText('Page 2 of 2');
+  // A card gets its numbers a moment after it is drawn, and is read with them.
+  await expect(courses.cards.first()).toContainText(/learners?\b/);
   const first = (await courses.cards.first().textContent()) ?? '';
   const saved = new URL(page.url());
   saved.searchParams.delete('page');
