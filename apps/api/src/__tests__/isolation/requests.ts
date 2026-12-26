@@ -230,6 +230,10 @@ const requests: Record<string, With | With[]> = {
   ],
   'GET /courses': at(() => '/courses'),
   'GET /course-categories': at(() => '/course-categories'),
+  'PATCH /course-categories': at(
+    () => '/course-categories',
+    () => ({ from: 'Theirs', to: 'New' }),
+  ),
   'GET /courses/:courseId': at((a) => `/courses/${a.course}`),
   'PATCH /courses/:courseId': [
     at(

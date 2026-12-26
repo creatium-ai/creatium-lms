@@ -10,6 +10,7 @@ import type {
 import { Fragment, type JSX, type ReactNode } from 'react';
 import { placed } from './line-look';
 import { PageMath } from './PageMath';
+import { readPart } from './read-part';
 import { marked } from './word-mark';
 
 // The editor puts the color inside the link. Keep that order even for older pages.
@@ -47,13 +48,6 @@ export const Words = ({ content = [] }: { content?: readonly PageInline[] }): JS
 export const Paragraph = ({ attrs, content }: PageParagraph): JSX.Element => (
   <p {...placed(attrs)}>{content?.length ? <Words content={content} /> : <br />}</p>
 );
-
-function readPart(part: PageInline): string {
-  if (part.type === 'math') {
-    return part.attrs.tex;
-  }
-  return part.type === 'text' ? part.text : ' ';
-}
 
 const wordsIn = ({ content }: PageCheckItem, index: number): string =>
   content

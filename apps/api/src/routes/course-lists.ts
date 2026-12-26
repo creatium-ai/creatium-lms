@@ -7,6 +7,7 @@ import {
 } from '@open-lms/contracts';
 import { type Database, listCourseCategories } from '@open-lms/db';
 import { type Api } from '../http/route.js';
+import { registerCategoryName } from './category-name.js';
 import { describeCategories } from './course-answers.js';
 import { askedBy, coursePage } from './course-page.js';
 import { listManagedCoursesTool } from './managed-course-tools.js';
@@ -40,7 +41,7 @@ function registerCategories(api: Api, db: () => Database): void {
   });
 }
 
-/** The courses of the organisation as a list, and by category. */
+/** The courses of the organisation as a list, and by category, which can get another name. */
 export function registerCourseLists(
   api: Api,
   db: () => Database,
@@ -48,4 +49,5 @@ export function registerCourseLists(
 ): void {
   registerList(api, db, webOrigin);
   registerCategories(api, db);
+  registerCategoryName(api, db);
 }
