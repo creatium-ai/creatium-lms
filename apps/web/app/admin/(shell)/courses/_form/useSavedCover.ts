@@ -7,9 +7,10 @@ import type { SaveResult } from '../_actions/change';
 import { addressOf } from '../_cover/own-picture';
 import { defaultPhotoOf, loadedPictureOf, type Pictured } from '../_cover/picture';
 import { rulesToSave, type FormRules, type FormValues } from './course-form';
+import { useShownCategory } from './useShownCategory';
 
 /** A saved course, with the picture it has now. */
-export type SavedCourse = Pictured & { id: string };
+export type SavedCourse = Pictured & { id: string; updatedAt: string };
 
 const UNANSWERED: SaveResult = { kind: 'unreachable' };
 
@@ -19,8 +20,13 @@ function shownPhoto(course: SavedCourse, values: FormValues): string | undefined
   return hasOne || values.title === course.title ? undefined : defaultPhotoOf(course.title)?.name;
 }
 
-/** The picture of a saved course while it is changed, and saving it with the rest. */
-export function useSavedCover(course: SavedCourse, rules: FormRules, initial: FormValues) {
+/**
+ * The picture of a saved course while it is changed, and saving it with the rest. `opened` is what
+ * the form started from, however often the page was drawn since.
+ */
+export function useSavedCover(course: SavedCourse, rules: FormRules, opened: FormValues) {
+  const [openedAt] = useState(course.updatedAt);
+  const category = useShownCategory(opened.category, openedAt);
   const [upload, setUpload] = useState<PictureBody | null>(null);
   const own = addressOf(upload) ?? loadedPictureOf(course);
   /** What is chosen now: here, or before. */
@@ -30,9 +36,11 @@ export function useSavedCover(course: SavedCourse, rules: FormRules, initial: Fo
   const save = async (values: FormValues): Promise<SaveResult> => {
     const result = await changeCourseAction(course.id, {
       values,
-      rules: rulesToSave(rules, initial, values),
+      rules: rulesToSave(rules, opened, values),
       shownPhoto: shownPhoto(course, values),
-    });
+      ...category.asked,
+    }).catch(() => UNANSWERED);
+    category.hear(result, values.category);
     if (result.kind !== 'saved' || upload === null || values.coverPhoto !== '') {
       return result;
     }

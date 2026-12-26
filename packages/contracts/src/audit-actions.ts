@@ -50,6 +50,7 @@ export const AUDIT_ACTIONS = [
   'course.cmi5_package_added',
   'course.modules_changed',
   'course.learners_exported',
+  'course.category_renamed',
   'enrolment.added',
   'enrolment.removed',
   'enrolment.due_changed',

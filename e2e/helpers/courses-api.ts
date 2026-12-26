@@ -17,6 +17,19 @@ export async function controlCourses(
   expect(response.ok(), 'mock API took the command').toBe(true);
 }
 
+/** Someone else gives a category another name. */
+export async function renameElsewhere(
+  request: APIRequestContext,
+  token: string,
+  names: { from: string; to: string },
+): Promise<void> {
+  const response = await request.patch(`${MOCK_API_URL}/course-categories`, {
+    headers: { authorization: `Bearer ${token}` },
+    data: names,
+  });
+  expect(response.ok(), 'mock API renamed it').toBe(true);
+}
+
 /** Every course request the web app has made for one token, as "METHOD path?query". */
 export async function courseRequests(request: APIRequestContext, token: string): Promise<string[]> {
   const response = await request.get(`${MOCK_API_URL}/__courses/log`, { params: { token } });
