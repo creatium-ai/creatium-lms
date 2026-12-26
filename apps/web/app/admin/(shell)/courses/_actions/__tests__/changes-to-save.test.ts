@@ -56,6 +56,30 @@ describe('a change of a course, with what its form opened with', () => {
     expect(sent()).toEqual(body);
   });
 
+  it.each<[string, Partial<FormValues>[], boolean | undefined]>([
+    ['left out while nobody touched it', [{}], undefined],
+    ['sent when it was changed', [{ inOrder: false }], false],
+    [
+      'left out after another change got no answer',
+      [{ title: 'Mine' }, { title: 'Mine' }],
+      undefined,
+    ],
+    ['sent again after its save got no answer', [{ inOrder: false }, { inOrder: false }], false],
+    ['sent when it was put back after such a save', [{}, { inOrder: false }], true],
+  ])('has the order of the lessons %s', async (_, [typed, ...lost], order) => {
+    const [was, ...unanswered] = [{}, ...lost].map((one) => ({ ...OPENED, inOrder: true, ...one }));
+    const updatedAt = COURSE.updatedAt;
+    await changeCourse(COURSE_ID, {
+      values: { ...OPENED, inOrder: true, description: 'Mine', ...typed },
+      rules: { contentFixed: true },
+      shownCategory: OPENED.category,
+      opened: { values: was, videoId: null, updatedAt, unanswered },
+    });
+    expect(sent()).toMatchObject({ description: 'Mine' });
+    expect(sent()?.inOrder).toBe(order);
+    expect(sent()?.was).not.toHaveProperty('inOrder');
+  });
+
   it('sends nothing when nothing was changed', async () => {
     expect(await change({})).toEqual({ kind: 'saved', id: COURSE_ID });
     expect(updateCourse).not.toHaveBeenCalled();

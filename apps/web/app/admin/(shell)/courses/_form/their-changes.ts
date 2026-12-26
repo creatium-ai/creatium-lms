@@ -55,10 +55,17 @@ const PARTS: readonly Part<WithFile>[] = [
   { label: 'What it opens', fields: [...CONTENT_FIELDS, 'videoId'], say: sayContent },
 ];
 
+/** Two people who both change one want the same, so it is no clash. */
+const SWITCHES = ['inOrder'] as const;
+
 export interface TheirChanges extends Kept<FormValues> {
   /** They changed something nobody typed over, and the form shows it now. */
   hasOthers: boolean;
 }
+
+/** The switch as I left it, else theirs. A course without lessons any more has none. */
+const orderAfter = (was: FormValues, typed: FormValues, now: FormValues): boolean | undefined =>
+  now.inOrder === undefined || typed.inOrder === was.inOrder ? now.inOrder : typed.inOrder;
 
 type Seen = Pick<SeenForm, 'initial' | 'file'>;
 
@@ -69,10 +76,13 @@ export function withTheirs(seen: Seen, typed: FormValues, theirs: Seen): TheirCh
   const now = withFile(theirs.initial, theirs.file);
   const { values: kept, clashes } = keepParts(was, mine, now, PARTS);
   const { videoId: _id, fileName: _name, ...values } = kept;
+  const inOrder = orderAfter(was, typed, now);
   return {
     // Neither is compared here: the category has a way of its own, and a course says no chosen photo.
-    values: { ...values, category: typed.category, coverPhoto: typed.coverPhoto },
+    values: { ...values, category: typed.category, coverPhoto: typed.coverPhoto, inOrder },
     clashes,
-    hasOthers: PARTS.some(({ fields }) => !differs(was, mine, fields) && differs(was, now, fields)),
+    hasOthers: [...PARTS.map(({ fields }) => fields), SWITCHES].some(
+      (fields) => !differs(was, mine, fields) && differs(was, now, fields),
+    ),
   };
 }

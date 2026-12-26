@@ -115,6 +115,13 @@ function changesSince(
   };
 }
 
+/**
+ * Whether the lessons open in order: sent only when it was changed here, also in a save that got no
+ * answer. It is not in `was`, as two people who both change a switch want the same.
+ */
+const orderToSave = ({ inOrder }: FormValues, { values, unanswered }: Opened) =>
+  [values, ...unanswered].some((one) => one.inOrder !== inOrder) ? inOrder : undefined;
+
 const isNothing = (body: UpdateCourseBody): boolean =>
   Object.values(body).every((value) => value === undefined);
 
@@ -138,7 +145,8 @@ export async function changesToSave(
   if (!known.ok) {
     return known;
   }
-  const changes = changesSince(body, values, known.was);
+  const own = { ...body, inOrder: orderToSave(values, opened) };
+  const changes = changesSince(own, values, known.was);
   return { ok: true, changes: isNothing(changes) ? null : changes };
 }
 

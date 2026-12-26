@@ -284,6 +284,65 @@ describe('a course somebody else changed while its form was open', () => {
     expect(stored().content).toMatchObject({ url: video.url });
   });
 
+  describe('whose lessons they put in order', () => {
+    const sectioned = aCourse({
+      title: 'Price talk',
+      content: null,
+      moduleCounts: { modules: 2, items: 3 },
+      inOrder: false,
+    });
+    const order = () => screen.getByRole('switch', { name: 'Lessons open in order' });
+    const isOn = () => order().getAttribute('aria-checked') === 'true';
+    const done = () => waitFor(() => expect(router.push).toHaveBeenCalled());
+
+    it('keeps that when only the name was changed here', async () => {
+      open(sectioned);
+      elsewhere({ inOrder: true });
+      type('Course name', 'Mine');
+      await save();
+      await done();
+      expect(stored()).toMatchObject({ title: 'Mine', inOrder: true });
+    });
+
+    it('keeps that when a save without an answer is sent again', async () => {
+      open(sectioned);
+      type('Course name', 'Mine');
+      api.isDown = true;
+      await save();
+      await waitFor(() => expect(message()).toContain('could not be reached'));
+      api.isDown = false;
+      await save();
+      await waitFor(() => expect(router.push).toHaveBeenCalledTimes(1));
+      expect(stored()).toMatchObject({ title: 'Mine', inOrder: false });
+      expect(vi.mocked(updateCourse).mock.lastCall?.[1].inOrder).toBeUndefined();
+    });
+
+    it('shows it beside a name we both changed, and keeps it on the press that saves mine', async () => {
+      open(sectioned);
+      elsewhere({ title: 'Theirs', inOrder: true });
+      type('Course name', 'Mine');
+      await save();
+      await waitFor(() => expect(message()).toContain('Course name is now “Theirs”'));
+      expect(isOn()).toBe(true);
+      await save();
+      await done();
+      expect(stored()).toMatchObject({ title: 'Mine', inOrder: true });
+    });
+
+    it('keeps mine on that press when I changed it too', async () => {
+      open({ ...sectioned, inOrder: true });
+      elsewhere({ title: 'Theirs' });
+      type('Course name', 'Mine');
+      await userEvent.click(order());
+      await save();
+      await waitFor(() => expect(message()).toContain('Course name is now “Theirs”'));
+      expect(isOn()).toBe(false);
+      await save();
+      await done();
+      expect(stored()).toMatchObject({ title: 'Mine', inOrder: false });
+    });
+  });
+
   describe('that plays an uploaded file, which they replaced', () => {
     const uploaded = { ...anUploadedVideo(), published: false };
     const file = (videoId: string, fileName: string) =>

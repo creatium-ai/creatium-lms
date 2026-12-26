@@ -37,6 +37,18 @@ describe('what someone else saved while a course form was open', () => {
     expect(kept.hasOthers).toBe(false);
   });
 
+  it.each<[string, Partial<FormValues>, Partial<FormValues>, Partial<FormValues>]>([
+    ['theirs while I left it alone', {}, { inOrder: true }, { inOrder: true }],
+    ['mine when I changed it', { inOrder: true }, { inOrder: false }, { inOrder: true }],
+    ['gone with the lessons', { inOrder: true }, { inOrder: undefined }, { inOrder: undefined }],
+  ])('has the order of the lessons as %s', (_, typed, now, shown) => {
+    const was = seen({ inOrder: false });
+    const kept = withTheirs(was, { ...was.initial, title: 'Mine', ...typed }, seen(now));
+    expect(kept.values).toEqual({ ...WAS, title: 'Mine', ...shown });
+    expect(kept.clashes).toEqual([]);
+    expect(kept.hasOthers).toBe(typed.inOrder === undefined);
+  });
+
   it('is no difference where both typed the same', () => {
     expect(said({ title: 'Same' }, { title: 'Same' })).toEqual([]);
   });
