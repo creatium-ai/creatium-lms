@@ -5,7 +5,7 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { policy } from '../../__tests__/people.js';
 import { MIGRATIONS_FOLDER } from '../../__tests__/test-db.js';
-import { deleteGroupRoleMapping } from '../../group-role-mappings.js';
+import { deleteGroupRoleMapping, updateGroupRoleMapping } from '../../group-role-mappings.js';
 import * as schema from '../../schema.js';
 import { mappingSource } from '../../sign-in-groups.js';
 import { linkPersonToSubject } from '../../first-sign-in.js';
@@ -298,6 +298,33 @@ describe.skipIf(!url)('two requests at once, on real Postgres', { timeout: 120_0
       ]);
 
       expect(await activeHolders(org, 'it_admin')).not.toHaveLength(0);
+    });
+  });
+
+  it('takes one of two changes to a mapping that both saw with the same role', async () => {
+    await rounds(async () => {
+      const org = await newOrganisation();
+      const [a, b] = [await signedIn(org, 'admin'), await signedIn(org, 'admin')];
+      const seenRole = 'manager';
+      const [{ id }] = await db
+        .insert(schema.groupRoleMappings)
+        .values({ organisationId: org, groupPath: '/Sales', role: seenRole })
+        .returning();
+
+      const [changed, removed] = await Promise.all([
+        updateGroupRoleMapping(db, a, mappingPolicy, id, { role: 'author', seenRole }),
+        deleteGroupRoleMapping(db, b, mappingPolicy, id, seenRole),
+      ]);
+
+      const left = await db
+        .select({ role: schema.groupRoleMappings.role })
+        .from(schema.groupRoleMappings)
+        .where(eq(schema.groupRoleMappings.id, id));
+      if ('refused' in changed) {
+        expect([changed.refused, left]).toEqual(['not_found', []]);
+      } else {
+        expect([removed, left]).toEqual([{ refused: 'role_moved' }, [{ role: 'author' }]]);
+      }
     });
   });
 

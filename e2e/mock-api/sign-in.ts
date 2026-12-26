@@ -1,7 +1,7 @@
 // The sign-in settings routes of the mock API: group to role mappings and sync tokens, with the
 // same paths, permissions and statuses as the real ones. Each access token has its own copy.
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { Permission } from '@open-lms/contracts';
+import type { GroupRoleMapping, Permission } from '@open-lms/contracts';
 import { failure, withId, type Answer } from './answers.ts';
 import { countUses } from './org-tree.ts';
 import { permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
@@ -16,14 +16,17 @@ import {
   revokeToken,
 } from './sign-in-rules.ts';
 
-/** What a test can do to one token's settings: `clear` starts it with nothing listed. */
-export interface SignInControl {
-  op: 'clear';
-}
+/**
+ * What a test can do to one token's settings: `clear` starts it with nothing listed, and `role` is
+ * another admin giving a group another role.
+ */
+export type SignInControl =
+  { op: 'clear' } | { op: 'role'; groupPath: string; role: GroupRoleMapping['role'] };
 
 interface Call {
   state: SignInState;
   body: unknown;
+  query: URLSearchParams;
   now: string;
 }
 interface Route {
@@ -61,7 +64,7 @@ const ROUTES: Route[] = [
     method: 'DELETE',
     pattern: ONE_MAPPING,
     access: ROLES,
-    run: ({ state }, parts) => withId(parts, (id) => removeMapping(state, id)),
+    run: ({ state, query }, parts) => withId(parts, (id) => removeMapping(state, id, query)),
   },
   { method: 'GET', pattern: TOKENS, access: PLATFORM, run: ({ state }) => listTokens(state) },
   {
@@ -112,18 +115,28 @@ async function answer(req: IncomingMessage, url: URL): Promise<Answer> {
       return failure('forbidden');
     }
     const body = await bodyOf(req);
-    const call = { state: stateFor(caller.token), body, now: new Date().toISOString() };
+    const { searchParams: query } = url;
+    const call = { state: stateFor(caller.token), body, query, now: new Date().toISOString() };
     return body === undefined ? failure('bad_json') : route.run(call, parts.slice(1));
   }
   return failure('not_found');
 }
 
+const DONE: Answer = { status: 200, body: { status: 'ok' } };
+
 async function control(req: IncomingMessage, url: URL): Promise<Answer> {
   const command = (await readJson(req)) as SignInControl;
+  const token = url.searchParams.get('token') ?? '';
   if (command.op === 'clear') {
-    states.set(url.searchParams.get('token') ?? '', { mappings: [], tokens: [] });
+    states.set(token, { mappings: [], tokens: [] });
+    return DONE;
   }
-  return { status: 200, body: { status: 'ok' } };
+  const mapping = stateFor(token).mappings.find(({ groupPath }) => groupPath === command.groupPath);
+  if (!mapping) {
+    return failure('not_found');
+  }
+  mapping.role = command.role;
+  return DONE;
 }
 
 export const isSignInPath = (pathname: string): boolean =>
