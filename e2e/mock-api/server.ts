@@ -8,6 +8,7 @@ import { answerAudit, isAuditPath } from './audit.ts';
 import { answerAiCoach, isAiCoachPath } from './ai-coach.ts';
 import { answerBrand, isBrandPath } from './brand.ts';
 import { answerSignUp, isSignUpPath } from './company-sign-up.ts';
+import { answerCaptions, isCaptionsPath } from './captions.ts';
 import { answerCompany, isCompanyPath } from './company.ts';
 import { allowed, SIGN_IN_PATH } from './connections.ts';
 import { answerConnectorApps, isConnectorAppsPath } from './connector-apps.ts';
@@ -111,6 +112,7 @@ interface Area {
 
 /** The first one that holds the path answers. */
 const AREAS: readonly Area[] = [
+  { holds: isCaptionsPath, answer: answerCaptions },
   { holds: isGooglePath, answer: answerGoogle },
   { holds: isMyLmsPath, answer: answerMyLms },
   { holds: isPeoplePath, answer: answerPeople },

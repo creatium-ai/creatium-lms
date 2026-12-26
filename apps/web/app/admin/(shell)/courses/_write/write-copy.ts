@@ -8,6 +8,7 @@ export const WRITE_COPY = {
   body: 'Page',
   placeholder: 'Write, paste, or press / to add',
   untitled: 'New page',
+  startFrom: 'Or start from',
   tools: 'Text tools',
   more: 'More tools',
   plus: 'Add to the page',

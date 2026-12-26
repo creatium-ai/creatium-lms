@@ -19,7 +19,7 @@ export const Name = styled('legend')(({ theme }) => ({
 
 export const Chips = styled('div')({ display: 'flex', flexWrap: 'wrap', gap: 8, minWidth: 0 });
 
-/** One category, as the pills above the list of courses. */
+/** One category, styled like the filters above the course list. */
 export const Chip = styled('button')(({ theme }) => {
   const { surface, border, text } = theme.maker;
   return {
@@ -29,7 +29,7 @@ export const Chip = styled('button')(({ theme }) => {
     maxWidth: '100%',
     padding: '4px 14px',
     border: `1px solid ${border.default}`,
-    borderRadius: 999,
+    borderRadius: 10,
     background: surface.card,
     color: text.primary,
     cursor: 'pointer',

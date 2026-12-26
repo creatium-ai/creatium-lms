@@ -279,7 +279,7 @@ export function send(res: ServerResponse, { status, body }: Answer): void {
   res.end(status === 204 ? undefined : text);
 }
 
-async function readText(req: IncomingMessage): Promise<string> {
+export async function readText(req: IncomingMessage): Promise<string> {
   const chunks: Buffer[] = [];
   for await (const chunk of req) {
     chunks.push(chunk as Buffer);

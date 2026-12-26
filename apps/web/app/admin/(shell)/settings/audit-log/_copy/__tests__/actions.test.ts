@@ -32,6 +32,15 @@ describe('what the log calls each change', () => {
     ]);
   });
 
+  it('keeps video captions in their own filter', () => {
+    expect(GROUP_LABELS.captions).toBe('Video captions');
+    expect([...ACTION_GROUPS.captions].sort()).toEqual([
+      'video_captions.added',
+      'video_captions.removed',
+      'video_captions.replaced',
+    ]);
+  });
+
   it('puts people enrolled by hand and enrollment rules in one filter', () => {
     const enrolling = ACTION_GROUPS.enrolment.filter((action) => action.startsWith('enrolment'));
     expect(enrolling.sort()).toEqual([
