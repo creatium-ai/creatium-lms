@@ -54,6 +54,9 @@ export const TOOL_GROUPS_TITLE: Record<ToolGroupsView, string> = {
   own: 'What Claude and ChatGPT can do for you',
 };
 
+/** A person's own page names only the assistants that are on for them. */
+export const ownToolsTitle = (names: string): string => `What ${names} can do for you`;
+
 /** In place of the groups when an admin has turned off each one this person's role opens. */
 export const NO_GROUPS = 'Your company has turned off everything your role could use here.';
 

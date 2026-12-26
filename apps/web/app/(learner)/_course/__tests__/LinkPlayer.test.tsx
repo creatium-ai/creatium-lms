@@ -132,6 +132,13 @@ describe('a page that could not be opened', () => {
     expect(screen.queryByText(/could not be opened/)).toBeNull();
   });
 
+  it('does not ask to try again where the course was taken away: it says that instead', () => {
+    const gone = linkCourse('on_open', { available: false });
+    renderInTheme(<CourseView course={gone} paths={PATHS} openFailed />);
+    expect(screen.getByText('This course is no longer available.')).toBeTruthy();
+    expect(screen.queryByText(/could not be opened/)).toBeNull();
+  });
+
   it('tells the router the clean address too, so a later refresh does not bring the note back', () => {
     // Next skips its own bookkeeping for a state it wrote itself.
     window.history.replaceState({ __NA: true }, '');
