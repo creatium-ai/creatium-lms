@@ -2,6 +2,7 @@
 
 import type { AiProviderId, AiProviderSettings, AiProviderState } from '@open-lms/contracts';
 import { useRef, useState } from 'react';
+import { useFreshAfterLeaving } from '../../../../../_ui/useFreshAfterLeaving';
 import { useLostSaves } from '../../../../_form/useLostSaves';
 import { aiProviderAction } from './actions';
 import type { AiField, AiProviderAction, AiProviderAnswer } from './change';
@@ -26,6 +27,7 @@ const stateIn = ({ providers }: AiProviderSettings, id: AiProviderId): AiProvide
 
 /** Sends one action at a time and keeps how it ended. */
 function useSend() {
+  const leaveStale = useFreshAfterLeaving();
   const busy = useRef(false);
   const [doing, setDoing] = useState<Doing | null>(null);
   const [answer, setAnswer] = useState<AiProviderAnswer | null>(null);
@@ -40,6 +42,9 @@ function useSend() {
     busy.current = false;
     setDoing(null);
     setAnswer(said);
+    if (said.kind === 'unreachable') {
+      leaveStale();
+    }
     return said;
   };
   return { doing, answer, clear: () => setAnswer(null), send };

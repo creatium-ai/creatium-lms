@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { Course } from '../../../../_api/course-shape';
+import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
 import { changeToolAction } from '../_actions/actions';
 import type { ChangeToolResult } from '../_actions/tool';
 import { refusalOf, type Refusal } from './refusal';
@@ -23,6 +24,7 @@ type Step = 'form' | 'question' | null;
 /** Sends the chosen tool, and holds what came of it. */
 function useSend(courseId: string) {
   const router = useRouter();
+  const leaveStale = useFreshAfterLeaving();
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<Refusal>({});
   const [isDone, setIsDone] = useState(false);
@@ -34,6 +36,9 @@ function useSend(courseId: string) {
     setBusy(false);
     if (result.kind !== 'saved') {
       setRefusal(refusalOf(result));
+      if (result.kind === 'unreachable') {
+        leaveStale();
+      }
       return false;
     }
     setIsDone(true);
