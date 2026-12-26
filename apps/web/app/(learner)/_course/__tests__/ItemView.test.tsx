@@ -223,6 +223,23 @@ describe('finishing an item', () => {
     expect(goesTo('Back to the course')).toBe(COURSE);
   });
 
+  it('leads to the course where the lessons on both sides are locked', () => {
+    const locked = changed(outline(), (item) =>
+      item.id === ITEMS.pricing
+        ? { ...item, state: 'completed' }
+        : { ...item, opensAfter: { id: ITEMS.pricing, title: 'Welcome' } },
+    );
+    show(ITEMS.pricing, locked);
+    expect(screen.queryByRole('navigation', { name: 'Previous and next lesson' })).toBeNull();
+    expect(goesTo('See the 2 lessons still to do')).toBe(COURSE);
+  });
+
+  it('offers no such link while the next lesson is open', () => {
+    show(ITEMS.objections, changed(outline(), done));
+    expect(link(/^Next lesson/)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /still to do|Back to the course/ })).toBeNull();
+  });
+
   it('says the course is completed when the server does', () => {
     show(ITEMS.pricing, finished());
     expect(screen.getByText('Course completed')).toBeTruthy();
