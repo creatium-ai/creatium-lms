@@ -19,6 +19,7 @@ export {
 } from './cover.js';
 export { type EnrolmentKey, type EnrolmentProgress, type MyCoursesKey } from './enrolment-page.js';
 export * from './enrolments.js';
+export { type AskedDays } from './access-end.js';
 export * from './enrol-by-hand.js';
 export { launchItem, type ItemLaunchRequest } from './items/launch.js';
 export { findActiveCourse, pickActiveCourse } from './active-course.js';

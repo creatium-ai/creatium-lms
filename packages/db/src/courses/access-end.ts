@@ -7,11 +7,18 @@ export interface EndChange {
   was: Date | null;
 }
 
+/** A due date asked for, and the one the sender saw there. Without `was` it is written as sent. */
+interface DueChange {
+  at: Date | null;
+  was?: Date | null;
+}
+
 /**
- * `end_moved`: it was changed since the sender saw it. `end_before_due` and `due_after_end`: the
+ * `end_moved` and `due_moved`: it was changed since the sender saw it. `end_before_due` and `due_after_end`: the
  * person's own due date would fall past their end, by the end or by the due date moving.
  */
-export type EndRefusal = 'end_passed' | 'end_moved' | 'end_before_due' | 'due_after_end';
+export type EndRefusal =
+  'end_passed' | 'end_moved' | 'due_moved' | 'end_before_due' | 'due_after_end';
 
 /** A person's own two dates. */
 export interface Days {
@@ -25,27 +32,41 @@ export const sameInstant = (one: Date | null, other: Date | null): boolean =>
 export const hasPassed = (tx: Transaction, at: Date | null | undefined): Promise<boolean> =>
   duePassed(tx, at ? { kind: 'fixed', at: at.toISOString() } : { kind: 'none' });
 
-// Asking for the end that is there already is a retry, whatever the sender last saw.
+/** Asking for the day that is there already is a retry, whatever the sender last saw. */
+const movedSince = (current: Date | null, { at, was }: DueChange): boolean =>
+  was !== undefined && !sameInstant(at, current) && !sameInstant(was, current);
+
 async function whyNotMoved(
   tx: Transaction,
   current: Date | null,
-  { at, was }: EndChange,
+  end: EndChange,
 ): Promise<EndRefusal | undefined> {
-  if (!sameInstant(was, current)) {
+  if (movedSince(current, end)) {
     return 'end_moved';
   }
-  return (await hasPassed(tx, at)) ? 'end_passed' : undefined;
+  return (await hasPassed(tx, end.at)) ? 'end_passed' : undefined;
 }
 
 const fallsPast = ({ dueAt, endsAt }: Days): boolean =>
   dueAt !== null && endsAt !== null && dueAt > endsAt;
 
+/** The dates a caller names. What is left out stays as it is. */
+export interface AskedDays {
+  dueAt?: Date | null;
+  /** The due date the sender saw. Left out, `dueAt` is written whatever is there. */
+  dueWas?: Date | null;
+  end?: EndChange;
+}
+
 /** The dates an enrolment held by the caller is to have, or why it may not have them. */
 export async function nextDays(
   tx: Transaction,
   current: Days,
-  { dueAt, end }: { dueAt?: Date | null; end?: EndChange },
+  { dueAt, dueWas, end }: AskedDays,
 ): Promise<Days | EndRefusal> {
+  if (dueAt !== undefined && movedSince(current.dueAt, { at: dueAt, was: dueWas })) {
+    return 'due_moved';
+  }
   const next = {
     dueAt: dueAt === undefined ? current.dueAt : dueAt,
     endsAt: end ? end.at : current.endsAt,
