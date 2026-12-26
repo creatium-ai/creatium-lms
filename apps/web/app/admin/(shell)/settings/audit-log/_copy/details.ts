@@ -6,6 +6,7 @@ import { CATEGORY_DETAILS } from './category-details';
 import { languageName } from './language-name';
 import { MEMBERSHIP_DETAILS, PEOPLE_COUNTS } from './membership-details';
 import { MODULE_COUNTS, moduleLines } from './module-details';
+import { TOOL_GROUP_DETAILS } from './tool-group-details';
 
 const FIELDS: Readonly<Record<string, string>> = {
   displayName: 'name',
@@ -38,6 +39,7 @@ const ORGANISATION_FIELDS: Readonly<Record<string, string>> = {
   enabled: 'access for the organization',
   chatgpt: 'ChatGPT',
   claude: 'Claude',
+  tools: 'what assistants can do',
   coachOn: 'on or off',
   coachName: 'name',
   coachLink: 'link',
@@ -153,6 +155,7 @@ const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => st
   pathIds: (paths) => `Taken out of learning paths: ${paths.join(', ')}`,
   ...CATEGORY_DETAILS,
   ...MEMBERSHIP_DETAILS,
+  ...TOOL_GROUP_DETAILS,
 };
 
 const NONE = '0';

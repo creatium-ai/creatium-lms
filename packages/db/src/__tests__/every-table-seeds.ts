@@ -219,9 +219,14 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await db
     .insert(schema.groupRoleMappings)
     .values({ organisationId: org, groupPath: '/Real', role: 'author' });
-  await db
-    .insert(schema.mcpSettings)
-    .values({ organisationId: org, enabled: true, chatgpt: false, claude: true, version: 1 });
+  await db.insert(schema.mcpSettings).values({
+    organisationId: org,
+    enabled: true,
+    chatgpt: false,
+    claude: true,
+    groupsOff: ['people'],
+    version: 1,
+  });
   const picture = {
     organisationId: org,
     contentType: 'image/png',
