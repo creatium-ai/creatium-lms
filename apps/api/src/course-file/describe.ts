@@ -50,6 +50,9 @@ function addressed(row: Row, url: string): ItemContentInFile | null {
 }
 
 function contentOf(row: Row, itemId: string | null, names: Names): ItemContentInFile | null {
+  if (row.kind === 'lti') {
+    return { kind: 'tool' };
+  }
   if (row.kind === 'scorm' || row.kind === 'cmi5') {
     return packageContent(names, row.kind, itemId);
   }
@@ -60,9 +63,6 @@ function contentOf(row: Row, itemId: string | null, names: Names): ItemContentIn
 }
 
 function courseContent({ course, video }: CourseContents, names: Names): ContentInFile | null {
-  if (course.kind === 'lti') {
-    return { kind: 'tool' };
-  }
   if (video) {
     const captions = video.captions.map(({ language }) => ({
       language: language as CaptionLanguage,

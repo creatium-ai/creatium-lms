@@ -60,7 +60,7 @@ const UploadedVideo = z.strictObject({
     ),
 });
 
-/** An outside tool is registered in each LMS, so it stays behind and the lesson says so. */
+/** An outside tool is registered in each LMS, so it stays behind. That there was one is said. */
 const Tool = z.strictObject({ kind: z.literal('tool') });
 
 const CourseContent = z.discriminatedUnion('kind', [
@@ -83,8 +83,15 @@ const ItemContent = z.discriminatedUnion('kind', [
   Scorm,
   Cmi5,
   Page,
+  Tool,
 ]);
 export type ItemContentInFile = z.infer<typeof ItemContent>;
+
+type Tool = z.infer<typeof Tool>;
+/** A lesson that the new course has too. */
+export type ComingAlong = Exclude<ItemContentInFile, Tool>;
+export const isTool = (content: ContentInFile | ItemContentInFile): content is Tool =>
+  content.kind === 'tool';
 
 const Lesson = z.strictObject({
   title: Title,
@@ -138,4 +145,16 @@ export function lessonsOf({ content, modules }: CourseFile): (ContentInFile | It
     return modules.flatMap(({ lessons }) => lessons.map((lesson) => lesson.content));
   }
   return content ? [content] : [];
+}
+
+/** What opened an outside tool, by the names an author knows it by. */
+export function toolsIn({ title, content, modules }: CourseFile) {
+  if (content && isTool(content)) {
+    return [{ module: null, title }];
+  }
+  return (modules ?? []).flatMap((module) =>
+    module.lessons
+      .filter((lesson) => isTool(lesson.content))
+      .map((lesson) => ({ module: module.title, title: lesson.title })),
+  );
 }

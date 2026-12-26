@@ -13,7 +13,7 @@ import { toPageValues } from '../routes/page-values.js';
 
 import { type CheckedFile } from './check-file.js';
 import { lessonPicker } from './check-packages.js';
-import { type CourseFile, type ItemContentInFile } from './format.js';
+import { type ComingAlong, type CourseFile, isTool } from './format.js';
 import { type Places, type Uploaded } from './store-uploads.js';
 
 interface Made {
@@ -33,7 +33,7 @@ class Lessons {
   }
 
   /** `itemId`: null for what the course itself plays. */
-  valuesOf(content: ItemContentInFile, itemId: string | null): ItemContentValues {
+  valuesOf(content: ComingAlong, itemId: string | null): ItemContentValues {
     switch (content.kind) {
       case 'page':
         return toPageValues({ pageId: this.addPage(content.page) });
@@ -83,17 +83,17 @@ const coverOf = (cover: CourseFile['cover']) => ({
 });
 
 function contentOf({ content }: CourseFile, lessons: Lessons): CourseContentValues | null {
-  // A tool is left out, and an uploaded video is not at an address.
-  const isPlain = content && content.kind !== 'tool' && content.kind !== 'video-file';
+  // An uploaded video is not at an address.
+  const isPlain = content && !isTool(content) && content.kind !== 'video-file';
   return isPlain ? lessons.valuesOf(content, null) : null;
 }
 
 const modulesOf = ({ modules }: CourseFile, lessons: Lessons): CourseFromFile['modules'] =>
   modules?.map(({ title, lessons: all }) => ({
     title,
-    items: all.map(({ content, ...about }): NewCourseItem => {
+    items: all.flatMap(({ content, ...about }): NewCourseItem[] => {
       const id = randomUUID();
-      return { ...about, id, content: lessons.valuesOf(content, id) };
+      return isTool(content) ? [] : [{ ...about, id, content: lessons.valuesOf(content, id) }];
     }),
   })) ?? null;
 

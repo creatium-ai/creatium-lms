@@ -62,9 +62,9 @@ function registerCourseImport(api: Api, db: () => Database, stores: Stores): voi
     handler: async ({ principal, requestId, raw, log }) => {
       const actor = actorOf(principal, requestId);
       const made = await importCourse({ db: db(), stores, actor, log }, raw);
-      const { course, toolLeftOut } = made;
+      const { course, toolsLeftOut } = made;
       log({ level: 'info', msg: 'course made from a file', courseId: course.id });
-      return { course: await describeCourse(db(), course), toolLeftOut };
+      return { course: await describeCourse(db(), course), toolsLeftOut };
     },
   });
 }

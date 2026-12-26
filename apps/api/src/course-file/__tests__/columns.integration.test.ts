@@ -35,6 +35,7 @@ const NOT_FROM_THE_FILE = {
     courseId: 'its own',
     moduleId: 'its own',
     libraryItemId: 'the library is not in the file',
+    ltiToolId: 'a tool is registered in each LMS',
     pageId: 'the page comes along, under an id of its own',
     removedAt: 'what was taken out is not in the file',
     createdAt: 'its own',

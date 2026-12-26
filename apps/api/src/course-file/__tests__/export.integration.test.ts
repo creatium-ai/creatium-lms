@@ -4,12 +4,19 @@ import { type AddressInfo } from 'node:net';
 import { dirname, join } from 'node:path';
 import { Readable } from 'node:stream';
 import { schema } from '@open-lms/db';
-import { seedCourse, seedCourseFile, seedLtiTool } from '@open-lms/db/testing';
+import {
+  seedCourse,
+  seedCourseFile,
+  seedItem,
+  seedLtiTool,
+  seedModule,
+  toolItem,
+} from '@open-lms/db/testing';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { openWorld, type Actor } from '../../__tests__/world.js';
 import { onDisk } from '../../scorm/package/__tests__/packages.js';
-import { type CourseWorld, filesIn, jsonIn, openCourseWorld } from './course-world.js';
+import { type CourseWorld, EMPTY, filesIn, jsonIn, openCourseWorld } from './course-world.js';
 import { foreignReaders, unpackedBy } from './foreign-readers.js';
 
 const { auditEvents, scormPackageFiles, scormPackages, users } = schema;
@@ -75,7 +82,29 @@ describe('downloading a course', () => {
     const zip = await w.download(author, id);
     expect(jsonIn(await filesIn(zip)).content).toEqual({ kind: 'tool' });
     const made = await w.bringIn(author, zip);
-    expect(made).toMatchObject({ toolLeftOut: true, course: { content: null } });
+    expect(made).toMatchObject({
+      toolsLeftOut: [{ module: null, title: made.course.title }],
+      course: { content: null },
+    });
+  });
+
+  it('leaves out the lessons that open a tool, and names them, while the others come along', async () => {
+    const { id: toolId } = await seedLtiTool(w.db, w.org);
+    const courseId = await seedCourse(w.db, w.org, EMPTY);
+    const at = await seedModule(w.db, { organisationId: w.org, courseId }, 0, 'Practice');
+    await seedItem(w.db, at, 0, toolItem(toolId));
+    await seedItem(w.db, at, 1, { title: 'A site' });
+    const zip = await w.download(author, courseId);
+    const [{ lessons }] = jsonIn(await filesIn(zip)).modules;
+    expect(lessons[0]).toEqual({
+      ...{ title: 'Practice in the tool', description: null },
+      content: { kind: 'tool' },
+    });
+    const { course, toolsLeftOut } = await w.bringIn(author, zip);
+    expect(toolsLeftOut).toEqual([{ module: 'Practice', title: 'Practice in the tool' }]);
+    expect(course.moduleCounts).toEqual({ modules: 1, items: 1 });
+    const again = jsonIn(await filesIn(await w.download(author, course.id)));
+    expect(again.modules).toEqual([{ title: 'Practice', lessons: [lessons[1]] }]);
   });
 
   it('is for those who make courses, of the same company', async () => {

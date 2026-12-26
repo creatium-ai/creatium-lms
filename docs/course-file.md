@@ -28,8 +28,8 @@ it, so has the file. Give the file only to people who may see that.
 - Who made the course, and when. The file has no names of people and no ids of the LMS.
 - What a coach or roleplay may read about a learner. It is decided for each course.
 - Older versions of a package, and lessons that were taken out.
-- An outside tool (LTI). It is registered in each LMS, so the new course has no content until someone
-  chooses the tool again. The API says so with `toolLeftOut`.
+- Lessons that open an outside tool (LTI). A tool is registered in each LMS, so the new course does not
+  have them. The API names each in `toolsLeftOut`, with its module, so that someone can add them again.
 
 ## Bringing it in
 

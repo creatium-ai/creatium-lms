@@ -9,7 +9,10 @@ export const COURSE_FILE_MAX_BYTES = 512 * 1024 * 1024;
 /** A new draft that was made from a file. */
 export const ImportedCourse = z.object({
   course: Course,
-  /** It opened an outside tool, which is registered in each LMS: it has to be chosen again. */
-  toolLeftOut: z.boolean(),
+  /**
+   * What opened an outside tool. A tool is registered in each LMS, so these lessons are not in the
+   * new course. `module` is null for a course that was one tool itself: it has no content yet.
+   */
+  toolsLeftOut: z.array(z.object({ module: z.string().nullable(), title: z.string() })),
 });
 export type ImportedCourse = z.infer<typeof ImportedCourse>;

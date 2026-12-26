@@ -14,8 +14,8 @@ afterAll(() => w.close());
 describe('a course that is downloaded and brought in again', () => {
   it('is the same course: its own file is the same, byte for byte', async () => {
     const zip = await w.download(author, await w.wholeCourse(author));
-    const { course, toolLeftOut } = await w.bringIn(author, zip);
-    expect(toolLeftOut).toBe(false);
+    const { course, toolsLeftOut } = await w.bringIn(author, zip);
+    expect(toolsLeftOut).toEqual([]);
     expect(course).toMatchObject({
       title: 'Brände löschen',
       published: false,

@@ -18,6 +18,7 @@ import { listZip } from '../scorm/package/zip.js';
 import { type CheckedFile, checkFile } from './check-file.js';
 import { type Stores } from './entries.js';
 import { Files } from './files.js';
+import { toolsIn } from './format.js';
 import { COURSE_FILE_LIMITS } from './limits.js';
 import { newCourse } from './new-course.js';
 import {
@@ -94,7 +95,7 @@ function told(log: Log, err: unknown): unknown {
 
 export interface MadeFromFile {
   course: CourseRow;
-  toolLeftOut: boolean;
+  toolsLeftOut: ReturnType<typeof toolsIn>;
 }
 
 /** Makes a new draft from the file of a course. Whatever is wrong with the file, nothing stays. */
@@ -109,7 +110,7 @@ export async function importCourse(context: ImportContext, raw: RawBody): Promis
       requireStores(stores, checked);
       await checkCompanyStorage(db, organisationId, checked.bytes);
       const course = await addCourse(context, checked);
-      return { course, toolLeftOut: checked.course.content?.kind === 'tool' };
+      return { course, toolsLeftOut: toolsIn(checked.course) };
     } finally {
       await received.discard();
     }
