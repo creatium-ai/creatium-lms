@@ -90,11 +90,31 @@ export function takeEmail(db: Database, which: WhichEmail): Promise<TakenEmail |
 
 /**
  * Puts back what may not be told any more since the email was taken, as its course is not published
- * now, or its person was deactivated. It is held, and goes out once it may. To call right before
- * the email is written, which is then about what is left of the claim.
+ * now, or its person was deactivated. It is held, and goes out once it may. Writers get this from
+ * `readForEmail`.
  */
 export async function putBackEmails(db: Database, { claim }: TakenEmail): Promise<void> {
   await db.execute(sql`update mail_queue q set state = 'waiting', claim = null, held = true,
       send_at = now(), give_up_at = null
     where q.claim = ${claim} and q.state = 'sending' and not ${mayBeTold('q')}`);
 }
+
+/**
+ * Reads what an email says, right before it is sent. First it puts back what may not be told any
+ * more, so the email is about what is left of the claim.
+ *
+ * Both see the same moment, so each thing is either told of as it was then, or waits. When the rows
+ * of the queue are changed meanwhile this fails, and the email is tried again.
+ */
+export const readForEmail = <T>(
+  db: Database,
+  taken: TakenEmail,
+  read: (tx: Transaction) => Promise<T>,
+): Promise<T> =>
+  db.transaction(
+    async (tx) => {
+      await putBackEmails(tx, taken);
+      return read(tx);
+    },
+    { isolationLevel: 'repeatable read' },
+  );

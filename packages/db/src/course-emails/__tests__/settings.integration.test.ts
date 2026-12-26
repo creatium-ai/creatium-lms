@@ -8,9 +8,9 @@ import {
   type OpenTestDb,
 } from '../../__tests__/test-db.js';
 import { type PeopleActor } from '../../people/types.js';
-import { emailFailed } from '../../mail-queue/index.js';
+import { countNotEmailed, emailFailed } from '../../mail-queue/index.js';
 import { mailQueue } from '../../schema.js';
-import { countNotEmailed, courseEmailsOn, turnCourseEmails } from '../settings.js';
+import { COURSE_ASSIGNED, courseEmailsOn, turnCourseEmails } from '../settings.js';
 import { give, next, tenMinutesLater, waitingFor } from './world.js';
 
 const access = policy('roles');
@@ -95,7 +95,7 @@ it('counts the people an email of the last week did not go out to, or may not ha
       row(three, { state: 'failed', kind: 'other', endedAt }),
       row(three, { state: 'failed', endedAt, createdAt: new Date(Date.now() - 8 * 86_400_000) }),
     ]);
-  expect(await countNotEmailed(t.db, org)).toEqual({ notSent: 2, unsure: 3 });
+  expect(await countNotEmailed(t.db, org, COURSE_ASSIGNED)).toEqual({ notSent: 2, unsure: 3 });
   const other = await seedOrganisation(t.db);
-  expect(await countNotEmailed(t.db, other)).toEqual({ notSent: 0, unsure: 0 });
+  expect(await countNotEmailed(t.db, other, COURSE_ASSIGNED)).toEqual({ notSent: 0, unsure: 0 });
 });

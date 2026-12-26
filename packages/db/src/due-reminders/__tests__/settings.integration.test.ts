@@ -1,0 +1,141 @@
+import { eq, sql } from 'drizzle-orm';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { pageOf } from '../../__tests__/audit-log.js';
+import { auditAbout, policy, seedActor } from '../../__tests__/people.js';
+import {
+  openTestDb,
+  seedOrganisation,
+  seedPerson,
+  type OpenTestDb,
+} from '../../__tests__/test-db.js';
+import { emailFailed, endRestoredEmails } from '../../mail-queue/index.js';
+import { type PeopleActor } from '../../people/types.js';
+import { dueReminderSettings, mailQueue, mailQueueLook } from '../../schema.js';
+import { findReminderSettings, saveReminderSettings, type ReminderSettings } from '../settings.js';
+import * as w from './world.js';
+
+const AT_FIRST = { enabled: false, daysBefore: [7, 1], daysAfter: [1, 7] };
+const ON = { ...AT_FIRST, enabled: true };
+
+let t: OpenTestDb;
+let org: string;
+let admin: PeopleActor;
+
+beforeAll(async () => {
+  t = await openTestDb();
+});
+afterAll(() => t.close());
+beforeEach(async () => {
+  await t.db.delete(mailQueue);
+  org = await seedOrganisation(t.db);
+  admin = await seedActor(t.db, org, 'it_admin');
+});
+const save = (settings: ReminderSettings) =>
+  saveReminderSettings(t.db, admin, policy('roles'), settings);
+const find = () => findReminderSettings(t.db, org);
+const waiting = () => t.db.$count(mailQueue, eq(mailQueue.state, 'waiting'));
+
+describe('the settings of the reminders', () => {
+  it('are off until an admin turns them on, and the audit log says so', async () => {
+    expect(await find()).toEqual(AT_FIRST);
+    expect(await save(ON)).toBe('saved');
+    expect(await find()).toEqual(ON);
+    expect(await findReminderSettings(t.db, await seedOrganisation(t.db))).toEqual(AT_FIRST);
+    const details = { reminders: 'on', daysBefore: ['7', '1'], daysAfter: ['1', '7'] };
+    expect((await pageOf(t.db, org)).events).toMatchObject([
+      { action: 'reminders.changed', details },
+    ]);
+  });
+
+  it('keep the days in order, also while they are off', async () => {
+    await save({ enabled: false, daysBefore: [1, 14, 3], daysAfter: [] });
+    expect(await find()).toEqual({ enabled: false, daysBefore: [14, 3, 1], daysAfter: [] });
+  });
+
+  it('record nothing when it was so already', async () => {
+    await save(AT_FIRST);
+    await save(ON);
+    await save({ ...ON, daysBefore: [1, 7] });
+    expect(await auditAbout(t.db, org)).toHaveLength(1);
+  });
+
+  it('are not for somebody without the right', async () => {
+    admin = await seedActor(t.db, org, 'author');
+    expect(await save(ON)).toBe('not_allowed');
+    expect(await find()).toEqual(AT_FIRST);
+  });
+
+  it.each([
+    ['too many', [9, 8, 7, 6], [1]],
+    ['a double', [7, 7], [1]],
+    ['a day too far', [61], [1]],
+    ['the day itself', [1], [0]],
+    ['the wrong order', [7, 1], [7, 1]],
+    ['no day at all', [], []],
+  ])('cannot be %s, not even in the database', async (_why, daysBefore, daysAfter) => {
+    const row = { organisationId: org, enabled: true, daysBefore, daysAfter };
+    await expect(t.db.insert(dueReminderSettings).values(row)).rejects.toMatchObject({
+      cause: { code: '23514' },
+    });
+  });
+});
+
+describe('turning them on and off', () => {
+  const give = async (inDays: number) => {
+    const userId = await seedPerson(t.db, org, { status: 'active' });
+    return w.giveDue(t.db, { org, userId }, inDays);
+  };
+  /** The first look, an hour after they were turned on. */
+  const firstLook = async () => {
+    const [{ lookedAt }] = await t.db
+      .select()
+      .from(dueReminderSettings)
+      .where(eq(dueReminderSettings.organisationId, org));
+    expect(Date.now() - lookedAt.getTime()).toBeLessThan(60_000);
+    return w.lookNow(t.db, org, 0);
+  };
+
+  it('tells nothing about the days before, for courses due soon or long ago', async () => {
+    const [today] = [await give(7), await give(6), await give(-2), await give(-6), await give(-40)];
+    await save(ON);
+    expect(await firstLook()).toEqual([[today, -7]]);
+  });
+
+  it('tells nothing about the days they were off', async () => {
+    await save(ON);
+    await w.goBy(t.db, org, { days: 5 });
+    await save(AT_FIRST);
+    await give(4);
+    await save(ON);
+    expect(await firstLook()).toEqual([]);
+  });
+
+  it('sends nothing that waited, not even once they are on again', async () => {
+    await save(ON);
+    await give(7);
+    await w.look(t.db, org);
+    const email = (await w.next(t.db))!;
+    await give(7);
+    await w.look(t.db, org);
+    expect(await waiting()).toBe(1);
+    await save(AT_FIRST);
+    expect(await waiting()).toBe(0);
+    await emailFailed(t.db, email, { failure: 'EENVELOPE 451', is: 'later' });
+    expect(await waiting()).toBe(0);
+    expect(await w.look(t.db, org)).toEqual([]);
+  });
+});
+
+it('begin again the day after a dump was put back, as those of today may have been sent', async () => {
+  await save(ON);
+  await endRestoredEmails(t.db);
+  await w.goBy(t.db, org, { days: 2 });
+  await t.db.update(mailQueueLook).set({ writtenBy: sql`'1'` });
+  await endRestoredEmails(t.db);
+  const userId = await seedPerson(t.db, org, { status: 'active' });
+  await w.giveDue(t.db, { org, userId }, 7);
+  expect(await w.lookNow(t.db, org)).toEqual([]);
+  await save(AT_FIRST);
+  await save(ON);
+  expect(await w.lookNow(t.db, org, 0)).toEqual([]);
+});
