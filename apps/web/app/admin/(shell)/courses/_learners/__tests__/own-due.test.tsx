@@ -27,7 +27,13 @@ function Page(): JSX.Element {
   return (
     <LearnersSection
       course={{ id: 'c1', title: 'Price talk' }}
-      view={{ kind: 'learners', rows: learners.map(toRow), after: null, next: null }}
+      view={{
+        kind: 'learners',
+        status: 'all',
+        rows: learners.map(toRow),
+        after: null,
+        next: null,
+      }}
       base="/admin/courses/c1?tab=people"
       abilities={{ enrol: false, remove: true } as never}
     />
