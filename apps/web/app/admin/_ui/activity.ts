@@ -20,6 +20,7 @@ import { ORGANISATION_DID } from './organisation-words';
 import { changedThemselves, OWN_SIGN_IN_DID } from './own-account-words';
 import { providerLabel } from './providers';
 import { KIND, NAMELESS } from './subject-words';
+import { VIDEO_DID } from './video-words';
 
 /** One change as a sentence: who, did what, to whom, and what follows the name. */
 export interface ActivityRow {
@@ -94,14 +95,7 @@ const DID: Readonly<Record<string, string>> = {
   'connector.own_disconnected': 'disconnected their own account at',
   'connector_app.saved': 'let people connect to',
   'connector_app.removed': 'stopped people connecting to',
-  'video_upload.started': 'started to upload',
-  'video_upload.cancelled': 'canceled the upload of',
-  'video_upload.refused': 'could not upload',
-  'video_captions.added': 'added captions to',
-  'video_captions.replaced': 'replaced the captions of',
-  'video_captions.removed': 'removed captions from',
-  'course.video_attached': 'added a video file to',
-  'course.video_detached': 'removed the video file from',
+  ...VIDEO_DID,
   'lti_tool.registered': 'added',
   'lti_tool.changed': 'changed',
   'lti_tool.removed': 'removed',
