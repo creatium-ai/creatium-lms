@@ -46,7 +46,7 @@ import {
 } from './courses-data.ts';
 import { dueProblem, ownDueOf } from './due-body.ts';
 import { createRule, deleteRule, dryRun, type RuleBook } from './enrolment-rules.ts';
-import { fileOf, standing } from './learner-file.ts';
+import { fileOf, fileOfAll, standing } from './learner-file.ts';
 import { readUploadsWith } from './library.ts';
 import { findUnit } from './org-tree-read.ts';
 import { countUses, treeNow } from './org-tree.ts';
@@ -562,9 +562,38 @@ const onePage =
       call.query,
     );
 
+/** Those of the unit the query names, or all of them. */
+function inUnitAsked({ token, mine, query }: Call, rows: Enrolled[]): Enrolled[] {
+  const unit = query.get('unit');
+  if (unit === null) {
+    return rows;
+  }
+  // Everyone's people are in no unit here, so one unit has every third of them. A manager's are.
+  const asked = mine && idsOf(peopleOfUnits(token, unit));
+  return rows.filter(({ userId }, at) => (asked ? asked.has(userId) : at % 3 === 0));
+}
+
+/** The learners of every course as a file. When there are too many, only the late ones fit. */
+function learnersOfAll(call: Call): Answer {
+  const { query, state } = call;
+  if (!seesUnit(call, query.get('unit'))) {
+    return failure('not_found');
+  }
+  if (state.tooMany && query.get('status') !== 'late') {
+    return failure('query_too_broad');
+  }
+  const titles = new Map(state.courses.map(({ id, title }) => [id, title]));
+  const listed = seen(call).filter(({ courseId }) => titles.has(courseId));
+  const left = standing(
+    inUnitAsked(call, listed).map((row) => shown(call, row)),
+    query,
+  );
+  return Array.isArray(left) ? fileOfAll(left, ({ courseId }) => titles.get(courseId) ?? '') : left;
+}
+
 /** A course as the report lists it: who is enrolled now, without deactivated people. */
 function reported(call: Call, course: Course): ReportCourse {
-  const { token, query } = call;
+  const { token } = call;
   const { id, title, published } = course;
   const people = peopleNow(token);
   const isGone = (userId: string) =>
@@ -572,11 +601,7 @@ function reported(call: Call, course: Course): ReportCourse {
   const rows = seen(call).filter(
     (row) => row.courseId === id && row.removedAt === null && !isGone(row.userId),
   );
-  // Everyone's people are in no unit here, so one unit has every third of them. A manager's are.
-  const unit = query.get('unit');
-  const asked = call.mine && unit !== null ? idsOf(peopleOfUnits(token, unit)) : null;
-  const inUnit = ({ userId }: Enrolled, at: number) => (asked ? asked.has(userId) : at % 3 === 0);
-  const here = unit === null ? rows : rows.filter(inUnit);
+  const here = inUnitAsked(call, rows);
   const completed = here.filter((row) => row.completedAt !== null).length;
   return { id, title, published, ...coverOf(course), learners: here.length, completed };
 }
@@ -742,6 +767,13 @@ const ROUTES: readonly Route[] = [
             call.query,
           )
         : failure('not_found'),
+  },
+  {
+    method: 'GET',
+    pattern: at('/progress/learners/export'),
+    access: REPORT,
+    overUnits: true,
+    run: learnersOfAll,
   },
   {
     method: 'GET',
