@@ -18,6 +18,7 @@ export function totalsOf({
   lastUnfinishedCourseId,
 }: MyLearningSummary): CourseTotals {
   return {
+    all: courses.total,
     finished: courses.completed - reopened,
     inProgress: courses.inProgress + reopened,
     notStarted: courses.notStarted,

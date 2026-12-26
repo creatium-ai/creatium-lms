@@ -69,7 +69,11 @@ const bodyFor = (route: Route) =>
 
 describe('who may call the group routes', () => {
   it('is declared on every route: reading needs people.read, changing needs people.manage', () => {
-    const declared = groupsApp(t, admin).api.routes;
+    const declared = groupsApp(t, admin).api.routes.map(({ method, path, access }) => ({
+      method,
+      path,
+      access,
+    }));
     expect(declared).toEqual(expect.arrayContaining(ROUTES.map((route) => ({ ...route }))));
     expect(declared).toHaveLength(ROUTES.length);
   });
