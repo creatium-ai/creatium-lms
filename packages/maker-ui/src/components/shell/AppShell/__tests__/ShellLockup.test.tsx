@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react';
 import type { AnchorHTMLAttributes, JSX } from 'react';
 import { describe, expect, it } from 'vitest';
 import { renderMaker } from '../../../../test/render';
+import { ruleWithin } from '../../../inputs/TextArea/__tests__/css';
 import { makerAdditiveTokens } from '../../../../theme/tokens';
 import { ShellLockup } from '../ShellLockup';
 
@@ -23,6 +24,13 @@ describe('ShellLockup', () => {
       backgroundColor: makerAdditiveTokens.shell.onRail,
     });
     expect(usual).not.toBe(tile());
+  });
+
+  it('is 44px to a thumb, and drawn as small as before', () => {
+    renderMaker(<ShellLockup href="/" label="Home" word="" mark="◆" />);
+    const area = ruleWithin(screen.getByRole('link'), '@media (pointer: coarse)');
+    expect(area).toContain('inset:-2px');
+    expect(screen.getByText('◆')).toHaveStyle({ width: '40px', height: '40px' });
   });
 
   it('renders through a router link component', () => {
