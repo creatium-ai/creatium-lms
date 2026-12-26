@@ -33,6 +33,8 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['delete', '/courses/:courseId/picture', 'courses.manage'],
   ['get', '/courses/:courseId/modules', 'courses.manage'],
   ['put', '/courses/:courseId/modules', 'courses.manage'],
+  ['get', '/courses/:courseId/removed-items', 'courses.manage'],
+  ['post', '/courses/:courseId/removed-items/:itemId/restore', 'courses.manage'],
   ['get', '/courses/:courseId/content', 'courses.manage'],
   // A picture in a page that the learner reads.
   ['get', '/me/courses/:courseId/items/:itemId/pictures/:pictureId', 'signed-in'],
