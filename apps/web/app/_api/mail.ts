@@ -11,7 +11,7 @@ const READ_TIMEOUT_MS = 1500;
 const MAIL_TIMEOUT_MS = 30_000;
 const TOO_MANY = 429;
 
-/** Only the shell, the title and the page of this request share an answer. */
+/** Only what is drawn for one request shares an answer. */
 export const loadMailSettings = cache(async (): Promise<ApiResult<MailSettings>> => {
   try {
     return await callAdminApi({ path: PATH, shape, timeoutMs: READ_TIMEOUT_MS });

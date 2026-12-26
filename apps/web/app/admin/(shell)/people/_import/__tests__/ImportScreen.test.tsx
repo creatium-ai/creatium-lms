@@ -167,9 +167,9 @@ describe('what the check found', () => {
     expect(screen.getByText(C.MARKED)).toBeTruthy();
   });
 
-  it('says that no emails are sent and that new people need a sign-in account', async () => {
+  it('says that no invites are sent and that new people need a sign-in account', async () => {
     await checked();
-    expect(screen.getByText(C.NO_EMAILS_SENT)).toBeTruthy();
+    expect(screen.getByText(C.NO_INVITES_SENT)).toBeTruthy();
   });
 
   it('names the columns that are not used, and asks to look at guessed letters', async () => {
