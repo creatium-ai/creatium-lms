@@ -5,10 +5,12 @@ import { CoursesPage, COURSES_PATH } from '../../../pages/courses-page';
 
 test.skip(noMockApi, 'signs in through the mock API');
 
+// A short date leaves out the year while it is this one.
+const YEAR = new Date().getFullYear() === 2026 ? '' : ' 2026';
 // The API says 2 November 2026, 10:00 UTC, which is another day in both.
 const ZONES = {
-  'Pacific/Kiritimati': { where: 'far east of UTC', changed: '3 Nov 2026' },
-  'Pacific/Pago_Pago': { where: 'far west of UTC', changed: '1 Nov 2026' },
+  'Pacific/Kiritimati': { where: 'far east of UTC', changed: `3 Nov${YEAR}` },
+  'Pacific/Pago_Pago': { where: 'far west of UTC', changed: `1 Nov${YEAR}` },
 };
 
 const todayIn = (timeZone: string): string =>
@@ -32,7 +34,9 @@ for (const [timezoneId, { where, changed }] of Object.entries(ZONES)) {
       const courses = new CoursesPage(page);
       await signInAs('author');
       await courses.open(`${COURSES_PATH}?view=list`);
-      await expect(courses.main.getByRole('cell', { name: changed }).first()).toBeVisible();
+      await expect(
+        courses.main.getByRole('cell', { name: changed, exact: true }).first(),
+      ).toBeVisible();
       await expectSound(page);
     });
 

@@ -7,7 +7,7 @@ import { useState, type JSX } from 'react';
 import { TABLE_TOOLS_ID, tableSize } from './boxes';
 import { CellColors, TableBar } from './node-styles';
 import { Swatches } from './Swatches';
-import { canSort, sortRows, widenColumn } from './table-edit';
+import { canRemove, canSort, sortRows, widenColumn } from './table-edit';
 import { Tool } from './Tool';
 import { colorOf } from './word-marks';
 import { WRITE_COPY as C } from './write-copy';
@@ -16,6 +16,7 @@ const read = ({ editor }: { editor: Editor }) => ({
   ...tableSize(editor.state.selection),
   canMerge: editor.can().mergeCells() || editor.can().splitCell(),
   canSort: canSort(editor),
+  remove: canRemove(editor),
   color: colorOf(
     editor.getAttributes(editor.isActive('tableHeader') ? 'tableHeader' : 'tableCell').color,
   ),
@@ -23,7 +24,13 @@ const read = ({ editor }: { editor: Editor }) => ({
 type Now = ReturnType<typeof read>;
 
 /** More or fewer rows and columns, or no table. */
-function SizeTools({ editor, now: { rows, columns } }: { editor: Editor; now: Now }): JSX.Element {
+function SizeTools({
+  editor,
+  now: { rows, columns, remove },
+}: {
+  editor: Editor;
+  now: Now;
+}): JSX.Element {
   const go = () => editor.chain().focus();
   const removeRow = () => (rows > 1 ? go().deleteRow().run() : go().deleteTable().run());
   const removeColumn = () => (columns > 1 ? go().deleteColumn().run() : go().deleteTable().run());
@@ -39,8 +46,8 @@ function SizeTools({ editor, now: { rows, columns } }: { editor: Editor; now: No
         disabled={columns >= MAX_TABLE_COLUMNS}
         onClick={() => go().addColumnAfter().run()}
       />
-      <Tool name="removeRow" onClick={removeRow} />
-      <Tool name="removeColumn" onClick={removeColumn} />
+      <Tool name="removeRow" disabled={!remove.row} onClick={removeRow} />
+      <Tool name="removeColumn" disabled={!remove.column} onClick={removeColumn} />
       <Tool name="removeTable" onClick={() => go().deleteTable().run()} />
     </>
   );

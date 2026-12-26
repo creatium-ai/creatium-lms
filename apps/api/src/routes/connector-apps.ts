@@ -8,7 +8,7 @@ import {
 import { listApps, removeApp, saveApp, type ConnectorApp, type Database } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
-import { personalProvider } from '../modules/connectors/personal.js';
+import { isUnknownApp, personalProvider } from '../modules/connectors/personal.js';
 import { type Connectors } from '../modules/connectors/settings.js';
 import { actorOf } from '../people/answer.js';
 import { peoplePolicy } from '../people/policy.js';
@@ -20,6 +20,12 @@ const policy = peoplePolicy(ACCESS);
 const params = z.object({ provider: z.string().max(64) });
 const forbidden = () => new ApiError('forbidden', 'You are not allowed to do this');
 const changed = () => new ApiError('conflict', 'Someone changed this connector. Look at it again');
+
+// The path tells it apart from details that are empty or hold a space.
+const unknownApp = (name: string) =>
+  new ApiError('validation_failed', `${name} does not know this app`, [
+    { path: 'app', message: 'Check the client ID and the client secret' },
+  ]);
 
 function seenOf({ savedAt }: ConnectorAppSeen): Date | null | undefined {
   if (savedAt === undefined) {
@@ -77,8 +83,12 @@ function registerSave(api: Api, db: () => Database, connectors: Connectors): voi
     status: 204,
     errors: ['not_found', 'conflict'],
     handler: async ({ principal, requestId, params: { provider }, query, body }) => {
-      if (!personalProvider(connectors, provider)) {
+      const known = personalProvider(connectors, provider);
+      if (!known) {
         throw new ApiError('not_found', 'There is no such connector');
+      }
+      if (await isUnknownApp(connectors, known, body)) {
+        throw unknownApp(known.name);
       }
       const { organisationId } = principal;
       const owner = { organisationId, provider, use: 'app' } as const;
@@ -98,7 +108,7 @@ function registerSave(api: Api, db: () => Database, connectors: Connectors): voi
 }
 
 /** Turns a provider on with the server's ready-made app. */
-function registerReadyMade(api: Api, db: () => Database, { personal }: Connectors): void {
+function registerReadyMade(api: Api, db: () => Database, connectors: Connectors): void {
   api.route({
     method: 'put',
     path: `${ONE}/ready-made`,
@@ -109,8 +119,13 @@ function registerReadyMade(api: Api, db: () => Database, { personal }: Connector
     status: 204,
     errors: ['not_found', 'conflict'],
     handler: async ({ principal, requestId, params: { provider }, query }) => {
-      if (!personal?.readyMade?.has(provider)) {
+      const app = connectors.personal?.readyMade?.get(provider);
+      const known = personalProvider(connectors, provider);
+      if (!app || !known) {
         throw new ApiError('not_found', 'This server has no ready-made app for this connector');
+      }
+      if (await isUnknownApp(connectors, known, app)) {
+        throw unknownApp(known.name);
       }
       const actor = actorOf(principal, requestId);
       const choice = { provider, clientId: null };

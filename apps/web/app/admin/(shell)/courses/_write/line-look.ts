@@ -1,5 +1,6 @@
 import { LINE_SIDES, LINE_SPACINGS, MAX_INDENT, type LineLook } from '@open-lms/contracts';
 import { Extension, type Editor } from '@tiptap/core';
+import { Plugin } from '@tiptap/pm/state';
 import { placed } from '../../../../_page/line-look';
 
 const LINES = ['paragraph', 'heading'] as const;
@@ -26,8 +27,47 @@ const said = (name: keyof LineLook, parseHTML: (element: HTMLElement) => string 
   },
 });
 
-const inList = (editor: Editor): 'taskItem' | 'listItem' | null =>
-  (['taskItem', 'listItem'] as const).find((name) => editor.isActive(name)) ?? null;
+const isItem = (name: string) => name === 'listItem' || name === 'taskItem';
+
+function inList(editor: Editor) {
+  const { $from } = editor.state.selection;
+  for (let depth = $from.depth; depth > 0; depth--) {
+    const { name } = $from.node(depth).type;
+    if (isItem(name)) {
+      return name;
+    }
+  }
+  return null;
+}
+
+/** Never fall back to moving an outer item when the inner one cannot move. */
+export function itemKeys(this: { editor: Editor; name: string }) {
+  const { editor, name } = this;
+  const here = () => inList(editor) === name;
+  return {
+    Enter: () => here() && editor.commands.splitListItem(name),
+    Tab: () => here() && editor.commands.sinkListItem(name),
+    'Shift-Tab': () => here() && editor.commands.liftListItem(name),
+  };
+}
+
+/** A list supplies its own indent, including on paste and keyboard conversion. */
+const listIndents = () =>
+  new Plugin({
+    appendTransaction(changes, _before, after) {
+      if (!changes.some((change) => change.docChanged)) {
+        return null;
+      }
+      const tr = after.tr;
+      after.doc.descendants((node, pos, parent) => {
+        if (parent && isItem(parent.type.name) && node.attrs.indent) {
+          tr.setNodeAttribute(pos, 'indent', null);
+        }
+        return !node.isTextblock;
+      });
+      return tr.docChanged ? tr : null;
+    },
+  });
 
 /** Every chosen line, a heading too. */
 export function placeLines(editor: Editor, look: Record<keyof LineLook, unknown> | object): void {
@@ -45,11 +85,26 @@ export function indentLines(editor: Editor, step: 1 | -1): boolean {
     const go = editor.chain().focus();
     return (step > 0 ? go.sinkListItem(item) : go.liftListItem(item)).run();
   }
-  const indent = (lookHere(editor).indent ?? 0) + step;
-  if (indent >= 0 && indent <= MAX_INDENT) {
-    placeLines(editor, { indent: indent || null });
-  }
-  return true;
+  return editor
+    .chain()
+    .focus()
+    .command(({ tr }) => {
+      const { from, to } = tr.selection;
+      tr.doc.nodesBetween(from, to, (node, pos, parent) => {
+        if (node.type.name !== 'heading' && node.type.name !== 'paragraph') {
+          return;
+        }
+        if (parent && isItem(parent.type.name)) {
+          return;
+        }
+        const indent = (lookOf(node.attrs).indent ?? 0) + step;
+        if (indent >= 0 && indent <= MAX_INDENT) {
+          tr.setNodeAttribute(pos, 'indent', indent || null);
+        }
+      });
+      return true;
+    })
+    .run();
 }
 
 export const LineLooks = Extension.create({
@@ -64,6 +119,7 @@ export const LineLooks = Extension.create({
       },
     },
   ],
+  addProseMirrorPlugins: () => [listIndents()],
   addKeyboardShortcuts() {
     return {
       'Mod-]': () => indentLines(this.editor, 1),

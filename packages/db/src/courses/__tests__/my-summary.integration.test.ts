@@ -120,6 +120,23 @@ describe('what a person’s own courses add up to', () => {
     ]);
   });
 
+  it('finds unfinished work older than the four recent completions', async () => {
+    const me = await seedPerson(t.db, organisationId);
+    await enrol(me, {
+      title: 'Older',
+      attempt: { progress: 0.3, timeSpentSeconds: 10, lastActivityAt: at('2027-01-01') },
+    });
+    const [older] = (await summaryOf(me)).recent;
+    for (const title of ['A', 'B', 'C', 'D']) {
+      await enrol(me, { title, completedAt: at('2027-01-10') });
+    }
+    const result = await summaryOf(me);
+    expect(older).toBeDefined();
+    expect(result.lastUnfinishedCourseId).toBe(older?.courseId);
+    expect(result.recent).toHaveLength(4);
+    expect(result.recent.every((item) => item.state === 'completed')).toBe(true);
+  });
+
   it('lists the same four of five courses of the same moment, by id', async () => {
     const me = await seedPerson(t.db, organisationId);
     const attempt = { progress: 0.5, timeSpentSeconds: 1, lastActivityAt: at('2027-01-05') };
@@ -166,6 +183,7 @@ describe('what a person’s own courses add up to', () => {
     const added = await seedItem(t.db, who.module, 1);
     expect(await summaryOf(userId)).toMatchObject({
       reopened: 1,
+      lastUnfinishedCourseId: who.courseId,
       courses: { total: 1, inProgress: 0, completed: 1 },
       recent: [{ state: 'completed', added: 1 }],
     });

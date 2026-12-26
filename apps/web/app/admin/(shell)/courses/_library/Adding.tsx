@@ -1,0 +1,50 @@
+'use client';
+
+import { Button } from '@open-lms/maker-ui';
+import type { JSX } from 'react';
+import { Writer } from '../_write/Writer';
+import { AddChooser } from './AddChooser';
+import { AddItemDialog } from './AddItemDialog';
+import { LIBRARY_COPY as C } from './copy';
+import type { AddingState } from './useAdding';
+
+/** Opens the question what to add. */
+export function AddButton({ adding }: { adding: AddingState }): JSX.Element {
+  return (
+    <Button ref={adding.button} aria-haspopup="dialog" onClick={adding.open}>
+      {C.add}
+    </Button>
+  );
+}
+
+/** First what to add, then the form for it. */
+function Popup({ adding }: { adding: AddingState }): JSX.Element | null {
+  const { asked, button, choose, write, added, close } = adding;
+  if (asked === null) {
+    return null;
+  }
+  return asked === 'choose' ? (
+    <AddChooser onKind={choose} onWrite={write} onClose={close} returnFocus={button} />
+  ) : (
+    <AddItemDialog kind={asked} onAdded={added} onClose={close} returnFocus={button} />
+  );
+}
+
+/** What is open over the list: the question, a form, or the page that is being written. */
+export function Adding({ adding }: { adding: AddingState }): JSX.Element {
+  const { page } = adding;
+  return (
+    <>
+      {page.open ? (
+        <Writer
+          title={page.open.title}
+          pageId={page.open.pageId}
+          onWritten={page.written}
+          onClose={page.close}
+          onLeave={page.leave}
+        />
+      ) : null}
+      <Popup adding={adding} />
+    </>
+  );
+}

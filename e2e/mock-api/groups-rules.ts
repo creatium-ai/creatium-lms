@@ -27,8 +27,11 @@ export const GROUP_LIMITS = {
 
 export interface GroupsFilter {
   q?: string;
+  source?: string;
   limit: number;
   after?: Position;
+  /** The caller also asks how many rows all pages have. */
+  total?: boolean;
 }
 export interface GroupFields {
   name?: string;
@@ -48,10 +51,10 @@ export const toGroup = ({ members, inUse: _inUse, ...group }: MockGroup): Group 
 /** One page of `rows` in order, and where the next one starts. */
 function pageOf<T>(
   rows: readonly T[],
-  { limit, after }: GroupsFilter,
+  { limit, after, total }: GroupsFilter,
   positionOf: (row: T) => Position,
   encode: (position: Position) => string = encodeCursor,
-): { items: T[]; nextCursor: string | null } {
+): { items: T[]; nextCursor: string | null; total?: number } {
   const rest = rows
     .filter((row) => after === undefined || order(positionOf(row), after) > 0)
     .sort((a, b) => order(positionOf(a), positionOf(b)));
@@ -60,14 +63,17 @@ function pageOf<T>(
   return {
     items,
     nextCursor: last && rest.length > limit ? encode(positionOf(last)) : null,
+    ...(total ? { total: rows.length } : {}),
   };
 }
 
 export function listGroups(groups: readonly MockGroup[], filter: GroupsFilter): GroupsPage {
   const term = filter.q?.toLowerCase() ?? '';
-  const matching = groups.filter((group) => group.name.toLowerCase().includes(term));
-  const { items, nextCursor } = pageOf(matching, filter, groupPosition);
-  return { items: items.map(toGroup), nextCursor };
+  const matching = groups.filter(
+    ({ name, source }) => name.toLowerCase().includes(term) && (filter.source ?? source) === source,
+  );
+  const { items, ...page } = pageOf(matching, filter, groupPosition);
+  return { items: items.map(toGroup), ...page };
 }
 
 /** The groups one person is in, by name. */

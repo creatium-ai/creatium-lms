@@ -77,9 +77,13 @@ export const COURSE_FIELDS = [
 ] as const;
 export type CourseField = (typeof COURSE_FIELDS)[number];
 type CourseChange = { changed: CourseField[] };
+/** `copiedFrom` is there when it was made as a copy of another course. */
+type CourseCreated = { copiedFrom?: string };
 
 const KEEPERS = ['rule', 'path'] as const;
 export type EnrolmentGiven = { courseId: string; due?: DueKind };
+/** UTC days, or `none`. */
+export type EnrolmentEnd = { courseId: string; from: string; to: string };
 /** `keptBy` is there when a rule or a learning path still covers the person, who stays enrolled. */
 export type EnrolmentTaken = { courseId: string; keptBy?: (typeof KEEPERS)[number] };
 
@@ -88,10 +92,26 @@ const enrolmentGiven = ({ courseId, due }: EnrolmentGiven): EnrolmentGiven => ({
   ...dueKind(due),
 });
 
+function day(value: unknown): string {
+  if (typeof value !== 'string' || !/^(none|\d{4}-\d{2}-\d{2})$/.test(value)) {
+    throw new Error('audit: an end of access is recorded by its days only');
+  }
+  return value;
+}
+
+const enrolmentEnd = ({ courseId, from, to }: EnrolmentEnd): EnrolmentEnd => ({
+  courseId: id(courseId),
+  from: day(from),
+  to: day(to),
+});
+
 const enrolmentTaken = ({ courseId, keptBy }: EnrolmentTaken): EnrolmentTaken => ({
   courseId: id(courseId),
   ...(keptBy === undefined ? {} : { keptBy: oneOf(KEEPERS, keptBy, 'what keeps them') }),
 });
+
+const courseCreated = ({ copiedFrom }: CourseCreated): CourseCreated =>
+  copiedFrom === undefined ? {} : { copiedFrom: id(copiedFrom) };
 
 const none = (): Record<string, never> => ({});
 const courseChange = ({ changed }: CourseChange): CourseChange => ({
@@ -99,7 +119,7 @@ const courseChange = ({ changed }: CourseChange): CourseChange => ({
 });
 
 export interface CourseAudit {
-  'course.created': Record<string, never>;
+  'course.created': CourseCreated;
   'course.updated': CourseChange;
   'course.published': Record<string, never>;
   'course.unpublished': Record<string, never>;
@@ -110,13 +130,14 @@ export interface CourseAudit {
   'enrolment.added': EnrolmentGiven;
   'enrolment.removed': EnrolmentTaken;
   'enrolment.due_changed': EnrolmentGiven;
+  'enrolment.end_changed': EnrolmentEnd;
   'enrolment_rule.created': RuleOnCourse;
   'enrolment_rule.deleted': RuleOnCourse;
   'enrolment_rule.due_changed': RuleOnCourse;
 }
 
 export const COURSE_DETAILS = {
-  'course.created': none,
+  'course.created': courseCreated,
   'course.updated': courseChange,
   'course.published': none,
   'course.unpublished': none,
@@ -127,6 +148,7 @@ export const COURSE_DETAILS = {
   'enrolment.added': enrolmentGiven,
   'enrolment.removed': enrolmentTaken,
   'enrolment.due_changed': enrolmentGiven,
+  'enrolment.end_changed': enrolmentEnd,
   'enrolment_rule.created': ruleOnCourse,
   'enrolment_rule.deleted': ruleOnCourse,
   'enrolment_rule.due_changed': ruleOnCourse,
@@ -144,6 +166,7 @@ export const COURSE_TARGETS = {
   'enrolment.added': 'person',
   'enrolment.removed': 'person',
   'enrolment.due_changed': 'person',
+  'enrolment.end_changed': 'person',
   'enrolment_rule.created': 'course',
   'enrolment_rule.deleted': 'course',
   'enrolment_rule.due_changed': 'course',

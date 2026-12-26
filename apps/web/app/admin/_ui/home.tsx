@@ -12,7 +12,7 @@ import type { ActivityResult } from './activity';
 import { ActivityList } from './ActivityList';
 import { AdminIcon } from './AdminIcon';
 import { greetingFor, HOME_COPY, leadFor } from './home-copy';
-import { courseLine } from './home-courses';
+import { homeCardText } from './home-courses';
 import { HomeBanner } from './HomeBanner';
 import { RowsCard, Section, SectionHead, SectionTitle, SeeAll } from './home-styles';
 import { Card, PageStack } from './parts';
@@ -92,7 +92,7 @@ function Courses(props: {
           />
         </Card>
       ) : (
-        <CourseGrid courses={courses} oneRow busy={false} hrefOf={hrefOf} lineOf={courseLine} />
+        <CourseGrid courses={courses} oneRow busy={false} hrefOf={hrefOf} textOf={homeCardText} />
       )}
     </HomeSection>
   );
@@ -119,6 +119,8 @@ function Changes({ audit, now }: { audit: AuditActivity; now: Date | null }): JS
 export interface HomeProps {
   name: string;
   setup?: HomeSetup | null;
+  /** The address of the learner pages, for a person who invites people or makes courses. */
+  learnersLink?: string | null;
   /** Where Courses lives, when the person may open it. */
   coursesPath: string | null;
   /** The first few courses; null when they could not be read, undefined when the person may not see them. */
@@ -163,6 +165,7 @@ export function Home(props: HomeProps): JSX.Element {
         title={greeting}
         lead={leadFor(coursesPath !== null, analyticsPath !== null)}
         action={coursesPath ? <NewCourse coursesPath={coursesPath} /> : null}
+        learnersLink={props.learnersLink}
         photo={props.photo}
         canChange={props.canChangePhoto}
       />
@@ -181,6 +184,7 @@ export function Home(props: HomeProps): JSX.Element {
 export function HomeInShell(props: {
   name: string;
   setup?: HomeProps['setup'];
+  learnersLink?: HomeProps['learnersLink'];
   courses: HomeProps['courses'];
   ofTeams?: boolean;
   activity: Promise<ActivityResult> | null;
@@ -197,6 +201,7 @@ export function HomeInShell(props: {
     <Home
       name={name}
       setup={props.setup}
+      learnersLink={props.learnersLink}
       coursesPath={pathOf(COURSES_KEY)}
       courses={courses}
       ofTeams={props.ofTeams}

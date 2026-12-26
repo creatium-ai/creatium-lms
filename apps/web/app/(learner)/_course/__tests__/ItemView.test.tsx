@@ -125,11 +125,17 @@ describe('the list of a course', () => {
 });
 
 describe('one item', () => {
+  it('gives the whole name of its course on the way back, where a long one is cut', () => {
+    const title = 'How to handle every objection a customer has ever had about a price';
+    show(ITEMS.pricing, { ...outline(), title });
+    expect(within(link(title)).getByText(title).getAttribute('title')).toBe(title);
+  });
+
   it('is headed by its own name, says where it is, and leads back to its course', () => {
     show(ITEMS.objections);
     expect(heading()).toBe('Price objections');
     const where = screen.getByRole('heading', { level: 1 }).nextElementSibling;
-    expect(where?.textContent).toBe('Sales onboarding · Lesson 2 of 4');
+    expect(where?.textContent).toBe('Lesson 2 of 4');
     expect(goesTo('Sales onboarding')).toBe(COURSE);
   });
 

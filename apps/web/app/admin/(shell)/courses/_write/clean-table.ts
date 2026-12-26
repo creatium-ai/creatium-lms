@@ -1,4 +1,5 @@
 import {
+  MAX_COLUMN_WIDTH,
   columnsOf,
   isEven,
   type CellLook,
@@ -15,7 +16,9 @@ const spanOf = (value: unknown): number => (typeof value === 'number' ? Math.max
 
 /** One width for each column of the cell, or none at all. */
 function widthsOf(value: unknown, colspan: number): number[] | null {
-  const widths = Array.isArray(value) ? value.map((one) => Math.round(Number(one) || 0)) : [];
+  const widths = Array.isArray(value)
+    ? value.map((one) => Math.min(MAX_COLUMN_WIDTH, Math.max(0, Math.round(Number(one) || 0))))
+    : [];
   return widths.length === colspan && widths.some((width) => width > 0) ? widths : null;
 }
 

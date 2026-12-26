@@ -7,6 +7,7 @@ import { useRef, useState, type FormEvent, type JSX } from 'react';
 import { PageMath } from '../../../../_page/PageMath';
 import { Preview } from './find-styles';
 import { chosenPart } from './inline-parts';
+import { keepSelectedBlock } from './put';
 import { WRITE_COPY as C } from './write-copy';
 import { Field, Panel, Quiet } from './write-styles';
 
@@ -31,6 +32,9 @@ function useEquation({ editor, onClose }: MathPanelProps) {
     event.preventDefault();
     event.stopPropagation();
     const typed = tex.trim();
+    if (typed !== '' && isNew) {
+      keepSelectedBlock(editor);
+    }
     const go = editor.chain().focus();
     if (typed === '') {
       (isNew ? go : go.deleteSelection()).run();
@@ -61,7 +65,7 @@ export function MathPanel(props: MathPanelProps): JSX.Element {
     <Panel onSubmit={submit} aria-label={C.math}>
       <Field
         ref={input}
-        autoFocus
+        autoFocus={isNew}
         aria-label={C.mathTyped}
         placeholder={C.mathHint}
         maxLength={MAX_EQUATION_LENGTH}

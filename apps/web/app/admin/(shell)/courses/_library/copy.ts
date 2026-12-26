@@ -56,12 +56,11 @@ export const kindAndUse = (item: Labelled, courses: number): string => {
 
 export const LIBRARY_COPY = {
   title: 'Library',
-  intro:
-    'Pages, links and videos by link can go in any course. Uploaded videos, and coaches and roleplays added with an ID, cannot yet.',
+  intro: 'Videos, pages, coaches and roleplays for your courses.',
   add: 'Add to library',
   /** Under an uploaded video, which is a course by itself. */
   uploaded: 'Uploaded video',
-  own: 'Assigned on their own',
+  own: 'On their own',
   search: 'Search the library',
   type: 'Type',
   anyType: 'All',
@@ -78,6 +77,7 @@ export const LIBRARY_COPY = {
   noneArchivedTitle: 'Nothing is archived',
   noneArchivedBody: 'What you archive is kept here, and you can restore it.',
   back: 'Back to the library',
+  toLibrary: 'Go to the library',
   seeArchived: 'Show archived items',
   pastEndTitle: 'No more items',
   pastEndBody: 'This page is past the end of the library.',

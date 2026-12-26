@@ -94,8 +94,15 @@ export const MyCourse = z.object({
    * Left out when none does, and in the list, where it is not looked up.
    */
   pathDueAt: Timestamp.optional(),
+  /** From then on nothing of the course opens. Left out without such a day. */
+  endsAt: Timestamp.optional(),
+  /** True once `endsAt` has passed, by the server's clock. */
+  ended: z.boolean().optional(),
   state: z.enum(['not_started', 'in_progress', 'completed']),
-  /** Whether it can be launched now. False once unpublished: it is shown because it was completed. */
+  /**
+   * Whether it can be launched now. False once unpublished, when it is shown because it was
+   * completed, and once the person's access ended (`ended`).
+   */
   available: z.boolean(),
   course: z.object({
     id: z.guid(),
@@ -132,7 +139,13 @@ export const MyProgress = z.union([
 ]);
 export type MyProgress = z.infer<typeof MyProgress>;
 
-export const MyCourseList = pageOf(MyCourse);
+export const MyCourseList = pageOf(MyCourse).extend({
+  /**
+   * On the first page: the course the person picked as the active one, also when it is on a later
+   * page. Null when they picked none, or none that they still have to do.
+   */
+  activeCourseId: z.guid().nullable().optional(),
+});
 export type MyCourseList = z.infer<typeof MyCourseList>;
 
 /** A course as a progress reader sees it: none of what its author edits. */
@@ -190,6 +203,8 @@ export const LearnerProgress = z.object({
   byHand: z.boolean(),
   /** The due date given to this person alone, which can be changed while `byHand` is true. */
   ownDueAt: Timestamp.nullable(),
+  /** When their access ends, null for no end or for a removed person. */
+  endsAt: Timestamp.nullable().optional(),
   attempt: AttemptProgress.nullable(),
   /** One for the course, or one for each item that reported any, in the order of the course. */
   scores: z.array(ReportedScore),
@@ -206,6 +221,7 @@ export const PersonCourse = LearnerProgress.omit({
   email: true,
   byHand: true,
   ownDueAt: true,
+  endsAt: true,
 }).extend({
   course: ReportCourse.omit({ learners: true, completed: true }),
 });
