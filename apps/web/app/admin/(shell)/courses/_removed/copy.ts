@@ -38,9 +38,9 @@ export function answerText(lesson: string, result: RestoreLessonResult, isLive: 
     case 'restored':
       return isBack(lesson, result.module, isLive);
     case 'in_the_way':
-      return IN_THE_WAY[result.why];
+      return `“${lesson}” was not restored. ${IN_THE_WAY[result.why]}`;
     case 'gone':
-      return 'This lesson is no longer here. Someone may have restored it, or it is gone for good.';
+      return `“${lesson}” is no longer here. Someone may have restored it, or it is gone for good.`;
     default:
       return failureText(result, CONFLICT);
   }

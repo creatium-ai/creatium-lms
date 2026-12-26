@@ -49,14 +49,16 @@ describe('a lesson that is restored', () => {
     refusing({ kind: 'conflict', paths: [path] });
     const result = await restoreLesson(COURSE_ID, LESSON);
     expect(result).toEqual({ kind: 'in_the_way', why });
-    expect(answerText('Ladders', result, true)).toMatch(text);
+    const told = answerText('Ladders', result, true);
+    expect(told).toMatch(text);
+    expect(told).toContain('“Ladders” was not restored.');
     expect(drawnAgain()).toEqual([]);
   });
 
   it('leaves the list when it is not there any more', async () => {
     refusing({ kind: 'not_found' });
     const result = await restoreLesson(COURSE_ID, LESSON);
-    expect(answerText('Ladders', result, false)).toContain('no longer here');
+    expect(answerText('Ladders', result, false)).toContain('“Ladders” is no longer here');
     expect(drawnAgain()).toEqual(PAGES);
   });
 
