@@ -31,7 +31,7 @@ jobs:
       # Playwright's web server reruns this build; turbo serves it from cache.
       - run: pnpm turbo run build --filter=@open-lms/web
       - run: pnpm --filter @open-lms/e2e test:e2e --shard=${{ matrix.part }}/3
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-report-${{ matrix.part }}
