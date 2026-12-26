@@ -4,6 +4,7 @@ import { holdCompanyStorage } from '../company-storage.js';
 import { rowsOf } from '../courses/raw.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { sinceSeen, type CaptionsAsked } from './captions-seen.js';
 import { WATCHABLE } from './watchable.js';
 
 const { videoCaptions, videos } = schema;
@@ -15,9 +16,7 @@ export interface VideoOf {
   videoId: string;
 }
 
-export interface NewCaptions {
-  videoId: string;
-  language: string;
+export interface NewCaptions extends CaptionsAsked {
   vtt: string;
 }
 
@@ -53,17 +52,22 @@ async function holdVideo(tx: Transaction, video: VideoOf): Promise<boolean> {
   return held.length > 0;
 }
 
-/** Adds the captions of one language, or puts them in place of those it has. */
+/** Adds the captions of one language, or puts them in place of those it has. `moved`: not as seen. */
 export function saveCaptions(
   db: Database,
   actor: AuditActor,
-  { videoId, language, vtt }: NewCaptions,
+  { vtt, ...asked }: NewCaptions,
   most: number,
-): Promise<SaveCaptionsResult> {
+): Promise<SaveCaptionsResult | 'moved'> {
   const { organisationId } = actor;
+  const { videoId, language } = asked;
   return db.transaction(async (tx) => {
     if (!(await holdVideo(tx, { organisationId, videoId }))) {
       return 'not_found';
+    }
+    const standing = await sinceSeen(tx, asked, vtt);
+    if (standing !== 'as_seen') {
+      return standing === 'done' ? 'saved' : 'moved';
     }
     const languages = await languagesOf(tx, videoId);
     const isThere = languages.includes(language);
@@ -87,13 +91,21 @@ export function saveCaptions(
   });
 }
 
-/** False when there were none in that language, or no such video. */
+/** False when there were none in that language, or no such video. `moved`: not as seen. */
 export function removeCaptions(
   db: Database,
   actor: AuditActor,
-  { videoId, language }: Omit<NewCaptions, 'vtt'>,
-): Promise<boolean> {
+  asked: CaptionsAsked,
+): Promise<boolean | 'moved'> {
+  const { videoId, language } = asked;
   return db.transaction(async (tx) => {
+    if (!(await holdVideo(tx, { organisationId: actor.organisationId, videoId }))) {
+      return false;
+    }
+    const standing = await sinceSeen(tx, asked, null);
+    if (standing !== 'as_seen') {
+      return standing === 'done' || 'moved';
+    }
     const removed = await tx
       .delete(videoCaptions)
       .where(

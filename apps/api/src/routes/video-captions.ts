@@ -3,10 +3,12 @@ import {
   CAPTIONS_MEDIA_TYPE,
   CaptionsList,
   CaptionsParams,
+  CaptionsSeen,
   VideoParams,
 } from '@open-lms/contracts';
 import { type Database } from '@open-lms/db';
 import { type Api } from '../http/route.js';
+import { seenOf } from '../http/seen.js';
 import { actorOf } from '../people/answer.js';
 import { captionsOf, dropCaptions, myCaptions, putCaptions } from '../videos/captions/service.js';
 
@@ -30,11 +32,13 @@ function registerForAuthors(api: Api, db: () => Database): void {
     path: ONE,
     access: ACCESS,
     params: CaptionsParams,
+    query: CaptionsSeen,
     rawBody: CAPTIONS_MEDIA_TYPE,
     response: CaptionsList,
     errors: ['not_found', 'conflict', 'payload_too_large', 'company_storage_limit'],
-    handler: async ({ principal, requestId, params, raw, log }) => {
-      const list = await putCaptions(db(), actorOf(principal, requestId), params, raw);
+    handler: async ({ principal, requestId, params, query, raw, log }) => {
+      const asked = { ...params, seen: seenOf(query) };
+      const list = await putCaptions(db(), actorOf(principal, requestId), asked, raw);
       log({ level: 'info', msg: 'video captions saved', ...params });
       return list;
     },
@@ -45,10 +49,12 @@ function registerForAuthors(api: Api, db: () => Database): void {
     path: ONE,
     access: ACCESS,
     params: CaptionsParams,
+    query: CaptionsSeen,
     response: CaptionsList,
-    errors: ['not_found'],
-    handler: async ({ principal, requestId, params, log }) => {
-      const list = await dropCaptions(db(), actorOf(principal, requestId), params);
+    errors: ['not_found', 'conflict'],
+    handler: async ({ principal, requestId, params, query, log }) => {
+      const asked = { ...params, seen: seenOf(query) };
+      const list = await dropCaptions(db(), actorOf(principal, requestId), asked);
       log({ level: 'info', msg: 'video captions removed', ...params });
       return list;
     },
