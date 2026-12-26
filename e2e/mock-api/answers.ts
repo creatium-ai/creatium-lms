@@ -16,6 +16,7 @@ const STATUS = {
   not_found: 404,
   validation_failed: 400,
   bad_json: 400,
+  query_too_broad: 400,
   conflict: 409,
   modules_changed: 409,
   library_item_unavailable: 409,

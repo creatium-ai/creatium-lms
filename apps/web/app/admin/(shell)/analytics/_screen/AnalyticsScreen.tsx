@@ -92,7 +92,7 @@ export function AnalyticsScreen({
     <PageStack>
       <PageHeader title={C.TITLE} description={intro} />
       {nothing ? null : (
-        <Controls state={state} team={chosen.team} teams={chosen.hasTeams} go={nav.go} />
+        <Controls {...{ state, everyone }} team={chosen.team} teams={chosen.hasTeams} go={nav.go} />
       )}
       {notices}
       <S.Page>

@@ -14,6 +14,7 @@ describe('what the log calls each change', () => {
       'course.cmi5_package_added',
       'course.created',
       'course.deleted',
+      'course.learners_exported',
       'course.modules_changed',
       'course.published',
       'course.scorm_package_added',
@@ -46,6 +47,7 @@ describe('what the log calls each change', () => {
       'enrolment.added',
       'enrolment.due_changed',
       'enrolment.end_changed',
+      'enrolment.exported',
       'enrolment.removed',
       'enrolment_rule.created',
       'enrolment_rule.deleted',
@@ -75,8 +77,12 @@ describe('what the log calls each change', () => {
     expect(GROUP_LABELS.ai).toBe('AI and data');
   });
 
-  it('lets the log be filtered by changes to the mail server', () => {
-    expect(ACTION_GROUPS.email).toEqual(['mail_settings.saved', 'mail_settings.removed']);
+  it('lets the log be filtered by changes to the emails', () => {
+    expect(ACTION_GROUPS.email).toEqual([
+      'mail_settings.saved',
+      'mail_settings.removed',
+      'course_emails.changed',
+    ]);
     expect(GROUP_LABELS.email).toBe('Email');
   });
 

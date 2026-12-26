@@ -150,6 +150,7 @@ const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => st
   version: ([version]) => `Package version ${version}`,
   scormVersion: ([version]) => `SCORM ${version}`,
   account: ([account = '']) => `Sign-in account ${account}`,
+  courseEmails: ([stands]) => `Course emails: ${stands}`,
   itemId: () => 'For one item of the course',
   ...CATEGORY_DETAILS,
   ...MEMBERSHIP_DETAILS,

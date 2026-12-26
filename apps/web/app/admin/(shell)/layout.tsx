@@ -8,7 +8,6 @@ import { OrganizationIcon } from '../../_brand/TabIcon';
 import { LmsTab } from '../../_lms/LmsTab';
 import { connectWay } from '../_guard/connect-way';
 import { decideShell } from '../_guard/decide';
-import { mayOpenEmail } from '../_guard/mail';
 import { openSetupFirst } from '../_guard/open-setup';
 import { readPreferences } from '../_guard/preferences';
 import { shellData } from '../_guard/shell-data';
@@ -42,12 +41,11 @@ export default async function AdminShellLayout({ children }: { children: ReactNo
   await openSetupFirst(me);
   // Not waited for: the shell opens without the way to connect an assistant, which follows.
   const connect = connectWay(me);
-  const [preferences, { look, logo, background }, mailAvailable] = await Promise.all([
+  const [preferences, { look, logo, background }] = await Promise.all([
     readPreferences(),
     loadBrand(),
-    mayOpenEmail(me),
   ]);
-  const data = shellData(me, { ...preferences, mailAvailable, signOutPath: SIGN_OUT_PATH });
+  const data = shellData(me, { ...preferences, signOutPath: SIGN_OUT_PATH });
   return (
     <AdminTheme look={look}>
       <LmsTab id={me.organisationId} />
