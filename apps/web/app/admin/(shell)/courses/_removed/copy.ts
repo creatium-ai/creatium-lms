@@ -10,7 +10,7 @@ export const REMOVED_COPY = {
   restore: 'Restore',
   removed: 'Removed',
   keptUntil: 'Kept until',
-  started: 'People have opened it. What they did comes back with it.',
+  started: 'What people did in it comes back too.',
   none: 'There is nothing to restore in this course now.',
   more: 'Older ones are listed once these are restored.',
   done: 'Done',

@@ -39,7 +39,7 @@ test('a lesson that was removed comes back at the end of the last module', async
   const { courses } = await removeLessons(page, D.welcome);
   await courses.button(REMOVED).click();
   await expect(courses.dialog.getByRole('listitem')).toContainText([/Kept until/]);
-  await expect(courses.dialog).toContainText('What they did comes back with it.');
+  await expect(courses.dialog).toContainText('What people did in it comes back too.');
   const restore = courses.dialogButton(`Restore ${D.welcome}`);
   if (isMobile) {
     await expectTouchTarget(restore, 'Restore');
