@@ -100,7 +100,8 @@ function room(most: number) {
     take: (length: number) => {
       taken += length;
     },
-    check: (size: number) => {
+    /** `size`: of one file before it was packed. */
+    check: (size = 0) => {
       if (taken > most || size > MOST_BYTES) {
         throw new ApiError('payload_too_large', 'There is more data than one file can hold');
       }
@@ -134,8 +135,8 @@ function packed(name: string, { take, check }: Room): { file: Packed; entry: Zip
 }
 
 /**
- * Writes text files into a ZIP. Only what is packed already is kept, never a file as a whole. A write
- * that goes over `most` packed bytes throws, so the rest isn't read for nothing.
+ * Writes text files into a ZIP. Only what is packed already is kept, never a file as a whole. Over
+ * `most` bytes a write throws, so the rest isn't read for nothing, and so does `finish`.
  */
 export function zipWriter(at: Date, most = MOST_PACKED): ZipWriter {
   const files: Packed[] = [];
@@ -149,8 +150,14 @@ export function zipWriter(at: Date, most = MOST_PACKED): ZipWriter {
     async finish() {
       for (const file of files) {
         await file.end();
+        // The packer keeps some until its end, and all of a short file.
+        left.check(file.size);
       }
-      return joined(files, dosTime(at));
+      const pieces = joined(files, dosTime(at));
+      // With what stands around the files.
+      left.take(lengthOf(pieces) - files.reduce((sum, file) => sum + lengthOf(file.pieces), 0));
+      left.check();
+      return pieces;
     },
   };
 }

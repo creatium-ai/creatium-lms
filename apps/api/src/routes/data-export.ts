@@ -1,3 +1,4 @@
+import { once } from 'node:events';
 import { pipeline } from 'node:stream/promises';
 import { type Response } from 'express';
 import { z } from 'zod';
@@ -6,8 +7,8 @@ import {
   exportOwnData,
   exportPersonData,
   type Database,
+  type PersonDataFile,
   type PersonDataOutcome,
-  type TakeRows,
 } from '@open-lms/db';
 import { type Principal } from '../auth/principal.js';
 import { ApiError } from '../errors.js';
@@ -23,17 +24,11 @@ const ZIP_TYPE = 'application/zip';
 const FILES = { most: 10, windowMs: 15 * 60_000 };
 /** Each holds a database connection while it reads. */
 const AT_ONCE = 2;
+/** Whoever reads slower than this lets go of the place, as others wait for it. */
+const SENT_WITHIN_MS = 10 * 60_000;
 
 const File = z.object({ pieces: z.array(z.instanceof(Buffer)), at: z.date() });
 type File = z.infer<typeof File>;
-
-/** Lets go of each piece once it is handed over. */
-function* handedOver(pieces: Buffer[]): Generator<Buffer> {
-  pieces.reverse();
-  for (let piece = pieces.pop(); piece; piece = pieces.pop()) {
-    yield piece;
-  }
-}
 
 /**
  * Sent piece by piece, as joining them would hold the file in memory twice. The name says the day,
@@ -43,9 +38,35 @@ async function sendFile({ pieces, at }: File, res: Response): Promise<void> {
   const day = at.toISOString().slice(0, 10);
   const length = pieces.reduce((sum, piece) => sum + piece.length, 0);
   res.attachment(`personal-data-${day}.zip`).type(ZIP_TYPE).set('Content-Length', String(length));
-  // It fails only when the caller left. There is nobody to answer then.
-  await pipeline(handedOver(pieces), res).catch(() => res.destroy());
+  const signal = AbortSignal.timeout(SENT_WITHIN_MS);
+  // It fails only when the caller left or was too slow. Nothing else can be answered then.
+  await pipeline(pieces, res, { signal }).catch(() => res.destroy());
 }
+
+/**
+ * Gives the file as soon as it is made, and keeps the place until it is sent or the caller left:
+ * until then it is in memory. `gone` fires in both cases.
+ */
+function placeUntilSent(
+  hold: (work: () => Promise<void>) => Promise<void>,
+  gone: AbortSignal,
+  make: () => Promise<File>,
+): Promise<File> {
+  return new Promise((resolve, reject) => {
+    const work = async () => {
+      resolve(await make());
+      if (!gone.aborted) {
+        await once(gone, 'abort');
+      }
+    };
+    hold(work).catch(reject);
+  });
+}
+
+const tooManyFiles = (retryAfterMs: number) =>
+  new ApiError('too_many_requests', 'Too many files. Try again later.', undefined, {
+    retryAfterMs,
+  });
 
 /** Makes a file for whoever asks, a few in a while, and none when it is refused. */
 function filesFor(most?: number) {
@@ -56,35 +77,34 @@ function filesFor(most?: number) {
   return (
     { organisationId, id }: Principal,
     gone: AbortSignal,
-    read: (take: TakeRows) => Promise<PersonDataOutcome>,
+    read: (file: PersonDataFile<Buffer[]>) => Promise<PersonDataOutcome<Buffer[]>>,
   ): Promise<File> => {
     const key = `${organisationId}:${id}`;
     const make = async () => {
       // Count only requests that got a place.
       if (!tries.take(key)) {
-        const wait = { retryAfterMs: tries.waitMs(key) };
-        throw new ApiError(
-          'too_many_requests',
-          'Too many files. Try again later.',
-          undefined,
-          wait,
-        );
+        throw tooManyFiles(tries.waitMs(key));
       }
       const at = new Date();
       const file = personFile(at, most);
-      const outcome = await read(async (given, rows) => {
-        // Then it is not read to its end, and as nobody got it, not in the log either.
-        if (gone.aborted) {
-          throw new ApiError('conflict', 'Nobody waits for this file any more');
-        }
-        await file.take(given, rows);
+      const outcome = await read({
+        take: async (given, rows) => {
+          // Then it is not read to its end, and as nobody got it, not in the log either.
+          if (gone.aborted) {
+            throw new ApiError('conflict', 'Nobody waits for this file any more');
+          }
+          await file.take(given, rows);
+        },
+        finish: file.finish,
       });
       if (!outcome.ok) {
         throw refusalOf(outcome.refused);
       }
-      return { pieces: await file.finish(), at };
+      return { pieces: outcome.file, at };
     };
-    return onePerCompany(organisationId, () => atOnce('all', make));
+    const hold = (work: () => Promise<void>) =>
+      onePerCompany(organisationId, () => atOnce('all', work));
+    return placeUntilSent(hold, gone, make);
   };
 }
 
@@ -100,7 +120,7 @@ const zip = {
 
 /**
  * Everything the LMS keeps about one person, as a file. Every file that is made is in the log.
- * `most`: the packed bytes a file can have.
+ * `most`: the bytes a file can have.
  */
 export function registerDataExportRoutes(api: Api, db: () => Database, most?: number): void {
   const policy = peoplePolicy('people.manage');
@@ -114,7 +134,7 @@ export function registerDataExportRoutes(api: Api, db: () => Database, most?: nu
     errors: ['not_found', 'payload_too_large', 'too_many_requests'],
     handler: ({ principal, requestId, params, gone }) => {
       const ask = { actor: actorOf(principal, requestId), policy, personId: params.id };
-      return fileFor(principal, gone, (take) => exportPersonData(db(), ask, take));
+      return fileFor(principal, gone, (file) => exportPersonData(db(), ask, file));
     },
   });
 
@@ -125,6 +145,6 @@ export function registerDataExportRoutes(api: Api, db: () => Database, most?: nu
     access: 'signed-in',
     errors: ['payload_too_large', 'too_many_requests'],
     handler: ({ principal, requestId, gone }) =>
-      fileFor(principal, gone, (take) => exportOwnData(db(), actorOf(principal, requestId), take)),
+      fileFor(principal, gone, (file) => exportOwnData(db(), actorOf(principal, requestId), file)),
   });
 }

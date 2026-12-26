@@ -1,4 +1,6 @@
 import { randomBytes } from 'node:crypto';
+import { createServer, get, type ServerResponse } from 'node:http';
+import { type AddressInfo } from 'node:net';
 import request from 'supertest';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { ErrorBody } from '@open-lms/contracts';
@@ -47,6 +49,13 @@ it('refuses a file that gets too large, does not log it, and frees the place', a
   expect((await request(app).get('/me/data-export')).status).toBe(200);
 });
 
+it('does not log a file that only turns out too large as it is finished', async () => {
+  const before = await auditAbout(t, admin.id);
+  // This person has little, so nothing is packed before the end.
+  expect((await request(serverWith(10)).get('/me/data-export')).status).toBe(413);
+  expect(await auditAbout(t, admin.id)).toEqual(before);
+});
+
 it('sends the pieces one after the other, with the length of all, and never joins them', async () => {
   const concat = vi.spyOn(Buffer, 'concat');
   const reply = await request(serverWith())
@@ -63,4 +72,40 @@ it('sends the pieces one after the other, with the length of all, and never join
   expect((await readZip(zip))['lesson-data.json']).toContain(saved);
   // Once: this test, as it reads the answer.
   expect(joined.filter((length) => length > 100_000)).toEqual([zip.length]);
+});
+
+/** A server whose first answer stops at its first piece, as for a reader who takes nothing more. */
+async function withPausedReader() {
+  const app = serverWith();
+  let paused: (res: ServerResponse) => void = () => undefined;
+  const stopped = new Promise<ServerResponse>((resolve) => (paused = resolve));
+  let isFirst = true;
+  const server = createServer((req, res) => {
+    if (isFirst) {
+      isFirst = false;
+      res.write = () => {
+        paused(res);
+        return false;
+      };
+    }
+    app(req, res);
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address() as AddressInfo;
+  const reader = get({ port, host: '127.0.0.1', path: '/me/data-export', agent: false });
+  reader.on('error', () => undefined);
+  const res = await stopped;
+  const closed = new Promise((resolve) => res.once('close', resolve));
+  return { server, reader, closed, again: () => request(server).get('/me/data-export') };
+}
+
+it('keeps the place until the file is sent or the reader left', async () => {
+  const { server, reader, closed, again } = await withPausedReader();
+  expect((await again()).status).toBe(429);
+  reader.destroy();
+  await closed;
+  expect((await again()).status).toBe(200);
+  // One that was read to its end lets go as well.
+  expect((await again()).status).toBe(200);
+  await new Promise((resolve) => server.close(resolve));
 });
