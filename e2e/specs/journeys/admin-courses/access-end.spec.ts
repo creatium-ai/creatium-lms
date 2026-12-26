@@ -18,13 +18,16 @@ test('an admin sets the day access ends, and is told when it was changed meanwhi
   await signInAs('admin');
   await courses.openCourse(COURSES.watched);
   await courses.openTab('People');
-  const change = async (dates: CoursesPage, day: string) => {
-    await dates.dialogButton('Change dates').click();
+  const fillEnd = async (dates: CoursesPage, day: string) => {
     const end = dates.dialog.getByRole('checkbox', { name: 'Access ends' });
     if (!(await end.isChecked())) {
       await end.click();
     }
     await dates.dialog.getByLabel('Last day of access').fill(day);
+  };
+  const change = async (dates: CoursesPage, day: string) => {
+    await dates.dialogButton('Change dates').click();
+    await fillEnd(dates, day);
   };
   const expectSameWidth = async () => {
     const frame = (label: string) =>
@@ -42,14 +45,14 @@ test('an admin sets the day access ends, and is told when it was changed meanwhi
     await courses.dialog.getByLabel('Due date', { exact: true }).fill('2998-12-31');
     await expectSameWidth();
     // One of them with an error under it.
-    await change(courses, '2000-01-14');
+    await fillEnd(courses, '2000-01-14');
     await courses.dialogButton('Save').click();
     await expect(courses.dialog.getByLabel('Last day of access')).toHaveAttribute(
       'aria-invalid',
       'true',
     );
     await expectSameWidth();
-    await change(courses, '2999-01-14');
+    await fillEnd(courses, '2999-01-14');
     if (isMobile) {
       await expectTouchTarget(courses.dialogButton('Save'), 'save the dates');
     }
