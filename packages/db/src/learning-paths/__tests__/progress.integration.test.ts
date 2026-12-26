@@ -1,3 +1,4 @@
+import { ENDED, setEnd } from '../../__tests__/access-end.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seedCourse, unnamed } from '../../__tests__/course-seeds.js';
 import { joinUnit, setStatus, withStatus } from '../../__tests__/enrolment-rules.js';
@@ -342,5 +343,16 @@ describe('who is late', () => {
     expect(
       await listPathLearners(t.db, scope, { pathId: path, status: 'all', limit: 5 }),
     ).toBeUndefined();
+  });
+});
+
+describe('a course of a path whose access has ended', () => {
+  it('stays listed, says so, and is not the next one offered', async () => {
+    await seedAssignment(t.db, org, path, { kind: 'person', userId: someone });
+    await setEnd(t.db, { userId: someone, courseId: first }, ENDED);
+    const detail = await mine();
+    expect(detail?.nextCourse).toMatchObject({ id: second });
+    expect(detail?.courses[0]).toMatchObject({ id: first, access: { ended: true } });
+    expect(detail?.courses[1].access).toBeNull();
   });
 });

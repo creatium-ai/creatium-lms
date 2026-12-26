@@ -288,5 +288,6 @@ it('shows that Google opens the account, and ends that after a question', async 
   await click('Disconnect Google');
   await click('Disconnect');
   await waitFor(() => expect(screen.getByText('Not connected')).toBeTruthy());
+  expect(document.activeElement).toBe(screen.getByText('Not connected'));
   expect(screen.queryByRole('button', { name: 'Disconnect Google' })).toBeNull();
 });
