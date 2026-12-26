@@ -1,7 +1,7 @@
 import type { CSSObject, Theme } from '@mui/material/styles';
 import { SHORT_SCREEN, type MakerSkin } from '@open-lms/maker-ui';
 import { firstMain, firstShell } from './first-paint';
-import { paperGround } from './ground';
+import { companyGround, companyPhoto, paperGround } from './ground';
 
 /** The bar along the bottom of a phone, with what is under it: Maker's own numbers for it. */
 const TABS_HEIGHT = 62;
@@ -95,6 +95,11 @@ export const shellSkin: MakerSkin = {
       maskImage: `linear-gradient(to top, #000 ${FADED}, transparent ${FADE})`,
       WebkitMaskImage: `linear-gradient(to top, #000 ${FADED}, transparent ${FADE})`,
     },
+    // Paint both layers alike so the picture stays in place under the fading phone bar.
+    '&[data-company-look]::before, &[data-company-look]:has(> [data-phone-tabs])::after':
+      companyGround,
+    '&[data-company-photo]::before, &[data-company-photo]:has(> [data-phone-tabs])::after':
+      companyPhoto,
     ...firstShell(theme),
   }),
   shellMain,
