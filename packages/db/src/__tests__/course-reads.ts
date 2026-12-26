@@ -12,6 +12,8 @@ const TABLES = {
   coursePictures: 'course_pictures',
   scormPackages: 'scorm_packages',
   cmi5Packages: 'cmi5_packages',
+  lessonPages: 'lesson_pages',
+  lessonPictures: 'lesson_pictures',
 } as const;
 const NAMES = Object.keys(TABLES);
 const IN_SQL = new RegExp(String.raw`(?<![.\w])(${Object.values(TABLES).join('|')})\b(?!\.)`);
@@ -21,7 +23,7 @@ const FINDS = new Set(['from', 'innerJoin', 'leftJoin', 'update', 'delete', '$co
 /** Nobody was ever enrolled in a deleted course, so an enrolment never leads to one. */
 const BY_ENROLMENT = [/\.(from|innerJoin)\(enrolments\b/, /(?<!left )\b(from|join) enrolments\b/];
 const BY_ENROLMENT_LISTED = /, enrolments\b/;
-const CONDITION = /\b(notDeleted(In)?|isDeleted)\b/;
+const CONDITION = /\b(notDeleted(In)?|isDeleted|(page|picture)CanBeFound)\b/;
 
 export interface Finding {
   /** `courses/delete.ts deleteCourse`: the file and what it is in, without a line that moves. */

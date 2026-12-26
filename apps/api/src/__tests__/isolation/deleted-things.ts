@@ -28,6 +28,8 @@ export type DeletedThings = Pick<
   | 'playedVideo'
   | 'module'
   | 'item'
+  | 'page'
+  | 'pagePicture'
   | 'pageItem'
   | 'itemPicture'
   | 'video'
@@ -55,7 +57,15 @@ async function divided(db: Db, organisationId: string, libraryItemId: string) {
   const item = await seedItem(db, module, 0, { title: 'Deleted link', libraryItemId });
   const { pageId, pictureId } = await seedPage(db, organisationId, 'Deleted words');
   const pageItem = await seedItem(db, module, 1, { ...PAGE_ITEM, title: 'Deleted page', pageId });
-  return { dividedCourse: courseId, module: module.id, item, pageItem, itemPicture: pictureId };
+  return {
+    dividedCourse: courseId,
+    module: module.id,
+    item,
+    pageItem,
+    itemPicture: pictureId,
+    page: pageId,
+    pagePicture: pictureId,
+  };
 }
 
 /** One of each kind of course, with all that hangs from it, deleted as an admin deletes it. */
