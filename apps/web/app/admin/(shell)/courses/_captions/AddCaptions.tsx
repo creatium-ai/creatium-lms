@@ -22,8 +22,8 @@ function useAdd({ languages, send, busy }: CaptionsDesk) {
     }
     if (await send(language, file)) {
       setLanguage(null);
-      setTried(false);
     }
+    setTried(false);
     // One that was refused has to be changed first, and then the browser wants it chosen again.
     setFile(null);
   };
@@ -63,7 +63,7 @@ export function AddCaptions({ desk }: { desk: CaptionsDesk }): JSX.Element {
           maxBytes={CAPTIONS_MAX_BYTES}
           messages={FILE_MESSAGES}
           disabled={add.isSending}
-          error={add.tried && add.file === null && !desk.message ? C.noFile : undefined}
+          error={add.tried && add.file === null ? C.noFile : undefined}
           value={add.file}
           onChange={add.setFile}
         />

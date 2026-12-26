@@ -134,9 +134,11 @@ describe('captions that a colleague changed after the page was opened', () => {
 
     rerender(screenWith(listOf(['de'], LATER)));
     expect(screen.getByText(movedText('de', 'added'))).toBeTruthy();
-    // The language chosen above is taken now, so the form asks for another one.
+    // The language chosen above is taken now, so the form starts anew, with nothing marked wrong.
+    expect(screen.queryByText(C.noLanguage)).toBeNull();
     press(C.add);
     expect(screen.getByText(C.noLanguage)).toBeTruthy();
+    expect(screen.getByText(C.noFile)).toBeTruthy();
     expect(send).toHaveBeenCalledOnce();
 
     answers(['de']);
