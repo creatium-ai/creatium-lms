@@ -1,0 +1,21 @@
+import { COURSE_FILE_MAX_BYTES } from '@open-lms/contracts';
+import { DEFAULT_LIMITS, type PackageLimits } from '../scorm/package/limits.js';
+
+/** `packages/999/` comes before the name a file has in its package. */
+const PACKAGE_FOLDER_BYTES = 16;
+const PACKAGE_FOLDERS = 2;
+
+/** The largest file of a course, on its way out and in: what the LMS exports it also takes back. */
+export const COURSE_FILE_LIMITS: PackageLimits = {
+  ...DEFAULT_LIMITS,
+  maxUploadBytes: COURSE_FILE_MAX_BYTES,
+  maxFiles: 20_000,
+  maxNameBytes: DEFAULT_LIMITS.maxNameBytes + PACKAGE_FOLDER_BYTES,
+  maxNameSegments: DEFAULT_LIMITS.maxNameSegments + PACKAGE_FOLDERS,
+};
+
+/** Bytes of `course.json`: two hundred lessons with the longest texts and addresses fit. */
+export const MAX_COURSE_JSON = 2 * 1024 * 1024;
+
+/** Each lesson of a package has a list of all its files. This is over all of them together. */
+export const MAX_LISTED_FILES = 200_000;
