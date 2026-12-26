@@ -2,6 +2,7 @@
 
 import { usePathname } from 'next/navigation';
 import type { CSSProperties, JSX } from 'react';
+import { CoverLight } from '../../../_brand/CoverLight';
 import { hasCompanyLook } from '../../../_brand/palette';
 import { learnerStyle } from '../../../_brand/learner-colors';
 import { ShellLink } from '../../../admin/_ui/parts';
@@ -68,6 +69,26 @@ function BarCoach({ homeHasCoach }: { homeHasCoach: boolean }): JSX.Element | nu
   );
 }
 
+function PaperHeader({
+  person,
+  brand,
+  signOutPath,
+  homeHasCoach,
+}: Pick<PaperShellProps, 'person' | 'brand' | 'signOutPath'> & {
+  homeHasCoach: boolean;
+}): JSX.Element {
+  return (
+    <header className={styles.header}>
+      <div className={styles.bar}>
+        <Logo brand={brand} />
+        {person === null ? null : <Navigation />}
+      </div>
+      <BarCoach homeHasCoach={homeHasCoach} />
+      {person === null ? null : <AccountMenu person={person} signOutPath={signOutPath} />}
+    </header>
+  );
+}
+
 /** A bar at the top on wide screens. On a phone the menu moves to the bottom, near the thumb. */
 export function Shell({
   person,
@@ -89,16 +110,15 @@ export function Shell({
       data-picture={background === null ? undefined : 'own'}
       style={{ ...learnerStyle(look), ...pictureStyle(background) }}
     >
+      <CoverLight look={look} />
       <CoachTalk coach={coach}>
         <SkipLink className={styles.skip} />
-        <header className={styles.header}>
-          <div className={styles.bar}>
-            <Logo brand={brand} />
-            {person === null ? null : <Navigation />}
-          </div>
-          <BarCoach homeHasCoach={homeHasCoach} />
-          {person === null ? null : <AccountMenu person={person} signOutPath={signOutPath} />}
-        </header>
+        <PaperHeader
+          person={person}
+          brand={brand}
+          signOutPath={signOutPath}
+          homeHasCoach={homeHasCoach}
+        />
         <main id={MAIN_ID} tabIndex={-1} className={styles.main}>
           <MakerColors>{children}</MakerColors>
         </main>

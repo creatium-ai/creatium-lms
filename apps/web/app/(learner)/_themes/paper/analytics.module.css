@@ -11,14 +11,14 @@
 /* One line that scrolls to the edge of the screen, and fades there. */
 .head > div {
   position: relative;
-  padding: 6px 20px;
-  margin: -6px -20px -2px;
+  padding: 6px 16px;
+  margin: -6px -16px -2px;
   overflow-x: auto;
   mask-image: linear-gradient(
     to right,
     transparent,
-    #000 20px,
-    #000 calc(100% - 20px),
+    #000 16px,
+    #000 calc(100% - 16px),
     transparent
   );
   scrollbar-width: none;
