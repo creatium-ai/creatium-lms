@@ -39,7 +39,7 @@ function usePasswordForm({ fresh, onSaved }: ChangeDialogProps) {
       field.current?.focus();
     }
   };
-  const refused = problem === 'password' ? SAVE_PROBLEMS.password : null;
+  const refused = problem === 'password' ? SAVE_PROBLEMS.password : undefined;
   return {
     field,
     typed,
@@ -77,7 +77,8 @@ export function PasswordDialog(props: ChangeDialogProps & { title: string }): JS
           ref={field}
           value={typed}
           readOnly={busy}
-          error={error ? <span role="alert">{error}</span> : undefined}
+          error={error}
+          alerts
           onChange={type}
         />
         {problem && problem !== 'password' ? (

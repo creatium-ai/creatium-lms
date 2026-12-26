@@ -32,6 +32,7 @@ vi.mock('../../../../../_api/my-sign-in', () => ({
 }));
 
 const TYPED = ['Cloud', 'Grove', '47'].join(' ');
+const SHORTEST = 'Use at least 8 characters.';
 const PATH = '/admin/settings/account';
 const START: MySignIn = {
   password: { set: false, canChange: true },
@@ -72,6 +73,8 @@ it('makes a first password from one field, for anyone who may open the admin are
   await userEvent.type(field(), 'short');
   await click('Save password');
   expect(field()).toBe(document.activeElement);
+  expect(screen.getAllByText(SHORTEST)).toHaveLength(1);
+  expect(screen.getByRole('alert').textContent).toBe(SHORTEST);
   expect(putMyPassword).not.toHaveBeenCalled();
   await userEvent.clear(field());
   await userEvent.type(field(), TYPED);

@@ -15,10 +15,13 @@ import { ERROR, type Problem } from './problems';
 import * as S from './start-styles';
 import type { SignUpForm } from './useSignUp';
 
-const said = (form: SignUpForm, ...of: Problem[]): ReactNode =>
-  form.problem && of.includes(form.problem) ? (
-    <span role="alert">{ERROR[form.problem]}</span>
-  ) : undefined;
+const wordsFor = (form: SignUpForm, ...of: Problem[]): string | undefined =>
+  form.problem && of.includes(form.problem) ? ERROR[form.problem] : undefined;
+
+const said = (form: SignUpForm, ...of: Problem[]): ReactNode => {
+  const words = wordsFor(form, ...of);
+  return words ? <span role="alert">{words}</span> : undefined;
+};
 
 const HaveAccount = (): JSX.Element => (
   <S.Foot>
@@ -153,7 +156,8 @@ export function Password({ form, required }: { form: SignUpForm; required: boole
       <NewPassword
         value={form.password}
         readOnly={busy}
-        error={said(form, 'password', 'short')}
+        error={wordsFor(form, 'password', 'short')}
+        alerts
         onChange={(password) => form.update({ password })}
       />
       <Button type="submit" size="lg" loading={busy}>
