@@ -161,6 +161,11 @@ it('shows a version conflict without showing unsaved access', async () => {
   await screen.findByText(/another admin/i);
   expect(toggle('Claude').getAttribute('aria-checked')).toBe('false');
 });
+it('shows no switch for drafts where the API is older than it', () => {
+  const { write: _write, serverWrites: _serverWrites, ...older } = initial;
+  renderInTheme(<Controls settings={older} />);
+  expect(screen.queryByRole('switch', { name: 'Create drafts' })).toBeNull();
+});
 it('keeps drafts off, and says why, while all assistants are off', () => {
   renderInTheme(<Controls settings={{ ...initial, enabled: false, write: true }} />);
   expect(toggle('Create drafts').hasAttribute('disabled')).toBe(true);

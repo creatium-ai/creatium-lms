@@ -4,22 +4,23 @@ import { createApp } from '../../app.js';
 import { type RouteInfo } from '../../http/route.js';
 import { CATALOG, groupsWith } from '../catalog.js';
 
-const names = (createApp().locals.routes as RouteInfo[])
-  .flatMap(({ mcp }) => mcp ?? [])
-  .map(({ name }) => name);
+const flags = (createApp().locals.routes as RouteInfo[]).flatMap(({ mcp }) => mcp ?? []);
+const names = flags.map(({ name }) => name);
 
 describe('the list of tools for people', () => {
   it('names every tool there is, and none that is gone', () => {
     expect(Object.keys(CATALOG).sort()).toEqual([...names].sort());
   });
 
-  it.each(names)('says of %s which group it is in, what it is called and what it does', (name) => {
-    const { group, label, does } = CATALOG[name] ?? {};
-    expect(McpToolGroup.options).toContain(group);
-    expect(label).toMatch(/^[A-Z][^_]{3,60}$/);
-    // Every tool is a GET route until tools that change something have their own flag.
-    expect(does).toBe('reads');
-  });
+  it.each(flags)(
+    'says of $name its group, what it is called and what it does',
+    ({ name, writes }) => {
+      const { group, label, does } = CATALOG[name] ?? {};
+      expect(McpToolGroup.options).toContain(group);
+      expect(label).toMatch(/^[A-Z][^_]{3,60}$/);
+      expect(does).toBe(writes ? 'changes' : 'reads');
+    },
+  );
 
   it('gives no two tools the same name', () => {
     const labels = Object.values(CATALOG).map(({ label }) => label);

@@ -17,10 +17,8 @@ const settings: McpSettings = {
   enabled: true,
   chatgpt: true,
   claude: false,
-  write: false,
   version: 4,
   serverEnabled: true,
-  serverWrites: true,
   url: 'https://example.org/mcp',
   groups: [
     { id: 'learning', on: true, tools: [LIST] },

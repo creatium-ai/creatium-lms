@@ -13,7 +13,9 @@ import {
 import type { Database } from './sign-in.js';
 
 type Settings = Omit<typeof mcpSettings.$inferSelect, 'organisationId'>;
-export type McpSettingsInput = Omit<Settings, 'groupsOff'> & {
+export type McpSettingsInput = Omit<Settings, 'groupsOff' | 'write'> & {
+  /** Left out, it keeps the state it has. */
+  write?: boolean;
   /** Only the groups to move. Any other keeps the state it has. */
   groups?: readonly { id: McpToolGroupName; on: boolean }[];
 };
@@ -78,7 +80,7 @@ function groupsOffAfter(before: Settings, { groups = [] }: McpSettingsInput): Mc
 
 /** Everything as it will stand. */
 function wanted(before: Settings, input: McpSettingsInput): Settings {
-  const { enabled, chatgpt, claude, write, version } = input;
+  const { enabled, chatgpt, claude, write = before.write, version } = input;
   return { enabled, chatgpt, claude, write, version, groupsOff: groupsOffAfter(before, input) };
 }
 

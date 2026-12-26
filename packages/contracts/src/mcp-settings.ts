@@ -5,8 +5,8 @@ const Preferences = z.object({
   enabled: z.boolean(),
   chatgpt: z.boolean(),
   claude: z.boolean(),
-  /** Lets assistants add drafts for the people who may manage courses. */
-  write: z.boolean(),
+  /** Assistants may create drafts. Left out by an older API, and by an older page: it stays as it is. */
+  write: z.boolean().optional(),
   version: z.int().nonnegative(),
 });
 
@@ -21,7 +21,7 @@ export type UpdateMcpSettings = z.infer<typeof UpdateMcpSettings>;
 export const McpSettings = Preferences.extend({
   serverEnabled: z.boolean(),
   /** The installation lets assistants write; the organisation's own switch is `write`. */
-  serverWrites: z.boolean(),
+  serverWrites: z.boolean().optional(),
   url: z.url().nullable(),
   /** Left out by an older API. */
   groups: z.array(McpGroupSetting).optional(),

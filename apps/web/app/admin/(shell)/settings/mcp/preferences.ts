@@ -27,7 +27,7 @@ const IN_A_QUESTION: Partial<Record<Switched, string>> = {
 export const askedName = (key: Switched): string => IN_A_QUESTION[key] ?? labelOf(key);
 export const isOn = (settings: McpSettings, key: Switched): boolean =>
   isSetting(key)
-    ? settings[key]
+    ? settings[key] === true
     : (settings.groups?.some((group) => group.id === key && group.on) ?? false);
 
 const ERRORS = {

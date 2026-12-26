@@ -17,10 +17,11 @@ function blockedBy({ enabled, serverWrites }: McpSettings): string | null {
 }
 
 /** Off until an admin asks for it: reading and making things are two decisions. */
-export function DraftsCard(state: Preferences): JSX.Element {
+export function DraftsCard(state: Preferences): JSX.Element | null {
   const reasonId = useId();
   const blocked = blockedBy(state.current);
-  return (
+  // An older API has no such switch.
+  return state.current.serverWrites === undefined ? null : (
     <SectionCard
       title={LABELS.write}
       actions={<Toggle state={state} of="write" blocked={blocked !== null} reasonId={reasonId} />}
