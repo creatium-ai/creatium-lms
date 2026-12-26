@@ -240,7 +240,7 @@ export class CoursesPage {
     return this.dialog.getByRole('button', { name, exact: true });
   }
 
-  /** The groups and teams the course is assigned to. */
+  /** Who the course is assigned to. */
   get assigned(): Locator {
     return this.main.getByRole('region', { name: 'Assigned to' });
   }

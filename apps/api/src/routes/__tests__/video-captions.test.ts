@@ -4,6 +4,7 @@ import {
   CAPTIONS_MAX_BYTES,
   CAPTIONS_MEDIA_TYPE,
   CaptionLanguage,
+  CaptionsList,
   LaunchResponse,
   MAX_CAPTION_LANGUAGES,
 } from '@open-lms/contracts';
@@ -61,11 +62,12 @@ describe('the captions an author adds', () => {
   it('are listed by language, replaced one by one and removed, each on record', async () => {
     expect((await admin.call('get', `/videos/${videoId}/captions`)).body).toEqual({
       languages: [],
+      savedAt: {},
     });
-    expect((await put(SRT, at('de'))).body).toEqual({ languages: ['de'] });
-    expect((await put(SRT)).body).toEqual({ languages: ['en', 'de'] });
+    expect((await put(SRT, at('de'))).body).toMatchObject({ languages: ['de'] });
+    expect((await put(SRT)).body).toMatchObject({ languages: ['en', 'de'] });
     expect((await put(SRT, at('de'))).status).toBe(200);
-    expect((await admin.call('delete', at('de'))).body).toEqual({ languages: ['en'] });
+    expect((await admin.call('delete', at('de'))).body).toMatchObject({ languages: ['en'] });
     expect(answered(await admin.call('delete', at('de')))).toEqual([404, 'not_found']);
     const kept = await w.db.select().from(auditEvents).where(eq(auditEvents.targetId, videoId));
     expect(kept.map(({ action, details }) => [action, details])).toEqual([
@@ -127,6 +129,69 @@ describe('the captions an author adds', () => {
     const learner = await learnerOfIt();
     expect(answered(await put(SRT, at(), learner))).toEqual([403, 'forbidden']);
     expect((await learner.call('get', `/videos/${videoId}/captions`)).status).toBe(403);
+  });
+});
+
+describe('captions that a colleague added or changed since the sender looked', () => {
+  const OURS = 'WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nOurs\n';
+  const THEIRS = 'WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nTheirs\n';
+  const given = (vtt: string) => Buffer.from(vtt);
+  const MOVED = {
+    status: 409,
+    body: { error: { code: 'conflict', details: [{ path: 'savedAt' }] } },
+  };
+  let colleague: Actor;
+  let learner: Actor;
+  const as = (savedAt: string) => `${at()}?savedAt=${savedAt}`;
+  const savedAt = async () =>
+    CaptionsList.parse((await admin.call('get', `/videos/${videoId}/captions`)).body).savedAt.en ??
+    'none';
+  const words = async () => (await learner.call('get', `/me${at()}`)).body;
+
+  beforeEach(async () => {
+    colleague = await w.actor(['admin']);
+    learner = await learnerOfIt();
+  });
+
+  it('are not replaced by someone who saw none', async () => {
+    await put(given(THEIRS), at(), colleague);
+    expect(await put(given(OURS), as('none'))).toMatchObject(MOVED);
+    expect(await words()).toEqual({ language: 'en', vtt: THEIRS });
+  });
+
+  it('are not replaced or removed by someone who saw the ones before', async () => {
+    await put(SRT);
+    const before = await savedAt();
+    await put(given(THEIRS), at(), colleague);
+    expect(await put(given(OURS), as(before))).toMatchObject(MOVED);
+    expect(await admin.call('delete', as(before))).toMatchObject(MOVED);
+    expect(await words()).toEqual({ language: 'en', vtt: THEIRS });
+  });
+
+  it('are replaced and removed by someone who saw them', async () => {
+    await put(given(THEIRS), at(), colleague);
+    expect((await put(given(OURS), as(await savedAt()))).status).toBe(200);
+    expect(await words()).toEqual({ language: 'en', vtt: OURS });
+    expect((await admin.call('delete', as(await savedAt()))).status).toBe(200);
+  });
+
+  it('are nobody else’s when the same request comes again after a lost answer', async () => {
+    const send = () => put(given(OURS), as('none'));
+    expect([(await send()).status, (await send()).status]).toEqual([200, 200]);
+    const seen = await savedAt();
+    const remove = () => admin.call('delete', as(seen));
+    expect([(await remove()).status, (await remove()).status]).toEqual([200, 200]);
+    const kept = await w.db.select().from(auditEvents).where(eq(auditEvents.targetId, videoId));
+    expect(kept.map(({ action }) => action)).toEqual([
+      'video_captions.added',
+      'video_captions.removed',
+    ]);
+  });
+
+  it('are not compared for a sender who does not say what they saw', async () => {
+    await put(given(THEIRS), at(), colleague);
+    expect((await put(given(OURS))).status).toBe(200);
+    expect(await words()).toEqual({ language: 'en', vtt: OURS });
   });
 });
 

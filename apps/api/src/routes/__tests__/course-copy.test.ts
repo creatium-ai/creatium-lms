@@ -99,6 +99,18 @@ describe('copying a course with a key', () => {
     expect([again.status, Course.parse(again.body).id]).toEqual([201, Course.parse(first.body).id]);
   });
 
+  it('knows the retry also when its key and course id are written in capitals', async () => {
+    const author = await w.actor(['author']);
+    const id = await divided();
+    const copy = (course: string, sent: string) =>
+      author.call('post', `/courses/${course}/copy`).send({ key: sent });
+    const first = Course.parse((await copy(id, key)).body);
+
+    for (const again of [await copy(id, key.toUpperCase()), await copy(id.toUpperCase(), key)]) {
+      expect([again.status, Course.parse(again.body).id]).toEqual([201, first.id]);
+    }
+  });
+
   it('logs what a new course was given once, however often it is asked', async () => {
     const author = await w.actor(['author']);
     const id = await seedCourse(w.db, w.org, { inOrder: true });

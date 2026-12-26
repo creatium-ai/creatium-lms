@@ -6,6 +6,7 @@ import { loadCourseView } from '../../_course/load';
 import { courseName } from '../../_course/title';
 import { CourseForm } from '../../_form/CourseForm';
 import { seenFormOf } from '../../_form/seen-form';
+import { loadSilentTools } from '../../_tool/silent';
 
 interface PageProps {
   params?: Promise<{ id?: string }>;
@@ -19,5 +20,11 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
     const abilities = abilitiesOf(me.permissions);
     return <CourseScreen view={view} learners={null} abilities={abilities} mark={null} />;
   }
-  return <CourseForm {...seenFormOf(view.course)} categories={await loadCategoryNames()} />;
+  const [categories, silentTools] = await Promise.all([
+    loadCategoryNames(),
+    loadSilentTools(view.course),
+  ]);
+  return (
+    <CourseForm {...seenFormOf(view.course)} categories={categories} silentTools={silentTools} />
+  );
 });

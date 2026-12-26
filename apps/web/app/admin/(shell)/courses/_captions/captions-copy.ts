@@ -47,6 +47,26 @@ export type Change = keyof typeof DONE;
 export const doneText = (language: CaptionLanguage, change: Change): string =>
   `${languageName(language)} ${DONE[change]}.`;
 
+const MOVED: Readonly<Record<Change, (name: string) => string>> = {
+  added: (name) =>
+    `Captions in ${name} were added after you opened this page, so your file was not saved. To use yours instead, press Replace in the list.`,
+  replaced: (name) =>
+    `The captions in ${name} were changed or removed after you opened this page, so your file was not saved. The list shows what is there now.`,
+  removed: (name) =>
+    `The captions in ${name} were changed after you opened this page, so they were not removed. Remove them again if you still want to.`,
+};
+/** They are no longer those the author saw. Whose change it was is not known. */
+export const movedText = (language: CaptionLanguage, change: Change): string =>
+  MOVED[change](languageName(language));
+
+/** The same when no answer came back for a file sent before: it may be the one there now. */
+export const perhapsOwnText = (language: CaptionLanguage, change: Change): string => {
+  const now = `${languageName(language)} has another file now, which may be yours, as no answer came back the last time.`;
+  return change === 'removed'
+    ? `${now} It was not removed. Remove it again if you still want to.`
+    : `${now} This one was not saved. Choose it again in its row to put it there.`;
+};
+
 const REFUSALS: Readonly<Record<string, string>> = {
   payload_too_large: TOO_LARGE,
   validation_failed: NOT_CAPTIONS,
@@ -60,6 +80,9 @@ export interface CaptionsProblem {
   paths?: readonly string[];
   limit?: number;
 }
+
+export const isMoved = ({ code, paths }: CaptionsProblem): boolean =>
+  code === 'conflict' && paths?.includes('savedAt') === true;
 
 /** Why it was refused, in words of our own. A wrong line is named: it can be put right by hand. */
 export function problemText({ code, paths = [], limit }: CaptionsProblem): string {

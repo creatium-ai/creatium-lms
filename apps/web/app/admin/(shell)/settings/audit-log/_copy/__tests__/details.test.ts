@@ -121,6 +121,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
       itemsRemoved: '3',
     },
   ],
+  'course.exported': ['course', { modules: '2', lessons: '12' }],
   'course.learners_exported': ['course', { filter: 'late', rows: '3' }],
   'course.category_renamed': [
     'organisation',
@@ -249,6 +250,13 @@ describe('the details of a record', () => {
     expect(linesOf({ ruleId, kind })).toEqual([words]);
   });
 
+  it('says that a rule is for whoever finishes another course, without the ids', () => {
+    const afterCourseId = '11111111-1111-4111-8111-111111111107';
+    expect(linesOf({ ...RULE, kind: 'course', afterCourseId })).toEqual([
+      'Enrolls: whoever finishes another course',
+    ]);
+  });
+
   it.each([
     ['none', '2027-01-14', ['Before: no end', 'Access ends: 14 Jan 2027']],
     ['2027-01-14', 'none', ['Before: 14 Jan 2027', 'Access ends: no end']],
@@ -315,6 +323,13 @@ describe('the details of a record', () => {
     expect(detailLines({ details: { copiedFrom: ID }, subject, within })).toEqual([
       'Copied from: Fire safety',
     ]);
+  });
+
+  it('says how much was in the file of a course, taken along or brought in', () => {
+    expect(linesOf({ modules: '2', lessons: '12' }, {}, 'course')).toEqual([
+      '2 modules and 12 items in the file',
+    ]);
+    expect(linesOf({ modules: '0', lessons: '1' }, {}, 'course')).toEqual(['1 item in the file']);
   });
 
   it('says how many people a group change was about, and which group for one person', () => {
