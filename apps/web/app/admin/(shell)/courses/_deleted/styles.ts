@@ -48,10 +48,11 @@ export const Facts = styled('p')(({ theme }) => ({
   color: theme.maker.text.secondary,
 }));
 
-/** One beside the other, or each on a line of its own on a phone. */
+/** One beside the other, or each on a line of its own: a date never breaks before its year. */
 export const Fact = styled('span')({
-  '& + &::before': { content: '"• "' },
-  [PHONE_CONTENT]: { display: 'block', '& + &::before': { content: 'none' } },
+  display: 'inline-block',
+  '&:not(:last-child)::after': { content: '" •"' },
+  [PHONE_CONTENT]: { display: 'block', '&:not(:last-child)::after': { content: 'none' } },
 });
 
 /** In the color of the message it is a part of, also when that says what went wrong. */

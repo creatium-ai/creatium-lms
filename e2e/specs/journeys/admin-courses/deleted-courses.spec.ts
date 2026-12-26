@@ -49,7 +49,8 @@ test('a deleted course is found under Status and comes back as a draft', async (
 
   await deleted.courses.link('Open the course').click();
   await expect(deleted.courses.heading(FORKLIFT)).toBeVisible();
-  await expect(deleted.courses.main.getByText('Draft', { exact: true }).first()).toBeVisible();
+  await deleted.courses.openTab('Details');
+  await expect(deleted.courses.details.getByText('Draft', { exact: true })).toBeVisible();
 });
 
 test('one can be deleted for good before its time, after a question', async ({
