@@ -1,12 +1,14 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { LINK_CONTENT, seedCourse } from '../../../__tests__/course-seeds.js';
+import { seedLtiTool } from '../../../__tests__/lti-seeds.js';
 import {
   COACH_ITEM,
   LINK_ITEM,
   seedItem,
   seedModule,
   storedModules,
+  toolItem,
 } from '../../../__tests__/module-seeds.js';
 import { PAGE_ITEM, seedPage } from '../../../__tests__/page-seeds.js';
 import { auditAbout, seedActor } from '../../../__tests__/people.js';
@@ -250,6 +252,24 @@ describe('a lesson brought back', () => {
     expect(await restore(courseId, coach)).toEqual({ status: 'not_openable', item });
     await t.db.update(courses).set({ published: false }).where(eq(courses.id, courseId));
     expect(await restore(courseId, coach)).toMatchObject({ status: 'restored' });
+  });
+
+  it('needs the tool it opens, when the course is published', async () => {
+    const { courseId, basics } = await seeded();
+    const [there, gone] = [await seedLtiTool(t.db, org), await seedLtiTool(t.db, org)];
+    const title = 'Tool';
+    const first = await seedItem(t.db, basics, 2, { ...toolItem(there.id), title });
+    const second = await seedItem(t.db, basics, 3, { ...toolItem(gone.id), title });
+    await takeOut(courseId, first, second);
+    const { ltiTools } = schema;
+    await t.db.update(ltiTools).set({ removedAt: new Date() }).where(eq(ltiTools.id, gone.id));
+    await t.db.update(courses).set({ published: true }).where(eq(courses.id, courseId));
+    expect(await restore(courseId, first)).toMatchObject({ status: 'restored' });
+    const item = { id: second, title };
+    expect(await restore(courseId, second)).toEqual({ status: 'tool_removed', item });
+    // In a draft its author can give it another one.
+    await t.db.update(courses).set({ published: false }).where(eq(courses.id, courseId));
+    expect(await restore(courseId, second)).toMatchObject({ status: 'restored' });
   });
 
   it('needs the length of its video, when the course is published', async () => {

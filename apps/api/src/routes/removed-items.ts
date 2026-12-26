@@ -9,16 +9,18 @@ import {
 import {
   type Database,
   listRemovedItems,
+  type ReadModules,
   type RemovedItemRow,
   restoreItem,
   type RestoreItemRefusal,
+  type RestoreItemResult,
 } from '@open-lms/db';
 import { decodeCursor, encodeCursor } from '../cursor.js';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
 import { toCourseModules } from './course-modules.js';
-import { EnrolmentListKey, iso, noSuchCourse, notOpenable } from './course-shapes.js';
+import { EnrolmentListKey, iso, noSuchCourse, notOpenable, toolRemoved } from './course-shapes.js';
 
 const ACCESS = 'courses.manage';
 const PATH = '/courses/:courseId/removed-items';
@@ -33,6 +35,16 @@ const REFUSALS: Record<RestoreItemRefusal, () => ApiError> = {
   course_full: conflict('This course is full. Take another lesson out first'),
   not_launchable: conflict('This course is published, and this video has no length yet'),
 };
+
+function restored(result: RestoreItemResult): ReadModules {
+  if (result.status === 'restored') {
+    return result.course;
+  }
+  if (result.status === 'not_openable') {
+    throw notOpenable(result.item);
+  }
+  throw result.status === 'tool_removed' ? toolRemoved(result.item) : REFUSALS[result.status]();
+}
 
 const toRemoved = ({ removedAt, keptUntil, ...item }: RemovedItemRow): RemovedItem => ({
   ...item,
@@ -70,14 +82,9 @@ export function registerRemovedItems(api: Api, db: () => Database): void {
     errors: ['not_found', 'conflict', 'item_not_openable'],
     handler: async ({ principal, params, requestId, log }) => {
       const result = await restoreItem(db(), actorOf(principal, requestId), params);
-      if (result.status === 'not_openable') {
-        throw notOpenable(result.item);
-      }
-      if (result.status !== 'restored') {
-        throw REFUSALS[result.status]();
-      }
+      const course = restored(result);
       log({ level: 'info', msg: 'removed lesson restored', ...params });
-      return toCourseModules(db(), principal.organisationId, result.course);
+      return toCourseModules(db(), principal.organisationId, course);
     },
   });
 }

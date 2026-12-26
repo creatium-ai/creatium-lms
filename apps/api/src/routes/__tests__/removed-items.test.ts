@@ -1,6 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { CourseModules, RemovedItemList } from '@open-lms/contracts';
-import { COACH_ITEM, seedCourse, seedItem, seedModule } from '@open-lms/db/testing';
+import { schema } from '@open-lms/db';
+import {
+  COACH_ITEM,
+  seedCourse,
+  seedItem,
+  seedLtiTool,
+  seedModule,
+  toolItem,
+} from '@open-lms/db/testing';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { openWorld, type Actor, type World } from '../../__tests__/world.js';
 
@@ -69,6 +77,19 @@ it('refuses one that learners cannot open, while the course is published', async
   expect((await author.call('post', `/courses/${courseId}/publish`)).status).toBe(200);
   const answer = await author.call('post', at(lessons.coach));
   expect([answer.status, answer.body.error.code]).toEqual([409, 'item_not_openable']);
+});
+
+it('refuses one whose tool was removed, while the course is published, and says which', async () => {
+  const tool = await seedLtiTool(w.db, w.org);
+  const module = await seedModule(w.db, { organisationId: w.org, courseId }, 1, 'Outside');
+  const lab = await seedItem(w.db, module, 0, { ...toolItem(tool.id), title: 'Lab' });
+  await keepOnly(lessons.guide);
+  await w.db.update(schema.ltiTools).set({ removedAt: new Date() });
+  expect((await author.call('post', `/courses/${courseId}/publish`)).status).toBe(200);
+  const answer = await author.call('post', at(lab));
+  expect([answer.status, answer.body.error.code]).toEqual([409, 'item_not_openable']);
+  expect(answer.body.error.message).toContain('Lab');
+  expect((await list()).items.map(({ id }) => id)).toContain(lab);
 });
 
 it('knows only what was taken out of this course', async () => {

@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, exists, notExists, sql } from 'drizzle-orm';
-import { openOrganisation } from '../../company-access.js';
+import { isHeldOpen, openOrganisation } from '../../company-access.js';
 import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { type EnrolmentKey } from '../enrolment-page.js';
@@ -90,13 +90,17 @@ export async function deleteOldItems(
     .where(and(isOld, openOrganisation(organisationId)))
     .orderBy(asc(courseItems.removedAt), asc(itemId))
     .limit(limit);
-  const remove = async (one: OldItem) => {
-    // Looked at again: it may have come back since.
-    const gone = await db
-      .delete(courseItems)
-      .where(and(eq(itemId, one.itemId), isOld))
-      .returning({ id: itemId });
-    return gone.length > 0;
-  };
+  const remove = (one: OldItem) =>
+    db.transaction(async (tx) => {
+      // It can close since the list was read, and keeps everything then.
+      if (!(await isHeldOpen(tx, one.organisationId))) {
+        return false;
+      }
+      const gone = await tx
+        .delete(courseItems)
+        .where(and(eq(itemId, one.itemId), isOld))
+        .returning({ id: itemId });
+      return gone.length > 0;
+    });
   return oneByOne(old, remove, onFailed);
 }

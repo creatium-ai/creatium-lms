@@ -9,6 +9,7 @@ import { holdForItems } from './publish.js';
 import { readModules, type ReadModules } from './read.js';
 import { canComeBack } from './removed.js';
 import { nextRevision } from './revision.js';
+import { lessonWithoutTool } from './tools.js';
 import { canBePublished, closedItem, type CourseItemRow, type NamedItem } from './values.js';
 
 const { courseItems, courseModules, MAX_COURSE_ITEMS, MAX_MODULE_ITEMS } = schema;
@@ -27,7 +28,7 @@ export type RestoreItemRefusal =
 
 export type RestoreItemResult =
   | { status: 'restored'; course: ReadModules }
-  | { status: 'not_openable'; item: NamedItem }
+  | { status: 'not_openable' | 'tool_removed'; item: NamedItem }
   | { status: RestoreItemRefusal };
 
 async function removedItem(
@@ -61,14 +62,20 @@ async function lastModule(
 }
 
 /** What learners could not do with it, asked only of a published course. */
-function notForLearners(
+async function notForLearners(
+  tx: Transaction,
   item: CourseItemRow,
-): Exclude<RestoreItemResult, { status: 'restored' }> | undefined {
-  const closed = closedItem([{ items: [item] }]);
+): Promise<Exclude<RestoreItemResult, { status: 'restored' }> | undefined> {
+  const modules = [{ items: [item] }];
+  const closed = closedItem(modules);
   if (closed) {
     return { status: 'not_openable', item: closed };
   }
-  return canBePublished([{ items: [item] }]) ? undefined : { status: 'not_launchable' };
+  if (!canBePublished(modules)) {
+    return { status: 'not_launchable' };
+  }
+  const withoutTool = await lessonWithoutTool(tx, item.organisationId, modules);
+  return withoutTool && { status: 'tool_removed', item: withoutTool };
 }
 
 async function putBack(
@@ -116,6 +123,6 @@ export const restoreItem = (
     if (!item) {
       return { status: 'item_not_found' };
     }
-    const refused = course.published ? notForLearners(item) : undefined;
+    const refused = course.published ? await notForLearners(tx, item) : undefined;
     return refused ?? putBack(tx, actor, course, item);
   });
