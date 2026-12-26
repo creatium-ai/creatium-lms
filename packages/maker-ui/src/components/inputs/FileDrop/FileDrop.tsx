@@ -2,7 +2,7 @@ import { useId } from 'react';
 import type { JSX, MouseEvent, ReactNode } from 'react';
 import { describedBy, FieldFrame } from '../../internal';
 import { Button } from '../../actions/Button';
-import { DropGroup, DropIcon, DropZone } from './FileDrop.styles';
+import { DropGroup, DropIcon, DropText, DropZone } from './FileDrop.styles';
 import type { FileDropProps } from './FileDrop.types';
 import { SelectedFileRow } from './SelectedFileRow';
 import { useFileDrop } from './useFileDrop';
@@ -37,7 +37,7 @@ function Zone({ drop, invalid, disabled, dropText, buttonLabel, describedById }:
       <DropIcon>
         <UploadIcon size={20} />
       </DropIcon>
-      <span>{dropText}</span>
+      <DropText>{dropText}</DropText>
       <Button
         variant="secondary"
         size="sm"

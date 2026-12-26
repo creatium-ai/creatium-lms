@@ -8,6 +8,7 @@ admins and auditors can read it. Nobody can change or delete a record from the L
 - People: added, added or changed by a file, changed, deactivated and reactivated, by hand or by the directory sync
 - People who created or changed their own password, or turned two-step sign-in on or off. Never the
   password. An authenticator set up in Keycloak itself is recorded when the person next opens **Your account**
+- Every file made of [a person's data](#the-file-of-a-persons-data), by an admin or by the person
 - Roles: given and removed, for the whole organization or for one unit
 - Sign-in groups that give a role
 - Groups: made, changed and deleted, by hand or by the directory sync, and how many people were added
@@ -36,7 +37,8 @@ What was deleted before this was added stays without a name.
 
 - Which people the directory sync puts in a group or takes out: only how many
 - Who an enrollment rule or a learning path enrolls. The rule or the path itself is recorded
-- Reading: opening a page, or a coach reading a learner's data, leaves no record
+- Reading: opening a page, or a coach reading a learner's data, leaves no record. Only the file of a
+  person's data does
 
 ## Find a record
 
@@ -59,6 +61,7 @@ it says only which records are on the page.
   added to or removed from, or the course a new one was copied from.
 - Text that a spreadsheet could run as a formula starts with an apostrophe, so it stays text.
 - An export is written to the API's own log ("audit log exported"), not to the audit log.
+  An export of the learners of a course, or of every course, is a record of its own.
 
 A script can get the same file from `GET /audit-events/export`, with the filters of
 `GET /audit-events` and the token of someone who may read the log:
@@ -67,3 +70,23 @@ A script can get the same file from `GET /audit-events/export`, with the filters
 curl --fail -H "Authorization: Bearer $TOKEN" \
   "$API_URL/audit-events/export?action=role.given&from=2026-12-01T00:00:00Z" -o audit-log.csv
 ```
+
+## The file of a person's data
+
+**Download their data** on a person's page, and **Download my data** in a learner's settings, save
+one ZIP: a page to read, and JSON files with the same in full. The record says who made it and about
+whom. It does not keep the file. The record is saved once the file is made, so it's also there if the
+download breaks off after that.
+
+A script can get it from `GET /people/:id/data-export` with the token of someone who may manage
+people, or from `GET /me/data-export` with one's own. A company can make one file at a time and the
+server two, until each is sent, and one person up to 10 in 15 minutes. A download that takes longer
+than 10 minutes is cut off. A request turned away because it is busy does not
+count toward the limit.
+
+A file can be 50 MB at most, as the server holds it in memory until all of it is read. Above that the
+answer is 413 `payload_too_large`, and nothing is recorded. Only saved lesson data can get that large.
+Whoever runs the server can then take the person's rows from the database.
+
+Which tables go into it, and why the others do not, is one list in
+`packages/db/src/person-data`. A test fails for a new table with a person in it that is not there.

@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull, ne, or, sql } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
@@ -7,6 +7,7 @@ import { recordChange, recordDetached } from './change-records.js';
 import {
   contentColumns,
   isLaunchable,
+  launchable,
   newContent,
   withLiveTool,
   type CourseContentValues,
@@ -31,6 +32,7 @@ export interface NewCourse {
   content: CourseContentValues | null;
   thumbnailUrl?: string | null;
   coverPhoto?: string | null;
+  inOrder?: boolean;
 }
 
 const inOrganisation = (organisationId: string, id: string) =>
@@ -78,6 +80,7 @@ export interface CourseChanges {
   /** Null takes the picture away. Setting this or the photo replaces any other picture. */
   thumbnailUrl?: string | null;
   coverPhoto?: string | null;
+  inOrder?: boolean;
 }
 
 /**
@@ -90,11 +93,6 @@ export type CourseChangeResult =
   | { status: 'not_found' | 'no_such_tool' | ContentRefusal };
 
 type ContentRefusal = 'kind_in_use' | 'not_launchable' | 'no_file' | 'has_modules';
-
-const launchable = or(
-  inArray(courses.kind, ['link', 'scorm', 'cmi5', 'coach', 'roleplay', 'lti']),
-  and(eq(courses.kind, 'video'), isNotNull(courses.durationSeconds)),
-);
 
 /** What an author changed. A save that leaves the course as it was is no change. */
 export const updateCourse = (

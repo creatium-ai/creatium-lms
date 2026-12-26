@@ -3,13 +3,13 @@ import { isDeepStrictEqual } from 'node:util';
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { type LtiToolField } from '../audit-lti.js';
 import { recordAudit, type Transaction } from '../audit.js';
-import { notDeleted } from '../courses/not-deleted.js';
 import { openScene } from '../people/change.js';
 import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { ltiToolUse, type LtiToolUse } from './tool-use.js';
 
-const { courses, ltiAccessTokens, ltiTools } = schema;
+const { ltiAccessTokens, ltiTools } = schema;
 
 export type LtiToolRow = typeof ltiTools.$inferSelect;
 export type LtiToolValues = Pick<
@@ -61,7 +61,7 @@ export async function findLtiTool(
 
 /**
  * A live tool of the organisation, held until the transaction ends so that its removal, which
- * looks for courses using it, waits for the course being written.
+ * looks for what opens it, waits for the course or library item being written.
  */
 export async function holdLiveLtiTool(
   tx: Transaction,
@@ -163,8 +163,8 @@ export function changeLtiTool(
   });
 }
 
-/** `in_use`: a course launches it; detach it first, so no learner meets a dead launch. */
-export type LtiToolRemoval = 'removed' | 'in_use' | 'not_allowed' | 'not_found';
+/** What still opens it stands in the way: detach that first, so no learner meets a dead launch. */
+export type LtiToolRemoval = 'removed' | 'not_allowed' | 'not_found' | LtiToolUse;
 
 export function removeLtiTool(
   db: Database,
@@ -181,13 +181,9 @@ export function removeLtiTool(
     if (!locked) {
       return 'not_found';
     }
-    const [used] = await tx
-      .select({ id: courses.id })
-      .from(courses)
-      .where(and(eq(courses.ltiToolId, id), notDeleted))
-      .limit(1);
-    if (used) {
-      return 'in_use';
+    const use = await ltiToolUse(tx, id);
+    if (use) {
+      return use;
     }
     await tx
       .update(ltiTools)

@@ -1,8 +1,8 @@
 'use client';
 
-import { PlayIcon } from '@open-lms/maker-ui';
+import { LockIcon, PlayIcon } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
-import { ShellLink } from '../../../admin/_ui/parts';
+import { ShellLink, VisuallyHidden } from '../../../admin/_ui/parts';
 import { ITEM_KIND_LABEL } from '../../_courses/course-row';
 import type { CourseItem } from '../../_learning/model';
 import styles from './course.module.css';
@@ -41,17 +41,30 @@ function Go({ item }: { item: CourseItem }): JSX.Element {
   );
 }
 
+/** Under the name, which a long title beside it would leave no room. */
+function LockedAfter({ lesson }: { lesson: string }): JSX.Element {
+  return (
+    <span className={styles.after}>
+      <LockIcon size={14} /> <VisuallyHidden>Locked. </VisuallyHidden>Opens after {lesson}
+    </span>
+  );
+}
+
 /** One lesson: its number, its name, whether it is done, and what opens it. */
 export function CourseRow({ item, number, module, opensAfter }: RowData): JSX.Element {
-  const waits = opensAfter !== null && !item.done;
+  const waits = (opensAfter !== null || item.opensAfter !== undefined) && !item.done;
   return (
     <li>
       {module === null ? null : <h2>{module}</h2>}
       <div className={styles.row}>
         <span className={styles.number}>{number}</span>
-        <span className={styles.title}>{item.title}</span>
+        <span className={styles.title}>
+          {item.title}
+          {waits && item.opensAfter ? <LockedAfter lesson={item.opensAfter} /> : null}
+        </span>
         {item.done ? <span className={styles.note}>Done</span> : null}
-        {waits ? <span className={styles.note}>After {opensAfter}</span> : <Go item={item} />}
+        {waits && !item.opensAfter ? <span className={styles.note}>After {opensAfter}</span> : null}
+        {waits ? null : <Go item={item} />}
       </div>
     </li>
   );

@@ -12,6 +12,7 @@ If a search takes too long, choose a shorter time.
 ## What is in it
 
 - People, roles, teams and divisions
+- Every download of [a person's data](people.md)
 - Changes your directory made, also to groups
 - Course modules, packages, videos and enrollment rules
 - Library items

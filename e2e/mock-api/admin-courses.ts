@@ -7,7 +7,6 @@ import type {
   BrandPicture,
   Course,
   CourseCover,
-  DueDate,
   Enrolment,
   EnrolmentRule,
   Permission,
@@ -28,8 +27,16 @@ import {
   stored,
 } from './admin-modules.ts';
 import { failure, type Answer, type SentCode } from './answers.ts';
+import {
+  changeOwnDue,
+  changeRuleDue,
+  daysFromNow,
+  dueRefused,
+  type DueSent,
+  removeOwn,
+  withDue,
+} from './course-due.ts';
 import { checkSpreadsheet, importSpreadsheet, type GivenCourse } from './course-spreadsheet.ts';
-import { changeOwnDue, changeRuleDue, daysFromNow, removeOwn, withDue } from './course-due.ts';
 import {
   COURSES,
   completedEarlier,
@@ -44,8 +51,10 @@ import {
   watched,
   type Enrolled,
 } from './courses-data.ts';
-import { dueProblem, ownDueOf } from './due-body.ts';
+import { ownDueOf } from './due-body.ts';
 import { createRule, deleteRule, dryRun, type RuleBook } from './enrolment-rules.ts';
+import { fileOf, fileOfAll, standing } from './learner-file.ts';
+import { amongAsked } from './learners-among.ts';
 import { readUploadsWith } from './library.ts';
 import { findUnit } from './org-tree-read.ts';
 import { countUses, treeNow } from './org-tree.ts';
@@ -72,6 +81,8 @@ import { teamClasses } from './team-classes.ts';
 export type CoursesControl =
   | { op: 'fail'; mode: 'down' | 'broken' | 'forbidden' | null }
   | { op: 'delete'; id: string }
+  /** More people are in every course than one file holds. */
+  | { op: 'too_many' }
   /** Someone else adds a module to a course. */
   | { op: 'add_module'; id: string; title: string }
   /** Someone else makes a draft with nothing in it. */
@@ -94,6 +105,7 @@ interface State {
   rules: EnrolmentRule[];
   /** See RuleBook. */
   byRule: Set<string>;
+  tooMany: boolean;
   refuseNext: boolean;
   loseNext: boolean;
   /** The courses each import of a file made, by its key. */
@@ -110,7 +122,7 @@ interface Call {
   mine: ReadonlySet<string> | null;
   state: State;
   query: URLSearchParams;
-  body: Partial<Course> & { due?: DueDate };
+  body: Partial<Course> & DueSent;
   /** The body when it is a file. */
   text?: string;
 }
@@ -178,6 +190,7 @@ function stateFor(token: string): State {
     byRule: new Set(),
     failure: null,
     refuseNext: false,
+    tooMany: false,
     loseNext: false,
     imports: new Map(),
     pictures: new Map(),
@@ -346,6 +359,7 @@ const changes = (call: Call, row: Enrolled, dueAt: Enrolled['ownDueAt']): boolea
 
 function enrol(call: Call, course: Course, userId: string | undefined): Answer {
   const { due } = call.body;
+  const known = rowOf(call, course, userId);
   const person = peopleNow(call.token).find((candidate) => candidate.id === userId);
   if (!person) {
     return failure('not_found');
@@ -353,11 +367,10 @@ function enrol(call: Call, course: Course, userId: string | undefined): Answer {
   if (person.status === 'deactivated') {
     return failure('conflict');
   }
-  const problem = due && dueProblem(due, false);
+  const problem = dueRefused(known, call.body);
   if (problem) {
     return problem;
   }
-  const known = rowOf(call, course, person.id);
   const row = known ?? enrolled(course.id, person, randomUUID());
   if (!known) {
     call.state.enrolments.push(row);
@@ -381,7 +394,7 @@ function remove(call: Call, course: Course, userId: string | undefined): Answer 
 
 function redate(call: Call, course: Course, userId: string | undefined): Answer {
   const row = rowOf(call, course, userId);
-  const refused = changeOwnDue(bookOf(call), row, call.body.due);
+  const refused = changeOwnDue(bookOf(call), row, call.body);
   return refused || !row ? (refused ?? failure('not_found')) : ok(enrolmentOf(shown(call, row)));
 }
 
@@ -534,19 +547,62 @@ const reportable = (call: Call): Course[] =>
 const seesUnit = ({ token }: Call, unit: string | null): boolean =>
   unit === null || findUnit(treeNow(token), progressReach(token) ?? [], unit) !== null;
 
-function learnersOf(call: Call, course: Course): Answer {
+type Give = (rows: Enrolled[]) => Answer;
+
+/** The learners of a course the caller may see and the filters leave, as `give` has them. */
+function learnersOf(call: Call, course: Course, give: Give): Answer {
   const rows = seen(call).filter((row) => row.courseId === course.id);
-  return call.mine !== null && rows.length === 0
-    ? failure('not_found')
-    : pageOf(
-        rows.map((row) => shown(call, row)).map(({ courseId: _courseId, ...row }) => row),
-        call.query,
-      );
+  const isAmong = amongAsked(call.token, call.query);
+  if ((call.mine !== null && rows.length === 0) || isAmong === null) {
+    return failure('not_found');
+  }
+  const left = standing(
+    rows.filter((row) => isAmong(row.userId)).map((row) => shown(call, row)),
+    call.query,
+  );
+  return Array.isArray(left) ? give(left) : left;
+}
+
+const onePage =
+  (call: Call): Give =>
+  (rows) =>
+    pageOf(
+      rows.map(({ courseId: _courseId, ...row }) => row),
+      call.query,
+    );
+
+/** Those of the unit the query names, or all of them. */
+function inUnitAsked({ token, mine, query }: Call, rows: Enrolled[]): Enrolled[] {
+  const unit = query.get('unit');
+  if (unit === null) {
+    return rows;
+  }
+  // Everyone's people are in no unit here, so one unit has every third of them. A manager's are.
+  const asked = mine && idsOf(peopleOfUnits(token, unit));
+  return rows.filter(({ userId }, at) => (asked ? asked.has(userId) : at % 3 === 0));
+}
+
+/** The learners of every course as a file. When there are too many, only the late ones fit. */
+function learnersOfAll(call: Call): Answer {
+  const { query, state } = call;
+  if (!seesUnit(call, query.get('unit'))) {
+    return failure('not_found');
+  }
+  if (state.tooMany && query.get('status') !== 'late') {
+    return failure('query_too_broad');
+  }
+  const titles = new Map(state.courses.map(({ id, title }) => [id, title]));
+  const listed = seen(call).filter(({ courseId }) => titles.has(courseId));
+  const left = standing(
+    inUnitAsked(call, listed).map((row) => shown(call, row)),
+    query,
+  );
+  return Array.isArray(left) ? fileOfAll(left, ({ courseId }) => titles.get(courseId) ?? '') : left;
 }
 
 /** A course as the report lists it: who is enrolled now, without deactivated people. */
 function reported(call: Call, course: Course): ReportCourse {
-  const { token, query } = call;
+  const { token } = call;
   const { id, title, published } = course;
   const people = peopleNow(token);
   const isGone = (userId: string) =>
@@ -554,11 +610,7 @@ function reported(call: Call, course: Course): ReportCourse {
   const rows = seen(call).filter(
     (row) => row.courseId === id && row.removedAt === null && !isGone(row.userId),
   );
-  // Everyone's people are in no unit here, so one unit has every third of them. A manager's are.
-  const unit = query.get('unit');
-  const asked = call.mine && unit !== null ? idsOf(peopleOfUnits(token, unit)) : null;
-  const inUnit = ({ userId }: Enrolled, at: number) => (asked ? asked.has(userId) : at % 3 === 0);
-  const here = unit === null ? rows : rows.filter(inUnit);
+  const here = inUnitAsked(call, rows);
   const completed = here.filter((row) => row.completedAt !== null).length;
   return { id, title, published, ...coverOf(course), learners: here.length, completed };
 }
@@ -701,9 +753,7 @@ const ROUTES: readonly Route[] = [
     pattern: at(`${RULES}\\/([^/]+)`),
     access: ENROL,
     run: (call, [id, ruleId]) =>
-      withCourse(call, id, (course) =>
-        changeRuleDue(bookOf(call), course.id, ruleId, call.body.due),
-      ),
+      withCourse(call, id, (course) => changeRuleDue(bookOf(call), course.id, ruleId, call.body)),
   },
   {
     method: 'DELETE',
@@ -727,6 +777,13 @@ const ROUTES: readonly Route[] = [
   },
   {
     method: 'GET',
+    pattern: at('/progress/learners/export'),
+    access: REPORT,
+    overUnits: true,
+    run: learnersOfAll,
+  },
+  {
+    method: 'GET',
     pattern: at('/progress/people/([^/]+)/courses'),
     access: REPORT,
     run: (call, [id]) => pageOf(coursesOf(call, id), call.query),
@@ -736,7 +793,17 @@ const ROUTES: readonly Route[] = [
     pattern: at(`\\/progress${ONE}\\/learners`),
     access: REPORT,
     overUnits: true,
-    run: (call, [id]) => withCourse(call, id, (course) => learnersOf(call, course)),
+    run: (call, [id]) => withCourse(call, id, (course) => learnersOf(call, course, onePage(call))),
+  },
+  {
+    method: 'GET',
+    pattern: at(`\\/progress${ONE}\\/learners\\/export`),
+    access: REPORT,
+    overUnits: true,
+    run: (call, [id]) =>
+      call.state.tooMany
+        ? failure('query_too_broad')
+        : withCourse(call, id, (course) => learnersOf(call, course, fileOf)),
   },
 ];
 
@@ -816,10 +883,16 @@ async function answer(req: IncomingMessage, url: URL): Promise<Answer | null> {
   return failure('not_found');
 }
 
-/** The commands that change one answer only, and where that is kept. */
-const ONCE = { refuse_enrolment: 'refuseNext', lose_import: 'loseNext' } as const;
-type Once = Extract<CoursesControl, { op: keyof typeof ONCE }>;
-const isOnce = (command: CoursesControl): command is Once => Object.hasOwn(ONCE, command.op);
+/** The commands that only turn something on. */
+const SWITCHES = {
+  too_many: 'tooMany',
+  refuse_enrolment: 'refuseNext',
+  lose_import: 'loseNext',
+} as const;
+
+const isSwitch = (
+  command: CoursesControl,
+): command is Extract<CoursesControl, { op: keyof typeof SWITCHES }> => command.op in SWITCHES;
 
 async function answerControl(req: IncomingMessage, url: URL): Promise<Answer> {
   const token = url.searchParams.get('token') ?? '';
@@ -830,12 +903,12 @@ async function answerControl(req: IncomingMessage, url: URL): Promise<Answer> {
   const command = (await readJson(req)) as CoursesControl;
   if (command.op === 'fail') {
     state.failure = command.mode;
+  } else if (isSwitch(command)) {
+    state[SWITCHES[command.op]] = true;
   } else if (command.op === 'file') {
     fileCourses(state.courses);
   } else if (command.op === 'draft') {
     state.courses.push({ ...newCourse({ title: command.title }), id: command.id });
-  } else if (isOnce(command)) {
-    state[ONCE[command.op]] = true;
   } else if (command.op === 'score') {
     state.enrolments.push(...scoredClasses([GRACE, ...peopleNow(token).slice(-CROWD)]));
   } else if (command.op === 'add_module') {

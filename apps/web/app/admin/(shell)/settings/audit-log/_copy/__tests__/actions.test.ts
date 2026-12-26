@@ -15,6 +15,7 @@ describe('what the log calls each change', () => {
       'course.created',
       'course.deleted',
       'course.deleted_for_good',
+      'course.learners_exported',
       'course.modules_changed',
       'course.published',
       'course.restored',
@@ -23,13 +24,19 @@ describe('what the log calls each change', () => {
       'course.updated',
       'course.video_attached',
       'course.video_detached',
+      'video_upload.cancelled',
+      'video_upload.refused',
+      'video_upload.started',
+    ]);
+  });
+
+  it('keeps the library in its own filter', () => {
+    expect(GROUP_LABELS.library).toBe('Library');
+    expect([...ACTION_GROUPS.library].sort()).toEqual([
       'library_item.archived',
       'library_item.created',
       'library_item.restored',
       'library_item.updated',
-      'video_upload.cancelled',
-      'video_upload.refused',
-      'video_upload.started',
     ]);
   });
 
@@ -48,6 +55,7 @@ describe('what the log calls each change', () => {
       'enrolment.added',
       'enrolment.due_changed',
       'enrolment.end_changed',
+      'enrolment.exported',
       'enrolment.removed',
       'enrolment_rule.created',
       'enrolment_rule.deleted',
@@ -77,8 +85,12 @@ describe('what the log calls each change', () => {
     expect(GROUP_LABELS.ai).toBe('AI and data');
   });
 
-  it('lets the log be filtered by changes to the mail server', () => {
-    expect(ACTION_GROUPS.email).toEqual(['mail_settings.saved', 'mail_settings.removed']);
+  it('lets the log be filtered by changes to the emails', () => {
+    expect(ACTION_GROUPS.email).toEqual([
+      'mail_settings.saved',
+      'mail_settings.removed',
+      'course_emails.changed',
+    ]);
     expect(GROUP_LABELS.email).toBe('Email');
   });
 

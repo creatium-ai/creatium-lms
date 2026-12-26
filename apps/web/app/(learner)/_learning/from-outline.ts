@@ -28,6 +28,7 @@ const toItem = (courseId: string, item: MyItem): CourseItem => ({
   progress: item.state === 'completed' ? 1 : shareSoFar(item.attempt?.progress ?? 0),
   left: leftOf(item),
   href: itemPath(courseId, item.id),
+  ...(item.opensAfter && { opensAfter: item.opensAfter.title }),
 });
 
 /** Null while one of them has no length: a total without it would be too short. */
@@ -61,7 +62,7 @@ export function toCourse(outline: MyOutline, summary: string | null): Course {
     certificateAt: null,
     finishedOn: completedAt,
     percent: percentOf(outline),
-    // Items open in any order, so no module waits for another.
+    // Where there is an order it is the lessons that wait, never a whole module.
     modules: visibleModules(modules).map(({ id, title: name, items }) => ({
       id,
       title: name ?? title,

@@ -67,6 +67,8 @@ const requests: Record<string, With | With[]> = {
   'GET /admin/learners/:userId/profile': at((a) => `/admin/learners/${a.person}/profile`),
   'GET /people': [at(() => '/people'), at(() => '/people?q=example')],
   'GET /people/:id': at((a) => `/people/${a.person}`),
+  'GET /people/:id/data-export': at((a) => `/people/${a.person}/data-export`),
+  'GET /me/data-export': at(() => '/me/data-export'),
   'POST /people': at(
     () => '/people',
     () => ({ email: 'new@example.test', displayName: 'New' }),
@@ -532,7 +534,21 @@ const requests: Record<string, With | With[]> = {
     at(() => '/progress/courses'),
     at((a) => `/progress/courses?unit=${a.unit}`),
   ],
-  'GET /progress/courses/:courseId/learners': at((a) => `/progress/courses/${a.course}/learners`),
+  'GET /progress/courses/:courseId/learners': [
+    at((a) => `/progress/courses/${a.course}/learners`),
+    at((a) => `/progress/courses/${a.course}/learners?status=not_finished`),
+    at((a) => `/progress/courses/${a.course}/learners?unitId=${a.unit}`),
+    at((a) => `/progress/courses/${a.course}/learners?groupId=${a.group}`),
+  ],
+  'GET /progress/courses/:courseId/learners/export': [
+    at((a) => `/progress/courses/${a.course}/learners/export`),
+    at((a) => `/progress/courses/${a.course}/learners/export?unitId=${a.unit}`),
+    at((a) => `/progress/courses/${a.course}/learners/export?groupId=${a.group}`),
+  ],
+  'GET /progress/learners/export': [
+    at(() => '/progress/learners/export'),
+    at((a) => `/progress/learners/export?unit=${a.unit}`),
+  ],
   'GET /progress/people/:id/courses': at((a) => `/progress/people/${a.person}/courses`),
   'GET /progress/summary': [
     at(() => '/progress/summary'),
@@ -553,6 +569,11 @@ const requests: Record<string, With | With[]> = {
   'PATCH /admin/mcp': at(
     () => '/admin/mcp',
     () => ({ enabled: false, chatgpt: false, claude: false, version: 1 }),
+  ),
+  'GET /admin/course-emails': at(() => '/admin/course-emails'),
+  'PUT /admin/course-emails': at(
+    () => '/admin/course-emails',
+    () => ({ enabled: false }),
   ),
   'POST /admin/scim/tokens': at(
     () => '/admin/scim/tokens',

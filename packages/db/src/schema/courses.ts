@@ -82,6 +82,11 @@ export const courses = pgTable(
      * `course_items`, and `kind` and what follows it above stay empty.
      */
     hasModules: boolean('has_modules').notNull().default(false),
+    /**
+     * Whether a lesson opens only once every lesson before it is completed. It says nothing about
+     * a course that is one thing of its own.
+     */
+    inOrder: boolean('in_order').notNull().default(false),
     /** One more after each change of its modules: a save from an older one is refused. */
     modulesRevision: integer('modules_revision').notNull().default(0),
     /** Set while it can still be brought back. `notDeleted` leaves it out of every read. */

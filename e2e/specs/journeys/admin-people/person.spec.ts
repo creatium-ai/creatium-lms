@@ -131,7 +131,9 @@ test.describe('one person', () => {
       const box = people.section('Turn off this account');
       await expect(box.getByText('Their progress is kept.', { exact: false })).toBeVisible();
       await expect(box.getByRole('button', { name: 'Deactivate' })).toBeVisible();
-      await expect(people.section('Status').getByRole('button')).toHaveCount(0);
+      await expect(
+        people.section('Status').getByRole('button', { name: 'Deactivate' }),
+      ).toHaveCount(0);
     });
 
     await test.step('the question says what deactivating means', async () => {

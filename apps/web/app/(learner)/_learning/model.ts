@@ -13,6 +13,8 @@ export interface CourseItem {
   left?: string;
   /** Where it opens. */
   href: string;
+  /** Set while it is locked: the title of the lesson to finish first. */
+  opensAfter?: string;
 }
 
 export interface CourseModule {
@@ -183,7 +185,7 @@ export function nextItemOf({ modules }: Pick<Course, 'modules'>): CourseItem | u
   const toDo = modules
     .filter((module) => module.opensAfter === null)
     .flatMap((module) => module.items)
-    .filter((item) => !item.done);
+    .filter((item) => !item.done && item.opensAfter === undefined);
   return toDo.find((item) => item.started) ?? toDo[0];
 }
 

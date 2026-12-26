@@ -20,6 +20,7 @@ import { ORGANISATION_DID } from './organisation-words';
 import { changedThemselves, OWN_SIGN_IN_DID } from './own-account-words';
 import { providerLabel } from './providers';
 import { KIND, NAMELESS } from './subject-words';
+import { VIDEO_DID } from './video-words';
 
 /** One change as a sentence: who, did what, to whom, and what follows the name. */
 export interface ActivityRow {
@@ -51,6 +52,7 @@ const DID: Readonly<Record<string, string>> = {
   'person.updated': 'changed the details of',
   'person.deactivated': 'turned off the account of',
   'person.reactivated': 'turned on the account of',
+  'person.data_exported': 'downloaded the data of',
   'person.removed': 'removed',
   'person.restored': 'brought back',
   'role.given': 'gave',
@@ -78,6 +80,7 @@ const DID: Readonly<Record<string, string>> = {
   'course.scorm_package_added': 'added a SCORM package to',
   'course.cmi5_package_added': 'added a cmi5 package to',
   'course.modules_changed': 'changed the modules of',
+  'course.learners_exported': 'exported the learners of',
   'course.category_renamed': 'renamed a course category of',
   'library_item.created': 'added',
   'library_item.updated': 'changed',
@@ -93,20 +96,14 @@ const DID: Readonly<Record<string, string>> = {
   'connector.own_disconnected': 'disconnected their own account at',
   'connector_app.saved': 'let people connect to',
   'connector_app.removed': 'stopped people connecting to',
-  'video_upload.started': 'started to upload',
-  'video_upload.cancelled': 'canceled the upload of',
-  'video_upload.refused': 'could not upload',
-  'video_captions.added': 'added captions to',
-  'video_captions.replaced': 'replaced the captions of',
-  'video_captions.removed': 'removed captions from',
-  'course.video_attached': 'added a video file to',
-  'course.video_detached': 'removed the video file from',
+  ...VIDEO_DID,
   'lti_tool.registered': 'added',
   'lti_tool.changed': 'changed',
   'lti_tool.removed': 'removed',
   'lti_key.rotated': 'replaced',
   'mail_settings.saved': 'changed the mail server for',
   'mail_settings.removed': 'removed the mail server for',
+  'course_emails.changed': 'changed the course emails of',
   'ai_provider.saved': 'changed the AI settings for',
   'ai_provider.removed': 'removed the key for',
   'ai_provider.chosen': 'chose the AI provider',

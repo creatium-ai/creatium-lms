@@ -39,6 +39,8 @@ test('an admin can skip email, try it, save it and return to invite links', asyn
 
   await main.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(main.getByRole('status')).toContainText('Saved.');
+  // It needs email, so it is offered from here on.
+  await expect(main.getByRole('switch', { name: 'Course emails' })).toBeVisible();
   await expect(password).toHaveValue('');
   await main.getByRole('link', { name: 'Company' }).click();
   await main.getByRole('link', { name: `Email ${ACCOUNT}` }).click();

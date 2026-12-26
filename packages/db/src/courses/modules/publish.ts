@@ -6,18 +6,20 @@ import { type CourseChangeResult, type CourseRow } from '../authoring.js';
 import { settleCourse } from '../items/total.js';
 import { notDeleted } from '../not-deleted.js';
 import { readModules } from './read.js';
+import { lessonWithoutTool } from './tools.js';
 import { canBePublished, closedItem, type NamedItem } from './values.js';
 
 const { courses } = schema;
 
 /**
- * `not_openable`: learners could not open this item, so nobody could finish the course. `finished`
- * is how many people publishing finished, left out when nobody.
+ * `not_openable`: learners could not open this item, so nobody could finish the course.
+ * `tool_removed`: the same, as the tool of this item is gone. `finished` is how many people
+ * publishing finished, left out when nobody.
  */
 export type PublishResult =
   | { status: 'updated'; course: CourseRow; finished?: number }
   | Exclude<CourseChangeResult, { status: 'updated' }>
-  | { status: 'not_openable'; item: NamedItem };
+  | { status: 'not_openable' | 'tool_removed'; item: NamedItem };
 
 /**
  * Holds a course whose items may change, to the end. The enrolment rules lock comes first, as
@@ -37,6 +39,19 @@ export async function holdForItems(
   return course;
 }
 
+async function refusalOf(tx: Transaction, course: CourseRow): Promise<PublishResult | undefined> {
+  const { modules } = await readModules(tx, course);
+  const closed = course.hasModules && closedItem(modules);
+  if (closed) {
+    return { status: 'not_openable', item: closed };
+  }
+  if (!course.hasModules || !canBePublished(modules)) {
+    return { status: 'not_launchable' };
+  }
+  const item = await lessonWithoutTool(tx, course.organisationId, modules);
+  return item && { status: 'tool_removed', item };
+}
+
 /** Publishes a course made of modules, once every item in it can be opened. */
 export const publishModules = (
   db: Database,
@@ -48,13 +63,9 @@ export const publishModules = (
     if (!held) {
       return { status: 'not_found' };
     }
-    const { modules } = await readModules(tx, held);
-    const closed = held.hasModules && closedItem(modules);
-    if (closed) {
-      return { status: 'not_openable', item: closed };
-    }
-    if (!held.hasModules || !canBePublished(modules)) {
-      return { status: 'not_launchable' };
+    const refused = await refusalOf(tx, held);
+    if (refused) {
+      return refused;
     }
     const [course] = await tx
       .update(courses)

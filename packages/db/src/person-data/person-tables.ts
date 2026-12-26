@@ -1,0 +1,149 @@
+import { sql } from 'drizzle-orm';
+import { columns } from '../move/types.js';
+import * as schema from '../schema.js';
+import { courseTitle, groupName, teamName, toolName } from './names.js';
+import { type GivenTable, type PersonKey } from './types.js';
+
+export const own = ({ userId }: PersonKey) => sql`user_id = ${userId}`;
+export const PLACE = columns('organisation_id user_id');
+
+/** Who a person is in the company, and what they connected and agreed to. */
+export const PERSON_TABLES: readonly GivenTable[] = [
+  {
+    table: schema.users,
+    time: schema.users.createdAt,
+    file: 'person',
+    as: 'details',
+    why: 'who they are',
+    gives: columns(
+      `id email display_name status deactivated_at source source_id scim_user_name scim_name
+       scim_deleted_at created_at updated_at`,
+    ),
+    // The id of their sign-in account, and when it was tied to them.
+    leaves: columns('organisation_id external_id linked_at'),
+    reads: {
+      organization: sql`(select o.name from organisations o where o.id = users.organisation_id)`,
+    },
+    whose: ({ userId }) => sql`users.id = ${userId}`,
+  },
+  {
+    table: schema.learnerActivity,
+    time: schema.learnerActivity.lastActiveAt,
+    file: 'person',
+    as: 'last_activity',
+    why: 'when they last learned',
+    gives: columns('last_active_at'),
+    leaves: PLACE,
+    whose: own,
+  },
+  {
+    table: schema.learnerProfiles,
+    time: schema.learnerProfiles.createdAt,
+    file: 'person',
+    as: 'job_role',
+    why: 'the job they have',
+    gives: columns('created_at updated_at'),
+    leaves: [...PLACE, 'job_role_id'],
+    reads: { name: sql`(select j.name from job_roles j where j.id = job_role_id)` },
+    whose: own,
+  },
+  {
+    table: schema.roleAssignments,
+    time: schema.roleAssignments.createdAt,
+    file: 'person',
+    as: 'roles',
+    why: 'what they may do here',
+    gives: columns('role source created_at'),
+    leaves: [...PLACE, 'id', 'org_unit_id'],
+    // A role from a sign-in group keeps the id of the rule that gave it.
+    reads: { source: sql`split_part(source, ':', 1)`, team: teamName(sql`org_unit_id`) },
+    whose: own,
+  },
+  {
+    table: schema.orgUnitMembers,
+    time: schema.orgUnitMembers.createdAt,
+    file: 'person',
+    as: 'teams',
+    why: 'the teams they are in',
+    gives: columns('source created_at'),
+    leaves: [...PLACE, 'org_unit_id'],
+    reads: { team: teamName(sql`org_unit_id`) },
+    whose: own,
+  },
+  {
+    table: schema.groupMembers,
+    time: schema.groupMembers.createdAt,
+    file: 'person',
+    as: 'groups',
+    why: 'the groups they are in',
+    gives: columns('source created_at'),
+    leaves: [...PLACE, 'group_id', 'source_id'],
+    reads: { group: groupName(sql`group_id`) },
+    whose: own,
+  },
+  {
+    table: schema.connectorConnections,
+    time: schema.connectorConnections.connectedAt,
+    file: 'services',
+    as: 'connected_services',
+    why: 'the services they connected, by name only',
+    gives: columns('provider connected_at last_synced_at coaches_may_use'),
+    leaves: [
+      ...PLACE,
+      ...columns(
+        `id sealed_key sealed_with problem next_sync_at sync_claim ready_made_client_id
+         app_missing_since`,
+      ),
+    ],
+    whose: own,
+  },
+  {
+    table: schema.ltiSubjects,
+    time: schema.ltiSubjects.createdAt,
+    file: 'services',
+    as: 'outside_tools',
+    why: 'the outside tools they opened, and the made-up id each tool knows them by',
+    gives: columns('subject created_at'),
+    leaves: [...PLACE, 'tool_id'],
+    reads: { tool: toolName(sql`tool_id`) },
+    whose: own,
+  },
+  {
+    table: schema.consents,
+    time: schema.consents.updatedAt,
+    file: 'services',
+    as: 'consents',
+    why: 'what they agreed to',
+    gives: columns('source granted updated_at'),
+    leaves: PLACE,
+    whose: own,
+  },
+  {
+    table: schema.consentEvents,
+    time: schema.consentEvents.recordedAt,
+    file: 'services',
+    as: 'consent_history',
+    why: 'every answer they gave',
+    gives: columns('source granted notice_version recorded_at'),
+    leaves: [...PLACE, 'id', 'actor_id'],
+    // Nobody is kept as having recorded what the person answered themselves.
+    reads: {
+      by: sql`case when coalesce(actor_id, user_id) = user_id then 'the person' else 'an admin' end`,
+    },
+    whose: own,
+  },
+  {
+    table: schema.mailQueue,
+    time: schema.mailQueue.createdAt,
+    file: 'person',
+    as: 'emails',
+    why: 'emails the LMS sends them by itself',
+    gives: columns('kind state created_at ended_at'),
+    leaves: columns(
+      `id organisation_id user_id course_id key held send_at tries refusals give_up_at claim
+       failure`,
+    ),
+    reads: { course: courseTitle(sql`course_id`) },
+    whose: own,
+  },
+];
