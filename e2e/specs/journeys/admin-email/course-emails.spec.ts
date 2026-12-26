@@ -1,0 +1,55 @@
+import { expect, test } from '../../../fixtures/test';
+import { atEverySize } from '../../../helpers/every-size';
+import { controlPeople } from '../../../helpers/people-api';
+
+const PATH = '/admin/settings/email';
+
+test('an admin turns on emails about new courses, and off again', async ({ page, signInAs }) => {
+  await signInAs('it-admin');
+  await page.goto(PATH);
+  const main = page.getByRole('main');
+  const toggle = main.getByRole('switch', { name: 'Course emails' });
+  await expect(toggle).not.toBeChecked();
+  const press = async () => {
+    const answer = page.waitForResponse((response) => response.request().method() === 'POST');
+    await toggle.click();
+    await (await answer).finished();
+  };
+  await press();
+  await expect(toggle).toBeChecked();
+  await page.reload();
+  await expect(toggle).toBeChecked();
+  await atEverySize(page, async () => {
+    await expect(toggle).toBeVisible();
+  });
+  await press();
+  await page.reload();
+  await expect(toggle).not.toBeChecked();
+});
+
+test('an LMS without email says so, and has no switch', async ({ page, signInAs, request }) => {
+  const token = await signInAs('it-admin');
+  await controlPeople(request, token, { op: 'mail', mode: 'not_configured' });
+  await page.goto(PATH);
+  const main = page.getByRole('main');
+  await atEverySize(page, async () => {
+    await expect(main).toContainText('This LMS cannot send email yet');
+    await expect(main.getByRole('switch')).toHaveCount(0);
+  });
+});
+
+test('where companies share a mail server, the page has only this switch', async ({
+  page,
+  signInAs,
+}) => {
+  await signInAs('two-lms');
+  await page.goto('/admin/settings');
+  const main = page.getByRole('main');
+  await main.getByRole('link', { name: 'Email' }).click();
+  await expect(page).toHaveURL(PATH);
+  await atEverySize(page, async () => {
+    await expect(main.getByRole('switch', { name: 'Course emails' })).toBeVisible();
+    await expect(main.getByRole('radio')).toHaveCount(0);
+    await expect(main.getByRole('textbox')).toHaveCount(0);
+  });
+});

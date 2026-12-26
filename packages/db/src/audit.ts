@@ -3,6 +3,7 @@ import { BRAND_DETAILS, BRAND_TARGETS, type BrandAudit } from './audit-brand.js'
 import { CONNECTOR_DETAILS, CONNECTOR_TARGETS, type ConnectorDetails } from './audit-connectors.js';
 import * as ai from './audit-ai-provider.js';
 import { type ContextPolicyChange, contextPolicyChange } from './audit-context.js';
+import * as emails from './audit-course-emails.js';
 import { GROUP_DETAILS, GROUP_TARGETS, type GroupAuditDetails } from './audit-groups.js';
 import { LTI_DETAILS, LTI_TARGETS, type LtiAuditDetails } from './audit-lti.js';
 import { COURSE_DETAILS, COURSE_TARGETS, type CourseAudit } from './audit-courses.js';
@@ -45,6 +46,7 @@ export interface AuditDetails
     ConnectorDetails,
     ai.AiProviderDetails,
     CourseAudit,
+    emails.CourseEmailsAudit,
     GroupAuditDetails,
     LibraryAudit,
     LtiAuditDetails,
@@ -116,6 +118,7 @@ const DETAILS: { [A in AuditAction]: (given: AuditDetails[A]) => AuditDetails[A]
   'unit.role_given': unitRole,
   'unit.role_removed': unitRole,
   ...COURSE_DETAILS,
+  ...emails.COURSE_EMAILS_DETAILS,
   ...GROUP_DETAILS,
   ...LIBRARY_DETAILS,
   ...ORGANISATION_DETAILS,
@@ -155,6 +158,7 @@ const TARGET_TYPE: Record<AuditAction, string> = {
   'unit.role_given': 'person',
   'unit.role_removed': 'person',
   ...COURSE_TARGETS,
+  ...emails.COURSE_EMAILS_TARGETS,
   ...GROUP_TARGETS,
   ...LIBRARY_TARGETS,
   ...ORGANISATION_TARGETS,
