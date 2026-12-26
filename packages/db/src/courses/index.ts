@@ -17,8 +17,10 @@ export {
   type CoursePictureRow,
   type NewCoursePicture,
 } from './cover.js';
+export { type Among } from './course-scope.js';
 export { type EnrolmentKey, type EnrolmentProgress, type MyCoursesKey } from './enrolment-page.js';
 export * from './enrolments.js';
+export { type AskedDays } from './access-end.js';
 export * from './enrol-by-hand.js';
 export { launchItem, type ItemLaunchRequest } from './items/launch.js';
 export { findActiveCourse, pickActiveCourse } from './active-course.js';
@@ -34,6 +36,9 @@ export {
   type LaunchResult,
 } from './launch.js';
 export * from './launch-result.js';
+export * from './learners-file.js';
+export * from './learners-of-all.js';
+export { type LearnerStatus } from './learner-status.js';
 export * from './lists.js';
 export * from './modules/index.js';
 export { findMyCourse, type MyCourse, type MyCourseResult } from './my-course.js';
@@ -48,5 +53,6 @@ export { type KeptResult, listKeptResults } from './scores.js';
 export * from './give-ready-courses.js';
 export { addReadyCourses, type ReadyCourse } from './ready-courses.js';
 export { type DraftImportResult, importDrafts, titlesHere } from './import-drafts.js';
+export { sameText } from './same-text.js';
 export { addSampleCourse, sampleCourseId } from './sample.js';
 export * from './scorm/index.js';
