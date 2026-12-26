@@ -3,6 +3,7 @@ import { placeName } from '../../../../_ui/place-name';
 import { providerDetail } from '../../../../_ui/providers';
 import { roleLabel } from '../../../people/_copy/roles';
 import { CATEGORY_DETAILS } from './category-details';
+import { coversText } from './covers';
 import { EMAIL_DETAILS } from './email-details';
 import { languageName } from './language-name';
 import { MEMBERSHIP_DETAILS, PEOPLE_COUNTS } from './membership-details';
@@ -57,14 +58,6 @@ const FIELDS_OF: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   lti_tool: TOOL_FIELDS,
   organisation: ORGANISATION_FIELDS,
   ai_provider: { endpoint: 'address' },
-};
-/** Who an enrolment rule or the assignment of a learning path is for. */
-const COVERS: Readonly<Record<string, string>> = {
-  person: 'a person',
-  group: 'a group',
-  unit: 'a team or division',
-  organisation: 'everyone',
-  course: 'whoever finishes another course',
 };
 const LEARNER_FIELDS: Readonly<Record<string, string>> = {
   role: 'job role',
@@ -167,11 +160,6 @@ function changedText(fields: string[], subject: AuditParty): string {
   return `Changed: ${fields.map((field) => words[field] ?? field).join(', ')}`;
 }
 
-function coversText([kind = '']: string[], subject: AuditParty): string {
-  const what = subject.type === 'learning_path' ? 'Assigned to' : 'Enrolls';
-  return `${what}: ${COVERS[kind] ?? kind}`;
-}
-
 const TAKEN_ALONG: readonly string[] = ['ruleIds', 'pathIds'];
 
 // A count of nobody and nothing says nothing.
@@ -202,6 +190,10 @@ export function detailLines(
     }
     if (key === 'groupId') {
       return `Group: ${placeName('group', within)}`;
+    }
+    // Somebody's own words, not one of the codes a video is refused with.
+    if (key === 'reason' && subject.type === 'person') {
+      return `Why: ${list(value).join(', ')}`;
     }
     const say = Object.hasOwn(DETAILS, key) ? DETAILS[key] : undefined;
     return say ? say(list(value), units) : `${key}: ${list(value).join(', ')}`;

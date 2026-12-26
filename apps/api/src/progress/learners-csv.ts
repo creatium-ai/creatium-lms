@@ -13,6 +13,10 @@ export type LearnerOfAllFile = LearnerOfFile & { course: { title: string } };
 
 const dayOf = (at: string | null): string | null => at && at.slice(0, DAY_LENGTH);
 
+/** For a mark by hand the day that was chosen: the time kept with it can be on the day before. */
+const finishedOn = ({ completionMark, completedAt }: LearnerOfFile): string | null =>
+  completionMark?.day ?? dayOf(completedAt);
+
 function statusOf({ removedAt, status, completedAt, attempt }: LearnerOfFile): string {
   if (removedAt !== null) {
     return 'Removed';
@@ -53,7 +57,7 @@ const HOW_FAR: Column<LearnerOfFile>[] = [
   ['Enrolled (UTC)', ({ enrolledAt }) => dayOf(enrolledAt)],
   ['Due (UTC)', ({ dueAt }) => dayOf(dueAt)],
   ['Late', ({ overdue }) => (overdue ? 'Yes' : 'No')],
-  ['Finished (UTC)', ({ completedAt }) => dayOf(completedAt)],
+  ['Finished (UTC)', finishedOn],
   ['Score', ({ scores }) => scores.map(scoreOf).join('; ')],
 ];
 

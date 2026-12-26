@@ -4,6 +4,7 @@ import { expect, test } from '../../../fixtures/learner';
 import { expectNoA11yViolations } from '../../../helpers/a11y';
 import { atEverySize } from '../../../helpers/every-size';
 import { pickTheme } from '../../../helpers/learner-theme';
+import { change } from '../../../helpers/learning';
 import { noMockApi } from '../../../helpers/mock-api';
 import { expectTouchTarget } from '../../../helpers/targets';
 
@@ -120,6 +121,37 @@ test('a link whose answer was lost can be replaced', async ({ pageExpecting, sig
   await button(page, 'Make a new link').click();
   await agree(page, 'Make a new link');
   await expect(field(page)).toHaveValue(ADDRESS);
+});
+
+test('a calendar that cannot be read leaves the rest of the page as it is', async ({
+  page,
+  request,
+  signInAs,
+}) => {
+  test.slow();
+  const token = await signInAs('learner');
+  // More than one page asks for: a failed read is tried again.
+  await change(request, token, { action: 'fail-calendar', count: 99 });
+  await page.goto('/settings');
+  await expect(page.getByRole('region', { name: 'Your apps' })).toBeVisible();
+  const said = cardOf(page).getByRole('alert');
+  await expect(said).toHaveText('Your calendar link could not be loaded.');
+  await atEverySize(page, async () => {
+    await expect(said).toBeVisible();
+    await expectTouchTarget(button(page, 'Try again'), 'Try again');
+  });
+
+  await test.step('says so again while it still fails, and keeps the focus', async () => {
+    await button(page, 'Try again').click();
+    await expect(said).toHaveText('Your calendar link could not be loaded.');
+    await expect(button(page, 'Try again')).toBeFocused();
+  });
+  await test.step('has the link once it can be read', async () => {
+    await change(request, token, { action: 'fail-calendar', count: 0 });
+    await page.keyboard.press('Enter');
+    await expect(button(page, 'Make a link')).toBeFocused();
+    await expect(said).toHaveText('');
+  });
 });
 
 /** In the window as it stands, and not under the bar at the foot of a phone. */

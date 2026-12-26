@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { AUDIT_LIMITS } from '../audit.js';
 import { PersonStatus } from '../people.js';
 import { Cmi5Launch } from './cmi5.js';
+import { CompletedDay, CompletionMark } from './completion-mark.js';
 import { CourseContent, CourseKind, MAX_VIDEO_SECONDS } from './content.js';
 import { CourseCover } from './cover.js';
 import { PageDoc } from './page.js';
@@ -84,11 +85,19 @@ export type LearnerCompletion = z.infer<typeof LearnerCompletion>;
 export const ItemCounts = z.object({ total: z.int().min(0), completed: z.int().min(0) });
 export type ItemCounts = z.infer<typeof ItemCounts>;
 
+/**
+ * True while the course is completed only because somebody marked it so by hand: then lessons not
+ * done are not new ones. Left out otherwise.
+ */
+export const CompletedByHand = z.boolean().optional();
+
 /** A course as its learner sees it before opening it. The address comes only with a launch. */
 export const MyCourse = z.object({
   enrolmentId: z.guid(),
   enrolledAt: Timestamp,
   completedAt: Timestamp.nullable(),
+  completedByHand: CompletedByHand,
+  completedDay: CompletedDay,
   /** The earliest due date of what gives them the course. Kept once completed; then never late. */
   dueAt: Timestamp.nullable(),
   /**
@@ -155,9 +164,14 @@ export type MyCourseFigures = z.infer<typeof MyCourseFigures>;
 
 export const MyProgress = z.union([
   MyCourseFigures,
-  MyCourse.pick({ state: true, completedAt: true, attempt: true, itemCounts: true }).extend({
-    courseId: z.guid(),
-  }),
+  MyCourse.pick({
+    state: true,
+    completedAt: true,
+    completedByHand: true,
+    completedDay: true,
+    attempt: true,
+    itemCounts: true,
+  }).extend({ courseId: z.guid() }),
 ]);
 export type MyProgress = z.infer<typeof MyProgress>;
 
@@ -261,6 +275,8 @@ export const LearnerProgress = z.object({
   enrolledAt: Timestamp,
   removedAt: Timestamp.nullable(),
   completedAt: Timestamp.nullable(),
+  /** Left out unless somebody marked them as completed by hand. */
+  completionMark: CompletionMark.optional(),
   /** The earliest due date of what gives them the course. Null for a removed enrolment. */
   dueAt: Timestamp.nullable(),
   /** Past `dueAt` and not completed, in a published course. */

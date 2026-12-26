@@ -86,6 +86,26 @@ describe('one person', () => {
     expect(email.innerHTML).toBe('grace.mbeki@<wbr>example.org');
   });
 
+  it('has a heading as small as a long email needs, which goes on after a dot at most', () => {
+    const headed = (email: string) => {
+      show(aPerson({ email, displayName: null }));
+      const heading = screen.getByRole('heading', { level: 1 });
+      expect(heading.textContent).toBe(email);
+      const shown = [heading.dataset.size, heading.innerHTML];
+      cleanup();
+      return shown;
+    };
+    expect(headed('grace.mbeki@example.org')).toEqual([undefined, 'grace.mbeki@<wbr>example.org']);
+    expect(headed('sam@northwindtraders.example')).toEqual([
+      'long',
+      'sam@<wbr>northwindtraders.example',
+    ]);
+    expect(headed('sam@learning.northwindtraders.example')).toEqual([
+      'long',
+      'sam@<wbr>learning.<wbr>northwindtraders.<wbr>example',
+    ]);
+  });
+
   it('is headed by their email when they have no name', () => {
     show(aPerson({ displayName: null }));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('farid.haddad@example.org');
