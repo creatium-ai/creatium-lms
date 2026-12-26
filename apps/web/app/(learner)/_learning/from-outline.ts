@@ -1,5 +1,6 @@
 import type { MyItem, MyOutline } from '../../_api/my-outline';
 import { visibleModules } from '../_course/outline-model';
+import { accessOf } from '../_courses/access';
 import { percentOfAll, percentSoFar, shareSoFar } from '../../admin/_ui/percent';
 import { coverOf } from '../_courses/cover';
 import { durationText, itemLabel } from '../_courses/course-row';
@@ -56,7 +57,8 @@ export function toCourse(outline: MyOutline, summary: string | null): Course {
     objectives: outline.objectives,
     duration: totalOf(modules.flatMap(({ items }) => items)),
     cover: coverOf({ ...outline, id: courseId }),
-    due: due?.at ?? dueAt,
+    due: outline.ended ? null : (due?.at ?? dueAt),
+    access: accessOf(outline),
     overdue: due?.overdue,
     certificateAt: null,
     finishedOn: completedAt,

@@ -3,11 +3,18 @@
 // tests that change people do not see each other.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { setTimeout as wait } from 'node:timers/promises';
-import type { MailOutcome, MailSettings, Permission, Person } from '@open-lms/contracts';
+import type {
+  CourseEmailsBody,
+  MailOutcome,
+  MailSettings,
+  Permission,
+  Person,
+} from '@open-lms/contracts';
 import { failure, invalid, withBody, withId, type Answer, type SentCode } from './answers.ts';
 import { GROUP_ROUTES } from './groups.ts';
 import { seedGroups, type MockGroup } from './groups-data.ts';
 import { INVITE_ROUTES } from './invites.ts';
+import { COURSE_EMAIL_ROUTES } from './course-emails.ts';
 import { MAIL_ROUTES } from './mail.ts';
 import { IMPORT_ROUTES } from './people-import.ts';
 import type { CodeState } from './people-import-code.ts';
@@ -79,6 +86,7 @@ export interface State {
   nobodyListed: boolean;
   mail: MailOutcome;
   mailSettings?: MailSettings['settings'];
+  courseEmails?: CourseEmailsBody;
   /** The install has no key to seal a mail password with. */
   mailNeedsKey?: MailSettings['needsKey'];
   webKnown: boolean;
@@ -268,6 +276,7 @@ const ROUTES: Route[] = [
   ...GROUP_ROUTES,
   ...INVITE_ROUTES,
   ...MAIL_ROUTES,
+  ...COURSE_EMAIL_ROUTES,
   ...IMPORT_ROUTES,
 ];
 
@@ -382,8 +391,7 @@ async function run(
   if (me?.status === 'deactivated') {
     return failure('deactivated');
   }
-  const allowed = permissionsOf(me?.roles.map((held) => held.role) ?? []).includes(route.access);
-  if (!allowed && !call.overUnits) {
+  if (!permissionsNow(call.token).includes(route.access) && !call.overUnits) {
     return failure('forbidden');
   }
   try {
@@ -461,7 +469,7 @@ export function permissionsNow(token: string): string[] {
 
 /** The people and groups routes, which share one organisation per token. */
 export const isPeoplePath = (pathname: string): boolean =>
-  /^\/(?:people|groups|invites|mail|admin\/mail)(?:\/|$)/.test(pathname) ||
+  /^\/(?:people|groups|invites|mail|admin\/mail|admin\/course-emails)(?:\/|$)/.test(pathname) ||
   pathname.startsWith('/__people/');
 
 /** Answers one people request, or one of a test's control requests. */

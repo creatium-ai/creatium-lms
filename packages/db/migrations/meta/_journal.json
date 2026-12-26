@@ -519,6 +519,13 @@
       "when": 1798265516721,
       "tag": "0073_mail_queue",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1798266019743,
+      "tag": "0074_course_emails",
+      "breakpoints": true
     }
   ]
 }

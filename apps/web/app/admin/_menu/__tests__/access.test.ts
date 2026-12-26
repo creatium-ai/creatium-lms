@@ -24,6 +24,7 @@ const ALL = [
   'brand',
   'account',
   'general',
+  'email',
   'audit',
   'sign-in',
   'ai',

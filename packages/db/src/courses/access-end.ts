@@ -1,16 +1,11 @@
 import { type Transaction } from '../audit.js';
 import { duePassed } from '../learning-paths/assignments.js';
+import { movedSince } from '../moved-since.js';
 
 /** The instant access is to end, or null for no end, and the one the sender saw there. */
 export interface EndChange {
   at: Date | null;
   was: Date | null;
-}
-
-/** A due date asked for, and the one the sender saw there. Without `was` it is written as sent. */
-interface DueChange {
-  at: Date | null;
-  was?: Date | null;
 }
 
 /**
@@ -33,16 +28,12 @@ export const sameInstant = (one: Date | null, other: Date | null): boolean =>
 export const hasPassed = (tx: Transaction, at: Date | null | undefined): Promise<boolean> =>
   duePassed(tx, at ? { kind: 'fixed', at: at.toISOString() } : { kind: 'none' });
 
-/** Asking for the day that is there already is a retry, whatever the sender last saw. */
-const movedSince = (current: Date | null, { at, was }: DueChange): boolean =>
-  was !== undefined && !sameInstant(at, current) && !sameInstant(was, current);
-
 async function whyNotMoved(
   tx: Transaction,
   current: Date | null,
   end: EndChange,
 ): Promise<EndRefusal | undefined> {
-  if (movedSince(current, end)) {
+  if (movedSince(sameInstant, current, end)) {
     return 'end_moved';
   }
   return (await hasPassed(tx, end.at)) ? 'end_passed' : undefined;
@@ -60,7 +51,7 @@ export interface AskedDays {
 }
 
 const dueMovedSince = (current: Days, { dueAt, dueWas }: AskedDays): boolean =>
-  dueAt !== undefined && movedSince(current.dueAt, { at: dueAt, was: dueWas });
+  dueAt !== undefined && movedSince(sameInstant, current.dueAt, { at: dueAt, was: dueWas });
 
 /** The dates an enrolment held by the caller is to have, or why it may not have them. */
 export async function nextDays(

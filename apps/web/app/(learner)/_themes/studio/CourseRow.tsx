@@ -15,6 +15,19 @@ export interface RowData {
   module: string | null;
   /** The module to finish first, or null when it is open. */
   opensAfter: string | null;
+  /** The person's access ended: nothing opens. */
+  isClosed?: boolean;
+}
+
+function Way({ item, opensAfter, isClosed }: Omit<RowData, 'number' | 'module'>) {
+  if (isClosed) {
+    return null;
+  }
+  return opensAfter !== null && !item.done ? (
+    <span className={styles.note}>After {opensAfter}</span>
+  ) : (
+    <Go item={item} />
+  );
 }
 
 const TALKS = [ITEM_KIND_LABEL.coach, ITEM_KIND_LABEL.roleplay];
@@ -42,8 +55,7 @@ function Go({ item }: { item: CourseItem }): JSX.Element {
 }
 
 /** One lesson: its number, its name, whether it is done, and what opens it. */
-export function CourseRow({ item, number, module, opensAfter }: RowData): JSX.Element {
-  const waits = opensAfter !== null && !item.done;
+export function CourseRow({ item, number, module, ...way }: RowData): JSX.Element {
   return (
     <li>
       {module === null ? null : <h2>{module}</h2>}
@@ -51,7 +63,7 @@ export function CourseRow({ item, number, module, opensAfter }: RowData): JSX.El
         <span className={styles.number}>{number}</span>
         <span className={styles.title}>{item.title}</span>
         {item.done ? <span className={styles.note}>Done</span> : null}
-        {waits ? <span className={styles.note}>After {opensAfter}</span> : <Go item={item} />}
+        <Way item={item} {...way} />
       </div>
     </li>
   );
