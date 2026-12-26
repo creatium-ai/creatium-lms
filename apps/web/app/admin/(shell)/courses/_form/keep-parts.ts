@@ -14,7 +14,10 @@ export interface Part<T> {
   label: string;
   fields: readonly (keyof T)[];
   say: (values: T) => string;
+  /** Whether both come to the same once saved. Left out, the fields have to be alike as typed. */
+  isSame?: (one: T, other: T) => boolean;
 }
+type Compared<T> = Pick<Part<T>, 'fields' | 'isSame'>;
 
 export const differs = <T>(one: T, other: T, fields: readonly (keyof T)[]): boolean =>
   fields.some((field) => one[field] !== other[field]);
@@ -22,20 +25,36 @@ export const differs = <T>(one: T, other: T, fields: readonly (keyof T)[]): bool
 export const taken = <T>(from: T, fields: readonly (keyof T)[]): Partial<T> =>
   Object.fromEntries(fields.map((field) => [field, from[field]])) as Partial<T>;
 
-function keepPart<T>(was: T, typed: T, now: T, part: Part<T>): Kept<T> {
-  const isTyped = differs(was, typed, part.fields);
-  const isClash = isTyped && differs(was, now, part.fields) && differs(typed, now, part.fields);
+const isOther = <T>(one: T, other: T, { fields, isSame }: Compared<T>): boolean =>
+  isSame ? !isSame(one, other) : differs(one, other, fields);
+
+/** Whether it is not what it was, in any of the ways it may have been. */
+export const isChanged = <T>(before: readonly T[], value: T, part: Compared<T>): boolean =>
+  before.some((one) => isOther(one, value, part));
+
+function keepPart<T>(before: readonly T[], typed: T, now: T, part: Part<T>): Kept<T> {
+  const isTyped = isChanged(before, typed, part);
+  const isClash = isTyped && isChanged(before, now, part) && isOther(typed, now, part);
   return {
     values: { ...now, ...(isTyped ? taken(typed, part.fields) : {}) },
     clashes: isClash ? [{ label: part.label, theirs: part.say(now) }] : [],
   };
 }
 
-/** What was typed over `was`, put on what is there `now`, part by part. */
-export const keepParts = <T>(was: T, typed: T, now: T, parts: readonly Part<T>[]): Kept<T> =>
+/**
+ * What was typed over `was`, put on what is there `now`, part by part. Each `unanswered` save may
+ * have been stored, so an old value put back after one was typed as well.
+ */
+export const keepParts = <T>(
+  was: T,
+  typed: T,
+  now: T,
+  parts: readonly Part<T>[],
+  unanswered: readonly T[] = [],
+): Kept<T> =>
   parts.reduce<Kept<T>>(
     (kept, part) => {
-      const next = keepPart(was, typed, kept.values, part);
+      const next = keepPart([was, ...unanswered], typed, kept.values, part);
       return { values: next.values, clashes: [...kept.clashes, ...next.clashes] };
     },
     { values: now, clashes: [] },

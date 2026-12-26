@@ -1,5 +1,6 @@
+import { isSame, type Detail } from './as-stored';
 import { CONTENT_FIELDS, type FormValues } from './course-form';
-import { differs, keepParts, type Kept, type Part } from './keep-parts';
+import { isChanged, keepParts, type Kept, type Part } from './keep-parts';
 import { fileIn, type SeenFile, type SeenForm } from './seen-form';
 
 const SHOWN = 80;
@@ -21,9 +22,14 @@ const withFile = (values: FormValues, file: SeenFile | null): WithFile => ({
   ...(fileIn(values, file) ?? NO_FILE),
 });
 
-const words = (label: string, field: 'title' | 'description' | 'objectives'): Part<WithFile> => ({
+const known = (values: WithFile) => ({ values, videoId: values.videoId || null });
+const sameOnceStored = (detail: Detail) => (one: WithFile, other: WithFile) =>
+  isSame(known(one), known(other), detail);
+
+const words = (label: string, field: Exclude<Detail, 'content'>): Part<WithFile> => ({
   label,
   fields: [field],
+  isSame: sameOnceStored(field),
   say: (values) => quoted(values[field]),
 });
 
@@ -52,11 +58,16 @@ const PARTS: readonly Part<WithFile>[] = [
   words('Course name', 'title'),
   words('Description', 'description'),
   words('What people learn', 'objectives'),
-  { label: 'What it opens', fields: [...CONTENT_FIELDS, 'videoId'], say: sayContent },
+  {
+    label: 'What it opens',
+    fields: [...CONTENT_FIELDS, 'videoId'],
+    isSame: sameOnceStored('content'),
+    say: sayContent,
+  },
 ];
 
 /** Two people who both change one want the same, so it is no clash. */
-const SWITCHES = ['inOrder'] as const;
+const SWITCHES = { fields: ['inOrder'] } as const;
 
 export interface TheirChanges extends Kept<FormValues> {
   /** They changed something nobody typed over, and the form shows it now. */
@@ -64,25 +75,38 @@ export interface TheirChanges extends Kept<FormValues> {
 }
 
 /** The switch as I left it, else theirs. A course without lessons any more has none. */
-const orderAfter = (was: FormValues, typed: FormValues, now: FormValues): boolean | undefined =>
-  now.inOrder === undefined || typed.inOrder === was.inOrder ? now.inOrder : typed.inOrder;
+const orderAfter = (
+  before: readonly FormValues[],
+  typed: FormValues,
+  now: FormValues,
+): boolean | undefined =>
+  now.inOrder === undefined || !isChanged(before, typed, SWITCHES) ? now.inOrder : typed.inOrder;
 
 type Seen = Pick<SeenForm, 'initial' | 'file'>;
 
-/** What was typed over `was`, put on the course as someone else has saved it `now`. */
-export function withTheirs(seen: Seen, typed: FormValues, theirs: Seen): TheirChanges {
-  const was = withFile(seen.initial, seen.file);
+/**
+ * What was typed over what was `seen`, put on the course as someone else has saved it. Each
+ * `unanswered` save may have been stored before that.
+ */
+export function withTheirs(
+  seen: Seen,
+  typed: FormValues,
+  theirs: Seen,
+  unanswered: readonly FormValues[] = [],
+): TheirChanges {
+  const before = [seen.initial, ...unanswered].map((values) => withFile(values, seen.file));
+  const [was, ...lost] = before as [WithFile, ...WithFile[]];
   const mine = withFile(typed, seen.file);
   const now = withFile(theirs.initial, theirs.file);
-  const { values: kept, clashes } = keepParts(was, mine, now, PARTS);
+  const { values: kept, clashes } = keepParts(was, mine, now, PARTS, lost);
   const { videoId: _id, fileName: _name, ...values } = kept;
-  const inOrder = orderAfter(was, typed, now);
+  const inOrder = orderAfter(before, typed, now);
   return {
     // Neither is compared here: the category has a way of its own, and a course says no chosen photo.
     values: { ...values, category: typed.category, coverPhoto: typed.coverPhoto, inOrder },
     clashes,
-    hasOthers: [...PARTS.map(({ fields }) => fields), SWITCHES].some(
-      (fields) => !differs(was, mine, fields) && differs(was, now, fields),
+    hasOthers: [...PARTS, SWITCHES].some(
+      (part) => !isChanged(before, mine, part) && isChanged(before, now, part),
     ),
   };
 }

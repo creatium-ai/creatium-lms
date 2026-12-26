@@ -49,6 +49,52 @@ describe('what someone else saved while a course form was open', () => {
     expect(kept.hasOthers).toBe(typed.inOrder === undefined);
   });
 
+  describe('after a save of mine without an answer', () => {
+    const after = (
+      typed: Partial<FormValues>,
+      now: Partial<FormValues>,
+      lost: Partial<FormValues>,
+    ) => withTheirs(seen({}), { ...WAS, ...typed }, seen(now), [{ ...WAS, ...lost }]);
+
+    it.each<[string, Partial<FormValues>, Partial<FormValues>, string]>([
+      ['that was stored', { title: 'Mine' }, { title: 'Mine', description: 'Theirs' }, 'Mine'],
+      ['they typed over', { title: 'Mine' }, { title: 'Theirs' }, 'Theirs'],
+    ])('keeps the old name I put back over one %s, and names it', (_, lost, now, theirs) => {
+      const kept = after({ title: WAS.title }, now, lost);
+      expect(kept.values.title).toBe(WAS.title);
+      expect(kept.clashes).toEqual([{ label: 'Course name', theirs: `“${theirs}”` }]);
+      expect(kept.hasOthers).toBe('description' in now);
+    });
+
+    it('names the old name they put back over mine, and keeps mine', () => {
+      const kept = after({ title: 'Mine' }, {}, { title: 'Mine' });
+      expect(kept.values.title).toBe('Mine');
+      expect(kept.clashes).toEqual([{ label: 'Course name', theirs: '“Price talk”' }]);
+    });
+
+    it('keeps the order of the lessons as I put it back', () => {
+      const [off, on] = [{ inOrder: false }, { inOrder: true }];
+      const kept = withTheirs(seen(off), { ...WAS, ...off }, seen(on), [{ ...WAS, ...on }]);
+      expect(kept).toMatchObject({ values: off, clashes: [], hasOthers: false });
+      const untouched = withTheirs(seen(off), { ...WAS, ...off }, seen(on), [{ ...WAS, ...off }]);
+      expect(untouched).toMatchObject({ values: on, clashes: [], hasOthers: true });
+    });
+
+    it('takes what they gave a field that I never touched', () => {
+      const kept = after({ title: 'Mine' }, { description: 'Theirs' }, { title: 'Mine' });
+      expect(kept.values.description).toBe('Theirs');
+      expect(kept.hasOthers).toBe(true);
+    });
+  });
+
+  it.each<[string, Partial<FormValues>, Partial<FormValues>]>([
+    ['an address', { url: 'https://mine.example.org' }, { url: 'https://mine.example.org/' }],
+    ['a line', { objectives: 'Ask  twice' }, { objectives: 'Ask twice' }],
+    ['a text', { description: 'One\r\nTwo ' }, { description: 'One\nTwo' }],
+  ])('is no difference where %s was typed otherwise and stored so', (_, typed, now) => {
+    expect(over(typed, now)).toMatchObject({ clashes: [], hasOthers: false });
+  });
+
   it('is no difference where both typed the same', () => {
     expect(said({ title: 'Same' }, { title: 'Same' })).toEqual([]);
   });
