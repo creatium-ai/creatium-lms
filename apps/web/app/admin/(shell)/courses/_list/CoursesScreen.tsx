@@ -1,6 +1,6 @@
 'use client';
 
-import { BookIcon, Button, EmptyState, Notice, PageHeader } from '@open-lms/maker-ui';
+import { BookIcon, Button, EmptyState, PageHeader } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, type JSX, type ReactNode, type RefObject } from 'react';
 import { NumberedPager } from '../../../_list/NumberedPager';
@@ -9,7 +9,7 @@ import { usePaging, type Paging } from '../../../_list/paging';
 import { PastEnd } from '../../../_list/PastEnd';
 import { ActionLink, Card, PageStack } from '../../../_ui/parts';
 import { countText, LIST_COPY, NEW_COURSE } from '../_copy/courses';
-import { DELETE_COPY } from '../_copy/delete';
+import { deletedHref } from '../_deleted/deleted-state';
 import { OwnPills } from '../_library/OwnPills';
 import { AREAS, type Area, type AreaName } from './areas';
 import { CourseGrid } from './CourseGrid';
@@ -25,6 +25,7 @@ import {
   OWN_PATH,
   type ListState,
 } from './list-state';
+import { ListNotices } from './ListNotices';
 import type { ListView } from './load';
 import { useListNavigation } from './navigation';
 import * as S from './styles';
@@ -123,29 +124,9 @@ function useUsedAddress({ recovered, state }: CoursesView, wrong: boolean, base:
   }, [recovered, wrong, state, base]);
 }
 
-interface ListNoticesProps {
-  recovered: boolean;
-  refusedSearch: boolean;
-  deleted: boolean;
-}
-
-/** What was just done, and why the list is not the one the address asked for. */
-function ListNotices({ recovered, refusedSearch, deleted }: ListNoticesProps): JSX.Element {
-  return (
-    <>
-      {deleted ? (
-        <Notice tone="info" role="status">
-          {DELETE_COPY.done}
-        </Notice>
-      ) : null}
-      {recovered ? <Notice tone="info">{LIST_COPY.recovered}</Notice> : null}
-      {refusedSearch ? <Notice tone="warning">{LIST_COPY.refusedSearch}</Notice> : null}
-    </>
-  );
-}
-
 function CourseList({ view, area, refusedSearch, deleted }: CourseListProps): JSX.Element {
   const { base } = area;
+  const router = useRouter();
   const { pending, go } = useListNavigation(view.state, base);
   const show = { hrefOf: area.hrefOf, textOf: useCardText(view), busy: pending };
   const paging = usePaging(view, go, pending);
@@ -157,6 +138,11 @@ function CourseList({ view, area, refusedSearch, deleted }: CourseListProps): JS
         go={paging.change}
         categories={view.categories}
         hasTypes={area.hasTypes}
+        onDeleted={
+          area.leadsToDeleted
+            ? () => router.push(deletedHref({ q: view.state.q, after: null }))
+            : undefined
+        }
         lead={base === OWN_PATH ? <OwnPills q={view.state.q} /> : null}
       />
       <ListNotices recovered={view.recovered} {...{ refusedSearch, deleted }} />

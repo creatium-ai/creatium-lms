@@ -92,6 +92,9 @@ export const STATUS_OPTIONS = [
   { value: 'draft', label: 'Draft' },
 ] as const;
 
+/** Not a status of a course: it leads to the page of those that were deleted. */
+export const DELETED_OPTION = { value: 'deleted', label: 'Deleted' } as const;
+
 export const TYPE_OPTIONS = [
   { value: 'all', label: 'Any type' },
   { value: 'link', label: 'Web page' },

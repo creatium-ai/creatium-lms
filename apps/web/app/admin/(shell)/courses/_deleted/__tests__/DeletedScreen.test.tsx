@@ -1,0 +1,160 @@
+import type { RestorableCourse } from '@open-lms/contracts';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetNavigation } from '../../../../../../test/next-navigation';
+import { renderInTheme } from '../../../../../../test/render';
+import { DeletedScreen } from '../DeletedScreen';
+import type { DeletedView } from '../load';
+
+const actions = vi.hoisted(() => ({
+  restoreDeletedAction: vi.fn(),
+  deleteForGoodAction: vi.fn(),
+}));
+vi.mock('../actions', () => actions);
+vi.mock(
+  'next/navigation',
+  async () => (await import('../../../../../../test/next-navigation')).navigationMock,
+);
+
+const FIRE: RestorableCourse = {
+  id: 'fire',
+  title: 'Fire safety',
+  category: 'Safety',
+  moduleCounts: { modules: 2, items: 5 },
+  deletedAt: '2024-11-05T10:00:00.000Z',
+  deletedBy: 'Mara Voss',
+  keptUntil: '2024-12-05T10:00:00.000Z',
+};
+const LONE: RestorableCourse = {
+  id: 'lone',
+  title: 'Welcome video',
+  category: null,
+  deletedAt: '2024-11-04T10:00:00.000Z',
+  deletedBy: null,
+  keptUntil: '2024-12-04T10:00:00.000Z',
+};
+const HOME = { q: null, after: null };
+const view = (rows: RestorableCourse[], state: DeletedView['state'] = HOME): DeletedView => ({
+  ...{ kind: 'rows', state, rows, next: null, recovered: false },
+});
+const show = (shown: DeletedView = view([FIRE, LONE]), refusedSearch = false) =>
+  renderInTheme(<DeletedScreen view={shown} refusedSearch={refusedSearch} />);
+const row = (name: string) =>
+  within(screen.getByRole('heading', { name, level: 2 }).closest('li') as HTMLElement);
+const button = (name: string) => screen.getByRole('button', { name });
+
+beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn();
+  resetNavigation('/admin/courses/deleted');
+  vi.clearAllMocks();
+});
+afterEach(cleanup);
+
+describe('the deleted courses', () => {
+  it('say what they hold, who deleted them and until when they are kept', () => {
+    show();
+    expect(row('Fire safety').getByText('2 modules, 5 lessons • Safety')).toBeTruthy();
+    const times = (name: string) =>
+      [/^Deleted/, /^Kept/].map((text) => row(name).getByText(text).textContent);
+    expect(times('Fire safety')).toEqual([
+      'Deleted 5 Nov 2024 by Mara Voss',
+      'Kept until 5 Dec 2024',
+    ]);
+    expect(times('Welcome video')).toEqual(['Deleted 4 Nov 2024', 'Kept until 4 Dec 2024']);
+  });
+
+  it('are explained when there are none, with no search box and the way back', () => {
+    show(view([]));
+    expect(screen.getByText('No deleted courses')).toBeTruthy();
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Back to courses' }).getAttribute('href')).toBe(
+      '/admin/courses',
+    );
+  });
+
+  it('lead back to the courses with the search they were opened with', () => {
+    show(view([FIRE], { q: 'fire', after: 'page-2' }));
+    const trail = within(screen.getByRole('navigation', { name: /breadcrumb/i }));
+    expect(trail.getByRole('link').getAttribute('href')).toBe('/admin/courses?q=fire');
+  });
+
+  it('can be searched, and an empty search leads out of it', () => {
+    show(view([], { q: 'ice', after: null }));
+    expect(screen.getByRole('searchbox').getAttribute('value')).toBe('ice');
+    expect(screen.getByRole('link', { name: 'Clear search' }).getAttribute('href')).toBe(
+      '/admin/courses/deleted',
+    );
+  });
+
+  it('say why they cannot be shown', () => {
+    show({ kind: 'problem', state: HOME, problem: { kind: 'forbidden' } });
+    expect(screen.getByRole('alert').textContent).toContain('no longer see deleted courses');
+  });
+
+  it('say that a search was too long to run', () => {
+    show(view([FIRE]), true);
+    expect(screen.getByText(/That search is too long/)).toBeTruthy();
+  });
+});
+
+describe('restoring one', () => {
+  it('happens at once, says what it lost and leads to it', async () => {
+    const lost = { enrolmentRules: 1, learningPaths: 0 };
+    actions.restoreDeletedAction.mockResolvedValue({ kind: 'restored', lost });
+    const { rerender } = show();
+    await userEvent.click(button('Restore Fire safety'));
+    expect(actions.restoreDeletedAction).toHaveBeenCalledWith('fire');
+    expect((await screen.findByText(/is back as a draft/)).textContent).toContain(
+      'It lost 1 assignment',
+    );
+    expect(screen.getByRole('link', { name: 'Open the course' }).getAttribute('href')).toBe(
+      '/admin/courses/fire',
+    );
+
+    rerender(<DeletedScreen view={view([LONE])} refusedSearch={false} />);
+    await waitFor(() =>
+      expect(document.activeElement?.textContent).toMatch(/^“Fire safety” is back as a draft/),
+    );
+  });
+
+  it('says so when it failed, and offers no way to the course', async () => {
+    actions.restoreDeletedAction.mockRejectedValue(new Error('offline'));
+    show();
+    await userEvent.click(button('Restore Fire safety'));
+    expect((await screen.findByRole('alert')).textContent).toContain('could not be reached');
+    expect(screen.queryByRole('link', { name: 'Open the course' })).toBeNull();
+  });
+
+  it('is not sent twice', async () => {
+    actions.restoreDeletedAction.mockReturnValue(new Promise(() => undefined));
+    show();
+    await userEvent.click(button('Restore Fire safety'));
+    await userEvent.click(button('Restore Welcome video'));
+    expect(actions.restoreDeletedAction).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('deleting one now', () => {
+  const question = () => screen.findByRole('alertdialog', { name: 'Delete Fire safety for good?' });
+
+  it('asks first, says it cannot be undone, and starts on Cancel', async () => {
+    show();
+    await userEvent.click(button('Delete now: Fire safety'));
+    const asked = within(await question());
+    expect(asked.getByText(/cannot be undone/)).toBeTruthy();
+    expect(document.activeElement).toBe(asked.getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(asked.getByRole('button', { name: 'Cancel' }));
+    expect(actions.deleteForGoodAction).not.toHaveBeenCalled();
+  });
+
+  it('happens after a yes', async () => {
+    actions.deleteForGoodAction.mockResolvedValue({ kind: 'gone_for_good' });
+    show();
+    await userEvent.click(button('Delete now: Fire safety'));
+    await userEvent.click(within(await question()).getByRole('button', { name: 'Delete now' }));
+    expect(actions.deleteForGoodAction).toHaveBeenCalledWith('fire');
+    expect(await screen.findByText('“Fire safety” is deleted for good.')).toBeTruthy();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+});

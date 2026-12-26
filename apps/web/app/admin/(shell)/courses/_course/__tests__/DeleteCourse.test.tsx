@@ -43,13 +43,13 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('deleting a course', () => {
-  it('asks first, and says which courses can be deleted', () => {
+  it('asks first, and says what comes back, what does not and which can be deleted', () => {
     show();
     press('Delete course');
     const question = screen.getByRole('alertdialog');
     expect(question.textContent).toContain('Handling price objections');
-    expect(question.textContent).toContain('nobody was ever enrolled in');
-    expect(question.textContent).toContain('cannot be brought back');
+    expect(question.textContent).toContain('You can restore it for 30 days');
+    expect(question.textContent).toContain('learning paths do not come back');
     fireEvent.click(within(question).getByRole('button', { name: 'Cancel' }));
     expect(deleteCourseAction).not.toHaveBeenCalled();
   });

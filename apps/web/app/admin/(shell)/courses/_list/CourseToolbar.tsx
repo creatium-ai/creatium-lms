@@ -3,7 +3,7 @@
 import { MAX_SEARCH_LENGTH } from '@open-lms/contracts';
 import { SearchField, Select } from '@open-lms/maker-ui';
 import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
-import { LIST_COPY, STATUS_OPTIONS, TYPE_OPTIONS } from '../_copy/courses';
+import { DELETED_OPTION, LIST_COPY, STATUS_OPTIONS, TYPE_OPTIONS } from '../_copy/courses';
 import { OWN_PATH, parseListState, withFilters, type Filters, type ListState } from './list-state';
 import { LookSwitch } from './LookSwitch';
 import type { ListNavigation } from './navigation';
@@ -44,20 +44,27 @@ export function useSearchBox(q: string | null, ask: (q: string | null) => void) 
 
 type Change = (filters: Partial<Filters>, how: 'push' | 'replace') => void;
 
-type FilterProps = Pick<ListState, 'status' | 'type'> & { change: Change };
+type FilterProps = Pick<ListState, 'status' | 'type'> & {
+  change: Change;
+  /** Shows the deleted courses. Left out where nobody can ask for them. */
+  onDeleted: (() => void) | undefined;
+};
 
 const chosen = (value: string | null) => ({ value: value ?? ALL, active: value !== null });
 
-/** Published or not, and the type where courses have one. */
-function Choices({ hasTypes, status, type, change }: FilterProps & { hasTypes: boolean }) {
+/** Published or not, or deleted, and the type where courses have one. */
+function Choices(props: FilterProps & { hasTypes: boolean }): JSX.Element {
+  const { hasTypes, status, type, change, onDeleted } = props;
+  const choose = (value: string | null) =>
+    value === DELETED_OPTION.value ? onDeleted?.() : change(read('status', value ?? ALL), 'push');
   return (
     <>
       <S.Status>
         <Select
           aria-label={LIST_COPY.status}
-          options={STATUS_OPTIONS}
+          options={onDeleted ? [...STATUS_OPTIONS, DELETED_OPTION] : STATUS_OPTIONS}
           {...chosen(status)}
-          onChange={(value) => change(read('status', value ?? ALL), 'push')}
+          onChange={choose}
         />
       </S.Status>
       {hasTypes ? (
@@ -137,13 +144,14 @@ export interface CourseToolbarProps {
   go: ListNavigation['go'];
   categories: readonly string[];
   hasTypes: boolean;
+  onDeleted?: FilterProps['onDeleted'];
   /** Stands before the rest. */
   lead?: ReactNode;
 }
 
 /** The categories, the filters, the search box and how the courses are shown. Each change is a new address, from its first page. */
 export function CourseToolbar(props: CourseToolbarProps): JSX.Element {
-  const { state, go, categories, hasTypes, lead } = props;
+  const { state, go, categories, hasTypes, onDeleted, lead } = props;
   const change: Change = (filters, how) =>
     go((asked: ListState) => withFilters(asked, filters), how);
   // Typing replaces the address, so Back does not step through every letter.
@@ -155,7 +163,7 @@ export function CourseToolbar(props: CourseToolbarProps): JSX.Element {
         <Categories names={categories} chosen={state.category} change={change} />
       ) : null}
       <S.Find data-full={hasTypes || undefined}>
-        <Choices {...{ hasTypes, change }} status={state.status} type={state.type} />
+        <Choices {...{ hasTypes, change, onDeleted }} status={state.status} type={state.type} />
         <SearchField
           aria-label={LIST_COPY.search}
           placeholder={LIST_COPY.searchHint}
