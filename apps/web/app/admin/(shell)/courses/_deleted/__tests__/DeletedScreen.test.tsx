@@ -1,5 +1,5 @@
 import type { RestorableCourse } from '@open-lms/contracts';
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetNavigation } from '../../../../../../test/next-navigation';
@@ -126,6 +126,15 @@ describe('restoring one', () => {
     expect(screen.queryByRole('link', { name: 'Open the course' })).toBeNull();
   });
 
+  it('says that it is gone, with the focus on that once its row left the list', async () => {
+    actions.restoreDeletedAction.mockResolvedValue({ kind: 'gone' });
+    const { rerender } = show();
+    await userEvent.click(button('Restore Fire safety'));
+    await screen.findByText(/no longer here/);
+    rerender(<DeletedScreen view={view([LONE])} refusedSearch={false} />);
+    await waitFor(() => expect(document.activeElement?.textContent).toMatch(/^This course is no/));
+  });
+
   it('is not sent twice', async () => {
     actions.restoreDeletedAction.mockReturnValue(new Promise(() => undefined));
     show();
@@ -156,5 +165,34 @@ describe('deleting one now', () => {
     expect(actions.deleteForGoodAction).toHaveBeenCalledWith('fire');
     expect(await screen.findByText('“Fire safety” is deleted for good.')).toBeTruthy();
     expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('says that it is gone, with the focus on that once its row left the list', async () => {
+    actions.deleteForGoodAction.mockResolvedValue({ kind: 'gone' });
+    const { rerender } = show();
+    await userEvent.click(button('Delete now: Fire safety'));
+    await userEvent.click(within(await question()).getByRole('button', { name: 'Delete now' }));
+    await screen.findByText(/no longer here/);
+    rerender(<DeletedScreen view={view([LONE])} refusedSearch={false} />);
+    await waitFor(() => expect(document.activeElement?.textContent).toMatch(/^This course is no/));
+  });
+
+  it('goes on asking when the answer about another course comes', async () => {
+    let answer: (result: { kind: 'restored' }) => void = () => undefined;
+    actions.restoreDeletedAction.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const { rerender } = show();
+    await userEvent.click(button('Restore Welcome video'));
+    await userEvent.click(button('Delete now: Fire safety'));
+    await question();
+    await act(async () => answer({ kind: 'restored' }));
+    rerender(<DeletedScreen view={view([FIRE])} refusedSearch={false} />);
+    expect(screen.getByText(/“Welcome video” is back as a draft/)).toBeTruthy();
+
+    await userEvent.click(within(await question()).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(document.activeElement).toBe(button('Delete now: Fire safety')));
   });
 });

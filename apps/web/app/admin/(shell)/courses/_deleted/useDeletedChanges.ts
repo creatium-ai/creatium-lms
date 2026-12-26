@@ -3,6 +3,7 @@
 import type { RestorableCourse } from '@open-lms/contracts';
 import { useEffect, useRef, useState } from 'react';
 import { isFocusLost } from '../../../_ui/focus-lost';
+import type { Failure } from '../_actions/outcome';
 import type { SectionMessage } from '../_course/section-parts';
 import { deleteForGoodAction, restoreDeletedAction } from './actions';
 import { goneText, notDoneText, restoredText } from './copy';
@@ -13,14 +14,18 @@ const UNREACHABLE = { kind: 'unreachable' } as const;
 export interface DeletedSaid extends SectionMessage {
   /** The course that is back, to open it. */
   restoredId?: string;
+  /** Its row leaves the list: it was changed, or somebody else did that before. */
+  hasLeft: boolean;
 }
 
-/** A row that was restored or deleted leaves the list, and focus with it: what is said gets it. */
+/** A row leaves the list, and focus with it: what is said gets it, unless a question has it. */
 function useFocusKept(view: DeletedView, asked: RestorableCourse | null) {
   const left = useRef(false);
   const message = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (left.current && asked === null && isFocusLost()) {
+    if (asked !== null) {
+      left.current = false;
+    } else if (left.current && isFocusLost()) {
       left.current = false;
       message.current?.focus({ preventScroll: true });
     }
@@ -28,18 +33,24 @@ function useFocusKept(view: DeletedView, asked: RestorableCourse | null) {
   return { left, message };
 }
 
+const notDone = (failure: Failure): DeletedSaid => ({
+  ok: false,
+  text: notDoneText(failure),
+  hasLeft: failure.kind === 'gone',
+});
+
 async function restored({ id, title }: RestorableCourse): Promise<DeletedSaid> {
   const result = await restoreDeletedAction(id).catch(() => UNREACHABLE);
   return result.kind === 'restored'
-    ? { ok: true, text: restoredText(title, result.lost), restoredId: id }
-    : { ok: false, text: notDoneText(result) };
+    ? { ok: true, text: restoredText(title, result.lost), restoredId: id, hasLeft: true }
+    : notDone(result);
 }
 
 async function deletedForGood({ id, title }: RestorableCourse): Promise<DeletedSaid> {
   const result = await deleteForGoodAction(id).catch(() => UNREACHABLE);
   return result.kind === 'gone_for_good'
-    ? { ok: true, text: goneText(title) }
-    : { ok: false, text: notDoneText(result) };
+    ? { ok: true, text: goneText(title), hasLeft: true }
+    : notDone(result);
 }
 
 /** Restoring at once, deleting after a question; one at a time, and what is said of it. */
@@ -63,9 +74,10 @@ export function useDeletedChanges(view: DeletedView) {
     setBusy(course.id);
     const answer = await change(course);
     sending.current = false;
-    left.current = answer.ok;
+    left.current = answer.hasLeft;
     setBusy(null);
-    setAsked(null);
+    // Another course can have been asked about meanwhile: that question stays.
+    setAsked((now) => (now?.id === course.id ? null : now));
     setSaid(answer);
   };
 
