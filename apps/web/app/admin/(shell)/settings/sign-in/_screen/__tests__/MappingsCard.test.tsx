@@ -16,6 +16,7 @@ vi.mock('../../_actions/actions', () => ({
 
 const row = (changes: Partial<MappingRow> = {}): MappingRow => ({
   ...aMapping(),
+  savedRole: 'admin',
   unitName: null,
   ...changes,
 });

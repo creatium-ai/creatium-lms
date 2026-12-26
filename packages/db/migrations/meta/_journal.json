@@ -551,8 +551,15 @@
     {
       "idx": 78,
       "version": "7",
-      "when": 1798291104024,
-      "tag": "0078_module_videos",
+      "when": 1798293329689,
+      "tag": "0078_assistant_group_roles",
+      "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1798298083047,
+      "tag": "0079_module_videos",
       "breakpoints": true
     }
   ]

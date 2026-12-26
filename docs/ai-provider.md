@@ -59,6 +59,9 @@ last four characters. Saving, choosing and removing are in the audit log, withou
 Removing a key does not delete it at the provider, so delete it there too. When the provider in use
 is removed, no other one takes its place until someone chooses it.
 
+When the key was changed or removed after the page was opened, saving, checking and removing do nothing.
+The page then says so and shows what is saved now. A typed key is not sent to a provider in that case.
+
 ## What leaves the network
 
 - The key, the model name and the text an AI feature sends go to the provider in use, over HTTPS.
