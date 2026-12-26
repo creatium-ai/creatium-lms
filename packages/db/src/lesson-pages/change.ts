@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { holdOpenCompany } from '../company-access.js';
 import { courseItems, courses, lessonPages, lessonPictures } from '../schema.js';
@@ -16,7 +16,8 @@ export type SavedPageRow = Pick<LessonPageRow, 'id' | 'revision'>;
 
 /**
  * `no_such_picture`: one in the page is not the organisation's. `changed`: someone saved after it
- * was read. `live`: learners are reading it in a published course.
+ * was read. `live`: it is of a published course, where learners read it, or do once its lesson is
+ * brought back.
  */
 export type SavePageResult =
   | { status: 'saved'; page: SavedPageRow }
@@ -58,18 +59,13 @@ async function holdCourseOf(tx: Transaction, organisationId: string, pageId: str
     .for('share');
 }
 
+// Also for a lesson that was taken out: brought back, learners read its page at once.
 async function isLive(tx: Transaction, pageId: string): Promise<boolean> {
   const [item] = await tx
     .select({ id: courseItems.id })
     .from(courseItems)
     .innerJoin(courses, eq(courses.id, courseItems.courseId))
-    .where(
-      and(
-        eq(courseItems.pageId, pageId),
-        isNull(courseItems.removedAt),
-        eq(courses.published, true),
-      ),
-    )
+    .where(and(eq(courseItems.pageId, pageId), eq(courses.published, true)))
     .limit(1);
   return item !== undefined;
 }
