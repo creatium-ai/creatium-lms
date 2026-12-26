@@ -70,7 +70,10 @@ function cueOf(block: readonly Line[], timed: number): Cue {
 function carryOn(cues: readonly Cue[], block: readonly Line[]): void {
   const isNumber = block.length === 1 && /^\s*\d+\s*$/.test(block[0].text);
   if (!isNumber) {
-    cues[cues.length - 1].lines.push(...block.map(({ text }) => safeLine(text)));
+    const { lines } = cues[cues.length - 1];
+    for (const { text } of block) {
+      lines.push(safeLine(text));
+    }
   }
 }
 

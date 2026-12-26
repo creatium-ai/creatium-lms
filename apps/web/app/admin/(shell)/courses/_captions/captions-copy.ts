@@ -9,6 +9,7 @@ const NOT_CAPTIONS = 'This is not a captions file. Choose a .vtt or .srt file, s
 
 export const CAPTIONS_COPY = {
   title: 'Captions',
+  shared: 'Caption changes apply to every course that uses this video, including copies.',
   none: 'No captions yet',
   add: 'Add captions',
   languages: 'Languages',

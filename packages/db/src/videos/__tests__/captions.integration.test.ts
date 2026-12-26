@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { unnamed } from '../../__tests__/course-seeds.js';
+import { seedCourse, unnamed, VIDEO_CONTENT } from '../../__tests__/course-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
 import {
   MiB,
@@ -45,6 +45,14 @@ describe('the captions of a video', () => {
     await expect(save('de', 11)).rejects.toMatchObject({ kind: 'storage' });
     expect(await save('en', 100)).toBe('saved');
     await expect(save('en', 101)).rejects.toMatchObject({ kind: 'storage' });
+  });
+
+  it('count only once when two courses play the same file', async () => {
+    vi.stubEnv('COMPANY_MAX_STORAGE_MB', '1');
+    expect(await save('en', 90)).toBe('saved');
+    await seedCourse(t.db, org, { ...VIDEO_CONTENT, contentUrl: null, videoId });
+    expect(await save('de', 10)).toBe('saved');
+    await expect(save('de', 11)).rejects.toMatchObject({ kind: 'storage' });
   });
 
   it('stop at the most a video can have, and need a video that is ready', async () => {

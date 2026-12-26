@@ -85,6 +85,27 @@ describe('a page as it is read', () => {
     expect(box.checked).toBe(true);
   });
 
+  it('draws merged cells, widths and colors of a table', () => {
+    const cell = (words: string, attrs?: object) => ({
+      type: 'tableCell' as const,
+      ...(attrs && { attrs }),
+      content: [{ type: 'paragraph' as const, content: [text(words)] }],
+    });
+    const page = show({
+      type: 'table',
+      content: [
+        { type: 'tableRow', content: [cell('Both', { colspan: 2, colwidth: [120, 0] })] },
+        { type: 'tableRow', content: [cell('One', { color: 'main' }), cell('Two')] },
+      ],
+    });
+    expect(page.querySelector('td')?.colSpan).toBe(2);
+    expect(page.querySelectorAll('col')).toHaveLength(2);
+    expect(page.querySelector('col')?.style.width).toBe('120px');
+    // The column without a width keeps some room on a phone.
+    expect(page.querySelector('table')?.style.minWidth).toBe('216px');
+    expect(page.querySelector('[data-cell="main"]')?.textContent).toBe('One');
+  });
+
   it('separates paragraphs in checkbox names and names an empty item', () => {
     show({
       type: 'taskList',

@@ -1,6 +1,7 @@
 'use client';
 
 import { CAPTIONS_MAX_BYTES, type CaptionLanguage } from '@open-lms/contracts';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { SectionMessage } from '../_course/section-parts';
 import { removeCaptions, sendCaptions, type CaptionsAnswer } from './api';
@@ -19,6 +20,7 @@ export interface CaptionsDesk {
 
 /** The captions of one video, whatever page shows them. */
 export function useCaptions(videoId: string, found: readonly CaptionLanguage[]): CaptionsDesk {
+  const router = useRouter();
   const [languages, setLanguages] = useState(found);
   const [busy, setBusy] = useState<CaptionLanguage | null>(null);
   const [message, setMessage] = useState<SectionMessage | null>(null);
@@ -29,6 +31,8 @@ export function useCaptions(videoId: string, found: readonly CaptionLanguage[]):
     setBusy(null);
     if (answer.ok) {
       setLanguages(answer.languages);
+      // Refresh the server list as well, so Back cannot restore an out-of-date picker.
+      router.refresh();
       setMessage({ ok: true, text: doneText(language, change) });
     } else {
       setMessage({ ok: false, text: problemText(answer.problem) });

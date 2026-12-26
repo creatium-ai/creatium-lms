@@ -77,6 +77,7 @@ export const Card = styled('section')(({ theme }) => {
     background: `linear-gradient(145deg, color-mix(in srgb, ${maker.scale.paper.white} 72%, transparent), color-mix(in srgb, ${maker.scale.paper.white} 40%, transparent))`,
     backdropFilter: 'blur(26px) saturate(1.35)',
     '& form': { display: 'grid', gap: 20 },
+    '& form[hidden]': { display: 'none' },
     ...FIELDS,
     '& [data-field-frame]': {
       padding: '0 17px',
@@ -153,6 +154,30 @@ export const Ways = styled('div')({
   // Two side by side, unless the phone is too narrow for "Company SSO" in half of it.
   '&[data-short]': { gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))' },
 });
+
+/** By Google's own rules for a button on a light page: its colors, its mark and its words. */
+export const GoogleButton = styled('button')(({ theme: { maker, typography } }) => ({
+  ...typography.buttonLg,
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: 10,
+  width: '100%',
+  minHeight: maker.controlHeight.lg,
+  padding: '0 12px',
+  borderRadius: 10,
+  border: '1px solid #747775',
+  background: '#ffffff',
+  color: '#1f1f1f',
+  fontWeight: 500,
+  cursor: 'pointer',
+  '& svg': { flex: 'none' },
+  '&:hover': { background: '#f7f8f8' },
+  '&:focus-visible': { outline: `2px solid ${maker.border.focused}`, outlineOffset: 2 },
+}));
+
+/** One link that looks like the main button, as wide as the card. */
+export const OneLink = styled('div')({ display: 'grid' });
 
 export const Foot = styled('p')({ textAlign: 'center' });
 

@@ -39,9 +39,16 @@ interface Captions {
 type Replacing = keyof typeof pictures | Document | CoursePicture | Captions;
 
 /** The files of an upload are stored once, however many packages play from them. */
-const scormBytes = sql`(select sum(bytes) from (
-  select max(total_bytes) as bytes from scorm_packages
+const packageBytes = (table: 'scorm_packages' | 'cmi5_packages') => sql`(select sum(bytes) from (
+  select max(total_bytes) as bytes from ${sql.identifier(table)}
   where organisation_id = organisations.id group by storage_prefix) as uploads)`;
+
+/** A file counts once while any course plays it: a copied course plays that of the first. */
+const videoBytes = sql`(select sum(v.byte_size) from videos v
+  where v.organisation_id = organisations.id and (
+    (v.state = 'ready' and exists (select 1 from courses c where c.video_id = v.id))
+    or (v.state in ('uploading', 'completing') and v.expires_at > now()
+      and v.course_id is not null)))`;
 
 /**
  * Select alongside organisations. Each version of a package keeps its files. An open video
@@ -49,14 +56,12 @@ const scormBytes = sql`(select sum(bytes) from (
  * sweep no longer belongs to the course. LMS-generated launch data is not an uploaded file.
  */
 export const companyStorageBytes = sql<number>`(
-  coalesce(${scormBytes}, 0)
-  + coalesce((select sum(total_bytes) from cmi5_packages where organisation_id = organisations.id), 0)
-  + coalesce((select sum(v.byte_size) from videos v join courses c on c.id = v.course_id
-    where v.organisation_id = organisations.id and (
-      (v.state = 'ready' and c.video_id = v.id)
-      or (v.state in ('uploading', 'completing') and v.expires_at > now()))), 0)
+  coalesce(${packageBytes('scorm_packages')}, 0)
+  + coalesce(${packageBytes('cmi5_packages')}, 0)
+  + coalesce(${videoBytes}, 0)
   + coalesce((select sum(octet_length(t.vtt)) from video_captions t
-    join courses c on c.video_id = t.video_id where t.organisation_id = organisations.id), 0)
+    where t.organisation_id = organisations.id
+      and exists (select 1 from courses c where c.video_id = t.video_id)), 0)
   + coalesce(${pictures.logo}, 0)
   + coalesce(${pictures.background}, 0)
   + coalesce(${pictures.signIn}, 0)

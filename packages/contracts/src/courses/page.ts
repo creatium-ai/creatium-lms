@@ -18,6 +18,16 @@ export {
   type PageParagraph,
 } from './page-lines.js';
 export * from './page-marks.js';
+export {
+  columnsOf,
+  isEven,
+  MAX_COLUMN_WIDTH,
+  MAX_TABLE_COLUMNS,
+  MAX_TABLE_ROWS,
+  type CellLook,
+  type PageCell,
+  type PageTable,
+} from './page-table.js';
 
 /** As JSON. A page of text is a few thousand characters; pictures are only named in it. */
 export const MAX_PAGE_LENGTH = 200_000;

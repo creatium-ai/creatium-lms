@@ -127,6 +127,38 @@ describe('how lines stand', () => {
   });
 });
 
+describe('merged cells, widths and colors in a table', () => {
+  const cell = (attrs?: object) => ({
+    type: 'tableCell',
+    ...(attrs && { attrs }),
+    content: [says('x')],
+  });
+  const rows = (...lines: object[][]) =>
+    takes(doc({ type: 'table', content: lines.map((content) => ({ type: 'tableRow', content })) }));
+
+  it('takes a table that its cells fill, a row of nothing but merged ones too', () => {
+    expect(rows([cell({ colspan: 2 }), cell()], [cell(), cell(), cell()])).toBe(true);
+    expect(rows([cell({ rowspan: 2 }), cell()], [cell()])).toBe(true);
+    expect(rows([cell({ colspan: 2, rowspan: 2 })], [])).toBe(true);
+    expect(rows([cell({ colwidth: [120], color: 'main' }), cell({ color: '#FFEE00' })])).toBe(true);
+  });
+
+  it.each<[string, object[][]]>([
+    ['a hole', [[cell({ colspan: 2 })], [cell()]]],
+    ['a cell out of the side', [[cell()], [cell({ colspan: 2 })]]],
+    ['a cell out of the end', [[cell({ rowspan: 3 })], []]],
+    ['two cells in one place', [[cell(), cell({ rowspan: 2 })], [cell({ colspan: 2 })]]],
+    ['more columns than there can be', [[cell({ colspan: 12 }), cell()]]],
+    ['a width too many', [[cell({ colwidth: [100, 100] })]]],
+    ['a width that is no number', [[cell({ colwidth: ['1px;x'] })]]],
+    ['a color by another name', [[cell({ color: 'red' })]]],
+    ['a style', [[cell({ style: 'top:0' })]]],
+    ['nothing', [[]]],
+  ])('refuses %s', (_, lines) => {
+    expect(rows(...lines)).toBe(false);
+  });
+});
+
 describe('a page as its author sends it', () => {
   it('takes every part a page can have', () => {
     const page = doc(

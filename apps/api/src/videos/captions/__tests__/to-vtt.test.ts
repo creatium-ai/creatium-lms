@@ -39,6 +39,12 @@ describe('a SubRip file', () => {
     );
   });
 
+  it('keeps a long continuation block without passing each line as an argument', () => {
+    const lines = 'a\n'.repeat(140_000);
+    const file = '1\n00:00:01,000 --> 00:00:02,000\nOne\n\n' + lines;
+    expect(read(file)).toBe('WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nOne\n' + lines);
+  });
+
   it('keeps the words after an empty line inside a cue', () => {
     expect(read('1\n00:00:01,000 --> 00:00:02,000\nOne\n\nTwo\n')).toBe(
       'WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nOne\nTwo\n',
