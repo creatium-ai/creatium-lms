@@ -551,8 +551,15 @@
     {
       "idx": 78,
       "version": "7",
-      "when": 1798289837820,
-      "tag": "0078_deleted_courses",
+      "when": 1798293329689,
+      "tag": "0078_assistant_group_roles",
+      "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1798296074127,
+      "tag": "0079_deleted_courses",
       "breakpoints": true
     }
   ]

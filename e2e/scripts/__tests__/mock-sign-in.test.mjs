@@ -1,6 +1,7 @@
 // The mock sign-in settings API must answer as the real one does, or the journeys prove nothing.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { URLSearchParams } from 'node:url';
 import { ENGINEERING, seedSignIn } from '../../mock-api/sign-in-data.ts';
 import {
   addMapping,
@@ -14,6 +15,7 @@ import {
 
 const NOW = '2026-12-22T10:00:00.000Z';
 const NOBODY = '00000000-0000-4000-8000-000000000999';
+const NOTHING_SEEN = new URLSearchParams();
 const code = (answer) => answer.body?.error?.code ?? answer.status;
 const paths = (answer) => (answer.body?.error?.details ?? []).map((detail) => detail.path);
 
@@ -76,9 +78,23 @@ test('a mapping changes only in what was sent, and one that is gone is not found
 test('a removed mapping is gone, and cannot be removed twice', () => {
   const state = seedSignIn();
   const [first] = state.mappings;
-  assert.equal(removeMapping(state, first.id).status, 204);
+  assert.equal(removeMapping(state, first.id, NOTHING_SEEN).status, 204);
   assert.equal(state.mappings.includes(first), false);
-  assert.equal(code(removeMapping(state, first.id)), 'not_found');
+  assert.equal(code(removeMapping(state, first.id, NOTHING_SEEN)), 'not_found');
+});
+
+test('a mapping that gives another role than was seen stays as it is', () => {
+  const state = seedSignIn();
+  const [first] = state.mappings;
+  const seenRole = first.role === 'admin' ? 'author' : 'admin';
+  const asked = first.role === 'manager' ? 'author' : 'manager';
+  const late = changeMapping(state, first.id, { role: asked, seenRole });
+  assert.equal(code(late), 'conflict');
+  assert.deepEqual(paths(late), ['seenRole']);
+  assert.equal(code(removeMapping(state, first.id, new URLSearchParams({ seenRole }))), 'conflict');
+  assert.equal(state.mappings.includes(first), true);
+  const seen = new URLSearchParams({ seenRole: first.role });
+  assert.equal(removeMapping(state, first.id, seen).status, 204);
 });
 
 test('a token gives its secret when it is made, and never in the list', () => {

@@ -5,7 +5,7 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { policy } from '../../__tests__/people.js';
 import { MIGRATIONS_FOLDER } from '../../__tests__/test-db.js';
-import { deleteGroupRoleMapping } from '../../group-role-mappings.js';
+import { deleteGroupRoleMapping, updateGroupRoleMapping } from '../../group-role-mappings.js';
 import * as schema from '../../schema.js';
 import { mappingSource } from '../../sign-in-groups.js';
 import { linkPersonToSubject } from '../../first-sign-in.js';
@@ -301,6 +301,33 @@ describe.skipIf(!url)('two requests at once, on real Postgres', { timeout: 120_0
     });
   });
 
+  it('takes one of two changes to a mapping that both saw with the same role', async () => {
+    await rounds(async () => {
+      const org = await newOrganisation();
+      const [a, b] = [await signedIn(org, 'admin'), await signedIn(org, 'admin')];
+      const seenRole = 'manager';
+      const [{ id }] = await db
+        .insert(schema.groupRoleMappings)
+        .values({ organisationId: org, groupPath: '/Sales', role: seenRole })
+        .returning();
+
+      const [changed, removed] = await Promise.all([
+        updateGroupRoleMapping(db, a, mappingPolicy, id, { role: 'author', seenRole }),
+        deleteGroupRoleMapping(db, b, mappingPolicy, id, seenRole),
+      ]);
+
+      const left = await db
+        .select({ role: schema.groupRoleMappings.role })
+        .from(schema.groupRoleMappings)
+        .where(eq(schema.groupRoleMappings.id, id));
+      if ('refused' in changed) {
+        expect([changed.refused, left]).toEqual(['not_found', []]);
+      } else {
+        expect([removed, left]).toEqual([{ refused: 'role_moved' }, [{ role: 'author' }]]);
+      }
+    });
+  });
+
   it('resolves concurrent tokens for one subject with only their own group grants', async () => {
     const organisationId = await newOrganisation();
     const subject = unique();
@@ -321,6 +348,32 @@ describe.skipIf(!url)('two requests at once, on real Postgres', { timeout: 120_0
       ]);
       expect(author?.roles).toEqual(['author']);
       expect(manager?.roles).toEqual(['manager']);
+    });
+  });
+
+  it('keeps the later of two sign-ins that arrive at once', async () => {
+    const organisationId = await newOrganisation();
+    const subject = unique();
+    await db.insert(users).values({
+      organisationId,
+      email: `${subject}@example.test`,
+      externalId: subject,
+      status: 'active',
+    });
+    await db
+      .insert(schema.groupRoleMappings)
+      .values({ organisationId, groupPath: '/Authors', role: 'author' });
+    let hour = 0;
+    await rounds(async () => {
+      const [earlier, later] = [new Date(++hour * 3_600_000), new Date(++hour * 3_600_000)];
+      const visit = (signIn: Date) =>
+        findPersonForSignIn(db, subject, ['/Authors'], 'first', signIn);
+      await Promise.all([visit(later), visit(earlier)]);
+      const [held] = await db
+        .select({ signedInAt: schema.roleAssignments.signedInAt })
+        .from(schema.roleAssignments)
+        .where(eq(schema.roleAssignments.organisationId, organisationId));
+      expect(held.signedInAt).toEqual(later);
     });
   });
 
