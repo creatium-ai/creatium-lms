@@ -34,6 +34,7 @@ function registerRenewal(api: Api, { db, store }: VideoOptions): void {
       'not_found',
       'not_enrolled',
       'course_not_published',
+      'access_ended',
       'launch_superseded',
       'conflict',
       'storage_unavailable',

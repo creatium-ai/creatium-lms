@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ApiResult } from '../../_api/call';
-import { isSameOrigin, learnerRoute } from '../learner-route';
+import { isSameOrigin, learnerCaptions, learnerRoute } from '../learner-route';
 
 const SITE = 'https://lms.example.org';
 const URL_ = `${SITE}/learner-api/me/thing`;
@@ -143,5 +143,25 @@ describe('a learner route', () => {
     const response = await learnerRoute(throwing)(sameOrigin(), params({}));
     expect(response.status).toBe(500);
     expect(await response.text()).toBe('{"error":{"code":"unexpected","requestId":null}}');
+  });
+});
+
+describe('a route that answers captions', () => {
+  const read = async () =>
+    ({ ok: true, data: { language: 'de', vtt: 'WEBVTT\n' } }) as const satisfies ApiResult<unknown>;
+
+  it('sends the file as a player reads it, never stored and never taken for anything else', async () => {
+    const response = await learnerCaptions(read)(sameOrigin('GET'), params({}));
+    expect(await response.text()).toBe('WEBVTT\n');
+    expect(Object.fromEntries(response.headers)).toMatchObject({
+      'content-type': 'text/vtt; charset=utf-8',
+      'cache-control': 'private, no-store',
+      'x-content-type-options': 'nosniff',
+    });
+  });
+
+  it('is not for another site', async () => {
+    const asked = request('GET', { 'sec-fetch-site': 'cross-site' });
+    expect((await learnerCaptions(read)(asked, params({}))).status).toBe(403);
   });
 });

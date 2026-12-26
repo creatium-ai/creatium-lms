@@ -1,8 +1,8 @@
 import { CourseParams, MyOutline } from '@open-lms/contracts';
 import { type Database, findMyOutline, type MyItem } from '@open-lms/db';
 import { type Api } from '../http/route.js';
-import { toByHand, toPathDay } from './course-days.js';
 import { isoOrNull, noSuchCourse, toAttemptProgressOrNull } from './course-shapes.js';
+import { toAccessDay, toByHand, toPathDay } from './course-days.js';
 import { REFUSED } from './learning-refusals.js';
 
 const toItem = (item: MyItem) => ({ ...item, attempt: toAttemptProgressOrNull(item.attempt) });
@@ -33,6 +33,7 @@ export function registerMyOutline(api: Api, db: () => Database): void {
         ...toByHand(course),
         dueAt: isoOrNull(course.dueAt),
         ...toPathDay(course),
+        ...toAccessDay(course),
         available: course.available,
         itemCounts,
         attempt: toAttemptProgressOrNull(course.attempt),

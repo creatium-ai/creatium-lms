@@ -9,7 +9,7 @@ import {
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
-import { toEnrolment } from './course-shapes.js';
+import { toEnrolment } from './enrolment-dates.js';
 
 const ACCESS = 'enrolments.manage';
 const PATH = '/courses/:courseId/enrolments/:userId/completion';

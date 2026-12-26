@@ -126,6 +126,7 @@ describe('a learner connects an assistant', () => {
         enabled: true,
         url: resource,
         providers: ['claude', 'chatgpt'],
+        groups: [expect.objectContaining({ id: 'learning' })],
       });
       const token = await authorize(resource, issuer.url, clientId);
       const client = new Client({ name: clientId, version: '1' });
@@ -169,7 +170,7 @@ describe('a learner connects an assistant', () => {
       expect((await fetch(off.url + metadata)).status).toBe(404);
       expect((await fetch(off.url + '/me', { headers: bearer(webToken) })).status).toBe(200);
       const info = await fetch(off.url + '/me/mcp-connection', { headers: bearer(webToken) });
-      expect(await info.json()).toEqual({ enabled: false, url: null, providers: [] });
+      expect(await info.json()).toEqual({ enabled: false, url: null, providers: [], groups: [] });
     } finally {
       await off.close();
     }

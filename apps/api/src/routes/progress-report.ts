@@ -102,7 +102,11 @@ function registerCourseReports(api: Api, db: () => Database): void {
       if (!page) {
         throw noSuchCourse();
       }
-      const items = page.items.map((item) => ({ ...item, ownDueAt: isoOrNull(item.ownDueAt) }));
+      const items = page.items.map((item) => ({
+        ...item,
+        ownDueAt: isoOrNull(item.ownDueAt),
+        endsAt: isoOrNull(item.endsAt),
+      }));
       return progressPage(db(), scope, { ...page, items });
     },
   });

@@ -3,7 +3,13 @@ import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { dueOfEnrolment, toDue } from './due.js';
 import { onlyMarked } from './mark-read.js';
-import { currentAttempt, itemCounts, visibleTo, type Learner } from './my-course.js';
+import {
+  accessOfEnrolment,
+  currentAttempt,
+  itemCounts,
+  visibleTo,
+  type Learner,
+} from './my-course.js';
 
 const { attempts, courses, enrolments } = schema;
 
@@ -52,6 +58,7 @@ const mine = (db: Database, learner: Learner) =>
       timeSpentSeconds: attempts.timeSpentSeconds,
       lastActivityAt: attempts.lastActivityAt,
       due: dueOfEnrolment,
+      access: accessOfEnrolment,
     })
     .from(enrolments)
     .innerJoin(courses, eq(courses.id, enrolments.courseId))
@@ -60,19 +67,24 @@ const mine = (db: Database, learner: Learner) =>
 
 type Row = Awaited<ReturnType<typeof mine>>[number];
 
+const hasEnded = ({ access }: Row): boolean => access?.ended === true;
+
 /**
- * Lessons to do in a course they had completed. One taken offline has nothing to do, and neither
- * has one that somebody marked as completed: what they did not do in it is not new.
+ * Lessons to do in a course they had completed. One that cannot be opened has nothing to do, and
+ * neither has one that somebody marked as completed: what they did not do in it is not new.
  */
-const addedTo = ({ published, completedAt, onlyMarked, itemCounts: counts }: Row): number =>
-  published && completedAt && !onlyMarked && counts ? counts.total - counts.completed : 0;
+function addedTo(row: Row): number {
+  const { published, completedAt, itemCounts: counts } = row;
+  const isOver = row.onlyMarked || hasEnded(row);
+  return published && completedAt && counts && !isOver ? counts.total - counts.completed : 0;
+}
 
 const DAY_MS = 86_400_000;
 
 /** Still to complete, with a date that has not passed at `asOf` and comes within the days asked. */
-function isDueSoon({ completedAt, due }: Row, { asOf, dueSoonDays }: MySummaryRequest): boolean {
-  const { dueAt } = toDue(due);
-  if (completedAt || dueAt === null) {
+function isDueSoon(row: Row, { asOf, dueSoonDays }: MySummaryRequest): boolean {
+  const { dueAt } = toDue(row.due);
+  if (row.completedAt || hasEnded(row) || dueAt === null) {
     return false;
   }
   const left = dueAt.getTime() - asOf.getTime();
@@ -90,11 +102,14 @@ function monthsOf(rows: readonly Row[], { asOf, months }: MySummaryRequest): MyS
   });
 }
 
-/** Nothing for a course not started. One completed without being opened was last seen then. */
+/**
+ * Nothing for a course not started, nor for one left unfinished whose access ended: there is
+ * nothing to carry on with. One completed without being opened was last seen then.
+ */
 function recentlyIn(row: Row): RecentlyIn[] {
   const { courseId, title, completedAt } = row;
   const lastActivityAt = row.lastActivityAt ?? completedAt;
-  if (!lastActivityAt) {
+  if (!lastActivityAt || (!completedAt && hasEnded(row))) {
     return [];
   }
   const added = addedTo(row);

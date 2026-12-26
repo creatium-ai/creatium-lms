@@ -27,6 +27,7 @@ const STATUS: Record<ErrorCode, number> = {
   notice_outdated: 409,
   not_enrolled: 403,
   course_not_published: 409,
+  access_ended: 403,
   launch_superseded: 409,
   precondition_failed: 412,
   package_refused: 422,
