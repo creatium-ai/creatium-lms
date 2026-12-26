@@ -11,7 +11,7 @@ afterEach(cleanup);
 describe('why something was refused', () => {
   it('leads to the deleted courses when the storage is full, and says who can give more', () => {
     expect(show(companyLimitMessage('storage', 500)).textContent).toBe(
-      'This LMS has a limit of 500 MB of storage. Deleted courses count until they are gone for good. See deleted courses. For more space, ask the person who runs this LMS.',
+      'This LMS has a limit of 500 MB of storage. Deleted courses and lessons count until they are gone for good. See deleted courses. For more space, ask the person who runs this LMS.',
     );
     expect(screen.getByRole('link', { name: 'See deleted courses' }).getAttribute('href')).toBe(
       '/admin/courses/deleted',

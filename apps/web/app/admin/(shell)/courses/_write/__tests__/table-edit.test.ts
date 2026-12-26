@@ -84,6 +84,13 @@ it.each([
   ['-$5', '$3.25', '$3.5', '$20', '$900', '$1,200'],
   ['-10%', '-5%', '3.25%', '3.5%', '100%', '1,200%'],
   ['₹-2', '₹.5', '₹ 3', '₹12', '₹700', '₹1,400'],
+  // A cell with a decimal comma, or with two dots, says that a dot groups in the whole column.
+  ['95,5 €', '1.000 €', '1.200,50 €'],
+  ['€12', '€950', '€1.000', '€1.000.000'],
+  ['95.5', '1,000', '1,200.50'],
+  // Nothing here says so: a dot is the decimal sign, as before.
+  ['1.5', '2.25', '10'],
+  ['1.000', '2', '900'],
 ])('orders amounts starting at %s in both directions', (...values) => {
   editor.commands.setContent(
     '<table>' +

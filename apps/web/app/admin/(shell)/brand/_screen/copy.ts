@@ -8,6 +8,18 @@ export const COPY = {
   publish: 'Publish',
   publishing: 'Publishing…',
   published: 'Published. People see it from the next page they open.',
+  leaving: {
+    title: 'Leave without publishing?',
+    message: 'What you changed here is not live yet, and it will be lost.',
+    confirmLabel: 'Leave',
+    cancelLabel: 'Stay here',
+  },
+  leavingBusy: {
+    title: 'Leave while it is being published?',
+    message: 'If you leave now, you will not see whether your changes are live.',
+    confirmLabel: 'Leave',
+    cancelLabel: 'Stay here',
+  },
   about: 'How your site looks to everyone.',
   state: 'What is live',
   current: 'Everything here is live.',

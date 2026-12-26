@@ -46,6 +46,8 @@ function stateFor(token: string): State {
 
 const ok = (body: unknown): Answer => ({ status: 200, body });
 
+const plain = (list: readonly ContextField[]): string => [...list].sort().join();
+
 function save(state: State, itemId: string, raw: unknown): Answer | null {
   const body = ContextPolicyBody.safeParse(raw);
   if (!body.success) {
@@ -55,7 +57,12 @@ function save(state: State, itemId: string, raw: unknown): Answer | null {
     }));
     return failure('validation_failed', details);
   }
-  const saved = stored(itemId, body.data.allowedFields);
+  const { allowedFields, was } = body.data;
+  const now = plain(state.policies.get(itemId)?.allowedFields ?? []);
+  if (was && ![was.allowedFields, allowedFields].map(plain).includes(now)) {
+    return failure('conflict', [{ path: 'allowedFields', message: 'mock: changed meanwhile' }]);
+  }
+  const saved = stored(itemId, allowedFields);
   state.policies.set(itemId, saved);
   return state.fail === 'lost' ? null : ok(saved);
 }
