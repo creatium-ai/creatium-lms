@@ -1,6 +1,8 @@
 // Lessons that open in order: what a learner sees of a lesson whose turn has not come.
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/learner';
 import { expectNoA11yViolations } from '../../../helpers/a11y';
+import { expectInside } from '../../../helpers/inside';
 import { change, stored } from '../../../helpers/learning';
 import { expectNoHorizontalOverflow } from '../../../helpers/layout';
 import { pickTheme } from '../../../helpers/learner-theme';
@@ -13,6 +15,16 @@ const lesson = (place: number) => `/courses/${ONBOARDING}/items/${itemId('onboar
 const IN_ORDER = { action: 'in-order' as const, courseId: ONBOARDING };
 const AFTER = 'Opens after Why price objections happen';
 const SAVE_WITHIN = { timeout: 15_000 };
+
+/** The link, its arrow and every word of it lie within the message, on phones and a tablet. */
+async function expectLinkInItsBox(page: Page, link: Locator, box: Locator): Promise<void> {
+  for (const width of [320, 390, 768]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expectInside(link, box);
+    await expectInside(link.locator('svg'), box);
+    expect(await link.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+  }
+}
 
 test.describe('a course whose lessons open in order', () => {
   test('a typed address says why, leads to the right lesson, and finishing opens the next', async ({
@@ -49,7 +61,30 @@ test.describe('a course whose lessons open in order', () => {
     });
   });
 
-  for (const look of ['studio', 'paper', 'atlas'] as const) {
+  const LOOKS = ['studio', 'paper', 'atlas'] as const;
+  for (const look of LOOKS) {
+    test(`${look}: the link of a locked lesson stays in its box, however long the name`, async ({
+      page,
+      request,
+      signInAs,
+    }) => {
+      const learner = new LearnerModulesPage(page);
+      await pickTheme(request, await signInAs('it-admin'), look);
+      await change(request, await signInAs('modules-learner'), IN_ORDER);
+      await learner.open(lesson(3));
+      const box = learner.main.locator('[data-tone="neutral"]');
+      const go = learner.link('Go to Why price objections happen');
+      await expectLinkInItsBox(page, go, box);
+      // A name of one long word, put in the link where it stands.
+      await go.evaluate((node) => {
+        node.firstChild!.textContent = `Go to ${'Preisverhandlungsgespraech'.repeat(3)}`;
+      });
+      await expectLinkInItsBox(page, box.getByRole('link'), box);
+      await expectNoHorizontalOverflow(page);
+    });
+  }
+
+  for (const look of LOOKS) {
     test(`${look}: the course names what a lesson waits for, and it is no link`, async ({
       page,
       request,
