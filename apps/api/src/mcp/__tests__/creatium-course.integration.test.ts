@@ -555,9 +555,11 @@ describe('the cost', () => {
 
 describe('when Creatium refuses a question', () => {
   it.each([
+    [400, /may have no presenter/],
     [401, /refused the saved key/],
     [402, /reached a limit/],
     [403, /may not make lessons/],
+    [422, /may have no presenter/],
     [429, /reached a limit/],
     [503, /did not answer/],
   ])('says for a %i what would help', async (code, words) => {

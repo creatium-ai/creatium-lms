@@ -76,6 +76,9 @@ async function answered<T>(read: () => Promise<T>): Promise<T> {
     if (err instanceof CreatiumError && err.reason !== 'unreachable') {
       throw new ApiError('conflict', REFUSED[err.reason]);
     }
+    if (err instanceof CreatiumError && (err.status === 400 || err.status === 422)) {
+      throw new ApiError('conflict', REFUSED.not_accepted);
+    }
     if (err instanceof CreatiumError || err instanceof z.ZodError) {
       const message = 'Creatium did not answer. Try again in a few minutes.';
       throw new ApiError('provider_unavailable', message, undefined, { cause: err });

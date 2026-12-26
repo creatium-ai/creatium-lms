@@ -39,6 +39,8 @@ export const REFUSED = {
   no_access: FAILED.no_access,
   limit_reached:
     'The Creatium account has reached a limit. Wait a minute. If it stays, an admin can check the account at Creatium.',
+  not_accepted:
+    'Creatium did not accept the question. The account may have no presenter yet. An admin can check that at Creatium.',
 };
 export const DELETED = 'It arrived under Courses, and the course has been deleted since.';
 
