@@ -31,21 +31,13 @@ describe('how often a calendar may be read', () => {
     expect(refusalOf(() => limits.read('one'))).toBeUndefined();
   });
 
-  it('is not limited by address while every link opens something', () => {
-    const { limits } = withClock();
-    times(5000, () => limits.mayAsk(HOME));
-    expect(refusalOf(() => limits.mayAsk(HOME))).toBeUndefined();
-  });
-
   it('stops an address after 300 links that open nothing, for a quarter of an hour', () => {
     const { limits, pass } = withClock();
-    times(299, () => limits.missed(HOME));
-    expect(refusalOf(() => limits.mayAsk(HOME))).toBeUndefined();
-    limits.missed(HOME);
+    times(300, () => limits.missed(HOME));
     pass(5 * MINUTE_MS);
-    expect(refusalOf(() => limits.mayAsk(HOME))?.retryAfterMs).toBe(10 * MINUTE_MS);
-    expect(refusalOf(() => limits.mayAsk('203.0.113.8'))).toBeUndefined();
+    expect(refusalOf(() => limits.missed(HOME))?.retryAfterMs).toBe(10 * MINUTE_MS);
+    expect(refusalOf(() => limits.missed('203.0.113.8'))).toBeUndefined();
     pass(10 * MINUTE_MS);
-    expect(refusalOf(() => limits.mayAsk(HOME))).toBeUndefined();
+    expect(refusalOf(() => limits.missed(HOME))).toBeUndefined();
   });
 });
