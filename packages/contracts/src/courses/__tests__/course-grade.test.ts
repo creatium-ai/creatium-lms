@@ -56,7 +56,37 @@ describe('course grade', () => {
       score: 0,
     });
   });
-  it.each([NaN, Infinity, -1, 99])('does not show an invalid score of %s as a grade', (bad) => {
+  it.each([
+    [-1, 0.4],
+    [-0.2, 0.4],
+    [1.1, 0.9],
+    [99, 0.9],
+  ])('counts a reported score of %s within the lesson weight', (value, score) => {
+    const half = CourseGradeSettings.parse(policy(50, 50, 0));
+    expect(
+      courseGrade(
+        half,
+        new Map([
+          [a, value],
+          [b, 0.8],
+        ]),
+      ),
+    ).toEqual({ status: 'graded', score });
+  });
+  it('keeps a grade exactly on the pass mark despite uneven weights', () => {
+    const uneven = CourseGradeSettings.parse(policy(1, 7, 92));
+    expect(
+      courseGrade(
+        uneven,
+        new Map([
+          [a, 0.7],
+          [b, 0.7],
+          [c, 0.7],
+        ]),
+      ),
+    ).toEqual({ status: 'graded', score: 0.7 });
+  });
+  it.each([NaN, Infinity, -Infinity])('does not show an invalid score of %s as a grade', (bad) => {
     expect(
       courseGrade(
         settings,

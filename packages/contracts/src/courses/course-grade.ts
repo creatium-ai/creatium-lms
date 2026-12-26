@@ -30,11 +30,11 @@ export type CourseGradeResult =
   | { status: 'pending'; missing: string[] }
   | { status: 'graded'; score: number };
 
-function isScaledScore(score: number | null | undefined): score is number {
-  return typeof score === 'number' && score >= 0 && score <= 1;
+function hasScore(score: number | null | undefined): score is number {
+  return typeof score === 'number' && Number.isFinite(score);
 }
 
-/** Inputs and result are scaled from 0 to 1. Round only when displaying the result. */
+/** SCORM can report negative results and LTI can award extra credit. Bound each contribution. */
 export function courseGrade(
   settings: CourseGradeSettings | null,
   scores: ReadonlyMap<string, number | null>,
@@ -49,11 +49,14 @@ export function courseGrade(
       continue;
     }
     const score = scores.get(itemId);
-    if (!isScaledScore(score)) {
+    if (!hasScore(score)) {
       missing.push(itemId);
     } else {
-      total += score * percent;
+      total += Math.min(1, Math.max(0, score)) * percent;
     }
   }
-  return missing.length ? { status: 'pending', missing } : { status: 'graded', score: total / 100 };
+  // Remove floating-point noise at pass marks without rounding individual lessons.
+  return missing.length
+    ? { status: 'pending', missing }
+    : { status: 'graded', score: Math.round(total * 1e8) / 1e10 };
 }
