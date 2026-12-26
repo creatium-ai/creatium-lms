@@ -1,10 +1,12 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { seedCourse, unnamed } from '../../__tests__/course-seeds.js';
-import { DAYS_AGO, seedLessonFile } from '../../__tests__/file-seeds.js';
+import { DAYS_AGO, FILE_ITEM, seedLessonFile } from '../../__tests__/file-seeds.js';
 import { type TestDb } from '../../__tests__/test-db.js';
 import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
 import { saveCourseModules } from '../../courses/modules/index.js';
+import { findLibraryItem, updateLibraryItem } from '../../library/index.js';
+import { seedLibraryItem } from '../../__tests__/library-seeds.js';
 import * as schema from '../../schema.js';
 import { newLms } from '../../move/new-lms.js';
 import { newLms as seedNewLms } from '../../move/__tests__/arriving.js';
@@ -87,6 +89,74 @@ describe.skipIf(!url)('lesson files at the same moment', { timeout: 120_000 }, (
       expect(empty).toEqual({ status: 'fulfilled', value: upload.status === 'rejected' });
     }
   });
+
+  const fileContent = (fileId: string) =>
+    ({ kind: 'file', contentUrl: null, completionRule: 'on_confirm', fileId }) as const;
+
+  /** A lesson with a file, and two authors who saw it. `replace` is one of them saving another. */
+  async function seenByTwo(place: 'course' | 'library') {
+    const first = await seedLessonFile(real.db, org);
+    if (place === 'library') {
+      const id = await seedLibraryItem(real.db, org, { ...FILE_ITEM, fileId: first });
+      const now = async () => (await findLibraryItem(real.db, org, id))!;
+      const { updatedAt } = await now();
+      const replace = async (fileId: string) => {
+        const content = fileContent(fileId);
+        const sent = await updateLibraryItem(real.db, unnamed(org), id, { content }, updatedAt);
+        return sent === 'changed_elsewhere' ? 'refused' : 'saved';
+      };
+      return { replace, holds: async () => (await now()).fileId };
+    }
+    const courseId = await seedCourse(real.db, org, EMPTY);
+    const save = (fileId: string, revision: number, id?: string) => {
+      const item = { id, title: 'Rules', description: null, content: fileContent(fileId) };
+      const modules = [{ title: 'One', items: [item] }];
+      return saveCourseModules(real.db, unnamed(org), { courseId, revision, modules });
+    };
+    const made = await save(first, 0);
+    if (made.status !== 'saved') {
+      throw new Error(`the lesson was not made: ${made.status}`);
+    }
+    const { revision, modules } = made.course;
+    const [{ id }] = modules[0].items;
+    const replace = async (fileId: string) => {
+      const { status } = await save(fileId, revision, id);
+      return status === 'modules_changed' ? 'refused' : status;
+    };
+    const holds = async () => {
+      const [item] = await real.db.select().from(courseItems).where(eq(courseItems.id, id));
+      return item.fileId;
+    };
+    return { replace, holds };
+  }
+
+  it.each(['course', 'library'] as const)(
+    'refuses a slow replacement in the %s that ends after a newer one',
+    async (place) => {
+      const { replace, holds } = await seenByTwo(place);
+      const file = { fileName: 'a.pdf', byteSize: 10 };
+      const slow = await startLessonFile(real.db, unnamed(org), file);
+      const quick = await startLessonFile(real.db, unnamed(org), file);
+      await finishLessonFile(real.db, unnamed(org), quick.id, 'application/pdf');
+      expect(await replace(quick.id)).toBe('saved');
+      await finishLessonFile(real.db, unnamed(org), slow.id, 'application/pdf');
+      expect(await replace(slow.id)).toBe('refused');
+      expect(await holds()).toBe(quick.id);
+    },
+  );
+
+  it.each(['course', 'library'] as const)(
+    'keeps one of two replacements in the %s at the same moment, and refuses the other',
+    async (place) => {
+      for (let round = 0; round < 15; round += 1) {
+        const { replace, holds } = await seenByTwo(place);
+        const files = [await seedLessonFile(real.db, org), await seedLessonFile(real.db, org)];
+        const ends = await Promise.all(files.map(replace));
+        expect([...ends].sort()).toEqual(['refused', 'saved']);
+        expect(await holds()).toBe(files[ends.indexOf('saved')]);
+      }
+    },
+  );
 
   it('lets in only the uploads that fit, however many start at once', async () => {
     vi.stubEnv('COMPANY_MAX_STORAGE_MB', '1');
