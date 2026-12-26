@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { signedInAs } from '../../../../test/me';
-import { loadMe, type MeResult } from '../../../_api/me';
-import { adminData } from '../admin-data';
+import { loadMe, type Me, type MeResult } from '../../../_api/me';
+import { adminData, type RouteParams } from '../admin-data';
 
 vi.mock('../../../_api/me', () => ({ loadMe: vi.fn() }));
 
@@ -34,5 +34,34 @@ describe('data a page of the admin area reads', () => {
     const response = await get(me);
     expect(await response.json()).toEqual({ refused });
     expect(read).not.toHaveBeenCalled();
+  });
+});
+
+describe('the parts of the address of such a route', () => {
+  const readOne = vi.fn(
+    async (_query: URLSearchParams, _me: Me, params: RouteParams) => (await params).id ?? null,
+  );
+  const GET = adminData<string | null>('people', readOne, () => 'refused');
+  const request = new Request('http://web.test/admin/people/7/export');
+
+  it('reach what it reads', async () => {
+    vi.mocked(loadMe).mockResolvedValue(signedInAs('admin'));
+    const response = await GET(request, { params: Promise.resolve({ id: '7' }) });
+    expect(await response.json()).toBe('7');
+  });
+
+  it('are not looked at for a person who is refused', async () => {
+    vi.mocked(loadMe).mockResolvedValue(signedInAs('author'));
+    const params = Promise.resolve({ id: '7' });
+    const looked = vi.spyOn(params, 'then');
+    const response = await GET(request, { params });
+    expect(await response.json()).toBe('refused');
+    expect(looked).not.toHaveBeenCalled();
+    expect(readOne).not.toHaveBeenCalled();
+  });
+
+  it('are none for a route without any', async () => {
+    vi.mocked(loadMe).mockResolvedValue(signedInAs('admin'));
+    expect(await (await GET(request)).json()).toBeNull();
   });
 });
