@@ -40,22 +40,26 @@ export interface DueSent {
   dueWas?: DueDate;
 }
 
-/** Refused when their own due date is neither the one the sender saw nor the one that is sent. */
-function dueMoved(row: Enrolled, { due, dueWas }: DueSent): Answer | null {
+const keyOf = (due: DueDate): string =>
+  due.kind === 'fixed' ? new Date(due.at).toISOString() : JSON.stringify(due);
+
+/** Refused when what is there is neither the due date the sender saw nor the one that is sent. */
+function dueMoved(now: DueDate, { due, dueWas }: DueSent): Answer | null {
   if (due === undefined || dueWas === undefined) {
     return null;
   }
-  const instants = [due, dueWas].map((each) => Date.parse(ownDueOf(each) ?? ''));
-  const now = Date.parse(row.ownDueAt ?? '');
-  return instants.some((at) => Object.is(at, now))
+  return [due, dueWas].some((each) => keyOf(each) === keyOf(now))
     ? null
     : failure('conflict', [{ path: 'body.dueWas', message: 'mock: changed meanwhile' }]);
 }
 
+const ownMoved = ({ ownDueAt }: Enrolled, sent: DueSent): Answer | null =>
+  dueMoved(ownDueAt ? { kind: 'fixed', at: ownDueAt } : { kind: 'none' }, sent);
+
 /** Why PUT of an enrolment cannot save this due date, or null when it can, or when none was sent. */
 export function dueRefused(row: Enrolled | undefined, sent: DueSent): Answer | null {
   const problem = sent.due ? dueProblem(sent.due, false) : null;
-  return problem ?? (row ? dueMoved(row, sent) : null);
+  return problem ?? (row ? ownMoved(row, sent) : null);
 }
 
 /** PATCH of one enrolment: another due date, or none, for someone enrolled by hand. */
@@ -75,7 +79,7 @@ export function changeOwnDue(
   if (book.byRule.has(row.enrolmentId)) {
     return failure('conflict');
   }
-  const moved = dueMoved(row, sent);
+  const moved = ownMoved(row, sent);
   row.ownDueAt = moved ? row.ownDueAt : ownDueOf(due);
   return moved;
 }
@@ -85,8 +89,9 @@ export function changeRuleDue(
   book: RuleBook,
   courseId: string,
   ruleId: string | undefined,
-  due: DueDate | undefined,
+  sent: DueSent,
 ): Answer {
+  const { due } = sent;
   const rule = book.rules.find((each) => each.id === ruleId && each.courseId === courseId);
   const problem = dueProblem(due, true);
   if (problem || due === undefined) {
@@ -95,8 +100,9 @@ export function changeRuleDue(
   if (!rule) {
     return failure('not_found');
   }
-  rule.due = due;
-  return { status: 200, body: rule };
+  const moved = dueMoved(rule.due, sent);
+  rule.due = moved ? rule.due : due;
+  return moved ?? { status: 200, body: rule };
 }
 
 /** Removing by hand takes the person's own due date too. A rule can still hold the enrolment. */
