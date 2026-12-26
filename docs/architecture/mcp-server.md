@@ -212,6 +212,9 @@ completion threshold below 100%. These reads neither launch a course nor change 
   `endsAt` is when it ended or ends. The `status` in `list_course_learners` marks somebody
   deactivated, who is never overdue and whom the counts of `list_course_progress` leave out.
 - **Scores** name the lesson they belong to.
+- **Length:** an answer holds up to 100,000 characters here too. Only scores make one longer, so a
+  page that would be keeps every person or course, leaves out the scores, and `leftOut` says so. The
+  same `cursor` with a smaller `limit` has them: one course of 200 scored lessons still fits.
 - **Pages and logs** are as above.
 
 ### A page as Markdown

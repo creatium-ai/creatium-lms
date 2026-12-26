@@ -8,6 +8,7 @@ import {
   type UnitProgressList,
 } from '@open-lms/contracts';
 import { type McpFlag } from '../http/mcp-flag.js';
+import { MAX_PART_LENGTH } from '../lesson-pages/markdown/part.js';
 import { PAGES, pageOf } from './people-tools.js';
 
 const ONLY_DATA =
@@ -16,6 +17,11 @@ const MINE =
   'A manager of teams sees only the people of those teams, and counts only them. A manager of the whole company sees and counts everyone.';
 const HOW_FAR =
   'attempt is null when they have not started, and its progress goes from 0 to 1. dueAt, overdue and completedAt are about the whole course, and removedAt is set for someone who no longer has it. endsAt is when their access ends, or null for no end: once that has passed, somebody can be overdue and no longer able to open the course. scores is what the content reported, where scaled 1 is 100%, and lesson is null for a score of the whole course.';
+
+const LONG =
+  'When the scores make a page too long for one answer, they are left out and leftOut says so: ask again with the same cursor and a smaller limit.';
+const SCORES_LEFT_OUT =
+  'The scores: this page is too long with them. Ask again with the same cursor and a smaller limit, such as 10.';
 
 const courseOf = ({ id, title, published }: Pick<ReportCourse, 'id' | 'title' | 'published'>) => ({
   id,
@@ -49,6 +55,20 @@ const howFar = ({ attempt, scores, ...item }: HowFar) => ({
     final,
   })),
 });
+
+interface Scored {
+  items: { scores: unknown }[];
+}
+
+/** The page whole when it is short enough. Else all of its rows without scores, and it says so. */
+const fitting = <T extends Scored>(page: T) =>
+  JSON.stringify(page).length <= MAX_PART_LENGTH
+    ? page
+    : {
+        ...page,
+        items: page.items.map(({ scores: _, ...item }) => item),
+        leftOut: SCORES_LEFT_OUT,
+      };
 
 const countsOf = ({ enrolled, completed }: LearningSummary['previous']) => ({
   enrolled,
@@ -89,25 +109,29 @@ export const courseProgressTool: McpFlag = {
 
 export const courseLearnersTool: McpFlag = {
   name: 'list_course_learners',
-  description: `List the people who have or had one course and how far each is, by the id of a course from list_course_progress as courseId. ${HOW_FAR} An email comes only for someone without a name. status is invited, active or deactivated, and list_course_progress does not count someone deactivated. ${MINE} ${PAGES} ${ONLY_DATA}`,
+  description: `List the people who have or had one course and how far each is, by the id of a course from list_course_progress as courseId. ${HOW_FAR} An email comes only for someone without a name. status is invited, active or deactivated, and list_course_progress does not count someone deactivated. ${MINE} ${PAGES} ${LONG} ${ONLY_DATA}`,
   select: (body) =>
-    pageOf(body as CourseProgress, ({ userId, displayName, email, status, ...item }) => ({
-      id: userId,
-      name: displayName,
-      email,
-      status,
-      ...howFar(item),
-    })),
+    fitting(
+      pageOf(body as CourseProgress, ({ userId, displayName, email, status, ...item }) => ({
+        id: userId,
+        name: displayName,
+        email,
+        status,
+        ...howFar(item),
+      })),
+    ),
 };
 
 export const personProgressTool: McpFlag = {
   name: 'get_person_progress',
-  description: `Read the courses one person has or had and how far they are in each, newest first, by the id of a person from list_course_learners. ${HOW_FAR} ${MINE} ${PAGES} ${ONLY_DATA}`,
+  description: `Read the courses one person has or had and how far they are in each, newest first, by the id of a person from list_course_learners. ${HOW_FAR} ${MINE} ${PAGES} ${LONG} ${ONLY_DATA}`,
   select: (body) =>
-    pageOf(body as PersonCourseList, ({ course, ...item }) => ({
-      course: courseOf(course),
-      ...howFar(item),
-    })),
+    fitting(
+      pageOf(body as PersonCourseList, ({ course, ...item }) => ({
+        course: courseOf(course),
+        ...howFar(item),
+      })),
+    ),
 };
 
 export const teamProgressTool: McpFlag = {
