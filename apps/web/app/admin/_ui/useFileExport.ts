@@ -1,8 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import type { ExportProblem } from '../_copy/screen';
-import { exportHref, type AuditState } from '../_state/address';
+
+/** Why there is no file. The page says it in its own words. */
+export type FileProblem = 'too_broad' | 'refused' | 'failed';
 
 const TOO_BROAD = 400;
 const REFUSED: readonly number[] = [401, 403];
@@ -10,55 +11,58 @@ const REFUSED: readonly number[] = [401, 403];
 const KEEP_MS = 10_000;
 
 const pad = (n: number): string => String(n).padStart(2, '0');
-const fileName = (day: Date): string =>
-  `audit-log-${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}.csv`;
+/** The reader's own day, for the name of a file. */
+const today = (day = new Date()): string =>
+  `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
 
-function save(file: Blob): void {
+function save(file: Blob, name: string): void {
   const link = document.createElement('a');
   link.href = URL.createObjectURL(file);
-  link.download = fileName(new Date());
+  link.download = `${name}-${today()}.csv`;
   document.body.append(link);
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(link.href), KEEP_MS);
 }
 
-function problemOf(status: number): ExportProblem {
+function problemOf(status: number): FileProblem {
   if (status === TOO_BROAD) {
     return 'too_broad';
   }
   return REFUSED.includes(status) ? 'refused' : 'failed';
 }
 
-async function download(href: string): Promise<ExportProblem | null> {
+async function download(href: string, name: string): Promise<FileProblem | null> {
   try {
     const answer = await fetch(href);
     if (!answer.ok) {
       return problemOf(answer.status);
     }
-    save(await answer.blob());
+    save(await answer.blob(), name);
     return null;
   } catch {
     return 'failed';
   }
 }
 
-export interface CsvExport {
+export interface FileExport {
   busy: boolean;
-  problem: ExportProblem | null;
+  problem: FileProblem | null;
   run: () => void;
 }
 
-/** Saves what the filters leave as one file. Fetched, not linked to, so a refusal can be said. */
-export function useCsvExport(state: AuditState): CsvExport {
+/**
+ * Saves what an address gives as a CSV file with this name and today's date. Fetched, not linked
+ * to, so a refusal can be said.
+ */
+export function useFileExport(href: string, name: string): FileExport {
   const [busy, setBusy] = useState(false);
   // Kept with what was asked, so it goes away once the filters are others.
-  const [failed, setFailed] = useState<{ href: string; problem: ExportProblem } | null>(null);
-  const href = exportHref(state);
+  const [failed, setFailed] = useState<{ href: string; problem: FileProblem } | null>(null);
   const run = async (): Promise<void> => {
     setBusy(true);
     setFailed(null);
-    const problem = await download(href);
+    const problem = await download(href, name);
     setFailed(problem && { href, problem });
     setBusy(false);
   };

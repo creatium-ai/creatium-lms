@@ -1,9 +1,11 @@
 'use client';
 
 import { useEffect, useRef, type JSX, type RefObject } from 'react';
-import { VisuallyHidden } from '../../../_ui/parts';
+import { ActionLink, VisuallyHidden } from '../../../_ui/parts';
+import { FROM_SPREADSHEET } from '../_copy/spreadsheet';
 import { mainStepOf } from '../_course/model';
 import { DetailFields } from '../_form/CourseFields';
+import { SPREADSHEET_PATH } from '../_list/list-state';
 import { isUntouched } from '../_modules/draft';
 import { ContentHead } from './ContentHead';
 import { ContentStep } from './ContentStep';
@@ -42,12 +44,15 @@ function DetailsForm({ at, course, categories }: DetailsProps): JSX.Element {
   const { values, errors, set, go } = course;
   return (
     <S.FormCard>
-      <div>
-        <S.Title ref={at} tabIndex={-1}>
-          {C.detailsTitle}
-        </S.Title>
-        <S.Lead>{C.detailsLead}</S.Lead>
-      </div>
+      <S.DetailsHead>
+        <div>
+          <S.Title ref={at} tabIndex={-1}>
+            {C.detailsTitle}
+          </S.Title>
+          <S.Lead>{C.detailsLead}</S.Lead>
+        </div>
+        <ActionLink href={SPREADSHEET_PATH}>{FROM_SPREADSHEET}</ActionLink>
+      </S.DetailsHead>
       <form
         id={DETAILS_FORM_ID}
         noValidate
