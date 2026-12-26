@@ -10,13 +10,27 @@ import { ColorCard } from './ColorCard';
 const DOTS = [
   { name: 'Teal', value: STANDARD_LOOK.mainColor, shown: '#10444B' },
   { name: 'Gold', value: '#E0A63A', shown: '#E0A63A' },
-  { name: 'Ink', value: '#1D2424', shown: '#1D2424' },
+  { name: 'Black', value: '#1D2424', shown: '#1D2424' },
 ] as const;
 const OWN = 'Your own color';
+/** On a page that has room for the names of the colors. */
+const OWN_SHORT = 'Your own';
 const SIZE = 44;
 
-const Row = styled('div')({ display: 'flex', flexWrap: 'wrap', gap: 13 });
+/** Room for the longest name under a dot. */
+const NAMED_GAP = 24;
+
+const Row = styled('div')({
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: 13,
+  '&[data-named]': { gap: NAMED_GAP, paddingBottom: 24 },
+  '&[data-named] > div': { gap: NAMED_GAP },
+});
 const Radios = styled('div')({ display: 'flex', gap: 13 });
+
+/** The color itself, which is kept where the system draws all others its own way. */
+const paint = { height: '100%', borderRadius: '50%', forcedColorAdjust: 'none' } as const;
 
 const dot = {
   position: 'relative',
@@ -29,12 +43,29 @@ const dot = {
   cursor: 'pointer',
 } as const;
 
+/** Below its dot, and a part of it: a click on the name takes the color too. */
+const Name = styled('span')(({ theme }) => ({
+  ...theme.typography.caption,
+  position: 'absolute',
+  top: `calc(100% + ${theme.maker.space.xxs}px)`,
+  left: '50%',
+  transform: 'translateX(-50%)',
+  whiteSpace: 'nowrap',
+  color: theme.maker.text.secondary,
+  'input:checked ~ &, [data-set] > &': {
+    // As far below as the others, though the ring of its dot is thicker.
+    top: `calc(100% + ${theme.maker.space.xxs + 1}px)`,
+    color: theme.maker.text.primary,
+    fontWeight: 600,
+  },
+}));
+
 const Dot = styled('label')(({ theme: { maker } }) => ({
   ...dot,
   border: `1px solid ${maker.border.input}`,
   '&:has(:checked)': { border: `2px solid ${maker.scale.teal['700']}`, padding: 2 },
   '&:has(:focus-visible)': { outline: `3px solid ${maker.border.focused}`, outlineOffset: 2 },
-  '& > i': { display: 'block', height: '100%', borderRadius: '50%' },
+  '& > i': { ...paint, display: 'block' },
   '& > input': {
     position: 'absolute',
     inset: 0,
@@ -55,7 +86,7 @@ const Own = styled('button')(({ theme: { maker } }) => ({
   color: maker.scale.teal['700'],
   '&[data-set]': { border: `2px solid ${maker.scale.teal['700']}`, padding: 2 },
   '&:focus-visible': { outline: `3px solid ${maker.border.focused}`, outlineOffset: 2 },
-  '& > i': { width: '100%', height: '100%', borderRadius: '50%' },
+  '& > i': { ...paint, width: '100%' },
 }));
 
 export interface ColorDotsProps {
@@ -65,13 +96,15 @@ export interface ColorDotsProps {
   /** The company's logo, for colors that are already theirs. */
   logo: string | null;
   disabled?: boolean;
+  /** Shows the name of each color under it. */
+  named?: boolean;
   onChange: (color: string) => void;
 }
 
 type OwnProps = Omit<ColorDotsProps, 'labelledBy'> & { set: boolean };
 
 /** A "+" until a color of their own is chosen; from then on that color, to open again. */
-function OwnColor({ value, set, logo, disabled, onChange }: OwnProps): JSX.Element {
+function OwnColor({ value, set, logo, disabled, named, onChange }: OwnProps): JSX.Element {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   return (
     <>
@@ -86,6 +119,7 @@ function OwnColor({ value, set, logo, disabled, onChange }: OwnProps): JSX.Eleme
         onClick={({ currentTarget }) => setAnchor(currentTarget)}
       >
         {set ? <i style={{ background: value }} /> : <PlusIcon size={18} />}
+        {named ? <Name aria-hidden="true">{OWN_SHORT}</Name> : null}
       </Own>
       {anchor ? (
         <ColorCard
@@ -100,11 +134,11 @@ function OwnColor({ value, set, logo, disabled, onChange }: OwnProps): JSX.Eleme
 
 /** Three colors that go well with the pages, and any other. */
 export function ColorDots(props: ColorDotsProps): JSX.Element {
-  const { labelledBy, value, logo, disabled = false, onChange } = props;
+  const { labelledBy, value, logo, disabled = false, named = false, onChange } = props;
   const group = useId();
   const isDot = DOTS.some((one) => one.value === value);
   return (
-    <Row>
+    <Row data-named={named || undefined}>
       <Radios role="radiogroup" aria-labelledby={labelledBy}>
         {DOTS.map((one) => (
           <Dot key={one.name} title={one.name}>
@@ -117,10 +151,11 @@ export function ColorDots(props: ColorDotsProps): JSX.Element {
               disabled={disabled}
               onChange={() => onChange(one.value)}
             />
+            {named ? <Name aria-hidden="true">{one.name}</Name> : null}
           </Dot>
         ))}
       </Radios>
-      <OwnColor {...{ value, logo, disabled, onChange }} set={!isDot} />
+      <OwnColor {...{ value, logo, disabled, named, onChange }} set={!isDot} />
     </Row>
   );
 }
