@@ -19,11 +19,14 @@ describe('the groups and teams a course is assigned to', () => {
   it('says what each one is, newest first', async () => {
     const items = [aRule(), unit('u1', true), unit('u2', false)];
     items.push(aRule({ id: 'all', target: { kind: 'organisation' } }));
+    const after = { kind: 'course', afterCourseId: COURSE_ID, name: 'Sales basics' } as const;
+    items.push(aRule({ id: 'after', target: after }));
     api.mockResolvedValue({ ok: true, data: { items, nextCursor: null } });
     expect(await loadAssigned(COURSE_ID)).toEqual({
       kind: 'assigned',
       more: false,
       rows: [
+        { id: 'after', name: 'Sales basics', caption: 'People who finish this course', due: NONE },
         { id: 'all', name: 'Everyone', caption: 'All people in your organization', due: NONE },
         { id: 'u2', name: 'Sales', caption: 'Team, without the teams below it', due: NONE },
         { id: 'u1', name: 'Sales', caption: 'Team, with the teams below it', due: NONE },
