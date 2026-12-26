@@ -1,7 +1,7 @@
 import 'server-only';
 import { CourseEmailsBody, type CourseEmails } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
-import { changeCourseEmails } from '../../../../../_api/course-emails';
+import { changeCourseEmails, fetchCourseEmails } from '../../../../../_api/course-emails';
 import { pictureFailure, type PictureFailure } from '../../../brand/_screen/change';
 
 export type CourseEmailsResult =
@@ -25,4 +25,10 @@ export async function changeEmails(input: unknown): Promise<CourseEmailsResult> 
   }
   revalidatePath('/admin/settings/email');
   return { kind: 'done', emails: answer.data };
+}
+
+/** The setting as it is saved now, for after a change whose answer was lost. */
+export async function readEmails(): Promise<CourseEmails | null> {
+  const answer = await fetchCourseEmails();
+  return answer.ok ? answer.data : null;
 }

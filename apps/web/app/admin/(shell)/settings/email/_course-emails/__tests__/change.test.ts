@@ -1,11 +1,14 @@
 // @vitest-environment node
 import { revalidatePath } from 'next/cache';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { changeCourseEmails } from '../../../../../../_api/course-emails';
-import { changeEmails } from '../change';
+import { changeCourseEmails, fetchCourseEmails } from '../../../../../../_api/course-emails';
+import { changeEmails, readEmails } from '../change';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
-vi.mock('../../../../../../_api/course-emails', () => ({ changeCourseEmails: vi.fn() }));
+vi.mock('../../../../../../_api/course-emails', () => ({
+  changeCourseEmails: vi.fn(),
+  fetchCourseEmails: vi.fn(),
+}));
 
 const EMAILS = { enabled: true, problem: null, notSent: 0, unsure: 0 };
 
@@ -33,4 +36,11 @@ it.each([
 ] as const)('says why it is not saved: %j', async (failure, kind) => {
   vi.mocked(changeCourseEmails).mockResolvedValue({ ok: false, ...failure } as never);
   expect(await changeEmails({ enabled: true })).toEqual({ kind });
+});
+
+it('reads what is saved now, or nothing where that cannot be read', async () => {
+  vi.mocked(fetchCourseEmails).mockResolvedValueOnce({ ok: true, data: EMAILS });
+  expect(await readEmails()).toEqual(EMAILS);
+  vi.mocked(fetchCourseEmails).mockResolvedValueOnce({ ok: false, kind: 'not_found' });
+  expect(await readEmails()).toBeNull();
 });
