@@ -81,7 +81,7 @@ test('a window that stayed open follows what another one did', async ({
   signInAs,
 }) => {
   await signInAs('learner');
-  const page = await pageExpecting([/status of 412/]);
+  const page = await pageExpecting([/status of 412/, /^HTTP 412: /]);
   await page.goto('/settings');
   const other = await context.newPage();
   await other.goto('/settings');
@@ -122,7 +122,33 @@ test('a link whose answer was lost can be replaced', async ({ pageExpecting, sig
   await expect(field(page)).toHaveValue(ADDRESS);
 });
 
+/** In the window as it stands, and not under the bar at the foot of a phone. */
+async function expectInSight(part: Locator): Promise<void> {
+  await expect(part).toBeInViewport({ ratio: 1 });
+  const isOnTop = await part.evaluate((element) => {
+    const { x, y, width, height } = element.getBoundingClientRect();
+    return element.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+  });
+  expect(isOnTop).toBe(true);
+}
+
 for (const look of LEARNER_THEMES) {
+  test(`on a phone the new link is in sight without scrolling, in ${look}`, async ({
+    page,
+    request,
+    signInAs,
+  }) => {
+    await pickTheme(request, await signInAs('it-admin'), look);
+    await signInAs('learner');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/settings');
+    await button(page, 'Make a link').click();
+    await expect(button(page, 'Copy link')).toBeFocused();
+    await expectInSight(cardOf(page).getByText(/shown only this once/));
+    await expectInSight(field(page));
+    await expectInSight(button(page, 'Copy link'));
+  });
+
   test(`fits every window in ${look}, before, with and after a link`, async ({
     page,
     request,
