@@ -36,6 +36,18 @@ the People tab of a course, for anyone enrolled there, with the same permission.
   in UTC. Someone west of UTC can therefore see it end during the afternoon or evening of that day.
 - **After it** nothing of the course opens or saves. Results and completions stay, the
   course stays in the person's lists, and moving or clearing the day opens it again.
+- **In the person's figures and filters** a course that closed before it was completed is neither in
+  progress nor still to start. It is under **All** on their Courses page, with the day it ended.
+  One they had completed stays completed everywhere:
+
+  | When access ended          | Counted as  | Courses page       | Home               |
+  | -------------------------- | ----------- | ------------------ | ------------------ |
+  | Not started, or in between | `ended`     | All                | Not there          |
+  | Completed                  | `completed` | All, and Completed | All, and Completed |
+
+  `GET /me/progress` and `/me/progress/summary` say how many are `ended`, and `total` holds them
+  too. Each course of `GET /me/courses` says in `countedAs` which figure counts it.
+
 - **A due date cannot fall after it** where the date is the person's own. A later date from a group,
   team or learning path does not move the end.
 - **In the API** `PUT` and `PATCH /courses/{id}/enrolments/{userId}` take `endsAt`, with `null` for no

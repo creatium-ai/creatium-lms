@@ -90,3 +90,13 @@ it('says so before anything was opened, and before there is a course', () => {
   show({ courses: { total: 0, notStarted: 0, inProgress: 0, completed: 0 } });
   expect(screen.getByText('No courses yet')).toBeTruthy();
 });
+
+it('says there are no courses only when there are none, not when all of them closed', () => {
+  const closed = { total: 2, notStarted: 0, inProgress: 0, completed: 0, ended: 2 };
+  show({ courses: closed, recent: [] });
+  expect(screen.queryByText('No courses yet')).toBeNull();
+  expect(numbers()).toContain('In progress 0');
+  cleanup();
+  show({ courses: { total: 0, notStarted: 0, inProgress: 0, completed: 0 } });
+  expect(screen.getByText('No courses yet')).toBeTruthy();
+});
