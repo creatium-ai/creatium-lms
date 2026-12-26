@@ -51,7 +51,7 @@ describe('the sentence', () => {
 
     const undone = { action: 'enrolment.mark_removed', details: { courseId: 'c1' }, within };
     expect(said(row(undone))).toBe(
-      'Maria Santos took back the completion mark of Farid Haddad in Fire safety',
+      'Maria Santos undid the completion of Farid Haddad in Fire safety',
     );
     expect(row(undone).facts).toEqual([]);
   });

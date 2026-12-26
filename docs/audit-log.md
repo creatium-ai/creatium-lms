@@ -15,7 +15,7 @@ admins and auditors can read it. Nobody can change or delete a record from the L
 - Teams and divisions, and the people placed in them
 - Courses: created or copied, changed, published, unpublished and deleted
 - People enrolled in a course by hand, and enrollments taken back by hand
-- A course marked as completed for somebody by hand, and the mark taken back
+- A course marked as completed for somebody by hand, and that completion undone
 - Course packages (SCORM and cmi5), changes to a course's modules, and enrollment rules
 - Video uploads, and the course a video is put in or taken out of
 - Captions of a video: added, replaced and removed
@@ -33,7 +33,7 @@ There are two exceptions:
   name it had, so you can still see what it was. A person's name is never kept. What was deleted
   before this was added stays without a name.
 - When somebody marks a course as completed by hand, the record keeps the day and the reason they
-  wrote. Both stay in the log for good, also after the mark is taken back.
+  wrote. Both stay in the log for good, also after the completion is undone.
 
 ## What is not recorded
 

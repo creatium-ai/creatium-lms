@@ -28,7 +28,7 @@ column. Someone enrolled in two courses counts twice in both. The list of course
 with the enrollments they keep, so its rows can add up to more than the completion rate counts.
 
 - **Marked by hand:** a course that somebody marked as completed for a person counts like any other,
-  on the day it was marked for. Taking the mark back takes it out of the numbers again, unless the
+  on the day it was marked for. Undoing the completion takes it out of the numbers again, unless the
   person has completed the course themselves.
 - **Days:** a day is the 24 hours before the moment the page was read, not a calendar day, so time
   zones do not move the numbers. The page and the file say at what time a day ends, in UTC. Two files
@@ -76,7 +76,7 @@ courses, no file is made and the page says so.
 | `GET /progress/courses?unit=<id>`         | Courses, with learners and how many have completed |
 
 `PUT /courses/<id>/enrolments/<user>/completion` marks a course as completed for one person, with
-`{ "day": "2026-12-01", "reason": "Attended the class" }`, and `DELETE` takes the mark back. Both need
+`{ "day": "2026-12-01", "reason": "Attended the class" }`, and `DELETE` undoes the completion. Both need
 `enrolments.manage`. Neither touches what the person completed themselves. The lists of learners and
 of a person's courses then have `completionMark`, with the day, the reason and who marked it. Show that
 `day`: `completedAt` is a time near it, which can be on the date before.

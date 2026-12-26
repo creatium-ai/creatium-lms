@@ -76,7 +76,7 @@ export function registerCompletionMark(api: Api, db: () => Database): void {
         throw NOT_TAKEN_BACK[result.status]();
       }
       const { courseId, userId: personId } = params;
-      log({ level: 'info', msg: 'completion by hand taken back', courseId, personId });
+      log({ level: 'info', msg: 'completion by hand undone', courseId, personId });
       return toEnrolment(result.enrolment);
     },
   });
