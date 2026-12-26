@@ -18,6 +18,8 @@ import { useSeen, type SeenCaptions } from './useSeen';
 
 export interface CaptionsDesk {
   languages: readonly CaptionLanguage[];
+  /** When those the video has now were saved, also after an answer was lost. */
+  savedAt: CaptionsList['savedAt'];
   /** The language something is being done to right now. */
   busy: CaptionLanguage | null;
   /** What came of the last change. */
@@ -99,7 +101,7 @@ function useChange(videoId: string, found: CaptionsList) {
     setMessage(settled.message);
     return settled.message.ok;
   };
-  return { languages: list.languages, seen: known.of, busy, message, run };
+  return { ...list, seen: known.of, busy, message, run };
 }
 
 /** The captions of one video, whatever page shows them. */
