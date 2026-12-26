@@ -1,5 +1,5 @@
 {
-  "id": "227d388f-70b0-43a1-ab74-222947b47015",
+  "id": "125e3a1a-6723-4d34-a4ad-7d9bcedb69c3",
   "prevId": "4ae100b4-2bee-4379-8008-3d9f0f828aa9",
   "version": "7",
   "dialect": "postgresql",
@@ -2893,6 +2893,22 @@
           ],
           "isUnique": false,
           "where": "\"courses\".\"deleted_at\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "courses_deleted_by": {
+          "name": "courses_deleted_by",
+          "columns": [
+            {
+              "expression": "deleted_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"courses\".\"deleted_by\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}

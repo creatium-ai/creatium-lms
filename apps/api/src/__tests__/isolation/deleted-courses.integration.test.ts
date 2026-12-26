@@ -49,6 +49,8 @@ describe('a request that names a deleted course, or something in it', () => {
     module: true,
     item: true,
     pageItem: true,
+    page: true,
+    pagePicture: true,
     itemPicture: true,
     video: true,
   };
