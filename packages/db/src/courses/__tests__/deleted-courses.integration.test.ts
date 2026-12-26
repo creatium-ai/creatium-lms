@@ -244,7 +244,7 @@ describe('a restored course', () => {
 
 describe('the list of deleted courses', () => {
   const list = (more: object = {}) =>
-    listDeletedCourses(t.db, { organisationId: org, limit: 10, ...more });
+    listDeletedCourses(t.db, { organisationId: org, mayReadPeople: true, limit: 10, ...more });
 
   it('has the last one first, with who deleted it and until when it is kept', async () => {
     const [first, second] = [await seeded({ title: 'First' }), await withEverything()];
@@ -255,12 +255,13 @@ describe('the list of deleted courses', () => {
     await remove(second);
     const { items } = await list();
     expect(items.map(({ id }) => id)).toEqual([second, first]);
+    expect((await list({ mayReadPeople: false })).items[0]).toMatchObject({ deletedBy: 'Ann' });
     expect(items[0]).toMatchObject({ deletedBy: 'Ann', moduleCounts: { modules: 1, items: 2 } });
     const days = (items[0].keptUntil.getTime() - items[0].deletedAt.getTime()) / 86_400_000;
     expect(days).toBe(30);
   });
 
-  it('tells by the address who deleted it when they have no name', async () => {
+  it('tells who deleted it by the address when they have no name, to who may see people', async () => {
     const courseId = await seeded();
     const nameless = await seedActor(t.db, org, 'author');
     const [{ email }] = await t.db
@@ -271,6 +272,8 @@ describe('the list of deleted courses', () => {
     expect(email).toMatch(/@/);
     await deleteCourse(t.db, nameless, courseId);
     expect((await list()).items[0]).toMatchObject({ id: courseId, deletedBy: email });
+    const others = await list({ mayReadPeople: false });
+    expect(others.items[0]).toMatchObject({ id: courseId, deletedBy: null });
   });
 
   // Each person who goes is taken out of the courses they deleted, by the database.

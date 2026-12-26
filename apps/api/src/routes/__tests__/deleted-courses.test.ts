@@ -6,7 +6,8 @@ import {
   RestoredCourse,
 } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
-import { seedCourse, seedEnrolment, seedLtiTool } from '@open-lms/db/testing';
+import { seedCourse, seedEnrolment, seedLtiTool, seedUnit } from '@open-lms/db/testing';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { openWorld, type Actor, type World } from '../../__tests__/world.js';
 
@@ -20,6 +21,14 @@ beforeAll(async () => {
   author = await w.actor(['author']);
 });
 afterAll(() => w.close());
+
+async function authorOverOneUnit(): Promise<Actor> {
+  const person = await w.actor(['author']);
+  const orgUnitId = await seedUnit(w.db, w.org);
+  const role = { organisationId: w.org, userId: person.id, role: 'manager', orgUnitId } as const;
+  await w.db.insert(schema.roleAssignments).values(role);
+  return person;
+}
 
 async function deletedCourse(title: string): Promise<string> {
   const id = await seedCourse(w.db, w.org, { title });
@@ -50,6 +59,37 @@ it('lists what was deleted, with until when it can come back', async () => {
   expect(items).toMatchObject([{ id, title: 'Fire safety' }]);
   const { deletedAt, keptUntil } = items[0];
   expect(Date.parse(keptUntil) - Date.parse(deletedAt)).toBe(30 * DAY_MS);
+});
+
+it('names who deleted a course by the address only to those who may see people', async () => {
+  const nameless = await w.actor(['author']);
+  const [{ email }] = await w.db
+    .update(schema.users)
+    .set({ displayName: null })
+    .where(eq(schema.users.id, nameless.id))
+    .returning();
+  const id = await seedCourse(w.db, w.org, { title: 'Ladders' });
+  expect((await nameless.call('delete', `/courses/${id}`)).status).toBe(200);
+
+  const readers = {
+    author: [author, null],
+    'author who manages one team': [await authorOverOneUnit(), null],
+    'author who is a manager': [await w.actor(['author', 'manager']), email],
+    admin: [await w.actor(['admin']), email],
+  } as const;
+  for (const [who, [reader, deletedBy]] of Object.entries(readers)) {
+    const { status, body } = await reader.call('get', '/deleted-courses?search=ladders');
+    expect([who, status, body.items]).toMatchObject([who, 200, [{ id, deletedBy }]]);
+    expect(JSON.stringify(body).includes(email)).toBe(deletedBy === email);
+  }
+  const answers = [
+    await author.call('post', `/deleted-courses/${id}/restore`),
+    await author.call('delete', `/courses/${id}`),
+    await author.call('delete', seenIn(await list('?search=ladders'))),
+  ];
+  expect(answers.map(({ status }) => status)).toEqual([200, 200, 200]);
+  expect(JSON.stringify(answers.map(({ body }) => body))).not.toContain('@');
+  expect((await author.call('get', '/audit-events')).status).toBe(403);
 });
 
 it('goes on where a page ended', async () => {

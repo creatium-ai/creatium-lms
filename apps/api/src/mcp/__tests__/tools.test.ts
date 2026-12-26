@@ -118,7 +118,7 @@ describe('the arguments of a call', () => {
   });
 });
 
-it('sends yes and no as text, as the query of a request has them', () => {
+it('sends yes, no and a number as text, as the query of a request has them', () => {
   const args = asText({ published: false, limit: 5, search: 'a' });
-  expect(args).toEqual({ published: 'false', limit: 5, search: 'a' });
+  expect(args).toEqual({ published: 'false', limit: '5', search: 'a' });
 });

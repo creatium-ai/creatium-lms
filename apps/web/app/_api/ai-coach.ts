@@ -1,5 +1,5 @@
 import 'server-only';
-import { AiCoach, AiCoachPicture, type AiCoachBody, type PictureBody } from '@open-lms/contracts';
+import { AiCoach, AiCoachPicture, type AiCoachChange, type PictureBody } from '@open-lms/contracts';
 import { callAdminApi, type ApiResult as AdminResult, type ApiSession } from './admin-call';
 import { callApi, type ApiCallContext, type ApiResult } from './call';
 
@@ -28,7 +28,7 @@ export const readAiCoachToEdit = (session?: ApiSession): Promise<AdminResult<AiC
   callAdminApi({ path: '/me/ai-coach', shape: AiCoach }, session);
 
 export const saveAiCoach = (
-  body: AiCoachBody,
+  body: AiCoachChange,
   session?: ApiSession,
 ): Promise<AdminResult<AiCoach>> =>
   callAdminApi({ method: 'PUT', path: PATH, body, shape: AiCoach }, session);

@@ -1,11 +1,14 @@
 import { McpConnection, McpSettings, type McpToolGroup } from '@open-lms/contracts';
 import { getMcpSettings, schema } from '@open-lms/db';
+import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   startIdentityProvider,
   type FakeIdentityProvider,
 } from '../../__tests__/identity-provider.js';
+import { PERSON, signedInAs, testApp } from '../../__tests__/test-app.js';
 import { openWorld, type Actor, type World } from '../../__tests__/world.js';
+import { registerMcpSettings } from '../../routes/mcp-settings.js';
 import { assistantApp, assistantToken } from './assistant-app.js';
 import { rpc } from './mcp-client.js';
 
@@ -132,6 +135,7 @@ describe('the settings of the groups', () => {
       ['learning', true],
       ['courses', false],
       ['people', false],
+      ['progress', false],
     ]);
     expect(namesOf(groups?.slice(0, 2))).toEqual(ALL);
     expect(groups?.[1].tools[2]).toEqual({
@@ -141,11 +145,10 @@ describe('the settings of the groups', () => {
     });
   });
 
-  it('leave a group without a tool out, and a save of the others does not turn it on', async () => {
-    const { id, admin, settings, turnOff, turnOn } = await company();
+  it('keep a group that a save does not name as it is', async () => {
+    const { id, admin, turnOff, turnOn } = await company();
     const startsOff = ['people', 'progress'];
     expect((await getMcpSettings(w.db, id)).groupsOff).toEqual(startsOff);
-    expect(idsOf((await settings()).groups)).toEqual(['learning', 'courses', 'people']);
 
     await turnOff('courses');
     expect((await getMcpSettings(w.db, id)).groupsOff).toEqual(['courses', ...startsOff]);
@@ -179,7 +182,7 @@ describe('the settings of the groups', () => {
     const older = { enabled: true, chatgpt: true, claude: false, version };
     expect((await admin.call('patch', SETTINGS, older)).status).toBe(200);
     const off = (await settings()).groups?.filter(({ on }) => !on);
-    expect(idsOf(off)).toEqual(['courses', 'people']);
+    expect(idsOf(off)).toEqual(['courses', 'people', 'progress']);
   });
 
   it('are kept in the log by their ids alone', async () => {
@@ -192,7 +195,6 @@ describe('the settings of the groups', () => {
 
   it.each([
     ['a group that does not exist', [{ id: 'other', on: true }]],
-    ['a group without a tool here, so no page could show it', [{ id: 'progress', on: true }]],
     ['the same group twice', ['on', 'off'].map((to) => ({ id: 'courses', on: to === 'on' }))],
   ])('refuse %s, and change nothing', async (_what, groups) => {
     const { id, admin } = await company();
@@ -200,6 +202,17 @@ describe('the settings of the groups', () => {
     const answer = await admin.call('patch', SETTINGS, body);
     expect([answer.status, answer.body.error.code]).toEqual([400, 'validation_failed']);
     expect(await getMcpSettings(w.db, id)).toMatchObject({ claude: true, version: 0 });
+  });
+
+  it('refuse a group this server has no tool of, as no page could show it', async () => {
+    const { id: organisationId } = await company();
+    const admin = signedInAs({ ...PERSON, organisationId, permissions: ['platform.manage'] });
+    const { app } = testApp((api) => registerMcpSettings(api, () => w.db, 'https://x.test'), admin);
+    const groups = [{ id: 'progress', on: true }];
+    const body = { enabled: true, chatgpt: true, claude: false, version: 0, groups };
+    const answer = await request(app).patch(SETTINGS).send(body);
+    expect([answer.status, answer.body.error.code]).toEqual([400, 'validation_failed']);
+    expect((await request(app).get(SETTINGS)).body).toMatchObject({ claude: true, groups: [] });
   });
 });
 
