@@ -10,7 +10,7 @@ import { holdAnyCategory } from './category-lock.js';
 import { type LinkedCourse, rowsOf } from './linked-modules.js';
 import { notDeleted } from './not-deleted.js';
 import { sameText } from './same-text.js';
-import { sameId } from './sample.js';
+import { inSmallLetters, sameId } from './sample.js';
 
 /** A title of the file that courses of the company have already, and how many of them do. */
 export interface TitleHere {
@@ -98,7 +98,7 @@ async function importAll(
   // The company is part of every id: whatever key is sent, it finds and makes nothing elsewhere.
   const drafts = asked.map((course) => ({
     ...course,
-    id: sameId('course-import', organisationId, key, course.title),
+    id: sameId('course-import', organisationId, inSmallLetters(key), course.title),
   }));
   const ids = drafts.map(({ id }) => id);
   // Also those that are deleted: their ids are taken for as long as they can come back.
