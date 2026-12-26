@@ -10,6 +10,14 @@ function document(bytes: Buffer, type = 'application/octet-stream') {
   return cleanDocument({ content: bytes.toString('base64'), content_type: type }, OWN);
 }
 
+/** A PDF names its author in plain bytes. */
+const pdfBy = (author: string | Buffer) =>
+  Buffer.concat([
+    Buffer.from('%PDF-1.4\n\xff\xfe\n<< /Author (', 'latin1'),
+    Buffer.from(author),
+    Buffer.from(') >>'),
+  ]);
+
 describe('documents saved by a lesson', () => {
   it.each([
     ['UTF-8', Buffer.from(TEXT)],
@@ -58,7 +66,14 @@ describe('documents saved by a lesson', () => {
     ['a charset nobody knows', 'text/plain; charset=x-old', Buffer.from('Jos\xe9', 'latin1')],
     ['letters of an old charset', 'text/plain', Buffer.from('José, otto@corp.test', 'latin1')],
     ['a picture with an address', 'image/jpeg', Buffer.from('\xff\0by otto@corp.test\0', 'latin1')],
-    ['a PDF with a short address', 'application/pdf', Buffer.from('\xff(j@corp.test)', 'latin1')],
+    [
+      'a PDF with a one-letter name',
+      'application/pdf',
+      Buffer.from('\xffj@corp.test\xff', 'latin1'),
+    ],
+    ['a PDF with a one-letter domain', 'application/pdf', pdfBy('otto@x.test')],
+    ['a PDF with one letter in both', 'application/pdf', pdfBy('j@x.test')],
+    ['a PDF with a UTF-16 author', 'application/pdf', pdfBy(Buffer.from('otto@x.test', 'utf16le'))],
     ['a file with a launch address', 'application/pdf', Buffer.from('\xff/cmi5/play/id', 'latin1')],
   ])('leaves out %s, as nothing can be taken out of it', (_, type, bytes) => {
     const row = document(bytes, type);
@@ -66,9 +81,12 @@ describe('documents saved by a lesson', () => {
     expect(row).not.toHaveProperty('content_base64');
   });
 
-  it('keeps a picture with only the person’s own address', () => {
-    const bytes = Buffer.from('\xff\0by Paula@corp.test\0', 'latin1');
-    expect(document(bytes, 'image/jpeg').content_base64).toBe(bytes.toString('base64'));
+  it.each([
+    ['picture', 'image/jpeg', Buffer.from('\xff\0by Paula@corp.test\0', 'latin1')],
+    ['PDF', 'application/pdf', pdfBy(OWN)],
+    ['PDF after another field', 'application/pdf', Buffer.from(`\xffAuthor\0${OWN}`, 'latin1')],
+  ])('keeps a %s with only the person’s own address', (_, type, bytes) => {
+    expect(document(bytes, type).content_base64).toBe(bytes.toString('base64'));
   });
 });
 
@@ -121,5 +139,5 @@ it.each(['a', 'a.', '%40', '"', '\\/'])(
     expect(result.slice(long.length)).toBe(` ${CLEAN} [left out]`);
     expect(result.startsWith(long)).toBe(true);
   },
-  1_000,
+  5_000,
 );

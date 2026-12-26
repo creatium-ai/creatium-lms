@@ -2,10 +2,12 @@ import { isUtf8 } from 'node:buffer';
 import { addressOf, cleanSaved, cleanText, LEFT_OUT } from './clean.js';
 import { type PersonRow } from './types.js';
 
-// What an address looks like in the bytes of a picture or a PDF. Stricter than in text, so that
-// chance hardly ever makes one. It looks back from the @, so long runs of letters cost nothing.
+// What an address looks like in the bytes of a picture or a PDF. It looks back from the @, so long
+// runs of letters cost nothing.
 const RAW_ADDRESS =
-  /(?<=([\w.+-]{2,64}|[\s<>("':]\w))(?:@|%40)([a-z\d-]{2,63}(?:\.[a-z\d-]{1,63}){0,8}\.[a-z]{2,63})/gi;
+  /(?<=([\w.+-]{1,64}))(?:@|%40)(([a-z\d-]{1,63})(?:\.[a-z\d-]{1,63}){0,8}\.[a-z]{2,63})/gi;
+const BEFORE_WORD = /[\s<>("':]/;
+const WIDE_LETTERS = /(?:[^\0]\0){4,}/g;
 const LAUNCH = /(?:scorm|cmi5)(?:\\?\/|%(?:25)?2f)(?:play|fetch)/i;
 
 const isText = (type: string): boolean => /^\s*text\/|[/+](?:json|xml|javascript)\b/i.test(type);
@@ -55,17 +57,22 @@ function mayNameOthers(bytes: Buffer, type: string, email: string): boolean {
   if (charset !== undefined && decoderOf(charset) === undefined) {
     return true;
   }
-  // Without the zeros, UTF-16 shows its addresses too.
-  const raw = bytes.toString('latin1').replaceAll('\0', '');
+  // Without the zeros between its letters, UTF-16 shows its addresses too.
+  const raw = bytes.toString('latin1').replace(WIDE_LETTERS, (run) => run.replaceAll('\0', ''));
   if (LAUNCH.test(raw)) {
     return true;
   }
   return isText(type) || charset !== undefined
     ? /@|%40/.test(raw)
-    : [...raw.matchAll(RAW_ADDRESS)].some(
-        ([, before, domain]) =>
-          addressOf(`${before.replace(/^[^\w.+-]/, '')}@${domain}`) !== addressOf(email),
-      );
+    : [...raw.matchAll(RAW_ADDRESS)].some((found) => isOfAnother(found, email));
+}
+
+/** One letter on both sides, as in a@b.co, is mostly chance, unless it is a word of its own. */
+function isOfAnother(found: RegExpExecArray, email: string): boolean {
+  const [, name, domain, label] = found;
+  const isChance =
+    name.length + label.length === 2 && !BEFORE_WORD.test(found.input[found.index - 2] ?? ' ');
+  return !isChance && addressOf(`${name}@${domain}`) !== addressOf(email);
 }
 
 /**
