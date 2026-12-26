@@ -1046,7 +1046,9 @@ What to know:
   company's page.
 - **Two-step sign-in still applies.** An admin who has a password and still has to set up an
   authenticator gets the usual sign-in.
-- For now nobody can see or undo that tie on a page. A new LMS password does not end it.
+- **People see and end that tie** under **Your account** in the admin area, or under **Settings** as a
+  learner. A new or reset LMS password ends it too. The next time, Google has to prove the email
+  again.
 - With half of the settings the button stays hidden, and the API log names the one that is missing.
 - If Google is [set up in Keycloak](sign-in-providers.md) already, that button stays the only one.
 

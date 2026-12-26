@@ -8,6 +8,8 @@ import { findingsIn, sourcesIn } from './course-reads.js';
 // a deleted course never has. The others are here, each with the reason why it needs neither.
 const NEEDS_NEITHER: Record<string, string[]> = {
   'the caller holds the course, and found it with the condition': [
+    'courses/copy/modules.ts addModules',
+    'courses/copy/modules.ts copyModules',
     'courses/cover.ts dropPicture',
     'courses/cover.ts removeCoursePicture',
     'courses/delete.ts deleteCourse',
@@ -50,7 +52,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
   'files are kept, and counted, for as long as the course can come back': [
     'company-storage.ts companyStorageBytes',
     'company-storage.ts replacedBytes',
-    'company-storage.ts scormBytes',
+    'company-storage.ts videoBytes',
     'lesson-pages/copy.ts isPageTaken',
     'lesson-pages/sweep.ts sweepPages',
     'videos/sweep.ts claimVideoGarbage',

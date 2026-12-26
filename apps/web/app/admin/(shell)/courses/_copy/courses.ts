@@ -214,6 +214,7 @@ export const MARK_COPY = {
   added: 'Course saved as a draft. Publish it when it is ready for learners.',
   kept: 'The course is saved as a draft, but it could not be published. Try again.',
   changed: 'Changes saved.',
+  copied: 'This is your copy. It is a draft, and nobody is enrolled.',
 } as const;
 
 export const MISSING_COPY = {
