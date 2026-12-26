@@ -126,9 +126,9 @@ function Dialogs({ course, open, onOpen, onDone, onSaid }: DialogsProps): JSX.El
     <AssignDialog
       courseId={course.id}
       onClose={() => onOpen(null)}
-      onAssigned={(name, created) => {
+      onAssigned={({ audience }, created) => {
         onOpen(null);
-        onSaid(assignedText(name, created));
+        onSaid(assignedText(audience, created));
       }}
     />
   ) : null;

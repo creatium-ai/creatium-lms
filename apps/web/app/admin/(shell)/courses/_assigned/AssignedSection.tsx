@@ -16,21 +16,24 @@ import {
 import { AssignDialog } from './AssignDialog';
 import { AssignedList } from './AssignedList';
 import type { AssignedView } from './load';
-import type { AssignedRow } from './model';
+import { dueNameOf, type AssignedRow } from './model';
 import * as S from './styles';
+import type { OnAssigned } from './useAssign';
 import { useUnassign, type Unassign } from './useUnassign';
 
 const NO_ROWS: readonly AssignedRow[] = [];
 
 function RemoveQuestion({ unassign }: { unassign: Unassign }): JSX.Element {
-  const name = useLast(unassign.asking?.name);
+  const { asking } = unassign;
+  const title = useLast(asking === null ? undefined : removeTitle(asking));
+  const message = useLast(asking === null ? undefined : removeBody(asking));
   return (
     <ConfirmDialog
-      open={unassign.asking !== null}
+      open={asking !== null}
       onClose={unassign.cancel}
       onConfirm={() => void unassign.remove()}
-      title={removeTitle(name)}
-      message={removeBody(name)}
+      title={title}
+      message={message}
       confirmLabel={C.remove}
       tone="danger"
       loading={unassign.busy}
@@ -48,11 +51,11 @@ interface RowDueProps {
 const RowDue = ({ courseId, row, say, onClose }: RowDueProps): JSX.Element => (
   <ChangeDue
     withDays
-    name={row.name}
+    name={dueNameOf(row)}
     due={row.due}
     send={(due) => changeRuleDueAction(courseId, row.id, due)}
     onSaved={() => {
-      say(dueChanged(row.name));
+      say(dueChanged(dueNameOf(row)));
       onClose();
     }}
     onClose={onClose}
@@ -90,9 +93,9 @@ function Assigned({ courseId, view, canAssign }: AssignedProps): JSX.Element {
   const [open, setOpen] = useState<'assign' | AssignedRow | null>(null);
   const close = (): void => setOpen(null);
   const titleId = useId();
-  const assigned = (name: string, created: boolean): void => {
+  const assigned: OnAssigned = ({ audience }, created) => {
     close();
-    unassign.say(assignedText(name, created));
+    unassign.say(assignedText(audience, created));
   };
   return (
     <S.Section role="region" aria-labelledby={titleId}>
@@ -128,7 +131,7 @@ export interface AssignedSectionProps extends Omit<AssignedProps, 'view'> {
   view: AssignedView | null | undefined;
 }
 
-/** The groups and teams that get the course, with adding one and taking one away. */
+/** Who gets the course by a rule, with adding one and taking one away. */
 export function AssignedSection({ view, ...rest }: AssignedSectionProps): JSX.Element | null {
   return view && view.kind !== 'missing' ? <Assigned {...rest} view={view} /> : null;
 }

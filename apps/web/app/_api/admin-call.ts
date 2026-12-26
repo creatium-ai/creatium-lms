@@ -18,8 +18,11 @@ export type ApiFailure =
   | { kind: 'account'; state: AccountState }
   | { kind: 'forbidden' }
   | { kind: 'not_found' }
-  /** Refused as things stand; `paths` names what, as `body.name` or `children`, when the API says. */
-  | { kind: 'conflict'; paths?: string[]; companyLimit?: CompanyLimit }
+  /**
+   * Refused as things stand; `paths` names what, as `body.name` or `children`, when the API says.
+   * `circle`: the titles of courses that would give each other.
+   */
+  | { kind: 'conflict'; paths?: string[]; companyLimit?: CompanyLimit; circle?: string[] }
   /** The API refused the input; `paths` names what, as `body.email` or `query.cursor`. */
   | { kind: 'invalid'; paths: string[] }
   /** The API stopped a search that took too long. */
@@ -89,6 +92,10 @@ const REFUSALS: Partial<Record<ErrorCode, Refusal>> = {
     status: 409,
     failure: ({ paths = [] }) =>
       paths.length > 0 ? { kind: 'conflict', paths } : { kind: 'conflict' },
+  },
+  course_circle: {
+    status: 409,
+    failure: ({ circle = [] }) => ({ kind: 'conflict', circle }),
   },
   validation_failed: {
     status: 400,

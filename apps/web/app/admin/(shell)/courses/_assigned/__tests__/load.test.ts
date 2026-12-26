@@ -26,7 +26,13 @@ describe('the groups and teams a course is assigned to', () => {
       kind: 'assigned',
       more: false,
       rows: [
-        { id: 'after', name: 'Sales basics', caption: 'People who finish this course', due: NONE },
+        {
+          id: 'after',
+          name: 'Sales basics',
+          caption: 'People who finish this course',
+          due: NONE,
+          afterCourse: true,
+        },
         { id: 'all', name: 'Everyone', caption: 'All people in your organization', due: NONE },
         { id: 'u2', name: 'Sales', caption: 'Team, without the teams below it', due: NONE },
         { id: 'u1', name: 'Sales', caption: 'Team, with the teams below it', due: NONE },

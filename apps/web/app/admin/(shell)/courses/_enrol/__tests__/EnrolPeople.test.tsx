@@ -125,7 +125,7 @@ describe('leaving for a group or team', () => {
   it('closes the enrol dialog and opens the one that assigns', async () => {
     const dialog = await open();
     fireEvent.click(dialog.getByRole('button', { name: 'Assign to a group or team' }));
-    const assign = within(screen.getByRole('dialog', { name: 'Assign to a group or team' }));
+    const assign = within(screen.getByRole('dialog', { name: 'Assign this course' }));
     expect(assign.getByRole('button', { name: /Group or team/ })).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: 'Enroll people in Price talk' })).toBeNull();
     expect(enrolRoundAction).not.toHaveBeenCalled();
