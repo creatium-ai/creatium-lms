@@ -3,7 +3,7 @@ import type { CourseWas, UpdateCourseBody } from '@open-lms/contracts';
 import { z } from 'zod';
 import { fetchCourse } from '../../../../_api/courses';
 import type { ApiFailure } from '../../../../_api/admin-call';
-import { CONTENT_FIELDS, secondsOf, valuesOf, type FormValues } from '../_form/course-form';
+import { CONTENT_FIELDS, rulesOf, secondsOf, type FormValues } from '../_form/course-form';
 import { taken } from '../_form/keep-parts';
 import { linesOf } from '../_form/objectives';
 import { MOST_UNANSWERED, seenFormOf } from '../_form/seen-form';
@@ -12,6 +12,8 @@ import { failureOf, type Failure } from './outcome';
 /** What the form knows of the course it changes. */
 interface Opened {
   values: FormValues;
+  /** Its uploaded video. */
+  videoId: string | null;
   /** When the course was last changed before the form opened with it. */
   updatedAt: string;
   /** Earlier saves that got no answer: each of them may have been stored. */
@@ -21,6 +23,7 @@ interface Opened {
 export const openedWith = <Values extends z.ZodType>(values: Values) =>
   z.strictObject({
     values,
+    videoId: z.guid().nullable(),
     updatedAt: z.string().max(40),
     unanswered: z.array(values).max(MOST_UNANSWERED),
   });
@@ -32,28 +35,32 @@ type Detail = (typeof DETAILS)[number];
 const fieldsOf = (detail: Detail): readonly (keyof FormValues)[] =>
   detail === 'content' ? CONTENT_FIELDS : [detail];
 
+/** The values of a form, and the uploaded video the course had with them. */
+type Known = Pick<Opened, 'values' | 'videoId'>;
+
 /** What the course opens, as one value. A video without an address is an uploaded file. */
-function contentIn(values: FormValues): CourseWas['content'] {
+function contentIn({ values, videoId }: Known): CourseWas['content'] {
   const url = values.url.trim();
   if (values.kind === 'link') {
     return url === '' ? null : { kind: 'link', url, completionRule: values.completionRule };
   }
   const video = { kind: 'video', completionPercent: Number(values.percent) } as const;
   return url === ''
-    ? { ...video, durationSeconds: null }
+    ? { ...video, durationSeconds: null, ...(videoId ? { videoId } : {}) }
     : { ...video, url, durationSeconds: secondsOf(values) };
 }
 
 /** A detail as it would be stored, so that spaces around it are no change. */
-function plain(values: FormValues, detail: Detail): string {
+function plain(known: Known, detail: Detail): string {
+  const { values } = known;
   if (detail === 'content') {
-    return JSON.stringify(contentIn(values));
+    return JSON.stringify(contentIn(known));
   }
   return detail === 'objectives'
     ? linesOf(values.objectives).filter(Boolean).join('\n')
     : values[detail].trim();
 }
-const isSame = (one: FormValues, other: FormValues, field: Detail): boolean =>
+const isSame = (one: Known, other: Known, field: Detail): boolean =>
   plain(one, field) === plain(other, field);
 
 /**
@@ -65,23 +72,26 @@ async function knownNow(
   id: string,
   values: FormValues,
   opened: Opened,
-): Promise<{ ok: true; was: FormValues } | { ok: false; refusal: Failure }> {
-  const { unanswered } = opened;
-  const unsure = DETAILS.filter((field) =>
-    unanswered.some((sent) => !isSame(sent, opened.values, field)),
-  );
+): Promise<{ ok: true; was: Known } | { ok: false; refusal: Failure }> {
+  const { videoId } = opened;
+  const unanswered = opened.unanswered.map((sent) => ({ values: sent, videoId }));
+  const unsure = DETAILS.filter((field) => unanswered.some((sent) => !isSame(sent, opened, field)));
   if (unsure.length === 0) {
-    return { ok: true, was: opened.values };
+    return { ok: true, was: opened };
   }
   const now = await fetchCourse(id);
   if (!now.ok) {
     return { ok: false, refusal: failureOf(now) };
   }
-  const stored = valuesOf(now.data);
-  const own = [values, ...unanswered];
-  const mine = now.data.updatedAt === opened.updatedAt ? [...own, opened.values] : own;
+  const { initial, file } = seenFormOf(now.data);
+  const stored = { values: initial, videoId: file?.videoId ?? null };
+  const own = [{ values, videoId }, ...unanswered];
+  const mine = now.data.updatedAt === opened.updatedAt ? [...own, opened] : own;
   return unsure.every((field) => mine.some((one) => isSame(one, stored, field)))
-    ? { ok: true, was: { ...opened.values, ...taken(stored, unsure.flatMap(fieldsOf)) } }
+    ? {
+        ok: true,
+        was: { videoId, values: { ...opened.values, ...taken(initial, unsure.flatMap(fieldsOf)) } },
+      }
     : { ok: false, refusal: { kind: 'changed_meanwhile', now: seenFormOf(now.data) } };
 }
 
@@ -89,12 +99,14 @@ async function knownNow(
 function changesSince(
   { title, description, objectives, content, ...rest }: UpdateCourseBody,
   values: FormValues,
-  known: FormValues,
+  known: Known,
 ): UpdateCourseBody {
   const details = { title, description, objectives, content };
-  const was = { ...known, objectives: linesOf(known.objectives), content: contentIn(known) };
+  const before = known.values;
+  const was = { ...before, objectives: linesOf(before.objectives), content: contentIn(known) };
+  const now = { ...known, values };
   const changed = DETAILS.filter(
-    (field) => details[field] !== undefined && !isSame(values, known, field),
+    (field) => details[field] !== undefined && !isSame(now, known, field),
   );
   return {
     ...rest,
@@ -138,6 +150,10 @@ export async function refusalOf(id: string, failure: ApiFailure): Promise<Failur
   const now = await fetchCourse(id);
   if (!now.ok && now.kind === 'not_found') {
     return failureOf(now);
+  }
+  if (now.ok && failure.paths.includes('content') && rulesOf(now.data).contentFixed) {
+    // It became a package or a tool by now, which this form does not replace.
+    return { kind: 'conflict' };
   }
   return { kind: 'changed_meanwhile', now: now.ok ? seenFormOf(now.data) : null };
 }

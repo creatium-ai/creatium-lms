@@ -2,7 +2,7 @@ import type { UpdateCourseBody } from '@open-lms/contracts';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { aCourse } from '../../../../../../test/courses';
+import { aCourse, anUploadedVideo } from '../../../../../../test/courses';
 import { renderInTheme } from '../../../../../../test/render';
 import type { Course } from '../../../../../_api/course-shape';
 import { fetchCourse, updateCourse } from '../../../../../_api/courses';
@@ -14,9 +14,22 @@ import { seenFormOf } from '../seen-form';
 
 // What a course opens, told without the parts a change of it does not have.
 const plainContent = vi.hoisted(() => (value: unknown) => {
-  const { file: _, ...content } = (value ?? {}) as Record<string, unknown>;
-  return 'kind' in content ? Object.entries(content).sort() : value;
+  const { file, ...content } = (value ?? {}) as Record<string, unknown>;
+  if (!('kind' in content)) {
+    return value;
+  }
+  const { videoId } = (file ?? content) as { videoId?: string };
+  const { kind, completionPercent } = content;
+  // The length and the address of a file are no part of a change to it.
+  return videoId ? [kind, completionPercent, videoId] : Object.entries(content).sort();
 });
+const isKept = vi.hoisted(
+  () => (value: unknown) =>
+    (value as { kind?: string } | null)?.kind === 'video' && !('url' in (value as object)),
+);
+interface Watched {
+  completionPercent: number;
+}
 const router = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() };
 vi.mock('next/navigation', () => ({
   useRouter: () => router,
@@ -48,15 +61,24 @@ vi.mock('../../../../../_api/courses', () => ({
     const sent = Object.entries(changes).filter(([, value]) => value !== undefined);
     const same = (one: unknown, other: unknown) =>
       JSON.stringify(plainContent(one) || null) === JSON.stringify(plainContent(other) || null);
-    const paths = sent.flatMap(([field, value]) =>
-      field in was && !same(was[field as keyof typeof was], now[field]) && !same(value, now[field])
-        ? [field]
-        : [],
-    );
+    const paths = sent.flatMap(([field, value]) => {
+      const before = was[field as keyof typeof was];
+      const { videoId } = (before ?? {}) as { videoId?: string };
+      const mine = isKept(value) ? { ...(value as object), videoId } : value;
+      return field in was && !same(before, now[field]) && !same(mine, now[field]) ? [field] : [];
+    });
     if (paths.length > 0) {
       return { ok: false, kind: 'conflict', paths };
     }
-    api.course = { ...now, ...Object.fromEntries(sent), updatedAt: api.later() };
+    const next = Object.fromEntries(
+      sent.map(([field, value]) => [
+        field,
+        isKept(value)
+          ? { ...(now[field] as object), completionPercent: (value as Watched).completionPercent }
+          : value,
+      ]),
+    );
+    api.course = { ...now, ...next, updatedAt: api.later() };
     return api.isLost ? noAnswer : { ok: true, data: api.course };
   }),
 }));
@@ -260,6 +282,60 @@ describe('a course somebody else changed while its form was open', () => {
     await save();
     await waitFor(() => expect(router.push).toHaveBeenCalled());
     expect(stored().content).toMatchObject({ url: video.url });
+  });
+
+  describe('that plays an uploaded file, which they replaced', () => {
+    const uploaded = { ...anUploadedVideo(), published: false };
+    const file = (videoId: string, fileName: string) =>
+      ({
+        ...uploaded.content,
+        file: { ...(uploaded.content as { file: object }).file, videoId, fileName },
+      }) as Course['content'];
+    const theirs = file('55555555-5555-4555-8555-555555555502', 'second.mp4');
+    const percent = 'Done when they have watched';
+
+    it.each([
+      ['a link', () => type('Address', 'https://mine.example.org/v.mp4')],
+      ['another share to watch', () => type(percent, '95')],
+    ])('asks before %s goes over their file, and names it', async (_, change) => {
+      open(uploaded);
+      elsewhere({ content: theirs });
+      change();
+      await save();
+      await waitFor(() =>
+        expect(message()).toContain('What it opens is now “second.mp4”, an uploaded video'),
+      );
+      expect(stored().content).toEqual(theirs);
+      expect(router.push).not.toHaveBeenCalled();
+      elsewhere({ content: file('55555555-5555-4555-8555-555555555503', 'third.mp4') });
+      await save();
+      await waitFor(() => expect(message()).toContain('“third.mp4”'));
+      await save();
+      await waitFor(() => expect(router.push).toHaveBeenCalled());
+      expect(message()).toBe('');
+    });
+
+    it('keeps it when only the name was changed here', async () => {
+      open(uploaded);
+      elsewhere({ content: theirs });
+      type('Course name', 'Mine');
+      await save();
+      await waitFor(() => expect(router.push).toHaveBeenCalled());
+      expect(stored()).toMatchObject({ title: 'Mine', content: theirs });
+    });
+
+    it('is not named after a save of its own whose answer was lost', async () => {
+      open(uploaded);
+      api.isLost = true;
+      type(percent, '95');
+      await save();
+      await waitFor(() => expect(message()).toContain('could not be reached'));
+      api.isLost = false;
+      type(percent, '80');
+      await save();
+      await waitFor(() => expect(router.push).toHaveBeenCalled());
+      expect(stored().content).toMatchObject({ ...uploaded.content, completionPercent: 80 });
+    });
   });
 
   it('is gone when somebody deleted it', async () => {

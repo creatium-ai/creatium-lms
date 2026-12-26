@@ -31,6 +31,7 @@ const change = (typed: Partial<FormValues>, ...lost: Partial<FormValues>[]) =>
     shownCategory: OPENED.category,
     opened: {
       values: OPENED,
+      videoId: null,
       updatedAt: COURSE.updatedAt,
       unanswered: lost.map((sent) => ({ ...OPENED, ...sent })),
     },
@@ -158,9 +159,14 @@ describe('what a course opens', () => {
     const unanswered = lost ? [{ ...opened, ...lost }] : [];
     return changeCourse(COURSE_ID, {
       values: { ...opened, ...typed },
-      rules: {},
+      rules: { keepsFile: true },
       shownCategory: opened.category,
-      opened: { values: opened, updatedAt: COURSE.updatedAt, unanswered },
+      opened: {
+        values: opened,
+        videoId: seenFormOf({ ...COURSE, content }).file?.videoId ?? null,
+        updatedAt: COURSE.updatedAt,
+        unanswered,
+      },
     });
   };
 
@@ -170,12 +176,62 @@ describe('what a course opens', () => {
     expect(sent()).toEqual({ content: { ...was, completionPercent: 90 }, was: { content: was } });
   });
 
-  it('is told as a file when it was an uploaded one', async () => {
-    const file = { id: COURSE_ID, name: 'a.mp4', sizeBytes: 9 } as never;
-    await save({ ...video, url: null, file }, link('https://mine.example.org/'));
+  const uploaded = (videoId: string) =>
+    ({ ...video, url: null, file: { videoId, fileName: 'a.mp4' } }) as Course['content'];
+  const OWN = '66666666-6666-4666-8666-666666666601';
+  const THEIRS = '66666666-6666-4666-8666-666666666602';
+
+  it.each([
+    ['a link is saved', link('https://mine.example.org/')],
+    ['the share to watch is changed', { percent: '95' }],
+  ])('is told as the file it was when %s', async (_, typed) => {
+    await save(uploaded(OWN), typed);
     expect(sent()?.was).toEqual({
-      content: { kind: 'video', completionPercent: 80, durationSeconds: null },
+      content: { kind: 'video', videoId: OWN, completionPercent: 80, durationSeconds: null },
     });
+  });
+
+  it.each([
+    ['is saved again after a lost answer while it is the same file', OWN, 'saved'],
+    ['is left to the author when another file is there after it', THEIRS, 'changed_meanwhile'],
+  ])('%s', async (_, videoId, kind) => {
+    const opened = valuesOf({ ...COURSE, content: uploaded(OWN) });
+    const mine = { ...opened, percent: '95' };
+    const content = { ...uploaded(videoId), completionPercent: 95 } as Course['content'];
+    const updatedAt = '2026-12-24T10:00:00.000Z';
+    vi.mocked(fetchCourse).mockResolvedValue({
+      ok: true,
+      data: { ...COURSE, content, updatedAt },
+    });
+    const result = await changeCourse(COURSE_ID, {
+      values: mine,
+      rules: { keepsFile: true },
+      shownCategory: opened.category,
+      opened: {
+        values: opened,
+        videoId: OWN,
+        updatedAt: COURSE.updatedAt,
+        unanswered: [mine],
+      },
+    });
+    expect(result.kind).toBe(kind);
+    expect(updateCourse).not.toHaveBeenCalled();
+  });
+
+  it('is refused as today when it became a package right before the save', async () => {
+    vi.mocked(updateCourse).mockResolvedValue({ ok: false, kind: 'conflict', paths: ['content'] });
+    const before = { ...COURSE, content: link('https://a.example.org/') };
+    const now = { ...COURSE, content: { kind: 'scorm' } } as Course;
+    const opened = valuesOf(before);
+    vi.mocked(fetchCourse)
+      .mockResolvedValueOnce({ ok: true, data: before })
+      .mockResolvedValueOnce({ ok: true, data: now });
+    const result = await changeCourse(COURSE_ID, {
+      values: { ...opened, url: 'https://mine.example.org/' },
+      rules: {},
+      opened: { values: opened, videoId: null, updatedAt: COURSE.updatedAt, unanswered: [] },
+    });
+    expect(result).toEqual({ kind: 'conflict' });
   });
 
   it('is not sent when it is as it was', async () => {
@@ -193,6 +249,7 @@ describe('what a course opens', () => {
       rules: {},
       opened: {
         values: opened,
+        videoId: null,
         updatedAt: COURSE.updatedAt,
         unanswered: [{ ...opened, url: mine }],
       },

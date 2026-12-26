@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EMPTY_FORM, type FormValues } from '../course-form';
+import type { SeenFile } from '../seen-form';
 import { withTheirs } from '../their-changes';
 
 const WAS: FormValues = {
@@ -8,8 +9,12 @@ const WAS: FormValues = {
   objectives: 'Ask first',
   url: 'https://a.example.org/',
 };
-const over = (typed: Partial<FormValues>, now: Partial<FormValues>) =>
-  withTheirs(WAS, { ...WAS, ...typed }, { ...WAS, ...now });
+const seen = (initial: Partial<FormValues>, file: SeenFile | null = null) => ({
+  initial: { ...WAS, ...initial },
+  file,
+});
+const over = (typed: Partial<FormValues>, now: Partial<FormValues>, file?: SeenFile) =>
+  withTheirs(seen({}), { ...WAS, ...typed }, seen(now, file));
 const said = (typed: Partial<FormValues>, now: Partial<FormValues>) =>
   over(typed, now).clashes.map(({ label, theirs }) => `${label} is now ${theirs}`);
 
@@ -66,11 +71,38 @@ describe('what someone else saved while a course form was open', () => {
       { completionRule: 'on_open' },
       '“https://a.example.org/”, a page or PDF, done once it is opened',
     ],
-    [{ kind: 'video', url: '', percent: '70' }, 'an uploaded video, done at 70%'],
     [{ url: '' }, 'empty'],
   ] as const)('says what it opens now: %o', (now, words) => {
     expect(said({ url: 'https://mine.example.org/' }, now)).toEqual([
       `What it opens is now ${words}`,
     ]);
+  });
+
+  describe('when it was an uploaded file', () => {
+    const FILE = { kind: 'video', url: '', percent: '70' } as const;
+    const OLD = { videoId: '1', fileName: 'old.mp4' };
+    const NEW = { videoId: '2', fileName: 'new.mp4' };
+    const LINK = { kind: 'link', url: 'https://mine.example.org/' } as const;
+    const replaced = (typed: Partial<FormValues>, now = seen(FILE, NEW)) =>
+      withTheirs(seen(FILE, OLD), { ...WAS, ...FILE, ...typed }, now);
+
+    it.each([
+      ['a link', LINK],
+      ['another share to watch', { percent: '95' }],
+    ])('names the file that is there now to who typed %s', (_, typed) => {
+      const kept = replaced(typed);
+      expect(kept.clashes).toEqual([
+        { label: 'What it opens', theirs: '“new.mp4”, an uploaded video, done at 70%' },
+      ]);
+      expect(kept.values).toEqual({ ...WAS, ...FILE, ...typed });
+    });
+
+    it('says that they changed something when nobody typed over it', () => {
+      expect(replaced({ title: 'Mine' })).toMatchObject({ clashes: [], hasOthers: true });
+    });
+
+    it('is no difference where both gave it the same link', () => {
+      expect(replaced(LINK, seen({ ...FILE, ...LINK })).clashes).toEqual([]);
+    });
   });
 });

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { SaveResult } from '../_actions/change';
 import type { FormValues } from './course-form';
-import { MOST_UNANSWERED, type SeenForm } from './seen-form';
+import { fileIn, MOST_UNANSWERED, type SeenForm } from './seen-form';
 import { withTheirs, type TheirChanges } from './their-changes';
 
 const isUncertain = ({ kind }: SaveResult): boolean => kind === 'unreachable' || kind === 'failed';
@@ -25,7 +25,7 @@ export function useSeenForm(opened: SeenForm) {
   /** Takes in what a save of `typed` came to. Answers what the form has to show then, if not that. */
   const hear = (typed: FormValues, result: SaveResult): FormValues | null => {
     if (result.kind === 'changed_meanwhile' && result.now) {
-      const kept = withTheirs(seen.initial, typed, result.now.initial);
+      const kept = withTheirs(seen, typed, result.now);
       const { category } = seen.initial;
       know({ ...result.now, initial: { ...result.now.initial, category } }, kept);
       return kept.values;
@@ -34,7 +34,8 @@ export function useSeenForm(opened: SeenForm) {
     if (result.kind === 'saved' || result.kind === 'no_picture') {
       // What a later save finds newer than this is someone else's.
       const { updatedAt = seen.course.updatedAt } = result;
-      know({ ...seen, course: { ...seen.course, updatedAt }, initial: typed }, null);
+      const course = { ...seen.course, updatedAt };
+      know({ ...seen, course, initial: typed, file: fileIn(typed, seen.file) }, null);
     } else if (isUncertain(result)) {
       setUnanswered((before) => [...before, typed].slice(-MOST_UNANSWERED));
     }
@@ -42,5 +43,6 @@ export function useSeenForm(opened: SeenForm) {
   };
 
   const { updatedAt } = seen.course;
-  return { seen, theirs, asked: { values: seen.initial, updatedAt, unanswered }, hear };
+  const videoId = seen.file?.videoId ?? null;
+  return { seen, theirs, asked: { values: seen.initial, videoId, updatedAt, unanswered }, hear };
 }

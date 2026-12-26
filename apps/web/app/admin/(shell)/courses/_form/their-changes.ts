@@ -1,5 +1,6 @@
 import { CONTENT_FIELDS, type FormValues } from './course-form';
 import { differs, keepParts, type Kept, type Part } from './keep-parts';
+import { fileIn, type SeenFile, type SeenForm } from './seen-form';
 
 const SHOWN = 80;
 
@@ -12,7 +13,15 @@ function brief(text: string): string {
 
 const quoted = (text: string): string => (text.trim() === '' ? 'empty' : `“${brief(text)}”`);
 
-const words = (label: string, field: 'title' | 'description' | 'objectives'): Part<FormValues> => ({
+/** The values with the file they stand for, so that another file is a difference too. */
+type WithFile = FormValues & SeenFile;
+const NO_FILE: SeenFile = { videoId: '', fileName: '' };
+const withFile = (values: FormValues, file: SeenFile | null): WithFile => ({
+  ...values,
+  ...(fileIn(values, file) ?? NO_FILE),
+});
+
+const words = (label: string, field: 'title' | 'description' | 'objectives'): Part<WithFile> => ({
   label,
   fields: [field],
   say: (values) => quoted(values[field]),
@@ -27,20 +36,23 @@ const lengthOf = ({ minutes, seconds }: FormValues): string =>
   minutes || seconds ? ` of ${minutes || '0'}:${(seconds || '0').padStart(2, '0')}` : '';
 
 /** Everything about what a course opens: half of it would fit neither of the two. */
-function sayContent(values: FormValues): string {
-  const { url, kind, completionRule, percent } = values;
+function sayContent(values: WithFile): string {
+  const { url, kind, completionRule, percent, fileName } = values;
   if (kind === 'link') {
     return url === '' ? 'empty' : `${quoted(url)}, a page or PDF, ${RULES[completionRule]}`;
   }
-  const what = url === '' ? 'an uploaded video' : `${quoted(url)}, a video${lengthOf(values)}`;
+  const what =
+    url === ''
+      ? `${quoted(fileName)}, an uploaded video`
+      : `${quoted(url)}, a video${lengthOf(values)}`;
   return `${what}, done at ${percent}%`;
 }
 
-const PARTS: readonly Part<FormValues>[] = [
+const PARTS: readonly Part<WithFile>[] = [
   words('Course name', 'title'),
   words('Description', 'description'),
   words('What people learn', 'objectives'),
-  { label: 'What it opens', fields: CONTENT_FIELDS, say: sayContent },
+  { label: 'What it opens', fields: [...CONTENT_FIELDS, 'videoId'], say: sayContent },
 ];
 
 export interface TheirChanges extends Kept<FormValues> {
@@ -48,15 +60,19 @@ export interface TheirChanges extends Kept<FormValues> {
   hasOthers: boolean;
 }
 
+type Seen = Pick<SeenForm, 'initial' | 'file'>;
+
 /** What was typed over `was`, put on the course as someone else has saved it `now`. */
-export function withTheirs(was: FormValues, typed: FormValues, now: FormValues): TheirChanges {
-  const { values, clashes } = keepParts(was, typed, now, PARTS);
+export function withTheirs(seen: Seen, typed: FormValues, theirs: Seen): TheirChanges {
+  const was = withFile(seen.initial, seen.file);
+  const mine = withFile(typed, seen.file);
+  const now = withFile(theirs.initial, theirs.file);
+  const { values: kept, clashes } = keepParts(was, mine, now, PARTS);
+  const { videoId: _id, fileName: _name, ...values } = kept;
   return {
     // Neither is compared here: the category has a way of its own, and a course says no chosen photo.
     values: { ...values, category: typed.category, coverPhoto: typed.coverPhoto },
     clashes,
-    hasOthers: PARTS.some(
-      ({ fields }) => !differs(was, typed, fields) && differs(was, now, fields),
-    ),
+    hasOthers: PARTS.some(({ fields }) => !differs(was, mine, fields) && differs(was, now, fields)),
   };
 }
