@@ -4,6 +4,7 @@ import { type Database } from '../sign-in.js';
 import { accessOf, toAccess, type AccessJson, type CourseAccess } from './access.js';
 import { type AttemptState } from './attempt-state.js';
 import { type CourseKindName } from './authoring.js';
+import { countedAs, type CountedAs } from './counted-as.js';
 import { type CoverRow } from './cover.js';
 import { dueOfEnrolment, pathDayOfEnrolment, toDue, type DueJson } from './due.js';
 import { type LaunchRequest } from './launch.js';
@@ -85,6 +86,8 @@ export interface MyCourse extends CourseAccess {
   /** Left out where it was not looked up, and when no learning path asks for a day. */
   pathDueAt?: Date;
   state: 'not_started' | 'in_progress' | 'completed';
+  /** Which figure of the person's summary counts it. */
+  countedAs: CountedAs;
   /** False once the course is unpublished or the person's access ended. It stays in their lists. */
   available: boolean;
   course: CoverRow & {
@@ -112,6 +115,7 @@ interface MyCourseRow {
   itemCounts: ItemCounts | null;
   due: DueJson;
   access?: AccessJson;
+  countedAs: CountedAs;
   pathDay?: string | null;
 }
 
@@ -162,6 +166,7 @@ export function toMyCourse(row: MyCourseRow): MyCourse {
     ...(row.pathDay ? { pathDueAt: new Date(row.pathDay) } : {}),
     ...access,
     state: stateOf(row),
+    countedAs: row.countedAs,
     available: course.published && !access.ended,
     course: {
       id: course.id,
@@ -195,6 +200,7 @@ export async function findMyCourse(db: Database, request: LaunchRequest): Promis
       itemCounts,
       due: dueOfEnrolment,
       access: accessOfEnrolment,
+      countedAs,
       pathDay: pathDayOfEnrolment,
     })
     .from(courses)

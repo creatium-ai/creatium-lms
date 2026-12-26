@@ -30,7 +30,7 @@ type BoardCoursesProps = Pick<LearnerHome, 'courses' | 'hasMore'> &
 
 /** The way to all of them, with how many there are when that is known. */
 function SeeAll({ totals }: TotalsProps): JSX.Element {
-  const count = totals === null ? 0 : totals.inProgress + totals.finished + totals.notStarted;
+  const count = totals?.all ?? 0;
   return (
     <ShellLink className={styles.all} href={MY_COURSES_PATH}>
       {count > MOST_CARDS ? `See all ${count}` : 'See all'}
@@ -59,7 +59,10 @@ export function BoardCourses(props: BoardCoursesProps): JSX.Element {
       ) : (
         <ul className={styles.cards} aria-label="Your courses">
           {courses.slice(0, MOST_CARDS).map((course) => (
-            <BoardCard key={course.id} course={{ ...course, href: coursePath(course.id) }} />
+            <BoardCard
+              key={course.id}
+              course={{ ...course, access: course.closed, href: coursePath(course.id) }}
+            />
           ))}
         </ul>
       )}

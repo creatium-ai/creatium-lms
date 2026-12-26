@@ -46,6 +46,15 @@ describe('a course that was changed since the change to it was begun', () => {
     expect(after).toMatchObject({ course: { ...NOW, title: 'Later' } });
   });
 
+  it('takes a line added below one with two spaces, and the same save again', async () => {
+    const id = await seedCourse(t.db, org, { ...NOW, objectives: ['Ask  twice'] });
+    const add = { objectives: ['Ask twice', 'Listen'] };
+    for (const _ of ['first', 'again']) {
+      const result = await updateCourse(t.db, unnamed(org), id, add, { objectives: ['Ask twice'] });
+      expect(result).toMatchObject({ status: 'updated', course: add });
+    }
+  });
+
   it('is changed when only other fields are not as they were', async () => {
     const result = await save({ description: 'Mine' }, { title: 'Old', description: 'About it' });
     expect(result).toMatchObject({ status: 'updated', course: { ...NOW, description: 'Mine' } });
@@ -70,6 +79,29 @@ describe('a course that was changed since the change to it was begun', () => {
     const same = Object.fromEntries(Object.keys(was).map((field) => [field, true]));
     const sent = Object.fromEntries(Object.entries(changes).filter(([field]) => same[field]));
     expect(await save(sent, was, now)).toMatchObject({ status: 'updated', course: sent });
+  });
+
+  // Left: as an older version, an import or another program stored it. Right: as a form sends it.
+  it.each<[string, Partial<typeof NOW>, CourseSeen]>([
+    ['two spaces in a line', { objectives: ['Ask  twice'] }, { objectives: ['Ask twice'] }],
+    ['a fixed space in a line', { objectives: ['10\u00a0% off'] }, { objectives: ['10 % off'] }],
+    ['a tab in a line', { objectives: ['Ask\ttwice'] }, { objectives: ['Ask twice'] }],
+    [
+      'a line break in a line',
+      { objectives: ['Ask\r\nListen'] },
+      { objectives: ['Ask', 'Listen'] },
+    ],
+    ['only empty lines', { objectives: ['', '\u00a0'] }, { objectives: [] }],
+    ['two spaces in the name', { title: 'Price  talk' }, { title: 'Price  talk' }],
+    ['a fixed space around the name', { title: '\u00a0Price talk' }, { title: 'Price talk' }],
+    ['line breaks of Windows', { description: 'One\r\nTwo' }, { description: 'One\nTwo' }],
+    ['old line breaks of a Mac', { description: 'One\rTwo' }, { description: 'One\nTwo' }],
+    ['only spaces', { description: ' \u00a0\r\n' }, { description: null }],
+  ])('can be changed by the only one there when it has %s', async (_, stored, was) => {
+    const mine = { title: 'Mine', description: 'Mine', objectives: ['Mine'] };
+    const [field] = Object.keys(was) as [keyof typeof mine];
+    const changes = { [field]: mine[field] };
+    expect(await save(changes, was, stored)).toMatchObject({ status: 'updated', course: changes });
   });
 
   it('is changed whatever it was when nobody says what they saw', async () => {
@@ -117,6 +149,16 @@ describe('what a course opens, changed since the change to it was begun', () => 
       status: 'updated',
       course: { ...MINE, title: 'Theirs', durationSeconds: null, completionPercent: null },
     });
+  });
+
+  it.each([
+    ['as it was typed', 'https://a.example.org', 'https://a.example.org/'],
+    ['with a space', 'https://a.example.org/My file.pdf', 'https://a.example.org/My%20file.pdf'],
+    ['in capitals', 'https://A.Example.org/Ok', 'https://a.example.org/Ok'],
+  ])('is the same address where an older row has it %s', async (_, contentUrl, writtenOut) => {
+    const was = { content: { ...LINK, contentUrl: writtenOut } };
+    const result = await save({ content: MINE }, was, { ...LINK, contentUrl });
+    expect(result).toMatchObject({ status: 'updated', course: MINE });
   });
 
   it('is taken again when it is there already', async () => {

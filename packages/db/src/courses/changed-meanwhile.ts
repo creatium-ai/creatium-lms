@@ -28,12 +28,18 @@ type ContentSeen = CourseContentValues & { videoId?: string };
 
 type Text = CourseRow[TextField];
 
-/** A text as a save would store it, so spaces, or an empty text for none, are no difference. */
+/** Lines as a form reads them back: one space for each run of any kind, and no empty ones. */
+const plainLines = (lines: readonly string[]): string[] =>
+  lines
+    .join('\n')
+    .split(/[\r\n]+/)
+    .map((line) => line.replace(/\s+/g, ' ').trim())
+    .filter((line) => line !== '');
+
+/** A text without what a form does not keep, so spaces, or an empty text for none, are no difference. */
 const plain = (value: Text): string =>
   JSON.stringify(
-    Array.isArray(value)
-      ? value.map((line) => line.trim()).filter((line) => line !== '')
-      : value?.trim() || null,
+    Array.isArray(value) ? plainLines(value) : value?.replace(/\r\n?/g, '\n').trim() || null,
   );
 
 const isSame = (one: Text, other: Text): boolean => plain(one) === plain(other);
@@ -41,6 +47,10 @@ const isSame = (one: Text, other: Text): boolean => plain(one) === plain(other);
 const isFile = ({ contentUrl }: ContentSeen): boolean => contentUrl === undefined;
 const hasFile = ({ videoId }: CourseRow, seen: string | undefined): boolean =>
   seen === undefined ? videoId !== null : videoId === seen;
+
+/** An address the way it is written out for a save. A row can be older than that rule. */
+const written = (value: unknown): unknown =>
+  typeof value === 'string' && URL.canParse(value) ? new URL(value).href : value;
 
 /** Whether it opens just that: an address belongs to its type, its length and how it is done. */
 function opens(stored: CourseRow, content: ContentSeen | null): boolean {
@@ -50,7 +60,9 @@ function opens(stored: CourseRow, content: ContentSeen | null): boolean {
   const columns = Object.entries(contentColumns(content));
   return (
     (!isFile(content) || hasFile(stored, content.videoId)) &&
-    columns.every(([column, value]) => stored[column as keyof CourseRow] === value)
+    columns.every(
+      ([column, value]) => written(stored[column as keyof CourseRow]) === written(value),
+    )
   );
 }
 

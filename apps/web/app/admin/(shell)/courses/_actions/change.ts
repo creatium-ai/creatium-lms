@@ -72,6 +72,10 @@ const SaveInput = z.strictObject({
 });
 const BROKEN = { kind: 'failed', requestId: null } as const;
 
+/** The fields that were refused. An older API that does not know `was` refuses the body as a whole. */
+const refusedFor = (paths: readonly string[]): SaveResult =>
+  paths.includes('body') ? BROKEN : { kind: 'invalid', errors: errorsOfPaths(paths) };
+
 /**
  * The photo a new course starts with, also when nobody chose one: stored, so that a new name does
  * not change its picture later.
@@ -99,9 +103,7 @@ export async function addCourse(input: unknown): Promise<SaveResult> {
   if (answer.ok) {
     return done(answer.data.id);
   }
-  return answer.kind === 'invalid'
-    ? { kind: 'invalid', errors: errorsOfPaths(answer.paths) }
-    : failureOf(answer);
+  return answer.kind === 'invalid' ? refusedFor(answer.paths) : failureOf(answer);
 }
 
 /** Creates a course that opens an outside tool, as a draft. A tool that is gone is a `conflict`. */
@@ -129,7 +131,7 @@ export async function addToolCourse(input: unknown, tool: unknown): Promise<Save
   }
   return answer.paths.some((path) => path.includes('content'))
     ? { kind: 'conflict' }
-    : { kind: 'invalid', errors: errorsOfPaths(answer.paths) };
+    : refusedFor(answer.paths);
 }
 
 /**
@@ -175,9 +177,7 @@ async function send(
   if (answer === null || answer.ok) {
     return done(courseId, answer?.data.updatedAt);
   }
-  return answer.kind === 'invalid'
-    ? { kind: 'invalid', errors: errorsOfPaths(answer.paths) }
-    : refusalOf(courseId, answer);
+  return answer.kind === 'invalid' ? refusedFor(answer.paths) : refusalOf(courseId, answer);
 }
 
 /**

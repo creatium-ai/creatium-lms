@@ -1,4 +1,4 @@
-import type { UpdateCourseBody } from '@open-lms/contracts';
+import { UpdateCourseBody } from '@open-lms/contracts';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -23,6 +23,10 @@ const plainContent = vi.hoisted(() => (value: unknown) => {
   // The length and the address of a file are no part of a change to it.
   return videoId ? [kind, completionPercent, videoId] : Object.entries(content).sort();
 });
+// Runs of spaces are none of the difference, as in the real one.
+const plainText = vi.hoisted(
+  () => (value: unknown) => JSON.stringify(value || null).replace(/[ \u00a0]+/g, ' '),
+);
 const isKept = vi.hoisted(
   () => (value: unknown) =>
     (value as { kind?: string } | null)?.kind === 'video' && !('url' in (value as object)),
@@ -52,7 +56,8 @@ vi.mock('../../../../../_api/courses', () => ({
   setCoursePublished: vi.fn(),
   fetchCourse: vi.fn(),
   // By the rule of the real one: a field that is neither what it was nor the new value is refused.
-  updateCourse: vi.fn(async (_id: string, { was = {}, ...changes }: UpdateCourseBody) => {
+  updateCourse: vi.fn(async (_id: string, body: UpdateCourseBody) => {
+    const { was = {}, ...changes } = UpdateCourseBody.parse(body);
     const noAnswer = { ok: false, kind: 'unavailable', reason: 'network' };
     if (api.isDown) {
       return noAnswer;
@@ -60,7 +65,7 @@ vi.mock('../../../../../_api/courses', () => ({
     const now = api.course as Record<string, unknown>;
     const sent = Object.entries(changes).filter(([, value]) => value !== undefined);
     const same = (one: unknown, other: unknown) =>
-      JSON.stringify(plainContent(one) || null) === JSON.stringify(plainContent(other) || null);
+      plainText(plainContent(one)) === plainText(plainContent(other));
     const paths = sent.flatMap(([field, value]) => {
       const before = was[field as keyof typeof was];
       const { videoId } = (before ?? {}) as { videoId?: string };
@@ -108,6 +113,14 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('a course somebody else changed while its form was open', () => {
+  const video = {
+    kind: 'video',
+    url: 'https://old.example.org/v.mp4',
+    file: null,
+    durationSeconds: 65,
+    completionPercent: 80,
+  } as const;
+
   it('keeps their new name when only the description was changed here', async () => {
     open(aCourse({ title: 'Price talk' }));
     elsewhere({ title: 'Price talk, second edition' });
@@ -237,6 +250,69 @@ describe('a course somebody else changed while its form was open', () => {
     },
   );
 
+  it.each([
+    ['two spaces', 'Ask  twice'],
+    ['a fixed space', '10\u00a0% off'],
+  ])('takes one line more below a line with %s, and the same save again', async (_, line) => {
+    open(aCourse({ title: 'Price talk', objectives: [line] }));
+    type('What will people learn', `${line}\nListen`);
+    api.isLost = true;
+    await save();
+    await waitFor(() => expect(message()).toContain('could not be reached'));
+    api.isLost = false;
+    await save();
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(stored().objectives).toEqual([line.replace(/\s+/g, ' '), 'Listen']);
+  });
+
+  it('knows its own address again, saved without the last slash and an answer', async () => {
+    open(aCourse({ title: 'Price talk', content: video }));
+    api.isLost = true;
+    type('Address', 'https://mine.example.org');
+    await save();
+    await waitFor(() => expect(message()).toContain('could not be reached'));
+    api.isLost = false;
+    type('Address', 'https://mine.example.org/My file.mp4');
+    await save();
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(stored().content).toMatchObject({ url: 'https://mine.example.org/My%20file.mp4' });
+  });
+
+  it('has the old name I put back after a lost answer, though they changed the description', async () => {
+    open(aCourse({ title: 'Price talk' }));
+    api.isLost = true;
+    type('Course name', 'Mine');
+    await save();
+    await waitFor(() => expect(message()).toContain('could not be reached'));
+    api.isLost = false;
+    elsewhere({ description: 'Theirs' });
+    type('Course name', 'Price talk');
+    type('Description', 'Mine too');
+    await save();
+    await waitFor(() => expect(message()).toContain('Course name is now “Mine”'));
+    expect(message()).toContain('Description is now “Theirs”');
+    expect(value('Course name')).toBe('Price talk');
+    await save();
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(stored()).toMatchObject({ title: 'Price talk', description: 'Mine too' });
+  });
+
+  it('has the category I chose after a clash about the name and a save that never arrived', async () => {
+    open(aCourse({ title: 'Price talk', category: 'Sales' }), ['Safety', 'Sales']);
+    elsewhere({ title: 'Theirs' });
+    type('Course name', 'Mine');
+    await save();
+    await waitFor(() => expect(message()).toContain('Course name is now “Theirs”'));
+    api.isDown = true;
+    await press('Safety');
+    await save();
+    await waitFor(() => expect(message()).toContain('could not be reached'));
+    api.isDown = false;
+    await save();
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(stored()).toMatchObject({ title: 'Mine', category: 'Safety' });
+  });
+
   it('keeps what was typed when the course cannot be read again', async () => {
     open(aCourse({ title: 'Price talk' }));
     elsewhere({ title: 'Theirs' });
@@ -247,14 +323,6 @@ describe('a course somebody else changed while its form was open', () => {
     expect(value('Course name')).toBe('Mine');
     expect(stored().title).toBe('Theirs');
   });
-
-  const video = {
-    kind: 'video',
-    url: 'https://old.example.org/v.mp4',
-    file: null,
-    durationSeconds: 65,
-    completionPercent: 80,
-  } as const;
 
   it('is told what it opens now when both gave it another address', async () => {
     open(aCourse({ title: 'Price talk', content: video }));

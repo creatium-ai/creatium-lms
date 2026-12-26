@@ -53,7 +53,7 @@ export const PERSON_TABLES: readonly GivenTable[] = [
     file: 'person',
     as: 'roles',
     why: 'what they may do here',
-    gives: columns('role source created_at'),
+    gives: columns('role source created_at signed_in_at'),
     leaves: [...PLACE, 'id', 'org_unit_id'],
     // A role from a sign-in group keeps the id of the rule that gave it.
     reads: { source: sql`split_part(source, ':', 1)`, team: teamName(sql`org_unit_id`) },

@@ -1,17 +1,18 @@
 import { z } from 'zod';
-import { LinkCompletionRule } from './content.js';
+import { LinkCompletionRule, storedAddress } from './content.js';
 
 // Only compared with what is stored, so the limits of a text that is saved do not hold here.
 const Text = z.string().trim();
+const Address = Text.transform(storedAddress);
 
 /** What a course opened, or null for nothing yet: one value, compared as a whole. */
 const ContentWas = z
   .discriminatedUnion('kind', [
-    z.strictObject({ kind: z.literal('link'), url: Text, completionRule: LinkCompletionRule }),
+    z.strictObject({ kind: z.literal('link'), url: Address, completionRule: LinkCompletionRule }),
     z.strictObject({
       kind: z.literal('video'),
       /** Left out for an uploaded file, as in a change. */
-      url: Text.optional(),
+      url: Address.optional(),
       /** Which uploaded file it was. Left out, any file counts as the one that was seen. */
       videoId: z.guid().toLowerCase().optional(),
       durationSeconds: z.number().nullable().default(null),

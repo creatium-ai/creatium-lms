@@ -9,7 +9,13 @@ export const Page = styled(PageStack)({ width: '100%', maxWidth: 820, marginInli
 
 /** On a phone the fields sit on the page itself: a card would only take their width. */
 export const FormCard = styled(Card)(({ theme }) => ({
-  [theme.breakpoints.down('sm')]: { background: 'none', border: 0, borderRadius: 0 },
+  // With no card there is no edge to cut at, and the focus ring of a field reaches past the form.
+  [theme.breakpoints.down('sm')]: {
+    background: 'none',
+    border: 0,
+    borderRadius: 0,
+    overflow: 'visible',
+  },
 }));
 
 export const Form = styled('form')(({ theme }) => ({
