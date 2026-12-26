@@ -236,6 +236,15 @@ export const PEOPLE = {
     roles: [],
     permissions: [],
   },
+  // Their home is what the sample pictures of Admin > Brand show: see look-previews/.
+  'sample-learner': {
+    id: '8c9d0e1f-2a3b-4c4d-9e5f-6a7b8c9d0e1f',
+    organisationId: ORGANISATION,
+    email: 'isa.martin@example.org',
+    displayName: 'Isa Martin',
+    roles: [],
+    permissions: [],
+  },
   // Enrolled in one course of lessons on another site.
   'linked-learner': {
     id: '6a7b8c9d-0e1f-4a2b-93c4-5e6f7a8b9c0d',

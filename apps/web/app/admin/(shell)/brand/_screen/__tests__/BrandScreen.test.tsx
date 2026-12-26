@@ -1,12 +1,14 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { hexToRgb } from '@open-lms/maker-ui';
 import { renderInTheme } from '../../../../../../test/render';
 import type { BrandView, PictureKind } from '../../../../../_api/brand';
 import { STANDARD_LOOK } from '../../../../../_brand/palette';
+import { buttonOf } from '../../../../_brand/button-color';
 import { changeLookAction, changePictureAction, changeThemeAction } from '../actions';
 import { BrandScreen } from '../BrandScreen';
-import { COPY, failureOf, PICTURE_NAMES, resetNameOf } from '../copy';
+import { COPY, failureOf, PICTURE_NAMES, PICTURE_PLACES, resetNameOf } from '../copy';
 import { shrinkFor } from '../shrink';
 import { whyNot } from '../why-not';
 
@@ -43,14 +45,19 @@ const show = (current: Partial<BrandView> = {}) =>
 const button = (name: string) => screen.queryByRole<HTMLButtonElement>('button', { name });
 const press = (name: string) => userEvent.click(screen.getByRole('button', { name }));
 const publish = () => button(COPY.publish);
+/** What waits to be published, in words. */
+const bar = () => screen.queryByText(/not live yet:/)?.textContent;
+const placeOf = () => document.querySelector<HTMLElement>('[data-live-state]') as HTMLElement;
+const card = (name: string) => screen.getByRole('region', { name: new RegExp(`^${name}`) });
 /** The picture is drawn beside its name, which says what it is. */
 const sourceOf = (name: string) =>
-  screen.getByText(name).parentElement?.querySelector('img')?.getAttribute('src');
+  screen.getByText(name).closest('[data-over]')?.querySelector('img')?.getAttribute('src');
 const choose = (name: string) =>
   userEvent.upload(
     screen.getByLabelText(new RegExp(`^Change ${name}$`), { selector: 'input' }),
     FILE,
   );
+const rgbOf = (hex: string) => `rgb(${hexToRgb(hex).join(', ')})`;
 const radio = (name: string) => screen.getByRole<HTMLInputElement>('radio', { name });
 const goBack = (kind: PictureKind) => press(resetNameOf(kind));
 
@@ -61,12 +68,11 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('the Brand page', () => {
-  it('has the theme and three groups, one Change button for each picture, and nothing to publish', () => {
+  it('has three groups, one Change button for each picture, and nothing to publish', () => {
     show();
     expect(screen.getAllByRole('heading', { level: 2 }).map((one) => one.textContent)).toEqual([
       COPY.theme,
-      'Logo',
-      'Color',
+      'Logo and color',
       'Pictures',
     ]);
     expect(button(`Change ${COPY.yourLogo}`)?.textContent).toBe('Change');
@@ -78,22 +84,51 @@ describe('the Brand page', () => {
     expect(sourceOf(COPY.yourLogo)).toBe('/original.svg');
     expect(sourceOf(background)).toBe('/standard.webp');
     expect(sourceOf(signIn)).toBe('/entry/team.webp');
-    expect(publish()?.disabled).toBe(true);
+    expect(publish()).toBeNull();
     // What a file may be is said only once one is refused.
     expect(screen.queryByText(/PNG|SVG|px/)).toBeNull();
+  });
+
+  it('says where each part and each picture is seen', () => {
+    show();
+    for (const line of [COPY.themeHint, COPY.logoAndColorHint, COPY.picturesHint]) {
+      expect(screen.getByText(line)).toBeTruthy();
+    }
+    for (const line of Object.values(PICTURE_PLACES)) {
+      expect(screen.getByText(line)).toBeTruthy();
+    }
+  });
+
+  it('shows a button and a link in the chosen color at once, for the eye only', async () => {
+    show();
+    const sample = screen.getByRole('img', { name: COPY.sample });
+    const colors = () =>
+      [...sample.querySelectorAll<HTMLElement>('i, u')].map(({ style }) => [
+        style.backgroundColor,
+        style.color,
+      ]);
+    const { fill, words } = buttonOf('#1D2424');
+    await userEvent.click(radio('Black'));
+    const [filled, on] = [rgbOf(fill), rgbOf(words)];
+    expect(colors()).toEqual([
+      [filled, on],
+      ['', filled],
+    ]);
+    expect(within(sample).queryByRole('button')).toBeNull();
+    expect(within(sample).queryByRole('link')).toBeNull();
   });
 
   it('publishes a color with the standard gold, and only that', async () => {
     const look = { ...STANDARD_LOOK, mainColor: '#1D2424' };
     vi.mocked(changeLookAction).mockResolvedValue({ kind: 'done', brand: { ...NONE, look } });
     show();
-    await userEvent.click(radio('Ink'));
+    await userEvent.click(radio('Black'));
     expect(changeLookAction).not.toHaveBeenCalled();
     await press(COPY.publish);
     await waitFor(() => expect(screen.getByText(COPY.published)).toBeTruthy());
     expect(changeLookAction).toHaveBeenCalledWith(look);
     expect(changePictureAction).not.toHaveBeenCalled();
-    expect(publish()?.disabled).toBe(true);
+    expect(publish()).toBeNull();
   });
 
   it('takes any other color, and has nothing to publish once the first is back', async () => {
@@ -108,7 +143,7 @@ describe('the Brand page', () => {
     expect(radio('Teal').checked).toBe(false);
     expect(publish()?.disabled).toBe(false);
     await userEvent.click(radio('Teal'));
-    expect(publish()?.disabled).toBe(true);
+    expect(publish()).toBeNull();
   });
 
   it('keeps the accent in use when Escape puts the color back', async () => {
@@ -118,13 +153,9 @@ describe('the Brand page', () => {
       target: { value: '#1D2424' },
     });
     // Behind the open picker the page is hidden from assistive technology.
-    const behind = screen.getByRole<HTMLButtonElement>('button', {
-      name: COPY.publish,
-      hidden: true,
-    });
-    await waitFor(() => expect(behind.disabled).toBe(false));
+    await screen.findByRole('button', { name: COPY.publish, hidden: true });
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
-    await waitFor(() => expect(publish()?.disabled).toBe(true));
+    await waitFor(() => expect(publish()).toBeNull());
   });
 
   it('publishes a logo and every picture together', async () => {
@@ -162,7 +193,7 @@ describe('the Brand page', () => {
 
   it('shows a logo of its own on the tile it has in the menu, and the original as it was', () => {
     const groundOf = () => {
-      const picture = screen.getByText(COPY.yourLogo).parentElement?.querySelector('img');
+      const picture = screen.getByText(COPY.yourLogo).closest('[data-over]')?.querySelector('img');
       return getComputedStyle(picture?.parentElement as HTMLElement).backgroundColor;
     };
     const { unmount } = show({ logo: '/logo' });
@@ -177,7 +208,7 @@ describe('the Brand page', () => {
     show();
     await choose(COPY.yourLogo);
     await goBack('logo');
-    expect(publish()?.disabled).toBe(true);
+    expect(publish()).toBeNull();
   });
 
   it('has no sign-in picture where companies have no address of their own', () => {
@@ -196,7 +227,7 @@ describe('the Brand page', () => {
       show();
       await choose(signIn);
       await waitFor(() => expect(screen.getByRole('alert').textContent).toContain(COPY[why]));
-      expect(publish()?.disabled).toBe(true);
+      expect(publish()).toBeNull();
     },
   );
 
@@ -229,7 +260,7 @@ describe('the Brand page', () => {
     vi.mocked(changePictureAction).mockResolvedValue({ kind: 'company_changed' });
     show();
     if (some) {
-      await userEvent.click(radio('Ink'));
+      await userEvent.click(radio('Black'));
     }
     await choose(COPY.yourLogo);
     await press(COPY.publish);
@@ -243,12 +274,13 @@ describe('the Brand page', () => {
     vi.mocked(changeLookAction).mockResolvedValue({ kind: 'done', brand: { ...NONE, look } });
     vi.mocked(changePictureAction).mockResolvedValueOnce({ kind: 'unreachable' });
     show();
-    await userEvent.click(radio('Ink'));
+    await userEvent.click(radio('Black'));
     await choose(COPY.yourLogo);
     await press(COPY.publish);
     await waitFor(() => expect(screen.getByRole('alert').textContent).not.toBe(''));
 
-    vi.mocked(changePictureAction).mockResolvedValue({ kind: 'done', brand: { ...NONE, look } });
+    vi.mocked(changeLookAction).mockResolvedValue({ kind: 'done', brand: NONE });
+    vi.mocked(changePictureAction).mockResolvedValue({ kind: 'done', brand: NONE });
     await userEvent.click(radio('Teal'));
     await press(COPY.publish);
     await waitFor(() => expect(screen.getByText(COPY.published)).toBeTruthy());
@@ -273,13 +305,13 @@ describe('the learner theme', () => {
     show();
     await userEvent.click(radio('Room'));
     expect(sourceOf(background)).toBe('/room.webp');
-    expect(screen.getAllByText(COPY.unpublished).length).toBeGreaterThan(0);
+    expect(bar()).toBe('1 change is not live yet: Learner theme');
     expect(changeThemeAction).not.toHaveBeenCalled();
     await press(COPY.publish);
     await waitFor(() => expect(screen.getByText(COPY.published)).toBeTruthy());
     expect(vi.mocked(changeThemeAction).mock.calls).toEqual([['studio']]);
     expect(changeLookAction).not.toHaveBeenCalled();
-    expect(button(COPY.publish)?.disabled).toBe(true);
+    expect(publish()).toBeNull();
   });
 
   it('is picked with the arrow keys, and has nothing to publish once it is back', async () => {
@@ -287,8 +319,97 @@ describe('the learner theme', () => {
     radio('Atlas').focus();
     await userEvent.keyboard('{ArrowRight}');
     expect(radio('Paper').checked).toBe(true);
-    expect(button(COPY.publish)?.disabled).toBe(false);
+    expect(publish()?.disabled).toBe(false);
     await userEvent.keyboard('{ArrowLeft}');
-    expect(button(COPY.publish)?.disabled).toBe(true);
+    expect(publish()).toBeNull();
+  });
+});
+
+describe('what is not live yet', () => {
+  it('is nothing at first, and the page says so', () => {
+    show();
+    expect(screen.getByText(COPY.current)).toBeTruthy();
+    expect([bar(), publish(), button(COPY.undo)]).toEqual([undefined, null, null]);
+    expect(screen.queryByText(COPY.notLive)).toBeNull();
+    expect(screen.queryByText(COPY.live)).toBeNull();
+  });
+
+  it('is counted, named and marked where it is, also for a screen reader', async () => {
+    show();
+    await userEvent.click(radio('Room'));
+    expect(within(card(COPY.theme)).getByText(COPY.notLive)).toBeTruthy();
+    expect(screen.getByText(COPY.live).closest('label')?.textContent).toContain('Atlas');
+    await choose(background);
+    await waitFor(() =>
+      expect(bar()).toBe('2 changes are not live yet: Learner theme, Learner home'),
+    );
+    expect(screen.getByRole('status', { name: COPY.state }).textContent).toBe(bar());
+    expect(screen.getAllByText(COPY.notLive)).toHaveLength(2);
+    expect(within(card(COPY.pictures)).getByText(COPY.notLive)).toBeTruthy();
+    expect(screen.queryByText(COPY.current)).toBeNull();
+  });
+
+  it('is all taken back with Undo, which says so where the bar was', async () => {
+    show({ theme: 'paper', logo: '/logo' });
+    await userEvent.click(radio('Room'));
+    await userEvent.click(radio('Gold'));
+    await goBack('logo');
+    await press(COPY.undo);
+    expect([radio('Paper').checked, radio('Teal').checked]).toEqual([true, true]);
+    expect(sourceOf(COPY.yourLogo)).toBe('/logo');
+    expect([bar(), publish()]).toEqual([undefined, null]);
+    // The button went away with the bar, and the focus must not go with it.
+    expect(document.activeElement?.textContent).toBe(COPY.undone);
+    expect(changeThemeAction).not.toHaveBeenCalled();
+  });
+
+  it('leaves the focus on what it says once all is published', async () => {
+    const brand: BrandView = { ...NONE, theme: 'studio' };
+    vi.mocked(changeThemeAction).mockResolvedValue({ kind: 'done', brand });
+    show();
+    await userEvent.click(radio('Room'));
+    await press(COPY.publish);
+    await waitFor(() => expect(document.activeElement?.textContent).toBe(COPY.published));
+    await userEvent.click(radio('Paper'));
+    expect(screen.queryByText(COPY.published)).toBeNull();
+    expect(screen.getByText(COPY.live).closest('label')?.textContent).toContain('Room');
+    // Going back by hand leaves the focus where it is.
+    await userEvent.click(radio('Room'));
+    expect(document.activeElement).toBe(radio('Room'));
+  });
+
+  it('keeps what is still to publish in the bar when only some was saved', async () => {
+    const brand: BrandView = { ...NONE, theme: 'studio' };
+    vi.mocked(changeThemeAction).mockResolvedValue({ kind: 'done', brand });
+    vi.mocked(changePictureAction).mockResolvedValue({ kind: 'failed' });
+    show();
+    await userEvent.click(radio('Room'));
+    await choose(COPY.yourLogo);
+    await press(COPY.publish);
+    await waitFor(() => expect(screen.getByRole('alert').textContent).not.toBe(''));
+    expect(bar()).toBe('1 change is not live yet: Logo');
+  });
+
+  it('gives its place to why it failed, with the same two buttons', async () => {
+    vi.mocked(changeThemeAction).mockResolvedValue({ kind: 'failed' });
+    show();
+    await userEvent.click(radio('Room'));
+    await press(COPY.publish);
+    const words = failureOf('failed');
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(words));
+    expect(within(placeOf()).getAllByText(words), 'said once').toHaveLength(1);
+    expect(within(placeOf()).getAllByRole('button')).toHaveLength(2);
+    expect(document.activeElement).toBe(publish());
+    await userEvent.click(radio('Paper'));
+    expect(screen.getByRole('alert').textContent).toBe('');
+  });
+
+  it('says there too why a picture was not taken, with nothing to publish', async () => {
+    vi.mocked(shrinkFor).mockResolvedValue(null);
+    vi.mocked(whyNot).mockResolvedValue('tooLarge');
+    show();
+    await choose(signIn);
+    await waitFor(() => expect(placeOf().textContent).toContain(COPY.tooLarge));
+    expect(within(placeOf()).queryAllByRole('button')).toHaveLength(0);
   });
 });

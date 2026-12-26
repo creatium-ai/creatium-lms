@@ -1,11 +1,50 @@
 // @vitest-environment node
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { callApiFile } from '../call-file';
 
 const ask = (send: typeof fetch, token: string | null = 'abc.def') =>
   callApiFile({ method: 'GET', path: '/file' }, { token, baseUrl: 'http://api.test', fetch: send });
 
+/** Answers after that long, or stops when it is told to, as the real one does. */
+const slow = (afterMs: number) =>
+  vi.fn<typeof fetch>(
+    (_url, init) =>
+      new Promise((resolve, reject) => {
+        setTimeout(() => resolve(new Response('a')), afterMs);
+        init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+      }),
+  );
+
+/** The limit of a call runs on the clock of the test. */
+function fakeClock(): void {
+  vi.useFakeTimers();
+  vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+    const limit = new AbortController();
+    setTimeout(() => limit.abort(), ms);
+    return limit.signal;
+  });
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
 describe('callApiFile', () => {
+  it('waits for a large file, which can take minutes to make', async () => {
+    fakeClock();
+    const answer = ask(slow(120_000));
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(await answer).toMatchObject({ ok: true });
+  });
+
+  it('does not wait for ever', async () => {
+    fakeClock();
+    const answer = ask(slow(10 * 60_000));
+    await vi.advanceTimersByTimeAsync(3 * 60_000);
+    expect(await answer).toMatchObject({ ok: false, failure: { code: 'unreachable' } });
+  });
+
   it('gives the bytes as they came, the mark at the start included', async () => {
     const answer = await ask(vi.fn(async () => new Response('\ufeffa')));
     expect(answer.ok && [...new Uint8Array(answer.data)]).toEqual([0xef, 0xbb, 0xbf, 0x61]);
