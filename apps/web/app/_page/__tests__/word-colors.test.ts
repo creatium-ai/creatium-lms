@@ -48,6 +48,11 @@ function colors(theme: Theme, vars: Record<string, string>) {
       (_, key: string, fallback: string) => vars[key] ?? fallback,
     );
   const names = ['main', 'accent', 'gray'];
+  for (const name of names) {
+    expect(styles[`& [data-cell="${name}"]`]?.background).toEqual(
+      styles[`& mark[data-highlight="${name}"]`]?.background,
+    );
+  }
   return {
     link: read(styles['& a']?.color),
     words: names.map((name) => read(styles[`& [data-color="${name}"]`]?.color)),
