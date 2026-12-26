@@ -8,6 +8,7 @@ import { useIsClient } from '../_ui/useIsClient';
 import { useTypedEarly } from '../_ui/useTypedEarly';
 import { SITE_SIGN_IN_PATH } from '../admin/_entry/copy';
 import { FootLink } from '../admin/_entry/entry-styles';
+import { GoogleButton, IfGoogle, type Offered } from '../admin/_entry/GoogleWay';
 import { Address } from './Address';
 import { CODE, PASSWORD, START } from './copy';
 import { ERROR, type Problem } from './problems';
@@ -67,7 +68,23 @@ const Email = ({ form, busy, input }: FieldProps): JSX.Element => (
   />
 );
 
-export function Details({ form, origin }: { form: SignUpForm; origin: string }): JSX.Element {
+/** The id of the form of that button. It cannot stand inside the form with the fields. */
+export const GOOGLE_FORM = 'continue-with-google';
+
+interface DetailsProps extends Offered {
+  form: SignUpForm;
+  origin: string;
+  /** Google has proved the address, so only the company is asked. */
+  companyOnly: boolean;
+}
+
+const Google = ({ google }: Offered): JSX.Element => (
+  <IfGoogle google={google}>
+    <GoogleButton form={GOOGLE_FORM} />
+  </IfGoogle>
+);
+
+export function Details({ form, origin, companyOnly, google }: DetailsProps): JSX.Element {
   const busy = form.busy !== undefined;
   const name = useRef<HTMLInputElement>(null);
   const email = useRef<HTMLInputElement>(null);
@@ -84,12 +101,13 @@ export function Details({ form, origin }: { form: SignUpForm; origin: string }):
           <Name form={form} busy={busy} input={name} />
           <Address form={form} origin={origin} />
         </div>
-        <Email form={form} busy={busy} input={email} />
+        {companyOnly ? null : <Email form={form} busy={busy} input={email} />}
       </S.Fields>
       <Button type="submit" size="lg" loading={busy} disabled={!isReady}>
         {START.continue}
       </Button>
-      <HaveAccount />
+      {companyOnly && form.problem !== 'google' ? null : <Google google={google} />}
+      {companyOnly ? null : <HaveAccount />}
     </>
   );
 }

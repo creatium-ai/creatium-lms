@@ -38,13 +38,15 @@ export const COURSE_COUNT_TIMEOUT_MS = 1000;
 
 const sortTitle = sql<string>`lower(${courses.title})`;
 
+/** In any letter case, as everywhere a category is looked for. */
+export const isNamed = (category: string) =>
+  eq(sql`lower(${courses.category})`, sql`lower(${category})`);
+
 function inCategory(category: string | undefined) {
   if (category === undefined) {
     return undefined;
   }
-  return category === ''
-    ? isNull(courses.category)
-    : eq(sql`lower(${courses.category})`, sql`lower(${category})`);
+  return category === '' ? isNull(courses.category) : isNamed(category);
 }
 
 /** A course made of modules has no kind of its own, and neither has one with nothing in it yet. */

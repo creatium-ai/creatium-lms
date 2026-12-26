@@ -20,8 +20,8 @@ vi.mock('../../(shell)/brand/_screen/actions', () => ({
 }));
 
 /** An install that was never told the company's name, before and after setup is finished. */
-const initial = { ...FRESH, slug: null, name: 'My organisation' };
-const finished = { ...DONE, slug: null, name: 'My organisation' };
+const initial = { ...FRESH, slug: null, name: 'My organization' };
+const finished = { ...DONE, slug: null, name: 'My organization' };
 const INK = { mainColor: '#1D2424', accentColor: '#D9A73E' };
 const NOT_YET = 'Your company name is not saved yet.';
 const MAYBE_NOT = 'Your company name may not be saved yet.';
@@ -102,7 +102,7 @@ it('saves the name on the last page, and the color with it', async () => {
   await waitFor(() => expect(status()).toBe('Saved.'));
   expect(saveSetup).toHaveBeenLastCalledWith(COMPANY, {
     name: 'Oak Hill',
-    previousName: 'My organisation',
+    previousName: 'My organization',
     version: finished.version,
     finish: false,
   });
@@ -186,15 +186,15 @@ describe('when someone else saved another name meanwhile', () => {
 
   it('tells which name it was typed for, and says that it changed', async () => {
     await conflict();
-    expect(lastSent()).toMatchObject({ name: 'Oak Hill', previousName: 'My organisation' });
+    expect(lastSent()).toMatchObject({ name: 'Oak Hill', previousName: 'My organization' });
     await conflict();
-    expect(lastSent()).toMatchObject({ previousName: 'My organisation' });
+    expect(lastSent()).toMatchObject({ previousName: 'My organization' });
   });
 
   it('still knows it after a reload', async () => {
     reload({ initial: west });
     await conflict();
-    expect(lastSent()).toMatchObject({ previousName: 'My organisation' });
+    expect(lastSent()).toMatchObject({ previousName: 'My organization' });
   });
 
   it('saves over it once the person was told and reloaded the page', async () => {

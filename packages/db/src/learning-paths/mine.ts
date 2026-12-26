@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm';
+import { accessOf, stillOpen, type AccessJson } from '../courses/access.js';
 import { toPage, type Page } from '../courses/paging.js';
 import { rowsOf, timeText } from '../courses/raw.js';
 import { type Database } from '../sign-in.js';
@@ -20,6 +21,7 @@ export interface MyCourseRow {
   id: string;
   title: string;
   completedAt: string | null;
+  access: AccessJson;
 }
 
 /** The last path of a page: its due date as text (`infinity` for none) and its learner row. */
@@ -33,7 +35,7 @@ const NEXT_COURSE = sql`(select json_build_object('id', c.id, 'title', c.title)
   from learning_path_courses pc
   join courses c on c.id = pc.course_id and c.published
   left join enrolments e on e.user_id = l.user_id and e.course_id = pc.course_id
-  where pc.path_id = l.path_id and e.completed_at is null
+  where pc.path_id = l.path_id and e.completed_at is null and ${stillOpen()}
   order by pc.position, c.id limit 1)`;
 
 const DUE_KEY = sql`coalesce(l.due_at, 'infinity'::timestamptz)`;
@@ -84,7 +86,8 @@ export async function findMyPath(
     db,
     sql`select c.id::text as "id", c.title,
           case when e.completed_at is null then null
-            else ${timeText(sql`e.completed_at`)} end as "completedAt"
+            else ${timeText(sql`e.completed_at`)} end as "completedAt",
+          ${accessOf(sql`e`)} as "access"
         from learning_path_courses pc
         join courses c on c.id = pc.course_id and c.published
         left join enrolments e on e.user_id = ${learner.userId} and e.course_id = pc.course_id

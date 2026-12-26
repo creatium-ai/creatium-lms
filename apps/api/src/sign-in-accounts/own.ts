@@ -54,7 +54,7 @@ async function credentialsOf(call: AdminCall, id: string) {
 type Credential = Awaited<ReturnType<typeof credentialsOf>>[number];
 const isAuthenticator = ({ type }: Credential): boolean => type === 'otp';
 
-/** When the newest authenticator was set up. 0 when the server does not say. */
+/** When the newest of these was set up. 0 when the server does not say. */
 const since = (found: Credential[]): number =>
   Math.max(...found.map(({ createdDate }) => (typeof createdDate === 'number' ? createdDate : 0)));
 
@@ -64,10 +64,13 @@ async function look(call: AdminCall, id: string): Promise<OwnAccount | undefined
     return undefined;
   }
   const credentials = await credentialsOf(call, id);
-  const password = credentials.some(({ type }) => type === 'password');
+  const passwords = credentials.filter(({ type }) => type === 'password');
+  const password = passwords.length > 0;
+  const passwordSince = password ? since(passwords) : 0;
   const authenticators = credentials.filter(isAuthenticator);
   return {
     password,
+    ...(passwordSince ? { passwordSince } : {}),
     // Someone else, such as a school or a directory, may decide how the person signs in.
     managedHere:
       account.enabled !== false &&

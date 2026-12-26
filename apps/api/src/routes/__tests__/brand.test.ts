@@ -78,6 +78,12 @@ describe('the name of the company', () => {
     await call(org, UNNAMED_ORGANISATION);
   });
 
+  it('is not told while an install from before still has its first name, in British spelling', async () => {
+    await call(org, 'My organisation');
+    expect((await brandOf(learner)).name).toBeNull();
+    await call(org, UNNAMED_ORGANISATION);
+  });
+
   it('is not that of the sample data', async () => {
     const { organisations } = schema;
     await t.db.insert(organisations).values({ id: SAMPLE_ORGANISATION_ID, name: 'Sample' });

@@ -8,10 +8,12 @@ import { answerAudit, isAuditPath } from './audit.ts';
 import { answerAiCoach, isAiCoachPath } from './ai-coach.ts';
 import { answerBrand, isBrandPath } from './brand.ts';
 import { answerSignUp, isSignUpPath } from './company-sign-up.ts';
+import { answerCaptions, isCaptionsPath } from './captions.ts';
 import { answerCompany, isCompanyPath } from './company.ts';
 import { allowed, SIGN_IN_PATH } from './connections.ts';
 import { answerConnectorApps, isConnectorAppsPath } from './connector-apps.ts';
 import { answerContextPolicy, isContextPolicyPath } from './context-policy.ts';
+import { answerGoogle, isGooglePath } from './google.ts';
 import { answerInviteLink, isInviteLinkPath } from './invite-password.ts';
 import { answerLibrary, isLibraryPath } from './library.ts';
 import { answerLtiTools, isLtiToolsPath } from './lti-tools.ts';
@@ -48,6 +50,7 @@ type Handler = (req: IncomingMessage, res: ServerResponse, url: URL) => unknown;
 const FIXED_ROUTES = new Map<string, Handler>([
   ['/admin/mcp', answerMcp],
   ['/__mcp/control', controlMcp],
+  ['/me/google', answerMySignIn],
   ['/me/mcp-connection', answerMcpConnection],
   ['/me/password', answerMySignIn],
   ['/me/sign-in', answerMySignIn],
@@ -109,6 +112,8 @@ interface Area {
 
 /** The first one that holds the path answers. */
 const AREAS: readonly Area[] = [
+  { holds: isCaptionsPath, answer: answerCaptions },
+  { holds: isGooglePath, answer: answerGoogle },
   { holds: isMyLmsPath, answer: answerMyLms },
   { holds: isPeoplePath, answer: answerPeople },
   { holds: isAiCoachPath, answer: answerAiCoach },
