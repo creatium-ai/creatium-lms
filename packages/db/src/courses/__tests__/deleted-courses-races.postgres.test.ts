@@ -14,6 +14,7 @@ import { deleteCourse } from '../delete.js';
 import { deleteCourseForGood, deleteOldCourses } from '../delete-for-good.js';
 import { enrol } from '../enrolments.js';
 import { saveCourseModules } from '../modules/index.js';
+import { lastDeletionOf } from '../last-deletion.js';
 import { timeText } from '../raw.js';
 import { restoreCourse } from '../restore.js';
 
@@ -104,6 +105,27 @@ describe.skipIf(!url)(
         createEnrolmentRule(db, actor, { courseId, target }),
       );
       expect(await left(enrolmentRules)).toBe(0);
+    });
+
+    it('knows the last of two deletions, though it had begun before the first', async () => {
+      const [courseId] = await newCourses();
+      const groupId = await seedGroup(pg.db as never, actor.organisationId);
+      const target = { kind: 'group', groupId } as const;
+      const last = () => lastDeletionOf(db, { organisationId: actor.organisationId, courseId });
+      const first = await db.transaction(async (tx) => {
+        // It has begun, and has not come to the locks yet.
+        await tx.execute(sql`select now()`);
+        await createEnrolmentRule(db, actor, { courseId, target });
+        expect(await deleteCourse(db, actor, courseId)).toBe('deleted');
+        const restored = await restoreCourse(db, actor, courseId);
+        expect(restored).toMatchObject({ lost: { enrolmentRules: 1 } });
+        const seen = await last();
+        expect(await deleteCourse(tx, actor, courseId)).toBe('deleted');
+        return seen;
+      });
+      expect(await last()).not.toBe(first);
+      const restored = await restoreCourse(db, actor, courseId);
+      expect(restored).toMatchObject({ lost: { enrolmentRules: 0 } });
     });
 
     it('leaves no path that names a deleted course', async () => {

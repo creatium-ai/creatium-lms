@@ -1,3 +1,4 @@
+import { type SQL } from 'drizzle-orm';
 import { AI_COACH_DETAILS, AI_COACH_TARGETS, type AiCoachAudit } from './audit-ai-coach.js';
 import { BRAND_DETAILS, BRAND_TARGETS, type BrandAudit } from './audit-brand.js';
 import { CONNECTOR_DETAILS, CONNECTOR_TARGETS, type ConnectorDetails } from './audit-connectors.js';
@@ -210,16 +211,20 @@ function auditRow(actor: AuditActor, event: AuditEvent) {
   };
 }
 
+/** `createdAt` is the start of the transaction, unless something else is given. */
 export async function recordAudit(
   tx: Transaction,
   actor: AuditActor,
   event: AuditEvent | AuditEvent[],
+  createdAt?: SQL<Date>,
 ): Promise<void> {
   const events = Array.isArray(event) ? event : [event];
   // A mapping can have thousands of holders. Keep each insert below Postgres's parameter limit.
   const batch = 1000;
   for (let i = 0; i < events.length; i += batch) {
-    const rows = events.slice(i, i + batch).map((item) => auditRow(actor, item));
+    const rows = events
+      .slice(i, i + batch)
+      .map((item) => ({ ...auditRow(actor, item), createdAt }));
     await tx.insert(schema.auditEvents).values(rows);
   }
 }
