@@ -34,12 +34,31 @@ export function withDue(book: RuleBook, courses: readonly Course[], row: Enrolle
   return { ...row, byHand, dueAt, overdue: late && published };
 }
 
+export interface DueSent {
+  due?: DueDate;
+  /** The one the sender saw. */
+  dueWas?: DueDate;
+}
+
+/** Refused when their own due date is neither the one the sender saw nor the one that is sent. */
+export function dueMoved(row: Enrolled, { due, dueWas }: DueSent): Answer | null {
+  if (due === undefined || dueWas === undefined) {
+    return null;
+  }
+  const instants = [due, dueWas].map((each) => Date.parse(ownDueOf(each) ?? ''));
+  const now = Date.parse(row.ownDueAt ?? '');
+  return instants.some((at) => Object.is(at, now))
+    ? null
+    : failure('conflict', [{ path: 'body.dueWas', message: 'mock: changed meanwhile' }]);
+}
+
 /** PATCH of one enrolment: another due date, or none, for someone enrolled by hand. */
 export function changeOwnDue(
   book: RuleBook,
   row: Enrolled | undefined,
-  due: DueDate | undefined,
+  sent: DueSent,
 ): Answer | null {
+  const { due } = sent;
   const problem = dueProblem(due, false);
   if (problem || due === undefined) {
     return problem;
@@ -50,8 +69,9 @@ export function changeOwnDue(
   if (book.byRule.has(row.enrolmentId)) {
     return failure('conflict');
   }
-  row.ownDueAt = ownDueOf(due);
-  return null;
+  const moved = dueMoved(row, sent);
+  row.ownDueAt = moved ? row.ownDueAt : ownDueOf(due);
+  return moved;
 }
 
 /** PATCH of a rule: another due date, or none, for everyone it covers. */
