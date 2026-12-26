@@ -51,7 +51,10 @@ export interface Swapped {
 
 export const isRead = ({ route }: Ask): boolean => route.startsWith('GET');
 /** Reads that the audit log keeps a record of. */
-const RECORDED = new Set(['GET /progress/courses/:courseId/learners/export']);
+const RECORDED = new Set([
+  'GET /progress/courses/:courseId/learners/export',
+  'GET /progress/learners/export',
+]);
 export const writesRows = (ask: Ask): boolean => !isRead(ask) || RECORDED.has(ask.route);
 
 class Undo extends Error {}
