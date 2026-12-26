@@ -9,6 +9,7 @@ import {
   seedModule,
   VIDEO_ITEM,
 } from '../../__tests__/module-seeds.js';
+import { PAGE_ITEM, pageDoc, seedPage } from '../../__tests__/page-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
 import {
   fileItem,
@@ -24,6 +25,7 @@ import { findCourseModules, type PackageTarget, saveCourseModules } from '../../
 import { reportProgress } from '../../courses/progress.js';
 import { addScormPackage } from '../../courses/scorm/index.js';
 import { newPackage } from '../../__tests__/scorm-seeds.js';
+import { savePage } from '../../lesson-pages/change.js';
 import * as schema from '../../schema.js';
 import { attachVideo, findAttachedItem, type ProbedVideo } from '../attach.js';
 import { claimVideoGarbage } from '../sweep.js';
@@ -312,6 +314,26 @@ describe('an item that was given other content while an upload for it came in', 
     expect(await listVideoUploads(t.db, org, courseId)).toEqual([]);
     expect((await claimVideoGarbage(t.db, 100)).map(({ id }) => id)).toContain(older.id);
     expect((await videoRow(newer.id)).state).toBe('ready');
+  });
+
+  it('keeps a draft page edited while the video was uploading', async () => {
+    const { pageId } = await seedPage(t.db, org);
+    const { courseId, ids } = await aModule([{ ...PAGE_ITEM, pageId }]);
+    const upload = await completing(courseId, { itemId: ids[0] });
+    const edit = { doc: pageDoc('Keep this edit'), pictureIds: [] };
+    expect(await savePage(t.db, org, { id: pageId, revision: 1 }, edit)).toMatchObject({
+      status: 'saved',
+      page: { revision: 2 },
+    });
+    expect(await attach(upload.id)).toEqual({ status: 'item_changed' });
+    expect(await itemRow(ids[0])).toMatchObject({ kind: 'page', pageId, videoId: null });
+  });
+
+  it('can replace a draft page that has not changed since the upload began', async () => {
+    const { pageId } = await seedPage(t.db, org);
+    const { courseId, ids } = await aModule([{ ...PAGE_ITEM, pageId }]);
+    const { video } = await attached(courseId, { itemId: ids[0] });
+    expect(await itemRow(ids[0])).toMatchObject({ kind: 'video', pageId: null, videoId: video.id });
   });
 
   const url = 'https://example.test/other';

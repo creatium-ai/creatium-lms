@@ -5,7 +5,7 @@ import { type PackageTarget } from '../courses/modules/packages.js';
 import * as schema from '../schema.js';
 import { targetOf } from './place.js';
 
-const { cmi5Packages, courseItems, scormPackages } = schema;
+const { cmi5Packages, courseItems, lessonPages, scormPackages } = schema;
 
 /** The newest package of an item. A package put in a course before it had modules names no item. */
 async function newestPackage(
@@ -39,6 +39,17 @@ export async function contentHeld(
   }
   const { itemId } = target;
   const [item] = await tx.select().from(courseItems).where(eq(courseItems.id, itemId));
+  if (item?.pageId) {
+    // Editing a draft keeps its id. Hold the revision until the upload starts or attaches.
+    const [page] = await tx
+      .select({ revision: lessonPages.revision })
+      .from(lessonPages)
+      .where(
+        and(eq(lessonPages.id, item.pageId), eq(lessonPages.organisationId, course.organisationId)),
+      )
+      .for('share');
+    return `page ${item.pageId} ${page.revision}`;
+  }
   // A course without modules is one item with the course's own id.
   const { kind, contentUrl, videoId, ltiToolId } = item ?? course;
   const packages = { scorm: scormPackages, cmi5: cmi5Packages };
