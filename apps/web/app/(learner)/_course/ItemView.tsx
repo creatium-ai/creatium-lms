@@ -105,6 +105,10 @@ function Stage({ live, place, paths }: StageProps): JSX.Element {
   return <Player live={played} paths={paths} />;
 }
 
+/** A closed course or a locked lesson says why in place of the player: another try cannot help. */
+const canRetry = (outline: MyOutline, item: MyItem): boolean =>
+  outline.available && !outline.ended && !item.opensAfter;
+
 /** The player and what has to be said before it, in the frame of a theme that has one. */
 function Opened({ live, place, paths, openFailed }: OpenItemProps): JSX.Element {
   const Frame = useLessonFrame();
@@ -114,7 +118,7 @@ function Opened({ live, place, paths, openFailed }: OpenItemProps): JSX.Element 
   const player = (
     <>
       <AddedLater outline={outline} place={place} />
-      {openFailed && !outline.ended ? <OpenFailed /> : null}
+      {openFailed && canRetry(outline, item) ? <OpenFailed /> : null}
       <Stage live={live} place={place} paths={paths} />
     </>
   );
