@@ -3,7 +3,7 @@
 import { ConfirmDialog } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { useLast } from '../_course/section-parts';
-import { MARK_COPY as C, takeBackBody, takeBackTitle } from './mark-copy';
+import { MARK_COPY as C, undoTitle } from './mark-copy';
 import { MarkComplete } from './MarkComplete';
 import type { Marks } from './useMarks';
 
@@ -26,9 +26,9 @@ export function MarkDialogs({ marks }: { marks: Marks }): JSX.Element {
         open={undoing !== null}
         onClose={close}
         onConfirm={() => void marks.takeBack()}
-        title={takeBackTitle(name)}
-        message={takeBackBody(name)}
-        confirmLabel={C.takeBack}
+        title={undoTitle(name)}
+        message={C.undoBody}
+        confirmLabel={C.undo}
         loading={busy}
       />
     </>

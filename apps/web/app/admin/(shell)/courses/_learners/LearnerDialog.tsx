@@ -116,7 +116,7 @@ function MarkButton({ row, marks, leaveTo }: MarkButtonProps): JSX.Element | nul
   if (row.mark) {
     return (
       <Button variant="secondary" onClick={leaveTo(marks.undo)}>
-        {MARK_COPY.takeBack}
+        {MARK_COPY.undo}
       </Button>
     );
   }

@@ -61,21 +61,21 @@ describe('a mark, from the list of learners', () => {
   });
 
   it.each([
-    [{ kind: 'done', completedAt: null } as const, 'The mark of Grace Mbeki is taken back.'],
+    [{ kind: 'done', completedAt: null } as const, 'The completion of Grace Mbeki is undone.'],
     [
       { kind: 'done', completedAt: '2026-11-20T10:00:00.000Z' } as const,
-      'The mark is taken back. Grace Mbeki finished the course on 20 Nov 2026.',
+      'The completion by hand is undone. Grace Mbeki finished the course on 20 Nov 2026.',
     ],
     [{ kind: 'conflict' } as const, 'Grace Mbeki has no mark any more. Reload the page.'],
-  ])('is taken back once that is confirmed', async (answer, words) => {
+  ])('is undone once that is confirmed', async (answer, words) => {
     vi.mocked(unmarkLearnerAction).mockResolvedValue(answer);
     show(aLearner(MARKED));
     await press('Grace Mbeki');
-    await press('Take back the mark');
+    await press('Undo completion');
     const question = screen.getByRole('alertdialog');
-    expect(question.textContent).toContain('Grace Mbeki is then as far as their lessons say.');
+    expect(question.textContent).toContain('Their progress goes back to what they did in the lessons.');
     expect(unmarkLearnerAction).not.toHaveBeenCalled();
-    await press('Take back the mark');
+    await press('Undo completion');
     expect(unmarkLearnerAction).toHaveBeenCalledWith('c1', LEARNER_ID);
     expect(screen.getByText(words)).toBeTruthy();
     expect(refresh).toHaveBeenCalled();

@@ -129,14 +129,14 @@ describe('what can be changed of a learner', () => {
 
   it('is marking them as complete, or taking that back', () => {
     const onClose = show(aLearner());
-    expect(buttons()).not.toContain('Take back the mark');
+    expect(buttons()).not.toContain('Undo completion');
     press('Mark as complete');
     expect(marks.mark).toHaveBeenCalledOnce();
     expect(onClose).toHaveBeenCalledOnce();
     cleanup();
     show(aLearner(MARKED));
     expect(buttons()).not.toContain('Mark as complete');
-    press('Take back the mark');
+    press('Undo completion');
     expect(marks.undo).toHaveBeenCalledOnce();
   });
 

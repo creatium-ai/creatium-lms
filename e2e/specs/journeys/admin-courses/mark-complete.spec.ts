@@ -1,5 +1,6 @@
 import { expect, test } from '../../../fixtures/test';
 import { courseRequests } from '../../../helpers/courses-api';
+import { expectEqualSplit, expectRowEach } from '../../../helpers/layout';
 import { noMockApi } from '../../../helpers/mock-api';
 import { expectSound } from '../../../helpers/sound';
 import { COURSES } from '../../../mock-api/courses-data';
@@ -11,7 +12,7 @@ const REASON = 'Attended the class on site';
 test.skip(noMockApi, 'signs in through the mock API');
 
 test.describe('a course marked as complete by hand', () => {
-  test('is marked with a day and a reason, and the mark is taken back', async ({
+  test('is marked with a day and a reason, and that is undone', async ({
     page,
     request,
     signInAs,
@@ -43,11 +44,11 @@ test.describe('a course marked as complete by hand', () => {
       await expectSound(page);
     });
 
-    await test.step('taking it back leaves what they did', async () => {
-      await courses.dialogButton('Take back the mark').click();
+    await test.step('undoing it leaves what they did', async () => {
+      await courses.dialogButton('Undo completion').click();
       await expectSound(page);
-      await courses.confirm('Take back the mark').click();
-      await expect(courses.main.getByText(`The mark of ${GRACE} is taken back.`)).toBeVisible();
+      await courses.confirm('Undo completion').click();
+      await expect(courses.main.getByText(`The completion of ${GRACE} is undone.`)).toBeVisible();
       await expect(courses.learners).toContainText('34%');
     });
 
@@ -55,6 +56,32 @@ test.describe('a course marked as complete by hand', () => {
       line.includes('/completion'),
     );
     expect(sent.map((line) => line.split(' ')[0])).toEqual(['PUT', 'DELETE']);
+  });
+
+  test('has both changes of one width over the popup, and the removal under them', async ({
+    page,
+    signInAs,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'a phone has every button on a line of its own');
+    const courses = new CoursesPage(page);
+    await signInAs('admin');
+    await courses.openCourse(COURSES.watched);
+    await courses.openTab('People');
+    const facts = (await courses.openLearner(GRACE)).locator('dl').first();
+    const changes = ['Mark as complete', 'Change due date'].map((name) =>
+      courses.dialogButton(name),
+    );
+    const remove = courses.dialogButton('Remove from course');
+    await expectEqualSplit(facts, changes);
+    await expectRowEach(facts, [changes[0]!, remove]);
+
+    // The longest words such a button gets: then each has the whole width.
+    await changes[1]!.evaluate((node) => (node.textContent = 'Change when access ends'));
+    const wide = courses.dialogButton('Change when access ends');
+    await expectEqualSplit(facts, [changes[0]!]);
+    await expectEqualSplit(facts, [wide]);
+    await expectRowEach(facts, [changes[0]!, wide, remove]);
   });
 
   test('is not offered to a manager', async ({ page, signInAs }) => {

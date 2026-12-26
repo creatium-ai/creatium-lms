@@ -3,7 +3,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { markLearnerAction, unmarkLearnerAction } from '../_actions/actions';
 import type { MarkResult } from '../_actions/mark';
-import { marked, takeBackFailed, takenBack } from './mark-copy';
+import { marked, undoFailed, undone } from './mark-copy';
 
 /** Somebody in the list of learners. */
 export type Markable = Pick<EnrolmentParams, 'userId'> & { name: string };
@@ -12,8 +12,8 @@ type Say = (message: { text: string; ok: boolean }) => void;
 
 const said = (result: MarkResult, name: string) =>
   result.kind === 'done'
-    ? { ok: true, text: takenBack(name, result.completedAt) }
-    : { ok: false, text: takeBackFailed(result, name) };
+    ? { ok: true, text: undone(name, result.completedAt) }
+    : { ok: false, text: undoFailed(result, name) };
 
 /** Marking a learner as complete, and taking that back, which is asked first. */
 export function useMarks(courseId: string, say: Say) {

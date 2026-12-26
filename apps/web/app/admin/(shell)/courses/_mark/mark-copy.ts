@@ -13,7 +13,8 @@ export const MARK_COPY = {
   reasonHint: 'Admins and managers can read it. It stays in the audit log for good.',
   reasonExample: 'Attended the class on site',
   reasonWrong: 'Say why, in one line.',
-  takeBack: 'Take back the mark',
+  undo: 'Undo completion',
+  undoBody: 'Their progress goes back to what they did in the lessons.',
   /** The names of two facts in the person's dialog. */
   markedBy: 'Marked by',
   why: 'Reason',
@@ -23,14 +24,12 @@ export const MARK_COPY = {
 
 export const markTitle = (name: string): string => `Mark ${name} as complete?`;
 export const marked = (name: string): string => `${name} is marked as complete.`;
-export const takeBackTitle = (name: string): string => `Take back the mark of ${name}?`;
-export const takeBackBody = (name: string): string =>
-  `${name} is then as far as their lessons say.`;
+export const undoTitle = (name: string): string => `Undo the completion of ${name}?`;
 
-export const takenBack = (name: string, completedAt: string | null): string =>
+export const undone = (name: string, completedAt: string | null): string =>
   completedAt === null
-    ? `The mark of ${name} is taken back.`
-    : `The mark is taken back. ${name} finished the course on ${readableDate(completedAt)}.`;
+    ? `The completion of ${name} is undone.`
+    : `The completion by hand is undone. ${name} finished the course on ${readableDate(completedAt)}.`;
 
 type NotDone = Exclude<MarkResult, { kind: 'done' }>;
 
@@ -50,5 +49,5 @@ const failed = (result: NotDone, conflict: string): string => {
 export const markFailed = (result: NotDone, name: string): string =>
   failed(result, `${name} has completed the course by themselves. Nothing was changed.`);
 
-export const takeBackFailed = (result: NotDone, name: string): string =>
-  failed(result, `${name} has no mark any more. Reload the page.`);
+export const undoFailed = (result: NotDone, name: string): string =>
+  failed(result, `${name} has no completion by hand any more. Reload the page.`);

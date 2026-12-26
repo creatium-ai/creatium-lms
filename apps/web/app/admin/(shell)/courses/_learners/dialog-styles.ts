@@ -46,25 +46,28 @@ export const Heading = styled('h3')(({ theme }) => ({
 
 export const More = styled(Button)({ '&&': { height: 44, paddingInline: 0 } });
 
-/** A phone has them under each other at full width; the way to take someone out is words only. */
+/** What can be changed, and under it, in words only, the way to take someone out. */
 export const Changes = styled('div')(({ theme }) => ({
   display: 'flex',
-  flexDirection: 'row-reverse',
-  justifyContent: 'space-between',
+  flexDirection: 'column',
   gap: theme.maker.space.xs,
   width: '100%',
-  '& > :only-child': { marginRight: 'auto' },
-  [theme.breakpoints.down('sm')]: {
-    flexDirection: 'column',
-    '& button': { width: '100%', height: 46 },
-  },
+  [theme.breakpoints.up('sm')]: { '& > button': { alignSelf: 'flex-start' } },
+  [theme.breakpoints.down('sm')]: { '& button': { width: '100%', height: 46 } },
 }));
 
-/** What changes how the course stands for them, under each other and equally wide. */
+/**
+ * What changes how the course stands for them: beside each other and equally wide, or each over the
+ * whole width where the words need more than half. A phone has each on its own line.
+ */
 export const Group = styled('div')(({ theme }) => ({
-  display: 'grid',
+  display: 'flex',
+  flexWrap: 'wrap',
   gap: theme.maker.space.xs,
   '&:empty': { display: 'none' },
+  [theme.breakpoints.up('sm')]: {
+    '& > *': { flex: `1 0 calc(50% - ${theme.maker.space.xs / 2}px)`, minWidth: 'max-content' },
+  },
   [theme.breakpoints.down('sm')]: { display: 'contents' },
 }));
 
