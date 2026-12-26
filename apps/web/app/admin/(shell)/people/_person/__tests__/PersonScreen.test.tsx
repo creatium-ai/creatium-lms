@@ -276,7 +276,7 @@ describe('editing the details', () => {
     await retype('Name', 'Farid H');
     await save();
     await waitFor(() => expect(document.activeElement).toBe(button('Edit details')));
-    expect(screen.getByRole('status').textContent).toBe('Saved.');
+    expect(screen.getByText('Saved.').closest('[role="status"]')).not.toBeNull();
   });
 
   it('keeps what was typed when the save is refused', async () => {
@@ -319,8 +319,9 @@ describe('the file of their data', () => {
     const send = vi.fn(async () => new Response('{}', { status: 429 }));
     vi.stubGlobal('fetch', send);
     show();
+    const status = section('Status').getByRole('status', { name: 'Download' });
     await click(button('Download their data'));
-    expect(await alertText()).toMatch(/Too many downloads/);
+    expect(status.textContent).toMatch(/Too many downloads/);
     expect(send.mock.calls).toEqual([[`/admin-api/people/${PERSON_ID}/data-export`]]);
     vi.unstubAllGlobals();
   });

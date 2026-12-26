@@ -1,21 +1,41 @@
+import { isUtf8 } from 'node:buffer';
 import { storedDetails } from '../audit.js';
 import { type PersonRow } from './types.js';
 
 const LEFT_OUT = '[left out]';
-const EMAIL = /[^\s@"'<>(),;:\\/]{1,64}@[^\s@"'<>(),;:\\/]{1,255}\.[a-z]{2,63}/gi;
+// Look back only from @, %40 or %2540 so a long word is scanned once, even with an address at its end.
+const EMAIL =
+  /(?<=("[^"\r\n]{1,64}"|[^\s@"'<>(),;:\\/]{1,64}))(?:@|%(?:25)?40(?!%40))([^\s@"'<>(),;:\\/?&#]{1,255}\.[\p{L}\p{M}]{2,63})/gu;
 // Lesson content can save its own address, which has the secret of its launch in it.
-const LAUNCH_ADDRESS = /(\/(?:scorm|cmi5)\/(?:play|fetch)\/)[\w-]+/g;
+const SLASH = String.raw`(?:\\?/|%(?:25)?2f)`;
+const LAUNCH_ADDRESS = new RegExp(
+  `(${SLASH}(?:scorm|cmi5)${SLASH}(?:play|fetch)${SLASH})[\\w-]+`,
+  'gi',
+);
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 type Json = Record<string, unknown>;
 const isObject = (value: unknown): value is Json =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+const addressOf = (text: string): string => text.toLowerCase().replace(/^"([^"]*)"@/, '$1@');
+
 function cleanText(text: string, email: string): string {
   const safe = text.replace(LAUNCH_ADDRESS, '$1-');
-  return safe.includes('@')
-    ? safe.replace(EMAIL, (found) => (found.toLowerCase() === email ? found : LEFT_OUT))
-    : safe;
+  const kept: string[] = [];
+  let from = 0;
+  for (const match of safe.matchAll(EMAIL)) {
+    const [end, before, domain] = match;
+    // A link can name several people in separate query parameters.
+    const local = before.replace(/^[^"]*[?&][\w.-]+=(?=.)/, '');
+    if (addressOf(`${local}@${domain}`) === addressOf(email)) {
+      continue;
+    }
+    kept.push(safe.slice(from, match.index - local.length), LEFT_OUT);
+    from = match.index + end.length;
+  }
+  kept.push(safe.slice(from));
+  return kept.join('');
 }
 
 // Deeper than any lesson needs. Without an end, one made to be deep would stop the whole file.
@@ -32,14 +52,22 @@ export function cleanSaved(value: unknown, email: string, depth = 0): unknown {
   if (Array.isArray(value)) {
     return value.map((one) => cleanSaved(one, email, depth + 1));
   }
-  return isObject(value)
-    ? Object.fromEntries(
-        Object.entries(value).map(([key, one]) => [
-          cleanText(key, email),
-          cleanSaved(one, email, depth + 1),
-        ]),
-      )
-    : value;
+  if (!isObject(value)) {
+    return value;
+  }
+  const cleaned = new Map<string, unknown>();
+  let number = 1;
+  for (const [key, one] of Object.entries(value)) {
+    const name = cleanText(key, email);
+    let unique = name;
+    // A lesson can use an address as a key, or even use our placeholder itself.
+    while (unique !== key && (cleaned.has(unique) || Object.hasOwn(value, unique))) {
+      number += 1;
+      unique = `[left out ${number}]`;
+    }
+    cleaned.set(unique, cleanSaved(one, email, depth + 1));
+  }
+  return Object.fromEntries(cleaned);
 }
 
 const cleanColumn =
@@ -73,17 +101,25 @@ export function cleanStatement(row: PersonRow, email: string): PersonRow {
   return { ...rest, statement: cleanSaved(kept, email) };
 }
 
-const IS_TEXT = /^(text\/|application\/(json|xml|[\w.-]+\+(json|xml))\b)/i;
+// A lesson that omits the type gets application/octet-stream, even for text.
+function documentText(bytes: Buffer): string | undefined {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) {
+    return new TextDecoder('utf-16le').decode(bytes);
+  }
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) {
+    return new TextDecoder('utf-16be').decode(bytes);
+  }
+  return !bytes.includes(0) && isUtf8(bytes) ? bytes.toString('utf8') : undefined;
+}
 
 /** A saved document as text, or as base64 when it is something else, such as a picture. */
 export function cleanDocument(row: PersonRow, email: string): PersonRow {
-  const bytes = Buffer.from(String(row.content), 'base64');
-  const isText = IS_TEXT.test(String(row.content_type)) && !bytes.includes(0);
+  const text = documentText(Buffer.from(String(row.content), 'base64'));
   return {
     ...row,
     document_id: cleanSaved(row.document_id, email),
-    ...(isText
-      ? { content: cleanText(bytes.toString('utf8'), email) }
+    ...(text !== undefined
+      ? { content: cleanText(text, email) }
       : { content_base64: row.content, content: undefined }),
   };
 }

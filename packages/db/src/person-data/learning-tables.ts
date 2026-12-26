@@ -17,6 +17,7 @@ export const ofAttempt = ({ userId }: PersonKey) =>
 export const LEARNING_TABLES: readonly GivenTable[] = [
   {
     table: schema.enrolments,
+    time: schema.enrolments.createdAt,
     file: 'learning',
     as: 'enrollments',
     why: 'the courses they are or were enrolled in',
@@ -27,6 +28,7 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
   },
   {
     table: schema.enrolmentRuleCoverage,
+    time: schema.enrolmentRuleCoverage.since,
     file: 'learning',
     as: 'automatic_enrollments',
     why: 'the rules that enroll them',
@@ -41,6 +43,7 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
   },
   {
     table: schema.activeCourses,
+    time: schema.activeCourses.updatedAt,
     file: 'learning',
     as: 'current_course',
     why: 'the course they chose to go on with',
@@ -51,6 +54,7 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
   },
   {
     table: schema.learningPathAssignments,
+    time: schema.learningPathAssignments.createdAt,
     file: 'learning',
     as: 'learning_path_assignments',
     why: 'the learning paths given to them alone',
@@ -62,6 +66,7 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
   },
   {
     table: schema.learningPathCoverage,
+    time: schema.learningPathCoverage.since,
     file: 'learning',
     as: 'learning_path_coverage',
     why: 'since when each learning path is for them',
@@ -75,6 +80,7 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
   },
   {
     table: schema.learningPathLearners,
+    time: schema.learningPathLearners.assignedAt,
     file: 'learning',
     as: 'learning_paths',
     why: 'the learning paths they have or had',
@@ -85,6 +91,7 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
   },
   {
     table: schema.attempts,
+    time: schema.attempts.startedAt,
     file: 'learning',
     as: 'attempts',
     why: 'how far they got, and where they stopped',
@@ -103,6 +110,7 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
   },
   {
     table: schema.launchResults,
+    time: schema.launchResults.recordedAt,
     file: 'learning',
     as: 'practice_scores',
     why: 'their scores with coaches and roleplays',
@@ -112,6 +120,7 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
   },
   {
     table: schema.ltiResults,
+    time: schema.ltiResults.scoredAt,
     file: 'learning',
     as: 'outside_tool_scores',
     why: 'their scores in outside tools',
@@ -125,6 +134,7 @@ export const LEARNING_TABLES: readonly GivenTable[] = [
   },
   {
     table: schema.learnerSkillLevels,
+    time: schema.learnerSkillLevels.updatedAt,
     file: 'learning',
     as: 'skill_levels',
     why: 'their skills',

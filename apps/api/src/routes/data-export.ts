@@ -37,16 +37,24 @@ function sendFile({ pieces, at }: File, res: Response): Promise<void> {
 function filesFor() {
   const tries = attemptCap(FILES);
   const atOnce = atMostAtOnce(AT_ONCE);
+  const onePerPerson = atMostAtOnce(1);
   return (
-    { id }: Principal,
+    { organisationId, id }: Principal,
     gone: AbortSignal,
     read: (take: TakeRows) => Promise<PersonDataOutcome>,
   ): Promise<File> => {
-    if (!tries.take(id)) {
-      const wait = { retryAfterMs: tries.waitMs(id) };
-      throw new ApiError('too_many_requests', 'Too many files. Try again later.', undefined, wait);
-    }
-    return atOnce('all', async () => {
+    const key = `${organisationId}:${id}`;
+    const make = async () => {
+      // Count only requests that got a place.
+      if (!tries.take(key)) {
+        const wait = { retryAfterMs: tries.waitMs(key) };
+        throw new ApiError(
+          'too_many_requests',
+          'Too many files. Try again later.',
+          undefined,
+          wait,
+        );
+      }
       const at = new Date();
       const file = personFile(at);
       const outcome = await read(async (given, rows) => {
@@ -60,12 +68,14 @@ function filesFor() {
         throw refusalOf(outcome.refused);
       }
       return { pieces: await file.finish(), at };
-    });
+    };
+    return onePerPerson(key, () => atOnce('all', make));
   };
 }
 
 const zip = {
   method: 'get',
+  noHead: true,
   response: File,
   sends: [ZIP_TYPE],
   statuses: [200],

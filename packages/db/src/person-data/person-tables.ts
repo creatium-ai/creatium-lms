@@ -11,6 +11,7 @@ export const PLACE = columns('organisation_id user_id');
 export const PERSON_TABLES: readonly GivenTable[] = [
   {
     table: schema.users,
+    time: schema.users.createdAt,
     file: 'person',
     as: 'details',
     why: 'who they are',
@@ -27,6 +28,7 @@ export const PERSON_TABLES: readonly GivenTable[] = [
   },
   {
     table: schema.learnerActivity,
+    time: schema.learnerActivity.lastActiveAt,
     file: 'person',
     as: 'last_activity',
     why: 'when they last learned',
@@ -36,6 +38,7 @@ export const PERSON_TABLES: readonly GivenTable[] = [
   },
   {
     table: schema.learnerProfiles,
+    time: schema.learnerProfiles.createdAt,
     file: 'person',
     as: 'job_role',
     why: 'the job they have',
@@ -46,6 +49,7 @@ export const PERSON_TABLES: readonly GivenTable[] = [
   },
   {
     table: schema.roleAssignments,
+    time: schema.roleAssignments.createdAt,
     file: 'person',
     as: 'roles',
     why: 'what they may do here',
@@ -57,6 +61,7 @@ export const PERSON_TABLES: readonly GivenTable[] = [
   },
   {
     table: schema.orgUnitMembers,
+    time: schema.orgUnitMembers.createdAt,
     file: 'person',
     as: 'teams',
     why: 'the teams they are in',
@@ -67,6 +72,7 @@ export const PERSON_TABLES: readonly GivenTable[] = [
   },
   {
     table: schema.groupMembers,
+    time: schema.groupMembers.createdAt,
     file: 'person',
     as: 'groups',
     why: 'the groups they are in',
@@ -77,6 +83,7 @@ export const PERSON_TABLES: readonly GivenTable[] = [
   },
   {
     table: schema.connectorConnections,
+    time: schema.connectorConnections.connectedAt,
     file: 'services',
     as: 'connected_services',
     why: 'the services they connected, by name only',
@@ -92,6 +99,7 @@ export const PERSON_TABLES: readonly GivenTable[] = [
   },
   {
     table: schema.ltiSubjects,
+    time: schema.ltiSubjects.createdAt,
     file: 'services',
     as: 'outside_tools',
     why: 'the outside tools they opened, and the made-up id each tool knows them by',
@@ -102,6 +110,7 @@ export const PERSON_TABLES: readonly GivenTable[] = [
   },
   {
     table: schema.consents,
+    time: schema.consents.updatedAt,
     file: 'services',
     as: 'consents',
     why: 'what they agreed to',
@@ -111,6 +120,7 @@ export const PERSON_TABLES: readonly GivenTable[] = [
   },
   {
     table: schema.consentEvents,
+    time: schema.consentEvents.recordedAt,
     file: 'services',
     as: 'consent_history',
     why: 'every answer they gave',

@@ -187,8 +187,16 @@ export const learnerCaptions = <P = object>(read: Reading<Captions, P>) =>
   fileRoute(read, ({ vtt }) => ({ type: 'text/vtt; charset=utf-8', body: vtt }));
 
 /** Declares a learner route that answers a ZIP to save. */
-export const learnerZip = <P = object>(read: Reading<ArrayBuffer, P>) =>
-  fileRoute(read, (body) => ({ type: 'application/zip', body }));
+export function learnerZip<P = object>(read: Reading<ArrayBuffer, P>) {
+  const get = fileRoute(read, (body) => ({ type: 'application/zip', body }));
+  return async (request: Request, context: { params: Promise<P> }) => {
+    // Next sends HEAD to GET too. Asking for the file would put it in the audit log.
+    if (request.method === 'HEAD') {
+      return new Response(null, { status: 405, headers: { allow: 'GET' } });
+    }
+    return get(request, context);
+  };
+}
 
 const SEE_OTHER = 303;
 

@@ -58,13 +58,54 @@ describe('the file', () => {
     expect(JSON.parse(files['person.json'])).toMatchObject({ details: [{ display_name: SCRIPT }] });
   });
 
+  it('names both changes to a personal connection on the page', async () => {
+    const files = await fileWith({
+      log: [
+        { action: 'connector.own_connected', by: 'the person' },
+        { action: 'connector.own_disconnected', by: 'the person' },
+      ],
+    });
+    expect(files['index.html']).toContain(
+      '<td>Connected a personal account</td><td>the person</td>',
+    );
+    expect(files['index.html']).toContain(
+      '<td>Disconnected a personal account</td><td>the person</td>',
+    );
+  });
+
   it('loads nothing, and says what is not in it', async () => {
     const page = (await fileWith({ scorm: [{ live: { a: SCRIPT } }] }))['index.html'];
     expect(page).toContain(`content="default-src 'none'; style-src 'unsafe-inline'"`);
     expect(page).not.toMatch(/\b(src|href|url|@import)\b\s*[=(]/i);
     expect(page).toContain('<p>1, in lesson-data.json.</p>');
-    for (const words of ['passwords', 'keys of connected services', 'other people', 'coach']) {
+    for (const words of [
+      'passwords',
+      'keys of connected services',
+      'courses, settings and other people',
+      'coach',
+    ]) {
       expect(page.split('What is not in this file')[1]).toContain(words);
     }
+  });
+});
+
+it('gives other requests a turn before turning more saved state into JSON', async () => {
+  const file = personFile(AT);
+  const scorm = GIVEN_TABLES.find(({ as }) => as === 'scorm')!;
+  await file.take(scorm, [{ live: 'first' }]);
+  let ready = false;
+  setImmediate(() => {
+    ready = true;
+  });
+  await file.take(scorm, [
+    {
+      get live() {
+        return ready;
+      },
+    },
+  ]);
+  const files = await readZip(Buffer.concat(await file.finish()));
+  expect(JSON.parse(files['lesson-data.json'])).toEqual({
+    scorm: [{ live: 'first' }, { live: true }],
   });
 });

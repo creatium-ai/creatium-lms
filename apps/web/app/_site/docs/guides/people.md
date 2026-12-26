@@ -64,7 +64,9 @@ You get one ZIP file. `index.html` is a page to read, and the JSON files hold th
 | Connected services by name, and consents           | Keys of those services, and what is read |
 | Last activity, and what the audit log says of them | Notes of an AI coach                     |
 
-Text the person typed in a lesson is given as it was saved. Read it before you pass the file on, as they may have named others.
+The audit log in the file includes what the person did with their own connected services. It leaves out changes they made to courses, settings and other people.
+
+The LMS removes other people's email addresses and the codes in links that open lessons from saved lesson text. Read it before you pass the file on, as the person may have named others.
 
 People can also download their own data in **Settings**. The [audit log](audit-log.md) keeps who made each file. It is not a backup, and it cannot be imported.
 

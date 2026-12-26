@@ -1,3 +1,4 @@
+import { setImmediate } from 'node:timers/promises';
 import { PERSON_FILES, type GivenTable, type PersonFile, type TakeRows } from '@open-lms/db';
 import { pageEnd, pageStart, sectionEnd, sectionRow, sectionStart } from './page.js';
 import { SECTIONS, type Section } from './sections.js';
@@ -16,8 +17,16 @@ function jsonFile(entry: ZipEntry) {
       lists += 1;
       rows = 0;
     },
-    async add(row: unknown) {
-      await entry.write(`${rows === 0 ? '' : ','}\n${JSON.stringify(row)}`);
+    async add(row: unknown, large = false) {
+      // Cleaning, writing JSON and making ZIP bytes can each take a full turn.
+      if (large) {
+        await setImmediate();
+      }
+      const text = `${rows === 0 ? '' : ','}\n${JSON.stringify(row)}`;
+      if (large) {
+        await setImmediate();
+      }
+      await entry.write(text);
       rows += 1;
     },
     end: () => entry.write(lists === 0 ? '{}\n' : '\n]\n}\n'),
@@ -54,7 +63,7 @@ export function personFile(at: Date) {
       open = await startSection(given);
     }
     for (const row of rows) {
-      await files.get(given.file)?.add(row);
+      await files.get(given.file)?.add(row, given.large !== undefined);
       await page.write(sectionRow(open.section, row));
     }
     open.rows += rows.length;

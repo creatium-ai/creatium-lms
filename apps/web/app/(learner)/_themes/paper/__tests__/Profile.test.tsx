@@ -57,7 +57,9 @@ describe('the profile in Settings', () => {
     await user.type(field, 'Li Mei Wei{Enter}');
     expect(saveMyName).toHaveBeenCalledWith('Li Mei Wei');
     expect(await card.findByRole('heading', { name: 'Li Mei Wei' })).toBeTruthy();
-    expect(card.getByRole('status').textContent).toBe('Your name is now Li Mei Wei.');
+    expect(
+      card.getByText('Your name is now Li Mei Wei.').closest('[role="status"]'),
+    ).not.toBeNull();
     expect(document.activeElement?.textContent).toBe('Edit');
     expect(navigation.refresh).toHaveBeenCalled();
   });

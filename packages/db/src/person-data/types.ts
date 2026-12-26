@@ -1,5 +1,5 @@
 import { type SQL } from 'drizzle-orm';
-import { type PgTable } from 'drizzle-orm/pg-core';
+import { type AnyPgColumn, type PgTable } from 'drizzle-orm/pg-core';
 
 /** One person of one company. An account in two companies is two of these. */
 export interface PersonKey {
@@ -16,6 +16,8 @@ export type PersonRow = Record<string, unknown>;
 /** A table whose rows about a person go into the file of their data. */
 export interface GivenTable {
   table: PgTable;
+  /** Oldest first, with the key to break ties. */
+  time: AnyPgColumn<{ data: Date }>;
   file: PersonFile;
   /** What its rows are called in that file. */
   as: string;
@@ -30,8 +32,8 @@ export interface GivenTable {
   whose: (person: PersonKey) => SQL;
   /** Takes out of a row what is not the person's. `email` is their own address. */
   clean?: (row: PersonRow, email: string) => PersonRow;
-  /** Its rows can be large, so few are read at once. */
-  large?: true;
+  /** Its rows can be large, so only this many are read at once. */
+  large?: number;
 }
 
 /** Why a table is not in the file. The file says each of these in plain words. */

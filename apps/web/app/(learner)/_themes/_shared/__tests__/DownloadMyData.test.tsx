@@ -31,8 +31,10 @@ describe.each(THEMES)('the settings of $name', ({ Settings, Shell }) => {
         <Settings connectors={[]} />
       </Shell>,
     );
+    const status = screen.getByRole('status', { name: 'Download' });
     fireEvent.click(screen.getByRole('button', { name: 'Download my data' }));
-    await waitFor(() => expect(screen.getByText(/The file could not be made/)).toBeTruthy());
+    expect(status.textContent).toBe('Preparing…');
+    await waitFor(() => expect(status.textContent).toMatch(/The file could not be made/));
     expect(send.mock.calls).toEqual([['/learner-api/me/data-export']]);
   });
 });

@@ -1,5 +1,6 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 
 // Some browsers read the file a moment after the click that saves it.
@@ -22,6 +23,8 @@ export function saveFile(file: Blob, name: string): void {
   setTimeout(() => URL.revokeObjectURL(link.href), KEEP_MS);
 }
 
+const SIGNED_OUT = 401;
+const FORBIDDEN = 403;
 const TOO_MANY_REQUESTS = 429;
 
 /** The status of an answer that is no file; 0 when there was none. */
@@ -40,32 +43,44 @@ async function download(href: string, name: () => string): Promise<number | null
 
 export interface Download {
   busy: boolean;
-  /** What to say when there is no file. */
-  problem: string | null;
+  failed: boolean;
+  message: string;
   run: () => void;
 }
 
-const FAILED = 'The file could not be made. Try again in a moment.';
-const TOO_MANY = 'Too many downloads. Try again in a few minutes.';
+function messageOf(status: number | null): string {
+  switch (status) {
+    case null:
+      return 'Download started.';
+    case SIGNED_OUT:
+      return 'Your sign-in has changed. Reloading.';
+    case FORBIDDEN:
+      return 'You no longer have permission to do this.';
+    case TOO_MANY_REQUESTS:
+      return 'Too many downloads. Try again in a few minutes.';
+    default:
+      return 'The file could not be made. Try again in a moment.';
+  }
+}
 
 /** One person's data as a file. Fetched, not linked to, so a refusal can be said on the page. */
 export function useDataDownload(href: string): Download {
+  const router = useRouter();
   const running = useRef(false);
-  const [state, setState] = useState<{ busy: boolean; problem: string | null }>({
-    busy: false,
-    problem: null,
-  });
+  const [state, setState] = useState({ busy: false, failed: false, message: '' });
   const run = async (): Promise<void> => {
-    // Each one counts, and is in the audit log: a second click does not ask again.
+    // A second click can arrive before the button shows it is busy.
     if (running.current) {
       return;
     }
     running.current = true;
-    setState({ busy: true, problem: null });
+    setState({ busy: true, failed: false, message: 'Preparing…' });
     const status = await download(href, () => datedName('personal-data', 'zip'));
     running.current = false;
-    const problem = status === TOO_MANY_REQUESTS ? TOO_MANY : FAILED;
-    setState({ busy: false, problem: status === null ? null : problem });
+    setState({ busy: false, failed: status !== null, message: messageOf(status) });
+    if (status === SIGNED_OUT) {
+      router.refresh();
+    }
   };
   return { ...state, run: () => void run() };
 }

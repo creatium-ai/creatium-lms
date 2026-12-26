@@ -1,3 +1,4 @@
+import { setImmediate } from 'node:timers/promises';
 import { getTableName, sql, type SQL } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { rowsOf } from '../courses/raw.js';
@@ -7,8 +8,6 @@ import { GIVEN_TABLES } from './tables.js';
 import { type GivenTable, type PersonKey, type PersonRow } from './types.js';
 
 const ROWS = 200;
-/** For tables whose rows hold what a lesson saved. */
-const LARGE_ROWS = 5;
 
 /** Takes the rows of one table, a few at a time. Every table comes, also one without rows. */
 export type TakeRows = (given: GivenTable, rows: PersonRow[]) => Promise<void> | void;
@@ -28,7 +27,7 @@ function rowsOfPerson(given: GivenTable, person: PersonKey): SQL {
   const keys = keysOf({ table, moves: [] }).map((key) => sql`${key}`);
   return sql`select ${sql.join(wanted, sql`, `)} from ${table}
     where (${rowsOfCompany(moved, person.organisationId)}) and (${whose(person)})
-    order by ${sql.join(keys, sql`, `)}`;
+    order by ${given.time}, ${sql.join(keys, sql`, `)}`;
 }
 
 async function readTable(
@@ -39,7 +38,7 @@ async function readTable(
   // A cursor, so a table is never in memory as a whole. As text: only Postgres reads the types.
   await tx.execute(sql`declare person_rows no scroll cursor for
     select row_to_json(one)::text as "row" from (${rowsOfPerson(given, person)}) as one`);
-  const most = given.large ? LARGE_ROWS : ROWS;
+  const most = given.large ?? ROWS;
   for (let first = true, left = true; left; first = false) {
     const found = await rowsOf<{ row: string }>(
       tx,
@@ -48,8 +47,13 @@ async function readTable(
     left = found.length === most;
     if (first || found.length > 0) {
       const rows = found.map(({ row }) => JSON.parse(row) as PersonRow);
+      if (given.large) {
+        await setImmediate();
+      }
       const { clean } = given;
       await take(given, clean ? rows.map((row) => clean(row, email)) : rows);
+      // Cleaning and writing a batch can keep other requests waiting.
+      await setImmediate();
     }
   }
   await tx.execute(sql`close person_rows`);

@@ -13,8 +13,12 @@ afterAll(() => t.close());
 const given = GIVEN_TABLES.map(({ table }) => getTableName(table));
 const listed = [...given, ...KEPT_BACK_TABLES.map(({ table }) => getTableName(table))].sort();
 
-const NAMES_A_PERSON =
-  /(^|_)(user|person|people|admin|actor|learner|member|subject|email|principals)(_id|_hash)?$|_by(_\w+)?$/;
+const NAMES_A_PERSON = [
+  /(^|_)(user|person|people|admin|actor|learner|member|subject|email|principals)(_ids?|_hash)?$/,
+  /(^|_)(owner|author|manager|assignee|creator|reviewer|participant)(_ids?)?$/,
+  /(^|_)(emails|email_address|username)$|_by(_\w+)?$/,
+  /(^|_)(attempt|enroll?ment|registration|launch)_ids?$/,
+];
 
 /** Columns that sound like a person and are none. */
 const NO_PERSON = new Set([
@@ -27,9 +31,27 @@ interface Link {
   to: string;
 }
 
+const WITHOUT_KEY = [
+  'owner_id',
+  'author_id',
+  'manager_id',
+  'assignee_id',
+  'creator_id',
+  'reviewer_id',
+  'participant_id',
+  'user_ids',
+  'emails',
+  'email_address',
+  'username',
+  'attempt_id',
+  'enrolment_id',
+  'enrollment_id',
+  'registration_id',
+  'launch_id',
+];
+
 /**
- * The tables that say something about a person: by a column with such a name, by a key to `users`,
- * or by a key to a table that is given, as an attempt is somebody's through its enrollment.
+ * A key can name someone indirectly, even through a row left out of the file, such as an invite.
  */
 async function personTables(): Promise<string[]> {
   // Views hold nothing of their own.
@@ -42,10 +64,13 @@ async function personTables(): Promise<string[]> {
     from pg_constraint where contype = 'f'`);
   const byName = columns
     .filter(
-      ({ table, column }) => NAMES_A_PERSON.test(column) && !NO_PERSON.has(`${table}.${column}`),
+      ({ table, column }) =>
+        NAMES_A_PERSON.some((pattern) => pattern.test(column)) &&
+        !NO_PERSON.has(`${table}.${column}`),
     )
     .map(({ table }) => table);
-  const owned = new Set(['users', ...given]);
+  const personal = KEPT_BACK_TABLES.filter(({ is }) => is !== 'company');
+  const owned = new Set([...given, ...personal.map(({ table }) => getTableName(table))]);
   const byKey = links.filter(({ to }) => owned.has(to)).map(({ from }) => from);
   return [...new Set(['users', ...byName, ...byKey])].sort();
 }
@@ -59,14 +84,21 @@ describe('the list of tables with personal data', () => {
   it.each([
     ['a key to a person', 'create table new_one (who uuid references users(id))'],
     ['a column with such a name', 'create table new_one (coached_by uuid)'],
-    [
-      'a key to something of a person',
-      'create table new_one (attempt uuid references attempts(id))',
-    ],
+    ['a key to something of a person', 'create table new_one (item uuid references attempts(id))'],
+    ['a key to an invitation', 'create table new_one (item uuid references person_invites(id))'],
+    ['a key to a launch', 'create table new_one (item uuid references scorm_launches(id))'],
+    ...WITHOUT_KEY.map((name) => [name, `create table new_one (${name} text)`]),
   ])('finds a new table with %s', async (_, make) => {
     await t.db.execute(sql.raw(make));
     const found = await personTables().finally(() => t.db.execute(sql`drop table new_one`));
     expect(found.filter((table) => !listed.includes(table))).toEqual(['new_one']);
+  });
+
+  it('orders each table by one of its own time columns', () => {
+    for (const { table, time } of GIVEN_TABLES) {
+      expect(time.table).toBe(table);
+      expect(time.dataType).toBe('date');
+    }
   });
 
   it('says of every column of a given table whether it is read, once', async () => {

@@ -75,7 +75,9 @@ one ZIP: a page to read, and JSON files with the same in full. The record says w
 whom. It does not keep the file.
 
 A script can get it from `GET /people/:id/data-export` with the token of someone who may manage
-people, or from `GET /me/data-export` with one's own. One person can make 10 files in 15 minutes.
+people, or from `GET /me/data-export` with one's own. One person can make one file at a
+time, up to 10 in 15 minutes. The server makes at most two at once. A request turned away because
+it is busy does not count toward the limit.
 
 Which tables go into it, and why the others do not, is one list in
 `packages/db/src/person-data`. A test fails for a new table with a person in it that is not there.

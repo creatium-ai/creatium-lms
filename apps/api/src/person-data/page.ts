@@ -15,6 +15,12 @@ const TIME = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})[\d:.]*(?:Z|\+00:00)$/;
 const CODES = new Set(['action', 'provider', 'role', 'source', 'status']);
 
 function asCode(code: string): string {
+  if (code === 'connector.own_connected') {
+    return 'Connected a personal account';
+  }
+  if (code === 'connector.own_disconnected') {
+    return 'Disconnected a personal account';
+  }
   // The rest of the product writes it with two l's.
   const words = code.replaceAll(/[._-]+/g, ' ').replace(/^enrolment\b/, 'enrollment');
   return words.charAt(0).toUpperCase() + words.slice(1);
@@ -88,7 +94,7 @@ const NOT_GIVEN: Readonly<Record<KeptBack, string>> = {
 };
 const ALSO_NOT_GIVEN = [
   'Names and email addresses of other people. Where somebody else did something, it says "an admin".',
-  'What this person changed about other people.',
+  'What this person changed on courses, settings and other people.',
   'Comments that outside tools sent with a score, because they can name others.',
   'The content of the courses.',
   "An AI coach's notes about the person.",

@@ -7,7 +7,7 @@ import { useLook } from './look';
 /** Saves everything the LMS keeps about the person, as a file. */
 export function DownloadMyData(): JSX.Element {
   const { settings } = useLook();
-  const { busy, problem, run } = useDataDownload('/learner-api/me/data-export');
+  const { busy, message, run } = useDataDownload('/learner-api/me/data-export');
   return (
     <div className={settings.data}>
       <button
@@ -16,10 +16,10 @@ export function DownloadMyData(): JSX.Element {
         aria-disabled={busy || undefined}
         onClick={run}
       >
-        {busy ? 'Preparing your data…' : 'Download my data'}
+        Download my data
       </button>
-      <p role="alert" className={settings.note}>
-        {problem}
+      <p role="status" aria-label="Download" className={settings.note}>
+        {message}
       </p>
     </div>
   );

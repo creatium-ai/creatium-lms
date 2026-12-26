@@ -15,6 +15,7 @@ const ofRegistration = (person: PersonKey) =>
 export const SAVED_TABLES: readonly GivenTable[] = [
   {
     table: schema.scormAttempts,
+    time: schema.scormAttempts.openedAt,
     file: FILE,
     as: 'scorm',
     why: 'what SCORM lessons saved about them',
@@ -26,10 +27,11 @@ export const SAVED_TABLES: readonly GivenTable[] = [
     reads: { live: sql`coalesce(live, base)` },
     whose: ofAttempt,
     clean: cleanLive,
-    large: true,
+    large: 1,
   },
   {
     table: schema.cmi5Registrations,
+    time: schema.cmi5Registrations.createdAt,
     file: FILE,
     as: 'cmi5',
     why: 'what is known of their cmi5 lessons',
@@ -37,10 +39,11 @@ export const SAVED_TABLES: readonly GivenTable[] = [
     leaves: columns('id organisation_id package_id'),
     whose: ofAttempt,
     clean: cleanRecord,
-    large: true,
+    large: 1,
   },
   {
     table: schema.xapiStatements,
+    time: schema.xapiStatements.storedAt,
     file: FILE,
     as: 'statements',
     why: 'what lessons reported that they did',
@@ -48,9 +51,12 @@ export const SAVED_TABLES: readonly GivenTable[] = [
     leaves: columns('organisation_id id registration_id'),
     whose: ofRegistration,
     clean: cleanStatement,
+    // Smaller than what a lesson saves of its state, and there can be thousands.
+    large: 10,
   },
   {
     table: schema.xapiDocuments,
+    time: schema.xapiDocuments.updatedAt,
     file: FILE,
     as: 'documents',
     why: 'what cmi5 lessons saved about them',
@@ -59,25 +65,29 @@ export const SAVED_TABLES: readonly GivenTable[] = [
     reads: { content: sql`encode(content, 'base64')` },
     whose: own,
     clean: cleanDocument,
-    large: true,
+    large: 1,
   },
   {
     table: schema.auditEvents,
+    time: schema.auditEvents.createdAt,
     file: 'log',
     as: 'log',
-    why: 'what was changed about them, and when',
+    why: 'changes to their account and connected services, and when',
     gives: columns('action details created_at'),
     leaves: columns('id organisation_id actor_id actor_type target_type target_id request_id'),
     reads: {
       by: sql`case when actor_type = 'scim_token' then 'the company directory'
-        when actor_id is null then 'the LMS' when actor_id = target_id then 'the person'
+        when actor_id is null then 'the LMS'
+        when actor_id = target_id or target_type = 'connector' then 'the person'
         else 'an admin' end`,
       course: namedInLog('courseId', 'course', courseTitle),
       group: namedInLog('groupId', 'group', groupName),
       team: namedInLog('unitId', 'unit', teamName),
     },
-    // Only what was done to them. What they did to others is about those others.
-    whose: ({ userId }) => sql`target_type = 'person' and target_id = ${userId}`,
+    // The connection itself is gone by the time a disconnect is recorded.
+    whose: ({ userId }) => sql`(target_type = 'person' and target_id = ${userId})
+      or (target_type = 'connector' and actor_type = 'person' and actor_id = ${userId}
+        and action in ('connector.own_connected', 'connector.own_disconnected'))`,
     clean: cleanLogRecord,
   },
 ];

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { anyone } from '../../__tests__/every-table-seeds.js';
@@ -8,6 +9,7 @@ import {
   seedPerson,
   type OpenTestDb,
 } from '../../__tests__/test-db.js';
+import { recordAudit } from '../../audit.js';
 import * as schema from '../../schema.js';
 import { exportOwnData, exportPersonData } from '../export.js';
 import { GIVEN_TABLES } from '../tables.js';
@@ -167,4 +169,35 @@ describe('the record of an export', () => {
     expect(outcome).toEqual({ ok: false, refused: 'not_allowed' });
     expect((await records()).length).toBe(before);
   });
+});
+
+it('includes a personal connection even after it is gone, and no company changes', async () => {
+  const id = await seedPerson(t.db, org, { status: 'active' });
+  const actor = { ...admin, id };
+  const targetId = randomUUID();
+  const details = { provider: 'google_drive' };
+  await t.db.transaction(async (tx) => {
+    await recordAudit(tx, actor, [
+      { action: 'connector.own_connected', targetId, details },
+      { action: 'connector.own_disconnected', targetId, details },
+      { action: 'connector.connected', targetId: randomUUID(), details },
+      { action: 'person.password_changed', targetId: id, details: {} },
+      { action: 'person.updated', targetId: admin.id, details: { changed: ['email'] } },
+    ]);
+    await recordAudit(tx, admin, {
+      action: 'connector.own_connected',
+      targetId: randomUUID(),
+      details,
+    });
+  });
+  const { data } = await readAs(actor);
+  expect(data.log.map(({ action }) => action).sort()).toEqual([
+    'connector.own_connected',
+    'connector.own_disconnected',
+    'person.password_changed',
+  ]);
+  expect(data.log.map(({ by }) => by)).toEqual(['the person', 'the person', 'the person']);
+  expect(data.log.find(({ action }) => action === 'connector.own_disconnected')?.details).toEqual(
+    details,
+  );
 });

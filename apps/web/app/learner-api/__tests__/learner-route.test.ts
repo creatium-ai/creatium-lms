@@ -170,6 +170,14 @@ describe('a learner route for a ZIP', () => {
   const data = new Uint8Array([80, 75]).buffer;
   const read = async (): Promise<ApiResult<ArrayBuffer>> => ({ ok: true, data });
 
+  it('refuses HEAD without asking the API to make a file', async () => {
+    const make = vi.fn(read);
+    const response = await learnerZip(make)(sameOrigin('HEAD'), params({}));
+    expect(response.status).toBe(405);
+    expect(response.headers.get('allow')).toBe('GET');
+    expect(make).not.toHaveBeenCalled();
+  });
+
   it('answers its bytes, kept nowhere', async () => {
     const response = await learnerZip(read)(sameOrigin('GET'), params({}));
     expect(await response.text()).toBe('PK');
