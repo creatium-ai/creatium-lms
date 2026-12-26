@@ -27,25 +27,35 @@ function whyNot(result: Exclude<CopyResult, { kind: 'copied' }>): string {
   return result.kind === 'no_room' ? result.why : failureText(result, C.refused);
 }
 
+type Copied = Pick<Course, 'id' | 'title'>;
+
+function useAskForCopy({ id, title }: Copied): () => Promise<CopyResult> {
+  // Kept until a copy answers: a press after a lost answer then makes no second one.
+  const key = useRef<string | null>(null);
+  return async () => {
+    try {
+      key.current ??= newId();
+      const result = await copyCourseAction(id, defaultPhotoOf(title)?.name, key.current);
+      if (result.kind === 'copied' || result.kind === 'copy_deleted') {
+        key.current = null;
+      }
+      return result;
+    } catch {
+      // Whatever fails here ends as no answer: the button must not stay busy.
+      return { kind: 'unreachable' };
+    }
+  };
+}
+
 /** Copies one course, then opens the copy, which is a draft. */
-export function useCopyCourse({ id, title }: Pick<Course, 'id' | 'title'>): Copying {
+export function useCopyCourse(course: Copied): Copying {
   const router = useRouter();
   const leaveStale = useFreshAfterLeaving();
   const hasLeft = useHasLeft();
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
   const sending = useRef(false);
-  // Kept until a copy answers: a press after a lost answer then makes no second one.
-  const key = useRef<string | null>(null);
-  // Whatever fails here ends as no answer: the button must not stay busy.
-  const askForCopy = async (): Promise<CopyResult> => {
-    try {
-      key.current ??= newId();
-      return await copyCourseAction(id, defaultPhotoOf(title)?.name, key.current);
-    } catch {
-      return { kind: 'unreachable' };
-    }
-  };
+  const askForCopy = useAskForCopy(course);
   const start = async () => {
     if (sending.current) {
       return;
@@ -54,9 +64,6 @@ export function useCopyCourse({ id, title }: Pick<Course, 'id' | 'title'>): Copy
     setBusy(true);
     setRefused(null);
     const result = await askForCopy();
-    if (result.kind === 'copied' || result.kind === 'copy_deleted') {
-      key.current = null;
-    }
     if (result.kind === 'copied') {
       // Busy until the copy is there: pressed again, it would make another one.
       if (!hasLeft.current) {
