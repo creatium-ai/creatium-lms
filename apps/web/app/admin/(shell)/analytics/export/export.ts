@@ -3,6 +3,7 @@ import type { ApiResult } from '../../../../_api/admin-call';
 import { fetchReportCourses } from '../../../../_api/courses';
 import { fetchLearningSummary, fetchUnitProgress } from '../../../../_api/progress';
 import type { PageOf } from '../../../_list/load-page';
+import { paramsOf } from '../../../_list/search-state';
 import {
   ANALYTICS_PATH,
   countedOf,
@@ -54,7 +55,7 @@ export const exportRefused = (): Response =>
  * numbers are in it: a manager of some teams gets those teams and their courses.
  */
 export async function exportLearning(params: URLSearchParams): Promise<Response> {
-  const counted = countedOf(Object.fromEntries(params));
+  const counted = countedOf(paramsOf(params));
   const { team } = counted;
   const [summary, teams, courses] = await Promise.all([
     fetchLearningSummary(summaryApiQuery(counted)),
