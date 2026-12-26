@@ -6,6 +6,15 @@ export const COURSE_FILE_TYPE = 'application/zip';
 /** The largest one, both ways: a course that would be larger is not made into a file. */
 export const COURSE_FILE_MAX_BYTES = 512 * 1024 * 1024;
 
+export const ImportCourseQuery = z.object({
+  /**
+   * Stands for one press of a person. Sent again with it, the answer is the course that was made the
+   * first time. Without it, each file that is sent makes a course.
+   */
+  key: z.guid().optional(),
+});
+export type ImportCourseQuery = z.infer<typeof ImportCourseQuery>;
+
 /** A new draft that was made from a file. */
 export const ImportedCourse = z.object({
   course: Course,

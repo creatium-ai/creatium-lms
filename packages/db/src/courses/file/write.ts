@@ -5,6 +5,7 @@ import { courseItems, courseModules, courses, videos } from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { holdCategories } from '../category-lock.js';
 import { contentColumns, type CourseRow } from '../content-values.js';
+import { madeBefore } from '../made-once.js';
 import { itemColumns } from '../modules/values.js';
 import { type CourseFromFile, type CourseFromFileResult, type NewVideoFile } from './new-course.js';
 import { keepFiles } from './new-files.js';
@@ -18,6 +19,10 @@ const videoColumns = ({ id, durationSeconds, completionPercent }: NewVideoFile) 
     completionRule: 'watched_share',
     completionPercent,
   }) as const;
+
+/** Nothing is written: they say so to the caller of the transaction. */
+class FilesGone extends Error {}
+class MadeBefore extends Error {}
 
 async function addCourse(
   tx: Transaction,
@@ -36,7 +41,12 @@ async function addCourse(
       inOrder,
       coverVersion: cover?.id ?? null,
     })
+    // Another try with this id that is still running is waited for here.
+    .onConflictDoNothing({ target: courses.id })
     .returning();
+  if (!course) {
+    throw new MadeBefore();
+  }
   if (video) {
     await tx.update(videos).set({ courseId: id }).where(eq(videos.id, video.id));
   }
@@ -76,14 +86,14 @@ const countsOf = ({ modules, content, video }: CourseFromFile) => ({
   ),
 });
 
-/** Nothing is written: it says so to the caller of the transaction. */
-class FilesGone extends Error {}
-
 async function write(tx: Transaction, actor: AuditActor, made: CourseFromFile): Promise<CourseRow> {
   const { organisationId } = actor;
   // The order of the locks: the categories, the company, then rows.
   await holdCategories(tx, organisationId, made);
   await holdCompanyStorage(tx, organisationId, made.bytes);
+  if (await madeBefore(tx, organisationId, made.id)) {
+    throw new MadeBefore();
+  }
   const places = [
     ...new Set(made.packages.map(({ storagePrefix }) => storagePrefix)),
     ...(made.video ? [made.video.storageKey] : []),
@@ -117,6 +127,12 @@ export async function addCourseFromFile(
     if (err instanceof FilesGone) {
       return { status: 'files_gone' };
     }
-    throw err;
+    if (!(err instanceof MadeBefore)) {
+      throw err;
+    }
+    const before = await madeBefore(db, actor.organisationId, made.id);
+    return typeof before === 'object'
+      ? { status: 'made_before', course: before }
+      : { status: 'deleted' };
   }
 }

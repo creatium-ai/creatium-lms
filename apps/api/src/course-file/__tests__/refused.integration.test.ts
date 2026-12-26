@@ -251,6 +251,16 @@ describe('the file of a course is refused, and nothing of it stays', () => {
     });
   });
 
+  it('one with a damaged video', async () => {
+    const damaged = specs(film).map((entry) =>
+      entry.name === 'videos/1.mp4'
+        ? { ...entry, method: 0, packed: Buffer.from(entry.data as Buffer).fill('x') }
+        : entry,
+    );
+    const refused = await refusedWith(buildZip(damaged));
+    expect(refused).toMatchObject({ status: 422, details: [{ path: 'videos/1.mp4' }] });
+  });
+
   it('one with a broken package, and says of which lesson', async () => {
     const refused = await refusedWith(buildZip(changed(whole, put(MANIFEST, '<manifest'))));
     expect(refused).toMatchObject({

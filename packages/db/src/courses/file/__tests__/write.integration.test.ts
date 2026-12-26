@@ -7,9 +7,11 @@ import { openTestDb, type OpenTestDb, seedOrganisation } from '../../../__tests_
 import { PART } from '../../../__tests__/video-seeds.js';
 import { companyStorageBytes } from '../../../company-storage.js';
 import * as schema from '../../../schema.js';
+import { deleteCourse } from '../../delete.js';
 import { packageLeftoversOf } from '../../package-leftovers.js';
 import { type CourseFromFile, type NewVideoFile } from '../new-course.js';
 import { expectFiles } from '../new-files.js';
+import { fromFileId } from '../once.js';
 import { addCourseFromFile } from '../write.js';
 import { bareCourse, scormRow, wholeCourse } from './new-course.js';
 
@@ -17,6 +19,7 @@ const { auditEvents, coursePictures, courses, lessonPages, lessonPictures } = sc
 const { organisations, packageLeftovers, scormPackageFiles, scormPackages } = schema;
 const { videoCaptions, videos } = schema;
 const MiB = 1024 ** 2;
+const KEY = crypto.randomUUID();
 
 let t: OpenTestDb;
 let org: string;
@@ -123,6 +126,36 @@ describe('a course from a file', () => {
     expect(row).toMatchObject({ courseId: made.id, state: 'ready' });
     expect(await t.db.$count(videoCaptions, eq(videoCaptions.videoId, file.id))).toBe(1);
     expect(await usedBytes()).toBe(57);
+  });
+
+  it('is made once under one id: again it is the same, however it was changed since', async () => {
+    const id = fromFileId(unnamed(org), KEY);
+    await add(bareCourse({ id }));
+    await t.db.update(courses).set({ title: 'Ours now' }).where(eq(courses.id, id));
+    const files = place();
+    await expectFiles(t.db, org, [files]);
+    expect(await add({ ...wholeCourse(files), id })).toMatchObject({
+      status: 'made_before',
+      course: { id, title: 'Ours now' },
+    });
+    expect(await t.db.$count(auditEvents, eq(auditEvents.targetId, id))).toBe(1);
+    // The files of the second try are still to be taken away.
+    expect(await noted()).toBe(1);
+    await deleteCourse(t.db, unnamed(org), id);
+    expect(await add(bareCourse({ id }))).toEqual({ status: 'deleted' });
+  });
+
+  it('has another id for another person, company and key', () => {
+    const [one, two] = [randomUUID(), randomUUID()];
+    const actor = (organisationId: string, id: string) => ({ organisationId, id, requestId: null });
+    const ids = [
+      fromFileId(actor(org, one), KEY),
+      fromFileId(actor(org, two), KEY),
+      fromFileId(actor(randomUUID(), one), KEY),
+      fromFileId(actor(org, one), randomUUID()),
+    ];
+    expect(new Set(ids).size).toBe(4);
+    expect(fromFileId(actor(org, one), KEY)).toBe(ids[0]);
   });
 
   it('can be empty', async () => {

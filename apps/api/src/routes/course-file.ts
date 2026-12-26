@@ -2,6 +2,7 @@ import {
   COURSE_FILE_TYPE,
   CourseParams,
   type ErrorCode,
+  ImportCourseQuery,
   ImportedCourse,
 } from '@open-lms/contracts';
 import { type Database } from '@open-lms/db';
@@ -62,15 +63,18 @@ function registerCourseImport(
     method: 'post',
     path: '/courses/import',
     access: ACCESS,
+    query: ImportCourseQuery,
     rawBody: COURSE_FILE_TYPE,
     response: ImportedCourse,
     status: 201,
-    errors: ['package_refused', 'company_storage_limit', ...ERRORS],
-    handler: async ({ principal, requestId, raw, log }) => {
+    errors: ['package_refused', 'company_storage_limit', 'conflict', ...ERRORS],
+    handler: async ({ principal, requestId, query, raw, log }) => {
       const actor = actorOf(principal, requestId);
-      const made = await importCourse({ db: db(), stores, actor, log, here }, raw);
-      const { course, toolsLeftOut } = made;
-      log({ level: 'info', msg: 'course made from a file', courseId: course.id });
+      const context = { db: db(), stores, actor, log, here };
+      const { course, toolsLeftOut, isNew } = await importCourse(context, raw, query.key);
+      if (isNew) {
+        log({ level: 'info', msg: 'course made from a file', courseId: course.id });
+      }
       return { course: await describeCourse(db(), course), toolsLeftOut };
     },
   });

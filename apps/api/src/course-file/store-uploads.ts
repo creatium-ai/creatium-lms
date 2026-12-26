@@ -3,6 +3,7 @@ import { type PackageFileRow, type ProbedVideo } from '@open-lms/db';
 import { listedFiles } from '../routes/package-import.js';
 import { contentOff } from '../scorm/off.js';
 import { packagePrefix } from '../scorm/package/import.js';
+import { PackageRefused } from '../scorm/package/problems.js';
 import { storeFiles } from '../scorm/package/store-files.js';
 import { type ObjectStore } from '../storage/object-store.js';
 import { storedFile } from '../videos/complete.js';
@@ -91,13 +92,12 @@ async function storeVideo(
   const body = files.open(content.file);
   try {
     await store.put(storageKey, body, { length: size, contentType });
-  } finally {
-    body.destroy();
-  }
-  try {
     return await probeVideo(storedFile(store, storageKey, size));
   } catch (err) {
-    throw err instanceof Refused ? refusedFile(err.message, content.file) : err;
+    const isRefused = err instanceof Refused || err instanceof PackageRefused;
+    throw isRefused ? refusedFile(err.message, content.file) : err;
+  } finally {
+    body.destroy();
   }
 }
 

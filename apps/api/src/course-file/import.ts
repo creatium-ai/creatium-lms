@@ -1,34 +1,20 @@
-import { randomUUID } from 'node:crypto';
-import {
-  addCourseFromFile,
-  type AuditActor,
-  checkCompanyStorage,
-  type CourseRow,
-  type Database,
-  expectFiles,
-  forgetPackageLeftovers,
-} from '@open-lms/db';
-import { ApiError, reasonOf } from '../errors.js';
+import { type AuditActor, checkCompanyStorage, type CourseRow, type Database } from '@open-lms/db';
+import { ApiError } from '../errors.js';
 import { type RawBody } from '../http/raw-body.js';
 import { type Log } from '../http/request-context.js';
 import { refusal, uploadRules } from '../routes/package-import.js';
 import { PackageRefused } from '../scorm/package/problems.js';
 import { receiveUpload } from '../scorm/package/receive.js';
 import { listZip } from '../scorm/package/zip.js';
-import { type CheckedFile, checkFile, type TakenHere } from './check-file.js';
+import { addCourse } from './add-course.js';
+import { checkFile, type TakenHere } from './check-file.js';
 import { type Stores } from './entries.js';
 import { Files } from './files.js';
 import { toolsIn } from './format.js';
 import { COURSE_FILE_LIMITS } from './limits.js';
-import { newCourse } from './new-course.js';
+import { idOfTry } from './once.js';
 import { InnerPackageRefused } from './refused.js';
-import {
-  type Places,
-  placesFor,
-  prefixesOf,
-  requireStores,
-  storeUploads,
-} from './store-uploads.js';
+import { requireStores } from './store-uploads.js';
 
 export interface ImportContext {
   db: Database;
@@ -36,50 +22,6 @@ export interface ImportContext {
   actor: AuditActor;
   log: Log;
   here: TakenHere;
-}
-
-const tookTooLong = (): ApiError =>
-  new ApiError('storage_unavailable', 'Storing the files took too long. Try again.');
-
-/** What cannot be removed now stays on the list of the sweep, which comes for it later. */
-async function removeUploads({ db, stores, log }: ImportContext, places: Places): Promise<void> {
-  for (const prefix of prefixesOf(places)) {
-    const store = prefix === places.video?.storageKey ? stores.videos : stores.packages;
-    try {
-      await store?.deletePrefix(prefix);
-      await forgetPackageLeftovers(db, [prefix]);
-    } catch (err) {
-      const error = reasonOf(err);
-      log({
-        level: 'error',
-        msg: 'files of a course not removed yet',
-        storagePrefix: prefix,
-        error,
-      });
-    }
-  }
-}
-
-/** Stores the uploads, and then makes the course with everything in it, or leaves nothing. */
-async function addCourse(context: ImportContext, checked: CheckedFile): Promise<CourseRow> {
-  const { db, actor, stores } = context;
-  const id = randomUUID();
-  const places = placesFor(actor.organisationId, id, checked);
-  await expectFiles(db, actor.organisationId, prefixesOf(places));
-  let isMade = false;
-  try {
-    const uploaded = await storeUploads(stores, checked, places);
-    const result = await addCourseFromFile(db, actor, newCourse(id, { checked, places, uploaded }));
-    if (result.status === 'files_gone') {
-      throw tookTooLong();
-    }
-    isMade = true;
-    return result.course;
-  } finally {
-    if (!isMade) {
-      await removeUploads(context, places);
-    }
-  }
 }
 
 function told(log: Log, err: unknown): unknown {
@@ -99,22 +41,45 @@ function told(log: Log, err: unknown): unknown {
 export interface MadeFromFile {
   course: CourseRow;
   toolsLeftOut: ReturnType<typeof toolsIn>;
+  /** False when an earlier try with the same key made it. */
+  isNew: boolean;
 }
 
-/** Makes a new draft from the file of a course. Whatever is wrong with the file, nothing stays. */
-export async function importCourse(context: ImportContext, raw: RawBody): Promise<MadeFromFile> {
-  const { db, stores, log, here } = context;
-  const { organisationId } = context.actor;
-  await checkCompanyStorage(db, organisationId, raw.length ?? 1);
+async function fromFile(
+  context: ImportContext,
+  path: string,
+  { id, before }: Awaited<ReturnType<typeof idOfTry>>,
+): Promise<MadeFromFile> {
+  const { db, stores, here, actor } = context;
+  const checked = await checkFile(new Files(await listZip(path, COURSE_FILE_LIMITS)), here);
+  const toolsLeftOut = toolsIn(checked.course);
+  if (before) {
+    return { course: before, toolsLeftOut, isNew: false };
+  }
+  requireStores(stores, checked);
+  await checkCompanyStorage(db, actor.organisationId, checked.bytes);
+  return { ...(await addCourse(context, id, checked)), toolsLeftOut };
+}
+
+/**
+ * Makes a new draft from the file of a course. Whatever is wrong with the file, nothing stays.
+ * `key` stands for one press: asked again with it, the answer is the course that was made.
+ */
+export async function importCourse(
+  context: ImportContext,
+  raw: RawBody,
+  key?: string,
+): Promise<MadeFromFile> {
+  const { db, log, actor } = context;
+  const { organisationId } = actor;
+  const asked = await idOfTry(db, actor, key);
+  if (!asked.before) {
+    await checkCompanyStorage(db, organisationId, raw.length ?? 1);
+  }
   try {
     const received = await receiveUpload(raw, uploadRules(organisationId));
     try {
-      const files = new Files(await listZip(received.path, COURSE_FILE_LIMITS));
-      const checked = await checkFile(files, here);
-      requireStores(stores, checked);
-      await checkCompanyStorage(db, organisationId, checked.bytes);
-      const course = await addCourse(context, checked);
-      return { course, toolsLeftOut: toolsIn(checked.course) };
+      return await fromFile(context, received.path, asked);
     } finally {
       await received.discard();
     }

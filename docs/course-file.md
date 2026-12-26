@@ -33,17 +33,21 @@ it, so has the file. Give the file only to people who may see that.
 
 ## Bringing it in
 
-- **It makes a new draft** each time. It never changes a course that is there, and nobody is enrolled.
+- **It makes a new draft.** It never changes a course that is there, and nobody is enrolled.
+- **Once per `key`.** `POST /courses/import?key=<uuid>` can be sent again when its answer was lost: it
+  answers with the course that was made the first time, however it was changed since. If that course was
+  deleted, the answer is `409` with `conflict`. Without a key, each file that is sent makes a course.
 - **All of it or nothing.** If something in the file is wrong, or the company has no room for it,
   nothing stays.
 - Everything in it is checked as if it came from the pages of the LMS: addresses, pages, pictures,
-  captions, videos and packages.
+  captions, videos and packages. A video may be as large as one that is uploaded (`VIDEO_MAX_BYTES`).
+- When something is refused, the answer says in which lesson, folder or file it is.
 - It counts towards what the company may store.
 
 ## Limits
 
-- **512 MiB** for one file, with 20,000 files and 20,000 folders in it. A course that would be larger is refused before the
-  download starts.
+- **512 MiB** for one file, with 20,000 files and 20,000 folders in it. A course that would be larger is
+  refused before the download starts.
 - The packages are not compressed, so the file can be larger than the packages that were uploaded.
 - A file from a newer version of the LMS is refused. Files from older versions are taken.
 
@@ -59,6 +63,9 @@ names the other files:
 | `pages/`      | Each written page, as JSON                                       |
 | `videos/`     | The uploaded video, and captions as `.vtt`                       |
 | `packages/1/` | The files of each SCORM or cmi5 package                          |
+
+A SCORM lesson names the file its package opens (`launch`) and its item in the manifest (`identifier`).
+Without `identifier`, lessons with the same `launch` are taken in the order of the manifest.
 
 A file may be unpacked, changed and packed again, as long as `course.json` names every file that is in
 it.

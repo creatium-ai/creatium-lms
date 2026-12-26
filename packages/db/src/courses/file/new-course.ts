@@ -69,5 +69,9 @@ export interface CourseFromFile {
   bytes: number;
 }
 
-/** `files_gone`: storing took so long that the files may have been swept away. */
-export type CourseFromFileResult = { status: 'made'; course: CourseRow } | { status: 'files_gone' };
+/**
+ * `made_before`: its id has a course already, which stays as it is. `deleted`: that one is gone since.
+ * `files_gone`: storing took so long that the files may have been swept away.
+ */
+export type CourseFromFileResult =
+  { status: 'made' | 'made_before'; course: CourseRow } | { status: 'deleted' | 'files_gone' };
