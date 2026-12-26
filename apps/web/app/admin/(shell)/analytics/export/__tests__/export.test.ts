@@ -108,6 +108,20 @@ describe('the exported file', () => {
   });
 });
 
+describe('the address the file is asked with', () => {
+  const OTHER = '44444444-4444-4444-8444-444444444444';
+
+  it('takes the first of what is repeated, as its page does', async () => {
+    await get(`?team=${TEAM_ID}&team=${OTHER}&days=7&days=90`);
+    expect(fetchLearningSummary).toHaveBeenCalledWith(`days=7&unit=${TEAM_ID}`);
+  });
+
+  it('counts every team where the team is empty, as its page does', async () => {
+    await get('?team=');
+    expect(fetchLearningSummary).toHaveBeenCalledWith('days=30');
+  });
+});
+
 describe('an export that cannot be made', () => {
   it.each([fetchLearningSummary, fetchUnitProgress, fetchReportCourses])(
     'goes back to the same page and says so, never a file with a part missing',
