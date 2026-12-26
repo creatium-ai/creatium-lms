@@ -1,0 +1,183 @@
+import type { MailSettings } from '@open-lms/contracts';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderInTheme } from '../../../../../../../test/render';
+import { mailAction } from '../actions';
+import { EmailScreen } from '../EmailScreen';
+
+vi.mock('../actions', () => ({ mailAction: vi.fn() }));
+vi.mock('../../_course-emails/actions', () => ({ changeCourseEmailsAction: vi.fn() }));
+const action = vi.mocked(mailAction);
+
+const OPENED = '2026-05-04T09:00:00.000Z';
+const LATER = '2026-05-04T09:05:00.000Z';
+const account = {
+  host: 'smtp.gmail.com',
+  port: 465,
+  secure: true,
+  username: 'courses@example.org',
+};
+const fields = { ...account, fromName: 'Courses', fromAddress: 'courses@example.org' };
+const saved = (changes = {}, savedAt = LATER): MailSettings => ({
+  source: 'saved',
+  settings: { ...fields, hasPassword: true, savedAt, ...changes },
+});
+const MICROSOFT = {
+  host: 'smtp.office365.com',
+  port: 587,
+  secure: false,
+  username: 'theirs@example.org',
+};
+
+const show = (settings = saved({}, OPENED)) =>
+  renderInTheme(<EmailScreen settings={settings} courseEmails={null} />);
+const field = (label: string) => screen.getByLabelText<HTMLInputElement>(label);
+const type = (label: string, value: string) =>
+  fireEvent.change(field(label), { target: { value } });
+const press = (name: string) => userEvent.click(screen.getByRole('button', { name }));
+const refusedOnce = (now: MailSettings | null) =>
+  action.mockResolvedValueOnce({ kind: 'changed_meanwhile', now });
+const warning = async () => (await screen.findByRole('alert')).textContent;
+const sent = (nth: number) => action.mock.calls[nth]?.[0];
+
+beforeEach(() => {
+  action.mockReset();
+  action.mockResolvedValue({ kind: 'saved', settings: saved() });
+});
+afterEach(cleanup);
+
+describe('settings that were changed since the page was opened', () => {
+  it('sends when the settings on screen were saved, and after a save the new time', async () => {
+    show();
+    await press('Save');
+    await press('Save');
+    expect(sent(0)).toEqual({ do: 'save', body: fields, savedAt: OPENED });
+    expect(sent(1)).toEqual({ do: 'save', body: fields, savedAt: LATER });
+  });
+
+  it('keeps what was typed beside what is new, and saving again is the decision', async () => {
+    refusedOnce(saved({ fromAddress: 'new@example.org' }));
+    show();
+    type('Sender name', 'Mine');
+    await press('Save');
+    const said = await warning();
+    expect(said).toContain('changed since you opened them, so nothing was saved');
+    expect(said).not.toContain('is now');
+    expect(field('Sender name').value).toBe('Mine');
+    expect(field('Sender address').value).toBe('new@example.org');
+    await press('Save');
+    const both = { ...fields, fromName: 'Mine', fromAddress: 'new@example.org' };
+    expect(sent(1)).toEqual({ do: 'save', body: both, savedAt: LATER });
+  });
+
+  it('names what is there now when both changed the same', async () => {
+    refusedOnce(saved({ fromName: 'Theirs' }));
+    show();
+    type('Sender name', 'Mine');
+    await press('Save');
+    const said = await warning();
+    expect(said).toContain('Sender name is now “Theirs”.');
+    expect(said).not.toContain('other changes');
+    expect(field('Sender name').value).toBe('Mine');
+  });
+
+  it('says that there are more changes than the one both made', async () => {
+    refusedOnce(saved({ fromName: 'Theirs', fromAddress: 'new@example.org' }));
+    show();
+    type('Sender name', 'Mine');
+    await press('Save');
+    expect(await warning()).toContain('The other changes are in the form too.');
+    expect(field('Sender address').value).toBe('new@example.org');
+  });
+
+  it('shows the account that is there now, with its provider, when nobody typed one', async () => {
+    refusedOnce(saved(MICROSOFT));
+    show();
+    type('Sender name', 'Mine');
+    await press('Save');
+    await warning();
+    expect(screen.getByRole('radio', { name: 'Microsoft 365' }).getAttribute('aria-checked')).toBe(
+      'true',
+    );
+    expect(field('Email address').value).toBe('theirs@example.org');
+  });
+
+  it('never takes a password typed for one server to another', async () => {
+    refusedOnce(saved(MICROSOFT));
+    show();
+    type('App password', 'for mine');
+    await press('Save');
+    const said = await warning();
+    expect(said).toContain('Account is now theirs@example.org at smtp.office365.com, port 587.');
+    expect(said).toContain('Your password would replace the saved one.');
+    expect(said).not.toContain('for mine');
+    await press('Save');
+    expect(sent(1)).toEqual({
+      do: 'save',
+      body: { ...fields, password: 'for mine' },
+      savedAt: LATER,
+    });
+  });
+
+  it('asks for the password again when the account now is another than the one typed', async () => {
+    refusedOnce(saved(MICROSOFT));
+    show();
+    type('Email address', 'mine@example.org');
+    type('App password', 'for mine');
+    await press('Save');
+    await warning();
+    type('App password', '');
+    await press('Save');
+    expect(field('App password').getAttribute('aria-invalid')).toBe('true');
+    expect(action).toHaveBeenCalledTimes(1);
+  });
+
+  it('says that they were removed, and keeps the form to set them up again', async () => {
+    refusedOnce({ source: 'none' });
+    show();
+    type('Sender name', 'Mine');
+    await press('Save');
+    expect(await warning()).toContain('removed since you opened them, so nothing was saved');
+    expect(field('Email address').value).toBe(fields.username);
+    expect(field('Sender name').value).toBe('Mine');
+    expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
+    type('App password', 'once more');
+    await press('Save');
+    expect(sent(1)).toMatchObject({ savedAt: 'none', body: { password: 'once more' } });
+  });
+
+  it('removes nothing that was not on screen, and shows it instead', async () => {
+    refusedOnce(saved(MICROSOFT));
+    show();
+    await press('Remove');
+    const dialog = within(screen.getByRole('alertdialog'));
+    await userEvent.click(dialog.getByRole('button', { name: 'Remove' }));
+    expect(sent(0)).toEqual({ do: 'remove', savedAt: OPENED });
+    expect(await warning()).toContain('so nothing was removed');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(field('Email address').value).toBe('theirs@example.org');
+  });
+
+  it('sends no test with a password that is newer than the page', async () => {
+    refusedOnce(saved());
+    show();
+    await press('Send me a test email');
+    expect(sent(0)).toEqual({ do: 'test', body: fields, savedAt: OPENED });
+    expect(await warning()).toContain('so no test email was sent');
+    action.mockResolvedValue({ kind: 'tested', result: 'ok' });
+    await press('Send me a test email');
+    expect(sent(1)).toEqual({ do: 'test', body: fields, savedAt: LATER });
+  });
+
+  it('keeps everything as typed when the newer settings could not be read', async () => {
+    refusedOnce(null);
+    show();
+    type('Sender name', 'Mine');
+    await press('Save');
+    expect(await warning()).toContain('Try again in a moment. What you typed stays here.');
+    expect(field('Sender name').value).toBe('Mine');
+    await press('Save');
+    expect(sent(1)).toMatchObject({ savedAt: OPENED });
+  });
+});

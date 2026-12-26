@@ -1,4 +1,4 @@
-import type { MailSettings, MailSettingsBody } from '@open-lms/contracts';
+import type { MailSettings, MailSettingsBody, MailSettingsSeen } from '@open-lms/contracts';
 import type { MailField } from './change';
 
 export const OTHER = { value: 'other', label: 'Another provider', host: '', port: 587, hint: '' };
@@ -48,6 +48,24 @@ export function valuesOf(saved: Stored, provider = providerOf(saved), company = 
     fromAddress: saved?.fromAddress ?? '',
   };
 }
+
+/** What the form shows, and the settings it was made from. */
+export interface MailDraft {
+  settings: MailSettings;
+  provider: (typeof PROVIDERS)[number];
+  values: Values;
+}
+
+export const draftOf = (
+  settings: MailSettings,
+  company: string,
+  provider: MailDraft['provider'] = providerOf(settings.settings),
+): MailDraft => ({ settings, provider, values: valuesOf(settings.settings, provider, company) });
+
+/** Which settings the form was made from. The API takes no change made from older ones. */
+export const seenOf = ({ source, settings }: MailSettings): MailSettingsSeen => ({
+  savedAt: source === 'saved' ? settings?.savedAt : 'none',
+});
 
 export function canReuse(saved: Stored, values: Values): boolean {
   return Boolean(
