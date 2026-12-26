@@ -8,6 +8,7 @@ import {
   seedOrganisation,
   seedPerson,
 } from '../../../__tests__/test-db.js';
+import { readMovedPage } from '../../../move/read.js';
 import * as schema from '../../../schema.js';
 import { copyCourse } from '../../copy/index.js';
 import {
@@ -196,6 +197,18 @@ describe('answers without a name', () => {
     expect(JSON.stringify(kept)).not.toContain(one.userId);
     expect(Object.keys(schema.surveyAsked).filter((name) => name.endsWith('At'))).toEqual([]);
     expect(await listSurveyAnswersOf(t.db, one)).toEqual([]);
+  });
+
+  it('keeps the pending group when the company moves', async () => {
+    const course = await asking();
+    const key = await finisher(course.courseId);
+    await finishMySurvey(t.db, key, sent(course, 'First'));
+    const { rows } = await readMovedPage(t.db, org, 'survey_answers');
+    expect(rows.find((row) => row.course_id === course.courseId)).toMatchObject({
+      waiting_for: [course.stars.id, course.text.id].sort().join(','),
+      user_id: null,
+      answered_at: null,
+    });
   });
 
   it('groups responses to an added question separately', async () => {

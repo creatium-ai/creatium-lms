@@ -17,7 +17,7 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
   { table: schema.surveyAsked, moves: columns('enrolment_id organisation_id outcome') },
   {
     table: schema.surveyAnswers,
-    moves: columns('id organisation_id course_id user_id answered_at shown answers'),
+    moves: columns('id organisation_id course_id user_id answered_at shown waiting_for answers'),
   },
   {
     table: schema.launchResults,
