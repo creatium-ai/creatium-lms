@@ -11,6 +11,9 @@ import { openNext } from './outline-model';
 /** The link stands level with the two lines of words. */
 const Message = styled(Notice)({ alignItems: 'center' });
 
+/** A long name wraps, so its lines need room between them. One line stays as tall as the target. */
+const GoLink = styled(ActionLink)({ lineHeight: 1.35 });
+
 /** In place of the player of a lesson whose turn has not come, however the person got here. */
 export function LockedLesson({
   outline,
@@ -25,10 +28,10 @@ export function LockedLesson({
       tone="neutral"
       action={
         next ? (
-          <ActionLink href={itemPath(outline.courseId, next.id)}>
+          <GoLink href={itemPath(outline.courseId, next.id)}>
             Go to {next.title}
             <ArrowRightIcon />
-          </ActionLink>
+          </GoLink>
         ) : undefined
       }
     >

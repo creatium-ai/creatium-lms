@@ -22,6 +22,11 @@ async function expectLinkInItsBox(page: Page, link: Locator, box: Locator): Prom
     await page.setViewportSize({ width, height: 800 });
     await expectInside(link, box);
     await expectInside(link.locator('svg'), box);
+    const lines = await link.evaluate((node) => {
+      const { lineHeight, fontSize } = getComputedStyle(node);
+      return parseFloat(lineHeight) / parseFloat(fontSize);
+    });
+    expect(lines, 'room between the lines of a wrapped link').toBeGreaterThanOrEqual(1.3);
     expect(await link.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
   }
 }
