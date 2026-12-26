@@ -94,6 +94,21 @@ describe('making the courses of a file', () => {
 });
 
 describe('titles that are here', () => {
+  it('are found whatever the number and kind of spaces, and however an accent is stored', async () => {
+    await t.db.insert(courses).values(
+      ['Fire safety', 'Two  spaces', 'Cafe\u0301 basics'].map((title) => ({
+        organisationId: actor.organisationId,
+        title,
+      })),
+    );
+    const asked = ['Fire  safety', 'New', 'two\u00a0spaces', 'Caf\u00e9 basics', 'Firesafety'];
+    expect(await titlesHere(t.db, actor.organisationId, asked)).toEqual([
+      'Fire  safety',
+      'two\u00a0spaces',
+      'Caf\u00e9 basics',
+    ]);
+  });
+
   it('are found whatever their letter case, in this company only', async () => {
     const other = await seedActor(t.db, await seedOrganisation(t.db), 'author');
     await run(importOf([draft('Fire'), draft('Ärger, "groß"')]));
