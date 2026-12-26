@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { boolean, check, foreignKey, index, text, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import { lessonFiles } from './lesson-files.js';
 import { lessonPages } from './lesson-pages.js';
 
 /** What someone does at a link. The same as the API's shapes. */
@@ -24,7 +25,8 @@ type ContentColumns = Record<
   | 'activity'
   | 'openIn'
   | 'mayRecord'
-  | 'pageId',
+  | 'pageId'
+  | 'fileId',
   AnyPgColumn
 > & {
   /** Only an item of a course has one: its uploaded video. */
@@ -55,6 +57,28 @@ export const pageOfOrganisation = (
     .where(sql`${t.pageId} is not null`),
 ];
 
+/** An uploaded file belongs to the same organisation. It is kept while an item names it. */
+export const fileOfOrganisation = (
+  table: string,
+  t: Record<'fileId' | 'organisationId', AnyPgColumn>,
+) => [
+  foreignKey({
+    name: `${table}_file_organisation_fk`,
+    columns: [t.fileId, t.organisationId],
+    foreignColumns: [lessonFiles.id, lessonFiles.organisationId],
+  }),
+  index(`${table}_file`)
+    .on(t.fileId)
+    .where(sql`${t.fileId} is not null`),
+];
+
+/** A removed item has let go of its file. */
+const fileFitsKind = ({ kind, fileId, removedAt }: ContentColumns) =>
+  removedAt
+    ? sql`(${fileId} is null or ${kind} = 'file')
+      and (${fileId} is not null or ${kind} <> 'file' or ${removedAt} is not null)`
+    : sql`(${fileId} is not null) = (${kind} = 'file')`;
+
 /** As for a course's own content, which `courses_rule_fits_kind` holds to the same. */
 export const contentChecks = (table: string, t: ContentColumns) => [
   check(
@@ -68,10 +92,11 @@ export const contentChecks = (table: string, t: ContentColumns) => [
       and ${t.durationSeconds} is null and ${t.completionPercent} is null)
     or (${t.kind} in ('scorm', 'cmi5') and ${t.completionRule} = 'content_reports'
       and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)
-    or (${t.kind} = 'page' and ${t.completionRule} = 'on_confirm'
+    or (${t.kind} in ('page', 'file') and ${t.completionRule} = 'on_confirm'
       and ${t.contentUrl} is null and ${t.durationSeconds} is null and ${t.completionPercent} is null)`,
   ),
   check(`${table}_page_fits_kind`, sql`(${t.pageId} is not null) = (${t.kind} = 'page')`),
+  check(`${table}_file_fits_kind`, fileFitsKind(t)),
   check(
     `${table}_launch_target_fits_kind`,
     sql`(${t.launchTargetId} is not null) = (${t.kind} in ('coach', 'roleplay'))`,

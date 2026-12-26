@@ -1,27 +1,15 @@
 import { z } from 'zod';
 import { CaptionLanguage } from './captions.js';
 import { VideoType } from './content.js';
+import { FileName, MAX_FILE_NAME } from './file-name.js';
 
 /** Parts are this size, the last one the remainder. 8 MiB passes Node's 300 s request limit at 220 kbit/s. */
 export const VIDEO_PART_BYTES = 8 * 1024 * 1024;
 /** S3 allows 10,000 parts in one upload. */
 export const MAX_VIDEO_PARTS = 10_000;
-export const MAX_VIDEO_FILE_NAME = 255;
+export const MAX_VIDEO_FILE_NAME = MAX_FILE_NAME;
 
 const Timestamp = z.iso.datetime();
-
-const plainNameCharacter = (character: string): boolean => {
-  const code = character.charCodeAt(0);
-  return code >= 0x20 && code !== 0x7f && character !== '/' && character !== '\\';
-};
-
-// The name is shown back to the author only; slashes and control characters have no use in it.
-const FileName = z
-  .string()
-  .trim()
-  .min(1)
-  .max(MAX_VIDEO_FILE_NAME)
-  .refine((name) => [...name].every(plainNameCharacter), 'Give the file name without a path');
 
 /** The size is checked against the install's limit; the type is learned from the bytes. */
 export const CreateVideoUploadBody = z.strictObject({

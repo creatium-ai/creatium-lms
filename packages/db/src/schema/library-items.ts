@@ -1,13 +1,18 @@
 import { sql } from 'drizzle-orm';
 import { check, index, integer, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
-import { contentChecks, linkShownColumns, pageOfOrganisation } from './content-checks.js';
+import {
+  contentChecks,
+  fileOfOrganisation,
+  linkShownColumns,
+  pageOfOrganisation,
+} from './content-checks.js';
 import { httpAddress } from './course-rules.js';
 import { COMPLETION_RULES } from './courses.js';
 import { organisations } from './organisations.js';
 import { users } from './people.js';
 
 /** Not a SCORM or cmi5 package: its files belong to the course it was uploaded to. */
-export const LIBRARY_KINDS = ['link', 'video', 'coach', 'roleplay', 'page'] as const;
+export const LIBRARY_KINDS = ['link', 'video', 'coach', 'roleplay', 'page', 'file'] as const;
 
 /**
  * Something an author can add to any course of the organisation. Adding it copies it into the
@@ -26,6 +31,8 @@ export const libraryItems = pgTable(
     /** Null for a page: that is written here. */
     contentUrl: text('content_url'),
     pageId: uuid('page_id'),
+    /** Only a file has one: the PDF, Word file or slide deck. Several items can share it. */
+    fileId: uuid('file_id'),
     durationSeconds: integer('duration_seconds'),
     completionRule: text('completion_rule', { enum: COMPLETION_RULES }).notNull(),
     completionPercent: integer('completion_percent'),
@@ -56,12 +63,13 @@ export const libraryItems = pgTable(
     check('library_items_description_length', sql`char_length(${t.description}) <= 500`),
     check(
       'library_items_kind_known',
-      sql`${t.kind} in ('link', 'video', 'coach', 'roleplay', 'page')`,
+      sql`${t.kind} in ('link', 'video', 'coach', 'roleplay', 'page', 'file')`,
     ),
     check('library_items_content_url_http', httpAddress(t.contentUrl)),
     check('library_items_thumbnail_url_http', httpAddress(t.thumbnailUrl)),
     check('library_items_duration_in_range', sql`${t.durationSeconds} between 1 and 86400`),
     ...pageOfOrganisation('library_items', t),
+    ...fileOfOrganisation('library_items', t),
     ...contentChecks('library_items', t),
   ],
 );

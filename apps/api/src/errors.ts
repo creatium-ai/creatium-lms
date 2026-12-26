@@ -38,6 +38,7 @@ const STATUS: Record<ErrorCode, number> = {
   too_many_requests: 429,
   launch_unavailable: 409,
   storage_unavailable: 503,
+  unsupported_file: 415,
   unsupported_video: 415,
   video_unreadable: 422,
   playback_expired: 403,
