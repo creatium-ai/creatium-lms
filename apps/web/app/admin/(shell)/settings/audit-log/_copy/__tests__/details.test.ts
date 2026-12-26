@@ -35,6 +35,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'person.two_step_on': ['person', {}],
   'person.two_step_off': ['person', {}],
   'person.google_linked': ['person', {}],
+  'person.google_unlinked': ['person', {}],
   'person.removed': ['person', {}],
   'person.restored': ['person', {}],
   'person.created': ['person', {}],
@@ -68,6 +69,9 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'video_upload.started': ['video', {}],
   'video_upload.cancelled': ['video', {}],
   'video_upload.refused': ['video', { reason: 'not_a_video' }],
+  'video_captions.added': ['video', { language: 'de' }],
+  'video_captions.replaced': ['video', { language: 'de' }],
+  'video_captions.removed': ['video', { language: 'de' }],
   'course.video_attached': [
     'course',
     { videoId: ID, replacedVideoId: ID, contentType: 'video/mp4' },
@@ -89,7 +93,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'brand.admin_home_picture_changed': ['organisation', {}],
   'brand.admin_home_picture_removed': ['organisation', {}],
   'brand.theme_changed': ['organisation', {}],
-  'course.created': ['course', {}],
+  'course.created': ['course', { copiedFrom: ID }],
   'course.updated': [
     'course',
     { changed: ['title', 'description', 'category', 'thumbnailUrl', 'content'] },
@@ -110,9 +114,14 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
       itemsRemoved: '3',
     },
   ],
+  'course.category_renamed': [
+    'organisation',
+    { category: 'Field sales', previousCategory: 'Sales', courses: '5' },
+  ],
   'enrolment.added': ['person', { courseId: ID }],
   'enrolment.removed': ['person', { courseId: ID, keptBy: 'rule' }],
   'enrolment.due_changed': ['person', { courseId: ID, due: 'fixed' }],
+  'enrolment.end_changed': ['person', { courseId: ID, from: 'none', to: '2027-01-14' }],
   'enrolment_rule.created': ['course', RULE],
   'enrolment_rule.deleted': ['course', RULE],
   'enrolment_rule.due_changed': ['course', { ...RULE, due: 'relative' }],
@@ -152,7 +161,14 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
     'organisation',
     { host: 'smtp.example.test', sender: 'a@example.test' },
   ],
-  'mcp.settings_updated': ['organisation', { changed: ['enabled', 'chatgpt', 'claude'] }],
+  'mcp.settings_updated': [
+    'organisation',
+    {
+      changed: ['enabled', 'chatgpt', 'claude', 'tools'],
+      toolsOff: ['learning', 'courses'],
+      toolsOn: ['people', 'progress'],
+    },
+  ],
   'context_policy.updated': [
     'course',
     {
@@ -194,6 +210,16 @@ describe('the details of a record', () => {
     expect(linesOf({})).toEqual([]);
   });
 
+  it('names the groups of tools an admin turned off and on for assistants', () => {
+    const details = { changed: ['tools'], toolsOff: ['people', 'progress'], toolsOn: ['courses'] };
+    expect(linesOf(details, {}, 'organisation')).toEqual([
+      'Changed: what assistants can do',
+      'Turned off: People, groups and teams; Progress and reports',
+      'Turned on: Courses',
+    ]);
+    expect(linesOf({ toolsOff: ['something_new'] })).toEqual(['Turned off: something_new']);
+  });
+
   it('says why a video was refused, and keeps the ids of videos to itself', () => {
     expect(linesOf({ reason: 'codec' })).toEqual(['Why: browsers cannot play it']);
     expect(linesOf({ reason: 'something_new' })).toEqual(['Why: something_new']);
@@ -208,6 +234,13 @@ describe('the details of a record', () => {
   ])('says who an enrolment rule for a %s covers, without its id', (kind, words) => {
     const ruleId = '11111111-1111-4111-8111-111111111109';
     expect(linesOf({ ruleId, kind })).toEqual([words]);
+  });
+
+  it.each([
+    ['none', '2027-01-14', ['Before: no end', 'Access ends: 14 Jan 2027']],
+    ['2027-01-14', 'none', ['Before: 14 Jan 2027', 'Access ends: no end']],
+  ])('says when access ended before, %s, and ends now, %s', (from, to, said) => {
+    expect(linesOf({ from, to }, {}, 'person')).toEqual(said);
   });
 
   it.each([
@@ -245,6 +278,29 @@ describe('the details of a record', () => {
     expect(linesOf({ ...details, keptBy: 'path' })).toEqual([
       'Course: a course',
       'Still enrolled by a learning path',
+    ]);
+  });
+
+  it('says both names of a category and how many courses it is on, also when only a capital changed', () => {
+    const details = { category: 'Sales', previousCategory: 'sales', courses: '1' };
+    expect(linesOf(details, {}, 'organisation')).toEqual([
+      'Category: Sales',
+      'Category before: sales',
+      '1 course',
+    ]);
+    expect(linesOf({ ...details, courses: '5' }, {}, 'organisation')).toContain('5 courses');
+  });
+
+  it('names the course that another is a copy of', () => {
+    const subject = {
+      type: 'course',
+      id: ID,
+      name: 'Copy of Fire safety',
+      status: 'active',
+    } as const;
+    const within = { ...subject, name: 'Fire safety' };
+    expect(detailLines({ details: { copiedFrom: ID }, subject, within })).toEqual([
+      'Copied from: Fire safety',
     ]);
   });
 

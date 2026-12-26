@@ -24,13 +24,19 @@ import {
   type Answer,
 } from './learning.ts';
 import { uploadedFile } from './courses.ts';
+import { searchLessons } from './lesson-search.ts';
 import { answerMedia } from './media.ts';
 import { listPaths, readPath } from './my-paths.ts';
 import { readSummary } from './my-summary.ts';
 import { withItems, type MockEnrolment } from './courses.ts';
 import { launchItem, readOutline } from './outline.ts';
 import { readOwnName, saveOwnName } from './own-name.ts';
-import { readOwnSignIn, saveOwnPassword, turnOffOwnTwoStep } from './own-sign-in.ts';
+import {
+  disconnectOwnGoogle,
+  readOwnSignIn,
+  saveOwnPassword,
+  turnOffOwnTwoStep,
+} from './own-sign-in.ts';
 import { answerPackage } from './package-content.ts';
 import { BROKEN_REQUEST_ID, type MockFailure } from './personas.ts';
 import { answerPreview, answerUploaded } from './playback.ts';
@@ -94,6 +100,12 @@ const ROUTES: readonly Route[] = [
     run: (c) => turnOffOwnTwoStep(c.session),
   },
   {
+    method: 'DELETE',
+    path: /^\/me\/google$/,
+    name: 'ownSignIn',
+    run: (c) => disconnectOwnGoogle(c.session),
+  },
+  {
     method: 'GET',
     path: /^\/me\/learning-paths$/,
     name: 'paths',
@@ -128,6 +140,12 @@ const ROUTES: readonly Route[] = [
     path: /^\/me\/active-course$/,
     name: 'choice',
     run: (c) => pickCourse(c.session, c.body),
+  },
+  {
+    method: 'GET',
+    path: /^\/me\/lesson-search$/,
+    name: 'lessonSearch',
+    run: (c) => searchLessons(c.session, c.url),
   },
   {
     method: 'GET',

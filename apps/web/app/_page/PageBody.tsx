@@ -6,6 +6,9 @@ import { EmbedHere } from './EmbedHere';
 import { FoldOut, Note, TableHere } from './PageBoxes';
 import * as S from './page-styles';
 import { PageVideo } from './PageVideo';
+import { headingId, headingsOf } from './headings';
+import { placed } from './line-look';
+import { PageContents } from './PageContents';
 import { List, Paragraph, Parts, Words } from './PageWords';
 import { isWeb } from './word-mark';
 
@@ -28,9 +31,9 @@ const ButtonTo = ({ label, url }: PageButton['attrs']): JSX.Element =>
   );
 
 function PictureHere({ attrs, pictureAt }: PagePicture & Pick<PageBodyProps, 'pictureAt'>) {
-  const { pictureId, alt, size, caption } = attrs;
+  const { pictureId, alt, size, side, caption } = attrs;
   return (
-    <S.Figure>
+    <S.Figure data-side={side} data-size={size}>
       <S.Picture src={pictureAt(pictureId)} alt={alt} data-size={size} loading="lazy" />
       {caption ? <S.Caption>{caption}</S.Caption> : null}
     </S.Figure>
@@ -39,6 +42,8 @@ function PictureHere({ attrs, pictureAt }: PagePicture & Pick<PageBodyProps, 'pi
 
 function Media({ block, pictureAt }: PartProps): JSX.Element | null {
   switch (block.type) {
+    case 'horizontalRule':
+      return <hr />;
     case 'video':
       return (
         <S.Figure>
@@ -64,23 +69,26 @@ function Media({ block, pictureAt }: PartProps): JSX.Element | null {
   }
 }
 
-function Heading({ attrs, content }: Extract<PageBlock, { type: 'heading' }>): JSX.Element {
+type HeadingProps = Extract<PageBlock, { type: 'heading' }> & { at: number };
+
+function Heading({ attrs, content, at }: HeadingProps): JSX.Element {
   const Tag = attrs.level === 2 ? 'h2' : 'h3';
   return (
-    <Tag>
+    <Tag id={headingId(at)} {...placed(attrs)}>
       <Words content={content} />
     </Tag>
   );
 }
 
-function Block({ block, pictureAt }: PartProps): JSX.Element {
+function Block({ block, pictureAt, at }: PartProps & { at: number }): JSX.Element {
   switch (block.type) {
     case 'paragraph':
       return <Paragraph {...block} />;
     case 'heading':
-      return <Heading {...block} />;
+      return <Heading {...block} at={at} />;
     case 'bulletList':
     case 'orderedList':
+    case 'taskList':
       return <List {...block} />;
     case 'blockquote':
       return (
@@ -94,18 +102,26 @@ function Block({ block, pictureAt }: PartProps): JSX.Element {
       return <TableHere {...block} />;
     case 'details':
       return <FoldOut {...block} />;
-    case 'horizontalRule':
-      return <hr />;
     default:
       return <Media block={block} pictureAt={pictureAt} />;
   }
 }
 
+/** Nothing before the page has a heading to go to. */
+function Contents({ doc }: Pick<PageBodyProps, 'doc'>): JSX.Element | null {
+  const headings = headingsOf(doc);
+  return headings.length > 0 ? <PageContents headings={headings} /> : null;
+}
+
 /** What someone wrote as a lesson, drawn part by part. Nothing in it is ever read as HTML. */
 export const PageBody = ({ doc, pictureAt }: PageBodyProps): JSX.Element => (
   <S.PageText>
-    {doc.content.map((block, at) => (
-      <Block key={at} block={block} pictureAt={pictureAt} />
-    ))}
+    {doc.content.map((block, at) =>
+      block.type === 'contents' ? (
+        <Contents key={at} doc={doc} />
+      ) : (
+        <Block key={at} at={at} block={block} pictureAt={pictureAt} />
+      ),
+    )}
   </S.PageText>
 );

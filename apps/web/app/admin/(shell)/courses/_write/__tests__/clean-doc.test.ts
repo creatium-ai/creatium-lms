@@ -3,6 +3,7 @@ import { Editor } from '@tiptap/core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanDoc } from '../clean-doc';
 import { EXTENSIONS } from '../extensions';
+import { indentLines, placeLines } from '../line-look';
 import { putFold, putNote, putTable } from '../put';
 
 const PICTURE = '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a01';
@@ -169,5 +170,54 @@ describe('how words look', () => {
     expect(words('<p><span style="color:#ff0000;font-size:30px">Red</span></p>')).toEqual([
       { type: 'text', text: 'Red' },
     ]);
+  });
+});
+
+it('keeps the side of a picture that has room beside it', () => {
+  const picture = (attrs: object) => ({ type: 'image', attrs: { pictureId: PICTURE, ...attrs } });
+  open(picture({ size: 'small', side: 'end' }), picture({ size: 'full', side: 'start' }));
+  const pictures = [
+    { type: 'image', attrs: { pictureId: PICTURE, alt: '', size: 'small', side: 'end' } },
+    { type: 'image', attrs: { pictureId: PICTURE, alt: '' } },
+  ];
+  expect(kept()).toEqual(pictures);
+  editor.commands.setContent(editor.getHTML());
+  expect(kept()).toEqual(pictures);
+});
+
+describe('how lines stand', () => {
+  it('is kept, and left out where a line says nothing', () => {
+    open(line('One'));
+    placeLines(editor, { align: 'center', spacing: 'wide' });
+    indentLines(editor, 1);
+    const attrs = { align: 'center', indent: 1, spacing: 'wide' };
+    expect(kept()).toEqual([{ ...line('One'), attrs }]);
+    const html = editor.getHTML();
+    editor.commands.setContent(html);
+    expect(kept()).toEqual([{ ...line('One'), attrs }]);
+    placeLines(editor, { align: null, spacing: null });
+    indentLines(editor, -1);
+    indentLines(editor, -1);
+    expect(kept()).toEqual([line('One')]);
+  });
+
+  it('is read from another program only where a page knows it', () => {
+    editor = new Editor({
+      extensions: EXTENSIONS,
+      content: '<p style="text-align:right;line-height:9">A</p><p style="text-align:left">B</p>',
+    });
+    expect(kept()).toEqual([{ ...line('A'), attrs: { align: 'end' } }, line('B')]);
+  });
+
+  it('keeps a check list, with one in it', () => {
+    const item = (checked: boolean, ...content: object[]) => ({
+      type: 'taskItem',
+      attrs: { checked },
+      content,
+    });
+    const inner = { type: 'taskList', content: [item(true, line('Done'))] };
+    const checks = { type: 'taskList', content: [item(false, line('To do'), inner)] };
+    open(checks);
+    expect(kept()).toEqual([checks]);
   });
 });

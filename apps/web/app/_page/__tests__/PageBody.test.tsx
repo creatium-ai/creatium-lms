@@ -63,6 +63,82 @@ describe('a page as it is read', () => {
     expect(of('mark')?.style.getPropertyValue('--highlight-dark')).toMatch(/^#[0-9A-F]{6}$/i);
   });
 
+  it('puts lines where they stand, and lets a learner tick a check list', () => {
+    const page = show(
+      { type: 'paragraph', attrs: { align: 'center', indent: 2 }, content: [text('Middle')] },
+      { type: 'heading', attrs: { level: 2, align: 'end' }, content: [text('Side')] },
+      {
+        type: 'taskList',
+        content: [
+          {
+            type: 'taskItem',
+            attrs: { checked: false },
+            content: [{ type: 'paragraph', content: [text('Call back')] }],
+          },
+        ],
+      },
+    );
+    expect(page.querySelector('[data-align="center"][data-indent="2"]')).toBeTruthy();
+    expect(page.querySelector('h2')?.dataset['align']).toBe('end');
+    const box = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Call back' });
+    box.click();
+    expect(box.checked).toBe(true);
+  });
+
+  it('draws merged cells, widths and colors of a table', () => {
+    const cell = (words: string, attrs?: object) => ({
+      type: 'tableCell' as const,
+      ...(attrs && { attrs }),
+      content: [{ type: 'paragraph' as const, content: [text(words)] }],
+    });
+    const page = show({
+      type: 'table',
+      content: [
+        { type: 'tableRow', content: [cell('Both', { colspan: 2, colwidth: [120, 0] })] },
+        { type: 'tableRow', content: [cell('One', { color: 'main' }), cell('Two')] },
+      ],
+    });
+    expect(page.querySelector('td')?.colSpan).toBe(2);
+    expect(page.querySelectorAll('col')).toHaveLength(2);
+    expect(page.querySelector('col')?.style.width).toBe('120px');
+    // The column without a width keeps some room on a phone.
+    expect(page.querySelector('table')?.style.minWidth).toBe('216px');
+    expect(page.querySelector('[data-cell="main"]')?.textContent).toBe('One');
+  });
+
+  it('lists the headings, each leading to its place', () => {
+    const page = show(
+      { type: 'contents' },
+      { type: 'heading', attrs: { level: 2 }, content: [text('Before')] },
+      { type: 'heading', attrs: { level: 3 }, content: [text('  ')] },
+      { type: 'heading', attrs: { level: 3 }, content: [text('After')] },
+      { type: 'heading', attrs: { level: 3 }, content: [{ type: 'math', attrs: { tex: 'x=5' } }] },
+    );
+    const links = [...page.querySelectorAll('nav a')];
+    expect(links.map((one) => one.textContent)).toEqual(['Before', 'After', 'x=5']);
+    const place = links[1]?.getAttribute('href') ?? '';
+    expect(page.querySelector(place)?.textContent).toBe('After');
+  });
+
+  it('separates paragraphs in checkbox names and names an empty item', () => {
+    show({
+      type: 'taskList',
+      content: [
+        {
+          type: 'taskItem',
+          attrs: { checked: true },
+          content: [
+            { type: 'paragraph', content: [text('Check'), text('list')] },
+            { type: 'paragraph', content: [text('second line')] },
+          ],
+        },
+        { type: 'taskItem', attrs: { checked: false }, content: [{ type: 'paragraph' }] },
+      ],
+    });
+    expect(screen.getByRole('checkbox', { name: 'Checklist second line' })).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: 'Checklist item 2' })).toBeTruthy();
+  });
+
   it('keeps a text color inside the link whichever mark was saved first', () => {
     const link = { type: 'link', attrs: { href: 'https://example.org/' } };
     const color = { type: 'color', attrs: { color: 'accent' } };

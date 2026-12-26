@@ -13,11 +13,13 @@ import type {
   PictureBody,
   Person,
   PersonCourse,
+  RenameCategoryBody,
   ReportCourse,
 } from '@open-lms/contracts';
 import {
   addModuleBehind,
   canOpen,
+  copyModules,
   counted,
   isDivided,
   readModules,
@@ -59,6 +61,7 @@ import {
 import { learningIn, readLearningWith } from './person-learning.ts';
 import { UNREACHABLE } from './personas.ts';
 import { progressReach } from './progress-reach.ts';
+import { renameCategory } from './rename-category.ts';
 import { scoredClasses } from './scored-class.ts';
 import { teamClasses } from './team-classes.ts';
 
@@ -394,6 +397,21 @@ function create({ state, body }: Call): Answer {
   return ok(course, CREATED);
 }
 
+/** A draft with the same words, picture and modules, under ids of its own. */
+function copyCourse(call: Call, course: Course): Answer {
+  const { token, state } = call;
+  const made = create({ ...call, body: { ...course, content: undefined } }).body as Course;
+  const copy = Object.assign(made, { title: `Copy of ${course.title}`, content: course.content });
+  const picture = state.pictures.get(course.id);
+  if (picture) {
+    const version = randomUUID();
+    state.pictures.set(copy.id, { ...picture, version });
+    copy.coverVersion = version;
+  }
+  copyModules(token, course, copy);
+  return ok(counted(token, copy), CREATED);
+}
+
 const SAMPLE_TITLE = 'A short welcome';
 
 /** One sample course, however often it is asked for. */
@@ -530,6 +548,12 @@ const ROUTES: readonly Route[] = [
   { method: 'POST', pattern: at('/courses/sample'), access: MANAGE, run: addSample },
   { method: 'GET', pattern: at('/course-categories'), access: MANAGE, run: byCategory },
   {
+    method: 'PATCH',
+    pattern: at('/course-categories'),
+    access: MANAGE,
+    run: ({ state, body }) => renameCategory(state.courses, body as Partial<RenameCategoryBody>),
+  },
+  {
     method: 'GET',
     pattern: at(ONE),
     access: MANAGE,
@@ -576,6 +600,12 @@ const ROUTES: readonly Route[] = [
       withCourse(call, id, (course) =>
         saveModules(call.token, course, isStarted(call, course), call.body),
       ),
+  },
+  {
+    method: 'POST',
+    pattern: at(`${ONE}\\/copy`),
+    access: MANAGE,
+    run: (call, [id]) => withCourse(call, id, (course) => copyCourse(call, course)),
   },
   {
     method: 'POST',

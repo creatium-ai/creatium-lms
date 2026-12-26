@@ -13,6 +13,12 @@ const onOurSide = (requestId: string | null): string =>
     ? `Something went wrong on our side. Try again. Reference ${requestId}.`
     : 'Something went wrong on our side. Try again.';
 
+const noPicture = (why = 'Save again to try it once more, or choose another one.'): string =>
+  `Your other changes are saved, but not the picture. ${why}`;
+
+const categoryMoved = (category: string): string =>
+  `This course ${category ? `is in “${category}”` : 'has no category'} now, so nothing was saved yet. If that is wrong, choose its category again. Then save.`;
+
 /** Why an action did not happen, as one plain sentence. `conflict` is worded per action. */
 export function failureText(failure: Failure, conflict: string): string {
   switch (failure.kind) {
@@ -29,7 +35,9 @@ export function failureText(failure: Failure, conflict: string): string {
     case 'tool_refused':
       return `${toolRefused(failure.title)} Change the lesson, then try again.`;
     case 'no_picture':
-      return `Your other changes are saved, but not the picture. ${failure.why ?? 'Save again to try it once more, or choose another one.'}`;
+      return noPicture(failure.why);
+    case 'category_moved':
+      return categoryMoved(failure.category);
     case 'unreachable':
       return 'The LMS could not be reached, so this may not have been saved. Check, then try again.';
     default:

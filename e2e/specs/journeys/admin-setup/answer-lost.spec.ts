@@ -4,6 +4,7 @@ import { atEverySize } from '../../../helpers/every-size';
 import { loseAnswers } from '../../../helpers/lose-answers';
 import { noMockApi } from '../../../helpers/mock-api';
 import { controlPeople } from '../../../helpers/people-api';
+import { LAST_PASSWORD } from '../../../mock-api/my-sign-in';
 
 test.skip(noMockApi, 'signs in through the mock API');
 
@@ -109,6 +110,25 @@ test('a new password and two-step sign-in each say what may have happened', asyn
   await expectUnsure(page, 'two-step sign-in may already be off. Reload the page to see.');
   await page.reload();
   await expect(button(page, 'Turn off')).toBeHidden();
+});
+
+test('a password is saved, and said to be, when the sign-in server fails right after', async ({
+  page,
+  signInAs,
+}) => {
+  await signInAs('admin');
+  await open(page, '/admin/settings/account');
+  await button(page, 'Change password').click();
+  const field = page.getByLabel('New password', { exact: true });
+  await field.fill(LAST_PASSWORD);
+  await page.getByRole('button', { name: 'Save password', exact: true }).click();
+  await expect(field).toBeHidden();
+  const saved = main(page).getByText('Your password is saved.');
+  await atEverySize(page, () => expect(saved).toBeVisible());
+  await expect(button(page, 'Change password')).toBeVisible();
+
+  await page.reload();
+  await expect(button(page, 'Try again')).toBeVisible();
 });
 
 test('an AI key stays typed until its save is confirmed', async ({ page, signInAs }) => {

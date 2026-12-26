@@ -195,6 +195,11 @@ export class CoursesPage {
     await this.option(size).click();
   }
 
+  /** The first courses of one category, under its name. */
+  section(name: string): Locator {
+    return this.main.getByRole('region', { name, exact: true });
+  }
+
   course(name: string): Locator {
     return this.main.getByRole('link', { name });
   }
