@@ -45,44 +45,62 @@ function useSend() {
 }
 
 /** What an action sends. A key goes only when one was typed; an address only for Azure. */
-function actionOf(what: Doing, provider: AiProviderId, values: Values): AiProviderAction {
-  if (what === 'use' || what === 'remove') {
+function actionOf(what: Doing, { provider, key: saved }: AiProviderState, values: Values) {
+  const seenChangedAt = saved?.changedAt ?? 'none';
+  if (what === 'use') {
     return { do: what, provider };
+  }
+  if (what === 'remove') {
+    return { do: what, provider, seenChangedAt };
   }
   const { key, model, endpoint } = values;
   const address = provider === 'azure_openai' ? { endpoint } : {};
-  return { do: what, provider, body: { model, ...(key && { key }), ...address } };
+  return { do: what, provider, body: { model, ...(key && { key }), ...address, seenChangedAt } };
 }
 
-/** The section's state: the providers as stored, the one shown, and what was typed for it. */
-export function useProviderForm(initial: AiProviderSettings) {
+/** What was typed, over what is saved now. A field nobody touched goes along with what is saved. */
+function mergedOver(now: AiProviderState, before: AiProviderState, typed: Values): Values {
+  const [next, opened] = [valuesOf(now), valuesOf(before)];
+  const mine = (field: AiField) => (typed[field] === opened[field] ? next[field] : typed[field]);
+  return { model: mine('model'), endpoint: mine('endpoint'), key: typed.key };
+}
+
+/** The providers as stored, the one shown, and what is typed for it. */
+function useShown(initial: AiProviderSettings) {
   const [settings, setSettings] = useState(initial);
   const [id, setId] = useState<AiProviderId>(initial.inUse ?? 'openai');
   const shown = stateIn(settings, id);
   const [values, setValues] = useState(() => valuesOf(shown));
   const [replacing, setReplacing] = useState(false);
-  const { send, clear, ...sending } = useSend();
-
-  const show = (from: AiProviderSettings, provider: AiProviderId): void => {
+  const show = (from: AiProviderSettings, provider: AiProviderId, typed?: Values): void => {
+    setSettings(from);
     setId(provider);
-    setValues(valuesOf(stateIn(from, provider)));
-    setReplacing(false);
+    setValues(typed ?? valuesOf(stateIn(from, provider)));
+    // A first key that was typed here still needs its field when there is one by now.
+    setReplacing(typed !== undefined && typed.key !== '');
   };
+  return { settings, id, shown, values, setValues, replacing, setReplacing, show };
+}
+
+/** The section's state, and what its controls do. */
+export function useProviderForm(initial: AiProviderSettings) {
+  const { id, show, setValues, replacing, setReplacing, ...state } = useShown(initial);
+  const { settings, shown, values } = state;
+  const { send, clear, ...sending } = useSend();
   const run = async (what: Doing): Promise<void> => {
-    const answer = await send(actionOf(what, id, values));
+    const answer = await send(actionOf(what, shown, values));
     if (answer?.kind === 'saved') {
-      setSettings(answer.settings);
       // Drops the key from the page as soon as it is stored.
       show(answer.settings, id);
+    } else if (answer?.kind === 'moved') {
+      show(answer.settings, id, mergedOver(stateIn(answer.settings, id), shown, values));
     } else if (answer?.kind === 'invalid' && answer.fields.includes('key')) {
       // A new address needs the key again: its field is closed while a key is saved.
       setReplacing(true);
     }
   };
   return {
-    settings,
-    shown,
-    values,
+    ...state,
     ...sending,
     pick: (provider: AiProviderId) => {
       clear();
