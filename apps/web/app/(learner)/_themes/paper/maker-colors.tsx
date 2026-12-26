@@ -11,14 +11,14 @@ const TEAL_MID = 'var(--teal-mid, #1c6469)';
 const ON_TEAL = 'var(--on-teal, #fff)';
 const INK = 'var(--ink, #1d2424)';
 const SOFT = 'var(--ink-soft, #565f5e)';
-const GLASS = 'rgb(255 251 245 / 70%)';
+const GLASS = 'rgb(255 255 255 / 80%)';
 const LINE = 'rgb(16 69 75 / 16%)';
 const CLEAR = 'transparent';
 const TITLE = { fontSize: 36, fontWeight: 500, lineHeight: 1.2, letterSpacing: '-0.03em' };
 
 const surface = {
-  card: '#FFFBF5',
-  overlay: '#FFFCF7',
+  card: '#FFFFFF',
+  overlay: '#FFFFFF',
   inset: GLASS,
   muted: GLASS,
   action: TEAL,
@@ -55,14 +55,14 @@ const CORNER = new Map<unknown, number>([
   ['lg', 12],
 ]);
 
-/** Squarish buttons: teal for the main one, warm white for the others. */
+/** Squarish buttons: teal for the main one, white for the others. */
 const skin: MakerSkin = {
   button: (_theme, { variant, size }) => ({
     borderRadius: CORNER.get(size) ?? 10,
     ...(variant === 'secondary'
       ? {
           color: TEAL,
-          background: 'var(--white, #fffbf5)',
+          background: 'var(--white, #fff)',
           borderColor: 'var(--glass-edge, rgb(234 217 186 / 60%))',
           '&:hover:not(:disabled)': { background: 'var(--cream, #f8ebd0)' },
         }

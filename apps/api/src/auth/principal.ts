@@ -3,6 +3,7 @@ import {
   permissionsOf,
   unitPermissionsOf,
   type AdminNeedsCode,
+  type McpToolGroup,
   type Permission,
   type UnitRoleHeld,
 } from '@open-lms/contracts';
@@ -40,6 +41,8 @@ export interface Principal {
   adminNeedsCode?: AdminNeedsCode;
   /** Set when the same sign-in account is a person in another organisation they may open. Never answered. */
   elsewhere?: true;
+  /** For an AI assistant: the groups of tools the organisation turned off. Never answered. */
+  toolsOff?: readonly McpToolGroup[];
 }
 
 // A stored role that cannot be held over a unit gives nothing there, so it is not carried.
@@ -212,7 +215,8 @@ export async function loadAssistantPrincipal(
     if (!settings.enabled || !settings[client]) {
       throw denied();
     }
-    return principal;
+    // Added to the same object, which is what the sign-in is remembered by.
+    return Object.assign(principal, { toolsOff: settings.groupsOff });
   };
   // Read fresh settings even for an existing token. Active learners need no write transaction.
   const way = asStored(await reachOf(db, claims, tiedTo));

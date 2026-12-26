@@ -8,7 +8,10 @@ import type {
   PageParagraph,
 } from '@open-lms/contracts';
 import { Fragment, type JSX, type ReactNode } from 'react';
+import { FootnoteMark } from './Footnotes';
 import { placed } from './line-look';
+import { PageMath } from './PageMath';
+import { readPart } from './read-part';
 import { marked } from './word-mark';
 
 // The editor puts the color inside the link. Keep that order even for older pages.
@@ -21,12 +24,25 @@ function markedWords(text: string, marks: readonly PageMark[] = []): ReactNode {
   return link ? marked(words, link) : words;
 }
 
+function Part({ part }: { part: PageInline }): ReactNode {
+  switch (part.type) {
+    case 'text':
+      return markedWords(part.text, part.marks);
+    case 'footnote':
+      return <FootnoteMark note={part} />;
+    case 'math':
+      return <PageMath tex={part.attrs.tex} />;
+    default:
+      return <br />;
+  }
+}
+
 /** A page never changes while it is read, so a part's place in it is its key. */
 export const Words = ({ content = [] }: { content?: readonly PageInline[] }): JSX.Element => (
   <>
     {content.map((part, at) => (
       <Fragment key={at}>
-        {part.type === 'text' ? markedWords(part.text, part.marks) : <br />}
+        <Part part={part} />
       </Fragment>
     ))}
   </>
@@ -39,7 +55,7 @@ export const Paragraph = ({ attrs, content }: PageParagraph): JSX.Element => (
 const wordsIn = ({ content }: PageCheckItem, index: number): string =>
   content
     .filter((part) => part.type === 'paragraph')
-    .map((line) => line.content?.map((part) => (part.type === 'text' ? part.text : ' ')).join(''))
+    .map((line) => line.content?.map(readPart).join(''))
     .join(' ')
     .trim() || `Checklist item ${index + 1}`;
 
