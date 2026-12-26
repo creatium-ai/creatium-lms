@@ -5,7 +5,6 @@ import {
   type CourseContent,
   type CourseContentInput,
   type MyCourse,
-  type VideoFile,
 } from '@open-lms/contracts';
 import {
   type AttemptState,
@@ -20,6 +19,7 @@ import {
 } from '@open-lms/db';
 import { toAccessDay, toPathDay } from './course-days.js';
 import { toLessonFile } from '../lesson-files/shape.js';
+import { toVideoFile } from '../videos/shape.js';
 import { toLinkShown } from './link-shown.js';
 import { ApiError } from '../errors.js';
 
@@ -100,16 +100,6 @@ function contentAt(
   };
 }
 
-// Only a ready file is ever a course's, and a ready row has all of these.
-const toFile = (video: VideoRow): VideoFile => ({
-  videoId: video.id,
-  fileName: video.fileName,
-  byteSize: video.byteSize,
-  contentType: video.contentType as VideoFile['contentType'],
-  durationSeconds: video.durationSeconds as number,
-  uploadedAt: iso(video.readyAt as Date),
-});
-
 /** What is only there to be read: a page written here, or an uploaded file. */
 function readContent({ kind, pageId }: ContentColumns, file?: LessonFileRow): CourseContent | null {
   if (kind === 'page') {
@@ -137,7 +127,7 @@ export function toContent(
     return {
       kind: 'video',
       url: course.contentUrl,
-      file: file ? toFile(file) : null,
+      file: file ? toVideoFile(file) : null,
       durationSeconds: course.durationSeconds,
       completionPercent: course.completionPercent as number,
     };

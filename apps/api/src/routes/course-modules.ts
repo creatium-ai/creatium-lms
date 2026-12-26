@@ -29,7 +29,7 @@ import { type LtiContext } from '../lti/context.js';
 import { actorOf } from '../people/answer.js';
 import { mayOpenAt } from './course-content.js';
 import { noSuchCourse, notOpenable, toContent, toContentValues } from './course-shapes.js';
-import { noSuchLessonFile, toFileValues } from './file-values.js';
+import { fileGone, toFileValues } from './file-values.js';
 import { toPageValues } from './page-values.js';
 import { linkShown } from './link-shown.js';
 import { openedOverHttp, toolGone } from './tool-lesson-refusals.js';
@@ -62,15 +62,6 @@ const notOffered = ({ module, item }: ItemAt): ApiError =>
       },
     ],
   );
-
-/** Says which of the items sent names the file that is not there. */
-function fileGone(modules: readonly SavedModule[], fileId: string): ApiError {
-  const isIt = ({ content }: SavedItem) =>
-    content?.kind === 'file' && content.fileId.toLowerCase() === fileId;
-  const module = modules.findIndex(({ items }) => items.some(isIt));
-  const item = modules[module]?.items.findIndex(isIt) ?? 0;
-  return noSuchLessonFile(`modules.${module}.items.${item}.content.fileId`);
-}
 
 /** An item was sent to keep an uploaded video that it does not have. */
 const noVideo = ({ module, item }: ItemAt): ApiError =>

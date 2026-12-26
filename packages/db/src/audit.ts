@@ -7,7 +7,6 @@ import * as emails from './audit-course-emails.js';
 import { GROUP_DETAILS, GROUP_TARGETS, type GroupAuditDetails } from './audit-groups.js';
 import { LTI_DETAILS, LTI_TARGETS, type LtiAuditDetails } from './audit-lti.js';
 import { COURSE_DETAILS, COURSE_TARGETS, type CourseAudit } from './audit-courses.js';
-import * as files from './audit-lesson-files.js';
 import { type ImportCounts, importCounts } from './audit-people.js';
 import { mailDetails, type MailDetails } from './audit-mail-settings.js';
 import { mcpSettingsChange, type McpSettingsChange } from './audit-mcp.js';
@@ -49,7 +48,6 @@ export interface AuditDetails
     CourseAudit,
     emails.CourseEmailsAudit,
     GroupAuditDetails,
-    files.LessonFileAudit,
     LibraryAudit,
     LtiAuditDetails,
     OrganisationAudit,
@@ -122,7 +120,6 @@ const DETAILS: { [A in AuditAction]: (given: AuditDetails[A]) => AuditDetails[A]
   ...COURSE_DETAILS,
   ...emails.COURSE_EMAILS_DETAILS,
   ...GROUP_DETAILS,
-  ...files.LESSON_FILE_DETAILS,
   ...LIBRARY_DETAILS,
   ...ORGANISATION_DETAILS,
   ...own.OWN_SIGN_IN_DETAILS,
@@ -163,7 +160,6 @@ const TARGET_TYPE: Record<AuditAction, string> = {
   ...COURSE_TARGETS,
   ...emails.COURSE_EMAILS_TARGETS,
   ...GROUP_TARGETS,
-  ...files.LESSON_FILE_TARGETS,
   ...LIBRARY_TARGETS,
   ...ORGANISATION_TARGETS,
   ...own.OWN_SIGN_IN_TARGETS,

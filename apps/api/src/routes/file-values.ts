@@ -1,3 +1,4 @@
+import { type SavedItem, type SavedModule } from '@open-lms/contracts';
 import { ApiError } from '../errors.js';
 
 /** An uploaded file is kept by its id, compared as the database writes it. */
@@ -13,3 +14,12 @@ export const noSuchLessonFile = (path: string): ApiError =>
   new ApiError('not_found', 'There is no such file. Upload it again.', [
     { path, message: 'This file is not there any more. Upload it again, or choose another one.' },
   ]);
+
+/** Says which of the items sent names the file that is not there. */
+export function fileGone(modules: readonly SavedModule[], fileId: string): ApiError {
+  const isIt = ({ content }: SavedItem) =>
+    content?.kind === 'file' && content.fileId.toLowerCase() === fileId;
+  const module = modules.findIndex(({ items }) => items.some(isIt));
+  const item = modules[module]?.items.findIndex(isIt) ?? 0;
+  return noSuchLessonFile(`modules.${module}.items.${item}.content.fileId`);
+}
