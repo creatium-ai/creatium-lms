@@ -60,6 +60,7 @@ const howFar = ({ attempt, scores, ...item }: HowFar) => ({
 
 interface Scored {
   items: { scores: unknown }[];
+  nextCursor: string | null;
 }
 
 // A shorter page ends at another row, whose cursor may be longer. No cursor has more characters.
@@ -74,6 +75,17 @@ function rowsWithScores({ items, ...rest }: Scored): number {
   });
 }
 
+// Without a cursor, as the one of a shorter page is not known here.
+const isFirstTooLong = ({ items, ...rest }: Scored): boolean =>
+  JSON.stringify({ ...rest, nextCursor: null, items: items.slice(0, 1) }).length > MAX_PART_LENGTH;
+
+/** The limit to ask again with. 0 when no answer has room for the scores of the first row. */
+function limitWithScores(page: Scored): number {
+  const rows = rowsWithScores(page);
+  const mayFitAlone = page.items.length > 1 && !isFirstTooLong(page);
+  return rows === 0 && mayFitAlone ? 1 : rows;
+}
+
 /** The page whole when it is short enough. Else all of its rows without scores, and it says so. */
 const fitting = <T extends Scored>(page: T) =>
   JSON.stringify(page).length <= MAX_PART_LENGTH
@@ -81,7 +93,7 @@ const fitting = <T extends Scored>(page: T) =>
     : {
         ...page,
         items: page.items.map(({ scores: _, ...item }) => item),
-        leftOut: scoresLeftOut(rowsWithScores(page)),
+        leftOut: scoresLeftOut(limitWithScores(page)),
       };
 
 const countsOf = ({ enrolled, completed }: LearningSummary['previous']) => ({
