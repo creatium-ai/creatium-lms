@@ -27,9 +27,20 @@ export const Head = styled('div')(({ theme }) => ({
   flexWrap: 'wrap',
   // All are as tall as the tallest, which is the file's button.
   alignItems: 'stretch',
-  justifyContent: 'flex-end',
   gap: theme.maker.space.sm,
+  // Enrolling stands at the end where there is no list to filter.
+  '& > button:first-child': { marginInlineStart: 'auto' },
   [theme.breakpoints.down('sm')]: { '& > button': { flex: '1 1 100%', minHeight: 44 } },
+}));
+
+/** The file, and enrolling after it. Where the row is full both go to the next one, never one alone. */
+export const Ends = styled('div')(({ theme }) => ({
+  display: 'flex',
+  gap: theme.maker.space.sm,
+  [theme.breakpoints.down('sm')]: {
+    display: 'contents',
+    '& > button': { flex: '1 1 100%', minHeight: 44 },
+  },
 }));
 
 /** On a phone the filter and the file each have half of the row. */

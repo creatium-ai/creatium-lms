@@ -51,19 +51,21 @@ export function LearnersBar(props: LearnersBarProps): JSX.Element {
           <FilterMenu words={STATUS_WORDS[view.status]} items={items} />
         </S.Filter>
         {lead === null ? null : <S.Lead data-names={view.among ? '' : undefined}>{lead}</S.Lead>}
-        <S.Export>
-          <Button
-            variant="secondary"
-            onClick={file.run}
-            loading={file.busy}
-            busyLabel={C.busy}
-            // The filters leave nobody, so there is nothing to save.
-            disabled={view.rows.length === 0}
-          >
-            {C.label}
-          </Button>
-        </S.Export>
-        {children}
+        <S.Ends>
+          <S.Export>
+            <Button
+              variant="secondary"
+              onClick={file.run}
+              loading={file.busy}
+              busyLabel={C.busy}
+              // The filters leave nobody, so there is nothing to save.
+              disabled={view.rows.length === 0}
+            >
+              {C.label}
+            </Button>
+          </S.Export>
+          {children}
+        </S.Ends>
       </S.Head>
     </S.Bar>
   );
