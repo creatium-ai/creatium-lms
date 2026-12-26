@@ -27,6 +27,7 @@ export const KEPT_BACK_TABLES: readonly KeptBackTable[] = [
   { table: schema.companyArrivals, is: 'company', why: 'a move of the company, and who began it' },
   { table: schema.aiProviderKeys, is: 'company', why: 'a key of the company, and who changed it' },
   { table: schema.mailSettings, is: 'company', why: 'the mail server, and who changed it' },
+  { table: schema.courses, is: 'company', why: 'belongs to the company, and says who deleted it' },
   { table: schema.videos, is: 'company', why: MADE_IT },
   { table: schema.libraryItems, is: 'company', why: MADE_IT },
   { table: schema.scormPackages, is: 'company', why: MADE_IT },
