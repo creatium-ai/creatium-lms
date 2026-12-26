@@ -131,7 +131,7 @@ describe('Export CSV', () => {
     show({ status, after: 'c9' });
     await userEvent.click(exporting()!);
     await waitFor(() => expect(saved).toHaveLength(1));
-    expect(saved[0].replace(/-\d{4}-\d{2}-\d{2}\.csv$/, '')).toBe(name);
+    expect(saved[0]?.replace(/-\d{4}-\d{2}-\d{2}\.csv$/, '')).toBe(name);
     expect(send.mock.calls).toEqual([[`/admin/analytics/c1/export?status=${status}`]]);
   });
 
