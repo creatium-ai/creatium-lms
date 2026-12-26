@@ -43,10 +43,17 @@ export function firstOf(courses: readonly MyCourse[], bySoonest = false): MyCour
 export const isAllFinished = (courses: readonly MyCourse[]): boolean =>
   courses.length > 0 && courses.every((course) => toCourseRow(course).state === 'completed');
 
+function closedAccess(row: CourseRow): CourseCard['closed'] {
+  if (row.href === null) {
+    return null;
+  }
+  return row.access?.ended ? row.access : undefined;
+}
+
 /** The person's courses as cards: the started ones first, the finished ones last. */
 export function courseCards(courses: readonly MyCourse[]): CourseCard[] {
   return courses
-    .filter(({ available }) => available)
+    .filter((course) => course.available || course.countedAs === 'completed')
     .map((course) => ({ row: toCourseRow(course), id: course.course.id }))
     .sort((a, b) => placeOf(a.row) - placeOf(b.row))
     .map(({ row, id }) => ({
@@ -59,5 +66,6 @@ export function courseCards(courses: readonly MyCourse[]): CourseCard[] {
       href: homeCoursePath(id),
       due: dueOfRow([], row),
       completedAt: row.state === 'completed' ? (row.completedAt ?? undefined) : undefined,
+      closed: closedAccess(row),
     }));
 }

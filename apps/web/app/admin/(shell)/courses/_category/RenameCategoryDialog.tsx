@@ -13,6 +13,8 @@ export interface RenameCategoryDialogProps {
   category: string;
   onEnd: (end: RenameEnd) => void;
   onClose: () => void;
+  /** A name was sent and no answer came: it may have been saved. */
+  onLost: (to: string, merge: boolean) => void;
 }
 
 type FormState = ReturnType<typeof useRenameForm>;

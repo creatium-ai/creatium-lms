@@ -277,9 +277,9 @@ test.describe('a lesson in the Room', () => {
       await page.setViewportSize({ width, height });
       await signInAs('modules-learner');
       await learner.open(`/courses/${MODULE_COURSES.onboarding}/items/${itemId('onboarding', 4)}`);
-      await learner.start('Start the item');
+      await learner.start('Start the lesson');
       const cross = await inView(learner.link('Close and go back to Sales onboarding'));
-      for (const name of ['Full screen', 'Close the item']) {
+      for (const name of ['Full screen', 'Close the lesson']) {
         const button = await inView(learner.button(name));
         expect(button.right <= cross.x || button.y >= cross.bottom, name).toBe(true);
       }

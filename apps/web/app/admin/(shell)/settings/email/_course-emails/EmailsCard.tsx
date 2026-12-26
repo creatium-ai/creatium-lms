@@ -10,6 +10,8 @@ interface EmailsCardProps {
   note: string;
   current: Pick<CourseEmails, 'problem' | 'notSent' | 'unsure'>;
   isOn: boolean;
+  /** Whether they are on cannot be told, because an answer was lost. */
+  isUnknown: boolean;
   onTurn: (on: boolean) => void;
   /** Why the last change was not saved. */
   failure: string | null;
@@ -37,10 +39,10 @@ function said({ current, failure }: Said) {
 
 /** One kind of emails to learners, with its switch. */
 export function EmailsCard(props: EmailsCardProps): JSX.Element {
-  const { title, note, current, isOn, onTurn, children } = props;
+  const { title, note, current, isOn, isUnknown, onTurn, children } = props;
   const noteId = useId();
-  // What is on can be turned off, also while no email can go out.
-  const isOffered = !current.problem || isOn;
+  // What is on can be turned off, also while no email can go out. A switch shows nothing unknown.
+  const isOffered = !isUnknown && (!current.problem || isOn);
   return (
     <SectionCard
       title={title}
@@ -52,7 +54,7 @@ export function EmailsCard(props: EmailsCardProps): JSX.Element {
       }
     >
       {said(props)}
-      {isOn ? children : null}
+      {isOn && !isUnknown ? children : null}
     </SectionCard>
   );
 }

@@ -57,6 +57,34 @@ describe.skipIf(!url)('two imports at once', { timeout: 60_000 }, () => {
     expect(await made()).toHaveLength(1);
   });
 
+  describe('with titles that were here already', () => {
+    const here = [{ title: 'Fire', courses: 1 }];
+    const ask = () => importOf([draft('Fire')], { here });
+    beforeEach(() => importDrafts(db, one, RULES, importOf([draft('Fire')])));
+
+    it('tells the second of two tabs that there is one more now', async () => {
+      const all = await Promise.all(
+        [one, other].map((actor) => importDrafts(db, actor, RULES, ask())),
+      );
+      expect(statuses(all)).toEqual(['changed_since', 'made']);
+      expect(await made()).toHaveLength(2);
+    });
+
+    it('knows a save that is sent again, at the same moment and later', async () => {
+      const [mine, theirs] = [ask(), ask()];
+      const all = await Promise.all(
+        [mine, mine, theirs, theirs].map((asked) => importDrafts(db, one, RULES, asked)),
+      );
+      expect(statuses(all)).toEqual(['already_made', 'changed_since', 'changed_since', 'made']);
+      const saved = all[0].status === 'changed_since' ? theirs : mine;
+      expect(await importDrafts(db, one, RULES, saved)).toEqual({
+        status: 'already_made',
+        courses: 1,
+      });
+      expect(await made()).toHaveLength(2);
+    });
+  });
+
   it('waits for a company that is being closed, and then makes nothing', async () => {
     let asked: Promise<unknown> = Promise.resolve();
     await db.transaction(async (tx) => {

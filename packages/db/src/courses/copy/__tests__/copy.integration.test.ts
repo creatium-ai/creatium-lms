@@ -42,10 +42,10 @@ afterAll(() => t.close());
 
 async function copied(id: string) {
   const copy = await copyCourse(t.db, unnamed(org), id);
-  if (!copy) {
+  if (!copy || copy === 'copy_deleted') {
     throw new Error('there was no course to copy');
   }
-  return copy;
+  return copy.course;
 }
 
 const divided = async (changes = {}) => {
@@ -63,6 +63,7 @@ describe('the copy of a course', () => {
       objectives: ['Find the exits', 'Use an extinguisher'],
       category: 'Safety',
       coverPhoto: 'desk-forest',
+      inOrder: true,
     };
     const id = await seedCourse(t.db, org, { ...about, modulesRevision: 7 });
     const copy = await copied(id);

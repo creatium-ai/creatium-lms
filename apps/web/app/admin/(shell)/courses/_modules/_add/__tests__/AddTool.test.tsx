@@ -1,0 +1,241 @@
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { anItem, moduleId } from '../../../../../../../test/modules';
+import { renderInTheme } from '../../../../../../../test/render';
+import type { LessonTools } from '../../../_tool/load';
+import { TOOL_COPY as T } from '../../../_tool/tool-copy';
+import { applyChange } from '../../changes';
+import { draftOf, FIRST_DRAFT, savedOf, type Draft } from '../../draft';
+import { EDITOR_COPY } from '../../editor-copy';
+import { ModulesEditor } from '../../ModulesEditor';
+import { ADD_COPY as C, ADD_TOOL, ROW, TITLE } from '../add-copy';
+
+const api = vi.hoisted(() => ({ lessonToolsAction: vi.fn() }));
+vi.mock('../../../_tool/tools-action', () => api);
+vi.mock('../../../_library/pick/actions', () => ({ findItemsAction: vi.fn() }));
+vi.mock('../../../_cover/defaults', () => ({
+  DEFAULT_PICTURES: [{ name: 'desk-forest', src: '/one.webp', shows: 'One' }],
+}));
+
+const COACH = { id: '44444444-4444-4444-8444-444444444401', name: 'Practice coach' };
+const QUIZ = { id: '44444444-4444-4444-8444-444444444402', name: 'Quiz tool' };
+const LINK = 'https://coach.example.org/call';
+const OTHER_LINK = 'https://quiz.example.org/prices';
+const SETTINGS = '/admin/settings/outside-tools';
+const packages = { note: null, ready: vi.fn(), take: vi.fn(), read: vi.fn() };
+let latest: Draft = [];
+
+function Held({ start }: { start: Draft }) {
+  const [draft, setDraft] = useState(start);
+  latest = draft;
+  const apply = (change: Parameters<typeof applyChange>[1]) =>
+    setDraft((now) => applyChange(now, change));
+  return <ModulesEditor draft={draft} apply={apply} packages={packages} busy={false} />;
+}
+
+const button = (name: string | RegExp) => screen.getByRole('button', { name });
+const press = (name: string | RegExp) => userEvent.click(button(name));
+const box = (name: string) => screen.getByRole<HTMLInputElement>('textbox', { name });
+const type = (name: string, value: string) => fireEvent.change(box(name), { target: { value } });
+const chosen = () => screen.findByRole('combobox', { name: T.tool });
+const choose = async (name: string) => {
+  await userEvent.click(await chosen());
+  await userEvent.click(screen.getByRole('option', { name }));
+};
+const told = () => screen.getByRole('dialog').textContent;
+const lessons = () => latest.flatMap(({ items }) => items);
+/** What a save sends of every lesson. */
+const sent = () => savedOf(latest, FIRST_DRAFT).flatMap(({ items }) => items.map((i) => i.content));
+const answers = (view: LessonTools) => api.lessonToolsAction.mockResolvedValue(view);
+
+async function openTool(): Promise<void> {
+  renderInTheme(<Held start={FIRST_DRAFT} />);
+  await press(EDITOR_COPY.addItemTo('Untitled'));
+  await press(ROW.tool);
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  answers({ kind: 'list', tools: [COACH, QUIZ] });
+});
+afterEach(cleanup);
+
+describe('adding a lesson in an outside tool', () => {
+  it('asks for the tools only once its step is open', async () => {
+    renderInTheme(<Held start={FIRST_DRAFT} />);
+    await press(EDITOR_COPY.addItemTo('Untitled'));
+    expect(api.lessonToolsAction).not.toHaveBeenCalled();
+    await press(ROW.tool);
+    expect(screen.getByRole('dialog', { name: TITLE.tool })).toBeTruthy();
+    expect(await chosen()).toBeTruthy();
+    await press(C.back);
+    expect(document.activeElement).toBe(button(ROW.tool));
+  });
+
+  it('takes the tool, a name and a link, and says what goes in where', async () => {
+    await openTool();
+    await choose(QUIZ.name);
+    expect(told()).toContain(`${QUIZ.name}, in Untitled`);
+    type(C.name, 'Price quiz');
+    type(T.link, LINK);
+    expect(told()).toContain('Price quiz, in Untitled');
+    await press(ADD_TOOL);
+    expect(lessons()).toMatchObject([
+      { title: 'Price quiz', content: { kind: 'lti', toolId: QUIZ.id, url: LINK } },
+    ]);
+  });
+
+  it('stays open for the next one, with the same tool', async () => {
+    await openTool();
+    await choose(QUIZ.name);
+    await press(ADD_TOOL);
+    expect(told()).toContain(`${QUIZ.name} added to Untitled.`);
+    await press(EDITOR_COPY.added);
+    expect(lessons()).toHaveLength(1);
+    type(C.name, 'Second quiz');
+    await press(EDITOR_COPY.added);
+    expect(lessons().map(({ title }) => title)).toEqual([QUIZ.name, 'Second quiz']);
+    expect(sent()).toEqual([
+      { kind: 'lti', toolId: QUIZ.id },
+      { kind: 'lti', toolId: QUIZ.id },
+    ]);
+  });
+
+  it('asks for a tool where there are several, and has the only one chosen', async () => {
+    await openTool();
+    await chosen();
+    await press(ADD_TOOL);
+    expect(told()).toContain(T.toolNeeded);
+    expect(document.activeElement).toBe(await chosen());
+    expect(lessons()).toEqual([]);
+    cleanup();
+    answers({ kind: 'list', tools: [COACH] });
+    await openTool();
+    expect((await chosen()).textContent).toContain(COACH.name);
+  });
+
+  it('keeps a link that was typed before the first tool was chosen', async () => {
+    await openTool();
+    await chosen();
+    type(T.link, LINK);
+    await choose(QUIZ.name);
+    await press(ADD_TOOL);
+    expect(sent()).toEqual([{ kind: 'lti', toolId: QUIZ.id, url: LINK }]);
+  });
+
+  it('forgets a link typed for one tool when another is chosen', async () => {
+    await openTool();
+    await choose(COACH.name);
+    type(T.link, 'the call');
+    await press(ADD_TOOL);
+    await choose(QUIZ.name);
+    expect(box(T.link).value).toBe('');
+    expect(told()).not.toContain('starts with https://');
+    await press(ADD_TOOL);
+    expect(sent()).toEqual([{ kind: 'lti', toolId: QUIZ.id }]);
+  });
+
+  it('says what is wrong with a link', async () => {
+    await openTool();
+    await choose(COACH.name);
+    type(T.link, 'the call');
+    await press(ADD_TOOL);
+    expect(told()).toContain('starts with https://');
+    expect(document.activeElement).toBe(box(T.link));
+  });
+});
+
+describe('where there is no tool to choose', () => {
+  it('leads to Settings, in a tab of its own, for who may add one', async () => {
+    answers({ kind: 'none', settings: SETTINGS });
+    await openTool();
+    const link = await screen.findByRole('link', { name: `${T.toSettings} (opens in a new tab)` });
+    expect(link.getAttribute('href')).toBe(SETTINGS);
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(told()).toContain(T.noneYet);
+    expect(screen.queryByRole('button', { name: ADD_TOOL })).toBeNull();
+    // Nothing is about to be added, so the bar at the bottom has no picture of it.
+    expect(document.querySelectorAll('[data-sign]')).toHaveLength(0);
+  });
+
+  it('looks again when somebody comes back from Settings', async () => {
+    answers({ kind: 'none', settings: SETTINGS });
+    await openTool();
+    await screen.findByText(T.noneYet);
+    answers({ kind: 'list', tools: [COACH] });
+    fireEvent.focus(window);
+    expect((await chosen()).textContent).toContain(COACH.name);
+    expect(document.querySelectorAll('[data-sign]')).toHaveLength(1);
+    fireEvent.focus(window);
+    expect(api.lessonToolsAction).toHaveBeenCalledTimes(2);
+  });
+
+  it('says who can add one to somebody who may not', async () => {
+    answers({ kind: 'none', settings: null });
+    await openTool();
+    await waitFor(() => expect(told()).toContain(T.askAdmin));
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it('can be asked again when the list did not come', async () => {
+    api.lessonToolsAction.mockRejectedValueOnce(new Error('offline'));
+    await openTool();
+    expect((await screen.findByRole('alert')).textContent).toContain(T.noList);
+    await press(T.retry);
+    expect(await chosen()).toBeTruthy();
+  });
+});
+
+describe('changing a lesson in an outside tool', () => {
+  const content = { kind: 'lti', toolId: COACH.id, url: LINK } as const;
+  const change = async (started: boolean) => {
+    const items = [anItem(1, 'First call', { content, started })];
+    const start = draftOf({ modules: [{ id: moduleId(1), title: 'One', items }] });
+    renderInTheme(<Held start={start} />);
+    await press(EDITOR_COPY.itemActions('First call'));
+    await userEvent.click(screen.getByRole('menuitem', { name: EDITOR_COPY.change }));
+    return chosen();
+  };
+
+  it('changes its name, its link and its tool', async () => {
+    expect((await change(false)).textContent).toContain(COACH.name);
+    await choose(QUIZ.name);
+    type(C.name, 'Second call');
+    type(T.link, OTHER_LINK);
+    await press(EDITOR_COPY.save);
+    expect(lessons()).toMatchObject([
+      { title: 'Second call', content: { kind: 'lti', toolId: QUIZ.id, url: OTHER_LINK } },
+    ]);
+  });
+
+  it('does not take the link of one tool to another', async () => {
+    await change(false);
+    await choose(QUIZ.name);
+    expect(box(T.link).value).toBe('');
+    await press(EDITOR_COPY.save);
+    expect(sent()).toEqual([{ kind: 'lti', toolId: QUIZ.id }]);
+  });
+
+  it('gives the first tool its link back', async () => {
+    await change(false);
+    await choose(QUIZ.name);
+    type(T.link, OTHER_LINK);
+    await choose(COACH.name);
+    expect(box(T.link).value).toBe(LINK);
+    await press(EDITOR_COPY.save);
+    expect(sent()).toEqual([content]);
+  });
+
+  it('keeps the tool once people have opened it', async () => {
+    const tool = await change(true);
+    expect(tool.getAttribute('aria-disabled') ?? String((tool as HTMLButtonElement).disabled)).toBe(
+      'true',
+    );
+    expect(told()).toContain(EDITOR_COPY.kindFixed);
+    type(C.name, 'Second call');
+    await press(EDITOR_COPY.save);
+    expect(lessons()).toMatchObject([{ title: 'Second call', content }]);
+  });
+});

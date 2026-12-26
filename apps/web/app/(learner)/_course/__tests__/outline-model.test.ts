@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import {
+  ORDER_CASES,
+  type OrderCase,
+} from '../../../../../../packages/db/src/__tests__/lesson-order-cases';
 import { attemptProgress } from '../../../../test/learning';
 import { changed, ITEMS, only, outline } from '../../../../test/outline';
-import { doneIn, isSingle, itemsOf, placeOf, withAttemptAt } from '../outline-model';
+import { doneIn, isSingle, itemsOf, opensAfterIn, placeOf, withAttemptAt } from '../outline-model';
+import type { MyOutline } from '../../../_api/my-outline';
 
 const DONE = '2026-12-06T10:00:00.000Z';
 const titles = (itemId: string) => {
@@ -61,4 +66,60 @@ describe('what the server says of one item', () => {
 it('knows a course of one item, whatever modules it has', () => {
   expect(isSingle(outline())).toBe(false);
   expect(isSingle(changed(outline(), (item) => (item.id === ITEMS.game ? item : null)))).toBe(true);
+});
+
+// The server's own table (packages/db), so that the two rules cannot drift apart.
+const lessonsOf = ({ modules }: OrderCase) =>
+  modules
+    .flat()
+    .map((lesson, at) => ({ id: String(at), title: `Lesson ${at}`, lesson }))
+    .filter(({ lesson }) => lesson !== 'removed')
+    .map(({ lesson, ...named }) => ({ ...named, state: STATE[lesson as keyof typeof STATE] }));
+const STATE = { new: 'not_started', begun: 'in_progress', done: 'completed' } as const;
+
+describe('what a lesson of a course in order waits for', () => {
+  it.each(ORDER_CASES.filter(({ inOrder }) => inOrder !== false))('$name', (row) => {
+    const locked = [...opensAfterIn(lessonsOf(row)).keys()].map(Number);
+    expect(locked).toEqual(row.locked);
+  });
+});
+
+/** A unfinished, B untouched, C begun before the order was switched on, D waiting for C. */
+function beganAhead(): MyOutline {
+  const [a, b, c, d] = [ITEMS.welcome, ITEMS.objections, ITEMS.pricing, ITEMS.game];
+  const waits: Record<string, string> = { [b]: a, [d]: c };
+  return changed(outline(), (item) => {
+    const after = waits[item.id];
+    const begun = item.id === a || item.id === c;
+    const open = { ...item, state: begun ? 'in_progress' : 'not_started', attempt: null } as const;
+    return after ? { ...open, opensAfter: { id: after, title: 'Before' } } : open;
+  });
+}
+
+const waitsFor = (source: MyOutline, itemId: string) =>
+  placeOf(source, itemId)?.item.opensAfter?.id;
+
+describe('the lessons that waited for the one just finished', () => {
+  const finish = (source: MyOutline, itemId: string) =>
+    withAttemptAt(source, itemId, attemptProgress({ completedAt: DONE }));
+
+  it('wait for the nearest earlier one still unfinished', () => {
+    const now = finish(beganAhead(), ITEMS.pricing);
+    expect(placeOf(now, ITEMS.game)?.item.opensAfter).toEqual({
+      id: ITEMS.objections,
+      title: 'Price objections',
+    });
+    expect(waitsFor(now, ITEMS.objections)).toBe(ITEMS.welcome);
+  });
+
+  it('wait no more where nothing before them is left to do', () => {
+    const now = finish(beganAhead(), ITEMS.welcome);
+    expect(waitsFor(now, ITEMS.objections)).toBeUndefined();
+    expect(waitsFor(now, ITEMS.game)).toBe(ITEMS.pricing);
+  });
+
+  it('are left alone by news that completes nothing', () => {
+    const now = withAttemptAt(beganAhead(), ITEMS.pricing, attemptProgress());
+    expect(waitsFor(now, ITEMS.game)).toBe(ITEMS.pricing);
+  });
 });

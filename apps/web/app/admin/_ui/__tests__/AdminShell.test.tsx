@@ -1,11 +1,11 @@
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { navigation, resetNavigation } from '../../../../test/next-navigation';
 import { renderInTheme } from '../../../../test/render';
 import { AdminShell } from '../AdminShell';
-import type { ShellData, ShellEntry } from '../shell-model';
+import type { ConnectWay, ShellData, ShellEntry } from '../shell-model';
 
 vi.mock(
   'next/navigation',
@@ -240,6 +240,7 @@ describe('on a phone', () => {
     ['/admin/people/42', 'People'],
     [AUDIT.path, 'Settings'],
     ['/admin/settings/account', 'Your account'],
+    ['/admin/connect', 'Claude and ChatGPT'],
     ['/admin/nothing-here', 'Admin'],
   ])('the bar on %s says "%s"', (pathname, name) => {
     renderShell(IT_ADMIN, pathname);
@@ -261,6 +262,50 @@ describe('on a phone', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Open menu' }));
     const drawer = within(screen.getByRole('dialog'));
     expect(drawer.queryByRole('button', { name: 'Sign out' })).toBeNull();
+  });
+});
+
+describe('the way to connect an assistant, in the account menu', () => {
+  const NAME = 'Connect Claude or ChatGPT';
+  const WAY: ConnectWay = { label: NAME, path: '/admin/connect' };
+  const show = (connect?: Promise<ConnectWay | null>) => {
+    navigation.pathname = '/admin';
+    renderInTheme(
+      <AdminShell data={{ ...MANAGER, signOutPath: '/auth/sign-out' }} connect={connect}>
+        <h1>Page</h1>
+      </AdminShell>,
+    );
+  };
+  const items = async () => {
+    const list = await openAccountMenu(/Daniel Okafor/);
+    return within(list)
+      .getAllByRole('menuitem')
+      .map((item) => item.textContent);
+  };
+  const without = ['Your account', 'My learning', 'Sign out'];
+
+  it('stands before signing out, and leads to its page', async () => {
+    show(Promise.resolve(WAY));
+    expect(await items()).toEqual(['Your account', 'My learning', NAME, 'Sign out']);
+    fireEvent.click(screen.getByRole('menuitem', { name: NAME }));
+    expect(navigation.push).toHaveBeenCalledWith('/admin/connect');
+  });
+
+  it.each([
+    ['there is nothing to connect', Promise.resolve(null)],
+    ['nobody asked', undefined],
+  ])('is not there when %s', async (_why, connect) => {
+    show(connect);
+    expect(await items()).toEqual(without);
+  });
+
+  it('keeps nothing waiting: the page and the menu are there before the answer, the item after', async () => {
+    let tell: (way: ConnectWay) => void = () => undefined;
+    show(new Promise((resolve) => (tell = resolve)));
+    expect(screen.getByRole('heading', { name: 'Page' })).toBeTruthy();
+    expect(await items()).toEqual(without);
+    await act(async () => tell(WAY));
+    expect(screen.getByRole('menuitem', { name: NAME })).toBeTruthy();
   });
 });
 

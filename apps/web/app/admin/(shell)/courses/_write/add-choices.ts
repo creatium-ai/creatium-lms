@@ -12,6 +12,7 @@ export const ADD_NAMES = [
   'quote',
   'line',
   'math',
+  'footnote',
   'contents',
 ] as const;
 export type AddName = (typeof ADD_NAMES)[number];

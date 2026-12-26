@@ -11,6 +11,7 @@ import {
   seedModule,
   seedItem,
   seedScormPackage,
+  stored,
 } from '@open-lms/db/testing';
 import { createApp } from '../../app.js';
 import { localRequest } from '../../__tests__/local-request.js';
@@ -145,6 +146,15 @@ describe('one storage limit across upload routes', () => {
     refused(await author.call('put', path, {}));
     expect((await other.call('put', path, picture)).status).toBe(200);
     await author.call('delete', `/courses/${full.courseId}`);
+    // Still there, so still counted, and the message says so.
+    const kept = await author.call('put', path, picture);
+    refused(kept);
+    expect(kept.body.error.message).toContain(
+      'Deleted courses count until they are gone for good.',
+    );
+    const deletion = await stored.deletion(w.db, full.courseId);
+    const gone = `/deleted-courses/${full.courseId}?deletion=${deletion}`;
+    expect((await author.call('delete', gone)).status).toBe(200);
     await fill(author, MiB - 3);
     refused(await author.call('put', path, picture));
   });

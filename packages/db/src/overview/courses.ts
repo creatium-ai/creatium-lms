@@ -1,5 +1,6 @@
-import { count, eq, sql } from 'drizzle-orm';
+import { and, count, eq, sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
+import { notDeleted } from '../courses/not-deleted.js';
 import { courses } from '../schema.js';
 
 export interface CourseCounts {
@@ -15,6 +16,6 @@ export async function countCourses(tx: Transaction, organisationId: string): Pro
       all: count(),
     })
     .from(courses)
-    .where(eq(courses.organisationId, organisationId));
+    .where(and(eq(courses.organisationId, organisationId), notDeleted));
   return { published: row.published, draft: row.all - row.published };
 }

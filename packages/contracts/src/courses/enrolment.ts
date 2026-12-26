@@ -12,6 +12,12 @@ export type EnrolmentParams = z.infer<typeof EnrolmentParams>;
  */
 const end = { endsAt: AccessEnd.nullable().optional(), endsAtWas: AccessEnd.nullable().optional() };
 
+/**
+ * The due date. `dueWas` is the one the sender saw, for the same reason. It may be left out, and
+ * then the due date is saved over whatever is there.
+ */
+const dueDate = { due: OwnDueDate.optional(), dueWas: OwnDueDate.optional() };
+
 interface EndSent {
   endsAt?: string | null;
   endsAtWas?: string | null;
@@ -25,16 +31,23 @@ const BOTH_OF_THE_END = {
   message: 'Send endsAt and endsAtWas together, with null for no end',
 };
 
+const DUE_SEEN_ALONE = { path: ['dueWas'], message: 'Send dueWas only together with due' };
+
+const hasDueForTheSeen = ({ due, dueWas }: { due?: OwnDueDate; dueWas?: OwnDueDate }): boolean =>
+  dueWas === undefined || due !== undefined;
+
 /** What is left out stays as it is for a person who is enrolled by hand already. */
 export const EnrolBody = z
-  .strictObject({ due: OwnDueDate.optional(), ...end })
-  .refine(hasBothOfTheEnd, BOTH_OF_THE_END);
+  .strictObject({ ...dueDate, ...end })
+  .refine(hasBothOfTheEnd, BOTH_OF_THE_END)
+  .refine(hasDueForTheSeen, DUE_SEEN_ALONE);
 export type EnrolBody = z.infer<typeof EnrolBody>;
 
 /** Another due date or end, or none, for one person. A due date is for someone enrolled by hand. */
 export const ChangeEnrolmentBody = z
-  .strictObject({ due: OwnDueDate.optional(), ...end })
+  .strictObject({ ...dueDate, ...end })
   .refine(hasBothOfTheEnd, BOTH_OF_THE_END)
+  .refine(hasDueForTheSeen, DUE_SEEN_ALONE)
   .refine(({ due, endsAt }) => due !== undefined || endsAt !== undefined, {
     message: 'Send a due date or an end of access',
   });

@@ -82,6 +82,29 @@ describe('the day access ends, over HTTP', () => {
     },
   );
 
+  it.each([
+    ['due date', { due: fixed(MAY) }, 'body.dueWas'],
+    ['end', { endsAt: '2990-07-10T23:59:59.000Z', endsAtWas: null }, undefined],
+  ])(
+    'writes neither day when somebody else changed the %s meanwhile',
+    async (_day, other, path) => {
+      const { courseId, put, patch } = await setUp();
+      await put({ due: fixed(APRIL) });
+      await patch(other);
+      const days = async () => {
+        const url = `/progress/courses/${courseId}/learners`;
+        const [row] = CourseProgress.parse((await admin.call('get', url)).body).items;
+        return [row?.ownDueAt, row?.endsAt];
+      };
+      const theirs = await days();
+      const june = '2990-06-10T23:59:59.000Z';
+
+      const both = { due: fixed(june), dueWas: fixed(APRIL), endsAt: june, endsAtWas: null };
+      expect(errorOf(await patch(both))).toEqual([409, 'conflict', path]);
+      expect(await days()).toEqual(theirs);
+    },
+  );
+
   it('names the field it refuses', async () => {
     const { put, patch } = await setUp();
     await put({ due: fixed(APRIL) });

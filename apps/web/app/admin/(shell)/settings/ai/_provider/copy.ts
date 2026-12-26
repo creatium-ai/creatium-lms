@@ -7,7 +7,7 @@ import {
   type SavedAiKey,
 } from '@open-lms/contracts';
 import { UNSURE_MESSAGE } from '../../../../_ui/state-copy';
-import type { AiField, AiProviderFailure } from './change';
+import type { AiField, AiProviderFailure, Stopped } from './change';
 
 export const TITLE = 'AI provider';
 export const FACT = 'AI features use your own account at one of these providers.';
@@ -70,6 +70,15 @@ export const FAILURES: Readonly<Record<AiProviderFailure['kind'], string>> = {
   unreachable: UNSURE_MESSAGE,
   failed: FAILED,
 };
+
+const STOPPED: Readonly<Record<Stopped, string>> = {
+  save: 'Nothing was saved. You now see what is saved: press Save to use what you typed instead.',
+  check: 'Nothing was checked. You now see what is saved: check again if you still want to.',
+  remove: 'It was not removed. You now see what is saved.',
+};
+/** Who changed it is not known: a save whose answer was lost changes the key too. */
+export const movedText = (what: Stopped): string =>
+  `What is saved here was changed after you opened this page. It may have been you, if an answer was lost. ${STOPPED[what]}`;
 
 export const removeCopy = (provider: AiProviderId, isInUse: boolean) => ({
   title: `Remove the ${nameOf(provider)} key?`,

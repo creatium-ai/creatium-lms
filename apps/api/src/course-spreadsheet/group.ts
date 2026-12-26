@@ -1,4 +1,5 @@
 import { type SpreadsheetColumn, type SpreadsheetFault } from '@open-lms/contracts';
+import { sameText } from '@open-lms/db';
 import { type LessonLine } from './lines.js';
 
 /** Some text of the file, and the line it is from. */
@@ -27,9 +28,6 @@ export interface Grouped {
 
 /** As the editor names the first module of a course. */
 const FIRST_MODULE = 'Module 1';
-
-// Letter case and the number of spaces tell no two titles apart: people do not see them either.
-const sameText = (text: string): string => text.normalize('NFC').replace(/\s+/g, ' ').toLowerCase();
 
 const cellOf = ({ line, cells }: LessonLine, column: SpreadsheetColumn): Cell => ({
   text: cells[column],

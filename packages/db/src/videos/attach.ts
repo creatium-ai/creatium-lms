@@ -2,6 +2,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import { holdCompanyStorage } from '../company-storage.js';
 import { recordAudit, type AuditActor, type Transaction } from '../audit.js';
 import { type CourseRow } from '../courses/authoring.js';
+import { notDeleted } from '../courses/not-deleted.js';
 import { isCourseStarted } from '../courses/started.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
@@ -34,6 +35,7 @@ async function lockedFor(tx: Transaction, organisationId: string, videoId: strin
     .where(
       and(
         eq(courses.organisationId, organisationId),
+        notDeleted,
         inArray(
           courses.id,
           tx.select({ id: videos.courseId }).from(videos).where(eq(videos.id, videoId)),
@@ -151,6 +153,6 @@ export async function findAttachedCourse(
     .select({ course: courses })
     .from(courses)
     .innerJoin(videos, and(eq(videos.id, courses.videoId), eq(videos.courseId, courses.id)))
-    .where(and(eq(videos.id, videoId), eq(courses.organisationId, organisationId)));
+    .where(and(eq(videos.id, videoId), eq(courses.organisationId, organisationId), notDeleted));
   return found?.course;
 }

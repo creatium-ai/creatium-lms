@@ -6,6 +6,7 @@ import { useId, useState, type JSX } from 'react';
 import { nameOf, STATUS, STATUS_COPY } from '../_copy/people';
 import { REASON_COPY } from '../_copy/reasons';
 import { ActionMessage } from './ActionMessage';
+import { DownloadData } from './DownloadData';
 import * as L from './layout';
 import type { Abilities } from './rules';
 import * as S from './styles';
@@ -90,8 +91,14 @@ function useAsk({ person, abilities, changes }: AccountCardProps) {
   return { ask, asked, busy, blocked, start, close, confirm };
 }
 
-/** Whether the person can sign in. */
-export function StatusSection({ person }: { person: Person }): JSX.Element {
+/** Whether the person can sign in, and a file of what is kept about them. */
+export function StatusSection({
+  person,
+  canDownload,
+}: {
+  person: Person;
+  canDownload: boolean;
+}): JSX.Element {
   const title = useId();
   const { label, meaning } = STATUS_COPY[person.status];
   return (
@@ -100,6 +107,7 @@ export function StatusSection({ person }: { person: Person }): JSX.Element {
       <S.Small>
         {label}. {meaning}
       </S.Small>
+      {canDownload ? <DownloadData personId={person.id} /> : null}
     </L.SideBlock>
   );
 }
