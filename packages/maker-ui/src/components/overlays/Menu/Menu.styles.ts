@@ -25,13 +25,13 @@ export const MenuPaper = styled('div')(({ theme }) => {
   };
 });
 
-// A long title (an email) wraps inside the cap instead of stretching the menu.
-const HEADER_MAX_WIDTH = 280;
+// A long title (an email, the name of a team) wraps inside the cap instead of stretching the menu.
+const TITLE_MAX_WIDTH = 280;
 
 export const MenuHeader = styled('div')(({ theme }) => {
   const { space, border, text } = theme.maker;
   return {
-    maxWidth: HEADER_MAX_WIDTH,
+    maxWidth: TITLE_MAX_WIDTH,
     padding: `${space.xs + 2}px ${space.sm}px ${space.xs}px`,
     borderBottom: `1px solid ${border.default}`,
     marginBottom: space.xxs,
@@ -121,6 +121,8 @@ export const MenuGroup = styled('div')(({ theme }) => ({
 
 export const MenuHeading = styled('div')(({ theme }) => ({
   ...theme.typography.caption,
+  maxWidth: TITLE_MAX_WIDTH,
+  overflowWrap: 'anywhere',
   padding: `${theme.maker.space.xs}px ${theme.maker.space.sm}px 0`,
   color: theme.maker.text.secondary,
 }));

@@ -1,0 +1,68 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { COURSE_ID } from '../../../../../../../test/courses';
+import { managerOfATeam, personWith } from '../../../../../../../test/me';
+import { fetchLearnersCsv } from '../../../../../../_api/courses';
+import { loadMe, type Me } from '../../../../../../_api/me';
+import { GET } from '../route';
+
+vi.mock('../../../../../../_api/me', () => ({ loadMe: vi.fn() }));
+vi.mock('../../../../../../_api/courses', () => ({ fetchLearnersCsv: vi.fn() }));
+
+const api = vi.mocked(fetchLearnersCsv);
+const signIn = (me: Me) => vi.mocked(loadMe).mockResolvedValue({ kind: 'ok', me });
+const get = (query = '', id = COURSE_ID) =>
+  GET(new Request(`http://web.test/admin/analytics/${id}/export${query}`), {
+    params: Promise.resolve({ id }),
+  });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  signIn(managerOfATeam());
+  const data = new TextEncoder().encode('\ufeff"Name"\r\n').buffer as ArrayBuffer;
+  api.mockResolvedValue({ ok: true, data });
+});
+
+describe('the learners of a course as a file', () => {
+  it('is the bytes the API sent, to be saved and never kept by a cache', async () => {
+    const response = await get();
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(
+      new TextEncoder().encode('\ufeff"Name"\r\n'),
+    );
+    expect(Object.fromEntries(response.headers)).toMatchObject({
+      'cache-control': 'no-store',
+      'content-type': 'text/csv; charset=utf-8',
+      'content-disposition': 'attachment; filename="learners.csv"',
+    });
+  });
+
+  it('is asked for with the filter of the page, and with no page of the list', async () => {
+    await get('?status=late&after=c1&course=x');
+    await get('?status=overdue');
+    expect(api.mock.calls).toEqual([
+      [COURSE_ID, 'late'],
+      [COURSE_ID, 'all'],
+    ]);
+  });
+
+  it('is refused, unread, to someone who may not open the page', async () => {
+    signIn(personWith('author'));
+    expect((await get()).status).toBe(403);
+    expect(api).not.toHaveBeenCalled();
+  });
+
+  it('is not there for an address that is no course, unread', async () => {
+    expect((await get('', 'nothing')).status).toBe(404);
+    expect(api).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['query_too_broad', 400, 400],
+    ['not_found', 404, 404],
+    ['unreachable', 0, 502],
+  ] as const)('says %s (%i) as %i and nothing else', async (code, status, answered) => {
+    api.mockResolvedValue({ ok: false, failure: { code, status, requestId: null } });
+    const response = await get();
+    expect([response.status, await response.text()]).toEqual([answered, '']);
+  });
+});

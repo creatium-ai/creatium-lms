@@ -1,5 +1,4 @@
-import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
-import { type PersonStatus } from '../people/types.js';
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { personInScope, type UnitScope } from '../unit-scope.js';
@@ -9,11 +8,11 @@ import {
   beyond,
   beyondMine,
   enrolledAtText,
-  progressOf,
   type EnrolmentKey,
-  type EnrolmentProgress,
   type MyCoursesKey,
 } from './enrolment-page.js';
+import { learnerRows, toLearner, type LearnerProgress } from './learner-rows.js';
+import { standsAs, type LearnerStatus } from './learner-status.js';
 import {
   currentAttempt,
   itemCounts,
@@ -25,7 +24,7 @@ import {
 } from './my-course.js';
 import { toPage, type Page } from './paging.js';
 
-const { attempts, courses, enrolments, users } = schema;
+const { attempts, courses, enrolments } = schema;
 
 export interface MyCoursesRequest extends Learner {
   after?: MyCoursesKey;
@@ -80,21 +79,13 @@ export async function listMyCourses(
   return { items, next: page.next };
 }
 
-export interface LearnerProgress extends EnrolmentProgress {
-  userId: string;
-  displayName: string | null;
-  /** Only for someone without a name. */
-  email: string | null;
-  status: PersonStatus;
-  /** False while only a rule or a learning path keeps them enrolled. */
-  byHand: boolean;
-  /** The due date given to this person alone. A rule can make `dueAt` earlier. */
-  ownDueAt: Date | null;
-}
+export { type LearnerProgress };
 
 export interface CourseLearnersRequest {
   scope: UnitScope;
   courseId: string;
+  /** Everyone without it. */
+  status?: LearnerStatus;
   after?: EnrolmentKey;
   limit: number;
 }
@@ -115,38 +106,16 @@ async function covers(db: Database, scope: UnitScope, courseId: string): Promise
 
 const oldestFirst = [asc(enrolments.createdAt), asc(enrolments.id)];
 
-/**
- * Which enrolments are on the page, before anything is looked up about them. In one step with the
- * rest, Postgres looks up everyone in the course first when it has no figures about the table yet,
- * such as right after many people were added.
- */
-const pageOfCourse = (db: Database, { scope, courseId, after, limit }: CourseLearnersRequest) =>
-  db
-    .select({ id: enrolments.id })
-    .from(enrolments)
-    .where(
-      and(
-        eq(enrolments.courseId, courseId),
-        eq(enrolments.organisationId, scope.organisationId),
-        personInScope(scope, enrolments.userId),
-        beyond(after, '>'),
-      ),
-    )
-    .orderBy(...oldestFirst)
-    .limit(limit + 1)
-    .as('page');
+const ofCourse = ({ scope, courseId, status, after }: CourseLearnersRequest) =>
+  and(
+    eq(enrolments.courseId, courseId),
+    eq(enrolments.organisationId, scope.organisationId),
+    personInScope(scope, enrolments.userId),
+    standsAs(status),
+    beyond(after, '>'),
+  );
 
-/** `currentAttempt`, looked up for one enrolment at a time and never by reading every attempt. */
-const newestAttempt = (db: Database) =>
-  db
-    .select({ id: attempts.id })
-    .from(attempts)
-    .where(and(eq(attempts.enrolmentId, enrolments.id), isNull(attempts.itemId)))
-    .orderBy(desc(attempts.number))
-    .limit(1)
-    .as('newest');
-
-/** Everyone in scope ever enrolled, oldest first. Undefined when the scope has no such course. */
+/** Everyone in scope ever enrolled, or those who stand as asked, oldest first. Undefined when the scope has no such course. */
 export async function listCourseLearners(
   db: Database,
   request: CourseLearnersRequest,
@@ -154,33 +123,8 @@ export async function listCourseLearners(
   if (!(await covers(db, request.scope, request.courseId))) {
     return undefined;
   }
-  const onPage = pageOfCourse(db, request);
-  const newest = newestAttempt(db);
-  const rows = await db
-    .select({
-      enrolment: enrolments,
-      displayName: users.displayName,
-      email: sql<string | null>`case when ${users.displayName} is null then ${users.email} end`,
-      status: users.status,
-      attempt: attempts,
-      due: dueOfEnrolment,
-      at: enrolledAtText,
-    })
-    .from(onPage)
-    .innerJoin(enrolments, eq(enrolments.id, onPage.id))
-    .innerJoin(users, eq(users.id, enrolments.userId))
-    .leftJoinLateral(newest, sql`true`)
-    .leftJoin(attempts, eq(attempts.id, newest.id))
-    .orderBy(...oldestFirst);
+  const chosen = { where: ofCourse(request), first: oldestFirst, limit: request.limit + 1 };
+  const rows = await learnerRows(db, chosen, oldestFirst);
   const page = toPage(rows, request.limit, (row) => ({ at: row.at, id: row.enrolment.id }));
-  const items = page.items.map((row) => ({
-    ...progressOf(row),
-    userId: row.enrolment.userId,
-    displayName: row.displayName,
-    email: row.email,
-    status: row.status,
-    byHand: row.enrolment.byHand,
-    ownDueAt: row.enrolment.dueAt,
-  }));
-  return { items, next: page.next };
+  return { items: page.items.map(toLearner), next: page.next };
 }

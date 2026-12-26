@@ -93,9 +93,13 @@ function menuEntry(
 export function MenuItems({ items, menu }: MenuItemsProps): JSX.Element {
   const list = useRef<HTMLDivElement>(null);
   const rows = useRef<(HTMLButtonElement | null)[]>([]);
-  // preventScroll: Popper may not have placed the list yet, so scrolling to it would jump the page.
+  const last = useRef(menu.active);
+  // preventScroll as it opens: Popper may not have placed the list yet, so scrolling to it would
+  // jump the page. After that, the item moved to may be out of a low window.
   useEffect(() => {
-    (rows.current[menu.active] ?? list.current)?.focus({ preventScroll: true });
+    const preventScroll = last.current === menu.active;
+    last.current = menu.active;
+    (rows.current[menu.active] ?? list.current)?.focus({ preventScroll });
   }, [menu.active]);
   return (
     <MenuList

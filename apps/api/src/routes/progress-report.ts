@@ -1,7 +1,12 @@
+import { type Request, type Response } from 'express';
+import { z } from 'zod';
 import {
+  AllLearnersFileQuery,
+  CourseLearnersQuery,
   CourseParams,
   CourseProgress,
   CourseProgressQuery,
+  LearnersFileQuery,
   PersonCourseList,
   PersonParams,
   ReportCourseList,
@@ -9,66 +14,45 @@ import {
 } from '@open-lms/contracts';
 import {
   countCourseProgress,
-  listCourseLearners,
   listPersonCourses,
+  recordAllLearnersFile,
+  recordLearnersFile,
   unitVisible,
   type Database,
-  type EnrolmentKey,
-  type EnrolmentProgress,
-  type Page,
   type UnitScope,
 } from '@open-lms/db';
-import { decodeCursor, encodeCursor } from '../cursor.js';
+import { decodeCursor } from '../cursor.js';
 import { ApiError } from '../errors.js';
+import { CSV_TYPE, sendCsv } from '../http/csv.js';
 import { overUnits, type Api } from '../http/route.js';
-import { NO_SUCH_PERSON } from '../people/answer.js';
+import { actorOf, NO_SUCH_PERSON } from '../people/answer.js';
+import { allLearnersFile, learnersFile } from '../progress/learners-file.js';
+import { learnersPage, progressPage } from '../progress/learners-page.js';
 import { coursePage } from './course-page.js';
-import {
-  EnrolmentListKey,
-  iso,
-  isoOrNull,
-  noSuchCourse,
-  toAttemptProgressOrNull,
-} from './course-shapes.js';
+import { EnrolmentListKey } from './course-shapes.js';
 import { noUnit } from './org-tree-answers.js';
 import { courseLearnersTool, courseProgressTool, personProgressTool } from './progress-tools.js';
-import { withScores } from './reported-scores.js';
 
 // Someone who holds it over a unit reads about the people in it and below it, and nobody else:
 // no name, no count and no course that only others have.
 const ACCESS = overUnits('progress.read');
+
+async function mustSee(db: Database, scope: UnitScope, unit: string | undefined): Promise<void> {
+  if (unit !== undefined && !(await unitVisible(db, scope, unit))) {
+    throw noUnit();
+  }
+}
 
 async function reportPage(
   db: Database,
   scope: UnitScope,
   { unit, ...query }: ReportCourseListQuery,
 ) {
-  if (unit !== undefined && !(await unitVisible(db, scope, unit))) {
-    throw noUnit();
-  }
+  await mustSee(db, scope, unit);
   const { items, nextCursor } = await coursePage(db, scope.organisationId, query, scope);
   const ids = items.map((course) => course.id);
   const countsOf = await countCourseProgress(db, scope, ids, unit);
   return { items: items.map((course) => ({ ...course, ...countsOf(course.id) })), nextCursor };
-}
-
-const toProgress = <T extends EnrolmentProgress>(item: T) => ({
-  ...item,
-  enrolledAt: iso(item.enrolledAt),
-  removedAt: isoOrNull(item.removedAt),
-  completedAt: isoOrNull(item.completedAt),
-  dueAt: isoOrNull(item.dueAt),
-  endsAt: isoOrNull(item.endsAt),
-  attempt: toAttemptProgressOrNull(item.attempt),
-});
-
-async function progressPage<T extends EnrolmentProgress>(
-  db: Database,
-  { organisationId }: UnitScope,
-  { items, next }: Page<T, EnrolmentKey>,
-) {
-  const scored = await withScores(db, organisationId, items.map(toProgress));
-  return { items: scored, nextCursor: encodeCursor(next) };
 }
 
 function registerCourseReports(api: Api, db: () => Database): void {
@@ -87,30 +71,72 @@ function registerCourseReports(api: Api, db: () => Database): void {
     handler: ({ scope, query }) => reportPage(db(), scope, query),
   });
 
-  /** Everyone ever enrolled in a course and how far they are. Reports and certificates read it. */
+  /**
+   * The people of a course and how far they are: everyone ever enrolled, or only those who
+   * finished, did not, or are late. Reports and certificates read it.
+   */
   api.route({
     method: 'get',
     path: '/progress/courses/:courseId/learners',
     access: ACCESS,
     params: CourseParams,
-    query: CourseProgressQuery,
+    query: CourseLearnersQuery,
     response: CourseProgress,
     mcp: courseLearnersTool,
-    handler: async ({ scope, params, query }) => {
-      const page = await listCourseLearners(db(), {
+    handler: ({ scope, params, query }) =>
+      learnersPage(db(), {
         scope,
         courseId: params.courseId,
+        status: query.status,
         after: decodeCursor(EnrolmentListKey, query.cursor),
         limit: query.limit,
-      });
-      if (!page) {
-        throw noSuchCourse();
-      }
-      const items = page.items.map((item) => ({
-        ...item,
-        ownDueAt: isoOrNull(item.ownDueAt),
-      }));
-      return progressPage(db(), scope, { ...page, items });
+      }),
+  });
+}
+
+const A_FILE = {
+  response: z.string(),
+  sends: [CSV_TYPE],
+  statuses: [200],
+  send: (csv: string, _req: Request, res: Response) =>
+    Promise.resolve(sendCsv(res, 'learners.csv', csv)),
+  cacheControl: 'no-store',
+} as const;
+
+/** The same people as the list, for the same readers, as one file. That one took it is recorded. */
+function registerLearnersFile(api: Api, db: () => Database): void {
+  api.route({
+    method: 'get',
+    path: '/progress/courses/:courseId/learners/export',
+    access: ACCESS,
+    params: CourseParams,
+    query: LearnersFileQuery,
+    ...A_FILE,
+    errors: ['not_found'],
+    handler: async ({ principal, scope, params: { courseId }, query, requestId }) => {
+      const { csv, rows } = await learnersFile(db(), { scope, courseId, status: query.status });
+      const details = { filter: query.status, rows: String(rows) };
+      await recordLearnersFile(db(), actorOf(principal, requestId), courseId, details);
+      return csv;
+    },
+  });
+}
+
+/** The people of every course, or of one team in every course, as one file. */
+function registerAllLearnersFile(api: Api, db: () => Database): void {
+  api.route({
+    method: 'get',
+    path: '/progress/learners/export',
+    access: ACCESS,
+    query: AllLearnersFileQuery,
+    ...A_FILE,
+    errors: ['not_found'],
+    handler: async ({ principal, scope, query: { status, unit }, requestId }) => {
+      await mustSee(db(), scope, unit);
+      const { csv, rows } = await allLearnersFile(db(), { scope, unitId: unit, status });
+      const details = { filter: status, lines: String(rows), unitId: unit };
+      await recordAllLearnersFile(db(), actorOf(principal, requestId), details);
+      return csv;
     },
   });
 }
@@ -143,5 +169,7 @@ function registerPersonReport(api: Api, db: () => Database): void {
 
 export function registerProgressReportRoutes(api: Api, db: () => Database): void {
   registerCourseReports(api, db);
+  registerLearnersFile(api, db);
+  registerAllLearnersFile(api, db);
   registerPersonReport(api, db);
 }
