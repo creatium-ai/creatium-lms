@@ -148,8 +148,37 @@ describe('the lessons found', () => {
     expect(screen.getByRole('alert').textContent).toContain('Lessons could not be searched.');
     expect(screen.queryByText(NOTHING)).toBeNull();
     await press('Try again');
+    expect(document.activeElement?.textContent).toBe('Lifting a box');
     expect(group()).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('clears the previous error before the next search starts', async () => {
+    answers(FAILED, page([]));
+    show();
+    type('box');
+    await wait();
+    expect(screen.getByRole('alert')).toBeTruthy();
+    type('ladd');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText(NOTHING)).toBeNull();
+    await wait();
+    expect(screen.getByText(NOTHING)).toBeTruthy();
+  });
+
+  it('ignores an old answer even after returning to the same search', async () => {
+    let late: (answer: Answer) => void = () => undefined;
+    vi.mocked(findLessons).mockReturnValueOnce(new Promise((resolve) => (late = resolve)));
+    answers(page([lesson()]));
+    show();
+    type('box');
+    await wait();
+    type('other');
+    type('box');
+    await wait();
+    await act(async () => late(FAILED));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Lifting a box' })).toBeTruthy();
   });
 
   it('are those of the words typed last, however late an answer comes', async () => {

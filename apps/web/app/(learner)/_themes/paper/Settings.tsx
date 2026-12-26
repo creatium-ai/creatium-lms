@@ -31,7 +31,7 @@ export function Settings({ lms, google, ...own }: SettingsProps): JSX.Element {
       <div className={styles.columns}>
         <div className={styles.own}>
           <Profile />
-          {google ? <GoogleSignIn /> : null}
+          <GoogleSignIn linked={Boolean(google)} />
           {lms ? <MyLms items={lms} /> : null}
         </div>
         {showsApps ? <Apps {...own} /> : null}

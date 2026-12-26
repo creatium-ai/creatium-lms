@@ -110,6 +110,15 @@ it('takes a picture beside the words, on a side it knows', () => {
   expect(takes(doc(picture({ size: 'full', side: 'end' })))).toBe(false);
 });
 
+it('takes an equation as its author typed it, and nothing more with it', () => {
+  const math = (attrs: unknown) =>
+    takes(doc({ type: 'paragraph', content: [{ type: 'math', attrs }] }));
+  expect(math({ tex: 'E = mc^2' })).toBe(true);
+  expect(math({ tex: ' ' })).toBe(false);
+  expect(math({ tex: 'x'.repeat(1001) })).toBe(false);
+  expect(math({ tex: 'x', html: '<b>' })).toBe(false);
+});
+
 describe('how lines stand', () => {
   const line = (attrs: unknown) => takes(doc({ type: 'paragraph', attrs }));
   const checks = (attrs: unknown) =>
