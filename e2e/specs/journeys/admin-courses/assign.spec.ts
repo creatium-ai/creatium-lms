@@ -1,11 +1,14 @@
 import { expect, test } from '../../../fixtures/test';
 import { controlCourses, courseRequests } from '../../../helpers/courses-api';
+import { atEverySize } from '../../../helpers/every-size';
 import { noMockApi } from '../../../helpers/mock-api';
 import { expectSound } from '../../../helpers/sound';
+import { cutOff } from '../../../helpers/table-fit';
 import { expectTouchTarget } from '../../../helpers/targets';
 import { COURSES } from '../../../mock-api/courses-data';
 import { CoursesPage } from '../../../pages/courses-page';
 
+const LONG_NAME = 'Donaudampfschifffahrtsgesellschaft'.repeat(5);
 const OPEN = { name: 'Assign', exact: true } as const;
 
 test.skip(noMockApi, 'signs in through the mock API');
@@ -101,4 +104,29 @@ test('an admin assigns a course to a group and a team, then takes it from the gr
     await expect(courses.dialog.getByText(/You can no longer do this/)).toBeVisible();
     await expectSound(page);
   });
+});
+
+test('a very long name is whole in the messages at every size', async ({ page, signInAs }) => {
+  test.slow();
+  const courses = new CoursesPage(page);
+  await signInAs('admin');
+  await courses.openCourse(COURSES.link);
+  await courses.openTab('Details');
+  const expectWhole = async (text: string): Promise<void> => {
+    const message = courses.assigned.getByText(text);
+    await expect(message).toBeVisible();
+    await atEverySize(page, async () => {
+      expect(await cutOff(message), 'pixels of the message cut off').toBeLessThanOrEqual(0);
+    });
+  };
+
+  await courses.assigned.getByRole('button', OPEN).click();
+  await courses.chooseAudience(LONG_NAME);
+  await courses.dialogButton('Assign').click();
+  await expectWhole(`${LONG_NAME} now has this course.`);
+
+  await courses.assigned.getByRole('button', { name: `Actions for ${LONG_NAME}` }).click();
+  await page.getByRole('menuitem', { name: 'Remove' }).click();
+  await courses.confirm('Remove').click();
+  await expectWhole(`${LONG_NAME} no longer has this course.`);
 });
