@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
 import { atEverySize } from '../../../helpers/every-size';
+import { expectInside } from '../../../helpers/inside';
 import { noMockApi } from '../../../helpers/mock-api';
 import { expectTouchTarget } from '../../../helpers/targets';
 import { COURSES } from '../../../mock-api/courses-data';
@@ -36,15 +37,6 @@ async function expectPlaces(page: Page, courses: CoursesPage): Promise<void> {
   expect(Math.abs(among.height - status.height), 'heights').toBeLessThan(1);
 }
 
-/** What is too large is cut off or lies over its neighbor. The page never scrolls, so boxes tell. */
-async function expectInside(part: Locator, card: Locator): Promise<void> {
-  const [inner, outer] = [await boxOf(part), await boxOf(card)];
-  expect(inner.x, 'its left end').toBeGreaterThanOrEqual(outer.x);
-  expect(inner.x + inner.width, 'its right end').toBeLessThanOrEqual(outer.x + outer.width);
-  expect(inner.y, 'its top').toBeGreaterThanOrEqual(outer.y);
-  expect(inner.y + inner.height, 'its lower end').toBeLessThanOrEqual(outer.y + outer.height);
-}
-
 /** Cut at the end with a mark, and never wider than the button. */
 const isCutWithDots = (button: Locator): Promise<boolean> =>
   button.evaluate((element) =>
@@ -62,6 +54,30 @@ test('the search for a team or group has its place at every size', async ({ page
   await atEverySize(page, async () => {
     await expectPlaces(page, courses);
     expect(await isCutWithDots(courses.amongFilter), 'its words are whole').toBe(false);
+  });
+});
+
+test('the file and enrolling share one row, also where the search leaves no room for them', async ({
+  page,
+  signInAs,
+}) => {
+  test.slow();
+  const courses = new CoursesPage(page);
+  await signInAs('admin');
+  await courses.open(REPORT);
+  await atEverySize(page, async () => {
+    if (page.viewportSize()!.width >= PHONE) {
+      const [among, file, enroll] = [
+        await boxOf(courses.amongFilter),
+        await boxOf(courses.button('Export CSV')),
+        await boxOf(courses.button('Enroll people')),
+      ];
+      expect(Math.abs(file.y - enroll.y), 'tops').toBeLessThan(1);
+      expect(enroll.x - (file.x + file.width), 'side by side').toBeCloseTo(12, 0);
+      if (file.y > among.y + 1) {
+        expect(file.x, 'below the search').toBeCloseTo(among.x, 0);
+      }
+    }
   });
 });
 

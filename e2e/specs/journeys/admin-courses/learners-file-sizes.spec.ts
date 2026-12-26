@@ -12,6 +12,8 @@ test.skip(noMockApi, 'signs in through the mock API');
 const PHONE = 600;
 /** Where the row is this wide, the line about the list stands beside the filters. */
 const ROOMY = 1000;
+/** Narrower, the file goes to a second row where enrolling stands after it. */
+const ONE_ROW = 640;
 const REPORT = `${REPORT_PATH}/${COURSES.crowded}?course=Data+privacy`;
 
 const boxOf = async (part: Locator) => {
@@ -98,8 +100,12 @@ for (const { name, who, words, open } of [
     const file = courses.button('Export CSV');
     const section = courses.main.getByRole('region', { name: 'Learners' });
     const lead = courses.main.getByText(words);
+    const enrolls = (await section.getByRole('button', { name: 'Enroll people' }).count()) > 0;
     await atEverySize(page, async () => {
-      await expectOneRow(courses.learnerFilter, file, page.viewportSize()!.width);
+      const { width } = page.viewportSize()!;
+      if (!enrolls || width < PHONE || (await boxOf(section)).width >= ONE_ROW) {
+        await expectOneRow(courses.learnerFilter, file, width);
+      }
       await expectLead(lead, courses.learnerFilter, section);
       if (words === EVERYONE) {
         expect(await linesOf(lead), 'the short line never breaks').toEqual([1]);
