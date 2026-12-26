@@ -17,6 +17,7 @@ export {
   type CoursePictureRow,
   type NewCoursePicture,
 } from './cover.js';
+export { type Among } from './course-scope.js';
 export { type EnrolmentKey, type EnrolmentProgress, type MyCoursesKey } from './enrolment-page.js';
 export * from './enrolments.js';
 export * from './enrol-by-hand.js';

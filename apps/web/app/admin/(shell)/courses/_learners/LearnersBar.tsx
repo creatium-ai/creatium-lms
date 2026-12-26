@@ -1,56 +1,71 @@
 'use client';
 
-import type { LearnerStatus } from '@open-lms/contracts';
 import { Button } from '@open-lms/maker-ui';
 import type { JSX, ReactNode } from 'react';
 import { FilterMenu } from '../../../_list/FilterMenu';
-import type { FileExport } from '../../../_ui/useFileExport';
+import { AmongFilter } from './AmongFilter';
 import { LEARNER_STATUSES } from './learner-filter';
-import { EXPORT_COPY as C, LEARNERS_COPY, STATUS_WORDS } from './learners-copy';
+import { EXPORT_COPY as C, LEARNERS_COPY, onlyText, STATUS_WORDS } from './learners-copy';
+import type { Listed } from './load';
 import * as S from './styles';
+import type { useLearnerList } from './useLearnerList';
 
 export interface LearnersBarProps {
-  file: FileExport;
-  status: LearnerStatus;
-  /** The filter leaves nobody, so there is nothing to save. */
-  nobody: boolean;
+  list: ReturnType<typeof useLearnerList>;
+  view: Listed;
   /** False for a manager of some teams, who is given only their people. */
   everyone?: boolean;
-  onFilter: (status: LearnerStatus) => void;
+  /** Whether the person looking may see groups. */
+  groups: boolean;
   /** Stands after the rest. */
   children: ReactNode;
 }
 
+/** Whom the list has, or null where that is said below: nobody, or only some by their status. */
+function leadOf({ status, among, rows }: Listed, everyone: boolean): string | null {
+  if (among) {
+    return among.gone ? null : onlyText(among);
+  }
+  if (status !== 'all' || rows.length === 0) {
+    return null;
+  }
+  return everyone ? LEARNERS_COPY.everyone : LEARNERS_COPY.teams;
+}
+
 /** Whom the list shows, and a file with all of them, not only those on this page. */
 export function LearnersBar(props: LearnersBarProps): JSX.Element {
-  const { file, status, nobody, everyone = true, onFilter, children } = props;
+  const { list, view, everyone = true, groups, children } = props;
+  const { file } = list;
+  const lead = leadOf(view, everyone);
   const items = LEARNER_STATUSES.map((one) => ({
     id: one,
     label: STATUS_WORDS[one],
-    checked: one === status,
-    onSelect: () => onFilter(one),
+    checked: one === view.status,
+    onSelect: () => list.filter(one),
   }));
   return (
     <S.Bar>
       <S.Head>
+        <AmongFilter chosen={view.among ?? null} groups={groups} onChoose={list.choose} />
         <S.Filter>
-          <FilterMenu words={STATUS_WORDS[status]} items={items} />
+          <FilterMenu words={STATUS_WORDS[view.status]} items={items} />
         </S.Filter>
-        {status === 'all' && !nobody ? (
-          <S.Lead>{everyone ? LEARNERS_COPY.everyone : LEARNERS_COPY.teams}</S.Lead>
-        ) : null}
-        <S.Export>
-          <Button
-            variant="secondary"
-            onClick={file.run}
-            loading={file.busy}
-            busyLabel={C.busy}
-            disabled={nobody}
-          >
-            {C.label}
-          </Button>
-        </S.Export>
-        {children}
+        {lead === null ? null : <S.Lead data-names={view.among ? '' : undefined}>{lead}</S.Lead>}
+        <S.Ends>
+          <S.Export>
+            <Button
+              variant="secondary"
+              onClick={file.run}
+              loading={file.busy}
+              busyLabel={C.busy}
+              // The filters leave nobody, so there is nothing to save.
+              disabled={view.rows.length === 0}
+            >
+              {C.label}
+            </Button>
+          </S.Export>
+          {children}
+        </S.Ends>
       </S.Head>
     </S.Bar>
   );

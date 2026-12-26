@@ -197,6 +197,14 @@ describe('list_course_learners', () => {
     const { items } = await read(manager, 'list_course_learners', { courseId: everyone, status });
     expect(items.map(({ id }) => id)).toEqual(who());
   });
+
+  it('gives only the people of one team when asked, and of none the caller may not see', async () => {
+    const of = { courseId: everyone, unitId: tree.leeds };
+    const { items } = await read(manager, 'list_course_learners', of);
+    expect(items.map(({ id }) => id)).toEqual([bo]);
+    const other = { courseId: everyone, unitId: tree.support };
+    expect(await refusal(manager, 'list_course_learners', other)).toContain('not_found');
+  });
 });
 
 describe('get_person_progress', () => {

@@ -212,7 +212,7 @@ completion threshold below 100%. These reads neither launch a course nor change 
   `endsAt` is when it ended or ends. The `status` in `list_course_learners` marks somebody
   deactivated, who is never overdue and whom the counts of `list_course_progress` leave out.
 - **Only some people:** ask `list_course_learners` with `status` as `finished`, `not_finished` or
-  `late`, as in the filter of the page.
+  `late`, as in the filter of the page, and with a team (`unitId`) or a group (`groupId`).
 - **Scores** name the lesson they belong to.
 - **Length:** an answer holds up to 100,000 characters here too. Only scores make one longer, so a
   page that would be keeps every person or course, leaves out the scores, and `leftOut` says so. The

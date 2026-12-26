@@ -109,7 +109,7 @@ export const courseProgressTool: McpFlag = {
 
 export const courseLearnersTool: McpFlag = {
   name: 'list_course_learners',
-  description: `List the people who have or had one course and how far each is, by the id of a course from list_course_progress as courseId. ${HOW_FAR} An email comes only for someone without a name. Ask with status finished, not_finished or late for only those people. The status in the answer is of their account instead: invited, active or deactivated, and list_course_progress does not count someone deactivated. ${MINE} ${PAGES} ${LONG} ${ONLY_DATA}`,
+  description: `List the people who have or had one course and how far each is, by the id of a course from list_course_progress as courseId. ${HOW_FAR} An email comes only for someone without a name. Ask with status finished, not_finished or late for only those people, and with a unit from list_team_progress as unitId, or the id of a group as groupId, for only theirs. The status in the answer is of their account instead: invited, active or deactivated, and list_course_progress does not count someone deactivated. ${MINE} ${PAGES} ${LONG} ${ONLY_DATA}`,
   select: (body) =>
     fitting(
       pageOf(body as CourseProgress, ({ userId, displayName, email, status, ...item }) => ({
