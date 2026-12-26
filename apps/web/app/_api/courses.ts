@@ -71,8 +71,15 @@ export const addSample = (session?: ApiSession): Promise<ApiResult<Course>> =>
   callAdminApi({ method: 'POST', path: `${COURSES}/sample`, shape: Course }, session);
 
 /** A draft with all that is in the course, and nothing of its learners. */
-export const copyCourse = (id: string, session?: ApiSession): Promise<ApiResult<Course>> =>
-  callAdminApi({ method: 'POST', path: `${one(id)}/copy`, shape: Course }, session);
+/** Asked again with the same `key`, the API answers with the copy it already made. */
+export const copyCourse = (
+  id: string,
+  key?: string,
+  session?: ApiSession,
+): Promise<ApiResult<Course>> => {
+  const body = key === undefined ? undefined : { key };
+  return callAdminApi({ method: 'POST', path: `${one(id)}/copy`, body, shape: Course }, session);
+};
 
 export const updateCourse = (
   id: string,

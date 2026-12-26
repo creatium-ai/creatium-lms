@@ -150,7 +150,7 @@ describe.skipIf(!url)('a rename beside someone else, on real Postgres', { timeou
       (tx) => renameCourseCategory(tx, unnamed(org), { from: 'Sales', to: 'Field sales' }),
       () => copyCourse(db, unnamed(org), id),
     );
-    expect(copy).toMatchObject({ category: 'Field sales' });
+    expect(copy).toMatchObject({ course: { category: 'Field sales' } });
     expect(await names()).toEqual([['Field sales', 2]]);
   });
 

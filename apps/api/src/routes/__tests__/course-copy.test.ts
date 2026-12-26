@@ -1,4 +1,4 @@
-import { AuditEventsPage, Course, CourseModules } from '@open-lms/contracts';
+import { AuditEventsPage, Course, CourseModules, ErrorBody } from '@open-lms/contracts';
 import { seedCourse, seedItem, seedModule } from '@open-lms/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openWorld, type World } from '../../__tests__/world.js';
@@ -70,5 +70,52 @@ describe('copying a course', () => {
     expect((await outsider.call('post', `/courses/${id}/copy`)).status).toBe(404);
     const { body } = await outsider.call('get', '/courses');
     expect(body.items).toEqual([]);
+  });
+});
+
+describe('copying a course with a key', () => {
+  const key = crypto.randomUUID();
+  const ofKey = async () => {
+    const author = await w.actor(['author']);
+    const admin = await w.actor(['admin']);
+    const id = await divided();
+    const copy = () => author.call('post', `/courses/${id}/copy`).send({ key });
+    return { admin, copy };
+  };
+
+  it('answers a retry with the copy already made', async () => {
+    const { copy } = await ofKey();
+    const first = await copy();
+    const again = await copy();
+    expect([again.status, Course.parse(again.body).id]).toEqual([201, Course.parse(first.body).id]);
+  });
+
+  it('logs what a new course was given once, however often it is asked', async () => {
+    const author = await w.actor(['author']);
+    const id = await seedCourse(w.db, w.org, { inOrder: true });
+    const copy = () => author.call('post', `/courses/${id}/copy`).send({ key });
+    const { id: copyId } = Course.parse((await copy()).body);
+    await copy();
+    const said = w.logLines().filter((line) => line.courseId === copyId && 'inOrder' in line);
+    expect(said).toHaveLength(1);
+  });
+
+  it('says so in plain words when that copy has been deleted since', async () => {
+    const { admin, copy } = await ofKey();
+    const { id } = Course.parse((await copy()).body);
+    await admin.call('delete', `/courses/${id}`);
+    const again = await copy();
+    expect(again.status).toBe(409);
+    expect(ErrorBody.parse(again.body).error).toMatchObject({
+      code: 'conflict',
+      message: 'The copy made by that press has been deleted',
+      details: [{ path: 'body.key' }],
+    });
+  });
+
+  it.each([{ key: 'once' }, { id: key }])('takes %o for a bad request', async (body) => {
+    const author = await w.actor(['author']);
+    const res = await author.call('post', `/courses/${await divided()}/copy`).send(body);
+    expect(res.status).toBe(400);
   });
 });
