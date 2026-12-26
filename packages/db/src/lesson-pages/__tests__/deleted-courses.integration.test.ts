@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { seedCourse, unnamed } from '../../__tests__/course-seeds.js';
+import { seedCourse, stored, unnamed } from '../../__tests__/course-seeds.js';
 import { seedItem, seedModule } from '../../__tests__/module-seeds.js';
 import { PAGE_ITEM, pageDoc, seedPage, seedPicture } from '../../__tests__/page-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
 import { deleteCourse } from '../../courses/delete.js';
+import { deleteCourseForGood } from '../../courses/delete-for-good.js';
 import { restoreCourse } from '../../courses/restore.js';
 import * as schema from '../../schema.js';
 import {
@@ -88,6 +90,31 @@ describe('the page of a deleted course', () => {
     const item = { ...PAGE_ITEM, organisationId: org, pageId: page.pageId };
     await t.db.insert(schema.libraryItems).values(item);
     expect(await reached(page)).toEqual(every(true));
+  });
+});
+
+describe('the page of a course that was deleted for good', () => {
+  async function ofGoneCourse() {
+    const page = await inDeletedCourse();
+    const deletion = await stored.deletion(t.db, page.courseId);
+    const actor = unnamed(org);
+    expect(await deleteCourseForGood(t.db, actor, page.courseId, deletion)).toBe('deleted');
+    return page;
+  }
+
+  it('stays out of reach, and so does its picture', async () => {
+    const page = await ofGoneCourse();
+    expect(await reached(page)).toEqual(every(false));
+    expect(await save(page.pageId)).toBe('not_found');
+  });
+
+  it('can be read for as long as the library has it', async () => {
+    const page = await ofGoneCourse();
+    const item = { ...PAGE_ITEM, organisationId: org, pageId: page.pageId };
+    await t.db.insert(schema.libraryItems).values(item);
+    expect(await reached(page)).toEqual(every(true));
+    await t.db.delete(schema.libraryItems).where(eq(schema.libraryItems.pageId, page.pageId));
+    expect(await findPage(t.db, org, page.pageId)).toBeUndefined();
   });
 });
 
