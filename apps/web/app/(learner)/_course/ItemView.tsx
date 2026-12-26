@@ -14,8 +14,9 @@ import { AfterItem, Steps } from './AfterItem';
 import { ClosedNotice } from './ClosedNotice';
 import { BackLink, MidwayMessage, OpenFailed } from './CourseParts';
 import { Description, Title, TitleRow } from './CourseView.styles';
+import { LockedLesson } from './LockedLesson';
 import { useLessonFrame } from './look';
-import { isSingle, itemsOf, placeOf, type Place } from './outline-model';
+import { isSingle, itemsOf, placeOf, playableOf, type Place } from './outline-model';
 import { Outcomes } from './Outcomes';
 import { Curriculum, OneLesson } from './Curriculum';
 import { Column, Split } from './Outline.styles';
@@ -87,23 +88,34 @@ interface OpenItemProps extends Pick<ItemViewProps, 'paths'> {
 
 const TO_COURSES = { title: MY_COURSES_TITLE, href: MY_COURSES_PATH };
 
+type StageProps = Pick<OpenItemProps, 'live' | 'place' | 'paths'>;
+
+/** The player of the lesson, or why there is none to show. */
+function Stage({ live, place, paths }: StageProps): JSX.Element {
+  const outline = live.now;
+  const { item } = place;
+  const played = useItem(live, item);
+  if (!outline.available) {
+    return <ClosedNotice endsAt={outline.endsAt} ended={outline.ended} />;
+  }
+  if (item.opensAfter) {
+    return <LockedLesson outline={outline} after={item.opensAfter.title} />;
+  }
+  const Player = PLAYERS[item.kind];
+  return <Player live={played} paths={paths} />;
+}
+
 /** The player and what has to be said before it, in the frame of a theme that has one. */
 function Opened({ live, place, paths, openFailed }: OpenItemProps): JSX.Element {
   const Frame = useLessonFrame();
   const outline = live.now;
   const single = isSingle(outline);
   const { item } = place;
-  const played = useItem(live, item);
-  const Player = PLAYERS[item.kind];
   const player = (
     <>
       <AddedLater outline={outline} place={place} />
       {openFailed && !outline.ended ? <OpenFailed /> : null}
-      {outline.available ? (
-        <Player live={played} paths={paths} />
-      ) : (
-        <ClosedNotice endsAt={outline.endsAt} ended={outline.ended} />
-      )}
+      <Stage live={live} place={place} paths={paths} />
     </>
   );
   if (Frame === null) {
@@ -113,7 +125,7 @@ function Opened({ live, place, paths, openFailed }: OpenItemProps): JSX.Element 
   return (
     <Frame
       title={title}
-      lesson={played.course}
+      lesson={playableOf(outline, item)}
       due={single ? dueOf(outline, place) : null}
       back={single ? TO_COURSES : linkTo(outline)}
     >
@@ -128,8 +140,8 @@ function OpenItem(props: OpenItemProps): JSX.Element {
   const { item } = place;
   const single = isSingle(outline);
   const text = about ?? item.description;
-  // What is played has its title under it. What is read begins with it.
-  const isRead = item.kind === 'page';
+  // What is played has its title under it. What is read, or still locked, begins with it.
+  const isRead = item.kind === 'page' || item.opensAfter !== undefined;
   const title = <ItemTitle outline={outline} place={place} />;
   return (
     <Column>

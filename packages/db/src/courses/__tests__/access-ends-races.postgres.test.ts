@@ -9,6 +9,7 @@ import {
   unnamed,
   type SeededEnrolment,
 } from '../../__tests__/course-seeds.js';
+import { scoreFor, seedToolLessons, startedLesson } from '../../__tests__/lti-lesson-seeds.js';
 import { seedLtiLearner, startedLaunch } from '../../__tests__/lti-seeds.js';
 import { LINK_ITEM } from '../../__tests__/module-seeds.js';
 import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
@@ -72,6 +73,13 @@ describe.runIf(url)('access taken away between a write’s check and its write',
     return { who, write: () => recordLtiScore(db, scope, score) };
   };
 
+  const aLessonScore = async () => {
+    const who = await seedToolLessons(db, org);
+    const started = await startedLesson(db, who, who.items[0]);
+    const scope = { toolId: who.toolId, organisationId: org };
+    return { who, write: () => recordLtiScore(db, scope, scoreFor(started)) };
+  };
+
   const WRITES: [string, Write, refused: string][] = [
     [
       'launching a lesson',
@@ -116,6 +124,7 @@ describe.runIf(url)('access taken away between a write’s check and its write',
       'refused',
     ],
     ['a score of an outside tool', aScore, 'refused'],
+    ['a score of a lesson that is an outside tool', aLessonScore, 'refused'],
   ];
 
   const whileChanging = (change: Change, write: () => unknown, meanwhile?: Change) =>

@@ -164,7 +164,7 @@ describe('a lesson shown inside the page, once started', () => {
     screen.getByRole('button', { name: FINISHED }).focus();
     await press(FINISHED);
     expect(confirmFinished).toHaveBeenCalledWith(ATTEMPT_ID);
-    expect(screen.getByText('Item completed')).toBeTruthy();
+    expect(screen.getByText('Lesson completed')).toBeTruthy();
     expect(screen.queryByRole('button', { name: FINISHED })).toBeNull();
     expect(frame()).toBeTruthy();
     expect(document.activeElement).toBe(screen.getByRole('link', { name: NEW_TAB }));
@@ -174,7 +174,7 @@ describe('a lesson shown inside the page, once started', () => {
     answers({ completionRule: 'on_open' }, DONE);
     show('video', 'on_open');
     await press('Start the video');
-    expect(screen.getByText('Item completed')).toBeTruthy();
+    expect(screen.getByText('Lesson completed')).toBeTruthy();
     expect(screen.queryByRole('button', { name: FINISHED })).toBeNull();
   });
 
@@ -216,7 +216,7 @@ describe('a lesson that cannot be shown inside the page', () => {
     show('video', 'on_open', { linkHost: window.location.hostname });
     await press('Start the video');
     expect(launchItem).not.toHaveBeenCalled();
-    expect(screen.queryByText('Item completed')).toBeNull();
+    expect(screen.queryByText('Lesson completed')).toBeNull();
     expect(screen.getByRole('button', { name: /^Open the page/ })).toBeTruthy();
   });
 
@@ -227,7 +227,7 @@ describe('a lesson that cannot be shown inside the page', () => {
     await press('Start the video');
     expect(launchItem).toHaveBeenCalledWith(expect.any(String), ITEMS.pricing, 'frame');
     expect(frame()).toBeNull();
-    expect(screen.queryByText('Item completed')).toBeNull();
+    expect(screen.queryByText('Lesson completed')).toBeNull();
     expect(screen.getByRole('button', { name: /^Open the page/ })).toBeTruthy();
   });
 
