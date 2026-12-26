@@ -1,40 +1,51 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
 import { atEverySize } from '../../../helpers/every-size';
 
 const PATH = '/admin/settings/email';
 
-test('an admin turns on due date reminders, picks the days, and turns them off', async ({
-  page,
-  signInAs,
-}) => {
+const saved = async (page: Page, change: () => Promise<void>) => {
+  const answer = page.waitForResponse((response) => response.request().method() === 'POST');
+  await change();
+  await (await answer).finished();
+};
+
+test('an admin chooses days and weekly manager emails', async ({ page, signInAs }) => {
   await signInAs('it-admin');
   await page.goto(PATH);
   const main = page.getByRole('main');
   const toggle = main.getByRole('switch', { name: 'Due date reminders' });
   const before = main.getByRole('group', { name: 'Before the due date' });
   const after = main.getByRole('group', { name: 'After the due date' });
-  const saved = async (change: () => Promise<void>) => {
-    const answer = page.waitForResponse((response) => response.request().method() === 'POST');
-    await change();
-    await (await answer).finished();
-  };
+  const managers = main.getByRole('checkbox', { name: 'Also email team managers once a week' });
   await expect(toggle).not.toBeChecked();
   await expect(before).toHaveCount(0);
-  await saved(() => toggle.click());
+  await expect(managers).toHaveCount(0);
+  await saved(page, () => toggle.click());
+  await expect(managers).not.toBeChecked();
+  await saved(page, () => managers.check());
   await expect(before.getByRole('checkbox', { name: '7 days' })).toBeChecked();
   await expect(before.getByRole('checkbox', { name: '14 days' })).not.toBeChecked();
-  await saved(() => after.getByRole('checkbox', { name: '14 days' }).check());
-  await saved(() => before.getByRole('checkbox', { name: '1 day' }).uncheck());
+  await saved(page, () => after.getByRole('checkbox', { name: '14 days' }).check());
+  await saved(page, () => before.getByRole('checkbox', { name: '1 day' }).uncheck());
   await page.reload();
   await atEverySize(page, async () => {
     await expect(toggle).toBeChecked();
+    await expect(managers).toBeChecked();
+    await expect(managers).toHaveAccessibleDescription('They see who on their teams is late.');
     await expect(before.getByRole('checkbox', { name: '1 day' })).not.toBeChecked();
     await expect(after.getByRole('checkbox', { name: '14 days' })).toBeChecked();
   });
-  await saved(() => toggle.click());
+  await saved(page, () => toggle.click());
   await page.reload();
   await expect(toggle).not.toBeChecked();
   await expect(after).toHaveCount(0);
+  await expect(managers).toHaveCount(0);
+  await saved(page, () => toggle.click());
+  await expect(managers).toBeChecked();
+  await saved(page, () => managers.uncheck());
+  await page.reload();
+  await expect(managers).not.toBeChecked();
 });
 
 test('where companies share a mail server, each has its own switch', async ({ page, signInAs }) => {

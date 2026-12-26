@@ -9,15 +9,20 @@ import { RemindersCard } from '../RemindersCard';
 vi.mock('../actions', () => ({ changeRemindersAction: vi.fn() }));
 const action = vi.mocked(changeRemindersAction);
 
-const DAYS = { daysBefore: [7, 1], daysAfter: [1, 7] };
+const SETTINGS = { enabled: true, managers: false, daysBefore: [7, 1], daysAfter: [1, 7] };
 const NOTHING = { problem: null, notSent: 0, unsure: 0 };
 const done = (body: unknown): RemindersResult => ({
   kind: 'done',
   emails: { ...NOTHING, ...(body as RemindersBody) },
 });
 const show = (current: Partial<Reminders> = {}) =>
-  renderInTheme(<RemindersCard current={{ enabled: true, ...DAYS, ...NOTHING, ...current }} />);
+  renderInTheme(<RemindersCard current={{ ...SETTINGS, ...NOTHING, ...current }} />);
 const toggle = () => screen.getByRole<HTMLInputElement>('switch', { name: 'Due date reminders' });
+const managers = () =>
+  screen.getByRole<HTMLInputElement>('checkbox', {
+    name: 'Also email team managers once a week',
+    description: 'They see who on their teams is late.',
+  });
 const isOn = () => toggle().checked || toggle().getAttribute('aria-checked') === 'true';
 const boxes = (group: 'Before' | 'After') =>
   within(screen.getByRole('group', { name: `${group} the due date` }));
@@ -39,38 +44,62 @@ it('is only a switch while it is off, and shows the days once it is on', async (
   expect(isOn()).toBe(false);
   expect(screen.queryByRole('checkbox')).toBeNull();
   fireEvent.click(toggle());
-  await vi.waitFor(() => expect(action).toHaveBeenCalledWith({ enabled: true, ...DAYS }));
+  await vi.waitFor(() => expect(action).toHaveBeenCalledWith(SETTINGS));
   expect(ticked('Before')).toEqual([false, true, true]);
   expect(ticked('After')).toEqual([true, true, false]);
+  expect(managers().checked).toBe(false);
+});
+
+it('saves the choice to email team managers and keeps it while reminders are off', async () => {
+  show();
+  const weekly = { ...SETTINGS, managers: true };
+  fireEvent.click(managers());
+  await vi.waitFor(() => expect(action).toHaveBeenLastCalledWith(weekly));
+  fireEvent.click(toggle());
+  await vi.waitFor(() => expect(action).toHaveBeenLastCalledWith({ ...weekly, enabled: false }));
+  expect(screen.queryByRole('checkbox')).toBeNull();
+  fireEvent.click(toggle());
+  await vi.waitFor(() => expect(action).toHaveBeenLastCalledWith(weekly));
+  expect(managers().checked).toBe(true);
+  fireEvent.click(managers());
+  await vi.waitFor(() => expect(action).toHaveBeenLastCalledWith(SETTINGS));
+});
+
+it('restores the saved manager choice when a change fails', async () => {
+  show({ managers: true });
+  action.mockResolvedValue({ kind: 'refused' });
+  fireEvent.click(managers());
+  expect(await screen.findByText(/may not change this/)).toBeTruthy();
+  expect(managers().checked).toBe(true);
 });
 
 it('saves each day at once', async () => {
   show();
   fireEvent.click(box('After', '14 days'));
   const daysAfter = [1, 7, 14];
-  await vi.waitFor(() =>
-    expect(action).toHaveBeenCalledWith({ enabled: true, ...DAYS, daysAfter }),
-  );
+  await vi.waitFor(() => expect(action).toHaveBeenCalledWith({ ...SETTINGS, daysAfter }));
   fireEvent.click(box('Before', '1 day'));
   await vi.waitFor(() =>
-    expect(action).toHaveBeenLastCalledWith({ enabled: true, daysBefore: [7], daysAfter }),
+    expect(action).toHaveBeenLastCalledWith({ ...SETTINGS, daysBefore: [7], daysAfter }),
   );
 });
 
-it('loses none of the days ticked while one is being saved', async () => {
+it('keeps the days and manager choice ticked while a day is being saved', async () => {
   const first = Promise.withResolvers<RemindersResult>();
   action.mockReturnValueOnce(first.promise);
   show();
   fireEvent.click(box('Before', '14 days'));
+  fireEvent.click(managers());
   fireEvent.click(box('After', '14 days'));
   fireEvent.click(box('After', '1 day'));
   expect(action).toHaveBeenCalledTimes(1);
-  first.resolve(done({ enabled: true, ...DAYS, daysBefore: [14, 7, 1] }));
+  first.resolve(done({ ...SETTINGS, daysBefore: [14, 7, 1] }));
   await vi.waitFor(() => expect(action).toHaveBeenCalledTimes(2));
-  const wanted = { enabled: true, daysBefore: [7, 1, 14], daysAfter: [7, 14] };
+  const wanted = { enabled: true, managers: true, daysBefore: [7, 1, 14], daysAfter: [7, 14] };
   expect(action).toHaveBeenLastCalledWith(wanted);
   expect(ticked('Before')).toEqual([true, true, true]);
   expect(ticked('After')).toEqual([false, true, true]);
+  expect(managers().checked).toBe(true);
 });
 
 it('keeps at least one day, and offers no fourth', () => {

@@ -46,6 +46,11 @@ describe('the list of what moves', () => {
     expect(listed.sort()).toEqual(await everyTable(t.db));
   });
 
+  it('leaves reminder settings and queued emails on the original server', () => {
+    expect(oakCopy).not.toHaveProperty('due_reminder_settings');
+    expect(oakCopy).not.toHaveProperty('mail_queue');
+  });
+
   it('says of every column of a table that moves whether it is read, once', async () => {
     for (const { table, moves, leaves = [] } of MOVED_TABLES) {
       const name = getTableName(table);
@@ -87,7 +92,9 @@ describe('reading one company', () => {
     }
     expect(looked).toBeGreaterThan(20);
   });
+});
 
+describe('what is copied', () => {
   it('reads what a course saved, and leaves what it was launched with', async () => {
     const stored = await valuesOf('xapi_documents', 'document_id');
     expect(stored).toContain('LMS.LaunchData');

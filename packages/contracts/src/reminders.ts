@@ -12,6 +12,8 @@ const days = z
 const settings = z.strictObject({
   /** Whether learners get an email before and after the due date of a course. */
   enabled: z.boolean(),
+  /** Whether to also email managers about overdue courses while reminders are on. */
+  managers: z.boolean(),
   /** So many days before the due date. */
   daysBefore: days,
   /** So many days after it. */
@@ -24,7 +26,7 @@ export const RemindersBody = settings.refine(
 );
 export type RemindersBody = z.infer<typeof RemindersBody>;
 
-/** The reminders of due dates a company sends its learners. Off until an admin turns them on. */
+/** The reminders a company sends learners and managers. Off until an admin turns them on. */
 export const Reminders = z.object({
   ...settings.shape,
   ...CourseEmails.pick({ problem: true, notSent: true, unsure: true }).shape,

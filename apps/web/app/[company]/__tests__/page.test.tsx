@@ -1,6 +1,6 @@
-import { act, cleanup, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { signedInAs } from '../../../test/me';
+import { managerOfATeam, signedInAs } from '../../../test/me';
 import { resetNavigation } from '../../../test/next-navigation';
 import { renderInTheme } from '../../../test/render';
 import { loadMe } from '../../_api/me';
@@ -40,7 +40,8 @@ const COMPANY = {
   signIn: null,
 };
 const send = vi.fn<typeof fetch>();
-const page = (company = 'north-1') => CompanyPage({ params: Promise.resolve({ company }) });
+const page = (company = 'north-1', to?: string) =>
+  CompanyPage({ params: Promise.resolve({ company }), searchParams: Promise.resolve({ to }) });
 
 beforeEach(() => {
   resetNavigation('/north-1');
@@ -90,7 +91,9 @@ describe('a company sign-in address', () => {
       title: 'Page not found · Example Learning',
     });
   });
+});
 
+describe('the company on the sign-in page', () => {
   it('writes out the name without borrowing the install logo', async () => {
     vi.stubEnv('LMS_LOGO_ON_LIGHT', '/install.png');
     send.mockResolvedValue(Response.json({ ...COMPANY, look: null, logo: null }));
@@ -115,7 +118,9 @@ describe('a company sign-in address', () => {
     });
     expect(photo()).toContain(`/learner-api/companies/north-1/sign-in?v=${VERSION}`);
   });
+});
 
+describe('where the company address leads', () => {
   it('sends a signed-in person to their own home with no company in the address', async () => {
     vi.mocked(loadMe).mockResolvedValue(signedInAs());
     await expect(page()).rejects.toThrow(/^NEXT_REDIRECT \/learner$/);
@@ -128,6 +133,34 @@ describe('a company sign-in address', () => {
     await expect(page()).rejects.toThrow(/^NEXT_REDIRECT \/admin$/);
   });
 
+  it('keeps the manager link through sign-in, then checks the team manager’s company', async () => {
+    const link = '/north-1?to=analytics';
+    window.history.replaceState(null, '', link);
+    try {
+      await act(async () => {
+        renderInTheme(await page('north-1', 'analytics'));
+      });
+      for (const name of ['Continue', 'SSO']) {
+        const { form } = screen.getByRole<HTMLButtonElement>('button', { name });
+        fireEvent.submit(form!);
+        expect(new FormData(form!).get('returnTo')).toBe(link);
+      }
+    } finally {
+      window.history.replaceState(null, '', '/');
+    }
+    vi.mocked(loadMe).mockResolvedValue({ kind: 'ok', me: managerOfATeam() });
+    await expect(page('north-1', 'analytics')).rejects.toThrow(
+      /^NEXT_REDIRECT \/account\/lms\/open\?address=north-1&to=analytics$/,
+    );
+  });
+
+  it('ignores unknown destinations', async () => {
+    vi.mocked(loadMe).mockResolvedValue(signedInAs('admin'));
+    await expect(page('north-1', '//other.example')).rejects.toThrow(/^NEXT_REDIRECT \/admin$/);
+  });
+});
+
+describe('when the company address is unavailable', () => {
   it.each([undefined, 'false', '1'])(
     'is like any other unknown address when the setting is %s',
     async (value) => {
@@ -149,7 +182,9 @@ describe('a company sign-in address', () => {
     await expect(page(slug)).rejects.toThrow('NEXT_NOT_FOUND');
     expect(send).not.toHaveBeenCalled();
   });
+});
 
+describe('an unknown company', () => {
   it('says to check the address of an unknown company, and not to look in My courses', async () => {
     send.mockResolvedValue(Response.json({ error: { code: 'not_found' } }, { status: 404 }));
     await expect(page()).rejects.toThrow('NEXT_NOT_FOUND');

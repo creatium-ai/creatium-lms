@@ -5,6 +5,7 @@ import { sendTo } from '../../../_auth/answers';
 import { wantedHome } from '../../../_lms/after-sign-in';
 import { enter, whoIn } from '../../../_lms/enter';
 import { MY_LMS_PATH, OPEN_SETUP } from '../../../_lms/paths';
+import { entryByKey } from '../../../admin/_menu/menu';
 import { newLmsSetup } from '../../../admin/setup/steps';
 
 /** Our own lists open an LMS by its id. A link on another site must not choose for the person. */
@@ -33,7 +34,9 @@ export async function GET(request: NextRequest): Promise<Response> {
   const asked = request.nextUrl.searchParams;
   const [id, address] = [asked.get('id'), asked.get('address')];
   const [setup, isNew] = OPEN_SETUP;
-  const setupAt = asked.get(setup) === isNew ? newLmsSetup : undefined;
+  const analytics =
+    asked.get('to') === 'analytics' ? () => entryByKey('analytics').path : undefined;
+  const adminAt = asked.get(setup) === isNew ? newLmsSetup : analytics;
   const mine = await readMyLms();
   const lms =
     mine.ok && mine.data.items.find((one) => (id === null ? one.slug === address : one.id === id));
@@ -44,5 +47,5 @@ export async function GET(request: NextRequest): Promise<Response> {
   const learning = learningAt(asked);
   return learning
     ? enter(who, LEARNER_HOME, undefined, learning)
-    : enter(who, wantedHome(Object.fromEntries(asked)), setupAt);
+    : enter(who, wantedHome(Object.fromEntries(asked)), adminAt);
 }

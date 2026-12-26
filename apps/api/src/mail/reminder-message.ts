@@ -1,6 +1,6 @@
 import { type DueLetter, type DueLetterCourse } from '@open-lms/db';
 import { courseListHtml, type ListedCourse } from './course-list-html.js';
-import { day, learnerWords, LISTED, type CourseMailLinks } from './course-message.js';
+import { courseMailFrame, day, LISTED, type CourseMailLinks } from './course-message.js';
 import { oneLine, webUrl } from './escape.js';
 import { type MailWords } from './invite-html.js';
 import { inviteColours } from './invite-message.js';
@@ -47,7 +47,7 @@ function listOf(courses: readonly DueLetterCourse[], links: CourseMailLinks): Li
 }
 
 function wordsOf(letter: DueLetter, listed: readonly ListedCourse[]): MailWords {
-  const frame = learnerWords(letter);
+  const frame = courseMailFrame(letter);
   const count = letter.courses.length;
   return {
     ...frame,

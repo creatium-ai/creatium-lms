@@ -32,8 +32,8 @@ function subjectOf(courses: readonly LetterCourse[]): string {
     : `You have ${courses.length} new courses`;
 }
 
-/** What each email to a learner about their courses begins and ends with. */
-export function learnerWords({ name, company }: Pick<CourseLetter, 'name' | 'company'>) {
+/** What each email about courses begins and ends with. */
+export function courseMailFrame({ name, company }: Pick<CourseLetter, 'name' | 'company'>) {
   const called = oneLine(name ?? '');
   const companyName = oneLine(company.name);
   return {
@@ -48,7 +48,7 @@ export function learnerWords({ name, company }: Pick<CourseLetter, 'name' | 'com
 
 function wordsOf(letter: CourseLetter): ButtonWords {
   const { courses } = letter;
-  const frame = learnerWords(letter);
+  const frame = courseMailFrame(letter);
   const listed = courses.slice(0, LISTED);
   const more = courses.length - listed.length;
   const titles = listed.map(({ title }) => oneLine(title)).join(', ');

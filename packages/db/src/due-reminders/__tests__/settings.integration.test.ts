@@ -8,6 +8,7 @@ import {
   seedPerson,
   type OpenTestDb,
 } from '../../__tests__/test-db.js';
+import { storedDetails } from '../../audit.js';
 import { dropEmail, emailFailed, emailSent, endRestoredEmails } from '../../mail-queue/index.js';
 import { type PeopleActor } from '../../people/types.js';
 import { dueReminderSettings, mailQueue, mailQueueLook } from '../../schema.js';
@@ -15,8 +16,9 @@ import { readDueLetter } from '../letter.js';
 import { findReminderSettings, saveReminderSettings, type ReminderSettings } from '../settings.js';
 import * as w from './world.js';
 
-const AT_FIRST = { enabled: false, daysBefore: [7, 1], daysAfter: [1, 7] };
+const AT_FIRST = { enabled: false, managers: false, daysBefore: [7, 1], daysAfter: [1, 7] };
 const ON = { ...AT_FIRST, enabled: true };
+const BOTH = { ...ON, managers: true };
 
 let t: OpenTestDb;
 let org: string;
@@ -48,13 +50,15 @@ describe('the settings of the reminders', () => {
     expect(await findReminderSettings(t.db, await seedOrganisation(t.db))).toEqual(AT_FIRST);
     const details = { reminders: 'on', daysBefore: ['7', '1'], daysAfter: ['1', '7'] };
     expect((await pageOf(t.db, org)).events).toMatchObject([
-      { action: 'reminders.changed', details },
+      { action: 'reminders.changed', details: { ...details, managerEmails: 'off' } },
     ]);
+    expect(storedDetails('reminders.changed', details)).toEqual(details);
+    expect(storedDetails('reminders.changed', { ...details, managerEmails: 'yes' })).toEqual({});
   });
 
   it('keep the days in order, also while they are off', async () => {
-    await save({ enabled: false, daysBefore: [1, 14, 3], daysAfter: [] });
-    expect(await find()).toEqual({ enabled: false, daysBefore: [14, 3, 1], daysAfter: [] });
+    await save({ ...AT_FIRST, daysBefore: [1, 14, 3], daysAfter: [] });
+    expect(await find()).toEqual({ ...AT_FIRST, daysBefore: [14, 3, 1], daysAfter: [] });
   });
 
   it('record nothing when it was so already', async () => {
@@ -69,7 +73,9 @@ describe('the settings of the reminders', () => {
     expect(await save(ON)).toBe('not_allowed');
     expect(await find()).toEqual(AT_FIRST);
   });
+});
 
+describe('the reminder days', () => {
   it.each([
     ['too many', [9, 8, 7, 6], [1]],
     ['a double', [7, 7], [1]],
@@ -83,6 +89,53 @@ describe('the settings of the reminders', () => {
       cause: { code: '23514' },
     });
   });
+});
+
+describe('emails to managers', () => {
+  it('start off even when reminders are already on, and a change of their own is recorded once', async () => {
+    await w.remindersOn(t.db, org);
+    expect(await find()).toEqual(ON);
+    await save(BOTH);
+    await save(BOTH);
+    expect(await find()).toEqual(BOTH);
+    expect((await pageOf(t.db, org)).events).toMatchObject([
+      { action: 'reminders.changed', details: { reminders: 'on', managerEmails: 'on' } },
+    ]);
+  });
+
+  it('start today when either switch is turned on, but keep their start when the days change', async () => {
+    const here = eq(dueReminderSettings.organisationId, org);
+    const since = async () =>
+      (await t.db.select().from(dueReminderSettings).where(here))[0].managersSince;
+    await save(ON);
+    await save(BOTH);
+    expect((await since())?.getTime()).toBeGreaterThan(Date.now() - 60_000);
+    const old = new Date('2020-01-01');
+    await t.db.update(dueReminderSettings).set({ managersSince: old }).where(here);
+    await save({ ...BOTH, daysAfter: [3] });
+    expect(await since()).toEqual(old);
+    await save({ ...BOTH, enabled: false });
+    expect(await find()).toEqual({ ...BOTH, enabled: false });
+    expect(await since()).toEqual(old);
+    await save(BOTH);
+    expect((await since())?.getTime()).toBeGreaterThan(Date.now() - 60_000);
+  });
+});
+
+it.each([ON, { ...BOTH, enabled: false }])('drops waiting manager mail with %o', async (to) => {
+  await save(BOTH);
+  const row = { organisationId: org, userId: admin.id, kind: 'team_late' };
+  await t.db.insert(mailQueue).values([
+    { ...row, key: 'waiting' },
+    { ...row, key: 'held', held: true },
+    { ...row, key: 'sending', state: 'sending', claim: crypto.randomUUID() },
+    { ...row, key: 'sent', state: 'sent', endedAt: new Date() },
+    { ...row, key: 'learner', kind: 'course_due' },
+  ]);
+  await save(to);
+  expect(await find()).toEqual(to);
+  const rows = await t.db.select({ key: mailQueue.key }).from(mailQueue);
+  expect(rows.map(({ key }) => key).sort()).toEqual(to.enabled ? ['learner', 'sent'] : ['sent']);
 });
 
 describe('turning them on and off', () => {

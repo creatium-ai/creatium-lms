@@ -152,6 +152,7 @@ const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => st
   account: ([account = '']) => `Sign-in account ${account}`,
   courseEmails: ([stands]) => `Course emails: ${stands}`,
   reminders: ([stands]) => `Reminders: ${stands}`,
+  managerEmails: ([stands]) => `Weekly emails to team managers: ${stands}`,
   daysBefore: (days) => `Days before the due date: ${days.join(', ') || 'none'}`,
   daysAfter: (days) => `Days after the due date: ${days.join(', ') || 'none'}`,
   itemId: () => 'For one item of the course',

@@ -26,6 +26,9 @@ const BY_RULES = sql`(select min(case when r.due_at >= c.since then r.due_at
 export const dueAtOfEnrolment = sql`least(
   case when ${enrolments.byHand} then ${enrolments.dueAt} end, ${BY_RULES})`;
 
+/** The database clock decides, including when dates are read in bulk for reminders. */
+export const dueHasPassed = sql`due.at < now()`;
+
 /**
  * That due date, and whether it has passed. Late only by
  * the database's clock, while it is not completed and the person could still complete it. For a
@@ -33,7 +36,7 @@ export const dueAtOfEnrolment = sql`least(
  */
 export const dueOfEnrolment = sql<DueJson>`(
   select jsonb_build_object('at', ${timeText(sql`due.at`)}, 'overdue',
-    due.at < now() and ${enrolments.completedAt} is null
+    ${dueHasPassed} and ${enrolments.completedAt} is null
       and exists (select 1 from courses dc join users du on du.organisation_id = dc.organisation_id
         where dc.id = ${enrolments.courseId} and dc.published
           and du.id = ${enrolments.userId} and du.status <> 'deactivated'))

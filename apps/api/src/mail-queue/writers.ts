@@ -1,8 +1,8 @@
-import { COURSE_ASSIGNED, COURSE_DUE } from '@open-lms/db';
+import { COURSE_ASSIGNED, COURSE_DUE, TEAM_LATE } from '@open-lms/db';
 import { writeNewCourses } from '../course-emails/write.js';
 import { noMailer, type Mailer } from '../mail/mailer.js';
 import { fillReminders } from '../reminders/fill.js';
-import { writeReminder } from '../reminders/write.js';
+import { writeManagerReminder, writeReminder } from '../reminders/write.js';
 import { type MailQueue } from './send.js';
 
 /**
@@ -18,6 +18,7 @@ export const queueMail = (
   writers: {
     [COURSE_ASSIGNED]: writeNewCourses(webOrigin ?? ''),
     [COURSE_DUE]: writeReminder(webOrigin ?? ''),
+    [TEAM_LATE]: writeManagerReminder(webOrigin ?? ''),
   },
   fill: fillReminders,
 });

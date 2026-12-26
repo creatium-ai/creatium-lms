@@ -1,6 +1,7 @@
 import { COMPANY_HEADERS } from '@open-lms/contracts';
 import { NextRequest } from 'next/server';
 import { beforeEach, expect, it, vi } from 'vitest';
+import { managerOfATeam } from '../../../test/me';
 import type { MeRequest, MeResult } from '../../_api/me';
 import { GET as startByLink, POST as signIn } from '../../auth/sign-in/route';
 import { GET as open } from '../../account/lms/open/route';
@@ -107,6 +108,18 @@ it('opens no course of a company the person is not in', async () => {
   expect(response.headers.get('location')).toBe('/account/lms');
   expect(cookieOf(response)).toBe('');
   expect(api.fetchMe).not.toHaveBeenCalled();
+});
+
+it('opens Analytics for a manager in the company named by the weekly email', async () => {
+  api.fetchMe.mockResolvedValue({ kind: 'ok', me: { ...managerOfATeam(), organisationId: PINE } });
+  expect((await opening('address=oak&to=analytics')).headers.get('location')).toBe('/account/lms');
+  const response = await opening('address=pine&to=analytics');
+  expect(askedWith()).toEqual({ [COMPANY_HEADERS.open]: PINE });
+  expect(response.headers.get('location')).toBe('/admin/analytics');
+  expect(cookieOf(response)).toContain(PINE);
+  expect((await opening('address=pine&to=other')).headers.get('location')).toBe('/admin');
+  api.fetchMe.mockResolvedValue(personIn(PINE));
+  expect((await opening('address=pine&to=analytics')).headers.get('location')).toBe('/learner');
 });
 
 const joining = (token: string, cookie = `lms_invite=${token}; lms_company=${PINE}`) =>

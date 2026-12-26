@@ -6,24 +6,33 @@ import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
 import { dueReminderSettings } from '../schema.js';
 import { type Database } from '../sign-in.js';
 
-/** The kind in the mail queue. */
+/** The two kinds of reminder in the mail queue. */
 export const COURSE_DUE = 'course_due';
+export const TEAM_LATE = 'team_late';
 
-/** When a company reminds learners of a due date. */
+/** When a company reminds learners and managers about due dates. */
 export interface ReminderSettings {
   enabled: boolean;
+  /** Also tell managers about overdue courses while reminders are on. */
+  managers: boolean;
   /** So many days before the due date, the first reminder first. */
   daysBefore: number[];
   /** So many days after it, the first reminder first. */
   daysAfter: number[];
 }
 
-const AT_FIRST: ReminderSettings = { enabled: false, daysBefore: [7, 1], daysAfter: [1, 7] };
+const AT_FIRST: ReminderSettings = {
+  enabled: false,
+  managers: false,
+  daysBefore: [7, 1],
+  daysAfter: [1, 7],
+};
 
 const settingsOf = (db: Database, organisationId: string) => {
-  const { enabled, daysBefore, daysAfter } = dueReminderSettings;
+  const { enabled, managersSince, daysBefore, daysAfter } = dueReminderSettings;
+  const managers = sql<boolean>`${managersSince} is not null`;
   return db
-    .select({ enabled, daysBefore, daysAfter })
+    .select({ enabled, managers, daysBefore, daysAfter })
     .from(dueReminderSettings)
     .where(eq(dueReminderSettings.organisationId, organisationId));
 };
@@ -35,8 +44,14 @@ export async function findReminderSettings(
   return (await settingsOf(db, organisationId))[0] ?? AT_FIRST;
 }
 
-const inOrder = ({ enabled, daysBefore, daysAfter }: ReminderSettings): ReminderSettings => ({
+const inOrder = ({
   enabled,
+  managers,
+  daysBefore,
+  daysAfter,
+}: ReminderSettings): ReminderSettings => ({
+  enabled,
+  managers,
   daysBefore: [...daysBefore].sort((one, other) => other - one),
   daysAfter: [...daysAfter].sort((one, other) => one - other),
 });
@@ -45,22 +60,32 @@ async function write(
   tx: Transaction,
   organisationId: string,
   to: ReminderSettings,
-  isNew: boolean,
+  turningOn: boolean,
 ) {
+  const { managers, ...settings } = to;
+  const managersSince = managers ? sql`now()` : null;
   await tx
     .insert(dueReminderSettings)
-    .values({ organisationId, ...to })
+    .values({ organisationId, ...settings, managersSince })
     .onConflictDoUpdate({
       target: dueReminderSettings.organisationId,
       set: {
-        ...to,
+        ...settings,
+        // Start again only when either switch comes on. A change of days keeps the same start.
+        managersSince:
+          managers && !turningOn
+            ? sql`coalesce(${dueReminderSettings.managersSince}, now())`
+            : managersSince,
         // After a backup was put back it is tomorrow, and stays that.
-        ...(isNew && { lookedAt: sql`greatest(${dueReminderSettings.lookedAt}, now())` }),
+        ...(turningOn && { lookedAt: sql`greatest(${dueReminderSettings.lookedAt}, now())` }),
       },
     });
   if (!to.enabled) {
     // The mail server may accept it. Keep the row so it counts toward today's limit.
     await dropWaiting(tx, organisationId, COURSE_DUE, { keepSending: true });
+  }
+  if (!to.enabled || !managers) {
+    await dropWaiting(tx, organisationId, TEAM_LATE);
   }
 }
 
@@ -73,6 +98,7 @@ export function saveReminderSettings(
   actor: PeopleActor,
   policy: PeoplePolicy,
   wanted: ReminderSettings,
+  check?: (before: ReminderSettings) => void,
 ): Promise<'saved' | 'not_allowed'> {
   return db.transaction(async (tx) => {
     if (!(await openScene(tx, actor, policy))) {
@@ -82,6 +108,7 @@ export function saveReminderSettings(
     // A look at who has to be reminded holds the row too, so nothing is added after this.
     const [saved] = await settingsOf(tx, organisationId).for('no key update');
     const before = saved ?? AT_FIRST;
+    check?.(before);
     const to = inOrder(wanted);
     if (JSON.stringify(inOrder(before)) !== JSON.stringify(to)) {
       await write(tx, organisationId, to, !before.enabled && to.enabled);
@@ -90,6 +117,7 @@ export function saveReminderSettings(
         targetId: organisationId,
         details: {
           reminders: to.enabled ? 'on' : 'off',
+          managerEmails: to.managers ? 'on' : 'off',
           daysBefore: to.daysBefore.map(String),
           daysAfter: to.daysAfter.map(String),
         },

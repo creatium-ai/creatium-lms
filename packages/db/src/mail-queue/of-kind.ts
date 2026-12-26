@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { mailQueue } from '../schema.js';
 import { type Database } from '../sign-in.js';
@@ -34,7 +34,7 @@ export interface NotEmailed {
 export async function countNotEmailed(
   db: Database,
   organisationId: string,
-  ofKind: string,
+  ...kinds: [string, ...string[]]
 ): Promise<NotEmailed> {
   const { state, failure, giveUpAt, kind, createdAt, userId } = mailQueue;
   const people = sql`count(distinct ${userId})`;
@@ -49,7 +49,7 @@ export async function countNotEmailed(
     .where(
       and(
         eq(mailQueue.organisationId, organisationId),
-        eq(kind, ofKind),
+        inArray(kind, kinds),
         sql`${createdAt} > now() - interval '7 days'`,
       ),
     );

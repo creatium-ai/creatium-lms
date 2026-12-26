@@ -6,6 +6,7 @@ import { rowsOf } from '../courses/raw.js';
 import { type Database } from '../sign-in.js';
 import { dayOf, keyOf, RECENT_REMINDERS, remindedToday } from './days.js';
 import { COURSE_DUE } from './settings.js';
+import { dropPastWeeks, FIRST_LOOK, managerReminders } from './weekly.js';
 
 const LOOK_EVERY_MINUTES = 60;
 
@@ -27,6 +28,7 @@ export async function companiesToRemind(db: Database): Promise<string[]> {
 const dueCourses = (organisationId: string): SQL => sql`due as materialized (
     select enrolments.id, enrolments.user_id, enrolments.course_id, ${dueAtOfEnrolment} as at
     from enrolments
+    join users u on u.id = enrolments.user_id and u.status <> 'deactivated'
     where enrolments.organisation_id = ${organisationId}
       and enrolments.removed_at is null and enrolments.completed_at is null
       and ${stillOpen(sql`enrolments`)}
@@ -48,7 +50,7 @@ const NEWEST = sql`(
  * email today gets the next one tomorrow: the first look of a day still sees the day before.
  * Sort before inserting so an empty queue is not scanned again as it fills.
  */
-const addReminders = (tx: Transaction, organisationId: string) =>
+const addReminders = (tx: Transaction, organisationId: string, weekly: boolean) =>
   rowsOf<{ count: number }>(
     tx,
     sql`with ${dueCourses(organisationId)}, added as (insert into mail_queue (organisation_id, user_id, kind, course_id, key)
@@ -57,9 +59,9 @@ const addReminders = (tx: Transaction, organisationId: string) =>
     cross join due
     cross join lateral ${NEWEST} reminder
     where s.organisation_id = ${organisationId}
-      and (select u.status <> 'deactivated' from users u where u.id = due.user_id)
       and not ${remindedToday(sql`due.user_id`, COURSE_DUE)}
-    order by due.user_id
+    ${weekly ? sql`union all ${managerReminders(organisationId)}` : sql.empty()}
+    order by user_id
     on conflict (organisation_id, key) do nothing returning 1)
     select count(*)::int as "count" from added`,
   );
@@ -74,15 +76,18 @@ export function queueReminders(
   minutes = LOOK_EVERY_MINUTES,
 ): Promise<number> {
   return db.transaction(async (tx) => {
-    const mine = await rowsOf(
+    const [mine] = await rowsOf<{ weekly: boolean }>(
       tx,
-      sql`select 1 from due_reminder_settings s where s.organisation_id = ${organisationId}
+      sql`select ${FIRST_LOOK} as weekly from due_reminder_settings s where s.organisation_id = ${organisationId}
         and ${isTime(minutes)} for no key update of s skip locked`,
     );
-    if (mine.length === 0) {
+    if (!mine) {
       return 0;
     }
-    const [{ count }] = await addReminders(tx, organisationId);
+    if (mine.weekly) {
+      await dropPastWeeks(tx, organisationId);
+    }
+    const [{ count }] = await addReminders(tx, organisationId, mine.weekly);
     await tx.execute(sql`update due_reminder_settings set looked_at = now()
       where organisation_id = ${organisationId}`);
     return count;
