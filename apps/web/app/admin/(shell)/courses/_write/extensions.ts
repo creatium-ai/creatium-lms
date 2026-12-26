@@ -5,6 +5,7 @@ import { Placeholder } from '@tiptap/extensions';
 import { StarterKit } from '@tiptap/starter-kit';
 import { linkOf } from './addresses';
 import { BOXES } from './boxes';
+import { PageContentsNode } from './contents-node';
 import { PageEmbedNode } from './embed-node';
 import { FindWords } from './find';
 import { PageMathNode } from './inline-parts';
@@ -48,6 +49,7 @@ export const EXTENSIONS = [
   PageButtonNode,
   PageNoteNode,
   PageMathNode,
+  PageContentsNode,
   ...BOXES,
   ...WORD_MARKS,
   LineLooks,

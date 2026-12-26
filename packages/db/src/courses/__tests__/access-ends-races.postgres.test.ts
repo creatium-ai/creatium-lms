@@ -2,7 +2,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { eq, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ENDED, setEnd } from '../../__tests__/access-end.js';
+import { ENDED, OPEN, setEnd } from '../../__tests__/access-end.js';
 import { launchCmi5, seedCmi5Package } from '../../__tests__/cmi5-seeds.js';
 import { seedInModules } from '../../__tests__/course-item-seeds.js';
 import {
@@ -20,6 +20,7 @@ import { recordLtiScore } from '../../lti/scores.js';
 import * as schema from '../../schema.js';
 import { setPublished } from '../authoring.js';
 import { changeCmi5Session } from '../cmi5/session.js';
+import { changeByHand, enrolByHand } from '../enrol-by-hand.js';
 import { removeEnrolment } from '../enrolments.js';
 import { launchItem } from '../items/launch.js';
 import { recordLaunchResult } from '../launch-result.js';
@@ -194,6 +195,24 @@ describe.runIf(url)('access taken away between a write’s check and its write',
     );
     expect(free).toBe(1);
     expect(answer).toBe('recorded');
+  });
+
+  it('makes a second admin wait for the first end, and refuses what they had not seen', async () => {
+    const who = await seedEnrolment(db, org, COACH_CONTENT);
+    const { courseId, userId } = who;
+    const end = { at: new Date('2990-05-10T23:59:59.000Z'), was: null };
+    const write = async () =>
+      (await changeByHand(db, unnamed(org), { courseId, userId, end })).status;
+    expect(await whileChanging((other) => setEnd(other, who, OPEN), write)).toBe('end_moved');
+  });
+
+  it('makes a second admin who enrolls them again wait and be refused the same way', async () => {
+    const who = await seedEnrolment(db, org, COACH_CONTENT);
+    const { courseId, userId } = who;
+    const end = { at: new Date('2990-05-10T23:59:59.000Z'), was: null };
+    const write = async () =>
+      (await enrolByHand(db, unnamed(org), { courseId, userId, end })).status;
+    expect(await whileChanging((other) => setEnd(other, who, OPEN), write)).toBe('end_moved');
   });
 
   describe('a lesson launch refused at the last check', () => {

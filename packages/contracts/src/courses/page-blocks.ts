@@ -71,6 +71,8 @@ export type PageBlock =
     }
   | { type: 'blockquote'; content: PageParagraph[] }
   | { type: 'horizontalRule' }
+  /** The headings of the page, to go to one. It holds nothing: they are read from the page. */
+  | { type: 'contents' }
   | PagePicture
   | PageButton
   | PageNote
@@ -137,6 +139,7 @@ export function blockWith(href: z.ZodType<string, string>, framed: z.ZodType<str
     }),
     z.strictObject({ type: z.literal('blockquote'), content: z.array(paragraph).min(1) }),
     z.strictObject({ type: z.literal('horizontalRule') }),
+    z.strictObject({ type: z.literal('contents') }),
     picture,
     buttonTo(href),
     z.strictObject({ type: z.literal('video'), attrs: z.strictObject({ url: framed }) }),
