@@ -57,8 +57,7 @@ describe('downloading a course', () => {
     const [person] = await w.db.select().from(users).where(eq(users.id, author.id));
     for (const id of [await w.wholeCourse(author), await w.videoCourse()]) {
       const words = (await w.download(author, id)).toString('latin1');
-      // The name an author gave the video's file is not in it either.
-      for (const secret of [w.org, author.id, id, person.email, 'lesson.mp4']) {
+      for (const secret of [w.org, author.id, id, person.email]) {
         expect(words).not.toContain(secret);
       }
       expect(words).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);

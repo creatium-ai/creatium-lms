@@ -21,6 +21,7 @@ import { Files } from './files.js';
 import { toolsIn } from './format.js';
 import { COURSE_FILE_LIMITS } from './limits.js';
 import { newCourse } from './new-course.js';
+import { InnerPackageRefused } from './refused.js';
 import {
   type Places,
   placesFor,
@@ -85,10 +86,11 @@ function told(log: Log, err: unknown): unknown {
   const refused = err instanceof PackageRefused ? refusal(err) : err;
   if (refused instanceof ApiError && refused.code === 'package_refused') {
     // Where in the file is for whoever sent it: the names in it are not for the log.
+    const code = err instanceof InnerPackageRefused ? err.problem : 'course';
     log({
       level: 'info',
       msg: 'course file refused',
-      code: err instanceof PackageRefused ? err.code : 'course',
+      code: err instanceof PackageRefused ? err.code : code,
     });
   }
   return refused;

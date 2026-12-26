@@ -42,6 +42,7 @@ export interface PlayedPackage {
 export interface FileOfVideo {
   id: string;
   storageKey: string;
+  fileName: string;
   byteSize: number;
   contentType: 'video/mp4' | 'video/webm';
   /** The languages of its captions, and the bytes of each. */
@@ -104,8 +105,8 @@ async function videoOf(tx: Transaction, videoId: string): Promise<FileOfVideo | 
     .from(videoCaptions)
     .where(eq(videoCaptions.videoId, videoId))
     .orderBy(asc(language));
-  const { id, storageKey, byteSize, contentType } = video;
-  return { id, storageKey, byteSize, contentType, captions };
+  const { id, storageKey, fileName, byteSize, contentType } = video;
+  return { id, storageKey, fileName, byteSize, contentType, captions };
 }
 
 const bytesOf = sql<number>`coalesce(sum(octet_length(bytes)), 0)`.mapWith(Number);

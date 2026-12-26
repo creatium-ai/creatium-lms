@@ -10,7 +10,7 @@ import { probeVideo, Refused } from '../videos/probe/index.js';
 import { type CheckedPackage } from './check-packages.js';
 import { type CheckedFile } from './check-file.js';
 import { type Stores } from './entries.js';
-import { refusedFile } from './refused.js';
+import { refusedFile, withPackage } from './refused.js';
 
 /** Where the uploads of one new course go. */
 export interface Places {
@@ -71,10 +71,11 @@ async function storePackages(
   places: Places['packages'],
 ): Promise<Uploaded['packages']> {
   const stored = new Map<string, PackageFileRow[]>();
-  for (const { folder, listing } of packages) {
+  for (const one of packages) {
     const store = storeFor(stores, 'packages');
-    const files = await storeFiles(listing, store, places.get(folder) as string);
-    stored.set(folder, listedFiles(files));
+    const place = places.get(one.folder) as string;
+    const files = await withPackage(one, () => storeFiles(one.listing, store, place));
+    stored.set(one.folder, listedFiles(files));
   }
   return stored;
 }

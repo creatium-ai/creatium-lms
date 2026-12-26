@@ -5,6 +5,7 @@ import {
   CourseContentInput,
   CoverPhoto,
   CreateCourseBody,
+  CreateVideoUploadBody,
   Description,
   ItemDescription,
   LibraryContentInput,
@@ -53,6 +54,8 @@ const Page = z.strictObject({ kind: z.literal('page'), page: PageFile });
 const UploadedVideo = z.strictObject({
   kind: z.literal('video-file'),
   file: VideoName,
+  /** What its author called it. */
+  name: CreateVideoUploadBody.shape.fileName,
   completionPercent: Video.shape.completionPercent,
   captions: z
     .array(z.strictObject({ language: CaptionLanguage, file: CaptionsFile }))
@@ -138,12 +141,17 @@ export const HEADER = { format: FORMAT, version: VERSION } as const;
 /** Whether it says it is a course file, of whichever version. */
 export const Header = z.looseObject({ format: z.literal(FORMAT), version: z.int().min(1) });
 
-/** Everything a course file says a lesson is, with where it says so. */
-export function lessonsOf({ content, modules }: CourseFile): (ContentInFile | ItemContentInFile)[] {
+interface Named {
+  title: string;
+  content: ContentInFile | ItemContentInFile;
+}
+
+/** Everything a course file says a lesson is. A course without modules is one itself. */
+export function lessonsOf({ title, content, modules }: CourseFile): Named[] {
   if (modules) {
-    return modules.flatMap(({ lessons }) => lessons.map((lesson) => lesson.content));
+    return modules.flatMap(({ lessons }) => lessons);
   }
-  return content ? [content] : [];
+  return content ? [{ title, content }] : [];
 }
 
 /** What opened an outside tool, by the names an author knows it by. */

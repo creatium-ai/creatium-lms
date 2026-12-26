@@ -1,4 +1,6 @@
 import { type Readable } from 'node:stream';
+import { buffer } from 'node:stream/consumers';
+import { PackageRefused } from '../scorm/package/problems.js';
 import { type ZipListing } from '../scorm/package/zip.js';
 import { refusedFile } from './refused.js';
 
@@ -20,11 +22,11 @@ export class Files {
     if (file.size > maxBytes) {
       throw refusedFile('This file in the course file is too large', name);
     }
-    const chunks: Buffer[] = [];
-    for await (const chunk of this.listing.open(file)) {
-      chunks.push(chunk as Buffer);
+    try {
+      return await buffer(this.listing.open(file));
+    } catch (err) {
+      throw err instanceof PackageRefused ? refusedFile(err.message, name) : err;
     }
-    return Buffer.concat(chunks);
   }
 
   async json(name: string, maxBytes: number): Promise<unknown> {

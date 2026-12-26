@@ -7,23 +7,29 @@ import { type ZipListing } from '../scorm/package/zip.js';
 import { type Files } from './files.js';
 import { type CourseFile, lessonsOf } from './format.js';
 import { MAX_LISTED_FILES } from './limits.js';
-import { refusedFile } from './refused.js';
+import { refusedFile, withPackage } from './refused.js';
 
-type Playing = Extract<ReturnType<typeof lessonsOf>[number], { package: string }>;
+type Playing = Extract<ReturnType<typeof lessonsOf>[number]['content'], { package: string }>;
 type Found =
   | ({ kind: 'scorm' } & FoundPackage<PackageLaunch>)
   | ({ kind: 'cmi5' } & FoundPackage<Cmi5Contents>);
 
 /** One package of the file, checked as an upload of it alone would be. */
-export type CheckedPackage = Found & { folder: string; listing: ZipListing };
+export type CheckedPackage = Found & {
+  folder: string;
+  listing: ZipListing;
+  /** Of the first lesson that plays it. */
+  title: string;
+};
 
 /** What a row of a package says about what it plays. */
 export type Played<K extends NewPackageRow = NewPackageRow> = K extends NewPackageRow
   ? Omit<K, 'id' | 'itemId' | 'totalBytes' | 'storagePrefix' | 'files'>
   : never;
 
-const isPlaying = (content: ReturnType<typeof lessonsOf>[number]): content is Playing =>
-  content.kind === 'scorm' || content.kind === 'cmi5';
+type Lesson = ReturnType<typeof lessonsOf>[number];
+const isPlaying = (lesson: Lesson): lesson is Lesson & { content: Playing } =>
+  lesson.content.kind === 'scorm' || lesson.content.kind === 'cmi5';
 
 /** The files below one folder, by the names they have in their package. */
 function within({ listing }: Files, folder: string): ZipListing {
@@ -43,14 +49,18 @@ function checkLimits({ files }: ZipListing, folder: string): void {
   }
 }
 
-async function checkOne(files: Files, folder: string, kind: Playing['kind']) {
+async function checkOne(
+  files: Files,
+  { title, content: { package: folder, kind } }: Lesson & { content: Playing },
+): Promise<CheckedPackage> {
   const listing = within(files, folder);
+  const one = { title, folder, listing };
   checkLimits(listing, folder);
-  const found =
+  return withPackage(one, async () =>
     kind === 'scorm'
-      ? { kind, ...(await checkPackage(SCORM_MANIFEST, listing, DEFAULT_LIMITS)) }
-      : { kind, ...(await checkPackage(CMI5_MANIFEST, listing, DEFAULT_LIMITS)) };
-  return { ...found, folder, listing } as CheckedPackage;
+      ? { ...one, kind, ...(await checkPackage(SCORM_MANIFEST, listing, DEFAULT_LIMITS)) }
+      : { ...one, kind, ...(await checkPackage(CMI5_MANIFEST, listing, DEFAULT_LIMITS)) },
+  );
 }
 
 type PlayingScorm = Extract<Playing, { kind: 'scorm' }>;
@@ -91,14 +101,20 @@ export function lessonPicker(packages: readonly CheckedPackage[]) {
 
 /** Checks every package that a lesson plays. Several lessons can play from one. */
 export async function checkPackages(files: Files, course: CourseFile): Promise<CheckedPackage[]> {
-  const playing = lessonsOf(course).filter(isPlaying);
-  const kinds = new Map(playing.map((one) => [one.package, one.kind]));
-  if (playing.some((one) => kinds.get(one.package) !== one.kind)) {
-    throw refusedFile('A package is named as SCORM and as cmi5', 'course.json');
+  const lessons = lessonsOf(course).filter(isPlaying);
+  const playing = lessons.map(({ content }) => content);
+  const firsts = new Map<string, (typeof lessons)[number]>();
+  for (const lesson of lessons) {
+    const { package: folder, kind } = lesson.content;
+    const first = firsts.get(folder) ?? lesson;
+    if (first.content.kind !== kind) {
+      throw refusedFile('A package is named as SCORM and as cmi5', 'course.json');
+    }
+    firsts.set(folder, first);
   }
   const checked: CheckedPackage[] = [];
-  for (const [folder, kind] of kinds) {
-    checked.push(await checkOne(files, folder, kind));
+  for (const first of firsts.values()) {
+    checked.push(await checkOne(files, first));
   }
   const sizes = new Map(checked.map((one) => [one.folder, one.fileCount]));
   const listed = playing.reduce((sum, one) => sum + (sizes.get(one.package) ?? 0), 0);

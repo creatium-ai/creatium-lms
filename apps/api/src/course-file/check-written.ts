@@ -69,7 +69,7 @@ export interface Written {
 }
 
 const pageNames = (course: CourseFile): string[] =>
-  lessonsOf(course).flatMap((content) => (content.kind === 'page' ? [content.page] : []));
+  lessonsOf(course).flatMap(({ content }) => (content.kind === 'page' ? [content.page] : []));
 
 /** Reads every page and picture once, one at a time, and refuses what a page here cannot hold. */
 export async function checkWritten(files: Files, course: CourseFile): Promise<Written> {

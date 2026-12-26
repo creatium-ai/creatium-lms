@@ -75,7 +75,8 @@ function courseContent({ course, video }: CourseContents, names: Names): Content
       file: captionsName(language),
     }));
     const completionPercent = course.completionPercent as number;
-    return { kind: 'video-file', file: videoName(video.contentType), completionPercent, captions };
+    const { fileName: name, contentType } = video;
+    return { kind: 'video-file', file: videoName(contentType), name, completionPercent, captions };
   }
   return contentOf(course, null, names) as ContentInFile | null;
 }

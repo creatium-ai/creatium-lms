@@ -83,7 +83,11 @@ describe('a course that is downloaded and brought in again', () => {
       'videos/1.en.vtt',
     ]);
     const { course } = await w.bringIn(author, zip);
-    expect(course.content).toMatchObject({ kind: 'video', durationSeconds: 60 });
+    expect(course.content).toMatchObject({
+      kind: 'video',
+      durationSeconds: 60,
+      file: { fileName: 'lesson.mp4' },
+    });
     expect((await w.download(author, course.id)).equals(zip)).toBe(true);
   });
 

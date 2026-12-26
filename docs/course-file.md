@@ -17,7 +17,7 @@ Both need the permission to manage courses (`courses.manage`), and both are in t
 - The name, description, learning objectives, category and picture.
 - The modules and lessons in their order, and whether they open in that order, with their pages, pictures and links.
 - SCORM and cmi5 packages, in the version that is played now.
-- An uploaded video, with its captions.
+- An uploaded video, with its captions and the name of its file.
 
 **Addresses are in it as the author typed them.** If the address of a link has a key or a password in
 it, so has the file. Give the file only to people who may see that.

@@ -172,14 +172,10 @@ describe('the file of a course is refused, and nothing of it stays', () => {
         [...files.keys()]
           .filter((name) => name.startsWith('packages/1/'))
           .forEach((name) => files.delete(name)),
-      'no_manifest',
+      'packages/1',
     ],
-    ['has a package with a broken manifest', put(MANIFEST, '<manifest'), 'manifest_invalid'],
-    [
-      'misses the file a package starts from',
-      without('packages/1/index.html'),
-      'launch_file_missing',
-    ],
+    ['has a package with a broken manifest', put(MANIFEST, '<manifest'), MANIFEST],
+    ['misses the file a package starts from', without('packages/1/index.html'), 'packages/1'],
     [
       'has a lesson its package does not have',
       lesson(1, 0, (c) => (c.launch = 'three.html')),
@@ -214,6 +210,11 @@ describe('the file of a course is refused, and nothing of it stays', () => {
       'videos/1.de.vtt',
     ],
     ['with captions that are none', put('videos/1.de.vtt', 'words'), 'videos/1.de.vtt'],
+    [
+      'with a path for a name',
+      said(({ content }) => (content.name = '../film.mp4')),
+      'course.json.content.name',
+    ],
     ['without its captions', without('videos/1.de.vtt'), 'videos/1.de.vtt'],
     [
       'with captions twice',
@@ -243,7 +244,32 @@ describe('the file of a course is refused, and nothing of it stays', () => {
         ? { ...entry, method: 0, packed: Buffer.from(entry.data as Buffer).fill('x') }
         : entry,
     );
-    expect((await refusedWith(buildZip(damaged))).status).toBe(422);
+    expect(await refusedWith(buildZip(damaged))).toMatchObject({
+      status: 422,
+      message: expect.stringMatching(/^The package of ".+" was refused: /),
+      details: [{ path: 'packages/2/index.html' }],
+    });
+  });
+
+  it('one with a broken package, and says of which lesson', async () => {
+    const refused = await refusedWith(buildZip(changed(whole, put(MANIFEST, '<manifest'))));
+    expect(refused).toMatchObject({
+      message: expect.stringMatching(/^The package of "Fire safety basics" was refused: /),
+    });
+    const [line] = w
+      .logLines()
+      .filter(({ msg }) => msg === 'course file refused')
+      .slice(-1);
+    expect(line).toMatchObject({ code: 'manifest_invalid' });
+  });
+
+  it('one with a damaged picture, and says which', async () => {
+    const damaged = specs(whole).map((entry) =>
+      entry.name === PICTURE
+        ? { ...entry, method: 0, packed: Buffer.from(entry.data as Buffer).fill('x') }
+        : entry,
+    );
+    expect(await refusedWith(buildZip(damaged))).toMatchObject({ details: [{ path: PICTURE }] });
   });
 
   it('before anything is stored, when that can be told', async () => {

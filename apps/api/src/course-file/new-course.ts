@@ -70,9 +70,7 @@ function videoOf({ checked, places, uploaded }: Made): NewVideoFile | undefined 
     return undefined;
   }
   const { content, size: byteSize, captions } = video;
-  const { completionPercent } = content;
-  // What its author called the file is not in the course file.
-  const fileName = content.file.slice(content.file.lastIndexOf('/') + 1).replace('1.', 'video.');
+  const { completionPercent, name: fileName } = content;
   const about = { fileName, byteSize, partSize: VIDEO_PART_BYTES, completionPercent, captions };
   return { ...places.video, ...uploaded.video, ...about };
 }
