@@ -133,9 +133,9 @@ describe.skipIf(!url)('videos at the same moment, on real Postgres', { timeout: 
         deleteCourse(db, actor, courseId),
       ]),
     );
-    expect(new Set(outcomes).difference(new Set(['attached', 'not_found', 'deleted']))).toEqual(
-      new Set(),
-    );
+    // A deletion that comes first also ends the upload that is being completed.
+    const allowed = new Set(['attached', 'not_found', 'not_completing', 'deleted']);
+    expect(new Set(outcomes).difference(allowed)).toEqual(new Set());
   });
 
   it('never sweeps a file that becomes a course’s while the sweep looks', async () => {
