@@ -1,0 +1,64 @@
+# A course as a file
+
+A course can be downloaded as one zip file and brought in again: in the same LMS, or in another one.
+It is for keeping a copy of one course, and for taking it along. To save the whole LMS, make a
+[backup](backup.md).
+
+Both need the permission to manage courses (`courses.manage`), and both are in the
+[audit log](audit-log.md): who did it, and how many modules and items it was.
+
+| What                      | In the API                                                  |
+| ------------------------- | ----------------------------------------------------------- |
+| Download a course         | `GET /courses/{id}/export`, answers `application/zip`       |
+| Make a course from a file | `POST /courses/import`, takes the zip as the request's body |
+
+## What is in it
+
+- The name, description, learning objectives, category and picture.
+- The modules and lessons in their order, with their pages, pictures and links.
+- SCORM and cmi5 packages, in the version that is played now.
+- An uploaded video, with its captions.
+
+**Addresses are in it as the author typed them.** If the address of a link has a key or a password in
+it, so has the file. Give the file only to people who may see that.
+
+## What is not
+
+- Learners, their progress and scores, who the course is assigned to, and due dates.
+- Who made the course, and when. The file has no names of people and no ids of the LMS.
+- What a coach or roleplay may read about a learner. It is decided for each course.
+- Older versions of a package, and lessons that were taken out.
+- An outside tool (LTI). It is registered in each LMS, so the new course has no content until someone
+  chooses the tool again. The API says so with `toolLeftOut`.
+
+## Bringing it in
+
+- **It makes a new draft** each time. It never changes a course that is there, and nobody is enrolled.
+- **All of it or nothing.** If something in the file is wrong, or the company has no room for it,
+  nothing stays.
+- Everything in it is checked as if it came from the pages of the LMS: addresses, pages, pictures,
+  captions, videos and packages.
+- It counts towards what the company may store.
+
+## Limits
+
+- **512 MiB** for one file, and 20,000 files in it. A course that would be larger is refused before the
+  download starts.
+- The packages are not compressed, so the file can be larger than the packages that were uploaded.
+- A file from a newer version of the LMS is refused. Files from older versions are taken.
+
+## The format
+
+It is a plain zip, which any program for zip files can open. `course.json` says what the course is, and
+names the other files:
+
+| Where         | What                                                             |
+| ------------- | ---------------------------------------------------------------- |
+| `course.json` | The course, its modules and lessons, with `format` and `version` |
+| `pictures/`   | The picture of the course, and those in pages                    |
+| `pages/`      | Each written page, as JSON                                       |
+| `videos/`     | The uploaded video, and captions as `.vtt`                       |
+| `packages/1/` | The files of each SCORM or cmi5 package                          |
+
+A file may be unpacked, changed and packed again, as long as `course.json` names every file that is in
+it.
