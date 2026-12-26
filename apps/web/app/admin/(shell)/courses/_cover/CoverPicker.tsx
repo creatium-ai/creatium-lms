@@ -14,8 +14,8 @@ const PAUSE_MS = 600;
 
 /**
  * The name the default goes with, once typing has stopped, so the picture does not change with
- * every letter. After a photo is chosen it stays, so the choices keep their places. `settle` does
- * not wait: once the choices are open, a change would take the focus away from the chosen one.
+ * every letter. After a photo is chosen it stays, so the choices keep their places. `settle` takes
+ * the name as it is: changing the choices once they are open would take the focus away.
  */
 function useSettled(name: string, isChosen: boolean) {
   const [settled, setSettled] = useState(name);
@@ -26,12 +26,7 @@ function useSettled(name: string, isChosen: boolean) {
     const timer = setTimeout(() => setSettled(name), PAUSE_MS);
     return () => clearTimeout(timer);
   }, [name, isChosen]);
-  const settle = () => {
-    if (!isChosen) {
-      setSettled(name);
-    }
-  };
-  return { settled, settle };
+  return { settled, settle: () => setSettled(name) };
 }
 
 export interface CoverPickerProps {

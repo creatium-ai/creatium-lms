@@ -116,6 +116,21 @@ describe('choosing the picture of a course', () => {
     expect(big(container)).toBe(defaultPictureOf(other));
   });
 
+  it('offers the photos of the name it has by then, also when one was chosen before', () => {
+    const other = 'Fire safety, part 3';
+    const { rerender } = show({ title: '' });
+    // As after a reload, when what was typed and chosen comes back a moment later.
+    const chosen = choicesOf(other, '')[1]?.name ?? '';
+    rerender(<Picker {...PROPS} title={other} photo={chosen} />);
+    fireEvent.click(change());
+    const offered = choicesOf(other, chosen).map(({ shows }) => shows);
+    expect(radios().map((radio) => radio.getAttribute('aria-label'))).toEqual([
+      C.default(offered[0] ?? ''),
+      ...offered.slice(1),
+    ]);
+    expect(document.activeElement).toBe(radios()[1]);
+  });
+
   it('gives the focus back to the button after a choice and a press on nothing', async () => {
     renderInTheme(
       <main tabIndex={-1}>
