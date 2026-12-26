@@ -80,9 +80,9 @@ download breaks off after that.
 
 A script can get it from `GET /people/:id/data-export` with the token of someone who may manage
 people, or from `GET /me/data-export` with one's own. A company can make one file at a time and the
-server two, until each is sent, and one person up to 10 in 15 minutes. A download that takes longer
-than 10 minutes is cut off. A request turned away because it is busy does not
-count toward the limit.
+server two, until each is sent, and one person up to 10 in 15 minutes. A download is cut off when
+nothing of it is taken for 30 seconds, or after 10 minutes. A request turned away because it is busy
+does not count toward the limit.
 
 A file can be 50 MB at most, as the server holds it in memory until all of it is read. Above that the
 answer is 413 `payload_too_large`, and nothing is recorded. Only saved lesson data can get that large.

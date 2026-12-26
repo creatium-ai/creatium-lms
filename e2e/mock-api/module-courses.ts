@@ -279,3 +279,16 @@ export const linkedCourses = (): MockEnrolment[] => [linked(), withTool(), whole
 export const pathModuleCourses = (): MockEnrolment[] => [single(), onSite()];
 
 export const moduleCourses = (): MockEnrolment[] => [onboarding(), single(), biggest(), grown()];
+
+const withPhoto = (held: MockEnrolment, coverPhoto: string): MockEnrolment => ({
+  ...held,
+  course: { ...held.course, coverPhoto },
+});
+
+/** Four of them with ordinary names, and a photo for each, for pictures. */
+export const sampleCourses = (): MockEnrolment[] => [
+  onboarding(),
+  withPhoto(onSite(), 'two-people-plans'),
+  withPhoto(single(), 'desk-forest'),
+  withPhoto(grown(), 'team-table'),
+];
