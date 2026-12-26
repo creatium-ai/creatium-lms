@@ -78,8 +78,8 @@ function groupsOffAfter(before: Settings, { groups = [] }: McpSettingsInput): Mc
 
 /** Everything as it will stand. */
 function wanted(before: Settings, input: McpSettingsInput): Settings {
-  const { enabled, chatgpt, claude, version } = input;
-  return { enabled, chatgpt, claude, version, groupsOff: groupsOffAfter(before, input) };
+  const { enabled, chatgpt, claude, write, version } = input;
+  return { enabled, chatgpt, claude, write, version, groupsOff: groupsOffAfter(before, input) };
 }
 
 export function updateMcpSettings(
