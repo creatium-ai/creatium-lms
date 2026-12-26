@@ -2,7 +2,9 @@
 
 import { MAX_EQUATION_LENGTH, MAX_FOOTNOTE_LENGTH } from '@open-lms/contracts';
 import { Node } from '@tiptap/core';
-import { NodeSelection } from '@tiptap/pm/state';
+import type { Node as DocNode } from '@tiptap/pm/model';
+import { NodeSelection, Plugin } from '@tiptap/pm/state';
+import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from '@tiptap/react';
 import type { Editor } from '@tiptap/core';
 import type { JSX } from 'react';
@@ -37,7 +39,30 @@ export const PageMathNode = Node.create({
 
 const NOTE = 'data-note';
 
-/** Its number comes from the styles, which count them. */
+// Count the document, including the parts hidden inside closed fold-outs.
+function numberNotes(doc: DocNode): DecorationSet {
+  const marks: Decoration[] = [];
+  doc.descendants((node, pos) => {
+    if (node.type.name === 'footnote') {
+      const style = `--footnote-number: "${marks.length + 1}"`;
+      marks.push(Decoration.node(pos, pos + node.nodeSize, { style }));
+    }
+  });
+  return DecorationSet.create(doc, marks);
+}
+
+const noteNumbers = new Plugin<DecorationSet>({
+  state: {
+    init: (_options, state) => numberNotes(state.doc),
+    apply: (tr, old) => (tr.docChanged ? numberNotes(tr.doc) : old),
+  },
+  props: {
+    decorations(state) {
+      return this.getState(state);
+    },
+  },
+});
+
 const FootnoteView = ({ node, selected }: ReactNodeViewProps): JSX.Element => (
   <NodeViewWrapper
     as="sup"
@@ -65,6 +90,7 @@ export const PageFootnoteNode = Node.create({
   parseHTML: () => [{ tag: `sup[${NOTE}]`, priority: 60 }],
   renderHTML: ({ HTMLAttributes }) => ['sup', HTMLAttributes],
   addNodeView: () => ReactNodeViewRenderer(FootnoteView),
+  addProseMirrorPlugins: () => [noteNumbers],
 });
 
 /** The part among the words that is chosen by itself, and where it is. */

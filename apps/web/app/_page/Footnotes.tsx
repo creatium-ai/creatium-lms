@@ -25,13 +25,15 @@ export function footnotesOf(part: PageDoc | object): PageFootnote[] {
 const noteId = (number: number): string => `page-note-${number}`;
 const markId = (number: number): string => `page-note-mark-${number}`;
 
+const Mark = styled('a')({ scrollMarginTop: 96 });
+
 export function FootnoteMark({ note }: { note: PageFootnote }): JSX.Element {
   const number = useContext(NotesHere).indexOf(note) + 1;
   return (
     <sup>
-      <a id={markId(number)} href={`#${noteId(number)}`} aria-label={`Footnote ${number}`}>
+      <Mark id={markId(number)} href={`#${noteId(number)}`} aria-label={`Footnote ${number}`}>
         {number}
-      </a>
+      </Mark>
     </sup>
   );
 }
@@ -57,7 +59,7 @@ export function Footnotes(): JSX.Element | null {
         {notes.map(({ attrs }, at) => (
           <li key={at} id={noteId(at + 1)}>
             {attrs.text}
-            <a href={`#${markId(at + 1)}`} aria-label={COPY.back}>
+            <a href={`#${markId(at + 1)}`} aria-label={`${COPY.back}, footnote ${at + 1}`}>
               ↩
             </a>
           </li>

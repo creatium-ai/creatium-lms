@@ -131,7 +131,10 @@ describe('a page as it is read', () => {
     expect(marks.map((one) => one.textContent)).toEqual(['1', '2', '3']);
     const place = marks[1]?.getAttribute('href') ?? '';
     expect(page.querySelector(place)?.textContent).toContain('Second');
-    expect(screen.getAllByRole('link', { name: 'Back to the text' })).toHaveLength(3);
+    for (const number of [1, 2, 3]) {
+      const back = screen.getByRole('link', { name: `Back to the text, footnote ${number}` });
+      expect(back.getAttribute('href')).toBe(`#page-note-mark-${number}`);
+    }
   });
 
   it('separates paragraphs in checkbox names and names an empty item', () => {
