@@ -73,7 +73,7 @@ function registerChanges(api: Api, db: GetDb, mail: MailAdmin): void {
       const input = toStore(body, settings.password, box);
       const actor = actorOf(principal, requestId);
       const saved = done(await saveMailSettings(db(), actor, policy, input, { ...edit, previous }));
-      mail.mailer.replace(settings);
+      await mail.mailer.refresh();
       return describeMail(saved, box);
     },
   });
@@ -83,7 +83,7 @@ function registerChanges(api: Api, db: GetDb, mail: MailAdmin): void {
     handler: async ({ principal, requestId, query }) => {
       const actor = actorOf(principal, requestId);
       done(await removeMailSettings(db(), actor, policy, seenOf(query)));
-      mail.mailer.replace(undefined);
+      await mail.mailer.refresh();
       return describeMail(undefined, mail.box);
     },
   });

@@ -8,10 +8,12 @@ import { loggedApp } from '../../__tests__/logged-app.js';
 import { allAudit } from '../../__tests__/people.js';
 import { PERSON, signedInAs } from '../../__tests__/test-app.js';
 import { type Principal } from '../../auth/principal.js';
+import { silentLog } from '../../http/request-context.js';
 import { noMailer, type MailMessage, type MailResult } from '../../mail/mailer.js';
 import { type SmtpSettings } from '../../mail/settings.js';
 import * as smtp from '../../mail/smtp.js';
 import { startMail, type LiveMailer } from '../../mail/start.js';
+import { savedMail } from '../../modules/mail-settings/settings.js';
 import { secretBox } from '../../modules/secrets/secret-box.js';
 
 const PATH = '/admin/mail';
@@ -80,6 +82,7 @@ beforeEach(async () => {
     close: vi.fn(),
   }));
   mailer = startMail({});
+  await mailer.start(savedMail(t.db, box, silentLog), silentLog);
   server = serverWith();
 });
 afterEach(() => {
