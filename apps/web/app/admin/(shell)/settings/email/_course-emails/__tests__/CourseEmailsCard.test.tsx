@@ -3,6 +3,7 @@ import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../../test/render';
 import { changeCourseEmailsAction, readCourseEmailsAction } from '../actions';
+import { failureText } from '../copy';
 import { CourseEmailsCard } from '../CourseEmailsCard';
 
 vi.mock('../actions', () => ({
@@ -63,6 +64,29 @@ it.each(LOST)('shows what is saved, and that the change is not, when %s', async 
   show();
   fireEvent.click(toggle());
   expect(await screen.findByText(/The switch shows what is saved now/)).toBeTruthy();
+  expect(isOn()).toBe(false);
+});
+
+// A gateway that answers with a page of its own may have passed the change on.
+const BROKEN = { kind: 'failed', requestId: 'r-1' } as const;
+
+it('shows that it was saved, when a gateway answered in place of the LMS', async () => {
+  action.mockResolvedValue(BROKEN);
+  read.mockResolvedValue({ ...OFF, enabled: true });
+  show();
+  fireEvent.click(toggle());
+  await vi.waitFor(() => expect(read).toHaveBeenCalled());
+  await vi.waitFor(() => expect(isOn()).toBe(true));
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+it('says that it could not be saved only after reading that it is not', async () => {
+  action.mockResolvedValue(BROKEN);
+  read.mockResolvedValue(OFF);
+  show();
+  fireEvent.click(toggle());
+  expect(await screen.findByText(failureText(BROKEN))).toBeTruthy();
+  expect(read).toHaveBeenCalled();
   expect(isOn()).toBe(false);
 });
 

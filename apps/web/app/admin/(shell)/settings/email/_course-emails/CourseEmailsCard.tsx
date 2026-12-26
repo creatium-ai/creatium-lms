@@ -25,14 +25,18 @@ async function outcomeOf(enabled: boolean): Promise<{ isOn: boolean | null; said
   if (result.kind === 'done') {
     return { isOn: result.emails.enabled, said: null };
   }
-  if (result.kind !== 'unreachable') {
+  // Neither says that nothing was saved: a gateway's own page reads as a failure.
+  if (result.kind !== 'unreachable' && result.kind !== 'failed') {
     return { isOn: !enabled, said: failureText(result) };
   }
   const now = await readCourseEmailsAction().catch(() => null);
   if (now === null) {
     return { isOn: null, said: UNKNOWN };
   }
-  return { isOn: now.enabled, said: now.enabled === enabled ? null : NOT_KEPT };
+  if (now.enabled === enabled) {
+    return { isOn: enabled, said: null };
+  }
+  return { isOn: now.enabled, said: result.kind === 'failed' ? failureText(result) : NOT_KEPT };
 }
 
 /** The switch saves at once. While that is on its way it shows what was asked for. */
