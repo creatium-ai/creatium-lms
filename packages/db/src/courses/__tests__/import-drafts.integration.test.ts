@@ -84,7 +84,9 @@ describe('making the courses of a file', () => {
   it('leaves a course of the same title as it is, and makes another', async () => {
     await run(importOf([draft('Fire', 'Old')]));
     const before = await coursesOf();
-    expect(await run(importOf([draft('fire', 'New')], { here: ['fire'] }))).toMatchObject({
+    expect(
+      await run(importOf([draft('fire', 'New')], { here: [{ title: 'fire', courses: 1 }] })),
+    ).toMatchObject({
       status: 'made',
     });
     const after = await coursesOf();
@@ -103,9 +105,9 @@ describe('titles that are here', () => {
     );
     const asked = ['Fire  safety', 'New', 'two\u00a0spaces', 'Caf\u00e9 basics', 'Firesafety'];
     expect(await titlesHere(t.db, actor.organisationId, asked)).toEqual([
-      'Fire  safety',
-      'two\u00a0spaces',
-      'Caf\u00e9 basics',
+      { title: 'Fire  safety', courses: 1 },
+      { title: 'two\u00a0spaces', courses: 1 },
+      { title: 'Caf\u00e9 basics', courses: 1 },
     ]);
   });
 
@@ -114,7 +116,23 @@ describe('titles that are here', () => {
     await run(importOf([draft('Fire'), draft('Ärger, "groß"')]));
     await run(importOf([draft('Water')]), other);
     const asked = ['FIRE', 'Water', 'ärger, "groß"', '=1+1'];
-    expect(await titlesHere(t.db, actor.organisationId, asked)).toEqual(['FIRE', 'ärger, "groß"']);
+    expect(await titlesHere(t.db, actor.organisationId, asked)).toEqual([
+      { title: 'FIRE', courses: 1 },
+      { title: 'ärger, "groß"', courses: 1 },
+    ]);
+  });
+
+  it('come with how many courses have each, however each of them is written', async () => {
+    await t.db.insert(courses).values(
+      ['Fire safety', 'FIRE  safety', 'fire\u00a0safety', 'Water'].map((title) => ({
+        organisationId: actor.organisationId,
+        title,
+      })),
+    );
+    expect(await titlesHere(t.db, actor.organisationId, ['Water', 'Fire safety'])).toEqual([
+      { title: 'Water', courses: 1 },
+      { title: 'Fire safety', courses: 3 },
+    ]);
   });
 });
 
@@ -125,6 +143,14 @@ describe('what changed since the check', () => {
       status: 'changed_since',
     });
     expect(await coursesOf()).toHaveLength(1);
+  });
+
+  it('makes nothing when one more course has a title that was here already', async () => {
+    await run(importOf([draft('Fire')]));
+    const here = [{ title: 'Fire', courses: 1 }];
+    expect(await run(importOf([draft('Fire')], { here }))).toMatchObject({ status: 'made' });
+    expect(await run(importOf([draft('Fire')], { here }))).toEqual({ status: 'changed_since' });
+    expect(await coursesOf()).toHaveLength(2);
   });
 
   it('makes nothing for someone who may no longer make courses', async () => {
