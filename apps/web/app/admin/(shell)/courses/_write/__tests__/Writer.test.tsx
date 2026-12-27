@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
-import { forgetOldPage, markOld } from '../../../../../_update/old-page';
+import type * as OldPageModule from '../../../../../_update/old-page';
 import { WRITER_COPY as C } from '../write-copy';
 import type * as WriterModule from '../Writer';
 
@@ -11,19 +11,20 @@ vi.mock('../load-screen', () => ({ loadScreen: () => script.load() }));
 const SCREEN = { default: ({ title }: { title: string }) => <p>Writing {title}</p> };
 const props = { title: 'Welcome', pageId: null, onWritten: vi.fn(), onLeave: vi.fn() };
 
-async function open() {
+async function open({ isOld = false } = {}) {
   // What was loaded once stays for good, so every test has a page of its own.
   vi.resetModules();
+  if (isOld) {
+    const page = await vi.importActual<typeof OldPageModule>('../../../../../_update/old-page');
+    page.markOld();
+  }
   const { Writer } = await vi.importActual<typeof WriterModule>('../Writer');
   const onClose = vi.fn();
   renderInTheme(<Writer {...props} onClose={onClose} />);
   return onClose;
 }
 
-beforeEach(() => {
-  forgetOldPage();
-  script.load.mockReset();
-});
+beforeEach(() => void script.load.mockReset());
 afterEach(cleanup);
 
 it('opens the writing screen once its script is there', async () => {
@@ -47,8 +48,7 @@ it('asks again for a script that did not come, and stops there until the next pr
 
 it('goes back to the course when the page is from before an update: the notice says why', async () => {
   script.load.mockRejectedValue(new Error('Failed to load chunk'));
-  markOld();
-  const onClose = await open();
+  const onClose = await open({ isOld: true });
   await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(script.load).toHaveBeenCalledTimes(1);
