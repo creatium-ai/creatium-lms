@@ -117,6 +117,18 @@ async function holdsDivision(tx: Transaction, id: string): Promise<boolean> {
   return division !== undefined;
 }
 
+async function renameRefusal(
+  tx: Transaction,
+  current: Stored,
+  target: Placement & { id: string },
+): Promise<UnitRefusal | undefined> {
+  if (target.parentId !== current.parentId || sameText(target.name) !== sameText(current.name)) {
+    return nameRefusal(tx, target);
+  }
+  // Two from before that only look the same: neither stands in the way of the other's capitals.
+  return target.name === current.name ? undefined : nameRefusal(tx, target, isNamed(target.name));
+}
+
 // Only what the change touches is checked, so a unit a sync left in an odd place can still be renamed.
 async function patchRefusal(
   tx: Transaction,
@@ -137,11 +149,7 @@ async function patchRefusal(
   if (kindChanged && target.kind === 'team' && (await holdsDivision(tx, target.id))) {
     return { refused: 'holds_division' };
   }
-  if (moved || sameText(target.name) !== sameText(current.name)) {
-    return nameRefusal(tx, target);
-  }
-  // Two from before that only look the same: neither stands in the way of the other's capitals.
-  return target.name === current.name ? undefined : nameRefusal(tx, target, isNamed(target.name));
+  return renameRefusal(tx, current, target);
 }
 
 const FIELDS: readonly UnitField[] = ['name', 'kind', 'parentId'];
