@@ -10,6 +10,8 @@ const find = teamFinder([
   unit('support-north', 'North', 'support'),
   unit('odd', 'R > D', 'head'),
   unit('cafe', 'Cafe\u0301', 'head'),
+  unit('eu', 'Sales  EU', 'head'),
+  unit('us', 'Sales US', 'head'),
 ]);
 
 describe('teamFinder', () => {
@@ -20,6 +22,9 @@ describe('teamFinder', () => {
     ['head office>support>NORTH', 'support-north'],
     ['R > D', 'odd'],
     ['Caf\u00e9', 'cafe'],
+    ['Sales EU', 'eu'],
+    ['Head office > Sales\u00a0EU', 'eu'],
+    ['Sales  US', 'us'],
   ])('finds %j', (typed, id) => {
     expect(find(typed)).toEqual({ id });
   });

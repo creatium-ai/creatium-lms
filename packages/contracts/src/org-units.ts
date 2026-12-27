@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { Role, UnitRole } from './access.js';
+import { oneSpelling } from './one-spelling.js';
 import { PersonLearning } from './people.js';
 
 export const ORG_UNIT_KINDS = ['division', 'team'] as const;
@@ -19,9 +20,10 @@ const CONTROL_CHARACTER = /[\p{Cc}\u2028\u2029]/u;
 export const OrgUnitName = z
   .string()
   .trim()
+  .refine((name) => !CONTROL_CHARACTER.test(name), 'A name cannot hold line breaks or tabs')
+  .overwrite(oneSpelling)
   .min(1, 'Give the unit a name')
-  .max(ORG_UNIT_NAME_MAX, `A name can be at most ${ORG_UNIT_NAME_MAX} characters`)
-  .refine((name) => !CONTROL_CHARACTER.test(name), 'A name cannot hold line breaks or tabs');
+  .max(ORG_UNIT_NAME_MAX, `A name can be at most ${ORG_UNIT_NAME_MAX} characters`);
 
 const Id = z.guid();
 const Limit = z.coerce.number().int().min(1).max(ORG_UNIT_PAGE_MAX).default(ORG_UNIT_PAGE_DEFAULT);

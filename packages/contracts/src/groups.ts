@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { AskTotal, ListTotal } from './list-total.js';
+import { oneSpelling } from './one-spelling.js';
 import { searchText } from './search-text.js';
 
 export const GROUP_LIMITS = {
@@ -22,11 +23,11 @@ export const NO_INVISIBLE_CHARACTERS =
   /^[^\u00AD\u061C\u200B\u200E\u200F\u2060\u202A-\u202E\u2066-\u2069]*$/u;
 const CONTROL_MESSAGE = 'Control characters are not allowed';
 
-// A name is told apart by eye in a picker, so it is stored one way: composed letters, single
-// spaces, none at the ends. Only white space is then nothing, and refused.
+// A name is told apart by eye in a picker, so it is stored one way. Only white space is then
+// nothing, and refused.
 const GroupName = z
   .string()
-  .transform((name) => name.normalize('NFC').replace(/\s+/gu, ' ').trim())
+  .transform(oneSpelling)
   .pipe(
     z
       .string()
