@@ -21,10 +21,13 @@ describe('a share in whole percent', () => {
     [5, 8, 62],
     [199, 200, 99],
     [1, 400, 1],
-  ])('%i of %i is %i percent here and on the card of the course', (completed, learners, percent) => {
-    expect(barOf(aReportCourse({ learners, completed })).percent).toBe(percent);
-    expect(percentDone(completed, learners)).toBe(percent);
-  });
+  ])(
+    '%i of %i is %i percent here and on the card of the course',
+    (completed, learners, percent) => {
+      expect(barOf(aReportCourse({ learners, completed })).percent).toBe(percent);
+      expect(percentDone(completed, learners)).toBe(percent);
+    },
+  );
 });
 
 describe('a count beside the period before', () => {
