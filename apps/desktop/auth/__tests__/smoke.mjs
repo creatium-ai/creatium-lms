@@ -133,6 +133,11 @@ async function checkFlows(app, page) {
     );
     assert.equal(await page.evaluate((url) => window.open(url) === null, origin), true);
     if (method === 'Code') {
+      await app.evaluate(({ dialog }) => {
+        dialog.showMessageBox = async (_win, options) => {
+          dialog.downloadMessage = options.message;
+        };
+      });
       await win.evaluate((w) => {
         w.webContents.session.once('will-download', (event) => {
           w.downloadCanceled = event.defaultPrevented;
@@ -140,6 +145,7 @@ async function checkFlows(app, page) {
       });
       await page.getByText('File').click();
       await expect.poll(() => win.evaluate((w) => w.downloadCanceled)).toBe(true);
+      assert.match(await app.evaluate(({ dialog }) => dialog.downloadMessage), /this LMS/);
     }
     await page.getByText('Continue').click();
     await expect(page).toHaveURL(origin + '/courses');

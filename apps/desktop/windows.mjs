@@ -5,10 +5,9 @@ import { URL } from 'node:url';
 import { BrowserWindow, dialog, shell, systemPreferences } from 'electron';
 import { destination } from './address.mjs';
 import { HostedAuth } from './auth.mjs';
+import { handleDownloads } from './downloads.mjs';
 import { handleNewWindows } from './lessons.mjs';
 import { lessonPermissions } from './permissions.mjs';
-
-const secured = new WeakSet();
 
 function permissions(win, site) {
   const page = win.webContents;
@@ -46,12 +45,8 @@ export function createWindow(title, preload, size = {}, site) {
       webviewTag: false,
     },
   });
-  const { session } = win.webContents;
   permissions(win, site);
-  if (!secured.has(session)) {
-    session.on('will-download', (event) => event.preventDefault());
-    secured.add(session);
-  }
+  handleDownloads(win, site?.data.address, dialog);
   win.on('page-title-updated', (event) => event.preventDefault());
   return win;
 }
