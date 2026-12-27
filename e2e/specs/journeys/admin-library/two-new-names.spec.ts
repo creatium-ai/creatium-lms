@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { collectPageProblems } from '../../../fixtures/page-problems';
 import { expect, test } from '../../../fixtures/test';
 import { atEverySize } from '../../../helpers/every-size';
@@ -12,7 +12,9 @@ const FIRST = 'Spring plan';
 const THEIRS = 'Spring plan for new people';
 const MINE = 'Spring plan for the whole team';
 const WORDS = 'Meet the team, then read the handbook.';
-const CHANGED = 'Someone else changed this page.';
+const LONG_NAME =
+  'Spring plan for new people and those who come back. '.repeat(4).slice(0, 199) + 'x';
+const renamedTo = (name: string) => `Someone else renamed this page to “${name}”.`;
 
 test.skip(noMockApi, 'signs in through the mock API');
 
@@ -36,6 +38,28 @@ async function openAgain(page: Page): Promise<PageWriter> {
   return writer;
 }
 
+/** One person gives the page a name, then the other one, who had it open all the while. */
+async function bothRename(page: Page, second: Page, name: string): Promise<PageWriter> {
+  await writeFirst(page);
+  await new LibraryPage(second).open();
+  const mine = await openAgain(page);
+  const theirs = await openAgain(second);
+  await theirs.title.fill(name);
+  await theirs.done();
+  await expect(theirs.screen).toHaveCount(0);
+
+  await mine.title.fill(MINE);
+  await mine.done();
+  await expect(mine.note).toHaveText(renamedTo(name));
+  await expect(mine.title).toHaveValue(MINE);
+  return mine;
+}
+
+const linesOf = (text: Locator): Promise<number> =>
+  text.evaluate((node) =>
+    Math.round(node.clientHeight / Number.parseFloat(getComputedStyle(node).lineHeight)),
+  );
+
 test.describe('two people give a page of the library a new name', () => {
   for (const [choice, kept] of [
     ['Show theirs', THEIRS],
@@ -49,20 +73,9 @@ test.describe('two people give a page of the library a new name', () => {
     }) => {
       test.setTimeout(LONG);
       await signInAs('admin');
-      await writeFirst(page);
       const second = await context.newPage();
       const problems = collectPageProblems(second);
-      await new LibraryPage(second).open();
-      const mine = await openAgain(page);
-      const theirs = await openAgain(second);
-      await theirs.title.fill(THEIRS);
-      await theirs.done();
-      await expect(theirs.screen).toHaveCount(0);
-
-      await mine.title.fill(MINE);
-      await mine.done();
-      await expect(mine.note).toHaveText(CHANGED);
-      await expect(mine.title).toHaveValue(MINE);
+      const mine = await bothRename(page, second, THEIRS);
       await atEverySize(page, async () => {
         await expect(mine.button('Show theirs')).toBeInViewport();
         await expect(mine.button('Keep mine')).toBeInViewport();
@@ -73,7 +86,7 @@ test.describe('two people give a page of the library a new name', () => {
 
       await mine.button(choice).click();
       await expect(mine.title).toHaveValue(kept);
-      await expect(mine.note).not.toHaveText(CHANGED);
+      await expect(mine.note).not.toHaveText(renamedTo(THEIRS));
       await mine.done();
       await expect(mine.screen).toHaveCount(0);
       const library = new LibraryPage(page);
@@ -82,4 +95,22 @@ test.describe('two people give a page of the library a new name', () => {
       expect(problems).toEqual([]);
     });
   }
+
+  test('a long name from the other one leaves the tools and Done where they are', async ({
+    page,
+    context,
+    signInAs,
+  }) => {
+    test.setTimeout(LONG);
+    await signInAs('admin');
+    const mine = await bothRename(page, await context.newPage(), LONG_NAME);
+    await expect(mine.note).toHaveAttribute('title', renamedTo(LONG_NAME));
+    await atEverySize(page, async () => {
+      expect(await linesOf(mine.note)).toBe(2);
+      await expect(mine.button('Done')).toBeInViewport({ ratio: 1 });
+      await expect(mine.tools).toBeInViewport();
+      await expect(mine.button('Show theirs')).toBeInViewport({ ratio: 1 });
+      await expect(mine.button('Keep mine')).toBeInViewport({ ratio: 1 });
+    });
+  });
 });

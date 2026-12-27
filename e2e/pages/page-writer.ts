@@ -21,6 +21,10 @@ export class PageWriter {
     return this.screen.getByRole('status');
   }
 
+  get tools(): Locator {
+    return this.screen.getByRole('toolbar', { name: 'Text tools' });
+  }
+
   button(name: string): Locator {
     return this.screen.getByRole('button', { name, exact: true });
   }
