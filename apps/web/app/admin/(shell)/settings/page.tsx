@@ -1,4 +1,3 @@
-import { release } from '../../../_desktop/release';
 import { redirect } from 'next/navigation';
 import { adminSectionPage, adminSectionTitle } from '../../_guard/admin-page';
 import { sectionPagesFor } from '../../_menu/access';
@@ -26,7 +25,7 @@ export default adminSectionPage('settings', async (me, props: Props | undefined)
     <SettingsStack>
       <SettingsTop current={tab} />
       <SettingsRows
-        desktopApp={tab === 'company' && keys.includes('general') && Boolean(release())}
+        desktopApp={tab === 'company' && keys.includes('general')}
         tab={tab}
         states={rowStatesOf(keys)}
       />

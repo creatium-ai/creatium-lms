@@ -1,53 +1,28 @@
 'use client';
 
-import { CalendarIcon, ChevronLeftIcon, ClockIcon, CopyIcon } from '@open-lms/maker-ui';
+import { CalendarIcon, ChevronLeftIcon, SearchIcon, Switch } from '@open-lms/maker-ui';
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 import { device, type Device } from './device';
 import { Files } from './Files';
 import type { Release } from './release';
+import type { TestApp } from './staging';
 import { changeVisibility } from './save';
+import { Copy, Phone } from './Phone';
 import s from './desktop.module.css';
 
 interface Props {
-  files: Release;
+  files: Release | TestApp;
   initial?: Device;
   address: string;
   link: string;
   admin: boolean;
   visible: boolean;
+  canEmail?: boolean;
   children: ReactNode;
 }
 
-function Copy({ text, label }: { text: string; label: string }) {
-  const [message, set] = useState('');
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(text);
-      set('Copied');
-    } catch {
-      set('Select and copy');
-    }
-  }
-  return (
-    <div className={s.copy}>
-      <button type="button" onClick={copy}>
-        <CopyIcon size={18} />
-        <span aria-live="polite">{message || label}</span>
-      </button>
-      {message === 'Select and copy' ? (
-        <input
-          aria-label={label}
-          readOnly
-          onFocus={(event) => event.currentTarget.select()}
-          value={text}
-        />
-      ) : null}
-    </div>
-  );
-}
-
-function Admin({ initial, link, phone }: { initial: boolean; link: string; phone: boolean }) {
+function Admin({ initial }: { initial: boolean }) {
   const [on, set] = useState(initial);
   const [busy, wait] = useState(false);
   const [failed, fail] = useState(false);
@@ -61,24 +36,19 @@ function Admin({ initial, link, phone }: { initial: boolean; link: string; phone
     wait(false);
   }
   return (
-    <footer className={s.admin}>
-      <button role="switch" type="button" aria-checked={on} disabled={busy} onClick={change}>
-        <span className={s.toggle} />
-        Show to learners
-      </button>
-      {failed ? <span role="alert">Couldn’t save. Try again.</span> : null}
-      {phone ? null : <Copy text={link} label="Copy link" />}
-    </footer>
-  );
-}
-
-function WindowBar({ platform, name }: { name: string; platform: Device }) {
-  const mac = platform === 'apple' || platform === 'intel';
-  return (
-    <div className={s.bar}>
-      {mac ? <span className={s.lights} aria-hidden="true" /> : null}
-      {name}
-      <span aria-hidden="true">{mac ? '' : '−  □  ×'}</span>
+    <div className={s.admin}>
+      <div>
+        <span>Show to learners</span>
+        <small id="desktop-help">They’ll find it in Settings under their name.</small>
+        {failed ? <small role="alert">Couldn’t save. Try again.</small> : null}
+      </div>
+      <Switch
+        aria-label="Show to learners"
+        aria-describedby="desktop-help"
+        checked={on}
+        disabled={busy}
+        onChange={change}
+      />
     </div>
   );
 }
@@ -88,8 +58,8 @@ function Features() {
     <div className={s.features}>
       <span>
         <svg
-          width="19"
-          height="19"
+          width="20"
+          height="20"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
@@ -101,87 +71,94 @@ function Features() {
         Reminders on time
       </span>
       <span>
-        <ClockIcon size={19} />
-        Today and next
+        <CalendarIcon size={20} />
+        Due dates in your calendar
       </span>
       <span>
-        <CalendarIcon size={19} />
-        Calendar dates
+        <SearchIcon size={20} />
+        Find a lesson from anywhere
       </span>
     </div>
   );
 }
 
-function Actions({ files, link, platform }: Pick<Props, 'files' | 'link'> & { platform: Device }) {
-  const phone = platform === 'phone';
+function Header({ admin }: { admin: boolean }) {
   return (
-    <div className={s.actions}>
-      <div>
-        <h2>{files.name ?? 'Your LMS'} for your computer</h2>
-        <p>Your courses, reminders and due dates in one app.</p>
-      </div>
-      {phone ? (
-        <div className={s.phone}>
-          <strong>Open this page on your computer</strong>
-          <Copy text={link} label="Copy link" />
-        </div>
-      ) : null}
-      {platform !== 'phone' ? <Files files={files} platform={platform} /> : null}
-    </div>
-  );
-}
-
-function Controls({
-  admin,
-  address,
-  link,
-  visible,
-  phone,
-}: Pick<Props, 'admin' | 'address' | 'link' | 'visible'> & { phone: boolean }) {
-  if (!admin && phone) {
-    return null;
-  }
-  return (
-    <div className={s.controls}>
-      {!phone ? (
-        <div className={s.address}>
-          <div>
-            Your LMS address<small>{address}</small>
-          </div>
-          <Copy text={address} label="Copy" />
-        </div>
-      ) : null}
-      {admin ? <Admin initial={visible} link={link} phone={phone} /> : null}
-    </div>
-  );
-}
-
-export function Download(props: Props) {
-  const { files, address, admin, children, visible, link } = props;
-  const [platform, set] = useState<Device>(props.initial ?? 'other');
-  useEffect(() => {
-    void device().then(set);
-  }, []);
-  const phone = platform === 'phone';
-  return (
-    <section className={s.page}>
+    <>
       <Link href={admin ? '/admin/settings' : '/settings'} className={s.back}>
         <ChevronLeftIcon size={18} />
         Settings
       </Link>
       <h1>Desktop app</h1>
+    </>
+  );
+}
 
+export function NotConfigured() {
+  return (
+    <section className={s.page}>
+      <Header admin />
+      <div className={s.empty}>No desktop app has been set up yet.</div>
+    </section>
+  );
+}
+
+function Actions({
+  files,
+  link,
+  platform,
+  admin,
+  canEmail,
+}: Pick<Props, 'files' | 'link' | 'admin' | 'canEmail'> & { platform: Device }) {
+  const test = 'test' in files;
+  return (
+    <div className={s.actions}>
+      <div>
+        {test ? <strong className={s.badge}>Test version</strong> : null}
+        <h2>{files.name ?? 'Your LMS'} for your computer</h2>
+        <p>Your courses, reminders and due dates in one app.</p>
+      </div>
+      {platform === 'phone' ? (
+        <Phone link={link} admin={admin} email={!test && !!canEmail} />
+      ) : (
+        <Files files={files} platform={platform} />
+      )}
+    </div>
+  );
+}
+
+export function Download(props: Props) {
+  const { files, address, admin, children, visible } = props;
+  const [platform, set] = useState<Device>(props.initial ?? 'other');
+  useEffect(() => {
+    void device().then(set);
+  }, []);
+  const phone = platform === 'phone';
+  const test = 'test' in files;
+  if (test && !admin) {
+    return null;
+  }
+  return (
+    <section className={s.page}>
+      <Header admin={admin} />
       <div className={s.grid}>
         <div className={s.picture}>
-          <div className={s.frame}>
-            <WindowBar platform={platform} name={files.name ?? 'Your LMS'} />
-            {children}
-          </div>
+          <div className={s.frame}>{children}</div>
         </div>
-        <Actions files={files} link={link} platform={platform} />
+        <Actions {...props} platform={platform} />
       </div>
       <Features />
-      <Controls admin={admin} visible={visible} address={address} link={link} phone={phone} />
+      <div className={s.controls}>
+        {!phone ? (
+          <div className={s.address}>
+            <div>
+              Your LMS address<small>{address.replace(/^https?:\/\//, '')}</small>
+            </div>
+            <Copy text={address} label="Copy" />
+          </div>
+        ) : null}
+        {admin && !test ? <Admin initial={visible} /> : null}
+      </div>
     </section>
   );
 }

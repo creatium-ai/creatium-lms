@@ -91,6 +91,8 @@ it('lets no link on another site choose by id, and still opens a company address
 });
 
 it.each([
+  ['admin downloads', 'desktop=admin', '/admin/settings/general/desktop'],
+  ['learner downloads', 'desktop=1', '/settings/desktop'],
   ['a course', 'course=c/1', '/courses/c%2F1'],
   ['an item in a course', 'course=c/1&item=i/2', '/courses/c%2F1/items/i%2F2'],
   ['no course', '', '/admin'],

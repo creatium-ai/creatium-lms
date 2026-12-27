@@ -1,6 +1,7 @@
 import { DownloadIcon } from '@open-lms/maker-ui';
 import type { Device } from './device';
 import type { Release } from './release';
+import type { TestApp } from './staging';
 import s from './desktop.module.css';
 
 const platforms = ['windows', 'apple', 'intel'] as const;
@@ -26,9 +27,56 @@ function Details({ files }: { files: Release }) {
   );
 }
 
-export function Files({ files, platform }: { files: Release; platform: Exclude<Device, 'phone'> }) {
-  const main = platform === 'other' ? null : platform;
+function TestFile({ files }: { files: TestApp }) {
+  return (
+    <>
+      <a
+        className={s.primary}
+        href="/admin/settings/general/desktop/test"
+        referrerPolicy="no-referrer"
+      >
+        <DownloadIcon size={20} />
+        Download for Windows
+      </a>
+      <div className={s.meta}>
+        Version {files.version} · {Math.round(files.bytes / 1e6)} MB
+      </div>
+      <p>Unsigned test file for administrators only.</p>
+    </>
+  );
+}
+
+function Alternatives({
+  files,
+  main,
+}: {
+  files: Release;
+  main: (typeof platforms)[number] | null;
+}) {
   const others = platforms.filter((id) => id !== main);
+  return (
+    <div className={s.others}>
+      Also for{' '}
+      {others.map((id) => (
+        <a key={id} href={files.base + files[id].name} referrerPolicy="no-referrer">
+          {names[id]}
+        </a>
+      ))}
+    </div>
+  );
+}
+
+export function Files({
+  files,
+  platform,
+}: {
+  files: Release | TestApp;
+  platform: Exclude<Device, 'phone'>;
+}) {
+  if ('test' in files) {
+    return <TestFile files={files} />;
+  }
+  const main = platform === 'other' ? null : platform;
   return (
     <>
       {main ? (
@@ -45,14 +93,7 @@ export function Files({ files, platform }: { files: Release; platform: Exclude<D
         {main && main !== 'windows' ? ' · ' + names[main].slice(9) : ''}
         <Details files={files} />
       </div>
-      <div className={s.others}>
-        Also for{' '}
-        {others.map((id) => (
-          <a key={id} href={files.base + files[id].name} referrerPolicy="no-referrer">
-            {names[id]}
-          </a>
-        ))}
-      </div>
+      <Alternatives main={main} files={files} />
     </>
   );
 }

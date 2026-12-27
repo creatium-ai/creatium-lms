@@ -1,9 +1,12 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { Download } from '../Download';
+import { MakerProvider } from '@open-lms/maker-ui';
+import { sendDesktopLink } from '../send';
+import { Download, NotConfigured } from '../Download';
 import { classify, device } from '../device';
 import { changeVisibility } from '../save';
 
+vi.mock('../send', () => ({ sendDesktopLink: vi.fn() }));
 vi.mock('../save', () => ({ changeVisibility: vi.fn() }));
 vi.mock(import('../device'), async (original) => ({
   ...(await original()),
@@ -22,9 +25,11 @@ const address = 'https://learn.example.org/team';
 const link = 'https://learn.example.org/settings/desktop?address=team';
 const open = (admin = false) =>
   render(
-    <Download files={files} address={address} link={link} admin={admin} visible={false}>
-      Preview
-    </Download>,
+    <MakerProvider>
+      <Download files={files} address={address} link={link} admin={admin} visible={false}>
+        Preview
+      </Download>
+    </MakerProvider>,
   );
 afterEach(() => {
   cleanup();
@@ -53,7 +58,7 @@ it.each(['windows', 'apple', 'intel'] as const)(
     expect(screen.queryByRole('switch')).toBeNull();
     expect(screen.getAllByText('a'.repeat(64))).toHaveLength(3);
     fireEvent.click(screen.getByText('Copy'));
-    await screen.findByText('Copied');
+    await screen.findByRole('button', { name: 'Copied' });
     expect(writeText).toHaveBeenCalledWith(address);
   },
 );
@@ -78,12 +83,84 @@ it('shows the server choice immediately and refines a Mac choice after hydration
   vi.mocked(device).mockResolvedValue('intel');
   const props = { files, address, link, admin: false, visible: false };
   render(
-    <Download {...props} initial="apple">
-      Preview
-    </Download>,
+    <MakerProvider>
+      <Download {...props} initial="apple">
+        Preview
+      </Download>
+    </MakerProvider>,
   );
   const button = screen.getByRole('link', { name: 'Download for Mac' });
   expect(button.getAttribute('href')).toBe(base + files.apple.name);
   await screen.findByText('Mac with Apple chip');
   expect(button.getAttribute('href')).toBe(base + files.intel.name);
+});
+
+it.each(['sent', 'limited', 'failed'] as const)(
+  'handles %s phone mail with a single server-selected recipient',
+  async (result) => {
+    vi.mocked(device).mockResolvedValue('phone');
+    vi.mocked(sendDesktopLink).mockResolvedValue(result);
+    render(
+      <MakerProvider>
+        <Download
+          files={files}
+          admin={false}
+          visible
+          address={address}
+          link={link}
+          canEmail
+          initial="phone"
+        >
+          Preview
+        </Download>
+      </MakerProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Send me the link' }));
+    if (result === 'sent') {
+      await screen.findByText('Check your email for the link.');
+    } else {
+      await screen.findByRole('button', { name: 'Copy link' });
+      expect(screen.getByRole('alert')).toBeTruthy();
+    }
+    expect(sendDesktopLink).toHaveBeenCalledWith(false);
+    expect(sendDesktopLink).toHaveBeenCalledTimes(1);
+  },
+);
+
+it('keeps the setup state free of any release, visibility or email controls', () => {
+  render(
+    <MakerProvider>
+      <NotConfigured />
+    </MakerProvider>,
+  );
+  expect(screen.getByText('No desktop app has been set up yet.')).toBeTruthy();
+  expect(screen.queryByRole('switch')).toBeNull();
+  expect(screen.queryByRole('button')).toBeNull();
+});
+
+it('offers the guarded Windows file only to admins and never offers to share it', () => {
+  vi.mocked(device).mockResolvedValue('windows');
+  const test = { test: true as const, name: 'Sample LMS', bytes: 12345678, version: '0.1.0' };
+  const props = { files: test, address, link, visible: true };
+  const page = render(
+    <MakerProvider>
+      <Download {...props} admin initial="windows">
+        Preview
+      </Download>
+    </MakerProvider>,
+  );
+  expect(screen.getByText('Test version')).toBeTruthy();
+  expect(screen.queryByRole('switch')).toBeNull();
+  expect(screen.getByRole('link', { name: 'Download for Windows' }).getAttribute('href')).toBe(
+    '/admin/settings/general/desktop/test',
+  );
+  page.rerender(
+    <MakerProvider>
+      <Download {...props} admin={false} initial="windows">
+        Preview
+      </Download>
+    </MakerProvider>,
+  );
+  expect(screen.queryByText('Test version')).toBeNull();
+  expect(screen.queryByRole('link')).toBeNull();
 });

@@ -1,0 +1,83 @@
+// @vitest-environment node
+import { afterEach, expect, it, vi } from 'vitest';
+import { Readable } from 'node:stream';
+import { downloadTest, testApp } from '../staging';
+import { release } from '../release';
+import { signedInAs } from '../../../test/me';
+import { loadMe } from '../../_api/me';
+import { GET } from '../../admin/(shell)/settings/general/desktop/test/route';
+
+vi.mock('../../_api/me', () => ({ loadMe: vi.fn() }));
+
+vi.mock('../release', () => ({ release: vi.fn() }));
+const fixture = vi.hoisted(() => ({ isFile: () => true, size: 4, dev: 1, ino: 2 }));
+vi.mock('node:fs/promises', () => ({
+  lstat: async () => fixture,
+  open: async () => ({
+    stat: async () => fixture,
+    createReadStream: () => Readable.from([Buffer.from('demo')]),
+  }),
+}));
+
+function enable() {
+  vi.stubEnv('LMS_WEB_URL', 'https://staging.lms.creatium.com');
+  vi.stubEnv('LMS_DEPLOYMENT_TIER', 'staging');
+  vi.stubEnv('DESKTOP_TEST_ENABLED', 'true');
+
+  vi.stubEnv('DESKTOP_TEST_FILE', '/srv/lms/private/sample.exe');
+  vi.stubEnv('DESKTOP_TEST_VERSION', '0.1.0');
+  vi.stubEnv('DESKTOP_TEST_NAME', 'Sample');
+}
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.resetAllMocks();
+});
+
+it.each([
+  ['DESKTOP_TEST_ENABLED', ''],
+  ['LMS_DEPLOYMENT_TIER', 'production'],
+  ['LMS_WEB_URL', 'https://learn.example.org'],
+  ['LMS_WEB_URL', 'https://staging.lms.creatium.com.other.example'],
+  ['DESKTOP_TEST_FILE', 'sample.exe'],
+  ['DESKTOP_TEST_VERSION', 'broken'],
+])('hides the preview and blocks direct reads if %s is not set for staging', async (key, value) => {
+  enable();
+  vi.stubEnv(key, value);
+  expect(await testApp()).toBeNull();
+  expect((await downloadTest()).status).toBe(404);
+});
+
+it('rejects unsigned and unprivileged sessions at the download route', async () => {
+  enable();
+  const request = new Request(
+    'https://staging.lms.creatium.com/admin/settings/general/desktop/test',
+  );
+  vi.mocked(loadMe)
+    .mockResolvedValueOnce({ kind: 'signed_out' })
+    .mockResolvedValueOnce(signedInAs('author'));
+  for (let i = 0; i < 2; i++) {
+    const response = await GET(request);
+    expect(response.status).toBe(403);
+    expect(response.headers.get('Cache-Control')).toContain('no-store');
+    expect(await response.text()).toBe('');
+  }
+});
+
+it('prefers the signed release and hides the unsigned file', async () => {
+  enable();
+  vi.mocked(release).mockReturnValue({} as NonNullable<ReturnType<typeof release>>);
+  expect(await testApp()).toBeNull();
+  expect((await downloadTest()).status).toBe(404);
+});
+
+it('keeps the server path private and serves the administrator file as an attachment', async () => {
+  enable();
+  expect(await testApp()).toEqual({ test: true, name: 'Sample', version: '0.1.0', bytes: 4 });
+  vi.mocked(loadMe).mockResolvedValueOnce(signedInAs('admin'));
+  const response = await GET(
+    new Request('https://staging.lms.creatium.com/admin/settings/general/desktop/test'),
+  );
+  expect(response.headers.get('Cache-Control')).toContain('no-store');
+  expect(response.headers.get('Content-Disposition')).toContain('attachment');
+  expect(await response.text()).toBe('demo');
+});

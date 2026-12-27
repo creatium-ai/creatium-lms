@@ -44,6 +44,9 @@ export async function GET(request: NextRequest): Promise<Response> {
     return sendTo(MY_LMS_PATH);
   }
   const who = await whoIn({ open: lms.id });
+  if (asked.get('desktop') === 'admin') {
+    return enter(who, undefined, () => '/admin/settings/general/desktop');
+  }
   const learning = learningAt(asked);
   return learning
     ? enter(who, LEARNER_HOME, undefined, learning)

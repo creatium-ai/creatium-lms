@@ -1,8 +1,21 @@
+import { redirect } from 'next/navigation';
 import { desktopPage } from '../../../../../_desktop/Page';
-import { release } from '../../../../../_desktop/release';
+import { openAddress } from '../../../../../_lms/address';
 import { adminPage, adminTitle } from '../../../../_guard/admin-page';
 
-const pageName = async () => (release() ? 'Desktop app' : 'Page not found');
+export const generateMetadata = adminTitle('general', { name: async () => 'Desktop app' });
 
-export const generateMetadata = adminTitle('general', { name: pageName });
-export default adminPage('general', () => desktopPage(true));
+interface Props {
+  searchParams: Promise<{ address?: string }>;
+}
+export default adminPage<Props>('general', async (_, props) => {
+  const address = (await props?.searchParams)?.address;
+  if (
+    typeof address === 'string' &&
+    /^[a-z0-9-]{3,40}$/.test(address) &&
+    address !== (await openAddress())
+  ) {
+    redirect('/account/lms/open?' + new URLSearchParams({ address, desktop: 'admin' }));
+  }
+  return desktopPage(true);
+});
