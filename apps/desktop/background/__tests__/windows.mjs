@@ -168,6 +168,10 @@ async function courseReminder(home) {
   return clickReminder('A course is overdue');
 }
 
+async function email(app, raw) {
+  await app.evaluate(({ app }, raw) => app.emit('second-instance', {}, ['app', raw]), raw);
+}
+
 async function settings() {
   const saved = JSON.parse(await readFile(path.join(profile, 'background.json'), 'utf8'));
   const partition = 'persist:lms-' + saved.sites[0].partition;
@@ -218,8 +222,15 @@ try {
   const restored = await start(true);
   assert.equal(app.windows().length, 1);
   const afterRestart = await clickReminder('Course reminder', restored);
-  await courseReminder(afterRestart);
+  const late = await courseReminder(afterRestart);
+  const raw = 'yourlms://open?site=' + encodeURIComponent(address) + '&path=%2Flearner';
+  await email(app, raw.replace('learner', 'logout'));
+  await expect(late).toHaveURL(course);
+  await email(app, raw);
+  await expect(late).toHaveURL(address + '/learner');
   await settings();
+  await email(app, raw);
+  await expect.poll(() => app.windows().length).toBe(1);
   info('Restart, second click and removal passed.');
 } finally {
   server.close();

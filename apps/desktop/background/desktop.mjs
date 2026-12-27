@@ -13,6 +13,7 @@ import { watchAccount, watchWindow } from './account.mjs';
 import { read } from './reader.mjs';
 import { courseRequest } from './request.mjs';
 import { watchBadge } from './badge.mjs';
+import { installLinks } from './links.mjs';
 import { notify } from './notice.mjs';
 
 const temporary = process.argv.includes('--hidden');
@@ -20,6 +21,7 @@ const partition = (data) => (temporary ? '' : 'persist:') + 'lms-' + data.partit
 const power = () => ({ battery: powerMonitor.isOnBatteryPower(), offline: !net.isOnline() });
 
 export class Background {
+  #links = installLinks();
   #sites = new Map();
   #pending = new Map();
   #quitting = false;
@@ -76,9 +78,13 @@ export class Background {
 
   launch() {
     app.on('activate', () => this.open());
-    app.on('second-instance', () => this.open());
+    const linked = this.#links({
+      open: () => this.open(),
+      addresses: () => this.addresses(),
+      visit: ({ address, route }) => this.open(this.#sites.get(address), route),
+    });
     const login = process.platform === 'darwin' && app.getLoginItemSettings().wasOpenedAtLogin;
-    if (!process.argv.includes('--background') && !login) {
+    if (!linked && !process.argv.includes('--background') && !login) {
       this.select();
     }
   }
