@@ -79,6 +79,9 @@ export const COURSE_FIELDS = [
 export type CourseField = (typeof COURSE_FIELDS)[number];
 const AUDITED_COURSE_FIELDS = [...COURSE_FIELDS, 'catalog'] as const;
 type CourseChange = { changed: (typeof AUDITED_COURSE_FIELDS)[number][] };
+export const SURVEY_FIELDS = ['enabled', 'withNames', 'questions'] as const;
+export type SurveyField = (typeof SURVEY_FIELDS)[number];
+type SurveyChange = { changed: SurveyField[] };
 
 /** The rules and paths it was taken out of, so an admin finds in the log what they were. */
 export type CourseDeleted = Deleted & { ruleIds?: string[]; pathIds?: string[] };
@@ -148,6 +151,10 @@ const courseChange = ({ changed }: CourseChange): CourseChange => ({
   changed: changed.map((field) => oneOf(AUDITED_COURSE_FIELDS, field, 'a changed field')),
 });
 
+const surveyChange = ({ changed }: SurveyChange): SurveyChange => ({
+  changed: changed.map((field) => oneOf(SURVEY_FIELDS, field, 'a changed field')),
+});
+
 export interface CourseAudit {
   'course.created': CourseCreated;
   'course.updated': CourseChange;
@@ -162,6 +169,7 @@ export interface CourseAudit {
   'course.exported': FileCounts;
   'course.learners_exported': LearnersExported;
   'course.category_renamed': CategoryRenamed;
+  'course.survey_changed': SurveyChange;
   'course.picture_ordered': PictureOrdered;
   'enrolment.added': EnrolmentGiven;
   'enrolment.removed': EnrolmentTaken;
@@ -189,6 +197,7 @@ export const COURSE_DETAILS = {
   'course.exported': fileCounts,
   'course.learners_exported': learnersExported,
   'course.category_renamed': categoryRenamed,
+  'course.survey_changed': surveyChange,
   'course.picture_ordered': pictureOrdered,
   'enrolment.added': enrolmentGiven,
   'enrolment.removed': enrolmentTaken,
@@ -216,6 +225,7 @@ export const COURSE_TARGETS = {
   'course.exported': 'course',
   'course.learners_exported': 'course',
   'course.category_renamed': 'organisation',
+  'course.survey_changed': 'course',
   'course.picture_ordered': 'course',
   'enrolment.added': 'person',
   'enrolment.removed': 'person',

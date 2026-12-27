@@ -19,6 +19,7 @@ import { warnOfAccountsNotKept } from './my-lms/not-kept.js';
 import { startAssistantAccess } from './mcp/access.js';
 import { mcpAllowedOrigins, mcpSwitchLine } from './mcp/settings.js';
 import { migrate } from './migrate.js';
+import { logMistypedSettings } from './mistyped-settings.js';
 import { loadConnectors } from './modules/connectors/settings.js';
 import { startConnectorSync } from './modules/connectors/sync.js';
 import { savedMail } from './modules/mail-settings/settings.js';
@@ -56,6 +57,7 @@ const webUrl = webUrlSetting(process.env);
 if (webUrl) {
   process.env.LMS_WEB_URL = webUrl;
 }
+logMistypedSettings(process.env, logTo(logger));
 
 // Settings that cannot be used stop the start before anything is written. The reason is already
 // logged as one line, so the process ends without a stack trace on top of it.

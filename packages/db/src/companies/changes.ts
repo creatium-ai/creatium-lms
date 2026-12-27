@@ -1,6 +1,6 @@
 import { asc, eq, sql } from 'drizzle-orm';
 import { recordAudit } from '../audit.js';
-import { companyStorageBytes } from '../company-storage.js';
+import { currentStorageBytes } from '../company-storage.js';
 import { giveUpMove, isPausedForMove } from '../move/move-out.js';
 import { organisations } from '../schema.js';
 import { type Database } from '../sign-in.js';
@@ -20,7 +20,7 @@ export function listCompanies(db: Database) {
         sql<number>`(select count(*) from users where organisation_id = organisations.id and status <> 'deactivated')`.mapWith(
           Number,
         ),
-      storage: companyStorageBytes,
+      storage: currentStorageBytes(),
       moved,
     })
     .from(organisations)

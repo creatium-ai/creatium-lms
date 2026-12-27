@@ -71,6 +71,7 @@ const DID: Readonly<Record<string, string>> = {
   'scim_token.created': 'created',
   'scim_token.revoked': 'turned off',
   ...ORGANISATION_DID,
+  'course.survey_changed': 'changed the feedback asked for in',
   ...COURSE_DID,
   'course.picture_ordered': 'had a picture made for',
   'library_item.created': 'added',

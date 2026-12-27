@@ -16,4 +16,5 @@ export const pageItem = (key: string, was: DraftItem | undefined, written: Writt
   description: was?.description ?? null,
   content: contentOf(was, written),
   started: was?.started ?? false,
+  package: was?.package,
 });

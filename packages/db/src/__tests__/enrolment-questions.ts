@@ -16,10 +16,17 @@ const OTHER_NAMES = [
   /\.query\.enrolments\.find\w+\(\{\s*where:\s*\(\s*(\w+)/g,
 ];
 
+/**
+ * `from enrolments where removed_at is null`: the column has no name before it. Only as far as the
+ * SQL of that template goes, where a column of another table there is counted too.
+ */
+const BARE =
+  /\b(?:from|join|update)\s+(?:enrolments|\$\{(?:schema\.)?enrolments\})(?=\s+(?:where|set|on)\b|\s*,)[^`]*?(?<![.\w}])removed_at\s+is\s+null\b/gi;
+
 export function questionsIn(text: string): number {
   const found = OTHER_NAMES.flatMap((way) => [...text.matchAll(way)].map(([, name]) => name));
   // `e` is what SQL calls it almost everywhere, also in a part that is written elsewhere.
   const names = [...new Set(['enrolments', 'e', ...found])].join('|');
   const stands = new RegExp(String.raw`\b(?:${names})(?:\.|\}\.)(?:removedAt|removed_at)\b`, 'g');
-  return text.match(stands)?.length ?? 0;
+  return (text.match(stands)?.length ?? 0) + (text.match(BARE)?.length ?? 0);
 }

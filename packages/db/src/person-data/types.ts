@@ -16,8 +16,8 @@ export type PersonRow = Record<string, unknown>;
 /** A table whose rows about a person go into the file of their data. */
 export interface GivenTable {
   table: PgTable;
-  /** Oldest first, with the key to break ties. */
-  time: AnyPgColumn<{ data: Date }>;
+  /** Oldest first, with the key to break ties. Use just the key for untimed survey outcomes. */
+  time: AnyPgColumn<{ data: Date }> | null;
   file: PersonFile;
   /** What its rows are called in that file. */
   as: string;
