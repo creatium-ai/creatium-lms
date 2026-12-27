@@ -521,6 +521,56 @@ describe('an answer to an earlier report after a later one failed', () => {
   });
 });
 
+describe('an earlier report that fails after a later one was answered', () => {
+  /** The beat's report is on its way when the tab is hidden, whose own report is saved first. */
+  async function savedBesideAReport() {
+    const player = setUp();
+    player.reporter.wake();
+    await player.pass(EVERY + 5);
+    player.video.playing = false;
+    player.reporter.leaving();
+    await player.answerLast(ok({ timeSpentSeconds: EVERY + 5 }));
+    return player;
+  }
+
+  it.each([
+    ['is lost', OFFLINE],
+    ['finds the sign-in run out', refused('unauthenticated', 401)],
+  ])('says nothing when it %s, as the later one carried it too', async (_, failure) => {
+    const player = await savedBesideAReport();
+    await player.answer(failure);
+    expect(player.view()).toMatchObject({ retrying: false, waiting: false, stopped: null });
+    await player.pass(EVERY * 2);
+    expect(player.sent).toHaveLength(2);
+  });
+
+  it('leaves the next beat of a video that plays on', async () => {
+    const player = await savedBesideAReport();
+    player.play();
+    await player.answer(OFFLINE);
+    await player.pass(EVERY);
+    expect(player.sent.at(-1)?.watchedSeconds).toBe(EVERY * 2 + 5);
+  });
+
+  it('leaves the later one to say it when that is still on its way', async () => {
+    const player = setUp();
+    player.reporter.wake();
+    await player.pass(EVERY + 5);
+    player.pause();
+    player.reporter.leaving();
+    await player.answer(OFFLINE);
+    expect(player.view()).toMatchObject({ retrying: false, waiting: true });
+    await player.answer(OFFLINE);
+    expect(player.view()).toMatchObject({ retrying: true, waiting: true });
+  });
+
+  it('still ends the player when the launch is over, with nothing lost', async () => {
+    const player = await savedBesideAReport();
+    await player.answer(refused('launch_superseded', 409));
+    expect(player.view()?.stopped).toEqual({ code: 'launch_superseded', requestId: null });
+  });
+});
+
 describe('a refusal that finds work waiting', () => {
   it.each([
     ['had failed before', true],

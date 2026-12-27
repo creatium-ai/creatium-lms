@@ -66,6 +66,9 @@ const EPSILON = 0.05;
 // Answers in a row that credit nothing before a paused player stops asking.
 const MAX_STALLED = 2;
 
+const mayPass = (failure: ClientFailure): boolean =>
+  isTransient(failure) || failure.code === UNAUTHENTICATED;
+
 class ProgressReporter implements Reporter {
   private server: AttemptProgress;
   private stopped: Stopped | null = null;
@@ -168,8 +171,12 @@ class ProgressReporter implements Reporter {
     }
     if (result.ok) {
       this.saved(result.data, body);
-    } else {
+    } else if (body === this.lastSent || !mayPass(result.failure)) {
       this.failed(result.failure);
+    } else {
+      // The later report carries all of this one: its answer says how that went.
+      this.goOn();
+      this.show();
     }
   }
 
