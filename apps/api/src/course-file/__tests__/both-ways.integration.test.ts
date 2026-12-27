@@ -24,6 +24,10 @@ const nested = courseXml().replace(
   /<au[^]*<\/au>/,
   `<block id="https://a.test/1">${TEXTS}<block id="https://a.test/2">${TEXTS}$&</block></block>`,
 );
+const withParameters = manifest12().replace(
+  'identifierref="res1"',
+  `$& parameters="?a=${'x'.repeat(5000)}"`,
+);
 
 const SHAPES = [
   ['a SCORM 1.2 package', 'scorm', scorm(manifest12()), 1],
@@ -36,6 +40,7 @@ const SHAPES = [
     ),
     1,
   ],
+  ['a long address', 'scorm', scorm(withParameters), 1],
   ['a SCORM 2004 package with settings', 'scorm', scorm(manifest2004()), 1],
   ['a manifest with a warning', 'scorm', scorm(manifest12().replace('>80<', '>much<')), 1],
   ['a cmi5 package', 'cmi5', cmi5Zip(), 1],
