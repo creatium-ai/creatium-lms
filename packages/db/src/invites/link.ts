@@ -49,6 +49,7 @@ async function nextLink(tx: Transaction, inviteId: string, link: NewLink) {
       expiresAt: link.expiresAt,
       sendCount: sql`${personInvites.sendCount} + 1`,
       lastMailOutcome: null,
+      mailBegunAt: null,
     })
     .where(eq(personInvites.id, inviteId))
     .returning({ id: personInvites.id, sendCount: personInvites.sendCount });

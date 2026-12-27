@@ -97,6 +97,8 @@ export interface InviteSummary {
   sendCount: number;
   /** Empty when the mail server was never heard back from. */
   mail: InviteMailOutcome | null;
+  /** Empty as long as nobody tried to hand the mail to the mail server. */
+  mailBegunAt: Date | null;
 }
 
 export interface RoleHeldAnywhere {

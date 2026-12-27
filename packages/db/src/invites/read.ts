@@ -86,6 +86,7 @@ export async function invitesOf(
       expiresAt: personInvites.expiresAt,
       sendCount: personInvites.sendCount,
       mail: personInvites.lastMailOutcome,
+      mailBegunAt: personInvites.mailBegunAt,
     })
     .from(personInvites)
     .innerJoin(users, eq(users.id, personInvites.userId))

@@ -12,7 +12,7 @@ export const INVITE_LIMITS = {
   /** The shortest wait between two sends to the same person. */
   resendSeconds: 60,
   /** After this an invite whose mail has no answer yet is not on its way any more. */
-  answerSeconds: 45,
+  answerSeconds: 60,
   token: 200,
   /** A first password chosen through a link. The sign-in server's own rules come on top. */
   passwordMin: 8,
