@@ -1,6 +1,6 @@
 'use client';
 
-import { WORD_SIZES } from '@open-lms/contracts';
+import { WORD_FONTS, WORD_SIZES } from '@open-lms/contracts';
 import type { Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
 import type { JSX } from 'react';
@@ -10,7 +10,16 @@ import { WRITE_COPY as C } from './write-copy';
 
 const NAMES = ['strike', 'superscript', 'subscript', 'code'] as const;
 const SIZE_NAMES = { small: C.small, large: C.large, huge: C.huge } as const;
-const MARKS = ['bold', 'italic', 'underline', ...NAMES, 'color', 'highlight', 'size'] as const;
+const MARKS = [
+  'bold',
+  'italic',
+  'underline',
+  ...NAMES,
+  'color',
+  'highlight',
+  'font',
+  'size',
+] as const;
 
 const read = ({ editor }: { editor: Editor }) => ({
   on: NAMES.filter((name) => editor.isActive(name)),
@@ -20,6 +29,29 @@ const read = ({ editor }: { editor: Editor }) => ({
 /** Takes every look away, and leaves the words and where they lead to. */
 export function plain(editor: Editor): void {
   MARKS.reduce((go, name) => go.unsetMark(name), editor.chain().focus()).run();
+}
+
+const FONT_NAMES = { sans: 'Sans', serif: 'Serif', mono: 'Mono' } as const;
+
+export function FontChoice({ editor }: { editor: Editor }): JSX.Element {
+  const font = useEditorState({
+    editor,
+    selector: () => String(editor.getAttributes('font').name ?? ''),
+  });
+  const choose = (name: string) => {
+    const go = editor.chain().focus();
+    (name === '' ? go.unsetMark('font') : go.setMark('font', { name })).run();
+  };
+  return (
+    <S.Style aria-label="Font" value={font} onChange={({ target }) => choose(target.value)}>
+      <option value="">Default</option>
+      {WORD_FONTS.map((one) => (
+        <option key={one} value={one}>
+          {FONT_NAMES[one]}
+        </option>
+      ))}
+    </S.Style>
+  );
 }
 
 export function SizeChoice({ editor, size }: { editor: Editor; size: string }): JSX.Element {

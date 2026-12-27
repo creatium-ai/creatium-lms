@@ -23,20 +23,29 @@ export type PageColor = z.infer<typeof PageColor>;
 export const WORD_SIZES = ['small', 'large', 'huge'] as const;
 export type WordSize = (typeof WORD_SIZES)[number];
 
+// Stable family names keep the page portable without embedding font files or URLs.
+export const WORD_FONTS = ['sans', 'serif', 'mono'] as const;
+export type WordFont = (typeof WORD_FONTS)[number];
+
 export type PageMark =
+  | { type: 'font'; attrs: { name: WordFont } }
   | { type: PlainMark }
   | { type: 'link'; attrs: { href: string } }
   | { type: 'color' | 'highlight'; attrs: { color: PageColor } }
   | { type: 'size'; attrs: { size: WordSize } };
 
 /** As many as there are kinds. */
-const MAX_MARKS = 11;
+const MAX_MARKS = 12;
 
 export const marksWith = (href: z.ZodType<string, string>): z.ZodType<PageMark[], PageMark[]> =>
   z
     .array(
       z.discriminatedUnion('type', [
         z.strictObject({ type: z.enum(PLAIN_MARKS) }),
+        z.strictObject({
+          type: z.literal('font'),
+          attrs: z.strictObject({ name: z.enum(WORD_FONTS) }),
+        }),
         z.strictObject({ type: z.literal('link'), attrs: z.strictObject({ href }) }),
         z.strictObject({
           type: z.enum(['color', 'highlight']),

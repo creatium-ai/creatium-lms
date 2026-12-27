@@ -46,6 +46,7 @@ describe('a page as it is read', () => {
         text('2', { type: 'superscript' }),
         text('x', { type: 'subscript' }),
         text('npm', { type: 'code' }),
+        text('sample', { type: 'font', attrs: { name: 'mono' } }),
         text('big', { type: 'size', attrs: { size: 'large' } }),
         text('ours', { type: 'color', attrs: { color: 'main' } }),
         text('mine', { type: 'highlight', attrs: { color: '#FFFF00' } }),
@@ -58,6 +59,7 @@ describe('a page as it is read', () => {
       'x',
       'npm',
     ]);
+    expect(of('[data-word-font="mono"]')?.textContent).toBe('sample');
     expect(of('[data-size="large"]')?.textContent).toBe('big');
     expect(of('[data-color="main"]')?.textContent).toBe('ours');
     expect(of('mark')?.style.getPropertyValue('--highlight-dark')).toMatch(/^#[0-9A-F]{6}$/i);
