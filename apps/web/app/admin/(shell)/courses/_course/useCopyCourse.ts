@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Course } from '../../../../_api/course-shape';
 import { newId } from '../../../../_ui/new-id';
 import { copyCourseAction } from '../_actions/actions';
@@ -25,14 +25,31 @@ function whyNot(result: Exclude<CopyResult, { kind: 'copied' }>): string {
   return result.kind === 'no_room' ? result.why : failureText(result, C.refused);
 }
 
-/** Copies one course, then opens the copy, which is a draft. */
-export function useCopyCourse({ id, title }: Pick<Course, 'id' | 'title'>): Copying {
+type Copied = Pick<Course, 'id' | 'title' | 'updatedAt'>;
+
+/**
+ * Kept until a copy answers: a press after a lost answer then makes no second one. Not once the
+ * course is another, or may be: the API would answer with the copy made before that change.
+ */
+function useKey({ updatedAt }: Copied, isChanging: boolean) {
+  const key = useRef<string | null>(null);
+  useEffect(() => {
+    key.current = null;
+  }, [updatedAt, isChanging]);
+  return key;
+}
+
+/**
+ * Copies one course, then opens the copy, which is a draft. `isChanging` while something else on
+ * the page is changing the course: that can be saved without the page being told.
+ */
+export function useCopyCourse(course: Copied, isChanging: boolean): Copying {
+  const { id, title } = course;
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
   const sending = useRef(false);
-  // Kept until a copy answers: a press after a lost answer then makes no second one.
-  const key = useRef<string | null>(null);
+  const key = useKey(course, isChanging);
   // Whatever fails here ends as no answer: the button must not stay busy.
   const askForCopy = async (): Promise<CopyResult> => {
     try {

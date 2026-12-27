@@ -64,9 +64,9 @@ function Facts({
 /** The facts about a course with the ways to change them, and who gets it. */
 export function DetailsPanel(props: DetailsPanelProps): JSX.Element {
   const { course, state, content, publishing, mayRead, assigned } = props;
-  const copying = useCopyCourse(course);
   const deleting = useDeleteCourse(course, props.onLeaving);
   const changing = useChangeTool(course, props.learners);
+  const copying = useCopyCourse(course, changing.step !== null);
   const tool = toolNameOf(course, props.tools);
   return (
     <S.Columns data-both={Boolean(assigned) || undefined}>

@@ -3,7 +3,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aCoach, aCourse, COURSE_ID } from '../../../../../../test/courses';
 import { renderInTheme } from '../../../../../../test/render';
-import { copyCourseAction } from '../../_actions/actions';
+import { changeToolAction, copyCourseAction } from '../../_actions/actions';
 import type { CopyResult } from '../../_actions/copy';
 import { defaultPhotoOf } from '../../_cover/picture';
 import { abilitiesOf } from '../abilities';
@@ -12,20 +12,35 @@ import { CourseScreen, type Mark } from '../CourseScreen';
 const COPY_ID = '22222222-2222-4222-8222-222222222299';
 const router = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() };
 vi.mock('next/navigation', () => ({ useRouter: () => router, usePathname: () => '/' }));
-vi.mock('../../_actions/actions', () => ({ copyCourseAction: vi.fn() }));
+vi.mock('../../_actions/actions', () => ({
+  changeToolAction: vi.fn(),
+  copyCourseAction: vi.fn(),
+}));
 
 const COURSE = aCourse({ content: null, moduleCounts: { modules: 1, items: 1 } });
+const TOOLS = [
+  { id: '22222222-2222-4222-8222-2222222222a1', name: 'Quiz tool' },
+  { id: '22222222-2222-4222-8222-2222222222a2', name: 'Practice coach' },
+];
+const OF_TOOL = aCourse({
+  published: false,
+  content: { kind: 'lti', toolId: TOOLS[0]?.id ?? '', url: 'https://quiz.example.org/launch' },
+});
+const screenOf = (mark: Mark, course: typeof COURSE) => (
+  <CourseScreen
+    view={{ kind: 'course', course }}
+    assigned={null}
+    learners={null}
+    abilities={abilitiesOf(['courses.manage'])}
+    mark={mark}
+    tools={course.content?.kind === 'lti' ? { kind: 'list', tools: TOOLS } : undefined}
+  />
+);
+/** What it returns shows the course as it was read again. */
 const show = (mark: Mark = null, course = COURSE) => {
-  renderInTheme(
-    <CourseScreen
-      view={{ kind: 'course', course }}
-      assigned={null}
-      learners={null}
-      abilities={abilitiesOf(['courses.manage'])}
-      mark={mark}
-    />,
-  );
+  const { rerender } = renderInTheme(screenOf(mark, course));
   fireEvent.click(screen.getByRole('tab', { name: /^Details/ }));
+  return (now: typeof COURSE) => rerender(screenOf(mark, now));
 };
 const copyButton = () =>
   within(screen.getByRole('group', { name: 'Course details' })).getByRole('button', {
@@ -77,6 +92,50 @@ describe('copying a course from its page', () => {
   it('asks with the same key again while no answer has come', async () => {
     await pressTwice(new Error('lost'), /could not be reached/);
     expect(keys()[1]).toBe(keys()[0]);
+  });
+
+  /** Presses Copy without an answer, does what is given, and presses Copy again. */
+  async function pressAround(
+    course: typeof COURSE,
+    change: (again: ReturnType<typeof show>) => void | Promise<void>,
+  ) {
+    vi.mocked(copyCourseAction).mockRejectedValueOnce(new Error('lost'));
+    const again = show(null, course);
+    fireEvent.click(copyButton());
+    await screen.findByText(/could not be reached/);
+    await change(again);
+    fireEvent.click(copyButton());
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+  }
+
+  it('asks with the same key when the page was read again and the course is as it was', async () => {
+    await pressAround(COURSE, (again) => again({ ...COURSE }));
+    expect(keys()[1]).toBe(keys()[0]);
+  });
+
+  it('asks for a new copy once the course is another than at the last press', async () => {
+    const now = { ...COURSE, title: 'Second edition', updatedAt: '2026-12-01T10:00:00.000Z' };
+    await pressAround(COURSE, (again) => again(now));
+    expect(keys()[1]).not.toBe(keys()[0]);
+  });
+
+  it('asks for a new copy after a change of the tool, though that had no answer either', async () => {
+    vi.mocked(changeToolAction).mockRejectedValue(new Error('lost'));
+    await pressAround(OF_TOOL, async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Change tool' }));
+      fireEvent.change(screen.getByRole('textbox', { name: 'Link for this course' }), {
+        target: { value: 'https://quiz.example.org/part-2' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await screen.findAllByText(/could not be reached/);
+      await waitFor(() => expect(changeToolAction).toHaveBeenCalled());
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Cancel' })).toHaveProperty('disabled', false),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+    expect(keys()[1]).not.toBe(keys()[0]);
   });
 
   it('works over plain http, where there is no randomUUID', async () => {
