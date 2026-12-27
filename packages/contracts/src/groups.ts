@@ -74,6 +74,8 @@ export type GroupSeen = z.infer<typeof GroupSeen>;
 export const NewGroupBody = z.strictObject({
   name: GroupName,
   description: GroupDescription.optional(),
+  /** Send the same one again after a lost answer, and the answer is the group already made. */
+  key: z.guid().optional(),
 });
 export type NewGroupBody = z.infer<typeof NewGroupBody>;
 
