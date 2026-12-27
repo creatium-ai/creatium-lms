@@ -6,9 +6,9 @@ import * as S from './preview-styles';
 import { Footer } from './styles';
 
 const COURSES = [
-  { name: 'Code of conduct', due: '1 day late, was due December 26', action: 'Continue' },
-  { name: 'Fire safety basics', due: 'Due tomorrow, December 28', action: 'Continue' },
-  { name: 'Lifting safely', due: 'Due in 3 days, December 30', action: 'Start' },
+  { name: 'Code of conduct', due: 'Was due yesterday · December 26, 2026', action: 'Continue' },
+  { name: 'Fire safety basics', due: 'Due tomorrow · December 28, 2026', action: 'Continue' },
+  { name: 'Lifting safely', due: 'Due in 3 days · December 30, 2026', action: 'Start' },
 ];
 
 /** A sample only. No learner data, links or email actions. */
@@ -22,8 +22,8 @@ function Sample(): JSX.Element {
         Northwind Learning
       </S.Sender>
       <div>
-        <S.Heading>3 courses to finish</S.Heading>
-        <S.Note>Hi Amira, pick up where you left off.</S.Note>
+        <S.Heading>Hi Amira,</S.Heading>
+        <S.Note>You have 3 courses to complete at Northwind Learning.</S.Note>
       </div>
       <S.Courses>
         {COURSES.map(({ name, due, action }, index) => (
@@ -36,8 +36,11 @@ function Sample(): JSX.Element {
           </S.Course>
         ))}
       </S.Courses>
-      <S.Sender>Open my courses</S.Sender>
-      <S.Disclaimer>You get this because Northwind Learning gave you these courses.</S.Disclaimer>
+      <S.Disclaimer>
+        This is an automated message. Please do not reply.
+        <br />
+        You&apos;re receiving this because you have an account at Northwind Learning.
+      </S.Disclaimer>
     </S.Email>
   );
 }

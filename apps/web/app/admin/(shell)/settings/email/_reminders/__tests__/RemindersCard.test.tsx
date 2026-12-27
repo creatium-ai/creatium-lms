@@ -237,7 +237,18 @@ it('previews sample courses without links or a settings change', async () => {
   see.focus();
   fireEvent.click(see);
   const dialog = await screen.findByRole('dialog', { name: 'Reminder email preview' });
-  expect(within(dialog).getByText('Code of conduct')).toBeTruthy();
+  const sample = within(dialog);
+  expect(sample.getByText('Hi Amira,')).toBeTruthy();
+  expect(sample.getByText('You have 3 courses to complete at Northwind Learning.')).toBeTruthy();
+  expect(sample.getByText('Code of conduct')).toBeTruthy();
+  expect(sample.getByText('Was due yesterday · December 26, 2026')).toBeTruthy();
+  expect(sample.getByText('Due tomorrow · December 28, 2026')).toBeTruthy();
+  expect(sample.getByText('Due in 3 days · December 30, 2026')).toBeTruthy();
+  expect(sample.queryByText('Open my courses')).toBeNull();
+  expect(dialog.textContent).toContain('This is an automated message. Please do not reply.');
+  expect(dialog.textContent).toContain(
+    "You're receiving this because you have an account at Northwind Learning.",
+  );
   expect(within(dialog).getAllByRole('listitem')).toHaveLength(3);
   expect(within(dialog).queryByRole('link')).toBeNull();
   fireEvent.keyDown(dialog, { key: 'Escape' });
