@@ -39,6 +39,7 @@ export function Adding({ adding }: { adding: AddingState }): JSX.Element {
         <Writer
           title={page.open.title}
           pageId={page.open.pageId}
+          renamed={page.renamed}
           onWritten={page.written}
           onClose={page.close}
           onLeave={page.leave}

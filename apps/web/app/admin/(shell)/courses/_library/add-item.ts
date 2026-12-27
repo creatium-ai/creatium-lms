@@ -8,12 +8,18 @@ import {
 } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
-import { addLibraryItem, changeLibraryItem, type LibraryItem } from '../../../../_api/library';
+import type { ApiResult } from '../../../../_api/admin-call';
+import {
+  addLibraryItem,
+  changeLibraryItem,
+  fetchLibraryItem,
+  type LibraryItem,
+} from '../../../../_api/library';
 import { failureOf, type Failure } from '../_actions/outcome';
 import { changesOf, itemValuesOf } from './change/item-values';
 import type { LinkedContent } from './copy';
 import { checkItem, errorsOfPaths, type ItemErrors } from './item-form';
-import { LIBRARY_PATH } from './library-state';
+import { LIBRARY_PATH, MOST_NAMES } from './library-state';
 import { toLibraryCard, type LibraryCard } from './load';
 
 export type AddItemResult =
@@ -50,6 +56,8 @@ const NewPage = z.strictObject({
 const ChangedPage = z.strictObject({
   id: z.guid(),
   title: PageTitle.optional(),
+  /** Sent with a new name: those it had for the sender, also in saves that got no answer. */
+  was: z.array(PageTitle).max(MOST_NAMES).default([]),
   pageId: z.guid().optional(),
 });
 const WrittenPage = z.union([NewPage, ChangedPage]);
@@ -59,38 +67,71 @@ export interface KeptPage {
   title: string;
   pageId: string | null;
 }
-export type KeepPageResult = ({ kind: 'kept' } & KeptPage) | Failure;
+/** `renamed`: someone else gave it this name meanwhile, so that of the sender was not saved. */
+export type KeepPageResult = ({ kind: 'kept' | 'renamed' } & KeptPage) | Failure;
 
 const contentOf = (pageId: string) => ({ kind: 'page', pageId }) as const;
 
-function sendPage(written: z.infer<typeof WrittenPage>) {
-  if (written.id === null) {
-    const { key, title, pageId } = written;
-    return addLibraryItem({
-      key,
-      title,
-      description: null,
-      content: contentOf(pageId),
-      thumbnailUrl: null,
-    });
+const asKept = ({ id, title, content }: LibraryItem): KeptPage => ({
+  ...{ id, title, pageId: content.kind === 'page' ? content.pageId : null },
+});
+
+function resultOf(answer: ApiResult<LibraryItem>): KeepPageResult {
+  if (!answer.ok) {
+    return failureOf(answer);
   }
-  const { id, pageId, ...title } = written;
-  return changeLibraryItem(id, { ...title, ...(pageId && { content: contentOf(pageId) }) });
+  revalidatePath(LIBRARY_PATH);
+  return { kind: 'kept', ...asKept(answer.data) };
+}
+
+const addPage = ({ key, title, pageId }: z.infer<typeof NewPage>) =>
+  addLibraryItem({
+    key,
+    title,
+    description: null,
+    content: contentOf(pageId),
+    thumbnailUrl: null,
+  });
+
+type PageChange = Omit<z.infer<typeof ChangedPage>, 'was'>;
+
+const changePage = ({ id, title, pageId }: PageChange, seenUpdatedAt?: string) =>
+  changeLibraryItem(id, {
+    ...(title === undefined ? {} : { title }),
+    ...(pageId && { content: contentOf(pageId) }),
+    ...(seenUpdatedAt && { seenUpdatedAt }),
+  });
+
+/** Gives a page a new name, unless someone else did so meanwhile. Its words are kept anyway. */
+async function renamePage(
+  { id, title, pageId }: PageChange & { title: string },
+  was: readonly string[],
+): Promise<KeepPageResult> {
+  const now = await fetchLibraryItem(id);
+  if (!now.ok) {
+    return failureOf(now);
+  }
+  if ([title, ...was].includes(now.data.title)) {
+    return resultOf(await changePage({ id, title, pageId }, now.data.updatedAt));
+  }
+  const words = pageId ? resultOf(await changePage({ id, pageId })) : asKept(now.data);
+  return 'kind' in words && words.kind !== 'kept' ? words : { ...words, kind: 'renamed' };
+}
+
+async function sendPage(written: z.infer<typeof WrittenPage>): Promise<KeepPageResult> {
+  if (written.id === null) {
+    return resultOf(await addPage(written));
+  }
+  const { was, title, ...page } = written;
+  return title === undefined
+    ? resultOf(await changePage(page))
+    : renamePage({ ...page, title }, was);
 }
 
 /** Keeps a page someone wrote as an item of the library. Its words are kept by themselves. */
 export async function keepPage(input: unknown): Promise<KeepPageResult> {
   const written = WrittenPage.safeParse(input);
-  if (!written.success) {
-    return { kind: 'failed', requestId: null };
-  }
-  const answer = await sendPage(written.data);
-  if (!answer.ok) {
-    return failureOf(answer);
-  }
-  revalidatePath(LIBRARY_PATH);
-  const { id, title, content } = answer.data;
-  return { kind: 'kept', id, title, pageId: content.kind === 'page' ? content.pageId : null };
+  return written.success ? sendPage(written.data) : { kind: 'failed', requestId: null };
 }
 
 /** Added only when the item has what was sent: an earlier try may have been changed since. */

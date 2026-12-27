@@ -5,7 +5,7 @@ import type { LessonPage } from '@open-lms/contracts';
 import { Button, Notice, Spinner } from '@open-lms/maker-ui';
 import { useEffect, useState, type JSX } from 'react';
 import { PAGE_CALLS } from './pages-client';
-import { useWriting, type Written } from './useWriting';
+import { useWriting, type Renamed, type Written } from './useWriting';
 import { WRITE_COPY as C } from './write-copy';
 import * as S from './write-styles';
 import { WritingScreen } from './WritingScreen';
@@ -17,6 +17,7 @@ export interface PageWriterProps {
   pageId: string | null;
   /** The page is that of something else, such as the library: a change goes into a new one. */
   isCopy?: boolean;
+  renamed?: Renamed;
   /** Each time something was kept, and once at the end. */
   onWritten: (written: Written) => void;
   onClose: () => void | Promise<boolean>;

@@ -8,12 +8,13 @@ import { SaveNote } from './SaveNote';
 import { Sheet } from './Sheet';
 import { usePageEditor, type Pictures } from './usePageEditor';
 import { usePictures } from './usePictures';
-import type { Writing } from './useWriting';
+import type { Renamed, Writing } from './useWriting';
 import { WRITE_COPY as C } from './write-copy';
 import * as S from './write-styles';
 
 export interface WritingScreenProps {
   writing: Writing;
+  renamed?: Renamed;
   /** Reads the page again, for what someone else saved. */
   onReread: () => void;
   /** Everything is kept. False when what holds the page could not keep it: the screen stays. */

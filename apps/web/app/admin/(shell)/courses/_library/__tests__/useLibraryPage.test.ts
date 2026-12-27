@@ -1,4 +1,4 @@
-import type { UpdateLibraryItemBody } from '@open-lms/contracts';
+import type { AddLibraryItemBody, UpdateLibraryItemBody } from '@open-lms/contracts';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aLibraryItem } from '../../../../../../test/library';
@@ -6,7 +6,11 @@ import type { LibraryItem } from '../../../../../_api/library';
 import { toLibraryCard } from '../load';
 import { useLibraryPage } from '../useLibraryPage';
 
-const api = vi.hoisted(() => ({ addLibraryItem: vi.fn(), changeLibraryItem: vi.fn() }));
+const api = vi.hoisted(() => ({
+  addLibraryItem: vi.fn(),
+  changeLibraryItem: vi.fn(),
+  fetchLibraryItem: vi.fn(),
+}));
 vi.mock('../../../../../_api/library', () => api);
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 // The real action, without the server around it.
@@ -21,14 +25,22 @@ const pageItem = (title: string): LibraryItem =>
 
 /** What the library has. */
 let stored: LibraryItem;
-const change = async (_id: string, body: UpdateLibraryItemBody) => {
-  stored = { ...stored, ...body } as LibraryItem;
+let changes: number;
+const put = (fields: object) => {
+  changes += 1;
+  const updatedAt = new Date(Date.UTC(2026, 11, 1, 0, 0, changes)).toISOString();
+  stored = { ...stored, ...fields, updatedAt };
+};
+const change = async (_id: string, { seenUpdatedAt, ...body }: UpdateLibraryItemBody) => {
+  if (seenUpdatedAt !== undefined && seenUpdatedAt !== stored.updatedAt) {
+    return { ok: false, kind: 'conflict' };
+  }
+  put(body);
   return { ok: true, data: stored };
 };
-const rename = (title: string) => {
-  stored = { ...stored, title };
-};
-const sent = () => api.changeLibraryItem.mock.calls.map(([, body]) => body as unknown);
+const rename = (title: string) => put({ title });
+const sent = () =>
+  api.changeLibraryItem.mock.calls.map(([, { seenUpdatedAt: _, ...body }]) => body as unknown);
 
 const show = () => renderHook(() => useLibraryPage(vi.fn(), vi.fn())).result;
 type Shown = ReturnType<typeof show>;
@@ -44,6 +56,8 @@ function goOn(): Shown {
 beforeEach(() => {
   vi.resetAllMocks();
   stored = pageItem('Our plan');
+  changes = 0;
+  api.fetchLibraryItem.mockImplementation(async () => ({ ok: true, data: stored }));
   api.changeLibraryItem.mockImplementation(change);
 });
 afterEach(cleanup);
@@ -98,6 +112,70 @@ describe('writing on in a page of the library', () => {
     await close(shown);
     expect(stored.title).toBe('Our new plan');
     expect(shown.current.open).toBeNull();
+  });
+});
+
+describe('a page of the library that two people give a new name', () => {
+  const THEIRS = 'Our plan for spring';
+  const MINE = 'Our new plan';
+  async function clash(pageId = PAGE): Promise<Shown> {
+    const shown = goOn();
+    rename(THEIRS);
+    await write(shown, MINE, pageId);
+    await close(shown);
+    return shown;
+  }
+  const settle = (shown: Shown, title?: string) =>
+    act(async () => shown.current.renamed?.settle(title));
+
+  it('keeps the first name, and the second person hears of it', async () => {
+    const shown = await clash();
+    expect(stored.title).toBe(THEIRS);
+    expect(shown.current.renamed?.title).toBe(THEIRS);
+    expect(shown.current.open).not.toBeNull();
+  });
+
+  it('keeps the words of the second one all the same', async () => {
+    await clash(NEW_PAGE);
+    expect(stored).toMatchObject({ title: THEIRS, content: { kind: 'page', pageId: NEW_PAGE } });
+  });
+
+  it.each([
+    ['the name that was there', THEIRS, THEIRS],
+    ['their own', undefined, MINE],
+  ])('takes %s when the second one says so', async (_whose, chosen, title) => {
+    const shown = await clash();
+    await settle(shown, chosen);
+    expect(shown.current.renamed).toBeUndefined();
+    await close(shown);
+    expect(stored.title).toBe(title);
+    expect(shown.current.open).toBeNull();
+  });
+
+  it('does not take a name of their own, whose answer was lost, for that of someone else', async () => {
+    const shown = goOn();
+    api.changeLibraryItem.mockImplementationOnce(async (id, body) => {
+      await change(id, body);
+      return LOST;
+    });
+    await write(shown, MINE);
+    await write(shown, 'Our newest plan');
+    await close(shown);
+    expect(stored.title).toBe('Our newest plan');
+    expect(shown.current.renamed).toBeUndefined();
+  });
+
+  it('writes nothing over a name that came between the look and the save', async () => {
+    const shown = goOn();
+    api.fetchLibraryItem.mockImplementationOnce(async () => {
+      const data = stored;
+      rename(THEIRS);
+      return { ok: true, data };
+    });
+    await write(shown, MINE);
+    expect(stored.title).toBe(THEIRS);
+    await close(shown);
+    expect(shown.current.renamed?.title).toBe(THEIRS);
   });
 });
 
@@ -193,5 +271,99 @@ describe('a new page that someone else changed after its first answer was lost',
 
     expect(shown.current.open).not.toBeNull();
     expect(sent()).toEqual([]);
+  });
+});
+
+describe('a new page whose first answer was lost and that gets another name', () => {
+  /** As the API does: a try that comes again changes the item, unless somebody else has. */
+  function losingTheFirst(between: () => void = () => undefined) {
+    let isOthers = false;
+    const others = (title: string) => {
+      isOthers = true;
+      rename(title);
+    };
+    const add = ({ title, content }: AddLibraryItemBody) => {
+      if (!isOthers) {
+        put({ title, content });
+      }
+      return { ok: true, data: stored };
+    };
+    api.addLibraryItem.mockImplementation(async (body) => add(body));
+    api.addLibraryItem.mockImplementationOnce(async (body) => {
+      add(body);
+      between();
+      return LOST;
+    });
+    const shown = show();
+    act(() => shown.current.write());
+    return { shown, others };
+  }
+  const settle = (shown: Shown, title?: string) =>
+    act(async () => shown.current.renamed?.settle(title));
+
+  it('is renamed at once, though the first try did arrive', async () => {
+    const { shown } = losingTheFirst();
+    await write(shown, 'Our plan');
+    await write(shown, 'Our new plan');
+    await write(shown, 'Our newest plan');
+    await close(shown);
+    expect(stored.title).toBe('Our newest plan');
+    expect(shown.current).toMatchObject({ open: null, meanwhile: null, renamed: undefined });
+  });
+
+  it.each([
+    ['theirs', 'Theirs now', 'Theirs now'],
+    ['mine', undefined, 'Our new plan'],
+  ])('asks whose name it keeps when a colleague gave it one: %s', async (_, chosen, title) => {
+    const { shown, others } = losingTheFirst(() => others('Theirs now'));
+    await write(shown, 'Our plan');
+    await write(shown, 'Our new plan');
+    await close(shown);
+    expect(stored.title).toBe('Theirs now');
+    expect(shown.current.renamed?.title).toBe('Theirs now');
+    // Words that say to press Done again would be wrong: that does not choose.
+    expect(shown.current.meanwhile).toBeNull();
+    await close(shown);
+    expect(stored.title).toBe('Theirs now');
+    expect(shown.current.open).not.toBeNull();
+
+    await settle(shown, chosen);
+    await close(shown);
+    expect(stored.title).toBe(title);
+    expect(shown.current.open).toBeNull();
+  });
+
+  it('hears of a name from after the one it was told of', async () => {
+    const { shown, others } = losingTheFirst(() => others('Theirs now'));
+    await write(shown, 'Our plan', NEW_PAGE);
+    put({ content: { kind: 'page', pageId: PAGE } });
+    await close(shown);
+    expect(shown.current.meanwhile).toMatch(/“Theirs now”.*Its words there are not these/);
+    rename('Theirs again');
+    await close(shown);
+    expect(stored.title).toBe('Theirs again');
+    expect(shown.current.renamed?.title).toBe('Theirs again');
+    expect(shown.current.meanwhile).toBeNull();
+  });
+});
+
+describe('a name from someone else that came with another answer', () => {
+  it('is not taken for one the writer knows', async () => {
+    const shown = goOn();
+    rename('Our plan for spring');
+    await write(shown, 'Our plan', NEW_PAGE);
+    await write(shown, 'Our new plan', NEW_PAGE);
+    expect(stored.title).toBe('Our plan for spring');
+    expect(shown.current.renamed?.title).toBe('Our plan for spring');
+  });
+
+  it('can still be chosen from when the answer to Done is lost', async () => {
+    const shown = goOn();
+    rename('Our plan for spring');
+    await write(shown, 'Our new plan');
+    api.fetchLibraryItem.mockResolvedValueOnce(LOST);
+    await close(shown);
+    expect(shown.current.open).not.toBeNull();
+    expect(shown.current.renamed?.title).toBe('Our plan for spring');
   });
 });
