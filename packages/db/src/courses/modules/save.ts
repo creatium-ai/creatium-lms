@@ -168,6 +168,17 @@ async function completed(
 const closedIn = ({ published }: CourseRow, { plan, modules }: Ready): NamedItem | undefined =>
   published ? closedItem(modules) : closedItem([{ items: plan.items.added }]);
 
+/** Undefined when it names a page that is not the company's, or that the sweep just took. */
+const withItsPages = async (tx: Transaction, { organisationId }: CourseRow, plan: ModulePlan) =>
+  (await haveAllPages(tx, organisationId, pagesOf(plan))) ? withOwnPages(tx, plan) : undefined;
+
+const noteChange = (tx: Transaction, actor: AuditActor, targetId: string, counts: ModuleCounts) =>
+  recordAudit(tx, actor, {
+    action: 'course.modules_changed',
+    targetId,
+    details: countsToRecord(counts),
+  });
+
 async function saveInto(
   tx: Transaction,
   actor: AuditActor,
@@ -196,21 +207,16 @@ async function saveInto(
   if (course.published && !canBePublished(ready.modules)) {
     return { status: 'not_launchable' };
   }
-  if (!(await haveAllPages(tx, course.organisationId, pagesOf(ready.plan)))) {
-    return { status: 'no_such_page' };
-  }
-  if (isUnchanged(ready.plan)) {
-    return { status: 'saved', course: current, counts: null };
-  }
-  // Looked at again now that they are held: the sweep may have taken one since the look above.
-  const plan = await withOwnPages(tx, ready.plan);
+  const plan = await withItsPages(tx, course, ready.plan);
   if (!plan) {
     return { status: 'no_such_page' };
   }
+  if (isUnchanged(plan)) {
+    return { status: 'saved', course: current, counts: null };
+  }
   const written = await write(tx, course, plan, held);
-  const counts = countsOf(ready.plan);
-  const details = countsToRecord(counts);
-  await recordAudit(tx, actor, { action: 'course.modules_changed', targetId: course.id, details });
+  const counts = countsOf(plan);
+  await noteChange(tx, actor, course.id, counts);
   return { status: 'saved', ...written, counts };
 }
 
