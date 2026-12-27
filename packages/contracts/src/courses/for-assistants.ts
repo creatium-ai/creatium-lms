@@ -4,7 +4,7 @@ import { CourseItem, CourseModule, CourseModules } from './modules.js';
 import { LessonPage } from './page.js';
 
 /** Where a person opens the course. Null when the install was not told its web address. */
-const CourseLink = z.url().nullable();
+export const CourseLink = z.url().nullable();
 
 /** One course of the list an AI assistant reads. */
 export const ListedCourse = Course.pick({ id: true, title: true, published: true }).extend({
