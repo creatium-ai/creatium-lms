@@ -78,41 +78,80 @@ function mergedOver(now: AiProviderState, before: readonly Values[], typed: Valu
 const isLostSave = (answer: AiProviderAnswer | null, what: Doing): boolean =>
   answer?.kind === 'unreachable' && what === 'save';
 
+interface Shown {
+  /** What was typed so far. Left out: nothing. */
+  typed?: Values;
+  /** What the form opens with. Left out: what is stored. */
+  start?: Values;
+}
+
 /** The providers as stored, the one shown, and what is typed for it. */
 function useShown(initial: AiProviderSettings) {
   const [settings, setSettings] = useState(initial);
   const [id, setId] = useState<AiProviderId>(initial.inUse ?? 'openai');
   const shown = stateIn(settings, id);
   const [values, setValues] = useState(() => valuesOf(shown));
+  const [opened, setOpened] = useState(values);
   const [replacing, setReplacing] = useState(false);
-  const show = (from: AiProviderSettings, provider: AiProviderId, typed?: Values): void => {
+  const show = (
+    from: AiProviderSettings,
+    provider: AiProviderId,
+    { typed, start = valuesOf(stateIn(from, provider)) }: Shown = {},
+  ): void => {
     setSettings(from);
     setId(provider);
-    setValues(typed ?? valuesOf(stateIn(from, provider)));
+    setOpened(start);
+    setValues(typed ?? start);
     // A first key that was typed here still needs its field when there is one by now.
     setReplacing(typed !== undefined && typed.key !== '');
   };
-  return { settings, id, shown, values, setValues, replacing, setReplacing, show };
+  return { settings, id, shown, values, opened, setValues, replacing, setReplacing, show };
+}
+
+/**
+ * The saves that got no answer. The last one of each provider outlives a look at another: opened
+ * with what was read before it, the form would undo it with the next save.
+ */
+function useTried(id: AiProviderId) {
+  const { lost, lose, forget } = useLostSaves<Values>();
+  const last = useRef(new Map<AiProviderId, Values>());
+  return {
+    tried: lost,
+    lose: (values: Values) => {
+      last.current.set(id, values);
+      lose(values);
+    },
+    /** An answer says what is stored now. */
+    hear: () => {
+      last.current.delete(id);
+      forget();
+    },
+    /** Another provider is shown: what its form opens with, when that is not what is stored. */
+    turnTo: (provider: AiProviderId) => {
+      forget();
+      return last.current.get(provider);
+    },
+  };
 }
 
 /** The section's state, and what its controls do. */
 export function useProviderForm(initial: AiProviderSettings) {
   const { id, show, setValues, replacing, setReplacing, ...state } = useShown(initial);
-  const { settings, shown, values } = state;
+  const { settings, shown, values, opened } = state;
   const { send, clear, ...sending } = useSend();
-  const { lost: tried, lose, forget } = useLostSaves<Values>();
-  const settle = (from: AiProviderSettings, provider: AiProviderId, typed?: Values): void => {
-    forget();
-    show(from, provider, typed);
+  const { tried, lose, hear, turnTo } = useTried(id);
+  const settle = (from: AiProviderSettings, typed?: Values): void => {
+    hear();
+    show(from, id, { typed });
   };
   const run = async (what: Doing): Promise<void> => {
     const answer = await send(actionOf(what, shown, values));
     if (answer?.kind === 'saved') {
       // Drops the key from the page as soon as it is stored.
-      settle(answer.settings, id);
+      settle(answer.settings);
     } else if (answer?.kind === 'moved') {
-      const before = [valuesOf(shown), ...tried];
-      settle(answer.settings, id, mergedOver(stateIn(answer.settings, id), before, values));
+      const now = stateIn(answer.settings, id);
+      settle(answer.settings, mergedOver(now, [opened, ...tried], values));
     } else if (isLostSave(answer, what)) {
       lose({ ...values, key: '' });
     } else if (answer?.kind === 'invalid' && answer.fields.includes('key')) {
@@ -125,7 +164,7 @@ export function useProviderForm(initial: AiProviderSettings) {
     ...sending,
     pick: (provider: AiProviderId) => {
       clear();
-      settle(settings, provider);
+      show(settings, provider, { start: turnTo(provider) });
     },
     type: (field: AiField, value: string) => {
       clear();
