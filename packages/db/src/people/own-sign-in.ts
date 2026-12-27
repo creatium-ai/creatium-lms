@@ -1,4 +1,4 @@
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, TransactionRollbackError } from 'drizzle-orm';
 import { recordAudit, type OwnSignInAction, type Transaction } from '../audit.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
@@ -35,6 +35,34 @@ export function changeOwnSignIn(
     await change();
     return true;
   });
+}
+
+/**
+ * Records that an invited person chose their first password, around the choosing itself, as
+ * `changeOwnSignIn` does. Nothing is kept of one that was not set.
+ */
+export async function recordFirstPassword<T extends { ok: boolean }>(
+  tx: Transaction,
+  { personId: id, organisationId }: { personId: string; organisationId: string },
+  choose: () => Promise<T>,
+): Promise<T> {
+  let chosen: T | undefined;
+  try {
+    await tx.transaction(async (step) => {
+      const actor = { organisationId, id, requestId: null };
+      const event = { action: 'person.password_created', targetId: id, details: {} } as const;
+      await recordAudit(step, actor, event);
+      chosen = await choose();
+      if (!chosen.ok) {
+        step.rollback();
+      }
+    });
+  } catch (error) {
+    if (!(chosen && error instanceof TransactionRollbackError)) {
+      throw error;
+    }
+  }
+  return chosen as T;
 }
 
 /**
