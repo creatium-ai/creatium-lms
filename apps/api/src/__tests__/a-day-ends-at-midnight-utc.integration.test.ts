@@ -1,4 +1,4 @@
-import { type MyCourse, type MyPath } from '@open-lms/contracts';
+import { type MyCourse, type MyLearningSummary, type MyPath } from '@open-lms/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sure } from './same-counts/doings.js';
 import { read } from './same-counts/places.js';
@@ -40,7 +40,7 @@ describe('the end of the day', () => {
   let ruled: string;
 
   beforeAll(async () => {
-    const names = ['Lea', 'Edi', 'Una', EARLY_JOINER, LATE_JOINER];
+    const names = ['Lea', 'Edi', 'Una', 'Sam', EARLY_JOINER, LATE_JOINER];
     c = await openCompany(OPENED, names);
     const [late, closed] = [c.person('Lea'), c.person('Edi')];
     groups = { late: await newGroup(c, 'Crew'), joiners: await newGroup(c, 'Joiners') };
@@ -123,6 +123,23 @@ describe('the end of the day', () => {
     await join(c, groups.joiners, c.person(LATE_JOINER));
     expect(await daysOf(EARLY_JOINER)).toEqual([endOf(DAY), endOf(DAY)]);
     expect(await daysOf(LATE_JOINER)).toEqual([null, null]);
+  });
+});
+
+describe('a course that is due soon', () => {
+  it('is so from 14 days before the end of its day, and until that end', async () => {
+    const learner = c.person('Sam');
+    const isSoon = async (at: string) => {
+      itIs(at);
+      return (await read<MyLearningSummary>(learner, '/me/progress/summary')).dueSoon === 1;
+    };
+    itIs(OPENED);
+    const path = enrolmentPath(await newCourse(c, 'Soon due'), learner);
+    await sure(c.admin, 'put', path, { due: fixed(endOf('2027-03-20')) });
+    expect(await isSoon('2027-03-06T23:59:58.000Z')).toBe(false);
+    expect(await isSoon('2027-03-07T00:00:01.000Z')).toBe(true);
+    expect(await isSoon('2027-03-20T23:59:58.000Z')).toBe(true);
+    expect(await isSoon('2027-03-21T00:00:01.000Z')).toBe(false);
   });
 });
 

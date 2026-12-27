@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { accessWords, closedWords } from '../app/(learner)/_courses/access';
 import { DueDay } from '../app/(learner)/_courses/DueDay';
 import { DueDate } from '../app/(learner)/_courses/LocalDate';
+import { ownDue } from '../app/(learner)/_courses/path-groups';
 import { totalsOf } from '../app/(learner)/_learning/totals';
 import { briefDate, readableDate } from '../app/admin/(shell)/courses/_course/model';
 import { dueOn, dueText } from '../app/admin/(shell)/courses/_due/due-copy';
@@ -93,11 +94,14 @@ describe.each(PLACES)('a day chosen in %s', (place) => {
     expect(endDraftOf(chosen()).date).toBe(DAY);
   });
 
-  it('can be chosen until it ends at midnight UTC, and not after', () => {
+  it('can be chosen until it ends at midnight UTC, and only then is late', () => {
+    const at = chosen();
     vi.setSystemTime(new Date(`${DAY}T23:59:58.000Z`));
     expect(dueOf({ ...NO_DUE, on: true, date: DAY })).not.toBeNull();
+    expect(ownDue(at, false)?.overdue).toBe(false);
     vi.setSystemTime(new Date('2027-01-13T00:00:01.000Z'));
     expect(dueOf({ ...NO_DUE, on: true, date: DAY })).toBeNull();
+    expect(ownDue(at, false)?.overdue).toBe(true);
     expect(closedWords(`${DAY}T23:59:59.000Z`)).toContain('ended on 12 Jan.');
   });
 

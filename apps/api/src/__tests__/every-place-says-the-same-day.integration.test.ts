@@ -1,6 +1,7 @@
 import { NewCalendarLink } from '@open-lms/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sure } from './same-counts/doings.js';
+import { fileOf } from './same-counts/places.js';
 import { againNow, itIs, serverStandsIn, SERVERS } from './same-day/clock.js';
 import {
   assignPath,
@@ -31,11 +32,14 @@ const BY_HAND = 'Given by hand';
 const BY_RULE = 'Given by a rule';
 const AFTER = 'Given after another';
 
+/** The first minutes of a year in Auckland, and still the day before in UTC. */
+const OPENED = '2026-12-31T11:05:00.000Z';
+
 let asked: Asked;
 let closing: string;
 
 beforeAll(async () => {
-  const c = await openCompany('2026-12-31T11:05:00.000Z', ['Hana']);
+  const c = await openCompany(OPENED, ['Hana']);
   const learner = c.person('Hana');
   const group = await newGroup(c, 'Crew');
   await join(c, group, learner);
@@ -82,6 +86,23 @@ describe.each(SERVERS)('on a server in %s', (zone) => {
 
   it.each(Object.entries(ACCESS_PLACES))('%s says the last day of access', async (_, dayIn) => {
     expect(await dayIn(asked, closing)).toBe(DAY);
+  });
+});
+
+describe.each(SERVERS)('the file of the audit log, on a server in %s', (zone) => {
+  beforeAll(() => serverStandsIn(asked.c, zone));
+
+  /** The records of one day in Auckland, as the page asks for it there. */
+  const recordsOf = (from: string, to: string) =>
+    fileOf(asked.c.admin, '/audit-events/export', { from, to });
+
+  it('has the records of the day that is asked for, with their times in UTC', async () => {
+    const newYear = await recordsOf('2026-12-31T11:00:00.000Z', '2027-01-01T11:00:00.000Z');
+    expect(newYear.length).toBeGreaterThan(0);
+    for (const record of newYear) {
+      expect(record['Time (UTC)']).toMatch(/^2026-12-31T11:05:00\.\d+Z$/);
+    }
+    expect(await recordsOf('2026-12-30T11:00:00.000Z', '2026-12-31T11:00:00.000Z')).toEqual([]);
   });
 });
 
