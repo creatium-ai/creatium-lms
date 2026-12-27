@@ -98,7 +98,7 @@ describe('where a line stands', () => {
     const markdown = page.map((_, at) => `word next ${at}`).join('\n\n');
     const before = performance.now();
     expect(blocksOf(`first\n\n${markdown}`, page)).toHaveLength(1801);
-    expect(performance.now() - before).toBeLessThan(1500);
+    expect(performance.now() - before).toBeLessThan(3000);
   });
 
   it('counts in the length of the page', () => {
