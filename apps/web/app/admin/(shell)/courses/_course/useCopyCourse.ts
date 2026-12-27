@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import type { Course } from '../../../../_api/course-shape';
 import { newId } from '../../../../_ui/new-id';
+import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
 import { copyCourseAction } from '../_actions/actions';
 import type { CopyResult } from '../_actions/copy';
 import { COPY_COURSE as C } from '../_copy/copy';
@@ -28,6 +29,7 @@ function whyNot(result: Exclude<CopyResult, { kind: 'copied' }>): string {
 /** Copies one course, then opens the copy, which is a draft. */
 export function useCopyCourse({ id, title }: Pick<Course, 'id' | 'title'>): Copying {
   const router = useRouter();
+  const leaveStale = useFreshAfterLeaving();
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
   const sending = useRef(false);
@@ -61,6 +63,9 @@ export function useCopyCourse({ id, title }: Pick<Course, 'id' | 'title'>): Copy
     sending.current = false;
     setBusy(false);
     setRefused(whyNot(result));
+    if (result.kind === 'unreachable') {
+      leaveStale();
+    }
   };
   return { busy, refused, start };
 }

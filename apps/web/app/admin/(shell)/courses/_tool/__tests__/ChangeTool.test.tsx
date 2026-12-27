@@ -16,19 +16,24 @@ const OLD = { id: '44444444-4444-4444-8444-444444444401', name: 'Practice coach'
 const NEW = { id: '44444444-4444-4444-8444-444444444402', name: 'Quiz tool' };
 const URL_NOW = 'https://tool.example.org/launch';
 
-function show(changes: Partial<CourseScreenProps> = {}, course = aToolCourse()): void {
-  renderInTheme(
-    <CourseScreen
-      view={{ kind: 'course', course }}
-      assigned={null}
-      learners={null}
-      abilities={abilitiesOf(['courses.manage'])}
-      mark={null}
-      tools={{ kind: 'list', tools: [OLD, NEW] }}
-      {...changes}
-    />,
-  );
+type Changes = Partial<CourseScreenProps>;
+const screenOf = (course: ReturnType<typeof aToolCourse>, changes: Changes) => (
+  <CourseScreen
+    view={{ kind: 'course', course }}
+    assigned={null}
+    learners={null}
+    abilities={abilitiesOf(['courses.manage'])}
+    mark={null}
+    tools={{ kind: 'list', tools: [OLD, NEW] }}
+    {...changes}
+  />
+);
+
+/** What it returns shows the course as it was read again. */
+function show(changes: Changes = {}, course = aToolCourse()) {
+  const { rerender } = renderInTheme(screenOf(course, changes));
   fireEvent.click(screen.getByRole('tab', { name: /^Details/ }));
+  return (now = course) => rerender(screenOf(now, changes));
 }
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const linkField = () => screen.getByRole<HTMLInputElement>('textbox', { name: /^Link for/ });
@@ -181,6 +186,120 @@ describe('another link in the same tool', () => {
     press('Save');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(changeToolAction).not.toHaveBeenCalled();
+  });
+});
+
+describe('after a change to another tool that got no answer', () => {
+  const SOME = { counts: { learners: 3, completed: 1 } };
+  const LINK = 'https://tool.example.org/part-2';
+  const closed = (role: 'dialog' | 'alertdialog' = 'dialog') =>
+    waitFor(() => expect(screen.queryByRole(role)).toBeNull());
+
+  /** The course may open the new tool by now, and the form says that no answer came. */
+  async function changeWithoutAnswer(course = aToolCourse()) {
+    vi.mocked(changeToolAction).mockRejectedValueOnce(new Error('lost'));
+    const again = show(SOME, course);
+    press('Change tool');
+    choose(NEW.name);
+    press('Save');
+    fireEvent.click(within(await question()).getByRole('button', { name: 'Change tool' }));
+    await screen.findByText(/could not be reached/);
+    await closed('alertdialog');
+    return again;
+  }
+  async function cancel(): Promise<void> {
+    press('Cancel');
+    await closed();
+  }
+  function saveAnotherLink(): void {
+    fireEvent.change(linkField(), { target: { value: LINK } });
+    press('Save');
+  }
+
+  it('reads the course again on Cancel, and nothing while the form is open', async () => {
+    await changeWithoutAnswer();
+    expect(router.refresh).not.toHaveBeenCalled();
+    expect(screen.getByRole('combobox').textContent).toContain(NEW.name);
+    await cancel();
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes a failure that nobody can explain for no answer: a gateway can say that', async () => {
+    vi.mocked(changeToolAction).mockResolvedValueOnce({ kind: 'failed', requestId: null });
+    show({ counts: { learners: 3, completed: 1 } });
+    press('Change tool');
+    saveAnotherLink();
+    await screen.findByText(/Something went wrong on our side/);
+    await cancel();
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('goes on from the tool that was saved, once the course was read again', async () => {
+    const again = await changeWithoutAnswer();
+    await cancel();
+    again(aToolCourse({ content: { kind: 'lti', toolId: NEW.id, url: URL_NOW } }));
+    press('Change tool');
+    expect(screen.getByRole('combobox').textContent).toContain(NEW.name);
+    saveAnotherLink();
+    await waitFor(() => expect(changeToolAction).toHaveBeenCalledTimes(2));
+    expect(changeToolAction).toHaveBeenLastCalledWith(COURSE_ID, { toolId: NEW.id, url: LINK });
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it.each([
+    ['had no answer yet', () => undefined],
+    ['found no LMS, and the page is drawn as it was', (again: () => void) => again()],
+  ])('asks before only the link is changed, when that read %s', async (_how, comes) => {
+    const again = await changeWithoutAnswer();
+    await cancel();
+    comes(again);
+    press('Change tool');
+    saveAnotherLink();
+    const asked = within(await question());
+    expect(changeToolAction).toHaveBeenCalledTimes(1);
+    fireEvent.click(asked.getByRole('button', { name: 'Change tool' }));
+    await waitFor(() =>
+      expect(changeToolAction).toHaveBeenLastCalledWith(COURSE_ID, { toolId: OLD.id, url: LINK }),
+    );
+  });
+
+  it('sends the tool of before when it is chosen again: the course may not open it', async () => {
+    await changeWithoutAnswer();
+    choose(OLD.name);
+    expect(linkField().value).toBe(URL_NOW);
+    press('Save');
+    fireEvent.click(within(await question()).getByRole('button', { name: 'Change tool' }));
+    await waitFor(() =>
+      expect(changeToolAction).toHaveBeenLastCalledWith(COURSE_ID, {
+        toolId: OLD.id,
+        url: URL_NOW,
+      }),
+    );
+  });
+
+  it('asks too when a change was saved, and the course was not read again yet', async () => {
+    show(SOME);
+    press('Change tool');
+    choose(NEW.name);
+    press('Save');
+    fireEvent.click(within(await question()).getByRole('button', { name: 'Change tool' }));
+    await closed('alertdialog');
+    press('Change tool');
+    saveAnotherLink();
+    await question();
+    expect(changeToolAction).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads nothing again on Cancel when nothing was sent, or it was refused', async () => {
+    vi.mocked(changeToolAction).mockResolvedValue({ kind: 'wrong_link' });
+    show(SOME);
+    press('Change tool');
+    await cancel();
+    press('Change tool');
+    saveAnotherLink();
+    await screen.findByText(/full web address/);
+    await cancel();
+    expect(router.refresh).not.toHaveBeenCalled();
   });
 });
 

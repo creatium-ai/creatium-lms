@@ -7,6 +7,7 @@ import { UNSURE_MESSAGE } from '../../../../../_ui/state-copy';
 import { aiProviderAction } from '../actions';
 import { ProviderSection } from '../ProviderSection';
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('../actions', () => ({ aiProviderAction: vi.fn() }));
 const action = vi.mocked(aiProviderAction);
 
