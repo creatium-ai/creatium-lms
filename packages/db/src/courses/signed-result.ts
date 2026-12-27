@@ -30,11 +30,7 @@ export interface SignedResultReport {
 }
 
 export type SignedResultRefusal =
-  | 'not_found'
-  | 'not_enrolled'
-  | 'not_published'
-  | 'access_ended'
-  | 'deactivated';
+  'not_found' | 'not_enrolled' | 'not_published' | 'access_ended' | 'deactivated';
 
 export type SignedResultOutcome =
   | { status: 'recorded'; organisationId: string; courseId: string; events?: LearningEvent[] }
