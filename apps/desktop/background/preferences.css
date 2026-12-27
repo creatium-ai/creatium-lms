@@ -1,7 +1,7 @@
 @import url('base.css');
 header,
 li div,
-label,
+label:not([hidden]),
 #times {
   display: flex;
   align-items: center;

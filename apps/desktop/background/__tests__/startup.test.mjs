@@ -31,6 +31,13 @@ for (const platform of ['win32', 'darwin']) {
   });
 }
 
+test('portable Windows builds leave login settings alone', () => {
+  const control = startupControl({ isPackaged: true }, 'win32', 'app.exe', 'portable.exe');
+  assert.equal(control.supported, false);
+  assert.equal(control.read(), false);
+  assert.throws(() => control.set(true), /Unsupported/);
+});
+
 test('reports a login item blocked by the system', () => {
   const control = startupControl(
     {

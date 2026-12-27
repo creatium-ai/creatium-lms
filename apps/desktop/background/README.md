@@ -2,7 +2,7 @@
 
 Closing the last window leaves the app running. Click the book by the clock or in the Mac menu bar for **Today and next**. Right-click for **Open LMS**, **Pause notifications for 1 hour**, **Settings** or **Quit**. On Mac you can also use Command-Q.
 
-**Settings** lists the LMSs on this computer. **Open when the computer starts** is off until you turn it on. **Remove** clears that LMS's reminders and browser data on this computer. It leaves the server account alone.
+**Settings** lists the LMSs on this computer. On installed Windows and Mac apps, **Open when the computer starts** is off until you turn it on. **Remove** clears that LMS's reminders and browser data on this computer. It leaves the server account alone.
 
 **Course notifications** starts off for each LMS. Turning it off stops automatic reminders. Personal times set with **Remind me** are independent. Both use local quiet hours and the tray pause. Due days use UTC. The app groups simultaneous events and checks course access again when you click. Signing out cancels reminders for that account. Open the learner home and sign in to resume checks.
 

@@ -7,7 +7,12 @@ import { localAction, notifications, panel } from './panels.mjs';
 
 const file = path.join(import.meta.dirname, 'preferences');
 export function preferences(actions) {
-  const startup = startupControl(app, process.platform, process.execPath);
+  const startup = startupControl(
+    app,
+    process.platform,
+    process.execPath,
+    process.env.PORTABLE_EXECUTABLE_FILE,
+  );
   const host = {};
   const handle = (name, action) => localAction('desktop-' + name, file + '.html', action);
   handle('preferences', () => ({

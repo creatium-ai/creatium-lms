@@ -176,8 +176,9 @@ export class Monitor {
       }
     }
     const reminders = new Map(this.site.alarms.map(({ key, at }) => [key, at]));
-    return activeRows(this.site, this.clock())
-      .filter((item) => item.dueAt)
+    const rows = activeRows(this.site, this.clock()).filter((item) => item.dueAt);
+    const dated = new Map(rows.map((row) => [row.enrolmentId, row]));
+    return [...dated.values()]
       .map((item) => ({
         key: item.enrolmentId,
         title: titles.get(item.enrolmentId) || 'Untitled course',

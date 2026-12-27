@@ -387,7 +387,10 @@ test('restarting after both upcoming windows and the deadline gives one reminder
   h.now += 7 * day;
   h.restart();
   await h.advance(5 * minute);
-  assert.deepEqual(h.notices.map(({ title }) => title), ['Course reminder']);
+  assert.deepEqual(
+    h.notices.map(({ title }) => title),
+    ['Course reminder'],
+  );
   h.restart();
   await h.advance(day);
   assert.equal(h.notices.length, 1);
@@ -404,4 +407,130 @@ test('a deadline missed while asleep is delivered once with current wording', as
   h.restart();
   await h.advance(day);
   assert.equal(h.notices.length, 2);
+});
+
+test('only new enrollments since the category was enabled are announced once', async () => {
+  const h = setup();
+  h.items = [];
+  await h.monitor.save({ ...enabled, assigned: false });
+  h.items.push({ ...item, enrolledAt: new Date(h.now + 1000).toISOString() });
+  h.now += minute;
+  await h.monitor.save(enabled);
+  assert.deepEqual(h.notices, []);
+  h.items.push({ ...item, enrolmentId: id, enrolledAt: new Date(h.now + 1000).toISOString() });
+  await h.advance(20 * minute);
+  await h.advance(20 * minute);
+  assert.deepEqual(
+    h.notices.map(({ title }) => title),
+    ['A new course is ready'],
+  );
+});
+
+test('disabling notifications closes the active notice and stops automatic reminders', async () => {
+  const h = setup();
+  await h.monitor.save(enabled);
+  let closed = false;
+  h.notices[0].once('close', () => {
+    closed = true;
+  });
+  await h.monitor.save(DEFAULTS);
+  assert.ok(closed);
+  h.items[0].dueAt = new Date(h.now + 2 * day).toISOString();
+  await h.advance(day);
+  assert.equal(h.notices.length, 1);
+});
+
+test('one private notification opens the course list for multiple courses', async () => {
+  const h = setup();
+  h.items.push({ ...h.items[0], enrolmentId: id, course: { id: enrolmentId } });
+  await h.monitor.save(enabled);
+  await h.monitor.save(enabled);
+  assert.deepEqual(
+    h.notices.map(({ title }) => title),
+    ['2 course updates'],
+  );
+  await h.notices[0].click();
+  assert.deepEqual(h.pages, ['/courses']);
+});
+
+test('changing company on click closes reminders only for that address', async () => {
+  const [a, b] = pair('https://other.example/learner');
+  await a.monitor.save(enabled);
+  await b.monitor.save(enabled);
+  let closed = 0;
+  a.notices[0].once('close', () => closed++);
+  a.id = enrolmentId;
+  await a.notices[0].click();
+  assert.deepEqual(a.pages, []);
+  assert.equal(closed, 1);
+  assert.equal(a.monitor.preferences().enabled, false);
+  assert.equal(b.monitor.preferences().enabled, true);
+});
+
+test('Today lists each active dated enrollment once in due date order', async () => {
+  const h = setup();
+  assert.equal(h.calls, 0);
+  const first = h.items[0];
+  h.items.unshift({
+    ...first,
+    course: { id: enrolmentId, title: 'Field notes' },
+    enrolmentId: id,
+    state: 'in_progress',
+    dueAt: new Date(h.now + 3 * day).toISOString(),
+  });
+  h.items.push(first);
+  for (const change of [
+    { state: 'completed' },
+    { ended: true },
+    { dueAt: null },
+    { dueAt: 'bad' },
+    { available: false },
+  ]) {
+    h.items.push({ ...first, enrolmentId: '328c78a3-e045-4b92-a492-ba8ec09db893', ...change });
+  }
+  const rows = await h.monitor.list();
+  assert.deepEqual(
+    rows.map((row) => row.title),
+    [item.course.title, 'Field notes'],
+  );
+  assert.equal(rows[1].started, true);
+  assert.deepEqual(h.state.alarms, []);
+});
+
+test('Today checks the current course and access period before opening or scheduling', async () => {
+  const h = setup();
+  h.items[0].endsAt = new Date(h.now + minute).toISOString();
+  for (const at of [null, h.now - 5, NaN, h.now + minute]) {
+    assert.equal(await h.monitor.choose(enrolmentId, at), false);
+  }
+  assert.equal(await h.monitor.choose('missing', h.now + 1000), false);
+  assert.deepEqual(h.state.alarms, []);
+  assert.ok(await h.monitor.choose(enrolmentId));
+  h.items[0].course = { id: 'invalid' };
+  assert.equal(await h.monitor.choose(enrolmentId), false);
+  assert.deepEqual(h.pages, ['/courses/' + id]);
+});
+
+test('rescheduling replaces the original time and canceling clears it from Today', async () => {
+  const h = setup();
+  await h.monitor.choose(enrolmentId, h.now + minute);
+  await h.monitor.choose(enrolmentId, h.now + 2 * day);
+  assert.equal((await h.monitor.list())[0].reminder, h.now + 2 * day);
+  await h.advance(day);
+  h.monitor.cancel(enrolmentId);
+  await h.advance(day);
+  assert.deepEqual(h.notices, []);
+  assert.equal((await h.monitor.list())[0].reminder, null);
+});
+
+test('removing an address during a read cancels pending choices', async () => {
+  const h = setup();
+  const choosing = h.monitor.choose(enrolmentId, h.now + minute);
+  const saving = h.monitor.save(enabled);
+  h.monitor.reset(true);
+  assert.equal(await choosing, false);
+  await saving;
+  assert.deepEqual(h.notices, []);
+  assert.deepEqual(h.state.alarms, []);
+  assert.equal(h.monitor.preferences().enabled, false);
 });

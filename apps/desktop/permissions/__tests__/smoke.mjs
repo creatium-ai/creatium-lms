@@ -1,10 +1,11 @@
 /* global document, navigator, window */
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdtemp } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import process from 'node:process';
 import { _electron as electron, expect } from '@playwright/test';
 import executablePath from 'electron';
 
@@ -38,6 +39,7 @@ async function connect(app, launcher, address) {
   return opened;
 }
 
+const profile = await mkdtemp(path.join(tmpdir(), 'lms-permissions-'));
 let app;
 try {
   for (const server of [coach, lms]) {
@@ -45,9 +47,9 @@ try {
     await once(server, 'listening');
   }
   const origin = 'http://127.0.0.1:' + lms.address().port;
-  const profile = await mkdtemp(path.join(tmpdir(), 'lms-permissions-'));
   app = await electron.launch({
     executablePath,
+    env: { ...process.env, PORTABLE_EXECUTABLE_FILE: 'portable.exe' },
     args: [
       path.resolve(import.meta.dirname, '../..'),
       '--hidden',
@@ -95,6 +97,14 @@ try {
     file.submenu.items.find((item) => item.label.startsWith('Settings')).click();
   });
   const settings = await opened;
+  await expect(settings.getByText('Camera (Blocked)')).toBeVisible();
+  if (process.platform === 'win32') {
+    await expect(settings.getByText('Open when the computer starts')).toBeHidden();
+    assert.equal(
+      await settings.evaluate(async () => (await window.preferences.read()).supported),
+      false,
+    );
+  }
   await settings.getByRole('button', { name: 'Camera (Blocked)' }).click();
   await expect(settings.getByText('Camera (Allowed)')).toBeVisible();
   assert.equal(await capture(practice, 'video'), true);
@@ -118,4 +128,5 @@ try {
   lms.close();
   coach.close();
   await app?.close();
+  await rm(profile, { recursive: true, force: true, maxRetries: 5 });
 }

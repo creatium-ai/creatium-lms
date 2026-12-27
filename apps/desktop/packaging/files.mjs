@@ -1,0 +1,137 @@
+import assert from 'node:assert/strict';
+import { cp, mkdir, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { join, sep } from 'node:path';
+
+// Preserve the checkout layout for relative font and cover URLs.
+const desktop = [
+  'address.mjs',
+  'auth.mjs',
+  'background/account.mjs',
+  'background/badge.mjs',
+  'background/base.css',
+  'background/book-dark.png',
+  'background/book-dark@2x.png',
+  'background/book-light.png',
+  'background/book-light@2x.png',
+  'background/desktop.mjs',
+  'background/link.mjs',
+  'background/links.mjs',
+  'background/monitor.mjs',
+  'background/notice.cjs',
+  'background/notice.css',
+  'background/notice.html',
+  'background/notice.js',
+  'background/notice.mjs',
+  'background/notifications.html',
+  'background/open.mjs',
+  'background/overdue.mjs',
+  'background/panels.mjs',
+  'background/planner.mjs',
+  'background/poll.mjs',
+  'background/preferences.cjs',
+  'background/preferences.css',
+  'background/preferences.html',
+  'background/preferences.js',
+  'background/preferences.mjs',
+  'background/quick.mjs',
+  'background/reader.mjs',
+  'background/request.mjs',
+  'background/schedule.css',
+  'background/schedule.html',
+  'background/startup.mjs',
+  'background/store.mjs',
+  'background/times.mjs',
+  'background/tray.mjs',
+  'calendar/calendar.cjs',
+  'calendar/calendar.css',
+  'calendar/calendar.html',
+  'calendar/calendar.js',
+  'calendar/desktop.mjs',
+  'calendar/event.mjs',
+  'calendar/link.mjs',
+  'calendar/time.mjs',
+  'daylight.jpg',
+  'downloads.mjs',
+  'launcher.css',
+  'launcher.html',
+  'launcher.js',
+  'lessons.mjs',
+  'main.mjs',
+  'packaging/entry.mjs',
+  'packaging/profile.mjs',
+  'packaging/sample.mjs',
+  'permissions.mjs',
+  'preload.cjs',
+  'quick/desktop.mjs',
+  'quick/quick.cjs',
+  'quick/quick.css',
+  'quick/quick.html',
+  'quick/quick.js',
+  'quick/search.mjs',
+  'quick/settings.cjs',
+  'quick/settings.html',
+  'quick/settings.js',
+  'quick/settings.mjs',
+  'quick/shortcut.mjs',
+  'reminders/learner.mjs',
+  'reminders/policy.mjs',
+  'reminders/settings.cjs',
+  'reminders/settings.js',
+  'settings-file.mjs',
+  'site-name.mjs',
+  'today/today.cjs',
+  'today/today.js',
+  'tokens.css',
+  'updates/cache.mjs',
+  'updates/desktop.mjs',
+  'updates/publisher.mjs',
+  'updates/rules.mjs',
+  'windows.mjs',
+];
+const photos = 'web/app/admin/(shell)/courses/_cover/photos/';
+const files = [
+  ...desktop.map((file) => 'desktop/' + file),
+  'web/public/assets/site/fonts/inter.woff2',
+  'web/public/assets/site/fonts/LICENSE.txt',
+  'web/public/entry/sample.html',
+  'web/public/entry/sample.webp',
+  photos + 'desk-forest.webp',
+  photos + 'desk-sunset.webp',
+  photos + 'laptop-window.webp',
+  photos + 'notebook-window.webp',
+  photos + 'phone-notes.webp',
+  photos + 'team-table.webp',
+  photos + 'two-people-notes.webp',
+  photos + 'two-people-plans.webp',
+];
+
+export async function stage(source, metadata, productName) {
+  await mkdir(source, { recursive: true });
+  const manifest = {
+    name: 'your-lms-test',
+    productName,
+    description: metadata.description,
+    version: metadata.version,
+    author: 'Your LMS contributors',
+    type: 'module',
+    main: 'desktop/packaging/entry.mjs',
+  };
+  await writeFile(join(source, 'package.json'), JSON.stringify(manifest));
+  for (const file of files) {
+    await cp(join(import.meta.dirname, '../..', file), join(source, file));
+  }
+}
+
+// Use the archive reader shipped with the pinned builder.
+const builder = createRequire(import.meta.resolve('electron-builder'));
+export const asar = createRequire(builder.resolve('app-builder-lib'))('@electron/asar');
+
+export function checkArchive(archive) {
+  const contents = asar
+    .listPackage(archive)
+    .map((path) => path.slice(1))
+    .filter((file) => !asar.statFile(archive, file).files)
+    .map((file) => file.replaceAll(sep, '/'));
+  assert.deepEqual(contents.sort(), ['package.json', ...files].sort());
+}

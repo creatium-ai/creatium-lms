@@ -8,6 +8,9 @@ import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { setTimeout } from 'node:timers';
 import { app, BrowserWindow } from 'electron';
+import { sampleProfile } from './profile.mjs';
+
+sampleProfile(app);
 
 const folder = join(import.meta.dirname, '../../web/public/entry');
 const lesson = await readFile(join(folder, 'sample.html'));
@@ -20,6 +23,10 @@ const server = createServer((req, res) => {
   } else {
     res.writeHead(404).end();
   }
+});
+app.once('will-quit', () => {
+  server.close();
+  server.closeAllConnections();
 });
 server.listen(0, '127.0.0.1');
 await once(server, 'listening');
@@ -59,7 +66,6 @@ async function verify() {
     ),
     true,
   );
-  server.close();
   app.quit();
 }
 

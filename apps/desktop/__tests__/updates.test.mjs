@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -23,8 +23,8 @@ const config = {
   publicKey: publicKey.export({ format: 'der', type: 'spki' }).toString('base64'),
 };
 
-function envelope(version = '1.10.0', windows = file) {
-  const bytes = Buffer.from(JSON.stringify({ version, windows }));
+function envelope(version = '1.10.0', asset = file, platform = 'windows') {
+  const bytes = Buffer.from(JSON.stringify({ version, [platform]: asset }));
   return JSON.stringify({
     payload: bytes.toString('base64'),
     signature: sign(null, bytes, privateKey).toString('base64'),
@@ -102,7 +102,7 @@ test('disabled is inert; check at startup and every day, never on ordinary quit'
   assert.equal(checks, 3);
 });
 
-async function mockCache(t) {
+async function mockCache(t, platform = 'windows') {
   const folder = await mkdtemp(join(tmpdir(), 'desktop-test-'));
   t.after(() => rm(folder, { recursive: true, force: true }));
   const state = { metadata: envelope(), content: fixture, checks: 0, runs: 0, refuse: false };
@@ -113,21 +113,22 @@ async function mockCache(t) {
       url.href.endsWith('release.json') ? state.metadata : state.content,
     );
   });
-  const cache = updateCache({
-    config,
-    folder,
-    current: '1.0.0',
-    async checkPublisher() {
-      state.checks++;
-      if (state.refuse) {
-        throw new Error('Untrusted publisher');
-      }
-    },
-    async install() {
-      state.runs++;
-    },
-  });
-  return { cache, state, path: join(folder, file.sha256 + '.exe') };
+  const start = (current = '1.0.0') =>
+    updateCache({
+      config: { ...config, platform },
+      folder,
+      current,
+      async checkPublisher() {
+        state.checks++;
+        if (state.refuse) {
+          throw new Error('Untrusted publisher');
+        }
+      },
+      async install() {
+        state.runs++;
+      },
+    });
+  return { cache: start(), start, folder, state, path: join(folder, file.sha256 + '.exe') };
 }
 
 test('deferred installation rechecks the signed hash and OS publisher on next start', async (t) => {
@@ -205,3 +206,34 @@ test('the signed chip choice is respected even for two disk images', () => {
     );
   }
 });
+
+for (const platform of ['windows', 'apple']) {
+  test(
+    platform + ' removes used installers on the next start and keeps pending files',
+    async (t) => {
+      const { start, folder, state } = await mockCache(t, platform);
+      const suffix = platform === 'windows' ? '.exe' : '.dmg';
+      const directory = 'd'.repeat(64) + suffix;
+      await mkdir(join(folder, directory));
+      await writeFile(join(folder, 'notes' + suffix), 'keep');
+      const keep = [directory, 'notes' + suffix];
+      const contents = async () => (await readdir(folder)).sort();
+      let cache = start();
+      for (const version of ['1.1.0', '1.2.0', '1.3.0']) {
+        state.content = Buffer.from(version);
+        const sha256 = createHash('sha256').update(state.content).digest('hex');
+        const asset = { name: 'Setup' + suffix, bytes: state.content.length, sha256 };
+        state.metadata = envelope(version, asset, platform);
+        assert.equal(await cache.stage(), version);
+        await cache.cleanup();
+        assert.deepEqual(await contents(), [...keep, 'pending.json', sha256 + suffix].sort());
+        assert.equal(await cache.applyPending(), true);
+        assert.deepEqual(await contents(), [...keep, sha256 + suffix].sort());
+        cache = start(version);
+        await cache.cleanup();
+        assert.deepEqual(await contents(), keep);
+      }
+      assert.equal(state.runs, 3);
+    },
+  );
+}

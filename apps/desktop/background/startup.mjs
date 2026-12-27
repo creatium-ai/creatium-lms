@@ -1,5 +1,5 @@
-export function startupControl(app, platform, executable) {
-  const supported = ['win32', 'darwin'].includes(platform);
+export function startupControl(app, platform, executable, portable) {
+  const supported = platform === 'darwin' || (platform === 'win32' && !portable);
   const options =
     platform === 'win32'
       ? {

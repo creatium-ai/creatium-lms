@@ -1,7 +1,7 @@
 import { Buffer } from 'node:buffer';
 import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { mkdir, readFile, rename, rm, stat, writeFile, open } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, rm, stat, writeFile, open } from 'node:fs/promises';
 import { join } from 'node:path';
 import { candidate, endpoint, newer } from './rules.mjs';
 
@@ -83,10 +83,28 @@ async function savePending(pending, envelope) {
   }
 }
 
+async function cleanup(folder, pending, config, current, suffix) {
+  const entries = await readdir(folder, { withFileTypes: true });
+  const saved = await readPending(pending, config, current);
+  if (!saved && entries.some((entry) => entry.name === 'pending.json')) {
+    // Leave the cache intact if we cannot identify the pending installer.
+    return;
+  }
+  for (const entry of entries) {
+    if (!entry.isFile() || !entry.name.endsWith(suffix)) {
+      continue;
+    }
+    const hash = entry.name.slice(0, -suffix.length);
+    if (/^[0-9a-f]{64}$/.test(hash) && hash !== saved?.sha256) {
+      await rm(join(folder, entry.name), { force: true }).catch(() => {});
+    }
+  }
+}
+
 export function updateCache({ config, current, folder, install, checkPublisher }) {
   const pending = join(folder, 'pending.json');
-  const location = (file) =>
-    join(folder, file.sha256 + (config.platform === 'windows' ? '.exe' : '.dmg'));
+  const suffix = config.platform === 'windows' ? '.exe' : '.dmg';
+  const location = (file) => join(folder, file.sha256 + suffix);
 
   async function stage() {
     const envelope = await metadata(config);
@@ -122,5 +140,5 @@ export function updateCache({ config, current, folder, install, checkPublisher }
     await install(path, file);
     return true;
   }
-  return { stage, applyPending };
+  return { stage, applyPending, cleanup: () => cleanup(folder, pending, config, current, suffix) };
 }

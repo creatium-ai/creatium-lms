@@ -58,5 +58,7 @@ export async function checkUpdates() {
     folder: join(app.getPath('userData'), 'updates'),
     ...nativeInstaller(app, config),
   });
+  // The previous installer can still be in use until the new app starts.
+  await cache.cleanup().catch(() => {});
   return startUpdates({ ...cache, restartNow, every });
 }
