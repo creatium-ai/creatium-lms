@@ -10,6 +10,7 @@ import {
   type SurveyQuestionJson,
 } from '../../schema.js';
 import { type Database } from '../../sign-in.js';
+import { notDeleted } from '../not-deleted.js';
 import { type SurveySettings } from './settings.js';
 
 /** The same number as SURVEY_GROUP in @open-lms/contracts; an API test keeps them equal. */
@@ -53,7 +54,9 @@ async function findAsked(db: Database | Transaction, key: MySurveyKey) {
     )
     .leftJoin(surveyAsked, eq(surveyAsked.enrolmentId, enrolments.id))
     .leftJoin(courseSurveys, eq(courseSurveys.courseId, courses.id))
-    .where(and(eq(courses.id, key.courseId), eq(courses.organisationId, key.organisationId)));
+    .where(
+      and(eq(courses.id, key.courseId), eq(courses.organisationId, key.organisationId), notDeleted),
+    );
   if (!row) {
     return { status: 'not_found' } as const;
   }
