@@ -1,6 +1,7 @@
 // Exercise the installed Test binary without opening a debugging port or accepting
 // an external site, script, path or credential from the command line.
 import assert from 'node:assert/strict';
+import console from 'node:console';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
