@@ -27,9 +27,9 @@ async function addVideo(tx: Transaction, actor: AuditActor, video: NewVideoFile)
     expiresAt: now,
     readyAt: now,
   });
-  if (captions.length > 0) {
-    const all = captions.map((one) => ({ ...one, organisationId, videoId: video.id }));
-    await tx.insert(videoCaptions).values(all);
+  for (const { language, read } of captions) {
+    const vtt = await read();
+    await tx.insert(videoCaptions).values({ language, vtt, organisationId, videoId: video.id });
   }
 }
 

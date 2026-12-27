@@ -82,7 +82,10 @@ function placedNow(stored: readonly StoredModule[]) {
   stored.forEach(({ id, title, items: held }, position) => {
     modules.set(id, { id, title, position });
     held.forEach((item, place) => {
-      items.set(item.id, { ...itemValues(item), id: item.id, moduleId: id, position: place });
+      // Where it is stored, not where it comes: the two differ once an API that did not know a kind
+      // of lesson put another in its place, and a save then puts them right.
+      const { position = place } = item;
+      items.set(item.id, { ...itemValues(item), id: item.id, moduleId: id, position });
     });
   });
   return { modules, items };

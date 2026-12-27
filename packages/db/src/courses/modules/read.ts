@@ -52,6 +52,7 @@ const itemsOf = (tx: Transaction, courseId: string) =>
       moduleId: courseItems.moduleId,
       item: {
         id: courseItems.id,
+        position: courseItems.position,
         kind: courseItems.kind,
         title: courseItems.title,
         description: courseItems.description,
@@ -74,7 +75,8 @@ const itemsOf = (tx: Transaction, courseId: string) =>
     })
     .from(courseItems)
     .where(and(eq(courseItems.courseId, courseId), isNull(courseItems.removedAt)))
-    .orderBy(asc(courseItems.position));
+    // Two at one place, as an API from before a kind of lesson can leave them, keep one order.
+    .orderBy(asc(courseItems.position), asc(courseItems.id));
 
 async function dividedInto(tx: Transaction, courseId: string): Promise<ReadModule[]> {
   const modules = await tx

@@ -98,7 +98,10 @@ type Uploaded = Extract<ContentInFile, { kind: 'video-file' }>;
 
 export interface Captions {
   language: string;
-  vtt: string;
+  /** What they take in storage. */
+  bytes: number;
+  /** Reads them again: those of all videos together can be too much to keep in memory. */
+  read: () => Promise<string>;
 }
 
 function writtenAnew(bytes: Buffer, file: string): string {
@@ -109,16 +112,22 @@ function writtenAnew(bytes: Buffer, file: string): string {
   }
 }
 
-/** The captions of an uploaded video, written anew as those of any other upload are. */
-export async function readCaptions(files: Files, { captions }: Uploaded) {
-  const read: Captions[] = [];
-  for (const { language, file } of captions) {
-    // More than an upload may have: the LMS keeps captions a little larger than they were sent.
-    const vtt = writtenAnew(await files.read(file, MAX_STORED_CAPTIONS), file);
-    if (Buffer.byteLength(vtt) > MAX_STORED_CAPTIONS) {
-      throw refusedFile('These captions are too large', file);
-    }
-    read.push({ language, vtt });
+/** Captions, written anew as those of any other upload are. */
+async function readCaptions(files: Files, file: string): Promise<string> {
+  // More than an upload may have: the LMS keeps captions a little larger than they were sent.
+  const vtt = writtenAnew(await files.read(file, MAX_STORED_CAPTIONS), file);
+  if (Buffer.byteLength(vtt) > MAX_STORED_CAPTIONS) {
+    throw refusedFile('These captions are too large', file);
   }
-  return read;
+  return vtt;
+}
+
+/** Reads the captions of an uploaded video once, one at a time, and refuses what are none. */
+export async function checkCaptions(files: Files, { captions }: Uploaded): Promise<Captions[]> {
+  const checked: Captions[] = [];
+  for (const { language, file } of captions) {
+    const read = () => readCaptions(files, file);
+    checked.push({ language, read, bytes: Buffer.byteLength(await read()) });
+  }
+  return checked;
 }

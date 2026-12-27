@@ -2,11 +2,10 @@ import { and, eq, sql } from 'drizzle-orm';
 import { recordAudit, type AuditActor, type Transaction } from '../audit.js';
 import { type CourseRow } from '../courses/authoring.js';
 import { type PackageTarget, placeInModules } from '../courses/modules/packages.js';
-import { holdForItems } from '../courses/modules/publish.js';
 import { itemColumns } from '../courses/modules/values.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { givingWay, holdCompanyLast, holdCourseOfUpload } from './give-way.js';
+import { givingWay, holdCompanyLast, holdCourseOfUpload, holdItemsOfUpload } from './give-way.js';
 import { changedSince } from './held.js';
 import { isForCourse, refusalOfPlace, targetOf, type UploadPlaceRefusal } from './place.js';
 import { type VideoRow } from './uploads.js';
@@ -45,7 +44,7 @@ async function lockedFor(tx: Transaction, organisationId: string, videoId: strin
   // A launch takes a share of this row, so no launch sees half a swap.
   const [upload] = await tx.select().from(videos).where(mine);
   // Only a change of its items moves on how far people are, which wants the rules held too.
-  const holdIt = upload && targetOf(upload) ? holdForItems : holdCourseOfUpload;
+  const holdIt = upload && targetOf(upload) ? holdItemsOfUpload : holdCourseOfUpload;
   const course = upload?.courseId ? await holdIt(tx, organisationId, upload.courseId) : undefined;
   const [video] = await tx
     .select()

@@ -224,7 +224,7 @@ describe('uploading a video for an item', () => {
     const res = await complete(older);
     expect(seen(res)).toEqual([409, 'item_changed']);
     expect(said(res)).toBe(
-      'This item was given other content after the upload began, so nothing was replaced',
+      'This item was given other content or captions after the upload began, so nothing was replaced',
     );
     const now = await author.call('get', `/courses/${courseId}/modules`);
     expect(now.body).toEqual(done.uploaded?.course);

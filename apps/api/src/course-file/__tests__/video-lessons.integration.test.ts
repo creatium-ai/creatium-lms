@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { type Actor, openWorld } from '../../__tests__/world.js';
 import { buildZip } from '../../scorm/package/__tests__/zip-builder.js';
 import { videoLimits } from '../../videos/settings.js';
+import { Files as FilesOfUpload } from '../files.js';
 import { checkSize } from '../size.js';
 import { type CourseWorld, EMPTY, filesIn, jsonIn, openCourseWorld, VTT } from './course-world.js';
 
@@ -79,6 +80,14 @@ describe('lessons that play uploaded videos', () => {
       file: { fileName: 'intro.mp4' },
     });
     expect((await author.call('post', `/courses/${course.id}/publish`)).status).toBe(200);
+  });
+
+  // Those of two hundred videos can take gigabytes.
+  it('have their captions read again when they are stored, so none are kept meanwhile', async () => {
+    const reads = vi.spyOn(FilesOfUpload.prototype, 'read');
+    await w.bringIn(author, zip);
+    const names = reads.mock.calls.map(([name]) => name);
+    expect(names.filter((name) => name === 'videos/1.de.vtt')).toHaveLength(2);
   });
 
   it('say version 2, which a course without one does not', async () => {

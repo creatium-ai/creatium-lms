@@ -1,12 +1,14 @@
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, ne, sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { type CourseRow } from '../courses/authoring.js';
 import { type PackageTarget } from '../courses/modules/packages.js';
+import { notDeleted } from '../courses/not-deleted.js';
 import { written } from '../courses/opens-another.js';
 import * as schema from '../schema.js';
+import { captionsSavedAt } from './captions-seen.js';
 import { isForCourse, targetOf } from './place.js';
 
-const { cmi5Packages, courseItems, lessonPages, scormPackages } = schema;
+const { cmi5Packages, courseItems, courses, lessonPages, scormPackages, videos } = schema;
 
 /** The newest package of an item. A package put in a course before it had modules names no item. */
 async function newestPackage(
@@ -33,6 +35,13 @@ async function pageAsWritten(tx: Transaction, pageId: string): Promise<string | 
   const { id, revision } = lessonPages;
   const [page] = await tx.select({ revision }).from(lessonPages).where(eq(id, pageId));
   return page && `${pageId}@${page.revision}`;
+}
+
+/** The captions of a video: the sweep takes them along with the file, so they are part of it. */
+async function captionsAsSaved(tx: Transaction, videoId: string): Promise<string | undefined> {
+  const saved = Object.entries(await captionsSavedAt(tx, videoId));
+  const each = saved.map(([language, at]) => `${language}@${at?.getTime()}`);
+  return each.length > 0 ? each.sort().join() : undefined;
 }
 
 /**
@@ -66,13 +75,55 @@ export async function contentHeld(
     packageId,
     launchTargetId,
     written(contentUrl),
+    // The last, and without a space: see `withoutCaptions`.
+    videoId && (await captionsAsSaved(tx, videoId)),
   ];
   return parts.map((part) => part ?? '-').join(' ');
 }
 
+const withoutCaptions = (held: string | null) => held?.slice(0, held.lastIndexOf(' '));
+
+/**
+ * Holds the uploaded video of an item to the end: whoever saves captions holds it too, so none are
+ * saved between a look at them and the swap. Two lessons that let go of one video wait for each
+ * other here, so the second sees that nothing else plays it.
+ */
+async function holdVideoOf(tx: Transaction, itemId: string): Promise<string | undefined> {
+  const [item] = await tx
+    .select({ videoId: courseItems.videoId })
+    .from(courseItems)
+    .where(eq(courseItems.id, itemId));
+  if (!item?.videoId) {
+    return undefined;
+  }
+  await tx
+    .select({ id: videos.id })
+    .from(videos)
+    .where(eq(videos.id, item.videoId))
+    .for('no key update');
+  return item.videoId;
+}
+
+/** Whether something else that people can reach plays this video, so it keeps its captions. */
+async function isPlayedElsewhere(tx: Transaction, videoId: string, itemId: string) {
+  const [asCourse] = await tx
+    .select({ id: courses.id })
+    .from(courses)
+    .where(and(eq(courses.videoId, videoId), notDeleted))
+    .limit(1);
+  const [inLesson] = await tx
+    .select({ id: courseItems.id })
+    .from(courseItems)
+    .innerJoin(courses, eq(courses.id, courseItems.courseId))
+    .where(and(eq(courseItems.videoId, videoId), ne(courseItems.id, itemId), notDeleted))
+    .limit(1);
+  return asCourse !== undefined || inLesson !== undefined;
+}
+
 /**
  * Whether the item of an upload was given other content since that began. One without a note of what
- * its item held is taken to be so: nobody can tell what it would undo.
+ * its item held is taken to be so: nobody can tell what it would undo. Other captions count only
+ * when they would go with the video: while something else plays that, they stay.
  *
  * Never for a course without modules: `endUploadsFor` ends its uploads once it opens something else.
  */
@@ -85,6 +136,14 @@ export async function changedSince(
   if (isForCourse(course, target)) {
     return undefined;
   }
+  const itemId = target && 'itemId' in target ? target.itemId : undefined;
+  const videoId = itemId && (await holdVideoOf(tx, itemId));
   const now = await contentHeld(tx, course, target);
-  return now === upload.replaces ? undefined : 'item_changed';
+  if (now === upload.replaces) {
+    return undefined;
+  }
+  const onlyCaptions = videoId && withoutCaptions(now) === withoutCaptions(upload.replaces);
+  return onlyCaptions && (await isPlayedElsewhere(tx, videoId, itemId))
+    ? undefined
+    : 'item_changed';
 }
