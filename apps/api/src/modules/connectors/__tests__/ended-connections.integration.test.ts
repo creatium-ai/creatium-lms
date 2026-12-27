@@ -55,3 +55,30 @@ it('revokes the others when one ended connection cannot be revoked', async () =>
     await t.close();
   }
 });
+
+it('leaves the others for the next look when the server stops at the first', async () => {
+  const t = await openTestDb();
+  try {
+    const box = secretBox(randomBytes(32));
+    await connect(t, box, 0);
+    await connect(t, box, 1);
+    await connect(t, box, 2);
+    await t.db.update(schema.users).set({ status: 'deactivated', deactivatedAt: new Date() });
+    // The first server ends while the provider has not answered yet.
+    const revoke = vi.fn(async () => {}).mockImplementationOnce(() => new Promise(() => {}));
+    const providers = [{ ...hubspotProvider(), revoke }];
+    const connectors = {
+      box,
+      personal: { returnUrl: 'https://lms.example.test/return', providers },
+    };
+    void syncDue(t.db, connectors, () => {});
+    await vi.waitFor(() => expect(revoke).toHaveBeenCalledOnce());
+
+    await syncDue(t.db, connectors, () => {});
+
+    expect(revoke).toHaveBeenCalledTimes(3);
+    expect(await t.db.$count(schema.connectorConnections)).toBe(0);
+  } finally {
+    await t.close();
+  }
+});

@@ -15,17 +15,24 @@ export interface EndedConnection extends SealedKey {
 export const DAYS_WITHOUT_APP = 7;
 
 /**
- * Deletes the own accounts of everyone who was deactivated or removed, with what was read from
- * them. The sealed keys are returned, to be revoked. Two servers never get the same one.
+ * Deletes the own account of one person who was deactivated or removed, with what was read from it.
+ * The sealed key is returned, to be revoked. One at a time, as a key that is returned is kept
+ * nowhere else: a server that stops loses one at most. Two servers never get the same one.
  */
-export function removeEndedConnections(db: Database): Promise<EndedConnection[]> {
+export async function removeEndedConnection(db: Database): Promise<EndedConnection | undefined> {
   const ended = db
     .select({ id: users.id })
     .from(users)
     .where(and(eq(users.id, connectorConnections.userId), eq(users.status, 'deactivated')));
-  return db
-    .delete(connectorConnections)
+  const next = db
+    .select({ id: connectorConnections.id })
+    .from(connectorConnections)
     .where(and(exists(ended), openOrganisation(connectorConnections.organisationId)))
+    .limit(1)
+    .for('update', { skipLocked: true });
+  const [removed] = await db
+    .delete(connectorConnections)
+    .where(eq(connectorConnections.id, sql`(${next})`))
     .returning({
       organisationId: connectorConnections.organisationId,
       userId: connectorConnections.userId,
@@ -34,6 +41,7 @@ export function removeEndedConnections(db: Database): Promise<EndedConnection[]>
       sealedWith: connectorConnections.sealedWith,
       readyMadeClientId: connectorConnections.readyMadeClientId,
     });
+  return removed;
 }
 
 /**
