@@ -142,6 +142,17 @@ describe('the lessons taken out of a course', () => {
     expect(second.next).toBeNull();
   });
 
+  it('go on after the lesson a page ended with, also when that one is back since', async () => {
+    const { courseId, a, b, c } = await seeded();
+    for (const id of [a, b, c]) {
+      await takeOut(courseId, id);
+    }
+    const first = (await list(courseId, { limit: 1 }))!;
+    expect((await restore(courseId, c)).status).toBe('restored');
+    const second = (await list(courseId, { limit: 2, after: first.next }))!;
+    expect(second.items.map(({ id }) => id)).toEqual([b, a]);
+  });
+
   it('are listed for 30 days, and only to those of the company, while the course is there', async () => {
     const { courseId, a, b } = await seeded();
     await takeOut(courseId, a, b);

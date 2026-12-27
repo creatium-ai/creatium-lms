@@ -26,7 +26,9 @@ import { EnrolmentListKey, iso, noSuchCourse, notOpenable, toolRemoved } from '.
 const ACCESS = 'courses.manage';
 const PATH = '/courses/:courseId/removed-items';
 
-const conflict = (message: string) => () => new ApiError('conflict', message);
+/** `path` names what is in the way, for a page that says it in its own words. */
+const conflict = (path: string, message: string) => () =>
+  new ApiError('conflict', message, [{ path, message }]);
 
 const REFUSALS: Record<RestoreItemRefusal, () => ApiError> = {
   not_found: noSuchCourse,
@@ -38,9 +40,15 @@ const REFUSALS: Record<RestoreItemRefusal, () => ApiError> = {
       'This lesson was restored and removed again since you saw it. Look at it again.',
       [{ path: 'query.removal', message: 'This is not its latest removal' }],
     ),
-  module_full: conflict('The last module is full. Add a module after it, or make room in it'),
-  course_full: conflict('This course is full. Take another lesson out first'),
-  not_launchable: conflict('This course is published, and this video has no length yet'),
+  module_full: conflict(
+    'moduleId',
+    'The last module is full. Add a module after it, or make room in it',
+  ),
+  course_full: conflict('courseId', 'This course is full. Take another lesson out first'),
+  not_launchable: conflict(
+    'durationSeconds',
+    'This course is published, and this video has no length yet',
+  ),
 };
 
 function restored(result: RestoreItemResult): ReadModules {

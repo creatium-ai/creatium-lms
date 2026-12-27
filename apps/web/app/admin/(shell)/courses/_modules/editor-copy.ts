@@ -3,8 +3,10 @@ import {
   MAX_COURSE_MODULES,
   MAX_ITEM_DESCRIPTION_LENGTH,
   MAX_MODULE_ITEMS,
+  REMOVED_ITEM_DAYS,
 } from '@open-lms/contracts';
 import type { FieldErrors } from '../_form/course-form';
+import { REMOVED_TITLE } from '../_removed/copy';
 
 export const quoted = (name: string): string => `“${name}”`;
 
@@ -52,10 +54,9 @@ export const EDITOR_COPY = {
   /** Of what someone has opened: the page is not told whether they finished it. */
   openedItem: 'People who finished it may see their progress go down.',
   openedModule: 'People who finished a lesson in it may see their progress go down.',
-  removePackage: (takesPackages: boolean): string =>
-    takesPackages
-      ? 'You would have to upload its package again to get it back.'
-      : 'Packages are not set up on this LMS, so its package cannot be uploaded again.',
+  /** The course page has the way to them, once the change is saved. */
+  comesBack: `You can bring it back for ${REMOVED_ITEM_DAYS} days, under “${REMOVED_TITLE}” on the course page.`,
+  comeBack: `You can bring lessons back for ${REMOVED_ITEM_DAYS} days, under “${REMOVED_TITLE}” on the course page.`,
   removeModuleTitle: (title: string): string => `Remove ${quoted(title)}?`,
   removeModule: (count: number): string =>
     count === 1 ? 'The lesson in it goes too.' : `The ${count} lessons in it go too.`,

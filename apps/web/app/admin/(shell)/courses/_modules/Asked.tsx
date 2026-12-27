@@ -2,10 +2,9 @@
 
 import { ConfirmDialog } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
-import { useTakesPackages } from '../_package/PackagesStatus';
 import { AddDialog } from './_add/AddDialog';
 import { itemAt, placeOf } from './changes';
-import { isPackage, type Draft, type DraftItem, type DraftModule } from './draft';
+import { type Draft, type DraftItem, type DraftModule } from './draft';
 import { EDITOR_COPY as C } from './editor-copy';
 import { ItemDialog } from './ItemDialog';
 import { MoveDialog } from './MoveDialog';
@@ -49,17 +48,12 @@ const inOneLine = (sentences: readonly (string | false)[]): string =>
   sentences.filter(Boolean).join(' ');
 
 function AskRemoveItem({ editor, item }: ItemProps): JSX.Element {
-  const takesPackages = useTakesPackages();
-  const { started, content } = item;
   return (
     <ConfirmDialog
       open
       tone="danger"
       title={C.removeItemTitle(item.title)}
-      message={inOneLine([
-        started && C.openedItem,
-        isPackage(content) && C.removePackage(takesPackages),
-      ])}
+      message={inOneLine([item.started && C.openedItem, C.comesBack])}
       confirmLabel={C.remove}
       onClose={editor.close}
       onConfirm={() => editor.removeItem(item)}
@@ -79,6 +73,7 @@ function AskRemoveModule({ editor, module }: ModuleProps): JSX.Element {
       message={inOneLine([
         C.removeModule(items.length),
         items.some(({ started }) => started) && C.openedModule,
+        items.some(({ id }) => id !== null) && C.comeBack,
       ])}
       confirmLabel={C.remove}
       onClose={editor.close}

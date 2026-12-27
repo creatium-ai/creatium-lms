@@ -137,9 +137,9 @@ function itemActions({ draft, act, tell, ask, close }: Desk) {
       close();
     },
     removeItem,
-    /** Asks first for a package, as its file goes with it, and for what people have opened. */
+    /** Asks first for a saved package, which nobody can add again here, and for what people opened. */
     startRemoveItem: (item: DraftItem) =>
-      isPackage(item.content) || item.started
+      (isPackage(item.content) && item.id !== null) || item.started
         ? ask({ kind: 'remove_item', key: item.key })
         : removeItem(item),
   };

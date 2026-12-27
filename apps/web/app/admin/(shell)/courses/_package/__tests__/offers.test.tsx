@@ -75,14 +75,6 @@ describe.each(OFFERED)('with packages %s', (status, isOffered) => {
     expect(entries()).toEqual(expect.arrayContaining([C.change, C.up, C.remove]));
   });
 
-  it('the question before a package is removed says whether it can come back', async () => {
-    showing(status, editor(draftOf(theModules())));
-    await press(C.itemActions('Data safety'));
-    await userEvent.click(screen.getByRole('menuitem', { name: C.remove }));
-    const text = isOffered ? /upload its package again/ : /cannot be uploaded again/;
-    expect(screen.getByText(text)).toBeTruthy();
-  });
-
   it(`the library ${isOffered ? 'offers' : 'leaves out'} a package`, () => {
     const back = { current: null };
     showing(

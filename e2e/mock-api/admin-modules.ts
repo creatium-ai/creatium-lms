@@ -14,6 +14,7 @@ import { failure, type Answer } from './answers.ts';
 import { libraryContent } from './library.ts';
 import { hasTool, toolsAreOff, withAddress } from './lti-tools.ts';
 import { seedModules } from './modules-data.ts';
+import { findRemoved, rememberRemoved, takeRemoved } from './removed-items.ts';
 
 interface Divided {
   revision: number;
@@ -221,9 +222,38 @@ export function saveModules(
 }
 
 function keep(token: string, course: Course, divided: Divided): Answer {
+  const kept = new Set(itemsOf(divided.modules).map(({ id }) => id));
+  const before = itemsOf(dividedFor(token).get(course.id)?.modules ?? []);
+  const gone = before.filter(({ id }) => !kept.has(id));
+  rememberRemoved(token, course.id, gone);
   dividedFor(token).set(course.id, divided);
   course.updatedAt = new Date().toISOString();
   return { status: 200, body: readModules(token, course, false) };
+}
+
+/** Puts a removed item at the end of the last module, made when there is none. */
+export function restoreItem(
+  token: string,
+  course: Course,
+  asked: { id?: string; seen: string | null },
+): Answer {
+  const { revision, modules } = readModules(token, course, false);
+  const removed = findRemoved(token, course.id, asked);
+  if (!removed) {
+    return failure('not_found');
+  }
+  if (!removed.isSeen) {
+    return failure('conflict', [{ path: 'query.removal', message: 'not its latest removal' }]);
+  }
+  const { item } = removed;
+  const { id, title, content } = item;
+  if (course.published && content.kind === 'lti' && !hasTool(token, content.toolId)) {
+    return failure('item_not_openable', [{ path: id, message: title }]);
+  }
+  takeRemoved(token, course.id, id);
+  const last = modules.pop() ?? { id: randomUUID(), title: course.title, items: [] };
+  const next = [...modules, { ...last, items: [...last.items, item] }];
+  return keep(token, course, { revision: revision + 1, modules: next });
 }
 
 /** Another admin adds a module behind the page's back. */
