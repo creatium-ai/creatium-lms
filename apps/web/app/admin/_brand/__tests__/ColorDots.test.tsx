@@ -13,12 +13,12 @@ const TEAL = STANDARD_LOOK.mainColor;
 const DARKER = 'Made a little darker so text is easy to read.';
 let phone = false;
 
-function Dots({ start }: { start: string }) {
+function Dots({ start, named }: { start: string; named?: boolean }) {
   const [color, setColor] = useState(start);
   return (
     <>
       <p id="name">Color</p>
-      <ColorDots labelledBy="name" value={color} logo={null} onChange={setColor} />
+      <ColorDots labelledBy="name" value={color} logo={null} named={named} onChange={setColor} />
       <output>{color}</output>
     </>
   );
@@ -142,4 +142,16 @@ it('lies along the bottom on a phone, with the same controls', async () => {
   await done();
   await isClosed();
   expect(chosen()).toBe('#7A1F2B');
+});
+
+it('says the name of each color where a page has room for it', async () => {
+  renderInTheme(<Dots start={TEAL} />);
+  expect(screen.queryByText('Teal')).toBeNull();
+  cleanup();
+  renderInTheme(<Dots start={TEAL} named />);
+  await userEvent.click(screen.getByText('Black'));
+  expect(chosen()).toBe('#1D2424');
+  // The name is said once: by the dot itself.
+  expect(screen.getByRole('radio', { name: 'Black' })).toBeTruthy();
+  expect(screen.getByText('Black').getAttribute('aria-hidden')).toBe('true');
 });

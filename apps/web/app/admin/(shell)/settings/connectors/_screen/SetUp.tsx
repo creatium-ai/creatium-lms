@@ -3,6 +3,7 @@
 import { Button, Dialog } from '@open-lms/maker-ui';
 import { useId, useState, type FormEvent, type JSX, type RefObject } from 'react';
 import { PageStack } from '../../../../_ui/parts';
+import { newId } from '../../../../../_ui/new-id';
 import { turnOnAction } from '../_actions/actions';
 import { addedText } from './copy';
 import { AppFields } from './Fields';
@@ -22,7 +23,7 @@ function useSetUp(source: Source, onDone: SetUpProps['onDone']) {
   const { id, name, added, savedAt, clientId } = source;
   const [value, setValue] = useState({ clientId: clientId ?? '', clientSecret: '' });
   // One for as long as the form is open, so that its button always opens the same page.
-  const [mark] = useState(() => crypto.randomUUID().slice(0, 6));
+  const [mark] = useState(() => newId().slice(0, 6));
   const { busy, problem, run } = useChange(() =>
     onDone(added ? `${name} is saved.` : addedText(source)),
   );

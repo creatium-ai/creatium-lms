@@ -5,7 +5,7 @@ import type { JSX } from 'react';
 import { Group, GroupTitle, Tiles } from '../../_library/add-styles';
 import { KindIcon } from '../../_outline/KindIcon';
 import { useTakesPackages } from '../../_package/PackagesStatus';
-import { ADD_COPY as C, TILE, TITLE } from './add-copy';
+import { ADD_COPY as C, ROW, TILE } from './add-copy';
 import * as S from './add-styles';
 import { TO_PRACTICE, TO_READ, type Choice, type Tiled } from './choices';
 import { AddIcon } from './icons';
@@ -53,6 +53,13 @@ function Kinds({ title, kinds, tone, limit, onChoose }: KindsProps): JSX.Element
   );
 }
 
+type Rowed = keyof typeof ROW;
+
+const ROWS: readonly { choice: Rowed; icon: JSX.Element }[] = [
+  { choice: 'tool', icon: <KindIcon kind="lti" /> },
+  { choice: 'library', icon: <AddIcon name="library" /> },
+];
+
 /** The first step: every kind of lesson by its name, and the library for what is there already. */
 export function ChooseStep(props: ChooseStepProps): JSX.Element {
   const takesPackages = useTakesPackages();
@@ -62,13 +69,20 @@ export function ChooseStep(props: ChooseStepProps): JSX.Element {
       {props.limit ? <S.Note>{props.limit}</S.Note> : null}
       <Kinds {...props} title={C.read} kinds={toRead} />
       <Kinds {...props} title={C.practice} kinds={TO_PRACTICE} tone="gold" />
-      <S.Wide type="button" data-choice="library" onClick={() => props.onChoose('library')}>
-        <S.Round>
-          <AddIcon name="library" />
-        </S.Round>
-        <b>{TITLE.library}</b>
-        <ChevronRightIcon size={18} />
-      </S.Wide>
+      <S.Rows>
+        {ROWS.map(({ choice, icon }) => (
+          <S.Wide
+            key={choice}
+            type="button"
+            data-choice={choice}
+            onClick={() => props.onChoose(choice)}
+          >
+            <S.Round>{icon}</S.Round>
+            <b>{ROW[choice]}</b>
+            <ChevronRightIcon size={18} />
+          </S.Wide>
+        ))}
+      </S.Rows>
     </S.Groups>
   );
 }

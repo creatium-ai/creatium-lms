@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { AskTotal, ListTotal } from './list-total.js';
+import { searchText } from './search-text.js';
 
 export const GROUP_LIMITS = {
   name: 200,
@@ -12,7 +13,7 @@ export const GROUP_LIMITS = {
   batch: 500,
 } as const;
 
-// The database cannot store a NUL, and nobody means a line break in a name or a search.
+// The database cannot store a NUL, and nobody means a line break in a name.
 const NO_CONTROL_CHARACTERS = /^[^\p{Cc}]*$/u;
 const NO_CONTROL_CHARACTERS_BUT_LINES = /^(?:[^\p{Cc}]|[\t\n\r])*$/u;
 // Characters nobody sees: two names that look the same must be the same. The joiners U+200C and
@@ -60,6 +61,16 @@ export type GroupParams = z.infer<typeof GroupParams>;
 export const GroupsOfPersonParams = IdParams;
 export type GroupsOfPersonParams = z.infer<typeof GroupsOfPersonParams>;
 
+/** Stands for exactly the people in a group: it is another one as soon as one of them is. */
+const MembersHash = z.string().regex(/^[0-9a-f]{64}$/);
+
+/**
+ * The `membersHash` of the group as the sender saw it. A deletion is refused when it is no longer
+ * so. Left out, nothing is compared.
+ */
+export const GroupSeen = z.strictObject({ seenMembersHash: MembersHash.optional() });
+export type GroupSeen = z.infer<typeof GroupSeen>;
+
 export const NewGroupBody = z.strictObject({
   name: GroupName,
   description: GroupDescription.optional(),
@@ -83,13 +94,7 @@ const page = {
   cursor: z.string().min(1).max(GROUP_LIMITS.cursor).optional(),
 };
 
-const search = z
-  .string()
-  .trim()
-  .min(1)
-  .max(GROUP_LIMITS.search)
-  .regex(NO_CONTROL_CHARACTERS, CONTROL_MESSAGE)
-  .optional();
+const search = searchText(GROUP_LIMITS.search).optional();
 
 /** `q` finds a few letters anywhere in the name. `source`: only the groups made by hand. */
 export const GroupsQuery = z.object({
@@ -125,6 +130,8 @@ export const Group = z.object({
   source: z.string(),
   /** Each person once, deactivated people included: the number of rows the member list has. */
   memberCount: z.number().int().nonnegative(),
+  /** Stands for exactly these people. Only when one group is asked for. */
+  membersHash: MembersHash.optional(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });

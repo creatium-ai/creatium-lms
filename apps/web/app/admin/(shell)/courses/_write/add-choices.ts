@@ -1,7 +1,20 @@
 import { WRITE_COPY as C } from './write-copy';
 
 /** What the menu can put on the page, in its order. */
-export const ADD_NAMES = ['picture', 'video', 'quote', 'line'] as const;
+export const ADD_NAMES = [
+  'picture',
+  'video',
+  'embed',
+  'note',
+  'table',
+  'fold',
+  'button',
+  'quote',
+  'line',
+  'math',
+  'footnote',
+  'contents',
+] as const;
 export type AddName = (typeof ADD_NAMES)[number];
 
 /** The ones whose name has a word that starts with what was typed. */

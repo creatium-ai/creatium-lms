@@ -72,9 +72,9 @@ describe('reading a brand from a website', () => {
     async (address) => {
       const ask = server();
       let isRead = false;
-      const reading = ask(address).then(({ status, body }) => {
+      const reading = ask(address).then(({ status }) => {
         isRead = true;
-        return [status, body] as unknown[];
+        return status;
       });
       let longest = 0;
       while (!isRead) {
@@ -82,7 +82,8 @@ describe('reading a brand from a website', () => {
         expect((await ask('no website')).status).toBe(400);
         longest = Math.max(longest, performance.now() - start);
       }
-      expect(await reading).toEqual([200, { brand: null }]);
+      // Nothing found, or no time to find it.
+      expect([200, 429]).toContain(await reading);
       expect(longest).toBeLessThan(1000);
     },
   );
@@ -119,6 +120,39 @@ describe('reading a brand from a website', () => {
     expect(most).toBe(1);
     expect(await Promise.all([1, 2, 3].map((at) => statusOf(at)))).toEqual([200, 200, 200]);
     expect(most).toBe(2);
+  });
+
+  it('does not count a try that was turned away', async () => {
+    const ask = server(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      return new Response(null, { status: 404 });
+    });
+    const status = async () => (await ask('slow.example')).status;
+    expect((await Promise.all([status(), status(), status()])).sort()).toEqual([200, 200, 429]);
+    for (let time = 2; time < 10; time += 1) {
+      expect(await status()).toBe(200);
+    }
+    expect(await status()).toBe(429);
+  });
+
+  it('stops when the person has left', async () => {
+    let asked = 0;
+    const ask = server((_url, init) => {
+      asked += 1;
+      return new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new Error('stopped')));
+      });
+    });
+    const left = [ask('slow.example'), ask('slow.example')];
+    left.forEach((one) => one.end(() => {}));
+    await vi.waitFor(() => expect(asked).toBe(1));
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    left.forEach((one) => one.abort());
+    // Neither of them is in the way of the next.
+    const next = ask('other.example');
+    next.end(() => {});
+    await vi.waitFor(() => expect(asked).toBe(2));
+    next.abort();
   });
 
   it('refuses what is no website', async () => {

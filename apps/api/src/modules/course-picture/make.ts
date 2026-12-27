@@ -3,6 +3,7 @@ import {
   CompanyLimitError,
   failMadePicture,
   findAiKey,
+  findCoursePreview,
   findMadePicture,
   orderCoursePicture,
   saveMadePicture,
@@ -42,9 +43,12 @@ export interface MakingDeps {
 
 /** The company's own OpenAI key, whichever provider writes its texts. Undefined without one. */
 async function openKey(
-  { db, maker: { ai } }: Pick<MakingDeps, 'db' | 'maker'>,
+  { db, maker: { ai, perDay } }: Pick<MakingDeps, 'db' | 'maker'>,
   organisationId: string,
 ): Promise<string | undefined> {
+  if (perDay === 0) {
+    return undefined;
+  }
   const { status, box } = ai;
   const saved =
     status === 'ready' && box ? await findAiKey(db, organisationId, 'openai') : undefined;
@@ -103,7 +107,7 @@ export async function startPicture(
   deps: MakingDeps,
   actor: AuditActor,
   asked: { courseId: string; automatic: boolean },
-): Promise<Ordered> {
+): Promise<Ordered | { orderId: string }> {
   const key = await openKey(deps, actor.organisationId);
   if (key === undefined) {
     return 'not_set_up';
@@ -113,6 +117,9 @@ export async function startPicture(
   const result = await orderCoursePicture(deps.db, actor, asked, limits);
   if (result.status === 'ordered') {
     void make(deps, actor, { key, order: result.order });
+    if (!asked.automatic) {
+      return { orderId: result.order.id };
+    }
   }
   return result.status;
 }
@@ -120,16 +127,30 @@ export async function startPicture(
 /** What is said of a course's made picture now. */
 export async function pictureState(
   deps: Pick<MakingDeps, 'db' | 'maker'>,
-  organisationId: string,
+  actor: AuditActor,
   courseId: string,
+  orderId?: string,
 ): Promise<MadePicture> {
+  const { organisationId } = actor;
   const [available, last] = await Promise.all([
     canMakePictures(deps, organisationId),
-    findMadePicture(deps.db, organisationId, courseId),
+    findMadePicture(deps.db, organisationId, courseId, orderId),
   ]);
   // A server that is older than the row may not know its problem.
   const problem = MadePictureProblem.catch('failed')
     .nullable()
     .parse(last?.problem ?? null);
+  if (orderId && last?.state === 'made') {
+    const bytes = await findCoursePreview(deps.db, actor, courseId, orderId);
+    if (!bytes) {
+      return { available, state: 'none', problem: null };
+    }
+    return {
+      available,
+      state: 'made',
+      problem: null,
+      preview: { contentType: 'image/webp', data: bytes.toString('base64') },
+    };
+  }
   return { available, state: last?.state ?? 'none', problem };
 }

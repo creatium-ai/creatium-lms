@@ -1,4 +1,4 @@
-import { AiCoach, AiCoachBody, AiCoachPicture } from '@open-lms/contracts';
+import { AiCoach, AiCoachChange, AiCoachPicture } from '@open-lms/contracts';
 import {
   findAiCoach,
   findAiCoachPicture,
@@ -7,6 +7,7 @@ import {
   type Database,
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
+import { changedMeanwhile } from '../http/changed-meanwhile.js';
 import { type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
 import { pictureOf, pictureUpload } from './picture.js';
@@ -43,24 +44,7 @@ function registerReadRoutes(api: Api, db: () => Database): void {
   });
 }
 
-/** The coach that learners see on every screen, for the caller's organisation only. */
-export function registerAiCoachRoutes(api: Api, db: () => Database): void {
-  registerReadRoutes(api, db);
-
-  /** Switches the coach on or off, and sets its name and address. */
-  api.route({
-    method: 'put',
-    path: PATH,
-    access: MANAGE,
-    body: AiCoachBody,
-    response: AiCoach,
-    handler: async ({ principal, requestId, body, log }) => {
-      await saveAiCoach(db(), actorOf(principal, requestId), body);
-      log({ level: 'info', msg: 'ai coach saved', isOn: body.isOn });
-      return findAiCoach(db(), principal.organisationId);
-    },
-  });
-
+function registerPictureRoutes(api: Api, db: () => Database): void {
   api.route({
     method: 'put',
     path: PICTURE_PATH,
@@ -83,6 +67,30 @@ export function registerAiCoachRoutes(api: Api, db: () => Database): void {
     handler: async ({ principal, requestId, log }) => {
       await saveAiCoachPicture(db(), actorOf(principal, requestId), null);
       log({ level: 'info', msg: 'ai coach picture removed' });
+      return findAiCoach(db(), principal.organisationId);
+    },
+  });
+}
+
+/** The coach that learners see on every screen, for the caller's organisation only. */
+export function registerAiCoachRoutes(api: Api, db: () => Database): void {
+  registerReadRoutes(api, db);
+  registerPictureRoutes(api, db);
+
+  /** Switches the coach on or off, and sets its name and address. */
+  api.route({
+    method: 'put',
+    path: PATH,
+    access: MANAGE,
+    body: AiCoachChange,
+    response: AiCoach,
+    errors: ['conflict'],
+    handler: async ({ principal, requestId, body: { was, ...body }, log }) => {
+      const result = await saveAiCoach(db(), actorOf(principal, requestId), body, was);
+      if (result.status === 'changed_meanwhile') {
+        throw changedMeanwhile('the coach', result.fields);
+      }
+      log({ level: 'info', msg: 'ai coach saved', isOn: body.isOn });
       return findAiCoach(db(), principal.organisationId);
     },
   });

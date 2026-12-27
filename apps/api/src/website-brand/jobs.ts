@@ -79,5 +79,5 @@ export function sizeOf(found: unknown): number {
 export type Job = keyof typeof JOBS;
 export type Given<J extends Job> = Parameters<(typeof JOBS)[J]>[0];
 export type Found<J extends Job> = ReturnType<(typeof JOBS)[J]>;
-/** Undefined: it took too long or too much memory. */
+/** Undefined when no result came back. A timeout rejects with TookTooLong. */
 export type RunJob = <J extends Job>(job: J, given: Given<J>) => Promise<Found<J> | undefined>;

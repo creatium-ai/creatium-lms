@@ -23,10 +23,12 @@ it('draws that same file, with its own color under it until it is there', () => 
   }
 });
 
-// The owner's rule: one picture on every page, with no glow, tint or gradient over it.
-it('lays nothing over the picture', () => {
+it('keeps the texture faint behind the learner page and its phone menu', () => {
   const css = readFileSync(join(__dirname, '../paper/shell.module.css'), 'utf8');
-  for (const [, value = ''] of css.matchAll(/background:([^;]*maker-ground[^;]*);/g)) {
-    expect(value).not.toContain('gradient');
+  expect(css).toContain('--veil: color-mix(in srgb, var(--paper) 90%, transparent)');
+  const layers = [...css.matchAll(/background:([^;]*maker-ground[^;]*);/g)];
+  expect(layers).toHaveLength(2);
+  for (const [, value] of layers) {
+    expect(value).toContain('linear-gradient(var(--veil), var(--veil))');
   }
 });

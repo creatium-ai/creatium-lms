@@ -1,6 +1,6 @@
 import { isUuid } from '../../xapi/formats/identifiers.js';
 import { formatTimestamp } from '../../xapi/formats/timestamp.js';
-import { type Cmi5Course } from '../course/types.js';
+import { type Cmi5CourseOutline } from '../course/types.js';
 import { cmi5ActivityId } from '../launch/activity-ids.js';
 import { type Cmi5Actor, checkCmi5Actor, copyCmi5Actor, sameCmi5Actor } from '../launch/actor.js';
 import { refuse } from '../launch/input.js';
@@ -25,7 +25,7 @@ export interface StartCmi5RegistrationInput {
   actor: Cmi5Actor;
   /** The base of the activity ids of this course import (see cmi5ActivityId). */
   activityIdBase: string;
-  course: Cmi5Course;
+  course: Cmi5CourseOutline<'moveOn' | 'masteryScore'>;
 }
 
 /**

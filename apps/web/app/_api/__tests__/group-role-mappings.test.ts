@@ -77,18 +77,18 @@ describe('the group to role mappings API', () => {
     expect((send.mock.calls[1] as unknown as [string])[0]).toBe(`${PATH}/..%2Fme`);
   });
 
-  it('removes a mapping, which the API answers with no body', async () => {
+  it('removes a mapping as it was seen, which the API answers with no body', async () => {
     const send = answering(204);
-    expect(await deleteGroupRoleMapping(MAPPING_ID, session(send))).toEqual({
+    expect(await deleteGroupRoleMapping(MAPPING_ID, 'admin', session(send))).toEqual({
       ok: true,
       data: null,
     });
-    expect(request(send)).toEqual(['DELETE', `${PATH}/${MAPPING_ID}`, undefined]);
+    expect(request(send)).toEqual(['DELETE', `${PATH}/${MAPPING_ID}?seenRole=admin`, undefined]);
   });
 
   it('says a mapping that is gone was not found', async () => {
     const send = answering(404, { error: { code: 'not_found' } });
-    expect(await deleteGroupRoleMapping(MAPPING_ID, session(send))).toEqual({
+    expect(await deleteGroupRoleMapping(MAPPING_ID, 'admin', session(send))).toEqual({
       ok: false,
       kind: 'not_found',
     });

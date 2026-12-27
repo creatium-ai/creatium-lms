@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import { PictureBody } from '../brand.js';
+
+/** Only a tab that started a manual order asks for its temporary preview. */
+export const MadePictureQuery = z.strictObject({ orderId: z.guid().optional() });
 
 /** Why there is no made picture. None of them repeats what the provider said. */
 export const MADE_PICTURE_PROBLEMS = [
@@ -30,6 +34,8 @@ export const MadePicture = z.object({
   available: z.boolean(),
   state: z.enum(['none', 'making', 'made', 'failed']),
   problem: MadePictureProblem.nullable(),
+  orderId: z.guid().optional(),
+  preview: PictureBody.optional(),
 });
 export type MadePicture = z.infer<typeof MadePicture>;
 

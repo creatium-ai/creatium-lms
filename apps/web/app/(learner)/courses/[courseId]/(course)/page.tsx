@@ -70,7 +70,8 @@ export default learnerPage<Props>(async ({ me }, { params, searchParams }) => {
   }
   const course = result.data;
   const openFailed = (await searchParams).open === 'failed';
-  if (course.available && (course.itemCounts?.total ?? 0) > 0) {
+  // One that closed still lists its lessons, which open nothing.
+  if ((course.available || course.ended) && (course.itemCounts?.total ?? 0) > 0) {
     return modulesOf(course, openFailed);
   }
   const { Panel } = await currentTheme();

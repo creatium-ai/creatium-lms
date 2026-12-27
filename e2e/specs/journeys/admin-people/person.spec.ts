@@ -11,6 +11,7 @@ import { PeoplePage } from '../../../pages/people-page';
 
 const HTTP_OK = 200;
 const NARROWEST = { width: 320, height: 640 };
+const SMALL_PHONE = { width: 360, height: 800 };
 // The mock API puts this in every error message; the page must never show an API's words.
 const RAW_API_TEXT = 'must never reach the page';
 const READ_ONLY = 'You can see people, but not change them.';
@@ -130,7 +131,9 @@ test.describe('one person', () => {
       const box = people.section('Turn off this account');
       await expect(box.getByText('Their progress is kept.', { exact: false })).toBeVisible();
       await expect(box.getByRole('button', { name: 'Deactivate' })).toBeVisible();
-      await expect(people.section('Status').getByRole('button')).toHaveCount(0);
+      await expect(
+        people.section('Status').getByRole('button', { name: 'Deactivate' }),
+      ).toHaveCount(0);
     });
 
     await test.step('the question says what deactivating means', async () => {
@@ -533,6 +536,29 @@ test('the longest name and email fit the narrowest phone', async ({ page, signIn
   await expect(people.section('Status')).toBeVisible();
   await expectSound(people, page);
   await page.setViewportSize(NARROWEST);
+  await expectNoHorizontalOverflow(page);
+});
+
+test('an email too long for one line beside "Edit details" goes on after its @', async ({
+  page,
+  signInAs,
+}) => {
+  const people = new PeoplePage(page);
+  await signInAs('it-admin');
+  await page.setViewportSize(SMALL_PHONE);
+  await people.openPerson(FIXTURES.plain);
+  await expect(people.button('Edit details')).toBeVisible();
+  const email = page.getByRole('main').getByText('grace.mbeki@example.org', { exact: true });
+  const lines = await email.evaluate((element) =>
+    [...element.childNodes]
+      .filter(({ nodeType }) => nodeType === Node.TEXT_NODE)
+      .map((part) => {
+        const range = document.createRange();
+        range.selectNodeContents(part);
+        return range.getClientRects().length;
+      }),
+  );
+  expect(lines, 'lines of the name and of the domain').toEqual([1, 1]);
   await expectNoHorizontalOverflow(page);
 });
 

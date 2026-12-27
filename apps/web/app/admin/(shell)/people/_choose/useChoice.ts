@@ -22,6 +22,9 @@ export interface May {
  */
 export function useChoice(search: string, page: readonly Person[], may: May) {
   const [kept, setKept] = useState<{ search: string; chosen: Chosen }>({ search, chosen: NOBODY });
+  if (kept.search !== search) {
+    setKept({ search, chosen: NOBODY });
+  }
   if (!may.enrol && !may.group) {
     return null;
   }

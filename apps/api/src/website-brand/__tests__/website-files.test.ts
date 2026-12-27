@@ -1,7 +1,7 @@
 import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { websiteOf } from '../address.js';
-import { websiteReader } from '../website-files.js';
+import { deadline, websiteReader } from '../website-files.js';
 
 describe('an address somebody types', () => {
   it.each([
@@ -42,7 +42,7 @@ describe('reading a file', () => {
         isClosed = true;
       },
     });
-    const read = websiteReader(() => Promise.resolve(new Response(endless, HTML)));
+    const read = websiteReader(() => Promise.resolve(new Response(endless, HTML)), deadline());
     expect(await read(url, ['text/html'], 2500)).toMatchObject({
       bytes: Buffer.from('a'.repeat(2500)),
       isWhole: false,
@@ -53,7 +53,10 @@ describe('reading a file', () => {
   it('unpacks a packed file, and no more of it than it may read', async () => {
     const packed = gzipSync('a'.repeat(5_000_000));
     const headers = { 'content-type': 'text/html', 'content-encoding': 'gzip' };
-    const read = websiteReader(() => Promise.resolve(new Response(packed, { headers })));
+    const read = websiteReader(
+      () => Promise.resolve(new Response(packed, { headers })),
+      deadline(),
+    );
     expect((await read(url, ['text/html'], 2500))?.bytes.toString()).toBe('a'.repeat(2500));
   });
 
@@ -62,6 +65,8 @@ describe('reading a file', () => {
       new Promise<Response>((_done, fail) => {
         init?.signal?.addEventListener('abort', () => fail(new Error('too late')));
       });
-    await expect(websiteReader(silent, 20)(url, ['text/html'], 100)).resolves.toBeUndefined();
+    await expect(
+      websiteReader(silent, AbortSignal.timeout(20))(url, ['text/html'], 100),
+    ).resolves.toBeUndefined();
   });
 });

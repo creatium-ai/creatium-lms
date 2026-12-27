@@ -1,7 +1,8 @@
 import type { BrandLook } from '@open-lms/contracts';
 import type { CSSProperties } from 'react';
 import { readable, toHex, toHsl, wordsOn } from './color';
-import { ALMOST_WHITE, drawnLook, paletteOf, sameLook, STANDARD_LOOK } from './palette';
+import { lessonColors } from './lesson-colors';
+import { ALMOST_WHITE, COMPANY_VEIL, drawnLook, hasCompanyLook, paletteOf } from './palette';
 
 /** What a filled shape needs to be seen on teal, such as the button on the current module. */
 const SHAPE_ON_TEAL = 3;
@@ -10,17 +11,23 @@ const SHAPE_ON_PAPER = 1.55;
 /** How light a tint of the main color is on the main color itself. */
 const PALE = 0.87;
 
+/** What is under the pointer: paler than a tint, and still seen on an almost white card. */
+const UNDER_POINTER = 0.945;
+
 /** Large cards, and the glass of the smaller ones. Buttons, progress and circles have the tint. */
 function surfacesOf({ h, s }: { h: number; s: number }): Record<string, string> {
-  const surface = toHex({ h, s: Math.min(s, 0.7), l: ALMOST_WHITE });
+  const surface = toHex({ h, s: Math.min(s, 0.15), l: ALMOST_WHITE });
+  const hover = toHex({ h, s: Math.min(s, 0.7), l: UNDER_POINTER });
   return {
     '--surface': surface,
-    '--surface-hover': '#FFFFFF',
+    '--white': '#FFFFFF',
+    '--veil': COMPANY_VEIL,
+    '--surface-hover': hover,
     '--warm': surface,
     '--glass': 'rgb(255 255 255 / 72%)',
     '--glass-solid': surface,
     '--glass-edge': toHex({ h, s: Math.min(s, 0.45), l: 0.885 }),
-    '--hover': '#FFFFFF',
+    '--hover': hover,
   };
 }
 
@@ -30,11 +37,12 @@ function surfacesOf({ h, s }: { h: number; s: number }): Record<string, string> 
  * it must. The standard look sets nothing, so a learner theme keeps its own.
  */
 export function learnerStyle(look: BrandLook | null): CSSProperties & Record<string, string> {
-  if (look === null || sameLook(look, STANDARD_LOOK)) {
+  if (!hasCompanyLook(look)) {
     return {};
   }
   const { accentColor } = drawnLook(look);
-  const { rail, accent, page } = paletteOf(look);
+  const palette = paletteOf(look);
+  const { rail, accent, page } = palette;
   const { h, s, l } = toHsl(rail);
   const gold = readable(accentColor, page, SHAPE_ON_PAPER);
   const hue = toHsl(accentColor);
@@ -59,5 +67,6 @@ export function learnerStyle(look: BrandLook | null): CSSProperties & Record<str
     '--cream': cream,
     '--gold-tint': cream,
     ...surfacesOf(hue),
+    ...lessonColors(palette, 'light'),
   };
 }

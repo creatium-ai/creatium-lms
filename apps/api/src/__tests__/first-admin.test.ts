@@ -89,7 +89,7 @@ describe('ensureFirstAdmin', () => {
   it('logs an error, and gives no role, when the person named is in the sample organisation', async () => {
     await t.db
       .insert(schema.organisations)
-      .values({ id: SAMPLE_ORGANISATION_ID, name: 'Sample organisation' });
+      .values({ id: SAMPLE_ORGANISATION_ID, name: 'Sample organization' });
     await t.db
       .insert(schema.users)
       .values({ organisationId: SAMPLE_ORGANISATION_ID, email: 'ada.alder@example.test' });

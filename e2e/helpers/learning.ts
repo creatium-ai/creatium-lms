@@ -6,6 +6,7 @@ import type { CallName } from '../mock-api/sessions';
 const MOCK_API_URL = `http://localhost:${MOCK_API_PORT}`;
 
 export type Control =
+  | { action: 'in-order'; courseId: string }
   | {
       action:
         | 'expire'
@@ -28,6 +29,7 @@ export type Control =
         | 'lose-answers'
         | 'fail-saves'
         | 'fail-names'
+        | 'fail-calendar'
         | 'fail-choices'
         | 'short-launches'
         | 'short-playback'
@@ -36,6 +38,7 @@ export type Control =
     }
   | { action: 'unpublish' | 'remove' | 'replace-file'; courseId: string }
   | { action: 'set-due'; courseId: string; dueAt: string }
+  | { action: 'set-end'; courseId: string; endsAt: string | null }
   | { action: 'remove-item'; courseId: string; itemId: string };
 
 /** Makes something change behind the learner's back: what a test needs to go wrong. */

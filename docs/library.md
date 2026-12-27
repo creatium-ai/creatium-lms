@@ -44,7 +44,7 @@ The address of a YouTube or Vimeo page is not a video file. The form says so, an
 changes it to a link and keeps what you typed.
 
 A video you **upload** is in the list too, with the videos. It is a course of its own, so choosing it
-opens that course, where you publish it, assign it and replace the file. It can't be part of another
+opens that course, where you publish it, assign it, add captions and replace the file. It can't be part of another
 course yet.
 
 SCORM and cmi5 packages are not in the library. You upload them to the course that uses them. A SCORM

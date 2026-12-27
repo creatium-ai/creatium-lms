@@ -35,3 +35,14 @@ fixed date ahead.
   the path, and its admin page says that learners do not see it.
 - **Unpublishing a course** takes it out of the count and deletes nothing. A learner who completed it
   keeps it under My courses, and it counts for the path again once it is published again.
+
+## Changing the courses of a path
+
+`PUT /learning-paths/{id}/courses` takes the whole list, in order. A list that was read before a
+colleague changed it would take out what they added, or bring back what they took out, and enroll and
+unenroll everybody on the path to match.
+
+Send `was`, the course ids as you read them, beside `courseIds`. If the list is no longer that one,
+the answer is `409` and nothing is saved: read the path again and make your change to what is there.
+If it is already what you ask for, as when you repeat a call whose answer was lost, the call
+succeeds. Without `was`, the list you send replaces whatever is there.

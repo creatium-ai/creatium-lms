@@ -33,6 +33,7 @@ Other div attributes pass through; pass `role="status"` when the block replaces 
 ## Behaviour
 
 - Centred stack, 40px block padding, body capped at 420px.
+- A very long word in the title or the body breaks, so the block stays inside its card.
 - `Table` uses it for its empty row.
 
 ## Don't

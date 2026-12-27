@@ -68,6 +68,7 @@ async function homeCourses({ asked, bySoonest, last }: HomeChoice): Promise<Home
   const active = found ?? firstOf(items, bySoonest);
   return {
     courses: courseCards(items),
+    hasHistory: items.length > 0,
     hasMore,
     hasFinishedAll: !hasMore && isAllFinished(items),
     active: active === undefined ? null : await homeCourseOf(active),

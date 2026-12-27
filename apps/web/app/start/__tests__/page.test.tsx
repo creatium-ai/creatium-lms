@@ -1,5 +1,5 @@
 import { CompanySlug, RESERVED_COMPANY_SLUGS } from '@open-lms/contracts';
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../test/render';
@@ -248,7 +248,8 @@ describe('a company starting on its own', () => {
     await toPassword();
     type('New password', 'short');
     await click('Save password');
-    await alert(/./);
+    await alert(/^Use at least 8 characters\.$/);
+    expect(screen.getAllByText('Use at least 8 characters.')).toHaveLength(1);
     await waitFor(() => expect(field('New password')).toBe(document.activeElement));
     expect(paths()).toEqual(['', '/check']);
   });
@@ -358,7 +359,9 @@ describe('a company starting on its own', () => {
   /** What a reload does: the page is made again, with only what the browser kept. */
   async function reload() {
     cleanup();
-    renderInTheme(await StartPage());
+    const page = await StartPage();
+    // The button for Google waits for its answer, and React holds its effects back until then.
+    await act(async () => void renderInTheme(page));
   }
 
   it('stays on the code after a reload, and still takes it', async () => {

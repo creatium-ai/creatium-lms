@@ -92,6 +92,9 @@ export const STATUS_OPTIONS = [
   { value: 'draft', label: 'Draft' },
 ] as const;
 
+/** Not a status of a course: it leads to the page of those that were deleted. */
+export const DELETED_OPTION = { value: 'deleted', label: 'Deleted' } as const;
+
 export const TYPE_OPTIONS = [
   { value: 'all', label: 'Any type' },
   { value: 'link', label: 'Web page' },
@@ -211,6 +214,9 @@ export const MARK_COPY = {
   added: 'Course saved as a draft. Publish it when it is ready for learners.',
   kept: 'The course is saved as a draft, but it could not be published. Try again.',
   changed: 'Changes saved.',
+  copied: 'This is your copy. It is a draft, and nobody is enrolled.',
+  /** A press after a lost answer opens the copy as it is by now. */
+  copiedLive: 'This is your copy. It has been published since it was made.',
 } as const;
 
 export const MISSING_COPY = {

@@ -10,6 +10,7 @@ import {
   type ActivityMark,
 } from './activity-view';
 import { BRAND_DID } from './brand-words';
+import { COURSE_DID } from './course-words';
 import {
   countedPeople,
   MEMBERSHIP_AFTER,
@@ -17,9 +18,10 @@ import {
   type AfterName,
 } from './membership-words';
 import { ORGANISATION_DID } from './organisation-words';
-import { changedThemselves, OWN_SIGN_IN_DID } from './own-account-words';
+import { CALENDAR_LINK_DID, changedThemselves, OWN_SIGN_IN_DID } from './own-account-words';
 import { providerLabel } from './providers';
 import { KIND, NAMELESS } from './subject-words';
+import { VIDEO_DID } from './video-words';
 
 /** One change as a sentence: who, did what, to whom, and what follows the name. */
 export interface ActivityRow {
@@ -44,13 +46,14 @@ export interface ActivityRow {
 export type ActivityResult = { kind: 'ok'; rows: ActivityRow[] } | { kind: 'failed' };
 
 const DID: Readonly<Record<string, string>> = {
-  'mcp.settings_updated': 'changed MCP settings for',
+  'mcp.settings_updated': 'changed the Claude and ChatGPT settings for',
   'context_policy.updated': 'changed what learner data is shared with',
   'person.created': 'added',
   'person.imported': 'imported people from a file to',
   'person.updated': 'changed the details of',
   'person.deactivated': 'turned off the account of',
   'person.reactivated': 'turned on the account of',
+  'person.data_exported': 'downloaded the data of',
   'person.removed': 'removed',
   'person.restored': 'brought back',
   'role.given': 'gave',
@@ -68,14 +71,7 @@ const DID: Readonly<Record<string, string>> = {
   'scim_token.created': 'created',
   'scim_token.revoked': 'turned off',
   ...ORGANISATION_DID,
-  'course.created': 'created',
-  'course.updated': 'changed',
-  'course.published': 'published',
-  'course.unpublished': 'unpublished',
-  'course.deleted': 'deleted',
-  'course.scorm_package_added': 'added a SCORM package to',
-  'course.cmi5_package_added': 'added a cmi5 package to',
-  'course.modules_changed': 'changed the modules of',
+  ...COURSE_DID,
   'course.picture_ordered': 'had a picture made for',
   'library_item.created': 'added',
   'library_item.updated': 'changed',
@@ -83,6 +79,7 @@ const DID: Readonly<Record<string, string>> = {
   'library_item.restored': 'restored',
   ...MEMBERSHIP_DID,
   ...OWN_SIGN_IN_DID,
+  ...CALENDAR_LINK_DID,
   'ai_coach.changed': 'changed the AI coach of',
   ...BRAND_DID,
   'connector.connected': 'connected the LMS to',
@@ -91,17 +88,15 @@ const DID: Readonly<Record<string, string>> = {
   'connector.own_disconnected': 'disconnected their own account at',
   'connector_app.saved': 'let people connect to',
   'connector_app.removed': 'stopped people connecting to',
-  'video_upload.started': 'started to upload',
-  'video_upload.cancelled': 'cancelled the upload of',
-  'video_upload.refused': 'could not upload',
-  'course.video_attached': 'added a video file to',
-  'course.video_detached': 'removed the video file from',
+  ...VIDEO_DID,
   'lti_tool.registered': 'added',
   'lti_tool.changed': 'changed',
   'lti_tool.removed': 'removed',
   'lti_key.rotated': 'replaced',
   'mail_settings.saved': 'changed the mail server for',
   'mail_settings.removed': 'removed the mail server for',
+  'course_emails.changed': 'changed the course emails of',
+  'reminders.changed': 'changed the due date reminders of',
   'ai_provider.saved': 'changed the AI settings for',
   'ai_provider.removed': 'removed the key for',
   'ai_provider.chosen': 'chose the AI provider',
@@ -125,6 +120,7 @@ const ENDS = new Set([
   'unit.deleted',
   'group.deleted',
   'course.deleted',
+  'course.deleted_for_good',
   'learning_path.deleted',
   'lti_tool.removed',
   'video_upload.cancelled',
@@ -146,6 +142,7 @@ const inTheLibrary = (): string => 'in the library';
 const AFTER: Readonly<Record<string, AfterName>> = {
   'role.given': (role) => role,
   'role.removed': (role) => `from ${role}`,
+  'course.deleted_for_good': () => 'for good',
   'unit.member_added': () => 'to a team',
   'unit.member_removed': () => 'from a team',
   'unit.role_given': (role) => `${role} in a team`,

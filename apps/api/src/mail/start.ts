@@ -13,7 +13,11 @@ export interface LiveMailer extends Mailer {
   readonly server: boolean;
   /** Called once the database is ready, before the first request. */
   start(read: ReadSettings, log: Log): Promise<void>;
-  replace(settings: SmtpSettings | undefined): void;
+  /**
+   * For after a change to the saved settings. Once it is done, mail goes out with what was saved
+   * when it was called, or later. A read that fails is logged, and the next one mends it.
+   */
+  refresh(): Promise<void>;
   close(): void;
 }
 
@@ -23,7 +27,9 @@ class RunningMail implements LiveMailer {
   #pool?: SmtpMailer;
   #timer?: NodeJS.Timeout;
   #closed = false;
-  #revision = 0;
+  #source?: { read: ReadSettings; log: Log };
+  #lastRead: Promise<void> = Promise.resolve();
+  #waiting?: Promise<void>;
 
   constructor(settings: SmtpSettings | undefined) {
     this.server = settings !== undefined;
@@ -38,14 +44,38 @@ class RunningMail implements LiveMailer {
     return (this.#pool ?? noMailer).send(message);
   }
 
-  replace(settings: SmtpSettings | undefined): void {
-    if (this.server || this.#closed) {
+  refresh(): Promise<void> {
+    // One read after the other, so an older one never comes last. A read under way may have begun
+    // before the change it is asked for. One that still waits will see it.
+    if (!this.#waiting) {
+      this.#waiting = this.#lastRead.then(() => {
+        this.#waiting = undefined;
+        return this.#readSaved();
+      });
+      this.#lastRead = this.#waiting;
+    }
+    return this.#waiting;
+  }
+
+  async #readSaved(): Promise<void> {
+    if (!this.#source || this.#closed) {
       return;
     }
-    // Even saving the same settings invalidates a read started before that save.
-    this.#revision++;
+    const { read, log } = this.#source;
+    try {
+      this.#use(await read());
+    } catch {
+      // A database or decryption error can contain private details.
+      log({
+        level: 'warn',
+        msg: 'Could not read saved mail settings. Keeping current settings.',
+      });
+    }
+  }
+
+  #use(settings: SmtpSettings | undefined): void {
     const next = settings && checkedSmtpSettings(settings);
-    if (isDeepStrictEqual(this.#settings, next)) {
+    if (this.#closed || isDeepStrictEqual(this.#settings, next)) {
       return;
     }
     const pool = next && smtpMailer(next);
@@ -58,31 +88,10 @@ class RunningMail implements LiveMailer {
     if (this.server || this.#timer || this.#closed) {
       return;
     }
-    let reading = false;
-    const refresh = async () => {
-      if (reading) {
-        return;
-      }
-      reading = true;
-      const before = this.#revision;
-      try {
-        const saved = await read();
-        if (before === this.#revision) {
-          this.replace(saved);
-        }
-      } catch {
-        // A database or decryption error can contain private details.
-        log({
-          level: 'warn',
-          msg: 'Could not read saved mail settings. Keeping current settings.',
-        });
-      } finally {
-        reading = false;
-      }
-    };
-    this.#timer = setInterval(() => void refresh(), REFRESH_MS);
+    this.#source = { read, log };
+    this.#timer = setInterval(() => void this.refresh(), REFRESH_MS);
     this.#timer.unref();
-    await refresh();
+    await this.refresh();
   }
 
   close(): void {

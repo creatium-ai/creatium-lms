@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { type Database } from '../sign-in.js';
+import { stillOpen } from './access.js';
 import { changeAttempt, RETURNING_ATTEMPT, type AttemptState } from './attempt-state.js';
 import { rowsOf, timeText } from './raw.js';
 
@@ -15,7 +16,7 @@ export interface LaunchResultReport {
  * `not_found`: none of the person's attempts is at this launch. That is also the answer once the
  * course was launched again, as an attempt holds only its latest launch.
  */
-export type LaunchResultRefusal = 'not_found' | 'not_enrolled' | 'not_published';
+export type LaunchResultRefusal = 'not_found' | 'not_enrolled' | 'not_published' | 'access_ended';
 
 export type LaunchResultOutcome =
   | {
@@ -32,9 +33,11 @@ interface Launched {
   courseId: string;
   removed: boolean;
   published: boolean;
+  open: boolean;
 }
 
-// Holds the attempt, so a new launch waits until this result is in. Only the course's own: a coach
+// Holds the attempt, so a new launch waits until this result is in, and the enrolment, so a
+// removal or a new end does too. Only the course's own: a coach
 // or roleplay is not an item of a course yet.
 async function attemptAt(
   db: Database,
@@ -43,13 +46,14 @@ async function attemptAt(
   const [found] = await rowsOf<Launched>(
     db,
     sql`select attempts.id::text as "attemptId", c.id::text as "courseId",
-               e.removed_at is not null as "removed", c.published as "published"
+               e.removed_at is not null as "removed", c.published as "published",
+               ${stillOpen()} as "open"
         from enrolments e
         join courses c on c.id = e.course_id and c.kind in ('coach', 'roleplay')
         join attempts on attempts.enrolment_id = e.id and attempts.item_id is null
         where e.user_id = ${userId} and e.organisation_id = ${organisationId}
           and attempts.state->>'launchId' = ${launchId}::text
-        for update of attempts`,
+        for update of attempts for no key update of e`,
   );
   return found;
 }
@@ -81,6 +85,9 @@ export function recordLaunchResult(
     }
     if (!found.published) {
       return { status: 'not_published' };
+    }
+    if (!found.open) {
+      return { status: 'access_ended' };
     }
     const stored = await store(tx, report, found.attemptId);
     const attempt = await changeAttempt(

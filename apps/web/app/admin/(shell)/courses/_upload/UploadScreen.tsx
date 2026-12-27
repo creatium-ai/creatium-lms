@@ -13,6 +13,7 @@ import { useRouter } from 'next/navigation';
 import { useState, type JSX } from 'react';
 import { ShellLink, VisuallyHidden } from '../../../_ui/parts';
 import { coursePath } from '../_course/model';
+import { StorageText } from '../_deleted/StorageText';
 import { Page } from '../_form/styles';
 import { COURSES_PATH } from '../_list/list-state';
 import { percentOf } from './amounts';
@@ -29,6 +30,8 @@ export interface UploadScreenProps {
   course: { id: string; title: string; published: boolean };
   /** What the course opens before this upload. */
   has: 'nothing' | 'link' | 'video';
+  /** The file it has now has captions, which go with it. */
+  hasCaptions?: boolean;
   open: readonly VideoUpload[];
 }
 
@@ -72,7 +75,7 @@ function Choosing({ desk, state }: { desk: UploadDesk; state: DeskState }): JSX.
         dropText={C.drop}
         buttonLabel={C.choose}
         accept={ACCEPT}
-        error={problem ?? undefined}
+        error={problem === null ? undefined : <StorageText>{problem}</StorageText>}
         value={null}
         onChange={(file) => (file ? void desk.choose(file) : undefined)}
       />
@@ -142,9 +145,10 @@ function useQuestions(desk: UploadDesk, stage: Stage) {
 }
 
 /** What the upload will change, for as long as that is still ahead. */
-function Ahead({ course, has }: Omit<UploadScreenProps, 'open'>): JSX.Element {
+function Ahead({ course, has, hasCaptions }: Omit<UploadScreenProps, 'open'>): JSX.Element {
   const effects = [
     ...(has === 'video' ? [C.replaceLead] : []),
+    ...(hasCaptions ? [C.captionsGo] : []),
     ...(course.published ? [C.published] : []),
   ];
   return (
@@ -179,7 +183,7 @@ function Current(props: {
 }
 
 /** Uploads a video into a course, or a new file in place of the one it has. */
-export function UploadScreen({ course, has, open }: UploadScreenProps): JSX.Element {
+export function UploadScreen({ course, has, hasCaptions, open }: UploadScreenProps): JSX.Element {
   const { desk, state } = useDesk(course.id, open);
   const { stage, problem } = state;
   const { questions, askCancel } = useQuestions(desk, stage);
@@ -188,10 +192,12 @@ export function UploadScreen({ course, has, open }: UploadScreenProps): JSX.Elem
   return (
     <Page>
       <Header course={course} has={has} />
-      {stage.kind === 'done' ? null : <Ahead course={course} has={has} />}
+      {stage.kind === 'done' ? null : <Ahead {...{ course, has, hasCaptions }} />}
       {problem !== null && running ? (
         <div role="alert">
-          <Notice tone="warning">{problem}</Notice>
+          <Notice tone="warning">
+            <StorageText>{problem}</StorageText>
+          </Notice>
         </div>
       ) : null}
       <Current desk={desk} state={state} onCancel={askCancel} />

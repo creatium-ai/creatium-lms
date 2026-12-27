@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
 import { schema } from '@open-lms/db';
 import { seedCourse, seedInModules, seedItem } from '@open-lms/db/testing';
 import { ItemLaunchResponse, MyCourseList, MyCourse } from '@open-lms/contracts';
@@ -101,15 +102,51 @@ describe('learner course reads over MCP', () => {
       expect(await w.db.select().from(schema.attempts).orderBy(schema.attempts.id)).toEqual(before);
       return page.body;
     };
-    expect(await read()).toEqual({ total: 0, notStarted: 0, inProgress: 0, completed: 0 });
+    expect(await read()).toEqual({
+      total: 0,
+      notStarted: 0,
+      inProgress: 0,
+      completed: 0,
+      ended: 0,
+    });
     const id = await enrol(actor);
     await enrol(actor);
-    expect(await read()).toEqual({ total: 2, notStarted: 2, inProgress: 0, completed: 0 });
+    expect(await read()).toEqual({
+      total: 2,
+      notStarted: 2,
+      inProgress: 0,
+      completed: 0,
+      ended: 0,
+    });
     await actor.call('post', '/me/courses/' + id + '/launch');
-    expect(await read()).toEqual({ total: 2, notStarted: 1, inProgress: 1, completed: 0 });
+    expect(await read()).toEqual({
+      total: 2,
+      notStarted: 1,
+      inProgress: 1,
+      completed: 0,
+      ended: 0,
+    });
     const item = MyCourse.parse((await actor.call('get', '/me/courses/' + id)).body);
     await actor.call('post', '/me/attempts/' + item.attempt?.attemptId + '/complete');
-    expect(await read()).toEqual({ total: 2, notStarted: 1, inProgress: 0, completed: 1 });
+    expect(await read()).toEqual({
+      total: 2,
+      notStarted: 1,
+      inProgress: 0,
+      completed: 1,
+      ended: 0,
+    });
+    // What the assistant adds up: a course that closed unfinished is in the total and in `ended`.
+    await w.db
+      .update(schema.enrolments)
+      .set({ endsAt: new Date(0) })
+      .where(eq(schema.enrolments.userId, actor.id));
+    expect(await read()).toEqual({
+      total: 2,
+      notStarted: 0,
+      inProgress: 0,
+      completed: 1,
+      ended: 1,
+    });
   });
 
   it('says how many lessons a completed course has now, so new ones are noticed', async () => {
@@ -133,6 +170,25 @@ describe('learner course reads over MCP', () => {
       state: 'completed',
       itemCounts: { total: 2, completed: 1 },
     });
+  });
+
+  it('says that a course was marked as completed by hand, and not by whom or why', async () => {
+    const actor = await w.actor();
+    const admin = await w.actor(['admin']);
+    const { courseId: id } = await seedInModules(w.db, w.org, [{}]);
+    const path = `/courses/${id}/enrolments/${actor.id}`;
+    await admin.call('put', path);
+    const reason = 'Attended the class on site';
+    await admin.call('put', `${path}/completion`, { day: '2026-12-01', reason });
+    const { text } = await call('get_my_progress', { courseId: id }, actor);
+    expect(JSON.parse(text)).toMatchObject({
+      state: 'completed',
+      completedByHand: true,
+      completedDay: '2026-12-01',
+      itemCounts: { total: 1, completed: 0 },
+    });
+    expect(text).not.toContain(reason);
+    expect(text).not.toContain(admin.id);
   });
 
   it('reports only progress and never changes the saved rows across the course lifecycle', async () => {

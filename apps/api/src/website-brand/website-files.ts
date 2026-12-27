@@ -77,12 +77,15 @@ export type ReadFile = (
   most: number,
 ) => Promise<WebsiteFile | undefined>;
 
+/** Ends when the time for one reading is over, or when nobody waits for it. */
+export const deadline = (gone?: AbortSignal): AbortSignal =>
+  AbortSignal.any([AbortSignal.timeout(LIMITS.totalMs), ...(gone ? [gone] : [])]);
+
 /**
- * Reads files of a website, all within one deadline. Why a file could not be read is not
+ * Reads files of a website, until `signal` ends. Why a file could not be read is not
  * told: that would let the admin of one company look around from this server.
  */
-export function websiteReader(fetch: Fetch, totalMs: number = LIMITS.totalMs): ReadFile {
-  const signal = AbortSignal.timeout(totalMs);
+export function websiteReader(fetch: Fetch, signal: AbortSignal): ReadFile {
   return async (from, types, most) => {
     try {
       const found = await answerAt(fetch, from, types.join(','), signal);

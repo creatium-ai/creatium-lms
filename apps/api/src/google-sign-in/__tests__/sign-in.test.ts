@@ -96,6 +96,23 @@ describe('signing in with Google', () => {
     expect(k.opens(await k.press(next))).toBe(user.id);
   });
 
+  it('ends a link when the account gets a newer password', async () => {
+    const [who, other] = [somebody(), somebody()];
+    const user = k.account(who.email);
+    await k.press(who);
+    const newer = () => (user.credentials = [{ ...password, createdDate: Date.now() + 1000 }]);
+
+    newer();
+    expect(await k.press({ ...who, email: other.email })).toEqual({ kind: 'no_account' });
+    expect(await k.links(who.sub)).toEqual([]);
+
+    user.credentials = [password];
+    await k.press(who);
+    newer();
+    expect(k.opens(await k.press({ ...who, sub: other.sub }))).toBe(user.id);
+    expect(await k.links(who.sub)).toEqual([]);
+  });
+
   it('forgets a link whose account is gone, and makes no other', async () => {
     const who = somebody();
     const user = k.account(who.email);

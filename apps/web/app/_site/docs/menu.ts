@@ -47,6 +47,7 @@ export const GUIDE_GROUPS: readonly GuideGroup[] = [
   {
     title: 'Sign-in',
     pages: [
+      { file: 'google', title: 'Continue with Google' },
       { file: 'sign-in', title: 'Google, Microsoft, Okta' },
       { file: 'saml', title: 'SAML' },
       { file: 'ldap', title: 'LDAP and Active Directory' },

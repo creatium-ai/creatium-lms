@@ -1,14 +1,18 @@
-import { type Database } from '@open-lms/db';
+import { type Database, type UploadLimits } from '@open-lms/db';
 import { type Api } from '../http/route.js';
 import { type LtiContext } from '../lti/context.js';
 import { type PictureMaker } from '../modules/course-picture/settings.js';
 import { type ScormContent } from '../scorm/launch.js';
+import { type MediaStore } from '../storage/media-store.js';
+import { videoLimits as defaultLimits } from '../videos/settings.js';
 import { registerCmi5PackageRoutes } from './cmi5-packages.js';
+import { registerCourseFileRoutes } from './course-file.js';
 import { registerCourseForAssistants } from './course-for-assistants.js';
 import { registerCourseModuleRoutes } from './course-modules.js';
 import { registerCoursePictureRoutes } from './course-pictures.js';
 import { registerCourseRoutes } from './courses.js';
 import { registerEnrolmentRuleRoutes } from './enrolment-rules.js';
+import { registerCompletionMark } from './completion-mark.js';
 import { registerEnrolmentRoutes } from './enrolments.js';
 import { registerLearningPathRoutes } from './learning-paths.js';
 import { registerLearningRoutes } from './learning.js';
@@ -24,22 +28,39 @@ import { registerProgressSummaryRoutes } from './progress-summary.js';
 import { registerSampleCourseRoute, type SampleOptions } from './sample-course.js';
 import { registerScormPackageRoutes } from './scorm-packages.js';
 
+/** Where uploads are kept, and played from. */
+interface Uploads {
+  media?: MediaStore;
+  scorm?: ScormContent;
+  /** The largest video taken; see `videoLimits`. */
+  videoLimits?: UploadLimits;
+}
+
 /** Courses, enrolments, learning, progress and learning paths. */
 export function registerContentRoutes(
   api: Api,
   db: () => Database,
   lti: () => LtiContext,
-  { scorm, maker, ...sample }: { scorm?: ScormContent; maker: PictureMaker } & SampleOptions,
+  {
+    media,
+    maker,
+    scorm,
+    videoLimits = defaultLimits(),
+    ...sample
+  }: Uploads & SampleOptions & { maker: PictureMaker },
 ): void {
   registerSampleCourseRoute(api, db, sample);
   registerCourseRoutes(api, db, lti, sample.webOrigin, pictureForNewCourse(db, maker));
   registerMadePictureRoutes(api, db, maker);
   registerCoursePictureRoutes(api, db);
-  registerCourseModuleRoutes(api, db);
+  const { maxBytes: maxVideoBytes } = videoLimits;
+  registerCourseFileRoutes(api, db, { packages: scorm?.store, videos: media, maxVideoBytes });
+  registerCourseModuleRoutes(api, db, lti);
   registerCourseForAssistants(api, db, sample.webOrigin);
   registerLessonPageRoutes(api, db);
   registerLessonPageMarkdown(api, db);
   registerEnrolmentRoutes(api, db);
+  registerCompletionMark(api, db);
   registerPackagesStatusRoute(api, scorm !== undefined);
   registerScormPackageRoutes(api, db, scorm?.store);
   registerCmi5PackageRoutes(api, db, scorm?.store);

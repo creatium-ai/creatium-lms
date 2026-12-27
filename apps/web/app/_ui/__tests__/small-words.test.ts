@@ -3,7 +3,18 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const APP = join(__dirname, '../..');
-const AREAS = ['admin/(shell)', 'admin/_ui', 'admin/_look', 'admin/_brand'];
+const AREAS = [
+  'admin/(shell)',
+  'admin/_ui',
+  'admin/_look',
+  'admin/_brand',
+  'admin/_entry',
+  'admin/setup',
+  'start',
+  '(learner)/_course',
+  '(learner)/_themes/atlas',
+  '(learner)/_themes/paper',
+];
 
 const stylesIn = (area: string): string[] =>
   readdirSync(join(APP, area), { recursive: true, encoding: 'utf8' }).filter(
@@ -16,7 +27,11 @@ const SMALL = /(?:fontSize|font-size): *'?(?:[1-9]|1[0-2])(?:\.\d+)?(?:px|[,;' }
 /** The smallest a size can get where it follows the window: `clamp(11.5px, 3.6vw, 13px)`. */
 const SMALL_CLAMP = /(?:fontSize|font-size): *'?clamp\((?:[1-9]|1[0-2])(?:\.\d+)?px/g;
 /** A few words share the width of a phone here, and only fit one of 320px in a smaller size. */
-const SHRINKS = ['admin/_look/shell.ts'];
+const SHRINKS = [
+  'admin/_look/shell.ts',
+  '(learner)/_themes/atlas/board.module.css',
+  '(learner)/_themes/paper/shell.module.css',
+];
 
 describe('the words of the web app', () => {
   it.each(AREAS)('are nowhere under 13px in %s', (area) => {
@@ -30,7 +45,7 @@ describe('the words of the web app', () => {
     expect(found).toEqual([]);
   });
 
-  it('shrink under 13px in the menu of a phone only', () => {
+  it('shrink under 13px in the menus of a phone and the numbers of the learner home only', () => {
     const found = AREAS.flatMap((area) =>
       stylesIn(area)
         .map((file) => join(area, file).replaceAll('\\', '/'))

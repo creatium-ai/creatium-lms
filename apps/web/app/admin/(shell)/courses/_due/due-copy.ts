@@ -27,7 +27,19 @@ export const dueChanged = (name: string): string => `The due date for ${name} is
 // that was chosen. See docs/course-due-dates.md.
 export const dueOn = (at: string): string => `Due ${readableDate(at)}`;
 export const earlierDue = (at: string): string =>
-  `A group or team makes this due on ${readableDate(at)}. The earliest date counts.`;
+  `A group, a team or a finished course makes this due on ${readableDate(at)}. The earliest date counts.`;
+
+/** What a due date for all does to people who have the course already. Null without a date. */
+export function alsoDueText(due: DueDate | null): string | null {
+  if (due === null || due.kind === 'none') {
+    return null;
+  }
+  const from = due.kind === 'relative' ? ', counted from today' : '';
+  return `People who have it already get this due date too${from}, unless theirs is earlier.`;
+}
+
+const afterDays = (days: number): string =>
+  `${days === 1 ? '1 day' : `${days} days`} after each person gets it`;
 
 /** The due date of a group or team, as its row says it. Null without one. */
 export function dueText(due: DueDate): string | null {
@@ -35,15 +47,35 @@ export function dueText(due: DueDate): string | null {
     case 'fixed':
       return dueOn(due.at);
     case 'relative':
-      return `Due ${due.days === 1 ? '1 day' : `${due.days} days`} after each person gets it`;
+      return `Due ${afterDays(due.days)}`;
     default:
       return null;
   }
 }
 
+function dueNow(due: DueDate): string {
+  switch (due.kind) {
+    case 'fixed':
+      return `it is ${readableDate(due.at)} now`;
+    case 'relative':
+      return `it is now ${afterDays(due.days)}`;
+    default:
+      return 'there is none now';
+  }
+}
+
+/** `now`: what it was changed to. Null when that is not known. */
+export function dueMoved(now: DueDate | null): string {
+  const changed = 'This due date was changed after you opened it';
+  if (now === null) {
+    return `${changed}. Your change is not saved. Reload the page to see what it is now.`;
+  }
+  return `${changed}: ${dueNow(now)}. Your change is not saved. Press Save to use it instead.`;
+}
+
 const CONFLICT = 'Something else was changed at that moment. Reload the page, then try again.';
 
-export function dueFailed(result: Exclude<DueResult, { kind: 'done' }>): string {
+export function dueFailed(result: Exclude<DueResult, { kind: 'done' | 'moved' }>): string {
   switch (result.kind) {
     case 'past':
       return DUE_COPY.dateWrong;
