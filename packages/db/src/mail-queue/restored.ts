@@ -23,6 +23,10 @@ export const endRestoredEmails = (db: Database): Promise<EndedRow[]> =>
         select xmin::text <> written_by as "dump",
           looked_at < now() - make_interval(hours => ${STANDSTILL_HOURS}) as "long"
         from mail_queue_look for update
+      ), reminders as (
+        -- Those of today may have been sent as well, so the reminders begin again tomorrow.
+        update due_reminder_settings set looked_at = date_trunc('day', now(), 'UTC') + interval '1 day'
+        from before where before."dump"
       ), noted as (
         insert into mail_queue_look (looked_at, written_by)
         -- Counts the row first, so that it is read before it is written.

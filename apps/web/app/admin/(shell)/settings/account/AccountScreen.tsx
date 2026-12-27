@@ -87,7 +87,7 @@ function Settings(props: SettingsProps): JSX.Element {
         ) : null}
       </Setting>
       {twoStep ? <TwoStep {...{ twoStep, turnOnHref, buttons, onAsk }} /> : null}
-      {signIn.google ? <GoogleSetting /> : null}
+      <GoogleSetting linked={signIn.google !== undefined} />
     </Rows>
   );
 }
@@ -101,6 +101,12 @@ interface SettingsProps {
 
 function useAccount(initial: MySignIn, openPassword: boolean) {
   const [signIn, setSignIn] = useState(initial);
+  const [read, setRead] = useState(initial);
+  // The page was read again, as after a change that got no answer.
+  if (read !== initial) {
+    setRead(initial);
+    setSignIn(initial);
+  }
   const [open, setOpen] = useState<Opened>(openPassword ? 'password' : null);
   const [said, setSaid] = useState<Message>(null);
   return {

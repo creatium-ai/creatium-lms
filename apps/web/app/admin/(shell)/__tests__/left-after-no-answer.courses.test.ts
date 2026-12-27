@@ -1,0 +1,89 @@
+import { vi } from 'vitest';
+import { aCourse, aToolCourse } from '../../../../test/courses';
+import { useUnassign } from '../courses/_assigned/useUnassign';
+import { useCopyCourse } from '../courses/_course/useCopyCourse';
+import { useDeleteCourse } from '../courses/_course/useDeleteCourse';
+import { usePublish } from '../courses/_course/usePublish';
+import type { ChangeDueProps } from '../courses/_due/ChangeDue';
+import { useChangeDue } from '../courses/_due/useChangeDue';
+import { useDates, type DatesAsked } from '../courses/_learners/useDates';
+import { useItemChanges } from '../courses/_library/change/useItemChanges';
+import type { LibraryCard, LibraryView } from '../courses/_library/load';
+import { useChangeTool } from '../courses/_tool/useChangeTool';
+
+const { answer, describeBackAfterNoAnswer, router, screenOf } = await vi.hoisted(
+  () => import('../../../../test/left-after-no-answer'),
+);
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
+vi.mock('../courses/_actions/actions', () => ({
+  publishCourseAction: answer,
+  unassignCourseAction: answer,
+  copyCourseAction: answer,
+  deleteCourseAction: answer,
+  changeToolAction: answer,
+}));
+vi.mock('../courses/_library/change/actions', () => ({ archiveItemAction: answer }));
+
+const ROW = { id: 'r1', name: 'Sales', caption: 'Group', due: { kind: 'none' } } as const;
+const ITEM = { id: 'i1', title: 'Our pricing page' } as LibraryCard;
+const FORBIDDEN = { refused: { kind: 'forbidden' } };
+const closing = { onSaved: vi.fn(), onClose: vi.fn() };
+const DUE: ChangeDueProps = {
+  ...{ name: 'Sales', due: { kind: 'none' }, ...closing },
+  send: answer as ChangeDueProps['send'],
+};
+const DATES: DatesAsked = {
+  ...{ due: { kind: 'none' }, endsAt: '2099-01-01T00:00:00.000Z', ...closing },
+  send: answer as DatesAsked['send'],
+};
+
+describeBackAfterNoAnswer([
+  screenOf(
+    'publishing a course',
+    () => usePublish('c1'),
+    (now) => now.change(false),
+    FORBIDDEN,
+  ),
+  screenOf(
+    'a copy of a course',
+    () => useCopyCourse(aCourse()),
+    (now) => now.start(),
+    FORBIDDEN,
+  ),
+  screenOf(
+    'a course that is deleted',
+    () => useDeleteCourse(aCourse(), vi.fn()),
+    (now) => now.confirm(),
+    FORBIDDEN,
+  ),
+  screenOf(
+    'the tool a course opens',
+    () => useChangeTool(aToolCourse(), 0, () => undefined),
+    (now) => now.submit(),
+    { ...FORBIDDEN, first: (now) => now.link('https://tool.example.com/another') },
+  ),
+  screenOf(
+    'archiving something in the library',
+    () => useItemChanges({} as LibraryView, vi.fn()),
+    (now) => now.archive(ITEM),
+    FORBIDDEN,
+  ),
+  screenOf(
+    'taking a course from a group',
+    () => useUnassign('c1', [ROW]),
+    (now) => now.remove(),
+    { ...FORBIDDEN, first: (now) => now.ask(ROW) },
+  ),
+  screenOf(
+    'the due date of a group',
+    () => useChangeDue(DUE),
+    (now) => now.save(),
+    FORBIDDEN,
+  ),
+  screenOf(
+    'the dates of a learner',
+    () => useDates(DATES),
+    (now) => now.save(),
+    { ...FORBIDDEN, first: (now) => now.change({ end: { on: false, date: '' } }) },
+  ),
+]);

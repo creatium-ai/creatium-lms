@@ -1,15 +1,17 @@
 'use client';
 
-import type { CourseEmails, MailSettings } from '@open-lms/contracts';
+import type { CourseEmails, MailSettings, Reminders } from '@open-lms/contracts';
 import { Button, ConfirmDialog, Notice, RadioGroup, SectionCard } from '@open-lms/maker-ui';
 import { useState, type FormEvent, type JSX } from 'react';
 import { SettingsPageTop, SettingsStack } from '../../../../_ui/settings';
 import { Actions, Form, ProviderCards, Said } from '../../_shared/provider-styles';
 import { CourseEmailsCard } from '../_course-emails/CourseEmailsCard';
+import { RemindersCard } from '../_reminders/RemindersCard';
 import { PROVIDERS } from './account';
 import * as C from './copy';
 import { LoginFields, SenderFields } from './MailFields';
-import { useMailForm, type MailForm } from './useMailForm';
+import type { MailForm } from './useMailForm';
+import { usePageMailForm } from './usePageMailForm';
 
 function FormActions({ form }: { form: MailForm }): JSX.Element {
   const { doing, answer, run } = form;
@@ -70,7 +72,7 @@ function Problem({ settings }: { settings: MailSettings }): JSX.Element | null {
 }
 
 function Edit({ initial }: { initial: MailSettings }): JSX.Element {
-  const form = useMailForm(initial);
+  const form = usePageMailForm(initial);
   const { source, needsKey } = form.settings;
   if (source === 'server' || (source === 'none' && needsKey)) {
     return <Unavailable settings={form.settings} />;
@@ -117,6 +119,7 @@ interface EmailScreenProps {
   /** Null when they could not be read, and "elsewhere" on an install that shares its mail server. */
   settings: MailSettings | null | 'elsewhere';
   courseEmails: CourseEmails | null;
+  reminders: Reminders | null;
 }
 
 /** Server configuration takes precedence. Only the API can decide if this page may make changes. */
@@ -127,10 +130,11 @@ function MailServer({ settings }: Pick<EmailScreenProps, 'settings'>): JSX.Eleme
   return settings ? <Edit initial={settings} /> : <Unavailable settings={null} />;
 }
 
-export const EmailScreen = ({ settings, courseEmails }: EmailScreenProps): JSX.Element => (
+export const EmailScreen = (props: EmailScreenProps): JSX.Element => (
   <SettingsStack>
     <SettingsPageTop entry={{ key: 'email', label: 'Email' }} />
-    <MailServer settings={settings} />
-    <CourseEmailsCard current={courseEmails} />
+    <MailServer settings={props.settings} />
+    <CourseEmailsCard current={props.courseEmails} />
+    <RemindersCard current={props.reminders} />
   </SettingsStack>
 );

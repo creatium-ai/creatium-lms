@@ -4,6 +4,7 @@ import type { BrandLook, LearnerThemeId, PictureBody } from '@open-lms/contracts
 import { useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import type { BrandView, PictureKind } from '../../../../_api/brand';
 import { sameLook } from '../../../../_brand/palette';
+import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
 import {
   changedPictures,
   choiceAfter,
@@ -114,6 +115,7 @@ function usePublish(
   partsNow: PartsNow,
   onSaved: OnSaved,
 ) {
+  const leaveStale = useFreshAfterLeaving();
   const [busy, setBusy] = useState(false);
   /** Sent, and the answer is not here: not live yet, whatever was chosen since. */
   const [onWay, setOnWay] = useState<readonly PartOf[]>([]);
@@ -141,7 +143,10 @@ function usePublish(
     if (result) {
       const failed = messageOf(result, someSaved);
       setMessage(failed);
-      setUnsure((before) => (failed.unsure ? failed : before));
+      if (failed.unsure) {
+        setUnsure(failed);
+        leaveStale();
+      }
     }
     return result === null;
   };

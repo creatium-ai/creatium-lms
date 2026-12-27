@@ -6,6 +6,7 @@ import { renderInTheme } from '../../../../../../../test/render';
 import { mailAction } from '../actions';
 import { EmailScreen } from '../EmailScreen';
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('../actions', () => ({ mailAction: vi.fn() }));
 vi.mock('../../_course-emails/actions', () => ({ changeCourseEmailsAction: vi.fn() }));
 const action = vi.mocked(mailAction);
@@ -31,7 +32,7 @@ const MICROSOFT = {
 };
 
 const show = (settings = saved({}, OPENED)) =>
-  renderInTheme(<EmailScreen settings={settings} courseEmails={null} />);
+  renderInTheme(<EmailScreen settings={settings} courseEmails={null} reminders={null} />);
 const field = (label: string) => screen.getByLabelText<HTMLInputElement>(label);
 const type = (label: string, value: string) =>
   fireEvent.change(field(label), { target: { value } });

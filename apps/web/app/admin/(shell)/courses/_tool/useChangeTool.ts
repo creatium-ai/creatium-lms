@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { Course } from '../../../../_api/course-shape';
+import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
 import { changeToolAction } from '../_actions/actions';
 import type { ChangeToolResult } from '../_actions/tool';
 import { refusalOf, type Refusal } from './refusal';
@@ -20,22 +21,50 @@ const openedBy = ({ content }: Course): Opened =>
 
 type Step = 'form' | 'question' | null;
 
-/** Sends the chosen tool, and holds what came of it. */
-function useSend(courseId: string) {
+/**
+ * After a change that was saved, or may have been, the page still shows the tool of before. Until
+ * the course was read again nobody here knows what it opens: a read that finds no LMS brings none.
+ */
+function useKnown(course: Course) {
   const router = useRouter();
+  const [before, setBefore] = useState<Course | null>(null);
+  const isKnown = course !== before;
+  return {
+    isKnown,
+    doubt: () => setBefore(course),
+    readAgain: () => {
+      if (!isKnown) {
+        router.refresh();
+      }
+    },
+  };
+}
+
+/** Sends the chosen tool, and holds what came of it. */
+function useSend(course: Course, onSend: () => void) {
+  const router = useRouter();
+  const { doubt, ...known } = useKnown(course);
+  const leaveStale = useFreshAfterLeaving();
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<Refusal>({});
   const [isDone, setIsDone] = useState(false);
   const send = async (chosen: Opened): Promise<boolean> => {
     setBusy(true);
-    const result = await changeToolAction(courseId, chosen).catch((): ChangeToolResult => ({
+    onSend();
+    const result = await changeToolAction(course.id, chosen).catch((): ChangeToolResult => ({
       kind: 'unreachable',
     }));
     setBusy(false);
+    // Something on the way can answer for the API after the change was made: that reads as failed.
+    if (result.kind === 'unreachable' || result.kind === 'failed') {
+      doubt();
+      leaveStale();
+    }
     if (result.kind !== 'saved') {
       setRefusal(refusalOf(result));
       return false;
     }
+    doubt();
     setIsDone(true);
     router.refresh();
     return true;
@@ -44,37 +73,48 @@ function useSend(courseId: string) {
     setRefusal({});
     setIsDone(false);
   };
-  return { busy, setBusy, refusal, isDone, send, forget };
+  return { ...known, busy, setBusy, refusal, isDone, send, forget };
 }
 
-/** Another tool for a course, or another link in the same one, with a question where scores go. */
-export function useChangeTool(course: Course, learners: Learners) {
+const anyoneIn = async (learners: Learners): Promise<boolean> =>
+  (await Promise.resolve(learners).catch(() => undefined)) !== 0;
+
+/**
+ * Another tool for a course, or another link in the same one, with a question where scores go.
+ * `onSend` hears of each change as it is sent: it can be saved without an answer.
+ */
+export function useChangeTool(course: Course, learners: Learners, onSend: () => void) {
   const now = openedBy(course);
   const [step, setStep] = useState<Step>(null);
   const [chosen, setChosen] = useState(now);
-  const { setBusy, send, forget, ...sent } = useSend(course.id);
+  const { isKnown, readAgain, setBusy, send, forget, ...sent } = useSend(course, onSend);
 
   const open = () => {
     forget();
     setChosen(now);
     setStep('form');
   };
+  // Read before that, the page could lose what was typed.
+  const close = () => {
+    setStep(null);
+    readAgain();
+  };
   const choose = (toolId: string) => setChosen({ toolId, url: linkFor(toolId, chosen, now) });
   const confirm = async () => setStep((await send(chosen)) ? null : 'form');
 
   /** Scores stay with the tool that sent them, so only another tool hides them from anybody. */
   const mayHideScores = async () => {
-    if (chosen.toolId === now.toolId) {
+    if (isKnown && chosen.toolId === now.toolId) {
       return false;
     }
     setBusy(true);
-    const enrolled = await Promise.resolve(learners).catch(() => undefined);
+    const isAsked = await anyoneIn(learners);
     setBusy(false);
-    return enrolled !== 0;
+    return isAsked;
   };
   const submit = async () => {
     forget();
-    if (chosen.toolId === now.toolId && chosen.url === now.url) {
+    if (isKnown && chosen.toolId === now.toolId && chosen.url === now.url) {
       setStep(null);
     } else if (await mayHideScores()) {
       setStep('question');
@@ -83,7 +123,7 @@ export function useChangeTool(course: Course, learners: Learners) {
     }
   };
   const link = (url: string) => setChosen({ ...chosen, url });
-  return { ...sent, step, setStep, chosen, open, choose, link, submit, confirm };
+  return { ...sent, step, setStep, chosen, open, close, choose, link, submit, confirm };
 }
 
 export type ChangingTool = ReturnType<typeof useChangeTool>;
