@@ -10,7 +10,6 @@ export function registerRoleExport(api: Api, db: () => Database): void {
     method: 'get',
     path: '/roles/export',
     access: 'roles.manage',
-    query: z.strictObject({}),
     response: z.string(),
     sends: [CSV_TYPE],
     statuses: [200],
