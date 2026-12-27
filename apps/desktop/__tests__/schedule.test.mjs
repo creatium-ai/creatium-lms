@@ -4,10 +4,10 @@ import { Schedule } from '../today/schedule.mjs';
 
 const now = Date.parse('2026-12-27T14:00:00Z');
 const DAY = 86400000;
-const key = '2ee78b7f-2c10-4168-aa44-8dff30174df8';
+const enrolmentId = '2ee78b7f-2c10-4168-aa44-8dff30174df8';
 const courseId = 'b7da7951-be57-40cf-a0fc-97f7785c0cc4';
 const item = {
-  enrolmentId: key,
+  enrolmentId,
   course: { id: courseId, title: 'Fire safety basics' },
   available: true,
   state: 'not_started',
@@ -79,7 +79,7 @@ test('rejects past and invalid reminders or a time after course access', async (
   const { schedule, state } = setup();
   state.data.items = [{ ...item, endsAt: new Date(now + 2000).toISOString() }];
   for (const value of [null, now - 5, NaN, now + 2000]) {
-    assert.equal(await schedule.remind(key, value), false);
+    assert.equal(await schedule.remind(enrolmentId, value), false);
   }
   assert.equal(await schedule.remind('missing', now + 1000), false);
   assert.equal(state.task, undefined);
@@ -87,13 +87,13 @@ test('rejects past and invalid reminders or a time after course access', async (
 
 test('reschedule replaces the original and removing cancels a queued callback', async () => {
   const { schedule, state } = setup();
-  await schedule.remind(key, now + 1000);
+  await schedule.remind(enrolmentId, now + 1000);
   const old = state.task;
-  await schedule.remind(key, now + 2000);
+  await schedule.remind(enrolmentId, now + 2000);
   const current = state.task;
   assert.equal((await schedule.list())[0].reminder, now + 2000);
   await old();
-  schedule.remove(key);
+  schedule.remove(enrolmentId);
   state.time += 2500;
   await current();
   assert.deepEqual(state.shown, []);
@@ -119,9 +119,9 @@ test('long timers are bounded, rechecked and shown once in their own window', as
 
 test('checks the current enrolment before opening and never accepts an arbitrary link', async () => {
   const { schedule, state } = setup();
-  assert.ok(await schedule.visit(key));
+  assert.ok(await schedule.visit(enrolmentId));
   state.data.items = [{ ...item, course: { id: 'https://example.org' } }];
-  assert.equal(await schedule.visit(key), false);
+  assert.equal(await schedule.visit(enrolmentId), false);
   assert.deepEqual(state.opened, ['/courses/' + courseId]);
 });
 
@@ -132,7 +132,7 @@ test('a changed company, sign-out or completed course cancels the pending remind
     { id: 'company', items: [{ ...item, state: 'completed' }] },
   ]) {
     const { schedule, state } = setup();
-    await schedule.remind(key, now + 1000);
+    await schedule.remind(enrolmentId, now + 1000);
     state.data = snapshot;
     state.time += 2000;
     await state.task();
@@ -145,7 +145,7 @@ test('closing the learner window invalidates in-flight reads', async () => {
   const { schedule, state } = setup();
   const { promise, resolve } = Promise.withResolvers();
   state.data = promise;
-  const attempt = schedule.remind(key, now + 1000);
+  const attempt = schedule.remind(enrolmentId, now + 1000);
   schedule.stop();
   resolve({ id: 'company', items: [item] });
   assert.equal(await attempt, false);
