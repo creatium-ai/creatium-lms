@@ -12,15 +12,19 @@ function namesOf(names: readonly string[]): string {
 }
 
 /** What both sides changed, by name where that is known. */
-function aboutBoth({ shown, gone }: Clashes): string {
+function aboutBoth({ shown, gone, unmoved }: Clashes): string {
   const lost =
     gone.length > 0 ? `They removed ${namesOf(gone)}, which you had changed or moved.` : '';
   const kept =
     shown.length > 0
       ? `They also changed, moved or removed ${namesOf(shown)}, and yours is shown.`
       : '';
+  const dropped =
+    unmoved.length > 0
+      ? `You moved ${namesOf(unmoved)} to a module that is full or was removed, so that move was not kept.`
+      : '';
   return (
-    [lost, kept].filter(Boolean).join(' ') ||
+    [lost, kept, dropped].filter(Boolean).join(' ') ||
     'Where you both changed the same thing, yours is shown.'
   );
 }

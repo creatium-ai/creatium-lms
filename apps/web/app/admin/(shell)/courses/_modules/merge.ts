@@ -9,6 +9,7 @@ import {
   type DraftItem,
   type DraftModule,
 } from './draft';
+import { notMoved } from './not-moved';
 
 /** The modules before anyone changed them, and as someone else saved them since. */
 export interface Sides {
@@ -143,8 +144,10 @@ export interface Clashes {
   shown: readonly string[];
   /** They removed it, and what was typed in it here went with it. */
   gone: readonly string[];
+  /** It was moved here, to a module that they removed or filled. */
+  unmoved: readonly string[];
 }
-export const NO_CLASHES: Clashes = { shown: [], gone: [] };
+export const NO_CLASHES: Clashes = { shown: [], gone: [], unmoved: [] };
 
 /** Whether one of these is still as this side has it, and they left it otherwise. */
 function isOverruled<T>(
@@ -180,7 +183,8 @@ export function clashesOf({ base, stored }: Sides, mine: Draft, draft: Draft): C
     }),
   ];
   const names = (things: readonly { title: string }[]) => things.map(({ title }) => title);
-  return { shown: names(shown), gone: names(gone) };
+  const unmoved = notMoved({ base, stored, mine, draft });
+  return { shown: names(shown), gone: names(gone), unmoved: names(unmoved) };
 }
 
 const newThings = <T extends { key: string; id: string | null }>(list: readonly T[]): T[] =>
