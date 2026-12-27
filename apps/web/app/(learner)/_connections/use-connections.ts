@@ -14,6 +14,7 @@ import {
 } from '../_client/learner-api';
 import { leaveTo } from '../_client/leave';
 import { mayBeSaved } from '../_client/may-be-saved';
+import { useLaterLook } from '../_client/use-later-look';
 import type { Connector } from '../_learning/model';
 import { backFrom, leaveFor } from './away';
 import { coachesAnswer, removal, type Change } from './change';
@@ -47,17 +48,24 @@ interface Told {
 interface Click extends Told {
   /** Changes of which nobody knows whether they were made. Only what is stored ends that. */
   unsure: readonly Change[];
+  /** Changes that were not made when it was looked, and may be by now: the server goes on. */
+  late: readonly Change[];
 }
 const NOTHING: Told = { busy: null, failure: null, done: null };
 
 const joined = (words: readonly string[]): string | null => words.join(' ') || null;
 
 /** What became of the changes nobody knew of, now that what is stored is read. */
-function cameTo({ unsure, ...said }: Click, stored: Items): Click {
-  const made = unsure.filter(({ isMade }) => isMade(stored));
-  const not = unsure.filter(({ isMade }) => !isMade(stored));
-  const done = joined([...(said.done === null ? [] : [said.done]), ...made.map((one) => one.done)]);
-  return { busy: null, done, failure: joined(not.map(({ refused }) => refused)), unsure: [] };
+function cameTo(now: Click, stored: Items): Click {
+  const open = [...now.unsure, ...now.late];
+  const made = open.filter(({ isMade }) => isMade(stored));
+  if (now.unsure.length === 0 && made.length === 0) {
+    return now;
+  }
+  const late = open.filter(({ isMade }) => !isMade(stored));
+  const done = joined([...(now.done === null ? [] : [now.done]), ...made.map((one) => one.done)]);
+  const failure = joined(late.map(({ refused }) => refused));
+  return { busy: null, done, failure, unsure: [], late };
 }
 const besides = (unsure: Click['unsure'], change: Change): Click['unsure'] =>
   unsure.filter(({ id }) => id !== change.id);
@@ -65,18 +73,18 @@ const besides = (unsure: Click['unsure'], change: Change): Click['unsure'] =>
 /** One click at a time: which account it is for, and what it came to. */
 function useClick() {
   const router = useRouter();
-  const [click, setClick] = useState<Click>({ ...NOTHING, unsure: [] });
+  const [click, setClick] = useState<Click>({ ...NOTHING, unsure: [], late: [] });
   const tell = (news: Partial<Told>): void =>
-    setClick(({ unsure }) => ({ ...NOTHING, unsure, ...news }));
+    setClick(({ unsure }) => ({ ...NOTHING, unsure, late: [], ...news }));
   const made = (change: Change): void =>
     setClick(({ unsure }) => ({
       ...{ ...NOTHING, done: change.done },
       unsure: besides(unsure, change),
+      late: [],
     }));
   const doubt = (change: Change): void =>
     setClick((now) => ({ ...now, unsure: [...besides(now.unsure, change), change] }));
-  const settle = (stored: Items): void =>
-    setClick((now) => (now.unsure.length === 0 ? now : cameTo(now, stored)));
+  const settle = (stored: Items): void => setClick((now) => cameTo(now, stored));
   const fail = ({ code }: ClientFailure, failure: string): void => {
     tell(code === 'unauthenticated' ? {} : { failure });
     if (code === 'unauthenticated') {
@@ -103,18 +111,22 @@ export interface Connections extends Told {
 function useChanges(given: Items) {
   const { click, tell, made, doubt, settle, fail } = useClick();
   const markStale = useFreshAfterLeaving();
+  const later = useLaterLook();
   const { items, take, look } = useItems(given, { isBusy: click.busy !== null, seen: settle });
 
-  const lookFor = async (id: string): Promise<boolean> => {
-    tell({ busy: id });
-    const answered = await look();
-    if (!answered) {
+  const lookFor = async (changes: readonly Change[]): Promise<boolean> => {
+    tell({ busy: changes[0]?.id ?? '' });
+    const stored = await look();
+    if (stored === null) {
       tell({ failure: UNSURE_MESSAGE });
+    } else if (changes.some(({ isMade }) => !isMade(stored))) {
+      later.plan(() => void look());
     }
-    return answered;
+    return stored !== null;
   };
   const make = async (change: Change, send: () => Promise<ClientResult<null>>): Promise<void> => {
     take();
+    later.drop();
     tell({ busy: change.id });
     const result = await send();
     markStale();
@@ -128,19 +140,20 @@ function useChanges(given: Items) {
       return fail(result.failure, change.refused);
     }
     doubt(change);
-    await lookFor(change.id);
+    await lookFor([change]);
   };
-  const lookAgain = (): Promise<boolean> => lookFor(click.unsure[0]?.id ?? '');
-  return { click, items, tell, fail, make, lookAgain };
+  const lookAgain = (): Promise<boolean> => lookFor(click.unsure);
+  return { click, items, tell, fail, make, lookAgain, dropLater: later.drop };
 }
 
 export function useConnections(given: Items): Connections {
-  const { click, items, tell, fail, make, lookAgain } = useChanges(given);
+  const { click, items, tell, fail, make, lookAgain, dropLater } = useChanges(given);
   const { busy, failure, done } = click;
   const unsure = click.unsure.map(({ id }) => id);
   useNotFinished(given, (message) => tell({ failure: message }));
 
   const connect = async ({ id, name, connected }: Connector): Promise<void> => {
+    dropLater();
     tell({ busy: id });
     // Connecting again is no answer about coaches: the one given before stays.
     const result = await startSignIn(id, connected ? undefined : COACHES_NOTICE);

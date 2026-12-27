@@ -50,8 +50,8 @@ export interface ShownItems {
   items: Items;
   /** Shows a change made here, if any. What was asked for before it no longer counts. */
   take: (change?: (items: Items) => Items) => void;
-  /** Asks what is stored and shows it. False when nothing answers: then nothing changes. */
-  look: () => Promise<boolean>;
+  /** Asks what is stored and shows it. Null when nothing answers: then nothing changes. */
+  look: () => Promise<Items | null>;
 }
 
 interface Watch {
@@ -76,7 +76,7 @@ export function useItems(given: Items, { isBusy, seen }: Watch): ShownItems {
     shown.current = asked.current;
     setItems(change);
   };
-  const look = async (): Promise<boolean> => {
+  const look = async (): Promise<Items | null> => {
     asked.current += 1;
     const turn = asked.current;
     const now = await readItems();
@@ -85,7 +85,7 @@ export function useItems(given: Items, { isBusy, seen }: Watch): ShownItems {
       setItems(now.data);
       seen(now.data);
     }
-    return now.ok;
+    return now.ok ? now.data : null;
   };
   // Coming back to a page says so up to three times, and is one look.
   const lookOnce = async (): Promise<void> => {

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { connected, connection } from '../../../../test/connections';
@@ -29,7 +29,10 @@ beforeEach(() => {
   vi.mocked(readConnectors).mockReset();
   window.sessionStorage.clear();
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe('coming back from the provider', () => {
   it('hands over the answer once and goes on, leaving the code out of the history', async () => {
@@ -87,7 +90,11 @@ describe('when the answer to the last step is lost', () => {
   const stored = (item: ReturnType<typeof connection>) =>
     vi.mocked(readConnectors).mockResolvedValue({ ok: true, data: { items: [item] } });
   const again = () => screen.getByRole('button', { name: 'Look again' });
+  const maybe = () => screen.findByRole('heading', { name: 'Your account may be connected' });
+  /** The API gives the provider 25 seconds, whether anybody still waits for its answer or not. */
+  const provided = () => act(async () => void (await vi.advanceTimersByTimeAsync(30_100)));
   beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     leaveFor({ id: 'google_drive', name: 'Google Drive' });
     vi.mocked(finishSignIn).mockResolvedValue(LOST);
   });
@@ -105,16 +112,48 @@ describe('when the answer to the last step is lost', () => {
   );
 
   it.each([connection(), connected({ status: 'needs_reconnecting' })])(
-    'says that it is not connected once it knows ($status)',
+    'says that it is not connected only once the provider had its time ($status)',
     async (item) => {
       stored(item);
       show();
-      expect(
-        await screen.findByRole('heading', { name: 'Your account is not connected' }),
-      ).toBeTruthy();
+      expect(await maybe()).toBeTruthy();
+      fireEvent.click(again());
+      await waitFor(() => expect(readConnectors).toHaveBeenCalledTimes(2));
+      expect(await maybe()).toBeTruthy();
+      await provided();
+      expect(screen.getByRole('heading', { name: 'Your account is not connected' })).toBeTruthy();
+      expect(readConnectors).toHaveBeenCalledTimes(3);
       expect(navigation.replace).not.toHaveBeenCalled();
     },
   );
+
+  it('goes on by itself when it is connected only after the first look', async () => {
+    stored(connection());
+    show();
+    await maybe();
+    stored(connected());
+    await provided();
+    expect(navigation.replace).toHaveBeenCalledWith('/settings?connected=google_drive');
+    expect(finishSignIn).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not look any more once the page is left', async () => {
+    stored(connection());
+    show();
+    await maybe();
+    cleanup();
+    await provided();
+    expect(readConnectors).toHaveBeenCalledTimes(1);
+  });
+
+  it('still says that nobody knows when the later look fails too', async () => {
+    vi.mocked(readConnectors).mockResolvedValue(LOST);
+    show();
+    await maybe();
+    await provided();
+    expect(readConnectors).toHaveBeenCalledTimes(2);
+    expect(await maybe()).toBeTruthy();
+  });
 
   it('says that nobody knows when it cannot look, and goes on after another look', async () => {
     vi.mocked(readConnectors).mockResolvedValue(LOST);

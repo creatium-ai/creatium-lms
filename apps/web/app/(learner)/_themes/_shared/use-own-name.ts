@@ -2,6 +2,7 @@ import { MyNameBody } from '@open-lms/contracts';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { saveMyName } from '../../_client/learner-api';
+import { mayBeSaved } from '../../_client/may-be-saved';
 import { NAME_COPY, whyInvalid, whyNotSaved } from './own-name-copy';
 import { useNameDoubt, whetherSaved, type Doubt } from './use-name-doubt';
 
@@ -65,7 +66,10 @@ function useDraft() {
   const refuse = (problem: string, isUnsure = false): void =>
     setDraft({ ...now, problem, refusals: now.refusals + 1, saving: false, isUnsure });
   const end = (): void => setDraft(null);
-  return { ...now, editing: draft !== null, start, wait, refuse, end };
+  /** Closes the field only while it still holds this name: nothing typed since is taken away. */
+  const endOf = (name: string): void =>
+    setDraft((held) => (held?.text === name && !held.saving ? null : held));
+  return { ...now, editing: draft !== null, start, wait, refuse, end, endOf };
 }
 
 /** Sends the name. One whose answer is lost may be stored, so then what is stored says it. */
@@ -76,6 +80,10 @@ function useSaving(draft: ReturnType<typeof useDraft>, took: (name: string) => v
     took(name);
     draft.end();
   };
+  const savedAfterAll = (name: string): void => {
+    took(name);
+    draft.endOf(name);
+  };
   const settle = async (open: Doubt): Promise<boolean> => {
     const end = await whetherSaved(open);
     if (end.isMade) {
@@ -84,6 +92,9 @@ function useSaving(draft: ReturnType<typeof useDraft>, took: (name: string) => v
     }
     setDoubt(end.isUnsure ? open : null);
     draft.refuse(whyNotSaved(end.failure), end.isUnsure);
+    if (!end.isUnsure && mayBeSaved(open.failure)) {
+      beside.lookLater(open, savedAfterAll);
+    }
     return !end.isUnsure;
   };
   const send = async (sent: string): Promise<void> => {
