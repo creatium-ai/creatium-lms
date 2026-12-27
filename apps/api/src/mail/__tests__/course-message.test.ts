@@ -55,7 +55,7 @@ This is an automated message. Please do not reply. You're receiving this because
   it('has the logo and color of the company', () => {
     const { html } = newCoursesMessage(letter(), {
       ...links,
-      logoUrl: 'https://lms.test/logo',
+      logo: { url: 'https://lms.test/logo', width: 300, height: 64 },
       primaryColor: '#7A1F2B',
     });
     expect(html).toContain('<img src="https://lms.test/logo" alt="Acme"');

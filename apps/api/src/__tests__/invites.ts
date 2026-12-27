@@ -15,6 +15,7 @@ import { fakeMailer, type FakeMailer, type MailMessage, type MailResult } from '
 import { registerInviteRoutes } from '../routes/invites.js';
 import { registerPeopleRoutes } from '../routes/people.js';
 import { seedPrincipal } from './people.js';
+import { png } from '../website-brand/__tests__/pictures.js';
 import { signedInAs } from './test-app.js';
 
 export const WEB = 'http://lms.test';
@@ -140,7 +141,7 @@ export async function changeCompany(
   await t.db.insert(schema.brandLooks).values({ ...own, mainColor: color, accentColor: color });
   await t.db
     .insert(schema.brandLogos)
-    .values({ ...own, version: logo, contentType: 'image/png', bytes: Buffer.from('logo') });
+    .values({ ...own, version: logo, contentType: 'image/png', bytes: png(640, 29) });
 }
 
 /** Lets the minute between two invites pass for this person. */

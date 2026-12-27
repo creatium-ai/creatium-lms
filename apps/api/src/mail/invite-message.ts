@@ -1,14 +1,14 @@
 import { hexColour, hoverShade, readableOn, textOn } from './colour.js';
-import { oneLine, webUrl } from './escape.js';
+import { oneLine } from './escape.js';
 import { inviteHtml, type InviteColours, type InviteWords } from './invite-html.js';
 import { joiningLines, type Joining } from './invite-role.js';
+import { type MailLogo } from './logo.js';
 import { sentenceText } from './sentence.js';
 import { MAIL_THEME } from './theme.js';
 
 export interface InviteMessageInput {
   organisationName: string;
-  /** An http(s) image. */
-  logoUrl?: string;
+  logo?: MailLogo;
   /** The organisation's own colour as #rgb or #rrggbb. Anything else keeps the default. */
   primaryColor?: string;
   recipientEmail: string;
@@ -95,7 +95,7 @@ export function inviteMessage(input: InviteMessageInput): MailContent {
     subject: `You've been invited to join ${articleOf(title)}${title}${platformOf(title)}`,
     html: inviteHtml(words, inviteColours(input.primaryColor), {
       url: input.inviteUrl,
-      logoUrl: webUrl(input.logoUrl),
+      logo: input.logo,
     }),
     text: inviteText(words, input.inviteUrl),
   };

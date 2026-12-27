@@ -1,15 +1,24 @@
-import { findOrganisationBySlug, type Database } from '@open-lms/db';
+import { findBrandPicture, findOrganisationBySlug, type Database } from '@open-lms/db';
+import { type MailLogo } from '../mail/logo.js';
+import { measured } from '../website-brand/picture-size.js';
 
 /** What an invite shows of the company it is from. */
 export interface CompanyLook {
   /** Its own address on this install. */
   slug: string;
-  logoUrl?: string;
+  logo?: MailLogo;
   /** #rrggbb */
   color?: string;
 }
 
 export const companyAddressesOn = (): boolean => process.env.COMPANY_ADDRESSES === 'true';
+
+// The web app shows it to anyone who opens the company's address, so a mail may too.
+async function logoOf(db: Database, id: string, address: string): Promise<MailLogo | undefined> {
+  const picture = await findBrandPicture(db, id, 'logo');
+  const size = picture && measured(picture.bytes);
+  return size && { url: `${address}?v=${picture.version}`, width: size.width, height: size.height };
+}
 
 /** Nothing on an install where companies have no address of their own, or for one without. */
 export async function companyLookOf(
@@ -21,12 +30,12 @@ export async function companyLookOf(
   if (!slug || !company) {
     return undefined;
   }
-  const { logo, look } = company;
-  // The web app shows both to anyone who opens the company's address, so a mail may too.
-  const logoUrl = logo && `${webOrigin}/learner-api/companies/${slug}/logo?v=${logo.version}`;
+  const { id, look } = company;
+  const address = `${webOrigin}/learner-api/companies/${slug}/logo`;
+  const logo = company.logo && (await logoOf(db, id, address));
   return {
     slug,
-    ...(logoUrl ? { logoUrl } : {}),
+    ...(logo ? { logo } : {}),
     ...(look ? { color: look.mainColor } : {}),
   };
 }

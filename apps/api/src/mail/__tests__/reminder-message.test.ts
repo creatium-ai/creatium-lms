@@ -54,7 +54,10 @@ This is an automated message. Please do not reply. You're receiving this because
   });
 
   it('has the logo and color of the company', () => {
-    const look = { logoUrl: 'https://lms.test/logo', primaryColor: '#7A1F2B' };
+    const look = {
+      logo: { url: 'https://lms.test/logo', width: 300, height: 64 },
+      primaryColor: '#7A1F2B',
+    };
     const { html } = reminderMessage(letter([course('one', 7)]), { ...links, ...look });
     expect(html).toContain('<img src="https://lms.test/logo" alt="Acme"');
     expect(html).toMatch(/background:#7A1F2B/i);

@@ -45,6 +45,7 @@ it("invites people to the company's own address, in its own colors and with its 
   expect(mail.text).toContain(`${WEB}/${SLUG}/invite/${token}`);
   expect(mail.html).toContain(`href="${WEB}/${SLUG}/invite/${token}"`);
   expect(mail.html).toContain(`${WEB}/learner-api/companies/${SLUG}/logo?v=${VERSION}`);
+  expect(mail.html).toContain('width="280" height="13"');
   expect(mail.html).toContain(COLOR);
   expect((await opened(token)).company).toBe(SLUG);
 });

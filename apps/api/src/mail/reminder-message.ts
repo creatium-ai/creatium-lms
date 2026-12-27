@@ -1,7 +1,7 @@
 import { type DueLetter, type DueLetterCourse } from '@open-lms/db';
 import { courseListHtml, type ListedCourse } from './course-list-html.js';
 import { day, learnerWords, LISTED, type CourseMailLinks } from './course-message.js';
-import { oneLine, webUrl } from './escape.js';
+import { oneLine } from './escape.js';
 import { type MailWords } from './invite-html.js';
 import { inviteColours } from './invite-message.js';
 import { type MailMessage } from './mailer.js';
@@ -76,7 +76,7 @@ export function reminderMessage(letter: DueLetter, links: CourseMailLinks): Mail
   return {
     to: oneLine(letter.to),
     subject: subjectOf(letter.courses),
-    html: courseListHtml(words, inviteColours(links.primaryColor), listed, webUrl(links.logoUrl)),
+    html: courseListHtml(words, inviteColours(links.primaryColor), listed, links.logo),
     text: textOf(words, listed),
   };
 }
