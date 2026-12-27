@@ -2,7 +2,12 @@ import 'server-only';
 import { LibraryKind, LinkActivity, LinkOpening, MAX_TITLE_LENGTH } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
-import { addLibraryItem, changeLibraryItem, type LibraryItem } from '../../../../_api/library';
+import {
+  addLibraryItem,
+  changeLibraryItem,
+  fetchLibraryItem,
+  type LibraryItem,
+} from '../../../../_api/library';
 import { failureOf, type Failure } from '../_actions/outcome';
 import { checkItem, errorsOfPaths, type ItemErrors, type ItemValues } from './item-form';
 import { LIBRARY_PATH } from './library-state';
@@ -56,7 +61,8 @@ export interface KeptPage {
   pageId: string | null;
   updatedAt: string;
 }
-export type KeepPageResult = ({ kind: 'kept' } & KeptPage) | Failure;
+/** `stale`: a change of what was seen was refused, and this is what the library has now. */
+export type KeepPageResult = ({ kind: 'kept' | 'stale' } & KeptPage) | Failure;
 
 const contentOf = (pageId: string) => ({ kind: 'page', pageId }) as const;
 
@@ -75,6 +81,16 @@ function sendPage(written: z.infer<typeof WrittenPage>) {
   return changeLibraryItem(id, { ...title, ...(pageId && { content: contentOf(pageId) }) });
 }
 
+function keptAs(kind: 'kept' | 'stale', { id, title, content, updatedAt }: LibraryItem) {
+  const pageId = content.kind === 'page' ? content.pageId : null;
+  return { kind, id, title, pageId, updatedAt };
+}
+
+async function refusedPage(id: string, refusal: Failure): Promise<KeepPageResult> {
+  const now = await fetchLibraryItem(id);
+  return now.ok ? keptAs('stale', now.data) : refusal;
+}
+
 /** Keeps a page someone wrote as an item of the library. Its words are kept by themselves. */
 export async function keepPage(input: unknown): Promise<KeepPageResult> {
   const written = WrittenPage.safeParse(input);
@@ -83,12 +99,12 @@ export async function keepPage(input: unknown): Promise<KeepPageResult> {
   }
   const answer = await sendPage(written.data);
   if (!answer.ok) {
-    return failureOf(answer);
+    const { id } = written.data;
+    const isRefused = id !== null && answer.kind === 'conflict';
+    return isRefused ? refusedPage(id, failureOf(answer)) : failureOf(answer);
   }
   revalidatePath(LIBRARY_PATH);
-  const { id, title, content, updatedAt } = answer.data;
-  const pageId = content.kind === 'page' ? content.pageId : null;
-  return { kind: 'kept', id, title, pageId, updatedAt };
+  return keptAs('kept', answer.data);
 }
 
 /** Forms that the page sent under the same key before this one. */
