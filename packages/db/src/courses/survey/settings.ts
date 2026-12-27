@@ -4,6 +4,7 @@ import { type AuditActor, recordAudit, type Transaction } from '../../audit.js';
 import { SURVEY_FIELDS, type SurveyField } from '../../audit-courses.js';
 import { courses, courseSurveys, surveyAnswers, type SurveyQuestionJson } from '../../schema.js';
 import { type Database } from '../../sign-in.js';
+import { notDeleted } from '../not-deleted.js';
 
 export interface SurveySettings {
   enabled: boolean;
@@ -36,7 +37,9 @@ export async function findSurvey(
     .select({ course: courses.id, survey: settings })
     .from(courses)
     .leftJoin(courseSurveys, eq(courseSurveys.courseId, courses.id))
-    .where(and(eq(courses.id, key.courseId), eq(courses.organisationId, key.organisationId)));
+    .where(
+      and(eq(courses.id, key.courseId), eq(courses.organisationId, key.organisationId), notDeleted),
+    );
   return row && (row.survey ?? NONE);
 }
 
@@ -76,7 +79,7 @@ async function heldSurvey(tx: Transaction, { organisationId }: AuditActor, cours
   const [course] = await tx
     .select({ id: courses.id })
     .from(courses)
-    .where(and(eq(courses.id, courseId), eq(courses.organisationId, organisationId)))
+    .where(and(eq(courses.id, courseId), eq(courses.organisationId, organisationId), notDeleted))
     .for('no key update');
   if (!course) {
     return undefined;

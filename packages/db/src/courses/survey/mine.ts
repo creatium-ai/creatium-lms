@@ -1,4 +1,4 @@
-import { and, count, eq, isNull } from 'drizzle-orm';
+import { and, count, eq, isNull, sql } from 'drizzle-orm';
 import { type Transaction } from '../../audit.js';
 import {
   courses,
@@ -10,6 +10,8 @@ import {
   type SurveyQuestionJson,
 } from '../../schema.js';
 import { type Database } from '../../sign-in.js';
+import { holdAccess, stillOpen } from '../access.js';
+import { notDeleted } from '../not-deleted.js';
 import { type SurveySettings } from './settings.js';
 
 /** The same number as SURVEY_GROUP in @open-lms/contracts; an API test keeps them equal. */
@@ -49,11 +51,14 @@ async function findAsked(db: Database | Transaction, key: MySurveyKey) {
         eq(enrolments.courseId, courses.id),
         eq(enrolments.userId, key.userId),
         isNull(enrolments.removedAt),
+        stillOpen(sql`${enrolments}`),
       ),
     )
     .leftJoin(surveyAsked, eq(surveyAsked.enrolmentId, enrolments.id))
     .leftJoin(courseSurveys, eq(courseSurveys.courseId, courses.id))
-    .where(and(eq(courses.id, key.courseId), eq(courses.organisationId, key.organisationId)));
+    .where(
+      and(eq(courses.id, key.courseId), eq(courses.organisationId, key.organisationId), notDeleted),
+    );
   if (!row) {
     return { status: 'not_found' } as const;
   }
@@ -156,6 +161,9 @@ export const finishMySurvey = (
         sent.answers.every((answer) => fits(survey.questions, answer)));
     if (!isAsShown) {
       return 'changed';
+    }
+    if (!(await holdAccess(tx, sql`${enrolmentId}`))) {
+      return 'not_enrolled';
     }
     await tx.insert(surveyAsked).values({
       enrolmentId,
