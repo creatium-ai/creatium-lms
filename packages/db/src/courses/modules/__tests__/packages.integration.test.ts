@@ -187,6 +187,14 @@ describe('a package in a page', () => {
     expect(await now()).toMatchObject({ kind: 'scorm', pageId });
   });
 
+  it('refuses a cmi5 replacement without losing the written page', async () => {
+    const { courseId, itemId, pageId, now } = await packed();
+    await expect(seedCmi5Package(t.db, org, courseId, { target: { itemId } })).rejects.toThrow(
+      'the package was refused: no_place',
+    );
+    expect(await now()).toMatchObject({ kind: 'scorm', pageId });
+  });
+
   it('can get another page, and be a page alone and back again', async () => {
     const { pageId, now, send } = await packed();
     const next = await seedPage(t.db, org);

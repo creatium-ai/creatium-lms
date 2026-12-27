@@ -99,14 +99,14 @@ async function changeItem(
     .select({ kind: courseItems.kind, pageId: courseItems.pageId })
     .from(courseItems)
     .where(mine);
-  if (!item) {
+  if (!item || (item.pageId !== null && kind !== 'scorm')) {
     return 'no_place';
   }
   if (item.kind !== kind && (await tx.$count(attempts, eq(attempts.itemId, itemId))) > 0) {
     return 'kind_in_use';
   }
   // What is written there stays, with the package in it.
-  const pageId = kind === 'scorm' ? item.pageId : null;
+  const pageId = item.pageId;
   await tx
     .update(courseItems)
     .set({ ...uploaded(kind), pageId, libraryItemId: null })
