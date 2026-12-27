@@ -31,7 +31,8 @@ export async function insertCourse(
   const [course] = await tx
     .insert(courses)
     .values({ ...rest, id, organisationId, ...(held ? contentColumns(held) : {}) })
-    .onConflictDoNothing({ target: courses.id })
+    // Not on the id alone: the other unique index can be the one that meets the other try.
+    .onConflictDoNothing()
     .returning();
   if (!course) {
     return 'there';
