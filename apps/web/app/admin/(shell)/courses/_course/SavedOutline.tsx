@@ -17,7 +17,7 @@ export const WHOLE = { kind: 'whole' } as const;
  * For a page that publishes nothing: a course that was never divided says itself what it opens, so
  * that is shown when its modules could not be read.
  */
-export const knownOf = ({ moduleCounts }: Course, content: ModulesView = WHOLE): ModulesView =>
+export const knownOf = ({ moduleCounts }: Course, content: ModulesView): ModulesView =>
   content.kind === 'problem' && moduleCounts === undefined ? WHOLE : content;
 
 /** Everything in it that opens, when that is known. */
