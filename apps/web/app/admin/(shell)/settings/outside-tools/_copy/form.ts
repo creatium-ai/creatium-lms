@@ -65,11 +65,14 @@ export const FIELDS: Readonly<Record<PlainField, FieldCopy>> = {
   },
 };
 /** A tool that is there since an earlier try, and that somebody else has changed. */
-export const movedText = (both: string): string =>
+export const movedText = (both: string, isOtherTicks: boolean): string =>
   [
     'This tool was changed since you added it, so your changes were not saved.',
     'The form shows what is there now, with what you typed.',
     ...(both ? [`You both changed ${both}.`] : []),
+    ...(isOtherTicks
+      ? ['The ticks for personal data are as they are now, not as you made them.']
+      : []),
     'Look it over and save again.',
   ].join(' ');
 
