@@ -371,6 +371,48 @@ describe.each(THEMES)('$name', ({ id, Shell }) => {
       expect(again()).toBeNull();
     });
 
+    describe('and is stored only after the first look', () => {
+      const later = () => act(async () => void (await vi.advanceTimersByTimeAsync(10_000)));
+      beforeEach(async () => {
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+        stored('Li Wei');
+        await sendLost();
+        expect((await screen.findByRole('alert')).textContent).toMatch(/was not saved/);
+        stored('Mei Lin');
+      });
+      afterEach(() => void vi.useRealTimers());
+
+      it('is shown and said once it is', async () => {
+        await later();
+        expect(nameButton().textContent).toBe('Mei Lin');
+        expect(screen.getByText('Your name is now Mei Lin.')).toBeTruthy();
+        expect(screen.queryByRole('textbox')).toBeNull();
+      });
+
+      it('is shown beside the field that is left', async () => {
+        await press('Cancel');
+        await later();
+        expect(nameButton().textContent).toBe('Mei Lin');
+      });
+
+      it('takes nothing away that is typed since', async () => {
+        await user.clear(field());
+        await user.type(field(), 'Mei Wei');
+        await later();
+        expect(field().value).toBe('Mei Wei');
+      });
+
+      it('is not looked for any more once a newer name is sent', async () => {
+        await user.clear(field());
+        await user.type(field(), 'Mei Wei');
+        vi.mocked(saveMyName).mockReturnValue(new Promise(() => undefined));
+        await press('Save');
+        const looks = vi.mocked(readMyName).mock.calls.length;
+        await later();
+        expect(readMyName).toHaveBeenCalledTimes(looks);
+      });
+    });
+
     it('can be looked for again when nobody knows', async () => {
       await sendLost();
       expect((await screen.findByRole('alert')).textContent).toMatch(/may or may not be saved/);

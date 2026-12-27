@@ -51,7 +51,10 @@ beforeEach(() => {
   vi.mocked(readConnectors).mockReset();
   window.sessionStorage.clear();
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe('the yes to coaches, when its answer is lost', () => {
   it.each(CODES)('shows the yes that is stored (%s)', async (code) => {
@@ -108,6 +111,63 @@ describe('the yes to coaches, when its answer is lost', () => {
     await waitFor(() => expect(coaches().checked).toBe(true));
     expect(said()).toBe('');
     expect(screen.queryByRole('button', { name: LOOK_AGAIN })).toBeNull();
+  });
+});
+
+describe('a yes to coaches that is stored only after the first look', () => {
+  const REFUSED = 'That was not saved. Try again.';
+  const later = () => act(async () => void (await vi.advanceTimersByTimeAsync(10_000)));
+  beforeEach(async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    show(connected({ coachesMayUse: false }));
+    vi.mocked(letCoachesUse).mockResolvedValue(failure('offline'));
+    fireEvent.click(coaches());
+    await waitFor(() => expect(said()).toBe(REFUSED));
+  });
+
+  it('is shown and said once it is', async () => {
+    stored(connected({ coachesMayUse: true }));
+    await later();
+    expect(coaches().checked).toBe(true);
+    expect(said()).toBe('');
+    expect(news()).toContain('Coaches and roleplays may use Google Drive.');
+  });
+
+  it('is looked for once, and what is said stays when it never comes', async () => {
+    await later();
+    await later();
+    expect(readConnectors).toHaveBeenCalledTimes(2);
+    expect(coaches().checked).toBe(false);
+    expect(said()).toBe(REFUSED);
+  });
+
+  it('changes nothing when that look fails', async () => {
+    cannotLook();
+    await later();
+    expect(coaches().checked).toBe(false);
+    expect(said()).toBe(REFUSED);
+  });
+
+  it('is not looked for any more once something newer is saved', async () => {
+    let save = (): void => undefined;
+    vi.mocked(letCoachesUse).mockReturnValue(
+      new Promise((resolve) => {
+        save = () => resolve({ ok: true, data: null });
+      }),
+    );
+    fireEvent.click(coaches());
+    await later();
+    expect(readConnectors).toHaveBeenCalledTimes(1);
+    stored(connected({ coachesMayUse: true }));
+    await act(async () => save());
+    await later();
+    expect(readConnectors).toHaveBeenCalledTimes(2);
+  });
+
+  it('is not looked for once the page is left', async () => {
+    cleanup();
+    await later();
+    expect(readConnectors).toHaveBeenCalledTimes(1);
   });
 });
 

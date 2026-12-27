@@ -2,6 +2,7 @@ import { MyNameBody } from '@open-lms/contracts';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { saveMyName } from '../../_client/learner-api';
+import { mayBeSaved } from '../../_client/may-be-saved';
 import { NAME_COPY, whyInvalid, whyNotSaved } from './own-name-copy';
 import { useNameDoubt, whetherSaved, type Doubt } from './use-name-doubt';
 
@@ -40,8 +41,10 @@ const NO_DRAFT: Draft = {
   isUnsure: false,
 };
 
+type Took = (name: string) => void;
+
 /** The name to show, and what to do with one the API has just taken. */
-function useShownName(given: string): { name: string; said: string; took: (name: string) => void } {
+function useShownName(given: string): { name: string; said: string; took: Took } {
   const router = useRouter();
   const [saved, setSaved] = useState<{ over: string; name: string } | null>(null);
   const took = (name: string): void => {
@@ -65,16 +68,24 @@ function useDraft() {
   const refuse = (problem: string, isUnsure = false): void =>
     setDraft({ ...now, problem, refusals: now.refusals + 1, saving: false, isUnsure });
   const end = (): void => setDraft(null);
-  return { ...now, editing: draft !== null, start, wait, refuse, end };
+  /** Closes the field only while it still holds this name: nothing typed since is taken away. */
+  const endOf = (name: string): void =>
+    setDraft((held) => (held?.text === name && !held.saving ? null : held));
+  return { ...now, editing: draft !== null, start, wait, refuse, end, endOf };
 }
 
-/** Sends the name. One whose answer is lost may be stored, so then what is stored says it. */
-function useSaving(draft: ReturnType<typeof useDraft>, took: (name: string) => void) {
-  const { doubt, setDoubt, ...beside } = useNameDoubt(took);
+type Beside = ReturnType<typeof useNameDoubt>;
+
+/** What came of a name that was sent: shown when it is stored, else said in the field. */
+function settlingOf(draft: ReturnType<typeof useDraft>, beside: Beside, took: Took) {
   const saved = (name: string): void => {
-    setDoubt(null);
+    beside.setDoubt(null);
     took(name);
     draft.end();
+  };
+  const savedAfterAll = (name: string): void => {
+    took(name);
+    draft.endOf(name);
   };
   const settle = async (open: Doubt): Promise<boolean> => {
     const end = await whetherSaved(open);
@@ -82,10 +93,21 @@ function useSaving(draft: ReturnType<typeof useDraft>, took: (name: string) => v
       saved(open.sent);
       return true;
     }
-    setDoubt(end.isUnsure ? open : null);
+    beside.setDoubt(end.isUnsure ? open : null);
     draft.refuse(whyNotSaved(end.failure), end.isUnsure);
+    if (!end.isUnsure && mayBeSaved(open.failure)) {
+      beside.lookLater(open, savedAfterAll);
+    }
     return !end.isUnsure;
   };
+  return { saved, settle };
+}
+
+/** Sends the name. One whose answer is lost may be stored, so then what is stored says it. */
+function useSaving(draft: ReturnType<typeof useDraft>, took: Took) {
+  const beside = useNameDoubt(took);
+  const { doubt } = beside;
+  const { saved, settle } = settlingOf(draft, beside, took);
   const send = async (sent: string): Promise<void> => {
     beside.dropAnswers();
     draft.wait();
