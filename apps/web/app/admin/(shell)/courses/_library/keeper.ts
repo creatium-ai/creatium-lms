@@ -1,8 +1,9 @@
 import { newId } from '../../../../_ui/new-id';
-import type { Written } from '../_write/useWriting';
+import type { Renamed, Written } from '../_write/useWriting';
 import { keepPageAction } from './actions';
 import type { KeepPageResult, KeptPage } from './add-item';
 import { movedPageText } from './copy';
+import { MOST_NAMES } from './library-state';
 
 /** The page that is open to be written: a new one, or one of the library. */
 export interface OpenPage {
@@ -11,18 +12,32 @@ export interface OpenPage {
   pageId: string | null;
 }
 
-type Sent = { id: string | null; key?: string; seenUpdatedAt?: string } & Partial<Written>;
+interface About {
+  id: string | null;
+  key?: string;
+  seenUpdatedAt?: string;
+  was?: string[];
+}
+type Sent = About & Partial<Written>;
 const send = (item: Sent): Promise<KeepPageResult> =>
   keepPageAction(item).catch((): KeepPageResult => ({ kind: 'unreachable' }));
 
 /** What the library has of the page. Null: nothing yet, or nobody knows after a lost answer. */
 type InLibrary = Record<'title' | 'pageId', string | null>;
 
-/** What was sent that the item does not have: somebody else changed it meanwhile. */
-function movedFrom(sent: Partial<Written>, kept: KeptPage): string | null {
-  const isTitle = sent.title !== undefined && sent.title.trim() !== kept.title;
-  const isPage = sent.pageId !== undefined && sent.pageId !== kept.pageId;
-  return isTitle || isPage ? movedPageText(isTitle ? kept.title : null, isPage) : null;
+const isRead = (result: KeepPageResult): result is Extract<KeepPageResult, KeptPage> =>
+  result.kind === 'kept' || result.kind === 'stale' || result.kind === 'renamed';
+const isRenamed = ({ title }: Partial<Written>, kept: KeptPage): boolean =>
+  title !== undefined && title.trim() !== kept.title;
+const isOtherPage = ({ pageId }: Partial<Written>, kept: KeptPage): boolean =>
+  pageId !== undefined && pageId !== kept.pageId;
+
+/** What the writer is told of a change by somebody else. Null: that there is none any more. */
+export interface Told {
+  /** Words that go with "Done", which puts what is written here in place of the change. */
+  onMoved: (said: string | null) => void;
+  /** Only the name is another one, so the writer can choose. */
+  onRenamed: (renamed: Renamed | null) => void;
 }
 
 /** Sends one after the other: a second new one before the first answer would add it twice. */
@@ -40,11 +55,15 @@ export class Keeper {
   /** Set until it is known what a save over an earlier try left stored: what it was read as. */
   private seenUpdatedAt?: string;
 
+  /** What it was called for the writer. Any other name in the library is that of someone else. */
+  private names: string[];
+
   constructor(
     private now: OpenPage,
-    private readonly onMoved: (said: string | null) => void,
+    private readonly told: Told,
   ) {
     this.inLibrary = { title: now.title, pageId: now.pageId };
+    this.names = [now.title];
   }
 
   /** As the library has it, or as written here while that is not known. */
@@ -52,9 +71,9 @@ export class Keeper {
     return this.inLibrary.title ?? this.now.title;
   }
 
-  write(written: Written): void {
+  write(written: Partial<Written>): void {
     for (const field of ['title', 'pageId'] as const) {
-      if (written[field] !== this.now[field]) {
+      if (written[field] !== undefined && written[field] !== this.now[field]) {
         this.typed.add(field);
       }
     }
@@ -62,11 +81,19 @@ export class Keeper {
     this.last = this.last.then(() => this.send());
   }
 
+  /** The writer has seen the name that someone else gave it, and chose this one or their own. */
+  private settle(theirs: string, chosen = this.now.title): void {
+    this.names = [theirs];
+    this.inLibrary = { ...this.inLibrary, title: theirs };
+    this.told.onRenamed(null);
+    this.write({ title: chosen });
+  }
+
   /** True once the library has it as it is. Asks again when the last call did not get through. */
   async finish(): Promise<boolean> {
     if (this.isHeld) {
       this.isHeld = false;
-      this.onMoved(null);
+      this.told.onMoved(null);
     }
     await this.last;
     await this.send();
@@ -95,7 +122,7 @@ export class Keeper {
     if (id === null || seenUpdatedAt !== undefined) {
       this.tries.push({ title, pageId: pageId ?? undefined });
     }
-    const about = id === null ? { key: this.key } : seenUpdatedAt && { seenUpdatedAt };
+    const about = id === null ? { key: this.key } : { was: this.names, seenUpdatedAt };
     const result = await send({ id, ...about, ...changes });
     await this.answered(changes, result, seenUpdatedAt);
   }
@@ -105,16 +132,16 @@ export class Keeper {
     result: KeepPageResult,
     seenUpdatedAt?: string,
   ): Promise<void> {
-    if (result.kind !== 'kept' && result.kind !== 'stale') {
+    if (!isRead(result)) {
       // Nothing is known of what is stored, so the next save is checked as this one was.
       this.lose(changes);
       return;
     }
     this.seenUpdatedAt = undefined;
-    if (result.kind === 'kept') {
-      await this.keep(changes, result);
-    } else {
+    if (result.kind === 'stale') {
       await this.meet(changes, result, seenUpdatedAt);
+    } else {
+      await this.keep(changes, result);
     }
   }
 
@@ -126,15 +153,28 @@ export class Keeper {
       this.seenUpdatedAt = now.updatedAt;
       await this.send();
     } else {
-      // Nothing is sent over it unasked.
-      this.hold(movedFrom(sent, now) ?? movedPageText(null, false));
+      this.tell(sent, now, true);
     }
   }
 
-  private hold(said: string): void {
-    this.isHeld = true;
-    this.onMoved(said);
+  /** What the library has that was not sent. `isRefused`: nothing is sent over it unasked. */
+  private tell(sent: Partial<Written>, there: KeptPage, isRefused = false): void {
+    const theirs = isRenamed(sent, there) ? there.title : null;
+    const isOther = isOtherPage(sent, there);
+    const choice = isOther || theirs === null ? null : this.choiceOf(theirs);
+    this.isHeld = isOther || (isRefused && choice === null);
+    this.told.onMoved(this.isHeld ? movedPageText(theirs, isOther) : null);
+    this.told.onRenamed(choice);
+    // Any other name that came along was not shown to the writer.
+    if (sent.title !== undefined && choice === null) {
+      this.names = [there.title];
+    }
   }
+
+  private readonly choiceOf = (theirs: string): Renamed => ({
+    title: theirs,
+    settle: (chosen) => this.settle(theirs, chosen),
+  });
 
   private wasSent({ title, pageId }: KeptPage): boolean {
     return this.tries.some((said) => said.title?.trim() === title && said.pageId === pageId);
@@ -144,16 +184,13 @@ export class Keeper {
     const wasNew = this.now.id === null;
     this.now = { ...this.now, id: kept.id };
     this.inLibrary = { title: kept.title, pageId: kept.pageId };
-    const moved = movedFrom(sent, kept);
-    if (moved === null) {
-      return;
-    }
+    const isAsSent = !isRenamed(sent, kept) && !isOtherPage(sent, kept);
     // As an earlier try said it: only the writer's words changed, so they are saved as a change.
-    if (wasNew && this.wasSent(kept)) {
+    if (wasNew && !isAsSent && this.wasSent(kept)) {
       this.seenUpdatedAt = kept.updatedAt;
       await this.send();
     } else {
-      this.hold(moved);
+      this.tell(sent, kept);
     }
   }
 
@@ -164,5 +201,8 @@ export class Keeper {
       title: 'title' in sent ? null : title,
       pageId: 'pageId' in sent ? null : pageId,
     };
+    if (sent.title !== undefined) {
+      this.names = [...this.names, sent.title].slice(-MOST_NAMES);
+    }
   }
 }

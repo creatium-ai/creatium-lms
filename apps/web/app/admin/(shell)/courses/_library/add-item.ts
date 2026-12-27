@@ -2,6 +2,7 @@ import 'server-only';
 import { LibraryKind, LinkActivity, LinkOpening, MAX_TITLE_LENGTH } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
+import type { ApiResult } from '../../../../_api/admin-call';
 import {
   addLibraryItem,
   changeLibraryItem,
@@ -10,7 +11,7 @@ import {
 } from '../../../../_api/library';
 import { failureOf, type Failure } from '../_actions/outcome';
 import { checkItem, errorsOfPaths, type ItemErrors, type ItemValues } from './item-form';
-import { LIBRARY_PATH } from './library-state';
+import { LIBRARY_PATH, MOST_NAMES } from './library-state';
 import { toLibraryCard, type LibraryCard } from './load';
 import { isSaid, saveOver } from './own-words';
 import { MOST_TRIES } from './tries';
@@ -51,6 +52,8 @@ const ChangedPage = z.strictObject({
   /** With a change that saves over an earlier try: what that try added, as it was read. */
   seenUpdatedAt: z.iso.datetime().optional(),
   title: PageTitle.optional(),
+  /** Sent with a new name: those it had for the sender, also in saves that got no answer. */
+  was: z.array(PageTitle).max(MOST_NAMES).default([]),
   pageId: z.guid().optional(),
 });
 const WrittenPage = z.union([NewPage, ChangedPage]);
@@ -61,50 +64,86 @@ export interface KeptPage {
   pageId: string | null;
   updatedAt: string;
 }
-/** `stale`: a change of what was seen was refused, and this is what the library has now. */
-export type KeepPageResult = ({ kind: 'kept' | 'stale' } & KeptPage) | Failure;
+type KeptAs = 'kept' | 'stale' | 'renamed';
+/**
+ * `stale`: a change of what was seen was refused, and this is what the library has now. `renamed`:
+ * someone else gave it this name meanwhile, so that of the sender was not saved.
+ */
+export type KeepPageResult = ({ kind: KeptAs } & KeptPage) | Failure;
 
 const contentOf = (pageId: string) => ({ kind: 'page', pageId }) as const;
 
-function sendPage(written: z.infer<typeof WrittenPage>) {
-  if (written.id === null) {
-    const { key, title, pageId } = written;
-    return addLibraryItem({
-      key,
-      title,
-      description: null,
-      content: contentOf(pageId),
-      thumbnailUrl: null,
-    });
-  }
-  const { id, pageId, ...title } = written;
-  return changeLibraryItem(id, { ...title, ...(pageId && { content: contentOf(pageId) }) });
-}
-
-function keptAs(kind: 'kept' | 'stale', { id, title, content, updatedAt }: LibraryItem) {
+function keptAs(kind: KeptAs, { id, title, content, updatedAt }: LibraryItem) {
   const pageId = content.kind === 'page' ? content.pageId : null;
   return { kind, id, title, pageId, updatedAt };
 }
 
-async function refusedPage(id: string, refusal: Failure): Promise<KeepPageResult> {
+function resultOf(answer: ApiResult<LibraryItem>): KeepPageResult {
+  if (!answer.ok) {
+    return failureOf(answer);
+  }
+  revalidatePath(LIBRARY_PATH);
+  return keptAs('kept', answer.data);
+}
+
+const addPage = ({ key, title, pageId }: z.infer<typeof NewPage>) =>
+  addLibraryItem({
+    key,
+    title,
+    description: null,
+    content: contentOf(pageId),
+    thumbnailUrl: null,
+  });
+
+type PageChange = Omit<z.infer<typeof ChangedPage>, 'was'>;
+
+const changePage = ({ id, pageId, ...rest }: PageChange) =>
+  changeLibraryItem(id, { ...rest, ...(pageId && { content: contentOf(pageId) }) });
+
+/** A change over an earlier try: only of what was seen. Refused, it answers what is there now. */
+async function saveOverTry(change: PageChange): Promise<KeepPageResult> {
+  const answer = await changePage(change);
+  if (answer.ok || answer.kind !== 'conflict') {
+    return resultOf(answer);
+  }
+  const now = await fetchLibraryItem(change.id);
+  return now.ok ? keptAs('stale', now.data) : failureOf(answer);
+}
+
+/** Gives a page a new name, unless someone else did so meanwhile. Its words are kept anyway. */
+async function renamePage(
+  { id, title, pageId }: PageChange & { title: string },
+  was: readonly string[],
+): Promise<KeepPageResult> {
   const now = await fetchLibraryItem(id);
-  return now.ok ? keptAs('stale', now.data) : refusal;
+  if (!now.ok) {
+    return failureOf(now);
+  }
+  if ([title, ...was].includes(now.data.title)) {
+    const { updatedAt } = now.data;
+    return resultOf(await changePage({ id, title, pageId, seenUpdatedAt: updatedAt }));
+  }
+  const words = pageId ? resultOf(await changePage({ id, pageId })) : keptAs('kept', now.data);
+  return words.kind === 'kept' ? { ...words, kind: 'renamed' } : words;
+}
+
+async function sendPage(written: z.infer<typeof WrittenPage>): Promise<KeepPageResult> {
+  if (written.id === null) {
+    return resultOf(await addPage(written));
+  }
+  const { was, title, ...change } = written;
+  if (change.seenUpdatedAt !== undefined) {
+    return saveOverTry({ ...change, title });
+  }
+  return title === undefined
+    ? resultOf(await changePage(change))
+    : renamePage({ ...change, title }, was);
 }
 
 /** Keeps a page someone wrote as an item of the library. Its words are kept by themselves. */
 export async function keepPage(input: unknown): Promise<KeepPageResult> {
   const written = WrittenPage.safeParse(input);
-  if (!written.success) {
-    return { kind: 'failed', requestId: null };
-  }
-  const answer = await sendPage(written.data);
-  if (!answer.ok) {
-    const { id } = written.data;
-    const isRefused = id !== null && answer.kind === 'conflict';
-    return isRefused ? refusedPage(id, failureOf(answer)) : failureOf(answer);
-  }
-  revalidatePath(LIBRARY_PATH);
-  return keptAs('kept', answer.data);
+  return written.success ? sendPage(written.data) : { kind: 'failed', requestId: null };
 }
 
 /** Forms that the page sent under the same key before this one. */
