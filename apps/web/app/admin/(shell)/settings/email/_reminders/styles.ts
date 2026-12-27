@@ -35,6 +35,8 @@ export const Day = styled(Checkbox)(({ theme }) => {
       borderColor: surface.action,
       color: surface.action,
     },
+    // A disabled, unselected day must not show the muted check of the last selected day.
+    '& input:disabled:not(:checked) + [data-checkbox-box] svg': { visibility: 'hidden' },
     '&[data-disabled]:not(:has(input:checked))': { borderColor: border.default },
     [theme.breakpoints.down('sm')]: { minHeight: controlHeight.input },
   };
