@@ -205,6 +205,9 @@ importers:
       server-only:
         specifier: ^0.0.1
         version: 0.0.1
+      sharp:
+        specifier: 0.35.6
+        version: 0.35.6(@types/node@26.6.12)
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -5473,8 +5476,7 @@ snapshots:
 
   '@humanwhocodes/retry@0.4.3': {}
 
-  '@img/colour@1.1.0':
-    optional: true
+  '@img/colour@1.1.0': {}
 
   '@img/sharp-darwin-arm64@0.35.6':
     optionalDependencies:
@@ -7033,8 +7035,7 @@ snapshots:
 
   dequal@2.0.3: {}
 
-  detect-libc@2.1.2:
-    optional: true
+  detect-libc@2.1.2: {}
 
   dezalgo@1.0.4:
     dependencies:
@@ -8705,7 +8706,6 @@ snapshots:
       '@img/sharp-win32-ia32': 0.35.6
       '@img/sharp-win32-x64': 0.35.6
       '@types/node': 26.6.12
-    optional: true
 
   shebang-command@2.0.0:
     dependencies:
