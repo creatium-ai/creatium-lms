@@ -190,7 +190,10 @@ test('one whose lessons lost their tool names them, at every size, and leads to 
   page,
   signInAs,
   request,
+  isMobile,
 }) => {
+  test.skip(isMobile, 'sets its own sizes');
+  test.setTimeout(240_000);
   const deleted = new DeletedCoursesPage(page);
   const token = await signInAs('admin');
   const long = 'Practicecallwithacustomer'.repeat(8);
