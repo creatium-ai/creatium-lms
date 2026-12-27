@@ -1,0 +1,135 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { aCourse, COURSE_ID } from '../../../../../../test/courses';
+import { createCourse, fetchCourse, updateCourse } from '../../../../../_api/courses';
+import { defaultPhotoOf } from '../../_cover/picture';
+import { EMPTY_FORM } from '../../_form/course-form';
+import { addCourse } from '../add-course';
+
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock('../../../../../_api/courses', () => ({
+  createCourse: vi.fn(),
+  fetchCourse: vi.fn(),
+  updateCourse: vi.fn(),
+}));
+
+const KEY = crypto.randomUUID();
+const FIRST = { ...EMPTY_FORM, title: 'Price talk' };
+const LATER = { ...EMPTY_FORM, title: 'Price talk, second edition' };
+const photo = (title: string) => defaultPhotoOf(title)?.name ?? null;
+/** The course as the first try made it. */
+const made = (changes: Parameters<typeof aCourse>[0] = {}) =>
+  aCourse({
+    title: FIRST.title,
+    description: null,
+    content: null,
+    published: false,
+    coverPhoto: photo(FIRST.title),
+    ...changes,
+  });
+const there = (course = made()) =>
+  vi.mocked(createCourse).mockResolvedValue({ ok: true, data: course });
+const changed = () => vi.mocked(updateCourse).mock.calls[0]?.[1];
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  there();
+  vi.mocked(updateCourse).mockResolvedValue({ ok: true, data: made() });
+  vi.mocked(fetchCourse).mockResolvedValue({ ok: true, data: made() });
+});
+
+describe('a new course that an earlier try made, with other words in the form by now', () => {
+  it.each([true, false])('saves them as a checked change (published: %s)', async (published) => {
+    there(made({ published }));
+
+    expect(await addCourse(LATER, KEY, [FIRST])).toMatchObject({ kind: 'saved', id: COURSE_ID });
+
+    expect(changed()).toMatchObject({
+      title: LATER.title,
+      coverPhoto: photo(LATER.title),
+      was: { title: FIRST.title },
+    });
+    expect(changed()).not.toHaveProperty('content');
+  });
+
+  it('saves a photo chosen only now, and writes nothing once the course has it', async () => {
+    const chosen = { ...FIRST, coverPhoto: 'desk-sunset' as const };
+
+    await addCourse(chosen, KEY, [FIRST]);
+    there(made({ coverPhoto: 'desk-sunset' }));
+    await addCourse(chosen, KEY, [FIRST, chosen]);
+
+    expect(vi.mocked(updateCourse).mock.calls).toHaveLength(1);
+    expect(changed()).toMatchObject({ coverPhoto: 'desk-sunset' });
+  });
+
+  it('leaves a picture of its own that the course has by now', async () => {
+    there(made({ coverPhoto: null, coverVersion: '2' }));
+
+    await addCourse(LATER, KEY, [FIRST]);
+
+    expect(changed()?.coverPhoto).toBeUndefined();
+  });
+
+  it('shows words that no try sent, and changes nothing', async () => {
+    there(made({ title: 'Theirs now' }));
+
+    expect(await addCourse(LATER, KEY, [FIRST])).toMatchObject({
+      kind: 'changed_meanwhile',
+      now: { course: { title: 'Theirs now' } },
+    });
+    expect(updateCourse).not.toHaveBeenCalled();
+  });
+
+  it('does not take it for saved when the change is refused and nothing can be read', async () => {
+    const refused = { ok: false as const, kind: 'conflict' as const, paths: ['title'] };
+    vi.mocked(updateCourse).mockResolvedValue(refused);
+    vi.mocked(fetchCourse).mockResolvedValue({ ok: false, kind: 'unavailable', reason: 'network' });
+
+    expect(await addCourse(LATER, KEY, [FIRST])).toEqual({ kind: 'unreachable' });
+  });
+
+  it('takes what lessons open for no part of a form without an address', async () => {
+    const content = { kind: 'link', url: 'https://example.com/a', completionRule: 'on_open' };
+    there(made({ content: content as never, moduleCounts: { modules: 1, items: 1 } as never }));
+
+    expect(await addCourse(FIRST, KEY)).toMatchObject({ kind: 'saved' });
+    expect(updateCourse).not.toHaveBeenCalled();
+  });
+});
+
+describe('a company with as many course categories as it can have', () => {
+  const full = {
+    ok: false as const,
+    kind: 'conflict' as const,
+    companyLimit: {
+      kind: 'company_limit' as const,
+      of: 'categories' as const,
+      message: 'Choose a category that is there.',
+    },
+  };
+  const atCategory = { kind: 'invalid', errors: { category: full.companyLimit.message } };
+
+  it('is told so at the category of a course sent with a key, not that it was deleted', async () => {
+    vi.mocked(createCourse).mockResolvedValue(full);
+
+    expect(await addCourse({ ...FIRST, category: 'New' }, KEY, [])).toEqual(atCategory);
+  });
+
+  it('is told so when the words typed since bring a new category', async () => {
+    vi.mocked(updateCourse).mockResolvedValue(full);
+
+    expect(await addCourse({ ...LATER, category: 'New' }, KEY, [FIRST])).toEqual(atCategory);
+  });
+});
+
+describe('a new course whose category is stored in the spelling that was there', () => {
+  it('is as the form says, so nothing more is written', async () => {
+    there(made({ category: 'Field Work' }));
+
+    const typed = { ...FIRST, category: 'field   work' };
+
+    expect(await addCourse(typed, KEY, [])).toMatchObject({ kind: 'saved' });
+    expect(updateCourse).not.toHaveBeenCalled();
+  });
+});

@@ -70,20 +70,9 @@ async function begin(client: PoolClient): Promise<() => Promise<void>> {
   };
 }
 
-/** Until the write is done, or waits for a lock that someone else holds. */
-async function doneOrWaiting(real: RealPostgres, answer: Promise<unknown>): Promise<void> {
-  let done = false;
-  const end = () => (done = true);
-  answer.then(end, end);
-  while (!done && (await waiting(real)) === 0) {
-    await sleep(POLL_MS);
-  }
-}
-
 /**
  * Makes a change and keeps it uncommitted until the write is waiting for it. What `meanwhile`
- * does then is part of the change. One with a transaction of its own needs `partOf`: without it
- * this fails, as the write would come after the change and not beside it.
+ * does then is part of the change. One with a transaction of its own needs `partOf`.
  */
 export async function whileChanging<T>(
   real: RealPostgres,
@@ -98,17 +87,16 @@ export async function whileChanging<T>(
     const other = drizzle(client, { schema }) as unknown as TestDb;
     await change(other);
     await checkIsOpen();
-    const answer = Promise.resolve(write());
-    await doneOrWaiting(real, answer);
+    let done = false;
+    const answer = Promise.resolve(write()).finally(() => (done = true));
+    while (!done && (await waiting(real)) === 0) {
+      await sleep(POLL_MS);
+    }
     await meanwhile?.(other);
     await checkIsOpen();
     await client.query('commit');
     isCommitted = true;
     return await answer;
-  } catch (failure) {
-    // It would go back to the others with what it holds.
-    await client.query('rollback');
-    throw failure;
   } finally {
     // Closed unless committed: given back open, it would hold its locks on the tests after it.
     client.release(!isCommitted);

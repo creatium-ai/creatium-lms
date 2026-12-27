@@ -3,6 +3,7 @@
 import { Notice } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { ActionLink } from '../../../_ui/parts';
+import { ChangedMeanwhile } from '../_form/ChangedMeanwhile';
 import { COURSES_PATH } from '../_list/list-state';
 import { mergedText } from '../_modules/content-copy';
 import { Alert } from '../_modules/content-styles';
@@ -13,6 +14,13 @@ import type { SaveProblem } from './useSaveCourse';
 function NotSaved({ failed }: { failed: SaveProblem }): JSX.Element {
   if (failed.kind === 'merged') {
     return <Notice tone="warning">{mergedText(failed.clashes)}</Notice>;
+  }
+  if (failed.kind === 'met') {
+    return (
+      <Notice tone="warning">
+        <ChangedMeanwhile theirs={failed.theirs} isNew />
+      </Notice>
+    );
   }
   const look = maybeSaved(failed) ? (
     <ActionLink href={COURSES_PATH} target="_blank">

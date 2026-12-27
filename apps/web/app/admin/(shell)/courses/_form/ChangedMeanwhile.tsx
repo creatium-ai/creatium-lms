@@ -1,14 +1,24 @@
 import type { JSX } from 'react';
 import { CHANGED_MEANWHILE } from '../_copy/reasons';
-import { MEANWHILE_COPY as C } from './form-copy';
+import { MEANWHILE_COPY, SINCE_ADDED_COPY } from './form-copy';
 import * as S from './styles';
 import type { TheirChanges } from './their-changes';
 
-/** Someone else saved the same field first. Null: what they saved could not be read. */
-export function ChangedMeanwhile({ theirs }: { theirs: TheirChanges | null }): JSX.Element {
+const BY_SOMEONE = { ...MEANWHILE_COPY, said: CHANGED_MEANWHILE };
+
+interface ChangedMeanwhileProps {
+  /** Null: what is there could not be read. */
+  theirs: TheirChanges | null;
+  /** Of a course that was just added: the change may be the person's own, made elsewhere. */
+  isNew?: boolean;
+}
+
+/** The same field was saved first elsewhere. */
+export function ChangedMeanwhile({ theirs, isNew }: ChangedMeanwhileProps): JSX.Element {
+  const C = isNew ? SINCE_ADDED_COPY : BY_SOMEONE;
   return (
     <>
-      {CHANGED_MEANWHILE}
+      {C.said}
       {theirs?.clashes.map((clash) => (
         <S.Theirs key={clash.label}>{C.isNow(clash.label, clash.theirs)}</S.Theirs>
       ))}

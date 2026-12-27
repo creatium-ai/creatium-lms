@@ -6,7 +6,6 @@ import {
   UpdateCourseBody,
 } from '@open-lms/contracts';
 import {
-  createCourse,
   deleteCourse,
   findCourse,
   setPublished,
@@ -35,6 +34,7 @@ import {
 import { registerCourseCopyRoute } from './course-copy.js';
 import { registerCourseLists } from './course-lists.js';
 import { registerCourseSpreadsheet } from './course-spreadsheet.js';
+import { courseOfRequest } from './course-try.js';
 import { noSuchCourse, notOpenable, toolRemoved } from './course-shapes.js';
 import { registerDeletedCourses } from './deleted-courses.js';
 
@@ -81,25 +81,29 @@ function registerCreate(api: Api, db: () => Database, lti: () => LtiContext): vo
     body: CreateCourseBody,
     response: Course,
     status: 201,
-    errors: ['lti_unavailable', 'company_categories_limit'],
+    errors: ['conflict', 'lti_unavailable', 'company_categories_limit'],
     handler: async ({ principal, requestId, body, log }) => {
       if (body.content?.kind === 'video' && body.content.url === undefined) {
         throw new ApiError('conflict', REFUSED.no_file);
       }
-      const course = await createCourse(db(), actorOf(principal, requestId), {
-        title: body.title,
-        description: body.description || null,
-        objectives: body.objectives,
-        category: body.category || null,
-        content: body.content ? await valuesOf(db, principal, body.content, lti) : null,
-        thumbnailUrl: body.thumbnailUrl,
-        coverPhoto: body.coverPhoto,
-        inOrder: body.inOrder,
-      });
-      if (!course) {
-        throw noSuchTool();
+      const { course, isNew } = await courseOfRequest(
+        db(),
+        actorOf(principal, requestId),
+        body.key,
+        {
+          title: body.title,
+          description: body.description || null,
+          objectives: body.objectives,
+          category: body.category || null,
+          content: body.content ? await valuesOf(db, principal, body.content, lti) : null,
+          thumbnailUrl: body.thumbnailUrl,
+          coverPhoto: body.coverPhoto,
+          inOrder: body.inOrder,
+        },
+      );
+      if (isNew) {
+        logCreated(log, course);
       }
-      logCreated(log, course);
       return describeCourse(db(), course);
     },
   });

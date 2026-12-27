@@ -1,0 +1,108 @@
+import 'server-only';
+import { LtiToolParams } from '@open-lms/contracts';
+import { z } from 'zod';
+import { createCourse, createToolCourse } from '../../../../_api/courses';
+import type { Course } from '../../../../_api/course-shape';
+import { checkForm, rulesToSave, type FormValues } from '../_form/course-form';
+import { changeOfMet } from '../_form/course-met';
+import { seenFormOf } from '../_form/seen-form';
+import { isAsForm, isAsSent, photoFor } from '../_form/sent-course';
+import { MOST_TRIES } from '../_library/tries';
+import { changeCourse, type SaveResult } from './change';
+import { BROKEN, done, Values } from './form-input';
+import { failureOf } from './outcome';
+import { atFields } from './refused-save';
+
+const TryKey = z.guid().optional();
+/** Forms that the page sent under the same key before this one. */
+const Earlier = z.array(Values).max(MOST_TRIES).default([]);
+const Sent = z.object({ values: Values, key: TryKey, earlier: Earlier });
+
+/**
+ * Puts the words of the form on the course that an earlier try made, as a change that is checked
+ * against what the course has. A picture of its own stays where no photo was chosen.
+ */
+async function saveOver(course: Course, values: z.infer<typeof Values>): Promise<SaveResult> {
+  const now = seenFormOf(course);
+  const hasOwnPicture = !values.coverPhoto && Boolean(course.coverVersion);
+  const typed = { ...values, coverPhoto: hasOwnPicture ? '' : (photoFor(values) ?? '') };
+  const isOfLessons = course.moduleCounts !== undefined && values.url.trim() === '';
+  const asked = { contentOptional: true, contentFixed: isOfLessons };
+  const rules = rulesToSave(asked, [now.initial], values as FormValues);
+  const result = await changeCourse(course.id, { ...changeOfMet(typed, now), rules });
+  // Refused, and what is there could not be read: nothing is known of it, so a next try asks again.
+  const isUnread = result.kind === 'changed_meanwhile' && !result.now;
+  return isUnread ? { kind: 'unreachable' } : result;
+}
+
+/** The course is there: from this request, or from an earlier one, which writes nothing again. */
+async function addedAs(
+  course: Course,
+  values: z.infer<typeof Values>,
+  earlier: readonly z.infer<typeof Values>[],
+): Promise<SaveResult> {
+  if (isAsForm(values as FormValues, course)) {
+    return done(course.id);
+  }
+  // As this page sent it before: only the words here were changed since.
+  return earlier.some((said) => isAsSent(said as FormValues, course))
+    ? saveOver(course, values)
+    : { kind: 'changed_meanwhile', now: seenFormOf(course) };
+}
+
+/** Creates a course from the form, as a draft. It may have nothing to open yet. */
+export async function addCourse(
+  input: unknown,
+  sentKey?: unknown,
+  before?: unknown,
+): Promise<SaveResult> {
+  const sent = Sent.safeParse({ values: input, key: sentKey, earlier: before });
+  if (!sent.success) {
+    return BROKEN;
+  }
+  const { values, key, earlier } = sent.data;
+  const checked = checkForm(values, { contentOptional: true });
+  if (!checked.ok) {
+    return { kind: 'invalid', errors: checked.errors };
+  }
+  const body = { ...checked.body, coverPhoto: photoFor(values) };
+  const answer = await createCourse(key ? { ...body, key } : body);
+  if (answer.ok) {
+    return key === undefined ? done(answer.data.id) : addedAs(answer.data, values, earlier);
+  }
+  // The limit of categories is a conflict too, so it is looked at first.
+  const atField = atFields(answer);
+  if (atField) {
+    return atField;
+  }
+  // The only other conflict of a course sent with a key: the one it made has been deleted.
+  return key && answer.kind === 'conflict' ? { kind: 'gone' } : failureOf(answer);
+}
+
+/** Creates a course that opens an outside tool, as a draft. A tool that is gone is a `conflict`. */
+export async function addToolCourse(input: unknown, tool: unknown): Promise<SaveResult> {
+  const values = Values.safeParse(input);
+  const params = LtiToolParams.safeParse({ toolId: tool });
+  if (!values.success || !params.success) {
+    return BROKEN;
+  }
+  const checked = checkForm(values.data, { contentFixed: true });
+  if (!checked.ok) {
+    return { kind: 'invalid', errors: checked.errors };
+  }
+  const content = { kind: 'lti', toolId: params.data.toolId } as const;
+  const answer = await createToolCourse({
+    ...checked.body,
+    content,
+    coverPhoto: photoFor(values.data),
+  });
+  if (answer.ok) {
+    return done(answer.data.id);
+  }
+  if (answer.kind === 'tools_off') {
+    return { kind: answer.kind, title: null };
+  }
+  return answer.kind === 'invalid' && answer.paths.some((path) => path.includes('content'))
+    ? { kind: 'conflict' }
+    : (atFields(answer) ?? failureOf(answer));
+}

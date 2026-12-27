@@ -5,12 +5,12 @@ import { useSyncExternalStore } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isMainButton, stepsShown } from '../../../../../../test/last-step';
 import { renderInTheme } from '../../../../../../test/render';
-import { anAddedPackage } from '../../../../../../test/courses';
+import { aCourse, anAddedPackage } from '../../../../../../test/courses';
+import { seenFormOf } from '../../_form/seen-form';
 import { anItem, savedModules, theModules, moduleId } from '../../../../../../test/modules';
 import {
   addCourseAction,
   changeCourseAction,
-  findUnansweredAction,
   publishCourseAction,
   readModulesAction,
   saveModulesAction,
@@ -60,7 +60,6 @@ vi.mock('../../_package/send', () => ({ sendPackage: vi.fn() }));
 vi.mock('../../_actions/actions', () => ({
   addCourseAction: vi.fn(),
   changeCourseAction: vi.fn(),
-  findUnansweredAction: vi.fn(),
   publishCourseAction: vi.fn(),
   readModulesAction: vi.fn(),
   saveModulesAction: vi.fn(),
@@ -116,7 +115,6 @@ beforeEach(() => {
   vi.mocked(lookAt).mockResolvedValue({ ok: true, kind: 'scorm' });
   vi.mocked(addCourseAction).mockResolvedValue({ kind: 'saved', id: ID });
   vi.mocked(changeCourseAction).mockResolvedValue({ kind: 'saved', id: ID });
-  vi.mocked(findUnansweredAction).mockResolvedValue({ kind: 'found', id: null });
   vi.mocked(publishCourseAction).mockResolvedValue({ kind: 'done', state: 'published' });
   vi.mocked(saveModulesAction).mockImplementation((_, body) =>
     Promise.resolve({ kind: 'modules', modules: savedModules(body as SaveModulesBody) }),
@@ -252,7 +250,9 @@ describe('the three steps of a new course', () => {
     await press(NEW_COPY.toPreview);
     await press(NEW_COPY.publish);
     await waitFor(() => expect(publishCourseAction).toHaveBeenCalledWith(ID, true));
-    expect(addCourseAction).toHaveBeenCalledTimes(1);
+    // Asked for again under its key, and not written over.
+    expect(addCourseAction).toHaveBeenCalledTimes(2);
+    expect(changeCourseAction).not.toHaveBeenCalled();
     expect(saveModulesAction).toHaveBeenCalledTimes(1);
   });
 
@@ -373,7 +373,11 @@ describe('saving a new course', () => {
     const curriculum = within(screen.getByRole('region', { name: 'Curriculum' }));
     expect(curriculum.getByText('learn.example.org/price-talk')).toBeTruthy();
     await press(/^Publish/);
-    expect(addCourseAction).toHaveBeenCalledWith(expect.objectContaining({ title: 'Price talk' }));
+    expect(addCourseAction).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Price talk' }),
+      expect.any(String),
+      [],
+    );
     const content = { kind: 'link', url: PAGE, completionRule: 'on_confirm' };
     const item = { title: 'learn.example.org/price-talk', description: null, content };
     expect(saved()).toEqual([{ revision: 0, modules: [{ title: 'Untitled', items: [item] }] }]);
@@ -472,22 +476,90 @@ describe('saving a new course', () => {
     await press(/^Save/);
     expect(screen.getByRole('alert').textContent).toMatch(/saved as a draft, but maybe not/);
     await press(/^Save/);
-    expect(addCourseAction).toHaveBeenCalledTimes(1);
-    expect(changeCourseAction).toHaveBeenCalledTimes(1);
+    // The course is asked for again under its key, so nothing is written over it unseen.
+    expect(addCourseAction).toHaveBeenCalledTimes(2);
+    expect(changeCourseAction).not.toHaveBeenCalled();
     expect(saved()).toHaveLength(2);
     expect(router.push).toHaveBeenCalledExactlyOnceWith(`/admin/courses/${ID}?added=1`);
   });
 
-  it('finds the course a lost answer was about, and makes no second one', async () => {
-    vi.mocked(addCourseAction).mockResolvedValueOnce({ kind: 'unreachable' });
-    vi.mocked(findUnansweredAction).mockResolvedValue({ kind: 'found', id: ID });
+  const keys = () => vi.mocked(addCourseAction).mock.calls.map(([, key]) => key);
+
+  it('gives each try what the ones before it sent, after a reload too', async () => {
+    vi.mocked(addCourseAction)
+      .mockResolvedValueOnce({ kind: 'unreachable' })
+      .mockResolvedValueOnce({ kind: 'unreachable' });
     await toContent();
     await press(STEP_NAME.preview);
     await press(/^Save/);
     await press(/^Save/);
-    expect(findUnansweredAction).toHaveBeenCalledExactlyOnceWith('Price talk', expect.any(Number));
-    expect(addCourseAction).toHaveBeenCalledTimes(1);
+    cleanup();
+    renderInTheme(<NewCourse owner={ADMIN} />);
+    await press(/^Save/);
+
+    const earlier = vi.mocked(addCourseAction).mock.calls.map(([, , sent]) => sent as unknown[]);
+    expect(earlier.map((sent) => sent.length)).toEqual([0, 1, 2]);
+    expect(earlier[2]?.[0]).toMatchObject({ title: 'Price talk' });
+  });
+
+  it('sends a lost try again under its key, after a reload too, and looks for no draft', async () => {
+    vi.mocked(addCourseAction).mockResolvedValueOnce({ kind: 'unreachable' });
+    await toContent();
+    await press(STEP_NAME.preview);
+    await press(/^Save/);
+    cleanup();
+    renderInTheme(<NewCourse owner={ADMIN} />);
+    await press(/^Save/);
+
+    const [first, again] = keys();
+    expect(first).toMatch(/^[\da-f-]{36}$/);
+    expect(again).toBe(first);
+    expect(changeCourseAction).not.toHaveBeenCalled();
     expect(router.push).toHaveBeenCalledExactlyOnceWith(`/admin/courses/${ID}?added=1`);
+  });
+
+  it('starts a new try when the course of the lost one was deleted since', async () => {
+    vi.mocked(addCourseAction)
+      .mockResolvedValueOnce({ kind: 'unreachable' })
+      .mockResolvedValueOnce({ kind: 'gone' });
+    await toContent();
+    await press(STEP_NAME.preview);
+    await press(/^Save/);
+    await press(/^Save/);
+    await press(/^Save/);
+
+    const [first, again, next] = keys();
+    expect(again).toBe(first);
+    expect(next).not.toBe(first);
+    expect(router.push).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows what someone else made of a lost try, then changes only what was typed', async () => {
+    const theirs = aCourse({ id: ID, title: 'Theirs now', content: null, published: false });
+    vi.mocked(addCourseAction).mockResolvedValue({
+      kind: 'changed_meanwhile',
+      now: seenFormOf(theirs),
+    });
+    await toContent();
+    await press(STEP_NAME.preview);
+    await press(/^Save/);
+
+    expect(screen.getByRole('alert').textContent).toMatch(
+      /changed since it was added.*Course name is now “Theirs now”/,
+    );
+    expect(router.push).not.toHaveBeenCalled();
+    expect(changeCourseAction).not.toHaveBeenCalled();
+    await press(/^Save/);
+    expect(changeCourseAction).toHaveBeenCalledWith(
+      ID,
+      expect.objectContaining({
+        values: expect.objectContaining({ title: 'Price talk' }) as unknown,
+        opened: expect.objectContaining({
+          values: expect.objectContaining({ title: 'Theirs now' }) as unknown,
+        }) as unknown,
+      }),
+    );
+    expect(addCourseAction).toHaveBeenCalledTimes(1);
   });
 
   it('stays where it is while it is being saved', async () => {
@@ -774,6 +846,8 @@ describe('what people will learn', () => {
     await press(NEW_COPY.draft.full);
     expect(addCourseAction).toHaveBeenCalledWith(
       expect.objectContaining({ objectives: 'Ask first\n\n Listen ' }),
+      expect.any(String),
+      [],
     );
   });
 
@@ -827,6 +901,8 @@ describe('the cover picture of a new course', () => {
     await press(NEW_COPY.draft.full);
     expect(addCourseAction).toHaveBeenCalledWith(
       expect.objectContaining({ title: 'Price talk', coverPhoto: second?.name }),
+      expect.any(String),
+      [],
     );
     expect(sendPictureAction).not.toHaveBeenCalled();
   });
@@ -850,7 +926,8 @@ describe('the cover picture of a new course', () => {
 
     vi.mocked(sendPictureAction).mockResolvedValueOnce({ kind: 'saved', id: ID });
     await press(NEW_COPY.draft.full);
-    expect(addCourseAction).toHaveBeenCalledOnce();
+    expect(addCourseAction).toHaveBeenCalledTimes(2);
+    expect(changeCourseAction).not.toHaveBeenCalled();
     expect(sendPictureAction).toHaveBeenCalledTimes(2);
     expect(router.push).toHaveBeenCalledWith(`/admin/courses/${ID}?added=1`);
   });

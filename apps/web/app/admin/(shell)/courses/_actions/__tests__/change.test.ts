@@ -22,7 +22,8 @@ import { saveCoursePicture } from '../../../../../_api/course-pictures';
 import { defaultPhotoOf } from '../../_cover/picture';
 import { EMPTY_FORM } from '../../_form/course-form';
 import { FIELD_ERRORS } from '../../_form/form-copy';
-import { addCourse, addToolCourse, changeCourse, publishCourse, sendPicture } from '../change';
+import { addCourse, addToolCourse } from '../add-course';
+import { changeCourse, publishCourse, sendPicture } from '../change';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('../../../../../_api/courses', () => ({
@@ -90,6 +91,41 @@ describe('adding a course that opens an outside tool', () => {
 });
 
 describe('adding a course', () => {
+  it('sends the key of the try, and takes a deleted one for a course that is gone', async () => {
+    const key = crypto.randomUUID();
+    vi.mocked(createCourse).mockResolvedValue({ ok: false, kind: 'conflict' });
+    expect(await addCourse(VALUES, key)).toEqual({ kind: 'gone' });
+    expect(createCourse).toHaveBeenCalledWith(expect.objectContaining({ key }));
+  });
+
+  const KEY = crypto.randomUUID();
+  const made = (changes: Parameters<typeof aCourse>[0] = {}) =>
+    aCourse({
+      title: 'Price talk',
+      description: null,
+      content: { kind: 'link', url: 'https://learn.example.org/p', completionRule: 'on_confirm' },
+      ...changes,
+    });
+
+  it('says a course sent with a key is saved when it has what was sent', async () => {
+    vi.mocked(createCourse).mockResolvedValue({ ok: true, data: made() });
+    expect(await addCourse(VALUES, KEY)).toEqual({ kind: 'saved', id: COURSE_ID });
+  });
+
+  it.each([
+    ['name', { title: 'Theirs now' }],
+    ['description', { description: 'Their line.' }],
+    ['category', { category: 'Sales' }],
+    ['content', { content: null }],
+  ])('says it changed meanwhile when the %s is not what was sent', async (_name, changes) => {
+    const data = made(changes);
+    vi.mocked(createCourse).mockResolvedValue({ ok: true, data });
+    expect(await addCourse(VALUES, KEY)).toMatchObject({
+      kind: 'changed_meanwhile',
+      now: { course: { id: COURSE_ID, title: data.title } },
+    });
+  });
+
   it('creates it as the form says and goes to it', async () => {
     vi.mocked(createCourse).mockResolvedValue({ ok: true, data: aCourse() });
     expect(await addCourse(VALUES)).toEqual({ kind: 'saved', id: COURSE_ID });

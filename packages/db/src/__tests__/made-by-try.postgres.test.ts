@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { recordAudit, type AuditActor, type AuditEvent } from '../audit.js';
+import { findCourse, setPublished, updateCourse } from '../courses/authoring.js';
+import { createCourseOnce } from '../courses/create-try.js';
 import { createPath, findPath } from '../learning-paths/paths.js';
 import { addLibraryItem } from '../library/add.js';
 import { findLibraryItem } from '../library/read.js';
@@ -13,7 +15,7 @@ import { ltiPolicy, TOOL_VALUES } from './lti-seeds.js';
 import { seedActor } from './people.js';
 import { openRealPostgres, type RealPostgres } from './real-postgres.js';
 import { seedOrganisation, type TestDb } from './test-db.js';
-import { whileChanging, type Change } from './while-changing.js';
+import { partOf, whileChanging, type Change } from './while-changing.js';
 
 // The in-process database has one connection. This needs TEST_POSTGRES_URL, as CI sets it.
 const url = process.env.TEST_POSTGRES_URL;
@@ -144,6 +146,51 @@ describe.skipIf(!url)('a try sent again while a colleague changes what it made',
     expect(await findPath(db, org, id)).toMatchObject({ title: 'Theirs' });
   });
 
+  const course = { title: 'Mine', description: null, content: null };
+  const addCourse = (key: string) => createCourseOnce(db, sender, course, key);
+
+  it('makes one course of two tries at the same moment', async () => {
+    const key = randomUUID();
+
+    const results = await Promise.all([addCourse(key), addCourse(key)]);
+
+    const answers = results as { course: { id: string }; isNew: boolean }[];
+    expect(answers[0].course.id).toBe(answers[1].course.id);
+    expect(answers.map(({ isNew }) => isNew).sort()).toEqual([false, true]);
+  });
+
+  it('leaves a course as the colleague is saving it', async () => {
+    const key = randomUUID();
+    const { course: made } = (await addCourse(key)) as { course: { id: string } };
+    const theirs: Change = (other) =>
+      updateCourse(partOf(other), colleague, made.id, { title: 'Theirs' });
+
+    const answer = await whileChanging(pg, theirs, () => addCourse(key));
+
+    expect(answer).toMatchObject({ course: { title: 'Theirs' }, isNew: false });
+    expect(await findCourse(db, org, made.id)).toMatchObject({ title: 'Theirs' });
+  });
+
+  it('waits for the publish of a course, and then writes nothing over it', async () => {
+    const content = {
+      kind: 'link' as const,
+      contentUrl: 'https://example.com/old',
+      completionRule: 'on_open' as const,
+    };
+    const send = () => createCourseOnce(db, sender, { ...course, content }, key);
+    const key = randomUUID();
+    const { course: made } = (await send()) as { course: { id: string } };
+    const publishes: Change = async (other) => {
+      await updateCourse(partOf(other), sender, made.id, { title: 'Renamed' });
+      await setPublished(partOf(other), sender, made.id, true);
+    };
+
+    const answer = await whileChanging(pg, publishes, send);
+
+    expect(answer).toMatchObject({ course: { title: 'Renamed', published: true }, isNew: false });
+    expect(await findCourse(db, org, made.id)).toMatchObject({ title: 'Renamed', published: true });
+  });
+
   /** Enough tries and rounds for two inserts to meet, which one of each does not. */
   const ROUNDS = 30;
   const AT_ONCE = 8;
@@ -174,6 +221,7 @@ describe.skipIf(!url)('a try sent again while a colleague changes what it made',
     ],
     ['learning path', (key: string) => createPath(db, sender, { key, title: 'Mine' })],
     ['tool', (key: string) => addTool(key)],
+    ['course', async (key: string) => ((await addCourse(key)) as { course: unknown }).course],
   ])('makes one %s of many tries at the same moment', async (_name, send) => {
     await twiceAtOnce(send);
   });

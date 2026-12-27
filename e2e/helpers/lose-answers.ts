@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page, type Request } from '@playwright/test';
 
 /**
  * What a page sends to `path` arrives and is done, but something on the way back answers with a
@@ -40,4 +40,40 @@ export async function holdAnswers(page: Page, path: string) {
     return route.fulfill({ response });
   });
   return { isDone, letGo };
+}
+
+export interface Held {
+  request: Request;
+  headers: Record<string, string>;
+}
+
+/**
+ * The next thing the page sends to its server gets no answer. With `arrives` the server has it all
+ * the same; without, it is kept to arrive when the test says.
+ */
+export async function loseNext(page: Page, arrives: boolean): Promise<() => Held> {
+  let held: Held | undefined;
+  await page.route(
+    '**/*',
+    async (route) => {
+      const request = route.request();
+      if (request.method() !== 'POST' || held) {
+        return route.fallback();
+      }
+      held = { request, headers: await request.allHeaders() };
+      if (arrives) {
+        await route.fetch();
+      }
+      // A page of its own in place of the answer, as from something between the two.
+      return route.fulfill({ contentType: 'text/html', body: '' });
+    },
+    { times: 1 },
+  );
+  return () => held as Held;
+}
+
+/** The held request reaches the server, long after what was sent behind it. */
+export async function arrive(page: Page, { request, headers }: Held): Promise<void> {
+  const answer = await page.request.fetch(request, { headers });
+  expect(answer.ok()).toBe(true);
 }

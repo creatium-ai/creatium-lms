@@ -6,6 +6,7 @@ import { publishCourseAction } from '../_actions/actions';
 import type { PublishResult } from '../_actions/change';
 import { coursePath, publishedPath, publishPath } from '../_course/model';
 import type { FieldErrors } from '../_form/course-form';
+import type { SeenForm } from '../_form/seen-form';
 import type { Problem } from '../_form/useCourseForm';
 import { editOf, isChanged, isStored } from '../_modules/edit';
 import { EDITOR_COPY as E } from '../_modules/editor-copy';
@@ -22,7 +23,7 @@ export type Saving = Finishing | 'package';
 
 /** Why the last save did not get to its end. */
 export type SaveProblem =
-  | Extract<CourseEnd, { kind: 'merged' }>
+  | Extract<CourseEnd, { kind: 'merged' | 'met' }>
   | {
       kind: 'refused';
       problem: Problem;
@@ -48,7 +49,7 @@ const isAboutDetails = ({ title, description, objectives, category }: FieldError
   Boolean(title ?? description ?? objectives ?? category);
 
 const problemOf = (end: Exclude<CourseEnd, Saved>): SaveProblem => {
-  if (end.kind === 'merged') {
+  if (end.kind === 'merged' || end.kind === 'met') {
     return end;
   }
   return end.kind === 'invalid'
@@ -64,6 +65,7 @@ function useSaving(course: NewCourseState) {
   const [saving, setSaving] = useState<Saving | null>(null);
   const [failed, setFailed] = useState<{ why: SaveProblem; at: number } | null>(null);
   const sending = useRef(false);
+  const met = useRef<SeenForm | null>(null);
   const over = () => {
     sending.current = false;
     setSaving(null);
@@ -79,7 +81,7 @@ function useSaving(course: NewCourseState) {
     const hasContent = how === 'package' || isChanged(course.edit) || course.edit.sent.length > 0;
     // Before a package only the draft is needed: the picture goes with the last save.
     const picture = how === 'package' ? null : course.picture;
-    const end = await saveCourse({ ...course, picture }, hasContent);
+    const end = await saveCourse({ ...course, picture, met }, hasContent);
     if (end.kind === 'saved') {
       return { ok: true, end };
     }
@@ -90,7 +92,8 @@ function useSaving(course: NewCourseState) {
     return { ok: false, tell: () => setFailed({ why: problemOf(end), at: course.changes }) };
   };
   // What went wrong is about what was sent: once that changes, it no longer holds.
-  const holds = failed?.why.kind === 'merged' || failed?.at === course.changes;
+  // What is taken over from somebody else changes it too, so that is said until the next save.
+  const holds = ['merged', 'met'].includes(failed?.why.kind ?? '') || failed?.at === course.changes;
   return { run, over, saving, failed: holds ? (failed?.why ?? null) : null };
 }
 

@@ -69,6 +69,12 @@ export class CoursesPage {
     await this.button('Next: add content').click();
   }
 
+  /** Goes back on to the content, and presses its heading so `toPreview` is no double tap. */
+  async toContent(name: string): Promise<void> {
+    await this.button('Next: add content').click();
+    await this.heading(name).click();
+  }
+
   /**
    * Goes to the last step and touches the page there. A press on that step's buttons within a
    * moment of the last one counts as a double tap and does nothing, unless one elsewhere is between.
