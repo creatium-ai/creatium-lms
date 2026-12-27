@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { newId } from '../../../../_ui/new-id';
 import { EMPTY_FORM, type FieldErrors, type FormValues } from '../_form/course-form';
 import { NEW_EDIT, type Edit } from '../_modules/edit';
 import {
@@ -35,8 +36,8 @@ interface Form {
 
 /** What a save tells the tab, at once: a reload can come before React runs another effect. */
 export interface SaveMarks {
-  /** The course is being made under this name, and no answer may ever come. */
-  markSent: (title: string) => void;
+  /** The course is being made, and no answer may ever come. Gives the key of this try. */
+  markSent: () => string;
   markRefused: () => void;
   /** The course is there. Null: it was, and someone deleted it. */
   markMade: (courseId: string | null) => void;
@@ -79,11 +80,12 @@ function useSending(typed: Typed, setEdit: Form['setEdit'], over: { current: boo
     keepCourse(owner, latest.current);
   };
   const marks: SaveMarks = {
-    markSent: (title) => {
+    markSent: () => {
       // An earlier try of the same course may be the one that arrives.
-      const at = sent?.title === title ? sent.at : Date.now();
-      keepNow({ sent: { title, at } });
-      setSending({ sent: { title, at }, courseId: null });
+      const next = { key: latest.current.sent?.key ?? newId() };
+      keepNow({ sent: next });
+      setSending({ sent: next, courseId: null });
+      return next.key;
     },
     // A refusal on retry cannot rule out an earlier, unanswered save.
     markRefused: () => {

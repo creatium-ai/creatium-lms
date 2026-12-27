@@ -31,21 +31,15 @@ import {
   type SearchResult,
 } from './enrol';
 import { findCourses, type CoursePick } from './find-courses';
-import {
-  findUnanswered,
-  readCourseModules,
-  saveCourseModules,
-  type FoundResult,
-  type ModulesAnswer,
-} from './modules';
+import { readCourseModules, saveCourseModules, type ModulesAnswer } from './modules';
 import { changeTool, type ChangeToolResult } from './tool';
 import type { Found } from '../../people/_pick/find';
 import type { Enrolled } from '../_enrol/rounds';
 
 // Server actions, so Next.js checks that a call comes from this site before it runs. The
 // arguments are typed for the screens only: each is read again as untrusted input.
-export async function addCourseAction(values: unknown): Promise<SaveResult> {
-  return addCourse(values);
+export async function addCourseAction(values: unknown, key?: unknown): Promise<SaveResult> {
+  return addCourse(values, key);
 }
 
 export async function addToolCourseAction(values: unknown, toolId: unknown): Promise<SaveResult> {
@@ -86,10 +80,6 @@ export async function readModulesAction(id: string): Promise<ModulesAnswer> {
 
 export async function saveModulesAction(id: string, body: unknown): Promise<ModulesAnswer> {
   return saveCourseModules(id, body);
-}
-
-export async function findUnansweredAction(title: string, age: number): Promise<FoundResult> {
-  return findUnanswered(title, age);
 }
 
 export async function searchPeopleAction(input: {

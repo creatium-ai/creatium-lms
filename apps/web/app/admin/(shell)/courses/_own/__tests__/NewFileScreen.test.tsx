@@ -33,6 +33,7 @@ it.each(['package', 'video'] as const)(
     await next();
     expect(addCourseAction).toHaveBeenCalledWith(
       expect.objectContaining({ title: 'Working at height', url: '' }),
+      expect.any(String),
     );
     await waitFor(() => expect(navigation.push).toHaveBeenCalledWith(`/admin/courses/c1/${kind}`));
   },
@@ -52,4 +53,36 @@ it('keeps what was typed when it could not be saved', async () => {
   await next();
   expect(await screen.findByText(C.refused)).toBeTruthy();
   expect(name().value).toBe('Working at height');
+});
+
+const keys = () => vi.mocked(addCourseAction).mock.calls.map(([, key]) => key);
+
+it('sends a lost try again under its key, so no other draft of the name is taken', async () => {
+  vi.mocked(addCourseAction).mockRejectedValueOnce(new Error('offline'));
+  show('video');
+  await userEvent.type(name(), 'Safety');
+  await next();
+  await userEvent.type(name(), ' again');
+  await next();
+
+  await waitFor(() => expect(navigation.push).toHaveBeenCalledWith('/admin/courses/c1/video'));
+  const [first, again] = keys();
+  expect(first).toMatch(/^[\da-f-]{36}$/);
+  expect(again).toBe(first);
+});
+
+it('starts a new try when the course of the lost one was deleted since', async () => {
+  vi.mocked(addCourseAction)
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce({ kind: 'gone' });
+  show('video');
+  await userEvent.type(name(), 'Safety');
+  await next();
+  await next();
+  await next();
+
+  await waitFor(() => expect(navigation.push).toHaveBeenCalledWith('/admin/courses/c1/video'));
+  const [first, again, after] = keys();
+  expect(again).toBe(first);
+  expect(after).not.toBe(first);
 });

@@ -12,7 +12,6 @@ import {
   type CourseSeen,
 } from './changed-meanwhile.js';
 import {
-  contentColumns,
   launchable,
   newContent,
   withLiveTool,
@@ -22,25 +21,15 @@ import {
   type LinkShown,
 } from './content-values.js';
 import { dropPicture, inPlaceOfOthers } from './cover.js';
+import { insertCourse, type NewCourse } from './insert.js';
 import { publishModules, type PublishResult } from './modules/publish.js';
 import { notDeleted } from './not-deleted.js';
 import { endUploadsFor } from './opens-another.js';
 
 export { type CourseContentValues, type CourseKindName, type CourseRow, type LinkShown };
-export { type CourseChanges };
+export { type CourseChanges, type NewCourse };
 
 const { courses } = schema;
-
-export interface NewCourse {
-  title: string;
-  description: string | null;
-  objectives?: string[];
-  category?: string | null;
-  content: CourseContentValues | null;
-  thumbnailUrl?: string | null;
-  coverPhoto?: string | null;
-  inOrder?: boolean;
-}
 
 const inOrganisation = (organisationId: string, id: string) =>
   and(eq(courses.id, id), eq(courses.organisationId, organisationId), notDeleted);
@@ -51,20 +40,11 @@ export function createCourse(
   actor: AuditActor,
   values: NewCourse,
 ): Promise<CourseRow | undefined> {
-  const { content, ...rest } = values;
-  const { organisationId } = actor;
   return db.transaction(async (tx) => {
-    await holdCategories(tx, organisationId, rest);
-    const held = content && (await withLiveTool(tx, organisationId, content));
-    if (content && !held) {
-      return undefined;
-    }
-    const [course] = await tx
-      .insert(courses)
-      .values({ ...rest, organisationId, ...(held ? contentColumns(held) : {}) })
-      .returning();
-    await recordAudit(tx, actor, { action: 'course.created', targetId: course.id, details: {} });
-    return course;
+    await holdCategories(tx, actor.organisationId, values);
+    const course = await insertCourse(tx, actor, values);
+    // With no id given, none can be there already.
+    return typeof course === 'string' ? undefined : course;
   });
 }
 

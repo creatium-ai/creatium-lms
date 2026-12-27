@@ -10,7 +10,6 @@ import { anItem, savedModules, theModules, moduleId } from '../../../../../../te
 import {
   addCourseAction,
   changeCourseAction,
-  findUnansweredAction,
   publishCourseAction,
   readModulesAction,
   saveModulesAction,
@@ -60,7 +59,6 @@ vi.mock('../../_package/send', () => ({ sendPackage: vi.fn() }));
 vi.mock('../../_actions/actions', () => ({
   addCourseAction: vi.fn(),
   changeCourseAction: vi.fn(),
-  findUnansweredAction: vi.fn(),
   publishCourseAction: vi.fn(),
   readModulesAction: vi.fn(),
   saveModulesAction: vi.fn(),
@@ -116,7 +114,6 @@ beforeEach(() => {
   vi.mocked(lookAt).mockResolvedValue({ ok: true, kind: 'scorm' });
   vi.mocked(addCourseAction).mockResolvedValue({ kind: 'saved', id: ID });
   vi.mocked(changeCourseAction).mockResolvedValue({ kind: 'saved', id: ID });
-  vi.mocked(findUnansweredAction).mockResolvedValue({ kind: 'found', id: null });
   vi.mocked(publishCourseAction).mockResolvedValue({ kind: 'done', state: 'published' });
   vi.mocked(saveModulesAction).mockImplementation((_, body) =>
     Promise.resolve({ kind: 'modules', modules: savedModules(body as SaveModulesBody) }),
@@ -373,7 +370,10 @@ describe('saving a new course', () => {
     const curriculum = within(screen.getByRole('region', { name: 'Curriculum' }));
     expect(curriculum.getByText('learn.example.org/price-talk')).toBeTruthy();
     await press(/^Publish/);
-    expect(addCourseAction).toHaveBeenCalledWith(expect.objectContaining({ title: 'Price talk' }));
+    expect(addCourseAction).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Price talk' }),
+      expect.any(String),
+    );
     const content = { kind: 'link', url: PAGE, completionRule: 'on_confirm' };
     const item = { title: 'learn.example.org/price-talk', description: null, content };
     expect(saved()).toEqual([{ revision: 0, modules: [{ title: 'Untitled', items: [item] }] }]);
@@ -478,16 +478,38 @@ describe('saving a new course', () => {
     expect(router.push).toHaveBeenCalledExactlyOnceWith(`/admin/courses/${ID}?added=1`);
   });
 
-  it('finds the course a lost answer was about, and makes no second one', async () => {
+  const keys = () => vi.mocked(addCourseAction).mock.calls.map(([, key]) => key);
+
+  it('sends a lost try again under its key, after a reload too, and looks for no draft', async () => {
     vi.mocked(addCourseAction).mockResolvedValueOnce({ kind: 'unreachable' });
-    vi.mocked(findUnansweredAction).mockResolvedValue({ kind: 'found', id: ID });
+    await toContent();
+    await press(STEP_NAME.preview);
+    await press(/^Save/);
+    cleanup();
+    renderInTheme(<NewCourse owner={ADMIN} />);
+    await press(/^Save/);
+
+    const [first, again] = keys();
+    expect(first).toMatch(/^[\da-f-]{36}$/);
+    expect(again).toBe(first);
+    expect(changeCourseAction).not.toHaveBeenCalled();
+    expect(router.push).toHaveBeenCalledExactlyOnceWith(`/admin/courses/${ID}?added=1`);
+  });
+
+  it('starts a new try when the course of the lost one was deleted since', async () => {
+    vi.mocked(addCourseAction)
+      .mockResolvedValueOnce({ kind: 'unreachable' })
+      .mockResolvedValueOnce({ kind: 'gone' });
     await toContent();
     await press(STEP_NAME.preview);
     await press(/^Save/);
     await press(/^Save/);
-    expect(findUnansweredAction).toHaveBeenCalledExactlyOnceWith('Price talk', expect.any(Number));
-    expect(addCourseAction).toHaveBeenCalledTimes(1);
-    expect(router.push).toHaveBeenCalledExactlyOnceWith(`/admin/courses/${ID}?added=1`);
+    await press(/^Save/);
+
+    const [first, again, next] = keys();
+    expect(again).toBe(first);
+    expect(next).not.toBe(first);
+    expect(router.push).toHaveBeenCalledTimes(1);
   });
 
   it('stays where it is while it is being saved', async () => {
@@ -774,6 +796,7 @@ describe('what people will learn', () => {
     await press(NEW_COPY.draft.full);
     expect(addCourseAction).toHaveBeenCalledWith(
       expect.objectContaining({ objectives: 'Ask first\n\n Listen ' }),
+      expect.any(String),
     );
   });
 
@@ -827,6 +850,7 @@ describe('the cover picture of a new course', () => {
     await press(NEW_COPY.draft.full);
     expect(addCourseAction).toHaveBeenCalledWith(
       expect.objectContaining({ title: 'Price talk', coverPhoto: second?.name }),
+      expect.any(String),
     );
     expect(sendPictureAction).not.toHaveBeenCalled();
   });

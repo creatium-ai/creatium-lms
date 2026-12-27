@@ -54,6 +54,7 @@ const Values = z.strictObject({
   percent: Text,
   inOrder: z.boolean().optional(),
 });
+const TryKey = z.guid().optional();
 const Rules = z.strictObject({
   needsLength: z.boolean().optional(),
   contentOptional: z.boolean().optional(),
@@ -90,18 +91,24 @@ function done(id: string, updatedAt?: string): SaveResult {
 }
 
 /** Creates a course from the form, as a draft. It may have nothing to open yet. */
-export async function addCourse(input: unknown): Promise<SaveResult> {
+export async function addCourse(input: unknown, sentKey?: unknown): Promise<SaveResult> {
   const values = Values.safeParse(input);
-  if (!values.success) {
+  const key = TryKey.safeParse(sentKey);
+  if (!values.success || !key.success) {
     return BROKEN;
   }
   const checked = checkForm(values.data, { contentOptional: true });
   if (!checked.ok) {
     return { kind: 'invalid', errors: checked.errors };
   }
-  const answer = await createCourse({ ...checked.body, coverPhoto: photoFor(values.data) });
+  const body = { ...checked.body, coverPhoto: photoFor(values.data) };
+  const answer = await createCourse(key.data ? { ...body, key: key.data } : body);
   if (answer.ok) {
     return done(answer.data.id);
+  }
+  // The only conflict of a course sent with a key: the one it made has been deleted.
+  if (key.data && answer.kind === 'conflict') {
+    return { kind: 'gone' };
   }
   return answer.kind === 'invalid' ? refusedFor(answer.paths) : failureOf(answer);
 }

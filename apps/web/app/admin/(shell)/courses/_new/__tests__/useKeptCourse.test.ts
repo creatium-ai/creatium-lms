@@ -172,8 +172,8 @@ describe('a course while it is being saved', () => {
   it('is marked in the tab at once, before any answer', () => {
     const { result } = wizard({ step: 'preview', values: WITH_PAGE });
     act(() => {
-      result.current.markSent('Price talk');
-      expect(readKeptCourse(ADMIN)?.sent).toMatchObject({ title: 'Price talk' });
+      const key = result.current.markSent();
+      expect(readKeptCourse(ADMIN)?.sent).toEqual({ key });
     });
     act(() => {
       result.current.markMade('a-course');
@@ -193,10 +193,22 @@ describe('a course while it is being saved', () => {
     // The save goes on with what it was given when it started.
     const { markSent, markRefused } = result.current;
     act(() => {
-      markSent('Price talk');
+      markSent();
       markRefused();
     });
     expect(result.current.sent).toBeNull();
     expect(readKeptCourse(ADMIN)?.sent).toBeUndefined();
+  });
+
+  it('has one key for every try, and another once its course was deleted', () => {
+    const { result } = wizard({ step: 'preview', values: WITH_PAGE });
+    const keys: string[] = [];
+    act(() => void keys.push(result.current.markSent()));
+    act(() => void keys.push(result.current.markSent()));
+    act(() => result.current.markMade(null));
+    act(() => void keys.push(result.current.markSent()));
+
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[0]);
   });
 });

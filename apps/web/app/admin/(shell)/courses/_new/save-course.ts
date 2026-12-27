@@ -3,13 +3,11 @@ import type { CourseModules } from '../../../../_api/course-shape';
 import {
   addCourseAction,
   changeCourseAction,
-  findUnansweredAction,
   readModulesAction,
   saveModulesAction,
   sendPictureAction,
 } from '../_actions/actions';
 import type { SaveResult } from '../_actions/change';
-import type { FoundResult } from '../_actions/modules';
 import type { Failure } from '../_actions/outcome';
 import { withPhoto } from '../_cover/picture';
 import type { FieldErrors, FormValues } from '../_form/course-form';
@@ -42,33 +40,24 @@ const isRefusal = ({ kind }: SaveResult): boolean =>
 
 type Made = { id: string; isNew: boolean } | Exclude<SaveResult, { kind: 'saved' }>;
 
-/** The course a save made when its answer never came, so that it is not made twice. */
-async function madeBefore(course: CourseToSave): Promise<string | null | Failure> {
-  if (course.courseId !== null || course.sent === null) {
-    return course.courseId;
-  }
-  const { title, at } = course.sent;
-  const result = await findUnansweredAction(title, Date.now() - at).catch((): FoundResult => LOST);
-  return result.kind === 'found' ? result.id : result;
-}
-
-/** The course to put the modules in: the one from an earlier try, or a new one. */
+/**
+ * The course to put the modules in: the one from an earlier try, or a new one. A try sent again
+ * carries the same key, so no second course is made.
+ */
 async function makeCourse(course: CourseToSave): Promise<Made> {
-  const before = await madeBefore(course);
-  if (typeof before === 'string') {
-    course.markMade(before);
-    return { id: before, isNew: false };
+  if (course.courseId !== null) {
+    return { id: course.courseId, isNew: false };
   }
-  if (before !== null) {
-    return before;
-  }
-  course.markSent(course.values.title.trim());
-  const result = await addCourseAction(course.values).catch((): SaveResult => LOST);
+  const key = course.markSent();
+  const result = await addCourseAction(course.values, key).catch((): SaveResult => LOST);
   if (result.kind === 'saved') {
     course.markMade(result.id);
     return { id: result.id, isNew: true };
   }
-  if (isRefusal(result)) {
+  if (result.kind === 'gone') {
+    // Deleted since an earlier try: the next one starts anew.
+    course.markMade(null);
+  } else if (isRefusal(result)) {
     course.markRefused();
   }
   return result;

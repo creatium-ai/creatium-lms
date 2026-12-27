@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { recordAudit, type AuditActor, type AuditEvent } from '../audit.js';
+import { findCourse, updateCourse } from '../courses/authoring.js';
+import { createCourseOnce } from '../courses/create-try.js';
 import { createPath, findPath } from '../learning-paths/paths.js';
 import { addLibraryItem } from '../library/add.js';
 import { findLibraryItem } from '../library/read.js';
@@ -142,5 +144,28 @@ describe.skipIf(!url)('a try sent again while a colleague changes what it made',
     await whileChanging(pg, theirs, () => createPath(db, sender, given));
 
     expect(await findPath(db, org, id)).toMatchObject({ title: 'Theirs' });
+  });
+
+  const course = { title: 'Mine', description: null, content: null };
+  const addCourse = (key: string) => createCourseOnce(db, sender, course, key);
+
+  it('makes one course of two tries at the same moment', async () => {
+    const key = randomUUID();
+
+    const results = await Promise.all([addCourse(key), addCourse(key)]);
+
+    const answers = results as { course: { id: string }; isNew: boolean }[];
+    expect(answers[0].course.id).toBe(answers[1].course.id);
+    expect(answers.map(({ isNew }) => isNew).sort()).toEqual([false, true]);
+  });
+
+  it('leaves a course as the colleague is saving it', async () => {
+    const key = randomUUID();
+    const { course: made } = (await addCourse(key)) as { course: { id: string } };
+    const theirs: Change = (other) => updateCourse(other, colleague, made.id, { title: 'Theirs' });
+
+    await whileChanging(pg, theirs, () => addCourse(key));
+
+    expect(await findCourse(db, org, made.id)).toMatchObject({ title: 'Theirs' });
   });
 });

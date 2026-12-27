@@ -90,6 +90,13 @@ describe('adding a course that opens an outside tool', () => {
 });
 
 describe('adding a course', () => {
+  it('sends the key of the try, and takes a deleted one for a course that is gone', async () => {
+    const key = crypto.randomUUID();
+    vi.mocked(createCourse).mockResolvedValue({ ok: false, kind: 'conflict' });
+    expect(await addCourse(VALUES, key)).toEqual({ kind: 'gone' });
+    expect(createCourse).toHaveBeenCalledWith(expect.objectContaining({ key }));
+  });
+
   it('creates it as the form says and goes to it', async () => {
     vi.mocked(createCourse).mockResolvedValue({ ok: true, data: aCourse() });
     expect(await addCourse(VALUES)).toEqual({ kind: 'saved', id: COURSE_ID });
