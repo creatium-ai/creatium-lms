@@ -21,7 +21,7 @@ export function GoogleSetting({ linked }: { linked: boolean }): JSX.Element | nu
       name={C.name}
       state={
         <span ref={link.status} tabIndex={-1}>
-          {link.failed ? C.failed : words}
+          {link.problem ?? words}
         </span>
       }
       live

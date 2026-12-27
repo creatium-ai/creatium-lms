@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { connected, connection } from '../../../../test/connections';
 import { navigation, resetNavigation } from '../../../../test/next-navigation';
 import { renderInTheme } from '../../../../test/render';
+import { UNSURE_MESSAGE } from '../../../_ui/lost-answer';
 import { disconnect, letCoachesUse, startSignIn } from '../../_client/learner-api';
 import { leaveTo } from '../../_client/leave';
 import { THEMES } from '../../_themes';
@@ -166,13 +167,26 @@ describe.each(THEMES)('Settings in $name', ({ Settings }) => {
   });
 
   it('says so when it could not disconnect, and still shows it as connected', async () => {
-    vi.mocked(disconnect).mockResolvedValue(failure('offline'));
+    vi.mocked(disconnect).mockResolvedValue(failure('internal'));
     show(connected());
     fireEvent.click(button(DISCONNECT));
     confirm();
     expect(await screen.findByText(/could not be disconnected/)).toBeTruthy();
     expect(button(DISCONNECT)).toBeTruthy();
   });
+
+  it.each(['offline', 'unreachable', 'unexpected'])(
+    'says that it may be disconnected when no clear answer came: %s',
+    async (code) => {
+      vi.mocked(disconnect).mockResolvedValue(failure(code));
+      show(connected());
+      fireEvent.click(button(DISCONNECT));
+      confirm();
+      expect(await screen.findByText(UNSURE_MESSAGE)).toBeTruthy();
+      expect(screen.queryByText(/could not be disconnected/)).toBeNull();
+      expect(button(DISCONNECT)).toBeTruthy();
+    },
+  );
 
   const REFUSED = /^Google Drive was not connected\. .*tell your admin/;
   const away = { id: 'google_drive', name: 'Google Drive' };
@@ -237,6 +251,14 @@ describe.each(THEMES)('Settings in $name', ({ Settings }) => {
     fireEvent.click(screen.getByRole('switch'));
     expect(await screen.findByText(/was not saved/)).toBeTruthy();
     expect(screen.getByRole<HTMLInputElement>('switch').checked).toBe(true);
+  });
+
+  it('says that the switch may be saved when no answer came', async () => {
+    vi.mocked(letCoachesUse).mockResolvedValue(failure('offline'));
+    show(connected({ coachesMayUse: true }));
+    fireEvent.click(button('Google Drive'));
+    fireEvent.click(screen.getByRole('switch'));
+    expect(await screen.findByText(UNSURE_MESSAGE)).toBeTruthy();
   });
 
   it('has no switch for a calendar, which coaches get nothing from', () => {

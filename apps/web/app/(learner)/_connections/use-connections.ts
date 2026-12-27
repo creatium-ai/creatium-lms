@@ -8,11 +8,11 @@ import { leaveTo } from '../_client/leave';
 import type { Connector } from '../_learning/model';
 import { backFrom, leaveFor } from './away';
 import {
-  COACHES_FAILURE,
   coachesSaid,
   notConnected,
   notFinished,
   removeFailure,
+  shareFailure,
   startFailure,
 } from './connection-copy';
 
@@ -139,7 +139,7 @@ export function useConnections(given: readonly Connector[]): Connections {
     const result = await disconnect(id);
     // "Not found" means it was already gone, such as from another tab.
     if (!result.ok && result.failure.code !== 'not_found') {
-      return fail(result.failure, removeFailure(name));
+      return fail(result.failure, removeFailure(result.failure, name));
     }
     setRemoved((now) => [...now, id]);
     succeed(`${name} is disconnected.`);
@@ -148,7 +148,7 @@ export function useConnections(given: readonly Connector[]): Connections {
     begin(id);
     const result = await letCoachesUse(id, allowed);
     if (!result.ok) {
-      return fail(result.failure, COACHES_FAILURE);
+      return fail(result.failure, shareFailure(result.failure));
     }
     setAnswers((now) => ({ ...now, [id]: allowed }));
     succeed(coachesSaid(name, allowed));

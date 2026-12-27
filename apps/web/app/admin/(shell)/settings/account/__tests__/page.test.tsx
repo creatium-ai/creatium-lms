@@ -13,6 +13,7 @@ import {
   putMyPassword,
   readMySignIn,
 } from '../../../../../_api/my-sign-in';
+import { UNSURE_MESSAGE } from '../../../../../_ui/lost-answer';
 import { loadLmsRows } from '../../../../../_lms/rows';
 import { addressesOf } from '../addresses';
 import AccountPage from '../page';
@@ -326,6 +327,19 @@ it('shows that Google opens the account, and ends that after a question', async 
   await waitFor(() => expect(screen.getByText('Not connected')).toBeTruthy());
   expect(document.activeElement).toBe(screen.getByText('Not connected'));
   expect(screen.queryByRole('button', { name: 'Disconnect Google' })).toBeNull();
+});
+
+it.each([
+  ['the call never came back', () => Promise.reject(new Error('lost'))],
+  ['the LMS gave no answer', () => Promise.resolve(LOST)],
+])('does not say that Google is still connected when %s', async (_how, comes) => {
+  await open({ ...START, google: { since: '2026-01-05T10:00:00.000Z' } });
+  vi.mocked(deleteMyGoogle).mockImplementationOnce(comes);
+  await click('Disconnect Google');
+  await click('Disconnect');
+  expect(await screen.findByText(UNSURE_MESSAGE)).toBeTruthy();
+  expect(screen.queryByText(/did not work/)).toBeNull();
+  expect(screen.getByRole('button', { name: 'Disconnect Google' })).toBeTruthy();
 });
 
 it('still says that Google is disconnected, with the focus, once the page was read again', async () => {

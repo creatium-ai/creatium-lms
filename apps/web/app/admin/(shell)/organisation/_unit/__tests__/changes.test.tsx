@@ -3,6 +3,7 @@ import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { navigation, resetNavigation } from '../../../../../../test/next-navigation';
 import { aChild, aHolder, aUnit } from '../../../../../../test/org-units';
+import { MAYBE_YOURS } from '../../../../../_ui/lost-answer';
 import { changeUnitAction } from '../../_actions/actions';
 import type { UnitChangeResult } from '../../_actions/change';
 import { names, row, show } from '../../../../../../test/org-screen';
@@ -322,6 +323,22 @@ describe('deleting a unit', () => {
 });
 
 describe('adding a unit', () => {
+  it('says that a name may be from a try without an answer', async () => {
+    vi.mocked(changeUnitAction).mockRejectedValueOnce(new Error('lost'));
+    const { user } = show(UNITS);
+    await user.click(button('Add team'));
+    const field = screen.getByRole('textbox', { name: 'Name' });
+    await user.type(field, 'Quay');
+    await user.click(button('Add'));
+    await screen.findByText(/may or may not have been saved/);
+    refuse('name_taken');
+    await user.click(button('Add'));
+    expect((await screen.findByRole('alert')).textContent).toContain(MAYBE_YOURS);
+    await user.type(field, 's');
+    await user.click(button('Add'));
+    expect((await screen.findByRole('alert')).textContent).toContain('already has this name');
+  });
+
   it('adds it under the chosen unit and opens its card', async () => {
     const added = aChild(SOUTH, { name: 'Quay' });
     answer({ kind: 'done', unit: added });

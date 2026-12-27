@@ -2,6 +2,7 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import type { NewGroupBody } from '@open-lms/contracts';
 import { newId } from '../../../../../_ui/new-id';
+import { useLostTries } from '../../../../../_ui/useLostTries';
 import { makeGroupAction } from '../_actions/actions';
 import type { Refused } from '../_actions/outcome';
 import { groupHref } from '../_list/list-state';
@@ -27,6 +28,7 @@ export function useNewGroup(): { form: GroupForm; sending: boolean } {
   const busy = useRef(false);
   const withKey = useKey();
   const [sending, setSending] = useState(false);
+  const { hear, mayBeMine } = useLostTries();
   const form = useGroupForm({ name: '', description: '' }, async (body) => {
     // A second Enter lands before the first render that shows the button as busy.
     if (busy.current) {
@@ -42,10 +44,15 @@ export function useNewGroup(): { form: GroupForm; sending: boolean } {
     }
     busy.current = false;
     setSending(false);
-    if (result.kind === 'refused' && result.reason === 'signed_out') {
+    if (result.kind !== 'refused') {
+      return result;
+    }
+    if (result.reason === 'signed_out') {
       router.refresh();
     }
-    return result;
+    hear(body.name, result.reason);
+    const isMine = result.reason === 'name_taken' && mayBeMine(body.name);
+    return isMine ? { ...result, reason: 'maybe_yours' } : result;
   });
   return { form, sending };
 }

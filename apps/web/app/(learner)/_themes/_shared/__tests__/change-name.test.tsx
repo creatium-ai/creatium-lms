@@ -257,7 +257,8 @@ describe.each(THEMES)('$name', ({ id, Shell }) => {
     });
 
     it.each([
-      ['offline', 0, /Check your connection/],
+      ['offline', 0, /may or may not be saved/],
+      ['unreachable', 500, /may or may not be saved/],
       ['internal', 500, /Check your connection/],
       ['unauthenticated', 401, /signed out/],
       ['conflict', 409, /directory/],

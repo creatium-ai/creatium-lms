@@ -1,5 +1,7 @@
 import type { ConnectorState } from '@open-lms/contracts';
+import { UNSURE_MESSAGE } from '../../_ui/lost-answer';
 import type { ClientFailure } from '../_client/learner-api';
+import { mayBeSaved } from '../_client/may-be-saved';
 import type { Connector } from '../_learning/model';
 
 const ABOUT: Readonly<Record<string, string>> = {
@@ -109,10 +111,16 @@ export const coachesSaid = (name: string, allowed: boolean): string =>
   allowed
     ? `Coaches and roleplays may use ${name}.`
     : `Coaches and roleplays no longer use ${name}.`;
-export const COACHES_FAILURE = 'That was not saved. Try again.';
 
-export const removeFailure = (name: string): string =>
-  `${name} could not be disconnected. Try again.`;
+/** Why a change of an account did not work: `refused`, unless it may have been made. */
+const whyNot = (failure: ClientFailure, refused: string): string =>
+  mayBeSaved(failure) ? UNSURE_MESSAGE : refused;
+
+export const shareFailure = (failure: ClientFailure): string =>
+  whyNot(failure, 'That was not saved. Try again.');
+
+export const removeFailure = (failure: ClientFailure, name: string): string =>
+  whyNot(failure, `${name} could not be disconnected. Try again.`);
 
 /** Said to someone who came back without having finished at the provider. */
 export const notFinished = (name: string): string =>
