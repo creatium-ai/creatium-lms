@@ -25,6 +25,8 @@ const name = () => screen.getByRole<HTMLInputElement>('textbox', { name: /^Cours
 
 beforeEach(() => {
   resetNavigation('/admin/courses/library');
+  vi.mocked(changeCourseAction).mockReset();
+  vi.mocked(findUnansweredAction).mockReset();
   vi.mocked(addCourseAction).mockReset().mockResolvedValue({ kind: 'saved', id: 'c1' });
 });
 afterEach(cleanup);
