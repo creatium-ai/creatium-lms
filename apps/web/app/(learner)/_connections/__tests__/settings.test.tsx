@@ -4,13 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { connected, connection } from '../../../../test/connections';
 import { navigation, resetNavigation } from '../../../../test/next-navigation';
 import { renderInTheme } from '../../../../test/render';
-import { UNSURE_MESSAGE } from '../../../_ui/lost-answer';
 import { disconnect, letCoachesUse, startSignIn } from '../../_client/learner-api';
 import { leaveTo } from '../../_client/leave';
 import { readConnectors } from '../../_client/my-settings';
 import { THEMES } from '../../_themes';
 import { leaveFor } from '../away';
-import { COACHES_LINE, connectorOf } from '../connection-copy';
+import { COACHES_LINE, connectorOf, NOBODY_KNOWS } from '../connection-copy';
 
 vi.mock(
   'next/navigation',
@@ -208,7 +207,7 @@ describe.each(THEMES)('Settings in $name', ({ Settings }) => {
       show(connected());
       fireEvent.click(button(DISCONNECT));
       confirm();
-      expect(await screen.findByText(UNSURE_MESSAGE)).toBeTruthy();
+      expect(await screen.findByText(NOBODY_KNOWS)).toBeTruthy();
       expect(screen.queryByText(/could not be disconnected/)).toBeNull();
       expect(button(DISCONNECT)).toBeTruthy();
     },
@@ -284,7 +283,7 @@ describe.each(THEMES)('Settings in $name', ({ Settings }) => {
     show(connected({ coachesMayUse: true }));
     fireEvent.click(button('Google Drive'));
     fireEvent.click(screen.getByRole('switch'));
-    expect(await screen.findByText(UNSURE_MESSAGE)).toBeTruthy();
+    expect(await screen.findByText(NOBODY_KNOWS)).toBeTruthy();
   });
 
   it('has no switch for a calendar, which coaches get nothing from', () => {
