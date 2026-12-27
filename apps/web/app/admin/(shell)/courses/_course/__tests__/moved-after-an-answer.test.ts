@@ -24,7 +24,7 @@ const CHANGES = [
   },
   {
     name: 'copied',
-    use: () => useCopyCourse(COURSE).start,
+    use: () => useCopyCourse(COURSE, false).start,
     said: { kind: 'copied', id: 'c2' },
     next: '/admin/courses/c2?copied=1',
   },

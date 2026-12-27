@@ -46,7 +46,7 @@ describeBackAfterNoAnswer([
   ),
   screenOf(
     'a copy of a course',
-    () => useCopyCourse(aCourse()),
+    () => useCopyCourse(aCourse(), false),
     (now) => now.start(),
     FORBIDDEN,
   ),
