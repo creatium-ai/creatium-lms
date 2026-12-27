@@ -150,7 +150,7 @@ describe('a person’s own password', () => {
     expect(me.account.credentials).toEqual([{ ...OLD, value: PASSWORD }]);
     expect(other.account.credentials).toEqual([OLD]);
     expect(await actions(me.userId)).toEqual(['person.password_changed']);
-    expect(mailer.sent).toHaveLength(1);
+    expect(mailer.sent).toMatchObject([{ automatic: true }]);
     for (const written of [mailer.sent, world.lines(), await auditAbout(t, me.userId)]) {
       expect(JSON.stringify(written)).not.toContain(PASSWORD);
     }

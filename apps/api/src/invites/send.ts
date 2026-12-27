@@ -60,7 +60,7 @@ async function mailInvite(deps: InviteDeps, from: Sender, item: ToSend): Promise
       inviterName: from.inviterName,
       recipientEmail: email,
       inviteUrl: inviteUrl(setup.webOrigin, secret, from.company?.slug),
-      logoUrl: from.company?.logoUrl,
+      logo: from.company?.logo,
       primaryColor: from.company?.color,
       expiresInDays: INVITE_LIMITS.expiryDays,
       joining: { roles, secondStep, choosesPassword, hasAccount },

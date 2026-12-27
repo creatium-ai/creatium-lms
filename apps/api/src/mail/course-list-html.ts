@@ -7,6 +7,7 @@ import {
   type InviteColours,
   type MailWords,
 } from './invite-html.js';
+import { type MailLogo } from './logo.js';
 
 /** One course in a mail about several, with a button of its own. */
 export interface ListedCourse {
@@ -27,11 +28,11 @@ export const courseListHtml = (
   words: MailWords,
   colours: InviteColours,
   courses: readonly ListedCourse[],
-  logoUrl?: string,
+  logo?: MailLogo,
 ): string =>
   layout(
     words,
     colours,
     courses.map((course) => listed(colours, course)),
-    logoUrl,
+    logo,
   );

@@ -5,6 +5,8 @@ export interface MailMessage {
   subject: string;
   html: string;
   text: string;
+  /** The LMS sends it by itself, so no out-of-office reply should come back. */
+  automatic?: true;
 }
 
 /** `reason` is a short code for the log, never the server's words: those can quote an address. */

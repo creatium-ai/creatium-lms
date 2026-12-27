@@ -96,14 +96,14 @@ const CASES: Case[] = [
   },
   {
     name: 'a logo',
-    changes: { logoUrl: 'https://lms.test/logo.png' },
-    html: ['<img src="https://lms.test/logo.png" alt="Harbour School" height="32"'],
+    changes: { logo: { url: 'https://lms.test/logo.png', width: 300, height: 64 } },
+    html: ['<img src="https://lms.test/logo.png" alt="Harbour School" width="150" height="32"'],
     notHtml: ['>Harbour School</p>'],
     text: [],
   },
   {
     name: 'a logo that is not a web address',
-    changes: { logoUrl: 'javascript:alert(1)' },
+    changes: { logo: { url: 'javascript:alert(1)', width: 300, height: 64 } },
     html: [],
     notHtml: ['<img', 'javascript:', '>Harbour School</p>'],
     text: [],

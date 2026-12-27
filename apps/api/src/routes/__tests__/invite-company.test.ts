@@ -1,3 +1,4 @@
+import { schema } from '@open-lms/db';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import {
@@ -45,8 +46,16 @@ it("invites people to the company's own address, in its own colors and with its 
   expect(mail.text).toContain(`${WEB}/${SLUG}/invite/${token}`);
   expect(mail.html).toContain(`href="${WEB}/${SLUG}/invite/${token}"`);
   expect(mail.html).toContain(`${WEB}/learner-api/companies/${SLUG}/logo?v=${VERSION}`);
+  expect(mail.html).toContain('width="280" height="13"');
   expect(mail.html).toContain(COLOR);
   expect((await opened(token)).company).toBe(SLUG);
+});
+
+it('shows also a logo whose size cannot be read', async () => {
+  await w.t.db.update(schema.brandLogos).set({ bytes: Buffer.from('no picture') });
+  const { mail } = await mailed();
+
+  expect(mail.html).toContain(`${WEB}/learner-api/companies/${SLUG}/logo?v=${VERSION}`);
 });
 
 it('names no company address where companies have none', async () => {

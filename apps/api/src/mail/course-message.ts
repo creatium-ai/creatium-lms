@@ -1,7 +1,8 @@
 import { type CourseLetter, type LetterCourse } from '@open-lms/db';
-import { oneLine, webUrl } from './escape.js';
+import { oneLine } from './escape.js';
 import { buttonHtml, type ButtonWords } from './invite-html.js';
 import { inviteColours } from './invite-message.js';
+import { type MailLogo } from './logo.js';
 import { type MailMessage } from './mailer.js';
 import { companyWords, plainName, withPlainTitles } from './names.js';
 import { sentenceText, type Sentence } from './sentence.js';
@@ -10,7 +11,7 @@ export interface CourseMailLinks {
   courseUrl: (id: string) => string;
   /** The person's own courses, for a mail about several. */
   coursesUrl: string;
-  logoUrl?: string;
+  logo?: MailLogo;
   primaryColor?: string;
 }
 
@@ -87,7 +88,7 @@ export function newCoursesMessage(letter: CourseLetter, links: CourseMailLinks):
     subject: subjectOf(courses),
     html: buttonHtml(words, inviteColours(links.primaryColor), {
       url,
-      logoUrl: webUrl(links.logoUrl),
+      logo: links.logo,
     }),
     text: textOf(words, url),
   };
