@@ -8,10 +8,3 @@ export function localCompanyFonts() {
   const local = process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test';
   return local && process.env.LMS_COMPANY_FONT_LOCAL === 'true';
 }
-
-export function descriptors(style: CompanyStyle): FontFaceDescriptors {
-  return {
-    weight: style === 'Bold' ? '700' : '400',
-    style: style === 'Italic' ? 'italic' : 'normal',
-  };
-}

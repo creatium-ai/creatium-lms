@@ -2,9 +2,36 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../test/render';
 import { CompanyFontCard } from '../../admin/(shell)/brand/_font/CompanyFontCard';
+import { useBrand } from '../../admin/(shell)/brand/_screen/use-brand';
+import { LiveState } from '../../admin/(shell)/brand/_screen/LiveState';
 import { CompanyFontScope, useCompanyFonts } from '../CompanyFonts';
 
 const page = vi.hoisted(() => ({ id: 'oak' }));
+vi.mock('../../admin/(shell)/brand/_screen/actions', () => ({
+  changeLookAction: vi.fn(),
+  changePictureAction: vi.fn(),
+  changeThemeAction: vi.fn(),
+}));
+function SharedBrand() {
+  const brand = useBrand(
+    {
+      name: null,
+      look: null,
+      theme: null,
+      logo: null,
+      background: null,
+      signIn: null,
+      adminHome: null,
+    },
+    'paper',
+  );
+  return (
+    <>
+      <LiveState brand={brand} />
+      <CompanyFontCard draft={brand.font} busy={brand.busy} />
+    </>
+  );
+}
 vi.mock('../../_lms/page-lms', () => ({ pageLms: () => page.id }));
 const fonts = new Set<FontFace>();
 const old = Object.getOwnPropertyDescriptor(document, 'fonts');
@@ -48,14 +75,17 @@ afterEach(() => {
   }
 });
 describe('signed-in company typography', () => {
-  it('keeps the file local until Save and preserves the selection after a quota refusal', async () => {
+  it('uses Brand Publish and Undo, preserving the selection after a quota refusal', async () => {
     send
       .mockResolvedValueOnce(missing())
       .mockResolvedValueOnce(new Response(null, { status: 409 }));
     const screen = renderInTheme(
       <CompanyFontScope company="oak">
-        <CompanyFontCard />
+        <SharedBrand />
       </CompanyFontScope>,
+    );
+    await waitFor(() =>
+      expect((screen.getByRole('checkbox') as HTMLInputElement).disabled).toBe(false),
     );
     fireEvent.click(screen.getByRole('checkbox'));
     const input = await screen.findByLabelText('Regular font', { selector: 'input' });
@@ -69,13 +99,13 @@ describe('signed-in company typography', () => {
     });
     const choose = () => fireEvent.change(input, { target: { files: [file] } });
     choose();
-    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
     expect(send).toHaveBeenCalledTimes(1);
     fireEvent.change(await screen.findByLabelText('Regular font', { selector: 'input' }), {
       target: { files: [file] },
     });
-    fireEvent.click(await screen.findByRole('button', { name: 'Save font' }));
-    expect((await screen.findByRole('alert')).textContent).toContain('storage');
+    fireEvent.click(await screen.findByRole('button', { name: 'Publish' }));
+    await screen.findByText(/company storage/);
     expect(screen.getByText('Sample.ttf')).toBeTruthy();
     expect(send.mock.calls[1]?.[0]).toBe('/admin-api/brand/fonts/1');
     expect(send.mock.calls[1]?.[1]?.headers).toMatchObject({ 'x-confirm-font-license': 'true' });
@@ -85,6 +115,23 @@ describe('signed-in company typography', () => {
     const screen = render(tree('oak'));
     await screen.findByText('Inter');
     expect(send).toHaveBeenCalledTimes(1);
+  });
+  it('accepts the verified decoded size even when a proxy changed Content-Length', async () => {
+    send
+      .mockResolvedValueOnce(
+        new Response('wOF2', {
+          headers: {
+            'content-type': 'font/woff2',
+            'x-brand-font-size': '4',
+            'content-length': '11',
+          },
+        }),
+      )
+      .mockResolvedValueOnce(missing())
+      .mockResolvedValueOnce(missing());
+    const screen = render(tree('oak'));
+    await screen.findByText(/^Company-/);
+    expect(send).toHaveBeenCalledTimes(3);
   });
   it('removes old faces on a company switch and tolerates missing optional styles', async () => {
     send

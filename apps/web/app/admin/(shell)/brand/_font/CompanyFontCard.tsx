@@ -1,141 +1,68 @@
 'use client';
 
 import { Button, Checkbox, SectionCard } from '@open-lms/maker-ui';
-import { useState } from 'react';
-import { useCompanyFonts } from '../../../../_brand/CompanyFonts';
-import { FONT_SLOTS, LICENSE_HEADER } from '../../../../_brand/private-fonts';
-import { pageLms } from '../../../../_lms/page-lms';
+import { versionOf } from '../../../../_brand/font-files';
 import { PartTitle } from '../_screen/LiveState';
 import { FontPreview, Picker, Sample } from './FontPreview';
-import { STYLES, usePreviewFonts, type Style } from './use-preview-fonts';
+import type { FontDraft } from './use-font-draft';
+import { STYLES, type Style } from './use-preview-fonts';
 import * as S from './styles';
 
-type Company = NonNullable<ReturnType<typeof useCompanyFonts>>;
-type Preview = ReturnType<typeof usePreviewFonts>;
-
-async function publish(company: string, kind: Style, file: File) {
-  if (pageLms() !== company) {
-    return 'The open LMS changed. Reload this page before saving.';
-  }
-  const result = await fetch('/admin-api/brand/fonts/' + FONT_SLOTS[kind], {
-    method: 'PUT',
-    credentials: 'same-origin',
-    redirect: 'error',
-    headers: { 'content-type': 'application/octet-stream', [LICENSE_HEADER]: 'true' },
-    body: file,
-  });
-  if (result.status === 409) {
-    return 'The font could not be saved. Check your company storage and try again.';
-  }
-  if (result.status === 400 || result.status === 413) {
-    return 'Choose a valid WOFF2, WOFF, TTF or OTF font up to 2 MB.';
-  }
-  return result.ok ? null : 'Could not save this font. Reload and try again.';
-}
-
-function useSaving(scope: Company, preview: Preview) {
-  const [saving, setSaving] = useState(false);
-  const [problem, setProblem] = useState<string>();
-  const [saved, setSaved] = useState<Style>();
-  const chosen = STYLES.find((kind) => !!preview.fonts[kind]);
-  async function save() {
-    const file = chosen && preview.fonts[chosen]?.file;
-    if (!chosen || !file || saving) {
-      return;
-    }
-    setProblem(undefined);
-    setSaving(true);
-    try {
-      const message = await publish(scope.company, chosen, file);
-      if (message) {
-        setProblem(message);
-        return;
-      }
-      preview.remove(chosen);
-      setSaved(chosen);
-      scope.reload();
-    } catch {
-      setProblem('Check your connection and try saving again.');
-    } finally {
-      setSaving(false);
-    }
-  }
-  const cancel = () => {
-    setProblem(undefined);
-    setSaved(undefined);
-    if (chosen) {
-      preview.remove(chosen);
-    }
-  };
-  return { save, saving, chosen, cancel, problem, saved };
-}
-
-interface Rows {
-  scope: Company;
-  preview: Preview;
-  change: ReturnType<typeof useSaving>;
-}
-
-function Styles({ scope, preview, change }: Rows) {
-  const available = scope.fonts.Regular ? STYLES : STYLES.slice(0, 1);
+function FileRow({ draft, kind, busy }: { draft: FontDraft; kind: Style; busy: boolean }) {
+  const { scope, preview, removal, style } = draft;
+  const file = preview.fonts[kind];
+  const installed = scope?.fonts[kind];
+  const removing = removal?.style === kind;
+  const canChange = !busy && !removal && (!style || style === kind);
+  const dependents = kind === 'Regular' && (scope?.fonts.Bold || scope?.fonts.Italic);
+  const canRemove = file || (versionOf(installed) && !dependents);
   return (
-    <S.Files>
-      {available.map((kind) => (
-        <S.Row key={kind}>
-          <div>
-            {kind}
-            <S.Help>
-              {preview.fonts[kind]?.name ?? (scope.fonts[kind] ? 'In use' : 'No file selected')}
-            </S.Help>
-          </div>
-          {!change.chosen && !scope.busy && (
-            <Picker kind={kind} preview={preview} installed={!!scope.fonts[kind]} />
+    <S.Row>
+      <div>
+        {kind}
+        <S.Help>
+          {file?.name ?? draft.name(kind) ?? (installed ? 'In use' : 'No file selected')}
+        </S.Help>
+        {removing && <S.Help>Will be removed when published.</S.Help>}
+        {dependents && !file && <S.Help>Remove Bold and Italic before Regular.</S.Help>}
+      </div>
+      {canChange && (
+        <S.Row>
+          <Picker kind={kind} preview={preview} installed={!!installed} />
+          {canRemove && (
+            <Button
+              size="sm"
+              variant="tertiary"
+              disabled={!!preview.pending}
+              aria-label={`Remove ${kind} font`}
+              onClick={() => draft.remove(kind)}
+            >
+              Remove
+            </Button>
           )}
         </S.Row>
-      ))}
-    </S.Files>
-  );
-}
-
-function Editing({ scope }: { scope: Company }) {
-  const preview = usePreviewFonts();
-  const change = useSaving(scope, preview);
-  const { saved } = change;
-  const confirmed = saved && !change.chosen && !scope.busy && !scope.failed && scope.fonts[saved];
-  return (
-    <>
-      <Styles scope={scope} preview={preview} change={change} />
-      <Sample fonts={preview.fonts} />
-      {preview.error && <div role="alert">{preview.error}</div>}
-      {change.problem && <div role="alert">{change.problem}</div>}
-      {change.chosen && (
-        <S.Row>
-          <S.Help>Preview only until you save.</S.Help>
-          <S.Row>
-            <Button variant="tertiary" onClick={change.cancel} disabled={change.saving}>
-              Cancel
-            </Button>
-            <Button
-              onClick={() => void change.save()}
-              loading={change.saving}
-              disabled={scope.busy}
-            >
-              Save font
-            </Button>
-          </S.Row>
-        </S.Row>
       )}
-      {confirmed && <div role="status">{saved} font saved.</div>}
-    </>
+    </S.Row>
   );
 }
 
-function PrivateCard({ scope }: { scope: Company }) {
-  const [licensed, setLicensed] = useState(false);
+export function CompanyFontCard({
+  draft,
+  busy,
+  preview,
+}: {
+  draft?: FontDraft;
+  busy?: boolean;
+  preview?: boolean;
+}) {
+  const scope = draft?.scope;
+  if (!draft || !scope) return preview ? <FontPreview /> : null;
   const own = !!scope.fonts.Regular;
+  const pending = busy || scope.busy;
+  const { licensed, setLicensed, preview: sample } = draft;
   return (
     <SectionCard
-      title={<PartTitle>Font</PartTitle>}
+      title={<PartTitle isLive={!draft.part}>Font</PartTitle>}
       description="Your font appears on signed-in pages. Sign-in and email keep Inter."
     >
       <S.Stack>
@@ -160,19 +87,23 @@ function PrivateCard({ scope }: { scope: Company }) {
         </S.Help>
         <Checkbox
           checked={licensed}
+          disabled={pending || !!sample.pending}
           onChange={setLicensed}
           label="I have a license to use these fonts on the web."
         />
-        {licensed ? <Editing scope={scope} /> : <Sample fonts={{}} />}
+        {licensed && (
+          <S.Files>
+            {STYLES.filter((kind) => kind === 'Regular' || own).map((kind) => (
+              <FileRow draft={draft} busy={pending} key={kind} kind={kind} />
+            ))}
+          </S.Files>
+        )}
+        {sample.error && <div role="alert">{sample.error}</div>}
+        <Sample
+          fonts={sample.fonts}
+          installed={draft.removal?.style === 'Regular' ? undefined : scope.fonts}
+        />
       </S.Stack>
     </SectionCard>
   );
-}
-
-export function CompanyFontCard({ preview }: { preview?: boolean }) {
-  const scope = useCompanyFonts();
-  if (scope) {
-    return <PrivateCard scope={scope} />;
-  }
-  return preview ? <FontPreview /> : null;
 }

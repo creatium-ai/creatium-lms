@@ -27,7 +27,7 @@ export interface BrandFieldsProps {
   logo: string;
   /** Companies have addresses of their own here, so a sign-in page can have its own picture. */
   ownAddress?: boolean;
-  /** Local design preview only. Fonts are separate from the published brand. */
+  /** With private storage off, allow only the local design preview. */
   previewFonts?: boolean;
 }
 
@@ -106,7 +106,7 @@ export function BrandFields({ logo, previewFonts, ...rest }: BrandFieldsProps): 
         onChange={brand.setTheme}
       />
       <LogoAndColor brand={brand} logo={logo} />
-      <CompanyFontCard preview={previewFonts} />
+      <CompanyFontCard preview={previewFonts} draft={brand.font} busy={brand.busy} />
       <Pictures {...rest} />
     </S.Groups>
   );

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { FontProblem, readFont } from './font-file';
-import { descriptors } from '../../../../_brand/private-fonts';
+import { descriptors } from '../../../../_brand/font-files';
 
 export const STYLES = ['Regular', 'Bold', 'Italic'] as const;
 export type Style = (typeof STYLES)[number];

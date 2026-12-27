@@ -1,13 +1,18 @@
+import { makerTokens } from '@open-lms/maker-ui/theme';
 import { pageLms } from '../_lms/page-lms';
-import {
-  descriptors,
-  FONT_SLOTS,
-  FONT_SIZE_LIMIT,
-  FONT_TYPES,
-  type CompanyStyle,
-} from './private-fonts';
+import { FONT_SLOTS, FONT_SIZE_LIMIT, FONT_TYPES, type CompanyStyle } from './private-fonts';
 
 export type Installed = Partial<Record<CompanyStyle, FontFace>>;
+const versions = new WeakMap<FontFace, string>();
+export const versionOf = (face?: FontFace) => face && versions.get(face);
+
+export function descriptors(style: CompanyStyle): FontFaceDescriptors {
+  const weight = makerTokens.fontWeight;
+  return {
+    weight: String(style === 'Bold' ? weight.semibold : weight.regular),
+    style: style === 'Italic' ? 'italic' : 'normal',
+  };
+}
 
 interface Read {
   company: string;
@@ -28,12 +33,16 @@ async function fetchFont({ company, signal, family }: Read, style: CompanyStyle)
   if (response.status === 404) {
     return undefined;
   }
-  const size = Number(response.headers.get('content-length'));
+  // A proxy can omit Content-Length or report the size of the compressed transfer.
+  const size = Number(
+    response.headers.get('x-brand-font-size') ?? response.headers.get('content-length'),
+  );
+  const mime = response.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase();
   if (
     !response.ok ||
     !size ||
     size > FONT_SIZE_LIMIT ||
-    !FONT_TYPES.some((type) => type === response.headers.get('content-type'))
+    !FONT_TYPES.some((type) => type === mime)
   ) {
     throw new Error('The font was unavailable.');
   }
@@ -43,6 +52,8 @@ async function fetchFont({ company, signal, family }: Read, style: CompanyStyle)
   }
   const face = new FontFace(family, bytes, descriptors(style));
   await face.load();
+  const version = response.headers.get('x-brand-font-version');
+  if (version) versions.set(face, version);
   return face;
 }
 

@@ -82,6 +82,25 @@ export async function forwardFont(request: Request, slot: string, context?: ApiC
   );
 }
 
+export async function removeFontFile(request: Request, slot: string, context?: ApiCallContext) {
+  if (!localCompanyFonts()) {
+    return { ok: false, failure: { code: 'not_found', status: 404, requestId: null } } as const;
+  }
+  const version = z.uuid().safeParse(request.headers.get('x-brand-font-version'));
+  if (!isSameOrigin(request) || !valid(request, slot) || !version.success) {
+    return refusedHere('validation_failed', 400);
+  }
+  return callApi(
+    {
+      method: 'DELETE',
+      path: '/admin/brand/fonts/' + slot,
+      query: { version: version.data },
+      shape: Version,
+    },
+    context,
+  );
+}
+
 async function fontAnswer(answer: Response) {
   if (!answer.ok) {
     return empty([401, 403, 404].includes(answer.status) ? answer.status : 500);
@@ -100,6 +119,7 @@ async function fontAnswer(answer: Response) {
       ...HEADERS,
       'content-type': type.data,
       'content-length': String(bytes.byteLength),
+      'x-brand-font-size': String(bytes.byteLength),
       'x-brand-font-version': version.data,
     },
   });

@@ -2,7 +2,7 @@
 import { COMPANY_HEADERS } from '@open-lms/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LICENSE_HEADER } from '../../_brand/private-fonts';
-import { forwardFont, readFontFile } from '../brand-fonts';
+import { forwardFont, readFontFile, removeFontFile } from '../brand-fonts';
 
 const id = '3419ebd4-06d2-4703-966c-f310fc6c8e91';
 const version = '68bd1683-4f1b-4731-8de6-6449f4bf0cd4';
@@ -45,9 +45,27 @@ afterEach(() => {
 });
 
 describe('company font web routes', () => {
+  it('only forwards a same-origin removal identifying the saved version', async () => {
+    const remove = (values: Record<string, string>) =>
+      removeFontFile(new Request(path, { method: 'DELETE', headers: values }), '1', context);
+    const valid = { ...headers, 'x-brand-font-version': version };
+    for (const invalid of [
+      headers,
+      { ...valid, 'sec-fetch-site': 'cross-site' },
+      { ...valid, 'x-brand-font-version': 'broken' },
+    ]) {
+      expect(await remove(invalid)).toMatchObject({ ok: false });
+    }
+    expect(send).not.toHaveBeenCalled();
+    send.mockResolvedValueOnce(Response.json({ version }));
+    expect(await remove(valid)).toEqual({ ok: true, data: { version } });
+    expect(send.mock.calls[0]?.[0]).toBe('https://api.test/admin/brand/fonts/1?version=' + version);
+    expect(send.mock.calls[0]?.[1]?.method).toBe('DELETE');
+  });
   it('uses the signed-in company and keeps the file private', async () => {
     send.mockResolvedValueOnce(saved());
     const response = await read();
+    expect(response.headers.get('x-brand-font-size')).toBe('4');
     const [url, options] = send.mock.calls[0] ?? [];
     expect(url).toBe('https://api.test/me/brand/fonts/1');
     expect(options?.headers).toMatchObject({ [COMPANY_HEADERS.page]: id });

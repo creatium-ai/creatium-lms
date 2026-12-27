@@ -2,14 +2,15 @@
 
 import { Button, Checkbox, SectionCard } from '@open-lms/maker-ui';
 import { useRef, useState, type JSX } from 'react';
+import type { Installed } from '../../../../_brand/font-files';
 import { PartTitle } from '../_screen/LiveState';
 import { ACCEPT } from './font-file';
 import { STYLES, usePreviewFonts, type Fonts, type Style } from './use-preview-fonts';
 import * as S from './styles';
 
-export function Sample({ fonts }: { fonts: Fonts }): JSX.Element {
+export function Sample({ fonts, installed }: { fonts: Fonts; installed?: Installed }): JSX.Element {
   function family(style: Style) {
-    const face = (fonts[style] ?? fonts.Regular)?.face;
+    const face = (fonts[style] ?? fonts.Regular)?.face ?? installed?.Regular;
     return face
       ? { fontFamily: `"${face.family}", "Inter Variable", Inter, sans-serif` }
       : undefined;
