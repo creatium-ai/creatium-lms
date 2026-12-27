@@ -16,22 +16,6 @@ async function waiting({ pool }: RealPostgres): Promise<number> {
   return rows.length;
 }
 
-/** Until somebody waits for a lock that someone else holds. */
-export async function untilOneWaits(real: RealPostgres): Promise<void> {
-  while (!(await isWaiting(real))) {
-    await sleep(POLL_MS);
-  }
-}
-
-/**
- * For a change that has a transaction of its own: its commit would end the one around it, and
- * nothing would be held. This way it is saved only when the change around it is.
- */
-export const partOf = (other: TestDb): TestDb =>
-  Object.assign(Object.create(other) as TestDb, {
-    transaction: (work: (tx: TestDb) => unknown) => work(other),
-  });
-
 /**
  * Until this many writers stand in line. Two that go for one row get it in the order they came,
  * but only once both wait: one that comes as the row is let go can take it before the first wakes.
@@ -47,6 +31,9 @@ export async function untilWaiting(real: RealPostgres, count: number): Promise<v
     now = await waiting(real);
   }
 }
+
+/** Until somebody waits for a lock that someone else holds. */
+export const untilOneWaits = (real: RealPostgres): Promise<void> => untilWaiting(real, 1);
 
 /**
  * For a change that has a transaction of its own: its commit would end the one around it, and
