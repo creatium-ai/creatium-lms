@@ -30,11 +30,12 @@ test.describe('an invite the mail server did not confirm', () => {
     await expect(row).toContainText(TAG);
     await expect(row).toContainText('Ask them before you send it again');
     await expect(row).not.toContainText(FAILED);
-    await atEverySize(page, () => expectSound(page));
 
+    // Before the look at every size: that can outlast the minute.
     await row.getByRole('button', { name: 'Resend' }).click();
     await expect(row).toContainText('less than a minute ago');
     await expect(row).toContainText(TAG);
+    await atEverySize(page, () => expectSound(page));
   });
 
   test('says the same in the box and on the card after sending it again', async ({
