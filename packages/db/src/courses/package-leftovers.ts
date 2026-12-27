@@ -11,7 +11,8 @@ export interface PackageLeftover {
 /**
  * Where up to `limit` deleted packages of open companies still have files. A company that is
  * closed keeps everything. Not a place some package or video uses: a company that moves in brings
- * its own. Nor one whose time is still to come: files are being stored there.
+ * its own. Nor one whose time is still to come: files are being stored there. One that somebody
+ * holds is left for the next round: the record of its files may be on its way.
  */
 export function packageLeftoversOf(db: Database, limit = 50): Promise<PackageLeftover[]> {
   const usedBy = (table: typeof scormPackages | typeof cmi5Packages) =>
@@ -40,7 +41,8 @@ export function packageLeftoversOf(db: Database, limit = 50): Promise<PackageLef
       ),
     )
     .orderBy(asc(packageLeftovers.removedAt))
-    .limit(limit);
+    .limit(limit)
+    .for('update', { of: packageLeftovers, skipLocked: true });
 }
 
 /** After storage has let go of the files. */

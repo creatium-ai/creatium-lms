@@ -28,7 +28,10 @@ export const expectFiles = (
     }
   });
 
-/** With the rows that name them. False when it took so long that the sweep may have come. */
+/**
+ * With the rows that name them. False when it took so long that the sweep may have come. The notes
+ * are held before the time is read, by the clock: `now()` is the moment the transaction began.
+ */
 export async function keepFiles(
   tx: Transaction,
   organisationId: string,
@@ -37,15 +40,18 @@ export async function keepFiles(
   if (storagePrefixes.length === 0) {
     return true;
   }
+  const theirs = and(
+    eq(packageLeftovers.organisationId, organisationId),
+    inArray(packageLeftovers.storagePrefix, [...storagePrefixes]),
+  );
+  await tx
+    .select({ noted: sql`1` })
+    .from(packageLeftovers)
+    .where(theirs)
+    .for('update');
   const kept = await tx
     .delete(packageLeftovers)
-    .where(
-      and(
-        eq(packageLeftovers.organisationId, organisationId),
-        inArray(packageLeftovers.storagePrefix, [...storagePrefixes]),
-        gt(packageLeftovers.removedAt, sql`now()`),
-      ),
-    )
+    .where(and(theirs, gt(packageLeftovers.removedAt, sql`clock_timestamp()`)))
     .returning({ storagePrefix: packageLeftovers.storagePrefix });
   return kept.length === storagePrefixes.length;
 }
