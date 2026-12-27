@@ -6,8 +6,7 @@ export const dynamic = 'force-dynamic';
 
 const FORBIDDEN = 403;
 
-export const GET = adminData(
-  'roles',
-  async () => csvAnswer(await fetchRoleAssignmentsCsv(), 'role-assignments.csv'),
-  () => noFile(FORBIDDEN),
-);
+const exportRoles = async () => csvAnswer(await fetchRoleAssignmentsCsv(), 'role-assignments.csv');
+const refuse = () => noFile(FORBIDDEN);
+
+export const GET = adminData('roles', exportRoles, refuse);
