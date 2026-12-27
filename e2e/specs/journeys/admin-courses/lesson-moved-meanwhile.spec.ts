@@ -60,7 +60,7 @@ test('a lesson moved to a module that someone else removed is named', async ({
   await controlCourses(request, token, { op: 'add_module', id: ID, title: EXTRA });
   await modules.open(ID);
   await modules.choose(modules.itemMenu(D.tour), 'Move to another module');
-  await courses.dialog.getByRole('button', { name: /^Module/ }).click();
+  await courses.dialog.getByRole('combobox', { name: 'Module' }).click();
   await courses.option(`Module 3: ${EXTRA}`).click({ scroll: 'none' });
   await courses.dialogButton('Move').click();
   await modules.expectOutline([
