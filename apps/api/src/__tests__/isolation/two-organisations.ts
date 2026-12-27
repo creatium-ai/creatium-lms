@@ -5,6 +5,7 @@ import request from 'supertest';
 import { permissionsOf } from '@open-lms/contracts';
 import { openTestDb, seedEveryTable } from '@open-lms/db/testing';
 import { createApp } from '../../app.js';
+import { type Authenticate } from '../../http/route.js';
 import { type Principal } from '../../auth/principal.js';
 import { testAccess } from '../../mcp/__tests__/access-fixture.js';
 import { secretBox as connectorBox } from '../../modules/connectors/secret-box.js';
@@ -89,8 +90,12 @@ const whichever = (now: () => Db): Db =>
     },
   });
 
-async function serverFor(db: Db, caller: Principal, media: Media): Promise<Server> {
-  const authenticate = signedInAs(caller);
+/** An app with every part of it switched on. */
+export async function serverWith(
+  db: Db,
+  authenticate: Authenticate,
+  media: Media,
+): Promise<Server> {
   return createApp({
     db,
     authenticate,
@@ -161,7 +166,7 @@ const textOf = async (file: unknown): Promise<string> =>
     ? JSON.stringify(await readZip(file))
     : String(file);
 
-async function send(server: Server, ask: Ask, things: Things): Promise<Reply> {
+export async function send(server: Server, ask: Ask, things: Things): Promise<Reply> {
   const { path, body, type } = ask.with(things);
   const method = ask.route.split(' ')[0].toLowerCase() as 'get';
   const call = request(server)[method](path);
@@ -208,9 +213,9 @@ export async function openTwoOrganisations(
   const mine = await seedThings(t.db, mineOrg);
   const media = memoryMediaStore();
   const start = () =>
-    serverFor(
+    serverWith(
       whichever(() => current),
-      callerOf(mineOrg, mine),
+      signedInAs(callerOf(mineOrg, mine)),
       media,
     );
   const before = await start();
