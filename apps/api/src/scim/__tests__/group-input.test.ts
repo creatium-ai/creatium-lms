@@ -23,8 +23,16 @@ describe('SCIM Group request bodies', () => {
     ).toEqual({ name: 'Café team', sourceId: null, memberIds: [id] });
   });
 
+  it('leaves half a character out of the name, sent or changed', () => {
+    const displayName = 'Staff \ud83d';
+    expect(groupInput({ displayName }).name).toBe('Staff');
+    const Operations = [{ op: 'replace', value: { displayName } }];
+    expect(groupPatch({ Operations }).name).toBe('Staff');
+  });
+
   it.each([
     { displayName: '' },
+    { displayName: '\ud83d' },
     { displayName: 'Ab\u200bcd' },
     { displayName: 'x'.repeat(201) },
     { displayName: 'Staff', schemas: ['urn:wrong'] },

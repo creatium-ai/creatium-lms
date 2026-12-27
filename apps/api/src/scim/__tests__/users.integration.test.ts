@@ -496,6 +496,55 @@ describe('SCIM people', () => {
   });
 });
 
+// A directory that cuts a name at its own limit can cut an emoji in two, and nobody is there to see
+// a refusal: the person would stay out of the sync.
+describe('half a character in a name from the directory', () => {
+  const HALF = '\ud83d';
+  const email = () => `${crypto.randomUUID()}@example.test`;
+
+  it('is left out, and the person comes in', async () => {
+    const name = { givenName: `Ada ${HALF}`, familyName: `${HALF}Lovelace` };
+    const made = await create(email(), { name }).expect(201);
+    expect(made.body).toMatchObject({
+      name: { givenName: 'Ada', familyName: 'Lovelace' },
+      displayName: 'Ada Lovelace',
+    });
+    const again = { schemas: [SCHEMA], userName: made.body.userName, displayName: `Ada${HALF}` };
+    const put = await client.call('put', user(made.body.id), again).expect(200);
+    expect(put.body.displayName).toBe('Ada');
+  });
+
+  it('is left out of a change, whichever way it is sent', async () => {
+    const { body } = await create(email(), { name: { givenName: 'Ada' } }).expect(201);
+    const changed = await patch(
+      body.id,
+      { op: 'replace', path: 'displayName', value: `Ada L${HALF}` },
+      { op: 'add', path: 'name.familyName', value: `Lovelace${HALF}` },
+      { op: 'replace', path: 'name', value: { formatted: `Ada Lovelace ${HALF}` } },
+    ).expect(200);
+    expect(changed.body).toMatchObject({
+      displayName: 'Ada L',
+      name: { givenName: 'Ada', familyName: 'Lovelace', formatted: 'Ada Lovelace' },
+    });
+  });
+
+  it('counts as no name when there is nothing else in it', async () => {
+    const userName = email();
+    const made = await create(userName, {
+      displayName: HALF,
+      name: { givenName: ` ${HALF}`, familyName: 'Lovelace' },
+    }).expect(201);
+    expect(made.body).toMatchObject({ displayName: 'Lovelace', name: { familyName: 'Lovelace' } });
+    expect(made.body.name).not.toHaveProperty('givenName');
+
+    const name = { givenName: HALF, formatted: 'Ada' };
+    const changed = await patch(made.body.id, { op: 'replace', path: 'name', value: name });
+    expect(changed.body.name).toEqual({ familyName: 'Lovelace', formatted: 'Ada' });
+    const none = { op: 'replace', path: 'displayName', value: HALF };
+    expect((await patch(made.body.id, none).expect(400)).body.scimType).toBe('invalidValue');
+  });
+});
+
 describe('SCIM HTTP boundary', () => {
   it('uses the configured public address for links behind a TLS proxy', async () => {
     const scimBaseUrl = 'https://public.example.test/lms/scim/v2';

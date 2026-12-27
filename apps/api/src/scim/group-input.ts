@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { NewGroupBody } from '@open-lms/contracts';
 import { type ScimGroupChanges } from '@open-lms/db';
 import { attributeValue } from './invalid-values.js';
+import { GroupName } from './names.js';
 import {
   attributePath,
   attributes,
@@ -24,7 +24,7 @@ const EntraGroup = z.literal(
 );
 const GroupInput = attributes({
   schemas: z.union([z.tuple([CoreGroup]), z.tuple([CoreGroup, EntraGroup])]).optional(),
-  displayName: NewGroupBody.shape.name,
+  displayName: GroupName,
   externalId: ExternalId.nullish(),
   members: Members.nullish(),
 });
@@ -79,7 +79,7 @@ function applyValue(
 ) {
   switch (attributePath(path, GROUP_SCHEMA)) {
     case 'displayname':
-      changes.name = attributeValue('displayName', NewGroupBody.shape.name, value);
+      changes.name = attributeValue('displayName', GroupName, value);
       return;
     case 'externalid':
       changes.sourceId = attributeValue('externalId', ExternalId, value);

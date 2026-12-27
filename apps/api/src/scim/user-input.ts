@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { NewPersonBody } from '@open-lms/contracts';
 import { type ScimAttributes } from '@open-lms/db';
 import { attributeValue } from './invalid-values.js';
+import { NameParts, PersonName, PersonNameIfAny } from './names.js';
 import {
   attributePath,
   attributes,
@@ -11,7 +12,7 @@ import {
   USER_SCHEMA,
 } from './protocol.js';
 
-const { email: Address, displayName: Text } = NewPersonBody.shape;
+const Address = NewPersonBody.shape.email;
 const UserName = z
   .string()
   .trim()
@@ -26,11 +27,6 @@ const Active = z.union([
     .pipe(z.enum(['true', 'false']))
     .transform((value) => value === 'true'),
 ]);
-const Name = attributes({
-  givenName: Text.optional(),
-  familyName: Text.optional(),
-  formatted: Text.optional(),
-});
 const Email = attributes({
   value: Address,
   type: z.string().toLowerCase().optional(),
@@ -45,8 +41,8 @@ const Input = attributes({
     .optional(),
   userName: UserName,
   externalId: ExternalId.nullish(),
-  displayName: Text.nullish(),
-  name: Name.nullish(),
+  displayName: PersonNameIfAny,
+  name: NameParts.nullish(),
   emails: Emails.nullish(),
   active: Active.optional(),
 });
@@ -79,7 +75,7 @@ function userAttributes(input: z.infer<typeof Input>, defaultActive: boolean): S
 // Only POST and PUT infer a display name. PATCH must preserve unassigned values.
 export function userInput(body: unknown, defaultActive = true): ScimAttributes {
   const input = Input.parse(body);
-  input.displayName ??= attributeValue('name', Text.nullable(), fullName(input.name ?? null));
+  input.displayName ??= attributeValue('name', PersonName.nullable(), fullName(input.name ?? null));
   return userAttributes(input, defaultActive);
 }
 
@@ -98,12 +94,12 @@ function setName(draft: Draft, path: string, op: Op, value: unknown) {
     if (op === 'remove') {
       delete parts[key];
     } else {
-      parts[key] = attributeValue(`name.${key}`, Text, value);
+      parts[key] = attributeValue(`name.${key}`, PersonName, value);
     }
     draft.name = parts;
   } else if (path === 'name') {
     // A PATCH replacement leaves omitted sub-attributes intact (RFC 7644 §3.5.2.3).
-    draft.name = op === 'remove' ? null : { ...parts, ...attributeValue('name', Name, value) };
+    draft.name = op === 'remove' ? null : { ...parts, ...attributeValue('name', NameParts, value) };
   } else {
     throw invalidPath();
   }
@@ -166,7 +162,7 @@ function apply(draft: Draft, op: Op, path: string, value: unknown) {
       draft.externalId = remove ? null : attributeValue('externalId', ExternalId, value);
       return;
     case 'displayname':
-      draft.displayName = remove ? null : attributeValue('displayName', Text, value);
+      draft.displayName = remove ? null : attributeValue('displayName', PersonName, value);
       return;
     case 'active':
       // Taking the flag away says neither on nor off, so it turns nobody on or off.
