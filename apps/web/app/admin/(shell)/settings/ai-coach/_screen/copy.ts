@@ -17,7 +17,8 @@ export const COPY = {
   pictureHint: 'SVG, PNG, JPG or WebP. A portrait with a clear background looks best.',
   choosePicture: 'Choose a picture',
   removePicture: 'Remove',
-  pictureChanged: 'The picture was changed after you opened this page, so yours was not saved.',
+  pictureChanged:
+    'The picture was changed after you opened this page, so your change to it was not saved.',
   thereNow: 'The picture there now',
   noneNow: 'It was removed, so there is none now.',
   replaceAnyway: 'Use mine anyway',
