@@ -192,14 +192,15 @@ time has no end (a unique index), and rotations take turns under an advisory loc
 One line per event, with ids only: never a name, an address, a score or a comment. Each also
 carries the request's `reqId`.
 
-| Message              | Fields                                                                                                             |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `lti tool launched`  | `organisationId`, `userId`, `courseId`, `attemptId`, `toolId`, `launchId`, and `itemId` for a lesson               |
-| `lti launch failed`  | `launchId`, `error`, `stack` (error level): the install's own fault                                                |
-| `lti launch refused` | `organisationId`, `itemId`, `toolId`, `launchId` and `reason`: `http_address`, a lesson from when http was allowed |
-| `lti score taken`    | `toolId`, `organisationId`, `lineItemId`, `subject`                                                                |
-| `lti score ignored`  | the same and `reason`: `stale`, a score as new or newer is kept                                                    |
-| `lti score refused`  | the same and `reason`; `subject` only when the person is one the LMS knows                                         |
+| Message                     | Fields                                                                                                             |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `lti tool launched`         | `organisationId`, `userId`, `courseId`, `attemptId`, `toolId`, `launchId`, and `itemId` for a lesson               |
+| `lti launch failed`         | `launchId`, `error`, `stack` (error level): the install's own fault                                                |
+| `lti launch refused`        | `organisationId`, `itemId`, `toolId`, `launchId` and `reason`: `http_address`, a lesson from when http was allowed |
+| `lti score taken`           | `toolId`, `organisationId`, `lineItemId`, `subject`                                                                |
+| `lti score ignored`         | the same and `reason`: `stale`, a score as new or newer is kept                                                    |
+| `lti score refused`         | the same and `reason`; `subject` only when the person is one the LMS knows                                         |
+| `lti tool keys unavailable` | `toolId` and `reason` (error level): why its key set could not be read, as a code such as `ENOTFOUND`              |
 
 `subject` is the id the tool knows the person by (`lti_subjects`). A refusal's reason is one of
 `invalid_token`, `insufficient_scope`, `wrong_media_type`, `not_a_score`, `in_the_future`,
