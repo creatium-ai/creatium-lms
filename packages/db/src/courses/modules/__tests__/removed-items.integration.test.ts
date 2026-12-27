@@ -23,6 +23,7 @@ import { type AuditActor } from '../../../audit.js';
 import { findPage, savePage, sweepPages } from '../../../lesson-pages/index.js';
 import * as schema from '../../../schema.js';
 import { setPublished } from '../../authoring.js';
+import { markComplete } from '../../completion-mark.js';
 import { deleteCourse } from '../../delete.js';
 import {
   deleteOldItems,
@@ -96,6 +97,7 @@ async function finished(courseId: string, ...itemIds: string[]) {
     .insert(attempts)
     .values([mine, ...itemIds.map((itemId, i) => ({ ...mine, ...done, itemId, number: i + 2 }))]);
   return {
+    userId,
     enrolmentId: enrolment.id,
     course: async () =>
       (
@@ -204,6 +206,25 @@ describe('a lesson brought back', () => {
     expect((await all.course()).completedAt).toBeInstanceOf(Date);
     const scores = await t.db.select().from(attempts).where(eq(attempts.itemId, a));
     expect(scores).toMatchObject([{ progress: 1, completedAt: expect.any(Date) }]);
+  });
+
+  it('leaves a course that was marked as completed by hand as it is, and counts its lessons', async () => {
+    const { courseId, a } = await seeded();
+    await t.db.update(courses).set({ published: true }).where(eq(courses.id, courseId));
+    const { userId, course } = await finished(courseId, a);
+    const [day, reason] = ['2026-12-01', 'Done in class'];
+    await markComplete(t.db, author, { courseId, userId, day, reason });
+
+    const enrolment = async () =>
+      (await t.db.select().from(enrolments).where(eq(enrolments.userId, userId)))[0];
+    const marked = await enrolment();
+    await takeOut(courseId, a);
+    expect(await course()).toMatchObject({ progress: 0, completedAt: null });
+    await restore(courseId, a);
+
+    expect(await enrolment()).toEqual(marked);
+    expect(marked.completedReason).toBe(reason);
+    expect(await course()).toMatchObject({ progress: expect.closeTo(1 / 3), completedAt: null });
   });
 
   it('comes back once, and only into its own course', async () => {
