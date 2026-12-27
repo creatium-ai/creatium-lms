@@ -5,6 +5,7 @@ import { useRef, useState } from 'react';
 import type { Course } from '../../../../_api/course-shape';
 import { newId } from '../../../../_ui/new-id';
 import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
+import { useHasLeft } from '../../../../_ui/useHasLeft';
 import { copyCourseAction } from '../_actions/actions';
 import type { CopyResult } from '../_actions/copy';
 import { COPY_COURSE as C } from '../_copy/copy';
@@ -26,24 +27,35 @@ function whyNot(result: Exclude<CopyResult, { kind: 'copied' }>): string {
   return result.kind === 'no_room' ? result.why : failureText(result, C.refused);
 }
 
-/** Copies one course, then opens the copy, which is a draft. */
-export function useCopyCourse({ id, title }: Pick<Course, 'id' | 'title'>): Copying {
-  const router = useRouter();
-  const leaveStale = useFreshAfterLeaving();
-  const [busy, setBusy] = useState(false);
-  const [refused, setRefused] = useState<string | null>(null);
-  const sending = useRef(false);
+type Copied = Pick<Course, 'id' | 'title'>;
+
+function useAskForCopy({ id, title }: Copied): () => Promise<CopyResult> {
   // Kept until a copy answers: a press after a lost answer then makes no second one.
   const key = useRef<string | null>(null);
-  // Whatever fails here ends as no answer: the button must not stay busy.
-  const askForCopy = async (): Promise<CopyResult> => {
+  return async () => {
     try {
       key.current ??= newId();
-      return await copyCourseAction(id, defaultPhotoOf(title)?.name, key.current);
+      const result = await copyCourseAction(id, defaultPhotoOf(title)?.name, key.current);
+      if (result.kind === 'copied' || result.kind === 'copy_deleted') {
+        key.current = null;
+      }
+      return result;
     } catch {
+      // Whatever fails here ends as no answer: the button must not stay busy.
       return { kind: 'unreachable' };
     }
   };
+}
+
+/** Copies one course, then opens the copy, which is a draft. */
+export function useCopyCourse(course: Copied): Copying {
+  const router = useRouter();
+  const leaveStale = useFreshAfterLeaving();
+  const hasLeft = useHasLeft();
+  const [busy, setBusy] = useState(false);
+  const [refused, setRefused] = useState<string | null>(null);
+  const sending = useRef(false);
+  const askForCopy = useAskForCopy(course);
   const start = async () => {
     if (sending.current) {
       return;
@@ -52,12 +64,11 @@ export function useCopyCourse({ id, title }: Pick<Course, 'id' | 'title'>): Copy
     setBusy(true);
     setRefused(null);
     const result = await askForCopy();
-    if (result.kind === 'copied' || result.kind === 'copy_deleted') {
-      key.current = null;
-    }
     if (result.kind === 'copied') {
       // Busy until the copy is there: pressed again, it would make another one.
-      router.push(`${coursePath(result.id)}?copied=1`);
+      if (!hasLeft.current) {
+        router.push(`${coursePath(result.id)}?copied=1`);
+      }
       return;
     }
     sending.current = false;

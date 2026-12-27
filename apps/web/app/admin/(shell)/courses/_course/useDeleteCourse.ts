@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import type { Course } from '../../../../_api/course-shape';
 import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
+import { useHasLeft } from '../../../../_ui/useHasLeft';
 import { deleteCourseAction } from '../_actions/actions';
 import type { DeleteResult } from '../_actions/delete';
 import { DELETE_COPY as C } from '../_copy/delete';
@@ -28,6 +29,7 @@ export interface Deleting {
 export function useDeleteCourse(course: Course, onLeaving: (leaving: boolean) => void): Deleting {
   const router = useRouter();
   const leaveStale = useFreshAfterLeaving();
+  const hasLeft = useHasLeft();
   const { id, published } = course;
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<{ text: string; published: boolean } | null>(null);
@@ -45,7 +47,9 @@ export function useDeleteCourse(course: Course, onLeaving: (leaving: boolean) =>
     }));
     if (result.kind === 'deleted') {
       // Busy until the list is there.
-      router.push(`${listOf(course)}?deleted=1`);
+      if (!hasLeft.current) {
+        router.push(`${listOf(course)}?deleted=1`);
+      }
       return;
     }
     sending.current = false;

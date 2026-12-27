@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
+import { useHasLeft } from '../../../../_ui/useHasLeft';
 import { publishCourseAction } from '../_actions/actions';
 import type { PublishResult } from '../_actions/change';
 import { publishedPath } from './model';
@@ -18,6 +19,7 @@ export interface Publishing {
 export function usePublish(id: string): Publishing {
   const router = useRouter();
   const leaveStale = useFreshAfterLeaving();
+  const hasLeft = useHasLeft();
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<Publishing['outcome']>(null);
   const sending = useRef(false);
@@ -33,7 +35,9 @@ export function usePublish(id: string): Publishing {
     }));
     if (published && result.kind === 'done') {
       // Busy until the next page is there: this one already offers "Unpublish" underneath.
-      router.push(publishedPath(id));
+      if (!hasLeft.current) {
+        router.push(publishedPath(id));
+      }
       return;
     }
     sending.current = false;
