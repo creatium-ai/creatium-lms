@@ -32,6 +32,7 @@ export const AUDIT_ACTIONS = [
   'person.calendar_link_made',
   'person.calendar_link_renewed',
   'person.calendar_link_ended',
+  'role.exported',
   'role.given',
   'role.removed',
   'lti_tool.registered',

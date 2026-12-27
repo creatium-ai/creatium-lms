@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { schema } from '@open-lms/db';
 import { openTestDb, seedOrganisation, seedUnit, type OpenTestDb } from '@open-lms/db/testing';
@@ -11,6 +12,8 @@ beforeAll(async () => {
 afterAll(() => t.close());
 
 const PATH = '/roles/export';
+const records = () =>
+  t.db.select().from(schema.auditEvents).where(eq(schema.auditEvents.action, 'role.exported'));
 
 describe('the role assignment report', () => {
   it('keeps both sources of a company role and a separate grant over a team', async () => {
@@ -40,6 +43,15 @@ describe('the role assignment report', () => {
       '\ufeff"Name","Email","Status","Role","Scope","Unit","Unit ID","Source","Group path"',
     );
     expect(rows).toHaveLength(4);
+    const entries = (await records()).filter((row) => row.actorId === admin.id);
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({
+      organisationId: org,
+      targetType: 'organisation',
+      targetId: org,
+      createdAt: expect.any(Date),
+    });
+    expect(entries[0]!.details).toEqual({ lines: '4' });
     const company = `"${email}","active","manager","Company-wide","",""`;
     expect(rows).toEqual(
       expect.arrayContaining([
@@ -80,5 +92,6 @@ describe('the role assignment report', () => {
   it.each(['manager', 'author', 'auditor'] as const)('refuses the %s role', async (role) => {
     const viewer = await seedPrincipal(t, await seedOrganisation(t.db), role);
     await as(t, viewer).get(PATH).expect(403);
+    expect((await records()).some((row) => row.actorId === viewer.id)).toBe(false);
   });
 });

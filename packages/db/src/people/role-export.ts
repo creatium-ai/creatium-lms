@@ -1,4 +1,5 @@
 import { and, eq, sql } from 'drizzle-orm';
+import { type AuditActor, recordAudit } from '../audit.js';
 import {
   groupRoleMappings as mappings,
   orgUnits,
@@ -48,3 +49,12 @@ export async function roleAssignmentsForExport(
     source: fromMapping(row.source) ? 'idp-group' : row.source,
   }));
 }
+
+export const recordRoleExport = (db: Database, actor: AuditActor, rows: number): Promise<void> =>
+  db.transaction((tx) =>
+    recordAudit(tx, actor, {
+      action: 'role.exported',
+      targetId: actor.organisationId,
+      details: { lines: String(rows) },
+    }),
+  );

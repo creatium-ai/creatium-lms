@@ -1,5 +1,10 @@
 import { AUDIT_LIMITS } from '@open-lms/contracts';
-import { roleAssignmentsForExport, type Database } from '@open-lms/db';
+import {
+  recordRoleExport,
+  roleAssignmentsForExport,
+  type AuditActor,
+  type Database,
+} from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { toCsv } from '../http/csv.js';
 
@@ -23,13 +28,13 @@ const SOURCES = new Map([
 const SCOPE = { team: 'Team', division: 'Division' };
 
 /** Keep the stored role names so the two admin roles can be told apart. */
-export async function roleExport(db: Database, organisationId: string): Promise<string> {
+export async function roleExport(db: Database, actor: AuditActor): Promise<string> {
   const limit = AUDIT_LIMITS.exportRows;
-  const grants = await roleAssignmentsForExport(db, organisationId, limit);
+  const grants = await roleAssignmentsForExport(db, actor.organisationId, limit);
   if (!grants) {
     throw new ApiError('query_too_broad', `One file holds up to ${limit} role assignments.`);
   }
-  return toCsv(
+  const csv = toCsv(
     HEADER,
     grants.map((grant) => [
       grant.name,
@@ -43,4 +48,6 @@ export async function roleExport(db: Database, organisationId: string): Promise<
       grant.groupPath,
     ]),
   );
+  await recordRoleExport(db, actor, grants.length);
+  return csv;
 }
