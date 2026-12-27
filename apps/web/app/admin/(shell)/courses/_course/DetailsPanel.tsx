@@ -32,6 +32,8 @@ export interface DetailsPanelProps {
   /** What the course may read about a learner. */
   mayRead?: ReactNode;
   certificates?: ReactNode;
+  /** Only present for authors with catalog settings access. */
+  catalog?: ReactNode;
   /** What a course that opens an outside tool can open instead. */
   tools?: ToolChoicesView;
   learners?: Learners;
@@ -97,6 +99,7 @@ export function DetailsPanel(props: DetailsPanelProps): JSX.Element {
         </S.PanelCard>
         {props.certificates}
         {mayRead}
+        {props.catalog}
       </S.Stack>
       {assigned}
     </S.Columns>

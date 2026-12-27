@@ -2,6 +2,8 @@ import 'server-only';
 import {
   type AddPageBody,
   BrandPicture,
+  ItemPage,
+  type ItemParams,
   LessonPage,
   LessonPicture,
   SavedPage,
@@ -35,6 +37,14 @@ export const addLessonPicture = (body: unknown): Promise<ApiResult<LessonPicture
 
 export const readLessonPicture = (pictureId: string): Promise<ApiResult<BrandPicture>> =>
   callApi({ method: 'GET', path: one(PICTURES, pictureId), shape: BrandPicture });
+
+/** The words around the package of a lesson in one of the person's own courses. */
+export const readMyItemPage = (at: ItemParams): Promise<ApiResult<ItemPage>> =>
+  callApi({
+    method: 'GET',
+    path: `${one('/me/courses', at.courseId)}${one('/items', at.itemId)}/page`,
+    shape: ItemPage,
+  });
 
 /** A picture in a lesson of one of the person's own courses. */
 export const readMyLessonPicture = (at: ItemPictureParams): Promise<ApiResult<BrandPicture>> =>
