@@ -16,11 +16,20 @@ const said = (result: MarkResult, name: string) =>
     ? { ok: true, text: undone(name, result.completedAt) }
     : { ok: false, text: undoFailed(result, name) };
 
+/** Who the two dialogs about a mark are open for. */
+export interface OpenedMarks {
+  marking: Markable | null;
+  undoing: Markable | null;
+  mark: (who: Markable) => void;
+  undo: (who: Markable) => void;
+  /** Closes either, saved or not. */
+  close: () => void;
+}
+
 /** Marking a learner as complete, and taking that back, which is asked first. */
-export function useMarks(courseId: string, say: Say) {
+export function useMarks(courseId: string, say: Say, opened: OpenedMarks) {
   const router = useRouter();
-  const [marking, setMarking] = useState<Markable | null>(null);
-  const [undoing, setUndoing] = useState<Markable | null>(null);
+  const { undoing, close } = opened;
   const [busy, setBusy] = useState(false);
 
   const takeBack = async ({ userId, name, mark }: Markable): Promise<void> => {
@@ -31,25 +40,18 @@ export function useMarks(courseId: string, say: Say) {
     );
     say(said(result, name));
     setBusy(false);
-    setUndoing(null);
+    close();
     router.refresh();
   };
 
   return {
-    marking,
-    undoing,
+    ...opened,
     busy,
-    mark: (who: Markable) => setMarking(who),
-    undo: (who: Markable) => setUndoing(who),
-    close: () => {
-      setMarking(null);
-      setUndoing(null);
-    },
     send: ({ userId }: Markable, mark: Mark, was: Mark | null) =>
       markLearnerAction(courseId, userId, { ...mark, was }),
     onMarked: ({ name }: Markable) => {
       say({ ok: true, text: marked(name) });
-      setMarking(null);
+      close();
       router.refresh();
     },
     takeBack: () => (undoing && !busy ? takeBack(undoing) : Promise.resolve()),

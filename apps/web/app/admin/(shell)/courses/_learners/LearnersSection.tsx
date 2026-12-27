@@ -76,15 +76,14 @@ function freshOf(view: LearnersSectionProps['view'], row: LearnerRow) {
 }
 
 function PersonDates({ courseId, view, actions }: PersonDatesProps): JSX.Element | null {
-  const { dating: row, changeDue, say } = actions;
-  const close = () => changeDue(null);
+  const { dating: row, closeDates: close, say } = actions;
   if (!row) {
     return null;
   }
   const { own, end } = freshOf(view, row);
   const saved = (words: string) => () => {
     say(words);
-    actions.datesSaved();
+    close();
   };
   if (end) {
     return (
