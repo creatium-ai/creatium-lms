@@ -22,6 +22,23 @@ function shownPhoto(course: SavedCourse, values: FormValues): string | undefined
   return hasOne || values.title === course.title ? undefined : defaultPhotoOf(course.title)?.name;
 }
 
+/** A local upload or preview takes precedence over the picture already on the course. */
+function useCoverChoice(course: SavedCourse) {
+  const [upload, setUpload] = useState<PictureBody | null>(null);
+  const [made, setMade] = useState<string | null>(null);
+  const own =
+    addressOf(upload) ?? loadedPictureOf({ ...course, coverVersion: made ?? course.coverVersion });
+  /** What is chosen now: here, or before. */
+  const photoOf = ({ coverPhoto }: FormValues): string =>
+    coverPhoto || (own === null ? (course.coverPhoto ?? '') : '');
+  /** A picture was made, and it is the course's own already. */
+  const showMade = (version: string) => {
+    setUpload(null);
+    setMade(version);
+  };
+  return { own, photoOf, upload, setUpload, showMade };
+}
+
 /** The picture of a saved course while it is changed, and saving it with the rest. */
 export function useSavedCover(
   { course, rules, initial }: SeenForm,
@@ -29,15 +46,9 @@ export function useSavedCover(
 ) {
   const [knownAt, setKnownAt] = useState(course.updatedAt);
   const category = useShownCategory(initial.category, knownAt);
-  const [upload, setUpload] = useState<PictureBody | null>(null);
+  const { upload, ...choice } = useCoverChoice(course);
   const [isPictureLost, setIsPictureLost] = useState(false);
   const asked = isPictureLost ? { ...opened, coverBefore: course.coverVersion ?? null } : opened;
-  const [made, setMade] = useState<string | null>(null);
-  const own =
-    addressOf(upload) ?? loadedPictureOf({ ...course, coverVersion: made ?? course.coverVersion });
-  /** What is chosen now: here, or before. */
-  const photoOf = ({ coverPhoto }: FormValues): string =>
-    coverPhoto || (own === null ? (course.coverPhoto ?? '') : '');
 
   const save = async (values: FormValues): Promise<SaveResult> => {
     const result = await changeCourseAction(course.id, {
@@ -67,10 +78,5 @@ export function useSavedCover(
     const { updatedAt } = result;
     return { kind: 'no_picture', ...(sent.kind === 'no_picture' ? sent : {}), updatedAt };
   };
-  /** A picture was made, and it is the course's own already. */
-  const showMade = (version: string) => {
-    setUpload(null);
-    setMade(version);
-  };
-  return { own, photoOf, setUpload, showMade, hasUpload: upload !== null, save };
+  return { ...choice, hasUpload: upload !== null, save };
 }
