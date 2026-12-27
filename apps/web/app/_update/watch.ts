@@ -27,7 +27,8 @@ function isGone({ status, ok, redirected, headers }: Response): boolean {
 /** A failed script does not say why. Only a server that answers without the file was updated. */
 async function lookFor(file: string): Promise<void> {
   const answer = await fetch(file, { method: 'HEAD', cache: 'no-store' }).catch(() => null);
-  if (answer !== null && isGone(answer)) {
+  // One step can miss several scripts. The first of them has said it.
+  if (answer !== null && isGone(answer) && !isPageOld()) {
     markOld();
   }
 }
