@@ -1,4 +1,11 @@
-import { type PageBlock, type PageInline, type PageMark } from '@open-lms/contracts';
+import {
+  type PageBlock,
+  type PageCheckItem,
+  type PageInline,
+  type PageList,
+  type PageListItem,
+  type PageMark,
+} from '@open-lms/contracts';
 
 export const text = (value: string, ...marks: PageMark['type'][]): PageInline => ({
   type: 'text',
@@ -12,20 +19,22 @@ export const link = (value: string, href: string): PageInline => ({
 });
 export const br: PageInline = { type: 'hardBreak' };
 export const p = (...content: PageInline[]) => ({ type: 'paragraph' as const, content });
-export const li = (
-  ...content: Extract<PageBlock, { type: 'bulletList' }>['content'][0]['content']
-) => ({
-  type: 'listItem' as const,
+export const li = (...content: PageListItem['content']): PageListItem => ({
+  type: 'listItem',
   content,
 });
-export const ul = (...content: ReturnType<typeof li>[]) => ({
-  type: 'bulletList' as const,
+/** An item of a checklist, ticked or not. */
+export const check = (checked: boolean, ...content: PageCheckItem['content']): PageCheckItem => ({
+  type: 'taskItem',
+  attrs: { checked },
   content,
 });
-export const ol = (...content: ReturnType<typeof li>[]) => ({
-  type: 'orderedList' as const,
-  content,
-});
+export const tasks = (...content: PageCheckItem[]): PageList => ({ type: 'taskList', content });
+const list =
+  (type: 'bulletList' | 'orderedList') =>
+  (...content: PageListItem[]): PageList => ({ type, content });
+export const ul = list('bulletList');
+export const ol = list('orderedList');
 const heading = (level: 2 | 3, ...content: PageInline[]) => ({
   type: 'heading' as const,
   attrs: { level },
@@ -49,6 +58,8 @@ export const FORMS: Form[] = [
   { name: 'a heading', block: heading(2, text('First')), markdown: '## First' },
   { name: 'a heading under it', block: heading(3, text('Then')), markdown: '### Then' },
   { name: 'an empty heading', block: { ...heading(2), content: [] }, markdown: '##' },
+  { name: 'a paragraph that is only a line break', block: p(br), markdown: '\\' },
+  { name: 'a heading that is only a line break', block: heading(2, br), markdown: '## \\' },
   { name: 'bold', block: p(text('a '), text('b', 'bold'), text(' c')), markdown: 'a **b** c' },
   { name: 'italic', block: p(text('b', 'italic')), markdown: '*b*' },
   { name: 'underline', block: p(text('b', 'underline')), markdown: '++b++' },
@@ -107,6 +118,24 @@ export const FORMS: Form[] = [
       ),
     ),
     markdown: '- 1\n  1. 2\n     - 3\n       - 4\n         - 5',
+  },
+  {
+    name: 'a checklist',
+    block: tasks(check(true, p(text('a'))), check(false, p(text('b')))),
+    markdown: '- [x] a\n- [ ] b',
+  },
+  {
+    name: 'a checklist in a checklist, with more under an item',
+    block: tasks(
+      check(true, p(text('a')), tasks(check(false, p(text('b'))))),
+      check(false, p(text('c')), p(text('d')), ol(li(p(text('e'))))),
+    ),
+    markdown: '- [x] a\n  - [ ] b\n- [ ] c\n\n  d\n  1. e',
+  },
+  {
+    name: 'a checklist without words, and one that starts with a list',
+    block: tasks(check(true, { type: 'paragraph' }), check(false, ul(li(p(text('a')))))),
+    markdown: '- [x] [empty line]\n- [ ] - a',
   },
   {
     name: 'two paragraphs in one list item',
@@ -169,6 +198,16 @@ export const SIDE_BY_SIDE: { name: string; blocks: PageBlock[]; markdown: string
     ],
     markdown: '- a\n\n1. b\n\n- c\n\nd\n\n- e',
   },
+  {
+    name: 'a list and a checklist keep apart by their boxes, two checklists by their mark',
+    blocks: [
+      ul(li(p(text('a')))),
+      tasks(check(true, p(text('b')))),
+      tasks(check(false, p(text('c')))),
+      ul(li(p(text('d')))),
+    ],
+    markdown: '- a\n\n- [x] b\n\n* [ ] c\n\n- d',
+  },
 ];
 
 /** Text that looks like Markdown, and how it is written so it stays text. */
@@ -185,6 +224,7 @@ export const ESCAPED: [string, string][] = [
   ['# not a heading', '\\# not a heading'],
   ['> not a quote', '\\> not a quote'],
   ['- not a list', '\\- not a list'],
+  ['[x] no box', '\\[x\\] no box'],
   ['1. not a list', '1\\. not a list'],
   ['12) not a list', '12\\) not a list'],
   ['---', '\\---'],
