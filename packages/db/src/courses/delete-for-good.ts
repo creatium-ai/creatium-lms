@@ -12,6 +12,8 @@ import { holdDeleted } from './restore.js';
 
 /** How many days a deleted course can be brought back. */
 export const DELETED_COURSE_DAYS = 30;
+// In hours: a day is 23 or 25 of them when the clocks change where the database is.
+const KEPT_HOURS = DELETED_COURSE_DAYS * 24;
 /** At most this many go in one run. What is left waits for the next one. */
 const A_RUN = 500;
 
@@ -64,7 +66,7 @@ export const deleteCourseForGood = (
 const isOld = (db: Database | Transaction) =>
   and(
     isDeleted,
-    sql`${courses.deletedAt} < now() - make_interval(days => ${DELETED_COURSE_DAYS})`,
+    sql`${courses.deletedAt} < now() - make_interval(hours => ${KEPT_HOURS})`,
     openOrganisation(courses.organisationId),
     notExists(
       db.select({ id: enrolments.id }).from(enrolments).where(eq(enrolments.courseId, courses.id)),
