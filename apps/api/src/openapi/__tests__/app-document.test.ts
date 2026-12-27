@@ -26,6 +26,14 @@ const down = () => Promise.resolve(false);
 const noToken: Authenticate = () =>
   Promise.reject(new ApiError('unauthenticated', 'Sign in to continue'));
 
+// A strict empty object rejects every query key and exposes no parameters.
+function hasQueryParameters(query: z.ZodType | undefined) {
+  if (query instanceof z.ZodObject) {
+    return Object.keys(query.shape).length > 0;
+  }
+  return query !== undefined;
+}
+
 const routesOf = (server: Express) => server.locals.routes as RouteInfo[];
 // With every setting that adds a route, so a route some installs lack is described too.
 const { key: launchKey } = await testLaunchKey();
@@ -132,10 +140,7 @@ describe('the document of the real app', () => {
     const inQuery = (operation.parameters ?? []).filter((p: Json) => p.in === 'query');
 
     expect(inPath.map((p: Json) => p.name)).toEqual(describePath(route.path).parameters);
-    // A strict empty object rejects every query key and exposes no parameters.
-    const query = shapes?.query;
-    const empty = query instanceof z.ZodObject && Object.keys(query.shape).length === 0;
-    expect(inQuery.length > 0).toBe(query !== undefined && !empty);
+    expect(inQuery.length > 0).toBe(hasQueryParameters(shapes?.query));
     const read = shapes?.body ? JSON_TYPE : shapes?.rawBody;
     expect(Object.keys(operation.requestBody?.content ?? {})).toEqual(read ? [read] : []);
   });
