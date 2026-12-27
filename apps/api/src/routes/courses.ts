@@ -23,7 +23,6 @@ import {
   changesOf,
   logChanged,
   logCreated,
-  noSuchTool,
   seenOf,
   valuesOf,
 } from './course-content.js';
