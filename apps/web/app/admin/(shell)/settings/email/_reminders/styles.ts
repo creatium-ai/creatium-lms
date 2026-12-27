@@ -1,13 +1,47 @@
 'use client';
 
 import { styled } from '@mui/material/styles';
-import { Row } from '../../_shared/provider-styles';
+import { Checkbox } from '@open-lms/maker-ui';
 
-export const Days = styled(Row)(({ theme }) => ({
-  alignItems: 'flex-start',
+export { Legend, Privacy as DaysField } from '../../outside-tools/_screen/styles';
+
+export const Days = styled('div')(({ theme }) => ({
+  display: 'grid',
   gap: theme.maker.space.lg,
+  '&:not(:first-child)': { marginTop: theme.maker.space.md },
 }));
 
-export { Legend } from '../../outside-tools/_screen/styles';
-export { Privacy as DaysField } from '../../outside-tools/_screen/styles';
-export { Row as DayRow } from '../../_shared/provider-styles';
+export const DayRow = styled('div')(({ theme }) => ({
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: theme.maker.space.xs,
+  [theme.breakpoints.down('sm')]: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+  },
+}));
+
+export const Day = styled(Checkbox)(({ theme }) => {
+  const { border, controlHeight, controlPaddingX, corner, scale, surface } = theme.maker;
+  return {
+    alignItems: 'center',
+    minHeight: controlHeight.md,
+    paddingInline: controlPaddingX.sm,
+    border: '1px solid ' + border.input,
+    background: surface.actionSecondary,
+    borderRadius: corner.controlMd,
+    '&:has(input:checked)': {
+      background: scale.teal['50'],
+      borderColor: surface.action,
+      color: surface.action,
+    },
+    '&[data-disabled]:not(:has(input:checked))': { borderColor: border.default },
+    [theme.breakpoints.down('sm')]: { minHeight: controlHeight.input },
+  };
+});
+
+export const Footer = styled('div')(({ theme }) => ({
+  marginTop: theme.maker.space.lg,
+  borderTop: '1px solid ' + theme.maker.border.default,
+  paddingTop: theme.maker.space.sm,
+}));

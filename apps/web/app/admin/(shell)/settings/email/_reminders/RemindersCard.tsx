@@ -1,11 +1,11 @@
 'use client';
 
 import type { Reminders, ReminderSettings } from '@open-lms/contracts';
-import { Checkbox } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { EmailsCard, UnreadableCard } from '../_course-emails/EmailsCard';
 import { dayLabel, LEGENDS, NOTE, TITLE } from './copy';
 import { choicesOf, withDay, type DaysKey } from './days';
+import { ReminderPreview } from './ReminderPreview';
 import * as S from './styles';
 import { useReminders } from './useReminders';
 
@@ -21,7 +21,7 @@ function Days({ of, settings, onChange }: DaysProps): JSX.Element {
       <S.Legend>{LEGENDS[of]}</S.Legend>
       <S.DayRow>
         {choicesOf(settings, of).map((choice) => (
-          <Checkbox
+          <S.Day
             key={choice.day}
             label={dayLabel(choice.day)}
             checked={choice.isChosen}
@@ -51,6 +51,7 @@ function Card({ current }: { current: Reminders }): JSX.Element {
         <Days of="daysBefore" settings={shown} onChange={onChange} />
         <Days of="daysAfter" settings={shown} onChange={onChange} />
       </S.Days>
+      <ReminderPreview />
     </EmailsCard>
   );
 }

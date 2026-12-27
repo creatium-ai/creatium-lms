@@ -51,8 +51,8 @@ it('is only a switch while it is off, and shows the days once it is on', async (
       was: { enabled: false, ...DAYS },
     }),
   );
-  expect(ticked('Before')).toEqual([false, true, true]);
-  expect(ticked('After')).toEqual([true, true, false]);
+  expect(ticked('Before')).toEqual([true, false, true, false]);
+  expect(ticked('After')).toEqual([true, false, true, false]);
 });
 
 it('saves each day at once', async () => {
@@ -82,8 +82,8 @@ it('loses none of the days ticked while one is being saved', async () => {
   const wanted = { enabled: true, daysBefore: [7, 1, 14], daysAfter: [7, 14] };
   const was = { ...ON, daysBefore: [14, 7, 1] };
   expect(action).toHaveBeenLastCalledWith({ ...wanted, was });
-  expect(ticked('Before')).toEqual([true, true, true]);
-  expect(ticked('After')).toEqual([false, true, true]);
+  expect(ticked('Before')).toEqual([true, false, true, true]);
+  expect(ticked('After')).toEqual([false, false, true, true]);
 });
 
 it('keeps at least one day, and offers no fourth', () => {
@@ -115,8 +115,8 @@ it('shows what a colleague changed meanwhile, and goes on from there', async () 
   expect(
     await screen.findByText(/The reminders were changed since you opened this page/),
   ).toBeTruthy();
-  expect(ticked('Before')).toEqual([false, false, true, false]);
-  expect(ticked('After')).toEqual([false, false, false]);
+  expect(ticked('Before')).toEqual([false, true, false, false]);
+  expect(ticked('After')).toEqual([false, false, false, false]);
   fireEvent.click(box('After', '14 days'));
   await vi.waitFor(() =>
     expect(action).toHaveBeenLastCalledWith({ ...now, daysAfter: [14], was: now }),
@@ -152,7 +152,7 @@ it.each(LOST)('shows that it was saved after all, when %s', async (_case, lose) 
   await vi.waitFor(() =>
     expect(action).toHaveBeenLastCalledWith({ ...ON, daysAfter: [7, 14], was: saved }),
   );
-  expect(ticked('After')).toEqual([false, true, true]);
+  expect(ticked('After')).toEqual([false, false, true, true]);
   expect(screen.queryByRole('alert')).toBeNull();
 });
 
@@ -165,7 +165,7 @@ it.each<[string, RemindersResult, RegExp]>([
   fireEvent.click(toggle());
   expect(await screen.findByText(words)).toBeTruthy();
   expect(isOn()).toBe(true);
-  expect(ticked('After')).toEqual([true, true, false]);
+  expect(ticked('After')).toEqual([true, false, true, false]);
 });
 
 it.each<[string, () => Promise<null>]>([
@@ -220,4 +220,29 @@ it('says when reminders did not go out', () => {
 it('says so when it could not be read', () => {
   renderInTheme(<RemindersCard current={null} />);
   expect(screen.getByText(/could not be read/)).toBeTruthy();
+});
+
+it('keeps nonstandard saved days and offers three days before and after', async () => {
+  show({ daysBefore: [30, 7, 1], daysAfter: [] });
+  expect(box('Before', '30 days').checked).toBe(true);
+  expect(box('Before', '3 days').disabled).toBe(true);
+  fireEvent.click(box('After', '3 days'));
+  await vi.waitFor(() => expect(action).toHaveBeenCalledTimes(1));
+  expect(action.mock.calls[0]?.[0]).toMatchObject({ daysBefore: [30, 7, 1], daysAfter: [3] });
+});
+
+it('previews sample courses without links or a settings change', async () => {
+  show();
+  const see = screen.getByRole('button', { name: 'See the email' });
+  see.focus();
+  fireEvent.click(see);
+  const dialog = await screen.findByRole('dialog', { name: 'Reminder email preview' });
+  expect(within(dialog).getByText('Code of conduct')).toBeTruthy();
+  expect(within(dialog).getAllByRole('listitem')).toHaveLength(3);
+  expect(within(dialog).queryByRole('link')).toBeNull();
+  fireEvent.keyDown(dialog, { key: 'Escape' });
+  await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(document.activeElement).toBe(see);
+  expect(action).not.toHaveBeenCalled();
+  expect(read).not.toHaveBeenCalled();
 });
