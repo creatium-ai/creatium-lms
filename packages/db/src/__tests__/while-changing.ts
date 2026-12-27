@@ -14,6 +14,13 @@ async function isWaiting({ pool }: RealPostgres): Promise<boolean> {
   return rows.length > 0;
 }
 
+/** Until somebody waits for a lock that someone else holds. */
+export async function untilOneWaits(real: RealPostgres): Promise<void> {
+  while (!(await isWaiting(real))) {
+    await sleep(POLL_MS);
+  }
+}
+
 /**
  * For a change that has a transaction of its own: its commit would end the one around it, and
  * nothing would be held. This way it is saved only when the change around it is.
