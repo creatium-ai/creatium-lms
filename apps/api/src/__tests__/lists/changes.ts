@@ -133,6 +133,7 @@ export const CHANGES: Readonly<Record<string, Changes>> = {
     move: (id, to, company) =>
       sql`update enrolments set created_at = ${ENROLLED[to]} where course_id = ${id}
         and ${MINE(company)}`,
+    startsAgain: true,
     remove: (id, company) =>
       sql`delete from enrolments where course_id = ${id} and ${MINE(company)}`,
     add: (company) => Object.values(ENROLLED).map((at) => oneMoreCourse(company, at)),

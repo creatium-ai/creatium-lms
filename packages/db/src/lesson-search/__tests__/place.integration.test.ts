@@ -91,6 +91,34 @@ describe('the next page of the lessons found', () => {
     expect((await search(goes.who, goes.next))?.items).toMatchObject([{ courseId }]);
   });
 
+  it('has to start again when the last lesson shown is found by its description now', async () => {
+    const { who, next } = await afterTwo();
+    await setItem(who.items[1], { title: 'Updated', description: 'A guide' });
+    expect(await search(who, next, 10)).toBeNull();
+    const again = titlesOf(await search(who, undefined, 10));
+    expect(again).toEqual(['Guide 1', 'Guide 3', 'Guide 4', 'Guide 5', 'Updated']);
+  });
+
+  it('has to start again when the last lesson shown is found by its title now', async () => {
+    const who = await seedInModules(t.db, org, [
+      { ...LINK_ITEM, title: 'One', description: 'A guide' },
+      { ...LINK_ITEM, title: 'Two', description: 'A guide' },
+      { ...LINK_ITEM, title: 'Three', description: 'A guide' },
+    ]);
+    const { next } = (await search(who, undefined, 1))!;
+    await setItem(who.items[0], { title: 'Guide one' });
+    await setItem(who.items[2], { title: 'Guide three' });
+    expect(await search(who, next!)).toBeNull();
+    expect(titlesOf(await search(who, undefined, 3))).toEqual(['Guide one', 'Guide three', 'Two']);
+  });
+
+  it('has to start again when the person got the course of the last lesson anew', async () => {
+    const { who, next } = await afterTwo();
+    const createdAt = new Date('2100-01-01T00:00:00Z');
+    await t.db.update(enrolments).set({ createdAt }).where(eq(enrolments.id, who.id));
+    expect(await search(who, next)).toBeNull();
+  });
+
   it.each<[string, (who: InModules) => Promise<unknown>]>([
     [
       'a lesson came before it',
@@ -126,12 +154,15 @@ describe('the next page of the lessons found', () => {
 
   it('has to start again when a course that was one lesson has modules now', async () => {
     const who = await seedEnrolment(t.db, org, { ...LINK_CONTENT, description: 'Guide' });
-    const place = { tier: 1, at: '2100-01-01T00:00:00.000000Z', module: 0, item: 0, itemId: null };
-    const next = { ...place, courseId: who.courseId };
-    expect(await search(who, next)).toMatchObject({ items: [{}] });
+    const courseId = await seedCourse(t.db, org, { ...LINK_CONTENT, description: 'Guide' });
+    const createdAt = new Date('2020-01-01T00:00:00Z');
+    const { userId } = who;
+    await t.db.insert(enrolments).values({ organisationId: org, userId, courseId, createdAt });
+    const { next } = (await search(who, undefined, 1))!;
+    expect(await search(who, next!)).toMatchObject({ items: [{ courseId }] });
     const divided = { hasModules: true, kind: null, contentUrl: null, completionRule: null };
     await t.db.update(courses).set(divided).where(eq(courses.id, who.courseId));
-    expect(await search(who, next)).toBeNull();
+    expect(await search(who, next!)).toBeNull();
   });
 
   it('is not told apart for a lesson of another company and one that is not there', async () => {
