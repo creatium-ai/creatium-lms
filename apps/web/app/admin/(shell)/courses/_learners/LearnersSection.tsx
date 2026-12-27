@@ -15,7 +15,7 @@ import { LearnersBar } from './LearnersBar';
 import { LearnerDialog } from './LearnerDialog';
 import { ChangeDates } from './ChangeDates';
 import { datesSaved } from './dates-copy';
-import { LearnersList } from './LearnersList';
+import { BulkDates } from './BulkDates';
 import type { LearnersView, Listed } from './load';
 import type { LearnerRow } from './model';
 import { NoLearners } from './NoLearners';
@@ -26,12 +26,13 @@ import { useLearnerList } from './useLearnerList';
 type LearnerList = ReturnType<typeof useLearnerList>;
 
 interface LearnersProps {
+  courseId: string;
   view: Listed;
   list: LearnerList;
   actions?: LearnerActions;
 }
 
-function Learners({ view, list, actions }: LearnersProps): JSX.Element {
+function Learners({ courseId, view, list, actions }: LearnersProps): JSX.Element {
   const { pending, list: rows, go } = list.pages;
   const none = view.rows.length === 0;
   const [seen, setSeen] = useState<string | null>(null);
@@ -44,7 +45,14 @@ function Learners({ view, list, actions }: LearnersProps): JSX.Element {
           <NoLearners {...{ view, list }} canEnrol={actions !== undefined} />
         </Card>
       ) : (
-        <LearnersList rows={view.rows} busy={pending} onOpen={({ key }) => setSeen(key)} />
+        <BulkDates
+          key={`${courseId}/${list.address}/${view.after}`}
+          courseId={actions && courseId}
+          rows={view.rows}
+          busy={pending}
+          onOpen={({ key }) => setSeen(key)}
+          listRef={rows}
+        />
       )}
       {open ? <LearnerDialog row={open} actions={actions} onClose={() => setSeen(null)} /> : null}
       {view.after === null && view.next === null ? null : (
@@ -161,7 +169,11 @@ export function LearnersSection(props: LearnersSectionProps): JSX.Element {
       {view.kind === 'problem' ? (
         <SectionProblem text={learnersProblem(view.problem)} />
       ) : (
-        <Learners {...{ view, list }} actions={abilities.remove ? actions : undefined} />
+        <Learners
+          courseId={course.id}
+          {...{ view, list }}
+          actions={abilities.remove ? actions : undefined}
+        />
       )}
       <PersonDates courseId={course.id} view={view} actions={actions} />
       <ConfirmDialog
