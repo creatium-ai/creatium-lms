@@ -153,6 +153,20 @@ it.each([
   });
 });
 
+it('opens once for all the scripts of one step, also when an answer comes late', async () => {
+  let answerLate = (_answer: Response): void => undefined;
+  const late = new Promise<Response>((resolve) => (answerLate = resolve));
+  send.mockImplementationOnce(() => file('text/html')).mockReturnValueOnce(late);
+  open();
+  loseScript(CHUNK);
+  loseScript('/_next/static/chunks/its-other-half.js');
+  await waitFor(() => expect(notice()).toBeTruthy());
+  await closeNotice();
+  await act(async () => answerLate(await file('text/html')));
+  expect(send).toHaveBeenCalledTimes(2);
+  expect(notice()).toBeNull();
+});
+
 it.each([
   ['the connection is gone', CHUNK, () => Promise.reject(new TypeError('Failed to fetch'))],
   ['the script is there after all', CHUNK, () => file('application/javascript')],
