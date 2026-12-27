@@ -103,7 +103,7 @@ export const Ruler = styled('div')(({ theme }) => ({
   '&::before': {
     content: '""',
     position: 'absolute',
-    inset: '6px 0',
+    inset: '4px 0',
     background: theme.maker.surface.inset,
     borderBlock: `1px solid ${theme.maker.border.default}`,
   },
@@ -115,12 +115,12 @@ export const Ruler = styled('div')(({ theme }) => ({
     background: `repeating-linear-gradient(90deg, ${theme.maker.text.secondary} 0 1px, transparent 1px 12px)`,
   },
   '& > span': {
-    fontSize: 11,
+    fontSize: 13,
     background: theme.maker.surface.inset,
     color: theme.maker.text.secondary,
     flex: '0 0 14px',
     textAlign: 'center',
-    lineHeight: '14px',
+    lineHeight: '16px',
     zIndex: 1,
     marginLeft: 82,
     transform: 'translateX(7px)',
