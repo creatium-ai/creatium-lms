@@ -30,7 +30,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/cmi5/packages.ts nextVersion',
     'courses/scorm/insert.ts nextVersion',
     'lesson-pages/change.ts savePage',
-    'lesson-pages/copy.ts copyPage',
+    'lesson-pages/copy.ts copyHeld',
   ],
   'it looks for the course first, with the condition': [
     'courses/modules/removed.ts listRemovedItems',
@@ -77,7 +77,10 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'company-storage.ts replacedBytes',
     'company-storage.ts videoBytes',
     'lesson-pages/copy.ts isPageTaken',
-    'lesson-pages/sweep.ts sweepPages',
+    'lesson-pages/sweep.ts isOnNoPage',
+    'lesson-pages/sweep.ts isUnnamed',
+    'lesson-pages/sweep.ts unusedPages',
+    'lesson-pages/sweep.ts unusedPictures',
     'videos/sweep.ts claimVideoGarbage',
   ],
   'a category is counted for as long as a course of it can come back': [
