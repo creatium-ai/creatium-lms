@@ -99,7 +99,7 @@ describe('what a course was when a change to it was begun', () => {
   });
 
   it('holds nothing that is not compared', () => {
-    const was = { category: 'Sales' };
+    const was = { inOrder: true };
     expect(UpdateCourseBody.safeParse({ title: 'New', was }).success).toBe(false);
   });
 });

@@ -45,6 +45,20 @@ export async function changeElsewhere(
   expect(response.ok(), 'mock API changed it').toBe(true);
 }
 
+/** Someone else uploads a picture for a course. */
+export async function uploadCoverElsewhere(
+  request: APIRequestContext,
+  token: string,
+  id: string,
+  picture: Buffer,
+): Promise<void> {
+  const response = await request.put(`${MOCK_API_URL}/courses/${id}/picture`, {
+    headers: { authorization: `Bearer ${token}` },
+    data: { contentType: 'image/png', data: picture.toString('base64') },
+  });
+  expect(response.ok(), 'mock API took the picture').toBe(true);
+}
+
 /** Someone else gives a person another due date in a course, or takes it away. */
 export async function redateElsewhere(
   request: APIRequestContext,

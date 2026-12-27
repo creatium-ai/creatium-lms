@@ -139,7 +139,7 @@ describe('a change of a course, with what its form opened with', () => {
     });
     vi.mocked(updateCourse).mockClear();
     await changeCourse(COURSE_ID, given({ ...opened, category: 'Safety' }));
-    expect(sent()).toEqual({ category: 'Safety' });
+    expect(sent()).toEqual({ category: 'Safety', was: { category: 'Sales' } });
   });
 
   it('is no change to type the line breaks of a text the other way', async () => {
@@ -200,12 +200,19 @@ describe('a change of a course, with what its form opened with', () => {
   it.each([
     ['Field sales', 'Field sales'],
     [null, ''],
-  ])('says which category it has now (%j) when that is all they changed', async (stored, category) => {
-    const now = aCourse({ category: stored });
-    vi.mocked(updateCourse).mockResolvedValue({ ok: false, kind: 'conflict', paths: ['category'] });
-    vi.mocked(fetchCourse).mockResolvedValue({ ok: true, data: now });
-    expect(await change({ category: 'Safety' })).toEqual({ kind: 'category_moved', category });
-  });
+  ])(
+    'says which category it has now (%j) when that is all they changed',
+    async (stored, category) => {
+      const now = aCourse({ category: stored });
+      vi.mocked(updateCourse).mockResolvedValue({
+        ok: false,
+        kind: 'conflict',
+        paths: ['category'],
+      });
+      vi.mocked(fetchCourse).mockResolvedValue({ ok: true, data: now });
+      expect(await change({ category: 'Safety' })).toEqual({ kind: 'category_moved', category });
+    },
+  );
 
   it('says so too when the course cannot be read, and that it is gone when it is', async () => {
     vi.mocked(updateCourse).mockResolvedValue({ ok: false, kind: 'conflict', paths: ['title'] });

@@ -31,7 +31,12 @@ export function useSavedCover(
   const category = useShownCategory(initial.category, knownAt);
   const [upload, setUpload] = useState<PictureBody | null>(null);
   const [isPictureLost, setIsPictureLost] = useState(false);
-  const asked = isPictureLost ? { ...opened, coverBefore: course.coverVersion ?? null } : opened;
+  const coverVersion = course.coverVersion ?? null;
+  // Once one of its own may be stored, nobody knows which picture is someone else's.
+  const asked = {
+    ...opened,
+    ...(isPictureLost ? { coverBefore: coverVersion } : { coverVersion }),
+  };
   const own = addressOf(upload) ?? loadedPictureOf(course);
   /** What is chosen now: here, or before. */
   const photoOf = ({ coverPhoto }: FormValues): string =>

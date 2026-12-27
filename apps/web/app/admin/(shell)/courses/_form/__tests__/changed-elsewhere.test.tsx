@@ -1,5 +1,5 @@
 import { UpdateCourseBody } from '@open-lms/contracts';
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aCourse, anUploadedVideo } from '../../../../../../test/courses';
@@ -434,20 +434,20 @@ describe('a course somebody else changed while its form was open', () => {
 
   describe('and gave a picture of their own', () => {
     const [THEIRS, LATER] = [crypto.randomUUID(), crypto.randomUUID()];
-    const choose = async (name: string | RegExp) => {
-      if (screen.queryByRole('radio', { name }) === null) {
+    // A press outside of the pictures closes them.
+    const pictures = async () => {
+      Element.prototype.scrollIntoView = vi.fn();
+      const group = { name: COVER_COPY.pictures };
+      if (screen.queryByRole('radiogroup', group) === null) {
         await press(COVER_COPY.changeLabel);
       }
-      await userEvent.click(screen.getByRole('radio', { name }));
-    };
-    const aPhoto = () => {
-      const [, second] = screen.getAllByRole('radio');
-      return second as HTMLInputElement;
+      return within(screen.getByRole('radiogroup', group));
     };
     const choosePhoto = async () => {
-      Element.prototype.scrollIntoView = vi.fn();
-      await press(COVER_COPY.changeLabel);
-      await userEvent.click(aPhoto());
+      await userEvent.click((await pictures()).getAllByRole('radio')[1] as HTMLElement);
+    };
+    const chooseTheirs = async () => {
+      await userEvent.click((await pictures()).getByRole('radio', { name: COVER_COPY.own }));
     };
     const refused = () =>
       waitFor(() =>
@@ -476,7 +476,7 @@ describe('a course somebody else changed while its form was open', () => {
       type('Description', 'Mine');
       await save();
       await refused();
-      await choose(COVER_COPY.own);
+      await chooseTheirs();
       await save();
       await waitFor(() => expect(router.push).toHaveBeenCalled());
       expect(stored()).toMatchObject({ coverVersion: THEIRS, description: 'Mine' });
@@ -514,7 +514,7 @@ describe('a course somebody else changed while its form was open', () => {
       await addPicture();
       await save();
       await waitFor(() => expect(message()).toContain('but not the picture'));
-      await userEvent.click(aPhoto());
+      await choosePhoto();
       await save();
       await waitFor(() => expect(router.push).toHaveBeenCalled());
       expect(message()).toBe('');

@@ -1,5 +1,5 @@
 import 'server-only';
-import type { UpdateCourseBody } from '@open-lms/contracts';
+import type { CourseWas, UpdateCourseBody } from '@open-lms/contracts';
 import { z } from 'zod';
 import { fetchCourse } from '../../../../_api/courses';
 import type { ApiFailure } from '../../../../_api/admin-call';
@@ -17,6 +17,8 @@ interface Opened extends MaybePictured {
   values: FormValues;
   /** Its uploaded video. */
   videoId: string | null;
+  /** Its uploaded picture. Left out: not known, as one of its own may be stored by now. */
+  coverVersion?: string | null;
   /** When the course was last changed before the form opened with it. */
   updatedAt: string;
   /** Earlier saves that got no answer: each of them may have been stored. */
@@ -30,6 +32,7 @@ export const openedWith = <Values extends z.ZodType>(values: Values) =>
     updatedAt: z.string().max(40),
     unanswered: z.array(values).max(MOST_UNANSWERED),
     coverBefore: z.string().max(100).nullable().optional(),
+    coverVersion: z.guid().nullable().optional(),
   });
 
 /** Nothing was saved since the form opened, but for its own picture whose answer was lost. */
@@ -69,11 +72,28 @@ async function knownNow(
     : { ok: false, refusal: { kind: 'changed_meanwhile', now: seenFormOf(now.data) } };
 }
 
+interface Shown {
+  shownCategory?: string;
+  opened: Pick<Opened, 'coverVersion'>;
+}
+
+/** What the course had in place of a chosen category or photo. Not known: it is not compared. */
+const chosenOver = (
+  { category, coverPhoto }: UpdateCourseBody,
+  { shownCategory, opened: { coverVersion } }: Shown,
+): CourseWas => ({
+  ...(category === undefined || shownCategory === undefined
+    ? {}
+    : { category: shownCategory || null }),
+  ...(coverPhoto && coverVersion !== undefined ? { coverVersion } : {}),
+});
+
 /** Only the details that were changed on the form, each with what the course had before. */
 function changesSince(
   { title, description, objectives, content, ...rest }: UpdateCourseBody,
   values: FormValues,
   known: Known,
+  shown: Shown,
 ): UpdateCourseBody {
   const details = { title, description, objectives, content };
   const before = known.values;
@@ -83,10 +103,11 @@ function changesSince(
     (field) =>
       details[field] !== undefined && (!isSame(now, known, field) || isTidied(now, known, field)),
   );
+  const seen = { ...taken(was, changed), ...chosenOver(rest, shown) };
   return {
     ...rest,
     ...taken(details, changed),
-    ...(changed.length > 0 ? { was: taken(was, changed) } : {}),
+    ...(Object.keys(seen).length > 0 ? { was: seen } : {}),
   };
 }
 
@@ -114,7 +135,11 @@ export type ChangesToSave =
 export async function changesToSave(
   id: string,
   body: UpdateCourseBody,
-  { values, opened }: { values: FormValues; opened?: Opened },
+  {
+    values,
+    opened,
+    shownCategory,
+  }: { values: FormValues; opened?: Opened; shownCategory?: string },
 ): Promise<ChangesToSave> {
   if (!opened) {
     return { ok: true, changes: body };
@@ -124,7 +149,7 @@ export async function changesToSave(
     return known;
   }
   const own = { ...body, inOrder: orderToSave(values, opened) };
-  const changes = changesSince(own, values, known.was);
+  const changes = changesSince(own, values, known.was, { shownCategory, opened });
   return { ok: true, changes: isNothing(changes) ? null : changes, readAt: known.readAt };
 }
 
@@ -140,6 +165,9 @@ export async function refusalOf(id: string, failure: ApiFailure): Promise<Failur
   if (now.ok && failure.paths.includes('content') && rulesOf(now.data).contentFixed) {
     // It became a package or a tool by now, which this form does not replace.
     return { kind: 'conflict' };
+  }
+  if (now.ok && failure.paths.every((path) => path === 'category')) {
+    return { kind: 'category_moved', category: now.data.category ?? '' };
   }
   return { kind: 'changed_meanwhile', now: now.ok ? seenFormOf(now.data) : null };
 }
