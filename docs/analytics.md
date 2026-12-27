@@ -83,8 +83,8 @@ level, not only the ones on the page. The first column says what a row counts: t
 period before, now, by team, by course or by day. The teams are
 those at the top, or those right under the chosen one.
 
-Names that a spreadsheet would run as a formula (they start with `=`, `+`, `-` or `@`) are saved as
-text, with a `'` in front. If any part cannot be read, or there are more than 10,000 teams or
+Names that a spreadsheet could run as a formula are saved as text, with a `'` in front of the `=`,
+`+`, `-` or `@`. If any part cannot be read, or there are more than 10,000 teams or
 courses, no file is made and the page says so.
 
 **The people in every course** answers "who is late, in anything?" in one file: All learners, Done,
