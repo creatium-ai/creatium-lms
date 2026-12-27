@@ -1,7 +1,8 @@
 import type { CertificateDetails } from '@open-lms/contracts';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Certificate } from '../Certificate';
+import { renderInTheme as render } from '../../../../test/render';
+import { Certificate, CertificateButton } from '../Certificate';
 
 const award: CertificateDetails = {
   company: 'Northwind',
@@ -18,6 +19,15 @@ afterEach(() => {
 });
 
 describe('a printable certificate of completion', () => {
+  it('opens the award from a finished course and uses the configured company logo', async () => {
+    render(<CertificateButton award={award} brand={{ picture: '/sample.svg' }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Certificate' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Certificate' });
+    expect(within(dialog).getByText(award.recipient)).toBeTruthy();
+    expect(dialog.querySelector('img')?.getAttribute('src')).toBe('/sample.svg');
+    expect(within(dialog).getByRole('button', { name: 'Print or save as PDF' })).toBeTruthy();
+  });
+
   it('identifies the award and offers the browser print dialog', () => {
     const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
     render(<Certificate award={award} />);

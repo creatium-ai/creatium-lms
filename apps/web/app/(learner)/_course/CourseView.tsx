@@ -5,6 +5,7 @@ import type { JSX, ReactNode } from 'react';
 import type { MyCourse } from '../../_api/my-course';
 import { ActionLink } from '../../admin/_ui/parts';
 import type { AuthPaths } from '../../admin/_ui/StateActions';
+import { CertificateButton, type CertificateView } from '../_certificates/Certificate';
 import { accessOf } from '../_courses/access';
 import { AndAccess } from '../_courses/AccessLine';
 import { durationText, KIND_LABEL } from '../_courses/course-row';
@@ -24,6 +25,7 @@ import { useCourse, type Playable } from './use-course';
 
 export interface CourseViewProps {
   course: MyCourse;
+  certificate?: CertificateView;
   paths: AuthPaths;
   /** The new tab of "Open the page" was sent back here: the page did not open. */
   openFailed?: boolean;
@@ -108,7 +110,12 @@ function Page({ course, due, objectives, children }: PageProps): JSX.Element {
 }
 
 /** One course: what it is, how far the learner is, and the player for its kind. */
-export function CourseView({ course: source, paths, openFailed = false }: CourseViewProps) {
+export function CourseView({
+  course: source,
+  paths,
+  openFailed = false,
+  certificate,
+}: CourseViewProps) {
   const live = useCourse(source);
   const Frame = useLessonFrame();
   if (live.midway !== null) {
@@ -127,6 +134,7 @@ export function CourseView({ course: source, paths, openFailed = false }: Course
       ) : (
         <ClosedNotice endsAt={course.endsAt} ended={course.ended} />
       )}
+      {course.state === 'completed' && certificate ? <CertificateButton {...certificate} /> : null}
     </>
   );
   return Frame === null ? (
