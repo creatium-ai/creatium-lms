@@ -37,12 +37,16 @@ async function addModules(
 
 /** Each page is copied, as writing on in one course must not change the other. */
 async function withOwnPages(tx: Transaction, items: readonly ItemRow[]): Promise<NewItem[]> {
-  const pageIds = items.flatMap(({ pageId }) => pageId ?? []);
-  const copies = await copyPages(tx, pageIds);
-  const copyOf = new Map(pageIds.map((pageId, at) => [pageId, copies[at]]));
+  const written = items.flatMap(({ id, pageId }) => (pageId ? [{ id, pageId }] : []));
+  const copies = await copyPages(
+    tx,
+    written.map(({ pageId }) => pageId),
+  );
+  // By item: two of them can have one page.
+  const copyFor = new Map(written.map(({ id }, at) => [id, copies[at]]));
   return items.map(({ createdAt: _createdAt, updatedAt: _updatedAt, ...item }) => ({
     ...item,
-    pageId: item.pageId && copyOf.get(item.pageId),
+    pageId: copyFor.get(item.id) ?? null,
   }));
 }
 
