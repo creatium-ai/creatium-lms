@@ -1,9 +1,9 @@
 import { Cmi5Package, ScormPackage } from '@open-lms/contracts';
 import { z } from 'zod';
-import { UploadRefusal } from '../../../../_api/upload-refusal';
 import { CourseModules } from '../../../../_api/course-shape';
 import type { PackageKind } from '../../../../_api/package-kind';
-import { putFile, type PutEnd } from '../_upload/put-file';
+import { putFile } from '../_upload/put-file';
+import { noAnswer, notStored, refusalOf, type NotStored } from './refusal-of';
 
 const Added = z.union([ScormPackage, Cmi5Package]);
 export type AddedPackage = z.infer<typeof Added>;
@@ -31,10 +31,7 @@ export interface PackageTarget {
   place?: PackagePlace;
 }
 
-export type SendEnd =
-  | { ok: true; added: AddedPackage; stored?: StoredItem }
-  /** One of the API's codes, or `unreachable`, `unexpected`, `over_limit` or `file_unreadable`. */
-  | { ok: false; code: string; problems: string[]; limit?: number };
+export type SendEnd = { ok: true; added: AddedPackage; stored?: StoredItem } | NotStored;
 
 export interface PackageToSend extends PackageTarget {
   kind: PackageKind;
@@ -47,34 +44,15 @@ export type SendPackage = (
   signal: AbortSignal,
 ) => Promise<SendEnd>;
 
-type Answered = Extract<PutEnd, { kind: 'answered' }>;
-
-const no = (code: string, problems: string[] = []): SendEnd => ({ ok: false, code, problems });
-
-const TOO_LARGE = 413;
-
 function goodEnd(json: unknown, isPlaced: boolean): SendEnd {
   if (isPlaced) {
     const there = AddedThere.safeParse(json);
     return there.success
       ? { ok: true, added: there.data.package, stored: there.data }
-      : no('unexpected');
+      : notStored('unexpected');
   }
   const added = Added.safeParse(json);
-  return added.success ? { ok: true, added: added.data } : no('unexpected');
-}
-
-function endOf({ good, status, json }: Answered, isPlaced: boolean): SendEnd {
-  if (good) {
-    return goodEnd(json, isPlaced);
-  }
-  const refusal = UploadRefusal.safeParse(json);
-  if (refusal.success) {
-    const { code, paths = [], limit } = refusal.data.error;
-    return { ok: false, code, problems: paths, limit };
-  }
-  // A proxy in front of the LMS has a limit of its own, and answers with a page of its own.
-  return no(status === TOO_LARGE ? 'over_limit' : 'unexpected');
+  return added.success ? { ok: true, added: added.data } : notStored('unexpected');
 }
 
 const FOLDER = { module: 'modules', item: 'items' } as const;
@@ -90,7 +68,7 @@ export const sendPackage: SendPackage = async (what, onSent, signal) => {
   const url = addressOf(what);
   const end = await putFile({ url, type: 'application/zip', bytes: file }, onSent, signal);
   if (end.kind === 'answered') {
-    return endOf(end, what.place !== undefined);
+    return end.good ? goodEnd(end.json, what.place !== undefined) : refusalOf(end);
   }
-  return no(end.kind === 'lost' ? 'unreachable' : 'file_unreadable');
+  return noAnswer(end);
 };
