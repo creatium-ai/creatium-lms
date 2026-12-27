@@ -15,6 +15,7 @@ import { failure, type Answer } from './answers.ts';
 import { libraryContent } from './library.ts';
 import { hasTool, toolsAreOff, withAddress } from './lti-tools.ts';
 import { seedModules } from './modules-data.ts';
+import { publishedMeanwhile } from './published-meanwhile.ts';
 
 interface Divided {
   revision: number;
@@ -205,7 +206,7 @@ export function saveModules(
     return failure('modules_changed');
   }
   if (read.data.wasPublished === false && course.published) {
-    return failure('conflict', [{ path: 'wasPublished', message: 'mock: published meanwhile' }]);
+    return publishedMeanwhile();
   }
   const path = notInLibrary(token, read.data.modules);
   if (path) {

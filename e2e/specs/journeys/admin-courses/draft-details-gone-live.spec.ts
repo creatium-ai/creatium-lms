@@ -1,0 +1,70 @@
+import { expect, test } from '../../../fixtures/test';
+import { expectClearOfTabs } from '../../../helpers/clear-of-tabs';
+import { courseRequests, publishElsewhere } from '../../../helpers/courses-api';
+import { noMockApi } from '../../../helpers/mock-api';
+import { expectNoHorizontalOverflow } from '../../../helpers/layout';
+import { EDGE_SIZES, SIZES } from '../../../helpers/sizes';
+import { expectSound } from '../../../helpers/sound';
+import { aZip, SCORM } from '../../../helpers/zip-files';
+import { COURSES_PATH } from '../../../pages/courses-page';
+import { ModulesPage } from '../../../pages/modules-page';
+import { PackageUploadPage } from '../../../pages/package-upload-page';
+
+const NAME = 'Working safely at height';
+const NEW_NAME = 'Working at height';
+
+test.skip(noMockApi, 'signs in through the mock API');
+
+test('a new name for a draft that someone else published is saved on purpose', async ({
+  page,
+  request,
+  signInAs,
+}, testInfo) => {
+  const upload = new PackageUploadPage(page, 'dialog');
+  const { courses } = upload;
+  const token = await signInAs('author');
+  const patches = async () =>
+    (await courseRequests(request, token)).filter((line) => line.startsWith('PATCH /courses/'));
+
+  await test.step('a package saves the draft, and someone else publishes it', async () => {
+    await courses.startCourse(NAME);
+    await new ModulesPage(page).startPackage('Untitled');
+    await upload.choose(await aZip(testInfo, 'height.zip', SCORM));
+    await expect(upload.done).toBeVisible();
+    await courses.dialogButton('Done').click();
+    const log = await courseRequests(request, token);
+    const id = log.join('\n').match(/PUT \/courses\/([^/]+)\/modules/)?.[1] ?? '';
+    await publishElsewhere(request, token, id);
+  });
+
+  const message = courses.main.getByRole('alert').filter({ hasText: 'Someone else published' });
+  await test.step('saving another name says so, and learners still have the old one', async () => {
+    await courses.button('Back').click();
+    await courses.field('Course name').fill(NEW_NAME);
+    await courses.button('Next: add content').click();
+    await courses.toPreview(NEW_NAME);
+    await courses.button('Save as draft').click();
+    await expect(message).toContainText('what you changed is not saved yet');
+    await expect(message).toBeFocused();
+    expect(await patches()).toHaveLength(1);
+    await expectClearOfTabs(message);
+    await expectSound(page);
+  });
+
+  await test.step('it can be read at every size', async () => {
+    const before = page.viewportSize();
+    for (const size of [...SIZES, ...EDGE_SIZES]) {
+      await page.setViewportSize(size);
+      await expect(message).toBeVisible();
+      await expectNoHorizontalOverflow(page);
+    }
+    await page.setViewportSize(before ?? { width: 1280, height: 720 });
+  });
+
+  await test.step('saving again is on purpose', async () => {
+    await courses.button('Save as draft').click();
+    await expect(page).toHaveURL(new RegExp(`${COURSES_PATH}/[^/?]+$`));
+    await expect(courses.heading(NEW_NAME)).toBeVisible();
+    expect(await patches()).toHaveLength(2);
+  });
+});

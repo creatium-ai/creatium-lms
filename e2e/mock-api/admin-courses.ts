@@ -29,6 +29,7 @@ import {
 } from './admin-modules.ts';
 import { failure, type Answer, type SentCode } from './answers.ts';
 import { changedMeanwhile, type SeenBefore } from './changed-meanwhile.ts';
+import { goesLiveUnseen, publishedMeanwhile } from './published-meanwhile.ts';
 import {
   changeDates,
   changeRuleDue,
@@ -315,7 +316,11 @@ function change(call: Call, course: Course): Answer {
   if (refused) {
     return refused;
   }
-  const { was: _, ...body } = call.body as Call['body'] & SeenBefore;
+  const {
+    was: _,
+    wasPublished,
+    ...body
+  } = call.body as Call['body'] & SeenBefore & { wasPublished?: boolean };
   const content =
     body.content === undefined ? course.content : stored(body.content, course.content);
   const next = {
@@ -328,6 +333,9 @@ function change(call: Call, course: Course): Answer {
   const kindFixed = isStarted(call, course) && next.content?.kind !== course.content?.kind;
   if (kindFixed || (course.published && !canOpen(call.token, next))) {
     return failure('conflict');
+  }
+  if (goesLiveUnseen(course, next, wasPublished)) {
+    return publishedMeanwhile();
   }
   return ok(counted(call.token, Object.assign(course, next)));
 }
