@@ -15,6 +15,8 @@ export interface ConnectorDetails {
   'connector.own_disconnected': OfProvider;
   'connector_app.saved': OfProvider;
   'connector_app.removed': AppRemoved;
+  /** Someone's own account, ended because they left. About them, so the log can say whose it was. */
+  'person.account_disconnected': OfProvider;
 }
 
 type ConnectorAction = keyof ConnectorDetails;
@@ -42,6 +44,7 @@ export const CONNECTOR_DETAILS: {
   'connector.own_disconnected': provider,
   'connector_app.saved': provider,
   'connector_app.removed': appRemoved,
+  'person.account_disconnected': provider,
 };
 
 export const CONNECTOR_TARGETS: Record<ConnectorAction, string> = {
@@ -51,4 +54,5 @@ export const CONNECTOR_TARGETS: Record<ConnectorAction, string> = {
   'connector.own_disconnected': 'connector',
   'connector_app.saved': 'connector_app',
   'connector_app.removed': 'connector_app',
+  'person.account_disconnected': 'person',
 };

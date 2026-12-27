@@ -1,3 +1,5 @@
+import { nobodyIn } from '../audit-actor.js';
+import { recordAudit, type Transaction } from '../audit.js';
 import { openOrganisation } from '../company-access.js';
 import { and, eq, exists, inArray, isNotNull, isNull, lt, notInArray, sql } from 'drizzle-orm';
 import { connectorConnections, users } from '../schema.js';
@@ -14,16 +16,12 @@ export interface EndedConnection extends SealedKey {
 /** Long enough to put back a setting that was lost by mistake. */
 export const DAYS_WITHOUT_APP = 7;
 
-/**
- * Deletes the own accounts of everyone who was deactivated or removed, with what was read from
- * them. The sealed keys are returned, to be revoked. Two servers never get the same one.
- */
-export function removeEndedConnections(db: Database): Promise<EndedConnection[]> {
-  const ended = db
+const deleteEnded = async (tx: Transaction) => {
+  const ended = tx
     .select({ id: users.id })
     .from(users)
     .where(and(eq(users.id, connectorConnections.userId), eq(users.status, 'deactivated')));
-  return db
+  return tx
     .delete(connectorConnections)
     .where(and(exists(ended), openOrganisation(connectorConnections.organisationId)))
     .returning({
@@ -34,6 +32,25 @@ export function removeEndedConnections(db: Database): Promise<EndedConnection[]>
       sealedWith: connectorConnections.sealedWith,
       readyMadeClientId: connectorConnections.readyMadeClientId,
     });
+};
+
+/**
+ * Deletes the own accounts of everyone who was deactivated or removed, with what was read from
+ * them. The sealed keys are returned, to be revoked. Two servers never get the same one.
+ */
+export function removeEndedConnections(db: Database): Promise<EndedConnection[]> {
+  return db.transaction(async (tx) => {
+    const gone = await deleteEnded(tx);
+    for (const { organisationId, userId, provider } of gone) {
+      await recordAudit(tx, nobodyIn(organisationId), {
+        action: 'person.account_disconnected',
+        // Never null: the company's own connections have no person who could have left.
+        targetId: userId as string,
+        details: { provider },
+      });
+    }
+    return gone;
+  });
 }
 
 /**

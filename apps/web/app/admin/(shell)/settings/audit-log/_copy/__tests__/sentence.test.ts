@@ -76,6 +76,13 @@ describe('the sentence', () => {
 });
 
 describe('what the sentence does not say', () => {
+  it('is where the account was that ended with somebody leaving', () => {
+    const details = { provider: 'google_drive' };
+    const ended = row({ action: 'person.account_disconnected', actor: null, details });
+    expect(said(ended)).toBe('The system disconnected an account of Farid Haddad');
+    expect(ended.facts).toEqual(['Connector: Google Drive']);
+  });
+
   it('is how many people a removed connector was used by', () => {
     const subject = party('connector_app', null, 'deleted');
     const removed = (disconnected: string) =>

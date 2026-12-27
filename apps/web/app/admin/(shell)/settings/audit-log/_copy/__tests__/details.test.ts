@@ -36,6 +36,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'person.two_step_off': ['person', {}],
   'person.google_linked': ['person', {}],
   'person.google_unlinked': ['person', {}],
+  'person.account_disconnected': ['person', { provider: 'google_drive' }],
   'person.calendar_link_made': ['person', {}],
   'person.calendar_link_renewed': ['person', {}],
   'person.calendar_link_ended': ['person', {}],

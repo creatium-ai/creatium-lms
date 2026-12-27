@@ -29,6 +29,7 @@ export const AUDIT_ACTIONS = [
   'person.two_step_off',
   'person.google_linked',
   'person.google_unlinked',
+  'person.account_disconnected',
   'person.calendar_link_made',
   'person.calendar_link_renewed',
   'person.calendar_link_ended',
