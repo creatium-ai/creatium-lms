@@ -41,6 +41,7 @@ import { startMovingIn } from './move-in/worker.js';
 import { s3MediaStore } from './storage/media-store.js';
 import { s3Settings } from './storage/s3-store.js';
 import { videoLimits } from './videos/settings.js';
+import { startNextCourses } from './next-courses/look.js';
 import { startPageSweep } from './lesson-pages/sweep.js';
 import { startPackageSweep } from './scorm/package/sweep.js';
 import { startVideoSweep } from './videos/sweep.js';
@@ -167,6 +168,7 @@ process.once('SIGTERM', () => {
 });
 
 startPageSweep(db, logTo(logger));
+startNextCourses(db, logTo(logger));
 startMailSweep(db, logTo(logger));
 if (sampleCourses) {
   startReadyCourses(db, sampleCourses, logTo(logger));

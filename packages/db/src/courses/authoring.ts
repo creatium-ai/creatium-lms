@@ -24,6 +24,7 @@ import {
 import { dropPicture, inPlaceOfOthers } from './cover.js';
 import { publishModules, type PublishResult } from './modules/publish.js';
 import { notDeleted } from './not-deleted.js';
+import { endUploadsFor } from './opens-another.js';
 
 export { type CourseContentValues, type CourseKindName, type CourseRow, type LinkShown };
 export { type CourseChanges };
@@ -138,9 +139,8 @@ export async function changeCourse(
   const { content } = changes;
   // Held to the end, and a launch asks for a share of the same row: the kind cannot change
   // between this look at the attempts and the write.
-  const { kind, published, hasModules, videoId } = courses;
   const [current] = await tx
-    .select({ kind, published, hasModules, videoId })
+    .select()
     .from(courses)
     .where(inOrganisation(organisationId, id))
     .for('update');
@@ -161,6 +161,7 @@ export async function changeCourse(
     .where(inOrganisation(organisationId, id))
     .returning();
   await dropPicture(tx, course);
+  await endUploadsFor(tx, current, course, held);
   if (actor && course.videoId === null) {
     await recordDetached(tx, actor, id, current.videoId);
   }

@@ -122,6 +122,15 @@ describe('doing it again on what someone else saved in between', () => {
     expect(clashesOf(sides, draft, draft)).toEqual({ shown: [], gone: [] });
   });
 
+  it('leaves the name they gave a page whose words went into a new one here', () => {
+    const page = (pageId: string) => ({ content: { kind: 'page', pageId } }) as const;
+    const base = [module('m1', item('a', page('one')))];
+    const stored = [module('m1', item('a', { ...page('one'), title: 'Theirs' }))];
+    const log: Change[] = [{ do: 'change_item', home, item: item('a', page('two')) }];
+    const { draft } = redo({ base, stored }, log);
+    expect(draft[0]?.items[0]).toMatchObject({ ...page('two'), title: 'Theirs' });
+  });
+
   it('names what both changed, and what was removed there and kept here', () => {
     const stored = theirs(
       rename('m1', 'Theirs'),

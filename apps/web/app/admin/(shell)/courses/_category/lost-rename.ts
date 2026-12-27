@@ -1,6 +1,13 @@
 import type { SectionMessage } from '../_course/section-parts';
 import { categoriesInUseAction } from './actions';
-import { goneText, renamedAlreadyText, mergedAlreadyText, unknownText } from './category-copy';
+import {
+  eitherText,
+  goneText,
+  mergedAlreadyText,
+  renamedAlreadyText,
+  unknownText,
+} from './category-copy';
+import type { CategoryInUse } from './rename';
 import { sameCategory } from './same-category';
 
 /** A rename that was sent and got no answer. */
@@ -10,26 +17,43 @@ export interface Tried {
   merge: boolean;
 }
 
+/** The names that were sent and are in use now, each with whether it was in use before too. */
+function thereNow(tried: readonly Tried[], inUse: readonly CategoryInUse[]) {
+  const found = new Map<string, boolean>();
+  for (const { to, merge } of tried) {
+    const now = inUse.find(({ name }) => sameCategory(name, to));
+    if (now) {
+      found.set(now.name, merge || found.get(now.name) === true);
+    }
+  }
+  return [...found].map(([name, wasThere]) => ({ name, wasThere }));
+}
+
 /**
  * What to say when a category is gone that one of these may have renamed. The person's own rename
- * is not put on somebody else: the new name being there ends it.
+ * is not put on somebody else: the new name being there ends it. With two of them there, a
+ * colleague may have made one, and which one has the courses is not known.
  */
 export async function afterTries(from: string, tried: readonly Tried[]): Promise<SectionMessage> {
   const inUse = await categoriesInUseAction().catch(() => null);
   if (inUse === null) {
     return { ok: false, text: unknownText(from) };
   }
-  // A new name that is there shows more than one a merge was to go into, and a later try more
-  // than an earlier one.
-  const byWhatTheyShow = [...tried].reverse().sort((a, b) => Number(a.merge) - Number(b.merge));
-  for (const { to, merge } of byWhatTheyShow) {
-    const now = inUse.find(({ name }) => sameCategory(name, to));
-    if (now) {
-      // A name that was in use before the merge shows nothing of where the courses went.
-      return merge
-        ? { ok: false, text: mergedAlreadyText(from, now.name) }
-        : { ok: true, text: renamedAlreadyText(from, now.name) };
-    }
+  const [one, ...more] = thereNow(tried, inUse);
+  if (!one) {
+    return { ok: false, text: goneText(from) };
   }
-  return { ok: false, text: goneText(from) };
+  if (more.length > 0) {
+    return {
+      ok: false,
+      text: eitherText(
+        from,
+        [one, ...more].map(({ name }) => name),
+      ),
+    };
+  }
+  // A name that was in use before the merge shows nothing of where the courses went.
+  return one.wasThere
+    ? { ok: false, text: mergedAlreadyText(from, one.name) }
+    : { ok: true, text: renamedAlreadyText(from, one.name) };
 }

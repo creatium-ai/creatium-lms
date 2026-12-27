@@ -1,6 +1,6 @@
 'use client';
 
-import type { CaptionLanguage } from '@open-lms/contracts';
+import type { CaptionsList } from '@open-lms/contracts';
 import { Breadcrumbs, PageHeader } from '@open-lms/maker-ui';
 import { useEffect, useRef, type JSX } from 'react';
 import { ShellLink } from '../../../_ui/parts';
@@ -14,11 +14,8 @@ import { CaptionsRows } from './CaptionsRows';
 import { useCaptions } from './useCaptions';
 
 /** The captions of one uploaded video. It knows the file only, so any page can show it. */
-export function VideoCaptions(props: {
-  videoId: string;
-  languages: readonly CaptionLanguage[];
-}): JSX.Element {
-  const desk = useCaptions(props.videoId, props.languages);
+export function VideoCaptions(props: { videoId: string; captions: CaptionsList }): JSX.Element {
+  const desk = useCaptions(props.videoId, props.captions);
   const feedback = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (desk.message) {
@@ -41,10 +38,10 @@ export interface CaptionsScreenProps {
   course: { id: string; title: string };
   videoId: string;
   /** Null when they could not be read. */
-  languages: readonly CaptionLanguage[] | null;
+  captions: CaptionsList | null;
 }
 
-export function CaptionsScreen({ course, videoId, languages }: CaptionsScreenProps): JSX.Element {
+export function CaptionsScreen({ course, videoId, captions }: CaptionsScreenProps): JSX.Element {
   const trail = [
     { label: 'Courses', href: COURSES_PATH },
     { label: course.title, href: coursePath(course.id) },
@@ -57,10 +54,11 @@ export function CaptionsScreen({ course, videoId, languages }: CaptionsScreenPro
         description={C.shared}
         breadcrumbs={<Breadcrumbs items={trail} linkComponent={ShellLink} />}
       />
-      {languages === null ? (
+      {captions === null ? (
         <SectionProblem text={C.unread} />
       ) : (
-        <VideoCaptions videoId={videoId} languages={languages} />
+        // Another video starts anew: nothing chosen or asked for the one before goes to it.
+        <VideoCaptions key={videoId} videoId={videoId} captions={captions} />
       )}
     </Page>
   );
