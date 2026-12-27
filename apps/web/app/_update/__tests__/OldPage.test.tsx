@@ -122,8 +122,15 @@ const loseScript = (src: string): void => {
 };
 const CHUNK = '/_next/static/chunks/writer.js';
 
-it('says the same when a script of the page is no longer there', async () => {
-  send.mockResolvedValue(new Response('', { status: 404 }));
+const file = (type: string, status = 200) =>
+  Promise.resolve(new Response('', { status, headers: { 'content-type': type } }));
+
+it.each([
+  ['nothing', () => file('text/plain', 404)],
+  // As the server does: the pages of learners answer every address that it does not know.
+  ['a page', () => file('text/html; charset=utf-8')],
+])('says the same when %s stands where a script was', async (_name, answer) => {
+  send.mockImplementation(answer);
   open();
   loseScript(CHUNK);
   await waitFor(() => expect(notice()).toBeTruthy());
@@ -135,7 +142,8 @@ it('says the same when a script of the page is no longer there', async () => {
 
 it.each([
   ['the connection is gone', CHUNK, () => Promise.reject(new TypeError('Failed to fetch'))],
-  ['the script is there after all', CHUNK, () => Promise.resolve(new Response())],
+  ['the script is there after all', CHUNK, () => file('application/javascript')],
+  ['the server is not well', CHUNK, () => file('text/html', 502)],
   ['it is of another site', 'https://player.example.org/api.js', notFound],
 ])('says nothing of an update when a script fails and %s', async (_name, src, answer) => {
   send.mockImplementation(answer);
