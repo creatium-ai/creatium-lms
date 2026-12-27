@@ -25,3 +25,7 @@ export function notStored(err: unknown): ApiError {
   const cause = new Error(reason, { cause: err });
   return new ApiError('storage_unavailable', full ? MAYBE_FULL : NOT_NOW, undefined, { cause });
 }
+
+/** Files that no record names may be removed after some hours, and these may have been. */
+export const tookTooLong = (): ApiError =>
+  new ApiError('storage_unavailable', 'Storing the files took too long. Try again.');

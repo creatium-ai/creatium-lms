@@ -6,15 +6,13 @@ import {
   expectFiles,
   forgetPackageLeftovers,
 } from '@open-lms/db';
-import { ApiError, reasonOf } from '../errors.js';
+import { reasonOf } from '../errors.js';
+import { tookTooLong } from '../storage/storage-errors.js';
 import { type CheckedFile } from './check-file.js';
 import { type ImportContext } from './import.js';
 import { newCourse } from './new-course.js';
 import { deletedSince } from './once.js';
 import { type Places, placesFor, prefixesOf, storeUploads } from './store-uploads.js';
-
-const tookTooLong = (): ApiError =>
-  new ApiError('storage_unavailable', 'Storing the files took too long. Try again.');
 
 /** What cannot be removed now stays on the list of the sweep, which comes for it later. */
 async function removeUploads({ db, stores, log }: ImportContext, places: Places): Promise<void> {

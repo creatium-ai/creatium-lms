@@ -1,7 +1,7 @@
 export { captionsIn } from './captions.js';
 export * from './new-course.js';
 export { courseAfterFailure, fromFileId } from './once.js';
-export { expectFiles } from './new-files.js';
+export { expectFiles, FilesGoneError, isStillExpected, withExpectedFiles } from './new-files.js';
 export {
   type CourseContents,
   type CourseLimits,
