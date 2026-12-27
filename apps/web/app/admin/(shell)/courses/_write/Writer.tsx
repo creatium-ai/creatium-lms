@@ -35,10 +35,19 @@ function useScreen() {
   return { screen, isLost, load };
 }
 
-function NotOpened({ onAgain, onClose }: { onAgain: () => void; onClose: () => void }) {
+interface NotOpenedProps {
+  onAgain: () => void;
+  onClose: PageWriterProps['onClose'];
+}
+
+function NotOpened({ onAgain, onClose }: NotOpenedProps) {
   const { isOld } = useOldPage();
   // The notice of the update says why, and trying again would not help.
-  useEffect(() => (isOld ? onClose() : undefined), [isOld, onClose]);
+  useEffect(() => {
+    if (isOld) {
+      void onClose();
+    }
+  }, [isOld, onClose]);
   return (
     <Dialog
       open={!isOld}
@@ -46,7 +55,7 @@ function NotOpened({ onAgain, onClose }: { onAgain: () => void; onClose: () => v
       phone="sheet"
       title={C.title}
       description={C.body}
-      onClose={onClose}
+      onClose={() => void onClose()}
       closeLabel={C.back}
       actions={<Button onClick={onAgain}>{C.again}</Button>}
     />

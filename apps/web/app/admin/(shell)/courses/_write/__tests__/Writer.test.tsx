@@ -19,7 +19,8 @@ async function open({ isOld = false } = {}) {
     page.markOld();
   }
   const { Writer } = await vi.importActual<typeof WriterModule>('../Writer');
-  const onClose = vi.fn();
+  // The library's own way back reads the page again, so it hands back a promise.
+  const onClose = vi.fn(async () => true);
   renderInTheme(<Writer {...props} onClose={onClose} />);
   return onClose;
 }
@@ -52,4 +53,5 @@ it('goes back to the course when the page is from before an update: the notice s
   await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(script.load).toHaveBeenCalledTimes(1);
+  expect(cleanup).not.toThrow();
 });
