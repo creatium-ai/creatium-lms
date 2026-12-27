@@ -20,10 +20,14 @@ export function useExpired(expiresAt: string): boolean {
   return isClient && isExpired(expiresAt, new Date());
 }
 
-/** How its mail went. Until the browser knows what now is, one without an answer is on its way. */
-export function useMailNow(invite: PersonInvite): ReturnType<typeof mailNow> {
+/**
+ * How its mail went. Until the browser knows what now is, one without an answer is on its way.
+ * `unanswered`: sending it here just ended without one, so it is not on its way any more.
+ */
+export function useMailNow(invite: PersonInvite, unanswered: boolean): ReturnType<typeof mailNow> {
   const isClient = useIsClient();
-  return mailNow(invite, new Date(isClient ? Date.now() : invite.sentAt));
+  const mail = mailNow(invite, new Date(isClient ? Date.now() : invite.sentAt));
+  return mail === 'sending' && unanswered ? 'unsure' : mail;
 }
 
 /** "3 days ago", once the browser knows what now is. */

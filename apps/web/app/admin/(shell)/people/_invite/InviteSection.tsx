@@ -39,8 +39,7 @@ function MailFact({ mail, canResend }: { mail: NotMailed; canResend: boolean }):
 /** When the invite went out, and until when its link works or that it ran out. */
 function InviteFacts({ invite, canResend, unsure }: FactsProps): JSX.Element {
   const expired = useExpired(invite.expiresAt);
-  const known = useMailNow(invite);
-  const mail = known === 'sending' && unsure ? 'unsure' : known;
+  const mail = useMailNow(invite, unsure);
   return (
     <P.Facts>
       {mail === 'sent' || mail === 'sending' ? null : (

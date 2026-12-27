@@ -73,14 +73,12 @@ function useSaid() {
   return { said, refuse, done, forget };
 }
 
-/** Sends an invite again or cancels it, one at a time, and keeps how it ended. */
-export function useInviteActions() {
-  const { said, refuse, done, forget } = useSaid();
-  const { busy, pending, run } = useOneAtATime(forget);
+type Run = ReturnType<typeof useOneAtATime>['run'];
+type Say = Pick<ReturnType<typeof useSaid>, 'done' | 'refuse'>;
+
+function useResend(run: Run, { done, refuse }: Say) {
   const [link, setLink] = useState<NewLink | null>(null);
   const [unsure, setUnsure] = useState(false);
-  const [asked, setAsked] = useState<Asked>({ person: null, open: false });
-  const close = (): void => setAsked((current) => ({ ...current, open: false }));
   /** Sends an invite: the first one, or a new one in place of the one they hold. */
   const resend = async (person: Invitee): Promise<void> => {
     const outcome = await run(person.id, askResend);
@@ -94,6 +92,22 @@ export function useInviteActions() {
       refuse(outcome);
     }
   };
+  return {
+    link,
+    /** The last one sent from here got no answer from the mail server. */
+    unsure,
+    resend,
+    closeLink: () => setLink(null),
+  };
+}
+
+/** Sends an invite again or cancels it, one at a time, and keeps how it ended. */
+export function useInviteActions() {
+  const { said, refuse, done, forget } = useSaid();
+  const { busy, pending, run } = useOneAtATime(forget);
+  const sending = useResend(run, { done, refuse });
+  const [asked, setAsked] = useState<Asked>({ person: null, open: false });
+  const close = (): void => setAsked((current) => ({ ...current, open: false }));
   const cancel = async (): Promise<void> => {
     const { person } = asked;
     const outcome = person ? await run(person.id, askCancel) : null;
@@ -106,19 +120,15 @@ export function useInviteActions() {
     }
   };
   return {
+    ...sending,
     pending,
     said,
     /** Clears what was said, once something else has changed the person. */
     forget,
-    link,
-    /** The last one sent from here got no answer from the mail server. */
-    unsure,
     asked,
-    resend,
     cancel,
     askCancel: (person: Invitee) => setAsked({ person, open: !busy.current }),
     keep: close,
-    closeLink: () => setLink(null),
   };
 }
 
