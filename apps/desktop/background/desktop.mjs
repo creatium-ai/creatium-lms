@@ -36,10 +36,8 @@ export class Background {
     app.on('will-quit', () => this.tray?.destroy());
   }
 
-  start() {
-    this.store = openStore(
-      temporary ? null : path.join(app.getPath('userData'), 'background.json'),
-    );
+  start(file = temporary ? null : path.join(app.getPath('userData'), 'background.json')) {
+    this.store = openStore(file);
     this.data = this.store.data;
     this.badge = watchBadge(this.data.sites);
     this.badge();

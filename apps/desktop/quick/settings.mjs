@@ -1,10 +1,9 @@
 import path from 'node:path';
 import process from 'node:process';
-import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { app, globalShortcut } from 'electron';
 import { localWindow, reveal } from '../windows.mjs';
-import { DEFAULT, Shortcut, valid } from './shortcut.mjs';
+import { DEFAULT, openShortcut, Shortcut } from './shortcut.mjs';
 
 let settings, shortcut;
 let preferred = DEFAULT;
@@ -60,19 +59,9 @@ export function configure() {
 }
 
 export function bindShortcut(show) {
-  const config = path.join(app.getPath('userData'), 'shortcut.json');
-  shortcut = new Shortcut(globalShortcut, show, (key) =>
-    writeFileSync(config, JSON.stringify(key)),
-  );
-
-  try {
-    const saved = JSON.parse(readFileSync(config, 'utf8'));
-    if (saved === null || valid(saved)) {
-      preferred = saved;
-    }
-  } catch {
-    /* First start. */
-  }
+  const config = openShortcut(path.join(app.getPath('userData'), 'shortcut.json'));
+  shortcut = new Shortcut(globalShortcut, show, config.save);
+  preferred = config.data;
 
   issue = shortcut.set(preferred, false);
   if (issue) {

@@ -1,46 +1,131 @@
 import { randomUUID } from 'node:crypto';
-import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { siteAddress } from '../address.mjs';
+import { DEFAULTS, validOptions } from '../reminders/policy.mjs';
+import { openSettings } from '../settings-file.mjs';
+import { snapshot } from './planner.mjs';
 import { validId } from './reader.mjs';
 
 export function newSite(address) {
   return { address, partition: randomUUID(), alarms: [] };
 }
 
-function validSite(site) {
+const boolean = (value) => typeof value === 'boolean';
+const count = (value) => Number.isSafeInteger(value) && value >= 0;
+const timestamp = (value) => count(value) && value <= 8640000000000000;
+
+function fields(source, checks) {
+  const result = {};
+  for (const [key, valid] of Object.entries(checks)) {
+    if (valid(source?.[key])) {
+      result[key] = source[key];
+    }
+  }
+  return result;
+}
+
+function date(value) {
   return (
-    validId(site?.partition) &&
-    siteAddress(site.address) === site.address &&
-    Boolean(site.address) &&
-    (!site.id || validId(site.id))
+    typeof value === 'string' &&
+    Number.isFinite(Date.parse(value)) &&
+    new Date(value).toISOString() === value
   );
 }
 
-export function openStore(file) {
-  let previous;
-  if (file) {
-    try {
-      previous = readFileSync(file, 'utf8');
-    } catch (error) {
-      if (error.code !== 'ENOENT') {
-        throw error;
+function validDates(row) {
+  return ['enrolledAt', 'dueAt', 'endsAt'].every((key) => row?.[key] === null || date(row?.[key]));
+}
+
+function noticeKey(value) {
+  if (typeof value !== 'string') {
+    return false;
+  }
+  const parts = value.split('/', 4);
+  if (!validId(parts[0])) {
+    return false;
+  }
+  if (parts[1] === 'assigned') {
+    return parts.length === 2;
+  }
+  return parts.length === 3 && ['soon', 'tomorrow', 'overdue'].includes(parts[1]) && date(parts[2]);
+}
+
+function reminders(site, saved) {
+  site.alarms = [];
+  if (Array.isArray(saved.alarms)) {
+    for (const alarm of saved.alarms) {
+      if (validId(alarm?.key) && timestamp(alarm.at)) {
+        site.alarms.push({ key: alarm.key, at: alarm.at });
       }
     }
   }
-  const data = JSON.parse(previous ?? '{"sites":[]}');
-  data.sites = data.sites.filter(validSite);
-  return {
-    data,
-    commit() {
-      if (!file) {
-        return;
-      }
-      const json = JSON.stringify(data);
-      if (json !== previous) {
-        writeFileSync(file + '.tmp', json, { mode: 0o600 });
-        renameSync(file + '.tmp', file);
-        previous = json;
-      }
-    },
-  };
+  if (Array.isArray(saved.rows)) {
+    // Loading a snapshot must not discard courses that ended while the app was closed.
+    site.rows = snapshot(saved.rows.filter(validDates), -Infinity);
+  }
+  for (const key of ['seen', 'held']) {
+    if (Array.isArray(saved[key])) {
+      site[key] = saved[key].filter(noticeKey);
+    }
+  }
+}
+
+function restoreSite(saved) {
+  const site = fields(saved, {
+    id: validId,
+    signedOut: boolean,
+    signInNeeded: boolean,
+    failures: count,
+    checked: timestamp,
+    since: timestamp,
+    next: timestamp,
+  });
+  site.address = saved.address;
+  site.partition = saved.partition;
+  if (saved.devices && typeof saved.devices === 'object' && !Array.isArray(saved.devices)) {
+    site.devices = fields(saved.devices, { microphone: boolean, camera: boolean });
+  }
+  if (validOptions(saved.options)) {
+    site.options = Object.fromEntries(
+      Object.keys(DEFAULTS).map((key) => [key, saved.options[key]]),
+    );
+  }
+  reminders(site, saved);
+  return site;
+}
+
+function validSite(site) {
+  return (
+    validId(site?.partition) &&
+    Boolean(site.address) &&
+    siteAddress(site.address) === site.address &&
+    (site.id === undefined || validId(site.id))
+  );
+}
+
+function restore(saved) {
+  const data = fields(saved, { pause: timestamp, explained: boolean });
+  data.sites = [];
+  const addresses = new Set();
+  const partitions = new Set();
+  for (const site of Array.isArray(saved?.sites) ? saved.sites : []) {
+    if (
+      !validSite(site) ||
+      addresses.has(site.address) ||
+      partitions.has(site.partition.toLowerCase())
+    ) {
+      continue;
+    }
+    addresses.add(site.address);
+    partitions.add(site.partition.toLowerCase());
+    data.sites.push(restoreSite(site));
+  }
+  if (addresses.has(saved?.active)) {
+    data.active = saved.active;
+  }
+  return data;
+}
+
+export function openStore(file) {
+  const { data, save } = openSettings(file, restore);
+  return { data, commit: () => save(data) };
 }

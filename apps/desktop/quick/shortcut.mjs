@@ -1,6 +1,12 @@
+import { openSettings } from '../settings-file.mjs';
+
 export const DEFAULT = 'CommandOrControl+Shift+L';
 export function valid(key) {
   return typeof key === 'string' && /^CommandOrControl\+(Shift|Alt)\+[A-Z0-9]$/.test(key);
+}
+
+export function openShortcut(file) {
+  return openSettings(file, (key) => (key === null || valid(key) ? key : DEFAULT));
 }
 
 // Keep a working binding until we know both registration and saving succeeded.
