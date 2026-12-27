@@ -191,6 +191,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
       previousAllowedFields: [],
     },
   ],
+  'organisation.created': ['organisation', {}],
   'organisation.closed': ['organisation', {}],
   'organisation.reopened': ['organisation', {}],
   'organisation.renamed': ['organisation', {}],
@@ -200,6 +201,8 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'organisation.move_finished': ['organisation', {}],
   'organisation.move_canceled': ['organisation', {}],
   'organisation.moved_here': ['organisation', {}],
+  'organisation.sign_in_service_set': ['organisation', {}],
+  'organisation.sign_in_service_removed': ['organisation', {}],
   'organisation.account_released': ['organisation', { account: ID }],
   'organisation.setup_completed': [
     'organisation',
