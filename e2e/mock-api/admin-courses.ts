@@ -969,6 +969,19 @@ const isSwitch = (
   command: CoursesControl,
 ): command is Extract<CoursesControl, { op: keyof typeof SWITCHES }> => command.op in SWITCHES;
 
+/** The commands that file courses under categories. */
+const FILINGS = {
+  file: fileCourses,
+  fill_categories: (courses: Course[]): void => {
+    const filling = categoriesToFill(courses);
+    courses.push(...filling.map((category) => newCourse({ title: category, category })));
+  },
+} as const;
+
+const isFiling = (
+  command: CoursesControl,
+): command is Extract<CoursesControl, { op: keyof typeof FILINGS }> => command.op in FILINGS;
+
 type CourseCommand = Extract<CoursesControl, { op: 'add_module' | 'replace_file' }>;
 
 /** Someone else changes one course. */
@@ -997,11 +1010,8 @@ async function answerControl(req: IncomingMessage, url: URL): Promise<Answer> {
     state.failure = command.mode;
   } else if (isSwitch(command)) {
     state[SWITCHES[command.op]] = true;
-  } else if (command.op === 'file') {
-    fileCourses(state.courses);
-  } else if (command.op === 'fill_categories') {
-    const filling = categoriesToFill(state.courses);
-    state.courses.push(...filling.map((category) => newCourse({ title: category, category })));
+  } else if (isFiling(command)) {
+    FILINGS[command.op](state.courses);
   } else if (command.op === 'draft') {
     state.courses.push({ ...newCourse({ title: command.title }), id: command.id });
   } else if (command.op === 'score') {
