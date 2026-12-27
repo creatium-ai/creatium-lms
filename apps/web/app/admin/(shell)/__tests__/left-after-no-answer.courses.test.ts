@@ -53,7 +53,7 @@ describeBackAfterNoAnswer([
   screenOf(
     'a course that is deleted',
     () => useDeleteCourse(aCourse(), vi.fn()),
-    (now) => now.confirm(),
+    (now) => now.confirm(false),
     FORBIDDEN,
   ),
   screenOf(
