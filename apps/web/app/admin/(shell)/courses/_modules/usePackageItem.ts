@@ -2,9 +2,10 @@
 
 import { useRef } from 'react';
 import type { CourseModules } from '../../../../_api/course-shape';
+import { foundIn } from '../_package/found';
 import type { PackageUse } from '../_package/run';
 import type { StoredItem } from '../_package/send';
-import { usePackageUpload } from '../_package/usePackageUpload';
+import { useReplacing } from '../_package/useReplacing';
 import type { Draft, DraftItem, DraftModule } from './draft';
 
 /** Whether a file can go in now. A module or an item has to be stored before one can. */
@@ -33,6 +34,8 @@ interface Options {
   host: PackageHost;
   has: PackageUse['has'];
   place: Place;
+  /** The id of the package an item has, null for none. Left out when that is not known. */
+  shown?: string | null;
   /** The place has an id of its own from here on. */
   onPlaced?: (id: string) => void;
   onAdded: (stored: StoredItem) => void;
@@ -40,9 +43,18 @@ interface Options {
 }
 
 /** Uploads a package into a place of the course, after saving what was changed. */
-export function usePackageItem({ host, has, place, onPlaced, onAdded, onClose }: Options) {
+export function usePackageItem(options: Options) {
+  const { host, has, place, shown, onPlaced, onAdded, onClose } = options;
   const course = useRef('');
-  return usePackageUpload({
+  const look = async () => {
+    const stored = await host.read(course.current);
+    const found = foundIn(stored, 'item', place.idIn(stored) ?? '');
+    if (stored && found.kind === 'now') {
+      host.take(stored);
+    }
+    return found;
+  };
+  const use: PackageUse = {
     has,
     into: place.kind,
     target: async () => {
@@ -71,7 +83,8 @@ export function usePackageItem({ host, has, place, onPlaced, onAdded, onClose }:
         host.take(stored);
       }
     },
-  });
+  };
+  return useReplacing(use, { shown, look });
 }
 
 /** A module has the same place in the list before and after a save. */

@@ -5,6 +5,7 @@ import { CourseScreen } from '../../_course/CourseScreen';
 import { loadCourseView } from '../../_course/load';
 import { contentPath } from '../../_course/model';
 import { courseName } from '../../_course/title';
+import { loadShown } from '../../_package/load-shown';
 import { PackageScreen } from '../../_package/PackageScreen';
 
 interface PageProps {
@@ -24,5 +25,6 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
     // A package goes into one of its modules, chosen there.
     redirect(contentPath(id));
   }
-  return <PackageScreen course={{ id, title, published, has: content?.kind ?? 'nothing' }} />;
+  const has = content?.kind ?? 'nothing';
+  return <PackageScreen course={{ id, title, published, has, shown: await loadShown(id) }} />;
 });
