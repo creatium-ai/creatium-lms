@@ -77,7 +77,8 @@ export const COURSE_FIELDS = [
   'inOrder',
 ] as const;
 export type CourseField = (typeof COURSE_FIELDS)[number];
-type CourseChange = { changed: CourseField[] };
+const AUDITED_COURSE_FIELDS = [...COURSE_FIELDS, 'catalog'] as const;
+type CourseChange = { changed: (typeof AUDITED_COURSE_FIELDS)[number][] };
 export const SURVEY_FIELDS = ['enabled', 'withNames', 'questions'] as const;
 export type SurveyField = (typeof SURVEY_FIELDS)[number];
 type SurveyChange = { changed: SurveyField[] };
@@ -140,7 +141,7 @@ const enrolmentTaken = ({ courseId, keptBy }: EnrolmentTaken): EnrolmentTaken =>
 
 const none = (): Record<string, never> => ({});
 const courseChange = ({ changed }: CourseChange): CourseChange => ({
-  changed: changed.map((field) => oneOf(COURSE_FIELDS, field, 'a changed field')),
+  changed: changed.map((field) => oneOf(AUDITED_COURSE_FIELDS, field, 'a changed field')),
 });
 
 const surveyChange = ({ changed }: SurveyChange): SurveyChange => ({
