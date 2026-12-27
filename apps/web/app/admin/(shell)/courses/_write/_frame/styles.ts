@@ -2,24 +2,31 @@
 
 import { styled } from '@mui/material/styles';
 
+// Keep the editor surround separate from the warm paper used elsewhere.
+const GROUND = '#f6f8f9';
+const TOOLS = '#e8eef1';
+const EDGE = '#ccd7dc';
+const MARGIN = '#dbe3e5';
+const PAGE = '#fff';
+
 const NARROW = '@media (max-width: 799.95px)';
 export const WIDE = '@media (min-width: 1280px)';
 
 export const Frame = styled('div')(({ theme }) => ({
-  background: theme.maker.surface.page,
+  background: GROUND,
   minHeight: '100dvh',
   color: theme.maker.text.primary,
 }));
 
-export const Header = styled('header')(({ theme }) => ({
+export const Header = styled('header')({
   position: 'sticky',
   top: 0,
   zIndex: 2,
   padding: '6px 14px 0',
-  background: theme.maker.surface.page,
+  background: GROUND,
   '& [role="toolbar"]': {
     justifySelf: 'stretch',
-    background: theme.maker.surface.inset,
+    background: TOOLS,
     borderColor: 'transparent',
     padding: '3px 8px',
     gap: 6,
@@ -35,7 +42,7 @@ export const Header = styled('header')(({ theme }) => ({
     '& [role="toolbar"]': { padding: '3px 4px', gap: 4 },
     '& [role="toolbar"] > select': { width: 'min(84px, 23vw)' },
   },
-}));
+});
 
 export const Top = styled('div')(({ theme }) => ({
   display: 'grid',
@@ -48,6 +55,8 @@ export const Top = styled('div')(({ theme }) => ({
     gridArea: 'title',
     width: '100%',
     minWidth: 0,
+    fieldSizing: 'content',
+    justifySelf: 'start',
     margin: 0,
     fontSize: 18,
     lineHeight: 1.25,
@@ -59,6 +68,12 @@ export const Top = styled('div')(({ theme }) => ({
     '&:focus': { outline: `2px solid ${theme.maker.border.focused}` },
   },
   '& > div:has([role="status"])': { minHeight: 0 },
+  '@supports (field-sizing: content)': {
+    '@media (min-width: 800px)': {
+      gridTemplateColumns: 'fit-content(45%) minmax(0, 1fr) auto',
+      '& > textarea': { width: 'auto', minWidth: '12ch', maxWidth: '100%' },
+    },
+  },
   [NARROW]: {
     gridTemplateColumns: 'auto minmax(0,1fr) auto',
     gridTemplateAreas: '"menus title done" "state state state"',
@@ -104,19 +119,19 @@ export const Ruler = styled('div')(({ theme }) => ({
     content: '""',
     position: 'absolute',
     inset: '4px 0',
-    background: theme.maker.surface.inset,
-    borderBlock: `1px solid ${theme.maker.border.default}`,
+    background: `linear-gradient(90deg, ${MARGIN} 96px, ${PAGE} 96px calc(100% - 96px), ${MARGIN} calc(100% - 96px))`,
+    borderBlock: `1px solid ${EDGE}`,
   },
   '&::after': {
     content: '""',
     position: 'absolute',
     inset: '9px 96px',
-    opacity: 0.5,
+    opacity: 0.4,
     background: `repeating-linear-gradient(90deg, ${theme.maker.text.secondary} 0 1px, transparent 1px 12px)`,
   },
   '& > span': {
     fontSize: 13,
-    background: theme.maker.surface.inset,
+    background: PAGE,
     color: theme.maker.text.secondary,
     flex: '0 0 14px',
     textAlign: 'center',
@@ -165,7 +180,14 @@ export const Paper = styled('div')({
   maxWidth: 816,
   marginInline: 'auto',
   minWidth: 0,
-  '& > div': { width: '100%', padding: '80px 96px', borderRadius: 5, minHeight: '100dvh' },
+  '& > div': {
+    width: '100%',
+    background: PAGE,
+    borderColor: EDGE,
+    padding: '80px 96px',
+    borderRadius: 5,
+    minHeight: '100dvh',
+  },
   [WIDE]: { gridColumn: 2, gridRow: 1 },
   [NARROW]: { '& > div': { padding: '28px 20px 60px' } },
 });

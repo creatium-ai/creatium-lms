@@ -26,14 +26,15 @@ const choose = async (menu: string, command: string) => {
   await userEvent.click(await screen.findByRole('menuitem', { name: command }));
 };
 
-async function show(enabled = true) {
+async function show(enabled = true, pageId: string | null = ONE, isCopy = false) {
   vi.stubEnv('NEXT_PUBLIC_LMS_EDITOR_FRAME', String(enabled));
   const onWritten = vi.fn();
   const onClose = vi.fn();
   renderInTheme(
     <PageWriter
       title="Before"
-      pageId={ONE}
+      pageId={pageId}
+      isCopy={isCopy}
       onWritten={onWritten}
       onClose={onClose}
       onLeave={vi.fn()}
@@ -57,6 +58,22 @@ afterEach(() => {
 });
 
 describe('optional lesson editor frame', () => {
+  it('shows Saved on a loaded page without writing it again', async () => {
+    await show();
+    expect(screen.getByRole('status').textContent).toBe('Saved');
+    expect(calls.save).not.toHaveBeenCalled();
+    await userEvent.type(screen.getByRole('textbox', { name: C.title }), ' more');
+    expect(screen.getByRole('status').textContent).toBe('');
+  });
+
+  it.each([
+    ['new', null, false],
+    ['copied', ONE, true],
+  ] as const)('does not announce an unsaved %s page as saved', async (_, id, copy) => {
+    await show(true, id, copy);
+    expect(screen.getByRole('status').textContent).toBe('');
+  });
+
   it('closes a menu with Escape and returns focus to its button', async () => {
     await show();
     const insert = button('Insert');

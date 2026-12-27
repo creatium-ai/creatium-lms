@@ -16,6 +16,8 @@ import * as S from './write-styles';
 
 export interface WritingScreenProps {
   writing: Writing;
+  /** An existing lesson was loaded and the title still matches it. */
+  hasSavedPage?: boolean;
   /** Reads the page again, for what someone else saved. */
   onReread: () => void;
   /** Everything is kept. False when what holds the page could not keep it: the screen stays. */

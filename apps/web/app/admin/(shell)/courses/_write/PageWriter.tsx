@@ -47,7 +47,8 @@ type OpenProps = PageWriterProps & { page: LessonPage | null; onReread: () => vo
 function Open(props: OpenProps): JSX.Element {
   const { title, page, isCopy = false, onWritten } = props;
   const writing = useWriting({ title, page, isCopy, onWritten });
-  return <WritingScreen {...props} writing={writing} />;
+  const hasSavedPage = frameEnabled() && page !== null && !isCopy && writing.title === title;
+  return <WritingScreen {...props} writing={writing} hasSavedPage={hasSavedPage} />;
 }
 
 function NotOpen({ opened, onAgain, onLeave }: NotOpenProps): JSX.Element {
