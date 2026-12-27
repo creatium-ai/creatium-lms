@@ -27,7 +27,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/cmi5/packages.ts nextVersion',
     'courses/scorm/insert.ts nextVersion',
     'lesson-pages/change.ts savePage',
-    'lesson-pages/copy.ts copyPage',
+    'lesson-pages/copy.ts copyHeld',
   ],
   'it reads nothing, and its callers looked for the pages before': [
     'lesson-pages/hold.ts holdPages',
@@ -71,10 +71,10 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'company-storage.ts replacedBytes',
     'company-storage.ts videoBytes',
     'lesson-pages/copy.ts isPageTaken',
-    'lesson-pages/sweep.ts heldUnused',
-    'lesson-pages/sweep.ts isUnused',
-    'lesson-pages/sweep.ts removeUnused',
-    'lesson-pages/sweep.ts sweepPages',
+    'lesson-pages/sweep.ts isOnNoPage',
+    'lesson-pages/sweep.ts isUnnamed',
+    'lesson-pages/sweep.ts unusedPages',
+    'lesson-pages/sweep.ts unusedPictures',
     'videos/sweep.ts claimVideoGarbage',
   ],
   'it is the condition for pages and pictures itself': [

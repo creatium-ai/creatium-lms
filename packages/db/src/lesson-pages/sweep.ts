@@ -7,31 +7,54 @@ import { type Database } from '../sign-in.js';
 const KEPT = sql`interval '720 hours'`;
 
 /**
+ * What nothing uses, in two steps. `held` holds it, but for what someone is putting to use right
+ * now: a delete that waited for them would not look again, and could wait for them while they wait
+ * for it. `remove` looks again: something may have come into use just before it was held.
+ */
+interface Unused {
+  held: SQL;
+  remove: (ids: readonly string[]) => SQL;
+}
+
+const isUnnamed = sql`not exists (select 1 from course_items i where i.page_id = p.id)
+  and not exists (select 1 from library_items l where l.page_id = p.id)`;
+
+const unusedPages: Unused = {
+  held: sql`select p.id::text as "id" from lesson_pages p
+    where p.updated_at < now() - ${KEPT} and ${openOrganisation(sql`p.organisation_id`)}
+      and ${isUnnamed}
+    for update of p skip locked`,
+  remove: (ids) => sql`delete from lesson_pages p
+    where p.id = any(${sql.param(ids)}::uuid[]) and ${isUnnamed}
+    returning p.id::text as "id"`,
+};
+
+/**
  * No page of its company has the picture. The pages are read once for all pictures: asked with
  * `= any(picture_ids)`, each picture would read every page again. A null in a list is no picture.
  */
-const isUnused = sql`not exists (
+const isOnNoPage = sql`not exists (
   select 1 from (select organisation_id, unnest(picture_ids) as id from lesson_pages) shown
   where shown.id = f.id and shown.organisation_id = f.organisation_id)`;
 
-/** Holds the old pictures that no page has, but for those someone is putting into one right now. */
-export const heldUnused = sql`select f.id::text as "id" from lesson_pictures f
-  where f.created_at < now() - ${KEPT} and ${openOrganisation(sql`f.organisation_id`)}
-    and ${isUnused}
-  for update of f skip locked`;
-
-/** Of the held ones. Looked at again: a page may have been saved with one just before it was held. */
-export const removeUnused = (ids: readonly string[]): SQL => sql`delete from lesson_pictures f
-  where f.id = any(${sql.param(ids)}::uuid[]) and ${isUnused}
-  returning f.id::text as "id"`;
+export const unusedPictures: Unused = {
+  held: sql`select f.id::text as "id" from lesson_pictures f
+    where f.created_at < now() - ${KEPT} and ${openOrganisation(sql`f.organisation_id`)}
+      and ${isOnNoPage}
+    for update of f skip locked`,
+  remove: (ids) => sql`delete from lesson_pictures f
+    where f.id = any(${sql.param(ids)}::uuid[]) and ${isOnNoPage}
+    returning f.id::text as "id"`,
+};
 
 const idsOf = async (db: Database, statement: SQL): Promise<string[]> =>
   (await rowsOf<{ id: string }>(db, statement)).map(({ id }) => id);
 
-const sweepPictures = (db: Database): Promise<number> =>
+/** Gives how many are gone. */
+const sweep = (db: Database, { held, remove }: Unused): Promise<number> =>
   db.transaction(async (tx) => {
-    const held = await idsOf(tx, heldUnused);
-    return held.length === 0 ? 0 : (await idsOf(tx, removeUnused(held))).length;
+    const ids = await idsOf(tx, held);
+    return ids.length === 0 ? 0 : (await idsOf(tx, remove(ids))).length;
   });
 
 /**
@@ -39,13 +62,6 @@ const sweepPictures = (db: Database): Promise<number> =>
  * its lesson is saved, and a picture before its page is, so both are left alone for a month.
  */
 export async function sweepPages(db: Database): Promise<{ pages: number; pictures: number }> {
-  const pages = await idsOf(
-    db,
-    sql`delete from lesson_pages p
-        where p.updated_at < now() - ${KEPT} and ${openOrganisation(sql`p.organisation_id`)}
-          and not exists (select 1 from course_items i where i.page_id = p.id)
-          and not exists (select 1 from library_items l where l.page_id = p.id)
-        returning p.id::text as "id"`,
-  );
-  return { pages: pages.length, pictures: await sweepPictures(db) };
+  const pages = await sweep(db, unusedPages);
+  return { pages, pictures: await sweep(db, unusedPictures) };
 }

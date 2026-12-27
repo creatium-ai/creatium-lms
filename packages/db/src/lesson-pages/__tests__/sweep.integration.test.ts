@@ -10,7 +10,7 @@ import { deleteCourse } from '../../courses/delete.js';
 import { rowsOf } from '../../courses/raw.js';
 import { courseItems, lessonPages, lessonPictures, organisations } from '../../schema.js';
 import { addPage } from '../index.js';
-import { heldUnused, removeUnused, sweepPages } from '../sweep.js';
+import { sweepPages, unusedPictures } from '../sweep.js';
 
 const DRAFT = { published: false, kind: null, contentUrl: null, completionRule: null } as const;
 
@@ -108,7 +108,7 @@ describe.each(Object.entries(PLACES))('a picture %s', (_name, { isTaken, put }) 
     await makeOld(MONTH + 1);
     const before = await ids(ONE_BY_ONE);
 
-    expect(await ids(heldUnused)).toEqual(before);
+    expect(await ids(unusedPictures.held)).toEqual(before);
     expect((await sweepPages(t.db)).pictures).toBe(before.length);
     expect(await t.db.$count(lessonPictures, inArray(lessonPictures.id, [id]))).toBe(
       isTaken ? 0 : 1,
@@ -131,11 +131,11 @@ describe('the pictures that no page has', () => {
   it('are looked at again once they are held', async () => {
     const pictureIds = [await seedPicture(t.db, org), await seedPicture(t.db, org)];
     await makeOld(MONTH + 1);
-    const held = await ids(heldUnused);
+    const held = await ids(unusedPictures.held);
     expect(held).toEqual([...pictureIds].sort());
 
     await addPage(t.db, org, { doc: pageDoc('New'), pictureIds: [pictureIds[0]] });
-    expect(await ids(removeUnused(held))).toEqual([pictureIds[1]]);
+    expect(await ids(unusedPictures.remove(held))).toEqual([pictureIds[1]]);
   });
 
   it('are found without a look through all pages for each of them', async () => {
@@ -151,7 +151,7 @@ describe('the pictures that no page has', () => {
 
     // The form from before, so that this says what it is there to notice.
     expect((await t.workOf(ONE_BY_ONE)).thrownAway).toBeGreaterThan(many * 100);
-    expect((await t.workOf(heldUnused)).thrownAway).toBeLessThan(many * 4);
-    expect((await t.workOf(removeUnused(all))).thrownAway).toBeLessThan(many * 4);
+    expect((await t.workOf(unusedPictures.held)).thrownAway).toBeLessThan(many * 4);
+    expect((await t.workOf(unusedPictures.remove(all))).thrownAway).toBeLessThan(many * 4);
   });
 });
