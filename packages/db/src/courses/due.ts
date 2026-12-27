@@ -1,5 +1,6 @@
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { enrolments } from '../schema.js';
+import { stillOpen } from './access.js';
 import { timeText } from './raw.js';
 
 /** By when a person has to complete a course, and whether that has passed. */
@@ -11,20 +12,24 @@ export interface CourseDue {
 /** As the database answers it. Null without a due date. */
 export type DueJson = { at: string; overdue: boolean } | null;
 
+/** Each rule that gives somebody a course now. */
+const RULES = sql`enrolment_rule_coverage c
+  join enrolment_rules r on r.id = c.rule_id and c.ended_at is null`;
+
 // A rule's fixed date that had passed when the rule began to cover the person is no due date.
-const BY_RULES = sql`(select min(case when r.due_at >= c.since then r.due_at
-    else c.since + r.due_days * interval '24 hours' end)
-  from enrolment_rule_coverage c
-  join enrolment_rules r on r.id = c.rule_id
-  where c.user_id = ${enrolments.userId} and c.ended_at is null
-    and r.course_id = ${enrolments.courseId})`;
+const DAY_BY_RULE = sql`case when r.due_at >= c.since then r.due_at
+  else c.since + r.due_days * interval '24 hours' end`;
+
+const BY_RULES = sql`(select min(${DAY_BY_RULE}) from ${RULES}
+  where c.user_id = ${enrolments.userId} and r.course_id = ${enrolments.courseId})`;
+
+const BY_HAND = sql`case when ${enrolments.byHand} then ${enrolments.dueAt} end`;
 
 /**
  * The earliest due date of what gives the person the course: by hand and each rule. For a read of
  * `enrolments` that stand: for a removed one it still says a day.
  */
-export const dueAtOfEnrolment = sql`least(
-  case when ${enrolments.byHand} then ${enrolments.dueAt} end, ${BY_RULES})`;
+export const dueAtOfEnrolment = sql`least(${BY_HAND}, ${BY_RULES})`;
 
 /**
  * That due date, and whether it has passed. Late only by
@@ -43,16 +48,63 @@ export const dueOfEnrolment = sql<DueJson>`(
 /** Whether it is late, for sorting. For a read of `enrolments`. */
 export const isLate = sql<boolean>`coalesce((${dueOfEnrolment} ->> 'overdue')::boolean, false)`;
 
+/** Each course of each learning path, with the day by which the person has to complete the path. */
+const PATH_DAYS = sql`learning_path_learners l
+  join learning_path_courses pc on pc.path_id = l.path_id and l.removed_at is null`;
+
+const BY_PATHS = sql`(select min(l.due_at) from ${PATH_DAYS}
+  where l.user_id = ${enrolments.userId} and pc.course_id = ${enrolments.courseId})`;
+
 /**
  * The soonest day a learning path of the person asks for the course. Null once it is completed: no
  * path, finished or not, waits for it any more. For a read of `enrolments`.
  */
 export const pathDayOfEnrolment = sql<string | null>`case when ${enrolments.completedAt} is null
-  then (select ${timeText(sql`min(l.due_at)`)}
-    from learning_path_learners l
-    join learning_path_courses pc on pc.path_id = l.path_id
-    where l.user_id = ${enrolments.userId} and l.removed_at is null
-      and pc.course_id = ${enrolments.courseId}) end`;
+  then ${timeText(BY_PATHS)} end`;
+
+/**
+ * The day the course's own page shows, for a course with a due date of its own: that one, or the day
+ * of a learning path when it is sooner. Null for a course that only a path gives a day.
+ */
+const soonest = (own: SQL, byPaths: SQL): SQL =>
+  sql`case when ${own} is not null then least(${own}, ${byPaths}) end`;
+
+/**
+ * That day of one enrolment. For a read of `enrolments` that stand and are not completed.
+ * `offset 0` keeps Postgres from working out the own due date twice.
+ */
+export const soonestDueOfEnrolment = sql`(select ${soonest(sql`own.at`, BY_PATHS)}
+  from (select ${dueAtOfEnrolment} as at offset 0) own)`;
+
+const isOneOf = (organisationId: string, userIds: readonly string[], row: SQL): SQL =>
+  sql`${row}.organisation_id = ${organisationId}
+    and ${row}.user_id = any (${sql.param([...userIds])}::uuid[])`;
+
+/**
+ * That day of every enrolment some people of a company can still work on: it stands, is open and
+ * not completed, and its course is published. All days are put in one list and grouped, never
+ * joined or asked for each enrolment: right after many people got a rule or a path, Postgres has no
+ * statistics of it yet, and can plan a join that compares all with all.
+ */
+export const soonestDuesOf = (organisationId: string, userIds: readonly string[]): SQL => sql`(
+  select (array_agg(day.id) filter (where day.id is not null))[1] as id, day.user_id, day.course_id,
+    ${soonest(sql`min(day.own)`, sql`min(day.by_path)`)} as at
+  from (
+    select enrolments.id, enrolments.user_id, enrolments.course_id,
+      ${BY_HAND} as own, null::timestamptz as by_path
+    from enrolments
+    where ${isOneOf(organisationId, userIds, sql`enrolments`)}
+      and enrolments.removed_at is null and enrolments.completed_at is null
+      and ${stillOpen(sql`enrolments`)}
+      and (select c.published from courses c where c.id = enrolments.course_id)
+    union all
+    select null, c.user_id, r.course_id, ${DAY_BY_RULE}, null
+    from ${RULES} where ${isOneOf(organisationId, userIds, sql`c`)}
+    union all
+    select null, l.user_id, pc.course_id, null, l.due_at
+    from ${PATH_DAYS} where ${isOneOf(organisationId, userIds, sql`l`)}) day
+  group by day.user_id, day.course_id
+  having count(day.id) > 0)`;
 
 export const toDue = (due: DueJson): CourseDue =>
   due === null

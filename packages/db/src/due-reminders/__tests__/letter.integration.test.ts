@@ -1,6 +1,9 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { seedCourse, unnamed } from '../../__tests__/course-seeds.js';
 import { openTestDb, seedPerson, type OpenTestDb } from '../../__tests__/test-db.js';
+import { enrolByHand } from '../../courses/enrol-by-hand.js';
+import { findMyCourse } from '../../courses/my-course.js';
 import {
   dropEmail,
   emailFailed,
@@ -75,6 +78,29 @@ describe('what a reminder says', () => {
     ]);
     expect(letter?.courses[4]).toMatchObject({ title: 'Zoo safety', dueAt: w.endOfDay(7) });
     expect(await w.next(t.db)).toBeUndefined();
+  });
+});
+
+describe('a course that a learning path asks for sooner', () => {
+  it('is said to be due on the day its own page shows, and stands in that order', async () => {
+    const [asked, other] = [await give(7, 'Asked'), await give(4, 'Other')];
+    await w.pathAsks(t.db, { org, userId: someone, courseId: asked }, 1);
+    const letter = await readDueLetter(t.db, await taken());
+    expect(letter?.courses).toMatchObject([
+      { id: asked, dueAt: w.endOfDay(1), inDays: 1 },
+      { id: other, inDays: 4 },
+    ]);
+    const learner = { organisationId: org, userId: someone };
+    const page = await findMyCourse(t.db, { ...learner, courseId: asked });
+    expect(page).toMatchObject({ course: { pathDueAt: letter?.courses[0].dueAt } });
+  });
+
+  it('is not named for the path alone, without a day of its own', async () => {
+    const week = await give(7);
+    const courseId = await seedCourse(t.db, org);
+    await enrolByHand(t.db, unnamed(org), { courseId, userId: someone });
+    await w.pathAsks(t.db, { org, userId: someone, courseId }, 1);
+    expect(await named(await taken())).toEqual([week]);
   });
 });
 

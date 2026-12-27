@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seedCourse, unnamed } from '../../__tests__/course-seeds.js';
 import { joinGroup } from '../../__tests__/enrolment-rules.js';
 import { seedGroup } from '../../__tests__/groups.js';
-import { seedAssignment, seedPath } from '../../__tests__/learning-paths.js';
+import { dropAssignment } from '../../__tests__/learning-paths.js';
 import {
   openTestDb,
   seedOrganisation,
@@ -94,6 +94,27 @@ describe('the day of a reminder', () => {
   });
 });
 
+describe('a course that a learning path asks for as well', () => {
+  it.each([
+    ['sooner', 20, 7, [-7]],
+    ['sooner, and its days are not today', 7, 3, []],
+    ['later', 7, 20, [-7]],
+    ['later, on its own day', 20, 30, []],
+  ])('counts from the soonest of the two days: the path %s', async (_which, own, path, days) => {
+    const courseId = await give(own);
+    await w.pathAsks(t.db, { org, userId: someone, courseId }, path);
+    expect(await look()).toEqual(days.map((which) => [courseId, which]));
+  });
+
+  it('counts from its own day once the path is taken away', async () => {
+    const courseId = await give(7);
+    const asked = await w.pathAsks(t.db, { org, userId: someone, courseId }, 3);
+    expect(await look()).toEqual([]);
+    await dropAssignment(t.db, asked);
+    expect(await look()).toEqual([[courseId, -7]]);
+  });
+});
+
 describe('who gets none', () => {
   const past = new Date(Date.now() - 1000);
   const gone = { status: 'deactivated', deactivatedAt: past } as const;
@@ -114,9 +135,7 @@ describe('who gets none', () => {
   });
 
   it('somebody whose learning path has a due date, and not the course', async () => {
-    const path = await seedPath(t.db, org, [await seedCourse(t.db, org)]);
-    const dueAt = w.endOfDay(7);
-    await seedAssignment(t.db, org, path, { kind: 'person', userId: someone }, { dueAt });
+    await w.pathAsks(t.db, { org, userId: someone, courseId: await seedCourse(t.db, org) }, 7);
     expect(await t.db.$count(enrolments, eq(enrolments.userId, someone))).toBe(1);
     expect(await look()).toEqual([]);
   });

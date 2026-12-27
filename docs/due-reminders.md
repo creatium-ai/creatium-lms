@@ -17,6 +17,8 @@ what is missing.
   and 7 after, these are the courses due in the next 7 days or the last 7.
 - **It begins with the day it is turned on.** Nobody hears about reminders of days before that. A course
   that was due 2 days earlier has its next reminder when it is 7 days late.
+- **When a learning path asks for the course sooner** than its own due date, the reminders go by the
+  day of the path. That is also the day on the course's page.
 - **When the LMS checks every day**, somebody who gets a course 3 days before it is due gets
   the 1-day reminder and misses the 7-day one, with the usual settings.
 - **Somebody who had their email of the day** and then gets a course due in 7 days hears of it the next
@@ -36,8 +38,8 @@ This is checked when a reminder is added, and again right before sending.
 
 - Anyone who completed the course, lost it, or whose access to it ended.
 - Anyone whose account is turned off, or whose company is closed.
-- Anyone, for a course that is not published or has no due date. The due date of a learning path has
-  no reminders.
+- Anyone, for a course that is not published or has no due date of its own. A learning path alone
+  gives a course no reminders.
 
 People added by hand or from a file get reminders after their invite was emailed, or once they sign
 in. A queued reminder also waits if the course is no longer published. In either case the LMS skips
@@ -77,7 +79,7 @@ The API log says `reminders added to the queue` with the company's id and how ma
 
 The first API server that comes by adds the reminders of a company, once an hour, right before the
 mail queue sends. `queueReminders` in `packages/db/src/due-reminders` does it in one statement for the
-whole company, with the due date from `packages/db/src/courses/due.ts`. It locks no enrollment.
+whole company, with the soonest due date from `packages/db/src/courses/due.ts`. It locks no enrollment.
 
 The `key` in the queue is the enrollment, the UTC due day and the number of days before or after it,
 so each reminder is added once.

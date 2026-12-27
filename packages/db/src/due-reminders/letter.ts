@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { stillOpen } from '../courses/access.js';
-import { dueAtOfEnrolment } from '../courses/due.js';
+import { soonestDueOfEnrolment } from '../courses/due.js';
 import { rowsOf, timeText } from '../courses/raw.js';
 import { readForEmail, type TakenEmail } from '../mail-queue/index.js';
 import { type Database } from '../sign-in.js';
@@ -55,7 +55,7 @@ const readRows = (db: Database, { claim, userId }: TakenEmail): Promise<Row[]> =
           o.name as "companyName", o.slug, ${DUE_AT} as "dueAt", ${DAYS_TO_DUE}::int as "inDays",
           ${isAsked(claim)} as "isAsked", ${SOON_OR_LATE} as "isNear"
         from enrolments
-        cross join lateral (select ${dueAtOfEnrolment} as at) due
+        cross join lateral (select ${soonestDueOfEnrolment} as at) due
         join courses c on c.id = enrolments.course_id and c.published
         join users u on u.id = enrolments.user_id and u.status <> 'deactivated'
         join organisations o on o.id = enrolments.organisation_id
