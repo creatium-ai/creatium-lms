@@ -97,3 +97,28 @@ describe('a new course that an earlier try made, with other words in the form by
     expect(updateCourse).not.toHaveBeenCalled();
   });
 });
+
+describe('a company with as many course categories as it can have', () => {
+  const full = {
+    ok: false as const,
+    kind: 'conflict' as const,
+    companyLimit: {
+      kind: 'company_limit' as const,
+      of: 'categories' as const,
+      message: 'Choose a category that is there.',
+    },
+  };
+  const atCategory = { kind: 'invalid', errors: { category: full.companyLimit.message } };
+
+  it('is told so at the category of a course sent with a key, not that it was deleted', async () => {
+    vi.mocked(createCourse).mockResolvedValue(full);
+
+    expect(await addCourse({ ...FIRST, category: 'New' }, KEY, [])).toEqual(atCategory);
+  });
+
+  it('is told so when the words typed since bring a new category', async () => {
+    vi.mocked(updateCourse).mockResolvedValue(full);
+
+    expect(await addCourse({ ...LATER, category: 'New' }, KEY, [FIRST])).toEqual(atCategory);
+  });
+});

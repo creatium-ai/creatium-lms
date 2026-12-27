@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedActor } from '../../__tests__/people.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
 import { type PeopleActor } from '../../people/types.js';
 import * as schema from '../../schema.js';
 import { setPublished, updateCourse, type NewCourse } from '../authoring.js';
+import { MAX_COURSE_CATEGORIES } from '../category-limit.js';
 import { createCourseOnce } from '../create-try.js';
 import { deleteCourse } from '../delete.js';
 
@@ -105,5 +106,37 @@ describe('a course sent again with the same key', () => {
 
     const ids = [mine, theirs, away].map((sent) => (sent as { id: string }).id);
     expect(new Set(ids).size).toBe(3);
+  });
+});
+
+describe('a course sent with a key, in a company with as many categories as it can have', () => {
+  let full: PeopleActor;
+  beforeAll(async () => {
+    const other = await seedOrganisation(t.db);
+    full = await seedActor(t.db, other, 'author');
+    await t.db.execute(sql`insert into courses (organisation_id, title, category)
+      select ${other}::uuid, 'Course ' || n, 'Subject ' || n
+      from generate_series(1, ${MAX_COURSE_CATEGORIES}::int) n`);
+  });
+  const refusal = { kind: 'categories' };
+
+  it('is refused with another one, and the same key makes it in one that is there', async () => {
+    const key = randomUUID();
+    await expect(send(key, course('Safety', { category: 'New' }), full)).rejects.toMatchObject(
+      refusal,
+    );
+
+    const made = await send(key, course('Safety', { category: 'Subject 1' }), full);
+
+    expect(made).toMatchObject({ category: 'Subject 1', isNew: true });
+  });
+
+  it('answers a try sent again with a new category, which it does not count', async () => {
+    const key = randomUUID();
+    await send(key, course('Safety', { category: 'Subject 2' }), full);
+
+    const again = await send(key, course('Safety', { category: 'New' }), full);
+
+    expect(again).toMatchObject({ category: 'Subject 2', isNew: false });
   });
 });

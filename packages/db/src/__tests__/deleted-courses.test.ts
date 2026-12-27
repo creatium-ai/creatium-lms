@@ -50,6 +50,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'lesson-search/search.ts found',
   ],
   'only published courses, and the database lets no deleted one be published': [
+    'due-reminders/letter.ts readRows',
     'learning-paths/mine.ts NEXT_COURSE',
     'learning-paths/mine.ts findMyPath',
     'learning-paths/standing.ts PROGRESS',
@@ -69,6 +70,10 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'lesson-pages/copy.ts isPageTaken',
     'lesson-pages/sweep.ts sweepPages',
     'videos/sweep.ts claimVideoGarbage',
+  ],
+  'a category is counted for as long as a course of it can come back': [
+    'courses/category-limit.ts countNew',
+    'courses/category-limit.ts requireRoom',
   ],
   'it is the condition for pages and pictures itself': [
     'lesson-pages/findable.ts isInCourse',

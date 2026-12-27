@@ -242,6 +242,28 @@ describe('the picture of a course', () => {
   });
 });
 
+describe('a new category when there are as many as there can be', () => {
+  const companyLimit = { kind: 'company_limit', message: 'Full.', of: 'categories' } as const;
+  const refused = { ok: false, kind: 'conflict', companyLimit } as const;
+  const atTheField = { kind: 'invalid', errors: { category: 'Full.' } };
+  const values = { ...VALUES, category: 'One too many' };
+
+  it('is refused at its field, for each way to save a course', async () => {
+    vi.mocked(createCourse).mockResolvedValue(refused);
+    expect(await addCourse(values)).toEqual(atTheField);
+    vi.mocked(createToolCourse).mockResolvedValue(refused);
+    expect(await addToolCourse(values, COURSE_ID)).toEqual(atTheField);
+    vi.mocked(updateCourse).mockResolvedValue(refused);
+    expect(await changeCourse(COURSE_ID, { values, rules: {} })).toEqual(atTheField);
+  });
+
+  it('is not what a move of the company says', async () => {
+    const { of: _of, ...moving } = companyLimit;
+    vi.mocked(createCourse).mockResolvedValue({ ...refused, companyLimit: moving });
+    expect(await addCourse(values)).toEqual({ kind: 'conflict' });
+  });
+});
+
 describe('changing a course', () => {
   it('sends the title, description and content as a whole', async () => {
     vi.mocked(updateCourse).mockResolvedValue({ ok: true, data: aCourse() });
