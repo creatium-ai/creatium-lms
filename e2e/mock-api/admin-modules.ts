@@ -13,9 +13,9 @@ import {
 } from '@open-lms/contracts';
 import { failure, type Answer } from './answers.ts';
 import { libraryContent } from './library.ts';
+import { publishedMeanwhile } from './published-meanwhile.ts';
 import { hasTool, toolsAreOff, withAddress } from './lti-tools.ts';
 import { seedModules } from './modules-data.ts';
-import { publishedMeanwhile } from './published-meanwhile.ts';
 
 interface Divided {
   revision: number;

@@ -29,7 +29,6 @@ import {
 } from './admin-modules.ts';
 import { failure, type Answer, type SentCode } from './answers.ts';
 import { changedMeanwhile, type SeenBefore } from './changed-meanwhile.ts';
-import { goesLiveUnseen, publishedMeanwhile } from './published-meanwhile.ts';
 import {
   changeDates,
   changeRuleDue,
@@ -39,6 +38,7 @@ import {
   removeOwn,
   withDue,
 } from './course-due.ts';
+import { goesLiveUnseen, publishedMeanwhile } from './published-meanwhile.ts';
 import { checkSpreadsheet, importSpreadsheet, type GivenCourse } from './course-spreadsheet.ts';
 import {
   COURSES,
