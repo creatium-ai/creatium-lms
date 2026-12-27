@@ -43,6 +43,7 @@ import { s3Settings } from './storage/s3-store.js';
 import { videoLimits } from './videos/settings.js';
 import { startNextCourses } from './next-courses/look.js';
 import { startPageSweep } from './lesson-pages/sweep.js';
+import { startOldUploadSweep } from './scorm/package/old-uploads.js';
 import { startPackageSweep } from './scorm/package/sweep.js';
 import { startVideoSweep } from './videos/sweep.js';
 
@@ -177,6 +178,7 @@ if (connectors.on) {
   startConnectorSync(db, connectors.on, logTo(logger));
 }
 startMoveLimit(db, pauseHours, logTo(logger));
+startOldUploadSweep(logTo(logger));
 void warnOfAccountsNotKept(db, logTo(logger));
 void resealAiKeys(db, aiProviders, logTo(logger));
 
