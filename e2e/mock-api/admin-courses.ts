@@ -758,7 +758,9 @@ const ROUTES: readonly Route[] = [
     pattern: at(`${ONE}\\/removed-items\\/([^/]+)\\/restore`),
     access: MANAGE,
     run: (call, [id, itemId]) =>
-      withCourse(call, id, (course) => restoreItem(call.token, course, itemId)),
+      withCourse(call, id, (course) =>
+        restoreItem(call.token, course, { id: itemId, seen: call.query.get('removal') }),
+      ),
   },
   {
     method: 'POST',

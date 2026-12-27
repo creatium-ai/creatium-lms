@@ -1,7 +1,7 @@
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seedCourse, unnamed } from '../../../__tests__/course-seeds.js';
-import { seedItem, seedModule } from '../../../__tests__/module-seeds.js';
+import { removalOf, seedItem, seedModule } from '../../../__tests__/module-seeds.js';
 import { openRealPostgres, type RealPostgres } from '../../../__tests__/real-postgres.js';
 import { seedOrganisation } from '../../../__tests__/test-db.js';
 import { setCompanyClosed } from '../../../companies/changes.js';
@@ -61,8 +61,11 @@ describe.skipIf(!url)(
       return { courseId, itemId };
     }
     const many = () => Promise.all(Array.from({ length: ROUNDS }, takenOut));
-    const restore = async (place: { courseId: string; itemId: string }) =>
-      (await restoreItem(db, unnamed(org), place)).status;
+    const removalIn = (itemId: string) => removalOf(db, itemId);
+    const restore = async (place: { courseId: string; itemId: string }) => {
+      const removal = await removalIn(place.itemId);
+      return (await restoreItem(db, unnamed(org), { ...place, removal })).status;
+    };
     const lessonsOf = async (courseId: string) =>
       (await read(courseId)).modules.flatMap(({ items }) => items.map(({ id }) => id));
 
@@ -93,6 +96,25 @@ describe.skipIf(!url)(
           expect(['saved', 'modules_changed']).toContain(saved);
         }),
       );
+    });
+
+    it('stays out when it is taken out again while someone restores it from an old list', async () => {
+      const { courseId, itemId } = await takenOut();
+      const place = { courseId, itemId, removal: await removalIn(itemId) };
+      let late: Promise<string> | undefined;
+      await db.transaction(async (tx) => {
+        expect((await restoreItem(tx, unnamed(org), place)).status).toBe('restored');
+        const { revision } = (await findCourseModules(tx, org, courseId))!;
+        const without = { courseId, revision, modules: [] };
+        expect((await saveCourseModules(tx, unnamed(org), without)).status).toBe('saved');
+        late = restoreItem(db, unnamed(org), place).then(({ status }) => status);
+        const waiting = sql`select 1 from pg_stat_activity
+          where datname = current_database() and wait_event_type = 'Lock'`;
+        await expect.poll(async () => (await pg.db.execute(waiting)).rowCount).toBe(1);
+      });
+      expect(await late).toBe('removed_again');
+      expect(await lessonsOf(courseId)).toEqual([]);
+      expect(await restore({ courseId, itemId })).toBe('restored');
     });
 
     it('comes back before its course is deleted, or stays taken out', async () => {

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { SectionMessage } from '../_course/section-parts';
 import { restoreLessonAction } from './actions';
 import { answerText } from './copy';
+import type { RemovedView } from './load';
 
 export interface RestoringOf {
   courseId: string;
@@ -15,12 +16,14 @@ export interface RestoringOf {
 interface Restores extends RestoringOf {
   /** The lesson is not among the removed ones any more, whoever restored it. */
   onGone: (id: string) => void;
+  /** The list was read again. */
+  onRead: (page: RemovedView) => void;
 }
 
 const UNREACHABLE = { kind: 'unreachable' } as const;
 
 /** Restores one lesson at a time, and says what came of it. */
-export function useRestoring({ courseId, isLive, onGone }: Restores) {
+export function useRestoring({ courseId, isLive, onGone, onRead }: Restores) {
   const [said, setSaid] = useState<SectionMessage | null>(null);
   /** The id of the lesson that is on its way back. */
   const [busy, setBusy] = useState<string | null>(null);
@@ -33,18 +36,21 @@ export function useRestoring({ courseId, isLive, onGone }: Restores) {
     }
   }, [said]);
 
-  const restore = async ({ id, title }: RemovedItem): Promise<void> => {
+  const restore = async ({ id, title, removal }: RemovedItem): Promise<void> => {
     if (sending.current) {
       return;
     }
     sending.current = true;
     setSaid(null);
     setBusy(id);
-    const result = await restoreLessonAction(courseId, id).catch(() => UNREACHABLE);
+    const result = await restoreLessonAction(courseId, id, removal).catch(() => UNREACHABLE);
     sending.current = false;
     setBusy(null);
     if (result.kind === 'restored' || result.kind === 'gone') {
       onGone(id);
+    }
+    if (result.kind === 'removed_again' && result.list.kind === 'read') {
+      onRead(result.list.page);
     }
     setSaid({ ok: result.kind === 'restored', text: answerText(title, result, isLive) });
   };

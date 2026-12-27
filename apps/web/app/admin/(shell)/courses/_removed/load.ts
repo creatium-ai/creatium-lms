@@ -32,16 +32,20 @@ export async function loadRemoved({
   return answer.ok ? viewOf(answer.data) : null;
 }
 
-export type OlderResult = { kind: 'older'; page: RemovedView } | Failure;
+export type PageResult = { kind: 'read'; page: RemovedView } | Failure;
+
+/** A page of the list, or why it did not come. Without a cursor it is the first one. */
+export async function readRemoved(courseId: string, cursor?: string): Promise<PageResult> {
+  const answer = await fetchRemovedItems(courseId, cursor);
+  return answer.ok ? { kind: 'read', page: viewOf(answer.data) } : failureOf(answer);
+}
 
 const Question = CourseParams.extend(RemovedItemsQuery.pick({ cursor: true }).required().shape);
 
 /** The page after those on screen. A server action can be called with anything. */
-export async function loadOlder(courseId: unknown, cursor: unknown): Promise<OlderResult> {
+export async function loadOlder(courseId: unknown, cursor: unknown): Promise<PageResult> {
   const question = Question.safeParse({ courseId, cursor });
-  if (!question.success) {
-    return { kind: 'failed', requestId: null };
-  }
-  const answer = await fetchRemovedItems(question.data.courseId, question.data.cursor);
-  return answer.ok ? { kind: 'older', page: viewOf(answer.data) } : failureOf(answer);
+  return question.success
+    ? readRemoved(question.data.courseId, question.data.cursor)
+    : { kind: 'failed', requestId: null };
 }

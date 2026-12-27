@@ -2,6 +2,7 @@ import { MAX_COURSE_ITEMS, MAX_MODULE_ITEMS, REMOVED_ITEM_DAYS } from '@open-lms
 import type { Failure } from '../_actions/outcome';
 import { failureText } from '../_copy/reasons';
 import type { InTheWay, RestoreLessonResult } from './change';
+import type { PageResult } from './load';
 
 export const REMOVED_TITLE = 'Removed lessons';
 
@@ -25,10 +26,11 @@ export const shownText = (count: number, loading: boolean): string =>
   loading ? 'Loading older lessons.' : `${count} ${count === 1 ? 'lesson' : 'lessons'} shown.`;
 
 /** Reading changes nothing, so nothing is said to be lost. */
-export const olderFailed = (failure: Failure): string =>
+const listFailed = (failure: Failure, lessons: string): string =>
   failure.kind === 'unreachable'
-    ? 'The older lessons could not be loaded. Check your connection, then try again.'
+    ? `The ${lessons} could not be loaded. Check your connection, then try again.`
     : failureText(failure, CONFLICT);
+export const olderFailed = (failure: Failure): string => listFailed(failure, 'older lessons');
 
 const IN_THE_WAY: Readonly<Record<InTheWay, string>> = {
   module_full: `The last module already has ${MAX_MODULE_ITEMS} lessons, the most it can hold. Add a module after it, then restore this lesson.`,
@@ -44,13 +46,18 @@ const CONFLICT = 'This lesson does not fit in the course as it is now. Reload to
 const isBack = (lesson: string, module: string, isLive: boolean): string =>
   `“${lesson}” is back${module ? `, at the end of “${module}”` : ''}.${isLive ? ' Learners see it now.' : ''}`;
 
-/** What came of it, in one or two sentences. */
+const listNow = (list: PageResult): string =>
+  list.kind === 'read' ? 'The list is up to date now.' : listFailed(list, 'removed lessons');
+
+/** What came of it, in a few sentences. */
 export function answerText(lesson: string, result: RestoreLessonResult, isLive: boolean): string {
   switch (result.kind) {
     case 'restored':
       return isBack(lesson, result.module, isLive);
     case 'in_the_way':
       return `“${lesson}” was not restored. ${IN_THE_WAY[result.why]}`;
+    case 'removed_again':
+      return `“${lesson}” was not restored. It was restored and removed again since you opened this list, so it may have changed. ${listNow(result.list)}`;
     case 'gone':
       return `“${lesson}” is no longer here. Someone may have restored it, or it is gone for good.`;
     default:

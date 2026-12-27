@@ -86,6 +86,36 @@ test('one that someone else brought back is said to be gone from the list', asyn
   await expectSound(page);
 });
 
+test('one that was removed again meanwhile stays out, until the new one is chosen', async ({
+  page,
+  context,
+  signInAs,
+}) => {
+  await signInAs('author');
+  const { courses } = await removeLessons(page, D.lab);
+  await courses.button(REMOVED).click();
+  const tab = await context.newPage();
+  const other = new ModulesPage(tab);
+  await other.courses.openCourse(COURSES.divided);
+  await other.courses.button(REMOVED).click();
+  await other.courses.dialogButton(`Restore ${D.lab}`).click();
+  await expect(other.courses.dialog.getByRole('status')).toContainText('is back');
+  await removeLessons(tab, D.lab);
+
+  const restore = courses.dialogButton(`Restore ${D.lab}`);
+  await restore.click();
+  await expect(courses.dialog.getByRole('alert')).toContainText(
+    'restored and removed again since you opened this list, so it may have changed. The list is up to date now.',
+  );
+  await expect(courses.dialog.getByRole('listitem')).toHaveCount(1);
+  await expect
+    .poll(() => page.evaluate(() => document.activeElement?.textContent))
+    .toContain('was not restored');
+  await expectSound(page);
+  await restore.click();
+  await expect(courses.dialog.getByRole('status')).toContainText('is back');
+});
+
 test('one that learners could not open stays out of a published course, with the reason', async ({
   page,
   signInAs,

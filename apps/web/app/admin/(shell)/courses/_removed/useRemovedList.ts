@@ -31,7 +31,7 @@ export function useRemovedList(courseId: string, first: RemovedView) {
     const answer = await olderLessonsAction(courseId, list.next).catch(() => UNREACHABLE);
     asking.current = false;
     setLoading(false);
-    if (answer.kind === 'older') {
+    if (answer.kind === 'read') {
       setList((now) => withOlder(now, answer.page));
     } else {
       setFailure(answer);
@@ -39,7 +39,12 @@ export function useRemovedList(courseId: string, first: RemovedView) {
   };
   /** For a lesson that is not there any more. */
   const drop = (id: string) => setList((now) => withoutLesson(now, id));
-  return { list, loading, failure, more, drop };
+  /** Only what is there now: nothing of the list as it was before is left under it. */
+  const show = (page: RemovedView) => {
+    setFailure(null);
+    setList(page);
+  };
+  return { list, loading, failure, more, drop, show };
 }
 
 export type RemovedList = ReturnType<typeof useRemovedList>;

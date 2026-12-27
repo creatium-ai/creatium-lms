@@ -4,6 +4,7 @@ import { hasText } from '../search-text.js';
 import { type Database } from '../sign-in.js';
 import { DELETED_COURSE_DAYS } from './delete-for-good.js';
 import { type EnrolmentKey } from './enrolment-page.js';
+import { keptUntil } from './kept-days.js';
 import { type ModuleTotals, moduleTotals } from './modules/read.js';
 import { isDeleted } from './not-deleted.js';
 import { type Page, toPage } from './paging.js';
@@ -30,10 +31,6 @@ export interface DeletedCourseFilter {
   after?: EnrolmentKey;
   limit: number;
 }
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-const keptUntil = (deletedAt: Date): Date =>
-  new Date(deletedAt.getTime() + DELETED_COURSE_DAYS * DAY_MS);
 
 const askedFor = ({ organisationId, search, after }: DeletedCourseFilter) =>
   and(
@@ -81,7 +78,7 @@ export async function listDeletedCourses(
     deletedAt,
     deletion: at,
     deletedBy,
-    keptUntil: keptUntil(deletedAt),
+    keptUntil: keptUntil(deletedAt, DELETED_COURSE_DAYS),
   }));
   return { items, next: page.next };
 }

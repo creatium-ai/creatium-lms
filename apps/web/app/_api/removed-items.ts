@@ -21,18 +21,20 @@ export const fetchRemovedItems = (
 };
 
 /**
- * Puts one at the end of the last module. The API refuses (409) where it does not fit, with the
- * path of what is in the way: `moduleId`, `courseId`, `durationSeconds`, or the id of the lesson.
+ * Puts one at the end of the last module: `removal` is the one that was seen. The API refuses (409) where it does not fit, with the
+ * path of what is in the way: `moduleId`, `courseId`, `durationSeconds`, the id of the lesson, or
+ * `query.removal` when it was removed again since.
  */
 export const restoreRemovedItem = (
   courseId: string,
   itemId: string,
+  removal: string,
   session?: ApiSession,
 ): Promise<ApiResult<CourseModules>> =>
   callAdminApi(
     {
       method: 'POST',
-      path: `${removedOf(courseId)}/${encodeURIComponent(itemId)}/restore`,
+      path: `${removedOf(courseId)}/${encodeURIComponent(itemId)}/restore?${new URLSearchParams({ removal }).toString()}`,
       shape: CourseModules,
     },
     session,

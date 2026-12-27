@@ -15,6 +15,7 @@ export {
   seedModule,
   toolItem,
   VIDEO_ITEM,
+  removalOf,
 } from './__tests__/module-seeds.js';
 export { seedEveryTable } from './__tests__/every-table-seeds.js';
 export { seedPersonData, type SeededPersonData } from './__tests__/person-data-seeds.js';

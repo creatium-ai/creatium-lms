@@ -17,6 +17,7 @@ const LADDERS: RemovedItem = {
   ...TIMES,
   id: itemId(8),
   title: 'Ladders',
+  removal: '2024-11-05T10:00:00.000001Z',
   kind: 'video',
   started: true,
 };
@@ -24,6 +25,7 @@ const ROPES: RemovedItem = {
   ...TIMES,
   id: itemId(9),
   title: 'Ropes',
+  removal: '2024-11-05T10:00:00.000002Z',
   kind: 'page',
   started: false,
 };
@@ -89,7 +91,11 @@ describe('the removed lessons', () => {
     const { rerender } = show([LADDERS]);
     await open();
     await userEvent.click(button('Restore Ladders'));
-    expect(actions.restoreLessonAction).toHaveBeenCalledWith(COURSE_ID, LADDERS.id);
+    expect(actions.restoreLessonAction).toHaveBeenCalledWith(
+      COURSE_ID,
+      LADDERS.id,
+      LADDERS.removal,
+    );
     const said = await dialog().findByText('“Ladders” is back, at the end of “Practice”.');
     expect(document.activeElement?.contains(said)).toBe(true);
 
@@ -119,6 +125,32 @@ describe('the removed lessons', () => {
     await userEvent.click(button('Restore Ropes'));
     expect((await dialog().findByRole('alert')).textContent).toMatch(/last module already has 100/);
     expect(button('Restore Ropes')).toBeTruthy();
+  });
+
+  it('stay when one was removed again meanwhile: with its new name, for a restore of that', async () => {
+    const now = { ...LADDERS, title: 'Ladders at work', removal: '2024-11-06T10:00:00.000001Z' };
+    const list = { kind: 'read', page: { lessons: [now, ROPES], next: null } };
+    actions.restoreLessonAction.mockResolvedValueOnce({ kind: 'removed_again', list });
+    show([LADDERS, ROPES]);
+    await open();
+    await userEvent.click(button('Restore Ladders'));
+    const said = await dialog().findByRole('alert');
+    expect(said.textContent).toContain('It was restored and removed again since you opened');
+    expect(document.activeElement?.contains(said)).toBe(true);
+    actions.restoreLessonAction.mockResolvedValue({ kind: 'restored', module: 'Practice' });
+    await userEvent.click(button('Restore Ladders at work'));
+    const asked = [COURSE_ID, now.id, now.removal];
+    expect(actions.restoreLessonAction).toHaveBeenLastCalledWith(...asked);
+  });
+
+  it('keep their rows when they could not be read again', async () => {
+    const list = { kind: 'unreachable' };
+    actions.restoreLessonAction.mockResolvedValue({ kind: 'removed_again', list });
+    show([LADDERS, ROPES]);
+    await open();
+    await userEvent.click(button('Restore Ladders'));
+    expect((await dialog().findByRole('alert')).textContent).not.toContain('up to date');
+    expect(dialog().getAllByRole('listitem')).toHaveLength(2);
   });
 
   it('are asked for once, however often the button is pressed', async () => {

@@ -1,9 +1,10 @@
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, sql } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { type CourseRow } from '../authoring.js';
 import { settleCourse } from '../items/total.js';
+import { timeText } from '../raw.js';
 import { itemsWhere } from './packages.js';
 import { holdForItems } from './publish.js';
 import { readModules, type ReadModules } from './read.js';
@@ -17,14 +18,22 @@ const { courseItems, courseModules, MAX_COURSE_ITEMS, MAX_MODULE_ITEMS } = schem
 export interface RemovedItemPlace {
   courseId: string;
   itemId: string;
+  /** The one the caller saw in the list. Without it, nobody knows what they mean to bring back. */
+  removal: string | undefined;
 }
 
 /**
+ * `removed_again`: it came back since the removal that was seen, and what waits there now is newer.
  * `module_full`: the last module holds no more. `not_launchable`: the course is published, and the
  * length of this video is not known.
  */
 export type RestoreItemRefusal =
-  'not_found' | 'item_not_found' | 'module_full' | 'course_full' | 'not_launchable';
+  | 'not_found'
+  | 'item_not_found'
+  | 'removed_again'
+  | 'module_full'
+  | 'course_full'
+  | 'not_launchable';
 
 export type RestoreItemResult =
   | { status: 'restored'; course: ReadModules }
@@ -34,9 +43,13 @@ export type RestoreItemResult =
 async function removedItem(
   tx: Transaction,
   { courseId, itemId }: RemovedItemPlace,
-): Promise<CourseItemRow | undefined> {
+): Promise<(CourseItemRow & { removal: string }) | undefined> {
   const mine = and(eq(courseItems.id, itemId), eq(courseItems.courseId, courseId));
-  const [item] = await tx.select().from(courseItems).where(and(mine, canComeBack)).for('update');
+  const [item] = await tx
+    .select({ ...getTableColumns(courseItems), removal: timeText(sql`${courseItems.removedAt}`) })
+    .from(courseItems)
+    .where(and(mine, canComeBack))
+    .for('update');
   return item;
 }
 
@@ -122,6 +135,9 @@ export const restoreItem = (
     const item = await removedItem(tx, place);
     if (!item) {
       return { status: 'item_not_found' };
+    }
+    if (item.removal !== place.removal) {
+      return { status: 'removed_again' };
     }
     const refused = course.published ? await notForLearners(tx, item) : undefined;
     return refused ?? putBack(tx, actor, course, item);

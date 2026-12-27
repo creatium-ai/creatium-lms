@@ -6,7 +6,7 @@ import { COURSE_ID } from '../../../../../../test/courses';
 import { itemId } from '../../../../../../test/modules';
 import { renderInTheme } from '../../../../../../test/render';
 import { REMOVED_COPY as C } from '../copy';
-import type { OlderResult, RemovedView } from '../load';
+import type { PageResult, RemovedView } from '../load';
 import { RemovedLessons } from '../RemovedLessons';
 
 const actions = vi.hoisted(() => ({ restoreLessonAction: vi.fn(), olderLessonsAction: vi.fn() }));
@@ -16,14 +16,15 @@ vi.mock('../actions', () => actions);
 const lesson = (n: number): RemovedItem => ({
   ...{ id: itemId(n), title: `Lesson ${n}`, kind: 'page', started: false },
   removedAt: `2024-11-0${n}T10:00:00.000Z`,
+  removal: `2024-11-0${n}T10:00:00.000000Z`,
   keptUntil: `2024-12-0${n}T10:00:00.000Z`,
 });
 const view = (next: string | null, ...numbers: number[]): RemovedView => ({
   lessons: numbers.map(lesson),
   next,
 });
-const older = (...given: Parameters<typeof view>): OlderResult => ({
-  kind: 'older',
+const older = (...given: Parameters<typeof view>): PageResult => ({
+  kind: 'read',
   page: view(...given),
 });
 const removed = (first: RemovedView) => (
@@ -71,7 +72,7 @@ describe('older removed lessons', () => {
   });
 
   it('are asked for once while the button waits', async () => {
-    let answer: (result: OlderResult) => void = () => undefined;
+    let answer: (result: PageResult) => void = () => undefined;
     actions.olderLessonsAction.mockReturnValue(new Promise((resolve) => (answer = resolve)));
     await open(view('a', 9));
     await press(C.more);
@@ -148,6 +149,19 @@ describe('a restore with older lessons on screen', () => {
     await dialog().findByText(/is back/);
     rerender(removed(view('a', 9, 8)));
     expect(names()).toBe('9,8,7');
+  });
+
+  it('shows the list as it is now when one was removed again meanwhile', async () => {
+    const list = older('d', 7, 9);
+    actions.restoreLessonAction.mockResolvedValue({ kind: 'removed_again', list });
+    await openAll();
+    await press('Restore Lesson 7');
+    const said = await dialog().findByText(/restored and removed again/);
+    expect(names()).toBe('7,9');
+    expect(document.activeElement?.contains(said)).toBe(true);
+    actions.olderLessonsAction.mockResolvedValue(older(null, 6));
+    await press(C.more);
+    expect(actions.olderLessonsAction).toHaveBeenLastCalledWith(COURSE_ID, 'd');
   });
 
   it('takes one off the list that somebody else restored', async () => {

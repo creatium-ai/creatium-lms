@@ -16,6 +16,7 @@ vi.mock('../../../../../_api/removed-items', () => ({
 }));
 
 const LESSON = itemId(8);
+const REMOVAL = '2024-11-05T10:00:00.123456Z';
 const drawnAgain = () => vi.mocked(revalidatePath).mock.calls.flat();
 const PAGES = [
   `/admin/courses/${COURSE_ID}`,
@@ -32,11 +33,11 @@ beforeEach(() => {
 
 describe('a lesson that is restored', () => {
   it('is told with its module, and the pages of the course are drawn again', async () => {
-    expect(await restoreLesson(COURSE_ID, LESSON)).toEqual({
+    expect(await restoreLesson(COURSE_ID, LESSON, REMOVAL)).toEqual({
       kind: 'restored',
       module: 'Practice',
     });
-    expect(restoreRemovedItem).toHaveBeenCalledWith(COURSE_ID, LESSON);
+    expect(restoreRemovedItem).toHaveBeenCalledWith(COURSE_ID, LESSON, REMOVAL);
     expect(drawnAgain()).toEqual(PAGES);
   });
 
@@ -47,7 +48,7 @@ describe('a lesson that is restored', () => {
     [LESSON, 'not_openable', /could not open this lesson/],
   ])('does not come back for the reason %s', async (path, why, text) => {
     refusing({ kind: 'conflict', paths: [path] });
-    const result = await restoreLesson(COURSE_ID, LESSON);
+    const result = await restoreLesson(COURSE_ID, LESSON, REMOVAL);
     expect(result).toEqual({ kind: 'in_the_way', why });
     const told = answerText('Ladders', result, true);
     expect(told).toMatch(text);
@@ -57,20 +58,48 @@ describe('a lesson that is restored', () => {
 
   it('leaves the list when it is not there any more', async () => {
     refusing({ kind: 'not_found' });
-    const result = await restoreLesson(COURSE_ID, LESSON);
+    const result = await restoreLesson(COURSE_ID, LESSON, REMOVAL);
     expect(answerText('Ladders', result, false)).toContain('“Ladders” is no longer here');
     expect(drawnAgain()).toEqual(PAGES);
   });
 
   it('is refused in plain words for a reason this page does not know', async () => {
     refusing({ kind: 'conflict' });
-    const result = await restoreLesson(COURSE_ID, LESSON);
+    const result = await restoreLesson(COURSE_ID, LESSON, REMOVAL);
     expect(answerText('Ladders', result, false)).toContain('does not fit');
   });
 
-  it('is not asked for with anything but ids', async () => {
-    expect(await restoreLesson(COURSE_ID, '../courses')).toMatchObject({ kind: 'failed' });
+  it.each([
+    ['../courses', REMOVAL],
+    [LESSON, 'yesterday'],
+  ])('is not asked for with %s and %s', async (lesson, removal) => {
+    expect(await restoreLesson(COURSE_ID, lesson, removal)).toMatchObject({ kind: 'failed' });
     expect(restoreRemovedItem).not.toHaveBeenCalled();
+  });
+});
+
+describe('a lesson that was restored and removed again since it was seen', () => {
+  const TOLD =
+    '“Ladders” was not restored. It was restored and removed again since you opened this list, so it may have changed.';
+  beforeEach(() => refusing({ kind: 'conflict', paths: ['query.removal'] }));
+
+  it('stays out, and the list is read again', async () => {
+    const data = { items: [], nextCursor: 'more' };
+    vi.mocked(fetchRemovedItems).mockResolvedValue({ ok: true, data });
+    const result = await restoreLesson(COURSE_ID, LESSON, REMOVAL);
+    const page = { lessons: [], next: 'more' };
+    expect(result).toEqual({ kind: 'removed_again', list: { kind: 'read', page } });
+    expect(fetchRemovedItems).toHaveBeenCalledWith(COURSE_ID, undefined);
+    expect(answerText('Ladders', result, true)).toBe(`${TOLD} The list is up to date now.`);
+  });
+
+  it('does not say that the list is up to date when it could not be read', async () => {
+    const failure = { kind: 'unavailable', reason: 'network' } as const;
+    vi.mocked(fetchRemovedItems).mockResolvedValue({ ok: false, ...failure });
+    const result = await restoreLesson(COURSE_ID, LESSON, REMOVAL);
+    expect(answerText('Ladders', result, true)).toBe(
+      `${TOLD} The removed lessons could not be loaded. Check your connection, then try again.`,
+    );
   });
 });
 
@@ -92,7 +121,7 @@ describe('the lessons that can come back', () => {
     const data = { items: [], nextCursor: null };
     vi.mocked(fetchRemovedItems).mockResolvedValue({ ok: true, data });
     const page = { lessons: [], next: null };
-    expect(await loadOlder(COURSE_ID, 'more')).toEqual({ kind: 'older', page });
+    expect(await loadOlder(COURSE_ID, 'more')).toEqual({ kind: 'read', page });
     expect(fetchRemovedItems).toHaveBeenLastCalledWith(COURSE_ID, 'more');
   });
 

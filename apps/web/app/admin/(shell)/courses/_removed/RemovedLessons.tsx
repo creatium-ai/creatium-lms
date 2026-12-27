@@ -78,7 +78,11 @@ export function RemovedLessons({ view, ...of }: RemovedLessonsProps): JSX.Elemen
   hadSome.current ||= view.lessons.length > 0;
   const [open, setOpen] = useState(false);
   const removed = useRemovedList(of.courseId, view);
-  const { clear, ...restoring } = useRestoring({ ...of, onGone: removed.drop });
+  const { clear, ...restoring } = useRestoring({
+    ...of,
+    onGone: removed.drop,
+    onRead: removed.show,
+  });
   const close = () => {
     setOpen(false);
     clear();

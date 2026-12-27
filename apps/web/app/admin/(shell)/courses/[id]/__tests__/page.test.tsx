@@ -142,7 +142,7 @@ describe('the page of one course', () => {
     vi.mocked(loadAssigned).mockResolvedValue({ kind: 'assigned', rows: [], more: false });
     const times = { removedAt: '2026-03-01T10:00:00Z', keptUntil: '2026-03-31T10:00:00Z' };
     const lesson = { id: COURSE_ID, title: 'Ladders', kind: 'page', started: false } as const;
-    const lessons = [{ ...lesson, ...times }];
+    const lessons = [{ ...lesson, ...times, removal: '2026-03-01T10:00:00.000000Z' }];
     vi.mocked(loadRemoved).mockResolvedValueOnce({ lessons, next: null });
     await open();
     expect(screen.getByRole('button', { name: 'Removed lessons' })).toBeTruthy();

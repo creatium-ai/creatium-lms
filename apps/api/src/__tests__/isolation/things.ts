@@ -210,11 +210,20 @@ async function deletedCourse(db: Db, organisationId: string): Promise<string> {
   return id;
 }
 
+/** The same for a lesson taken out of a course, which can come back for a month only. */
+export const REMOVAL = new Date().toISOString().replace('Z', '000Z');
+
 async function removedItem(db: Db, organisationId: string, courseId: string): Promise<string> {
   const place = { organisationId, courseId };
   const [{ id }] = await db
     .insert(schema.courseItems)
-    .values({ ...LINK_CONTENT, ...place, title: 'Taken out', position: 0, removedAt: new Date() })
+    .values({
+      ...LINK_CONTENT,
+      ...place,
+      title: 'Taken out',
+      position: 0,
+      removedAt: new Date(REMOVAL),
+    })
     .returning();
   return id;
 }

@@ -8,6 +8,7 @@ const DAY = (day: number) => `2024-11-0${day}T10:00:00.000Z`;
 const lesson = (n: number, day = n): RemovedItem => ({
   ...{ id: itemId(n), title: `Lesson ${n}`, kind: 'page', started: false },
   removedAt: DAY(day),
+  removal: DAY(day),
   keptUntil: DAY(day),
 });
 const page = (next: string | null, ...numbers: number[]) => ({

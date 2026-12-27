@@ -5,6 +5,7 @@ import { pagesAreGone } from '../../lesson-pages/gone.js';
 import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { type EnrolmentKey } from '../enrolment-page.js';
+import { daysAgo, keptUntil } from '../kept-days.js';
 import { notDeleted } from '../not-deleted.js';
 import { A_RUN, allOf, isAfter, oneByOne, type OnFailed } from '../one-by-one.js';
 import { type Page, toPage } from '../paging.js';
@@ -15,9 +16,8 @@ const { attempts, courseItems, courses } = schema;
 
 /** How many days an item that was taken out can be brought back. */
 export const REMOVED_ITEM_DAYS = 30;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
-const keptSince = sql`now() - make_interval(days => ${REMOVED_ITEM_DAYS})`;
+const keptSince = daysAgo(REMOVED_ITEM_DAYS);
 export const canComeBack = sql`${courseItems.removedAt} >= ${keptSince}`;
 
 const startedBy = (db: Database | Transaction) =>
@@ -27,6 +27,8 @@ export interface RemovedItemRow extends Pick<CourseItemRow, 'id' | 'title' | 'ki
   /** Someone has opened it: what they did comes back with it. */
   started: boolean;
   removedAt: Date;
+  /** Tells this removal from an earlier or later one of the same item. */
+  removal: string;
   keptUntil: Date;
 }
 
@@ -61,10 +63,11 @@ export async function listRemovedItems(
     .orderBy(desc(removedAt), desc(id))
     .limit(limit + 1);
   const page = toPage(rows, limit, ({ at, item }) => ({ at, id: item.id }));
-  const items = page.items.map(({ item, at: _at, ...row }) => ({
+  const items = page.items.map(({ item, at, ...row }) => ({
     ...item,
     ...row,
-    keptUntil: new Date(row.removedAt.getTime() + REMOVED_ITEM_DAYS * DAY_MS),
+    removal: at,
+    keptUntil: keptUntil(row.removedAt, REMOVED_ITEM_DAYS),
   }));
   return { items, next: page.next };
 }

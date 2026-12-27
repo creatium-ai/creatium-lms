@@ -232,12 +232,20 @@ function keep(token: string, course: Course, divided: Divided): Answer {
 }
 
 /** Puts a removed item at the end of the last module, made when there is none. */
-export function restoreItem(token: string, course: Course, itemId?: string): Answer {
+export function restoreItem(
+  token: string,
+  course: Course,
+  asked: { id?: string; seen: string | null },
+): Answer {
   const { revision, modules } = readModules(token, course, false);
-  const item = findRemoved(token, course.id, itemId);
-  if (!item) {
+  const removed = findRemoved(token, course.id, asked);
+  if (!removed) {
     return failure('not_found');
   }
+  if (!removed.isSeen) {
+    return failure('conflict', [{ path: 'query.removal', message: 'not its latest removal' }]);
+  }
+  const { item } = removed;
   const { id, title, content } = item;
   if (course.published && content.kind === 'lti' && !hasTool(token, content.toolId)) {
     return failure('item_not_openable', [{ path: id, message: title }]);
