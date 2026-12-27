@@ -32,10 +32,12 @@ type Grant = Pick<GroupRoleMapping, 'groupPath' | 'role' | 'orgUnitId'>;
 const sameGrant = (one: Grant, other: Grant): boolean =>
   one.groupPath === other.groupPath && one.role === other.role && one.orgUnitId === other.orgUnitId;
 
-export function listMappings({ mappings }: SignInState): Answer {
-  const items = [...mappings].sort(
-    (a, b) => a.groupPath.localeCompare(b.groupPath) || a.role.localeCompare(b.role),
-  );
+type NameOf = (unitId: string) => string | undefined;
+
+export function listMappings({ mappings }: SignInState, nameOf: NameOf): Answer {
+  const items = mappings
+    .toSorted((a, b) => a.groupPath.localeCompare(b.groupPath) || a.role.localeCompare(b.role))
+    .map((mapping) => ({ ...mapping, orgUnitName: nameOf(mapping.orgUnitId ?? '') }));
   return ok({ items });
 }
 
