@@ -90,6 +90,18 @@ it('counts a single lesson once across retries and respects the course status fi
   ]);
 });
 
+it('keeps recorded lesson progress when access has ended', async () => {
+  const { db } = t;
+  const { courseId, id } = await seedEnrolment(db, organisationId);
+  await db.insert(attempts).values({ organisationId, enrolmentId: id });
+  await db
+    .update(enrolments)
+    .set({ endsAt: new Date(Date.now() - 1000) })
+    .where(eq(enrolments.id, id));
+  const scope = wholeOrganisation(organisationId);
+  expect(await lessonReport(db, { scope, courseId })).toMatchObject([{ started: 1, finished: 0 }]);
+});
+
 it('distinguishes an empty course from deleted courses and courses outside the scope', async () => {
   const { db } = t;
   const { courseId } = await seedInModules(db, organisationId, []);

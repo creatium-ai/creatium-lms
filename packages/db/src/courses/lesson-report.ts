@@ -1,4 +1,4 @@
-import { and, asc, countDistinct, eq, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, countDistinct, eq, isNull, sql } from 'drizzle-orm';
 import {
   attempts,
   courseItems,
@@ -13,6 +13,7 @@ import { type UnitScope } from '../unit-scope.js';
 import { courseInScope, enrolledAmong, type Among } from './course-scope.js';
 import { standsAs, type LearnerStatus } from './learner-status.js';
 import { notDeleted } from './not-deleted.js';
+import { countedInReports } from './progress-counts.js';
 
 interface LessonRequest extends Among {
   scope: UnitScope;
@@ -37,8 +38,7 @@ function countsByItem(db: Database, { scope, courseId, status, ...among }: Lesso
       and(
         eq(enrolments.organisationId, scope.organisationId),
         eq(enrolments.courseId, courseId),
-        isNull(enrolments.removedAt),
-        ne(users.status, 'deactivated'),
+        countedInReports,
         enrolledAmong(scope, among),
         standsAs(status),
       ),
