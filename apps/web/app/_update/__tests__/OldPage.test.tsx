@@ -93,6 +93,19 @@ it('comes back at the next press, once, beside the same bar', async () => {
   expect(screen.getByRole('status').textContent).toBe(C.bar);
 });
 
+it('says nothing more after a later save that worked, and still reads nothing again', async () => {
+  open(<Form readsAgain />);
+  await press();
+  await closeNotice();
+  // Uploads, lesson packages and the page editor have addresses that outlive an update.
+  send.mockResolvedValue(new Response());
+  await press();
+  expect(screen.getByText('Saved.')).toBeTruthy();
+  expect(notice()).toBeNull();
+  expect(refresh).not.toHaveBeenCalled();
+  expect(screen.getByRole('status').textContent).toBe(C.bar);
+});
+
 it('does not let the page load anew by itself, which would take the typed text away', async () => {
   open(<Form readsAgain />);
   await press();
