@@ -172,7 +172,8 @@ describe('a page of the library that two people give a new name', () => {
     expect(shown.current.renamed).toBeUndefined();
   });
 
-  it('writes nothing over a name that came between the look and the save', async () => {
+  /** Their name arrives after the page was read for the save, which is then refused. */
+  async function refused(): Promise<Shown> {
     const shown = goOn();
     api.fetchLibraryItem.mockImplementationOnce(async () => {
       const data = stored;
@@ -180,6 +181,21 @@ describe('a page of the library that two people give a new name', () => {
       return { ok: true, data };
     });
     await write(shown, MINE);
+    return shown;
+  }
+
+  it('checks the next name too when what is there cannot be read after a refusal', async () => {
+    const shown = await refused();
+    api.fetchLibraryItem.mockResolvedValueOnce(LOST);
+    await close(shown);
+    expect(shown.current.open).not.toBeNull();
+    await write(shown, 'Our newest plan');
+    expect(stored.title).toBe(THEIRS);
+    expect(shown.current.renamed?.title).toBe(THEIRS);
+  });
+
+  it('writes nothing over a name that came between the look and the save', async () => {
+    const shown = await refused();
     expect(stored.title).toBe(THEIRS);
     await close(shown);
     expect(shown.current.renamed?.title).toBe(THEIRS);
