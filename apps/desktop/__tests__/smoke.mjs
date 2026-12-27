@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { _electron as electron, expect as check } from '@playwright/test';
 import executablePath from 'electron';
-import { checkReminderSettings, companyPage, serveCourses } from './settings.mjs';
+import { checkReminderSettings, companyCookie, companyPage, serveCourses } from './settings.mjs';
 import { checkToday } from './today.mjs';
 
 const output = process.env.DESKTOP_EVIDENCE;
@@ -35,10 +35,10 @@ const server = createServer((request, response) => {
     response.end('<p>Embedded lesson</p>');
   } else {
     if (['/one', '/two'].includes(request.url)) {
-      response.setHeader(
-        'Set-Cookie',
+      response.setHeader('Set-Cookie', [
         'fictional=' + request.url.slice(1) + '; HttpOnly; SameSite=Lax; Path=/',
-      );
+        companyCookie,
+      ]);
     }
     response.end(
       companyPage +

@@ -75,7 +75,7 @@ export class Monitor {
     const accessible = new Set(activeRows(this.site, this.clock()).map((item) => item.course.id));
     const ids = event.ids.filter((id) => accessible.has(id));
     if (ids.length) {
-      this.actions.open(ids.length === 1 ? '/courses/' + ids[0] : '/courses');
+      this.actions.open(ids.length === 1 ? '/courses/' + ids[0] : '/courses', result.id);
     }
   }
 
@@ -194,7 +194,7 @@ export class Monitor {
     }
     const row = activeRows(this.site, this.clock()).find((row) => row.enrolmentId === key);
     if (row) {
-      this.actions.open('/courses/' + row.course.id);
+      this.actions.open('/courses/' + row.course.id, this.site.id);
     }
     return Boolean(row);
   }

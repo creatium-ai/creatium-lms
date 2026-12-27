@@ -50,7 +50,10 @@ function setup(start = new Date(2026, 5, 1, 12).getTime()) {
     },
     pause: () => h.pause,
     close() {},
-    open: (route) => h.pages.push(route),
+    open: (route, company) => {
+      h.pages.push(route);
+      h.company = company;
+    },
   };
   h.restart = () => {
     h.state = JSON.parse(h.disk ?? '{}');
@@ -80,6 +83,7 @@ test('restart and resume coalesce missed reminders, persist before display and r
   assert.equal(h.notices.length, 2);
   await h.notices[1].click();
   assert.deepEqual(h.pages, ['/courses/' + id]);
+  assert.equal(h.company, id);
   h.items = [];
   await h.notices[0].click();
   assert.equal(h.pages.length, 1);

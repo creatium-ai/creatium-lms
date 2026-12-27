@@ -168,6 +168,8 @@ function release(site, items, now, fresh, seen) {
 
 export function signOut(site) {
   if (site.id) {
+    // A saved address keeps its original company across changes to the reminder account.
+    site.homeId ??= site.id;
     site.signInNeeded = true;
   }
   site.signedOut = true;

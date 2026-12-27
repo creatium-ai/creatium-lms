@@ -1,41 +1,114 @@
 import { URL } from 'node:url';
-import { siteAddress } from '../address.mjs';
+import { destination, siteAddress } from '../address.mjs';
 import { learner } from './link.mjs';
+import { validId } from './reader.mjs';
 
 function current(sites, site) {
   const address = site.data.address;
   return siteAddress(address) === address && sites.get(address) === site;
 }
 
-export async function openSaved(sites, site, route, connect, select) {
+async function matchesCookie(site, url, company) {
+  const cookies = await site.session.cookies.get({ url, name: 'lms_company' });
+  return cookies.length === 1 && cookies[0].value === company;
+}
+
+async function matchesWindow(site, win, target, company) {
+  const page = win.webContents;
+  if (destination(target.origin, page.getURL()) !== 'inside' || page.isLoadingMainFrame()) {
+    return false;
+  }
+  const frame = page.mainFrame;
+  const id = await page.executeJavaScriptInIsolatedWorld(1001, [
+    { code: "localStorage.getItem('lms_open')" },
+  ]);
+  return (
+    id === company &&
+    (await matchesCookie(site, target.href, company)) &&
+    !win.isDestroyed() &&
+    page.mainFrame === frame &&
+    !page.isLoadingMainFrame() &&
+    destination(target.origin, page.getURL()) === 'inside'
+  );
+}
+
+export async function openSaved(sites, site, route, actions, company) {
   if (!site) {
-    select();
+    actions.select();
     return false;
   }
   if (!current(sites, site) || (route && !learner.test(route))) {
     return false;
   }
-  if (await connect(site.data.address)) {
-    if (!route) {
-      select();
-    }
+  if (route) {
+    const expected = company ?? site.data.homeId ?? site.data.id;
+    return follow(sites, site, new URL(route, site.data.address), expected, actions);
+  }
+  if (await actions.connect(site.data.address)) {
+    actions.select();
     return false;
   }
-  if (!route) {
-    return true;
-  }
-  return navigate(sites, site, route);
+  return true;
 }
 
-async function navigate(sites, site, route) {
-  if (!site.window || !current(sites, site) || !learner.test(route)) {
+async function follow(sites, site, target, expected, actions) {
+  // A warning handles the link here, so the protocol handler skips its browser fallback.
+  const warn = async () => {
+    if (current(sites, site)) {
+      await actions.warn();
+    }
+    return true;
+  };
+  if (!validId(expected)) {
+    return warn();
+  }
+  if (!site.window && !(await matchesCookie(site, target.href, expected).catch(() => false))) {
+    return warn();
+  }
+  if (!current(sites, site) || (await actions.connect(site.data.address))) {
     return false;
   }
-  const target = new URL(route, site.data.address);
-  try {
-    await site.window.loadURL(target.href);
-    return true;
-  } catch {
+  const win = site.window;
+  if (!win) {
     return false;
+  }
+  if (!(await matchesWindow(site, win, target, expected).catch(() => false))) {
+    return warn();
+  }
+  if (site.window !== win || !current(sites, site)) {
+    return false;
+  }
+  return navigate(win, target, expected, warn);
+}
+
+// The LMS can send a course to another company by HTTP or from the loaded page.
+async function navigate(win, target, company, warn) {
+  const page = win.webContents;
+  let blocked;
+  const redirect = (event) => {
+    const url = new URL(event.url);
+    if (event.isMainFrame && url.pathname === '/account/lms/open') {
+      event.preventDefault();
+      blocked ??= warn();
+    }
+  };
+  const course = (event) => {
+    if (page.getURL() === target.href && new URL(event.url).searchParams.has('course')) {
+      redirect(event);
+    }
+  };
+  const clear = () => page.off('will-navigate', course);
+  page.on('will-redirect', redirect);
+  page.on('will-navigate', course);
+  try {
+    // Let the LMS check the requested company again when it receives the request.
+    await win.loadURL(target.href, { extraHeaders: 'x-lms-page-company: ' + company + '\r\n' });
+    page.once('did-navigate', clear);
+    return blocked ?? true;
+  } catch {
+    clear();
+    return blocked ?? false;
+  } finally {
+    page.off('will-redirect', redirect);
   }
 }

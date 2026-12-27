@@ -10,8 +10,24 @@ import executablePath from 'electron';
 import { newSite } from '../store.mjs';
 
 const profile = await mkdtemp(join(tmpdir(), 'lms-recovery-'));
+const firstId = '65a86b38-2a1a-451d-988b-0ea7431f39e0';
+const secondId = '92e82ca8-98d9-435e-a496-4d0bd7e45bf0';
+const course = '/courses/' + firstId;
+const requests = [];
 const server = createServer((request, response) => {
-  response.writeHead(200, { 'Content-Type': 'text/html' }).end('<h1>Course list</h1>');
+  requests.push(request.url);
+  if (request.url === course) {
+    response.writeHead(307, { Location: '/account/lms/open?address=two&course=' + firstId }).end();
+    return;
+  }
+  const id = request.url === '/two' ? secondId : firstId;
+  if (request.url === '/one' || request.url === '/two') {
+    response.setHeader('Set-Cookie', 'lms_company=' + id + '; HttpOnly; SameSite=Lax; Path=/');
+  }
+  response.writeHead(200, { 'Content-Type': 'text/html' });
+  response.end(
+    '<script>localStorage.setItem("lms_open","' + id + '")</script><h1>Course list</h1>',
+  );
 });
 
 async function launch(text, check) {
@@ -39,6 +55,41 @@ async function open(app, launcher, address) {
   return page;
 }
 
+async function checkLinks(app, page, address, origin) {
+  await app.evaluate(({ dialog }) => {
+    dialog.messages = [];
+    dialog.showMessageBox = async (...args) => {
+      dialog.messages.push(args.at(-1).message);
+      return { response: 0 };
+    };
+  });
+  const follow = (route) =>
+    app.evaluate(
+      ({ app }, link) => app.emit('second-instance', {}, ['app', link]),
+      'yourlms://open?site=' + encodeURIComponent(address) + '&path=' + encodeURIComponent(route),
+    );
+  const messages = () => app.evaluate(({ dialog }) => dialog.messages);
+  await page.goto(origin + '/two');
+  requests.length = 0;
+  for (const route of ['/learner', '/courses', course, course + '/items/' + secondId]) {
+    const count = (await messages()).length;
+    await follow(route);
+    await expect.poll(messages).toHaveLength(count + 1);
+    assert.equal(page.url(), origin + '/two');
+    assert.equal((await messages()).at(-1), 'This page belongs to another company.');
+  }
+  assert.ok(!requests.some((url) => url === '/learner' || url.startsWith('/courses')));
+  await page.goto(address);
+  await follow('/courses');
+  await expect(page).toHaveURL(origin + '/courses');
+  await page.waitForLoadState();
+  await follow(course);
+  await expect.poll(messages).toHaveLength(5);
+  assert.equal((await messages()).at(-1), 'This page belongs to another company.');
+  assert.ok(requests.includes(course));
+  assert.ok(!requests.some((url) => url.startsWith('/account/lms/open')));
+}
+
 try {
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -46,7 +97,7 @@ try {
   await launch('{"sites":[', async (_app, launcher) => {
     assert.deepEqual(await launcher.evaluate(() => window.desktop.addresses()), []);
   });
-  const one = newSite(origin + '/one');
+  const one = { ...newSite(origin + '/one'), id: firstId };
   const two = newSite(origin + '/two');
   const sites = [{ ...one, rows: true }, { ...one, address: origin + '/other' }, two];
   await launch(JSON.stringify({ sites }), async (app, launcher) => {
@@ -59,6 +110,7 @@ try {
     await first.evaluate(() => localStorage.setItem('test', 'first'));
     const second = await open(app, launcher, two.address);
     assert.equal(await second.evaluate(() => localStorage.getItem('test')), null);
+    await checkLinks(app, first, one.address, origin);
   });
 } finally {
   server.close();

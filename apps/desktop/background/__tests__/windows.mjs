@@ -9,7 +9,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { _electron as electron, expect as check } from '@playwright/test';
 import executablePath from 'electron';
-import { companyPage, openTool } from '../../__tests__/settings.mjs';
+import { companyCookie, companyPage, openTool } from '../../__tests__/settings.mjs';
 
 const expect = check.configure({ timeout: 30000 });
 const profile = await mkdtemp(path.join(tmpdir(), 'your-lms-background-'));
@@ -42,7 +42,10 @@ const server = createServer((request, response) => {
   } else if (request.url.startsWith('/courses/')) {
     response.writeHead(200, { 'Content-Type': 'text/html' }).end(companyPage + lesson);
   } else {
-    response.setHeader('Set-Cookie', 'fictional=one; HttpOnly; SameSite=Lax; Path=/; Max-Age=600');
+    response.setHeader('Set-Cookie', [
+      'fictional=one; HttpOnly; SameSite=Lax; Path=/; Max-Age=600',
+      companyCookie,
+    ]);
     response
       .writeHead(200, { 'Content-Type': 'text/html' })
       .end(companyPage + '<h1>Learner home</h1>');

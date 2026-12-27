@@ -72,6 +72,7 @@ function reminders(site, saved) {
 function restoreSite(saved) {
   const site = fields(saved, {
     id: validId,
+    homeId: validId,
     signedOut: boolean,
     signInNeeded: boolean,
     failures: count,
@@ -98,6 +99,7 @@ function validSite(site) {
     validId(site?.partition) &&
     Boolean(site.address) &&
     siteAddress(site.address) === site.address &&
+    (site.homeId === undefined || validId(site.homeId)) &&
     (site.id === undefined || validId(site.id))
   );
 }

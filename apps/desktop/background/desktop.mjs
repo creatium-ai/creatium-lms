@@ -1,7 +1,7 @@
 import path from 'node:path';
 import process from 'node:process';
 import { setInterval } from 'node:timers';
-import { app, net, powerMonitor, session } from 'electron';
+import { app, dialog, net, powerMonitor, session } from 'electron';
 import { watchName } from '../site-name.mjs';
 import { openSaved } from './open.mjs';
 import { createTray } from './tray.mjs';
@@ -122,8 +122,12 @@ export class Background {
     return this.#sites.get(this.data.active) ?? this.#sites.values().next().value;
   }
 
-  open(site = this.active(), route) {
-    return openSaved(this.#sites, site, route, this.connect, this.select);
+  open(site = this.active(), route, company) {
+    return openSaved(this.#sites, site, route, this, company);
+  }
+
+  warn() {
+    return dialog.showMessageBox({ message: 'This page belongs to another company.' });
   }
 
   prepare(address) {
@@ -183,7 +187,7 @@ export class Background {
         site.label = undefined;
         closePanels(site);
       },
-      open: (route) => this.open(site, route),
+      open: (route, company) => this.open(site, route, company),
       show: (title, click) => notify(title, site.label || 'Your LMS', click),
     });
     site.unsubscribe = watchAccount(site);

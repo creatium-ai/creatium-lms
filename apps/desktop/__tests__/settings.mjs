@@ -7,13 +7,16 @@ const company = '65a86b38-2a1a-451d-988b-0ea7431f39e0';
 const requests = [];
 export const fixture = { courses: [] };
 const endpoint = '/learner-api/me/courses?lms=' + company;
+export const companyCookie =
+  'lms_company=' + company + '; HttpOnly; SameSite=Lax; Path=/; Max-Age=600';
+const firstCookies = 'fictional=one; lms_company=' + company;
 export const companyPage = '<script>localStorage.setItem("lms_open","' + company + '")</script>';
 
 export function serveCourses(request, response) {
   requests.push([request.url, request.headers['sec-fetch-site'], request.headers.cookie]);
   response.setHeader('Content-Type', 'application/json');
   const nextCursor = request.url === endpoint ? 'second' : null;
-  const items = nextCursor && request.headers.cookie === 'fictional=one' ? fixture.courses : [];
+  const items = nextCursor && request.headers.cookie === firstCookies ? fixture.courses : [];
   response.end(JSON.stringify({ items, nextCursor }));
 }
 
@@ -68,8 +71,8 @@ export async function checkReminderSettings(app, first, second, capture) {
   await capture(editor, '05-course-notifications');
   await save(editor);
   assert.deepEqual(requests, [
-    [endpoint, 'same-origin', 'fictional=one'],
-    [endpoint + '&cursor=second', 'same-origin', 'fictional=one'],
+    [endpoint, 'same-origin', firstCookies],
+    [endpoint + '&cursor=second', 'same-origin', firstCookies],
   ]);
   const other = await edit(app, second);
   await expected(other.locator('#enabled')).not.toBeChecked();

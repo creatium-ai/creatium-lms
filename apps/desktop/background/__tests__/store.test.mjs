@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { DEFAULTS } from '../../reminders/policy.mjs';
 import { countOverdue } from '../overdue.mjs';
-import { collect, snapshot } from '../planner.mjs';
+import { collect, signOut, snapshot } from '../planner.mjs';
 import { newSite, openStore } from '../store.mjs';
 
 const address = 'https://learn.example/one';
@@ -29,6 +29,17 @@ function fixture(t) {
       .map((name) => readFileSync(join(dir, name), 'utf8'));
   return { file, backups };
 }
+
+test('the saved home keeps its company when the reminder account changes', (t) => {
+  const { file } = fixture(t);
+  const site = { ...newSite(address), id };
+  signOut(site);
+  assert.equal(site.id, undefined);
+  site.id = '92e82ca8-98d9-435e-a496-4d0bd7e45bf0';
+  signOut(site);
+  writeFileSync(file, JSON.stringify({ sites: [site] }));
+  assert.equal(openStore(file).data.sites[0].homeId, id);
+});
 
 test('each damaged file is kept intact and the next start reads the repaired settings', (t) => {
   const { file, backups } = fixture(t);
