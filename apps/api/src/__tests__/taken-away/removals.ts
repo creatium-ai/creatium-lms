@@ -12,8 +12,16 @@ export type Step = readonly [method: Method, path: string, body?: object, by?: s
 export interface Removal {
   what: string;
   steps: (c: Company) => (Step | (() => Promise<void>))[];
-  /** What no list may name any more: ids, and names. */
+  /** What no answer may name any more: ids, and names. */
   gone?: (c: Company) => string[];
+  /** The answers that rightly go on naming it. */
+  keptIn?: (c: Company) => string[];
+  /** The addresses that answered before, and find nothing now. */
+  closed?: (c: Company) => string[];
+  /** What an admin does not read at an address any more. */
+  out?: (c: Company) => (readonly [path: string, name: string])[];
+  /** Why it is still named elsewhere. Needed where nothing is `gone`. */
+  stays?: string;
   /** The courses a learner cannot open any more. */
   loses?: Partial<Record<Name, readonly CourseName[] | 'everything'>>;
   /** Whom the lead of a team reads about, and whether the author reads courses, when it changes. */
@@ -33,41 +41,65 @@ const noMapping = ({ mapping }: Company): Step => [
   'delete',
   `/admin/group-role-mappings/${mapping}`,
 ];
-const noRule = (course: string, rule: string): Step => [
-  'delete',
-  `/courses/${course}/enrolment-rules/${rule}`,
-];
+const rulesOf = (course: string) => `/courses/${course}/enrolment-rules`;
+const noRule = (course: string, rule: string): Step => ['delete', `${rulesOf(course)}/${rule}`];
 const notGiven = (path: Company['paths']['Onboarding']): Step[] =>
   path.assignments.map((id) => ['delete', `/learning-paths/${path.id}/assignments/${id}`]);
+
+const calendarOf = ({ calendars }: Company, name: 'lena' | 'gina') =>
+  `/calendar/${calendars[name]}`;
 
 const PEOPLE: Removal[] = [
   {
     what: 'someone in every team and group is deactivated',
     steps: ({ who }) => [deactivated(who.gina)],
+    closed: (c) => [`/admin/learners/${c.who.gina}/profile`, calendarOf(c, 'gina')],
+    out: ({ who, paths }) => [
+      [`/progress/learning-paths/${paths.Onboarding.id}/learners`, who.gina],
+    ],
+    stays: 'Lists of people show who is deactivated, and what they did.',
     loses: { gina: 'everything' },
   },
   {
     what: 'someone is deactivated and comes back',
     steps: ({ who }) => [deactivated(who.gina), ['post', `/people/${who.gina}/reactivate`]],
+    closed: (c) => [calendarOf(c, 'gina')],
+    stays: 'They are back, and make a new link for their calendar.',
   },
   {
     what: 'an invite is cancelled',
     steps: ({ invite }) => [['post', `/people/${invite.person}/invite/cancel`]],
+    closed: ({ invite }) => [`/invites/open/${invite.token}`],
+    stays: 'The invited person is kept as deactivated.',
   },
   {
     what: 'the directory deletes a person',
     steps: ({ scim }) => [['delete', `/scim/v2/Users/${scim.person}`, undefined, scim.token]],
+    out: ({ scim }) => [[`/groups/${scim.group}/members`, scim.person]],
+    stays: 'The person is kept as deactivated.',
   },
-  { what: 'a team has no lead any more', steps: (c) => [noLead(c)], staff: { team: [] } },
+  {
+    what: 'a team has no lead any more',
+    steps: (c) => [noLead(c)],
+    out: ({ units, who }) => [
+      [`/org-units/${units.North}/roles`, who.mona],
+      [`/people/${who.mona}/unit-roles`, units.North],
+    ],
+    stays: 'Only the role is gone, not the person or the team.',
+    staff: { team: [] },
+  },
   {
     what: 'an author is not one any more',
     steps: ({ who }) => [['delete', `/people/${who.arno}/roles/author`]],
+    out: () => [['/people', 'author']],
+    stays: 'Only the role is gone, not the person.',
     staff: { writes: false },
   },
   {
     what: 'a group of the directory gives no role any more',
     steps: (c) => [noMapping(c)],
     gone: ({ mapping }) => [mapping, '/North leads'],
+    closed: ({ mapping }) => [`/admin/group-role-mappings/${mapping}`],
   },
 ];
 
@@ -75,6 +107,8 @@ const TEAMS_AND_GROUPS: Removal[] = [
   {
     what: 'someone leaves their team',
     steps: ({ units, who }) => [outOfTeam(units.North, who.lena)],
+    out: ({ units, who }) => [[`/org-units/${units.North}/members`, who.lena]],
+    stays: 'Only the place in the team is gone, not the person or the team.',
     staff: { team: ['gina'] },
     loses: { lena: ['By team'] },
   },
@@ -89,7 +123,11 @@ const TEAMS_AND_GROUPS: Removal[] = [
       ...notGiven(c.paths.Growing),
       ['delete', `/org-units/${c.units.North}`],
     ],
-    gone: ({ units, mapping }) => [units.North, 'North', mapping],
+    gone: ({ units, mapping, paths }) => [
+      ...[units.North, 'North', mapping],
+      ...paths.Growing.assignments,
+    ],
+    closed: ({ units }) => [`/org-units/${units.North}`],
     staff: { team: [] },
     loses: { lena: ['By team'] },
   },
@@ -100,7 +138,9 @@ const TEAMS_AND_GROUPS: Removal[] = [
       noRule(ids['By both'], rules.byBoth),
       ['delete', `/groups/${groups.Newcomers}`],
     ],
-    gone: ({ groups, rules }) => [groups.Newcomers, 'Newcomers', rules.byGroup, rules.byBoth],
+    gone: ({ groups, rules }) => [groups.Newcomers, 'Newcomers', rules.byBoth],
+    closed: ({ groups }) => [`/groups/${groups.Newcomers}`],
+    out: ({ rules, courses: { ids } }) => [[rulesOf(ids['By group']), rules.byGroup]],
     loses: { lena: ['By group'], gina: ['By group'] },
   },
   {
@@ -110,6 +150,7 @@ const TEAMS_AND_GROUPS: Removal[] = [
       ['delete', `/scim/v2/Groups/${scim.group}`, undefined, scim.token],
     ],
     gone: ({ scim }) => [scim.group, 'From the directory', scim.rule],
+    closed: ({ scim }) => [`/groups/${scim.group}`],
     loses: { luis: ['By both'] },
   },
 ];
@@ -121,7 +162,8 @@ const GIVEN: Removal[] = [
   {
     what: 'a course is not for everyone any more',
     steps: ({ rules, courses: { ids } }) => [noRule(ids['A film'], rules.film)],
-    gone: ({ rules }) => [rules.film],
+    out: ({ rules, courses: { ids } }) => [[rulesOf(ids['A film']), rules.film]],
+    stays: 'Only the rule is gone, not the course.',
     loses: { lena: ['A film'], luis: ['A film'], gina: ['A film'] },
   },
   {
@@ -133,15 +175,20 @@ const GIVEN: Removal[] = [
   {
     what: 'a course is taken back that a learning path gives too',
     steps: (c) => [['delete', mine(c, 'By hand')]],
+    stays: 'The learning path still gives it.',
   },
   {
     what: 'a course is taken back that nothing else gives',
     steps: (c) => [['delete', mine(c, 'A tool')]],
+    out: (c) => [[calendarOf(c, 'lena'), c.courses.ids['A tool']]],
+    stays: 'Progress keeps the course as removed, with what was done in it.',
     loses: { lena: ['A tool'] },
   },
   {
     what: 'the course that another one follows is not completed after all',
     steps: (c) => [['delete', `${mine(c, 'By hand')}/completion`]],
+    out: ({ who }) => [[`/progress/people/${who.lena}/courses`, 'Was there']],
+    stays: 'Only the mark is gone, not the course.',
     loses: { lena: ['Afterwards'] },
   },
   {
@@ -150,7 +197,8 @@ const GIVEN: Removal[] = [
       ...notGiven(paths.Onboarding),
       ['delete', `/learning-paths/${paths.Onboarding.id}`],
     ],
-    gone: ({ paths }) => [paths.Onboarding.id, 'Onboarding'],
+    gone: ({ paths: { Onboarding } }) => [Onboarding.id, 'Onboarding', ...Onboarding.assignments],
+    closed: ({ paths }) => [`/learning-paths/${paths.Onboarding.id}`],
     loses: { luis: ['By hand', 'By path'] },
   },
   {
@@ -158,6 +206,10 @@ const GIVEN: Removal[] = [
     steps: ({ paths, courses: { ids } }) => [
       ['put', `/learning-paths/${paths.Onboarding.id}/courses`, { courseIds: [ids['By hand']] }],
     ],
+    out: ({ paths, courses: { ids } }) => [
+      [`/learning-paths/${paths.Onboarding.id}`, ids['By path']],
+    ],
+    stays: 'Only its place in the path is gone, not the course.',
     loses: { luis: ['By path'] },
   },
 ];
@@ -167,15 +219,17 @@ const restored = ({ courses: { ids } }: Company): Step => [
   'post',
   `/deleted-courses/${ids.Unused}/restore`,
 ];
-const goneWithIt = ({ courses: { ids }, rules }: Company) => [
-  ids.Unused,
-  'Unused',
-  rules.unused,
-  rules.afterUnused,
-];
+const goneWithIt = ({ courses: { ids }, rules }: Company) => [ids.Unused, 'Unused', rules.unused];
+/** What gave it to people does not come back with it. */
+const notGivenAgain = ({ paths, courses: { ids }, rules }: Company) =>
+  [
+    [rulesOf(ids['After unused']), rules.afterUnused],
+    [`/learning-paths/${paths.Someday.id}`, ids.Unused],
+  ] satisfies [string, string][];
 const unpublished = (course: CourseName): Removal => ({
   what: `the course "${course}" is unpublished`,
   steps: ({ courses: { ids } }) => [['post', `/courses/${ids[course]}/unpublish`]],
+  stays: 'It is a draft, which admins and authors still read.',
 });
 const archived = (item: string): Step => ['post', `/library-items/${item}/archive`];
 /** Refused while a course or an item that is offered opens it. */
@@ -184,6 +238,10 @@ const toolRemoved = (c: Company): Step[] => [
   deleted(c),
   ['delete', `/admin/lti/tools/${c.shelf.tools.Whiteboard}`],
 ];
+
+const theTool = ({ shelf }: Company) => [shelf.tools.Whiteboard, 'Whiteboard'];
+const toolItself = ({ shelf }: Company) => `/admin/lti/tools/${shelf.tools.Whiteboard}`;
+const sketching = ({ shelf }: Company) => `/library-items/${shelf.items.Sketching}`;
 
 type Kept = (place: { module: string; item: string }) => boolean;
 
@@ -214,26 +272,49 @@ const COURSES: Removal[] = [
       },
     ],
     gone: goneWithIt,
+    closed: ({ courses: { ids } }) => [`/courses/${ids.Unused}`],
+    out: notGivenAgain,
   },
-  { what: 'a course is deleted and brought back', steps: (c) => [deleted(c), restored(c)] },
+  {
+    what: 'a course is deleted and brought back',
+    steps: (c) => [deleted(c), restored(c)],
+    gone: ({ rules }) => [rules.unused],
+    out: notGivenAgain,
+  },
   {
     what: 'a module is removed, and lessons of another one',
     steps: (c) => [
       saved(c, ({ module, item }) => module !== 'Finish' && !['Try it', 'Read it'].includes(item)),
     ],
-    gone: ({ courses: { divided } }) => [
-      ...[divided.modules[1].id, 'Finish', 'The end'],
-      ...['Try it', 'Read it'],
-    ],
+    gone: ({ courses: { divided } }) => {
+      const [start, finish] = divided.modules;
+      const lessons = [start.items[1], start.items[2], finish.items[0]];
+      return [finish.id, 'Finish', ...lessons.flatMap(({ id, title }) => [id, title])];
+    },
   },
   {
     what: 'a library item of a published course is archived',
     steps: ({ shelf }) => [archived(shelf.items.Handbook)],
+    out: ({ shelf }) => [['/library-items', shelf.items.Handbook]],
+    stays: 'The course keeps its lesson, and the item can be restored.',
   },
-  { what: 'a tool is removed', steps: toolRemoved, gone: goneWithIt },
+  {
+    what: 'a tool is removed',
+    steps: toolRemoved,
+    gone: (c) => [...goneWithIt(c), ...theTool(c)],
+    // The course can be restored, and the archived item says which tool it opened.
+    keptIn: (c) => ['/deleted-courses', sketching(c)],
+    closed: (c) => [toolItself(c), `/courses/${c.courses.ids.Unused}`],
+    out: ({ shelf }) => [['/library-items', shelf.items.Sketching]],
+  },
   {
     what: 'a course comes back after its tool was removed',
     steps: (c) => [...toolRemoved(c), restored(c)],
+    gone: (c) => [c.rules.unused, ...theTool(c)],
+    // Its lesson has no other tool until somebody chooses one.
+    keptIn: (c) => [sketching(c), `/courses/${c.courses.ids.Unused}/modules`],
+    closed: (c) => [toolItself(c)],
+    out: notGivenAgain,
   },
 ];
 

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openCompany, type Company } from './company.js';
 import { type CourseName } from './contents.js';
-import { faultsIn } from './faults.js';
+import { faultsIn, names, neverNamed } from './faults.js';
 import { sendAll } from './letters.js';
 import { READERS, readAll, readsOf, type Answers } from './reads.js';
 import { REFUSED, REMOVALS, type Removal, type Step } from './removals.js';
@@ -12,6 +12,9 @@ type Learner = (typeof LEARNERS)[number];
 
 /** What a learner reads of their own. The file of their data keeps what was. */
 const HERS = /^\/me\/(?!data-export)/;
+
+const OPEN = 200;
+const NOT_FOUND = 404;
 
 let c: Company;
 const before: Record<string, Answers> = {};
@@ -78,6 +81,35 @@ const stillNames = (answers: Answers, { lena = [] }: Removal['loses'] = {}): str
           : [],
       );
 
+/** What an admin is answered at each address that has to be closed afterwards. */
+async function statusesOf(paths: string[]): Promise<number[]> {
+  const all: number[] = [];
+  for (const path of paths) {
+    all.push((await c.ask('ada', 'get', path)).status);
+  }
+  return all;
+}
+
+/** The names that an admin still reads at their address. */
+async function stillRead(out: readonly (readonly [string, string])[]): Promise<string[]> {
+  const read: string[] = [];
+  for (const [path, name] of out) {
+    const { status, text } = await c.ask('ada', 'get', path);
+    expect(status, path).toBe(OPEN);
+    if (names(text, name)) {
+      read.push(`${path} names ${name}`);
+    }
+  }
+  return read;
+}
+
+/** What a row says of the thing itself. It has to say something. */
+function saidOf({ gone, keptIn, closed, out, stays }: Removal) {
+  expect(gone ?? stays).toBeDefined();
+  const taken = { gone: gone?.(c) ?? [], keptIn: keptIn?.(c) ?? [] };
+  return { taken, closed: closed?.(c) ?? [], out: out?.(c) ?? [] };
+}
+
 async function take(steps: ReturnType<Removal['steps']>): Promise<void> {
   for (const step of steps) {
     if (typeof step === 'function') {
@@ -91,19 +123,28 @@ async function take(steps: ReturnType<Removal['steps']>): Promise<void> {
 
 describe('with everything there', () => {
   it('has no fault to begin with', () => {
-    expect(READERS.flatMap((who) => faultsIn(before[who], before[who], []))).toEqual([]);
+    expect(
+      READERS.flatMap((who) => faultsIn(before[who], before[who], { gone: [], keptIn: [] })),
+    ).toEqual([]);
   });
 });
 
 describe('after it is taken away', () => {
-  it.each(REMOVALS)('$what', { timeout: 120_000 }, async ({ steps, gone, loses, staff }) => {
+  it.each(REMOVALS)('$what', { timeout: 120_000 }, async (removal) => {
     await c.undone(async () => {
+      const { steps, loses, staff } = removal;
+      const { taken, closed, out } = saidOf(removal);
+      expect(neverNamed(Object.values(before), taken.gone)).toEqual([]);
+      expect(await statusesOf(closed)).toEqual(closed.map(() => OPEN));
+      expect(await stillRead(out)).toHaveLength(out.length);
       await take(steps(c));
       const now = await everyAnswer();
       const faults = READERS.flatMap((who) =>
-        faultsIn(now[who], before[who], gone?.(c) ?? []).map((fault) => `${who} ${fault}`),
+        faultsIn(now[who], before[who], taken).map((fault) => `${who} ${fault}`),
       );
       expect(faults).toEqual([]);
+      expect(await statusesOf(closed)).toEqual(closed.map(() => NOT_FOUND));
+      expect(await stillRead(out)).toEqual([]);
       expect(stillNames(now.lena, loses)).toEqual([]);
       const has = await coursesOfAll();
       expect(has).toEqual({
