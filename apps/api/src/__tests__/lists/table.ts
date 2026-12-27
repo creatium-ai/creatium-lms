@@ -157,8 +157,15 @@ export async function restOf(
   from: string | null = null,
 ): Promise<string[]> {
   const ids: string[] = [];
+  const seen = new Set<string>();
   let cursor = from;
   do {
+    if (cursor !== null) {
+      if (seen.has(cursor)) {
+        throw new Error(`${list.route} gave the cursor "${cursor}" a second time`);
+      }
+      seen.add(cursor);
+    }
     const page = await pageOf(company, list, { ...asked, cursor });
     ids.push(...page.ids);
     cursor = page.next;
