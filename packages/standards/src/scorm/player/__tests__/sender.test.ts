@@ -105,15 +105,21 @@ describe('sending what the content set', () => {
   });
 });
 
+const WAITING = { event: 'waiting' };
+
 describe('a server that does not answer', () => {
-  it('is asked again with the same calls, more slowly, and the player is told once', async () => {
+  it('is asked again with the same calls, more slowly, and the player is told once of each', async () => {
     const p = player(['unreachable', { status: 502 }, 'unreachable', { status: 429 }]);
     p.add('a');
     p.sender.commit(false);
     await settled();
     expect(p.sent.map(valuesOf)).toEqual([['a'], ['a'], ['a'], ['a'], ['a']]);
     expect(p.waits).toEqual([1_000, 2_000, 5_000, 15_000]);
-    expect(p.events).toEqual([{ event: 'stopped', reason: 'offline' }, { event: 'saved' }]);
+    expect(p.events).toEqual([
+      WAITING,
+      { event: 'stopped', reason: 'offline' },
+      { event: 'saved' },
+    ]);
   });
 });
 
@@ -129,7 +135,8 @@ describe('a server that refuses', () => {
     p.add('a');
     p.sender.commit(false);
     await settled();
-    expect(p.events).toEqual([{ event: 'stopped', reason }]);
+    // What it refused is not saved.
+    expect(p.events).toEqual([{ event: 'stopped', reason, unsaved: true }]);
     p.add('b');
     expect(() => p.sender.commit(false)).toThrow(reason);
     p.sender.leave(true);
@@ -155,7 +162,7 @@ describe('content that keeps more than is stored', () => {
     await settled();
     expect(p.sent.at(-1)).toMatchObject({ from: 1 });
     expect(p.sent.map(valuesOf).at(-1)).toEqual(['large', 'small']);
-    expect(p.events).toEqual([TOO_LARGE, { event: 'saved' }, { event: 'saved' }]);
+    expect(p.events).toEqual([TOO_LARGE, WAITING, { event: 'saved' }, { event: 'saved' }]);
   });
 
   it('loses nothing it committed when the server refuses what it set after that', async () => {
@@ -166,7 +173,7 @@ describe('content that keeps more than is stored', () => {
     await settled();
     await p.sender.flush();
     expect(p.sent.map(valuesOf)).toEqual([['a'], ['a', 'large'], ['a']]);
-    expect(p.events).toEqual([TOO_LARGE, { event: 'saved' }]);
+    expect(p.events).toEqual([WAITING, TOO_LARGE, { event: 'saved' }]);
   });
 
   it('is asked for no more than once when even that is too much, and can go on', async () => {
@@ -191,7 +198,7 @@ describe('content that keeps more than is stored', () => {
       [['a'], 'finish'],
       [[], 'finish'],
     ]);
-    expect(p.events).toEqual([TOO_LARGE, { event: 'stopped', reason: 'refused' }]);
+    expect(p.events).toEqual([TOO_LARGE, { event: 'stopped', reason: 'refused', unsaved: true }]);
   });
 });
 

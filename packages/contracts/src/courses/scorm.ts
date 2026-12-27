@@ -49,10 +49,14 @@ export const SCORM_STOP_REASONS = [
  */
 export const ScormPlayerMessage = z.discriminatedUnion('event', [
   z.object({ source: z.literal('open-lms-scorm'), event: z.enum(['ready', 'saved', 'finished']) }),
+  // Work could not be sent and will be tried again; `saved` or `stopped` ends it.
+  z.object({ source: z.literal('open-lms-scorm'), event: z.literal('waiting') }),
   z.object({
     source: z.literal('open-lms-scorm'),
     event: z.literal('stopped'),
     reason: z.enum(SCORM_STOP_REASONS),
+    /** Work was refused, so the latest of it is not saved. */
+    unsaved: z.literal(true).optional(),
   }),
 ]);
 export type ScormPlayerMessage = z.infer<typeof ScormPlayerMessage>;

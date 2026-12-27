@@ -115,6 +115,9 @@ export class Sender {
       return;
     }
     this.failures += 1;
+    if (this.failures === 1) {
+      this.options.notify({ event: 'waiting' });
+    }
     if (this.failures === OFFLINE_AFTER) {
       this.options.notify({ event: 'stopped', reason: 'offline' });
     }
@@ -166,7 +169,7 @@ export class Sender {
     }
     if (status !== 200 || applied === undefined) {
       this.stopped = reasonFor(code);
-      this.options.notify({ event: 'stopped', reason: this.stopped });
+      this.options.notify({ event: 'stopped', reason: this.stopped, unsaved: true });
       return;
     }
     this.failures = 0;
