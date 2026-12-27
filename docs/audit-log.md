@@ -25,6 +25,7 @@ admins and auditors can read it. Nobody can change or delete a record from the L
 - Captions of a video: added, replaced and removed
 - Learning paths: their courses, and who they are assigned to
 - Items in the content library
+- Someone's own account at a connector, when it ends because they left
 - What a coach or roleplay may read about a learner
 - LTI tools and keys, directory sync tokens, Claude and ChatGPT settings, and the first setup
 
