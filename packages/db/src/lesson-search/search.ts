@@ -28,9 +28,12 @@ export interface FoundLesson {
 }
 
 interface Row extends Omit<FoundLesson, 'piece'>, Omit<LessonPlace, 'courseId' | 'itemId'> {
+  goesOn: boolean;
   description: string | null;
   doc: unknown;
 }
+type NoLesson = Pick<Row, 'goesOn'> & { courseId: null };
+const isLesson = (row: Row | NoLesson): row is Row => row.courseId !== null;
 
 const TITLE = wordsIn(sql`coalesce(l.title, '')`);
 const DESCRIPTION = wordsIn(sql`coalesce(l.description, '')`);
@@ -38,6 +41,9 @@ const DESCRIPTION = wordsIn(sql`coalesce(l.description, '')`);
 /**
  * Lessons with every one of the words, by title first, then by description, then by page. The hits
  * are `materialized`, or Postgres makes the words of a title anew each time it looks at the tier.
+ *
+ * `goesOn` is read with them, so a save in between cannot part the two. Its row comes without a
+ * lesson when there are none.
  */
 const found = ({ after, limit, ...learner }: LessonSearch, terms: readonly string[]) => sql`
   with searched as (${lessonsSearched(learner)}),
@@ -54,11 +60,12 @@ const found = ({ after, limit, ...learner }: LessonSearch, terms: readonly strin
   shown as (
     select * from hits where ${after ? isAfter(after) : sql`true`}
     order by ${BY_PLACE} limit ${limit + 1})
-  select h.course_id::text as "courseId", h.course_title as "courseTitle",
+  select s."goesOn", h.course_id::text as "courseId", h.course_title as "courseTitle",
     h.item_id::text as "itemId", h.kind, coalesce(h.title, h.course_title) as "title",
     h.description, p.doc, h.tier, ${timeText(sql`h.enrolled_at`)} as "at",
     h.module_position as "module", h.item_position as "item"
-  from shown h left join lesson_pages p on p.id = h.page order by ${BY_PLACE}`;
+  from (select ${after ? isStillThere(learner, after) : sql`true`} as "goesOn") s
+  left join shown h on true left join lesson_pages p on p.id = h.page order by ${BY_PLACE}`;
 
 const toLesson = (row: Row, terms: readonly string[]): FoundLesson => ({
   courseId: row.courseId,
@@ -89,11 +96,10 @@ export async function searchMyLessons(
   if (terms.length === 0) {
     return { items: [], next: null };
   }
-  const rows = await rowsOf<Row>(db, found(search, terms));
-  // Asked after the lessons were read, so a save in between is noticed.
-  if (search.after && !(await isStillThere(db, search, search.after))) {
+  const rows = await rowsOf<Row | NoLesson>(db, found(search, terms));
+  if (!rows[0].goesOn) {
     return null;
   }
-  const { items, next } = toPage(rows, search.limit, placeOf);
+  const { items, next } = toPage(rows.filter(isLesson), search.limit, placeOf);
   return { items: items.map((row) => toLesson(row, terms)), next };
 }
