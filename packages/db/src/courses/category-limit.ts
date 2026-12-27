@@ -32,6 +32,9 @@ async function countNew(tx: Transaction, organisationId: string, names: Names): 
  * For a save that says which categories it files courses under, if any. To be taken before any row,
  * as a rename does. One that adds a category has them alone, so that `requireRoom` counts what is
  * there; the others share them, and only a rename or a new category waits for those.
+ *
+ * Looked up while they are shared, as a rename may have come first. The share is then given back,
+ * by going back to the savepoint: two who keep theirs and ask for all would wait for each other.
  */
 export async function holdCategories(
   tx: Transaction,
@@ -41,8 +44,16 @@ export async function holdCategories(
   if (!names.some(Boolean)) {
     return;
   }
+  await tx.execute(sql`savepoint categories_shared`);
+  await holdAnyCategory(tx, organisationId);
   const hasNew = (await countNew(tx, organisationId, names)) > 0;
-  await (hasNew ? holdCategoriesAlone : holdAnyCategory)(tx, organisationId);
+  if (hasNew) {
+    await tx.execute(sql`rollback to savepoint categories_shared`);
+  }
+  await tx.execute(sql`release savepoint categories_shared`);
+  if (hasNew) {
+    await holdCategoriesAlone(tx, organisationId);
+  }
 }
 
 /**
@@ -59,7 +70,8 @@ export async function requireRoom(
   if ((await countNew(tx, organisationId, names)) === 0) {
     return;
   }
-  // Held already, unless the last course of the category has left it since `holdCategories` looked.
+  // Held already, unless the last course of the category left it, or was deleted for good, since
+  // `holdCategories` looked. Only then can two who share wait for each other: Postgres ends one.
   await holdCategoriesAlone(tx, organisationId);
   const added = await countNew(tx, organisationId, names);
   const staying = moved === undefined ? undefined : ne(courses.id, moved);
