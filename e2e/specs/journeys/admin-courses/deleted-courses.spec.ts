@@ -185,3 +185,30 @@ test('the deleted courses fit every size', async ({ page, signInAs, request, isM
     await expect(deleted.deleteNow(long)).toBeVisible();
   });
 });
+
+test('one whose lessons lost their tool names them, at every size, and leads to it', async ({
+  page,
+  signInAs,
+  request,
+}) => {
+  const deleted = new DeletedCoursesPage(page);
+  const token = await signInAs('admin');
+  const long = 'Practicecallwithacustomer'.repeat(8);
+  await deletedCourse(request, token, FORKLIFT, {
+    daysAgo: 1,
+    lessonsWithoutTool: { titles: ['First call', long, 'Quiz'], count: 5 },
+  });
+  await deleted.open();
+  await deleted.restore(FORKLIFT).click();
+  const said = deleted.said(`“${FORKLIFT}” is back as a draft.`);
+  await expect(said).toContainText(
+    `The outside tool of “First call”, “${long}”, “Quiz” and 2 more lessons was removed. Choose another one for each before you publish the course.`,
+  );
+  const link = deleted.courses.link('Open the course');
+  await atEverySize(page, async () => {
+    await expect(said).toBeVisible();
+    await expect(link).toBeVisible();
+  });
+  await link.click();
+  await expect(deleted.courses.heading(FORKLIFT)).toBeVisible();
+});
