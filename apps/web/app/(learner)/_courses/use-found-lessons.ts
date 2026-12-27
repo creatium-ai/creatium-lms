@@ -2,6 +2,7 @@
 
 import { type FoundLesson, MAX_SEARCH_LENGTH, MIN_LESSON_SEARCH_LENGTH } from '@open-lms/contracts';
 import { useEffect, useRef, useState } from 'react';
+import { notYetIn } from '../../_ui/not-yet-in';
 import { findLessons } from '../_client/lesson-search';
 import type { CourseFilter } from './filter-rows';
 
@@ -33,6 +34,9 @@ function wordsOf({ shown, query }: CourseFilter): string {
   return shown === 'all' && fits ? words : '';
 }
 
+/** An undivided course is found as itself. */
+export const keyOfLesson = ({ itemId, courseId }: FoundLesson): string => itemId ?? courseId;
+
 type Page = Awaited<ReturnType<typeof findLessons>>;
 
 /** The lesson to go on from has another place now, so only the first page can be asked for. */
@@ -45,12 +49,13 @@ function withPage(now: Found, words: string, before: readonly FoundLesson[], pag
     const cursor = before.length > 0 ? now.cursor : null;
     return { words, items: before, cursor, status: 'failed', firstAdded: -1 };
   }
+  const added = notYetIn(before, page.data.items, keyOfLesson);
   return {
     words,
-    items: [...before, ...page.data.items],
+    items: [...before, ...added],
     cursor: page.data.nextCursor,
     status: 'idle',
-    firstAdded: now.status === 'loading' && page.data.items.length > 0 ? before.length : -1,
+    firstAdded: now.status === 'loading' && added.length > 0 ? before.length : -1,
   };
 }
 

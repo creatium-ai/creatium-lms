@@ -153,6 +153,18 @@ describe('the lessons found', () => {
     expect(screen.getByText('2 lessons found.')).toBeTruthy();
   });
 
+  it('come once when a new course moved them on to the next page too', async () => {
+    const next = lesson({ itemId: COURSE, title: 'Box cutters' });
+    answers(page([lesson()], 'next'), page([lesson(), next]));
+    show();
+    type('box');
+    await wait();
+    await press('Show more lessons');
+    expect(screen.getAllByRole('link', { name: 'Lifting a box' })).toHaveLength(1);
+    expect(document.activeElement?.textContent).toBe('Box cutters');
+    expect(screen.getByText('2 lessons found.')).toBeTruthy();
+  });
+
   it('can be looked for again after it failed', async () => {
     answers(FAILED, page([lesson()]));
     show();
