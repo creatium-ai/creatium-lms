@@ -54,9 +54,9 @@ describe('the numbers of drafts', () => {
 
   it('are found for one course by its title, which may be too long to search for whole', async () => {
     vi.mocked(fetchReportCourses).mockResolvedValue(page([row(OTHER, 5), row(COURSE_ID, 2)]));
-    const course = aCourse({ title: 'a'.repeat(120), published: false });
+    const course = aCourse({ title: `${'a'.repeat(99)}🧗 and more`, published: false });
     expect(await loadCountsOf(course)).toEqual({ learners: 2, completed: 1 });
-    expect(asked()).toEqual([{ search: 'a'.repeat(100), published: 'false', limit: '100' }]);
+    expect(asked()).toEqual([{ search: 'a'.repeat(99), published: 'false', limit: '100' }]);
     expect(await loadCountsOf({ ...course, id: 'gone' })).toBeNull();
     expect(await loadCountsOf({ ...course, published: true })).toEqual({
       learners: 2,
