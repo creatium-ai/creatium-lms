@@ -48,10 +48,38 @@ it('offers a choice of names ahead of words that say to press Done again', () =>
     renamed: { title: 'Theirs', settle: () => undefined },
   } as unknown as ComponentProps<typeof SaveNote>;
   renderInTheme(<SaveNote {...props} />);
-  expect(screen.getByRole('status').textContent).toBe(STATE_TEXT.changed);
+  expect(screen.getByRole('status').textContent).toBe(
+    'Someone else renamed this page to “Theirs”.',
+  );
   expect(screen.getAllByRole('button').map(({ textContent }) => textContent)).toEqual([
     CHANGED_COPY.theirs,
     CHANGED_COPY.mine,
     WRITE_COPY.leave,
   ]);
+});
+
+it('keeps a long name whole for a screen reader and under the pointer', () => {
+  const title = 'Spring at a glance '.repeat(11).slice(0, 200);
+  const props = {
+    writing: { state: 'saved' },
+    pictures: {},
+    isStuck: false,
+    renamed: { title, settle: () => undefined },
+  } as unknown as ComponentProps<typeof SaveNote>;
+  renderInTheme(<SaveNote {...props} />);
+  const note = screen.getByRole('status');
+  const whole = `Someone else renamed this page to “${title}”.`;
+  expect(note.textContent).toBe(whole);
+  expect(note.title).toBe(whole);
+});
+
+it('speaks of the page when the words are what someone else changed', () => {
+  const props = {
+    writing: { state: 'changed' },
+    pictures: {},
+    isStuck: false,
+    renamed: { title: 'Theirs', settle: () => undefined },
+  } as unknown as ComponentProps<typeof SaveNote>;
+  renderInTheme(<SaveNote {...props} />);
+  expect(screen.getByRole('status').textContent).toBe(STATE_TEXT.changed);
 });

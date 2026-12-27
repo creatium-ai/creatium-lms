@@ -58,6 +58,18 @@ export const State = styled('div')(({ theme }) => ({
   [WIDE]: { minHeight: 48 },
 }));
 
+export const Note = styled('span')({
+  // A name can be long. It is cut, so that the bar keeps its height.
+  '&[data-named]': {
+    display: '-webkit-box',
+    WebkitBoxOrient: 'vertical',
+    WebkitLineClamp: 2,
+    overflow: 'hidden',
+    overflowWrap: 'anywhere',
+    minWidth: 0,
+  },
+});
+
 export const Out = styled('div')({
   gridArea: 'done',
   justifySelf: 'end',

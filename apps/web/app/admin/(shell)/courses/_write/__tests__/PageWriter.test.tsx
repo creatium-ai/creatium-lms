@@ -64,7 +64,7 @@ describe('the writing screen', () => {
     const settle = vi.fn();
     show({ title: 'Mine', pageId: ONE, renamed: { title: 'Theirs', settle } });
     await body();
-    expect(screen.getByRole('status').textContent).toBe(STATE_TEXT.changed);
+    expect(screen.getByRole('status').textContent).toContain('“Theirs”');
     await press(choice);
     expect(settle.mock.calls).toEqual([settled]);
     expect(screen.getByRole('textbox', { name: C.title })).toHaveProperty('value', title);

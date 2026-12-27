@@ -3,7 +3,13 @@
 import type { JSX } from 'react';
 import type { usePictures } from './usePictures';
 import type { WritingScreenProps } from './WritingScreen';
-import { CHANGED_COPY, STATE_TEXT, WRITE_COPY as C, type SaveState } from './write-copy';
+import {
+  CHANGED_COPY,
+  renamedText,
+  STATE_TEXT,
+  WRITE_COPY as C,
+  type SaveState,
+} from './write-copy';
 import * as S from './write-styles';
 
 interface SaveNoteProps extends WritingScreenProps {
@@ -14,13 +20,20 @@ interface SaveNoteProps extends WritingScreenProps {
 
 const CALM: ReadonlySet<SaveState> = new Set(['quiet', 'saved']);
 
-function statusOf(props: SaveNoteProps) {
+interface Status {
+  text: string;
+  hint?: string | null;
+  /** It holds a name that someone typed, which can be long. */
+  isNamed?: boolean;
+}
+
+function statusOf(props: SaveNoteProps): Status {
   const { writing, renamed, meanwhile, pictures, isStuck } = props;
   const { state } = writing;
   const hint = pictures.isAdding ? C.adding : pictures.problem;
   const isCalm = CALM.has(state);
   if (isCalm && renamed) {
-    return { text: STATE_TEXT.changed };
+    return { text: renamedText(renamed.title), isNamed: true };
   }
   if (meanwhile) {
     return { text: meanwhile };
@@ -60,11 +73,14 @@ function choicesOf({ writing, renamed, onReread }: SaveNoteProps) {
 /** One quiet line on whether the words are kept, and what can be done when they are not. */
 export function SaveNote(props: SaveNoteProps): JSX.Element {
   const { writing, isStuck, onLeave } = props;
-  const { text, hint } = statusOf(props);
+  const { text, hint, isNamed } = statusOf(props);
   const choices = choicesOf(props);
   return (
     <S.State>
-      <span role="status">{text}</span>
+      {/* One element throughout, so that a screen reader hears every change of it. */}
+      <S.Note role="status" title={isNamed ? text : undefined} data-named={isNamed}>
+        {text}
+      </S.Note>
       {hint ? <span>{hint}</span> : null}
       {choices ? (
         <>

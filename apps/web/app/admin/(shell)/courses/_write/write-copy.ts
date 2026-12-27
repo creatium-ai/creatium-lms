@@ -161,4 +161,6 @@ export const STATE_TEXT: Readonly<Record<SaveState, string>> = {
   refused: 'Not saved. Check the pictures, videos, embeds, buttons and tables.',
 };
 
+export const renamedText = (theirs: string): string =>
+  `Someone else renamed this page to “${theirs}”.`;
 export const CHANGED_COPY = { theirs: 'Show theirs', mine: 'Keep mine' } as const;
