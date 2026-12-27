@@ -1,0 +1,139 @@
+import { sql, type SQL } from 'drizzle-orm';
+import { momentOf, ROWS } from './alike.js';
+import { type ListedCompany } from './company.js';
+
+/** What somebody else does to a list while a person goes through its pages. */
+export interface Changes {
+  /** Gives a row another place: before all others, or after them. */
+  move?: (id: string, to: 'first' | 'last') => SQL;
+  /** Its cursor ends with 400 once the last one shown was moved, instead of going on. */
+  startsAgain?: true;
+  remove?: (id: string, company: ListedCompany) => SQL;
+  /** Adds one row before all others and one after them, or at the end where new rows go. */
+  add?: (company: ListedCompany) => SQL[];
+}
+
+const PLACE = { first: '!', last: '\u{10FFFD}' } as const;
+const t = sql.identifier;
+
+const rename = (table: string, column: string) => (id: string, to: 'first' | 'last') =>
+  sql`update ${t(table)} set ${t(column)} = ${`${PLACE[to]} ${id}`} where id = ${id}`;
+const removeFrom = (table: string) => (id: string) => sql`delete from ${t(table)} where id = ${id}`;
+
+// What was given with it goes first, as when somebody deletes it.
+const removePath = (id: string) => sql`
+  with given as (delete from learning_path_assignments where path_id = ${id})
+  delete from learning_paths where id = ${id}`;
+const removeGroup = (id: string) => sql`
+  with paths as (delete from learning_path_assignments where group_id = ${id}),
+    rules as (delete from enrolment_rules where group_id = ${id})
+  delete from groups where id = ${id}`;
+
+/** The same row again with another id, and with what is given in `other`. */
+const copyOf = (table: string, id: SQL, other: object) => sql`
+  insert into ${t(table)}
+  select made.* from ${t(table)} was, jsonb_populate_record(was,
+    ${JSON.stringify(other)}::jsonb || jsonb_build_object('id', gen_random_uuid())) made
+  where was.id = (${id})`;
+
+const oneOf = (table: string, { organisationId }: ListedCompany) =>
+  sql`select id from ${t(table)} where organisation_id = ${organisationId} limit 1`;
+
+const addNamed = (table: string, column: string, more: () => object = () => ({})) => ({
+  add: (company: ListedCompany) =>
+    Object.values(PLACE).map((name) =>
+      copyOf(table, oneOf(table, company), { [column]: name, ...more() }),
+    ),
+});
+/** Two more at the first and the last moment of the others. */
+const addTimed = (table: string, column = 'created_at', more: () => object = () => ({})) => ({
+  add: (company: ListedCompany) =>
+    [0, ROWS - 1].map((index) =>
+      copyOf(table, oneOf(table, company), { [column]: momentOf(index), ...more() }),
+    ),
+});
+const person = () => ({ email: `new-${crypto.randomUUID()}@example.test`, external_id: null });
+
+const PEOPLE = { move: rename('users', 'display_name') };
+const COURSES = { move: rename('courses', 'title'), ...addNamed('courses', 'title') };
+const UNITS = {
+  move: rename('org_units', 'name'),
+  remove: removeFrom('org_units'),
+  ...addNamed('org_units', 'name', () => ({ source_id: crypto.randomUUID() })),
+};
+const PATHS = {
+  move: rename('learning_paths', 'title'),
+  remove: removePath,
+  ...addNamed('learning_paths', 'title'),
+};
+const GROUPS = { move: rename('groups', 'name'), remove: removeGroup };
+const ENROLMENTS = { remove: removeFrom('enrolments') };
+
+const DUE = { first: '2020-01-01T00:00:00Z', last: null } as const;
+
+/** By route. A list left out here counts its rows from the first one, and cannot promise this. */
+export const CHANGES: Readonly<Record<string, Changes>> = {
+  // Nothing in the log is ever changed or removed.
+  '/audit-events': addTimed('audit_events'),
+  '/courses': {
+    ...COURSES,
+    remove: (id) => sql`update courses set deleted_at = now(), published = false where id = ${id}`,
+  },
+  '/courses/:courseId/enrolment-rules': { remove: removeFrom('enrolment_rules') },
+  '/deleted-courses': {
+    remove: (id) => sql`update courses set deleted_at = null where id = ${id}`,
+    add: (company) => [
+      copyOf(
+        'courses',
+        sql`select id from courses where organisation_id = ${company.organisationId}
+          and deleted_at is not null limit 1`,
+        { deleted_at: momentOf(0) },
+      ),
+    ],
+  },
+  '/groups': { ...GROUPS, ...addNamed('groups', 'name') },
+  '/groups/:id/members': {
+    ...PEOPLE,
+    startsAgain: true,
+    remove: (id, { group }) =>
+      sql`delete from group_members where group_id = ${group} and user_id = ${id}`,
+  },
+  '/learning-paths': PATHS,
+  '/learning-paths/:pathId/assignments': { remove: removeFrom('learning_path_assignments') },
+  '/library-items': { remove: removeFrom('library_items'), ...addTimed('library_items') },
+  '/me/courses': ENROLMENTS,
+  '/me/learning-paths': {
+    move: (id, to) =>
+      sql`update learning_path_learners set due_at = ${DUE[to]} where path_id = ${id}`,
+    remove: removePath,
+  },
+  '/org-units': UNITS,
+  '/org-units/:id/members': {
+    ...PEOPLE,
+    remove: (id, { unit }) =>
+      sql`delete from org_unit_members where org_unit_id = ${unit} and user_id = ${id}`,
+  },
+  '/org-units/:id/roles': {
+    ...PEOPLE,
+    remove: (id, { unit }) =>
+      sql`delete from role_assignments where org_unit_id = ${unit} and user_id = ${id}`,
+  },
+  '/people': {
+    ...PEOPLE,
+    remove: removeFrom('users'),
+    ...addNamed('users', 'display_name', person),
+  },
+  '/people/:id/groups': GROUPS,
+  '/progress/courses': COURSES,
+  '/progress/courses/:courseId/learners': ENROLMENTS,
+  '/progress/learning-paths': PATHS,
+  '/progress/learning-paths/:pathId/learners': {
+    move: (id, to) =>
+      sql`update learning_path_learners set due_at = ${DUE[to]} where user_id = ${id}`,
+    remove: (id, { path }) =>
+      sql`update learning_path_learners set removed_at = now()
+        where path_id = ${path} and user_id = ${id}`,
+  },
+  '/progress/people/:id/courses': ENROLMENTS,
+  '/progress/units': UNITS,
+};

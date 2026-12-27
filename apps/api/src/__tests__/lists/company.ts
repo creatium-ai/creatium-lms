@@ -1,0 +1,189 @@
+import { sql } from 'drizzle-orm';
+import { schema } from '@open-lms/db';
+import { LINK_CONTENT } from '@open-lms/db/testing';
+import { openWorld, type Actor, type World } from '../world.js';
+import { ALIKE, idOf, KEPT, momentOf, nameOf, ROWS, uniqueNameOf } from './alike.js';
+
+const s = schema;
+type Db = World['db'];
+interface Row {
+  id: string;
+}
+
+const each = <T>(make: (index: number) => T): T[] =>
+  Array.from({ length: ROWS }, (_, i) => make(i));
+const at = (index: number) => sql`${momentOf(index)}::timestamptz`;
+const idsOf = (rows: Row[]): string[] => rows.map(({ id }) => id);
+
+/** What the lists of the company are about: each has hundreds of rows with nothing to tell apart. */
+export interface ListedCompany {
+  world: World;
+  organisationId: string;
+  admin: Actor;
+  /** In every course, group and learning path. */
+  learner: Actor;
+  /** Has everybody in it, and is given to every group. */
+  course: string;
+  path: string;
+  group: string;
+  unit: string;
+}
+
+async function seedPeople(db: Db, organisationId: string) {
+  const rows = each((i) => ({
+    organisationId,
+    email: `someone${i}@example.test`,
+    // Every ninth has no name and is listed by the address or last.
+    displayName: i % 9 === 8 ? null : nameOf(i),
+    status: ALIKE.statuses[i % 2],
+    createdAt: at(i),
+  }));
+  return idsOf(await db.insert(s.users).values(rows).returning({ id: s.users.id }));
+}
+
+async function seedUnits(db: Db, organisationId: string) {
+  const top = { organisationId, kind: 'division' as const, name: 'Everyone', source: 'sync' };
+  const [unit] = await db.insert(s.orgUnits).values(top).returning();
+  // Two units of one name under one parent come from a sync only.
+  const rows = each((i) => ({ ...top, parentId: unit.id, sourceId: `u${i}`, name: nameOf(i) }));
+  await db.insert(s.orgUnits).values(rows);
+  return unit.id;
+}
+
+async function seedGroups(db: Db, organisationId: string, everyone: string[], learner: string) {
+  const rows = each((i) => ({
+    id: idOf(i),
+    organisationId,
+    name: uniqueNameOf(i),
+    createdAt: at(i),
+  }));
+  const groups = idsOf(await db.insert(s.groups).values(rows).returning({ id: s.groups.id }));
+  const mine = groups.map((groupId) => ({ organisationId, groupId, userId: learner }));
+  const others = everyone.map((userId) => ({ organisationId, groupId: groups[KEPT], userId }));
+  await db.insert(s.groupMembers).values([...mine, ...others]);
+  return groups;
+}
+
+async function seedCourses(db: Db, organisationId: string) {
+  const row = (i: number) => ({
+    ...LINK_CONTENT,
+    organisationId,
+    title: nameOf(i),
+    description: 'Practice for every day',
+    published: true,
+    createdAt: at(i),
+  });
+  const kept = await db
+    .insert(s.courses)
+    .values(each((i) => ({ id: idOf(i), ...row(i) })))
+    .returning({ id: s.courses.id });
+  const deleted = each((i) => ({ ...row(i), published: false, deletedAt: at(i) }));
+  await db.insert(s.courses).values(deleted);
+  return idsOf(kept);
+}
+
+async function enrol(db: Db, organisationId: string, courses: string[], people: string[]) {
+  const everyones = courses[KEPT];
+  const learner = people[0];
+  const dueOf = (i: number) => (i % 3 === 0 ? sql`now() - interval '1 day'` : null);
+  const mine = courses.map((courseId, i) => ({ courseId, userId: learner, dueAt: dueOf(i) }));
+  const others = people.slice(1).map((userId, i) => ({
+    courseId: everyones,
+    userId,
+    dueAt: dueOf(i),
+    completedAt: i % 4 === 0 ? sql`now()` : null,
+  }));
+  const rows = [...mine, ...others].map((row, i) => ({ ...row, organisationId, createdAt: at(i) }));
+  await db.insert(s.enrolments).values(rows);
+}
+
+async function seedPaths(db: Db, organisationId: string, courseId: string) {
+  const rows = each((i) => ({
+    id: idOf(i),
+    organisationId,
+    title: nameOf(i),
+    createdAt: at(i),
+  }));
+  const paths = await db.insert(s.learningPaths).values(rows).returning({ id: s.learningPaths.id });
+  const lessons = paths.map(({ id }) => ({ organisationId, pathId: id, courseId, position: 0 }));
+  await db.insert(s.learningPathCourses).values(lessons);
+  return idsOf(paths);
+}
+
+const dueText = (i: number) => (i % 3 === 0 ? null : new Date(Date.UTC(2026, 0, 1 + (i % 3))));
+
+async function givePaths(db: Db, company: ListedCompany, paths: string[], groups: string[]) {
+  const { organisationId, learner, path } = company;
+  const kind = 'person' as const;
+  const mine = paths.map((pathId, i) => ({ pathId, kind, userId: learner.id, dueAt: dueText(i) }));
+  const others = groups.map((groupId, i) => ({
+    pathId: path,
+    kind: 'group' as const,
+    groupId,
+    createdAt: at(i),
+  }));
+  const rows = [...mine, ...others].map((row) => ({ ...row, organisationId }));
+  await db.insert(s.learningPathAssignments).values(rows);
+}
+
+async function giveCourse(db: Db, { organisationId, course }: ListedCompany, groups: string[]) {
+  const rows = groups.map((groupId, i) => ({
+    organisationId,
+    courseId: course,
+    kind: 'group' as const,
+    groupId,
+    createdAt: at(i),
+  }));
+  await db.insert(s.enrolmentRules).values(rows);
+}
+
+async function seedUnitPeople(db: Db, { organisationId, unit }: ListedCompany, people: string[]) {
+  const places = people.map((userId) => ({ organisationId, orgUnitId: unit, userId }));
+  await db.insert(s.orgUnitMembers).values(places);
+  const roles = places.map((place) => ({ ...place, role: 'manager' as const }));
+  await db.insert(s.roleAssignments).values(roles);
+}
+
+async function seedLibraryAndLog(db: Db, organisationId: string) {
+  const { contentUrl, completionRule } = LINK_CONTENT;
+  const items = each((i) => ({
+    organisationId,
+    title: nameOf(i),
+    kind: 'link' as const,
+    contentUrl,
+    completionRule,
+    createdAt: at(i),
+  }));
+  await db.insert(s.libraryItems).values(items);
+  const events = each((i) => ({
+    organisationId,
+    actorType: 'person',
+    actorId: crypto.randomUUID(),
+    action: ALIKE.actions[i % 2],
+    targetType: 'person',
+    targetId: crypto.randomUUID(),
+    details: {},
+    createdAt: at(i),
+  }));
+  await db.insert(s.auditEvents).values(events);
+}
+
+/** One company where every list has hundreds of rows, many with one name and one time. */
+export async function openListedCompany(): Promise<ListedCompany> {
+  const world = await openWorld();
+  const { db, org: organisationId } = world;
+  const [admin, learner] = [await world.actor(['admin']), await world.actor()];
+  const people = await seedPeople(db, organisationId);
+  const groups = await seedGroups(db, organisationId, people, learner.id);
+  const courses = await seedCourses(db, organisationId);
+  await enrol(db, organisationId, courses, [learner.id, ...people]);
+  const paths = await seedPaths(db, organisationId, courses[KEPT]);
+  const unit = await seedUnits(db, organisationId);
+  const about = { course: courses[KEPT], path: paths[KEPT], group: groups[KEPT], unit };
+  const company = { world, organisationId, admin, learner, ...about };
+  await seedUnitPeople(db, company, people);
+  await givePaths(db, company, paths, groups);
+  await giveCourse(db, company, groups);
+  await seedLibraryAndLog(db, organisationId);
+  return company;
+}
