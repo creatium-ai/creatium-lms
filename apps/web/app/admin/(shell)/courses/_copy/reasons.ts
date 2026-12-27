@@ -27,6 +27,11 @@ const categoryMoved = (category: string): string =>
 export const CHANGED_MEANWHILE =
   'Someone else changed this course meanwhile, so nothing was saved.';
 
+export const LOOK_AGAIN = 'Someone changed the lessons. Look again, then publish.';
+
+export const PUBLISHED_MEANWHILE =
+  'Someone else published this course in the meantime, so nothing is saved yet. What you changed is still here.';
+
 /** The reasons that need nothing more to be told. */
 const ALWAYS = {
   signed_out: 'Your session has ended. Reload the page to sign in again.',
@@ -34,6 +39,7 @@ const ALWAYS = {
     'You can no longer do this. Your roles may have changed. Reload to see what you can do.',
   gone: 'This course no longer exists. It may have been deleted.',
   changed_meanwhile: CHANGED_MEANWHILE,
+  published_meanwhile: PUBLISHED_MEANWHILE,
   unreachable:
     'The LMS could not be reached, so this may not have been saved. Check, then try again.',
 } as const;

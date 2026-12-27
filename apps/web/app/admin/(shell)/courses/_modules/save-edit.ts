@@ -23,6 +23,8 @@ export interface ModulesCalls {
 export interface SaveRun extends ModulesCalls {
   courseId: string;
   edit: Edit;
+  /** The page says that learners get what is saved at once. */
+  isLive: boolean;
   /** Hears what is about to be sent, before it is. */
   onSend: (edit: Edit) => void;
 }
@@ -34,10 +36,11 @@ const lost = (): ModulesAnswer => LOST;
 
 const isUncertain = ({ kind }: Failure): boolean => kind === 'unreachable' || kind === 'failed';
 
-async function send({ courseId, save, onSend }: SaveRun, edit: Edit): Promise<SaveEnd | null> {
+async function send({ courseId, isLive, save, onSend }: SaveRun, edit: Edit): Promise<SaveEnd | null> {
   const sending = asSent(edit);
   onSend(sending);
-  const body = { revision: edit.revision, modules: savedOf(edit.draft, edit.base) };
+  const modules = savedOf(edit.draft, edit.base);
+  const body = { revision: edit.revision, modules, wasPublished: isLive };
   const answer = await save(courseId, body).catch(lost);
   if (answer.kind === 'modules') {
     return { kind: 'saved', modules: answer.modules };

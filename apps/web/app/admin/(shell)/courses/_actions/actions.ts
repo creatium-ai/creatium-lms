@@ -64,8 +64,12 @@ export async function sendPictureAction(id: string, picture: unknown): Promise<S
   return sendPicture(id, picture);
 }
 
-export async function publishCourseAction(id: string, published: boolean): Promise<PublishResult> {
-  return publishCourse(id, published);
+export async function publishCourseAction(
+  id: string,
+  published: boolean,
+  seen?: number,
+): Promise<PublishResult> {
+  return publishCourse(id, published, seen);
 }
 
 export async function copyCourseAction(

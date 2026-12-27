@@ -7,7 +7,7 @@ import type { PublishResult } from '../_actions/change';
 import { coursePath, publishedPath, publishPath } from '../_course/model';
 import type { FieldErrors } from '../_form/course-form';
 import type { Problem } from '../_form/useCourseForm';
-import { editOf, isChanged, isStored } from '../_modules/edit';
+import { editOf, isChanged, isStored, type Edit } from '../_modules/edit';
 import { EDITOR_COPY as E } from '../_modules/editor-copy';
 import { readStored } from '../_modules/read-stored';
 import { useIsLeft } from '../_modules/useIsLeft';
@@ -35,13 +35,17 @@ const CONFLICT = { kind: 'conflict' } as const;
 
 type Saved = Extract<CourseEnd, { kind: 'saved' }>;
 
-/** Where the saved course is shown, with what came of publishing it. */
-async function placeOf({ id }: Saved, how: Finishing): Promise<string> {
+/** Where the saved course is shown, with what came of publishing it as it is here. */
+async function placeOf({ id, modules }: Saved, how: Finishing, edit: Edit): Promise<string> {
   if (how === 'draft') {
     return `${coursePath(id)}?added=1`;
   }
-  const result = await publishCourseAction(id, true).catch((): PublishResult => LOST);
-  return result.kind === 'done' ? publishedPath(id) : `${publishPath(id)}?kept=1`;
+  const { revision } = modules ?? edit;
+  const result = await publishCourseAction(id, true, revision).catch((): PublishResult => LOST);
+  if (result.kind === 'done') {
+    return publishedPath(id);
+  }
+  return `${publishPath(id)}?kept=${result.kind === 'modules_changed' ? 'changed' : '1'}`;
 }
 
 const isAboutDetails = ({ title, description, objectives, category }: FieldErrors): boolean =>
@@ -64,6 +68,7 @@ function useSaving(course: NewCourseState) {
   const [saving, setSaving] = useState<Saving | null>(null);
   const [failed, setFailed] = useState<{ why: SaveProblem; at: number } | null>(null);
   const sending = useRef(false);
+  const isLive = useRef(false);
   const over = () => {
     sending.current = false;
     setSaving(null);
@@ -79,11 +84,13 @@ function useSaving(course: NewCourseState) {
     const hasContent = how === 'package' || isChanged(course.edit) || course.edit.sent.length > 0;
     // Before a package only the draft is needed: the picture goes with the last save.
     const picture = how === 'package' ? null : course.picture;
-    const end = await saveCourse({ ...course, picture }, hasContent);
+    const end = await saveCourse({ ...course, picture, isLive: isLive.current }, hasContent);
     if (end.kind === 'saved') {
       return { ok: true, end };
     }
     over();
+    // It was said, so the next save is on purpose.
+    isLive.current ||= end.kind === 'refused' && end.failure.kind === 'published_meanwhile';
     if (end.kind === 'invalid' && isAboutDetails(end.errors)) {
       return { ok: false, tell: () => course.refuseDetails(end.errors) };
     }
@@ -138,7 +145,7 @@ export function useSaveCourse(course: NewCourseState) {
       return;
     }
     course.forget();
-    const place = await placeOf(ended.end, how);
+    const place = await placeOf(ended.end, how, course.edit);
     // Busy until the next page is there. Whoever left while it was being saved stays away.
     if (!isLeft.current) {
       router.push(place);

@@ -22,7 +22,7 @@ import {
   type LinkShown,
 } from './content-values.js';
 import { dropPicture, inPlaceOfOthers } from './cover.js';
-import { publishModules, type PublishResult } from './modules/publish.js';
+import { isUnseen, publishModules, type PublishResult } from './modules/publish.js';
 import { notDeleted } from './not-deleted.js';
 import { endUploadsFor } from './opens-another.js';
 
@@ -171,19 +171,27 @@ export async function changeCourse(
 const PUBLISHED = 'course.published';
 const UNPUBLISHED = 'course.unpublished';
 
+interface Turn {
+  published: boolean;
+  /** The revision of the modules that was looked at, for a course that is published. */
+  seen?: number;
+}
+
 /** Undefined when it was so already, or may not be. */
 const turn = (
   db: Database,
   actor: AuditActor,
   id: string,
-  published: boolean,
+  { published, seen }: Turn,
 ): Promise<CourseRow | undefined> =>
   db.transaction(async (tx) => {
     const mine = inOrganisation(actor.organisationId, id);
+    const asSeen = seen === undefined ? undefined : eq(courses.modulesRevision, seen);
+    const mayBe = published ? and(launchable, asSeen) : undefined;
     const [course] = await tx
       .update(courses)
       .set({ published, updatedAt: sql`now()` })
-      .where(and(mine, ne(courses.published, published), published ? launchable : undefined))
+      .where(and(mine, ne(courses.published, published), mayBe))
       .returning();
     if (course) {
       const action = published ? PUBLISHED : UNPUBLISHED;
@@ -192,25 +200,30 @@ const turn = (
     return course;
   });
 
+/** `seen` is the revision of the modules that whoever publishes looked at. Left out: not known. */
 export async function setPublished(
   db: Database,
   actor: AuditActor,
   id: string,
   published: boolean,
+  seen?: number,
 ): Promise<PublishResult> {
-  const course = await turn(db, actor, id, published);
+  const course = await turn(db, actor, id, { published, seen });
   if (course) {
     return { status: 'updated', course };
   }
   const found = await findCourse(db, actor.organisationId, id);
   if (published && found?.hasModules) {
-    return publishModules(db, actor, id);
+    return publishModules(db, actor, id, seen);
+  }
+  if (published && found && isUnseen(found, seen)) {
+    return { status: 'modules_changed' };
   }
   if (found?.published === published) {
     return { status: 'updated', course: found };
   }
   // It can be back, or changed, since the first look: what is in its way is asked of it as it is.
-  const late = found && (await turn(db, actor, id, published));
+  const late = found && (await turn(db, actor, id, { published, seen }));
   if (late) {
     return { status: 'updated', course: late };
   }

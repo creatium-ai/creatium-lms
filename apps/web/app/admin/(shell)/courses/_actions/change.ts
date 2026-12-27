@@ -5,6 +5,7 @@ import {
   LinkCompletionRule,
   LtiToolParams,
   PictureBody,
+  PublishCourseBody,
   type UpdateCourseBody,
 } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
@@ -36,7 +37,11 @@ export type SaveResult =
   | { kind: 'invalid'; errors: FieldErrors }
   | Failure;
 
-export type PublishResult = { kind: 'done'; state: CourseState } | Failure;
+export type PublishResult =
+  | { kind: 'done'; state: CourseState }
+  /** The lessons are not the ones that were looked at. Nothing was published. */
+  | { kind: 'modules_changed' }
+  | Failure;
 
 const Text = z.string().max(20_000);
 // A server action can be called with anything, so what arrives is read like any other input.
@@ -218,15 +223,23 @@ export async function sendPicture(id: unknown, input: unknown): Promise<SaveResu
   return answer.ok ? done(answer.data.id) : failureOf(answer);
 }
 
-/** Publishes or unpublishes. Unpublishing keeps what learners did. */
-export async function publishCourse(id: unknown, published: unknown): Promise<PublishResult> {
+/**
+ * Publishes what was `seen`, as the revision of its modules, or unpublishes. Unpublishing keeps
+ * what learners did.
+ */
+export async function publishCourse(
+  id: unknown,
+  published: unknown,
+  seen?: unknown,
+): Promise<PublishResult> {
   const params = CourseParams.safeParse({ courseId: id });
-  if (!params.success || typeof published !== 'boolean') {
+  const body = PublishCourseBody.safeParse({ revision: seen });
+  if (!params.success || !body.success || typeof published !== 'boolean') {
     return BROKEN;
   }
-  const answer = await setCoursePublished(params.data.courseId, published);
+  const answer = await setCoursePublished(params.data.courseId, published, body.data.revision);
   if (!answer.ok) {
-    return failureOf(answer);
+    return answer.kind === 'modules_changed' ? { kind: answer.kind } : failureOf(answer);
   }
   done(answer.data.id);
   return { kind: 'done', state: stateOf(answer.data) };

@@ -1,5 +1,5 @@
 import type { Failure } from '../_actions/outcome';
-import { notInLibrary, toolRefused, toolsOff } from '../_copy/reasons';
+import { notInLibrary, PUBLISHED_MEANWHILE, toolRefused, toolsOff } from '../_copy/reasons';
 import { quoted } from './editor-copy';
 import type { Clashes } from './merge';
 
@@ -30,6 +30,7 @@ export const CONTENT_COPY = {
   title: 'Content',
   lead: 'In the order learners see it.',
   live: 'This course is published, so learners get what you change as soon as you save it.',
+  publishedMeanwhile: PUBLISHED_MEANWHILE,
   restored: 'What you changed and did not save is back as you left it.',
   restoredSent:
     'What you changed is back as you left it. Your last save got no answer, so it may be saved already. Save again: nothing is added twice.',
@@ -61,6 +62,8 @@ export function contentFailure(failure: Failure, isLive: boolean): string {
       return isLive
         ? 'This was refused. A published course needs something to open, and each video in it needs its length. Put that right, then save again.'
         : 'This was refused. Check the modules and lessons, then save again.';
+    case 'published_meanwhile':
+      return PUBLISHED_MEANWHILE;
     case 'not_in_library':
       return `${notInLibrary(failure.title)} Nothing was saved. Take it out of the course, then save again.`;
     case 'tool_refused':

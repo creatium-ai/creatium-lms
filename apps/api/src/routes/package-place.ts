@@ -15,7 +15,7 @@ import {
 import { ApiError } from '../errors.js';
 import { toCourseModules } from './course-modules.js';
 import { noSuchCourse } from './course-shapes.js';
-import { refusedChange } from './courses.js';
+import { refusedChange } from './course-refused.js';
 
 /** Where an upload goes. Without a target, to a course that keeps its own content. */
 export interface Place {
