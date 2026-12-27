@@ -5,7 +5,7 @@ import {
   GroupRoleMappingList,
   GroupRoleMappingParams,
   GroupRoleMappingSeen,
-  ListedGroupRoleMapping,
+  type ListedGroupRoleMapping,
   NewGroupRoleMappingBody,
   Role,
   UnitRole,
