@@ -25,6 +25,11 @@ const MAX_GAP = 4;
 const isRule = (text: string): boolean =>
   /^ *[-*_][-*_ \t]+$/.test(text) && /^(?:-{3,}|\*{3,}|_{3,})$/.test(text.replace(/[ \t]+/g, ''));
 
+function withoutBox(words: string, hasBullet: boolean): Pick<Marker, 'checked' | 'words'> {
+  const box = hasBullet ? BOX.exec(words) : null;
+  return box ? { checked: box[1] !== ' ', words: words.slice(box[0].length) } : { words };
+}
+
 export function markerOf(text: string): Marker | undefined {
   const indent = indentOf(text);
   const found = MARKER.exec(text.slice(indent));
@@ -34,16 +39,13 @@ export function markerOf(text: string): Marker | undefined {
   const [marker, bullet, number, close] = found;
   const rest = withoutTabs(text.slice(indent + marker.length));
   const gap = indentOf(rest);
-  const words = rest.slice(gap);
-  const box = bullet === undefined ? null : BOX.exec(words);
   const wide = gap === 0 || gap > MAX_GAP || isBlank(rest);
   return {
     indent,
     sign: bullet ?? close,
     ...(number !== undefined && { number: Number(number) }),
     offset: indent + marker.length + (wide ? 1 : gap),
-    ...(box && { checked: box[1] !== ' ' }),
-    words: box ? words.slice(box[0].length) : words,
+    ...withoutBox(rest.slice(gap), bullet !== undefined),
   };
 }
 
