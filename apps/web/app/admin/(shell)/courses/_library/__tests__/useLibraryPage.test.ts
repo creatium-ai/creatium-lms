@@ -236,21 +236,20 @@ describe('a new page renamed here after its first answer was lost', () => {
   });
 });
 
+const AFTER = '2026-12-02T09:00:00.000Z';
+/** As the API: a change of what was seen before is refused. */
+const checked = async (id: string, body: UpdateLibraryItemBody) => {
+  const { seenUpdatedAt, ...changes } = body;
+  const isStale = seenUpdatedAt !== undefined && seenUpdatedAt !== stored.updatedAt;
+  if (isStale && changes.title !== stored.title) {
+    return { ok: false, kind: 'conflict' };
+  }
+  await change(id, changes);
+  stored = { ...stored, updatedAt: AFTER };
+  return { ok: true, data: stored };
+};
+
 describe('the change that follows a new page renamed here, when its answer is lost', () => {
-  const LATER = '2026-12-02T09:00:00.000Z';
-
-  /** As the API: a change of what was seen before is refused. */
-  const checked = async (id: string, body: UpdateLibraryItemBody) => {
-    const { seenUpdatedAt, ...changes } = body;
-    const isStale = seenUpdatedAt !== undefined && seenUpdatedAt !== stored.updatedAt;
-    if (isStale && changes.title !== stored.title) {
-      return { ok: false, kind: 'conflict' };
-    }
-    await change(id, changes);
-    stored = { ...stored, updatedAt: LATER };
-    return { ok: true, data: stored };
-  };
-
   /** The first add and the change after it get no answer; `lands` says if that change arrived. */
   async function lost(lands: boolean) {
     api.addLibraryItem.mockResolvedValueOnce(LOST).mockImplementation(async () => ({
@@ -275,7 +274,7 @@ describe('the change that follows a new page renamed here, when its answer is lo
 
   it('is still checked, so what was saved there meanwhile stays', async () => {
     const shown = await lost(false);
-    stored = { ...pageItem('Theirs now'), updatedAt: LATER };
+    stored = { ...pageItem('Theirs now'), updatedAt: AFTER };
 
     await write(shown, 'Our plan for summer');
 
@@ -295,8 +294,7 @@ describe('the change that follows a new page renamed here, when its answer is lo
 
 describe('a save over an earlier try whose answer says nothing of what is stored', () => {
   const SEEN = () => pageItem('Our plan').updatedAt;
-  const LATER = '2026-12-02T09:00:00.000Z';
-  const theirs = (): LibraryItem => ({ ...pageItem('Theirs now'), updatedAt: LATER });
+  const theirs = (): LibraryItem => ({ ...pageItem('Theirs now'), updatedAt: AFTER });
 
   it.each([
     ['refused, and then not read again', { ok: false, kind: 'conflict' }],
@@ -324,5 +322,57 @@ describe('a save over an earlier try whose answer says nothing of what is stored
     expect(sent().at(-1)).toMatchObject({ title: 'Our plan for summer', seenUpdatedAt: SEEN() });
     expect(stored.title).toBe('Theirs now');
     expect(shown.current.meanwhile).toMatch(/was changed after you opened this page.*Theirs now/);
+  });
+});
+
+describe('a new page whose add got no answer, renamed, and changed by someone before the save', () => {
+  const read = async () => ({ ok: true, data: stored });
+
+  /** The save over the added page is refused, and what is there then cannot be read. */
+  async function refusedUnread() {
+    api.addLibraryItem.mockResolvedValueOnce(LOST).mockImplementation(read);
+    api.changeLibraryItem.mockImplementation(checked);
+    api.changeLibraryItem.mockImplementationOnce(
+      async (id: string, body: UpdateLibraryItemBody) => {
+        stored = { ...pageItem('Theirs now'), updatedAt: AFTER };
+        return checked(id, body);
+      },
+    );
+    api.fetchLibraryItem.mockResolvedValueOnce(LOST).mockImplementation(read);
+    const shown = show();
+    act(() => shown.current.write());
+    await write(shown, 'Our plan');
+    await write(shown, 'Our plan for spring');
+    return shown;
+  }
+  const seen = () => ({ seenUpdatedAt: pageItem('Our plan').updatedAt });
+
+  it.each([
+    ['the next typing', (shown: Shown) => write(shown, 'Our plan for summer')],
+    ['Done', close],
+  ])('leaves their words at %s', async (_, goes) => {
+    const shown = await refusedUnread();
+
+    await goes(shown);
+
+    expect(sent().at(-1)).toMatchObject(seen());
+    expect(stored.title).toBe('Theirs now');
+    expect(shown.current.open).not.toBeNull();
+    expect(shown.current.meanwhile).toMatch(/was changed after you opened this page.*Theirs now/);
+  });
+
+  it('does not take Done for saved while what is there cannot be read', async () => {
+    const shown = await refusedUnread();
+    api.fetchLibraryItem.mockResolvedValue(LOST);
+    let isKept: boolean | undefined;
+
+    await act(async () => {
+      isKept = await shown.current.close();
+    });
+
+    expect(isKept).toBe(false);
+    expect(shown.current.open).not.toBeNull();
+    expect(sent().at(-1)).toMatchObject(seen());
+    expect(stored.title).toBe('Theirs now');
   });
 });
