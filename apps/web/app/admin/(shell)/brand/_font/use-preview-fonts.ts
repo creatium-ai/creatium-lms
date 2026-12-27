@@ -2,20 +2,18 @@
 
 import { useEffect, useState } from 'react';
 import { FontProblem, readFont } from './font-file';
+import { descriptors } from '../../../../_brand/private-fonts';
 
 export const STYLES = ['Regular', 'Bold', 'Italic'] as const;
 export type Style = (typeof STYLES)[number];
-type Choice = { name: string; face: FontFace };
+type Choice = { name: string; face: FontFace; file: File };
 export type Fonts = Partial<Record<Style, Choice>>;
 
 async function loadFace(file: File, style: Style): Promise<Choice> {
   const bytes = await readFont(file);
-  const face = new FontFace(`Preview-${crypto.randomUUID()}`, bytes, {
-    weight: style === 'Bold' ? '700' : '400',
-    style: style === 'Italic' ? 'italic' : 'normal',
-  });
+  const face = new FontFace(`Preview-${crypto.randomUUID()}`, bytes, descriptors(style));
   await face.load();
-  return { name: file.name, face };
+  return { name: file.name, face, file };
 }
 
 function useFace(choice?: Choice): void {

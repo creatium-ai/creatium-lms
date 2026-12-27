@@ -6,7 +6,7 @@ import { useId, type JSX } from 'react';
 import adminHome from '../../../_ui/photos/home.webp';
 import { SIGN_IN_PHOTO } from '../../../_entry/photo';
 import { ColorDots } from '../../../_brand/ColorDots';
-import { FontPreview } from '../_font/FontPreview';
+import { CompanyFontCard } from '../_font/CompanyFontCard';
 import { ColorSample } from './ColorSample';
 import * as C from './color-styles';
 import { COPY, PICTURE_NAMES, PICTURE_PLACES } from './copy';
@@ -106,7 +106,7 @@ export function BrandFields({ logo, previewFonts, ...rest }: BrandFieldsProps): 
         onChange={brand.setTheme}
       />
       <LogoAndColor brand={brand} logo={logo} />
-      {previewFonts && <FontPreview />}
+      <CompanyFontCard preview={previewFonts} />
       <Pictures {...rest} />
     </S.Groups>
   );

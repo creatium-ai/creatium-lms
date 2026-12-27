@@ -1,0 +1,120 @@
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderInTheme } from '../../../test/render';
+import { CompanyFontCard } from '../../admin/(shell)/brand/_font/CompanyFontCard';
+import { CompanyFontScope, useCompanyFonts } from '../CompanyFonts';
+
+const page = vi.hoisted(() => ({ id: 'oak' }));
+vi.mock('../../_lms/page-lms', () => ({ pageLms: () => page.id }));
+const fonts = new Set<FontFace>();
+const old = Object.getOwnPropertyDescriptor(document, 'fonts');
+const send = vi.fn<typeof fetch>();
+const font = () =>
+  new Response('wOF2', { headers: { 'content-length': '4', 'content-type': 'font/woff2' } });
+const missing = () => new Response(null, { status: 404 });
+function Status() {
+  const value = useCompanyFonts();
+  return <span>{value?.busy ? 'Loading' : (value?.fonts.Regular?.family ?? 'Inter')}</span>;
+}
+function tree(id: string) {
+  return (
+    <CompanyFontScope company={id} key={id}>
+      <Status />
+    </CompanyFontScope>
+  );
+}
+
+beforeEach(() => {
+  page.id = 'oak';
+  send.mockReset();
+  Object.defineProperty(document, 'fonts', { configurable: true, value: fonts });
+  vi.stubGlobal('fetch', send);
+  vi.stubGlobal(
+    'FontFace',
+    class {
+      constructor(readonly family: string) {}
+      load = async () => this;
+    },
+  );
+});
+afterEach(() => {
+  cleanup();
+  fonts.clear();
+  vi.unstubAllGlobals();
+  if (old) {
+    Object.defineProperty(document, 'fonts', old);
+  } else {
+    Reflect.deleteProperty(document, 'fonts');
+  }
+});
+describe('signed-in company typography', () => {
+  it('keeps the file local until Save and preserves the selection after a quota refusal', async () => {
+    send
+      .mockResolvedValueOnce(missing())
+      .mockResolvedValueOnce(new Response(null, { status: 409 }));
+    const screen = renderInTheme(
+      <CompanyFontScope company="oak">
+        <CompanyFontCard />
+      </CompanyFontScope>,
+    );
+    fireEvent.click(screen.getByRole('checkbox'));
+    const input = await screen.findByLabelText('Regular font', { selector: 'input' });
+    const header = new DataView(new ArrayBuffer(32));
+    header.setUint32(0, 0x00010000);
+    header.setUint16(4, 1);
+    header.setUint32(20, 28);
+    header.setUint32(24, 4);
+    const file = Object.assign(new File([header.buffer], 'Sample.ttf'), {
+      arrayBuffer: async () => header.buffer,
+    });
+    const choose = () => fireEvent.change(input, { target: { files: [file] } });
+    choose();
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect(send).toHaveBeenCalledTimes(1);
+    fireEvent.change(await screen.findByLabelText('Regular font', { selector: 'input' }), {
+      target: { files: [file] },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Save font' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('storage');
+    expect(screen.getByText('Sample.ttf')).toBeTruthy();
+    expect(send.mock.calls[1]?.[0]).toBe('/admin-api/brand/fonts/1');
+    expect(send.mock.calls[1]?.[1]?.headers).toMatchObject({ 'x-confirm-font-license': 'true' });
+  });
+  it('uses Inter without requesting optional styles until regular is available', async () => {
+    send.mockResolvedValueOnce(missing());
+    const screen = render(tree('oak'));
+    await screen.findByText('Inter');
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+  it('removes old faces on a company switch and tolerates missing optional styles', async () => {
+    send
+      .mockResolvedValueOnce(font())
+      .mockResolvedValueOnce(font())
+      .mockResolvedValueOnce(missing());
+    const screen = render(tree('oak'));
+    await screen.findByText(/^Company-/);
+    await waitFor(() => expect(fonts.size).toBe(2));
+    send.mockResolvedValueOnce(missing());
+    page.id = 'pine';
+    screen.rerender(tree('pine'));
+    expect(fonts.size).toBe(0);
+    await screen.findByText('Inter');
+  });
+  it('ignores a late response when another company opens', async () => {
+    let answer: (response: Response) => void = () => {};
+    send.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const screen = render(tree('oak'));
+    page.id = 'pine';
+    send.mockResolvedValueOnce(missing());
+    screen.rerender(tree('pine'));
+    answer(font());
+    await screen.findByText('Inter');
+    expect(fonts.size).toBe(0);
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+});

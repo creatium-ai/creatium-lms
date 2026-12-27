@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { sql } from 'drizzle-orm';
 import request from 'supertest';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { findBrandFont, FONT_LIMIT } from '@open-lms/db';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '@open-lms/db/testing';
@@ -9,7 +9,7 @@ import { auditAbout, seedPrincipal } from '../../__tests__/people.js';
 import { signedInAs, testApp } from '../../__tests__/test-app.js';
 import { type Principal } from '../../auth/principal.js';
 import { ApiError } from '../../errors.js';
-import { registerBrandFontRoutes } from '../brand-fonts.js';
+import { registerBrandRoutes } from '../brand.js';
 
 const inter = readFileSync(
   new URL('../../../../web/public/assets/site/fonts/inter.woff2', import.meta.url),
@@ -34,6 +34,9 @@ beforeAll(async () => {
   other = await seedPrincipal(t, await seedOrganisation(t.db), 'admin');
 });
 afterAll(() => t.close());
+beforeEach(() => {
+  vi.stubEnv('LMS_COMPANY_FONT_LOCAL', 'true');
+});
 afterEach(() => {
   vi.unstubAllEnvs();
 });
@@ -41,8 +44,7 @@ afterEach(() => {
 function as(who?: Principal) {
   const anonymous = () => Promise.reject(new ApiError('unauthenticated', 'Sign in.'));
   return request(
-    testApp((api) => registerBrandFontRoutes(api, () => t.db), who ? signedInAs(who) : anonymous)
-      .app,
+    testApp((api) => registerBrandRoutes(api, () => t.db), who ? signedInAs(who) : anonymous).app,
   );
 }
 
@@ -60,6 +62,13 @@ const versionOf = (reply: { body: unknown }) =>
   z.strictObject({ version: z.uuid() }).parse(reply.body).version;
 
 describe('private company fonts', () => {
+  it('keeps the routes off by default and in production even with the local switch', async () => {
+    vi.stubEnv('LMS_COMPANY_FONT_LOCAL', '');
+    await put(admin, 1).expect(404);
+    vi.stubEnv('LMS_COMPANY_FONT_LOCAL', 'true');
+    vi.stubEnv('NODE_ENV', 'production');
+    await put(admin, 1).expect(404);
+  });
   it('requires sign-in and company management permission before accepting a body', async () => {
     await as()
       .get(mine + '1')
@@ -180,9 +189,13 @@ describe('private company fonts', () => {
     big.writeUInt32BE(big.length - inter.length, 44);
     await put(admin, 8, big).expect(200);
     await put(admin, 8, big).expect(200);
+    const picture = { contentType: 'image/png', data: 'iVBORw0KGgo=' };
+    await as(admin).put('/admin/brand/logo').send(picture).expect(409);
     await put(admin, 7).expect(409);
     await put(other, 7).expect(200);
     await put(admin, 8).expect(200);
+    await as(admin).put('/admin/brand/logo').send(picture).expect(200);
+    await put(admin, 8, big).expect(409);
     await put(admin, 7).expect(200);
   });
 });
