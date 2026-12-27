@@ -46,6 +46,9 @@ export function configure() {
   void local(settings, 'settings', {
     shortcut: () => ({ key: preferred, issue, mac: process.platform === 'darwin' }),
     bind: (key) => {
+      if (!shortcut) {
+        return 'Shortcut changes are unavailable in this session.';
+      }
       const message = shortcut.set(key);
       if (!message) {
         preferred = key;

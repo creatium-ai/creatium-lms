@@ -28,7 +28,10 @@ async function stage() {
   await writeFile(join(source, 'package.json'), JSON.stringify(manifest));
   const files = ['packaging/entry.mjs', 'packaging/sample.mjs'];
   for (const item of await readdir('.', { withFileTypes: true })) {
-    if (item.isDirectory() && ['reminders', 'today', 'updates'].includes(item.name)) {
+    if (
+      item.isDirectory() &&
+      ['reminders', 'today', 'updates', 'quick', 'calendar', 'background'].includes(item.name)
+    ) {
       files.push(item.name);
     } else if (item.isFile() && /\.(?:m?js|cjs|css|html)$/.test(item.name)) {
       files.push(item.name);
@@ -40,10 +43,19 @@ async function stage() {
       filter: (file) => basename(file) !== '__tests__',
     });
   }
+  await stageAssets();
+}
+
+async function stageAssets() {
+  // Quick open uses these eight local covers while offline.
+  const photos = 'app/admin/(shell)/courses/_cover/photos';
+  const covers = (await readdir(join('../web', photos)))
+    .filter((file) => file.endsWith('.webp'))
+    .map((file) => join(photos, file));
   for (const file of [
     'public/assets/site/fonts/inter.woff2',
     'public/assets/site/fonts/LICENSE.txt',
-    'app/admin/(shell)/courses/_cover/photos/desk-forest.webp',
+    ...covers,
     'public/entry/sample.html',
     'public/entry/sample.webp',
   ]) {
@@ -53,6 +65,7 @@ async function stage() {
 
 const config = {
   appId: id,
+  protocols: [{ name: 'Open in ' + name, schemes: ['yourlms'] }],
   directories: { app: source, output, buildResources: 'packaging' },
   electronVersion: metadata.devDependencies.electron,
   npmRebuild: false,

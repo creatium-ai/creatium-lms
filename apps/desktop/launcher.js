@@ -57,6 +57,11 @@ async function refresh() {
   document.querySelector('aside').hidden = addresses.length === 0;
 }
 
+window.desktop.name().then((name) => {
+  document.title = name;
+  document.getElementById('app-name').textContent = name;
+});
+
 form.addEventListener('submit', (event) => {
   event.preventDefault();
   connect(input.value);

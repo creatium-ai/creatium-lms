@@ -132,6 +132,7 @@ if (!app.requestSingleInstanceLock()) {
     }
     Menu.setApplicationMenu(makeMenu());
     registerCalendar(sites);
+    fromLauncher('app-name', () => app.name);
     fromLauncher('connect', connect);
     fromLauncher('addresses', () => background.addresses());
     background.start();

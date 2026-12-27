@@ -24,7 +24,11 @@ export function installLinks() {
     }
   });
   return (actions) => {
-    if (app.isPackaged) {
+    if (
+      app.isPackaged &&
+      !process.argv.includes('--hidden') &&
+      !process.env.PORTABLE_EXECUTABLE_FILE
+    ) {
       app.setAsDefaultProtocolClient('yourlms');
     }
     dispatch = (raw) => (raw ? follow(raw, actions) : actions.open());

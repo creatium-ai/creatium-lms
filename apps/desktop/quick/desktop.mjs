@@ -196,14 +196,17 @@ export function registerQuick(selectSite, chooser) {
   if (process.argv.includes('--hidden')) {
     return;
   }
-  chooser.once('ready-to-show', () => {
-    prepare();
-    bindShortcut(show);
+  // Tray and deep-link starts do not create a launcher.
+  bindShortcut(show);
+  chooser?.once('ready-to-show', () => {
+    if (!panel) {
+      prepare();
+    }
   });
   app.on('browser-window-created', (_event, win) => {
     if (win !== panel) {
       win.once('closed', closeIfAlone);
     }
   });
-  chooser.once('closed', closeIfAlone);
+  chooser?.once('closed', closeIfAlone);
 }
