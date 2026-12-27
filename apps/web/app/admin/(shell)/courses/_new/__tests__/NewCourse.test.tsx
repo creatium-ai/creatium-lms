@@ -251,7 +251,7 @@ describe('the three steps of a new course', () => {
     expect(button(EDITOR_COPY.itemActions(added.title))).toBeTruthy();
     await press(NEW_COPY.toPreview);
     await press(NEW_COPY.publish);
-    await waitFor(() => expect(publishCourseAction).toHaveBeenCalledWith(ID, true));
+    await waitFor(() => expect(publishCourseAction).toHaveBeenCalledWith(ID, true, 2));
     expect(addCourseAction).toHaveBeenCalledTimes(1);
     expect(saveModulesAction).toHaveBeenCalledTimes(1);
   });
@@ -376,8 +376,9 @@ describe('saving a new course', () => {
     expect(addCourseAction).toHaveBeenCalledWith(expect.objectContaining({ title: 'Price talk' }));
     const content = { kind: 'link', url: PAGE, completionRule: 'on_confirm' };
     const item = { title: 'learn.example.org/price-talk', description: null, content };
-    expect(saved()).toEqual([{ revision: 0, modules: [{ title: 'Untitled', items: [item] }] }]);
-    expect(publishCourseAction).toHaveBeenCalledWith(ID, true);
+    const modules = [{ title: 'Untitled', items: [item] }];
+    expect(saved()).toEqual([{ revision: 0, modules, wasPublished: false }]);
+    expect(publishCourseAction).toHaveBeenCalledWith(ID, true, 1);
     expect(router.push).toHaveBeenCalledWith(`/admin/courses/${ID}/published`);
   });
 
@@ -431,6 +432,28 @@ describe('saving a new course', () => {
     expect(router.push).toHaveBeenCalledWith(`/admin/courses/${ID}/publish?kept=1`);
     await press(/^Publish/);
     expect(addCourseAction).toHaveBeenCalledTimes(1);
+  });
+
+  it('leads to another look when someone changed the lessons before it was published', async () => {
+    vi.mocked(publishCourseAction).mockResolvedValue({ kind: 'modules_changed' });
+    await toContent();
+    await addPage();
+    await press(NEW_COPY.toPreview);
+    await press(/^Publish/);
+    expect(router.push).toHaveBeenCalledWith(`/admin/courses/${ID}/publish?kept=changed`);
+  });
+
+  it('says that someone published it meanwhile, and saves on purpose with the next press', async () => {
+    vi.mocked(saveModulesAction).mockResolvedValueOnce({ kind: 'published_meanwhile' });
+    await toContent();
+    await addPage();
+    await press(NEW_COPY.toPreview);
+    await press(/^Save/);
+    expect(screen.getByRole('alert').textContent).toMatch(/published this course in the meantime/);
+    expect(router.push).not.toHaveBeenCalled();
+    await press(/^Save/);
+    expect(saved()).toMatchObject([{ wasPublished: false }, { wasPublished: true }]);
+    expect(router.push).toHaveBeenCalledTimes(1);
   });
 
   it('says why it was not saved, and can be tried again', async () => {
