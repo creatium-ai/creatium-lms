@@ -13,16 +13,18 @@ export async function copyPage(tx: Transaction, pageId: string): Promise<string>
   return copy.id;
 }
 
-/** Whether another lesson of a course, or an item of the library, has this page. */
+/** Whether another lesson of a course, or another item of the library, has this page. */
 export async function isPageTaken(
   tx: Transaction,
   pageId: string,
-  itemId: string,
+  itemId: string | null,
 ): Promise<boolean> {
   const [row] = await rowsOf<{ taken: boolean }>(
     tx,
-    sql`select exists (select from library_items where page_id = ${pageId})
-          or exists (select from course_items where page_id = ${pageId} and id <> ${itemId})
+    sql`select exists (select from library_items
+          where page_id = ${pageId} and id is distinct from ${itemId})
+          or exists (select from course_items
+          where page_id = ${pageId} and id is distinct from ${itemId})
           as "taken"`,
   );
   return row.taken;

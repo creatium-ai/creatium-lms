@@ -5,6 +5,7 @@ import { linkColumns, placedColumns, withLiveTool } from '../courses/content-val
 import { holdLiveLtiTool } from '../lti/tools.js';
 import { libraryItems } from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { withOwnPage } from './own-page.js';
 import { findLibraryItem, inLibrary } from './read.js';
 import {
   type LibraryContentValues,
@@ -36,7 +37,7 @@ export const addLibraryItem = (
       .insert(libraryItems)
       .values({
         ...values,
-        ...columnsOf(content),
+        ...columnsOf(await withOwnPage(tx, content, null)),
         organisationId: actor.organisationId,
         addedBy: actor.type === 'scim_token' ? null : actor.id,
       })
@@ -78,14 +79,14 @@ const isStale = (item: LibraryItemRow, seen: Date | undefined): boolean =>
 /** The changes with the tool they name held, or undefined when that tool is not there. */
 async function withTool(
   tx: Transaction,
-  organisationId: string,
+  { id, organisationId }: LibraryItemRow,
   changes: LibraryItemChanges,
 ): Promise<LibraryItemChanges | undefined> {
   if (!changes.content) {
     return changes;
   }
   const content = await withLiveTool(tx, organisationId, changes.content);
-  return content && { ...changes, content };
+  return content && { ...changes, content: await withOwnPage(tx, content, id) };
 }
 
 async function writeChanges(
@@ -123,7 +124,7 @@ export const updateLibraryItem = (
     if (!item) {
       return undefined;
     }
-    const changes = await withTool(tx, actor.organisationId, sent);
+    const changes = await withTool(tx, item, sent);
     if (!changes) {
       return 'no_such_tool';
     }
