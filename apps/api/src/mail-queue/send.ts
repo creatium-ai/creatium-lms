@@ -23,6 +23,8 @@ export interface MailQueue {
   /** Adds what it is time for by now, before the round sends. It says itself when that fails. */
   fill?: (queue: Pick<MailQueue, 'db' | 'log'>, stopping: AbortSignal) => Promise<void>;
   log: Log;
+  /** Whose email got no answer last, until the mail server answers for anybody. Kept between rounds. */
+  unanswered?: string;
 }
 
 /** The most emails one server sends in one round, a minute long. */
@@ -46,6 +48,23 @@ function failureOf(result: NotSent): Failure {
   return { failure, is: REFUSED.test(failure) ? 'refused' : 'later' };
 }
 
+/**
+ * One address without an answer says little of the mail server: only that email waits. For a second
+ * person in a row it is the server.
+ */
+function judged(queue: MailQueue, { userId }: TakenEmail, result: NotSent): Failure {
+  const failed = failureOf(result);
+  if (failed.is === 'later' || failed.is === 'refused') {
+    queue.unanswered = undefined;
+  }
+  if (failed.failure !== 'DEADLINE' || failed.is !== 'unusable') {
+    return failed;
+  }
+  const isFirst = (queue.unanswered ?? userId) === userId;
+  queue.unanswered = userId;
+  return isFirst ? { ...failed, is: 'later' } : failed;
+}
+
 const WORDS: Readonly<Record<Failure['is'], string>> = {
   later: 'email not sent yet',
   refused: 'email refused',
@@ -53,18 +72,16 @@ const WORDS: Readonly<Record<Failure['is'], string>> = {
   unusable: 'email not sent yet',
 };
 
-async function finish(
-  { db, log }: MailQueue,
-  email: TakenEmail,
-  result: MailResult,
-): Promise<void> {
+async function finish(queue: MailQueue, email: TakenEmail, result: MailResult): Promise<void> {
+  const { db, log } = queue;
   const about = { kind: email.kind, personId: email.userId };
   if (result.outcome === 'sent') {
+    queue.unanswered = undefined;
     await emailSent(db, email);
     log({ level: 'info', msg: 'email sent', ...about });
     return;
   }
-  const failed = failureOf(result);
+  const failed = judged(queue, email, result);
   const reason = failed.failure;
   const minutes = await emailFailed(db, email, failed);
   log({ level: 'warn', msg: WORDS[failed.is], ...about, reason });
