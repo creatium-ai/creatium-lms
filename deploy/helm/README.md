@@ -27,8 +27,9 @@ You need Kubernetes 1.27+, Helm 3.16+, `kubectl` configured for the cluster and 
 ## 2. Build the images
 
 On `linux/amd64`, you can skip the builds below and use `ghcr.io/creatium-ai/open-lms-api`
-and `ghcr.io/creatium-ai/open-lms-web` in step 6 with the same release number
-(`v0.2.0`) or full commit SHA as the tag.
+and `ghcr.io/creatium-ai/open-lms-web` in step 6. Give both the same tag: a number from the
+[releases page](https://github.com/creatium-ai/creatium-lms/releases) or, while that page is empty, the
+full SHA of a commit on `main`.
 The [publishing workflow](../../.github/workflows/publish-images.yml) also publishes
 `ghcr.io/creatium-ai/open-lms-keycloak` for external Keycloak deployments and updates the
 `main` tag only on the `main` branch.
@@ -386,6 +387,11 @@ process applies migrations first.
 
 Set `learner` for the name, logo, theme and coach of the learner pages (`LMS_NAME`, `LMS_LOGO`,
 `LMS_LOGO_ON_LIGHT`, `LMS_FRONT_PAGE`, `LMS_FRONT_PAGE_MARK`, `LMS_FRONT_PAGE_LINK`, `LMS_HOSTED_PRICE`, `LMS_SIGN_IN_TITLE`, `LMS_SIGN_IN_TEXT`, `LEARNER_THEME`, `LMS_COACH_URL`, `LMS_COACH_NAME`, `LMS_COACH_IMAGE`).
+
+**A setting that `config` refuses** goes in the [API Secret](#5-create-the-api-secret), such as
+`AWS_REGION` or `FIRST_ADMIN_PAGE`. `config` takes only the names it knows, so that a typing mistake is
+found. Give each setting in one place: where both have a name, `config` wins, even when it is empty
+there.
 
 **Development only.** With `devSecret.create=true`, leave `existingSecret` empty and
 put the API settings in `devSecret.stringData`. Helm stores them in release history.

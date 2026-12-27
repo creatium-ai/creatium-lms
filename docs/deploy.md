@@ -527,8 +527,9 @@ Use the full Keycloak and web URLs, including the scheme. On local Compose these
 
 ### Create it in the browser
 
-Set `FIRST_ADMIN_PAGE=true` on the API and leave `BOOTSTRAP_ADMIN_EMAIL` empty. The Render and
-Railway installs do. Whoever opens the web address first then gets **Create your admin account** in
+Set `FIRST_ADMIN_PAGE=true` on the API and leave `BOOTSTRAP_ADMIN_EMAIL` empty. The Render, Railway and
+Google Cloud installs do. With Helm, put it in the API Secret, not in `config`. The Compose file does not
+pass it on, so there [create the account](#create-the-account) with the script. Whoever opens the web address first then gets **Create your admin account** in
 place of sign-in. They choose their own password and go on to setup, so there is nothing to read
 from a log or to remove afterwards.
 

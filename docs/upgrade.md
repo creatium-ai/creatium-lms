@@ -43,8 +43,10 @@ docker compose -f deploy/compose/docker-compose.yml \
 
 ## Releases
 
-Every [release](https://github.com/creatium-ai/creatium-lms/releases) has a number and ready images for
-`linux/amd64`. Get its files and upgrade to it. Read
+The [releases page](https://github.com/creatium-ai/creatium-lms/releases) lists every numbered release,
+each with ready images for `linux/amd64`. While that page is empty, use [source builds](#source-builds).
+
+Get the files of the release and upgrade to it, with its number in place of `v0.2.0`. Read
 [the manual changes](#manual-realm-changes-by-release) for every release you skip.
 
 ```bash
