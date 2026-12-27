@@ -33,15 +33,6 @@ function highlight(index) {
   row.scrollIntoView({ block: 'nearest' });
 }
 
-// Match the learner site's default covers without loading remote images.
-function defaultPhoto(name) {
-  let hash = 0x811c9dc5;
-  for (const letter of name.trim().toLowerCase()) {
-    hash = Math.imul(hash ^ letter.codePointAt(0), 0x01000193);
-  }
-  return photos[(hash >>> 0) % photos.length];
-}
-
 function option({ title, course, cover, kind }, index) {
   const row = node('choice').content.firstElementChild.cloneNode(true);
   row.id = 'choice-' + index;
@@ -52,10 +43,13 @@ function option({ title, course, cover, kind }, index) {
   if (!course) {
     detail.remove();
   }
-  if (course) {
-    const photo = photos.includes(cover) ? cover : defaultPhoto(course);
-    image.src = '../../web/app/admin/(shell)/courses/_cover/photos/' + photo + '.webp';
+  // Keep the book visible until a bundled course cover has actually loaded.
+  if (course && photos.includes(cover)) {
+    image.onload = () => {
+      image.hidden = false;
+    };
     image.onerror = () => image.remove();
+    image.src = '../../web/app/admin/(shell)/courses/_cover/photos/' + cover + '.webp';
   } else {
     image.remove();
   }
@@ -152,6 +146,7 @@ window.onfocus = () => input.focus();
 api.reset((name) => {
   clear();
   node('name').textContent = name;
+  node('name').title = name || '';
   input.value = '';
   if (name) {
     input.focus();

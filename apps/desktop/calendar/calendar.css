@@ -1,3 +1,4 @@
+@import url('../tokens.css');
 @font-face {
   font-family: Inter;
   src: url('../../web/public/assets/site/fonts/inter.woff2') format('woff2');
@@ -6,64 +7,36 @@
 * {
   box-sizing: border-box;
 }
-:root {
-  color-scheme: light dark;
-  --ink: #103f43;
-  --paper: #fffefa;
-  --card: #faf9f6;
-  --input: white;
-  --soft: #526562;
-  --line: #e2e3dc;
-  --border: #b6c6c3;
-  --teal: #104e53;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --ink: #f0faf7;
-    --soft: #bcd2d0;
-    --paper: #112425;
-    --card: #192f30;
-    --input: #112425;
-    --line: #365253;
-    --border: #587b79;
-    --teal: #9fe3db;
-  }
-}
 body,
 dialog {
-  background: var(--paper);
-  color: var(--ink);
-  font:
-    16px/1.45 Inter,
-    system-ui,
-    sans-serif;
+  background: var(--paper-50);
+  color: var(--text-primary);
+  font: var(--body);
   margin: 0;
 }
 main {
-  max-width: 710px;
+  max-width: 44rem;
   margin: auto;
-  padding: 27px 32px;
+  padding: var(--space-lg);
 }
 h1,
 h2,
 p {
   margin: 0;
 }
-h1,
-h2 {
-  font-weight: 590;
-  letter-spacing: -0.03em;
-}
 h1 {
-  font-size: 25px;
+  color: var(--surface-action);
+  font: var(--pageTitle);
+  letter-spacing: var(--pageTitle-tracking);
 }
 h2 {
-  font-size: 18px;
+  font: var(--sectionHeader);
+  letter-spacing: var(--sectionHeader-tracking);
 }
 p,
 #zone {
-  margin-top: 7px;
-  color: var(--soft);
+  margin-top: var(--space-xs);
+  color: var(--text-secondary);
   overflow-wrap: anywhere;
 }
 p:empty {
@@ -72,36 +45,36 @@ p:empty {
 .hint,
 #zone,
 #saved {
-  font-size: 14px;
-  margin-top: 12px;
+  font: var(--bodySm);
+  margin-top: var(--space-sm);
 }
 button,
 select,
 input {
-  font: inherit;
   color: inherit;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  background: var(--input);
-  padding: 10px;
+  border-radius: var(--corner-controlMd);
+  border: var(--borderWidth-default) solid var(--border-input);
+  background: var(--surface-actionSecondary);
   cursor: pointer;
 }
 button {
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-weight: 550;
-  font-size: 15px;
-  color: var(--teal);
+  gap: var(--space-xs);
+  font: var(--buttonMd);
+  letter-spacing: var(--buttonMd-tracking);
+  min-height: var(--controlHeight-md);
+  padding: 0 var(--space-md);
+  color: var(--surface-action);
   background: none;
   border: 0;
 }
-button:hover {
-  text-decoration: underline;
+button:enabled:hover {
+  background: var(--surface-selectedSubtle);
 }
 :focus-visible {
-  outline: 3px solid var(--teal);
-  outline-offset: 3px;
+  outline: var(--borderWidth-focused) solid var(--border-focused);
+  box-shadow: var(--ring-focused);
 }
 [hidden] {
   display: none;
@@ -109,20 +82,21 @@ button:hover {
 #providers button {
   width: 100%;
   justify-content: space-between;
-  min-height: 62px;
-  padding: 10px 0;
+  min-height: calc(var(--controlHeight-lg) + var(--space-xs));
+  padding: var(--space-xs) 0;
   border-radius: 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: var(--borderWidth-default) solid var(--border-default);
   text-align: left;
 }
 #providers span:first-child {
-  font-size: 17px;
-  color: var(--ink);
+  font: var(--cardTitle);
+  letter-spacing: var(--cardTitle-tracking);
+  color: var(--text-primary);
 }
 #providers span:last-child {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: var(--space-xs);
 }
 svg {
   stroke: currentColor;
@@ -130,100 +104,102 @@ svg {
   fill: none;
   stroke-linecap: round;
   stroke-linejoin: round;
-  width: 20px;
-  height: 20px;
+  width: var(--iconSize-md);
+  height: var(--iconSize-md);
   flex: none;
 }
 form {
-  background: var(--card);
-  border-radius: 12px;
-  border: 1px solid var(--line);
-  padding: 20px;
-  margin-top: 22px;
+  background: var(--surface-actionSecondary);
+  border-radius: var(--corner-container);
+  border: var(--borderWidth-default) solid var(--border-default);
+  padding: var(--space-md);
+  margin-top: var(--space-lg);
 }
 .times {
   display: grid;
   grid-template-columns: 1.3fr 1fr 1fr;
-  gap: 12px;
+  gap: var(--space-sm);
 }
 label {
   display: block;
-  font-size: 14px;
-  font-weight: 550;
+  font: var(--bodySm);
   min-width: 0;
-  margin-top: 16px;
+  margin-top: var(--space-md);
 }
 input,
 select {
   display: block;
   width: 100%;
-  font-size: 15px;
-  font-weight: 450;
-  margin-top: 5px;
-  min-height: 44px;
+  font: var(--body);
+  margin-top: var(--space-xs);
+  min-height: var(--controlHeight-input);
+  padding-inline: var(--space-xs);
 }
 .repeat {
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
-  gap: 4px 15px;
+  gap: var(--space-xxs) var(--space-md);
 }
 #zone {
   align-self: end;
-  margin-bottom: 11px;
+  margin-bottom: var(--space-sm);
 }
 .primary {
-  background: var(--teal);
-  color: var(--paper);
-  padding: 12px 17px;
+  background: var(--surface-action);
+  color: var(--text-onAction);
+}
+button.primary:enabled:hover {
+  background: var(--surface-actionHover);
 }
 form .primary {
-  margin-top: 20px;
+  margin-top: var(--space-md);
 }
 dialog {
-  width: min(460px, 94%);
-  padding: 24px;
+  width: min(29rem, 94%);
+  padding: var(--space-lg);
   margin: auto;
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  background: var(--surface-actionSecondary);
+  border: var(--borderWidth-default) solid var(--border-default);
+  border-radius: var(--corner-overlay);
 }
 dialog::backdrop {
-  background: #0b28296b;
+  background: var(--surface-scrim);
 }
 dialog p {
-  font-size: 15px;
-  margin-top: 14px;
+  margin-top: var(--space-sm);
 }
 #message {
-  color: var(--ink);
-  font-weight: 540;
+  color: var(--text-primary);
 }
 footer {
   display: flex;
   justify-content: end;
   flex-wrap: wrap;
-  margin-top: 20px;
-  gap: 5px;
+  margin-top: var(--space-lg);
+  gap: var(--space-xs);
 }
 @media (max-width: 550px) {
-  main {
-    padding: 20px 16px;
+  main,
+  dialog {
+    padding: var(--space-md);
   }
   form {
-    padding: 15px;
+    padding: var(--space-sm);
   }
   .times {
     grid-template-columns: 1fr 1fr;
+    row-gap: 0;
   }
   .times label:first-child {
     grid-column: 1/-1;
   }
   #providers span:first-child {
-    font-size: 16px;
+    font: var(--body);
+    letter-spacing: var(--body-tracking);
   }
   #providers span:last-child {
-    font-size: 14px;
-    gap: 4px;
+    gap: var(--space-xxs);
   }
   .repeat {
     display: block;
@@ -232,7 +208,7 @@ footer {
     display: block;
   }
 }
-@media (max-width: 350px) {
+@media (max-width: 370px) {
   #providers svg {
     display: none;
   }
@@ -240,7 +216,6 @@ footer {
     display: block;
   }
   form .primary {
-    padding: 10px;
-    font-size: 14px;
+    padding-inline: var(--space-xs);
   }
 }
