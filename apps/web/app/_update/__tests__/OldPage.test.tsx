@@ -1,0 +1,146 @@
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime';
+import { useRouter } from 'next/navigation';
+import { useState, type ContextType, type JSX } from 'react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { renderInTheme } from '../../../test/render';
+import { UPDATE_COPY as C } from '../copy';
+import { forgetOldPage } from '../old-page';
+import { OldPage } from '../OldPage';
+
+const send = vi.hoisted(() => vi.fn<() => Promise<Response>>());
+// Before the page is watched, which keeps the browser's own `fetch` for good.
+window.fetch = send as typeof fetch;
+
+const refresh = vi.fn();
+const router = { refresh } as unknown as NonNullable<ContextType<typeof AppRouterContext>>;
+
+/** As Next.js answers a server action that this server does not have. */
+const notFound = () =>
+  Promise.resolve(new Response('', { status: 404, headers: { 'x-nextjs-action-not-found': '1' } }));
+const HOOKS_OWN_WORDS = 'This may not have been saved.';
+
+/** A form like those of the app: it catches a failure itself, and reads the page again. */
+function Form({ readsAgain = false }: { readsAgain?: boolean }): JSX.Element {
+  const { refresh: again } = useRouter();
+  const [said, setSaid] = useState('');
+  const save = async (): Promise<void> => {
+    const answer = await window.fetch('/admin/people', { method: 'POST' }).catch(() => null);
+    setSaid(answer?.ok ? 'Saved.' : HOOKS_OWN_WORDS);
+    if (readsAgain) {
+      again();
+    }
+  };
+  return (
+    <>
+      <input aria-label="Name" />
+      <button onClick={() => void save()}>Save</button>
+      <p>{said}</p>
+    </>
+  );
+}
+
+const open = (form = <Form />) =>
+  renderInTheme(
+    <AppRouterContext value={router}>
+      <OldPage>{form}</OldPage>
+    </AppRouterContext>,
+  );
+const typed = () => screen.getByLabelText<HTMLInputElement>('Name');
+const notice = () => screen.queryByRole('dialog', { name: C.title });
+const press = async (): Promise<void> => {
+  screen.getByRole('button', { name: 'Save' }).focus();
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save' })));
+};
+const closeNotice = async (): Promise<void> => {
+  fireEvent.click(screen.getAllByRole('button', { name: C.close })[0] as HTMLElement);
+  await waitFor(() => expect(notice()).toBeNull());
+};
+
+beforeEach(() => {
+  forgetOldPage();
+  send.mockReset().mockImplementation(notFound);
+  refresh.mockReset();
+});
+afterEach(cleanup);
+
+it('says that the LMS was updated when the server does not have the action', async () => {
+  open();
+  expect(screen.getByRole('status').textContent).toBe('');
+  fireEvent.change(typed(), { target: { value: 'A new name' } });
+  await press();
+  expect(notice()?.textContent).toContain(C.body);
+  expect(typed().value).toBe('A new name');
+});
+
+it('leaves a bar after it is closed, and the focus where it was', async () => {
+  open();
+  await press();
+  await closeNotice();
+  expect(screen.getByRole('status').textContent).toBe(C.bar);
+  expect(screen.getByRole('button', { name: C.reload })).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Save' }));
+});
+
+it('comes back at the next press, once, beside the same bar', async () => {
+  open();
+  await press();
+  await press();
+  expect(screen.getAllByRole('dialog')).toHaveLength(1);
+  await closeNotice();
+  await press();
+  expect(screen.getAllByRole('dialog')).toHaveLength(1);
+  expect(screen.getByRole('status').textContent).toBe(C.bar);
+});
+
+it('does not let the page load anew by itself, which would take the typed text away', async () => {
+  open(<Form readsAgain />);
+  await press();
+  expect(refresh).not.toHaveBeenCalled();
+  expect(notice()).toBeTruthy();
+});
+
+it.each([
+  ['no answer', () => Promise.reject(new TypeError('Failed to fetch'))],
+  ['an error of the server', () => Promise.resolve(new Response('', { status: 500 }))],
+  ['a page that is not there', () => Promise.resolve(new Response('', { status: 404 }))],
+])('leaves %s to the form', async (_name, answer) => {
+  send.mockImplementation(answer);
+  open(<Form readsAgain />);
+  await press();
+  expect(screen.getByText(HOOKS_OWN_WORDS)).toBeTruthy();
+  expect(notice()).toBeNull();
+  expect(refresh).toHaveBeenCalledTimes(1);
+});
+
+const loseScript = (src: string): void => {
+  const script = document.createElement('script');
+  script.src = src;
+  document.head.append(script);
+  script.dispatchEvent(new Event('error'));
+  script.remove();
+};
+const CHUNK = '/_next/static/chunks/writer.js';
+
+it('says the same when a script of the page is no longer there', async () => {
+  send.mockResolvedValue(new Response('', { status: 404 }));
+  open();
+  loseScript(CHUNK);
+  await waitFor(() => expect(notice()).toBeTruthy());
+  expect(send).toHaveBeenCalledWith(expect.stringContaining(CHUNK), {
+    method: 'HEAD',
+    cache: 'no-store',
+  });
+});
+
+it.each([
+  ['the connection is gone', CHUNK, () => Promise.reject(new TypeError('Failed to fetch'))],
+  ['the script is there after all', CHUNK, () => Promise.resolve(new Response())],
+  ['it is of another site', 'https://player.example.org/api.js', notFound],
+])('says nothing of an update when a script fails and %s', async (_name, src, answer) => {
+  send.mockImplementation(answer);
+  open();
+  loseScript(src);
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+  expect(notice()).toBeNull();
+});

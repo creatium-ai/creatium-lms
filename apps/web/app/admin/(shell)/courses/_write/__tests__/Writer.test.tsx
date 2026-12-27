@@ -1,0 +1,55 @@
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { renderInTheme } from '../../../../../../test/render';
+import { forgetOldPage, markOld } from '../../../../../_update/old-page';
+import { WRITER_COPY as C } from '../write-copy';
+import type * as WriterModule from '../Writer';
+
+const script = vi.hoisted(() => ({ load: vi.fn<() => Promise<unknown>>() }));
+vi.mock('../load-screen', () => ({ loadScreen: () => script.load() }));
+
+const SCREEN = { default: ({ title }: { title: string }) => <p>Writing {title}</p> };
+const props = { title: 'Welcome', pageId: null, onWritten: vi.fn(), onLeave: vi.fn() };
+
+async function open() {
+  // What was loaded once stays for good, so every test has a page of its own.
+  vi.resetModules();
+  const { Writer } = await vi.importActual<typeof WriterModule>('../Writer');
+  const onClose = vi.fn();
+  renderInTheme(<Writer {...props} onClose={onClose} />);
+  return onClose;
+}
+
+beforeEach(() => {
+  forgetOldPage();
+  script.load.mockReset();
+});
+afterEach(cleanup);
+
+it('opens the writing screen once its script is there', async () => {
+  script.load.mockResolvedValue(SCREEN);
+  await open();
+  expect(await screen.findByText('Writing Welcome')).toBeTruthy();
+});
+
+it('asks again for a script that did not come, and stops there until the next press', async () => {
+  script.load.mockRejectedValue(new Error('Failed to load chunk'));
+  const onClose = await open();
+  const again = await screen.findByRole('button', { name: C.again });
+  expect(script.load).toHaveBeenCalledTimes(1);
+  await act(async () => fireEvent.click(again));
+  expect(script.load).toHaveBeenCalledTimes(2);
+  script.load.mockResolvedValue(SCREEN);
+  fireEvent.click(await screen.findByRole('button', { name: C.again }));
+  expect(await screen.findByText('Writing Welcome')).toBeTruthy();
+  expect(onClose).not.toHaveBeenCalled();
+});
+
+it('goes back to the course when the page is from before an update: the notice says why', async () => {
+  script.load.mockRejectedValue(new Error('Failed to load chunk'));
+  markOld();
+  const onClose = await open();
+  await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(script.load).toHaveBeenCalledTimes(1);
+});
