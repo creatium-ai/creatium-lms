@@ -20,6 +20,8 @@ export interface MailQueue {
   mailer: Mailer;
   /** Who writes each kind of email. The kinds not in here are left in the queue. */
   writers: Readonly<Record<string, WriteEmail>>;
+  /** Adds what it is time for by now, before the round sends. It says itself when that fails. */
+  fill?: (queue: Pick<MailQueue, 'db' | 'log'>, stopping: AbortSignal) => Promise<void>;
   log: Log;
 }
 

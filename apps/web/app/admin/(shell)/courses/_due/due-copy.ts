@@ -29,6 +29,15 @@ export const dueOn = (at: string): string => `Due ${readableDate(at)}`;
 export const earlierDue = (at: string): string =>
   `A group, a team or a finished course makes this due on ${readableDate(at)}. The earliest date counts.`;
 
+/** What a due date for all does to people who have the course already. Null without a date. */
+export function alsoDueText(due: DueDate | null): string | null {
+  if (due === null || due.kind === 'none') {
+    return null;
+  }
+  const from = due.kind === 'relative' ? ', counted from today' : '';
+  return `People who have it already get this due date too${from}, unless theirs is earlier.`;
+}
+
 const afterDays = (days: number): string =>
   `${days === 1 ? '1 day' : `${days} days`} after each person gets it`;
 

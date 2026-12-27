@@ -56,6 +56,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'lesson-search/search.ts found',
   ],
   'only published courses, and the database lets no deleted one be published': [
+    'due-reminders/letter.ts readRows',
     'learning-paths/mine.ts NEXT_COURSE',
     'learning-paths/mine.ts findMyPath',
     'learning-paths/standing.ts PROGRESS',

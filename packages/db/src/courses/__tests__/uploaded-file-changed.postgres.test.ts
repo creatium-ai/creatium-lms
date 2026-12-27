@@ -4,7 +4,8 @@ import { seedCourse, unnamed } from '../../__tests__/course-seeds.js';
 import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
 import { seedOrganisation, type TestDb } from '../../__tests__/test-db.js';
 import { seedCourseFile, seedVideo } from '../../__tests__/video-seeds.js';
-import { courses } from '../../schema.js';
+import { whileChanging } from '../../__tests__/while-changing.js';
+import { courses, videos } from '../../schema.js';
 import { attachVideo } from '../../videos/attach.js';
 import { updateCourse } from '../authoring.js';
 
@@ -35,25 +36,61 @@ describe.skipIf(!url)('a new file and a link, for one course at once', { timeout
   });
   afterAll(() => pg?.close());
 
-  it('never lose the new file without a word', async () => {
-    const saves = { updated: 0, changed_meanwhile: 0 };
-    for (let round = 0; round < ROUNDS; round += 1) {
-      const id = await seedCourse(db, org);
-      const opened = await seedCourseFile(db, org, id);
-      const next = await seedVideo(db, org, id, { state: 'completing' });
-      const was = { content: { ...FILE, videoId: opened.id } };
-      const attach = () => attachVideo(db, unnamed(org), next.id, PROBED);
-      const save = () => updateCourse(db, unnamed(org), id, { content: LINK }, was);
-      const running = round % 2 === 0 ? [attach(), save()] : [save(), attach()];
-      const statuses = (await Promise.all(running)).map(({ status }) => status);
-
-      // Whichever was first: the file came after the link, or the link was refused.
+  /** A course that plays a file, with a new one being completed and a link typed over the old. */
+  async function both() {
+    const id = await seedCourse(db, org);
+    const opened = await seedCourseFile(db, org, id);
+    const next = await seedVideo(db, org, id, { state: 'completing' });
+    const was = { content: { ...FILE, videoId: opened.id } };
+    const attach = async () => (await attachVideo(db, unnamed(org), next.id, PROBED)).status;
+    const save = async () =>
+      (await updateCourse(db, unnamed(org), id, { content: LINK }, was)).status;
+    const left = async () => {
       const [course] = await db.select().from(courses).where(eq(courses.id, id));
-      expect(course.videoId).toBe(next.id);
-      expect(statuses).toContain('attached');
-      saves[statuses.includes('updated') ? 'updated' : 'changed_meanwhile'] += 1;
+      const [video] = await db.select().from(videos).where(eq(videos.id, next.id));
+      const { videoId, contentUrl } = course;
+      return { videoId, contentUrl, upload: video.state };
+    };
+    return { id, next, attach, save, left };
+  }
+  type Both = Awaited<ReturnType<typeof both>>;
+
+  /** One has its way, and whoever sent the other hears that it did not. Never both. */
+  const FILE_FIRST = { attached: 'attached', saved: 'changed_meanwhile' };
+  const LINK_FIRST = { attached: 'not_completing', saved: 'updated' };
+  const fileStays = ({ next }: Both) => ({ videoId: next.id, contentUrl: null, upload: 'ready' });
+  const LINK_STAYS = { videoId: null, contentUrl: LINK.contentUrl, upload: 'deleting' };
+
+  it('keep one of them and refuse the other, whichever comes first', async () => {
+    for (let round = 0; round < ROUNDS; round += 1) {
+      const one = await both();
+      const [attached, saved] = await Promise.all([one.attach(), one.save()]);
+      const isFile = attached === 'attached';
+      expect({ attached, saved }).toEqual(isFile ? FILE_FIRST : LINK_FIRST);
+      expect(await one.left()).toEqual(isFile ? fileStays(one) : LINK_STAYS);
     }
-    expect(saves.updated + saves.changed_meanwhile).toBe(ROUNDS);
-    expect(saves.changed_meanwhile).toBeGreaterThan(0);
+  });
+
+  /** Both wait for the course at once, the first of them longer: so it is the first to get it. */
+  async function inOrder<T>(id: string, first: () => Promise<T>, second: () => Promise<T>) {
+    const later: Promise<T>[] = [];
+    const hold = (other: TestDb) =>
+      other.select().from(courses).where(eq(courses.id, id)).for('update');
+    const early = await whileChanging(pg, hold, first, async () => void later.push(second()));
+    return [early, await later[0]];
+  }
+
+  it('keep the file when it is first, and refuse the link', async () => {
+    const one = await both();
+    const [attached, saved] = await inOrder<string>(one.id, one.attach, one.save);
+    expect({ attached, saved }).toEqual(FILE_FIRST);
+    expect(await one.left()).toEqual(fileStays(one));
+  });
+
+  it('keep the link when it is first, and end the upload', async () => {
+    const one = await both();
+    const [saved, attached] = await inOrder<string>(one.id, one.save, one.attach);
+    expect({ attached, saved }).toEqual(LINK_FIRST);
+    expect(await one.left()).toEqual(LINK_STAYS);
   });
 });

@@ -21,12 +21,16 @@ export const UpdatePathBody = z
   .refine((body) => Object.values(body).some((value) => value !== undefined), 'Nothing to change');
 export type UpdatePathBody = z.infer<typeof UpdatePathBody>;
 
+const CourseList = z
+  .array(Id)
+  .max(MAX_PATH_COURSES)
+  .refine((ids) => new Set(ids).size === ids.length, 'A course can come only once');
+
 /** The whole list of courses, in the order learners should take them. */
 export const SetPathCoursesBody = z.strictObject({
-  courseIds: z
-    .array(Id)
-    .max(MAX_PATH_COURSES)
-    .refine((ids) => new Set(ids).size === ids.length, 'A course can come only once'),
+  courseIds: CourseList,
+  /** The list as it was read. Sent, a list that changed since is refused and nothing is saved. */
+  was: CourseList.optional(),
 });
 export type SetPathCoursesBody = z.infer<typeof SetPathCoursesBody>;
 

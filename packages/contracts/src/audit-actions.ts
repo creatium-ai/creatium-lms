@@ -65,6 +65,8 @@ export const AUDIT_ACTIONS = [
   'enrolment.added',
   'enrolment.removed',
   'enrolment.due_changed',
+  'enrolment.marked_complete',
+  'enrolment.mark_removed',
   'enrolment.end_changed',
   'enrolment.exported',
   'enrolment_rule.created',
@@ -117,6 +119,7 @@ export const AUDIT_ACTIONS = [
   'mail_settings.saved',
   'mail_settings.removed',
   'course_emails.changed',
+  'reminders.changed',
 ] as const;
 export const AuditAction = z.enum(AUDIT_ACTIONS);
 export type AuditAction = z.infer<typeof AuditAction>;

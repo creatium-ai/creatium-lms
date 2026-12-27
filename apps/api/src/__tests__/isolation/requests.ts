@@ -398,6 +398,13 @@ const requests: Record<string, With | With[]> = {
   'DELETE /courses/:courseId/enrolments/:userId': at(
     (a) => `/courses/${a.course}/enrolments/${a.person}`,
   ),
+  'PUT /courses/:courseId/enrolments/:userId/completion': at(
+    (a) => `/courses/${a.course}/enrolments/${a.person}/completion`,
+    () => ({ day: '2026-01-05', reason: 'Attended the class' }),
+  ),
+  'DELETE /courses/:courseId/enrolments/:userId/completion': at(
+    (a) => `/courses/${a.course}/enrolments/${a.person}/completion`,
+  ),
   'GET /courses/:courseId/enrolment-rules': at((a) => `/courses/${a.course}/enrolment-rules`),
   'POST /courses/:courseId/enrolment-rules/dry-run': [
     at(
@@ -595,6 +602,11 @@ const requests: Record<string, With | With[]> = {
   'PUT /admin/course-emails': at(
     () => '/admin/course-emails',
     () => ({ enabled: false }),
+  ),
+  'GET /admin/reminders': at(() => '/admin/reminders'),
+  'PUT /admin/reminders': at(
+    () => '/admin/reminders',
+    () => ({ enabled: false, daysBefore: [7], daysAfter: [] }),
   ),
   'POST /admin/scim/tokens': at(
     () => '/admin/scim/tokens',

@@ -3,6 +3,7 @@
 import type { CaptionLanguage } from '@open-lms/contracts';
 import { Button, ConfirmDialog, EmptyState } from '@open-lms/maker-ui';
 import { useRef, useState, type JSX, type RefObject } from 'react';
+import { When } from '../../settings/audit-log/_screen/When';
 import { Open, OpenRow } from '../_upload/open-styles';
 import * as S from '../_upload/styles';
 import { CAPTIONS_COPY as C, languageName, removeTitle } from './captions-copy';
@@ -46,11 +47,17 @@ interface RowProps {
 
 function Row({ language, desk, onReplace, onRemove }: RowProps): JSX.Element {
   const name = languageName(language);
+  const savedAt = desk.savedAt[language];
   const isBusy = desk.busy !== null;
   return (
     <OpenRow>
       <div>
         <S.FileName>{name}</S.FileName>
+        {savedAt === undefined ? null : (
+          <S.Soft>
+            {C.saved} <When at={savedAt} />
+          </S.Soft>
+        )}
       </div>
       <S.Buttons>
         <Button

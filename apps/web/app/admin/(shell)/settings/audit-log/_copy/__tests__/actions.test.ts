@@ -58,6 +58,8 @@ describe('what the log calls each change', () => {
       'enrolment.due_changed',
       'enrolment.end_changed',
       'enrolment.exported',
+      'enrolment.mark_removed',
+      'enrolment.marked_complete',
       'enrolment.removed',
       'enrolment_rule.created',
       'enrolment_rule.deleted',
@@ -92,6 +94,7 @@ describe('what the log calls each change', () => {
       'mail_settings.saved',
       'mail_settings.removed',
       'course_emails.changed',
+      'reminders.changed',
     ]);
     expect(GROUP_LABELS.email).toBe('Email');
   });
