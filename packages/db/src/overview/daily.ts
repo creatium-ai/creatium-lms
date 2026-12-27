@@ -1,9 +1,8 @@
-import { and, count, eq, gte, lt, sql } from 'drizzle-orm';
-import { type PgColumn } from 'drizzle-orm/pg-core';
+import { and, count, eq, sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { enrolments } from '../schema.js';
 import { personInScope, type UnitScope } from '../unit-scope.js';
-import { type Period } from './learning.js';
+import { asTime, COMPLETED, ENROLLED, type Event, happenedIn, type Period } from './happened.js';
 
 const DAY_SECONDS = 24 * 60 * 60;
 
@@ -13,16 +12,16 @@ export interface Happened {
 }
 
 /**
- * How many enrolments of people in scope have this time in each 24 hours of the period. Days are
+ * How many enrolments of people in scope this happened to in each 24 hours of the period. Days are
  * counted from its start, not by the calendar, so no time zone moves them.
  */
 async function eachDay(
   tx: Transaction,
   scope: UnitScope,
-  column: PgColumn,
+  event: Event,
   period: Period & { days: number },
 ): Promise<number[]> {
-  const sinceStart = sql`${column} - ${period.from.toISOString()}::timestamptz`;
+  const sinceStart = sql`${event.countsAt} - ${asTime(period.from)}`;
   const rows = await tx
     .select({
       day: sql<number>`floor(extract(epoch from (${sinceStart})) / ${sql.raw(String(DAY_SECONDS))})::int`.mapWith(
@@ -34,8 +33,7 @@ async function eachDay(
     .where(
       and(
         eq(enrolments.organisationId, scope.organisationId),
-        gte(column, period.from),
-        lt(column, period.to),
+        happenedIn(event, period),
         personInScope(scope, enrolments.userId),
       ),
     )
@@ -54,8 +52,8 @@ export async function countEachDay(
   scope: UnitScope,
   period: Period & { days: number },
 ): Promise<Happened[]> {
-  const enrolled = await eachDay(tx, scope, enrolments.createdAt, period);
-  const completed = await eachDay(tx, scope, enrolments.completedAt, period);
+  const enrolled = await eachDay(tx, scope, ENROLLED, period);
+  const completed = await eachDay(tx, scope, COMPLETED, period);
   return enrolled.map((count, day) => ({ enrolled: count, completed: completed[day] }));
 }
 

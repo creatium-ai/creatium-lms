@@ -148,4 +148,5 @@ Their Analytics page shows these figures.
 | `months`           | Courses completed in each of the last six months, this one last. Months are UTC.              |
 | `recent`           | The four courses they were in last, with how far they are.                                    |
 
-Scores are not in it yet.
+A course that somebody marked by hand is in the month of the day it was marked for. Scores are not in
+it yet.
