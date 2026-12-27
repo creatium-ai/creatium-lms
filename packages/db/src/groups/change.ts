@@ -22,18 +22,19 @@ export function createGroup(
   db: Database,
   organisationId: string,
   given: NewGroup,
+  id?: string,
 ): Promise<GroupOutcome> {
-  return createGroupFrom(db, organisationId, given, { source: MANUAL });
+  return createGroupFrom(db, organisationId, given, { source: MANUAL, id });
 }
 
 export async function createGroupFrom(
   db: Database,
   organisationId: string,
   given: NewGroup,
-  owner: { source: 'manual' | 'scim'; sourceId?: string | null },
+  owner: { source: 'manual' | 'scim'; sourceId?: string | null; id?: string },
 ): Promise<GroupOutcome> {
-  // No row comes back when the name is taken. Of two creates at once, the second waits for the
-  // first and then finds its row, so it is told the same instead of failing.
+  // No row comes back when the name or the id is taken. Of two creates at once, the second waits
+  // for the first and then finds its row, so it is told the same instead of failing.
   const [group] = await db
     .insert(groups)
     .values({ organisationId, name: given.name, description: given.description ?? null, ...owner })

@@ -38,6 +38,11 @@ export interface NewGroup {
   description?: string | null;
 }
 
+export interface NewGroupByHand extends NewGroup {
+  /** One for each press that makes a group, the same when it is sent again. */
+  key?: string;
+}
+
 export interface GroupChanges {
   name?: string;
   description?: string | null;
