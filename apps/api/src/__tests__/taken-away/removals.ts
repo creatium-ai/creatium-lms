@@ -286,6 +286,8 @@ const COURSES: Removal[] = [
     steps: (c) => [
       saved(c, ({ module, item }) => module !== 'Finish' && !['Try it', 'Read it'].includes(item)),
     ],
+    // Where a lesson that was taken out can be brought back.
+    keptIn: ({ courses: { ids } }) => [`/courses/${ids['By hand']}/removed-items`],
     gone: ({ courses: { divided } }) => {
       const [start, finish] = divided.modules;
       const lessons = [start.items[1], start.items[2], finish.items[0]];
