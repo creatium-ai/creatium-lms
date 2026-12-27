@@ -117,6 +117,18 @@ export function reasonOf(err: unknown): string {
   return reasons.join(' <- ');
 }
 
+/** Why something failed, as a code or the name of the error: its message can hold an address. */
+export function codeOf(err: unknown): string {
+  if (!(err instanceof Error)) {
+    return typeof err;
+  }
+  const { code } = err as Described;
+  if (typeof code === 'string') {
+    return code;
+  }
+  return err.cause instanceof Error ? codeOf(err.cause) : err.name;
+}
+
 /** Where it failed, without the message line (which can hold values that must not be logged). */
 export function framesOf(err: unknown): string | undefined {
   const lines = err instanceof Error ? (err.stack?.split('\n') ?? []) : [];

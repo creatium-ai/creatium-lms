@@ -50,15 +50,32 @@ export const hidden = (value: string): string =>
     )
     .replace(WHOLE_KEY, unlessFileName);
 
+/** What somebody typed, such as a search, and where they are. The request log has none of it. */
+const LEFT_OUT_WHOLE = new Set([
+  'url.query',
+  'client.address',
+  'network.peer.address',
+  'user_agent.original',
+]);
+/** These hold an address with its query. */
+const WITH_QUERY = new Set(['url.full', 'http.url', 'http.target']);
+
+function shown(name: string, value: string): string {
+  if (LEFT_OUT_WHOLE.has(name)) {
+    return '[Redacted]';
+  }
+  return hidden(WITH_QUERY.has(name) ? value.replace(/\?.*$/s, '?[Redacted]') : value);
+}
+
 function redacted(attributes: Attributes): Attributes {
   const changed = Object.entries(attributes).filter(
     (entry): entry is [string, string] =>
-      typeof entry[1] === 'string' && hidden(entry[1]) !== entry[1],
+      typeof entry[1] === 'string' && shown(entry[0], entry[1]) !== entry[1],
   );
-  return Object.fromEntries(changed.map(([name, value]) => [name, hidden(value)]));
+  return Object.fromEntries(changed.map(([name, value]) => [name, shown(name, value)]));
 }
 
-/** Takes secrets out of the addresses on a span as it starts, before any exporter sees it. */
+/** Takes all of that out of a span as it starts, before any exporter sees it. */
 export const redactAddresses: SpanProcessor = {
   onStart: (span: Span) => void span.setAttributes(redacted(span.attributes)),
   onEnd: () => undefined,
