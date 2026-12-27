@@ -496,6 +496,37 @@ describe('SCIM people', () => {
   });
 });
 
+// Nobody is there to see a refusal: the person would stay out of the sync.
+describe('a name from the directory that nobody can see', () => {
+  const UNSEEN = '\u200b';
+  const email = () => `${crypto.randomUUID()}@example.test`;
+
+  it('counts as one that was not sent, and the person comes in', async () => {
+    const names = { givenName: UNSEEN, familyName: 'Lovelace' };
+    const made = await create(email(), { displayName: UNSEEN, name: names }).expect(201);
+    expect(made.body).toMatchObject({ displayName: 'Lovelace', name: { familyName: 'Lovelace' } });
+    expect(made.body.name).not.toHaveProperty('givenName');
+    const bare = await create(email(), { displayName: UNSEEN }).expect(201);
+    expect(bare.body).not.toHaveProperty('displayName');
+  });
+
+  it('leaves the parts of a name that are there, and is no new name', async () => {
+    const { body } = await create(email(), { name: { givenName: 'Ada' } }).expect(201);
+    const value = { givenName: UNSEEN, familyName: 'Lovelace' };
+    const changed = await patch(body.id, { op: 'replace', path: 'name', value }).expect(200);
+    expect(changed.body.name).toEqual({ givenName: 'Ada', familyName: 'Lovelace' });
+    const name = { op: 'replace', path: 'displayName', value: UNSEEN };
+    expect((await patch(body.id, name).expect(400)).body.scimType).toBe('invalidValue');
+  });
+
+  it('does not stand in the way of another change when it is from before', async () => {
+    const { body } = await create(email(), { displayName: 'Ada' }).expect(201);
+    await t.db.execute(sql`update users set display_name = ${UNSEEN} where id = ${body.id}`);
+    const off = await patch(body.id, { op: 'replace', path: 'active', value: false }).expect(200);
+    expect(off.body).toMatchObject({ active: false, displayName: UNSEEN });
+  });
+});
+
 describe('SCIM HTTP boundary', () => {
   it('uses the configured public address for links behind a TLS proxy', async () => {
     const scimBaseUrl = 'https://public.example.test/lms/scim/v2';
