@@ -1,7 +1,16 @@
 import { URL } from 'node:url';
 
+export function cleanName(value) {
+  if (typeof value !== 'string') {
+    return;
+  }
+  const name = value.trim();
+  if (name && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}<>]|:\/\/|^www\.|@/iu.test(name)) {
+    return [...name].slice(0, 60).join('').trimEnd();
+  }
+}
+
 // The learner web app sets "<page> · <company>" in tabTitle(). Read only the suffix.
-// Never display an address, arbitrary page title, or a name from a different origin.
 export function siteName(title, url, address) {
   try {
     if (new URL(url).origin !== new URL(address).origin) {
@@ -13,16 +22,37 @@ export function siteName(title, url, address) {
   if (typeof title !== 'string' || !title.includes(' · ')) {
     return;
   }
-  const name = title.split(' · ').at(-1).trim();
-  if (name && name.length <= 100 && !/[\p{Cc}\p{Cf}]|:\/\/|^www\.|@/iu.test(name)) {
-    return name;
-  }
+  return cleanName(title.split(' · ').at(-1));
 }
 
-export function watchName(win, site) {
+export function siteDetails({ address, name }) {
+  const { host } = new URL(address);
+  return { address, name: name || host, host };
+}
+
+export function siteLabel(data, sites) {
+  const { name, host } = siteDetails(data);
+  if (name !== host && sites.some((other) => other !== data && siteDetails(other).name === name)) {
+    // Put the host first where a narrow panel or notification can shorten the label.
+    return host + ' · ' + name;
+  }
+  return name;
+}
+
+export function watchName(win, data, commit) {
   const page = win.webContents;
+  const { origin, host } = new URL(data.address);
   const changed = () => {
-    site.label = siteName(page.getTitle(), page.getURL(), site.data.address) ?? 'Your LMS';
+    const url = page.getURL();
+    if (URL.parse(url)?.origin !== origin) {
+      return;
+    }
+    const name = siteName(page.getTitle(), url, data.address);
+    if (name && name !== data.name) {
+      data.name = name;
+      commit();
+    }
+    win.setTitle(data.name ? data.name + ' · ' + host : host);
   };
   page.on('did-finish-load', changed);
   page.on('page-title-updated', changed);

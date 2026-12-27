@@ -1,8 +1,8 @@
-/* global localStorage, window */
+/* global document, localStorage, window */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -69,6 +69,53 @@ async function open(app, launcher, address) {
   await expect(page.getByRole('heading')).toHaveText('Course list');
   assert.equal(await page.evaluate(() => 'desktop' in window), false);
   return page;
+}
+
+async function checkNames(origin) {
+  const other = createServer((_request, response) => {
+    response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    response.end('<title>Home · Art school</title><h1>Course list</h1>');
+  });
+  try {
+    other.listen(0, '127.0.0.1');
+    await once(other, 'listening');
+    const first = new URL(origin + '/one');
+    const second = new URL('http://127.0.0.1:' + other.address().port + '/two');
+    let saved;
+    await launch('{"sites":[]}', async (app, launcher) => {
+      const page = await open(app, launcher, first.href);
+      const win = await app.browserWindow(page);
+      const title = () => win.evaluate((w) => w.getTitle());
+      assert.equal(await title(), first.host);
+      await page.evaluate(() => {
+        document.title = 'Home · Art school';
+      });
+      await expect.poll(title).toBe('Art school · ' + first.host);
+      await page.evaluate(() => {
+        document.title = 'Home · Other\u202e school';
+      });
+      const next = await open(app, launcher, second.href);
+      const secondWin = await app.browserWindow(next);
+      assert.equal(await secondWin.evaluate((w) => w.getTitle()), 'Art school · ' + second.host);
+      assert.equal(await title(), 'Art school · ' + first.host);
+      const settings = await openTool(app, page, 'course-notifications');
+      await expect(settings.locator('#address')).toContainText(first.host);
+      // Hidden windows remove their temporary sites when closed.
+      saved = await readFile(join(profile, 'background.json'), 'utf8');
+    });
+    await launch(saved, async (app, launcher) => {
+      await expect(launcher.locator('li button')).toContainText(['Art school', 'Art school']);
+      await expect(launcher.locator('li small')).toHaveText([first.host, second.host]);
+      const quick = await openTool(app, launcher, 'quick-open');
+      await expect(quick.locator('#name')).toContainText(second.host);
+      const page = await open(app, launcher, first.href);
+      const win = await app.browserWindow(page);
+      assert.equal(await win.evaluate((w) => w.getTitle()), 'Art school · ' + first.host);
+    });
+  } finally {
+    other.close();
+    other.closeAllConnections();
+  }
 }
 
 async function checkCourseLists(app, launcher, origin) {
@@ -318,6 +365,7 @@ try {
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const origin = 'http://127.0.0.1:' + server.address().port;
+  await checkNames(origin);
   const notice = 'Some LMS settings were damaged. We saved a copy and restored what we could.';
   for (const text of ['', '{"sites":[', undefined]) {
     await launch(text, async (app, launcher) => {

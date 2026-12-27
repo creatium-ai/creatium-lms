@@ -179,8 +179,14 @@ ul {
 li button {
   text-align: left;
   width: 100%;
-  padding: var(--space-xs);
+  padding: var(--space-sm) var(--space-xs);
   overflow-wrap: anywhere;
+}
+li small {
+  display: block;
+  margin-top: var(--space-xxs);
+  font: var(--bodySm);
+  color: var(--text-secondary);
 }
 @media (max-width: 51rem) {
   body {

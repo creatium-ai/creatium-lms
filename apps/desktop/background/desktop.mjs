@@ -2,7 +2,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { setInterval } from 'node:timers';
 import { app, dialog, net, powerMonitor, session } from 'electron';
-import { watchName } from '../site-name.mjs';
+import { siteDetails, siteLabel, watchName } from '../site-name.mjs';
 import { openSaved } from './open.mjs';
 import { createTray } from './tray.mjs';
 import { closePanels, owner, registerPanels, today } from './panels.mjs';
@@ -58,7 +58,8 @@ export class Background {
 
   startTray() {
     this.tray = createTray({
-      open: () => this.open(),
+      open: (site) => this.open(site),
+      sites: () => [...this.#sites.values()],
       settings: this.settings,
       today: (bounds) => (this.active() ? today(this.active(), bounds) : this.select()),
       isPaused: () => this.data.pause > Date.now(),
@@ -113,10 +114,7 @@ export class Background {
   }
 
   labels() {
-    return [...this.#sites].map(([address, site], index) => ({
-      address,
-      name: site.label || 'Your LMS' + (this.#sites.size > 1 ? ' ' + (index + 1) : ''),
-    }));
+    return this.data.sites.map(siteDetails);
   }
 
   active() {
@@ -154,7 +152,7 @@ export class Background {
     }
     const site = this.#sites.get(address);
     site.window = win;
-    watchName(win, site);
+    watchName(win, data, this.store.commit);
     owner(win, site);
     const focus = () => {
       this.data.active = address;
@@ -171,10 +169,15 @@ export class Background {
     if (!temporary) {
       watchWindow(site);
     }
+    return site;
   }
 
   track(data) {
-    const site = { data, session: session.fromPartition(partition(data)) };
+    const site = {
+      data,
+      session: session.fromPartition(partition(data)),
+      label: () => siteLabel(data, this.data.sites),
+    };
     this.#sites.set(data.address, site);
     site.monitor = new Monitor(data, {
       power,
@@ -185,12 +188,9 @@ export class Background {
         this.badge();
       },
       pause: () => this.data.pause,
-      close: () => {
-        site.label = undefined;
-        closePanels(site);
-      },
+      close: () => closePanels(site),
       open: (route, company) => this.open(site, route, company),
-      show: (title, click) => notify(title, site.label || 'Your LMS', click),
+      show: (title, click) => notify(title, site.label(), click),
     });
     site.unsubscribe = watchAccount(site);
   }

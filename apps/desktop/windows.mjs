@@ -107,7 +107,6 @@ function browserPrompt(win) {
 
 function trackAuth(win, origin, address) {
   const page = win.webContents;
-  const title = win.getTitle();
   const auth = new HostedAuth(origin, () => void page.loadURL(address).catch(() => {}));
   const { webRequest } = page.session;
   const filter = { urls: ['<all_urls>'], types: ['mainFrame'] };
@@ -117,7 +116,7 @@ function trackAuth(win, origin, address) {
   page.on('did-navigate', (_event, url, status) => {
     auth.committed(url, status);
     const target = new URL(url);
-    win.setTitle(target.origin === origin ? title : target.host);
+    win.setTitle(target.host);
   });
   page.once('destroyed', () => {
     auth.reset();

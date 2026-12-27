@@ -40,8 +40,10 @@ const server = createServer((request, response) => {
         companyCookie,
       ]);
     }
+    const title = request.url === '/one' ? '<title>Courses &middot; Art school</title>' : '';
     response.end(
-      companyPage +
+      title +
+        companyPage +
         '<h1>Northwind Learning</h1><a href="/lesson">Open lesson</a>' +
         '<a href="/elsewhere">Redirect</a><a href="file:///fake">Local file</a>' +
         '<iframe src="/embed"></iframe>',
@@ -138,7 +140,7 @@ async function checkSessions(app, launcher) {
   await checkToday(app, first, second, screenshot);
   await launcher.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect(launcher.locator('li')).toHaveCount(2);
-  await launcher.getByText(address + '/one').click();
+  await launcher.getByRole('button', { name: /Art school/ }).click();
   await expect(launcher.getByRole('button', { name: 'Continue' })).toBeEnabled();
   assert.equal(app.windows().length, 3);
   assert.equal(await first.evaluate(() => localStorage.getItem('test')), 'first');

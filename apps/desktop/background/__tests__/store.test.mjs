@@ -30,6 +30,26 @@ function fixture(t) {
   return { file, backups };
 }
 
+test('saved names stay with their addresses and partitions after a restart', (t) => {
+  const { file, backups } = fixture(t);
+  const store = openStore(file);
+  const first = { ...newSite(address), name: 'Art school' };
+  const second = { ...newSite('https://music.example/'), name: 'Music school' };
+  store.data.sites.push(first, second);
+  store.commit();
+  assert.deepEqual(openStore(file).data.sites, [first, second]);
+  assert.deepEqual(backups(), []);
+});
+
+test('restores the address without an invalid saved name', (t) => {
+  const { file } = fixture(t);
+  const site = newSite(address);
+  for (const name of ['A\u202eB', '<b>School</b>', 123]) {
+    writeFileSync(file, JSON.stringify({ sites: [{ ...site, name }] }));
+    assert.deepEqual(openStore(file).data.sites, [site]);
+  }
+});
+
 test('the saved home keeps its company when the reminder account changes', (t) => {
   const { file } = fixture(t);
   const site = { ...newSite(address), id };

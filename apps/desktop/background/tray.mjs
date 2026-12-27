@@ -39,6 +39,20 @@ export function place(panel, bounds) {
   );
 }
 
+function openMenu(actions) {
+  const sites = actions.sites();
+  if (sites.length < 2) {
+    return { label: 'Open LMS', click: () => actions.open() };
+  }
+  return {
+    label: 'Open LMS',
+    submenu: sites.map((site) => ({
+      label: site.label().replaceAll('&', '&&'),
+      click: () => actions.open(site),
+    })),
+  };
+}
+
 export function createTray(actions) {
   const tray = new Tray(icon());
   tray.setToolTip(app.name);
@@ -49,7 +63,7 @@ export function createTray(actions) {
     const paused = actions.isPaused();
     tray.popUpContextMenu(
       Menu.buildFromTemplate([
-        { label: 'Open LMS', click: actions.open },
+        openMenu(actions),
         { label: 'Today and next', click: today },
         { type: 'separator' },
         {

@@ -109,13 +109,13 @@ export function registerPanels() {
     localAction('today-' + name, schedule + '.html', handler);
   scheduleAction('list', async (site) => ({
     rows: await site.monitor.list(),
-    name: site.label || 'Your LMS',
+    name: site.label(),
   }));
   scheduleAction('open', ({ monitor }, key) => monitor.choose(key));
   scheduleAction('remind', ({ monitor }, key, at) => monitor.choose(key, at));
   scheduleAction('remove', ({ monitor }, key) => monitor.cancel(key));
   localAction('get-reminders', editor + '.html', ({ label, monitor }) => ({
-    name: label || 'Your LMS',
+    name: label(),
     options: monitor.preferences(),
   }));
   localAction('save-reminders', editor + '.html', ({ monitor }, options) => monitor.save(options));

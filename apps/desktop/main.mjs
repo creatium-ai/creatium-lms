@@ -57,8 +57,8 @@ async function connect(value) {
       return 'Couldn’t open this LMS. Check the address and your connection, then try again.';
     }
     sites.set(address, win);
-    attachQuick(win, address);
-    background.attach(win, address);
+    const site = background.attach(win, address);
+    attachQuick(win, site);
     win.once('closed', () => sites.delete(address));
   }
   reveal(win);

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { siteAddress } from '../address.mjs';
 import { DEFAULTS, validOptions } from '../reminders/policy.mjs';
 import { openSettings } from '../settings-file.mjs';
+import { cleanName } from '../site-name.mjs';
 import { signOut, snapshot } from './planner.mjs';
 import { validId } from './reader.mjs';
 
@@ -86,6 +87,7 @@ function restoreCourses(site, saved) {
 
 function restoreSite(saved) {
   const site = fields(saved, {
+    name: (value) => typeof value === 'string' && cleanName(value) === value,
     id: validId,
     homeId: validId,
     signedOut: boolean,

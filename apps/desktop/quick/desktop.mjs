@@ -2,7 +2,6 @@ import process from 'node:process';
 import { URL } from 'node:url';
 import { app, BrowserWindow, screen } from 'electron';
 import { createWindow, reveal } from '../windows.mjs';
-import { siteName } from '../site-name.mjs';
 import { Latest } from './shortcut.mjs';
 import { search } from './search.mjs';
 import { bindShortcut, configure, file, local } from './settings.mjs';
@@ -45,7 +44,7 @@ async function visit(index) {
     return;
   }
   const { win, origin, saved } = selected;
-  if (saved) {
+  if (!win) {
     dismiss();
     return background.open(saved);
   }
@@ -112,9 +111,7 @@ function prepare() {
 }
 
 function reset() {
-  const page = selected?.win?.webContents;
-  const name = page && siteName(page.getTitle(), page.getURL(), selected.origin);
-  panel.webContents.send('reset', name || 'Your LMS');
+  panel.webContents.send('reset', selected.saved?.label() || 'Your LMS');
 }
 
 function show() {
@@ -145,9 +142,9 @@ export function dismissQuick(target) {
   }
 }
 
-export function attachQuick(win, address) {
-  const { origin } = new URL(address);
-  const site = { win, origin };
+export function attachQuick(win, saved) {
+  const { origin } = new URL(saved.data.address);
+  const site = { win, origin, saved };
   sites.add(site);
   active = site;
   win.on('focus', () => {
