@@ -116,6 +116,25 @@ describe('the add menu', () => {
     expect(document.activeElement).toBe(screen.getByRole('textbox', { name: C.videoAddress }));
   });
 
+  it.each([
+    'https://example.org/chart',
+    '<iframe src="https://example.org/chart" allow="camera"></iframe>',
+  ])('adds %s from the toolbar without opening the insert menu', async (pasted) => {
+    const onClose = await openWith('Results');
+    const button = screen.getByRole('button', { name: C.embed });
+    await userEvent.click(button);
+    await frames();
+    expect(menu()).toBeNull();
+    expect(button.getAttribute('aria-pressed')).toBe('true');
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: C.embedAddress }));
+    await userEvent.paste(pasted);
+    await userEvent.click(screen.getByRole('button', { name: C.add }));
+    expect(await kept(onClose)).toContainEqual({
+      type: 'embed',
+      attrs: { url: 'https://example.org/chart', title: 'example.org' },
+    });
+  });
+
   it('keeps only the address of a pasted embed code, with a name', async () => {
     const onClose = await openWith('/em');
     fireEvent.keyDown(body(), { key: 'Enter' });
