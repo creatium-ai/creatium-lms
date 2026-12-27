@@ -1,6 +1,7 @@
 import { createRemoteJWKSet, customFetch, type JWTVerifyGetKey } from 'jose';
 import { type LtiToolRow } from '@open-lms/db';
 import { lti } from '@open-lms/standards';
+import { limitedFetch } from '../http/limited-fetch.js';
 import { type Fetch } from './tool-fetch.js';
 
 // A key set is a few keys; anything bigger is a mistake or an attack on memory.
@@ -10,33 +11,8 @@ export const TIMEOUT_MS = 5000;
 const COOLDOWN_MS = 30_000;
 const CACHE_MAX_AGE_MS = 10 * 60_000;
 
-async function cappedBody(response: Response): Promise<string> {
-  const reader = response.body?.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (let part = await reader?.read(); part && !part.done; part = await reader?.read()) {
-    size += part.value.byteLength;
-    if (size > MAX_JWKS_BYTES) {
-      await reader?.cancel();
-      throw new Error('the tool key set is too large');
-    }
-    chunks.push(part.value);
-  }
-  return Buffer.concat(chunks).toString('utf8');
-}
-
 /** Reads no more of an answer than a key set needs to be. Who asks turns redirects off. */
-export const cappedFetch =
-  (fetchFn: Fetch): Fetch =>
-  async (url, init) => {
-    const response = await fetchFn(url, init);
-    if (response.status !== 200) {
-      // Nobody reads it, and an unread body keeps its connection.
-      await response.body?.cancel();
-      return response;
-    }
-    return new Response(await cappedBody(response), { status: 200 });
-  };
+export const cappedFetch = (fetchFn: Fetch): Fetch => limitedFetch(fetchFn, MAX_JWKS_BYTES);
 
 export type ToolKeys = (tool: Pick<LtiToolRow, 'id' | 'jwksUrl' | 'publicJwk'>) => JWTVerifyGetKey;
 
