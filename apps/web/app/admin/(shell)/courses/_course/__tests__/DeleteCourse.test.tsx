@@ -63,7 +63,7 @@ describe('deleting a course', () => {
     press('Delete course');
     agree('Delete course');
     await waitFor(() => expect(router.push).toHaveBeenCalledWith(expected));
-    expect(deleteCourseAction).toHaveBeenCalledWith(COURSE_ID);
+    expect(deleteCourseAction).toHaveBeenCalledWith(COURSE_ID, true);
   });
 
   it('says it was deleted, not that it never existed, until the list is there', async () => {
@@ -85,6 +85,55 @@ describe('deleting a course', () => {
     answer({ kind: 'deleted' });
     await waitFor(() => expect(router.push).toHaveBeenCalled());
     expect(deleteCourseAction).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a draft that someone else published meanwhile', () => {
+  const DRAFT = { ...DIVIDED, published: false };
+  const published = () => screenOf({ kind: 'course', course: { ...DRAFT, published: true } });
+  const told = () => details().queryByText(/published this course in the meantime/);
+  const tryIt = async () => {
+    vi.mocked(deleteCourseAction).mockResolvedValueOnce({ kind: 'published_meanwhile' });
+    const shown = show(DRAFT);
+    press('Delete course');
+    agree('Delete course');
+    await waitFor(() => expect(told()).toBeTruthy());
+    await closed();
+    return shown;
+  };
+
+  it('is not deleted, and says so, also once the page has read it again', async () => {
+    const { rerender } = await tryIt();
+    expect(deleteCourseAction).toHaveBeenCalledWith(COURSE_ID, false);
+    expect(router.push).not.toHaveBeenCalled();
+    rerender(published());
+    expect(told()?.textContent).toContain('so it was not deleted');
+    expect(details().getByRole('button', { name: 'Unpublish' })).toBeTruthy();
+  });
+
+  it.each(['has read it again', 'still shows a draft'])(
+    'is deleted when that is agreed to once more, on a page that %s',
+    async (page) => {
+      const { rerender } = await tryIt();
+      if (page === 'has read it again') {
+        rerender(published());
+      }
+      press('Delete course');
+      agree('Delete course');
+      await waitFor(() => expect(router.push).toHaveBeenCalled());
+      expect(deleteCourseAction).toHaveBeenLastCalledWith(COURSE_ID, true);
+    },
+  );
+
+  it('stops saying it once it is a draft again, and asks as for any draft', async () => {
+    const { rerender } = await tryIt();
+    rerender(published());
+    rerender(screenOf({ kind: 'course', course: DRAFT }));
+    expect(told()).toBeNull();
+    press('Delete course');
+    agree('Delete course');
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(deleteCourseAction).toHaveBeenLastCalledWith(COURSE_ID, false);
   });
 });
 
