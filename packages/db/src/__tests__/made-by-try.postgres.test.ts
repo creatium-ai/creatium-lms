@@ -15,7 +15,7 @@ import { ltiPolicy, TOOL_VALUES } from './lti-seeds.js';
 import { seedActor } from './people.js';
 import { openRealPostgres, type RealPostgres } from './real-postgres.js';
 import { seedOrganisation, type TestDb } from './test-db.js';
-import { whileChanging, type Change } from './while-changing.js';
+import { partOf, whileChanging, type Change } from './while-changing.js';
 
 // The in-process database has one connection. This needs TEST_POSTGRES_URL, as CI sets it.
 const url = process.env.TEST_POSTGRES_URL;
@@ -162,10 +162,12 @@ describe.skipIf(!url)('a try sent again while a colleague changes what it made',
   it('leaves a course as the colleague is saving it', async () => {
     const key = randomUUID();
     const { course: made } = (await addCourse(key)) as { course: { id: string } };
-    const theirs: Change = (other) => updateCourse(other, colleague, made.id, { title: 'Theirs' });
+    const theirs: Change = (other) =>
+      updateCourse(partOf(other), colleague, made.id, { title: 'Theirs' });
 
-    await whileChanging(pg, theirs, () => addCourse(key));
+    const answer = await whileChanging(pg, theirs, () => addCourse(key));
 
+    expect(answer).toMatchObject({ course: { title: 'Theirs' }, isNew: false });
     expect(await findCourse(db, org, made.id)).toMatchObject({ title: 'Theirs' });
   });
 
@@ -179,8 +181,8 @@ describe.skipIf(!url)('a try sent again while a colleague changes what it made',
     const key = randomUUID();
     const { course: made } = (await send()) as { course: { id: string } };
     const publishes: Change = async (other) => {
-      await updateCourse(other, sender, made.id, { title: 'Renamed' });
-      await setPublished(other, sender, made.id, true);
+      await updateCourse(partOf(other), sender, made.id, { title: 'Renamed' });
+      await setPublished(partOf(other), sender, made.id, true);
     };
 
     const answer = await whileChanging(pg, publishes, send);
