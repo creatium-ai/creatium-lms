@@ -159,14 +159,6 @@ function useStage(video: VideoRef, props: VideoStageProps) {
   return { view, flags, session };
 }
 
-/** Nothing before the server's last word: until then too little may seem to have played. */
-function endingOf({ ended }: SessionFlags, { server, waiting, stopped }: ReporterView) {
-  if (!ended || stopped !== null || server.completedAt !== null) {
-    return null;
-  }
-  return waiting ? 'counting' : 'too_soon';
-}
-
 /** Only the first address of an uploaded video: the session moves the player to the next ones. */
 const firstAddress = ({ content, playback }: VideoLaunch): string | undefined =>
   content.url ?? (playback ? mediaAddress(playback) : undefined);
@@ -206,12 +198,7 @@ export function VideoStage(props: VideoStageProps): JSX.Element {
       >
         <VideoCaptions playback={flags.replacedBy ?? launch.playback} />
       </Video>
-      <Notes
-        flags={flags}
-        url={launch.content.url}
-        ending={done ? null : endingOf(flags, view)}
-        onReload={reload}
-      />
+      <Notes flags={flags} view={view} url={launch.content.url} done={done} onReload={reload} />
       <ProgressBar value={done ? 1 : shareSoFar(view.server.progress)} target={target} />
       <Quiet aria-live="polite">{view.retrying ? 'Not saved yet. Trying again.' : ''}</Quiet>
     </Stage>

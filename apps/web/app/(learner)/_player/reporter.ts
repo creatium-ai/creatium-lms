@@ -1,25 +1,19 @@
-import type { AttemptProgress, ProgressReportBody } from '@open-lms/contracts';
+import type { AttemptProgress } from '@open-lms/contracts';
 import { isTransient, type ClientFailure, type ClientResult } from '../_client/learner-api';
+import {
+  clamp,
+  furtherAlong,
+  retrySeconds,
+  same,
+  type PlayerReading,
+  type ReportFigures,
+} from './report-figures';
 
 /**
  * Tells the server how far a video has played, and keeps what the server answered. The player
  * shows only that answer. Every report carries the whole play time so far, so one that is lost,
  * late or sent twice changes nothing: the next one says it all again.
  */
-
-/** What a report says; the session adds which launch it comes from. */
-export type ReportFigures = Omit<ProgressReportBody, 'launchId'>;
-
-export interface PlayerReading {
-  positionSeconds: number;
-  /** The play-time count: the whole attempt so far. */
-  watchedSeconds: number;
-  /** The parts of the video shown since the launch. */
-  seen?: ReportFigures['seen'];
-  playing: boolean;
-  /** False while the tab is in the background. */
-  visible: boolean;
-}
 
 export interface Stopped {
   /** `unauthenticated` can be resumed; anything else ends the player. */
@@ -65,26 +59,11 @@ export interface Reporter {
 }
 
 export const UNAUTHENTICATED = 'unauthenticated';
-const MAX_SECONDS = 86_400;
 const MILLISECONDS = 1000;
-const BACKOFF_SECONDS = [2, 4, 8, 16, 30];
-const JITTER_SHARE = 0.25;
 // Below this the server and the player agree.
 const EPSILON = 0.05;
 // Answers in a row that credit nothing before a paused player stops asking.
 const MAX_STALLED = 2;
-
-const clamp = (seconds: number): number => Math.min(MAX_SECONDS, Math.max(0, seconds));
-const same = (a: ReportFigures, b: ReportFigures | null): boolean =>
-  JSON.stringify(a) === JSON.stringify(b);
-
-function furtherAlong(held: AttemptProgress, answer: AttemptProgress): AttemptProgress {
-  if (held.completedAt !== null) {
-    return held;
-  }
-  const ahead = answer.completedAt !== null || answer.timeSpentSeconds >= held.timeSpentSeconds;
-  return ahead ? answer : held;
-}
 
 class ProgressReporter implements Reporter {
   private server: AttemptProgress;
@@ -230,9 +209,8 @@ class ProgressReporter implements Reporter {
       this.show();
       return;
     }
-    const step = Math.min(this.failures, BACKOFF_SECONDS.length - 1);
     this.failures += 1;
-    this.after((BACKOFF_SECONDS[step] ?? 0) * (1 + JITTER_SHARE * this.world.jitter()));
+    this.after(retrySeconds(this.failures, this.world.jitter()));
     this.show();
   }
 

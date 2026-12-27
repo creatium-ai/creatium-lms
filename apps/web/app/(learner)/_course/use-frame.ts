@@ -33,6 +33,30 @@ export function atRiskOf({ trouble, finished, unsaved }: Said, online: boolean):
   return trouble === 'too_large' ? 'too_large' : 'waiting';
 }
 
+const NOTHING_SAID: Said = { trouble: null, finished: false, unsaved: false };
+
+/** What the content's word changes; how a launch ends is not in it. */
+function heard(now: Said, message: ScormPlayerMessage): Said {
+  switch (message.event) {
+    case 'waiting':
+      return { ...now, unsaved: true };
+    case 'stopped': {
+      const { reason } = message;
+      const passes = reason === 'offline' || reason === 'too_large';
+      const unsaved = now.unsaved || reason === 'too_large';
+      return passes ? { ...now, trouble: reason, unsaved } : now;
+    }
+    case 'ready':
+      return { ...now, trouble: null };
+    default:
+      return {
+        trouble: null,
+        finished: now.finished || message.event === 'finished',
+        unsaved: false,
+      };
+  }
+}
+
 export interface FrameState extends Said {
   /** What to say while nothing shows that the content is there. */
   wait: 'loading' | 'slow' | null;
@@ -108,43 +132,28 @@ export function useFrameState(
   { reports }: PackageOpening,
   { check, stop, again, setUnsaved }: PackageCourse,
 ): FrameState {
-  const [state, setState] = useState<Said>({ trouble: null, finished: false, unsaved: false });
+  const [state, setState] = useState(NOTHING_SAID);
   const { wait, arrived } = useWait();
   const stopped = async (reason: StopReason): Promise<void> => {
     const note = ENDS[reason];
     if (note !== undefined) {
       stop(note);
-    } else if (reason === 'offline' || reason === 'too_large') {
-      setState((now) => ({
-        ...now,
-        trouble: reason,
-        unsaved: now.unsaved || reason === 'too_large',
-      }));
-    } else if (await check()) {
+    } else if (reason === 'not_allowed' && (await check())) {
       // The learner may still take the course, so it is only this launch that is over.
       stop('expired');
     }
   };
   const hear = (message: ScormPlayerMessage): void => {
     arrived();
-    if (message.event === 'waiting') {
-      setState((now) => ({ ...now, unsaved: true }));
-      return;
-    }
+    setState((now) => heard(now, message));
     if (message.event === 'stopped') {
       // Before the reason: the note that takes the content's place needs to know.
       setUnsaved((was) => was || message.unsaved === true);
       void stopped(message.reason);
       return;
     }
-    const finished = message.event === 'finished';
-    setState((now) => ({
-      trouble: null,
-      finished: now.finished || finished,
-      unsaved: message.event === 'ready' && now.unsaved,
-    }));
-    if (message.event !== 'ready') {
-      again.within(finished ? 0 : SAVED_READ_WITHIN_MS);
+    if (message.event === 'saved' || message.event === 'finished') {
+      again.within(message.event === 'finished' ? 0 : SAVED_READ_WITHIN_MS);
     }
   };
   useMessages(frame, reports, hear);

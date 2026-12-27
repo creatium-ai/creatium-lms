@@ -2,7 +2,8 @@ import type { AttemptProgress } from '@open-lms/contracts';
 import { describe, expect, it } from 'vitest';
 import { attemptProgress } from '../../../../test/learning';
 import type { ClientResult } from '../../_client/learner-api';
-import { createReporter, type ReportFigures, type ReporterView } from '../reporter';
+import type { ReportFigures } from '../report-figures';
+import { createReporter, type ReporterView } from '../reporter';
 
 const EVERY = 30;
 const DONE = '2026-12-05T10:00:00.000Z';
