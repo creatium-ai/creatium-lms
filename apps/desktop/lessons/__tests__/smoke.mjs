@@ -1,8 +1,10 @@
-/* global window, Response */
+/* global window */
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { mkdtemp } from 'node:fs/promises';
 import { createServer } from 'node:http';
+import { createServer as createSecureServer } from 'node:https';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { _electron as electron, expect } from '@playwright/test';
@@ -28,6 +30,20 @@ const lesson = `
     .join('')}
   <a target="_blank" href="/lti/start">Link</a>
   <script>window.addEventListener('focus', () => fetch('/progress'))</script>`;
+
+// The 303 continues the original HTTP request through Chromium's network service.
+const test = createRequire(import.meta.resolve('@playwright/test'));
+const playwright = createRequire(test.resolve('playwright'));
+const { utils } = playwright('playwright-core/lib/coreBundle');
+const tls = utils.generateSelfSignedCertificate();
+const plays = [];
+const tool = createSecureServer(tls, (request, response) => {
+  if (request.url !== '/play') {
+    return response.writeHead(404).end();
+  }
+  plays.push([request.method, request.headers.host, request.headers.cookie]);
+  response.writeHead(200, { 'Content-Type': 'text/html', 'Cache-Control': 'no-store' }).end('Tool');
+});
 
 const requests = [];
 let reads = 0;
@@ -55,13 +71,21 @@ const server = createServer(async (request, response) => {
 
 let app;
 try {
-  server.listen(0, '127.0.0.1');
-  await once(server, 'listening');
+  for (const fixture of [server, tool]) {
+    fixture.listen(0, '127.0.0.1');
+    await once(fixture, 'listening');
+  }
   const origin = 'http://127.0.0.1:' + server.address().port;
   const profile = await mkdtemp(path.join(tmpdir(), 'lms-lessons-'));
   app = await electron.launch({
     executablePath,
-    args: [path.resolve(import.meta.dirname, '../..'), '--hidden', '--user-data-dir=' + profile],
+    args: [
+      '--no-proxy-server',
+      '--host-resolver-rules=MAP tool.test 127.0.0.1:' + tool.address().port,
+      path.resolve(import.meta.dirname, '../..'),
+      '--hidden',
+      '--user-data-dir=' + profile,
+    ],
     timeout: 60000,
   });
   const launcher = await app.firstWindow();
@@ -72,11 +96,17 @@ try {
   const page = await opened;
   await expect(address).toHaveValue('');
   const win = await app.browserWindow(page);
-  await win.evaluate((w) => {
-    w.webContents.session.protocol.handle('https', () => new Response('Tool'));
-    // A hidden window does not receive focus from the operating system.
-    w.focus = () => w.webContents.executeJavaScript("window.dispatchEvent(new Event('focus'))");
-  });
+  await win.evaluate(
+    (w, cert) => {
+      w.webContents.session.setCertificateVerifyProc(({ hostname, certificate }, verify) => {
+        const matches = hostname === 'tool.test' && certificate.data.replace(/\s/g, '') === cert;
+        verify(matches ? 0 : -2);
+      });
+      // A hidden window does not receive focus from the operating system.
+      w.focus = () => w.webContents.executeJavaScript("window.dispatchEvent(new Event('focus'))");
+    },
+    tls.cert.replace(/\s/g, ''),
+  );
   for (const [index, [url, body]] of launches.entries()) {
     await page.getByText('Start ' + index).click();
     await expect.poll(() => requests.length).toBe(index + 1);
@@ -86,6 +116,8 @@ try {
     const child = app.windows().find((p) => p !== launcher && p !== page);
     await expect(child).toHaveURL('https://tool.test/play');
     await expect(child.locator('body')).toHaveText('Tool');
+    assert.equal(plays.length, index + 1);
+    assert.deepEqual(plays[index], ['GET', 'tool.test', undefined]);
     assert.ok(
       await child.evaluate(
         () =>
@@ -102,6 +134,9 @@ try {
   assert.equal(requests.at(-1).method, 'GET');
   assert.equal(app.windows().length, 2);
 } finally {
-  server.close();
+  for (const fixture of [server, tool]) {
+    fixture.close();
+    fixture.closeAllConnections();
+  }
   await app?.close();
 }

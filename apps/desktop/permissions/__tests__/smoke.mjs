@@ -1,4 +1,4 @@
-/* global document, navigator, window */
+/* global AbortSignal, document, navigator, window */
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -8,6 +8,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { _electron as electron, expect } from '@playwright/test';
 import executablePath from 'electron';
+import { closeApp, within } from './wait.mjs';
 
 const player = '<button onclick="document.body.requestFullscreen()">Full screen</button>';
 const coach = createServer((_request, response) => {
@@ -17,12 +18,15 @@ const lms = createServer((_request, response) => {
   const source = 'http://127.0.0.1:' + coach.address().port;
   response.writeHead(200, { 'Content-Type': 'text/html' }).end(`
     ${player}
+    <script>
+      window.automaticFullscreen = document.body.requestFullscreen().then(() => true, () => false);
+    </script>
     <iframe src="${source}/practice" allow="microphone; camera; fullscreen"></iframe>
     <iframe src="${source}/other"></iframe>`);
 });
 
 async function capture(frame, type) {
-  return frame.evaluate(async (device) => {
+  const result = frame.evaluate(async (device) => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ [device]: true });
       stream.getTracks().forEach((track) => track.stop());
@@ -31,12 +35,20 @@ async function capture(frame, type) {
       return error.name;
     }
   }, type);
+  return within(type + ' capture in ' + frame.url(), result);
 }
 
 async function connect(app, launcher, address) {
-  const opened = app.waitForEvent('window', { timeout: 20000 });
-  assert.equal(await launcher.evaluate((url) => window.desktop.connect(url), address), null);
-  return opened;
+  const [page, error] = await Promise.all([
+    app.waitForEvent('window', { timeout: 20000 }),
+    within(
+      'connect to ' + address,
+      launcher.evaluate((url) => window.desktop.connect(url), address),
+      20000,
+    ),
+  ]);
+  assert.equal(error, null);
+  return page;
 }
 
 const profile = await mkdtemp(path.join(tmpdir(), 'lms-permissions-'));
@@ -44,7 +56,7 @@ let app;
 try {
   for (const server of [coach, lms]) {
     server.listen(0, '127.0.0.1');
-    await once(server, 'listening');
+    await once(server, 'listening', { signal: AbortSignal.timeout(5000) });
   }
   const origin = 'http://127.0.0.1:' + lms.address().port;
   app = await electron.launch({
@@ -54,26 +66,44 @@ try {
       path.resolve(import.meta.dirname, '../..'),
       '--hidden',
       '--use-fake-device-for-media-stream',
+      // Hidden fixture windows never receive operating system focus.
+      '--disable-features=UserMediaCaptureOnFocus,SuppressFullscreenFromUnfocusedView',
       '--user-data-dir=' + profile,
     ],
     timeout: 20000,
   });
-  const launcher = await app.firstWindow();
-  await app.evaluate(({ dialog, systemPreferences }) => {
-    dialog.questions = [];
-    dialog.showMessageBox = async (_win, question) => {
-      dialog.questions.push(question);
-      return {
-        response: question.message.includes('microphone') || question.buttons.length > 2 ? 1 : 0,
+  app.context().setDefaultTimeout(10000);
+  const launcher = await app.firstWindow({ timeout: 15000 });
+  await within(
+    'dialog setup',
+    app.evaluate(({ dialog, systemPreferences }) => {
+      dialog.questions = [];
+      dialog.showMessageBox = async (_win, question) => {
+        dialog.questions.push(question);
+        return {
+          response: question.message.includes('microphone') || question.buttons.length > 2 ? 1 : 0,
+        };
       };
-    };
-    if (systemPreferences.askForMediaAccess) {
-      systemPreferences.askForMediaAccess = async () => true;
-      systemPreferences.getMediaAccessStatus = () => 'granted';
-    }
-  });
-  const questions = () => app.evaluate(({ dialog }) => dialog.questions);
+      if (systemPreferences.askForMediaAccess) {
+        systemPreferences.askForMediaAccess = async () => true;
+        systemPreferences.getMediaAccessStatus = () => 'granted';
+      }
+    }),
+  );
+  const questions = () =>
+    within(
+      'device questions',
+      app.evaluate(({ dialog }) => dialog.questions),
+    );
   const page = await connect(app, launcher, origin + '/one');
+  // Playwright evaluates scripts with a user gesture. Read the request made on page load.
+  assert.equal(
+    await within(
+      'automatic full screen',
+      page.evaluate(() => window.automaticFullscreen),
+    ),
+    false,
+  );
   const practice = page.frame({ url: /\/practice$/ });
   const other = page.frame({ url: /\/other$/ });
   assert.equal(await capture(other, 'audio'), 'NotAllowedError');
@@ -91,17 +121,24 @@ try {
   assert.equal(await capture(second, 'audio'), true);
   assert.equal((await questions())[2].detail, origin + '/two');
 
-  const opened = app.waitForEvent('window', { timeout: 15000 });
-  await app.evaluate(({ Menu }) => {
-    const file = Menu.getApplicationMenu().items.find((item) => item.label === 'File');
-    file.submenu.items.find((item) => item.label.startsWith('Settings')).click();
-  });
-  const settings = await opened;
+  const [settings] = await Promise.all([
+    app.waitForEvent('window', { timeout: 15000 }),
+    within(
+      'Settings menu',
+      app.evaluate(({ Menu }) => {
+        const file = Menu.getApplicationMenu().items.find((item) => item.label === 'File');
+        file.submenu.items.find((item) => item.label.startsWith('Settings')).click();
+      }),
+    ),
+  ]);
   await expect(settings.getByText('Camera (Blocked)')).toBeVisible();
   if (process.platform === 'win32') {
     await expect(settings.getByText('Open when the computer starts')).toBeHidden();
     assert.equal(
-      await settings.evaluate(async () => (await window.preferences.read()).supported),
+      await within(
+        'startup settings',
+        settings.evaluate(async () => (await window.preferences.read()).supported),
+      ),
       false,
     );
   }
@@ -110,23 +147,26 @@ try {
   assert.equal(await capture(practice, 'video'), true);
   assert.equal((await questions()).length, 4);
 
-  const full = () => page.evaluate(() => Boolean(document.fullscreenElement));
-  assert.equal(
-    await page.evaluate(() =>
-      document.body.requestFullscreen().then(
-        () => true,
-        () => false,
-      ),
-    ),
-    false,
-  );
+  const full = () =>
+    within(
+      'full screen state',
+      page.evaluate(() => Boolean(document.fullscreenElement)),
+    );
+  assert.equal(await full(), false);
   await practice.getByRole('button').click();
   await expect.poll(full).toBe(true);
-  await page.keyboard.press('Escape');
+  await within('Escape', page.keyboard.press('Escape'));
   await expect.poll(full).toBe(false);
 } finally {
-  lms.close();
-  coach.close();
-  await app?.close();
-  await rm(profile, { recursive: true, force: true, maxRetries: 5 });
+  for (const server of [lms, coach]) {
+    server.close();
+    server.closeAllConnections();
+  }
+  try {
+    if (app) {
+      await closeApp(app);
+    }
+  } finally {
+    await within('profile cleanup', rm(profile, { recursive: true, force: true, maxRetries: 5 }));
+  }
 }

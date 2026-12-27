@@ -167,8 +167,11 @@ async function checkGoogle(app, page) {
       return { response: 0 };
     };
   });
-  for (const label of ['Direct Google', 'Google provider']) {
-    await page.getByText(label).click();
+  const labels = ['Direct Google', 'Google provider'];
+  for (const [index, label] of labels.entries()) {
+    // Electron cancels this navigation and shows a dialog instead.
+    await page.getByRole('button', { name: label }).click({ noWaitAfter: true });
+    await expect.poll(() => app.evaluate(({ dialog }) => dialog.messages.length)).toBe(index + 1);
     await expect(page).toHaveURL(origin + '/signed-out');
   }
   const messages = await app.evaluate(({ dialog }) => dialog.messages);

@@ -44,7 +44,8 @@ export async function checkToday(app, first, second, capture) {
   await expect(change).toBeVisible();
   await captureSettled(panel, capture, '08-reminder-saved');
   const other = await openTool(app, second, menu);
-  await expect(other.getByRole('status')).toContainText('no upcoming');
+  await expect(other.getByRole('status').filter({ hasText: 'Nothing due' })).toBeVisible();
+  await expect(other.locator('article')).toHaveCount(0);
   await other.close();
   await change.click();
   await panel.getByText('Remove').click();
