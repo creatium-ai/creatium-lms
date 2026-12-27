@@ -62,21 +62,31 @@ async function download(url, target, file) {
   }
 }
 
+async function readPending(pending, config, current) {
+  try {
+    if ((await stat(pending)).size > MAX_METADATA) {
+      return null;
+    }
+    return candidate(await readFile(pending, 'utf8'), config, current);
+  } catch {
+    return null;
+  }
+}
+
+async function savePending(pending, envelope) {
+  const temp = pending + '.' + randomUUID();
+  try {
+    await writeFile(temp, envelope, { flag: 'wx', mode: 0o600 });
+    await rename(temp, pending);
+  } finally {
+    await rm(temp, { force: true });
+  }
+}
+
 export function updateCache({ config, current, folder, install, checkPublisher }) {
   const pending = join(folder, 'pending.json');
   const location = (file) =>
     join(folder, file.sha256 + (config.platform === 'windows' ? '.exe' : '.dmg'));
-
-  async function readPending() {
-    try {
-      if ((await stat(pending)).size > MAX_METADATA) {
-        return null;
-      }
-      return candidate(await readFile(pending, 'utf8'), config, current);
-    } catch {
-      return null;
-    }
-  }
 
   async function stage() {
     const envelope = await metadata(config);
@@ -84,7 +94,7 @@ export function updateCache({ config, current, folder, install, checkPublisher }
     if (!file) {
       return null;
     }
-    const saved = await readPending();
+    const saved = await readPending(pending, config, current);
     if (saved && !newer(file.version, saved.version)) {
       return null;
     }
@@ -92,9 +102,7 @@ export function updateCache({ config, current, folder, install, checkPublisher }
     const path = location(file);
     await download(endpoint(config.base, file.name), path, file);
     await checkPublisher(path, file);
-    const temp = pending + '.' + randomUUID();
-    await writeFile(temp, envelope, { flag: 'wx', mode: 0o600 });
-    await rename(temp, pending);
+    await savePending(pending, envelope);
     if (saved && saved.sha256 !== file.sha256) {
       await rm(location(saved), { force: true });
     }
@@ -102,7 +110,7 @@ export function updateCache({ config, current, folder, install, checkPublisher }
   }
 
   async function applyPending() {
-    const file = await readPending();
+    const file = await readPending(pending, config, current);
     if (!file) {
       return false;
     }
