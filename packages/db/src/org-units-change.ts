@@ -1,7 +1,7 @@
 import { and, eq, isNull, ne, sql, type SQL } from 'drizzle-orm';
 import { recordAudit, type AuditActor, type Transaction, type UnitField } from './audit.js';
-import { changeTree, type UnitRefusal } from './org-tree-change.js';
 import { movedFields } from './moved-since.js';
+import { changeTree, type UnitRefusal } from './org-tree-change.js';
 import { findUnit, type UnitRow } from './org-units-read.js';
 import { orgUnits } from './schema.js';
 import { type Database } from './sign-in.js';
@@ -132,6 +132,15 @@ async function patchRefusal(
   return moved || target.name !== current.name ? nameRefusal(tx, target) : undefined;
 }
 
+/** A sync keeps the unit, or someone else changed it since the sender saw it. */
+function standsAsItIs(current: Stored, { was, ...asked }: UnitPatch): UnitRefusal | undefined {
+  if (current.source !== 'manual') {
+    return { refused: 'synced', source: current.source };
+  }
+  const fields = movedFields(current, asked, was);
+  return fields.length > 0 ? { refused: 'changed_meanwhile', fields } : undefined;
+}
+
 const FIELDS: readonly UnitField[] = ['name', 'kind', 'parentId'];
 const changedIn = (current: Stored, target: NewUnit): UnitField[] =>
   FIELDS.filter((field) => target[field] !== current[field]);
@@ -157,12 +166,9 @@ export function updateUnit(
     if (!current) {
       return { refused: 'not_found' };
     }
-    if (current.source !== 'manual') {
-      return { refused: 'synced', source: current.source };
-    }
-    const fields = movedFields(current, patch, patch.was);
-    if (fields.length > 0) {
-      return { refused: 'changed_meanwhile', fields };
+    const kept = standsAsItIs(current, patch);
+    if (kept) {
+      return kept;
     }
     const target = {
       name: patch.name ?? current.name,
