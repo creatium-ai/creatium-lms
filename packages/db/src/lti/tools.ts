@@ -143,7 +143,7 @@ export function changeLtiTool(
 }
 
 /** Writes what differs from the tool as it is held. The caller has locked its row. */
-export async function writeTool(
+async function writeTool(
   tx: Transaction,
   actor: PeopleActor,
   before: LtiToolRow,

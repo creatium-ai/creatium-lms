@@ -77,19 +77,6 @@ async function writeChanges(
   });
 }
 
-/** Writes what differs from the item as it is held. */
-export async function writeNewest(
-  tx: Transaction,
-  actor: AuditActor,
-  item: LibraryItemRow,
-  changes: LibraryItemChanges,
-): Promise<void> {
-  const changed = changedFields(item, changes);
-  if (changed.length > 0) {
-    await writeChanges(tx, actor, item.id, changes, changed);
-  }
-}
-
 /**
  * Changes the library alone: courses keep the copy they have. Undefined when there is no such item.
  * Nothing is changed for a sender who saw it as it was before someone else's change, unless what

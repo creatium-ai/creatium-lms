@@ -44,13 +44,44 @@ describe('an item of the library', () => {
     expect(await itemsNamed('Resent')).toHaveLength(1);
   });
 
-  it('takes what was sent last, when it was changed between the tries', async () => {
+  it('writes nothing for a try sent again with other words', async () => {
     const key = randomUUID();
     const first = await add('Draft', key);
     await add('Draft finished', key);
 
-    expect((await itemAt(idOf(first))).title).toBe('Draft finished');
+    expect((await itemAt(idOf(first))).title).toBe('Draft');
     expect(await itemsNamed('Draft')).toHaveLength(1);
+  });
+
+  it('writes nothing when the first request arrives after the second made it', async () => {
+    const key = randomUUID();
+    const second = await add('Late, second words', key);
+    const before = await itemAt(idOf(second));
+
+    const first = await add('Late, first words', key);
+
+    expect([first.status, idOf(first)]).toEqual([201, idOf(second)]);
+    expect(await itemAt(idOf(second))).toEqual(before);
+  });
+
+  it('keeps what its author changed since, also in a published course', async () => {
+    const key = randomUUID();
+    const id = idOf(await add('Guide', key));
+    const course = idOf(await author.call('post', '/courses', { title: 'Uses it' }));
+    const modules = [{ title: 'One', items: [{ libraryItemId: id }] }];
+    await author.call('put', `/courses/${course}/modules`, { revision: 0, modules });
+    await author.call('post', `/courses/${course}/publish`);
+    await author.call('patch', `/library-items/${id}`, {
+      title: 'Guide, second edition',
+      content: { kind: 'link', url: 'https://example.com/second' },
+    });
+    const before = await itemAt(id);
+
+    const again = await add('Guide', key);
+
+    expect([again.status, idOf(again)]).toEqual([201, id]);
+    expect(await itemAt(id)).toEqual(before);
+    expect(before.usedInCourses).toBe(1);
   });
 
   it.each([
@@ -113,13 +144,35 @@ describe('an outside tool', () => {
   const tools = async () =>
     LtiToolList.parse((await author.call('get', '/admin/lti/tools')).body).items;
 
-  it('is registered once, and takes what was corrected between the tries', async () => {
+  it('keeps what its admin changed since it was registered', async () => {
+    const addKey = randomUUID();
+    const id = idOf(await register({ addKey, name: 'Bench' }));
+    await author.call('patch', `/admin/lti/tools/${id}`, { name: 'Bench, renamed' });
+
+    const again = await register({ addKey, name: 'Bench' });
+
+    expect([again.status, idOf(again)]).toEqual([201, id]);
+    expect((await tools()).find((each) => each.id === id)?.name).toBe('Bench, renamed');
+  });
+
+  it('writes nothing when the first request arrives after the second registered it', async () => {
+    const addKey = randomUUID();
+    const id = idOf(await register({ addKey, name: 'Late, second name' }));
+
+    const first = await register({ addKey, name: 'Late, first name' });
+
+    expect([first.status, idOf(first)]).toEqual([201, id]);
+    expect((await tools()).find((each) => each.id === id)?.name).toBe('Late, second name');
+  });
+
+  it('is registered once, and a try sent again writes nothing', async () => {
     const addKey = randomUUID();
     const first = await register({ addKey, name: 'Lab' });
     const again = await register({ addKey, name: 'Lab two' });
 
     expect([again.status, idOf(again)]).toEqual([201, idOf(first)]);
-    expect((await tools()).map(({ name }) => name)).toEqual(['Lab two']);
+    const names = (await tools()).map(({ name }) => name);
+    expect(names.filter((name) => name.startsWith('Lab'))).toEqual(['Lab']);
   });
 
   it('does not come back after it was removed', async () => {

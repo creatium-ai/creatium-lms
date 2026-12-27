@@ -1,34 +1,24 @@
 import { eq } from 'drizzle-orm';
 import { recordAudit, type Transaction } from '../audit.js';
-import { idOfTry, recordOfTry } from '../made-by-try.js';
+import { idOfTry } from '../made-by-try.js';
 import { openScene } from '../people/change.js';
 import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
 import { ltiTools } from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { writeTool, type LtiToolRow, type LtiToolValues } from './tools.js';
+import { type LtiToolRow, type LtiToolValues } from './tools.js';
 
 /**
- * A try that arrives again, with the tool held until it is written: a colleague's change or removal
- * is either over and seen here, or waits for this one.
+ * A try that arrives again writes nothing: the tool may have been changed since, also by its own
+ * admin. Held, so that a change or removal being saved is over and seen.
  */
-async function addedBefore(
-  tx: Transaction,
-  actor: PeopleActor,
-  id: string,
-  sent: LtiToolValues,
-): Promise<LtiToolRow | 'removed'> {
+async function addedBefore(tx: Transaction, id: string): Promise<LtiToolRow | 'removed'> {
   const [tool] = await tx.select().from(ltiTools).where(eq(ltiTools.id, id)).for('update');
-  if (tool.removedAt) {
-    return 'removed';
-  }
-  const { others } = await recordOfTry(tx, actor, 'lti_tool', id);
-  return others ? tool : writeTool(tx, actor, tool, sent);
+  return tool.removedAt ? 'removed' : tool;
 }
 
 /**
- * Undefined: the actor may not. With an `addKey`, sending it again registers no second tool: what
- * was sent last holds, unless somebody else has changed the tool since. `removed`: the tool of this
- * key was registered, and removed since.
+ * Undefined: the actor may not. With an `addKey`, sending it again registers no second tool and
+ * answers the one that is there. `removed`: the tool of this key was registered, and removed since.
  */
 export function createLtiTool(
   db: Database,
@@ -47,7 +37,7 @@ export function createLtiTool(
       .onConflictDoNothing()
       .returning();
     if (!tool) {
-      return addedBefore(tx, actor, id as string, values);
+      return addedBefore(tx, id as string);
     }
     const about = { targetId: tool.id, details: {} };
     await recordAudit(tx, actor, { action: 'lti_tool.registered', ...about });

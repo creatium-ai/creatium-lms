@@ -233,6 +233,7 @@ describe('adding an item', () => {
         url: 'https://learn.example.org/p',
         title: 'Price talk',
       }),
+      [],
     );
     expect(await screen.findByText('Price talk is in the library.')).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -257,6 +258,7 @@ describe('adding an item', () => {
         activity: 'assessment',
         openIn: 'frame',
       }),
+      [],
     );
   });
 
@@ -270,6 +272,7 @@ describe('adding an item', () => {
     await send();
     expect(actions.addItemAction).toHaveBeenCalledWith(
       expect.objectContaining({ kind: 'link', activity: 'video', openIn: 'frame' }),
+      [],
     );
   });
 

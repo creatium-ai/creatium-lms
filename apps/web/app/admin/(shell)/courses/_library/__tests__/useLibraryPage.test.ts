@@ -195,3 +195,35 @@ describe('a new page that someone else changed after its first answer was lost',
     expect(sent()).toEqual([]);
   });
 });
+
+describe('a new page renamed here after its first answer was lost', () => {
+  /** The first try arrives without an answer, and the writer renames the page before the next. */
+  async function renamed() {
+    api.addLibraryItem.mockResolvedValueOnce(LOST).mockImplementation(async () => ({
+      ok: true,
+      data: stored,
+    }));
+    const shown = show();
+    act(() => shown.current.write());
+    await write(shown, 'Our plan');
+    await write(shown, 'Our plan for spring');
+    return shown;
+  }
+
+  it('saves the new name as a change of what the first try added', async () => {
+    const shown = await renamed();
+
+    expect(shown.current.meanwhile).toBeNull();
+    expect(sent()).toEqual([{ title: 'Our plan for spring', seenUpdatedAt: stored.updatedAt }]);
+    expect(stored.title).toBe('Our plan for spring');
+  });
+
+  it('stays open when the item was changed before that save landed', async () => {
+    api.changeLibraryItem.mockResolvedValue({ ok: false, kind: 'conflict' });
+
+    const shown = await renamed();
+
+    expect(shown.current.open).not.toBeNull();
+    expect(shown.current.meanwhile).toMatch(/was changed after you opened this page/);
+  });
+});

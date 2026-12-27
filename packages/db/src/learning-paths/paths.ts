@@ -2,7 +2,7 @@ import { and, asc, eq, notExists, sql } from 'drizzle-orm';
 import { hasText } from '../search-text.js';
 import { recordAudit, type Transaction } from '../audit.js';
 import { faultOf, FOREIGN_KEY_VIOLATION } from '../db-fault.js';
-import { idOfTry, recordOfTry } from '../made-by-try.js';
+import { idOfTry, wasMade } from '../made-by-try.js';
 import { coverColumns } from '../courses/cover.js';
 import { notDeleted } from '../courses/not-deleted.js';
 import { toPage, type Page } from '../courses/paging.js';
@@ -111,7 +111,7 @@ export function createPath(
 ): Promise<PathWithCourses | 'deleted'> {
   const id = key === undefined ? undefined : idOfTry('learning-path', actor, key);
   return db.transaction(async (tx) => {
-    const before = id !== undefined && (await recordOfTry(tx, actor, 'learning_path', id)).made;
+    const before = id !== undefined && (await wasMade(tx, actor, 'learning_path', id));
     const [made] = before
       ? []
       : await tx

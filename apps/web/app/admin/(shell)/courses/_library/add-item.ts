@@ -1,20 +1,14 @@
 import 'server-only';
-import {
-  LibraryKind,
-  LinkActivity,
-  LinkOpening,
-  MAX_TITLE_LENGTH,
-  type AddLibraryItemBody,
-} from '@open-lms/contracts';
+import { LibraryKind, LinkActivity, LinkOpening, MAX_TITLE_LENGTH } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { addLibraryItem, changeLibraryItem, type LibraryItem } from '../../../../_api/library';
 import { failureOf, type Failure } from '../_actions/outcome';
-import { changesOf, itemValuesOf } from './change/item-values';
-import type { LinkedContent } from './copy';
-import { checkItem, errorsOfPaths, type ItemErrors } from './item-form';
+import { checkItem, errorsOfPaths, type ItemErrors, type ItemValues } from './item-form';
 import { LIBRARY_PATH } from './library-state';
 import { toLibraryCard, type LibraryCard } from './load';
+import { isSaid, saveOver } from './own-words';
+import { MOST_TRIES } from './tries';
 
 export type AddItemResult =
   | { kind: 'added'; title: string }
@@ -49,6 +43,8 @@ const NewPage = z.strictObject({
 /** Only what was changed of it: the rest may be newer in the library than on the screen. */
 const ChangedPage = z.strictObject({
   id: z.guid(),
+  /** With a change that saves over an earlier try: what that try added, as it was read. */
+  seenUpdatedAt: z.iso.datetime().optional(),
   title: PageTitle.optional(),
   pageId: z.guid().optional(),
 });
@@ -58,6 +54,7 @@ export interface KeptPage {
   id: string;
   title: string;
   pageId: string | null;
+  updatedAt: string;
 }
 export type KeepPageResult = ({ kind: 'kept' } & KeptPage) | Failure;
 
@@ -89,29 +86,40 @@ export async function keepPage(input: unknown): Promise<KeepPageResult> {
     return failureOf(answer);
   }
   revalidatePath(LIBRARY_PATH);
-  const { id, title, content } = answer.data;
-  return { kind: 'kept', id, title, pageId: content.kind === 'page' ? content.pageId : null };
+  const { id, title, content, updatedAt } = answer.data;
+  const pageId = content.kind === 'page' ? content.pageId : null;
+  return { kind: 'kept', id, title, pageId, updatedAt };
 }
 
-/** Added only when the item has what was sent: an earlier try may have been changed since. */
-function addedAs(item: LibraryItem, sent: AddLibraryItemBody): AddItemResult {
-  const { title, description = null, content } = sent;
-  const asSent = itemValuesOf({ title, description, content: content as LinkedContent });
+/** Forms that the page sent under the same key before this one. */
+const Earlier = z.array(Values).max(MOST_TRIES).default([]);
+
+/** The item is there: from this request, or from an earlier one, which writes nothing again. */
+async function addedAs(
+  item: LibraryItem,
+  values: ItemValues,
+  earlier: readonly ItemValues[],
+): Promise<AddItemResult> {
   const card = toLibraryCard(item);
-  if (card.content) {
-    const edit = changesOf({ ...card, content: card.content }, asSent);
-    return edit.ok && edit.body === null
-      ? { kind: 'added', title: card.title }
-      : { kind: 'moved', latest: card };
+  if (!card.content) {
+    // Turned into a page or a tool meanwhile, which this form cannot change.
+    return { kind: 'failed', requestId: null };
   }
-  // Turned into a page or a tool meanwhile, which this form cannot change.
-  return { kind: 'failed', requestId: null };
+  const there = { ...card, content: card.content };
+  if (isSaid(there, values)) {
+    return { kind: 'added', title: card.title };
+  }
+  // As this page sent it before: only the words here were changed since.
+  return earlier.some((said) => isSaid(there, said))
+    ? saveOver(there, values)
+    : { kind: 'moved', latest: card };
 }
 
 /** Adds an item to the library from the form. */
-export async function addItem(input: unknown): Promise<AddItemResult> {
+export async function addItem(input: unknown, before?: unknown): Promise<AddItemResult> {
   const values = Values.safeParse(input);
-  if (!values.success) {
+  const earlier = Earlier.safeParse(before);
+  if (!values.success || !earlier.success) {
     return { kind: 'failed', requestId: null };
   }
   const checked = checkItem(values.data);
@@ -121,7 +129,7 @@ export async function addItem(input: unknown): Promise<AddItemResult> {
   const answer = await addLibraryItem({ ...checked.body, key: values.data.key });
   if (answer.ok) {
     revalidatePath(LIBRARY_PATH);
-    return addedAs(answer.data, checked.body);
+    return addedAs(answer.data, values.data, earlier.data);
   }
   return answer.kind === 'invalid'
     ? { kind: 'invalid', errors: errorsOfPaths(answer.paths, values.data.kind) }

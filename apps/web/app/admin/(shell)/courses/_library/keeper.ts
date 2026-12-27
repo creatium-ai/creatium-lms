@@ -11,7 +11,7 @@ export interface OpenPage {
   pageId: string | null;
 }
 
-type Sent = { id: string | null; key?: string } & Partial<Written>;
+type Sent = { id: string | null; key?: string; seenUpdatedAt?: string } & Partial<Written>;
 const send = (item: Sent): Promise<KeepPageResult> =>
   keepPageAction(item).catch((): KeepPageResult => ({ kind: 'unreachable' }));
 
@@ -35,6 +35,10 @@ export class Keeper {
   private readonly typed = new Set<keyof Written>();
   /** Somebody else's change is on screen. Nothing is sent until "Done" is chosen under it. */
   private isHeld = false;
+  /** What each try to add a new page said. Any of them may be what the library has. */
+  private readonly tries: Partial<Written>[] = [];
+  /** Set for one change: what an earlier try added, as it was read. */
+  private seenUpdatedAt?: string;
 
   constructor(
     private now: OpenPage,
@@ -87,21 +91,47 @@ export class Keeper {
       return;
     }
     const { id } = this.now;
-    const result = await send({ id, ...(id === null && { key: this.key }), ...changes });
+    const { seenUpdatedAt } = this;
+    this.seenUpdatedAt = undefined;
+    if (id === null) {
+      this.tries.push(changes);
+    }
+    const about = id === null ? { key: this.key } : seenUpdatedAt && { seenUpdatedAt };
+    const result = await send({ id, ...about, ...changes });
     if (result.kind === 'kept') {
-      this.keep(changes, result);
+      await this.keep(changes, result);
     } else {
       this.lose(changes);
+      // Changed since it was read, by whoever it was: nothing is sent over it unasked.
+      if (result.kind === 'conflict') {
+        this.hold(movedPageText(null, false));
+      }
     }
   }
 
-  private keep(sent: Partial<Written>, kept: KeptPage & { kind: 'kept' }): void {
+  private hold(said: string): void {
+    this.isHeld = true;
+    this.onMoved(said);
+  }
+
+  private wasSent({ title, pageId }: KeptPage): boolean {
+    return this.tries.some((said) => said.title?.trim() === title && said.pageId === pageId);
+  }
+
+  private async keep(sent: Partial<Written>, kept: KeptPage): Promise<void> {
+    const wasNew = this.now.id === null;
     this.now = { ...this.now, id: kept.id };
     this.inLibrary = { title: kept.title, pageId: kept.pageId };
     const moved = movedFrom(sent, kept);
-    if (moved !== null) {
-      this.isHeld = true;
-      this.onMoved(moved);
+    if (moved === null) {
+      return;
+    }
+    // As an earlier try said it: only the writer's words changed, so they are saved as a change.
+    if (wasNew && this.wasSent(kept)) {
+      this.seenUpdatedAt = kept.updatedAt;
+      await this.send();
+    } else {
+      this.hold(moved);
     }
   }
 

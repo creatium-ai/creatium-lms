@@ -2,7 +2,6 @@
 
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import type { Changes } from '../../sign-in/_screen/useChanges';
-import { newId } from '../../../../../_ui/new-id';
 import { addToolAction, changeToolAction } from '../_actions/actions';
 import type { AddResult, ChangeResult } from '../_actions/tools';
 import { reasonText } from '../_copy/reasons';
@@ -10,6 +9,7 @@ import { SAID } from '../_copy/screen';
 import { TOOL_FIELDS, valuesOf, type ToolField, type ToolValues } from '../_state/form';
 import { movedTool } from '../_state/moved-tool';
 import type { OutsideTool } from '../_state/tool';
+import { useAddTries } from './useAddTries';
 import { useSeenTool } from './useSeenTool';
 import type { Refused } from '../_actions/outcome';
 
@@ -53,7 +53,7 @@ interface Heard {
   onChanged: () => void;
   setAdded: (tool: OutsideTool) => void;
   setState: (state: FormState) => void;
-  onMoved: (tool: OutsideTool) => void;
+  onMoved: (tool: OutsideTool, isOtherKey: boolean) => void;
   onRefused: (refused: Refused) => void;
 }
 
@@ -66,7 +66,7 @@ function answersOf(on: Heard) {
     if (result.kind === 'added') {
       on.setAdded(result.tool);
     } else if (result.kind === 'moved') {
-      on.onMoved(result.tool);
+      on.onMoved(result.tool, result.isOtherKey);
     } else if (result.kind === 'changed') {
       on.changes.say({ tone: 'done', text: SAID.changed });
       on.onChanged();
@@ -81,21 +81,20 @@ function answersOf(on: Heard) {
 /** The tool the form changes: the given one, or one that an earlier try to add had made. */
 function useThere(tool: OutsideTool | null) {
   const [met, meet] = useState<OutsideTool | null>(null);
-  // Of a tool that is being added: the same for every try, so it is registered once.
-  const [addKey] = useState(newId);
-  return { there: tool ?? met, seen: useSeenTool(tool, met), meet, addKey };
+  const tries = useAddTries();
+  return { there: tool ?? met, seen: useSeenTool(tool, met), meet, tries };
 }
 
 /** The form that adds a tool, or changes one. */
 export function useToolForm({ tool, changes, onChanged }: ToolFormOptions): ToolForm {
   const base = useId();
-  const { there, seen, meet, addKey } = useThere(tool);
+  const { there, seen, meet, tries } = useThere(tool);
   const [values, setValues] = useState(() => valuesOf(tool));
   const [state, setState] = useState<FormState>(CLEAN);
   const [added, setAdded] = useState<OutsideTool | null>(null);
   useFocusOnWrong(state.wrong, base);
-  const onMoved = (found: OutsideTool) => {
-    const moved = movedTool(found, values);
+  const onMoved = (found: OutsideTool, isOtherKey: boolean) => {
+    const moved = movedTool(found, values, isOtherKey);
     meet(found);
     setValues(moved.values);
     setState({ wrong: [], problem: moved.problem });
@@ -110,7 +109,7 @@ export function useToolForm({ tool, changes, onChanged }: ToolFormOptions): Tool
       await changes.run<AddResult | ChangeResult>(() =>
         there
           ? changeToolAction(there.id, body, seen.allowedBefore(values))
-          : addToolAction({ ...(body as object), addKey }),
+          : addToolAction({ ...(body as object), addKey: tries.addKey }, tries.sending(values)),
       ),
     );
   };
