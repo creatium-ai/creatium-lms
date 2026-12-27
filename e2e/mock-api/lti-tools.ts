@@ -1,9 +1,10 @@
 // The outside tools routes of the mock API, with the same paths, permission and statuses as the
 // real ones. Each access token has its own tools. It calls no address.
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { LtiTool, LtiToolChange, LtiToolInput } from '@open-lms/contracts';
+import type { AddLtiToolBody, LtiTool, LtiToolChange, LtiToolInput } from '@open-lms/contracts';
 import { failure, withId, type Answer } from './answers.ts';
 import { permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
+import { madeOnce } from './made-once.ts';
 
 const PLATFORM = {
   issuer: 'https://learn.example.org',
@@ -80,7 +81,7 @@ const plainRefused = (): Answer =>
 function onList(
   tools: LtiTool[],
   method: string,
-  body: LtiToolInput,
+  { addKey, ...body }: AddLtiToolBody,
   sharesPersonData: boolean,
 ): Answer {
   if (method === 'GET') {
@@ -89,8 +90,11 @@ function onList(
   if (isPlain(body)) {
     return plainRefused();
   }
-  const tool = made(body);
-  tools.push(tool);
+  const tool = madeOnce(tools, addKey, () => {
+    const added = made(body);
+    tools.push(added);
+    return added;
+  });
   return { status: 201, body: tool };
 }
 
@@ -150,7 +154,7 @@ async function answerAdmin(
   const body = hasBody ? await readJson(req) : {};
   const tools = toolsOf(token);
   if (id === undefined) {
-    return onList(tools, method, body as LtiToolInput, install !== 'names_nobody');
+    return onList(tools, method, body as AddLtiToolBody, install !== 'names_nobody');
   }
   return withId([id], (toolId) => {
     const tool = tools.find((one) => one.id === toolId);
