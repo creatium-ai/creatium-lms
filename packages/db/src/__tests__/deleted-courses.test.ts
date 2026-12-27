@@ -31,6 +31,9 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'lesson-pages/change.ts savePage',
     'lesson-pages/copy.ts copyPage',
   ],
+  'it reads nothing, and its callers looked for the pages before': [
+    'lesson-pages/hold.ts holdPages',
+  ],
   'part of a launch, which holds the course and needs an enrolment': [
     'courses/attempt-content.ts AN_ITEM',
     'courses/attempt-content.ts THE_COURSE',

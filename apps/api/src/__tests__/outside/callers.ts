@@ -22,6 +22,7 @@ export const CALLERS = {
     reads: 'GET /progress/learners/export',
     // Groups are only for who may read everybody's name.
     notFound: [
+      'GET /progress/courses/:courseId/lessons (3)',
       'GET /progress/courses/:courseId/learners (4)',
       'GET /progress/courses/:courseId/learners/export (3)',
     ],

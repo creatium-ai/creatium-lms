@@ -155,6 +155,17 @@ describe('who is named', () => {
     expect(byRule.facts).toEqual(['From a sign-in group']);
   });
 
+  it.each([
+    ['created', 'The system created Pine Creek'],
+    ['sign_in_service_set', 'The system set a sign-in service for Pine Creek'],
+    ['sign_in_service_removed', 'The system removed a sign-in service of Pine Creek'],
+  ])('is the system for what the operator did to the organization (%s)', (change, expected) => {
+    const subject = party('organisation', 'Pine Creek');
+    const event = { action: `organisation.${change}`, actor: null, subject, details: {} };
+    expect(said(row(event))).toBe(expected);
+    expect(row(event).facts).toEqual([]);
+  });
+
   it('is a connection with no name by when it was made', () => {
     const revoked = row({
       action: 'scim_token.revoked',

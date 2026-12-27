@@ -167,5 +167,9 @@ export const CourseCategoryList = z.object({
 });
 export type CourseCategoryList = z.infer<typeof CourseCategoryList>;
 
+/** Whether the caller saw a published course. Left out, the course goes whichever it is. */
+export const DeleteCourseQuery = z.strictObject({ wasPublished: YesOrNo.optional() });
+export type DeleteCourseQuery = z.infer<typeof DeleteCourseQuery>;
+
 export const DeletedCourse = z.object({ id: z.guid() });
 export type DeletedCourse = z.infer<typeof DeletedCourse>;

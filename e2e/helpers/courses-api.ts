@@ -45,6 +45,18 @@ export async function changeElsewhere(
   expect(response.ok(), 'mock API changed it').toBe(true);
 }
 
+/** Someone else publishes a course. */
+export async function publishElsewhere(
+  request: APIRequestContext,
+  token: string,
+  id: string,
+): Promise<void> {
+  const response = await request.post(`${MOCK_API_URL}/courses/${id}/publish`, {
+    headers: { authorization: `Bearer ${token}` },
+  });
+  expect(response.ok(), 'mock API published it').toBe(true);
+}
+
 /** Someone else gives a person another due date in a course, or takes it away. */
 export async function redateElsewhere(
   request: APIRequestContext,

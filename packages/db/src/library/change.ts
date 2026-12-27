@@ -5,6 +5,7 @@ import { linkColumns, placedColumns, withLiveTool } from '../courses/content-val
 import { holdLiveLtiTool } from '../lti/tools.js';
 import { libraryItems } from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { withOwnPage } from './own-page.js';
 import { findLibraryItem, inLibrary } from './read.js';
 import {
   type LibraryContentValues,
@@ -36,7 +37,7 @@ export const addLibraryItem = (
       .insert(libraryItems)
       .values({
         ...values,
-        ...columnsOf(content),
+        ...columnsOf(await withOwnPage(tx, content, null)),
         organisationId: actor.organisationId,
         addedBy: actor.type === 'scim_token' ? null : actor.id,
       })
@@ -95,9 +96,11 @@ async function writeChanges(
   { content, ...rest }: LibraryItemChanges,
   changed: LibraryField[],
 ): Promise<void> {
+  // Only now is it certain to be written: a refused change must leave no copy of a page behind.
+  const columns = content ? columnsOf(await withOwnPage(tx, content, id)) : {};
   await tx
     .update(libraryItems)
-    .set({ ...rest, ...(content ? columnsOf(content) : {}), updatedAt: sql`now()` })
+    .set({ ...rest, ...columns, updatedAt: sql`now()` })
     .where(eq(libraryItems.id, id));
   await recordAudit(tx, actor, {
     action: 'library_item.updated',

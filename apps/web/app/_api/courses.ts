@@ -125,9 +125,19 @@ export const setCoursePublished = (
     session,
   );
 
-/** Deletes a course for good. The API refuses (409) when anyone is or was ever enrolled in it. */
-export const deleteCourse = (id: string, session?: ApiSession): Promise<ApiResult<DeletedCourse>> =>
-  callAdminApi({ method: 'DELETE', path: one(id), shape: DeletedCourse }, session);
+/**
+ * Deletes a course for good. The API refuses (409) when anyone is or was ever enrolled in it, and,
+ * at `wasPublished`, when it was seen as a draft and is published by now.
+ */
+export const deleteCourse = (
+  id: string,
+  wasPublished: boolean,
+  session?: ApiSession,
+): Promise<ApiResult<DeletedCourse>> =>
+  callAdminApi(
+    { method: 'DELETE', path: `${one(id)}?wasPublished=${wasPublished}`, shape: DeletedCourse },
+    session,
+  );
 
 /**
  * Enrols one person. Asking again for someone already enrolled changes nothing but the due date,
