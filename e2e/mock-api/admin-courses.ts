@@ -426,17 +426,10 @@ function newCourse(body: Call['body']): Course {
 // The course each key made, so that a try sent again makes no second one.
 const coursesMade = new Map<string, string>();
 
-/** As the API: what was sent last holds while nobody has changed the course. */
-function sentAgain(state: State, id: string, body: Call['body']): Answer {
+/** As the API: a try sent again writes nothing and answers the course as it is. */
+function sentAgain(state: State, id: string): Answer {
   const course = state.courses.find((known) => known.id === id);
-  if (!course) {
-    return failure('conflict');
-  }
-  if (course.updatedAt === course.createdAt && course.moduleCounts === undefined) {
-    const { title = course.title, description = null, objectives = [], category = null } = body;
-    Object.assign(course, { title, description, objectives, category });
-  }
-  return ok(course, CREATED);
+  return course ? ok(course, CREATED) : failure('conflict');
 }
 
 function create({ token, state, body }: Call): Answer {
@@ -444,7 +437,7 @@ function create({ token, state, body }: Call): Answer {
   const asked = key && `${token} ${key}`;
   const before = asked ? coursesMade.get(asked) : undefined;
   if (before) {
-    return sentAgain(state, before, body);
+    return sentAgain(state, before);
   }
   const course = newCourse(body);
   state.courses.push(course);
