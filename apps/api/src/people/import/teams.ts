@@ -27,14 +27,13 @@ export function teamFinder(units: readonly UnitName[]): FindTeam {
     });
   };
   const named = (typed: string): UnitName[] => {
-    const whole = byName.get(plain(typed));
-    if (whole) {
+    const whole = byName.get(plain(typed)) ?? [];
+    const [name, ...above] = typed.split(STEP).map(plain).reverse();
+    if (above.length === 0) {
       return whole;
     }
-    const [name, ...above] = typed.split(STEP).map(plain).reverse();
-    return above.length === 0
-      ? []
-      : (byName.get(name) ?? []).filter((unit) => isBelow(unit, above));
+    // A name can hold the sign itself, so both readings count.
+    return [...whole, ...(byName.get(name) ?? []).filter((unit) => isBelow(unit, above))];
   };
 
   return (typed) => {

@@ -1,3 +1,4 @@
+import { jsonWithin, textWithin, type AnswerLimits } from '@open-lms/connectors/read-answer';
 import { type AiCheckResult, type AiProviderId } from '@open-lms/contracts';
 import { TEXT_PROVIDERS, type TextRequest } from './providers.js';
 
@@ -36,13 +37,16 @@ const REASONS: Readonly<Record<number, CallProblem>> = {
 // Google answers a wrong key with 400 and this reason instead of 401.
 const GOOGLE_BAD_KEY = '"API_KEY_INVALID"';
 
-async function problemOf(response: Response): Promise<CallProblem> {
+/** The longest text that is asked for, 16,000 tokens, is about 100 KB. */
+const MOST_BYTES = 4 * 1024 * 1024;
+
+async function problemOf(response: Response, limits: AnswerLimits): Promise<CallProblem> {
   const known = REASONS[response.status];
   if (known) {
     return known;
   }
   if (response.status === 400) {
-    const said = await response.text().catch(() => '');
+    const said = await textWithin(response, limits).catch(() => '');
     return said.includes(GOOGLE_BAD_KEY) ? 'key_refused' : 'not_accepted';
   }
   return response.status < 500 ? 'not_accepted' : 'unreachable';
@@ -55,6 +59,7 @@ export async function callProvider(
   { timeoutMs, fetch: send = fetch }: { timeoutMs: number; fetch?: typeof fetch },
 ): Promise<unknown> {
   const { url, headers, body } = TEXT_PROVIDERS[provider].request(input);
+  const signal = AbortSignal.timeout(timeoutMs);
   let response: Response;
   try {
     response = await send(url, {
@@ -63,15 +68,16 @@ export async function callProvider(
       body: JSON.stringify(body),
       // A redirect would carry the key to an address nobody chose.
       redirect: 'error',
-      signal: AbortSignal.timeout(timeoutMs),
+      signal,
     });
   } catch {
     throw new AiProviderError('unreachable');
   }
+  const limits = { most: MOST_BYTES, signal };
   if (!response.ok) {
-    throw new AiProviderError(await problemOf(response), response.status);
+    throw new AiProviderError(await problemOf(response, limits), response.status);
   }
-  return response.json().catch(() => {
+  return jsonWithin(response, limits).catch(() => {
     throw new AiProviderError('unreachable', response.status);
   });
 }

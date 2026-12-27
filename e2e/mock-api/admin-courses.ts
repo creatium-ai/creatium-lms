@@ -37,6 +37,7 @@ import {
   removeOwn,
   withDue,
 } from './course-due.ts';
+import { publishedUnseen } from './delete-seen.ts';
 import { checkSpreadsheet, importSpreadsheet, type GivenCourse } from './course-spreadsheet.ts';
 import {
   COURSES,
@@ -104,6 +105,8 @@ export type CoursesControl =
   | { op: 'score' }
   /** The next enrolment asked for fails, once. */
   | { op: 'refuse_enrolment' }
+  /** The next time a course says what it is made of fails, once. */
+  | { op: 'refuse_modules' }
   /** The next import of a file is saved, and its answer never comes. */
   | { op: 'lose_import' }
   | { op: 'file' };
@@ -122,6 +125,7 @@ interface State {
   byRule: Set<string>;
   tooMany: boolean;
   refuseNext: boolean;
+  refuseModules: boolean;
   loseNext: boolean;
   /** The courses each import of a file made, by its key. */
   imports: Map<string, number>;
@@ -206,6 +210,7 @@ function stateFor(token: string): State {
     byRule: new Set(),
     failure: null,
     refuseNext: false,
+    refuseModules: false,
     tooMany: false,
     loseNext: false,
     imports: new Map(),
@@ -369,11 +374,11 @@ const rowOf = ({ state }: Call, course: Course, userId: string | undefined) =>
 const shown = (call: Call, row: Enrolled): Enrolled =>
   withDue(bookOf(call), call.state.courses, row);
 
-function refusedOnce(state: State): Answer | null {
-  if (!state.refuseNext) {
+function refusedOnce(state: State, what: 'refuseNext' | 'refuseModules'): Answer | null {
+  if (!state[what]) {
     return null;
   }
-  state.refuseNext = false;
+  state[what] = false;
   return failure(FAILED.broken);
 }
 
@@ -694,7 +699,12 @@ const ROUTES: readonly Route[] = [
     method: 'DELETE',
     pattern: at(ONE),
     access: MANAGE,
-    run: (call, [id]) => withCourse(call, id, (course) => deleteCourse(call, course)),
+    run: (call, [id]) =>
+      withCourse(
+        call,
+        id,
+        (course) => publishedUnseen(course, call.query) ?? deleteCourse(call, course),
+      ),
   },
   {
     method: 'GET',
@@ -731,8 +741,12 @@ const ROUTES: readonly Route[] = [
     pattern: at(`${ONE}\\/modules`),
     access: MANAGE,
     run: (call, [id]) =>
-      withCourse(call, id, (course) =>
-        ok(readModules(call.token, course, isStarted(call, course))),
+      withCourse(
+        call,
+        id,
+        (course) =>
+          refusedOnce(call.state, 'refuseModules') ??
+          ok(readModules(call.token, course, isStarted(call, course))),
       ),
   },
   {
@@ -762,7 +776,8 @@ const ROUTES: readonly Route[] = [
     pattern: at(`${ONE}\\/enrolments\\/([^/]+)`),
     access: ENROL,
     run: (call, [id, userId]) =>
-      refusedOnce(call.state) ?? withCourse(call, id, (course) => enrol(call, course, userId)),
+      refusedOnce(call.state, 'refuseNext') ??
+      withCourse(call, id, (course) => enrol(call, course, userId)),
   },
   {
     method: 'PATCH',
@@ -954,6 +969,7 @@ function takeAway(
 const SWITCHES = {
   too_many: 'tooMany',
   refuse_enrolment: 'refuseNext',
+  refuse_modules: 'refuseModules',
   lose_import: 'loseNext',
 } as const;
 

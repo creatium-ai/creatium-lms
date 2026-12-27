@@ -13,6 +13,7 @@ const FILE_OF: Readonly<Record<string, string>> = {
   finished: 'Only people who are done',
   late: 'Only people who are overdue',
   not_finished: 'Only people who are not done',
+  not_started: 'Only people who have not started',
 };
 
 /** The lines about enrolling people and about the people in a group. */

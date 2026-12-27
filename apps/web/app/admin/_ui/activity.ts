@@ -10,6 +10,7 @@ import {
   type ActivityMark,
 } from './activity-view';
 import { BRAND_DID } from './brand-words';
+import { COURSE_DID } from './course-words';
 import {
   countedPeople,
   MEMBERSHIP_AFTER,
@@ -70,19 +71,8 @@ const DID: Readonly<Record<string, string>> = {
   'scim_token.created': 'created',
   'scim_token.revoked': 'turned off',
   ...ORGANISATION_DID,
-  'course.created': 'created',
-  'course.updated': 'changed',
-  'course.published': 'published',
-  'course.unpublished': 'unpublished',
-  'course.deleted': 'deleted',
-  'course.restored': 'restored',
-  'course.deleted_for_good': 'deleted',
-  'course.scorm_package_added': 'added a SCORM package to',
-  'course.cmi5_package_added': 'added a cmi5 package to',
-  'course.modules_changed': 'changed the modules of',
-  'course.exported': 'exported',
-  'course.learners_exported': 'exported the learners of',
-  'course.category_renamed': 'renamed a course category of',
+  'course.survey_changed': 'changed the feedback asked for in',
+  ...COURSE_DID,
   'library_item.created': 'added',
   'library_item.updated': 'changed',
   'library_item.archived': 'archived',

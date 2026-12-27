@@ -12,10 +12,12 @@ import { useReminders } from './useReminders';
 interface DaysProps {
   of: DaysKey;
   settings: ReminderSettings;
+  /** Every change is refused while no email can go out, but for turning them off. */
+  isRefused: boolean;
   onChange: (settings: ReminderSettings) => void;
 }
 
-function Days({ of, settings, onChange }: DaysProps): JSX.Element {
+function Days({ of, settings, isRefused, onChange }: DaysProps): JSX.Element {
   return (
     <S.DaysField>
       <S.Legend>{LEGENDS[of]}</S.Legend>
@@ -25,7 +27,7 @@ function Days({ of, settings, onChange }: DaysProps): JSX.Element {
             key={choice.day}
             label={dayLabel(choice.day)}
             checked={choice.isChosen}
-            disabled={choice.isFixed}
+            disabled={isRefused || choice.isFixed}
             onChange={() => onChange(withDay(settings, of, choice))}
           />
         ))}
@@ -37,6 +39,7 @@ function Days({ of, settings, onChange }: DaysProps): JSX.Element {
 function Card({ current }: { current: Reminders }): JSX.Element {
   const { shown, isUnknown, failure, change } = useReminders(current);
   const onChange = (settings: ReminderSettings) => void change(settings);
+  const days = { settings: shown, isRefused: current.problem !== null, onChange };
   return (
     <EmailsCard
       title={TITLE}
@@ -48,8 +51,8 @@ function Card({ current }: { current: Reminders }): JSX.Element {
       failure={failure}
     >
       <S.Days>
-        <Days of="daysBefore" settings={shown} onChange={onChange} />
-        <Days of="daysAfter" settings={shown} onChange={onChange} />
+        <Days of="daysBefore" {...days} />
+        <Days of="daysAfter" {...days} />
       </S.Days>
     </EmailsCard>
   );

@@ -3,6 +3,7 @@
 import {
   LessonPage,
   LessonPicture,
+  LessonPictureParams,
   SavedPage,
   type PageDoc,
   type PictureBody,
@@ -71,3 +72,21 @@ export const sendPicture = (picture: PictureBody) => call('POST', PICTURES, Less
 /** A picture sends no header of ours, so its address names the LMS. */
 export const pictureAt = (pictureId: string): string =>
   forLms(`${PICTURES}/${pictureId}`, pageLms());
+
+/** Keep the current LMS on the private thumbnail address too. */
+export const thumbnailAt = (pictureId: string): string =>
+  forLms(`${PICTURES}/${pictureId}/thumbnail`, pageLms());
+
+/** Rebuild a local picture address with this tab's LMS, even if the saved URL named a different one. */
+export function thumbnailSource(url: URL): string | null {
+  const prefix = PICTURES + '/';
+  if (!url.pathname.startsWith(prefix)) {
+    return url.href;
+  }
+  const [pictureId, suffix, ...rest] = url.pathname.slice(prefix.length).split('/');
+  if (rest.length || (suffix !== undefined && suffix !== 'thumbnail')) {
+    return null;
+  }
+  const parsed = LessonPictureParams.safeParse({ pictureId });
+  return parsed.success ? thumbnailAt(parsed.data.pictureId) : null;
+}
