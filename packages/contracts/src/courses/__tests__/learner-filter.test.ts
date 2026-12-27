@@ -14,6 +14,7 @@ describe('which learners of a course are asked for', () => {
     (Query) => {
       expect(Query.parse({}).status).toBe('all');
       expect(Query.parse({ status: 'late' }).status).toBe('late');
+      expect(Query.parse({ status: 'not_started' }).status).toBe('not_started');
       expect(Query.safeParse({ status: 'overdue' }).success).toBe(false);
     },
   );

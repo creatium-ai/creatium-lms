@@ -99,14 +99,14 @@ Overdue. Each export is in the audit log, with the filter, the team and how many
 
 ## API
 
-| Route                                                    | Gives                                                                 |
-| -------------------------------------------------------- | --------------------------------------------------------------------- |
-| `GET /progress/summary?days=30&unit=<id>`                | The figures, each day, and the period before                          |
-| `GET /progress/units?parentId=<id>&q=`                   | Teams, with enrollments and how many are completed                    |
-| `GET /progress/courses?unit=<id>`                        | Courses, with learners and how many have completed                    |
-| `GET /progress/courses/<id>/learners?status=late`        | The learners of a course: `all`, `finished`, `late` or `not_finished` |
-| `GET /progress/courses/<id>/learners/export?status=late` | The same people as a CSV file                                         |
-| `GET /progress/learners/export?status=late&unit=<id>`    | The people of every course as a CSV file                              |
+| Route                                                    | Gives                                                                         |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `GET /progress/summary?days=30&unit=<id>`                | The figures, each day, and the period before                                  |
+| `GET /progress/units?parentId=<id>&q=`                   | Teams, with enrollments and how many are completed                            |
+| `GET /progress/courses?unit=<id>`                        | Courses, with learners and how many have completed                            |
+| `GET /progress/courses/<id>/learners?status=late`        | Filter learners by `all`, `finished`, `late`, `not_finished` or `not_started` |
+| `GET /progress/courses/<id>/learners/export?status=late` | The same people as a CSV file                                                 |
+| `GET /progress/learners/export?status=late&unit=<id>`    | The people of every course as a CSV file                                      |
 
 The two addresses for the learners of one course also take `unitId=<id>`, for one team with the
 teams under it, or `groupId=<id>`, for one group. Both at once are refused with a 400. A team the
