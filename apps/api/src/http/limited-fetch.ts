@@ -4,9 +4,10 @@ type Fetch = typeof fetch;
 
 /**
  * For whatever a sign-in server or Google answers: accounts, tokens, addresses and keys. The
- * largest public key set known here, of a provider with many customers, has 13 KB.
+ * largest public key set known here, of a provider with many customers, has 13 KB. The longest is
+ * the list of roles of a sign-in server, which can have thousands of them.
  */
-export const SIGN_IN_ANSWER_BYTES = 1024 * 1024;
+export const SIGN_IN_ANSWER_BYTES = 4 * 1024 * 1024;
 
 /** `fetch` for whoever reads an answer by itself. Only a 200 is read, and up to `most` bytes. */
 export const limitedFetch =
