@@ -79,14 +79,14 @@ const isStale = (item: LibraryItemRow, seen: Date | undefined): boolean =>
 /** The changes with the tool they name held, or undefined when that tool is not there. */
 async function withTool(
   tx: Transaction,
-  { id, organisationId }: LibraryItemRow,
+  organisationId: string,
   changes: LibraryItemChanges,
 ): Promise<LibraryItemChanges | undefined> {
   if (!changes.content) {
     return changes;
   }
   const content = await withLiveTool(tx, organisationId, changes.content);
-  return content && { ...changes, content: await withOwnPage(tx, content, id) };
+  return content && { ...changes, content };
 }
 
 async function writeChanges(
@@ -96,9 +96,11 @@ async function writeChanges(
   { content, ...rest }: LibraryItemChanges,
   changed: LibraryField[],
 ): Promise<void> {
+  // Only now is it certain to be written: a refused change must leave no copy of a page behind.
+  const columns = content ? columnsOf(await withOwnPage(tx, content, id)) : {};
   await tx
     .update(libraryItems)
-    .set({ ...rest, ...(content ? columnsOf(content) : {}), updatedAt: sql`now()` })
+    .set({ ...rest, ...columns, updatedAt: sql`now()` })
     .where(eq(libraryItems.id, id));
   await recordAudit(tx, actor, {
     action: 'library_item.updated',
@@ -124,7 +126,7 @@ export const updateLibraryItem = (
     if (!item) {
       return undefined;
     }
-    const changes = await withTool(tx, item, sent);
+    const changes = await withTool(tx, actor.organisationId, sent);
     if (!changes) {
       return 'no_such_tool';
     }

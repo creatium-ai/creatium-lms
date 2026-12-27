@@ -4,7 +4,9 @@ import { seedCourse, unnamed } from '../../__tests__/course-seeds.js';
 import { seedItem, seedModule } from '../../__tests__/module-seeds.js';
 import { PAGE_ITEM, pageDoc, seedPage } from '../../__tests__/page-seeds.js';
 import { openTestDb, type OpenTestDb, seedOrganisation } from '../../__tests__/test-db.js';
+import { saveCourseModules } from '../../courses/modules/index.js';
 import { findPage, savePage } from '../../lesson-pages/index.js';
+import { lessonPages } from '../../schema.js';
 import { addLibraryItem, updateLibraryItem } from '../index.js';
 
 const EMPTY = { published: false, kind: null, contentUrl: null, completionRule: null };
@@ -86,5 +88,40 @@ describe('a page of the library', () => {
     const { pageId } = await seedPage(t.db, org);
     const { id, updatedAt } = await added(pageId);
     expect(await changedTo(id, pageId)).toMatchObject({ pageId, updatedAt });
+  });
+});
+
+describe('a change that is refused leaves no copy of a page behind', () => {
+  const pages = () => t.db.$count(lessonPages);
+  const EARLIER = new Date('2026-01-01T00:00:00Z');
+
+  it('when someone else changed the library item meanwhile', async () => {
+    const { pageId } = await lessonPage();
+    const { id } = await added((await seedPage(t.db, org)).pageId);
+    const before = await pages();
+    const changes = { content: { ...PAGE, pageId } };
+    expect(await updateLibraryItem(t.db, unnamed(org), id, changes, EARLIER)).toBe(
+      'changed_elsewhere',
+    );
+    expect(await pages()).toBe(before);
+  });
+
+  it('and what is stored already is no conflict, however long ago it was seen', async () => {
+    const { pageId } = await seedPage(t.db, org);
+    const { id } = await added(pageId);
+    const changes = { title, content: { ...PAGE, pageId } };
+    const stored = await updateLibraryItem(t.db, unnamed(org), id, changes, EARLIER);
+    expect(stored).toMatchObject({ id, pageId });
+  });
+
+  it('when a course is not saved with an item of the library in it', async () => {
+    const { id: libraryItemId } = await added((await seedPage(t.db, org)).pageId);
+    const courseId = await seedCourse(t.db, org, { ...EMPTY, hasModules: true });
+    const before = await pages();
+    const items = [{ libraryItemId }, { id: randomUUID(), title, description: null }];
+    const modules = [{ title: 'One', items }];
+    const saved = await saveCourseModules(t.db, unnamed(org), { courseId, revision: 0, modules });
+    expect(saved).toEqual({ status: 'unknown' });
+    expect(await pages()).toBe(before);
   });
 });
