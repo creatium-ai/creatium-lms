@@ -25,7 +25,7 @@ import { dropPicture, inPlaceOfOthers } from './cover.js';
 import { asItIs, publishModules, type PublishResult } from './modules/publish.js';
 import { notDeleted } from './not-deleted.js';
 import { endUploadsFor } from './opens-another.js';
-import { refusedAsLive, WentLive, type PublishedMeanwhile } from './published-meanwhile.js';
+import { refuseUnseen, unlessLive, type PublishedMeanwhile } from './published-meanwhile.js';
 
 export { type CourseContentValues, type CourseKindName, type CourseRow, type LinkShown };
 export { type CourseChanges };
@@ -100,8 +100,8 @@ export const updateCourse = (
   id: string,
   changes: CourseChanges,
   was: CourseSeen & { wasPublished?: boolean } = {},
-): Promise<CourseUpdateResult> => {
-  const saved = db.transaction<CourseUpdateResult>(async (tx) => {
+): Promise<CourseUpdateResult> =>
+  unlessLive(db, async (tx) => {
     await holdCategories(tx, actor.organisationId, changes);
     const mine = inOrganisation(actor.organisationId, id);
     const [before] = await tx.select().from(courses).where(mine).for('update');
@@ -116,14 +116,10 @@ export const updateCourse = (
     const result = await changeCourse(tx, actor.organisationId, id, changes, actor);
     if (result.status === 'updated') {
       const isChanged = await recordChange(tx, actor, before, result.course);
-      if (isChanged && before.published && was.wasPublished === false) {
-        throw new WentLive();
-      }
+      refuseUnseen(isChanged && before.published, was.wasPublished);
     }
     return result;
   });
-  return saved.catch(refusedAsLive);
-};
 
 const changed = (
   { content: _content, ...rest }: CourseChanges,

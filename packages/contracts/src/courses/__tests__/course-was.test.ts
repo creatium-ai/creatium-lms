@@ -92,3 +92,16 @@ describe('what a course was when a change to it was begun', () => {
     expect(UpdateCourseBody.safeParse({ title: 'New', was }).success).toBe(false);
   });
 });
+
+describe('whether the course was published when a change to it was begun', () => {
+  it('goes with a change, as yes or no, and may be left out', () => {
+    const change = { title: 'New', wasPublished: false };
+    expect(UpdateCourseBody.parse(change)).toEqual(change);
+    expect(UpdateCourseBody.parse({ title: 'New' })).toEqual({ title: 'New' });
+    expect(UpdateCourseBody.safeParse({ title: 'New', wasPublished: 'no' }).success).toBe(false);
+  });
+
+  it('is no change on its own', () => {
+    expect(UpdateCourseBody.safeParse({ wasPublished: true }).success).toBe(false);
+  });
+});
