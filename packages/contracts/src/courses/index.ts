@@ -3,6 +3,8 @@ export { soonestDueAt } from './soonest-due.js';
 export * from './attempt.js';
 export * from './captions.js';
 export * from './category.js';
+export * from './certificate.js';
+export * from './certificate-details.js';
 export * from './cmi5.js';
 export * from './completion-mark.js';
 export * from './content.js';

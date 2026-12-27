@@ -1,49 +1,43 @@
 'use client';
 
-import { alpha, styled, type CSSObject, type Theme } from '@mui/material/styles';
+import { styled, type CSSObject, type Theme } from '@mui/material/styles';
 import { Dialog, SHORT_SCREEN } from '@open-lms/maker-ui';
 
 const part = (name: string): string => `& [data-overlay="${name}"]`;
 
-/** A little of the brand's teal at the top, gone by the middle of the panel. */
-const wash = ({ maker }: Theme): CSSObject => ({
-  background: `linear-gradient(${alpha(maker.scale.teal['100'], 0.32)}, ${alpha(
-    maker.scale.teal['50'],
-    0.6,
-  )} 46%, transparent), ${maker.surface.overlay}`,
+/** The way back is before the title. In the page it comes after it, as all of a dialog's tools do. */
+const head = (theme: Theme): CSSObject => ({
+  [part('head')]: { alignItems: 'center', gap: theme.maker.space.sm },
+  [part('tools')]: { order: -1, '&:empty': { display: 'none' } },
+  [part('title')]: { ...theme.typography.sectionTitle, color: theme.maker.surface.action },
 });
 
-/** The way back is before the title. In the page it comes after it, as all of a dialog's tools do. */
-const head: CSSObject = {
-  [part('head')]: { alignItems: 'center', gap: 14 },
-  [part('tools')]: { order: -1, '&:empty': { display: 'none' } },
-  [part('title')]: { fontSize: 25, lineHeight: 1.2 },
-};
-
 const sections = (theme: Theme): CSSObject => ({
-  '&[data-dividers] > *': { paddingInline: 32 },
-  '&[data-dividers] > :first-child': { padding: '28px 32px 14px', borderBottom: 0 },
-  '&[data-dividers] > :nth-child(2)': { paddingBlock: '12px 28px' },
+  '&[data-dividers] > *': { paddingInline: 28 },
+  '&[data-dividers] > :first-child': { padding: '20px 28px 10px', borderBottom: 0 },
+  '&[data-dividers] > :nth-child(2)': { paddingBlock: '8px 20px' },
   '&[data-dividers] > :nth-child(3)': {
-    padding: '18px 24px 18px 28px',
-    borderColor: alpha(theme.maker.scale.teal['700'], 0.12),
-    background: alpha(theme.maker.surface.card, 0.5),
-    borderRadius: '0 0 28px 28px',
+    padding: '12px 24px 12px 28px',
+    borderColor: theme.maker.border.default,
+    background: theme.maker.surface.actionSecondary,
+    borderRadius: 'inherit',
+    borderTopLeftRadius: 0,
+    borderTopRightRadius: 0,
   },
 });
 
-/** A phone keeps a strip of the page above it, so it reads as something over that page. */
+/** Full height on phones with room for the bottom safe area. */
 const phone: CSSObject = {
   alignSelf: 'end',
-  height: 'calc(100dvh - 24px)',
-  maxHeight: 'calc(100dvh - 24px)',
-  borderRadius: '28px 28px 0 0',
-  [part('title')]: { fontSize: 23 },
-  '&[data-dividers] > *': { paddingInline: 20 },
-  '&[data-dividers] > :first-child': { padding: '16px 12px 8px 20px' },
-  '&[data-dividers] > :nth-child(2)': { paddingBlock: '10px 24px' },
+  height: '100dvh',
+  maxHeight: '100dvh',
+  borderRadius: 0,
+  [part('title')]: { fontSize: '1.3125rem' },
+  '&[data-dividers] > *': { paddingInline: 16 },
+  '&[data-dividers] > :first-child': { padding: '16px 12px 8px 16px' },
+  '&[data-dividers] > :nth-child(2)': { paddingBlock: '4px 16px' },
   '&[data-dividers] > :nth-child(3)': {
-    padding: '16px 20px max(20px, env(safe-area-inset-bottom, 0px))',
+    padding: '12px 16px max(12px, env(safe-area-inset-bottom, 0px))',
     borderRadius: 0,
   },
 };
@@ -72,12 +66,34 @@ const onItsSide: CSSObject = {
 
 /** The panel every step of adding a lesson is in. */
 export const AddPanel = styled(Dialog)(({ theme }) => ({
-  ...wash(theme),
-  ...head,
+  background: theme.maker.surface.actionSecondary,
+  ...head(theme),
   ...sections(theme),
   ...narrow,
-  width: 'min(760px, 100%)',
-  borderRadius: 28,
-  [theme.breakpoints.down('sm')]: phone,
+  width: 'min(1080px,100%)',
+  height: 'min(540px,calc(100dvh - 64px))',
+  '&:has([data-paste])': { height: 'min(628px,calc(100dvh - 64px))' },
+  borderRadius: theme.maker.corner.container,
+  [theme.breakpoints.down('sm')]: {
+    ...phone,
+    '&:has([data-paste])': { height: '100dvh' },
+    '@media (min-height:500px)': {
+      '& [data-overlay="foot"]:has([data-initial])': { display: 'none' },
+    },
+  },
+  '&:has([data-library]:not([hidden]))': {
+    [theme.breakpoints.up('sm')]: { height: 'min(790px, calc(100dvh - 64px))' },
+    '@media (min-height: 500px)': {
+      '& [data-overlay="body"]': { display: 'flex', flexDirection: 'column', overflow: 'hidden' },
+      '&[data-dividers] > :nth-child(2)': { paddingBottom: 0 },
+      '& [data-in-dialog], & [data-library]': {
+        display: 'flex',
+        flexDirection: 'column',
+        flex: 1,
+        minHeight: 0,
+      },
+      '& [data-library] > *': { flex: 1, minHeight: 0 },
+    },
+  },
   [SHORT_SCREEN]: onItsSide,
 }));

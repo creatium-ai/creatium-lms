@@ -5,7 +5,7 @@ import type { JSX, RefObject } from 'react';
 import { shownId } from '../_package/found';
 import { PACKAGE_COPY as P } from '../_package/package-copy';
 import { ReplacedMeanwhile } from '../_package/ReplacedMeanwhile';
-import type { DraftItem } from './draft';
+import { pageOf, type DraftItem } from './draft';
 import { EDITOR_COPY as C } from './editor-copy';
 import { PackageArea } from './package-part-styles';
 import { PackagePart, useClosing } from './PackagePart';
@@ -25,6 +25,7 @@ export function ReplaceDialog(props: ReplaceDialogProps): JSX.Element {
   const upload = usePackageItem({
     host: packages,
     has: item.content.kind,
+    only: pageOf(item.content) ? 'scorm' : undefined,
     place: atItem(item),
     shown: shownId(item),
     onAdded: onReplaced,
