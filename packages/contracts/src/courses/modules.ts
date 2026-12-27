@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { Cmi5Package } from './cmi5.js';
 import { CourseContent, ItemContentInput } from './content.js';
 import { CourseParams, NO_CONTROL, oneLine, Title } from './course.js';
+import { ItemPackage } from './item-package.js';
 import { ScormPackage } from './scorm.js';
 
 export const MAX_COURSE_MODULES = 50;
@@ -34,6 +35,8 @@ export const CourseItem = z.object({
   content: CourseContent,
   /** Someone has opened it: its kind is then fixed, and removing it only hides it. */
   started: z.boolean(),
+  /** Null when it plays none. An API from before this leaves it out. */
+  package: ItemPackage.nullable().optional(),
 });
 export type CourseItem = z.infer<typeof CourseItem>;
 

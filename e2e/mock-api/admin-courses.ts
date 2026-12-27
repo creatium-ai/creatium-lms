@@ -715,7 +715,7 @@ const ROUTES: readonly Route[] = [
     method: 'POST',
     pattern: at('/deleted-courses/([^/]+)/restore'),
     access: MANAGE,
-    run: ({ state }, [id]) => restoreDeleted(state, id),
+    run: ({ state, query }, [id]) => restoreDeleted(state, id, query.get('deletion')),
   },
   {
     method: 'DELETE',

@@ -167,7 +167,9 @@ time has no end (a unique index), and rotations take turns under an advisory loc
   verified, so nobody else can spend a tool's allowance. Counted per API process.
 - **Line items.** One per tool and course, or per tool and lesson, made at the first launch:
   `GET /lti/line-items/:id`, and `GET /lti/contexts/:courseId/line-items`, the course's own
-  container named in the id_token, where `resource_link_id` asks for those of one lesson. Every
+  container named in the id_token, where `resource_link_id` asks for those of one lesson. A list
+  has 100 or as many as `limit` says, up to 1,000, and names the next page in a `Link` header with
+  `rel="next"`, which the tool uses as it is. Every
   query is held to the token's tool and organisation, and to courses and lessons that still launch
   that tool.
 - **Scores.** `POST /lti/line-items/:id/scores` (`application/vnd.ims.lis.v1.score+json`).
@@ -190,14 +192,15 @@ time has no end (a unique index), and rotations take turns under an advisory loc
 One line per event, with ids only: never a name, an address, a score or a comment. Each also
 carries the request's `reqId`.
 
-| Message              | Fields                                                                                                             |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `lti tool launched`  | `organisationId`, `userId`, `courseId`, `attemptId`, `toolId`, `launchId`, and `itemId` for a lesson               |
-| `lti launch failed`  | `launchId`, `error`, `stack` (error level): the install's own fault                                                |
-| `lti launch refused` | `organisationId`, `itemId`, `toolId`, `launchId` and `reason`: `http_address`, a lesson from when http was allowed |
-| `lti score taken`    | `toolId`, `organisationId`, `lineItemId`, `subject`                                                                |
-| `lti score ignored`  | the same and `reason`: `stale`, a score as new or newer is kept                                                    |
-| `lti score refused`  | the same and `reason`; `subject` only when the person is one the LMS knows                                         |
+| Message                     | Fields                                                                                                             |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `lti tool launched`         | `organisationId`, `userId`, `courseId`, `attemptId`, `toolId`, `launchId`, and `itemId` for a lesson               |
+| `lti launch failed`         | `launchId`, `error`, `stack` (error level): the install's own fault                                                |
+| `lti launch refused`        | `organisationId`, `itemId`, `toolId`, `launchId` and `reason`: `http_address`, a lesson from when http was allowed |
+| `lti score taken`           | `toolId`, `organisationId`, `lineItemId`, `subject`                                                                |
+| `lti score ignored`         | the same and `reason`: `stale`, a score as new or newer is kept                                                    |
+| `lti score refused`         | the same and `reason`; `subject` only when the person is one the LMS knows                                         |
+| `lti tool keys unavailable` | `toolId` and `reason` (error level): why its key set could not be read, as a code such as `ENOTFOUND`              |
 
 `subject` is the id the tool knows the person by (`lti_subjects`). A refusal's reason is one of
 `invalid_token`, `insufficient_scope`, `wrong_media_type`, `not_a_score`, `in_the_future`,

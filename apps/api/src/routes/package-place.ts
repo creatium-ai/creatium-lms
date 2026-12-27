@@ -5,20 +5,23 @@ import {
   MAX_MODULE_ITEMS,
 } from '@open-lms/contracts';
 import {
+  type AuditActor,
   type Database,
   findCourse,
   findCourseModules,
   lastDeletionOf,
   type LessonsRefusal,
+  type PackageSeen,
   type PackageTarget,
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { toCourseModules } from './course-modules.js';
 import { noSuchCourse } from './course-shapes.js';
 import { refusedChange } from './course-refused.js';
+import { assertNotReplaced, packageChanged } from './package-seen.js';
 
 /** Where an upload goes. Without a target, to a course that keeps its own content. */
-export interface Place {
+export interface Place extends PackageSeen {
   courseId: string;
   target?: PackageTarget;
 }
@@ -31,6 +34,7 @@ export interface AskedPlace extends Place {
 const REFUSED = {
   no_place: () => new ApiError('not_found', 'There is no such module or item in this course'),
   not_divided: () => new ApiError('conflict', 'Save this course with its modules first'),
+  package_changed: packageChanged,
   module_full: () =>
     new ApiError('module_full', `A module holds at most ${MAX_MODULE_ITEMS} items`),
   course_full: () =>
@@ -60,15 +64,13 @@ export async function modulesNow(
 }
 
 /** Asked before an upload is read: nobody waits for one that has nowhere to go. */
-export async function askPlace(
-  db: Database,
-  organisationId: string,
-  place: Place,
-): Promise<AskedPlace> {
+export async function askPlace(db: Database, actor: AuditActor, place: Place): Promise<AskedPlace> {
   // Before the course is looked for: a deletion between the two is then a later one, too.
   const { courseId } = place;
+  const { organisationId } = actor;
   const deletionSeen = await lastDeletionOf(db, { organisationId, courseId });
   await assertPlace(db, organisationId, place);
+  await assertNotReplaced(db, actor, place);
   return { ...place, deletionSeen };
 }
 
