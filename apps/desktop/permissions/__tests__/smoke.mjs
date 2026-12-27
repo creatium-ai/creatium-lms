@@ -148,15 +148,19 @@ try {
   assert.equal((await questions()).length, 4);
 
   const full = () =>
-    within(
-      'full screen state',
-      page.evaluate(() => Boolean(document.fullscreenElement)),
+    Promise.all(
+      [page, practice].map((frame) =>
+        within(
+          'full screen state in ' + frame.url(),
+          frame.evaluate(() => Boolean(document.fullscreenElement)),
+        ),
+      ),
     );
-  assert.equal(await full(), false);
+  assert.deepEqual(await full(), [false, false]);
   await practice.getByRole('button').click();
-  await expect.poll(full).toBe(true);
+  await expect.poll(full).toEqual([true, true]);
   await within('Escape', page.keyboard.press('Escape'));
-  await expect.poll(full).toBe(false);
+  await expect.poll(full).toEqual([false, false]);
 } finally {
   for (const server of [lms, coach]) {
     server.close();

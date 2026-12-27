@@ -160,6 +160,7 @@ async function checkFlows(app, page) {
 }
 
 async function checkGoogle(app, page) {
+  const win = await app.browserWindow(page);
   await app.evaluate(({ dialog }) => {
     dialog.messages = [];
     dialog.showMessageBox = async (_win, options) => {
@@ -168,11 +169,19 @@ async function checkGoogle(app, page) {
     };
   });
   const labels = ['Direct Google', 'Google provider'];
-  for (const [index, label] of labels.entries()) {
-    // Electron cancels this navigation and shows a dialog instead.
-    await page.getByRole('button', { name: label }).click({ noWaitAfter: true });
+  // Locate both buttons before Electron cancels the first navigation.
+  const buttons = await Promise.all(
+    labels.map((name) => page.getByRole('button', { name }).boundingBox()),
+  );
+  for (const [index, box] of buttons.entries()) {
+    assert.ok(box, labels[index]);
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await expect.poll(() => app.evaluate(({ dialog }) => dialog.messages.length)).toBe(index + 1);
-    await expect(page).toHaveURL(origin + '/signed-out');
+    await expect
+      .poll(() => win.evaluate((w) => w.webContents.getURL()))
+      .toBe(origin + '/signed-out');
+    const heading = await page.evaluate(() => window.document.querySelector('h1')?.innerText);
+    assert.equal(heading, 'Sign in');
   }
   const messages = await app.evaluate(({ dialog }) => dialog.messages);
   assert.equal(messages.length, 2);

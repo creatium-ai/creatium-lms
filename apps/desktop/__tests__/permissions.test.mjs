@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
 import { newSite, openStore } from '../background/store.mjs';
 import { deviceQuestion, lessonPermissions, saveAnswer } from '../permissions.mjs';
 
@@ -182,4 +183,27 @@ test('one click allows one full screen request in that window and Escape exits',
   page.executeJavaScriptInIsolatedWorld = async (_id, scripts) => (code = scripts[0].code);
   page.emit('before-input-event', {}, { type: 'keyDown', key: 'Escape' });
   assert.match(code, /exitFullscreen/);
+});
+
+test('Escape in the focused lesson frame exits full screen and stops listening', () => {
+  const { page } = setup();
+  const document = new EventEmitter();
+  document.addEventListener = document.on;
+  document.removeEventListener = document.off;
+  document.fullscreenElement = {};
+  let exits = 0;
+  document.exitFullscreen = async () => {
+    exits++;
+  };
+  page.focusedFrame = { executeJavaScript: async (code) => runInNewContext(code, { document }) };
+  page.emit('enter-html-full-screen');
+  document.emit('fullscreenchange');
+  document.emit('keydown', { key: 'Enter' });
+  assert.equal(exits, 0);
+  document.emit('keydown', { key: 'Escape' });
+  assert.equal(exits, 1);
+  document.fullscreenElement = null;
+  document.emit('fullscreenchange');
+  assert.equal(document.listenerCount('keydown'), 0);
+  assert.equal(document.listenerCount('fullscreenchange'), 0);
 });

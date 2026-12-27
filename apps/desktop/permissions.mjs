@@ -74,6 +74,25 @@ async function delegated(page, frame, features) {
   return page.executeJavaScriptInIsolatedWorld(1, [{ code }]);
 }
 
+// A focused lesson can receive Escape directly, without a window key event.
+function listenForEscape(frame) {
+  const code = `(() => {
+    function escape(event) {
+      if (event.key === 'Escape' && document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+    document.addEventListener('keydown', escape, true);
+    document.addEventListener('fullscreenchange', function changed() {
+      if (!document.fullscreenElement) {
+        document.removeEventListener('keydown', escape, true);
+        document.removeEventListener('fullscreenchange', changed);
+      }
+    });
+  })()`;
+  void frame.executeJavaScript(code).catch(() => {});
+}
+
 function fullscreen(page) {
   let until = 0;
   const reset = () => (until = 0);
@@ -84,6 +103,7 @@ function fullscreen(page) {
   });
   page.on('blur', reset);
   page.on('did-start-navigation', reset);
+  page.on('enter-html-full-screen', () => listenForEscape(page.focusedFrame ?? page.mainFrame));
   page.on('before-input-event', (_event, input) => {
     if (input.type === 'keyDown' && input.key === 'Escape') {
       reset();
