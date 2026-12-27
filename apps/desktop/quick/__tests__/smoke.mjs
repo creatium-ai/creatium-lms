@@ -81,7 +81,10 @@ try {
     w.setResizable(true);
     w.setSize(390, 360);
   });
-  await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(390);
+  // A native window can round by one CSS pixel on a scaled display.
+  const difference = () => page.evaluate(() => Math.abs(window.innerWidth - 390));
+  await expect.poll(difference).toBeLessThanOrEqual(1);
+  assert.ok(await page.evaluate(() => document.body.scrollWidth <= window.innerWidth));
   await capture(page, 'quick-small');
   await input.press('Enter');
   await expect(site).toHaveURL(new RegExp('/items/' + other + '$'));
