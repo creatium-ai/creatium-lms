@@ -11,6 +11,8 @@ export const INVITE_LIMITS = {
   expiryDays: 7,
   /** The shortest wait between two sends to the same person. */
   resendSeconds: 60,
+  /** After this an invite whose mail has no answer yet is not on its way any more. */
+  answerSeconds: 45,
   token: 200,
   /** A first password chosen through a link. The sign-in server's own rules come on top. */
   passwordMin: 8,
@@ -30,6 +32,12 @@ export type InviteOutcome = z.infer<typeof InviteOutcome>;
 export const MAIL_OUTCOMES = ['sent', 'not_configured', 'failed'] as const;
 export const MailOutcome = z.enum(MAIL_OUTCOMES);
 export type MailOutcome = z.infer<typeof MailOutcome>;
+
+/**
+ * Beside `failed`: the mail server had the whole mail and never answered, or the time was up while
+ * the mail was on its way. It may arrive all the same.
+ */
+const Unsure = z.boolean().optional();
 
 /** Where the person lands after sign-in: the admin portal when a role of theirs opens it. */
 export const INVITE_LANDINGS = ['/admin', '/'] as const;
@@ -61,6 +69,7 @@ export const InviteResult = z.object({
   outcome: InviteOutcome,
   personId: z.guid().optional(),
   mail: MailOutcome.optional(),
+  unsure: Unsure,
   link: z.string().optional(),
   deactivated: z.boolean().optional(),
   hasSignedIn: z.boolean().optional(),
@@ -89,12 +98,15 @@ export const PersonInvite = z.object({
   sendCount: z.number().int().min(1),
   /** How the last mail went. */
   mail: MailOutcome,
+  /** No answer is known: until `answerSeconds` after `sentAt` the mail may still be on its way. */
+  unsure: Unsure,
 });
 export type PersonInvite = z.infer<typeof PersonInvite>;
 
 /** A new link was made and the one before it stopped working. */
 export const InviteResendResponse = z.object({
   mail: MailOutcome,
+  unsure: Unsure,
   link: z.string().optional(),
   sentAt: z.iso.datetime(),
   nextResendAt: z.iso.datetime(),
