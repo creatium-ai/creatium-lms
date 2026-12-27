@@ -30,12 +30,8 @@ at step 3 and set it on `api`. On Coolify and Dokploy, set it in the project's e
 4. Restart the API. `/ready` shows `aiProvider: false` when the install key cannot be used, and the
    log names the setting to fix.
 
-With Compose, "restart" on this page means making the container again. A plain
-`docker compose restart` keeps the old settings:
-
-```sh
-docker compose --env-file .env -f deploy/compose/docker-compose.yml up -d --no-deps api
-```
+With Compose, "restart" on this page means [these lines](upgrade.md#restart-with-new-settings). A plain
+`docker compose restart` keeps the old settings.
 
 Keep a copy of the install key apart from the database backup. Without it nobody can open the saved
 keys, and each one has to be entered again. It is not the LTI key: see
