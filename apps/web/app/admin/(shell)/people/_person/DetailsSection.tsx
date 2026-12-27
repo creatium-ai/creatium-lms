@@ -3,6 +3,7 @@
 import { PEOPLE_LIMITS, type Person } from '@open-lms/contracts';
 import { Avatar, SectionCard, TextField } from '@open-lms/maker-ui';
 import { useEffect, useState, type JSX, type ReactNode } from 'react';
+import { SavedByOthers } from '../../../_form/SavedByOthers';
 import { TouchButton } from '../../../_ui/TouchButton';
 import { nameOf } from '../_copy/people';
 import { EMAIL_FIXED_HINT } from '../_copy/reasons';
@@ -43,6 +44,7 @@ function EditForm(props: EditFormProps): JSX.Element {
         error={form.errors.email}
         onChange={(event) => form.setEmail(event.target.value)}
       />
+      <SavedByOthers what="person" theirs={form.theirs} />
       <S.Buttons>
         <TouchButton type="submit" loading={saving} busyLabel="Saving">
           Save

@@ -30,7 +30,8 @@ function isStale(shown: Person, action: PersonAction, result: SentResult): boole
   if (result.kind === 'done') {
     return changedBehindYou(shown, action, result.person);
   }
-  return result.kind === 'refused' && result.person !== null
+  // Another email is told in the form, beside what was typed.
+  return result.kind === 'refused' && result.reason !== 'email_moved' && result.person !== null
     ? changedBehindYou(shown, null, result.person)
     : false;
 }
