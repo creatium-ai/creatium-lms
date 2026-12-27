@@ -3,6 +3,7 @@ import { createHmac } from 'node:crypto';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { stopInTurn } from './stop-in-turn.mjs';
 
 function derive(key, purpose) {
   if (!key || key.trim().length < 32)
@@ -240,31 +241,32 @@ export function settings(env) {
 
 async function start({ caddy, api, keycloak, web, files }) {
   const home = mkdtempSync(tmpdir() + '/lms-');
-  const children = [];
+  const services = [];
   let stopping = false;
 
   // Each service has its own process group, including Keycloak's background setup scripts.
+  function signal({ pid }, name) {
+    if (!pid) return;
+    try {
+      process.kill(-pid, name);
+    } catch (error) {
+      if (error.code !== 'ESRCH') throw error;
+    }
+  }
+
   function stop(code) {
     if (stopping) return;
     stopping = true;
     process.exitCode = code;
-    function signalAll(signal) {
-      for (const child of children) {
-        if (!child.pid) continue;
-        try {
-          process.kill(-child.pid, signal);
-        } catch (error) {
-          if (error.code !== 'ESRCH') throw error;
-        }
-      }
-    }
-    signalAll('SIGTERM');
-    setTimeout(() => signalAll('SIGKILL'), 8000).unref();
+    void stopInTurn(services, (service) => signal(service, 'SIGTERM'));
+    // Work that has begun may end, but a crash is not left waiting for it: the host starts anew.
+    const longest = code === 0 ? 55_000 : 8_000;
+    setTimeout(() => services.forEach((each) => signal(each, 'SIGKILL')), longest).unref();
   }
   process.on('SIGTERM', () => stop(0));
   process.on('SIGINT', () => stop(0));
 
-  function run(command, args, env, cwd) {
+  function run(name, command, args, env, cwd) {
     if (stopping) return;
     const child = spawn(command, args, {
       cwd,
@@ -272,7 +274,8 @@ async function start({ caddy, api, keycloak, web, files }) {
       stdio: 'inherit',
       env: { PATH: process.env.PATH, ...env, HOME: home, NODE_ENV: 'production' },
     });
-    children.push(child);
+    const ended = new Promise((resolve) => child.on('exit', resolve).on('error', resolve));
+    services.push({ name, pid: child.pid, ended });
     child.on('error', ({ code }) => {
       console.error(`${command} could not start (${code})`);
       stop(1);
@@ -301,20 +304,21 @@ async function start({ caddy, api, keycloak, web, files }) {
   }
 
   try {
-    run('caddy', ['run', '--config', '/app/Caddyfile'], caddy);
+    run('caddy', 'caddy', ['run', '--config', '/app/Caddyfile'], caddy);
     if (files)
       run(
+        'files',
         '/app/seaweedfs-start.sh',
         ['--loopback'],
         { ...files, S3_CONFIG_PATH: home + '/s3.json' },
         '/data',
       );
-    run('node', ['--import', './dist/instrument.js', 'dist/index.js'], api, '/app/api');
+    run('api', 'node', ['--import', './dist/instrument.js', 'dist/index.js'], api, '/app/api');
     // The API starts listening only after migrations and schema creation.
     await waitFor(web.API_BASE_URL + '/health');
-    run('/opt/keycloak/bin/keycloak-start.sh', ['--optimized'], keycloak);
+    run('keycloak', '/opt/keycloak/bin/keycloak-start.sh', ['--optimized'], keycloak);
     await waitFor(web.OIDC_INTERNAL_ISSUER);
-    run('node', ['apps/web/server.js'], web, '/app/web');
+    run('web', 'node', ['apps/web/server.js'], web, '/app/web');
   } catch {
     // A spawn error can include the value of an environment variable.
     console.error('Could not start the trial services');

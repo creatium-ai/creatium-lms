@@ -46,7 +46,7 @@ COPY --from=build /out ./api
 COPY --from=build /repo/apps/web/.next/standalone ./web
 COPY --from=build /repo/apps/web/.next/static ./web/apps/web/.next/static
 COPY --from=build /repo/apps/web/public ./web/apps/web/public
-COPY deploy/one-container/start.mjs deploy/one-container/Caddyfile ./
+COPY deploy/one-container/start.mjs deploy/one-container/stop-in-turn.mjs deploy/one-container/Caddyfile ./
 COPY deploy/docker/seaweedfs-start.sh ./
 # Not COPY --chmod: DigitalOcean's builder ignores it, and the scripts could not start.
 RUN chmod 755 /app/*.sh /opt/keycloak/bin/*.sh \

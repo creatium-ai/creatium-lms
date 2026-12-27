@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHmac, randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -361,6 +369,7 @@ for (const end of ['web exits cleanly', 'SIGTERM', 'API exits before listening']
     t.after(() => rmSync(dir, { recursive: true, force: true }));
     const file = (name) => join(dir, name);
     for (const service of ['api', 'web']) mkdirSync(file(service));
+    copyFileSync('deploy/one-container/stop-in-turn.mjs', file('stop-in-turn.mjs'));
     const supervisor = readFileSync('deploy/one-container/start.mjs', 'utf8')
       .replaceAll('/app/', dir + '/')
       .replace('/opt/keycloak/bin/', dir + '/')
