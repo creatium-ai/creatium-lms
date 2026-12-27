@@ -69,7 +69,11 @@ async function reportedWith(answers: readonly Result[], signInPath: string | nul
 const asksBeforeLeaving = (): boolean =>
   !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
 
+const reveal = vi.fn();
+
 beforeEach(() => {
+  // As in Chrome, where it answers with a promise.
+  Element.prototype.scrollIntoView = reveal.mockReset().mockResolvedValue(undefined);
   resetNavigation(`/courses/${COURSE_ID}`);
   vi.mocked(readCourse)
     .mockReset()
@@ -93,6 +97,12 @@ describe('a result whose sign-in ended', () => {
     const link = screen.getByRole('link', { name: 'Sign in in a new tab' });
     expect(link.getAttribute('href')).toBe(`${SIGN_IN}?returnTo=%2Fcourses`);
     expect(link.getAttribute('target')).toBe('_blank');
+  });
+
+  it('is brought into view: on a phone the coach fills the screen', async () => {
+    await reportedWith([SIGNED_OUT]);
+    expect(reveal).toHaveBeenCalledWith({ block: 'center' });
+    expect(reveal.mock.contexts[0]).toHaveProperty('textContent', expect.stringMatching(/sign-in/));
   });
 
   it('is saved as it was, once the learner is signed in again', async () => {

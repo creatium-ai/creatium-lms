@@ -71,6 +71,7 @@ const REPORT = {
 };
 
 beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn();
   resetNavigation(`/courses/${COURSE_ID}`);
   vi.mocked(readCourse)
     .mockReset()

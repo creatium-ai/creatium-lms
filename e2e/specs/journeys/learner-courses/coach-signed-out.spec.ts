@@ -10,7 +10,6 @@ import { LearnerPage } from '../../../pages/learner-page';
 
 const COACH = 'Giving feedback';
 const REFUSED = [/HTTP 40[134]: /, /status of 40[134]/];
-const LOST = [/request failed: \S+\/result/, /ERR_FAILED/];
 const SAVE_AGAIN = 'Save again';
 const SCORE = 'Practice score: 80%';
 
@@ -39,12 +38,13 @@ test.describe('a coaching result whose sign-in ended', () => {
     request,
     signInAs,
   }) => {
-    const page = await pageExpecting([...REFUSED, ...LOST]);
+    const page = await pageExpecting(REFUSED);
     const token = await signInAs('learner');
     const { learner, coach } = await heldResult(page, request, token);
 
     await test.step('it is kept on the page, and in no storage', async () => {
       await expect(coach.getByText('The session is over')).toBeVisible();
+      await expect(learner.button(SAVE_AGAIN)).toBeInViewport({ ratio: 1 });
       await expectNoA11yViolations(page);
       await expectNoHorizontalOverflow(page);
       const kept = await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]));
@@ -59,11 +59,12 @@ test.describe('a coaching result whose sign-in ended', () => {
     });
     await test.step('an answer that got lost can be asked for again', async () => {
       await change(request, token, { action: 'restore' });
-      await loseAnswers(page, '/learner-api/me/launches/*/result');
+      const letThrough = await loseAnswers(page, '/learner-api/me/launches/*/result');
       await learner.button(SAVE_AGAIN).click();
       await expect(learner.main.getByText(/did not save/)).toBeVisible();
       const { completedAt } = await stored(request, token, COURSE_IDS.feedback);
       expect(completedAt).not.toBeNull();
+      await letThrough();
       await learner.button(SAVE_AGAIN).click();
       await expect(learner.completed).toBeVisible();
       await expect(learner.main.getByText(SCORE)).toBeVisible();
