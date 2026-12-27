@@ -33,7 +33,7 @@ const actorOf = (made: Awaited<ReturnType<typeof createLms>>) => {
   return made.actor;
 };
 
-it('makes a finished LMS with the account as its active admin', async () => {
+it('makes an LMS with the account as its active admin, and its setup still to do', async () => {
   const asked = wanted({ look: { mainColor: '#224466', accentColor: '#EBB136' } });
   const { organisationId, id } = actorOf(await createLms(t.db, asked));
 
@@ -59,7 +59,7 @@ it('makes a finished LMS with the account as its active admin', async () => {
     .select()
     .from(organisationSetups)
     .where(eq(organisationSetups.organisationId, organisationId));
-  expect(setups).toHaveLength(1);
+  expect(setups).toEqual([]);
   const events = await t.db
     .select({ action: auditEvents.action })
     .from(auditEvents)

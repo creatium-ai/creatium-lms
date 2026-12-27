@@ -3,24 +3,40 @@
 // tests that change people do not see each other.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { setTimeout as wait } from 'node:timers/promises';
-import type { MailOutcome, MailSettings, Permission, Person } from '@open-lms/contracts';
+import type {
+  CourseEmailsBody,
+  MailOutcome,
+  MailSettings,
+  Permission,
+  Person,
+  RemindersBody,
+} from '@open-lms/contracts';
 import { failure, invalid, withBody, withId, type Answer, type SentCode } from './answers.ts';
 import { GROUP_ROUTES } from './groups.ts';
 import { seedGroups, type MockGroup } from './groups-data.ts';
 import { INVITE_ROUTES } from './invites.ts';
+import { COURSE_EMAIL_ROUTES } from './course-emails.ts';
 import { MAIL_ROUTES } from './mail.ts';
+import { REMINDER_ROUTES } from './reminders.ts';
 import { IMPORT_ROUTES } from './people-import.ts';
 import type { CodeState } from './people-import-code.ts';
 import { treeNow } from './org-tree.ts';
 import { seedPeople } from './people-data.ts';
 import { readChanges, readNewPerson, readQuery, readRole } from './people-input.ts';
-import { holdsUnitRole, listed, peopleOverUnits, unitRolesOf, unitsOf } from './people-teams.ts';
+import { learningNow } from './person-learning.ts';
+import {
+  letManage,
+  listed,
+  peopleOverUnits,
+  pickedByUnitRole,
+  unitRolesOf,
+  unitsOf,
+} from './people-teams.ts';
 import {
   createPerson,
   deactivatePerson,
   giveRole,
   listPeople,
-  NO_ROLE,
   permissionsOf,
   reactivatePerson,
   removeRole,
@@ -45,10 +61,12 @@ export type PeopleControl =
   | { op: 'slow'; q: string; ms: number }
   | { op: 'edit'; id: string; patch: Partial<Person> }
   | { op: 'remove'; id: string }
+  /** Someone of the organisation manages these units from now on. */
+  | { op: 'manages'; id: string; units: string[] }
   | { op: 'editGroup'; id: string; patch: Partial<MockGroup> }
   | { op: 'removeGroup'; id: string }
   /** How every invite mail goes from now on. `not_configured` also turns `/mail/status` off. */
-  | { op: 'mail'; mode: MailOutcome }
+  | { op: 'mail'; mode: MailOutcome; needsKey?: true }
   /** Whether the install was told its web address. Without it no invite link can be made. */
   | { op: 'web'; known: boolean }
   /** Whether invites make each person's sign-in account, as the answers to an invite say. */
@@ -70,6 +88,12 @@ export interface State {
   nobodyListed: boolean;
   mail: MailOutcome;
   mailSettings?: MailSettings['settings'];
+  /** The made-up password of those settings. No answer has it. */
+  mailPassword?: string;
+  courseEmails?: CourseEmailsBody;
+  reminders?: RemindersBody;
+  /** The install has no key to seal a mail password with. */
+  mailNeedsKey?: MailSettings['needsKey'];
   webKnown: boolean;
   /** As an install whose invites make each person's sign-in account. */
   makesAccounts: boolean;
@@ -171,14 +195,10 @@ async function list(call: Call): Promise<Answer> {
     await wait(call.state.slow.ms);
   }
   const people = call.state.nobodyListed ? [] : call.state.people.map(shown);
-  // A role over one unit counts: its holder is not only a learner.
-  const asked =
-    filter.value.role === NO_ROLE
-      ? people.filter((person) => !holdsUnitRole(treeNow(call.token), person.id))
-      : people;
-  const { items, nextCursor } = listPeople(asked, filter.value);
   const tree = treeNow(call.token);
   const units = unitsOf(callerOf(call.token));
+  const asked = pickedByUnitRole({ tree, units }, people, filter.value.role);
+  const { items, nextCursor } = listPeople(asked, filter.value);
   return {
     status: 200,
     body: { items: items.map((person) => listed(tree, units, person)), nextCursor },
@@ -209,7 +229,9 @@ const ROUTES: Route[] = [
     run: (call, parts) =>
       withId(parts, (id) => {
         const person = call.state.people.find((candidate) => candidate.id === id);
-        return person ? { status: 200, body: shown(person) } : failure('not_found');
+        return person
+          ? { status: 200, body: { ...shown(person), learning: learningNow(call.token, id) } }
+          : failure('not_found');
       }),
   },
   {
@@ -259,15 +281,20 @@ const ROUTES: Route[] = [
   ...GROUP_ROUTES,
   ...INVITE_ROUTES,
   ...MAIL_ROUTES,
+  ...COURSE_EMAIL_ROUTES,
+  ...REMINDER_ROUTES,
   ...IMPORT_ROUTES,
 ];
 
 export function send(res: ServerResponse, { status, body }: Answer): void {
-  res.writeHead(status, { 'content-type': 'application/json', 'x-request-id': BROKEN_REQUEST_ID });
-  res.end(status === 204 ? undefined : JSON.stringify(body));
+  const isFile = typeof body === 'string';
+  const type = isFile ? 'text/csv; charset=utf-8' : 'application/json';
+  res.writeHead(status, { 'content-type': type, 'x-request-id': BROKEN_REQUEST_ID });
+  const text = isFile ? body : JSON.stringify(body);
+  res.end(status === 204 ? undefined : text);
 }
 
-async function readText(req: IncomingMessage): Promise<string> {
+export async function readText(req: IncomingMessage): Promise<string> {
   const chunks: Buffer[] = [];
   for await (const chunk of req) {
     chunks.push(chunk as Buffer);
@@ -286,6 +313,7 @@ function setAnswering(state: State, command: PeopleControl): boolean {
     state.failure = command.mode;
   } else if (command.op === 'mail') {
     state.mail = command.mode;
+    state.mailNeedsKey = command.needsKey;
   } else if (command.op === 'web') {
     state.webKnown = command.known;
   } else if (command.op === 'accounts') {
@@ -324,11 +352,17 @@ function control(state: State, command: PeopleControl): void {
 }
 
 async function answerControl(req: IncomingMessage, url: URL): Promise<Answer> {
-  const state = stateFor(url.searchParams.get('token') ?? '');
+  const token = url.searchParams.get('token') ?? '';
+  const state = stateFor(token);
   if (url.pathname === LOG_PATH) {
     return { status: 200, body: { log: state.log } };
   }
-  control(state, (await readJson(req)) as PeopleControl);
+  const command = (await readJson(req)) as PeopleControl;
+  if (command.op === 'manages') {
+    letManage(treeNow(token), state.people, command);
+  } else {
+    control(state, command);
+  }
   return { status: 200, body: { status: 'ok' } };
 }
 
@@ -363,8 +397,7 @@ async function run(
   if (me?.status === 'deactivated') {
     return failure('deactivated');
   }
-  const allowed = permissionsOf(me?.roles.map((held) => held.role) ?? []).includes(route.access);
-  if (!allowed && !call.overUnits) {
+  if (!permissionsNow(call.token).includes(route.access) && !call.overUnits) {
     return failure('forbidden');
   }
   try {
@@ -442,8 +475,9 @@ export function permissionsNow(token: string): string[] {
 
 /** The people and groups routes, which share one organisation per token. */
 export const isPeoplePath = (pathname: string): boolean =>
-  /^\/(?:people|groups|invites|mail|admin\/mail)(?:\/|$)/.test(pathname) ||
-  pathname.startsWith('/__people/');
+  /^\/(?:people|groups|invites|mail|admin\/mail|admin\/course-emails|admin\/reminders)(?:\/|$)/.test(
+    pathname,
+  ) || pathname.startsWith('/__people/');
 
 /** Answers one people request, or one of a test's control requests. */
 export async function answerPeople(

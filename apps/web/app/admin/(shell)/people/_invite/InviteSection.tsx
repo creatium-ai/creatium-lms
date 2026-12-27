@@ -9,7 +9,7 @@ import { isWaiting } from '../_person/rules';
 import * as P from '../_person/styles';
 import { ExactWhen, Since, useExpired } from './InvitedWhen';
 import { InviteOutcome } from './InviteOutcome';
-import { useInviteActions, type InviteActions, type Invitee } from './useInviteActions';
+import type { InviteActions, Invitee } from './useInviteActions';
 
 type NotMailed = Exclude<PersonInvite['mail'], 'sent'>;
 
@@ -87,6 +87,7 @@ function InviteButtons({ who, actions }: { who: Invitee; actions: InviteActions 
 
 export interface InviteSectionProps {
   person: Person;
+  actions: InviteActions;
   /** The viewer may change this person's invite (`canChangeInvite`); the API decides in the end. */
   canManage: boolean;
 }
@@ -95,8 +96,7 @@ export interface InviteSectionProps {
  * The invite of a person who has yet to sign in: when it went out, and the ways to send it, send
  * it again or cancel it. How the last of those ended stays on the page after the card is gone.
  */
-export function InviteSection({ person, canManage }: InviteSectionProps): JSX.Element {
-  const actions = useInviteActions();
+export function InviteSection({ person, actions, canManage }: InviteSectionProps): JSX.Element {
   const { invite } = person;
   const who: Invitee = {
     id: person.id,

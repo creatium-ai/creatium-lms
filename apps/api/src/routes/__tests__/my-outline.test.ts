@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
 import {
   AttemptProgress,
   ErrorBody,
@@ -59,6 +60,12 @@ const outline = ({ learner, course }: Learning, as = learner) =>
   as.call('get', `/me/courses/${course.courseId}/outline`);
 const launch = ({ learner, course }: Learning, itemId: string, as = learner) =>
   as.call('post', `/me/courses/${course.courseId}/items/${itemId}/launch`);
+
+const unpublish = ({ course }: Learning) =>
+  w.db
+    .update(schema.courses)
+    .set({ published: false })
+    .where(eq(schema.courses.id, course.courseId));
 
 describe('GET /me/courses/:courseId/outline', () => {
   it('says what the course is made of, without an address and without starting it', async () => {
@@ -178,6 +185,18 @@ describe('POST /me/courses/:courseId/items/:itemId/launch', () => {
     expect(codeOf(await launch(l, l.course.items[0]))).toEqual([404, 'not_found']);
     const stranger = await w.actor();
     expect(codeOf(await launch(l, l.course.items[1], stranger))).toEqual([403, 'not_enrolled']);
+  });
+
+  it('tells someone who is in an item that was taken out that the item is gone, not the course', async () => {
+    const l = await learning([{ title: 'Out' }, { title: 'Stays' }]);
+    const open = ItemLaunchResponse.parse((await launch(l, l.course.items[0])).body);
+    await hideItem(w.db, l.course.items[0]);
+
+    const finish = () => l.learner.call('post', `/me/attempts/${open.attempt.attemptId}/complete`);
+    expect(codeOf(await finish())).toEqual([404, 'not_found']);
+
+    await unpublish(l);
+    expect(codeOf(await finish())).toEqual([409, 'course_not_published']);
   });
 
   it('takes the course for the item of a course that was never divided', async () => {

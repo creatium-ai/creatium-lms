@@ -11,7 +11,7 @@ import { checkCacheControl } from './cache-control.js';
 import { checkMcpFlag, type McpFlag } from './mcp-flag.js';
 import { rawBodyOf, type RawBody } from './raw-body.js';
 import { keepShapes, type ForTheDocument } from './route-shapes.js';
-import { requestIdOf, requestLog, silentLog, type Log } from './request-context.js';
+import { goneSignal, requestIdOf, requestLog, silentLog, type Log } from './request-context.js';
 
 export { allows, anyOf, overUnits } from './access.js';
 export type { Access, AnyOf, Authenticate, UnitAccess } from './access.js';
@@ -31,6 +31,8 @@ export interface RouteInput<A extends Access, P, Q, B> extends Reach<A> {
   raw: RawBody;
   /** Domain events; each line already carries the request's id and the caller. */
   log: Log;
+  /** Ends when nobody waits for the answer any more. */
+  readonly gone: AbortSignal;
 }
 
 export interface RouteSpec<A extends Access, P, Q, B, R> extends ForTheDocument {
@@ -45,6 +47,10 @@ export interface RouteSpec<A extends Access, P, Q, B, R> extends ForTheDocument 
   bodySize?: 'small';
   /** An authorised caller's upload can be refused before the JSON body is read. */
   beforeBody?: (principal: Principal) => Promise<void>;
+  /** Express also runs GET for HEAD. Refuse it when the handler has side effects. */
+  noHead?: true;
+  /** For a route that adds nothing to the company, so it also works while a move finishes. */
+  whileMoveFinishes?: true;
   /** The media type of a body the handler reads itself, from `raw`. Not together with `body`. */
   rawBody?: string;
   /**
@@ -64,7 +70,7 @@ export interface RouteSpec<A extends Access, P, Q, B, R> extends ForTheDocument 
    * `public` is refused unless `access` is `public` too: see `checkCacheControl`.
    * Without it, a route that needs sign-in answers `no-store` and a public one sends none.
    */
-  cacheControl?: 'no-store' | `public, max-age=${number}`;
+  cacheControl?: 'no-store' | 'private, no-store' | `public, max-age=${number}`;
   /** Offers the route as an MCP tool too; see docs/architecture/mcp-server.md. */
   mcp?: McpFlag | McpFlag[];
   handler: (input: RouteInput<A, P, Q, B>) => NoInfer<R> | Promise<NoInfer<R>>;
@@ -104,6 +110,9 @@ export interface Api {
   /** The routes flagged `mcp`. */
   readonly tools: readonly RouteTool[];
 }
+
+/** Throws when nothing in the company may change right now. Reading always works. */
+export type MayChange = (organisationId: string) => Promise<void>;
 
 interface Refusable extends Pick<RouteInfo, 'path' | 'access'> {
   params?: ZodType;
@@ -166,12 +175,16 @@ function routeRunner<A extends Access, P, Q, B, R>(
   spec: RouteSpec<A, P, Q, B, R>,
   authenticate: Authenticate,
   log: Log,
+  requireMayChange: MayChange,
 ) {
   // The HTTP route and its MCP tool run these same steps, so a tool cannot skip one.
   return async (req: Request, res: Response, sources: Sources, as = authenticate): Promise<R> => {
     const routeLog = requestLog(log, res);
     const refused = () => logRefusal(routeLog, spec, sources.params);
     const caller = await whoMayCall(spec.access, req, res, as, refused);
+    if (caller.principal && spec.method !== 'get' && !spec.whileMoveFinishes) {
+      await requireMayChange(caller.principal.organisationId);
+    }
     if (caller.principal && spec.beforeBody) {
       await spec.beforeBody(caller.principal);
     }
@@ -181,6 +194,7 @@ function routeRunner<A extends Access, P, Q, B, R>(
       requestId: requestIdOf(res),
       ...input,
       log: routeLog,
+      gone: goneSignal(res),
       get clientAddress() {
         return clientAddress(req.socket.remoteAddress ?? '', req.get('x-forwarded-for'));
       },
@@ -195,6 +209,7 @@ export function createApi(
   app: Pick<Express, Method>,
   authenticate: Authenticate,
   log: Log = silentLog,
+  requireMayChange: MayChange = () => Promise.resolve(),
 ): Api {
   const routes: RouteInfo[] = [];
   const tools: RouteTool[] = [];
@@ -206,11 +221,15 @@ export function createApi(
       const flags = checkMcpFlag(spec, routes);
       checkCacheControl(spec);
       routes.push(keepShapes({ method, path, access, ...(mcp && { mcp }) }, spec));
-      const run = routeRunner(spec, authenticate, log);
+      const run = routeRunner(spec, authenticate, log, requireMayChange);
       for (const mcp of flags) {
         tools.push({ method, path, access, mcp, params, query, run });
       }
       app[spec.method](spec.path, async (req, res) => {
+        if (spec.noHead && req.method === 'HEAD') {
+          res.status(405).set('Allow', 'GET').set('Cache-Control', 'no-store').end();
+          return;
+        }
         await answer(spec, await run(req, res, req), req, res);
       });
     },

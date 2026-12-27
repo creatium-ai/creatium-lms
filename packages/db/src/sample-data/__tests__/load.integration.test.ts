@@ -76,7 +76,7 @@ describe('loading', () => {
       .select()
       .from(schema.organisations)
       .where(eq(schema.organisations.id, SAMPLE_ORGANISATION_ID));
-    expect(org.name).toBe('Sample organisation');
+    expect(org.name).toBe('Sample organization');
     expect(org.createdAt).toEqual(new Date('2026-05-25T09:00:00Z'));
     expect(await t.db.select().from(schema.organisationSetups)).toEqual([
       {
@@ -130,9 +130,12 @@ describe('loading', () => {
     expect(stored).toEqual({
       // None: nobody has opened a course through the API.
       attempts: 0,
+      // None: nobody has picked one.
+      active_courses: 0,
       // None: no course of the sample plays an uploaded file.
       videos: 0,
       video_playback_grants: 0,
+      video_captions: 0,
       // None: a load is not something someone did.
       audit_events: 0,
       // None: a token is the digest of a secret, and an invented one would be a credential.
@@ -167,6 +170,9 @@ describe('loading', () => {
       course_items: counts['course items'],
       // None yet: an author adds what the organisation has.
       library_items: 0,
+      // None, as for library items: an author writes a page in the LMS.
+      lesson_pages: 0,
+      lesson_pictures: 0,
       enrolments: counts.enrolments,
       enrolment_rules: 0,
       enrolment_rule_coverage: 0,
@@ -204,6 +210,10 @@ describe('loading', () => {
       lti_results: 0,
       lti_access_tokens: 0,
       lti_subjects: 0,
+      // None: the sample sends nobody an email.
+      course_email_settings: 0,
+      due_reminder_settings: 0,
+      mail_queue: 0,
       // None: an organisation without a row has the defaults.
       mcp_settings: 0,
       // Kept by triggers: a row for each unit and each unit above it, itself included.
@@ -214,9 +224,11 @@ describe('loading', () => {
       organisation_setups: counts['completed setup'],
       // The sample is loaded directly, without a public sign-up or an emailed code.
       company_sign_ups: 0,
+      company_arrivals: 0,
       company_moves: 0,
       // None: an invite ends in a link someone could open.
       person_invites: 0,
+      calendar_links: 0,
       role_assignments: counts.roles,
       role_skill_targets: counts['skill targets'],
       skills: counts.skills,

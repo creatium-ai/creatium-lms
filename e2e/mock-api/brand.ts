@@ -46,7 +46,7 @@ async function bodyOf(req: IncomingMessage): Promise<object> {
 }
 
 /** What comes after the `~` is one test's own organization, for everyone who signs in with it. */
-const keyOf = (token: string): string => token.replace(/^[^~]*~/, '~');
+export const keyOf = (token: string): string => token.replace(/^[^~]*~/, '~');
 
 const brandOf = (token: string): Kept => kept.get(keyOf(token)) ?? PLAIN;
 

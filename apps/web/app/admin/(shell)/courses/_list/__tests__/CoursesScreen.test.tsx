@@ -1,4 +1,4 @@
-import { cleanup, screen, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
@@ -31,6 +31,8 @@ const FIRST: ListState = {
   type: null,
   category: null,
   after: null,
+  page: null,
+  size: 25,
   look: 'cards',
 };
 const PRICE: CourseCard = {
@@ -38,7 +40,7 @@ const PRICE: CourseCard = {
   title: 'Handling price objections',
   kind: 'link',
   state: 'published',
-  changed: '2 Nov 2026',
+  changed: '2026-11-01T20:00:00.000Z',
   thumbnailUrl: OWN_PICTURE,
   coverPhoto: null,
   coverVersion: null,
@@ -66,7 +68,6 @@ const view = (changes: Partial<Courses> = {}): Courses => ({
 const show = (shown: ListView, refusedSearch = false) =>
   renderInTheme(<CoursesScreen view={shown} refusedSearch={refusedSearch} />);
 const showOwn = (shown: ListView) => renderInTheme(<CoursesScreen area="own" view={shown} />);
-const open = (name: 'Filters' | 'View') => userEvent.click(screen.getByRole('button', { name }));
 const grid = () => within(screen.getByRole('list', { name: 'Courses' }));
 
 beforeEach(() => {
@@ -76,34 +77,60 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('the courses list', () => {
-  it('shows each course as a card with its type and state', () => {
+  it('shows each course as a card with its type, and marks a draft', () => {
     show(view());
     const link = grid().getByRole('link', { name: /Handling price objections/ });
     expect(link.getAttribute('href')).toBe(`/admin/courses/${PRICE.id}`);
-    expect(link.textContent).toContain('Web page Published');
+    expect(link.textContent).toMatch(/Web page\s*$/);
     expect(grid().getByRole('link', { name: /Old induction/ }).textContent).toContain(
       'No content yet Draft',
     );
   });
 
+  it('adds the numbers to the cards when they come, and keeps them while the next are read', async () => {
+    const counts = Promise.resolve(new Map([[PRICE.id, { learners: 12, completed: 6 }]]));
+    const { rerender } = show(view({ counts }));
+    const card = () => grid().getByRole('link', { name: /Handling price objections/ });
+    expect(card().textContent).not.toContain('learners');
+    await waitFor(() => expect(card().textContent).toMatch(/Web page · 12\slearners\s+50%\sdone$/));
+    rerender(<CoursesScreen view={view({ counts: new Promise(() => undefined) })} />);
+    expect(card().textContent).toContain('done');
+  });
+
+  it('shows the cards without numbers when these cannot be read', async () => {
+    show(view({ counts: Promise.reject(new Error('gone')) }));
+    await waitFor(() => expect(grid().getAllByRole('link')).toHaveLength(2));
+    expect(grid().queryByText(/done/)).toBeNull();
+  });
+
   it('shows them as rows when asked, with the date each last changed', async () => {
     const { rerender } = show(view());
-    await open('View');
     expect(screen.queryByRole('combobox', { name: 'Type' })).toBeNull();
-    await userEvent.click(screen.getByRole('tab', { name: 'List' }));
+    const look = within(screen.getByRole('group', { name: 'Show courses as' }));
+    expect(look.getByRole('button', { name: 'Cards', pressed: true })).toBeTruthy();
+    await userEvent.click(look.getByRole('button', { name: 'List' }));
     expect(router.replace).toHaveBeenLastCalledWith('/admin/courses?view=list', { scroll: false });
     rerender(<CoursesScreen view={view({ state: { ...FIRST, look: 'list' } })} />);
     const row = within(screen.getByRole('row', { name: /Handling price objections/ }));
-    expect(row.getByText('2 Nov 2026')).toBeTruthy();
     expect(row.getByRole('link').getAttribute('href')).toBe(`/admin/courses/${PRICE.id}`);
   });
 
-  it('says on a card and in a row that learners do not see a draft', () => {
-    const courses = [PRICE, { ...OLD, counts: { learners: 2, completed: 0 } }];
-    const { rerender } = show(view({ courses }));
-    expect(grid().getByRole('link', { name: /Old induction/ }).textContent).toMatch(
-      /Draft\s*Not visible to 2\slearners$/,
-    );
+  it('says in a row on which day of the reader’s own a course changed', () => {
+    vi.stubEnv('TZ', 'Asia/Kolkata');
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-25T10:00:00.000Z') });
+    show(view({ state: { ...FIRST, look: 'list' } }));
+    const row = within(screen.getByRole('row', { name: /Handling price objections/ }));
+    expect(row.getByText('2 Nov')).toBeTruthy();
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
+
+  it('says on a card and in a row that learners do not see a draft', async () => {
+    const waiting = { learners: 2, completed: 0 };
+    const courses = [PRICE, { ...OLD, counts: waiting }];
+    const { rerender } = show(view({ counts: Promise.resolve(new Map([[OLD.id, waiting]])) }));
+    const card = grid().getByRole('link', { name: /Old induction/ });
+    await waitFor(() => expect(card.textContent).toMatch(/Not visible to 2\slearners\s*Draft$/));
     rerender(<CoursesScreen view={view({ courses, state: { ...FIRST, look: 'list' } })} />);
     const row = within(screen.getByRole('row', { name: /Old induction/ }));
     expect(row.getByText('Not visible to 2 learners')).toBeTruthy();
@@ -164,6 +191,22 @@ describe('the courses list', () => {
     expect(router.push).toHaveBeenLastCalledWith('/admin/courses?status=draft', { scroll: false });
   });
 
+  it.each(['library', 'own'] as const)(
+    'leads to the deleted ones, with the search (%s)',
+    async (area) => {
+      renderInTheme(<CoursesScreen area={area} view={view({ state: { ...FIRST, q: 'price' } })} />);
+      await userEvent.click(screen.getByRole('combobox', { name: 'Status' }));
+      await userEvent.click(screen.getByRole('option', { name: 'Deleted' }));
+      expect(router.push).toHaveBeenLastCalledWith('/admin/courses/deleted?q=price');
+    },
+  );
+
+  it('has no way to them in the progress report', async () => {
+    renderInTheme(<CoursesScreen area="progress" view={view()} />);
+    await userEvent.click(screen.getByRole('combobox', { name: 'Status' }));
+    expect(screen.queryByRole('option', { name: 'Deleted' })).toBeNull();
+  });
+
   it('groups the courses by category, each with the way to the rest', () => {
     const sections = [
       { category: 'Sales', count: 9, courses: [PRICE] },
@@ -218,15 +261,10 @@ describe('the courses list', () => {
     expect(router.push).toHaveBeenLastCalledWith('/admin/courses', { scroll: false });
   });
 
-  it('pages on with the cursor, and says how many are on the page', async () => {
-    show(view({ next: 'n1' }));
+  it('offers the first page to a saved link that says no page, and does not guess one', async () => {
+    show(view({ state: { ...FIRST, after: 'n9' }, total: 60 }));
     expect(screen.getByText('2 courses on this page')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
-    expect(router.push).toHaveBeenLastCalledWith('/admin/courses?after=n1', { scroll: false });
-  });
-
-  it('offers the first page when it does not know the page before', async () => {
-    show(view({ state: { ...FIRST, after: 'n9' } }));
+    expect(screen.queryByText(/^Page \d/)).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'First page' }));
     expect(router.push).toHaveBeenLastCalledWith('/admin/courses', { scroll: false });
   });
@@ -237,14 +275,21 @@ describe('the courses list', () => {
     expect(screen.getByText(/That search is too long/)).toBeTruthy();
   });
 
-  it.each(['library', 'own'] as const)('says once that a course was deleted (%s)', (area) => {
-    const replace = vi.spyOn(window.history, 'replaceState');
-    renderInTheme(<CoursesScreen area={area} view={view()} deleted />);
-    expect(screen.getByRole('status').textContent).toBe('The course was deleted.');
-    const base = area === 'own' ? '/admin/courses/library/own' : '/admin/courses';
-    expect(replace).toHaveBeenCalledWith(null, '', base);
-    replace.mockRestore();
-  });
+  it.each(['library', 'own'] as const)(
+    'says once that a course was deleted, and where it is now (%s)',
+    (area) => {
+      const replace = vi.spyOn(window.history, 'replaceState');
+      renderInTheme(<CoursesScreen area={area} view={view()} deleted />);
+      const said = within(screen.getByRole('status'));
+      expect(said.getByText(/You can restore it for 30 days/)).toBeTruthy();
+      expect(said.getByRole('link', { name: 'See deleted courses' }).getAttribute('href')).toBe(
+        '/admin/courses/deleted',
+      );
+      const base = area === 'own' ? '/admin/courses/library/own' : '/admin/courses';
+      expect(replace).toHaveBeenCalledWith(null, '', base);
+      replace.mockRestore();
+    },
+  );
 
   it('shows why there is no list, with a reference for a failure', () => {
     show({ kind: 'problem', state: FIRST, problem: { kind: 'error', requestId: 'req-1' } });
@@ -279,28 +324,35 @@ describe('the courses list', () => {
 describe('the courses that are assigned on their own', () => {
   const OWN = '/admin/courses/library/own';
 
-  it('stand under the library, and open on their own pages', () => {
+  it('are a filter of the library, and open on their own pages', () => {
     showOwn(view());
-    expect(screen.getByRole('heading', { level: 1, name: 'Assigned on their own' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Library' }).getAttribute('href')).toBe(
-      '/admin/courses/library',
-    );
+    expect(screen.getByRole('heading', { level: 1, name: 'Library' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'On their own', pressed: true })).toBeTruthy();
     expect(grid().getAllByRole('link')[0]?.getAttribute('href')).toBe(`/admin/courses/${PRICE.id}`);
     expect(screen.queryByRole('button', { name: 'New course' })).toBeNull();
   });
 
+  it('lead back to the rest of the library, with the search that is on', async () => {
+    const { rerender } = showOwn(view());
+    await userEvent.click(screen.getByRole('button', { name: 'Videos' }));
+    expect(router.push).toHaveBeenLastCalledWith('/admin/courses/library?type=video');
+    rerender(<CoursesScreen area="own" view={view({ state: { ...FIRST, q: 'price' } })} />);
+    await userEvent.click(screen.getByRole('button', { name: 'All' }));
+    expect(router.push).toHaveBeenLastCalledWith('/admin/courses/library?q=price');
+  });
+
   it('are filtered by type, where a page is called a web page as everywhere else', async () => {
     showOwn(view());
-    await open('Filters');
     await userEvent.click(screen.getByRole('combobox', { name: 'Type' }));
     expect(screen.queryByRole('option', { name: 'Link' })).toBeNull();
     await userEvent.click(screen.getByRole('option', { name: 'Web page' }));
     expect(router.push).toHaveBeenLastCalledWith(`${OWN}?type=link`, { scroll: false });
   });
 
-  it('say that a filter is on while it is out of sight', () => {
+  it('show the type an address asks for, with no dialog in between', () => {
     showOwn(view({ state: { ...FIRST, type: 'video' } }));
-    expect(screen.getByRole('button', { name: 'Filters (1)' })).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: 'Type' }).textContent).toContain('Video');
+    expect(screen.queryByRole('button', { name: /Filters|View/ })).toBeNull();
   });
 
   it('say so when there are none', () => {

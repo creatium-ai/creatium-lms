@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import { URL } from 'node:url';
 
 const architecture = new URL('../architecture/mcp-server.md', import.meta.url);
-const read = (url) => readFileSync(url, 'utf8');
+// A checkout on Windows can end each line with CRLF.
+const read = (url) => readFileSync(url, 'utf8').replaceAll('\r\n', '\n');
 
 for (const client of ['claude', 'chatgpt']) {
   test(`the ${client} guide is reachable and links back to the server contract`, () => {

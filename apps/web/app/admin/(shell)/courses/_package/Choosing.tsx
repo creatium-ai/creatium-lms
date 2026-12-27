@@ -2,6 +2,7 @@
 
 import { FileDrop, Notice } from '@open-lms/maker-ui';
 import { useEffect, useRef, type JSX } from 'react';
+import { StorageText } from '../_deleted/StorageText';
 import { percentOf } from '../_upload/amounts';
 import { PACKAGE_COPY as C } from './package-copy';
 import type { PackageState, Stage } from './run';
@@ -19,11 +20,15 @@ export function Refused({ fileName, reasons }: NonNullable<PackageState['refused
         {C.refused(fileName)}
       </S.RefusedTitle>
       {reasons.length === 1 ? (
-        <S.Reason>{reasons[0]}</S.Reason>
+        <S.Reason>
+          <StorageText>{reasons[0] ?? ''}</StorageText>
+        </S.Reason>
       ) : (
         <S.Reasons>
           {reasons.map((reason) => (
-            <li key={reason}>{reason}</li>
+            <li key={reason}>
+              <StorageText>{reason}</StorageText>
+            </li>
           ))}
         </S.Reasons>
       )}
@@ -33,12 +38,13 @@ export function Refused({ fileName, reasons }: NonNullable<PackageState['refused
 
 interface ChoosingProps {
   onChoose: (file: File) => void;
+  hint?: string;
   /** The button that had focus went with the upload that was cancelled. */
   takeFocus: boolean;
 }
 
 /** Where a zip is dropped or chosen. */
-export function Choosing({ onChoose, takeFocus }: ChoosingProps): JSX.Element {
+export function Choosing({ onChoose, hint = C.hint, takeFocus }: ChoosingProps): JSX.Element {
   const area = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (takeFocus) {
@@ -49,7 +55,7 @@ export function Choosing({ onChoose, takeFocus }: ChoosingProps): JSX.Element {
     <S.Area ref={area} tabIndex={-1}>
       <FileDrop
         label={C.file}
-        hint={C.hint}
+        hint={hint}
         dropText={C.drop}
         buttonLabel={C.choose}
         accept={ACCEPT}
@@ -70,6 +76,9 @@ export function saidOf(stage: Stage, said: string): string {
     case 'saving':
       return C.saving;
     case 'sending': {
+      if (stage.isStalled) {
+        return C.stalled;
+      }
       const percent = percentOf(stage.sent);
       return `${percent - (percent % TENTH)}% sent`;
     }

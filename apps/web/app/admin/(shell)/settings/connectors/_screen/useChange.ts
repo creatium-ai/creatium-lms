@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 import type { ConnectorChange } from '../_actions/change';
-import { problemText, type ShownChange } from './copy';
+import { problemText } from './copy';
 
 export interface Change {
   busy: boolean;
@@ -11,11 +11,12 @@ export interface Change {
   run: (send: () => Promise<ConnectorChange>) => Promise<void>;
 }
 
-async function resultOf(send: () => Promise<ConnectorChange>): Promise<ShownChange> {
+async function resultOf(send: () => Promise<ConnectorChange>): Promise<ConnectorChange> {
   try {
     return await send();
   } catch {
-    return { kind: 'not_sent' };
+    // Also thrown when only the answer was lost, so the change may have been made.
+    return { kind: 'unreachable' };
   }
 }
 

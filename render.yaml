@@ -78,6 +78,10 @@ services:
         value: lms-accounts
       - key: SIGN_IN_ACCOUNTS_CLIENT_SECRET
         generateValue: true # the API gets the same value below
+      # Nobody is asked for an authenticator code. To ask every admin, set REQUIRE_ADMIN_MFA here and on
+      # api: it wins, and a Blueprint sync leaves it alone.
+      - key: REQUIRE_ADMIN_MFA_DEFAULT
+        value: 'false'
       # Applied automatically after the lms realm is ready (docs/deploy.md).
       - key: LMS_SSO_IDLE_SECONDS
         value: '1800'

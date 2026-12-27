@@ -1,6 +1,6 @@
 'use client';
 
-import { styled } from '@mui/material/styles';
+import { styled, type Theme } from '@mui/material/styles';
 import { SHORT_SCREEN } from '@open-lms/maker-ui';
 
 export const Stack = styled('div')(({ theme }) => ({
@@ -37,14 +37,22 @@ export const Bar = styled('div')(({ theme }) => ({
   [theme.breakpoints.down('sm')]: { flexDirection: 'column', alignItems: 'flex-start' },
 }));
 
-export const Choices = styled('div')(({ theme: { breakpoints, maker } }) => ({
+// The inset of a tertiary button, so its label starts where the count and the list's boxes do.
+const outByAnInset = ({ maker }: Theme) => ({
+  marginInlineStart: -(maker.space.sm - 2 + maker.borderWidth.default),
+});
+
+export const Choices = styled('div')(({ theme }) => ({
   display: 'flex',
   flexWrap: 'wrap',
-  gap: maker.space.xs,
-  // The inset of a tertiary button, so its label starts where the count and the list's boxes do.
-  [breakpoints.down('sm')]: {
-    marginInlineStart: -(maker.space.sm - 2 + maker.borderWidth.default),
-  },
+  gap: theme.maker.space.xs,
+  [theme.breakpoints.down('sm')]: outByAnInset(theme),
+}));
+
+/** The way to a group or team, alone on its line at every width. */
+export const ToGroup = styled('div')(({ theme }) => ({
+  ...outByAnInset(theme),
+  [SHORT_SCREEN]: { marginInlineStart: 0 },
 }));
 
 export const Text = styled('p')(({ theme }) => ({

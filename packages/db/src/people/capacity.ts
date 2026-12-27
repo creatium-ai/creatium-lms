@@ -1,7 +1,7 @@
 import { and, count, eq, ne } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { companyLimits, CompanyLimitError } from '../company-limits.js';
-import { holdOpenCompany } from '../company-access.js';
+import { holdOpenCompany, requireNoMoveFinishing } from '../company-access.js';
 import { users } from '../schema.js';
 import { type Database } from '../sign-in.js';
 
@@ -26,6 +26,8 @@ export async function lockedPeopleCapacity(tx: Transaction, organisationId: stri
   // Under READ COMMITTED a separate count after the lock sees the last writer's commit.
   // Without a cap the shared lock still prevents closure in the middle of the write.
   await holdOpenCompany(tx, organisationId, limit === undefined ? 'share' : 'no key update');
+  // Only now that the company is held: the check before a move finishes holds it too.
+  await requireNoMoveFinishing(tx, organisationId);
   return limit === undefined ? undefined : capacity(tx, organisationId, limit);
 }
 

@@ -1,5 +1,5 @@
 import type { LtiField } from '@open-lms/contracts';
-import type { KeyKind, ToolField } from '../_state/form';
+import type { KeyKind, PlainField } from '../_state/form';
 
 export const ADD = {
   title: 'Add an outside tool',
@@ -25,7 +25,7 @@ interface FieldCopy {
 }
 export const ADDRESS_TOO_LONG = 'This address is too long. Use one of up to 2,048 characters.';
 
-export const FIELDS: Readonly<Record<ToolField, FieldCopy>> = {
+export const FIELDS: Readonly<Record<PlainField, FieldCopy>> = {
   name: {
     label: 'Name',
     hint: 'Course authors choose the tool by this name.',

@@ -39,6 +39,8 @@ test('an admin can skip email, try it, save it and return to invite links', asyn
 
   await main.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(main.getByRole('status')).toContainText('Saved.');
+  // It needs email, so it is offered from here on.
+  await expect(main.getByRole('switch', { name: 'Course emails' })).toBeVisible();
   await expect(password).toHaveValue('');
   await main.getByRole('link', { name: 'Company' }).click();
   await main.getByRole('link', { name: `Email ${ACCOUNT}` }).click();
@@ -57,4 +59,19 @@ test('an admin can skip email, try it, save it and return to invite links', asyn
   await people.openList();
   await invite.openButton.click();
   await expect(invite.dialog.getByRole('link', { name: 'Set up email' })).toBeVisible();
+});
+
+test('an install that cannot keep a password says whom to ask, and names no server setting', async ({
+  page,
+  signInAs,
+  request,
+}) => {
+  const token = await signInAs('it-admin');
+  await controlPeople(request, token, { op: 'mail', mode: 'not_configured', needsKey: true });
+  await page.goto(PATH);
+  const main = page.getByRole('main');
+  await atEverySize(page, async () => {
+    await expect(main).toContainText('Ask whoever runs your server to finish setting it up');
+    await expect(main).not.toContainText(/[A-Z]+_[A-Z]+/);
+  });
 });

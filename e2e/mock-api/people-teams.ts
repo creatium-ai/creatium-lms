@@ -1,10 +1,11 @@
 // What the people routes read from the organisation tree, as the real API does: the people a
 // manager over units may see (apps/api/src/routes/people.ts), and the roles a person holds over
 // units (apps/api/src/routes/people-access.ts).
-import type { ListedPerson, Person, PersonUnitRoleList } from '@open-lms/contracts';
-import { MADE, type StoredPerson, type Tree } from './org-tree-data.ts';
+import type { ListedPerson, Person, PersonTeams, PersonUnitRoleList } from '@open-lms/contracts';
+import { MADE, manages, type StoredPerson, type Tree } from './org-tree-data.ts';
 import { covers, type Scope } from './org-tree-read.ts';
 import { factsOf } from './people-facts.ts';
+import { ANY_MANAGER, NO_ROLE } from './people-rules.ts';
 import type { MockPerson } from './personas.ts';
 
 const READ = 'people.read';
@@ -52,9 +53,41 @@ export function peopleOverUnits(caller: MockPerson, tree: Tree, only?: string): 
   return [...seen.values()];
 }
 
-/** True for a person who holds a role over some unit, so is not only a learner. */
-export const holdsUnitRole = (tree: Tree, personId: string): boolean =>
-  tree.holders.some(({ person }) => person.id === personId);
+/** The units a person manages that the caller may see. */
+const unitsManaged = (tree: Tree, units: Scope, personId: string): string[] =>
+  tree.holders
+    .filter(({ unitId, person }) => person.id === personId && covers(tree, units, unitId))
+    .map(({ unitId }) => unitId);
+
+/** What the role filter leaves as far as roles over units decide it. The rest is `listPeople`'s. */
+export function pickedByUnitRole(
+  { tree, units }: { tree: Tree; units: Scope },
+  people: readonly Person[],
+  role: string | undefined,
+): readonly Person[] {
+  const overUnit = ({ id }: Person): boolean => unitsManaged(tree, units, id).length > 0;
+  if (role === NO_ROLE) {
+    return people.filter((person) => !overUnit(person));
+  }
+  return role === ANY_MANAGER
+    ? people.filter(
+        (person) => overUnit(person) || person.roles.some((held) => held.role === 'manager'),
+      )
+    : people;
+}
+
+/** Makes someone the manager of these units, as another admin would. */
+export function letManage(
+  tree: Tree,
+  people: readonly Person[],
+  { id, units }: { id: string; units: readonly string[] },
+): void {
+  const known: readonly StoredPerson[] = [...people, ...tree.members.map(({ person }) => person)];
+  const person = known.find((one) => one.id === id);
+  if (person) {
+    tree.holders.push(...units.map((unit) => manages(unit, person)));
+  }
+}
 
 /** The roles one person holds over units, by unit name. */
 export function unitRolesOf(tree: Tree, personId: string): PersonUnitRoleList {
@@ -74,18 +107,27 @@ export function unitRolesOf(tree: Tree, personId: string): PersonUnitRoleList {
 
 const TEAMS_SHOWN = 3;
 
-/** A person as the list gives them: with their teams inside the caller's units, and learning. */
+/** Units as the list gives them: the first few by name, and how many there are. */
+function firstTeams(tree: Tree, units: readonly string[]): PersonTeams {
+  const teams = [...new Set(units)]
+    .map((id) => ({ id, name: tree.units.get(id)?.name ?? '' }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  return { items: teams.slice(0, TEAMS_SHOWN), total: teams.length };
+}
+
+/** A person as the list gives them: teams they are in and manage, of the caller's, and learning. */
 export function listed(tree: Tree, units: Scope, person: Person): ListedPerson {
   const facts = factsOf(person);
   const held = tree.members.filter((member) => member.person.id === person.id);
   const placed = held.length > 0 ? held.map(({ unitId }) => unitId) : facts.units;
-  const teams = [...new Set(placed)]
-    .filter((id) => covers(tree, units, id))
-    .map((id) => ({ id, name: tree.units.get(id)?.name ?? '' }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const managed = unitsManaged(tree, units, person.id);
   return {
     ...person,
-    teams: { items: teams.slice(0, TEAMS_SHOWN), total: teams.length },
+    teams: firstTeams(
+      tree,
+      placed.filter((id) => covers(tree, units, id)),
+    ),
+    unitRoles: managed.length > 0 ? [{ role: 'manager', ...firstTeams(tree, managed) }] : [],
     learning: facts.learning,
   };
 }

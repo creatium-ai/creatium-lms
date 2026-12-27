@@ -1,4 +1,4 @@
-<!-- index: sm/md/lg; trap, Escape, scrim, scroll lock, `busy`; full screen or a sheet on phones -->
+<!-- index: sm/md/form/lg/xl; trap, Escape, scrim, scroll lock, `busy`; full screen or a sheet on phones -->
 
 # Dialog
 
@@ -39,7 +39,7 @@ import { Button, Dialog, TextField } from '@open-lms/maker-ui';
 | `actions`       | `ReactNode`                                | none       | footer, right-aligned; shares the row on phones                     |
 | `headerActions` | `ReactNode`                                | none       | controls beside the close button, such as a version picker          |
 | `maxHeight`     | `number`                                   | none       | caps the height in px (still fits the viewport); the body scrolls   |
-| `size`          | `'sm' \| 'md' \| 'lg' \| 'xl'`             | `'md'`     | 400 / 480 / 720 / 1100px (`additive.overlay.dialogWidth`)           |
+| `size`          | `'sm' \| 'md' \| 'form' \| 'lg' \| 'xl'`   | `'md'`     | 400 / 480 / 560 / 720 / 1100px (`additive.overlay.dialogWidth`)     |
 | `phone`         | `'full' \| 'sheet'`                        | `'full'`   | see Small screens                                                   |
 | `dividers`      | `boolean`                                  | `false`    | hairlines between header, scrolling body and footer, for long forms |
 | `busy`          | `boolean`                                  | `false`    | blocks Escape, scrim and close button; sets `aria-busy`             |

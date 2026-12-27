@@ -1,10 +1,16 @@
-import { type CourseModules, MAX_COURSE_ITEMS, MAX_MODULE_ITEMS } from '@open-lms/contracts';
+import {
+  type CourseModules,
+  MAX_COURSE_ITEMS,
+  MAX_COURSE_MODULES,
+  MAX_MODULE_ITEMS,
+} from '@open-lms/contracts';
 import {
   type Database,
   findCourse,
   findCourseModules,
+  lastDeletionOf,
+  type LessonsRefusal,
   type PackageTarget,
-  type PlaceRefusal,
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { toCourseModules } from './course-modules.js';
@@ -17,6 +23,11 @@ export interface Place {
   target?: PackageTarget;
 }
 
+/** With the last time the course was deleted before the upload, so that one meanwhile is noticed. */
+export interface AskedPlace extends Place {
+  deletionSeen: string | null;
+}
+
 const REFUSED = {
   no_place: () => new ApiError('not_found', 'There is no such module or item in this course'),
   not_divided: () => new ApiError('conflict', 'Save this course with its modules first'),
@@ -24,12 +35,16 @@ const REFUSED = {
     new ApiError('module_full', `A module holds at most ${MAX_MODULE_ITEMS} items`),
   course_full: () =>
     new ApiError('course_full', `A course holds at most ${MAX_COURSE_ITEMS} items`),
+  modules_full: () => {
+    const message = `Its folders become modules, and a course holds at most ${MAX_COURSE_MODULES}`;
+    return new ApiError('package_refused', message, [{ path: 'too_many_modules', message }]);
+  },
 };
 
-export const refusedPlace = (status: PlaceRefusal): ApiError =>
+export const refusedPlace = (status: LessonsRefusal): ApiError =>
   status in REFUSED
     ? REFUSED[status as keyof typeof REFUSED]()
-    : refusedChange(status as Exclude<PlaceRefusal, keyof typeof REFUSED>);
+    : refusedChange(status as Exclude<LessonsRefusal, keyof typeof REFUSED>);
 
 /** The course as its modules, for an answer. */
 export async function modulesNow(
@@ -45,7 +60,19 @@ export async function modulesNow(
 }
 
 /** Asked before an upload is read: nobody waits for one that has nowhere to go. */
-export async function assertPlace(
+export async function askPlace(
+  db: Database,
+  organisationId: string,
+  place: Place,
+): Promise<AskedPlace> {
+  // Before the course is looked for: a deletion between the two is then a later one, too.
+  const { courseId } = place;
+  const deletionSeen = await lastDeletionOf(db, { organisationId, courseId });
+  await assertPlace(db, organisationId, place);
+  return { ...place, deletionSeen };
+}
+
+async function assertPlace(
   db: Database,
   organisationId: string,
   { courseId, target }: Place,

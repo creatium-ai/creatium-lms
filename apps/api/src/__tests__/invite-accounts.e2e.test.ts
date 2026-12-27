@@ -223,14 +223,17 @@ describe('an invite that makes the sign-in account, end to end', () => {
       .post(`/invites/open/${adminLink}/password`)
       .send({ password: ADMIN_PASSWORD });
 
-    expect(invited).toMatchObject({ roles: ['default-roles-lms', 'lms-admin'], credentials: [] });
+    expect(invited).toMatchObject({
+      roles: ['default-roles-lms', 'lms-admin', 'lms-invited'],
+      credentials: [],
+    });
     expect(opened.body).toMatchObject({ landing: '/admin', account: 'needs_password' });
     expect(chosen.body).toEqual({ account: 'ready', signInPass: expect.any(String) });
     expect(keycloak.userOf(ADMIN_EMAIL)).toMatchObject({
-      roles: ['default-roles-lms', 'lms-admin'],
+      roles: ['default-roles-lms', 'lms-admin', 'lms-invited'],
       credentials: [{ type: 'password', value: ADMIN_PASSWORD, temporary: false }],
     });
-    expect(keycloak.userOf(EMAIL)?.roles).toEqual(['default-roles-lms']);
+    expect(keycloak.userOf(EMAIL)?.roles).toEqual(['default-roles-lms', 'lms-invited']);
   });
 
   it('the admin signs in and holds their role', async () => {

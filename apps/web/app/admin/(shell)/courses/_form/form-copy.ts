@@ -28,6 +28,8 @@ export const objectiveError = (line: number): string =>
   `Line ${line} is too long. Keep each line to 160 characters or fewer.`;
 
 export const FORM_COPY = {
+  inOrder: 'Lessons open in order',
+  inOrderHint: 'Each lesson opens once the ones before it are done.',
   title: 'Course name',
   titleExample: 'Handling price objections',
   description: 'Description',
@@ -60,4 +62,12 @@ export const FORM_COPY = {
   percentHint: 'Of the length. 90 leaves room for the closing credits.',
   mixed:
     'This address starts with http://, so a browser may refuse to play it here. Use https:// if you can.',
+} as const;
+
+/** Said when someone else saved a field first that was changed here too. */
+export const MEANWHILE_COPY = {
+  isNow: (label: string, theirs: string): string => `${label} is now ${theirs}.`,
+  decide: 'Yours is still in the form. Save again to replace theirs.',
+  others: 'Their other changes are in the form too.',
+  notRead: 'Save again in a moment. What you typed stays here.',
 } as const;

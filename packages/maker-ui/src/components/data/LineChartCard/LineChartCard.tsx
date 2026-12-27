@@ -7,6 +7,7 @@ import { ChartTooltip } from '../shared/ChartTooltip';
 import { PlotBox } from '../shared/PlotBox';
 import { chartFrameProps, useChartCard } from '../shared/useChartCard';
 import type { ChartCardState } from '../shared/useChartCard';
+import { dashAlike } from './dashAlike';
 import { LINE_STYLE } from './LineChartCard.styles';
 import type { LineChartCardProps } from './LineChartCard.types';
 
@@ -40,6 +41,7 @@ function LinePlot({ props, chart }: { props: LineChartCardProps; chart: ChartCar
           name={s.label}
           stroke={s.color}
           strokeWidth={LINE_STYLE.strokeWidth}
+          strokeDasharray={s.dash}
           dot={false}
           activeDot={LINE_STYLE.activeDot}
           isAnimationActive={chart.animate}
@@ -51,7 +53,8 @@ function LinePlot({ props, chart }: { props: LineChartCardProps; chart: ChartCar
 
 /** Line chart card on Recharts: Maker palette, grid and tooltip; static under reduced motion. */
 export function LineChartCard(props: LineChartCardProps): JSX.Element {
-  const chart = useChartCard(props);
+  const card = useChartCard(props);
+  const chart = { ...card, series: dashAlike(card.series) };
   return (
     <ChartFrame {...chartFrameProps(props, chart)}>
       <PlotBox ref={chart.plotRef}>

@@ -11,8 +11,9 @@ import {
   type ScormSession,
 } from '@open-lms/db';
 import { ApiError } from '../../errors.js';
-import { type Log } from '../../http/request-context.js';
+import { type Log, requestLog } from '../../http/request-context.js';
 import { readBody } from '../../http/body.js';
+import { afterLearning, giveNextIn } from '../../next-courses/give.js';
 import { replay, type ReplayOptions, settingsOf } from '../runtime/replay.js';
 import { type SetCall } from '../runtime/types.js';
 import { addressOf } from './address.js';
@@ -45,6 +46,7 @@ const REFUSED: Record<ScormRefusal | Refused, () => ApiError> = {
   not_published: () =>
     new ApiError('course_not_published', 'This course is not available right now'),
   deactivated: () => new ApiError('deactivated', 'This account is deactivated'),
+  access_ended: () => new ApiError('access_ended', 'Your access to this course has ended'),
   superseded: () =>
     new ApiError('launch_superseded', 'This course was opened again, so this player stops here'),
   ended: () => new ApiError('conflict', 'This session has finished. Open the course again.'),
@@ -131,6 +133,7 @@ export function commitSession({ db, settings, atOnce, log }: SessionOptions): Re
       throw REFUSED[result.status]();
     }
     const { applied, finished, attempt } = result;
+    await afterLearning(requestLog(log, res), attempt.events, giveNextIn(db));
     res.json({ applied, finished, completed: attempt.completedAt !== null });
   };
 }

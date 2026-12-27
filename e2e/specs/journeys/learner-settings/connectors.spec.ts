@@ -18,13 +18,18 @@ test.describe('Connectors in Settings', () => {
       await page.getByRole('banner').getByRole('link', { name: 'Settings' }).click();
       await expect(learner.heading('Settings')).toBeVisible();
       await expect(learner.main.getByRole('button', { name: /^Connect / })).toHaveCount(10);
+      await expect(learner.main.getByText(/coaches and roleplays may use the names/)).toBeVisible();
     });
     await test.step('goes to the provider and comes back connected', async () => {
       const connect = learner.button('Connect Google Drive');
       await expectTouchTarget(connect, 'Connect');
       await connect.click();
-      await expect(page).toHaveURL(/\/settings\?connected=google_drive$/);
-      await expect(learner.main.getByText('Google Drive is connected.')).toBeVisible();
+      const news = learner.main.getByText('Google Drive is connected.');
+      await expect(news).toBeVisible();
+      await expect(page).toHaveURL(/\/settings$/);
+      await page.reload();
+      await expect(learner.button('Disconnect Google Drive')).toBeVisible();
+      await expect(news).toHaveCount(0);
       await expect(learner.main.getByText(/42 names kept/)).toHaveCount(0);
       // Exact: "Disconnect Google Drive" is a button too.
       const more = learner.main.getByRole('button', { name: 'Google Drive', exact: true });
@@ -34,12 +39,23 @@ test.describe('Connectors in Settings', () => {
       await expectNoA11yViolations(page);
       await expectNoHorizontalOverflow(page);
     });
+    await test.step('lets coaches use what is read, until it is turned off', async () => {
+      const coaches = learner.main.getByRole('switch', { name: /Coaches and roleplays may use/ });
+      await expect(coaches).toBeChecked();
+      await coaches.click();
+      await expect(learner.main.getByText(/no longer use Google Drive/)).toBeVisible();
+      await expect(coaches).not.toBeChecked();
+      await expectNoA11yViolations(page);
+      await page.reload();
+      await learner.main.getByRole('button', { name: 'Google Drive', exact: true }).click();
+      await expect(coaches).not.toBeChecked();
+    });
     await test.step('disconnects after a question, and focus stays on the button', async () => {
       await learner.button('Disconnect Google Drive').click();
       await expect(page.getByRole('alertdialog')).toBeVisible();
       await expectNoA11yViolations(page);
       // The page reads itself again after this. A reload before that ends would cut it off.
-      const readAgain = page.waitForResponse(/\/settings\?connected=google_drive&_rsc=/);
+      const readAgain = page.waitForResponse(/\/settings\?_rsc=/);
       await page.getByRole('alertdialog').getByRole('button', { name: 'Disconnect' }).click();
       await expect(learner.main.getByText('Google Drive is disconnected.')).toBeVisible();
       await expect(learner.button('Connect Google Drive')).toBeFocused();

@@ -4,6 +4,8 @@ import type { Group } from '@open-lms/contracts';
 import { EmptyState, Notice, PageHeader, SearchIcon } from '@open-lms/maker-ui';
 import { useState, type JSX } from 'react';
 import { useCleanAddress } from '../../../../_list/paging';
+import { GiveCourse } from '../../../courses/_assigned/GiveCourse';
+import { Said } from '../../../courses/_assigned/Said';
 import { ProblemCard } from '../../../../_list/ProblemCard';
 import { ActionLink, Card, PageStack } from '../../../../_ui/parts';
 import { BackTo } from '../../_person/BackTo';
@@ -17,7 +19,7 @@ import { DetailsSection } from './DetailsSection';
 import type { GroupView, MembersView } from './load';
 import { MembersList } from './MembersList';
 import { groupAbilities, keptBy } from './rules';
-import { QuietActions } from './styles';
+import * as S from './styles';
 import { useGroupChanges, type GroupChanges } from './useGroupChanges';
 
 const NOTES = { read_only: READ_ONLY_NOTE, synced: SYNCED_NOTE } as const;
@@ -44,15 +46,18 @@ function Missing({ title }: { title: string }): JSX.Element {
 interface GroupHeadProps {
   group: Group;
   canAdd: boolean;
+  canGiveCourse: boolean;
   changes: GroupChanges;
 }
 
 /** The group's name, how many are in it, who keeps it and what it is for. */
-function GroupHead({ group, canAdd, changes }: GroupHeadProps): JSX.Element {
+function GroupHead({ group, canAdd, canGiveCourse, changes }: GroupHeadProps): JSX.Element {
+  const [said, setSaid] = useState<string | null>(null);
+  const { id, name, memberCount: size } = group;
   return (
     <L.Top>
       {BACK}
-      <L.Head>
+      <S.HeadRow>
         <L.HeadText>
           <L.HeadName>{group.name}</L.HeadName>
           <L.HeadLine>
@@ -62,8 +67,16 @@ function GroupHead({ group, canAdd, changes }: GroupHeadProps): JSX.Element {
             <L.HeadLine style={{ whiteSpace: 'pre-line' }}>{group.description}</L.HeadLine>
           )}
         </L.HeadText>
-        {canAdd ? <AddPeople groupId={group.id} changes={changes} /> : null}
-      </L.Head>
+        <S.HeadActions>
+          {canGiveCourse ? (
+            <GiveCourse group={{ kind: 'group', id, name, memberCount: size }} onSaid={setSaid} />
+          ) : null}
+          {canAdd ? <AddPeople groupId={group.id} changes={changes} /> : null}
+        </S.HeadActions>
+      </S.HeadRow>
+      <S.SaidRow>
+        <Said text={said} />
+      </S.SaidRow>
     </L.Top>
   );
 }
@@ -72,32 +85,33 @@ interface OneGroupProps {
   group: Group;
   members: MembersView;
   canManage: boolean;
+  canGiveCourse: boolean;
   refusedSearch: boolean;
   created: boolean;
   onLeaving: (leaving: boolean) => void;
 }
 
 function OneGroup(props: OneGroupProps): JSX.Element {
-  const { group, members, canManage, refusedSearch, created, onLeaving } = props;
+  const { group, members, canManage, canGiveCourse, refusedSearch, created, onLeaving } = props;
   const changes = useGroupChanges();
   const abilities = groupAbilities(group.source, canManage);
   const recovered = members.kind === 'rows' && members.recovered;
   useCleanAddress(created || recovered || refusedSearch, membersHref(group.id, members.state));
   return (
     <L.Page>
-      <GroupHead group={group} canAdd={abilities.add} changes={changes} />
+      <GroupHead {...{ group, canGiveCourse, changes }} canAdd={abilities.add} />
       {created ? <Notice tone="info">{CREATED}</Notice> : null}
       {abilities.limit ? <Notice tone="neutral">{NOTES[abilities.limit]}</Notice> : null}
       <PageMessage changes={changes} shown={group} />
       <section aria-label="Members">
         <MembersList view={members} {...{ group, abilities, changes, refusedSearch }} />
       </section>
-      <QuietActions>
+      <S.QuietActions>
         <DetailsSection group={group} canEdit={abilities.edit} changes={changes} />
         {abilities.delete ? (
           <DeleteSection group={group} changes={changes} onLeaving={onLeaving} />
         ) : null}
-      </QuietActions>
+      </S.QuietActions>
     </L.Page>
   );
 }
@@ -106,6 +120,8 @@ export interface GroupScreenProps {
   view: GroupView;
   /** From `/me`: only decides what is offered; the API decides what is done. */
   canManage: boolean;
+  /** May assign courses, as the course page's Assign button asks. */
+  canGiveCourse?: boolean;
   /** The address asked for a member search the API would refuse. */
   refusedSearch?: boolean;
   /** The address says this group was just made. */
@@ -114,7 +130,7 @@ export interface GroupScreenProps {
 
 /** One group's page: the group and its people, or why there is none to show. */
 export function GroupScreen(props: GroupScreenProps): JSX.Element {
-  const { view, canManage, refusedSearch = false, created = false } = props;
+  const { view, canManage, canGiveCourse = false, refusedSearch = false, created = false } = props;
   // A group this page has shown and now cannot find was deleted while it was open.
   const [shown, setShown] = useState(view.kind === 'group');
   const [leaving, setLeaving] = useState(false);
@@ -138,6 +154,7 @@ export function GroupScreen(props: GroupScreenProps): JSX.Element {
       group={view.group}
       members={view.members}
       canManage={canManage}
+      canGiveCourse={canGiveCourse}
       refusedSearch={refusedSearch}
       created={created}
       onLeaving={setLeaving}

@@ -14,6 +14,8 @@ export interface PlayerReading {
   positionSeconds: number;
   /** The play-time count: the whole attempt so far. */
   watchedSeconds: number;
+  /** The parts of the video shown since the launch. */
+  seen?: ReportFigures['seen'];
   playing: boolean;
   /** False while the tab is in the background. */
   visible: boolean;
@@ -70,7 +72,7 @@ const MAX_STALLED = 2;
 
 const clamp = (seconds: number): number => Math.min(MAX_SECONDS, Math.max(0, seconds));
 const same = (a: ReportFigures, b: ReportFigures | null): boolean =>
-  a.positionSeconds === b?.positionSeconds && a.watchedSeconds === b.watchedSeconds;
+  JSON.stringify(a) === JSON.stringify(b);
 
 function furtherAlong(held: AttemptProgress, answer: AttemptProgress): AttemptProgress {
   if (held.completedAt !== null) {
@@ -160,6 +162,7 @@ class ProgressReporter implements Reporter {
     const body = {
       positionSeconds: clamp(reading.positionSeconds),
       watchedSeconds: clamp(reading.watchedSeconds),
+      seen: reading.seen,
     };
     // Saying the same again adds nothing; one in flight is followed up once it is answered.
     const repeat = same(body, this.lastSent) && this.failures === 0;

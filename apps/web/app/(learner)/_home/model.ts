@@ -1,4 +1,6 @@
-import type { Standing } from '../_learning/model';
+import type { Access } from '../_courses/access';
+import type { PathDue } from '../_courses/path-groups';
+import type { CourseItem, CourseTotals, Standing } from '../_learning/model';
 
 /** What the learner's home shows. Themes decide how it looks, never what it holds. */
 export interface Skill {
@@ -34,6 +36,12 @@ export interface CourseCard {
   added?: number;
   /** The home, open on this course. */
   href: string;
+  /** By when it has to be done. Left out: there is no date, or it is done. */
+  due?: PathDue;
+  /** The moment it was completed. Left out while there is something to do in it. */
+  completedAt?: string;
+  /** Undefined while open, access dates when ended, null when taken offline with no page. */
+  closed?: Access | null;
 }
 
 /** One card beside the course. Only one of them is `current`: where Continue leads. */
@@ -66,20 +74,39 @@ export interface HomeCourse {
   unit: 'Modules' | 'Lessons';
   /** Empty for a course of one item. Null when they could not be read. */
   modules: readonly HomeModule[] | null;
+  /** What it is, or how many of its lessons are done. Left out when nobody can say. */
+  about?: string;
+  /** The lesson to go on with. Left out: it is done, holds one thing, or could not be read. */
+  next?: Pick<CourseItem, 'title' | 'kind' | 'left' | 'href'>;
 }
 
 export interface HomeCourses {
-  /** The courses that can open, the started ones first. Null when they could not be read. */
+  /**
+   * The courses that can open, and the finished ones that closed. The started ones come first. Null
+   * when they could not be read.
+   */
   courses: readonly CourseCard[] | null;
   /** There are more than these: the page with all courses has them. */
   hasMore: boolean;
+  /** Includes past courses even if there are no cards left to show. */
+  hasHistory?: boolean;
   /** They had courses and finished every one. */
   hasFinishedAll: boolean;
   /** Null when there is no course to open. */
   active: HomeCourse | null;
+  /** The account keeps the course they pick. Left out: this API does not, or nobody can say. */
+  keepsChoice?: boolean;
 }
 
+/** What all their courses add up to, also those the home does not list. */
+export type HomeTotals = Pick<
+  CourseTotals,
+  'all' | 'inProgress' | 'finished' | 'notStarted' | 'dueSoon' | 'timeSpentSeconds'
+>;
+
 export interface LearnerHome extends HomeCourses {
+  /** Only for a theme that shows them. Null when they could not be read. */
+  totals?: HomeTotals | null;
   /** Null when no coach is linked: the theme then gives its space to the course. */
   coach: Coach | null;
   /** The skills of their profile. Empty for most people. */

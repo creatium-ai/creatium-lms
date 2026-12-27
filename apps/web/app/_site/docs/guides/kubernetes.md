@@ -19,7 +19,7 @@ A Helm chart for the web app and the API. You bring the database, cache, storage
 kubectl create namespace lms
 ```
 
-2. In Keycloak, import `deploy/keycloak/lms-realm.json` once. Set the `lms-web` client's addresses to your web address.
+2. In Keycloak, import `deploy/keycloak/lms-realm.json` once. Set the `lms-web` client's addresses to your web address. Nobody is asked for a code from an authenticator app. To require one, follow [Two-step sign-in](two-step.md#require-it-of-every-admin), which has one more step for the official Keycloak image.
 3. Make a private folder outside the repo.
 
 ```bash

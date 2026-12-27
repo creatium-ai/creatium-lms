@@ -10,12 +10,15 @@ export interface Answer {
 
 // Only the codes these routes answer with, so a new one elsewhere in the API breaks nothing here.
 const STATUS = {
+  lti_unavailable: 503,
   forbidden: 403,
   deactivated: 403,
   not_found: 404,
   validation_failed: 400,
   bad_json: 400,
+  query_too_broad: 400,
   conflict: 409,
+  course_circle: 409,
   modules_changed: 409,
   library_item_unavailable: 409,
   too_many_requests: 429,

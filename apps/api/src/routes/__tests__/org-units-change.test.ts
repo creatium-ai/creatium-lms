@@ -350,7 +350,7 @@ describe('DELETE /org-units/:id', () => {
       code: 'conflict',
       message: 'This unit is still in use. Move or remove what is in it first.',
       details: [
-        { path: 'rules', message: 'Enrolment rules set on it, listed under their course: 1' },
+        { path: 'rules', message: 'Enrollment rules set on it, listed under their course: 1' },
       ],
     });
     expect(await stored(unit)).toBeDefined();
@@ -399,7 +399,7 @@ describe('DELETE /org-units/:id', () => {
         { path: 'children', message: 'Units directly under it: 2' },
         { path: 'members', message: 'People in it: 1' },
         { path: 'roles', message: 'Roles held over it: 1' },
-        { path: 'rules', message: 'Enrolment rules set on it, listed under their course: 1' },
+        { path: 'rules', message: 'Enrollment rules set on it, listed under their course: 1' },
       ],
     });
     expect(await stored(unit)).toBeDefined();

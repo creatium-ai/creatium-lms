@@ -2,8 +2,13 @@
  * The courses the mock API knows and who starts out enrolled in what. The shapes come from the
  * shared contracts, so a mock that drifts from the real API fails type-check.
  */
-import type { AttemptProgress, CourseContent, VideoFile } from '@open-lms/contracts';
-import { linkedCourses, moduleCourses, pathModuleCourses } from './module-courses.ts';
+import type { AttemptProgress, CourseContent, Stretch, VideoFile } from '@open-lms/contracts';
+import {
+  linkedCourses,
+  moduleCourses,
+  pathModuleCourses,
+  sampleCourses,
+} from './module-courses.ts';
 import { MOCK_API_PORT, type PersonKey } from './personas.ts';
 
 const MOCK = `http://localhost:${MOCK_API_PORT}`;
@@ -21,12 +26,18 @@ export interface MockCourse {
   published: boolean;
   /** A cmi5 package that asks for a window of its own. */
   ownWindow?: boolean;
+  /** Left out: a course's lessons open at any time. */
+  inOrder?: boolean;
 }
 
 export interface MockAttempt extends AttemptProgress {
   positionSeconds: number;
   /** The last total the player claimed; a launch forgets it. */
   claimedSeconds: number | null;
+  /** The parts of the video that were seen; left out until a player tells of them. */
+  seen?: Stretch[];
+  /** The time spent before its file was replaced, which counts nothing in the new one. */
+  spentBefore?: number;
   /** The latest launch: a report from any other changes nothing. */
   launchId: string | null;
   /** The uploaded file the place belongs to; null before one has played. */
@@ -39,6 +50,8 @@ export interface MockEnrolment {
   completedAt: string | null;
   removed: boolean;
   dueAt: string | null;
+  /** The day the person's access ends, where an admin set one. */
+  endsAt?: string | null;
   course: MockCourse;
   attempt: MockAttempt | null;
   /** What the course is made of, each item an enrolment of its own. Left out: it holds one thing. */
@@ -375,6 +388,7 @@ const STARTS: Partial<Record<PersonKey, () => MockEnrolment[]>> = {
   'video-learner': () => [enrolled(1, COURSES.stepladder)],
   'package-learner': packages,
   'modules-learner': moduleCourses,
+  'sample-learner': sampleCourses,
   'linked-learner': linkedCourses,
   'modules-path-learner': pathModuleCourses,
   'newer-api': () => [enrolled(1, NEWER), enrolled(2, COURSES.fire)],

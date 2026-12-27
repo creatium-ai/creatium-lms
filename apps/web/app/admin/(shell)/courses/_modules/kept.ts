@@ -13,8 +13,14 @@ export function forgetKept(key: string): void {
   attempt((storage) => storage.removeItem(key));
 }
 
-export function keep(key: string, value: { owner: string }): void {
-  attempt((storage) => storage.setItem(key, JSON.stringify(value)));
+/** False when it was not kept, such as when it is larger than what the browser has room for. */
+export function keep(key: string, value: { owner: string }): boolean {
+  return (
+    attempt((storage) => {
+      storage.setItem(key, JSON.stringify(value));
+      return true;
+    }) ?? false
+  );
 }
 
 /**

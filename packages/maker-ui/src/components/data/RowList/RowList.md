@@ -32,7 +32,9 @@ Extends `HTMLAttributes<HTMLUListElement>`.
 | `items`         | `readonly RowListItem[]` | required | see below                          |
 | `linkComponent` | `ElementType`            | `'a'`    | a router Link for rows with `href` |
 
-`RowListItem`: `key`, `title`, plus optional `caption`, `icon`, `iconTone` (a `LozengeTone`, default `neutral`), `meter` (0–1, clamped), `badge`, `value`, `href`, `onClick`.
+`RowListItem`: `key`, `title`, plus optional `caption`, `icon`, `iconTone` (a `LozengeTone`, default `neutral`), `meter` (0–1, clamped), `badge`, `value`, `href`, `onClick`, `select`.
+
+`select` (`RowListTick`: `label`, `checked`, `onChange`, `unavailable`) draws a tick beside the row, outside its link or button, and marks a ticked row. With `unavailable` the tick is off and that reason is read with it and shown on hover.
 
 ## Behaviour
 
@@ -43,4 +45,4 @@ Extends `HTMLAttributes<HTMLUListElement>`.
 
 ## Examples
 
-`rowListExamples`: Linked rows with tinted tiles, Meters with values and a badge, Activity with times.
+`rowListExamples`: Linked rows with tinted tiles, Meters with values and a badge, Activity with times, Rows to choose.

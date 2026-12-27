@@ -18,6 +18,16 @@ export async function organisationOfService(
   return found?.organisationId;
 }
 
+/** Whether an organisation has a sign-in service of its own, which knows its people. */
+export async function hasSignInService(db: Database, organisationId: string): Promise<boolean> {
+  const [found] = await db
+    .select({ alias: signInServices.alias })
+    .from(signInServices)
+    .where(eq(signInServices.organisationId, organisationId))
+    .limit(1);
+  return found !== undefined;
+}
+
 export function listServices(db: Database) {
   return db
     .select({ alias: signInServices.alias, slug: organisations.slug, name: organisations.name })

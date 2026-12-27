@@ -3,6 +3,10 @@ export const HOME_COPY = {
   openSetup: 'Open setup',
   newCourse: 'New course',
   changePicture: 'Change picture',
+  learnersLink: 'Learners’ dashboard',
+  openLink: 'Open',
+  copyLink: 'Copy link',
+  openLearners: 'Open the learners’ dashboard in a new tab',
   courses: 'Your courses',
   results: 'How learning is going',
   seeAll: 'See all',
@@ -10,6 +14,7 @@ export const HOME_COPY = {
   coursesEmptyBody: (takesPackages: boolean): string =>
     `Add a course from ${takesPackages ? 'a link, a video or a package' : 'a link or a video'}, and it shows here.`,
   resultsEmptyBody: 'Courses show here once someone adds them.',
+  teamResultsEmptyBody: 'Courses show here once someone in your teams is enrolled.',
   coursesFailedTitle: 'Courses could not be shown',
   coursesFailedBody: 'Open Courses to try again.',
   resultsFailedBody: 'Open Analytics to try again.',
@@ -20,6 +25,9 @@ export const HOME_COPY = {
   activityFailedTitle: 'Recent activity did not load',
   activityFailedBody: 'The rest of this page works. Nothing was lost.',
 } as const;
+
+export const linkNotCopied = (link: string): string =>
+  `This browser could not copy the link. Copy it from here: ${link}`;
 
 /** The line under the greeting, for what this person can do here. */
 export function leadFor(courses: boolean, analytics: boolean): string {

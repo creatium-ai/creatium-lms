@@ -34,7 +34,7 @@ const REFUSALS: Record<Refusal, () => ApiError> = {
   deactivated: conflict(PERSON_DEACTIVATED),
   self: forbidden('You cannot deactivate yourself'),
   own_admin_role: forbidden('You cannot remove your own last role that manages roles'),
-  last_holder: conflict('The organisation must keep at least one active admin'),
+  last_holder: conflict('The organization must keep at least one active admin'),
   email_taken: conflict('A person with this email already exists'),
   email_fixed: conflict('This person has signed in, so their email can no longer be changed here'),
   name_from_directory: conflict(

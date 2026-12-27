@@ -11,16 +11,17 @@ import type { Reading } from './useReading';
 export function CoverAnswer({ answer }: Pick<Reading, 'answer'>): JSX.Element {
   const place = useRef<HTMLDivElement>(null);
   const last = useRef(answer);
+  const problem = answer === 'chosen' ? null : answer;
   useEffect(() => {
     // Only a new answer: coming back to an old one leaves the page where it is.
-    if (answer === 'unreadable' && last.current !== answer) {
+    if (problem && last.current !== answer) {
       place.current?.scrollIntoView({ block: 'nearest' });
     }
     last.current = answer;
-  }, [answer]);
+  }, [answer, problem]);
   return (
     <S.Answer ref={place} aria-live="assertive">
-      {answer === 'unreadable' ? <Notice tone="warning">{C.unreadable}</Notice> : null}
+      {problem ? <Notice tone="warning">{C[problem]}</Notice> : null}
       {answer === 'chosen' ? <VisuallyHidden>{C.chosen}</VisuallyHidden> : null}
     </S.Answer>
   );

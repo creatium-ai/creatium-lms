@@ -1,12 +1,5 @@
 name: Invite client on a real Keycloak
 on:
-  pull_request:
-    paths:
-      - 'deploy/docker/keycloak*'
-      - 'deploy/keycloak/create-invite-client.sh'
-      - 'deploy/keycloak/lms-realm.json'
-      - 'scripts/__tests__/invite-client-test.sh'
-      - '.github/workflows/invite-client.yml'
   workflow_call:
   workflow_dispatch:
 permissions:

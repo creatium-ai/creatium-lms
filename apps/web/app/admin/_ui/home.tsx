@@ -12,7 +12,7 @@ import type { ActivityResult } from './activity';
 import { ActivityList } from './ActivityList';
 import { AdminIcon } from './AdminIcon';
 import { greetingFor, HOME_COPY, leadFor } from './home-copy';
-import { courseLine } from './home-courses';
+import { homeCardText } from './home-courses';
 import { HomeBanner } from './HomeBanner';
 import { RowsCard, Section, SectionHead, SectionTitle, SeeAll } from './home-styles';
 import { Card, PageStack } from './parts';
@@ -54,6 +54,13 @@ function HomeSection(props: {
   );
 }
 
+const RESULTS = {
+  title: HOME_COPY.results,
+  empty: () => HOME_COPY.resultsEmptyBody,
+  failed: HOME_COPY.resultsFailedBody,
+  hrefOf: reportPath,
+};
+
 /** The first few courses: to manage them, or to read how people are doing in them. */
 const LISTS = {
   courses: {
@@ -62,12 +69,8 @@ const LISTS = {
     failed: HOME_COPY.coursesFailedBody,
     hrefOf: ({ id }: HomeCourse): string => coursePath(id),
   },
-  results: {
-    title: HOME_COPY.results,
-    empty: () => HOME_COPY.resultsEmptyBody,
-    failed: HOME_COPY.resultsFailedBody,
-    hrefOf: reportPath,
-  },
+  results: RESULTS,
+  teamResults: { ...RESULTS, empty: () => HOME_COPY.teamResultsEmptyBody },
 } as const;
 
 function Courses(props: {
@@ -89,7 +92,7 @@ function Courses(props: {
           />
         </Card>
       ) : (
-        <CourseGrid courses={courses} oneRow busy={false} hrefOf={hrefOf} lineOf={courseLine} />
+        <CourseGrid courses={courses} oneRow busy={false} hrefOf={hrefOf} textOf={homeCardText} />
       )}
     </HomeSection>
   );
@@ -116,10 +119,14 @@ function Changes({ audit, now }: { audit: AuditActivity; now: Date | null }): JS
 export interface HomeProps {
   name: string;
   setup?: HomeSetup | null;
+  /** The address of the learner pages, for a person who invites people or makes courses. */
+  learnersLink?: string | null;
   /** Where Courses lives, when the person may open it. */
   coursesPath: string | null;
   /** The first few courses; null when they could not be read, undefined when the person may not see them. */
   courses: readonly HomeCourse[] | null | undefined;
+  /** The results are those of the teams this person manages, not of everyone. */
+  ofTeams?: boolean;
   /** Where Analytics lives, when the person may open it. */
   analyticsPath: string | null;
   audit: AuditActivity | null;
@@ -130,14 +137,15 @@ export interface HomeProps {
 
 /** The person's courses or, for who manages none, their results; nothing for who may see neither. */
 function CourseSection(
-  props: Pick<HomeProps, 'coursesPath' | 'analyticsPath' | 'courses'>,
+  props: Pick<HomeProps, 'coursesPath' | 'analyticsPath' | 'courses' | 'ofTeams'>,
 ): JSX.Element | null {
   const { coursesPath, analyticsPath, courses } = props;
   const path = coursesPath ?? (analyticsPath && `${analyticsPath}?show=courses`);
   if (path === null || courses === undefined) {
     return null;
   }
-  return <Courses list={coursesPath ? 'courses' : 'results'} path={path} courses={courses} />;
+  const results = props.ofTeams ? 'teamResults' : 'results';
+  return <Courses list={coursesPath ? 'courses' : results} path={path} courses={courses} />;
 }
 
 function NewCourse({ coursesPath }: { coursesPath: string }): JSX.Element {
@@ -157,6 +165,7 @@ export function Home(props: HomeProps): JSX.Element {
         title={greeting}
         lead={leadFor(coursesPath !== null, analyticsPath !== null)}
         action={coursesPath ? <NewCourse coursesPath={coursesPath} /> : null}
+        learnersLink={props.learnersLink}
         photo={props.photo}
         canChange={props.canChangePhoto}
       />
@@ -165,7 +174,7 @@ export function Home(props: HomeProps): JSX.Element {
           <SetupNotice {...props.setup} />
         </Suspense>
       ) : null}
-      <CourseSection {...{ coursesPath, analyticsPath, courses }} />
+      <CourseSection {...{ coursesPath, analyticsPath, courses }} ofTeams={props.ofTeams} />
       {audit ? <Changes audit={audit} now={now} /> : null}
     </PageStack>
   );
@@ -175,7 +184,9 @@ export function Home(props: HomeProps): JSX.Element {
 export function HomeInShell(props: {
   name: string;
   setup?: HomeProps['setup'];
+  learnersLink?: HomeProps['learnersLink'];
   courses: HomeProps['courses'];
+  ofTeams?: boolean;
   activity: Promise<ActivityResult> | null;
   photo?: HomeProps['photo'];
   canChangePhoto?: boolean;
@@ -190,8 +201,10 @@ export function HomeInShell(props: {
     <Home
       name={name}
       setup={props.setup}
+      learnersLink={props.learnersLink}
       coursesPath={pathOf(COURSES_KEY)}
       courses={courses}
+      ofTeams={props.ofTeams}
       analyticsPath={pathOf(ANALYTICS_KEY)}
       audit={activity && auditPath ? { path: auditPath, result: activity } : null}
       now={useNow()}

@@ -139,12 +139,23 @@ describe('a progress report', () => {
     ['a progress share', { positionSeconds: 1, watchedSeconds: 1, progress: 1 }],
     ['no launch id', { launchId: undefined, positionSeconds: 1, watchedSeconds: 1 }],
     ['a launch id that is not one', { launchId: 'x', positionSeconds: 1, watchedSeconds: 1 }],
+    ['parts that are not pairs', { positionSeconds: 1, watchedSeconds: 1, seen: [[1]] }],
+    ['a part without an end', { positionSeconds: 1, watchedSeconds: 1, seen: [[1, null]] }],
   ])('refuses %s', (_, body) => {
     expect(ProgressReportBody.safeParse({ launchId, ...body }).success).toBe(false);
   });
 
   it('accepts fractions of a second', () => {
     const body = { launchId, positionSeconds: 12.5, watchedSeconds: 30.25 };
+    expect(ProgressReportBody.parse(body)).toEqual(body);
+  });
+
+  it('may say which parts of the video were seen, and takes parts outside it too', () => {
+    const seen = [
+      [0, 12.5],
+      [-3, 90_000],
+    ];
+    const body = { launchId, positionSeconds: 12.5, watchedSeconds: 30.25, seen };
     expect(ProgressReportBody.parse(body)).toEqual(body);
   });
 });

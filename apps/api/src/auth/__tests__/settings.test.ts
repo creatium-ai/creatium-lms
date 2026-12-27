@@ -16,7 +16,7 @@ describe('adminMfaLine', () => {
     }
     for (const value of [undefined, '', 'false']) {
       const env = { NODE_ENV: 'production', REQUIRE_ADMIN_MFA: value };
-      expect(adminMfaLine(env)).toMatch(/choose two-step sign-in for themselves/);
+      expect(adminMfaLine(env)).toMatch(/Nobody is asked for a one-time code/);
     }
   });
 });

@@ -13,6 +13,8 @@ export interface MenuItemEntry {
   disabled?: boolean;
   /** A short caption under the label, such as why the item is disabled; read after the label. */
   hint?: string;
+  /** One of several choices: true for the one that holds. It is drawn with a check. */
+  checked?: boolean;
   onSelect?: () => void;
 }
 
@@ -28,7 +30,14 @@ export interface MenuLabelEntry {
   label: string;
 }
 
-export type MenuEntry = MenuItemEntry | MenuDividerEntry | MenuLabelEntry;
+/** Names the entries after it, up to the next heading, as one group; not focusable or clickable. */
+export interface MenuHeadingEntry {
+  kind: 'heading';
+  id: string;
+  label: string;
+}
+
+export type MenuEntry = MenuItemEntry | MenuDividerEntry | MenuLabelEntry | MenuHeadingEntry;
 
 /** Props a custom trigger must spread onto its button. */
 export interface MenuTriggerProps {

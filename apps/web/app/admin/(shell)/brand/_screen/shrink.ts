@@ -5,18 +5,24 @@ import {
   type PictureBody,
 } from '@open-lms/contracts';
 
-/** Tried in order until one is small enough. The first fits almost every picture. */
+/** Tried in order until one is small enough. The first fits almost every picture, the last any. */
 const TRIES = {
   background: [
     { edge: 2400, quality: 0.82 },
     { edge: 2400, quality: 0.65 },
     { edge: 1800, quality: 0.65 },
     { edge: 1280, quality: 0.5 },
+    { edge: 960, quality: 0.5 },
   ],
   cover: [
     { edge: 1400, quality: 0.85 },
     { edge: 1000, quality: 0.75 },
     { edge: 800, quality: 0.6 },
+  ],
+  page: [
+    { edge: 1600, quality: 0.85 },
+    { edge: 1200, quality: 0.75 },
+    { edge: 900, quality: 0.6 },
   ],
   logo: [
     { edge: 640, quality: 0.95 },
@@ -26,6 +32,7 @@ const TRIES = {
     { edge: 1000, quality: 0.9 },
     { edge: 700, quality: 0.8 },
     { edge: 480, quality: 0.8 },
+    { edge: 320, quality: 0.8 },
   ],
 } as const;
 /** What the picture is for. */
@@ -56,7 +63,7 @@ async function encode(
   quality: number,
 ): Promise<Blob | null> {
   const webp = await toBlob(canvas, 'image/webp', quality);
-  const isPhoto = kind === 'background' || kind === 'cover';
+  const isPhoto = kind === 'background' || kind === 'cover' || kind === 'page';
   const keep = !isPhoto || webp?.type === 'image/webp';
   return keep ? webp : toBlob(canvas, 'image/jpeg', quality);
 }
@@ -95,7 +102,7 @@ export const shrinkFor = (kind: BrandPictureKind, file: File): Promise<PictureBo
 
 /**
  * A chosen file as a picture small enough to send. Drawing it again also drops what a photo
- * carries unseen, such as where it was taken. Null when the file is not a picture.
+ * carries unseen, such as where it was taken. Null when it cannot be opened: `whyNot` says why.
  */
 export async function shrink(file: File, kind: ShrinkKind): Promise<PictureBody | null> {
   try {

@@ -1,0 +1,26 @@
+/** Said before a name that does not show what it belongs to. */
+export const KIND: Readonly<Record<string, string>> = {
+  group: 'the group',
+  group_role_mapping: 'the sign-in group',
+  scim_token: 'the directory connection',
+  unit: 'the team or division',
+  video: 'the video',
+  lti_tool: 'the outside tool',
+  learning_path: 'the learning path',
+};
+
+/** Said for something the record gives no name for. */
+export const NAMELESS: Readonly<Record<string, string>> = {
+  organisation: 'this organization',
+  person: 'a person',
+  group: 'a group',
+  group_role_mapping: 'a sign-in group',
+  scim_token: 'a directory connection',
+  unit: 'a team or division',
+  video: 'a video',
+  course: 'a course',
+  library_item: 'an item',
+  lti_tool: 'an outside tool',
+  lti_platform_key: 'the key that signs launches of outside tools',
+  learning_path: 'a learning path',
+};

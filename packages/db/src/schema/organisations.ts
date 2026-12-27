@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { check, index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 // Same list as in @open-lms/contracts; a test in the API keeps them equal.
-export const LEARNER_THEME_IDS = ['paper', 'studio'] as const;
+export const LEARNER_THEME_IDS = ['atlas', 'paper', 'studio'] as const;
 
 export const organisations = pgTable(
   'organisations',

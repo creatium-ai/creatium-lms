@@ -28,7 +28,12 @@ export interface SignInHints {
   provider?: string | null;
   /** Asks for the sign-in again, whatever session there is. `two-step` goes on to set that up. */
   again?: 'only' | 'two-step';
+  /** Whose sign-in page it started from, so that Keycloak's pages can keep that look. */
+  company?: string;
 }
+
+/** The theme's company-look.js reads it from the address of Keycloak's page. */
+export const COMPANY_PARAM = 'lms_company';
 
 export function authorizationUrl(
   settings: SignInSettings,
@@ -46,6 +51,7 @@ export function authorizationUrl(
     code_challenge_method: 'S256',
     ...(request.provider ? { kc_idp_hint: request.provider } : {}),
     ...(request.again ? { prompt: 'login' } : {}),
+    ...(request.company ? { [COMPANY_PARAM]: request.company } : {}),
     // Keycloak shows its QR code after the sign-in, and comes back also when it is canceled.
     ...(request.again === 'two-step' ? { kc_action: 'CONFIGURE_TOTP' } : {}),
   }).toString();

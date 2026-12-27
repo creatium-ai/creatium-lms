@@ -2,8 +2,15 @@
 // wrong for a signed-in test, one to read what the mock has stored for it.
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { pickCourse } from './active-course.ts';
 import { answerCoach, launchCoach, recordResult } from './coach.ts';
-import { disconnect, finishSignIn, listConnections, startSignIn } from './connections.ts';
+import {
+  answerCoaches,
+  disconnect,
+  finishSignIn,
+  listConnections,
+  startSignIn,
+} from './connections.ts';
 import {
   confirmCompletion,
   launchCourse,
@@ -17,13 +24,25 @@ import {
   type Answer,
 } from './learning.ts';
 import { uploadedFile } from './courses.ts';
+import { searchLessons } from './lesson-search.ts';
 import { answerMedia } from './media.ts';
 import { listPaths, readPath } from './my-paths.ts';
 import { readSummary } from './my-summary.ts';
 import { withItems, type MockEnrolment } from './courses.ts';
 import { launchItem, readOutline } from './outline.ts';
+import {
+  answerCalendar,
+  answerCalendarLink,
+  endCalendarLink,
+  makeCalendarLink,
+} from './calendar-link.ts';
 import { readOwnName, saveOwnName } from './own-name.ts';
-import { readOwnSignIn, saveOwnPassword, turnOffOwnTwoStep } from './own-sign-in.ts';
+import {
+  disconnectOwnGoogle,
+  readOwnSignIn,
+  saveOwnPassword,
+  turnOffOwnTwoStep,
+} from './own-sign-in.ts';
 import { answerPackage } from './package-content.ts';
 import { BROKEN_REQUEST_ID, type MockFailure } from './personas.ts';
 import { answerPreview, answerUploaded } from './playback.ts';
@@ -35,6 +54,7 @@ import {
   type CallName,
   type Session,
 } from './sessions.ts';
+import { answerTool } from './tool-page.ts';
 
 const ID = '([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})';
 const ANY = '([^/]+)';
@@ -59,7 +79,16 @@ interface Route {
 const withId = (run: (call: Call) => Answer) => (call: Call) =>
   new RegExp(`^${ID}$`).test(call.id) ? run(call) : NOT_VALID;
 
+const CALENDAR_ROUTES: readonly Route[] = (
+  [
+    ['GET', (c) => answerCalendarLink(c.session)],
+    ['POST', (c) => makeCalendarLink(c.session, c.body)],
+    ['DELETE', (c) => endCalendarLink(c.session)],
+  ] as const satisfies readonly [Route['method'], Route['run']][]
+).map(([method, run]) => ({ method, run, path: /^\/me\/calendar-link$/, name: 'calendarLink' }));
+
 const ROUTES: readonly Route[] = [
+  ...CALENDAR_ROUTES,
   { method: 'GET', path: /^\/me\/name$/, name: 'readName', run: (c) => readOwnName(c.session) },
   {
     method: 'PUT',
@@ -84,6 +113,12 @@ const ROUTES: readonly Route[] = [
     path: /^\/me\/two-step$/,
     name: 'ownSignIn',
     run: (c) => turnOffOwnTwoStep(c.session),
+  },
+  {
+    method: 'DELETE',
+    path: /^\/me\/google$/,
+    name: 'ownSignIn',
+    run: (c) => disconnectOwnGoogle(c.session),
   },
   {
     method: 'GET',
@@ -114,6 +149,18 @@ const ROUTES: readonly Route[] = [
     path: /^\/me\/courses$/,
     name: 'list',
     run: (c) => listCourses(c.session, c.url),
+  },
+  {
+    method: 'PUT',
+    path: /^\/me\/active-course$/,
+    name: 'choice',
+    run: (c) => pickCourse(c.session, c.body),
+  },
+  {
+    method: 'GET',
+    path: /^\/me\/lesson-search$/,
+    name: 'lessonSearch',
+    run: (c) => searchLessons(c.session, c.url),
   },
   {
     method: 'GET',
@@ -188,6 +235,12 @@ const ROUTES: readonly Route[] = [
     run: (c) => disconnect(c.session.connection, c.id),
   },
   {
+    method: 'PUT',
+    path: new RegExp(`^/me/connectors/${ANY}/coaches$`),
+    name: 'connections',
+    run: (c) => answerCoaches(c.session.connection, c.id, c.body),
+  },
+  {
     method: 'POST',
     path: new RegExp(`^/me/attempts/${ANY}/playback$`),
     name: 'playback',
@@ -243,6 +296,8 @@ interface Control {
   courseId?: string;
   itemId?: string;
   count?: number;
+  dueAt?: string;
+  endsAt?: string | null;
 }
 
 /** The course and, when it is made of modules, everything in it. */
@@ -264,6 +319,9 @@ const CONTROLS: Record<string, (session: Session, control: Control) => void> = {
   'lose-answers': (session, { count }) => void (session.loseAnswers = count ?? 1),
   'fail-saves': (session, { count }) => void (session.failSaves = count ?? 1),
   'fail-names': (session, { count }) => void (session.failNames = count ?? 1),
+  'fail-calendar': (session, { count }) => void (session.failCalendar = count ?? 1),
+  'fail-choices': (session, { count }) => void (session.choice.fail = count ?? 1),
+  'no-choices': (session) => void (session.choice.isKept = false),
   'short-launches': (session, { count }) => void (session.launchLastsSeconds = count ?? 1),
   'paths-down': (session) => void (session.pathsDown = true),
   'packages-off': (session) => void (session.packagesOff = true),
@@ -278,10 +336,23 @@ const CONTROLS: Record<string, (session: Session, control: Control) => void> = {
         course.content = { ...course.content, file: uploadedFile(randomUUID()) };
       }
     }),
+  // An admin turns on that the lessons of a course open in order.
+  'in-order': (session, { courseId }) =>
+    heldIn(session, courseId).forEach((held) => void (held.course.inOrder = true)),
   unpublish: (session, { courseId }) =>
     heldIn(session, courseId).forEach((held) => void (held.course.published = false)),
   remove: (session, { courseId }) =>
     heldIn(session, courseId).forEach((held) => void (held.removed = true)),
+  // An admin gives the course another due date.
+  'set-due': (session, { courseId, dueAt }) =>
+    session.enrolments
+      .filter(({ course }) => course.id === courseId)
+      .forEach((held) => void (held.dueAt = dueAt ?? null)),
+  // An admin sets or takes away the day the person's access ends.
+  'set-end': (session, { courseId, endsAt }) =>
+    session.enrolments
+      .filter(({ course }) => course.id === courseId)
+      .forEach((held) => void (held.endsAt = endsAt ?? null)),
   // An author takes one item out of a course.
   'remove-item': (session, { courseId, itemId }) =>
     heldIn(session, courseId)
@@ -326,6 +397,9 @@ function answerStoppedMe(req: IncomingMessage, res: ServerResponse): boolean {
   return failure !== null;
 }
 
+// Each knows its own addresses, and is false for any other.
+const CONTENT = [answerCalendar, answerUploaded, answerPackage, answerTool, answerMedia];
+
 /** Answers a learner route, test address or content address. False when it is none of them. */
 export function answerLearner(req: IncomingMessage, res: ServerResponse, url: URL): boolean {
   if (url.pathname === '/me') {
@@ -348,9 +422,7 @@ export function answerLearner(req: IncomingMessage, res: ServerResponse, url: UR
   }
   return (
     answerCoach(res, url) ||
-    answerUploaded(req, res, url) ||
     answerPreview(req, res, url, sessionFor(tokenOf(req.headers.authorization))) ||
-    answerPackage(req, res, url) ||
-    answerMedia(req, res, url)
+    CONTENT.some((answer) => answer(req, res, url))
   );
 }

@@ -1,21 +1,36 @@
 import type { MyItem, MyOutline } from '../../_api/my-outline';
 import { visibleModules } from '../_course/outline-model';
+import { accessOf } from '../_courses/access';
 import { percentOfAll, percentSoFar, shareSoFar } from '../../admin/_ui/percent';
 import { coverOf } from '../_courses/cover';
 import { durationText, itemLabel } from '../_courses/course-row';
+import { dueOfCourse } from '../_courses/path-groups';
 import { itemPath } from '../_ui/routes';
 import type { Course, CourseItem } from './model';
 
 const FULL = 100;
 
-const toItem = (courseId: string, item: MyItem): CourseItem => ({
+/** Only for what has a length. The share that is done counts the seconds that were seen. */
+function leftOf({ state, durationSeconds, attempt }: MyItem): string | undefined {
+  if (state === 'completed' || durationSeconds === null) {
+    return undefined;
+  }
+  const seen = attempt?.progress ?? 0;
+  const left = durationText(Math.ceil(durationSeconds * (1 - seen)));
+  return left !== null && seen > 0 ? `${left} left` : (left ?? undefined);
+}
+
+const toItem = ({ courseId, ended }: MyOutline, item: MyItem): CourseItem => ({
   id: item.id,
   title: item.title,
   kind: [itemLabel(item), durationText(item.durationSeconds)].filter(Boolean).join(' · '),
   done: item.state === 'completed',
   started: item.state === 'in_progress',
   progress: item.state === 'completed' ? 1 : shareSoFar(item.attempt?.progress ?? 0),
+  left: leftOf(item),
   href: itemPath(courseId, item.id),
+  // Once access ended nothing opens, so nothing waits for another lesson either.
+  ...(item.opensAfter && !ended && { opensAfter: item.opensAfter.title }),
 });
 
 /** Null while one of them has no length: a total without it would be too short. */
@@ -36,6 +51,7 @@ function percentOf({ state, itemCounts, attempt }: MyOutline): number {
 /** A course made of modules, as the API tells it, for the theme's course screen. */
 export function toCourse(outline: MyOutline, summary: string | null): Course {
   const { courseId, title, completedAt, dueAt, modules } = outline;
+  const due = dueOfCourse(outline, outline.state === 'completed');
   return {
     id: courseId,
     title,
@@ -43,16 +59,18 @@ export function toCourse(outline: MyOutline, summary: string | null): Course {
     objectives: outline.objectives,
     duration: totalOf(modules.flatMap(({ items }) => items)),
     cover: coverOf({ ...outline, id: courseId }),
-    due: dueAt,
+    due: outline.ended ? null : (due?.at ?? dueAt),
+    access: accessOf(outline),
+    overdue: due?.overdue,
     certificateAt: null,
     finishedOn: completedAt,
     percent: percentOf(outline),
-    // Items open in any order, so no module waits for another.
+    // Where there is an order it is the lessons that wait, never a whole module.
     modules: visibleModules(modules).map(({ id, title: name, items }) => ({
       id,
       title: name ?? title,
       opensAfter: null,
-      items: items.map((item) => toItem(courseId, item)),
+      items: items.map((item) => toItem(outline, item)),
     })),
   };
 }

@@ -1,6 +1,6 @@
 import { AUDIT_PARTY_STATUSES, type AuditParty } from '@open-lms/contracts';
 import { describe, expect, it } from 'vitest';
-import { hasPage, partyKind, partyName, partyStatus } from '../party';
+import { partyKind, partyName, partyStatus } from '../party';
 
 const party = (changes: Partial<AuditParty> = {}): AuditParty => ({
   type: 'person',
@@ -40,9 +40,19 @@ describe('who a record names', () => {
     expect(partyName(party({ type, name: null, status: 'deleted' }))).toBe(words);
   });
 
+  it('does not call a directory connection deleted that only has no name', () => {
+    const unnamed = (status: AuditParty['status']) =>
+      party({ type: 'scim_token', name: null, status });
+    expect(partyName(unnamed('active'))).toBe('A directory connection with no name');
+    expect(partyName(unnamed('revoked'))).toBe('A directory connection with no name');
+    expect(partyStatus(unnamed('revoked'))?.label).toBe('Disconnected');
+    // The name says it already.
+    expect(partyStatus(unnamed('deleted'))).toBeNull();
+  });
+
   it('calls a change with no actor the work of the system', () => {
     expect(partyName(null)).toBe('The system');
-    expect([partyKind(null), partyStatus(null), hasPage(null)]).toEqual([null, null, false]);
+    expect([partyKind(null), partyStatus(null)]).toEqual([null, null]);
   });
 
   it('says what it is when it is not a person', () => {
@@ -71,9 +81,8 @@ describe('who a record names', () => {
     ]);
   });
 
-  it('links only to people who still have a page', () => {
-    expect(hasPage(party({ status: 'deactivated' }))).toBe(true);
-    expect(hasPage(party({ status: 'removed' }))).toBe(false);
-    expect(hasPage(party({ type: 'group' }))).toBe(false);
+  it('blames the directory for people only: a tool is removed by an admin', () => {
+    const tool = party({ type: 'lti_tool', name: 'Practice coach', status: 'removed' });
+    expect(partyStatus(tool)).toEqual({ label: 'Removed', tone: 'neutral' });
   });
 });

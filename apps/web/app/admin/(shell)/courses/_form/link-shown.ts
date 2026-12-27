@@ -63,7 +63,7 @@ export const ruleOf = <Rule extends string>(values: {
 export const isFramedHttp = ({ openIn, url }: LinkValues & { url: string }): boolean =>
   openIn === 'frame' && /^\s*http:/i.test(url);
 
-type Typed = LinkValues & { kind: LibraryKind; url: string };
+export type Typed = LinkValues & { kind: LibraryKind; url: string };
 type Choice = Pick<Typed, 'kind' | 'activity' | 'openIn'>;
 
 /** The page an embed code gave, and what was chosen before it. */
@@ -79,7 +79,7 @@ export interface Filled<T> {
 }
 
 /** An address up to its query, which an author may still change. */
-const pageOf = (url: string): string => url.trim().split(/[?#]/)[0] ?? '';
+export const pageOf = (url: string): string => url.trim().split(/[?#]/)[0] ?? '';
 
 const choiceOf = ({ kind, activity, openIn }: Typed): Choice => ({ kind, activity, openIn });
 
@@ -97,6 +97,15 @@ function withEmbed<T extends Typed>({ values, embed }: Filled<T>): Filled<T> | n
   const next: T = { ...values, url, activity, kind: 'link', openIn: 'frame' };
   return { values: next, embed: { page: pageOf(url), before } };
 }
+
+/** A link in place of what was asked for. Once its address is another one, that is back. */
+export const linkInstead = <T extends Typed>(
+  { values, embed }: Filled<T>,
+  link: Pick<LinkValues, 'activity' | 'openIn'>,
+): Filled<T> => ({
+  values: { ...values, ...link, kind: 'link' },
+  embed: { page: pageOf(values.url), before: embed?.before ?? choiceOf(values) },
+});
 
 /** A label or a place chosen after the paste is the author's own, and stays. */
 const chosen = ({ page, before }: Embed, { activity, openIn }: Partial<Typed>): Embed => ({
@@ -121,10 +130,6 @@ function forSameSite<T extends Typed>(was: T, { values, embed }: Filled<T>): Fil
  */
 export const filledIn = <T extends Typed>(was: Filled<T>, change: Partial<T>): Filled<T> =>
   forSameSite(was.values, withChange(was, change));
-
-/** The kind that was asked for, also when a pasted embed code made it a link. */
-export const askedKind = ({ values, embed }: Filled<Typed>): LibraryKind =>
-  embed?.before.kind ?? values.kind;
 
 function withChange<T extends Typed>(was: Filled<T>, change: Partial<T>): Filled<T> {
   const values = { ...was.values, ...change };

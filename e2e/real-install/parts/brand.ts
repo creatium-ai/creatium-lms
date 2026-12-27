@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
+import { setColor } from '../../helpers/brand';
 import { AdminShellPage } from '../../pages/admin-shell-page';
-import { courseOn } from './lessons';
+import { courseOn, showFinished } from './lessons';
 import { bothSizes } from './pictures';
 
 const PATH = '/admin/brand';
@@ -48,19 +49,12 @@ const button = (page: Page, name: string): Locator =>
 
 async function openBrand(page: Page): Promise<void> {
   await new AdminShellPage(page).openShell(PATH);
-  await expect(button(page, 'Publish')).toBeVisible();
+  await expect(page.getByText('Everything here is live.')).toBeVisible();
 }
 
 async function publish(page: Page): Promise<void> {
   await button(page, 'Publish').click();
   await expect(page.getByText('Published. People see it')).toBeVisible();
-}
-
-async function setColor(page: Page, value: string): Promise<void> {
-  await page.getByRole('button', { name: /^Your own color/ }).click();
-  await page.getByRole('dialog').getByRole('textbox').first().fill(value);
-  await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
-  await expect(page.getByRole('button', { name: `Your own color, ${value}` })).toBeVisible();
 }
 
 const fileOf = (page: Page, picture: string): Locator =>
@@ -73,6 +67,7 @@ const reset = (page: Page, picture: string): Locator =>
 export async function changeEverything(page: Page): Promise<void> {
   await openBrand(page);
   await setColor(page, MAIN_COLOR);
+  await expect(page.getByRole('button', { name: `Your own color, ${MAIN_COLOR}` })).toBeVisible();
   const logo = { name: 'logo.svg', mimeType: 'image/svg+xml', buffer: LOGO };
   await fileOf(page, 'Your logo').setInputFiles(logo);
   await expect(reset(page, 'logo')).toBeVisible();
@@ -148,7 +143,7 @@ export async function expectStandardLook(page: Page): Promise<void> {
 /** A course they have finished is not on the first list they see. */
 export async function openFinishedCourse(page: Page, title: string): Promise<void> {
   await page.goto('/courses');
-  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await showFinished(page);
   await courseOn(page, title).getByRole('link').first().click();
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
 }

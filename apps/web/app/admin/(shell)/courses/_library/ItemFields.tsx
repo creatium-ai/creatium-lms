@@ -9,12 +9,13 @@ import { TextArea, TextField } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { pasteEmbed } from '../_form/link-shown';
 import { LinkFields } from '../_form/LinkFields';
+import { PageNote } from '../_form/PageNote';
 import * as S from '../_form/styles';
 import { ITEM_COPY as C, TARGET_HINT, URL_HINT } from './copy';
 import { isLaunched } from './item-form';
 import { itemFieldId, type ItemForm } from './useAddItem';
 
-type FieldsProps = Pick<ItemForm, 'values' | 'errors' | 'set' | 'busy'>;
+type FieldsProps = Pick<ItemForm, 'values' | 'errors' | 'set' | 'makeLink' | 'busy'>;
 
 const LENGTH_HINT = 'library-item-length-hint';
 
@@ -29,7 +30,7 @@ function LengthField({ values, errors, set, busy }: FieldsProps): JSX.Element {
           inputMode="numeric"
           value={values.minutes}
           error={errors.length}
-          disabled={busy}
+          readOnly={busy}
           onChange={(event) => set({ minutes: event.target.value })}
         />
         <TextField
@@ -37,7 +38,7 @@ function LengthField({ values, errors, set, busy }: FieldsProps): JSX.Element {
           inputMode="numeric"
           value={values.seconds}
           aria-invalid={errors.length ? true : undefined}
-          disabled={busy}
+          readOnly={busy}
           onChange={(event) => set({ seconds: event.target.value })}
         />
       </S.Pair>
@@ -56,7 +57,7 @@ function TargetField({ values, errors, set, busy }: FieldsProps): JSX.Element {
       autoComplete="off"
       value={values.targetId}
       error={errors.targetId}
-      disabled={busy}
+      readOnly={busy}
       onChange={(event) => set({ targetId: event.target.value })}
     />
   );
@@ -64,11 +65,12 @@ function TargetField({ values, errors, set, busy }: FieldsProps): JSX.Element {
 
 /** What the item opens: its link, and what only that type has. */
 function ContentFields(props: FieldsProps): JSX.Element {
-  const { values, errors, set, busy } = props;
+  const { values, errors, set, makeLink, busy } = props;
+  const addressId = itemFieldId('url');
   return (
     <>
       <TextField
-        id={itemFieldId('url')}
+        id={addressId}
         label={C.url}
         placeholder={C.urlExample}
         hint={URL_HINT[values.kind]}
@@ -78,10 +80,12 @@ function ContentFields(props: FieldsProps): JSX.Element {
         maxLength={MAX_EMBED_LENGTH}
         value={values.url}
         error={errors.url}
-        disabled={busy}
-        onPaste={pasteEmbed((url) => set({ url }))}
+        // A read-only field still hears a paste.
+        onPaste={busy ? undefined : pasteEmbed((url) => set({ url }))}
+        readOnly={busy}
         onChange={(event) => set({ url: event.target.value })}
       />
+      <PageNote {...{ values, addressId }} disabled={busy} onLink={makeLink} />
       {values.kind === 'link' ? <LinkFields values={values} set={set} disabled={busy} /> : null}
       {isLaunched(values.kind) ? <TargetField {...props} /> : null}
       {values.kind === 'video' ? <LengthField {...props} /> : null}
@@ -89,7 +93,7 @@ function ContentFields(props: FieldsProps): JSX.Element {
   );
 }
 
-/** Every field of a library item. */
+/** Every field of a library item. Text is read-only during a save, so the focus stays. */
 export function ItemFields(props: FieldsProps): JSX.Element {
   const { values, errors, set, busy } = props;
   return (
@@ -103,7 +107,7 @@ export function ItemFields(props: FieldsProps): JSX.Element {
         maxLength={MAX_TITLE_LENGTH}
         value={values.title}
         error={errors.title}
-        disabled={busy}
+        readOnly={busy}
         onChange={(event) => set({ title: event.target.value })}
       />
       <TextArea
@@ -114,7 +118,7 @@ export function ItemFields(props: FieldsProps): JSX.Element {
         rows={2}
         value={values.description}
         error={errors.description}
-        disabled={busy}
+        readOnly={busy}
         onChange={(event) => set({ description: event.target.value })}
       />
     </>

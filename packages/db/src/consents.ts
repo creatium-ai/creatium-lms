@@ -4,7 +4,7 @@ import { type Database } from './sign-in.js';
 
 const { consentEvents, consents, users } = schema;
 
-type ConsentEvent = typeof consentEvents.$inferSelect;
+export type ConsentEvent = typeof consentEvents.$inferSelect;
 
 export interface ConsentAnswer {
   organisationId: string;

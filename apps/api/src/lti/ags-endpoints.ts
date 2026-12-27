@@ -10,8 +10,11 @@ import {
   type ToolAccess,
 } from '@open-lms/db';
 import { lti } from '@open-lms/standards';
+import { requestLog } from '../http/request-context.js';
+import { afterLearning, giveNextIn } from '../next-courses/give.js';
 import { type LtiContext } from './context.js';
 import { bearerOf, hashOf, UUID } from './http.js';
+import { logScoreRefused, logScoreResult } from './log-lines.js';
 
 const readScoreBody = express.json({ limit: '64kb', type: lti.MEDIA_TYPES.score });
 const DEFAULT_LIMIT = 100;
@@ -24,21 +27,25 @@ function refuseToken(res: Response, status: number, error: string): void {
   res.status(status).set('WWW-Authenticate', `Bearer error="${error}"`).json({ error });
 }
 
+type OnRefused = (req: Request, res: Response, why: 'invalid_token' | 'insufficient_scope') => void;
+
 /** Every grade service request carries a token from `/lti/token` with the scope it needs. */
 const requireScope =
-  (ctx: () => LtiContext, scopes: readonly string[]) =>
+  (ctx: () => LtiContext, scopes: readonly string[], onRefused?: OnRefused) =>
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const token = bearerOf(req);
     const access = token && (await findLtiAccess(ctx().db(), hashOf(token)));
     if (!access) {
+      onRefused?.(req, res, 'invalid_token');
       refuseToken(res, 401, 'invalid_token');
       return;
     }
+    res.locals.ltiAccess = access;
     if (!scopes.some((scope) => access.scopes.includes(scope))) {
+      onRefused?.(req, res, 'insufficient_scope');
       refuseToken(res, 403, 'insufficient_scope');
       return;
     }
-    res.locals.ltiAccess = access;
     next();
   };
 
@@ -47,7 +54,7 @@ function lineItemOf(ctx: LtiContext, row: LineItemRow) {
     id: `${ctx.settings.publicUrl}/lti/line-items/${row.id}`,
     label: row.label,
     scoreMaximum: row.scoreMaximum,
-    resourceLinkId: row.courseId,
+    resourceLinkId: row.resourceLinkId,
   };
 }
 
@@ -57,16 +64,16 @@ async function listItems(ctx: LtiContext, req: Request, res: Response): Promise<
     res.status(400).json({ error: 'invalid_request' });
     return;
   }
-  // The container is the context's: the course, which is also the one resource link in it. This
-  // platform keeps one line item per course and tool, and no resource ids or tags on them.
+  // The container is the context's: the course. This platform keeps one line item for each lesson
+  // that opens the tool, or one for a course that is the tool, and no resource ids or tags on them.
   const contextId = req.params.contextId as string;
   const { resource_link_id: resourceLinkId, resource_id: resourceId, tag, limit } = query.data;
-  const none =
-    !UUID.test(contextId) || resourceId || tag || (resourceLinkId ?? contextId) !== contextId;
+  const none = !UUID.test(contextId) || resourceId || tag;
   const rows = none
     ? []
     : await listLtiLineItems(ctx.db(), accessOf(res), {
-        resourceLinkId: contextId,
+        contextId,
+        resourceLinkId,
         limit: limit ?? DEFAULT_LIMIT,
       });
   res.type(lti.MEDIA_TYPES.lineItems).send(JSON.stringify(rows.map((row) => lineItemOf(ctx, row))));
@@ -88,7 +95,9 @@ const SCORE_ANSWER: Record<ScoreRecordResult, [number, string?]> = {
   stale: [204],
   no_line_item: [404, 'There is no such line item'],
   unknown_person: [400, 'userId is not a person this tool was launched for'],
-  not_enrolled: [403, 'The person is no longer enrolled in this course'],
+  // One answer for a person who never opened it, was taken out, or whose access has ended: which of
+  // them it is, is not for the tool.
+  not_enrolled: [403, 'The person has not opened this, or can no longer take it'],
 };
 
 const recordOf = (lineItemId: string, score: lti.Score): ScoreRecord => ({
@@ -105,12 +114,14 @@ const recordOf = (lineItemId: string, score: lti.Score): ScoreRecord => ({
 
 async function postScore(ctx: LtiContext, req: Request, res: Response): Promise<void> {
   if (!req.is(lti.MEDIA_TYPES.score)) {
+    logScoreRefused(ctx, req, res, 'wrong_media_type');
     res.status(415).json({ error: `Send ${lti.MEDIA_TYPES.score}` });
     return;
   }
   const read = lti.readScore(req.body);
   const id = req.params.lineItemId as string;
   if (!read.ok || !UUID.test(id)) {
+    logScoreRefused(ctx, req, res, read.ok ? 'no_line_item' : 'not_a_score');
     res
       .status(read.ok ? 404 : 400)
       .json({ error: read.ok ? 'not_found' : read.problems.join('; ') });
@@ -118,11 +129,15 @@ async function postScore(ctx: LtiContext, req: Request, res: Response): Promise<
   }
   const { score } = read;
   if (Date.parse(score.timestamp) > Date.now() + MAX_AHEAD_MS) {
+    logScoreRefused(ctx, req, res, 'in_the_future');
     res.status(400).json({ error: 'timestamp is in the future' });
     return;
   }
-  const result = await recordLtiScore(ctx.db(), accessOf(res), recordOf(id, score));
+  const result = await recordLtiScore(ctx.db(), accessOf(res), recordOf(id, score), (events) =>
+    afterLearning(requestLog(ctx.log, res), events, giveNextIn(ctx.db())),
+  );
   const [status, error] = SCORE_ANSWER[result];
+  logScoreResult(ctx, req, res, { result, subject: score.userId });
   if (error) {
     res.status(status).json({ error });
   } else {
@@ -132,7 +147,9 @@ async function postScore(ctx: LtiContext, req: Request, res: Response): Promise<
 
 export function registerGradeEndpoints(router: Router, ctx: () => LtiContext): void {
   const read = requireScope(ctx, [lti.AGS_SCOPES.lineItemReadOnly, lti.AGS_SCOPES.lineItem]);
-  const score = requireScope(ctx, [lti.AGS_SCOPES.score]);
+  const score = requireScope(ctx, [lti.AGS_SCOPES.score], (req, res, why) =>
+    logScoreRefused(ctx(), req, res, why),
+  );
   router.get('/contexts/:contextId/line-items', read, (req, res) => listItems(ctx(), req, res));
   router.get('/line-items/:lineItemId', read, (req, res) => oneItem(ctx(), req, res));
   router.post('/line-items/:lineItemId/scores', score, readScoreBody, (req, res) =>

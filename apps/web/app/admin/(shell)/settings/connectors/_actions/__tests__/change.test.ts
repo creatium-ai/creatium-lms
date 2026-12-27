@@ -1,12 +1,17 @@
 import { revalidatePath } from 'next/cache';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiFailure } from '../../../../../../_api/admin-call';
-import { removeConnectorApp, saveConnectorApp } from '../../../../../../_api/connector-apps';
-import { turnOff, turnOn } from '../change';
+import {
+  chooseReadyMadeApp,
+  removeConnectorApp,
+  saveConnectorApp,
+} from '../../../../../../_api/connector-apps';
+import { turnOff, turnOn, turnOnReadyMade } from '../change';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('../../../../../../_api/connector-apps', () => ({
   saveConnectorApp: vi.fn(),
+  chooseReadyMadeApp: vi.fn(),
   removeConnectorApp: vi.fn(),
 }));
 
@@ -42,6 +47,7 @@ describe('turning a connector on', () => {
     [{ kind: 'forbidden' }, 'refused'],
     [{ kind: 'signed_out' }, 'signed_out'],
     [{ kind: 'invalid', paths: [] }, 'invalid'],
+    [{ kind: 'invalid', paths: ['app'] }, 'unknown_app'],
     [{ kind: 'unavailable', reason: 'network' }, 'unreachable'],
     [{ kind: 'unavailable', reason: 'auth' }, 'failed'],
     [{ kind: 'unreadable', requestId: null }, 'unreachable'],
@@ -53,6 +59,19 @@ describe('turning a connector on', () => {
     vi.mocked(saveConnectorApp).mockResolvedValue(no(failure));
     expect(await turnOn('google_drive', null, APP)).toEqual({ kind });
     expect(revalidatePath).not.toHaveBeenCalled();
+  });
+});
+
+describe('turning a connector on with the ready-made app', () => {
+  it('sends only which one, and shows the page fresh', async () => {
+    vi.mocked(chooseReadyMadeApp).mockReset().mockResolvedValue(DONE);
+    expect(await turnOnReadyMade('linear', null)).toEqual({ kind: 'done' });
+    expect(chooseReadyMadeApp).toHaveBeenCalledWith('linear', null);
+    expect(revalidatePath).toHaveBeenCalled();
+    expect(await turnOnReadyMade('../x', null)).toEqual({ kind: 'failed' });
+    vi.mocked(chooseReadyMadeApp).mockResolvedValueOnce(no({ kind: 'invalid', paths: ['app'] }));
+    expect(await turnOnReadyMade('linear', null)).toEqual({ kind: 'broken_ready_made' });
+    expect(chooseReadyMadeApp).toHaveBeenCalledTimes(2);
   });
 });
 

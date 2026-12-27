@@ -116,8 +116,8 @@ token, enable provisioning and map only the fields below.
 
 ## Requests and filters
 
-Use `application/scim+json` and keep bodies within 1 MB. The API also accepts
-`application/json`. `GET /ServiceProviderConfig` describes capabilities. `GET /ResourceTypes`
+Use `application/scim+json` and keep bodies within 1 MB and 50,000 values. The
+API also accepts `application/json`. `GET /ServiceProviderConfig` describes capabilities. `GET /ResourceTypes`
 and `GET /Schemas` list the types and attributes. Append a type name or schema URI to read one
 definition. Both lists ignore pagination and refuse filters.
 
@@ -126,6 +126,12 @@ replace (`PUT`), change (`PATCH`) or delete a resource. Single resources include
 and an ETag matching `meta.version`. Send that ETag in `If-Match` on `PUT`, `PATCH` or `DELETE`
 to avoid overwriting a newer change. A stale version returns `412`. Read the resource again
 before retrying. Bulk operations, sorting and password changes are unsupported.
+
+Each token can send 3000 requests a minute, twice what Microsoft Entra ID asks for. After 60 wrong
+tokens in a minute from one address, or for one token, more wrong ones have to wait too. The right
+token always goes through. The answer is `429` in the SCIM error format, and `Retry-After` says how
+many seconds to wait. Nothing was changed, so the directory can send the request again.
+Each API instance counts for itself.
 
 A `400 invalidValue` for a value the LMS cannot take names the attribute, for example
 `emails.value`. The answer never repeats the value.
@@ -170,6 +176,9 @@ account with this pathless `PATCH /Users/{id}` request body.
   "Operations": [{ "op": "Replace", "value": { "active": false } }]
 }
 ```
+
+A `PATCH` that removes `active` leaves the person as they are, like a `PUT` without it. To turn an
+account on or off, send `true` or `false`.
 
 `DELETE /Users/{id}` deactivates the account and hides it from SCIM while keeping learning
 history. To restore it, send `POST /Users` again. If the account had an `externalId`, send

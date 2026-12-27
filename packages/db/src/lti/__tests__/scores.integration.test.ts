@@ -1,3 +1,4 @@
+import { ENDED, setEnd } from '../../__tests__/access-end.js';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { deactivate, stored } from '../../__tests__/course-seeds.js';
@@ -9,7 +10,8 @@ import {
 } from '../../__tests__/lti-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
 import { attempts, courses, enrolments, ltiResults } from '../../schema.js';
-import { findLtiLineItem, listLtiLineItems, recordLtiScore, type ScoreRecord } from '../scores.js';
+import { findLtiLineItem, listLtiLineItems } from '../line-items.js';
+import { recordLtiScore, type ScoreRecord } from '../scores.js';
 
 let t: OpenTestDb;
 let org: string;
@@ -49,7 +51,13 @@ describe('line items', () => {
   it('lists the tool’s line item for a launched course, labelled with the course', async () => {
     const { learner, launch, scope } = await launchedLearner();
     const course = await stored.course(t.db, learner.courseId);
-    const expected = { id: launch.lineItemId, courseId: learner.courseId, label: course.title };
+    const { courseId } = learner;
+    const expected = {
+      id: launch.lineItemId,
+      courseId,
+      resourceLinkId: courseId,
+      label: course.title,
+    };
     expect(await findLtiLineItem(t.db, scope, launch.lineItemId)).toEqual({
       ...expected,
       scoreMaximum: 100,
@@ -185,5 +193,18 @@ describe('recording a score', () => {
     await deactivate(t.db, gone.learner.userId);
     expect(await recordLtiScore(t.db, gone.scope, gone.score())).toBe('not_enrolled');
     expect(await resultOf(gone.learner)).toBeUndefined();
+  });
+});
+
+describe('a score that arrives after access ended', () => {
+  it('is refused and leaves what was kept, whenever the work was done', async () => {
+    const { learner, scope, score } = await launchedLearner();
+    const earlier = new Date(Date.now() - 3_600_000).toISOString();
+    await setEnd(t.db, learner, ENDED);
+    const late = score({ timestamp: earlier, completed: true });
+    expect(await recordLtiScore(t.db, scope, late)).toBe('not_enrolled');
+    expect(await resultOf(learner)).toBeUndefined();
+    await setEnd(t.db, learner, null);
+    expect(await recordLtiScore(t.db, scope, late)).toBe('recorded');
   });
 });

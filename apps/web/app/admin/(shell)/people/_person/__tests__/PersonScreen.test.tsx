@@ -59,6 +59,10 @@ async function give(role: string): Promise<void> {
   await click(roleSwitch(role));
   await click(dialog().getByRole('button', { name: 'Give role' }));
 }
+async function take(role: string): Promise<void> {
+  await click(roleSwitch(role));
+  await click(dialog().getByRole('button', { name: 'Remove role' }));
+}
 
 beforeEach(() => {
   action.mockReset();
@@ -71,6 +75,35 @@ describe('one person', () => {
     show();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Farid Haddad');
     expect(screen.getByRole('link', { name: 'People' }).getAttribute('href')).toBe('/admin/people');
+  });
+
+  it.each([
+    ['under their name', aPerson({ email: 'grace.mbeki@example.org' })],
+    ['as the heading', aPerson({ email: 'grace.mbeki@example.org', displayName: null })],
+  ])('has an email that can break after its @, %s', (_name, person) => {
+    show(person);
+    const email = screen.getAllByText('grace.mbeki@example.org')[0]!;
+    expect(email.innerHTML).toBe('grace.mbeki@<wbr>example.org');
+  });
+
+  it('has a heading as small as a long email needs, which goes on after a dot at most', () => {
+    const headed = (email: string) => {
+      show(aPerson({ email, displayName: null }));
+      const heading = screen.getByRole('heading', { level: 1 });
+      expect(heading.textContent).toBe(email);
+      const shown = [heading.dataset.size, heading.innerHTML];
+      cleanup();
+      return shown;
+    };
+    expect(headed('grace.mbeki@example.org')).toEqual([undefined, 'grace.mbeki@<wbr>example.org']);
+    expect(headed('sam@northwindtraders.example')).toEqual([
+      'long',
+      'sam@<wbr>northwindtraders.example',
+    ]);
+    expect(headed('sam@learning.northwindtraders.example')).toEqual([
+      'long',
+      'sam@<wbr>learning.<wbr>northwindtraders.<wbr>example',
+    ]);
   });
 
   it('is headed by their email when they have no name', () => {
@@ -161,6 +194,52 @@ describe('editing the details', () => {
     await save();
     expect(action).not.toHaveBeenCalled();
     expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull();
+  });
+
+  it('sends the old name again after a save without an answer, which may have stored another', async () => {
+    const { rerender } = show();
+    await edit();
+    const name = field('Name').value;
+    await retype('Name', 'Farid Wrong');
+    answer({ kind: 'unreachable' });
+    await save();
+    await waitFor(() => expect(button('Save')).toBeTruthy());
+    const stored = aPerson({ displayName: 'Farid Wrong' });
+    const view: PersonView = { kind: 'person', person: stored };
+    rerender(<PersonScreen view={view} viewer={ADMIN} added={false} />);
+    await retype('Name', name);
+    answer(done(aPerson()));
+    await save();
+    expect(action).toHaveBeenLastCalledWith(PERSON_ID, {
+      kind: 'edit',
+      changes: { displayName: name },
+    });
+    expect(action).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['spaces around the name', { displayName: ' Farid Haddad\u00a0' }, 'Email', 'new@example.com'],
+    ['capitals in the email', { email: 'Farid@Example.com' }, 'Name', 'Farid New'],
+  ])('sends only what was changed of a person stored with %s', async (_, stored, label, typed) => {
+    show(aPerson({ hasSignedIn: false, ...stored }));
+    answer(done(aPerson()));
+    await edit();
+    await retype(label, typed);
+    await save();
+    const field = label === 'Name' ? 'displayName' : 'email';
+    expect(action).toHaveBeenCalledWith(PERSON_ID, { kind: 'edit', changes: { [field]: typed } });
+  });
+
+  it('sends nothing after a save that was refused, when all is as it was again', async () => {
+    show();
+    await edit();
+    const name = field('Name').value;
+    await retype('Name', 'Farid Wrong');
+    answer({ kind: 'failed', requestId: null });
+    await save();
+    await retype('Name', name);
+    await save();
+    expect(action).toHaveBeenCalledTimes(1);
   });
 
   it('lets the email of a person who never signed in be changed', async () => {
@@ -263,7 +342,7 @@ describe('editing the details', () => {
     await retype('Name', 'Farid H');
     await save();
     await waitFor(() => expect(document.activeElement).toBe(button('Edit details')));
-    expect(screen.getByRole('status').textContent).toBe('Saved.');
+    expect(screen.getByText('Saved.').closest('[role="status"]')).not.toBeNull();
   });
 
   it('keeps what was typed when the save is refused', async () => {
@@ -276,6 +355,38 @@ describe('editing the details', () => {
     expect(field('Name').value).toBe('Farid H');
   });
 
+  it("does not send back a colleague's new name that came while the form was open", async () => {
+    const invited = aPerson({ status: 'invited', hasSignedIn: false });
+    answer(done({ ...invited, displayName: 'New name', email: 'new@example.org' }));
+    const { rerender } = show(invited);
+    await edit();
+    await retype('Email', 'new@example.org');
+    const view: PersonView = { kind: 'person', person: { ...invited, displayName: 'New name' } };
+    rerender(<PersonScreen view={view} viewer={ADMIN} added={false} />);
+    await save();
+    expect(action).toHaveBeenCalledWith(PERSON_ID, {
+      kind: 'edit',
+      changes: { email: 'new@example.org' },
+    });
+  });
+
+  it('sends no email once the person signed in while the form was open', async () => {
+    const invited = aPerson({ status: 'invited', hasSignedIn: false });
+    answer(done(aPerson({ displayName: 'Farid H' })));
+    const { rerender } = show(invited);
+    await edit();
+    await retype('Email', 'new@example.org');
+    await retype('Name', 'Farid H');
+    rerender(
+      <PersonScreen view={{ kind: 'person', person: aPerson() }} viewer={ADMIN} added={false} />,
+    );
+    await save();
+    expect(action).toHaveBeenCalledWith(PERSON_ID, {
+      kind: 'edit',
+      changes: { displayName: 'Farid H' },
+    });
+  });
+
   it('can be cancelled without sending anything', async () => {
     show();
     await edit();
@@ -286,7 +397,50 @@ describe('editing the details', () => {
   });
 });
 
+describe('the file of their data', () => {
+  const download = () => section('Status').queryByRole('button', { name: 'Download their data' });
+
+  it.each(['active', 'invited', 'deactivated'] as const)('is there for one who is %s', (status) => {
+    show(aPerson({ status }));
+    expect(download()).not.toBeNull();
+  });
+
+  it('is not offered to who may only look, nor of a person who may do more', () => {
+    show(aPerson(), MANAGER);
+    expect(download()).toBeNull();
+    cleanup();
+    show(aPerson({ roles: [held('admin')] }), LESSER);
+    expect(download()).toBeNull();
+  });
+
+  it('is asked for by their id, and says when it could not be made', async () => {
+    const send = vi.fn(async () => new Response('{}', { status: 429 }));
+    vi.stubGlobal('fetch', send);
+    show();
+    const status = section('Status').getByRole('status', { name: 'Download' });
+    await click(button('Download their data'));
+    expect(status.textContent).toMatch(/Too many downloads/);
+    expect(send.mock.calls).toEqual([[`/admin-api/people/${PERSON_ID}/data-export`]]);
+    vi.unstubAllGlobals();
+  });
+});
+
 describe('deactivating and reactivating', () => {
+  it('is a box of its own that says what it does', async () => {
+    show();
+    const box = section('Turn off this account');
+    expect(box.getByText('They can no longer sign in. Their progress is kept.')).toBeTruthy();
+    expect(box.getByRole('button', { name: 'Deactivate' })).toBeTruthy();
+    expect(section('Status').queryByRole('button', { name: 'Deactivate' })).toBeNull();
+  });
+
+  it('says how to turn the account of a deactivated person on again', () => {
+    show(aPerson({ status: 'deactivated' }));
+    const box = section('Turn this account on again');
+    expect(box.getByText('They can sign in again, with the roles they had.')).toBeTruthy();
+    expect(box.getByRole('button', { name: 'Reactivate' })).toBeTruthy();
+  });
+
   it('asks first, saying what it means', async () => {
     show();
     await click(button('Deactivate'));
@@ -404,10 +558,10 @@ describe('roles', () => {
     expect(action).toHaveBeenCalledTimes(1);
   });
 
-  it('removes a role at once, without a question', async () => {
+  it('removes a role after a yes', async () => {
     answer(done(aPerson()));
     show(aPerson({ roles: [held('author')] }));
-    await click(roleSwitch('Creator'));
+    await take('Creator');
     expect(action).toHaveBeenCalledWith(PERSON_ID, { kind: 'remove_role', role: 'author' });
     expect(await screen.findByText('Farid Haddad no longer has the Creator role.')).toBeTruthy();
   });
@@ -415,7 +569,7 @@ describe('roles', () => {
   it('says so when a removed role stays because another source gives it', async () => {
     answer(done(aPerson({ roles: [held('author', 'scim')] })));
     show(aPerson({ roles: [held('author', 'manual', 'scim')] }));
-    await click(roleSwitch('Creator'));
+    await take('Creator');
     expect(
       await screen.findByText(
         'Removed here, but Farid Haddad still has the Creator role from your directory sync.',
@@ -447,7 +601,7 @@ describe('roles', () => {
   it('never flips a switch before the API has answered', async () => {
     action.mockReturnValue(new Promise(() => undefined));
     show(aPerson({ roles: [held('author')] }));
-    await click(roleSwitch('Creator'));
+    await take('Creator');
     expect(roleSwitch('Creator').getAttribute('aria-checked')).toBe('true');
   });
 
@@ -467,7 +621,7 @@ describe('a refusal on a role, once the page shows the person afresh', () => {
     const author = aPerson({ roles: [held('author')] });
     answer(refused('permission_lost', author));
     const { rerender } = show(author);
-    await click(roleSwitch('Creator'));
+    await take('Creator');
     await screen.findByRole('alert');
     rerender(
       <PersonScreen view={{ kind: 'person', person: author }} viewer={MANAGER} added={false} />,
@@ -479,7 +633,7 @@ describe('a refusal on a role, once the page shows the person afresh', () => {
     const promoted = aPerson({ roles: [held('author'), held('admin')] });
     answer(refused('above_you', promoted));
     const { rerender } = show(aPerson({ roles: [held('author')] }));
-    await click(roleSwitch('Creator'));
+    await take('Creator');
     await screen.findAllByRole('alert');
     rerender(
       <PersonScreen view={{ kind: 'person', person: promoted }} viewer={LESSER} added={false} />,
@@ -501,7 +655,8 @@ describe('every refusal has its own words, next to the action', () => {
     show();
     await deactivate();
     expect(
-      within(screen.getByRole('region', { name: 'Status' })).getByRole('alert').textContent,
+      within(screen.getByRole('region', { name: 'Turn off this account' })).getByRole('alert')
+        .textContent,
     ).toBe(REASON_COPY[reason]);
   });
 
@@ -512,7 +667,7 @@ describe('every refusal has its own words, next to the action', () => {
   ])('%s, on removing a role', async (_name, reason) => {
     answer(refused(reason, aPerson({ roles: [held('admin')] })));
     show(aPerson({ roles: [held('admin')] }));
-    await click(roleSwitch('Admin'));
+    await take('Admin');
     expect(openRoles().getByRole('alert').textContent).toBe(REASON_COPY[reason]);
   });
 });
@@ -565,11 +720,11 @@ describe('answers that are not a yes or a no', () => {
     expect(await alertText()).toContain('Reference: req-5');
   });
 
-  it('says the change could not be sent when the call itself fails', async () => {
+  it('says the change may have been saved when no answer comes back', async () => {
     action.mockRejectedValue(new Error('boom'));
     show();
     await deactivate();
-    expect(await alertText()).toContain('could not be sent');
+    expect(await alertText()).toContain('may or may not have been saved');
   });
 
   it('never shows the text of a thrown error', async () => {
@@ -675,7 +830,7 @@ describe('a role change still on its way when the roles are closed', () => {
       }),
     );
     show(aPerson({ roles: [held('author')] }));
-    await click(roleSwitch('Creator'));
+    await take('Creator');
     await click(button('Done'));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await act(async () => finish({ kind: 'unreachable' }));
@@ -685,7 +840,7 @@ describe('a role change still on its way when the roles are closed', () => {
   it('does not say again on the page what was already said with the switches', async () => {
     answer({ kind: 'unreachable' });
     show(aPerson({ roles: [held('author')] }));
-    await click(roleSwitch('Creator'));
+    await take('Creator');
     expect(await alertText()).toContain('may or may not have been saved');
     await click(button('Done'));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

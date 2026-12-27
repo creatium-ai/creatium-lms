@@ -8,6 +8,7 @@ import {
 
 const LINK = { kind: 'link', url: 'https://example.test/guide' };
 const COACH = { kind: 'coach', url: 'https://coach.example.test', targetId: 'coach-7' };
+const TOOL = { kind: 'lti', toolId: '7f0c2b5e-52d5-4f0b-9f43-2f6f0f4b8a11' };
 
 const adds = (body: object) => AddLibraryItemBody.safeParse({ title: 'Guide', ...body }).success;
 
@@ -25,6 +26,7 @@ describe('adding to the library', () => {
     ['a video', { kind: 'video', url: 'https://example.test/talk.mp4' }],
     ['a coach', COACH],
     ['a roleplay', { ...COACH, kind: 'roleplay' }],
+    ['an outside tool', TOOL],
   ])('takes %s', (_, content) => {
     expect(adds({ content })).toBe(true);
   });
@@ -32,7 +34,7 @@ describe('adding to the library', () => {
   it.each([
     ['no content', undefined],
     ['a package, which belongs to one course', { kind: 'scorm' }],
-    ['an outside tool', { kind: 'lti', toolId: '7f0c2b5e-52d5-4f0b-9f43-2f6f0f4b8a11' }],
+    ['an outside tool without its id', { kind: 'lti', url: 'https://tool.example.test' }],
     ['a text, which nothing plays', { kind: 'text', url: 'https://example.test' }],
     ['a script address', { kind: 'link', url: 'javascript:alert(1)' }],
     ['a coach without its id', { kind: 'coach', url: 'https://coach.example.test' }],
@@ -53,6 +55,13 @@ describe('adding to the library', () => {
 describe('changing a library item', () => {
   it('leaves out what was not sent', () => {
     expect(UpdateLibraryItemBody.parse({ title: 'New' })).toEqual({ title: 'New' });
+  });
+
+  it('takes when the sender read the item, which alone changes nothing', () => {
+    const seenUpdatedAt = '2026-12-02T10:00:00.000Z';
+    const body = { title: 'New', seenUpdatedAt };
+    expect(UpdateLibraryItemBody.parse(body)).toEqual(body);
+    expect(UpdateLibraryItemBody.safeParse({ seenUpdatedAt }).success).toBe(false);
   });
 
   it.each([[{}], [{ title: '' }], [{ archivedAt: null }], [{ content: null }]])(

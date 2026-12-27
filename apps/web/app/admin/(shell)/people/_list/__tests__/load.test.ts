@@ -1,9 +1,7 @@
 // @vitest-environment node
 import type { Person } from '@open-lms/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { lesserAdmin, personWith } from '../../../../../../test/me';
-import { aPerson, held } from '../../../../../../test/people';
-import type { Me } from '../../../../../_api/me';
+import { aListedPerson, aPerson, held } from '../../../../../../test/people';
 import { fetchPeople } from '../../../../../_api/people';
 import type { ListState } from '../list-state';
 import { loadList } from '../load';
@@ -12,14 +10,13 @@ vi.mock('../../../../../_api/people', () => ({ fetchPeople: vi.fn() }));
 
 type Answer = Awaited<ReturnType<typeof fetchPeople>>;
 type Failure = Extract<Answer, { ok: false }>;
-const ADMIN = personWith('admin');
 const FIRST: ListState = { q: null, status: null, role: null, after: null };
 const LATER: ListState = { ...FIRST, q: 'rao', after: 'abc' };
 const BAD_CURSOR: Failure = { ok: false, kind: 'invalid', paths: ['query.cursor'] };
 const page = (people = [aPerson()], nextCursor: string | null = null): Answer => ({
   ok: true,
   data: {
-    items: people.map((one) => ({ ...one, teams: { items: [], total: 0 }, learning: null })),
+    items: people.map((one) => aListedPerson({ ...one, learning: null })),
     nextCursor,
   },
 });
@@ -33,13 +30,13 @@ beforeEach(() => vi.mocked(fetchPeople).mockReset());
 describe('one page of people', () => {
   it('asks the API for exactly the state in the address', async () => {
     answers(page());
-    await loadList(LATER, ADMIN);
+    await loadList(LATER);
     expect(fetchPeople).toHaveBeenCalledWith('q=rao&cursor=abc&limit=50');
   });
 
   it('hands on each person as a row: name, email, status and role names', async () => {
     answers(page([aPerson({ roles: [held('admin'), held('author', 'scim')] })]));
-    expect(await loadList(FIRST, ADMIN)).toMatchObject({
+    expect(await loadList(FIRST)).toMatchObject({
       kind: 'people',
       people: [
         {
@@ -55,12 +52,11 @@ describe('one page of people', () => {
 
   it('hands on nothing else about a person', async () => {
     answers(page());
-    const view = await loadList(FIRST, ADMIN);
+    const view = await loadList(FIRST);
     const [row] = view.kind === 'people' ? view.people : [];
     expect(Object.keys(row ?? {}).sort()).toEqual([
       'email',
       'id',
-      'invitable',
       'invite',
       'learning',
       'name',
@@ -72,10 +68,10 @@ describe('one page of people', () => {
 
   describe('a person who has yet to sign in', () => {
     const NOW = new Date('2026-12-21T12:00:00.000Z');
-    const waiting = (invite: Person['invite'], roles: Person['roles'] = []) =>
-      page([aPerson({ status: 'invited', hasSignedIn: false, invite, roles })]);
-    const rowOf = async (viewer: Me = ADMIN) => {
-      const view = await loadList(FIRST, viewer);
+    const waiting = (invite: Person['invite']) =>
+      page([aPerson({ status: 'invited', hasSignedIn: false, invite })]);
+    const rowOf = async () => {
+      const view = await loadList(FIRST);
       return view.kind === 'people' ? view.people[0] : undefined;
     };
 
@@ -86,29 +82,9 @@ describe('one page of people', () => {
       vi.useRealTimers();
     });
 
-    it('can be invited, with no invite to speak of when they hold none', async () => {
+    it('has no invite to speak of when they hold none', async () => {
       answers(waiting(null));
-      expect(await rowOf()).toMatchObject({ invitable: true, invite: null });
-    });
-
-    it('cannot be invited by a viewer they may do more than, though their invite is still told', async () => {
-      const invite = {
-        sentAt: '2026-12-18T09:05:00.000Z',
-        expiresAt: '2026-12-25T09:05:00.000Z',
-        sendCount: 1,
-        mail: 'sent' as const,
-      };
-      answers(waiting(invite, [held('admin')]));
-      expect(await rowOf(lesserAdmin())).toMatchObject({
-        invitable: false,
-        invite: { text: 'Invited 3 days ago' },
-      });
-    });
-
-    it('cannot be invited by a viewer who may only read people', async () => {
-      answers(waiting(null));
-      const view = await loadList(FIRST, personWith('manager'));
-      expect(view.kind === 'people' && view.people[0]?.invitable).toBe(false);
+      expect(await rowOf()).toMatchObject({ invite: null });
     });
 
     it('says how long ago their invite went out, in words made on the server', async () => {
@@ -154,35 +130,28 @@ describe('one page of people', () => {
       );
       expect((await rowOf())?.invite).toMatchObject({ text: 'Invite email failed', problem: true });
     });
-
-    it('cannot be invited once they signed in or were deactivated', async () => {
-      answers(page([aPerson(), aPerson({ status: 'deactivated', hasSignedIn: false })]));
-      const view = await loadList(FIRST, ADMIN);
-      const rows = view.kind === 'people' ? view.people : [];
-      expect(rows.map((row) => row.invitable)).toEqual([false, false]);
-    });
   });
 
   it('leaves the name empty for a person without one', async () => {
     answers(page([aPerson({ displayName: null })]));
-    expect(await loadList(FIRST, ADMIN)).toMatchObject({ people: [{ name: null }] });
+    expect(await loadList(FIRST)).toMatchObject({ people: [{ name: null }] });
   });
 
   it('carries the cursor of the next page', async () => {
     answers(page([aPerson()], 'next-1'));
-    expect(await loadList(FIRST, ADMIN)).toMatchObject({ next: 'next-1', recovered: false });
+    expect(await loadList(FIRST)).toMatchObject({ next: 'next-1', recovered: false });
   });
 
   it('keeps the state it was asked for', async () => {
     answers(page());
-    expect(await loadList(LATER, ADMIN)).toMatchObject({ state: LATER });
+    expect(await loadList(LATER)).toMatchObject({ state: LATER });
   });
 });
 
 describe('a page link the API no longer accepts', () => {
   it('shows the first page of the same search', async () => {
     answers(BAD_CURSOR, page([aPerson()], 'next-1'));
-    expect(await loadList(LATER, ADMIN)).toMatchObject({
+    expect(await loadList(LATER)).toMatchObject({
       kind: 'people',
       state: { q: 'rao', after: null },
       next: 'next-1',
@@ -192,7 +161,7 @@ describe('a page link the API no longer accepts', () => {
 
   it('asks again without the cursor', async () => {
     answers(BAD_CURSOR, page());
-    await loadList(LATER, ADMIN);
+    await loadList(LATER);
     expect(vi.mocked(fetchPeople).mock.calls.map(([query]) => query)).toEqual([
       'q=rao&cursor=abc&limit=50',
       'q=rao&limit=50',
@@ -201,7 +170,7 @@ describe('a page link the API no longer accepts', () => {
 
   it('reports the problem of the second try, when that fails too', async () => {
     answers(BAD_CURSOR, { ok: false, kind: 'unavailable', reason: 'network' });
-    expect(await loadList(LATER, ADMIN)).toMatchObject({
+    expect(await loadList(LATER)).toMatchObject({
       kind: 'problem',
       problem: { kind: 'unavailable', reason: 'network' },
     });
@@ -209,7 +178,7 @@ describe('a page link the API no longer accepts', () => {
 
   it('does not try again when something else in the address was refused too', async () => {
     answers({ ok: false, kind: 'invalid', paths: ['query.cursor', 'query.q'] });
-    expect(await loadList(LATER, ADMIN)).toMatchObject({
+    expect(await loadList(LATER)).toMatchObject({
       kind: 'problem',
       problem: { kind: 'search' },
     });
@@ -218,7 +187,7 @@ describe('a page link the API no longer accepts', () => {
 
   it('does not try again on the first page, where there is no cursor to drop', async () => {
     answers(BAD_CURSOR);
-    expect(await loadList(FIRST, ADMIN)).toMatchObject({
+    expect(await loadList(FIRST)).toMatchObject({
       kind: 'problem',
       problem: { kind: 'search' },
     });
@@ -263,6 +232,6 @@ describe('each way the API can refuse the list', () => {
     ],
   ])('%s', async (_name, answer, problem) => {
     answers(answer);
-    expect(await loadList(LATER, ADMIN)).toEqual({ kind: 'problem', state: LATER, problem });
+    expect(await loadList(LATER)).toEqual({ kind: 'problem', state: LATER, problem });
   });
 });

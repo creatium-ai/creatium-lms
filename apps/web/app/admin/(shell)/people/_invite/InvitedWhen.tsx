@@ -2,7 +2,7 @@
 
 import { AlertIcon } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
-import { useIsClient } from '../../settings/audit-log/_screen/useIsClient';
+import { useIsClient } from '../../../../_ui/useIsClient';
 import { NO_INVITE } from '../_copy/invites';
 import { exactDate, isExpired, sinceInvited, type InviteLine } from './invited-when';
 import * as S from './styles';

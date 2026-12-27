@@ -1,11 +1,20 @@
 'use client';
 
+import { COACHES_NOTICE } from '@open-lms/contracts';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
-import { disconnect, startSignIn, type ClientFailure } from '../_client/learner-api';
+import { useEffect, useRef, useState } from 'react';
+import { disconnect, letCoachesUse, startSignIn, type ClientFailure } from '../_client/learner-api';
 import { leaveTo } from '../_client/leave';
 import type { Connector } from '../_learning/model';
-import { notConnected, removeFailure, startFailure } from './connection-copy';
+import { backFrom, leaveFor } from './away';
+import {
+  COACHES_FAILURE,
+  coachesSaid,
+  notConnected,
+  notFinished,
+  removeFailure,
+  startFailure,
+} from './connection-copy';
 
 const REFRESH_MS = 5000;
 const REFRESHES = 24;
@@ -42,6 +51,21 @@ function useOnComeBack(run: () => void): void {
   });
 }
 
+/** Says so when the person comes back from a provider without having finished there. */
+function useNotFinished(given: readonly Connector[], say: (message: string) => void): void {
+  const look = (): void => {
+    const away = backFrom();
+    // Connecting again can fail while the account from before still works.
+    if (away !== null && given.some(({ id }) => id === away.id)) {
+      say(notFinished(away.name));
+    }
+  };
+  useOnComeBack(look);
+  // Once, when the page opens: what they left for is forgotten as soon as it is read.
+  const first = useRef(look);
+  useEffect(() => first.current(), []);
+}
+
 /** One click at a time: which account it is for, and what it came to. */
 function useClick() {
   const router = useRouter();
@@ -70,7 +94,7 @@ function useClick() {
     setBusy(null);
     router.refresh();
   });
-  return { busy, failure, done, begin, succeed, fail };
+  return { busy, failure, done, begin, succeed, fail, setFailure };
 }
 
 export interface Connections {
@@ -83,21 +107,32 @@ export interface Connections {
   done: string | null;
   connect: (item: Connector) => Promise<void>;
   remove: (item: Connector) => Promise<void>;
+  /** Lets coaches use what is read from it, or stops them. */
+  share: (item: Connector, allowed: boolean) => Promise<void>;
 }
 
 export function useConnections(given: readonly Connector[]): Connections {
-  const { busy, failure, done, begin, succeed, fail } = useClick();
+  const { busy, failure, done, begin, succeed, fail, setFailure } = useClick();
+  useNotFinished(given, setFailure);
   const [removed, setRemoved] = useState<readonly string[]>([]);
-  const items = given.map((item) => (removed.includes(item.id) ? notConnected(item) : item));
+  const [answers, setAnswers] = useState<Readonly<Record<string, boolean>>>({});
+  const items = given.map((item) =>
+    removed.includes(item.id)
+      ? notConnected(item)
+      : { ...item, coachesMayUse: answers[item.id] ?? item.coachesMayUse },
+  );
   useRefreshWhileReading(items.some(({ reading }) => reading));
 
-  const connect = async ({ id, name }: Connector): Promise<void> => {
+  const connect = async ({ id, name, connected }: Connector): Promise<void> => {
     begin(id);
-    const result = await startSignIn(id);
-    // It stays busy when this works: the browser is on its way to the provider.
-    return result.ok
-      ? leaveTo(result.data.url)
-      : fail(result.failure, startFailure(result.failure, name));
+    // Connecting again is no answer about coaches: the one given before stays.
+    const result = await startSignIn(id, connected ? undefined : COACHES_NOTICE);
+    if (!result.ok) {
+      return fail(result.failure, startFailure(result.failure, name));
+    }
+    leaveFor({ id, name });
+    // It stays busy: the browser is on its way to the provider.
+    leaveTo(result.data.url);
   };
   const remove = async ({ id, name }: Connector): Promise<void> => {
     begin(id);
@@ -109,5 +144,14 @@ export function useConnections(given: readonly Connector[]): Connections {
     setRemoved((now) => [...now, id]);
     succeed(`${name} is disconnected.`);
   };
-  return { items, busy, failure, done, connect, remove };
+  const share = async ({ id, name }: Connector, allowed: boolean): Promise<void> => {
+    begin(id);
+    const result = await letCoachesUse(id, allowed);
+    if (!result.ok) {
+      return fail(result.failure, COACHES_FAILURE);
+    }
+    setAnswers((now) => ({ ...now, [id]: allowed }));
+    succeed(coachesSaid(name, allowed));
+  };
+  return { items, busy, failure, done, connect, remove, share };
 }

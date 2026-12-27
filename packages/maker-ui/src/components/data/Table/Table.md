@@ -43,28 +43,28 @@ const columns: TableColumn<Learner>[] = [
 
 ## Props
 
-| Prop           | Type                            | Default    | Notes                                                   |
-| -------------- | ------------------------------- | ---------- | ------------------------------------------------------- |
-| `caption`      | `string`                        | required   | accessible name; visually hidden unless `showCaption`   |
-| `columns`      | `TableColumn<Row>[]`            | required   | see below                                               |
-| `rows`         | `Row[]`                         | required   | the visible page                                        |
-| `getRowId`     | `(row) => string`               | required   | React key and selection id                              |
-| `getRowLabel`  | `(row) => string`               | "row N"    | checkbox name: "Select Maya Ruiz"                       |
-| `sort`         | `SortState \| null`             | none       | controlled `{ key, direction }`                         |
-| `onSortChange` | `(sort) => void`                | none       | without it headers are plain text                       |
-| `selection`    | `{ selected, onChange }`        | none       | adds the checkbox column                                |
-| `loading`      | `boolean`                       | `false`    | `SkeletonGroup` over skeleton rows                      |
-| `busy`         | `boolean`                       | `false`    | next page loading: rows dim (`quick` fade), `aria-busy` |
-| `loadingRows`  | `number`                        | `5`        |                                                         |
-| `error`        | `{ message, onRetry? } \| null` | none       | replaces the rows; `role="alert"`, Retry                |
-| `empty`        | `ReactNode`                     | "Nothing…" | usually an `EmptyState`                                 |
-| `onRowClick`   | `(row) => void`                 | none       | rows become focusable and activatable                   |
-| `rowActions`   | `(row) => ReactNode`            | none       | 56px end column, usually a `Menu`; hidden header        |
-| `toolbar`      | `ReactNode`                     | none       | v14 `.tbar`: a count, `SearchField` and filters         |
-| `footer`       | `ReactNode`                     | none       | v14 `.tfoot`; pass `Pagination`                         |
-| `maxHeight`    | `number \| string`              | none       | scroll box height; keeps the sticky header in view      |
-| `minWidth`     | `number`                        | `640`      | below it the table scrolls in its own box               |
-| `labels`       | `Partial<TableLabels>`          | English    | `selectAll`, `actions`, `retry`                         |
+| Prop           | Type                                   | Default    | Notes                                                   |
+| -------------- | -------------------------------------- | ---------- | ------------------------------------------------------- |
+| `caption`      | `string`                               | required   | accessible name; visually hidden unless `showCaption`   |
+| `columns`      | `TableColumn<Row>[]`                   | required   | see below                                               |
+| `rows`         | `Row[]`                                | required   | the visible page                                        |
+| `getRowId`     | `(row) => string`                      | required   | React key and selection id                              |
+| `getRowLabel`  | `(row) => string`                      | "row N"    | checkbox name: "Select Maya Ruiz"                       |
+| `sort`         | `SortState \| null`                    | none       | controlled `{ key, direction }`                         |
+| `onSortChange` | `(sort) => void`                       | none       | without it headers are plain text                       |
+| `selection`    | `{ selected, onChange, unavailable? }` | none       | adds the checkbox column                                |
+| `loading`      | `boolean`                              | `false`    | `SkeletonGroup` over skeleton rows                      |
+| `busy`         | `boolean`                              | `false`    | next page loading: rows dim (`quick` fade), `aria-busy` |
+| `loadingRows`  | `number`                               | `5`        |                                                         |
+| `error`        | `{ message, onRetry? } \| null`        | none       | replaces the rows; `role="alert"`, Retry                |
+| `empty`        | `ReactNode`                            | "Nothing…" | usually an `EmptyState`                                 |
+| `onRowClick`   | `(row) => void`                        | none       | rows become focusable and activatable                   |
+| `rowActions`   | `(row) => ReactNode`                   | none       | 56px end column, usually a `Menu`; hidden header        |
+| `toolbar`      | `ReactNode`                            | none       | v14 `.tbar`: a count, `SearchField` and filters         |
+| `footer`       | `ReactNode`                            | none       | v14 `.tfoot`; pass `Pagination`                         |
+| `maxHeight`    | `number \| string`                     | none       | scroll box height; keeps the sticky header in view      |
+| `minWidth`     | `number`                               | `640`      | below it the table scrolls in its own box               |
+| `labels`       | `Partial<TableLabels>`                 | English    | `selectAll`, `actions`, `retry`                         |
 
 `TableColumn<Row>`: `key`, `header`, `cell(row, index)`, `align` (`start` \| `end` \| `center`; `end` uses tabular figures), `width`, `sortable`, `sortFirst` (first direction, e.g. `descending` for counts), `hideHeader`, `pinned` (first column only: stays in view while the table scrolls sideways, with an edge line only while scrolled; not pinned under the `sm` breakpoint).
 
@@ -73,7 +73,7 @@ const columns: TableColumn<Learner>[] = [
 - **Labels:** `labels` translates the strings the table renders itself: the select-all name ("Select all rows"), the hidden actions header ("Actions") and the error button ("Retry"). Missing keys keep `defaultTableLabels`.
 
 - **Sort:** a sortable header holds a button named by the header. Pressing it calls `onSortChange` with `nextSort()`: the same column flips, a new column starts at `sortFirst`. Only the sorted header carries `aria-sort`. `sortRows()` sorts local rows with unknowns last.
-- **Selection:** select-all covers the visible rows. It is checked when all are selected and indeterminate (`aria-checked="mixed"`) when some are; pressing it then selects the page, and pressing a full page clears it. Selections on other pages are kept. The models are `selectionState`, `toggleRow` and `toggleAll`.
+- **Selection:** select-all covers the visible rows. It is checked when all are selected and indeterminate (`aria-checked="mixed"`) when some are; pressing it then selects the page, and pressing a full page clears it. Selections on other pages are kept. A row for which `unavailable(id)` gives a reason has its tick off, with that reason read with it and shown on hover, and select-all leaves it out. The models are `selectionState`, `toggleRow` and `toggleAll`.
 - **Rows:** with `onRowClick`, each row is a tab stop; click, Enter or Space activates it. Clicks and keys on inner controls (checkbox, links, row actions) never activate the row, nor do clicks inside a portal the row owns, such as an open row `Menu`. Choosing a menu item returns focus to the row's menu button. For a real link, render an `<a>` in a cell.
 - **Scroll:** the table never widens the page; it scrolls inside its box. When the content overflows, the box becomes a focusable region named by the caption so keyboard users can scroll it. The header is sticky inside the box.
 - **States:** loading shows the real header and widths over skeleton rows after the shared 300ms delay, with a "Loading {caption}" status. Error and empty render one row across every column.

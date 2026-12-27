@@ -34,7 +34,7 @@ Extends `HTMLAttributes<HTMLElement>` (minus `onChange`).
 
 ## Behaviour
 
-- **Range:** "Showing 1–10 of 46"; the last partial page shows its real end (41–46); no rows hides the range; numbers are grouped (12,480).
+- **Range:** "Showing 1–10 of 46"; the last partial page shows its real end (41–46); no rows hides the range; numbers are grouped (12,480). `labels.range` may return parts instead of text, e.g. to leave a word out on a phone.
 - **Edges:** Previous is disabled on page 1, Next on the last page. When the focused step disables itself, focus moves to the other step instead of dropping to the page.
 - **Rows per page:** the default is `PageSizeSelect`, a compact Maker `Select` (v14 `.tfoot select`) named "Rows per page". `PageSizeChoice`, a segmented row of toggle buttons, stays available through `pageSizeSlot`. Changing it calls `onPageSizeChange(size)`, then `onPageChange(page)` with the page that still holds the first visible row.
 - The position text is a polite live region.

@@ -48,6 +48,11 @@ describe('what an invite says about joining', () => {
     expect(said({ roles: ['manager'] })).not.toContain(CODE);
   });
 
+  it('tells someone who has an account of nothing but a code', () => {
+    expect(said({ hasAccount: true })).toEqual([]);
+    expect(said({ hasAccount: true, roles: ['admin'], secondStep: true })).toEqual([CODE]);
+  });
+
   it('names the strongest of several roles, in whatever order they come', () => {
     expect(said({ roles: ['auditor', 'manager', 'admin'] })[0]).toContain('as an admin.');
     expect(Object.keys(ROLE_WORDS)).toEqual([...ROLES]);

@@ -228,7 +228,8 @@ describe('a package that is refused here, without calling the API', () => {
 describe('passing a package on to a place in a course', () => {
   const MODULE = '55555555-5555-4555-8555-000000000001';
   const ITEM = '66666666-6666-4666-8666-000000000001';
-  const answered = { itemId: ITEM, package: ADDED, course: theModules({ courseId: COURSE }) };
+  const course = theModules({ courseId: COURSE });
+  const answered = { itemId: ITEM, itemIds: [ITEM, MODULE], package: ADDED, course };
 
   it.each([
     ['a new item of a module', { moduleId: MODULE }, 'POST', `modules/${MODULE}`],

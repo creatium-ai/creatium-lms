@@ -79,14 +79,14 @@ test('on a phone, the admin saves a video course as a draft, changes it and publ
   const courses = new CoursesPage(admin);
   await admin.setViewportSize(P.PHONE);
   await courses.startCourse('Product tour');
-  await courses.startItem();
-  await courses.dialog.getByRole('radio', { name: 'A video' }).check();
-  await courses.dialogField('Address').fill(`${C.SITE}/tour.webm`);
+  await courses.startItem('Untitled', 'Video');
+  await courses.dialogField('Link').fill(`${C.SITE}/tour.webm`);
   await courses.dialogField('Minutes').fill('0');
   await courses.dialogField('Seconds').fill('20');
+  await courses.dialogButton('Change').click();
   await courses.dialogField('Done when they have watched').fill('50');
   await picture(admin, 'add-video-phone');
-  await courses.dialogButton('Add').click();
+  await courses.dialogButton('Add video').click();
   await courses.dialogButton('Done').click();
   await C.toPreview(admin);
   await courses.button(/^Save/).click();
@@ -121,14 +121,14 @@ test('the learner watches the video until it counts', async () => {
   await expect(learner.getByText('Course completed')).toBeVisible({ timeout: 60_000 });
   await bothSizes(learner, 'video-finished');
   await learner.goto('/courses');
-  await learner.getByRole('button', { name: 'Done', exact: true }).click();
+  await L.showFinished(learner);
   await expect(L.courseOn(learner, VIDEO)).toBeVisible();
 });
 
 test("the learner's own pages add up what the server recorded", async () => {
   await learner.goto('/analytics');
   const figure = (label: string) => learner.locator(`dt:text-is("${label}") + dd`);
-  await expect(figure('Finished')).toHaveText('2');
+  await expect(figure('Completed')).toHaveText('2');
   await expect(figure('In progress')).toHaveText('0');
   await bothSizes(learner, 'my-analytics');
   await learner.goto('/learner');
@@ -228,7 +228,7 @@ test('a manager reads how people are doing, and can change nothing', async () =>
   await readAnalytics(manager, C.READING);
   await courses.course(C.READING).first().click();
   await expect(courses.learners.getByText(P.nameOf(P.LEARNER))).toBeVisible();
-  await expect(courses.learners).toContainText('Completed');
+  await expect(courses.learners).toContainText('Done');
   await expect(courses.main.getByRole('button', { name: /Enrol|Remove/ })).toHaveCount(0);
   await bothSizes(manager, 'manager-progress');
   await people.openList();
@@ -341,7 +341,7 @@ test('a removed role stops working at once, also on a page that is already open'
   await creator.goto('/admin/courses');
   await expect(R.noAdminAccess(creator)).toBeVisible();
   await creator.goto('/courses');
-  await expect(creator.getByRole('heading', { level: 1, name: 'My courses' })).toBeVisible();
+  await expect(L.coursesHeading(creator)).toBeVisible();
   const all = new CoursesPage(admin);
   await all.open();
   await expect(all.course(BY_CREATOR).first()).toBeVisible();

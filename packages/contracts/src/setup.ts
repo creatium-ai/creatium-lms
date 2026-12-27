@@ -10,7 +10,12 @@ export type SetupChoices = z.infer<typeof SetupChoices>;
 const Version = z.int().nonnegative();
 
 /** What an install calls its organisation until someone names it. */
-export const UNNAMED_ORGANISATION = 'My organisation';
+export const UNNAMED_ORGANISATION = 'My organization';
+
+/** Installs from before the American spelling keep the name they were given until they are named. */
+const UNNAMED = [UNNAMED_ORGANISATION, 'My organisation'];
+
+export const isUnnamedOrganisation = (name: string): boolean => UNNAMED.includes(name);
 
 /**
  * Saving finishes setup, whatever was skipped. `finish: false` only renames the organisation, so
@@ -28,6 +33,11 @@ export const CompleteSetup = z
     /** Left out, saved choices stay as they are. */
     choices: SetupChoices.optional(),
     finish: z.literal(false).optional(),
+    /**
+     * The name the sender last read. It is refused when that is no longer the name: until setup is
+     * finished there is no version that tells two tabs apart.
+     */
+    previousName: z.string().optional(),
     version: Version,
   })
   .refine(({ choices, finish }) => finish === undefined || !choices, {

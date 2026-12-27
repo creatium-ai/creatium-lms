@@ -67,7 +67,13 @@ export interface FakeKeycloak {
 
 const REALM = 'lms';
 const ROLE_MAPPINGS = 'role-mappings/realm';
-const REALM_ROLES = ['default-roles-lms', 'lms-admin', 'lms-signs-in-by-code', 'offline_access'];
+const REALM_ROLES = [
+  'default-roles-lms',
+  'lms-admin',
+  'lms-invited',
+  'lms-signs-in-by-code',
+  'offline_access',
+];
 const CLIENT = { id: 'lms-accounts', secret: 'fake-server-secret' };
 
 interface Asked {

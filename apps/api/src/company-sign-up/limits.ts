@@ -23,12 +23,14 @@ export function limitSetting(
   return value;
 }
 
-const slowDown = () =>
-  new ApiError('too_many_requests', 'Too many requests. Please try again later.');
+const slowDown = (retryAfterMs: number) =>
+  new ApiError('too_many_requests', 'Too many requests. Please try again later.', undefined, {
+    retryAfterMs,
+  });
 
 function take(cap: AttemptCap, key: string): void {
   if (!cap.take(key)) {
-    throw slowDown();
+    throw slowDown(cap.waitMs(key));
   }
 }
 
@@ -59,7 +61,7 @@ export function signUpLimits(env: Env) {
           level: 'warn',
           msg: 'Company sign-up mail paused. COMPANY_SIGN_UP_MAILS_TOTAL reached.',
         });
-        throw slowDown();
+        throw slowDown(total.waitMs('mail'));
       }
     },
   };

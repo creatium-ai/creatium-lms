@@ -19,7 +19,9 @@ import {
   type PublishResult,
   type SaveResult,
 } from './change';
+import { makeCopy, type CopyResult } from './copy';
 import { removeCourse, type DeleteResult } from './delete';
+import { setDates, type DatesResult } from './dates';
 import { setOwnDue, setRuleDue, type DueResult } from './due';
 import {
   enrolRound,
@@ -28,6 +30,7 @@ import {
   type RemoveResult,
   type SearchResult,
 } from './enrol';
+import { findCourses, type CoursePick } from './find-courses';
 import {
   findUnanswered,
   readCourseModules,
@@ -35,6 +38,8 @@ import {
   type FoundResult,
   type ModulesAnswer,
 } from './modules';
+import { changeTool, type ChangeToolResult } from './tool';
+import type { Found } from '../../people/_pick/find';
 import type { Enrolled } from '../_enrol/rounds';
 
 // Server actions, so Next.js checks that a call comes from this site before it runs. The
@@ -51,12 +56,24 @@ export async function changeCourseAction(id: string, input: unknown): Promise<Sa
   return changeCourse(id, input);
 }
 
+export async function changeToolAction(id: string, tool: unknown): Promise<ChangeToolResult> {
+  return changeTool(id, tool);
+}
+
 export async function sendPictureAction(id: string, picture: unknown): Promise<SaveResult> {
   return sendPicture(id, picture);
 }
 
 export async function publishCourseAction(id: string, published: boolean): Promise<PublishResult> {
   return publishCourse(id, published);
+}
+
+export async function copyCourseAction(
+  id: string,
+  shownPhoto?: string,
+  key?: string,
+): Promise<CopyResult> {
+  return makeCopy(id, shownPhoto, key);
 }
 
 export async function deleteCourseAction(id: string): Promise<DeleteResult> {
@@ -90,20 +107,30 @@ export async function enrolRoundAction(
   return enrolRound(courseId, userIds, due);
 }
 
+export async function changeDatesAction(
+  courseId: string,
+  userId: string,
+  change: unknown,
+): Promise<DatesResult> {
+  return setDates(courseId, userId, change);
+}
+
 export async function changeOwnDueAction(
   courseId: string,
   userId: string,
   due: unknown,
+  was: unknown,
 ): Promise<DueResult> {
-  return setOwnDue(courseId, userId, due);
+  return setOwnDue(courseId, userId, due, was);
 }
 
 export async function changeRuleDueAction(
   courseId: string,
   ruleId: string,
   due: unknown,
+  was: unknown,
 ): Promise<DueResult> {
-  return setRuleDue(courseId, ruleId, due);
+  return setRuleDue(courseId, ruleId, due, was);
 }
 
 export async function removeLearnerAction(courseId: string, userId: string): Promise<RemoveResult> {
@@ -112,6 +139,10 @@ export async function removeLearnerAction(courseId: string, userId: string): Pro
 
 export async function findAudiencesAction(text: unknown, from: unknown): Promise<AudiencesFound> {
   return findAudiences(text, from);
+}
+
+export async function findCoursesAction(text: unknown, after: unknown): Promise<Found<CoursePick>> {
+  return findCourses(text, after);
 }
 
 export async function countAssignmentAction(

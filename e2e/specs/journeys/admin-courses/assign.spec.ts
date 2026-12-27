@@ -1,11 +1,15 @@
 import { expect, test } from '../../../fixtures/test';
 import { controlCourses, courseRequests } from '../../../helpers/courses-api';
+import { atEverySize } from '../../../helpers/every-size';
 import { noMockApi } from '../../../helpers/mock-api';
 import { expectSound } from '../../../helpers/sound';
+import { cutOff } from '../../../helpers/table-fit';
 import { expectTouchTarget } from '../../../helpers/targets';
 import { COURSES } from '../../../mock-api/courses-data';
 import { CoursesPage } from '../../../pages/courses-page';
 
+const LONG_WORD = 'Donaudampfschifffahrtsgesellschaft';
+const LONG_NAME = LONG_WORD.repeat(5);
 const OPEN = { name: 'Assign', exact: true } as const;
 
 test.skip(noMockApi, 'signs in through the mock API');
@@ -32,6 +36,17 @@ test('an admin assigns a course to a group and a team, then takes it from the gr
       courses.dialog.getByText('2 people will get this course. 1 more has it already.'),
     ).toBeVisible();
     await expectSound(page);
+    const due = courses.dialog.getByRole('checkbox', { name: 'Set a due date' });
+    const also = courses.dialog.getByText(
+      'People who have it already get this due date too, unless theirs is earlier.',
+    );
+    await due.check();
+    await expect(also).toHaveCount(0);
+    await courses.dialog.getByLabel('Due date', { exact: true }).fill('2999-01-12');
+    await expect(also).toBeVisible();
+    await expectSound(page);
+    await due.uncheck();
+    await expect(also).toHaveCount(0);
     expect(await saved()).toBe(0);
     await courses.dialogButton('Assign').click();
     await expect(courses.assigned.getByText('Book club now has this course.')).toBeVisible();
@@ -44,6 +59,14 @@ test('an admin assigns a course to a group and a team, then takes it from the gr
 
   await test.step('a team counts with or without the teams below it', async () => {
     await courses.assigned.getByRole('button', OPEN).click();
+    await courses.dialog.getByRole('checkbox', { name: 'Set a due date' }).check();
+    const group = courses.dialog.getByRole('button', { name: /^Group or team/ });
+    const date = courses.dialog.getByLabel('Due date', { exact: true });
+    const [dateBox, groupBox] = [await date.boundingBox(), await group.boundingBox()];
+    expect(dateBox?.width, 'as wide as the field above it').toBeGreaterThan(
+      (groupBox?.width ?? Infinity) - 40,
+    );
+    await courses.dialog.getByRole('checkbox', { name: 'Set a due date' }).uncheck();
     await courses.chooseAudience('Sales');
     await expect(courses.dialog.getByText('23 people will get this course.')).toBeVisible();
     await courses.dialog.getByRole('checkbox', { name: 'Include the teams below it' }).uncheck();
@@ -64,7 +87,9 @@ test('an admin assigns a course to a group and a team, then takes it from the gr
     await courses.dialogButton('Save').click();
     await expect(courses.assigned.getByText('Group • Due 12 Jan 2999')).toBeVisible();
     await courses.openTab('People');
-    await expect(courses.learners.getByText(/Due 12 Jan 2999/).first()).toBeVisible();
+    const farid = await courses.openLearner('Farid Haddad');
+    await expect(farid.getByText('12 Jan 2999')).toBeVisible();
+    await courses.dialogButton('Close').click();
     await courses.openTab('Details');
   });
 
@@ -91,4 +116,29 @@ test('an admin assigns a course to a group and a team, then takes it from the gr
     await expect(courses.dialog.getByText(/You can no longer do this/)).toBeVisible();
     await expectSound(page);
   });
+});
+
+test('a very long name is whole in the messages at every size', async ({ page, signInAs }) => {
+  test.slow();
+  const courses = new CoursesPage(page);
+  await signInAs('admin');
+  await courses.openCourse(COURSES.link);
+  await courses.openTab('Details');
+  const expectWhole = async (text: string): Promise<void> => {
+    const message = courses.assigned.getByText(text);
+    await expect(message).toBeVisible();
+    await atEverySize(page, async () => {
+      expect(await cutOff(message), 'pixels of the message cut off').toBeLessThanOrEqual(0);
+    });
+  };
+
+  await courses.assigned.getByRole('button', OPEN).click();
+  await courses.chooseAudience(LONG_NAME, LONG_WORD);
+  await courses.dialogButton('Assign').click();
+  await expectWhole(`${LONG_NAME} now has this course.`);
+
+  await courses.assigned.getByRole('button', { name: `Actions for ${LONG_NAME}` }).click();
+  await page.getByRole('menuitem', { name: 'Remove' }).click();
+  await courses.confirm('Remove').click();
+  await expectWhole(`${LONG_NAME} no longer has this course.`);
 });

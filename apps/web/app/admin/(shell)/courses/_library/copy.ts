@@ -1,13 +1,22 @@
-import type { LibraryKind } from '@open-lms/contracts';
+import type { LibraryContent, LibraryKind } from '@open-lms/contracts';
 import { ACTIVITY_LABEL, type LinkShown } from '../../../../_api/link-activity';
 import { LINK_COPY } from '../_form/link-shown';
 import type { ShownLibraryKind } from './load';
 
-const KIND_LABEL: Readonly<Record<LibraryKind, string>> = {
+/** What is added by its address. A page is written instead, and an outside tool comes over the API. */
+export type LinkedKind = Exclude<LibraryKind, 'page' | 'lti'>;
+export type LinkedContent = Extract<LibraryContent, { kind: LinkedKind }>;
+
+const LINKED_LABEL: Readonly<Record<LinkedKind, string>> = {
   video: 'Video',
   link: 'Web page',
   coach: 'Coach',
   roleplay: 'Roleplay',
+};
+const KIND_LABEL: Readonly<Record<LibraryKind, string>> = {
+  page: 'Page',
+  lti: 'Outside tool',
+  ...LINKED_LABEL,
 };
 
 /** A type newer than this page is only told apart from the ones it knows. */
@@ -20,13 +29,14 @@ type Labelled = { kind: ShownLibraryKind } & LinkShown;
 export const libraryLabel = ({ kind, activity }: Labelled): string =>
   activity ? ACTIVITY_LABEL[activity] : libraryKindLabel(kind);
 
-export const KIND_CHOICES = (Object.keys(KIND_LABEL) as LibraryKind[]).map((value) => ({
+export const KIND_CHOICES = (Object.keys(LINKED_LABEL) as LinkedKind[]).map((value) => ({
   value,
-  label: KIND_LABEL[value],
+  label: LINKED_LABEL[value],
 }));
 
 /** The types to show only the items of. */
 export const KIND_FILTERS: readonly { value: LibraryKind; label: string }[] = [
+  { value: 'page', label: 'Pages' },
   { value: 'video', label: 'Videos' },
   { value: 'coach', label: 'Coaches' },
   { value: 'roleplay', label: 'Roleplays' },
@@ -50,12 +60,11 @@ export const kindAndUse = (item: Labelled, courses: number): string => {
 
 export const LIBRARY_COPY = {
   title: 'Library',
-  intro:
-    'Links and videos by link can go in any course. Uploaded videos, and coaches and roleplays added with an ID, cannot yet.',
+  intro: 'Videos, pages, coaches and roleplays for your courses.',
   add: 'Add to library',
   /** Under an uploaded video, which is a course by itself. */
   uploaded: 'Uploaded video',
-  own: 'Assigned on their own',
+  own: 'On their own',
   search: 'Search the library',
   type: 'Type',
   anyType: 'All',
@@ -66,12 +75,13 @@ export const LIBRARY_COPY = {
   /** What the list holds, in the words for why it could not be loaded. */
   rows: 'library items',
   emptyTitle: 'Nothing in the library yet',
-  emptyBody: 'Add a web page or a video, and it can go in any course.',
+  emptyBody: 'Write a page, or add a web page or a video, and it can go in any course.',
   noMatchTitle: 'Nothing matches that search',
   noMatchBody: 'Try another word or type, or add it to the library.',
   noneArchivedTitle: 'Nothing is archived',
   noneArchivedBody: 'What you archive is kept here, and you can restore it.',
   back: 'Back to the library',
+  toLibrary: 'Go to the library',
   seeArchived: 'Show archived items',
   pastEndTitle: 'No more items',
   pastEndBody: 'This page is past the end of the library.',
@@ -119,14 +129,14 @@ export const ITEM_COPY = {
 } as const;
 
 /** The title of the form, by what is added. */
-export const ITEM_TITLE: Readonly<Record<LibraryKind, string>> = {
+export const ITEM_TITLE: Readonly<Record<LinkedKind, string>> = {
   link: 'Add a web page',
   video: 'Add a video',
   coach: 'Add a coach',
   roleplay: 'Add a roleplay',
 };
 
-export const URL_HINT: Readonly<Record<LibraryKind, string>> = {
+export const URL_HINT: Readonly<Record<LinkedKind, string>> = {
   link: LINK_COPY.urlHint,
   video: 'The video file people watch in the LMS.',
   coach: 'The address of the server the coach runs on.',

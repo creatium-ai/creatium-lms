@@ -28,15 +28,22 @@ import { startResultSenders } from './modules/context/result-senders.js';
 import { contextInstallMode } from './modules/context/install-mode.js';
 import { startMoveLimit } from './move/overdue.js';
 import { movePauseHours } from './move/settings.js';
+import { startMailQueue } from './mail-queue/start.js';
+import { startMailSweep } from './mail-queue/sweep.js';
+import { queueMail } from './mail-queue/writers.js';
 import { storageAnswers } from './readiness.js';
 import { startReadyCourses } from './sample-courses/give.js';
 import { loadSampleCourses } from './sample-courses/settings.js';
 import { scimBaseUrl } from './scim/settings.js';
 import { startScorm } from './scorm/start.js';
 import { ensureBucket, prepareBucket } from './storage/bucket.js';
+import { moveInDeps } from './move-in/settings.js';
+import { startMovingIn } from './move-in/worker.js';
 import { s3MediaStore } from './storage/media-store.js';
 import { s3Settings } from './storage/s3-store.js';
 import { videoLimits } from './videos/settings.js';
+import { startNextCourses } from './next-courses/look.js';
+import { startPageSweep } from './lesson-pages/sweep.js';
 import { startPackageSweep } from './scorm/package/sweep.js';
 import { startVideoSweep } from './videos/sweep.js';
 
@@ -106,8 +113,10 @@ if (!storage) {
   logger.warn('S3_ENDPOINT (or S3_HOST) and S3_BUCKET are not set. Videos cannot be uploaded.');
 }
 const sampleCourses = await loadSampleCourses(process.env, logTo(logger));
+const moveIn = moveInDeps(process.env, { db, aiProviders, media, mailer, log: logTo(logger) });
 const app = createApp({
   db,
+  moveIn,
   readiness: {
     database: () => ping(db),
     storage: () => (storageEndpoint ? storageAnswers(storageEndpoint) : Promise.resolve(false)),
@@ -146,12 +155,23 @@ server.requestTimeout = 60 * 60 * 1000;
 server.listen(port, process.env.LMS_API_BIND_HOST, () => {
   logger.info({ port }, 'api listening');
 });
+const stopMovingIn = moveIn && startMovingIn(moveIn);
+const stopMail = startMailQueue({
+  db,
+  ...queueMail(mailer, invites.webOrigin),
+  log: logTo(logger),
+});
 // The connections kept open to the mail server are ended with the API.
 process.once('SIGTERM', () => {
-  closeMailer(mailer);
+  void stopMovingIn?.();
+  // An email that is on its way gets the time to end.
+  void stopMail().finally(() => closeMailer(mailer));
   server.close();
 });
 
+startPageSweep(db, logTo(logger));
+startNextCourses(db, logTo(logger));
+startMailSweep(db, logTo(logger));
 if (sampleCourses) {
   startReadyCourses(db, sampleCourses, logTo(logger));
 }

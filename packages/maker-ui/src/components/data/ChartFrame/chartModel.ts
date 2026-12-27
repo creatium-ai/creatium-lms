@@ -1,7 +1,7 @@
 import type { Theme } from '@mui/material/styles';
 import type { ChartDatum, ChartSeries, ChartTableData, ColouredSeries } from './ChartFrame.types';
 
-/** Series colours from Maker tokens, in the order series take them. */
+/** Series colours from Maker tokens, in the order series take them; the last is the grey. */
 export function chartPalette(theme: Theme): string[] {
   const { teal, gold, success, stone } = theme.maker.scale;
   return [
@@ -14,12 +14,14 @@ export function chartPalette(theme: Theme): string[] {
   ];
 }
 
-/** Gives each series its own colour or the next palette colour. */
+/** Gives each series its own colour, the grey at the end of the palette when muted, or the next one. */
 export function colourSeries(
   series: readonly ChartSeries[],
   palette: readonly string[],
 ): ColouredSeries[] {
-  return series.map((s, i) => ({ ...s, color: s.color ?? palette[i % palette.length]! }));
+  const next = (s: ChartSeries, i: number): string =>
+    (s.muted ? palette.at(-1) : palette[i % palette.length])!;
+  return series.map((s, i) => ({ ...s, color: s.color ?? next(s, i) }));
 }
 
 /** No rows, or every series value unknown. Zero counts as data. */

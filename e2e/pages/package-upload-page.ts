@@ -53,6 +53,10 @@ export class PackageUploadPage {
     return this.part('The package is in the course');
   }
 
+  lessonsAdded(count: number): Locator {
+    return this.part(`${count} lessons are in the course`);
+  }
+
   /** What is said about a file that was not taken. */
   refused(fileName: string): Locator {
     return this.part(`${fileName} was not added`);

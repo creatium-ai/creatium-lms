@@ -33,6 +33,22 @@ afterEach(cleanup);
 const NO_COVER = { coverPhoto: null, coverVersion: null };
 
 describe('the greeting', () => {
+  it('places the learner address and actions directly below the welcome picture', () => {
+    open({ learnersLink: 'https://learn.example.org/acme' });
+    const banner = screen.getByRole('heading', { level: 1 }).closest('header')!;
+    const link = screen.getByRole('region', { name: 'Learners’ dashboard' });
+    expect(banner.nextElementSibling).toBe(link);
+    expect(within(link).getByRole('link', { name: 'Open' })).toBeTruthy();
+    expect(within(link).getByRole('link', { name: 'learn.example.org/acme' })).toBeTruthy();
+    expect(within(link).getByRole('button', { name: 'Copy link' })).toBeTruthy();
+    expect(screen.getAllByRole('region', { name: 'Learners’ dashboard' })).toHaveLength(1);
+  });
+
+  it('leaves the link out when no shareable address is available', () => {
+    open({ learnersLink: null });
+    expect(region('Learners’ dashboard')).toBeNull();
+  });
+
   it('greets the person by first name, under the date', () => {
     open();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Good morning, Priya');
@@ -183,8 +199,10 @@ describe('recent activity, for a person who may read the audit log', () => {
     id: 'a',
     at: new Date(TUESDAY_MORNING.getTime() - 12 * 60_000).toISOString(),
     who: 'Asha Rao',
+    whoMadeAt: null,
     did: 'gave',
     to: 'Li Wei',
+    toMadeAt: null,
     after: 'the Manager role',
     href: '/admin/people/li',
     mark: { icon: 'shieldCheck', ends: false },
@@ -218,6 +236,16 @@ describe('recent activity, for a person who may read the audit log', () => {
     const sync = { ...ROW, who: 'Head office directory', automatic: true };
     const activity = await openWith(Promise.resolve({ kind: 'ok', rows: [sync] }));
     expect(activity.getByRole('listitem').textContent).toMatch(/^Head office directory gave/);
+  });
+
+  it('shows when a directory connection with no name was made', async () => {
+    const at = '2026-12-01T09:00:00.000Z';
+    const sync = { ...ROW, who: 'Directory connection made', whoMadeAt: at, automatic: true };
+    const made = { ...ROW, id: 'b', to: 'made', toMadeAt: at, href: null };
+    const activity = await openWith(Promise.resolve({ kind: 'ok', rows: [sync, made] }));
+    const [first, second] = activity.getAllByRole('listitem').map((item) => item.textContent);
+    expect(first).toMatch(/^Directory connection made 1 Dec.* \d\d:\d\d gave Li Wei/);
+    expect(second).toMatch(/^ARAsha Rao gave made 1 Dec.* \d\d:\d\d the Manager role/);
   });
 
   it('says so when nothing has changed yet', async () => {

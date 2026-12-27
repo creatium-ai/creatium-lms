@@ -1,9 +1,9 @@
 import { applyChange, itemAt, type Change } from './changes';
 import {
+  arrivedAs,
   isPackage,
   sameContent,
   sameItem,
-  saysTheSame,
   UNTITLED,
   type Draft,
   type DraftItem,
@@ -64,7 +64,7 @@ function itemOnce(now: Draft, change: Adding<'add_item'>): Change | null {
   if (!itemAt(now, item.key)) {
     return change;
   }
-  return sameItem(item, itemAt(now, item.key)) ? null : { do: 'change_item', home, item };
+  return arrivedAs(item, itemAt(now, item.key)) ? null : { do: 'change_item', home, item };
 }
 
 /**
@@ -195,7 +195,9 @@ export function idsOfArrived(sent: readonly Draft[], { base, stored }: Sides): M
     }
   };
   const items = newThings(sent.flatMap(itemsOf));
-  pair(items, itemsOf(stored), saysTheSame);
+  pair(items, itemsOf(stored), arrivedAs);
+  // Renamed by them: the same content says it is that one. A tool sent without a link has no
+  // content to go by, so another lesson in the same tool is never taken for it.
   pair(items, itemsOf(stored), (one, other) => sameContent(one.content, other.content));
   const modules = newThings(sent.flat());
   const holds = (one: DraftModule, other: DraftModule) =>

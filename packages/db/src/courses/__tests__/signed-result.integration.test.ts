@@ -66,6 +66,10 @@ describe('a signed result', () => {
     async (content) => {
       const { e, at } = await open(content);
       const recorded = { status: 'recorded', organisationId: org, courseId: e.courseId };
+      expect(await sign(at, 0.82)).toMatchObject({
+        ...recorded,
+        events: [{ type: 'course_completed', courseId: e.courseId }],
+      });
       expect(await sign(at, 0.82)).toEqual(recorded);
       expect(await shownFor(e.id)).toEqual([0.82]);
       expect((await stored.enrolment(t.db, e.id)).completedAt).toBeInstanceOf(Date);
@@ -196,6 +200,17 @@ describe('a signed result that is refused', () => {
     await setClosed(null);
     expect(await shownFor(e.id)).toEqual([]);
     expect(await sign(one, 1)).toMatchObject({ status: 'recorded' });
+  });
+
+  it('refuses a late score once access has ended', async () => {
+    const { e, at } = await open();
+    await t.db
+      .update(schema.enrolments)
+      .set({ endsAt: new Date(Date.now() - 60_000) })
+      .where(eq(schema.enrolments.id, e.id));
+    expect(await sign(at, 1)).toEqual({ status: 'access_ended' });
+    expect(await shownFor(e.id)).toEqual([]);
+    expect((await stored.enrolment(t.db, e.id)).completedAt).toBeNull();
   });
 
   it('comes after the enrolment was taken away', async () => {

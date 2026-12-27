@@ -93,6 +93,16 @@ describe('what a context launch logs through the real app', () => {
   });
 });
 
+it('a first context launch writes that the attempt started, and a second one does not', async () => {
+  const { courseId } = await mine(COACH_CONTENT);
+  const started = async () => {
+    const { lines } = await askToLaunch(w, w.learner, courseId);
+    return lines.filter(({ msg }) => msg === 'attempt started');
+  };
+  expect(await started()).toMatchObject([{ courseId, organisationId: w.org }]);
+  expect(await started()).toEqual([]);
+});
+
 describe('what a context launch never logs', () => {
   it('keeps names, the token, the packet, what it holds and the addresses out of every line', async () => {
     const { courseId } = await mine(COACH_CONTENT);

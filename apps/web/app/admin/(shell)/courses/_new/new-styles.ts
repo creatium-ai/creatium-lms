@@ -8,7 +8,8 @@ import { Card } from '../../../_ui/parts';
 export const FormCard = styled(Card)(({ theme }) => ({
   display: 'grid',
   gap: theme.maker.space.lg,
-  padding: theme.maker.space.xl,
+  // So that the first step of a new course fits a window of 900px, without scrolling.
+  padding: `${theme.maker.space.md}px ${theme.maker.space.xl}px`,
   [theme.breakpoints.down('sm')]: {
     padding: 0,
     background: 'none',
@@ -50,6 +51,7 @@ export const Title = styled('h1')(({ theme }) => ({
   color: theme.maker.scale.teal['700'],
   overflowWrap: 'anywhere',
   '&:focus': { outline: 'none' },
+  [theme.breakpoints.down('sm')]: { fontSize: 28, lineHeight: 1.2 },
 }));
 
 export const Lead = styled('p')(({ theme }) => ({
@@ -57,6 +59,16 @@ export const Lead = styled('p')(({ theme }) => ({
   margin: 0,
   marginTop: theme.maker.space.xs,
   color: theme.maker.text.secondary,
+}));
+
+/** The first question, and at its end the other way to make courses. */
+export const DetailsHead = styled('div')(({ theme }) => ({
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'baseline',
+  justifyContent: 'space-between',
+  columnGap: theme.maker.space.lg,
+  minWidth: 0,
 }));
 
 /** The name of the course, which can be one long word. */
@@ -69,9 +81,9 @@ export const DragLead = styled(Lead)(({ theme }) => ({
 }));
 
 /** The name and the description side by side where the screen is wide but short. */
-export const Fields = styled('div')(({ theme }) => ({
+export const Fields = styled('div')({
   display: 'grid',
-  gap: theme.maker.space.lg,
+  gap: 16,
   minWidth: 0,
   [SHORT_SCREEN]: { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', alignItems: 'start' },
-}));
+});

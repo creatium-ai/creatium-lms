@@ -1,14 +1,13 @@
 'use client';
 
-import type { LibraryKind } from '@open-lms/contracts';
 import type { JSX, RefObject } from 'react';
 import { failureText } from '../_copy/reasons';
-import { ITEM_COPY as C, ITEM_TITLE, NOT_ADDED } from './copy';
+import { ITEM_COPY as C, ITEM_TITLE, NOT_ADDED, type LinkedKind } from './copy';
 import { ItemFormDialog } from './ItemFormDialog';
 import { useAddItem } from './useAddItem';
 
 export interface AddItemDialogProps {
-  kind: LibraryKind;
+  kind: LinkedKind;
   onAdded: (title: string) => void;
   onClose: () => void;
   returnFocus: RefObject<HTMLElement | null>;

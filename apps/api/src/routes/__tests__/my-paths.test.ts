@@ -3,6 +3,9 @@ import {
   Course,
   CourseModules,
   ItemLaunchResponse,
+  MyCourse,
+  MyCourseList,
+  MyOutline,
   MyPathDetail,
   MyPaths,
 } from '@open-lms/contracts';
@@ -82,6 +85,18 @@ describe('GET /me/learning-paths', () => {
 });
 
 describe('GET /me/learning-paths/:pathId', () => {
+  it('has the day of a course somebody marked by hand, and only of that one', async () => {
+    const learner = await w.actor();
+    const [marked, open] = [await to.course('First'), await to.course('Second')];
+    const id = await to.path([marked, open]);
+    await to.give(id, toPerson(learner.id));
+    const mark = { day: '2026-12-01', reason: 'Attended the class' };
+    await admin.call('put', `/courses/${marked}/enrolments/${learner.id}/completion`, mark);
+    const res = await learner.call('get', `/me/learning-paths/${id}`);
+    const { courses } = MyPathDetail.parse(res.body);
+    expect(courses.map((course) => course.completedDay)).toEqual(['2026-12-01', undefined]);
+  });
+
   it('lists the published courses in order, with when I completed each', async () => {
     const learner = await w.actor();
     const [first, second] = [await to.course('First'), await to.course('Second')];
@@ -167,5 +182,23 @@ describe('a path with a course made of modules', () => {
     const more = await save(saved.revision, [...kept, { title: 'New', items: [page('Added')] }]);
     expect(more.modules).toHaveLength(3);
     expect(await mine()).toEqual(done);
+  });
+});
+
+describe('the day my paths ask a course for', () => {
+  it('is on the course and its outline, beside its own, and not in the list', async () => {
+    const learner = await w.actor();
+    const course = await to.course('Safety');
+    await to.letDuePass(await to.give(await to.path([course]), toPerson(learner.id)));
+
+    const one = MyCourse.parse((await learner.call('get', `/me/courses/${course}`)).body);
+    const outline = await learner.call('get', `/me/courses/${course}/outline`);
+    const list = MyCourseList.parse((await learner.call('get', '/me/courses')).body);
+
+    const day = { dueAt: null, pathDueAt: PAST.toISOString() };
+    expect(one).toMatchObject(day);
+    expect(MyOutline.parse(outline.body)).toMatchObject(day);
+    expect(list.items[0]?.course.id).toBe(course);
+    expect(list.items[0]).not.toHaveProperty('pathDueAt');
   });
 });

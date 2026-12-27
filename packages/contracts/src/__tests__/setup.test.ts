@@ -1,8 +1,31 @@
 import { describe, expect, it } from 'vitest';
-import { CompleteSetup, Setup, SetupChoices } from '../index.js';
+import {
+  CompleteSetup,
+  isUnnamedOrganisation,
+  Setup,
+  SetupChoices,
+  UNNAMED_ORGANISATION,
+} from '../index.js';
 
 const choices = { signIn: 'company', people: 'sync', content: 'bring' };
 const body = { name: 'Learning', choices, version: 0 };
+
+describe('the name of an install before someone names it', () => {
+  it('is spelled as the rest of the product', () => {
+    expect(UNNAMED_ORGANISATION).toBe('My organization');
+  });
+
+  it.each([UNNAMED_ORGANISATION, 'My organisation'])('is known as %j, new or old', (name) => {
+    expect(isUnnamedOrganisation(name)).toBe(true);
+  });
+
+  it.each(['Oak Hill', 'my organisation', 'My organisation Ltd', ''])(
+    'is not mistaken for %j',
+    (name) => {
+      expect(isUnnamedOrganisation(name)).toBe(false);
+    },
+  );
+});
 
 describe('completing setup', () => {
   it.each([
@@ -61,6 +84,8 @@ describe('a request without the old answers', () => {
   it.each([
     { name: 'Learning', version: 0 },
     { name: 'Learning', version: 0, finish: false },
+    // Whatever it was called before, also a name that could not be chosen today.
+    { name: 'Learning', version: 0, finish: false, previousName: 'a'.repeat(200) },
   ])('accepts %j', (input) => {
     expect(CompleteSetup.parse(input)).toEqual(input);
   });

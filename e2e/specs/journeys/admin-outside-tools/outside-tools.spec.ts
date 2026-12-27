@@ -2,10 +2,17 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
 import { expectNoA11yViolations } from '../../../helpers/a11y';
 import { atEverySize } from '../../../helpers/every-size';
+import { controlOutsideTools } from '../../../helpers/outside-tools-api';
 import { AdminShellPage } from '../../../pages/admin-shell-page';
 
 const PATH = '/admin/settings/outside-tools';
 const NAME = 'Roleplay studio';
+
+/** What an admin reads when only whoever runs the server can change it. */
+const ON_THE_SERVER = [
+  ['off', 'Whoever runs your server can switch them on.'],
+  ['names_nobody', 'Whoever runs your server can change that.'],
+] as const;
 
 const open = (page: Page) => new AdminShellPage(page).openShell(PATH);
 const tool = (page: Page, name: string): Locator =>
@@ -73,7 +80,9 @@ test.describe('the outside tools settings', () => {
     await open(page);
     const dialog = await choose(page, 'Practice coach', 'Remove');
     await dialog.getByRole('button', { name: 'Remove tool' }).click();
-    await expect(page.getByRole('main').getByRole('alert')).toContainText('a course opens it');
+    await expect(page.getByRole('main').getByRole('alert')).toContainText(
+      'a course or the library opens it',
+    );
     await expect(tool(page, 'Practice coach')).toHaveCount(1);
   });
 
@@ -86,6 +95,21 @@ test.describe('the outside tools settings', () => {
     await shell.open(PATH);
     await expect(shell.heading('You do not have access to this page')).toBeVisible();
   });
+
+  for (const [install, text] of ON_THE_SERVER) {
+    test(`says whom to ask, and names no server setting: ${install}`, async ({
+      page,
+      request,
+      signInAs,
+    }) => {
+      await controlOutsideTools(request, await signInAs('it-admin'), install);
+      await open(page);
+      await atEverySize(page, async () => {
+        await expect(page.getByRole('main')).toContainText(text);
+        await expect(page.getByRole('main')).not.toContainText(/[A-Z]+_[A-Z]+/);
+      });
+    });
+  }
 
   test('fits every screen', async ({ page, signInAs }) => {
     await signInAs('it-admin');

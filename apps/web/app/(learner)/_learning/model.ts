@@ -1,3 +1,5 @@
+import type { Access } from '../_courses/access';
+
 /** What the learner's other screens show. Themes decide how it looks, never what it holds. */
 export interface CourseItem {
   id: string;
@@ -9,8 +11,12 @@ export interface CourseItem {
   started?: boolean;
   /** How far, 0 to 1. Left out: done or not is all there is to say. */
   progress?: number;
+  /** How long it still takes, such as "4 min left". Left out: nobody knows, or it is done. */
+  left?: string;
   /** Where it opens. */
   href: string;
+  /** Set while it is locked: the title of the lesson to finish first. */
+  opensAfter?: string;
 }
 
 export interface CourseModule {
@@ -31,6 +37,10 @@ export interface Course {
   cover?: string;
   /** `YYYY-MM-DD`, or the moment that day ends. */
   due: string | null;
+  /** When the person's access ends. Left out or null: it does not. Once ended nothing opens. */
+  access?: Access | null;
+  /** That day has passed, and the course is not finished. */
+  overdue?: boolean;
   /** The moment it was completed. It stays, also when an item is added later. */
   finishedOn: string | null;
   /** How far, 0 to 100, as the server counts it. Left out: the share of items done. */
@@ -92,16 +102,23 @@ export interface RecentCourse {
   at: string;
   /** How far, 0 to 100, or null once it is completed. */
   percent: number | null;
+  /** Lessons added since they completed it. */
+  added?: number;
 }
 
 /** What the person's own courses add up to. */
 export interface CourseTotals {
+  /** Every course they have, one that closed unfinished too. No sum of the others gives it. */
+  all: number;
   finished: number;
   inProgress: number;
   notStarted: number;
+  /** Still to complete, and due in the coming days. */
+  dueSoon: number;
   timeSpentSeconds: number;
   /** The latest months, oldest first, each with the courses finished in it. */
   months: readonly MonthFinished[];
+  lastUnfinishedCourseId?: string;
   /** Newest first. */
   recent: readonly RecentCourse[];
 }
@@ -128,6 +145,8 @@ export interface Connector {
   reconnect: boolean;
   /** The first read is running, so the state changes by itself. */
   reading: boolean;
+  /** Whether coaches may use what is read; null when there is nothing to decide. */
+  coachesMayUse: boolean | null;
 }
 
 export interface UpskillItem {
@@ -168,11 +187,17 @@ export function progressOf({
 }
 
 /** The item to carry on with, else the first one still to do, in a module that is open. */
-export function nextItemOf({ modules }: Pick<Course, 'modules'>): CourseItem | undefined {
+export function nextItemOf({
+  modules,
+  access,
+}: Pick<Course, 'modules' | 'access'>): CourseItem | undefined {
+  if (access?.ended) {
+    return undefined;
+  }
   const toDo = modules
     .filter((module) => module.opensAfter === null)
     .flatMap((module) => module.items)
-    .filter((item) => !item.done);
+    .filter((item) => !item.done && item.opensAfter === undefined);
   return toDo.find((item) => item.started) ?? toDo[0];
 }
 

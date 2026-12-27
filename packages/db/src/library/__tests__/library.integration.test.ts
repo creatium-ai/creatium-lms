@@ -137,6 +137,11 @@ describe('the list', () => {
     expect(await titles({ search: '%' })).toEqual(['Pricing at 50% off']);
   });
 
+  it('is searched whatever the accents', async () => {
+    await seedLibraryItem(t.db, org, { title: 'Café safety' });
+    expect(await titles({ search: 'cafe' })).toEqual(['Café safety']);
+  });
+
   it('is filtered by kind, and counts what fits', async () => {
     await seedLibraryItem(t.db, org, LINK_ITEM);
     await seedLibraryItem(t.db, org, COACH_ITEM);
@@ -183,6 +188,37 @@ describe('changing', () => {
     const changed = await updateLibraryItem(t.db, actor, id, { content: GUIDE.content });
     expect(changed).toMatchObject({ kind: 'link', durationSeconds: null, completionPercent: null });
     expect((await records()).at(-1)?.details).toEqual({ changed: ['content'] });
+  });
+
+  it('changes nothing for a sender who read it before the last change', async () => {
+    const { id, updatedAt: seen } = await addLibraryItem(t.db, actor, GUIDE);
+    await t.db
+      .update(schema.libraryItems)
+      .set({ updatedAt: new Date(seen.getTime() + 1000) })
+      .where(eq(schema.libraryItems.id, id));
+
+    expect(await updateLibraryItem(t.db, actor, id, { title: 'Mine' }, seen)).toBe(
+      'changed_elsewhere',
+    );
+    expect(await records()).toHaveLength(1);
+  });
+
+  it('does not refuse a stale sender whose change is what is already stored', async () => {
+    const { id, updatedAt: seen } = await addLibraryItem(t.db, actor, GUIDE);
+    await updateLibraryItem(t.db, actor, id, { title: 'Mine' }, seen);
+
+    // As after an answer that was lost: the same change, sent again.
+    expect(await updateLibraryItem(t.db, actor, id, { title: 'Mine' }, seen)).toMatchObject({
+      title: 'Mine',
+    });
+    expect(await records()).toHaveLength(2);
+  });
+
+  it('changes it for a sender who read it as it is', async () => {
+    const { id, updatedAt } = await addLibraryItem(t.db, actor, GUIDE);
+    expect(await updateLibraryItem(t.db, actor, id, { title: 'Mine' }, updatedAt)).toMatchObject({
+      title: 'Mine',
+    });
   });
 
   it('records nothing when everything is as it was', async () => {

@@ -1,4 +1,5 @@
 import { expect, test } from '../../../fixtures/test';
+import { expectInSight } from '../../../helpers/in-sight';
 import { controlPeople } from '../../../helpers/people-api';
 import { expectSound } from '../../../helpers/sound';
 import { expectTouchTarget } from '../../../helpers/targets';
@@ -146,6 +147,23 @@ test.describe('making and changing a group', () => {
     await expect(groups.button('Delete group')).toHaveCount(0);
   });
 
+  test('the reason a delete at the foot of the page got no answer is in sight', async ({
+    page,
+    signInAs,
+    request,
+  }) => {
+    const groups = new GroupsPage(page);
+    const token = await signInAs('it-admin');
+    await groups.openGroup(GROUP_FIXTURES.byHand);
+    await controlPeople(request, token, { op: 'fail', mode: 'down' });
+    await groups.button('Delete group').click();
+    const question = page.getByRole('alertdialog');
+    await question.getByRole('button', { name: 'Delete group' }).click();
+    await expect(question).toHaveCount(0);
+    await expectInSight(page, groups.main.getByRole('alert'));
+    await controlPeople(request, token, { op: 'fail', mode: null });
+  });
+
   test('the server being down is said plainly, and trying again works', async ({
     page,
     signInAs,
@@ -186,7 +204,7 @@ test.describe('making and changing a group', () => {
     await expectTouchTarget(groups.button('Edit group'), 'edit');
     await expectTouchTarget(groups.button('Add people'), 'add people');
     await expectTouchTarget(groups.memberResults.getByRole('listitem').first(), 'a member');
-    await expectTouchTarget(groups.button('Remove Grace Mbeki'), 'remove');
+    await expectTouchTarget(groups.memberMenu('Grace Mbeki'), 'the menu of a person');
     await expectTouchTarget(groups.button('Delete group'), 'delete group');
     await groups.openAdd();
     await expectTouchTarget(groups.picker, 'the people picker');

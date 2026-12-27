@@ -73,6 +73,14 @@ export const LegendSwatch = styled('span')({
   flex: 'none',
 });
 
+/** The swatch of a dashed line: two of its dashes. */
+export const LegendDashes = styled('span')({
+  width: 16,
+  height: 3,
+  flex: 'none',
+  background: 'linear-gradient(90deg, currentColor 40%, transparent 40% 60%, currentColor 60%)',
+});
+
 export const HiddenTable = styled('div')({
   '&[data-visible="false"]': visuallyHidden,
 });
@@ -90,7 +98,8 @@ export const DataTable = styled('table')(({ theme }) => {
       borderBottom: edge,
       textAlign: 'right',
     },
-    '& th:first-of-type, & td:first-of-type': { textAlign: 'left' },
+    // Not `td:first-of-type`: that is a row's first number, after its heading.
+    '& th:first-of-type': { textAlign: 'left' },
     '& th': { fontWeight: theme.typography.fontWeightMedium, color: text.secondary },
     '& td': { fontVariantNumeric: 'tabular-nums' },
   };

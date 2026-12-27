@@ -2,9 +2,15 @@
 // one. It unpacks nothing: it only looks for the name of the file its kind of package has.
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { Cmi5Package, ErrorBody, ErrorCode, ScormPackage } from '@open-lms/contracts';
+import type { Cmi5Package, Course, ErrorBody, ErrorCode, ScormPackage } from '@open-lms/contracts';
 import { courseNow } from './admin-courses.ts';
-import { placeRefusal, putPackage, type Place } from './admin-modules.ts';
+import {
+  type PackedGroup,
+  placeRefusal,
+  putLessons,
+  putPackage,
+  type Place,
+} from './admin-modules.ts';
 import type { Answer } from './answers.ts';
 import { permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
 
@@ -27,7 +33,9 @@ export type PackagesControl =
   | { op: 'hold'; at: 'sending' | 'checking' | null }
   /** `content_unavailable` also turns `/packages/status` off. */
   | { op: 'refuse'; code: Refused | null; problems?: string[] }
-  | { op: 'warn'; warnings: string[] };
+  | { op: 'warn'; warnings: string[] }
+  /** The next SCORM packages for a module hold these lessons. */
+  | { op: 'pack'; groups: PackedGroup[] };
 
 export interface PackageSeen {
   kind: Kind;
@@ -44,6 +52,7 @@ interface State {
   hold: Extract<PackagesControl, { op: 'hold' }>['at'];
   refuse: { code: Refused; problems: string[] } | null;
   warnings: string[];
+  groups: PackedGroup[];
   versions: Map<string, number>;
   seen: PackageSeen[];
   /** Uploads whose sender went away before the answer. */
@@ -70,6 +79,7 @@ function stateFor(token: string): State {
     hold: null,
     refuse: null,
     warnings: [],
+    groups: [],
     versions: new Map(),
     seen: [],
     cut: 0,
@@ -130,6 +140,20 @@ function added(
   };
 }
 
+/** Puts a package that was taken in its place, and gives the answer to it. */
+function putIn(state: State, token: string, course: Course, { kind, place }: Upload): unknown {
+  if (!place) {
+    course.content = { kind };
+    course.updatedAt = new Date().toISOString();
+    return added(state, course.id, kind);
+  }
+  const isPacked = place.kind === 'modules' && kind === 'scorm' && state.groups.length > 0;
+  const put = isPacked
+    ? putLessons(token, course, place.id, state.groups)
+    : putPackage(token, course, place, { content: { kind }, title: TITLE });
+  return { ...put, package: added(state, course.id, kind, put.itemId) };
+}
+
 async function take(
   req: IncomingMessage,
   token: string,
@@ -161,13 +185,7 @@ async function take(
   if (!tail.includes(MANIFEST[kind])) {
     return no('package_refused', ['no_manifest']);
   }
-  if (place) {
-    const put = putPackage(token, course, place, { content: { kind }, title: TITLE });
-    return { status: CREATED, body: { ...put, package: added(state, courseId, kind, put.itemId) } };
-  }
-  course.content = { kind };
-  course.updatedAt = new Date().toISOString();
-  return { status: CREATED, body: added(state, courseId, kind) };
+  return { status: CREATED, body: putIn(state, token, course, { courseId, kind, place }) };
 }
 
 function statusFor(token: string): Answer {
@@ -184,6 +202,8 @@ function control(state: State, command: PackagesControl): void {
     state.hold = command.at;
   } else if (command.op === 'warn') {
     state.warnings = command.warnings;
+  } else if (command.op === 'pack') {
+    state.groups = command.groups;
   } else {
     const { code, problems = [] } = command;
     state.refuse = code === null ? null : { code, problems };

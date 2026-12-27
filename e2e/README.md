@@ -39,6 +39,9 @@ Over the cap, move a test to a journey rather than raising the limit.
 
 ## Run locally
 
+For the optional [branding matrix](branding/README.md), use its dedicated config.
+It exercises real branding routes with an isolated database outside the smoke suite.
+
 ```bash
 pnpm install
 pnpm --filter @open-lms/e2e exec playwright install chromium   # once

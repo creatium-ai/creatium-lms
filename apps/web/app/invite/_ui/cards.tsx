@@ -3,6 +3,7 @@
 import type { InviteOpenResponse } from '@open-lms/contracts';
 import type { JSX } from 'react';
 import { LEARNER_HOME } from '../../(learner)/_ui/routes';
+import { GoogleWay } from '../../admin/_entry/GoogleWay';
 import { ADMIN_HOME } from '../../admin/_menu/menu';
 import { ActionLink } from '../../admin/_ui/parts';
 import { RetryButton } from '../../admin/_ui/StateActions';
@@ -15,19 +16,39 @@ export interface CardProps {
   titleRef?: TitleRef;
 }
 
+/** "Continue with Google" for whoever holds the link. */
+export interface GoogleInvite {
+  token: string;
+  offered: Promise<boolean>;
+}
+
 export interface OpenCardProps extends CardProps {
   invite: InviteOpenResponse;
   signInPath: string;
   /** Where sign-in comes back to when one account can be in several LMSs. */
   joinPath?: string;
+  google?: GoogleInvite;
 }
 
-const signInOf = ({ invite, signInPath, joinPath }: OpenCardProps) => ({
-  signInPath,
-  // Through the link again, for an account that may be in another LMS already.
-  returnTo: joinPath ?? (invite.landing === ADMIN_HOME ? ADMIN_HOME : LEARNER_HOME),
-  email: invite.email,
+/** Through the link again, for an account that may be in another LMS already. */
+const landingOf = ({ invite, joinPath }: OpenCardProps): string =>
+  joinPath ?? (invite.landing === ADMIN_HOME ? ADMIN_HOME : LEARNER_HOME);
+
+const signInOf = (props: OpenCardProps) => ({
+  signInPath: props.signInPath,
+  returnTo: landingOf(props),
+  email: props.invite.email,
+  company: props.invite.company,
 });
+
+export const InviteGoogle = (props: OpenCardProps): JSX.Element | null =>
+  props.google ? (
+    <GoogleWay
+      google={props.google.offered}
+      invite={props.google.token}
+      returnTo={landingOf(props)}
+    />
+  ) : null;
 
 /** For an account that has a way in already, and for an install that makes no accounts. */
 export function InvitedCard(props: OpenCardProps): JSX.Element {
@@ -39,6 +60,7 @@ export function InvitedCard(props: OpenCardProps): JSX.Element {
       lead={<Wrap>{invite.email}</Wrap>}
     >
       <ToSignIn {...signInOf(props)} label={C.CONTINUE} />
+      <InviteGoogle {...props} />
     </InviteCard>
   );
 }

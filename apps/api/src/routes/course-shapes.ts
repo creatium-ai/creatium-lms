@@ -4,7 +4,6 @@ import {
   type Course,
   type CourseContent,
   type CourseContentInput,
-  type Enrolment,
   type MyCourse,
   type VideoFile,
 } from '@open-lms/contracts';
@@ -12,28 +11,41 @@ import {
   type AttemptState,
   type CourseContentValues,
   type CourseRow,
-  type EnrolmentRow,
   type LinkShown,
   type ModuleTotals,
   type MyCourse as MyCourseRow,
   type NamedItem,
   type VideoRow,
 } from '@open-lms/db';
+import { toAccessDay, toByHand, toPathDay } from './course-days.js';
 import { toLinkShown } from './link-shown.js';
 import { ApiError } from '../errors.js';
 
 export const noSuchCourse = (): ApiError => new ApiError('not_found', 'There is no such course');
 
 /** An item that learners cannot open yet: its course cannot be published with it. */
-export const notOpenable = ({ id, title }: NamedItem): ApiError =>
+const inTheWay = ({ id, title }: NamedItem, message: string): ApiError =>
   new ApiError(
     'item_not_openable',
-    `"${title}" cannot be opened as part of a course with modules yet, so nobody could finish it`,
+    message,
     id === undefined ? undefined : [{ path: id, message: title }],
   );
 
-const iso = (time: Date): string => time.toISOString();
-const isoOrNull = (time: Date | null): string | null => (time === null ? null : iso(time));
+export const notOpenable = (item: NamedItem): ApiError =>
+  inTheWay(
+    item,
+    `"${item.title}" cannot be opened as part of a course with modules yet, so nobody could finish it`,
+  );
+
+/** The tool was removed while the course was deleted. */
+export const toolRemoved = (item: NamedItem): ApiError =>
+  inTheWay(
+    item,
+    `The outside tool of "${item.title}" was removed, so nobody could finish this course`,
+  );
+
+export const iso = (time: Date): string => time.toISOString();
+export const isoOrNull = (time: Date | null): string | null => (time === null ? null : iso(time));
 
 export function toContentValues(content: CourseContentInput): CourseContentValues {
   if (content.kind === 'link') {
@@ -68,7 +80,7 @@ type ContentColumns = Pick<
   // An item of a course, or of the library, has none.
   Partial<Pick<CourseRow, 'ltiToolId'>> &
   // Only a link that is an item has these.
-  LinkShown;
+  LinkShown & { pageId?: string | null };
 
 const toolContent = (toolId: string | null | undefined, url: string): CourseContent | null =>
   toolId ? { kind: 'lti', toolId, url } : null;
@@ -114,6 +126,9 @@ export function toContent(course: ContentColumns, file?: VideoRow): CourseConten
   if (course.kind === 'scorm' || course.kind === 'cmi5') {
     return { kind: course.kind };
   }
+  if (course.kind === 'page') {
+    return course.pageId ? { kind: 'page', pageId: course.pageId } : null;
+  }
   if (course.kind === 'video') {
     return {
       kind: 'video',
@@ -142,24 +157,12 @@ export function toCourse(
     published: course.published,
     content: toContent(course, file),
     ...(moduleCounts ? { moduleCounts } : {}),
+    inOrder: course.inOrder,
     thumbnailUrl: course.thumbnailUrl,
     coverPhoto: course.coverPhoto,
     coverVersion: course.coverVersion,
     createdAt: iso(course.createdAt),
     updatedAt: iso(course.updatedAt),
-  };
-}
-
-export function toEnrolment(enrolment: EnrolmentRow): Enrolment {
-  return {
-    id: enrolment.id,
-    courseId: enrolment.courseId,
-    userId: enrolment.userId,
-    enrolledAt: iso(enrolment.createdAt),
-    completedAt: isoOrNull(enrolment.completedAt),
-    removedAt: isoOrNull(enrolment.removedAt),
-    byHand: enrolment.byHand,
-    ownDueAt: isoOrNull(enrolment.dueAt),
   };
 }
 
@@ -182,22 +185,18 @@ export function toMyCourse(item: MyCourseRow): MyCourse {
     enrolmentId: item.enrolmentId,
     enrolledAt: iso(item.enrolledAt),
     completedAt: isoOrNull(item.completedAt),
+    ...toByHand(item),
     dueAt: isoOrNull(item.dueAt),
+    ...toPathDay(item),
+    ...toAccessDay(item),
     state: item.state,
+    countedAs: item.countedAs,
     available: item.available,
     course: item.course,
     attempt: toAttemptProgressOrNull(item.attempt),
     ...(item.itemCounts ? { itemCounts: item.itemCounts } : {}),
   };
 }
-
-export { iso, isoOrNull };
-
-/** A due date later than now is all a person or a rule can be given. */
-export const duePassed = (): ApiError =>
-  new ApiError('validation_failed', 'Some of the input is not valid', [
-    { path: 'body.due.at', message: 'The due date has to be later than now' },
-  ]);
 
 /** Where a page of the course list starts: the last title, as the database lower-cased it. */
 export const CourseListKey = z.strictObject({
@@ -221,3 +220,6 @@ export const EnrolmentListKey = z.strictObject({
   at: z.string().regex(MICROSECOND_TIME).refine(isRealTime),
   id: z.guid(),
 });
+
+/** The same for the person's own courses. A cursor from before late ones came first has no `late`. */
+export const MyCoursesListKey = EnrolmentListKey.extend({ late: z.boolean().default(false) });

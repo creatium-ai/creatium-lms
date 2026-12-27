@@ -50,7 +50,7 @@ function wordsOf(input: InviteMessageInput): InviteWords {
       after: `${platform}.`,
     },
     details: joiningLines(input.joining),
-    button: 'Accept invitation',
+    button: input.joining.hasAccount ? 'Open the LMS' : 'Accept invitation',
     signIn: `Sign in with ${oneLine(input.recipientEmail)}.`,
     expires: expiryLine(input.expiresInDays),
     fallback: { question: 'Button not working?', link: 'Open this link' },
@@ -94,7 +94,7 @@ export function inviteMessage(input: InviteMessageInput): MailContent {
     // Never a person's name: a subject is shown in places the mail itself is not.
     subject: `You've been invited to join ${articleOf(title)}${title}${platformOf(title)}`,
     html: inviteHtml(words, inviteColours(input.primaryColor), {
-      inviteUrl: input.inviteUrl,
+      url: input.inviteUrl,
       logoUrl: webUrl(input.logoUrl),
     }),
     text: inviteText(words, input.inviteUrl),

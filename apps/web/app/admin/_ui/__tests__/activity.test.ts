@@ -36,10 +36,25 @@ describe('an audit record as a sentence', () => {
     expect(sentence(event(another))).toBe('Asha Rao changed the details of Asha Rao');
   });
 
+  it('says whose data was downloaded, and when it was their own', () => {
+    const subject = { ...PERSON, id: 'another', name: 'Li Wei' };
+    const made = event({ action: 'person.data_exported', subject });
+    expect(sentence(made)).toBe('Asha Rao downloaded the data of Li Wei');
+    const own = event({ action: 'person.data_exported' });
+    expect(sentence(own)).toBe('Asha Rao downloaded the data of their own account');
+  });
+
   it('says who completed setup without needing the organisation name', () => {
     const subject = { ...PERSON, type: 'organisation', name: null };
     expect(sentence(event({ action: 'organisation.setup_completed', subject }))).toBe(
       'Asha Rao completed setup for this organization',
+    );
+  });
+
+  it('names the assistants whose settings were changed', () => {
+    const subject = { ...PERSON, type: 'organisation', name: 'Northwind' };
+    expect(sentence(event({ action: 'mcp.settings_updated', subject }))).toBe(
+      'Asha Rao changed the Claude and ChatGPT settings for Northwind',
     );
   });
 
@@ -161,7 +176,7 @@ describe('an audit record as a sentence', () => {
 
   it('says so when nobody is recorded, or the directory did it', () => {
     const directory = { ...PERSON, type: 'scim_token', name: null };
-    expect(sentence(event({ actor: null }))).toBe('Someone added Li Wei');
+    expect(sentence(event({ actor: null }))).toBe('The system added Li Wei');
     expect(sentence(event({ actor: directory }))).toBe('Your directory added Li Wei');
   });
 
@@ -174,8 +189,8 @@ describe('an audit record as a sentence', () => {
   });
 
   it.each([
-    ['Safety basics', 'Asha Rao added an enrolment rule to Safety basics'],
-    [null, 'Asha Rao added an enrolment rule to a course (deleted since)'],
+    ['Safety basics', 'Asha Rao added an enrollment rule to Safety basics'],
+    [null, 'Asha Rao added an enrollment rule to a course (deleted since)'],
   ])('names the course an enrolment rule is for (%s)', (name, expected) => {
     const status = name === null ? 'deleted' : 'active';
     const subject = { ...PERSON, type: 'course', name, status } as const;
@@ -192,7 +207,7 @@ describe('an audit record as a sentence', () => {
 
   it.each([
     ['video_upload.started', 'Asha Rao started to upload the video ladders.mp4'],
-    ['video_upload.cancelled', 'Asha Rao cancelled the upload of the video ladders.mp4'],
+    ['video_upload.cancelled', 'Asha Rao canceled the upload of the video ladders.mp4'],
     ['video_upload.refused', 'Asha Rao could not upload the video ladders.mp4'],
   ])('names the file an upload is for (%s)', (action, expected) => {
     const subject = { ...PERSON, type: 'video', name: 'ladders.mp4' };
@@ -210,7 +225,7 @@ describe('an audit record as a sentence', () => {
   it('has words for an upload that is gone', () => {
     const subject = { ...PERSON, type: 'video', name: null };
     expect(sentence(event({ action: 'video_upload.cancelled', subject }))).toBe(
-      'Asha Rao cancelled the upload of a video',
+      'Asha Rao canceled the upload of a video',
     );
   });
 
@@ -219,18 +234,39 @@ describe('an audit record as a sentence', () => {
     ['course.updated', 'Asha Rao changed Safety basics'],
     ['course.published', 'Asha Rao published Safety basics'],
     ['course.unpublished', 'Asha Rao unpublished Safety basics'],
+    ['course.restored', 'Asha Rao restored Safety basics'],
+    ['course.deleted_for_good', 'Asha Rao deleted Safety basics for good'],
     ['course.scorm_package_added', 'Asha Rao added a SCORM package to Safety basics'],
     ['course.cmi5_package_added', 'Asha Rao added a cmi5 package to Safety basics'],
     ['course.modules_changed', 'Asha Rao changed the modules of Safety basics'],
+    ['course.exported', 'Asha Rao exported Safety basics'],
+    ['course.learners_exported', 'Asha Rao exported the learners of Safety basics'],
   ])('names the course that was changed (%s)', (action, expected) => {
     const subject = { ...PERSON, type: 'course', name: 'Safety basics' };
     expect(sentence(event({ action, subject }))).toBe(expected);
+  });
+
+  it('says that someone took the learners of every course along', () => {
+    const subject = { ...PERSON, type: 'organisation', name: null };
+    expect(sentence(event({ action: 'enrolment.exported', subject }))).toBe(
+      'Asha Rao exported the learners of every course in this organization',
+    );
+  });
+
+  it('says that a category of courses got another name', () => {
+    const subject = { ...PERSON, type: 'organisation', name: 'Acme' };
+    expect(sentence(event({ action: 'course.category_renamed', subject }))).toBe(
+      'Asha Rao renamed a course category of Acme',
+    );
   });
 
   it('says that a course is gone', () => {
     const subject = { ...PERSON, type: 'course', name: null };
     expect(sentence(event({ action: 'course.deleted', subject }))).toBe(
       'Asha Rao deleted a course',
+    );
+    expect(sentence(event({ action: 'course.deleted_for_good', subject }))).toBe(
+      'Asha Rao deleted a course for good',
     );
   });
 
@@ -270,7 +306,7 @@ describe('an audit record as a sentence', () => {
     ['video', 'video_upload.started', 'started to upload a video (deleted since)'],
     ['video', 'video_upload.refused', 'could not upload a video'],
     ['lti_tool', 'lti_tool.registered', 'added an outside tool (deleted since)'],
-    ['scim_token', 'scim_token.created', 'created a directory key (deleted since)'],
+    ['scim_token', 'scim_token.created', 'created a directory connection (deleted since)'],
     ['library_item', 'library_item.created', 'added an item (deleted since) to the library'],
     ['person', 'role.given', 'gave a person (deleted since) the Manager role'],
     ['group_role_mapping', 'group_role_mapping.created', 'gave a sign-in group the Manager role'],
@@ -281,10 +317,38 @@ describe('an audit record as a sentence', () => {
     );
   });
 
-  it('does not call a directory key deleted because it has no label', () => {
+  it('does not call a directory connection deleted because it has no name', () => {
     const subject = { ...PERSON, type: 'scim_token', name: null };
     expect(sentence(event({ action: 'scim_token.created', subject }))).toBe(
-      'Asha Rao created a directory key',
+      'Asha Rao created a directory connection',
+    );
+  });
+
+  it('tells a directory connection with no name by when it was made', () => {
+    const madeAt = '2026-12-01T09:00:00.000Z';
+    const unnamed = { ...PERSON, type: 'scim_token', name: null };
+    const known = { [unnamed.id]: madeAt };
+    expect(toActivity(event({ actor: unnamed }), READER, known)).toMatchObject({
+      who: 'Directory connection made',
+      whoMadeAt: madeAt,
+      did: 'added',
+      to: 'Li Wei',
+      toMadeAt: null,
+    });
+    const created = event({ action: 'scim_token.created', subject: unnamed });
+    expect(toActivity(created, READER, known)).toMatchObject({
+      who: 'Asha Rao',
+      whoMadeAt: null,
+      did: 'created the directory connection',
+      to: 'made',
+      toMadeAt: madeAt,
+    });
+  });
+
+  it('keeps the name a directory connection was given', () => {
+    const subject = { ...PERSON, type: 'scim_token', name: 'Head office directory' };
+    expect(sentence(event({ action: 'scim_token.revoked', subject }))).toBe(
+      'Asha Rao turned off the directory connection Head office directory',
     );
   });
 

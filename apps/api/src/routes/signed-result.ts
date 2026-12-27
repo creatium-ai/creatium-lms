@@ -12,6 +12,7 @@ import { RESULT_PATH } from '../modules/context/result-url.js';
 import { linkTargetOf, type Scoring } from '../modules/context/scored-link.js';
 import { verifySignedResult, type ResultRefusal } from '../modules/context/signed-result.js';
 import { limitTries } from '../move/from-new-lms.js';
+import { afterLearning, giveNextIn } from '../next-courses/give.js';
 import { REFUSED } from './learning-refusals.js';
 
 interface Sender {
@@ -56,6 +57,7 @@ const ERRORS: ErrorCode[] = [
   'not_enrolled',
   'deactivated',
   'course_not_published',
+  'access_ended',
   'too_many_requests',
   'provider_unavailable',
 ];
@@ -97,6 +99,7 @@ export function registerSignedResultRoute(api: Api, db: () => Database, scoring:
       const { courseId: itemId, organisationId } = result;
       const ids = { ...params, itemId, organisationId };
       log({ level: 'info', msg: 'signed result recorded', ...ids, scored: score !== null });
+      await afterLearning(log, result.events, giveNextIn(db()));
       return { recorded: true as const };
     },
   });

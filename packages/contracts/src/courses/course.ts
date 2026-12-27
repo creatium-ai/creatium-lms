@@ -1,5 +1,7 @@
 import { z } from 'zod';
+import { AskTotal, ListTotal } from '../list-total.js';
 import { ContentUrl, CourseContent, CourseContentInput, CourseKind } from './content.js';
+import { CourseWas } from './course-was.js';
 import { CourseCover, CoverPhoto } from './cover.js';
 import { pageOf, PageQuery } from './paging.js';
 
@@ -25,6 +27,8 @@ function hasControl(value: string, allowLineBreaks: boolean): boolean {
 }
 
 export const oneLine = (value: string): boolean => !hasControl(value, false);
+/** Tabs and line breaks may stay. */
+export const manyLines = (value: string): boolean => !hasControl(value, true);
 export const NO_CONTROL = 'Control characters are not allowed';
 
 export const Title = z.string().trim().min(1).max(MAX_TITLE_LENGTH).refine(oneLine, NO_CONTROL);
@@ -32,10 +36,10 @@ export const Description = z
   .string()
   .trim()
   .max(MAX_DESCRIPTION_LENGTH)
-  .refine((value) => !hasControl(value, true), NO_CONTROL)
+  .refine(manyLines, NO_CONTROL)
   .nullable();
 // What the course is filed under: a subject, or a department. Empty is the same as none.
-const Category = z.string().trim().max(MAX_CATEGORY_LENGTH).refine(oneLine, NO_CONTROL);
+export const Category = z.string().trim().max(MAX_CATEGORY_LENGTH).refine(oneLine, NO_CONTROL);
 /** What people learn in the course, a short line each, in the author's order. Empty lines are dropped. */
 const Objectives = z
   .array(z.string().trim().max(MAX_OBJECTIVE_LENGTH).refine(oneLine, NO_CONTROL))
@@ -47,6 +51,10 @@ const ThumbnailUrl = ContentUrl.nullable();
 
 export const CourseParams = z.object({ courseId: z.guid() });
 export type CourseParams = z.infer<typeof CourseParams>;
+
+/** `key` stands for one press: asked again with it, the answer is the copy already made. */
+export const CopyCourseBody = z.strictObject({ key: z.guid().optional() });
+export type CopyCourseBody = z.infer<typeof CopyCourseBody>;
 
 const oneCover = (body: { thumbnailUrl?: string | null; coverPhoto?: string | null }): boolean =>
   !(body.thumbnailUrl && body.coverPhoto);
@@ -63,6 +71,8 @@ export const CreateCourseBody = z
     thumbnailUrl: ThumbnailUrl.optional(),
     /** One of the photos that come with the LMS. */
     coverPhoto: CoverPhoto.nullable().optional(),
+    /** Its lessons open one after another. Says nothing about a course that is one thing. */
+    inOrder: z.boolean().optional(),
   })
   .refine(oneCover, ONE_COVER);
 export type CreateCourseBody = z.infer<typeof CreateCourseBody>;
@@ -79,9 +89,15 @@ export const UpdateCourseBody = z
     /** Setting this or `coverPhoto` takes the place of any other picture, an uploaded one too. */
     thumbnailUrl: ThumbnailUrl.optional(),
     coverPhoto: CoverPhoto.nullable().optional(),
+    inOrder: z.boolean().optional(),
+    /** Left out, the fields sent are replaced whatever they are now. */
+    was: CourseWas.optional(),
   })
   .refine(oneCover, ONE_COVER)
-  .refine((body) => Object.values(body).some((value) => value !== undefined), 'Nothing to change');
+  .refine(
+    ({ was: _was, ...changes }) => Object.values(changes).some((value) => value !== undefined),
+    'Nothing to change',
+  );
 export type UpdateCourseBody = z.infer<typeof UpdateCourseBody>;
 
 /** How many modules a course is made of, and how many items they hold together. */
@@ -101,6 +117,8 @@ export const Course = z.object({
   ...CourseCover.shape,
   /** Left out unless the course is made of modules. Its `content` is then null. */
   moduleCounts: ModuleCounts.optional(),
+  /** Whether its lessons open in order. Missing from an API that does not know of it. */
+  inOrder: z.boolean().optional(),
   createdAt: Timestamp,
   updatedAt: Timestamp,
 });
@@ -122,10 +140,11 @@ export const CourseListQuery = PageQuery.extend({
   category: Category.optional(),
   /** True for the courses the caller made. One whose maker is not known is nobody's. */
   mine: YesOrNo.optional(),
+  total: AskTotal,
 });
 export type CourseListQuery = z.infer<typeof CourseListQuery>;
 
-export const CourseList = pageOf(Course);
+export const CourseList = pageOf(Course).extend({ total: ListTotal });
 export type CourseList = z.infer<typeof CourseList>;
 
 /** How many courses a section holds: one row on a wide screen, two on a phone. */

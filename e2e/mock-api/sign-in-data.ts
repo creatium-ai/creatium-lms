@@ -1,4 +1,4 @@
-// What the mock's sign-in settings start with: a few group mappings and two sync tokens.
+// What the mock's sign-in settings start with: a few group mappings and three sync tokens.
 import type { GroupRoleMapping } from '@open-lms/contracts';
 
 /** A sync token as the real API lists it (apps/api/src/routes/scim-tokens.ts): never its secret. */
@@ -14,6 +14,12 @@ export interface SignInState {
   mappings: GroupRoleMapping[];
   tokens: MockSyncToken[];
 }
+
+/** Two tokens that were given no name, so only the time they were made tells them apart. */
+export const UNNAMED_TOKENS = {
+  first: 'dddddddd-0000-4000-8000-000000000001',
+  second: 'dddddddd-0000-4000-8000-000000000003',
+} as const;
 
 /** The unit `unit-manager` manages (see org-tree-data.ts), so its name can be looked up. */
 export const ENGINEERING = 'aaaaaaaa-0000-4000-8000-000000000005';
@@ -48,7 +54,14 @@ export function seedSignIn(): SignInState {
         revokedAt: null,
       },
       {
-        id: 'dddddddd-0000-4000-8000-000000000001',
+        id: UNNAMED_TOKENS.second,
+        label: null,
+        createdAt: '2026-11-03T08:05:00.000Z',
+        lastUsedAt: null,
+        revokedAt: '2026-12-01T09:04:00.000Z',
+      },
+      {
+        id: UNNAMED_TOKENS.first,
         label: null,
         createdAt: '2026-10-14T14:20:00.000Z',
         lastUsedAt: '2026-11-30T23:10:00.000Z',

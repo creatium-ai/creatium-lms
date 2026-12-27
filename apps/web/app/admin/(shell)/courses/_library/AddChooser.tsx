@@ -1,6 +1,5 @@
 'use client';
 
-import type { LibraryKind } from '@open-lms/contracts';
 import { Dialog } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import { useId, type JSX, type RefObject } from 'react';
@@ -8,8 +7,9 @@ import { KindIcon } from '../_outline/KindIcon';
 import { newFilePath } from '../_own/paths';
 import { useTakesPackages } from '../_package/PackagesStatus';
 import { TOOL_COURSE_PATH } from '../_tool/paths';
+import { WriteTile } from '../_write/WriteTile';
 import * as S from './add-styles';
-import { ADD_COPY as C, KIND_CHOICES } from './copy';
+import { ADD_COPY as C, KIND_CHOICES, type LinkedKind } from './copy';
 
 type Icon = Parameters<typeof KindIcon>[0]['kind'];
 
@@ -38,19 +38,24 @@ const Tile = ({ icon, label, onClick }: TileProps): JSX.Element => (
 );
 
 export interface AddChooserProps {
-  onKind: (kind: LibraryKind) => void;
+  onKind: (kind: LinkedKind) => void;
+  onWrite: () => void;
   onClose: () => void;
   returnFocus: RefObject<HTMLElement | null>;
 }
 
 /** Asks what to add: an item by its link, or something that is assigned on its own for now. */
-export function AddChooser({ onKind, onClose, returnFocus }: AddChooserProps): JSX.Element {
+export function AddChooser(props: AddChooserProps): JSX.Element {
+  const { onKind, onWrite, onClose, returnFocus } = props;
   const router = useRouter();
   const takesPackages = useTakesPackages();
   const pages = OWN_PAGES.filter(({ id }) => id !== 'package' || takesPackages);
   const [byLink, alone, note] = [useId(), useId(), useId()];
   return (
     <Dialog open size="lg" title={C.title} onClose={onClose} returnFocus={returnFocus}>
+      <S.Group>
+        <WriteTile onClick={onWrite} />
+      </S.Group>
       <S.Group>
         <S.GroupTitle id={byLink}>{C.byLink}</S.GroupTitle>
         <S.Tiles aria-labelledby={byLink} data-across={4}>

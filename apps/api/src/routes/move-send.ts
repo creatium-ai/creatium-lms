@@ -2,10 +2,10 @@ import {
   MoveFileBody,
   MoveFiles,
   MoveFilesBody,
-  MoveKeyBody,
   MoveRows,
   MoveRowsBody,
   MoveSize,
+  MoveSizeBody,
 } from '@open-lms/contracts';
 import {
   NoSuchPlace,
@@ -30,6 +30,7 @@ import {
   sentOr,
   type SlowDown,
 } from '../move/from-new-lms.js';
+import { placeOfMark } from '../move/storage-mark.js';
 import { type MediaStore } from '../storage/media-store.js';
 import { sendMedia } from '../videos/send-media.js';
 import { fromStorage, storageUnavailable } from '../videos/storage-errors.js';
@@ -55,21 +56,33 @@ async function atPlace<T>(read: () => Promise<T>): Promise<T> {
   }
 }
 
-function registerRows(api: Api, db: () => Database, slowDown: SlowDown): void {
+/** Two LMSs with one storage have each file at the same place, so one would delete the other's. */
+async function seesMark(mark?: string, media?: MediaStore): Promise<boolean> {
+  if (!mark || !media) {
+    return false;
+  }
+  return (await fromStorage(() => media.sizeOf(placeOfMark(mark)))) !== undefined;
+}
+
+function registerSize(api: Api, db: () => Database, slowDown: SlowDown, media?: MediaStore): void {
   api.route({
     ...fromNewLms,
     path: '/move/size',
-    body: MoveKeyBody,
+    body: MoveSizeBody,
     response: MoveSize,
+    errors: [...fromNewLms.errors, 'storage_unavailable'],
     handler: async ({ body, clientAddress }) => {
       slowDown(clientAddress);
       const size = await sizeOfMove(db(), keyOf(body));
       if (!size) {
         throw noMove();
       }
-      return size;
+      return { ...size, sameStorage: await seesMark(body.mark, media) };
     },
   });
+}
+
+function registerRows(api: Api, db: () => Database, slowDown: SlowDown): void {
   api.route({
     ...fromNewLms,
     path: '/move/rows',
@@ -156,6 +169,7 @@ function registerFile(api: Api, db: () => Database, slowDown: SlowDown, media?: 
 /** Rows and files of the company that a key belongs to. No request can name another company. */
 export function registerMoveSendRoutes(api: Api, db: () => Database, media?: MediaStore): void {
   const slowDown = limitTries(MOST_REQUESTS);
+  registerSize(api, db, slowDown, media);
   registerRows(api, db, slowDown);
   registerFiles(api, db, slowDown);
   registerFile(api, db, slowDown, media);

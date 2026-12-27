@@ -1,13 +1,18 @@
+'use client';
+
 import type { JSX } from 'react';
 import { ShellLink } from '../../../admin/_ui/parts';
 import { RetryButton } from '../../../admin/_ui/StateActions';
+import { AccessLine } from '../../_courses/AccessLine';
 import { addedText } from '../../_courses/course-row';
-import type { CourseCard } from '../../_home/model';
-import { coursePath, upskillPath } from '../../_ui/routes';
+import type { CourseCard, HomeCourses as HomeData } from '../../_home/model';
+import { coursePath, MY_COURSES_PATH, upskillPath } from '../../_ui/routes';
+import { useCardTitle } from '../../_ui/useCardTitle';
 import { CardPages } from './CardPages';
 import { EmptyCard, NoCourses } from './parts';
 import styles from './home.module.css';
 import { Score } from './Score';
+import ui from './ui.module.css';
 
 const STATE: Readonly<Record<CourseCard['state'], string>> = {
   not_started: 'Not started',
@@ -21,45 +26,85 @@ const ACTION: Readonly<Record<CourseCard['state'], string>> = {
   completed: 'Open',
 };
 
+function CourseState({ course }: { course: CourseCard }): JSX.Element {
+  return (
+    <span
+      className={styles.dot}
+      data-level={course.state}
+      role="img"
+      aria-label={course.added ? addedText(course.added) : STATE[course.state]}
+    />
+  );
+}
+
+/** In the words of the page with all courses. */
+const Ended = ({ closed }: Pick<CourseCard, 'closed'>): JSX.Element | null =>
+  closed ? (
+    <p className={styles.ended}>
+      <AccessLine access={closed} />
+    </p>
+  ) : null;
+
 function Card({ course }: { course: CourseCard }): JSX.Element {
   const action = ACTION[course.state];
+  const name = useCardTitle<HTMLHeadingElement>(course.title);
   return (
     <li className={styles.card}>
-      <h2>{course.title}</h2>
-      <span
-        className={styles.dot}
-        data-level={course.state}
-        role="img"
-        aria-label={course.added ? addedText(course.added) : STATE[course.state]}
-      />
+      {name.onTitle(<h2 {...name.title}>{course.title}</h2>)}
+      <CourseState course={course} />
+      <Ended closed={course.closed} />
       <Score score={course.percent} none="Not started yet" />
       <div className={styles.actions}>
-        <ShellLink
-          className={styles.upskill}
-          href={coursePath(course.id)}
-          aria-label={`${action} ${course.title}`}
-        >
-          {action}
-        </ShellLink>
-        <ShellLink
-          className={styles.upskill}
-          href={upskillPath(course.id)}
-          aria-label={`Upskill in ${course.title}`}
-        >
-          Upskill
-        </ShellLink>
+        {course.closed === null ? (
+          <span>No longer available</span>
+        ) : (
+          name.onLink(
+            <ShellLink
+              className={styles.upskill}
+              href={coursePath(course.id)}
+              aria-label={`${action} ${course.title}`}
+            >
+              {action}
+            </ShellLink>,
+          )
+        )}
+        {course.closed !== undefined
+          ? null
+          : name.onLink(
+              <ShellLink
+                className={styles.upskill}
+                href={upskillPath(course.id)}
+                aria-label={`Upskill in ${course.title}`}
+              >
+                Upskill
+              </ShellLink>,
+            )}
       </div>
     </li>
   );
 }
 
-interface HomeCoursesProps {
-  courses: readonly CourseCard[] | null;
-  hasFinishedAll: boolean;
+type HomeCoursesProps = Pick<HomeData, 'courses' | 'hasFinishedAll' | 'hasHistory'>;
+
+function NoOpenCourses({ hasFinishedAll, hasHistory }: HomeCoursesProps): JSX.Element {
+  if (!hasHistory && !hasFinishedAll) {
+    return <NoCourses />;
+  }
+  const title = hasFinishedAll
+    ? 'You have finished all your courses.'
+    : 'No courses are open right now.';
+  return (
+    <EmptyCard icon="courses" title={title}>
+      <ShellLink href={MY_COURSES_PATH} className={ui.button}>
+        View my courses
+      </ShellLink>
+    </EmptyCard>
+  );
 }
 
 /** The person's courses in the place of the skills, while no skills are connected. */
-export function HomeCourses({ courses, hasFinishedAll }: HomeCoursesProps): JSX.Element {
+export function HomeCourses(props: HomeCoursesProps): JSX.Element {
+  const { courses } = props;
   if (courses === null) {
     return (
       <div className={styles.none}>
@@ -72,11 +117,7 @@ export function HomeCourses({ courses, hasFinishedAll }: HomeCoursesProps): JSX.
   if (courses.length === 0) {
     return (
       <div className={styles.none}>
-        {hasFinishedAll ? (
-          <EmptyCard icon="courses" title="You have finished all your courses." />
-        ) : (
-          <NoCourses />
-        )}
+        <NoOpenCourses {...props} />
       </div>
     );
   }

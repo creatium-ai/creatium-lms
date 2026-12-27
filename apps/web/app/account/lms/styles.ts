@@ -1,7 +1,7 @@
 'use client';
 
 import { styled } from '@mui/material/styles';
-import { GROUND_SIZE } from '../../admin/_look/ground';
+import { paperGround } from '../../admin/_look/ground';
 import makerGround from '../../admin/_ui/maker-ground.webp';
 import { ShellLink } from '../../admin/_ui/parts';
 
@@ -11,7 +11,7 @@ export const Page = styled('main')(({ theme: { maker, breakpoints } }) => ({
   boxSizing: 'border-box',
   minHeight: '100dvh',
   padding: '40px 32px 64px',
-  background: `${maker.surface.page} url(${makerGround.src}) center top / ${GROUND_SIZE}`,
+  background: paperGround(maker.surface.page, `url(${makerGround.src})`),
   color: maker.text.primary,
   overflowWrap: 'anywhere',
   [breakpoints.down('sm')]: { padding: '24px 16px 40px' },

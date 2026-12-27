@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { BrandPicture } from './brand.js';
 import { ContentUrl } from './courses/content.js';
+import { NO_CONTROL, oneLine } from './courses/course.js';
 
 export const COACH_NAME_MAX = 60;
 
@@ -14,10 +15,21 @@ export const CoachUrl = ContentUrl.refine(
 export const AiCoachBody = z.strictObject({
   /** Off takes the coach away from every learner screen. */
   isOn: z.boolean(),
-  name: z.string().trim().min(1).max(COACH_NAME_MAX).nullable(),
+  name: z.string().trim().min(1).max(COACH_NAME_MAX).refine(oneLine, NO_CONTROL).nullable(),
   url: CoachUrl.nullable(),
 });
 export type AiCoachBody = z.infer<typeof AiCoachBody>;
+
+/** What the caller saw before. It is only compared, so today's rules for a name do not hold here. */
+const AiCoachWas = z.strictObject({
+  isOn: z.boolean(),
+  name: z.string().nullable(),
+  url: z.string().nullable(),
+});
+
+/** Made from what `was` there: refused (409) when it is another by now. Left out, it always counts. */
+export const AiCoachChange = AiCoachBody.extend({ was: AiCoachWas.optional() });
+export type AiCoachChange = z.infer<typeof AiCoachChange>;
 
 /** The coach the organisation's learners see. One that nobody changed is on, with all else null. */
 export const AiCoach = z.object({

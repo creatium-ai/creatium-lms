@@ -1,8 +1,8 @@
 import { strict as assert } from 'node:assert';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { askingRealmFile } from './realm-file.mjs';
 
-const realm = JSON.parse(readFileSync('deploy/keycloak/lms-realm.json', 'utf8'));
+const realm = askingRealmFile();
 const TOP = 'LMS reset password';
 
 const stepsOf = (alias) => {
@@ -25,7 +25,7 @@ test('a new realm uses our reset and our mail, and leaves the reset off until ma
   assert.equal(realm.emailTheme, 'open-lms');
   assert.ok(!realm.resetPasswordAllowed);
   assert.equal(realm.smtpServer, undefined);
-  assert.equal(realm.attributes, undefined);
+  assert.deepEqual(realm.attributes, {});
   assert.equal(realm.passwordPolicy, undefined);
 });
 

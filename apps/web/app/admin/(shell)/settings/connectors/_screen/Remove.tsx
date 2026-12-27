@@ -17,9 +17,10 @@ interface RemoveProps {
 
 /** Says what is lost, then removes the source for everyone. */
 export function Remove({ source, returnFocus, onDone, onClose }: RemoveProps): JSX.Element {
-  const { id, name, savedAt } = source;
+  const { id, name, savedAt, uses } = source;
+  const [verb, done] = uses === 'ready_made' ? ['Turn off', 'turned off'] : ['Remove', 'removed'];
   const cancel = useRef<HTMLButtonElement>(null);
-  const { busy, problem, run } = useChange(() => onDone(`${name} is removed.`));
+  const { busy, problem, run } = useChange(() => onDone(`${name} is ${done}.`));
   return (
     <Dialog
       open
@@ -30,7 +31,7 @@ export function Remove({ source, returnFocus, onDone, onClose }: RemoveProps): J
       onClose={onClose}
       initialFocus={cancel}
       returnFocus={returnFocus}
-      title={`Remove ${name}?`}
+      title={`${verb} ${name}?`}
       description={removeText(source)}
       actions={
         <>
@@ -42,7 +43,7 @@ export function Remove({ source, returnFocus, onDone, onClose }: RemoveProps): J
             loading={busy}
             onClick={() => void run(() => turnOffAction(id, savedAt))}
           >
-            Remove
+            {verb}
           </Button>
         </>
       }

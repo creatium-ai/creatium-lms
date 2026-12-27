@@ -10,6 +10,8 @@ import { findLibraryItem } from '../../../library/read.js';
 import * as schema from '../../../schema.js';
 import { addScormPackage } from '../../scorm/index.js';
 import { newPackage } from '../../../__tests__/scorm-seeds.js';
+import { PAGE_ITEM, pageDoc, seedPage } from '../../../__tests__/page-seeds.js';
+import { findPage, savePage } from '../../../lesson-pages/index.js';
 import { findCourseModules, saveCourseModules, type SentModule } from '../index.js';
 
 const { courseItems } = schema;
@@ -152,5 +154,39 @@ describe('what the library does not offer', () => {
     expect(await save(courseId, [{ libraryItemId: randomUUID() }], 0)).toEqual({
       status: 'modules_changed',
     });
+  });
+});
+
+describe('a page of the library', () => {
+  const { title: _title, ...PAGE_CONTENT } = PAGE_ITEM;
+  const rewrite = (pageId: string) => {
+    const page = { doc: pageDoc('New words'), pictureIds: [] };
+    return savePage(t.db, org, { id: pageId, revision: 1 }, page);
+  };
+  const wordsOf = async (pageId: string | null) => (await findPage(t.db, org, pageId ?? ''))?.doc;
+
+  it('is copied into a course, which keeps its words when the library changes', async () => {
+    const { pageId, pictureId } = await seedPage(t.db, org);
+    const { item } = await withCopy({ ...PAGE_CONTENT, pageId });
+    expect(item.pageId).not.toBe(pageId);
+    expect(await rewrite(pageId)).toMatchObject({ status: 'saved' });
+    expect(await wordsOf(item.pageId)).toEqual(pageDoc('Real words', [pictureId]));
+  });
+
+  it('is copied too when an item names it by itself, and when two items name one', async () => {
+    const [{ pageId }, twice] = [await seedPage(t.db, org), await seedPage(t.db, org)];
+    await seedLibraryItem(t.db, org, { ...PAGE_CONTENT, pageId });
+    const courseId = await seedCourse(t.db, org, EMPTY);
+    const named = (id: string) => ({
+      title: 'Read',
+      description: null,
+      content: { ...PAGE_CONTENT, pageId: id },
+    });
+    const sent = [named(pageId), named(twice.pageId), named(twice.pageId)];
+    expect(await save(courseId, sent)).toMatchObject({ status: 'saved' });
+    const pages = (await itemsOf(courseId)).map((item) => item.pageId);
+    expect(new Set(pages).size).toBe(3);
+    expect(pages).not.toContain(pageId);
+    expect(pages).toContain(twice.pageId);
   });
 });

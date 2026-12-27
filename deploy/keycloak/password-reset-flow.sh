@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # The steps of a password reset, for a realm that was made before lms-realm.json had them. A test
-# keeps the two the same. Needs `fail` and `admin` from the script that reads this.
+# keeps the two the same. Needs `fail`, `admin` and `realm_has` from the script that reads this.
 
 RESET_FLOW='LMS reset password'
 
@@ -41,6 +41,11 @@ declare -A RESET_SETTINGS=(
   ['LMS reset refuse admin']='{ "denyErrorMessage": "resetAdminWithoutCodeMessage" }'
 )
 
+# apply-authenticator-step.sh takes these out while the install asks nobody for a code.
+is_taken_out() {
+  [[ "$1" == 'LMS reset code' || "$1" == 'LMS reset admin without a code' ]] &&
+    realm_has 'lms\.authenticator-step' '"off"'
+}
 is_flow() { [[ "$1" == 'LMS '* ]]; }
 steps_address() { printf 'authentication/flows/%s/executions' "${1// /%20}"; }
 
@@ -50,6 +55,7 @@ wanted_steps() {
   for row in "${RESET_STEPS[@]}"; do
     IFS='|' read -r parent step requirement settings <<<"$row"
     if [[ "$parent" != "$flow" ]]; then continue; fi
+    if is_taken_out "$step"; then requirement=DISABLED; fi
     echo "$level|$requirement|$step|$settings"
     if is_flow "$step"; then wanted_steps "$step" $((level + 1)); fi
   done

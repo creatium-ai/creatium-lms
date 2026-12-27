@@ -1,5 +1,6 @@
-import { act, renderHook } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, renderHook } from '@testing-library/react';
+import { useEffect, type ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EMPTY_FORM, type FieldErrors, type FormValues } from '../../_form/course-form';
 import { FIRST_DRAFT } from '../../_modules/draft';
 import { NEW_EDIT, type Edit } from '../../_modules/edit';
@@ -23,6 +24,22 @@ const putEdit = vi.fn<(edit: Edit) => void>();
 const setErrors = vi.fn<(errors: FieldErrors) => void>();
 const setNoUpload = vi.fn<(isLost: boolean) => void>();
 
+/** What Next.js was told about. It listens only once its own effect has run, after the page's. */
+const heard: string[] = [];
+function Router({ children }: { children: ReactNode }): ReactNode {
+  useEffect(() => {
+    const real = window.history.replaceState;
+    window.history.replaceState = (...args) => {
+      real.apply(window.history, args);
+      heard.push(String(args[2]));
+    };
+    return () => {
+      window.history.replaceState = real;
+    };
+  }, []);
+  return children;
+}
+
 /** The hook as the wizard uses it: nothing counts as typed while the form is the empty one. */
 function wizard(start: Typed = { step: 'details', values: EMPTY_FORM }) {
   return renderHook(
@@ -38,15 +55,18 @@ function wizard(start: Typed = { step: 'details', values: EMPTY_FORM }) {
         },
         { setValues: put, setEdit: putEdit, setErrors, setNoUpload },
       ),
-    { initialProps: start },
+    { initialProps: start, wrapper: Router },
   );
 }
 
 beforeEach(() => {
   vi.resetAllMocks();
+  heard.length = 0;
   window.sessionStorage.clear();
   window.history.replaceState(null, '', '/admin/courses/new');
 });
+
+afterEach(cleanup);
 
 describe('keeping a new course while it is typed', () => {
   it('keeps nothing before anything is typed', () => {
@@ -72,6 +92,12 @@ describe('coming back to a new course this tab kept', () => {
     expect(put).toHaveBeenCalledExactlyOnceWith(WITH_PAGE);
     expect(putEdit).toHaveBeenCalledExactlyOnceWith(NEW_EDIT);
     expect(window.location.search).toBe('?step=content');
+  });
+
+  it('tells the router the step when the address is opened afresh', () => {
+    keepCourse(ADMIN, { step: 'preview', values: WITH_PAGE, edit: NEW_EDIT });
+    wizard();
+    expect(heard).toContain('/admin/courses/new?step=preview');
   });
 
   it('shows the notice when the fields return before the router changes step', () => {

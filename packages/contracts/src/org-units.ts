@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { Role, UnitRole } from './access.js';
+import { PersonLearning } from './people.js';
 
 export const ORG_UNIT_KINDS = ['division', 'team'] as const;
 export const OrgUnitKind = z.enum(ORG_UNIT_KINDS);
@@ -116,6 +117,8 @@ export type OrgUnitMembership = z.infer<typeof OrgUnitMembership>;
 export const OrgUnitMember = z.object({
   ...PersonSummary,
   memberships: z.array(OrgUnitMembership),
+  /** Null when the caller may not see how this person is doing. An older API leaves it out. */
+  learning: PersonLearning.nullable().optional(),
 });
 export type OrgUnitMember = z.infer<typeof OrgUnitMember>;
 

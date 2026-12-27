@@ -2,6 +2,7 @@ import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { applyReset, builtRealm, MAIL, oldRealm } from './password-reset-run.mjs';
+import { askingRealmFile } from './realm-file.mjs';
 
 const FLOW = 'LMS reset password';
 const LIFESPAN = 'actionTokenGeneratedByUserLifespan.reset-credentials';
@@ -14,7 +15,7 @@ const NO_MAIL = Object.fromEntries(
 
 // A flow as a tree, whether it comes from the realm file or from the stand-in Keycloak.
 function inRealmFile(alias) {
-  const realm = JSON.parse(readFileSync('deploy/keycloak/lms-realm.json', 'utf8'));
+  const realm = askingRealmFile();
   const open = (name) =>
     realm.authenticationFlows
       .find((flow) => flow.alias === name)

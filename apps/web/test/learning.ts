@@ -119,6 +119,8 @@ export function learningSummary(over: Partial<MyLearningSummary> = {}): MyLearni
   return {
     asOf: '2026-12-22T10:00:00.000Z',
     courses: { total: 1, notStarted: 1, inProgress: 0, completed: 0 },
+    reopened: 0,
+    dueSoon: 0,
     timeSpentSeconds: 0,
     months: months.map((month) => ({ month, completed: 0 })),
     recent: [],

@@ -52,9 +52,18 @@ describe('a person\u2019s page, for the roles they hold over teams', () => {
     expect(screen.getByRole('switch', { name: /^Manager/ })).toBeTruthy();
   });
 
+  it('has one way to change roles, and from there the way to those over teams', () => {
+    show(ADMIN, HELD);
+    expect(roles().getByRole('button', { name: 'Change roles' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /Roles/ })).toBeNull();
+    fireEvent.click(roles().getByRole('button', { name: 'Change roles' }));
+    const link = screen.getByRole('link', { name: 'Change roles over teams' });
+    expect(link.getAttribute('href')).toBe('/admin/roles?role=manager#managers-over-a-unit');
+  });
+
   it('shows nothing of them to a viewer the page was given none for', () => {
     show(MANAGER, null);
     expect(roles().queryByText('Over teams')).toBeNull();
-    expect(roles().queryByRole('link', { name: 'Change on Roles' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Change roles' })).toBeNull();
   });
 });

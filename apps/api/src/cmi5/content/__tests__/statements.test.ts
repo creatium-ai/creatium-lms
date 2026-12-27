@@ -38,6 +38,30 @@ describe('statements from content', () => {
     expect((await au.send('get', 'statements')).status).toBe(400);
   });
 
+  // xAPI 1.0.3, part three, section 2.1.3 (GET Statements).
+  it.each([
+    ['limit', '1'],
+    ['verb', cmi5.CMI5_VERBS.initialized],
+    ['voidedStatementId', randomUUID()],
+    ['Format', 'exact'],
+  ])('are not read by their id together with %s', async (name, value) => {
+    const au = await start(w, await seat(w));
+    const said = au.says('initialized');
+    await au.post(said);
+    const query = { statementId: said.id, [name]: value };
+    const read = await au.send('get', 'statements', { query });
+    expect(read.status).toBe(400);
+    expect(errorOf(read).details).toEqual([expect.objectContaining({ path: name })]);
+  });
+
+  it('are read by their id together with how they are wanted', async () => {
+    const au = await start(w, await seat(w));
+    const said = au.says('initialized');
+    await au.post(said);
+    const query = { statementId: said.id, format: 'exact', attachments: 'false' };
+    expect((await au.send('get', 'statements', { query })).body).toMatchObject({ id: said.id });
+  });
+
   it('are kept once when they are sent again, and refused when the same id says more', async () => {
     const au = await start(w, await seat(w));
     const batch = [au.says('initialized'), au.says('completed', COMPLETED)];

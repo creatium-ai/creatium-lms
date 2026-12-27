@@ -6,6 +6,7 @@ import {
   DataCaption,
   DataTable,
   HiddenTable,
+  LegendDashes,
   LegendItem,
   LegendList,
   LegendSwatch,
@@ -17,7 +18,11 @@ export function ChartLegend({ series }: { series: readonly ColouredSeries[] }): 
     <LegendList data-chart-legend="">
       {series.map((s) => (
         <LegendItem key={s.key}>
-          <LegendSwatch aria-hidden="true" style={{ background: s.color }} />
+          {s.dash === undefined ? (
+            <LegendSwatch aria-hidden="true" style={{ background: s.color }} />
+          ) : (
+            <LegendDashes aria-hidden="true" style={{ color: s.color }} />
+          )}
           {s.label}
         </LegendItem>
       ))}

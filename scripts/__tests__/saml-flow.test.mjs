@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
 import { applySamlFlow } from '../apply-saml-flow.mjs';
+import { askingRealmFile, newRealmFile } from './realm-file.mjs';
 
 const env = { KEYCLOAK_URL: 'https://auth.example.test/', KEYCLOAK_ADMIN_TOKEN: 'test-token' };
-const template = JSON.parse(readFileSync('deploy/keycloak/lms-realm.json', 'utf8'));
+const template = askingRealmFile();
 const root = 'LMS after SSO';
 const instances = 'identity-provider/instances';
 const flows = 'authentication/flows';
@@ -875,7 +876,7 @@ test('changing the import changes the plan and execution settings without editin
   for (const helper of ['saml-profile.mjs', 'saml-mappers.mjs']) {
     copyFileSync(join('scripts', helper), join(dir, 'scripts', helper));
   }
-  const changed = structuredClone(template);
+  const changed = newRealmFile();
   changed.requiredActions = [{ alias: 'CONFIGURE_TOTP', enabled: true, defaultAction: true }];
   changed.otpPolicyPeriod = 60;
   changed.clients[0].protocolMappers[0].name = 'Test AMR';

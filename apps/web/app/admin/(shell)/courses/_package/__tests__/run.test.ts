@@ -64,6 +64,17 @@ describe('uploading a package', () => {
     expect(onStored).toHaveBeenCalledExactlyOnceWith(stored);
   });
 
+  it('says how many lessons it became, and in which modules', async () => {
+    const course = theModules();
+    const itemIds = course.modules.flatMap(({ items }) => items.map(({ id }) => id));
+    const stored = { itemId: itemIds[0]!, itemIds, course };
+    const { last } = await run({ ok: true, added: anAddedPackage(), stored });
+    const modules = course.modules.filter(({ items }) => items.length > 0);
+    expect(last?.stage).toMatchObject({
+      lessons: { count: itemIds.length, modules: modules.map(({ title }) => title) },
+    });
+  });
+
   it('sends nothing when there is no place for it', async () => {
     const nowhere = () => Promise.resolve(null);
     const { send } = await run(refusal('x'), { into: 'module', target: nowhere });

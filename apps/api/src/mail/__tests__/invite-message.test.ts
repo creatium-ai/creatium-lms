@@ -85,6 +85,16 @@ const CASES: Case[] = [
     text: ['Priya Shah invited you to join the Harbour School learning platform.'],
   },
   {
+    name: 'someone who has an account',
+    changes: {
+      inviterName: 'Priya Shah',
+      joining: { roles: [], secondStep: false, choosesPassword: true, hasAccount: true },
+    },
+    html: ['Priya Shah invited you to join the <strong', 'Open the LMS'],
+    notHtml: ['Accept invitation', 'joining as', 'Add your name'],
+    text: ['Priya Shah invited you to join the Harbour School learning platform.', 'Open the LMS:'],
+  },
+  {
     name: 'a logo',
     changes: { logoUrl: 'https://lms.test/logo.png' },
     html: ['<img src="https://lms.test/logo.png" alt="Harbour School" height="32"'],
@@ -160,7 +170,7 @@ describe.each(CASES)('an invite with $name', ({ changes, html, notHtml, text }) 
   });
 
   it('shows no address of a page to whoever reads the HTML', () => {
-    expect(visible(mail.html)).toContain('Accept invitation');
+    expect(visible(mail.html)).toMatch(/Accept invitation|Open the LMS/);
     expect(visible(mail.html)).not.toMatch(/https?:/i);
   });
 

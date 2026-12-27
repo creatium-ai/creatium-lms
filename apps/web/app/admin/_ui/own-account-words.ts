@@ -6,9 +6,24 @@ export const OWN_SIGN_IN_DID: Readonly<Record<string, string>> = {
   'person.password_changed': 'changed the password of',
   'person.two_step_on': 'turned on two-step sign-in for',
   'person.two_step_off': 'turned off two-step sign-in for',
+  'person.google_linked': 'connected a Google account to',
+  'person.google_unlinked': 'disconnected a Google account from',
 };
 
+/** The link that lets a calendar app read the person's due dates. */
+export const CALENDAR_LINK_DID: Readonly<Record<string, string>> = {
+  'person.calendar_link_made': 'made a calendar link for',
+  'person.calendar_link_renewed': 'replaced the calendar link of',
+  'person.calendar_link_ended': 'turned off the calendar link of',
+};
+
+/** What a person does to themselves, the first two also an admin to them. */
+const OWN_CHANGES: ReadonlySet<string> = new Set([
+  'person.updated',
+  'person.data_exported',
+  ...Object.keys(OWN_SIGN_IN_DID),
+  ...Object.keys(CALENDAR_LINK_DID),
+]);
+
 export const changedThemselves = ({ action, actor, subject }: AuditEvent): boolean =>
-  (action === 'person.updated' || Object.hasOwn(OWN_SIGN_IN_DID, action)) &&
-  actor?.type === 'person' &&
-  actor.id === subject.id;
+  OWN_CHANGES.has(action) && actor?.type === 'person' && actor.id === subject.id;

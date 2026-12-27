@@ -77,10 +77,13 @@ fi
 # The one right it needs. Giving it again changes nothing.
 admin add-roles --uusername "service-account-$id" --cclientid realm-management --rolename manage-users
 
-# The mark on an account the LMS made without a password. The sign-in page emails a code to such an
-# account only by this mark. A realm made before this role existed gets it here.
-code_role=lms-signs-in-by-code
-roles=$(admin get roles -q "search=$code_role" --fields name)
-if [[ ! "$roles" =~ \"$code_role\" ]]; then
-  admin create roles -s "name=$code_role" -s 'description=Has no password and signs in with an emailed code'
-fi
+# The marks on an account the LMS made without a password: one for good, one until an invited person
+# first comes in. The sign-in page emails a code to such an account only by a mark. A realm made
+# before these roles existed gets them here.
+ensure_role() {
+  local roles
+  roles=$(admin get roles -q "search=$1" --fields name)
+  [[ "$roles" =~ \"$1\" ]] || admin create roles -s "name=$1" -s "description=$2"
+}
+ensure_role lms-signs-in-by-code 'Has no password and signs in with an emailed code'
+ensure_role lms-invited 'Invited and not in yet: an emailed code lets them in'

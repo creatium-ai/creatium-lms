@@ -1,0 +1,105 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+/** The script of Keycloak's theme, which has no tests of its own with a page to draw in. */
+const THEME = join(import.meta.dirname, '../../../../../deploy/keycloak/themes/open-lms/login');
+const SCRIPT = readFileSync(`${THEME}/resources/js/company-look.js`, 'utf8');
+
+const WEB = 'https://lms.example.org';
+const FIRST = '/realms/lms/protocol/openid-connect/auth';
+const NEXT = '/realms/lms/login-actions/authenticate?execution=1';
+const LOOK = {
+  name: 'North <b>School</b>',
+  line: 'Your courses and practice in one place',
+  logo: '/learner-api/companies/north-1/logo?v=1',
+  photo: '/learner-api/companies/north-1/sign-in?v=1',
+  colors: { main: '#C8102E', accent: '#A00D25', page: '#FDF3F4' },
+};
+const send = vi.fn<typeof fetch>();
+const root = document.documentElement;
+const find = (selector: string) => document.querySelector(selector);
+
+/** Opens a page of Keycloak's: its script first, as in the head, then the rest of the page. */
+async function open(address: string) {
+  root.removeAttribute('class');
+  root.removeAttribute('style');
+  window.history.replaceState(null, '', address);
+  document.title = 'Sign in to Example LMS';
+  document.body.innerHTML = `
+    <div id="kc-header-wrapper"><div><b><img src="own.png" alt="Example LMS"></b>
+      <p>Welcome back</p><p>Courses, people and results in one place</p></div></div>
+    <div id="lms-web" hidden data-url="${WEB}" data-name="Example LMS"></div>`;
+  const ready: (() => Promise<void>)[] = [];
+  const listen = vi
+    .spyOn(document, 'addEventListener')
+    .mockImplementation((_, listener) => void ready.push(listener as () => Promise<void>));
+  // In a function, so that a second page can declare the same names.
+  new Function(SCRIPT)();
+  listen.mockRestore();
+  const waited = root.classList.contains('lms-company-waiting');
+  await Promise.all(ready.map((listener) => listener()));
+  expect(root.classList.contains('lms-company-waiting')).toBe(false);
+  return waited;
+}
+
+const isOwnLook = () =>
+  find('#kc-header-wrapper img')?.getAttribute('alt') === 'Example LMS' &&
+  document.title === 'Sign in to Example LMS' &&
+  root.getAttribute('style') === null;
+
+beforeEach(() => {
+  sessionStorage.clear();
+  send.mockReset().mockImplementation(async () => Response.json(LOOK));
+  vi.stubGlobal('fetch', send);
+});
+afterEach(() => vi.unstubAllGlobals());
+
+it('shows the company on the first page and on every step after it', async () => {
+  for (const address of [`${FIRST}?lms_company=north-1`, NEXT, NEXT]) {
+    expect(await open(address)).toBe(true);
+    expect(String(send.mock.lastCall?.[0])).toBe(`${WEB}/learner-api/companies/north-1/look`);
+    const logo = find('#kc-header-wrapper b > img');
+    expect(logo?.getAttribute('src')).toBe(WEB + LOOK.logo);
+    expect(logo?.getAttribute('alt')).toBe(LOOK.name);
+    // Words, never markup.
+    expect(find('#kc-header-wrapper b > span')?.textContent).toBe(LOOK.name);
+    expect(find('#kc-header-wrapper p:first-of-type')?.textContent).toBe('Welcome back');
+    expect(find('#kc-header-wrapper p:last-of-type')?.textContent).toBe(LOOK.line);
+    expect(document.title).toBe(`Sign in to ${LOOK.name}`);
+    expect(root.style.getPropertyValue('--lms-teal')).toBe('#C8102E');
+    expect(root.style.getPropertyValue('--lms-photo')).toBe(`url("${WEB}${LOOK.photo}")`);
+  }
+});
+
+it('writes the name alone for a company without a logo, colors or photo', async () => {
+  send.mockResolvedValue(Response.json({ ...LOOK, logo: null, photo: null, colors: null }));
+  await open(`${FIRST}?lms_company=north-1`);
+  expect(find('#kc-header-wrapper b')?.innerHTML).not.toContain('<img');
+  expect(find('#kc-header-wrapper b > span')?.hasAttribute('aria-hidden')).toBe(false);
+  expect(root.getAttribute('style')).toBeNull();
+});
+
+it('forgets the company when the next sign-in in this tab is not from its page', async () => {
+  await open(`${FIRST}?lms_company=north-1`);
+  send.mockClear();
+  for (const address of [FIRST, NEXT]) {
+    expect(await open(address)).toBe(false);
+    expect(isOwnLook()).toBe(true);
+  }
+  expect(send).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['the LMS does not answer', () => Promise.reject(new TypeError('offline'))],
+  ['there is no such company', async () => Response.json({}, { status: 404 })],
+])('keeps the look of the install when %s', async (_, answer) => {
+  send.mockImplementation(answer);
+  await open(`${FIRST}?lms_company=north-1`);
+  expect(isOwnLook()).toBe(true);
+});
+
+it('asks nobody but the LMS that Keycloak itself knows', async () => {
+  await open(`${FIRST}?lms_company=${encodeURIComponent('//evil.example/x')}`);
+  expect(new URL(String(send.mock.lastCall?.[0])).origin).toBe(WEB);
+});

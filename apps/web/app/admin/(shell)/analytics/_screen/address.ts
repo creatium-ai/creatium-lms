@@ -1,4 +1,4 @@
-import { CourseListQuery, OVERVIEW_PERIODS } from '@open-lms/contracts';
+import { CourseListQuery, OVERVIEW_PERIODS, type LearnerStatus } from '@open-lms/contracts';
 import { z } from 'zod';
 import {
   parseSearchState,
@@ -11,6 +11,7 @@ import {
 export const ANALYTICS_PATH = '/admin/analytics';
 export const TEAMS_PATH = `${ANALYTICS_PATH}/teams`;
 export const EXPORT_PATH = `${ANALYTICS_PATH}/export`;
+const PEOPLE_FILE_PATH = `${ANALYTICS_PATH}/learners/export`;
 /** How many teams and courses the overview shows, and how many a page of the whole list. */
 export const PREVIEW_SIZE = 5;
 export const PAGE_SIZE = 20;
@@ -120,4 +121,11 @@ export const exportFailedHref = ({ days, team }: Counted): string =>
     ['days', days],
     ['team', team],
     ['export', 'failed'],
+  ])}`;
+
+/** The file of the people in every course. It is as of now, so no period is asked for. */
+export const peopleFileHref = (status: LearnerStatus, team: string | null): string =>
+  `${PEOPLE_FILE_PATH}?${queryOf([
+    ['status', status],
+    ['team', team],
   ])}`;

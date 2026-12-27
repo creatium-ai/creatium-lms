@@ -16,7 +16,7 @@ Everyone can take courses. A role adds what someone may do in the admin area.
 1. Open **Roles**.
 2. Next to the role, add the person and confirm.
 
-We recommend [two-step sign-in](two-step.md) for every admin. You can also require it.
+You can [require two-step sign-in](two-step.md) of every admin.
 
 Some people may still have the older **Auditor** role: they see people, progress and the audit log, and change nothing. The admin pages no longer give it to anyone new.
 

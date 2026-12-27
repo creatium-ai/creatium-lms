@@ -1,7 +1,7 @@
 import { github } from '@corsair-dev/github';
 import { z } from 'zod';
 import { catalogProvider, type CatalogSource } from './catalog.js';
-import { linkAt, MAX_RECENT, parsed, readPages, recentSince } from './recent.js';
+import { changedAt, linkAt, MAX_RECENT, parsed, readPages, recentSince } from './recent.js';
 import { titleOf } from './title.js';
 import { type PersonalProvider } from './types.js';
 
@@ -10,7 +10,14 @@ const PAGE_SIZE = 50;
 const KINDS = ['is:issue', 'is:pull-request'];
 
 const Found = z.object({
-  items: z.array(z.object({ id: z.number().int(), title: z.string(), htmlUrl: z.string() })),
+  items: z.array(
+    z.object({
+      id: z.number().int(),
+      title: z.string(),
+      htmlUrl: z.string(),
+      updatedAt: z.union([z.string(), z.date()]).nullish(),
+    }),
+  ),
 });
 
 const records: CatalogSource['records'] = async function* (read) {
@@ -27,9 +34,10 @@ const records: CatalogSource['records'] = async function* (read) {
       const { items } = parsed(Found, await read('search.issues', { ...query, page }));
       return { items, next: items.length === PAGE_SIZE ? String(page + 1) : undefined };
     }, MAX_RECENT / KINDS.length);
-    for await (const { id, title, htmlUrl } of issues) {
+    for await (const { id, title, htmlUrl, updatedAt } of issues) {
       const url = linkAt(['github.com'], htmlUrl);
-      yield { kind: 'ticket', id: String(id), title: titleOf(title), url };
+      const changed = changedAt(updatedAt);
+      yield { kind: 'ticket', id: String(id), title: titleOf(title), url, changedAt: changed };
     }
   }
 };
@@ -39,6 +47,7 @@ export const githubProvider = (): PersonalProvider =>
   catalogProvider({
     id: 'github',
     name: 'GitHub',
+    kinds: ['ticket'],
     package: github({}),
     // Needs a GitHub App, whose own permissions are read-only. An OAuth app could only ask to write.
     oauth: { scopes: ['offline_access'], unnamedScopes: ['offline_access'] },

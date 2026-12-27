@@ -46,6 +46,7 @@ export type SkinPart =
   | 'tableCell'
   | 'tableHead'
   | 'tabs'
+  | 'textArea'
   | 'toggle'
   | 'toggleOption'
   | 'topbar'

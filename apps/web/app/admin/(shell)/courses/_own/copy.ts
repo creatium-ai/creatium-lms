@@ -5,6 +5,7 @@ export const NEW_FILE_COPY = {
   library: 'Library',
   next: 'Next: choose the file',
   cancel: 'Cancel',
+  back: 'Back to the library',
   refused: 'This could not be added as it is. Check the name, then try again.',
   package: {
     title: 'Uploaded package',

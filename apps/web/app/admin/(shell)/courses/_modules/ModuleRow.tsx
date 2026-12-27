@@ -48,6 +48,8 @@ function NameField({ module, place, editor, busy }: ModuleRowProps): JSX.Element
       maxLength={MAX_TITLE_LENGTH}
       autoComplete="off"
       disabled={busy}
+      // Not a name someone gave, so what is typed takes its place.
+      onFocus={({ target }) => (title === UNTITLED ? target.select() : undefined)}
       onChange={(event) => editor.renameModule(key, event.target.value)}
       onBlur={() => (title.trim() === '' ? editor.renameModule(key, UNTITLED) : undefined)}
     />

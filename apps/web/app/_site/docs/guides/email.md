@@ -10,7 +10,7 @@ This works when your install has one company, company sign-up is off, and email 
 2. Choose **Google Workspace or Gmail**, **Microsoft 365** or **Another provider**, and enter the account and the sender.
 3. Choose **Send me a test email**, then **Save**.
 
-If the page says that `CONNECTOR_SECRETS_KEY` is missing, make one with `openssl rand -base64 32`, add it to the API's settings and start the API again. Keep a copy apart from your database backup.
+If the page says that email can't be set up yet, `CONNECTOR_SECRETS_KEY` is missing. Make one with `openssl rand -base64 32`, add it to the API's settings and start the API again. Keep a copy apart from your database backup.
 
 **Forgot password?** and emailed sign-in codes do not use this account. They need the settings below.
 
@@ -42,6 +42,31 @@ docker compose -f deploy/compose/docker-compose.yml --env-file .env up -d --wait
 ```
 
 4. Invite an address of your own that is not in the LMS yet. The link in the email works for 7 days.
+
+## Emails about new courses
+
+Once email works, learners can get an email when they get a course.
+
+1. Open **Settings**, then **Email**.
+2. Turn on **Course emails**.
+
+It is off until you do. Nobody gets an email about courses they had before, and people you invite get their invite first.
+
+The email goes out about 10 minutes after the course is given, so courses given together are in one email. If the mail server is down, it is tried again for 12 hours. The page says when emails have not gone out.
+
+## Due date reminders
+
+Learners can also get an email before and after the due date of a course.
+
+1. Open **Settings**, then **Email**.
+2. Turn on **Due date reminders**.
+3. Choose the days. At first these are 7 days and 1 day before, and 1 day and 7 days after.
+
+Each change is saved at once. Everybody gets one email a day at most. It has all of their courses that are due soon or late, with a button for each.
+
+Nobody gets a reminder about days before you turned it on, or about a course they completed.
+
+A day ends at midnight UTC, so an email can arrive in the evening of the day before in America.
 
 ## If an email does not arrive
 

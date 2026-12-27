@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
 import { expectNoA11yViolations } from '../../../helpers/a11y';
+import { expectInSight } from '../../../helpers/in-sight';
 import { expectNoHorizontalOverflow } from '../../../helpers/layout';
 import { controlPeople, peopleRequests } from '../../../helpers/people-api';
 import { expectTouchTarget } from '../../../helpers/targets';
@@ -10,6 +11,7 @@ import { PeoplePage } from '../../../pages/people-page';
 
 const HTTP_OK = 200;
 const NARROWEST = { width: 320, height: 640 };
+const SMALL_PHONE = { width: 360, height: 800 };
 // The mock API puts this in every error message; the page must never show an API's words.
 const RAW_API_TEXT = 'must never reach the page';
 const READ_ONLY = 'You can see people, but not change them.';
@@ -125,6 +127,15 @@ test.describe('one person', () => {
     await signInAs('it-admin');
     await people.openPerson(FIXTURES.plain);
 
+    await test.step('turning the account off has a box that says what it does', async () => {
+      const box = people.section('Turn off this account');
+      await expect(box.getByText('Their progress is kept.', { exact: false })).toBeVisible();
+      await expect(box.getByRole('button', { name: 'Deactivate' })).toBeVisible();
+      await expect(
+        people.section('Status').getByRole('button', { name: 'Deactivate' }),
+      ).toHaveCount(0);
+    });
+
     await test.step('the question says what deactivating means', async () => {
       await people.button('Deactivate').click();
       await expect(people.dialog.getByText('Deactivate Grace Mbeki?')).toBeVisible();
@@ -150,7 +161,9 @@ test.describe('one person', () => {
         people.main.getByText('Grace Mbeki is deactivated and cannot sign in.'),
       ).toBeVisible();
       await expect(people.section('Status').getByText(/Cannot sign in/)).toBeVisible();
-      await expect(people.button('Reactivate')).toBeVisible();
+      await expect(
+        people.section('Turn this account on again').getByRole('button', { name: 'Reactivate' }),
+      ).toBeVisible();
       await expectSound(people, page);
     });
 
@@ -164,7 +177,7 @@ test.describe('one person', () => {
     });
   });
 
-  test('giving a role asks first; removing one is immediate', async ({ page, signInAs }) => {
+  test('giving a role asks first, and so does taking it away', async ({ page, signInAs }) => {
     const people = new PeoplePage(page);
     await signInAs('it-admin');
     await people.openPerson(FIXTURES.plain);
@@ -201,9 +214,21 @@ test.describe('one person', () => {
       await expectSound(people, page);
     });
 
-    await test.step('removing it takes one click', async () => {
+    await test.step('one tap takes nothing away: the question says what they lose', async () => {
       await people.role('Manager').click();
+      await expect(
+        people.dialog.getByText('Take the Manager role from Grace Mbeki?'),
+      ).toBeVisible();
+      await expect(people.dialog.getByText(/You can give the role back\./)).toBeVisible();
+      await expectSound(people, page);
+      await people.dialogButton('Cancel').click();
       await expect(people.dialog).toHaveCount(0);
+      await expect(people.role('Manager')).toHaveAttribute('aria-checked', 'true');
+    });
+
+    await test.step('after a yes it is gone', async () => {
+      await people.role('Manager').click();
+      await people.dialogButton('Remove role').click();
       await expect(
         people.rolesDialog.getByText('Grace Mbeki no longer has the Manager role.'),
       ).toBeVisible();
@@ -223,6 +248,8 @@ test.describe('one person', () => {
       people.rolesDialog.getByText(/Also given by your directory sync. Removing it here will not/),
     ).toBeVisible();
     await people.role('Creator').click();
+    await expect(people.dialog.getByText(/Removing it here will not take it away/)).toBeVisible();
+    await people.dialogButton('Remove role').click();
     await expect(
       people.rolesDialog.getByText(
         'Removed here, but Farid Haddad still has the Creator role from your directory sync.',
@@ -244,7 +271,7 @@ test.describe('what the API refuses, in plain words next to the action', () => {
     await people.openPerson(PEOPLE['it-admin'].id);
     await expect(people.button('Deactivate')).toBeDisabled();
     await expect(
-      people.section('Status').getByText('You cannot deactivate your own account.'),
+      people.section('Turn off this account').getByText('You cannot deactivate your own account.'),
     ).toBeVisible();
     await expectSound(people, page);
   });
@@ -338,6 +365,7 @@ test.describe('what the API refuses, in plain words next to the action', () => {
       patch: { roles: [{ role: 'manager', sources: [BY_HAND] }] },
     });
     await people.role('Creator').click();
+    await people.dialogButton('Remove role').click();
     await expect(people.section('Roles').getByRole('alert')).toHaveText(
       'You no longer have permission to do this. Your access changed while this page was open.',
     );
@@ -390,6 +418,7 @@ test.describe('what the API refuses, in plain words next to the action', () => {
     await test.step('no answer: it may or may not be saved, with a reload', async () => {
       await controlPeople(request, token, { op: 'fail', mode: 'down' });
       await people.role('Creator').click();
+      await people.dialogButton('Remove role').click();
       await expect(roles.getByRole('alert')).toContainText('may or may not have been saved');
       await expectSound(people, page);
       await controlPeople(request, token, { op: 'fail', mode: null });
@@ -406,6 +435,7 @@ test.describe('what the API refuses, in plain words next to the action', () => {
     await test.step('an unexpected answer: not saved, with a reference', async () => {
       await controlPeople(request, token, { op: 'fail', mode: 'broken' });
       await people.role('Creator').click();
+      await people.dialogButton('Remove role').click();
       await expect(roles.getByRole('alert')).toContainText(`Reference: ${BROKEN_REQUEST_ID}`);
       await expectSound(people, page);
     });
@@ -413,10 +443,28 @@ test.describe('what the API refuses, in plain words next to the action', () => {
     await test.step('access to people taken away meanwhile: the page says so', async () => {
       await controlPeople(request, token, { op: 'fail', mode: 'forbidden' });
       await people.role('Creator').click();
+      await people.dialogButton('Remove role').click();
       await expect(people.main.getByText('You can no longer see people')).toBeVisible();
       await expect(page).toHaveTitle('People · Your LMS admin');
       await expectSound(people, page);
     });
+  });
+
+  test('the reason a change at the foot of the page got no answer is in sight', async ({
+    page,
+    signInAs,
+    request,
+  }) => {
+    const people = new PeoplePage(page);
+    const token = await signInAs('it-admin');
+    await people.openPerson(FIXTURES.plain);
+    await controlPeople(request, token, { op: 'fail', mode: 'down' });
+    await people.main.getByRole('button', { name: 'Deactivate', exact: true }).click();
+    const question = page.getByRole('alertdialog');
+    await question.getByRole('button', { name: 'Deactivate' }).click();
+    await expect(question).toHaveCount(0);
+    await expectInSight(page, people.main.getByRole('alert'));
+    await controlPeople(request, token, { op: 'fail', mode: null });
   });
 
   test('a person page that cannot be loaded says why and recovers', async ({
@@ -488,6 +536,29 @@ test('the longest name and email fit the narrowest phone', async ({ page, signIn
   await expect(people.section('Status')).toBeVisible();
   await expectSound(people, page);
   await page.setViewportSize(NARROWEST);
+  await expectNoHorizontalOverflow(page);
+});
+
+test('an email too long for one line beside "Edit details" goes on after its @', async ({
+  page,
+  signInAs,
+}) => {
+  const people = new PeoplePage(page);
+  await signInAs('it-admin');
+  await page.setViewportSize(SMALL_PHONE);
+  await people.openPerson(FIXTURES.plain);
+  await expect(people.button('Edit details')).toBeVisible();
+  const email = page.getByRole('main').getByText('grace.mbeki@example.org', { exact: true });
+  const lines = await email.evaluate((element) =>
+    [...element.childNodes]
+      .filter(({ nodeType }) => nodeType === Node.TEXT_NODE)
+      .map((part) => {
+        const range = document.createRange();
+        range.selectNodeContents(part);
+        return range.getClientRects().length;
+      }),
+  );
+  expect(lines, 'lines of the name and of the domain').toEqual([1, 1]);
   await expectNoHorizontalOverflow(page);
 });
 

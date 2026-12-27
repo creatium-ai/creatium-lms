@@ -6,6 +6,7 @@ import { ChooseButton } from '../../brand/_screen/PictureButtons';
 import { COVER_COPY as C } from './cover-copy';
 import * as S from './cover-styles';
 import type { Photo } from './defaults';
+import { framed } from './picture';
 import type { Reading } from './useReading';
 
 interface ChoiceProps {
@@ -29,7 +30,7 @@ function Choice({ group, src, label, isChosen, disabled, onChoose }: ChoiceProps
         disabled={disabled}
         onChange={onChoose}
       />
-      <img src={src} alt="" />
+      <img {...framed(src)} alt="" />
     </S.Choice>
   );
 }

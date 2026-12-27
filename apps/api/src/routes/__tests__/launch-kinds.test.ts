@@ -49,9 +49,13 @@ async function toolCourse() {
   });
 }
 
+// A page is only ever a lesson of a course: see `lesson-pages.integration.test.ts`.
+type WholeKind = Exclude<CourseKind, 'page'>;
+const isWhole = (kind: CourseKind): kind is WholeKind => kind !== 'page';
+
 // Every kind is named here: a new one fails this file until someone says how it is launched.
 const KINDS: Record<
-  CourseKind,
+  WholeKind,
   { opensHere: boolean; course: () => ReturnType<typeof enrolledIn> }
 > = {
   link: { opensHere: true, course: () => enrolledIn(LINK_CONTENT) },
@@ -62,7 +66,8 @@ const KINDS: Record<
   coach: { opensHere: false, course: () => enrolledIn(COACH_CONTENT) },
   roleplay: { opensHere: false, course: () => enrolledIn(ROLEPLAY_CONTENT) },
 };
-const opening = (here: boolean) => COURSE_KINDS.filter((kind) => KINDS[kind].opensHere === here);
+const opening = (here: boolean) =>
+  COURSE_KINDS.filter(isWhole).filter((kind) => KINDS[kind].opensHere === here);
 
 describe('POST /me/courses/:courseId/launch, for each kind of course', () => {
   it.each(opening(true))('opens a %s', async (kind) => {

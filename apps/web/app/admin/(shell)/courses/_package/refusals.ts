@@ -1,4 +1,9 @@
-import { companyLimitMessage } from '@open-lms/contracts';
+import {
+  companyLimitMessage,
+  MAX_COURSE_ITEMS,
+  MAX_COURSE_MODULES,
+  MAX_MODULE_ITEMS,
+} from '@open-lms/contracts';
 import { CHANGED_MESSAGE, CLOSED_MESSAGE } from '../../../_ui/state-copy';
 import type { PackageProblem } from './look';
 
@@ -7,8 +12,12 @@ const NO_MANIFEST =
   'It has no imsmanifest.xml or cmi5.xml at its top level, so it is not a package this LMS can play. Export the course for SCORM 1.2, SCORM 2004 or cmi5.';
 const TOO_BIG = 'It is over 512 MB. Make its videos and images smaller, then export it again.';
 const NOT_ZIP = 'It is not a zip, or it is damaged. Export the package again, then choose that.';
-const ONE_LESSON =
-  'It holds more than one lesson, and this LMS plays packages with one. Export each lesson on its own, and add them one by one.';
+const ONE_AU =
+  'It holds more than one lesson, and this LMS plays cmi5 packages with one. Export the course for SCORM, or export each lesson on its own.';
+const ONE_PLACE =
+  'It holds more than one lesson, and there is room for one here. Add it to a module of a course: each lesson then gets a place of its own.';
+const ONE_ITEM =
+  'It holds more than one lesson, so it cannot take the place of this one. Add the package to a module instead, then remove the lesson it replaces.';
 const UNREADABLE =
   'It cannot be read. It may have been moved or changed, or its drive was removed.';
 
@@ -46,8 +55,11 @@ const PROBLEMS: Readonly<Record<string, string>> = {
   launch_file_missing: `The page the course starts from is not in it. ${AGAIN}`,
   scorm_version_unsupported:
     'It is for a version of SCORM this LMS does not play. Export it for SCORM 1.2 or SCORM 2004.',
-  multi_sco_unsupported: ONE_LESSON,
-  multi_au_unsupported: ONE_LESSON,
+  multi_sco_unsupported: ONE_PLACE,
+  multi_au_unsupported: ONE_AU,
+  too_many_lessons:
+    'It has too many lessons and files for one upload. Split it into smaller packages, and add them one by one.',
+  too_many_modules: `Its folders become modules, and a course holds up to ${MAX_COURSE_MODULES}. Export it with fewer folders, or make a new course for it.`,
   no_sco:
     'Nothing in it reports progress, so the LMS could not tell when someone has finished. Turn on tracking in the tool that made it, then export it again.',
 };
@@ -109,9 +121,8 @@ const IN_PLACE: Readonly<Record<Into, Readonly<Record<string, string>>>> = {
   course: {},
   module: {
     not_found: 'This module is no longer there. Someone may have removed it, or the course.',
-    module_full:
-      'This module is full: it holds up to 100 lessons. Add the package to another module.',
-    course_full: 'This course is full: it holds up to 200 lessons.',
+    module_full: `There is no room for it: a module holds up to ${MAX_MODULE_ITEMS} lessons. Add it to another module, or split it into smaller packages.`,
+    course_full: `There is no room for it: a course holds up to ${MAX_COURSE_ITEMS} lessons. Add it to another course.`,
   },
   item: {
     not_found: 'This lesson is no longer there. Someone may have removed it, or the course.',
@@ -136,6 +147,8 @@ function answerText({ code, limit, changesType, allSent, into }: Refusal): strin
 
 /** Why a package was not added, each reason once, in words of our own. */
 export function refusalTexts(refusal: Refusal): string[] {
-  const named = refusal.problems.flatMap((problem) => known(PROBLEMS, problem) ?? []);
+  const texts =
+    refusal.into === 'item' ? { ...PROBLEMS, multi_sco_unsupported: ONE_ITEM } : PROBLEMS;
+  const named = refusal.problems.flatMap((problem) => known(texts, problem) ?? []);
   return named.length > 0 ? [...new Set(named)] : [answerText(refusal)];
 }

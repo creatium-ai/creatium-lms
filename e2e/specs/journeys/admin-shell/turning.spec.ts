@@ -1,4 +1,4 @@
-import { expect, test } from '../../../fixtures/test';
+import { expect, test } from '../../../fixtures/learner';
 import { expectNoA11yViolations } from '../../../helpers/a11y';
 import { noMockApi } from '../../../helpers/mock-api';
 import { AdminShellPage } from '../../../pages/admin-shell-page';
@@ -159,5 +159,51 @@ test.describe('the admin shell on a short screen', () => {
       await shell.railArrow('down').click();
       await expect(shell.railArrow('up')).toBeVisible();
     });
+  });
+});
+
+// The page asks for its first script early, and a browser without scripts refuses that.
+const NO_SCRIPTS = [/^request failed: \S+\/_next\/static\/\S+\.js \(csp\)$/];
+
+// The page as the server sends it, which is what a slow connection shows for seconds.
+test.describe('the admin shell before its scripts are there', () => {
+  test.skip(noMockApi, 'signs in through the mock API');
+  test.use({ javaScriptEnabled: false });
+
+  for (const { menu, size, wrong } of [
+    { menu: 'rail', size: PORTRAIT, wrong: 'side menu in a narrow window' },
+    { menu: 'phone', size: { width: 1440, height: 900 }, wrong: 'bottom menu in a wide window' },
+  ]) {
+    test(`never shows the ${wrong}, whatever was remembered`, async ({
+      pageExpecting,
+      context,
+      baseURL,
+      signInAs,
+    }) => {
+      const page = await pageExpecting(NO_SCRIPTS);
+      await page.setViewportSize(size);
+      await signInAs('it-admin');
+      await context.addCookies([{ name: 'lms_shell_layout', value: menu, url: baseURL }]);
+      const shell = new AdminShellPage(page);
+      await shell.open();
+      await expect(page.locator(`[data-layout="${menu}"]`).first()).toBeVisible();
+      await expect(shell.main).toBeVisible();
+      await expect(shell.menu).toBeHidden();
+    });
+  }
+
+  test('shows the menu that was remembered when it fits the window', async ({
+    pageExpecting,
+    context,
+    baseURL,
+    signInAs,
+  }) => {
+    const page = await pageExpecting(NO_SCRIPTS);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signInAs('it-admin');
+    await context.addCookies([{ name: 'lms_shell_layout', value: 'rail', url: baseURL }]);
+    const shell = new AdminShellPage(page);
+    await shell.open();
+    await expect(shell.menu).toBeVisible();
   });
 });

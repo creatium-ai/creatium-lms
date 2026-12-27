@@ -70,23 +70,31 @@ describe('the analytics page', () => {
     });
   });
 
-  it('says what a figure counts to a screen reader, and on the card when pointed at', async () => {
+  it('writes under each number what it is compared with, with nothing to point at', () => {
     show();
-    const card = screen.getByText('Completion rate').closest('div');
-    expect(card?.textContent).toContain('60 of 122 current enrollments');
-    expect(screen.queryByRole('tooltip')).toBeNull();
-    await userEvent.hover(screen.getByText('Completion rate'));
-    expect((await screen.findByRole('tooltip')).textContent).toBe('60 of 122 current enrollments');
+    const cards = within(screen.getByRole('region', { name: 'Learning in numbers' }));
+    const said = cards.getAllByRole('definition').map((node) => node.textContent);
+    expect(said).toEqual([
+      ...['49%', '60 of 122 enrollments'],
+      ...['118', 'In the last 30 days'],
+      ...['97', 'Down 3% on the 30 days before'],
+      ...['3,912', 'Up 30% on the 30 days before'],
+    ]);
+    expect(document.querySelector('dl [tabindex]')).toBeNull();
   });
 
-  it('says once what the figures count, so that Enrolled and the total of the rate can differ', () => {
+  it('folds away what is counted, so that Enrolled and the total of the rate can differ', async () => {
     show();
-    expect(screen.getByText(/^Enrolled and Completed include/).textContent).toBe(
-      'Enrolled and Completed include enrollments removed since. Completion rate leaves out removed enrollments, deactivated people and unpublished courses.',
+    const fold = screen.getByText('What is counted').closest('details');
+    expect(fold?.open).toBe(false);
+    await userEvent.click(screen.getByText('What is counted'));
+    expect(fold?.open).toBe(true);
+    expect(fold?.querySelector('p')?.textContent).toBe(
+      'Enrolled and Completed also count enrollments removed, people deactivated and courses unpublished since. Active learners include people deactivated since. Completion rate leaves out removed enrollments, deactivated people and unpublished courses.',
     );
     cleanup();
     show({ figures: DOWN });
-    expect(screen.queryByText(/^Enrolled and Completed include/)).toBeNull();
+    expect(screen.queryByText('What is counted')).toBeNull();
   });
 
   it('leads to the whole list only when there is more than it shows', () => {
@@ -124,18 +132,12 @@ describe('the teams on the analytics page', () => {
     );
   });
 
-  it('names the team chosen, and exports that team', () => {
+  it('names the team chosen', () => {
     const summary = aSummary({ unit: { id: TEAM_ID, name: 'Sales' } });
     const state = { ...STATE, team: TEAM_ID };
     show({ state, figures: { kind: 'figures', summary }, courses: rows({ state }) });
     expect(screen.getByText('How learning is going in Sales.')).toBeTruthy();
     expect(screen.getByRole('button', { name: /^Team/ }).textContent).toContain('Sales');
-    const form = screen.getByRole('button', { name: 'Export' }).closest('form');
-    expect(form?.getAttribute('action')).toBe('/admin/analytics/export');
-    expect(Object.fromEntries(new FormData(form ?? undefined))).toEqual({
-      days: '30',
-      team: TEAM_ID,
-    });
   });
 
   it('offers no filter where there are no teams', () => {
@@ -154,15 +156,15 @@ describe('the teams on the analytics page', () => {
 });
 
 describe('the analytics page with something missing', () => {
-  it('draws no bar for a course no one is enrolled in, and names gold only when it is there', () => {
+  it('draws no bar for a course no one is enrolled in, and explains a lighter bar only when there is one', () => {
     show({ courses: rows({ rows: [aReportCourse({ learners: 0, completed: 0 })] }) });
     expect(bars().getByRole('listitem').textContent).toBe(
       'Handling price objectionsNo one enrolled',
     );
-    expect(screen.queryByText('Gold is under 60%')).toBeNull();
+    expect(screen.queryByText('Lighter bars are under 60%')).toBeNull();
     cleanup();
     show({ courses: rows({ rows: [aReportCourse({ completed: 10 })] }) });
-    expect(screen.getByText('Gold is under 60%')).toBeTruthy();
+    expect(screen.getByText('Lighter bars are under 60%')).toBeTruthy();
   });
 
   it('says there are no courses yet', () => {

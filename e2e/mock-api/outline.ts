@@ -10,27 +10,33 @@ import { itemsOf, type MockEnrolment } from './courses.ts';
 import {
   attemptOf,
   completionOf,
+  accessOf,
   courseRefusal,
   coverOf,
   launchFound,
   NOT_FOUND,
   objectivesOf,
+  refuse,
   stateOf,
   videoBefore,
   type Answer,
 } from './learning.ts';
+import { opensAfter } from './lesson-order.ts';
+import { pathDayOf } from './my-paths.ts';
 import type { Session } from './sessions.ts';
 
 const linkShown = (content: CourseContent): Pick<MyItem, 'activity' | 'openIn'> =>
   content.kind === 'link' ? { activity: content.activity, openIn: content.openIn } : {};
 
-function toItem(enrolment: MockEnrolment): MyItem {
+function toItem(course: MockEnrolment, enrolment: MockEnrolment): MyItem {
   const { id, title, description, content } = enrolment.course;
   const completion = completionOf(content);
   if (content === null || completion === null) {
     throw new Error('an item always holds something');
   }
+  const after = opensAfter(course, id);
   return {
+    ...(after && { opensAfter: after }),
     id,
     title,
     description,
@@ -50,7 +56,11 @@ const byCourse = (session: Session, courseId: string): MockEnrolment | undefined
 
 export function readOutline(session: Session, courseId: string): Answer {
   const found = byCourse(session, courseId);
-  const refused = courseRefusal(found, courseId);
+  // As the API does: a course taken offline can still be read by whoever completed it.
+  // And one whose access ended is listed with its lessons, which no longer open.
+  const stillTheirs =
+    found !== undefined && !found.removed && (found.completedAt !== null || accessOf(found).ended);
+  const refused = stillTheirs ? null : courseRefusal(found, courseId);
   if (refused || !found?.modules) {
     return refused ?? NOT_FOUND;
   }
@@ -68,7 +78,8 @@ export function readOutline(session: Session, courseId: string): Answer {
     state,
     completedAt: found.completedAt,
     dueAt: found.dueAt,
-    available: found.course.published,
+    ...pathDayOf(session, found),
+    ...accessOf(found),
     itemCounts: {
       total: items.length,
       completed: items.filter((item) => item.completedAt !== null).length,
@@ -77,7 +88,7 @@ export function readOutline(session: Session, courseId: string): Answer {
     modules: found.modules.map(({ id, title, items: held }) => ({
       id,
       title,
-      items: held.map(toItem),
+      items: held.map((item) => toItem(found, item)),
     })),
   };
   return { ok: true, body };
@@ -89,6 +100,9 @@ export function launchItem(session: Session, courseId: string, itemId: string): 
   const item = course && itemsOf(course).find((held) => held.course.id === itemId);
   if (refused || !course || !item) {
     return refused ?? NOT_FOUND;
+  }
+  if (opensAfter(course, itemId)) {
+    return refuse(409, 'opens_after');
   }
   const answer = launchFound(session, item);
   if (!answer.ok) {

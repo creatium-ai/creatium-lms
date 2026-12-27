@@ -37,7 +37,7 @@ COPY --from=auth --chown=0:0 /opt/keycloak /opt/keycloak
 COPY deploy/docker/keycloak-start.sh deploy/keycloak/apply-fixed-email.sh deploy/keycloak/apply-session-length.sh deploy/keycloak/apply-sign-in-words.sh /opt/keycloak/bin/
 COPY deploy/keycloak/create-first-admin.sh deploy/keycloak/create-invite-client.sh /opt/keycloak/bin/
 COPY deploy/keycloak/first-admin-at-start.sh /opt/keycloak/bin/
-COPY deploy/keycloak/apply-password-reset.sh deploy/keycloak/password-reset-flow.sh deploy/keycloak/password-reset-mail.sh /opt/keycloak/bin/
+COPY deploy/keycloak/apply-authenticator-step.sh deploy/keycloak/apply-password-reset.sh deploy/keycloak/password-reset-flow.sh deploy/keycloak/password-reset-mail.sh /opt/keycloak/bin/
 COPY deploy/keycloak/themes /opt/keycloak/themes
 COPY deploy/keycloak/lms-realm.json /opt/keycloak/data/import/lms-realm.json
 

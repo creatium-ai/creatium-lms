@@ -59,5 +59,5 @@ export function mountCmi5(app: Express, options: FilesOptions & { log: Log }): v
     logRequests(log, () => 'cmi5 fetch'),
     answerFetch(db, turns),
   );
-  app.use('/xapi', xapiEndpoint(options, letIn(db, turns)));
+  app.use('/xapi', xapiEndpoint(options, letIn(db, turns, log)));
 }

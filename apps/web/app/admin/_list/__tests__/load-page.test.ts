@@ -4,7 +4,7 @@ import { loadPage } from '../load-page';
 
 const FIRST = { q: 'road', after: null };
 const LATER = { q: 'road', after: 'c9' };
-const page = { ok: true as const, data: { items: ['a'], nextCursor: 'c2' } };
+const page = { ok: true as const, data: { items: ['a'], nextCursor: 'c2', total: 12 } };
 
 describe('loading one page of a list', () => {
   it('hands back the rows and where the next page starts', async () => {
@@ -13,6 +13,7 @@ describe('loading one page of a list', () => {
       state: FIRST,
       rows: ['a'],
       next: 'c2',
+      total: 12,
       recovered: false,
     });
   });

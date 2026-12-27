@@ -32,6 +32,11 @@ export const fetchLibrary = (
 ): Promise<ApiResult<LibraryPage>> =>
   callAdminApi({ path: `${LIBRARY}?${query}`, shape: LibraryPage }, session);
 
+export const fetchLibraryItem = (
+  id: string,
+  session?: ApiSession,
+): Promise<ApiResult<LibraryItem>> => callAdminApi({ path: one(id), shape: LibraryItem }, session);
+
 export const addLibraryItem = (
   body: AddLibraryItemBody,
   session?: ApiSession,

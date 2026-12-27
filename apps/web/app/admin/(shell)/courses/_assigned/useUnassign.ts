@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { isFocusLost } from '../../../_ui/focus-lost';
 import { unassignCourseAction } from '../_actions/actions';
 import type { SectionMessage } from '../_course/section-parts';
 import { removedText, removeFailed } from './assign-copy';
@@ -14,7 +15,7 @@ function useFocusKept(rows: readonly AssignedRow[], asking: AssignedRow | null) 
   const list = useRef<HTMLDivElement>(null);
   const removed = useRef(false);
   useEffect(() => {
-    if (removed.current && asking === null && document.activeElement === document.body) {
+    if (removed.current && asking === null && isFocusLost()) {
       removed.current = false;
       list.current?.focus();
     }
@@ -22,7 +23,7 @@ function useFocusKept(rows: readonly AssignedRow[], asking: AssignedRow | null) 
   return { list, removed };
 }
 
-/** Taking the course from a group or team: asks first, then says what came of it. */
+/** Taking the course from whoever a rule gives it to: asks first, then says what came of it. */
 export function useUnassign(courseId: string, rows: readonly AssignedRow[]) {
   const router = useRouter();
   const [asking, setAsking] = useState<AssignedRow | null>(null);
@@ -42,7 +43,7 @@ export function useUnassign(courseId: string, rows: readonly AssignedRow[]) {
     const ok = result.kind === 'done';
     sending.current = false;
     removed.current = ok || result.kind === 'gone';
-    setMessage({ ok, text: ok ? removedText(asking.name) : removeFailed(result) });
+    setMessage({ ok, text: ok ? removedText(asking) : removeFailed(result) });
     setBusy(false);
     setAsking(null);
     // After no answer it may still be removed later. Reading the page again while the LMS is down

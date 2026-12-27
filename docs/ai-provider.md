@@ -49,7 +49,7 @@ keys, and each one has to be entered again. It is not the LTI key: see
 2. In **Settings > AI > AI provider**, pick the provider, paste the key and choose the model. For Azure,
    give the endpoint of the resource, and the name of your deployment as the model.
 3. **Check key** sends one short request, which the provider may bill, and saves nothing.
-4. **Save**. The first provider saved is put in use. For another one, press **Use this provider**.
+4. **Save**. A new key is checked first, and is not saved when the provider refuses it. The first provider saved is put in use. For another one, press **Use this provider**.
 
 The suggested Anthropic model needs 30-day data retention at Anthropic. An account with zero data
 retention can enter `claude-opus-5-5` instead.
@@ -58,6 +58,9 @@ Only an admin (`platform.manage`) sees this section. A saved key is never shown 
 last four characters. Saving, choosing and removing are in the audit log, without the key.
 Removing a key does not delete it at the provider, so delete it there too. When the provider in use
 is removed, no other one takes its place until someone chooses it.
+
+When the key was changed or removed after the page was opened, saving, checking and removing do nothing.
+The page then says so and shows what is saved now. A typed key is not sent to a provider in that case.
 
 ## What leaves the network
 

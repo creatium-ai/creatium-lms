@@ -1,10 +1,13 @@
-import { and, asc, eq, exists, ilike, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, exists, isNotNull, isNull, sql } from 'drizzle-orm';
+import { readInTime } from '../audit-log/time-limit.js';
+import { hasText } from '../search-text.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { type UnitScope } from '../unit-scope.js';
 import { type CourseKindName, type CourseRow } from './authoring.js';
 import { courseInScope } from './course-scope.js';
-import { likePattern, toPage, type Page } from './paging.js';
+import { notDeleted } from './not-deleted.js';
+import { toPage, type Page } from './paging.js';
 
 const { auditEvents, courses } = schema;
 
@@ -31,15 +34,20 @@ export interface CourseFilter {
   limit: number;
 }
 
+/** How long counting them all may take before the list is shown without the count. */
+export const COURSE_COUNT_TIMEOUT_MS = 1000;
+
 const sortTitle = sql<string>`lower(${courses.title})`;
+
+/** In any letter case, as everywhere a category is looked for. */
+export const isNamed = (category: string) =>
+  eq(sql`lower(${courses.category})`, sql`lower(${category})`);
 
 function inCategory(category: string | undefined) {
   if (category === undefined) {
     return undefined;
   }
-  return category === ''
-    ? isNull(courses.category)
-    : eq(sql`lower(${courses.category})`, sql`lower(${category})`);
+  return category === '' ? isNull(courses.category) : isNamed(category);
 }
 
 /** A course made of modules has no kind of its own, and neither has one with nothing in it yet. */
@@ -68,6 +76,33 @@ const isMadeBy = (db: Database, personId: string) =>
       ),
   );
 
+/** What a course must meet to be in the list, whichever page it is on. */
+const matching = (db: Database, filter: Omit<CourseFilter, 'after' | 'limit'>) =>
+  and(
+    eq(courses.organisationId, filter.organisationId),
+    notDeleted,
+    filter.search ? hasText(courses.title, filter.search) : undefined,
+    filter.published === undefined ? undefined : eq(courses.published, filter.published),
+    isSingle(filter.single),
+    filter.kind ? eq(courses.kind, filter.kind) : undefined,
+    inCategory(filter.category),
+    filter.learnersIn && courseInScope(filter.learnersIn, courses.id),
+    filter.madeBy === undefined ? undefined : isMadeBy(db, filter.madeBy),
+  );
+
+/**
+ * How many courses all the pages of this filter hold together. Undefined when counting takes
+ * longer than the timeout: a list is still of use without it.
+ */
+export async function countCourses(
+  db: Database,
+  filter: Omit<CourseFilter, 'after' | 'limit'>,
+  { timeoutMs = COURSE_COUNT_TIMEOUT_MS }: { timeoutMs?: number } = {},
+): Promise<number | undefined> {
+  const read = await readInTime(db, timeoutMs, (tx) => tx.$count(courses, matching(tx, filter)));
+  return read === 'too_slow' ? undefined : read.found;
+}
+
 /** Ordered by title without regard to case; searched and paged by the database. */
 export async function listCourses(
   db: Database,
@@ -79,14 +114,7 @@ export async function listCourses(
     .from(courses)
     .where(
       and(
-        eq(courses.organisationId, filter.organisationId),
-        filter.search ? ilike(courses.title, likePattern(filter.search)) : undefined,
-        filter.published === undefined ? undefined : eq(courses.published, filter.published),
-        isSingle(filter.single),
-        filter.kind ? eq(courses.kind, filter.kind) : undefined,
-        inCategory(filter.category),
-        filter.learnersIn && courseInScope(filter.learnersIn, courses.id),
-        filter.madeBy === undefined ? undefined : isMadeBy(db, filter.madeBy),
+        matching(db, filter),
         after ? sql`(${sortTitle}, ${courses.id}) > (${after.title}, ${after.id})` : undefined,
       ),
     )

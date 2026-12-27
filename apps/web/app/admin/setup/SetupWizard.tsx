@@ -4,7 +4,6 @@ import type { LearnerThemeId, MailSettings, Setup } from '@open-lms/contracts';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState, type JSX, type RefObject } from 'react';
 import type { BrandView } from '../../_api/brand';
-import { useBrand } from '../(shell)/brand/_screen/use-brand';
 import type { EntryBrand } from '../_entry/BrandName';
 import { AdminTheme } from '../_look/AdminTheme';
 import { ADMIN_HOME } from '../_menu/menu';
@@ -22,9 +21,12 @@ import { goTo, keptFrom, newLmsIn, screenFrom, stepsFor } from './steps';
 import type { Kept, Screen, Step } from './steps';
 import { useFinish } from './useFinish';
 import { useName } from './useName';
+import { useSetupBrand } from './useSetupBrand';
 
 export interface SetupWizardProps {
   organisationId: string;
+  /** This person in this company: only they are shown what the tab kept. */
+  owner: string;
   initial: Setup;
   product: EntryBrand;
   brand: BrandView;
@@ -67,7 +69,7 @@ function useMail({ mail, mailReady }: SetupWizardProps) {
 }
 
 function useWizard(props: SetupWizardProps) {
-  const { organisationId, initial } = props;
+  const { organisationId, owner, initial } = props;
   const { saved, accept } = useSetup(initial);
   const params = useSearchParams();
   const mail = useMail(props);
@@ -77,17 +79,17 @@ function useWizard(props: SetupWizardProps) {
   // The address only has to survive a reload: it changes a moment after a click.
   const [kept, setKept] = useState(() => keptFrom(params));
   const heading = useHeadingFocus(screen);
-  const brand = useBrand(props.brand, props.fallback);
-  const name = useName(organisationId, saved, accept);
-  const invited = useInvited();
+  const brand = useSetupBrand(owner, props.brand, props.fallback);
+  const name = useName({ company: organisationId, owner, setup: saved, onSaved: accept });
+  const invited = useInvited(owner);
   const finish = useFinish(organisationId, (setup) => {
     accept(setup);
     goTo('ready', kept);
   });
   /** Skip saves nothing, so what was only tried must not be kept either. */
   const forget = () => {
-    brand.reset();
-    name.reset();
+    brand.skip();
+    name.skip();
   };
   const at = { screen, steps, isNew, kept, setKept, heading };
   return { ...at, saved, mail, brand, name, invited, finish, forget };
@@ -159,7 +161,7 @@ function CurrentStep(props: StepProps): JSX.Element {
   const preview = { company: saved.name, person, firstName };
   switch (screen) {
     case 'ready':
-      return <Ready {...{ heading, preview, standard, brand, kept, address }} />;
+      return <Ready {...{ heading, preview, standard, name, brand, kept, address }} />;
     case 'people':
       return (
         <PeopleStep

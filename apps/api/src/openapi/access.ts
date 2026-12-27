@@ -54,7 +54,7 @@ export function describeAccess(access: unknown): DescribedAccess {
 }
 
 const heldOver = (over?: string): string =>
-  over ? `, held over the organisation or over one ${over}` : '';
+  over ? `, held over the organization or over one ${over}` : '';
 
 function sentenceOf({ kind, permission, over, anyOf = [] }: DescribedAccess): string {
   if (kind === 'public') {

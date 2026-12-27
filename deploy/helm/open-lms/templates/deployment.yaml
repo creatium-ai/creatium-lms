@@ -2,6 +2,7 @@
 {{- $app := index $.Values $component }}
 {{- $ctx := dict "root" $ "component" $component }}
 {{- $name := printf "%s-%s" (include "open-lms.fullname" $) $component }}
+{{- $courses := ternary (include "open-lms.sampleCourses" $) "" (eq $component "api") }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -28,6 +29,9 @@ spec:
         {{- include "open-lms.labels" $ctx | nindent 8 }}
       annotations:
         checksum/config: {{ include "open-lms.config" $ctx | sha256sum | quote }}
+        {{- with $courses }}
+        checksum/sample-courses: {{ sha256sum . | quote }}
+        {{- end }}
         {{- if and (eq $component "api") $.Values.devSecret.create }}
         checksum/secret: {{ toJson $.Values.devSecret.stringData | sha256sum | quote }}
         {{- end }}
@@ -80,6 +84,11 @@ spec:
             - name: next-cache
               mountPath: /app/apps/web/.next/cache
             {{- end }}
+            {{- if $courses }}
+            - name: sample-courses
+              mountPath: /run/config
+              readOnly: true
+            {{- end }}
       volumes:
         - name: tmp
           emptyDir:
@@ -89,5 +98,10 @@ spec:
         - name: next-cache
           emptyDir:
             sizeLimit: 512Mi
+        {{- end }}
+        {{- if $courses }}
+        - name: sample-courses
+          configMap:
+            name: {{ printf "%s-sample-courses" (include "open-lms.fullname" $) }}
         {{- end }}
 {{- end }}

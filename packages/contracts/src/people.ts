@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { Role, ROLES } from './access.js';
 import { NO_INVISIBLE_CHARACTERS } from './groups.js';
 import { PersonInvite } from './invites.js';
+import { searchText } from './search-text.js';
 
 export const PERSON_STATUSES = ['invited', 'active', 'deactivated'] as const;
 export const PersonStatus = z.enum(PERSON_STATUSES);
@@ -16,18 +17,20 @@ export const PEOPLE_LIMITS = {
   cursor: 2048,
 } as const;
 
-// The database cannot store a NUL, and nobody means a line break in a name or a search.
+// The database cannot store a NUL, and nobody means a line break in a name.
 const NO_CONTROL_CHARACTERS = /^[^\p{Cc}]*$/u;
 
-const text = (max: number) =>
-  z
-    .string()
-    .trim()
-    .min(1)
-    .max(max)
-    .regex(NO_CONTROL_CHARACTERS, 'Control characters are not allowed');
+const text = (max: number, typed = z.string()) =>
+  typed.trim().min(1).max(max).regex(NO_CONTROL_CHARACTERS, 'Control characters are not allowed');
 
-const DisplayName = text(PEOPLE_LIMITS.displayName);
+// Direction overrides and isolates turn the text around a name, and nobody can see them. Marks and
+// joiners stay: names are written with them.
+const DIRECTION_OVERRIDES = /[\u202A-\u202E\u2066-\u2069]/g;
+// An overwrite keeps it a plain string with its limits in the API's document, and runs before them.
+const DisplayName = text(
+  PEOPLE_LIMITS.displayName,
+  z.string().overwrite((name) => name.replace(DIRECTION_OVERRIDES, '')),
+);
 const Email = z.string().trim().toLowerCase().max(PEOPLE_LIMITS.email).pipe(z.email());
 // Any id Postgres can hold, in lower case so the same person is the same id however it was typed.
 const PersonId = z.guid().toLowerCase();
@@ -50,7 +53,11 @@ export type PersonChangesBody = z.infer<typeof PersonChangesBody>;
 
 /** What a person may change about themselves. Strict, so an id, an email or a role is refused. */
 export const MyNameBody = z.strictObject({
-  displayName: DisplayName.regex(NO_INVISIBLE_CHARACTERS, 'Invisible characters are not allowed'),
+  // Their own name is refused instead, so they are told.
+  displayName: text(PEOPLE_LIMITS.displayName).regex(
+    NO_INVISIBLE_CHARACTERS,
+    'Invisible characters are not allowed',
+  ),
 });
 export type MyNameBody = z.infer<typeof MyNameBody>;
 
@@ -61,16 +68,18 @@ export const MyName = z.object({
 });
 export type MyName = z.infer<typeof MyName>;
 
-/** In a people list's role filter: the people nobody gave a role, across the organisation or over a unit. */
+/** In a people list's role filter: people without a role, across the organisation or over a unit the caller may see. */
 export const NO_ROLE = 'none';
 /** The same filter's value for everyone who holds one of `ADMIN_ROLES`. */
 export const ANY_ADMIN = 'any_admin';
-export const PEOPLE_ROLE_FILTERS = [...ROLES, ANY_ADMIN, NO_ROLE] as const;
+/** The same filter's value for managers of everything and of any unit the caller may see. */
+export const ANY_MANAGER = 'any_manager';
+export const PEOPLE_ROLE_FILTERS = [...ROLES, ANY_ADMIN, ANY_MANAGER, NO_ROLE] as const;
 export const PeopleRoleFilter = z.enum(PEOPLE_ROLE_FILTERS);
 export type PeopleRoleFilter = z.infer<typeof PeopleRoleFilter>;
 
 export const PeopleQuery = z.object({
-  q: text(PEOPLE_LIMITS.search).optional(),
+  q: searchText(PEOPLE_LIMITS.search).optional(),
   status: PersonStatus.optional(),
   role: PeopleRoleFilter.optional(),
   limit: z.coerce
@@ -86,6 +95,21 @@ export type PeopleQuery = z.infer<typeof PeopleQuery>;
 export const PersonRole = z.object({ role: z.string(), sources: z.array(z.string()) });
 export type PersonRole = z.infer<typeof PersonRole>;
 
+export const PersonLearning = z.object({
+  /** Published courses the person is enrolled in now. */
+  given: z.number().int().min(0),
+  /** How many of those they completed. */
+  done: z.number().int().min(0),
+  /** How many of them they opened and have not completed. An older API leaves it out. */
+  inProgress: z.number().int().min(0).optional(),
+  /**
+   * When they last opened a course, made progress or confirmed they were done; up to an hour
+   * behind. Null when they never have. Signing in does not count.
+   */
+  lastActiveAt: z.iso.datetime().nullable(),
+});
+export type PersonLearning = z.infer<typeof PersonLearning>;
+
 export const Person = z.object({
   id: z.guid(),
   email: z.string(),
@@ -99,6 +123,11 @@ export const Person = z.object({
   deactivatedAt: z.iso.datetime().nullable(),
   /** Null for everyone who is not waiting on an invite link. */
   invite: PersonInvite.nullable(),
+  /**
+   * How this person is doing, where one person is read. Null when the caller may not see it; left
+   * out of the answer to a change, and by an older API.
+   */
+  learning: PersonLearning.nullable().optional(),
 });
 export type Person = z.infer<typeof Person>;
 
@@ -146,22 +175,15 @@ export const PersonTeams = z.object({
 });
 export type PersonTeams = z.infer<typeof PersonTeams>;
 
-export const PersonLearning = z.object({
-  /** Published courses the person is enrolled in now. */
-  given: z.number().int().min(0),
-  /** How many of those they completed. */
-  done: z.number().int().min(0),
-  /**
-   * When they last opened a course, made progress or confirmed they were done; up to an hour
-   * behind. Null when they never have. Signing in does not count.
-   */
-  lastActiveAt: z.iso.datetime().nullable(),
-});
-export type PersonLearning = z.infer<typeof PersonLearning>;
+/** A role a person holds over units, with those units as `PersonTeams` gives them. */
+export const RoleOverTeams = PersonTeams.extend({ role: z.string() });
+export type RoleOverTeams = z.infer<typeof RoleOverTeams>;
 
 /** A person as the list shows them. */
 export const ListedPerson = Person.extend({
   teams: PersonTeams,
+  /** Roles over units, which `roles` leaves out. A role over units the caller may not see is not told. */
+  unitRoles: z.array(RoleOverTeams),
   /** Null when the caller may not see how this person is doing. */
   learning: PersonLearning.nullable(),
 });

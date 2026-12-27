@@ -1,6 +1,6 @@
 import { ContextField } from '@open-lms/contracts';
 import { describe, expect, it } from 'vitest';
-import { FIELD_COPY, NOTHING_SHARED, SENT_FIELDS, sharedText, toolFieldsIn } from '../fields';
+import { FIELD_COPY, LEARNER_FIELDS, NOTHING_SHARED, sharedText, TOOL_FIELDS } from '../fields';
 
 describe('the words for what may be read', () => {
   it('says plainly when nothing is', () => {
@@ -16,8 +16,7 @@ describe('the words for what may be read', () => {
     expect(new Set(labels).size).toBe(ContextField.options.length);
   });
 
-  it('keeps fields no launch sends apart, and only those already allowed', () => {
-    expect(toolFieldsIn(['deals', 'role'])).toEqual(['deals']);
-    expect(toolFieldsIn(SENT_FIELDS)).toEqual([]);
+  it('offers every field the API knows, once', () => {
+    expect([...LEARNER_FIELDS, ...TOOL_FIELDS].sort()).toEqual([...ContextField.options].sort());
   });
 });

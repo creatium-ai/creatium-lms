@@ -61,9 +61,11 @@ describe('a course from before modules', () => {
               title: 'Film',
               description: null,
               launchTargetId: null,
+              ltiToolId: null,
               activity: null,
               openIn: 'tab',
               mayRecord: false,
+              pageId: null,
               started: false,
             },
           ],
@@ -182,7 +184,9 @@ describe('dividing a course of each kind', () => {
     return { kind: 'lti', contentUrl, completionRule: 'tool_reports', ltiToolId } as const;
   };
   const PACKAGE = { contentUrl: null, completionRule: 'content_reports' } as const;
-  // Every kind there is: one added later fails here until someone says what dividing it does.
+  // A page is only ever a lesson of a course, never all of one.
+  type WholeKind = Exclude<(typeof schema.COURSE_KINDS)[number], 'page'>;
+  // Every other kind there is: one added later fails here until someone says what dividing it does.
   const CONTENT = {
     link: () => LINK_CONTENT,
     video: () => VIDEO_CONTENT,
@@ -191,15 +195,17 @@ describe('dividing a course of each kind', () => {
     scorm: () => ({ ...PACKAGE, kind: 'scorm' }),
     cmi5: () => ({ ...PACKAGE, kind: 'cmi5' }),
     lti: toolCourse,
-  } satisfies Record<(typeof schema.COURSE_KINDS)[number], () => object>;
-  const divided = async (kind: (typeof schema.COURSE_KINDS)[number]) => {
+  } satisfies Record<WholeKind, () => object>;
+  const divided = async (kind: WholeKind) => {
     const id = await seedCourse(t.db, org, { ...(await CONTENT[kind]()), published: false });
     const { canChange } = await read(id);
     const result = await save(id, [{ id, title: 'First', items: [kept(id)] }]);
     return { id, canChange, result };
   };
 
-  it.each(OPENED_ITEM_KINDS)('makes %s its first item', async (kind) => {
+  // A page is never a whole course, and one that is a tool stays that.
+  const whole = OPENED_ITEM_KINDS.filter((kind) => kind !== 'page' && kind !== 'lti');
+  it.each(whole)('makes %s its first item', async (kind) => {
     const { id, canChange, result } = await divided(kind);
     expect(canChange).toBe(true);
     expect(result).toMatchObject({ status: 'saved', course: { modules: [{ items: [{ kind }] }] } });
@@ -216,7 +222,7 @@ describe('dividing a course of each kind', () => {
     },
   );
 
-  it('refuses what is not an item yet, and still shows it', async () => {
+  it('refuses a course that is a tool, and still shows it', async () => {
     const { id, canChange, result } = await divided('lti');
     expect([canChange, result]).toEqual([false, { status: 'not_an_item' }]);
     const [module] = (await read(id)).modules;

@@ -1,6 +1,7 @@
 import { LaunchParams, LaunchResultBody, LaunchResultResponse } from '@open-lms/contracts';
 import { recordLaunchResult, type Database } from '@open-lms/db';
 import { type Api } from '../http/route.js';
+import { afterLearning, giveNextIn } from '../next-courses/give.js';
 import { toAttemptProgress } from './course-shapes.js';
 import { REFUSED } from './learning-refusals.js';
 
@@ -16,7 +17,7 @@ export function registerLaunchResultRoute(api: Api, db: () => Database): void {
     params: LaunchParams,
     body: LaunchResultBody,
     response: LaunchResultResponse,
-    errors: ['not_found', 'not_enrolled', 'course_not_published'],
+    errors: ['not_found', 'not_enrolled', 'course_not_published', 'access_ended'],
     handler: async ({ principal, params, body, log }) => {
       const result = await recordLaunchResult(db(), {
         organisationId: principal.organisationId,
@@ -37,6 +38,7 @@ export function registerLaunchResultRoute(api: Api, db: () => Database): void {
         organisationId: principal.organisationId,
         scored: score !== null,
       });
+      await afterLearning(log, attempt.events, giveNextIn(db()));
       return {
         attempt: toAttemptProgress(attempt),
         score,

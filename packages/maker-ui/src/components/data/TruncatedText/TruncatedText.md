@@ -24,11 +24,11 @@ function FolderButton({ name }: { name: string }) {
 
 `TruncatedText` extends `HTMLAttributes<HTMLSpanElement>` and takes a `ref`.
 
-`useTextOverflow(text)` returns `{ ref, overflowing }`: put `ref` on the element that truncates.
+`useTextOverflow(text, options)` returns `{ ref, overflowing }`: put `ref` on the element that truncates. With `{ lines: true }` it is for an element that cuts after some lines (`-webkit-line-clamp`).
 
 ## Behaviour
 
-- **Measure:** `overflowing` is `scrollWidth > clientWidth`, measured on mount, on every resize (`ResizeObserver`) and when `text` changes.
+- **Measure:** `overflowing` is `scrollWidth > clientWidth`, or with `lines` also `scrollHeight > clientHeight`, measured on mount, on every resize (`ResizeObserver`) and when `text` changes.
 - **Layout:** `display: block`, `min-width: 0` and `flex: 1 1 auto`, so it shrinks inside a flex row.
 - **Names:** the text stays in the DOM, so the control's accessible name is the full text; the tooltip is a visual aid only.
 

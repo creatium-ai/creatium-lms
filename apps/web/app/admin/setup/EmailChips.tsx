@@ -6,7 +6,8 @@ import { VisuallyHidden } from '../_ui/parts';
 import { PEOPLE as C } from './copy';
 import { Box, Chip, Hint } from './chip-styles';
 import { FieldLabel } from './setup-styles';
-import type { EmailList, TypedEmail } from './useEmails';
+import type { EmailList } from './useEmails';
+import type { TypedEmail } from './useTypedEmails';
 
 const ENDS: readonly string[] = ['Enter', ',', ';', ' '];
 const HAS_END = /[\s,;]/;

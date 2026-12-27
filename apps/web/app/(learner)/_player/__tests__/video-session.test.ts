@@ -20,13 +20,14 @@ const ok = (over: Partial<AttemptProgress> = {}): Answer => ({
   data: attemptProgress(over),
 });
 const OFFLINE: Answer = { ok: false, failure: { code: 'offline', status: 0, requestId: null } };
-/** The figures of the last report, without the launch it names. */
+const lastBody = () => vi.mocked(sendProgress).mock.calls.at(-1)?.[1];
+/** The figures of the last report, without the launch it names and the parts it tells of. */
 const lastReport = () => {
-  const body = vi.mocked(sendProgress).mock.calls.at(-1)?.[1];
+  const body = lastBody();
   if (body === undefined) {
     return undefined;
   }
-  const { launchId: _launch, ...figures } = body;
+  const { launchId: _launch, seen: _seen, ...figures } = body;
   return figures;
 };
 const reports = () => vi.mocked(sendProgress).mock.calls.length;
@@ -143,6 +144,7 @@ describe('a video session', () => {
       launchId: LAUNCH_ID,
       positionSeconds: 30,
       watchedSeconds: 30,
+      seen: [[0, 30]],
     });
   });
 
@@ -191,6 +193,37 @@ describe('a video session', () => {
     await player.play(10);
     player.pause();
     expect(lastReport()).toEqual({ positionSeconds: 10, watchedSeconds: 20 });
+  });
+
+  it('tells which parts were played, each once', async () => {
+    const player = await open();
+    await player.loaded();
+    await player.play(10);
+    player.seek(600);
+    await player.play(5);
+    player.seek(0);
+    await player.play(10);
+    player.pause();
+    expect(lastBody()).toMatchObject({
+      watchedSeconds: 25,
+      seen: [
+        [0, 10],
+        [600, 605],
+      ],
+    });
+  });
+
+  it('is not held back when the video is a little shorter than its author said', async () => {
+    const launch = launchAnswer();
+    const content = { ...launch.content, durationSeconds: 21 } as LaunchResponse['content'];
+    const player = await open({ ...launch, content }, 19.5);
+    await player.loaded();
+    await player.play(19.5);
+    // A browser says it paused before it says it ended.
+    player.pause();
+    player.fire('ended');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(lastBody()).toMatchObject({ watchedSeconds: 19.5, seen: [[0, 21]] });
   });
 
   it('counts real time at double speed, and says the speed is faster than normal', async () => {
@@ -428,5 +461,66 @@ describe('playing again after a pause', () => {
     player.resume();
     await player.play(31);
     expect(reports()).toBe(before + 2);
+  });
+});
+
+describe('an API from before the parts of a video', () => {
+  const REFUSED: Answer = {
+    ok: false,
+    failure: { code: 'validation_failed', status: 400, requestId: 'r1' },
+  };
+  const bodies = () => vi.mocked(sendProgress).mock.calls.map(([, body]) => body);
+  /** Refuses the field, as an API that does not know it. */
+  const old = () =>
+    vi
+      .mocked(sendProgress)
+      .mockImplementation(async (_id, body) => (body.seen === undefined ? ok() : REFUSED));
+
+  it('gets the same report again without them, and every later one without them', async () => {
+    old();
+    const player = await open();
+    await player.loaded();
+    await player.play(60);
+    const figures = { launchId: LAUNCH_ID, positionSeconds: 30, watchedSeconds: 30 };
+    expect(bodies()).toStrictEqual([
+      { ...figures, seen: [[0, 30]] },
+      figures,
+      { ...figures, positionSeconds: 60, watchedSeconds: 60 },
+    ]);
+    expect(player.views.every(({ stopped, retrying }) => stopped === null && !retrying)).toBe(true);
+  });
+
+  it('stops the player as before when it refuses the report without them too', async () => {
+    vi.mocked(sendProgress).mockResolvedValue(REFUSED);
+    const player = await open();
+    await player.loaded();
+    await player.play(90);
+    expect(reports()).toBe(2);
+    expect(player.views.at(-1)?.stopped).toEqual({ code: 'validation_failed', requestId: 'r1' });
+  });
+
+  it.each([
+    ['not_enrolled', 403],
+    ['launch_superseded', 409],
+    ['unauthenticated', 401],
+  ])('is not what any other refusal means: %s is sent once', async (code, status) => {
+    vi.mocked(sendProgress).mockResolvedValue({
+      ok: false,
+      failure: { code, status, requestId: null },
+    });
+    const player = await open();
+    await player.loaded();
+    await player.play(30);
+    expect(reports()).toBe(1);
+    expect(player.views.at(-1)?.stopped?.code).toBe(code);
+  });
+
+  it('is not what a lost connection means: the parts are sent again', async () => {
+    vi.mocked(sendProgress).mockResolvedValueOnce(OFFLINE);
+    const player = await open();
+    await player.loaded();
+    await player.play(35);
+    expect(bodies()).toHaveLength(2);
+    expect(bodies().every(({ seen }) => seen !== undefined)).toBe(true);
   });
 });

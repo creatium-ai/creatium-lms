@@ -7,6 +7,7 @@ import { changePictureAction } from '../(shell)/brand/_screen/actions';
 import type { BrandResult } from '../(shell)/brand/_screen/change';
 import { COPY, wordsFor } from '../(shell)/brand/_screen/copy';
 import { shrinkFor } from '../(shell)/brand/_screen/shrink';
+import { whyNot } from '../(shell)/brand/_screen/why-not';
 
 const LOST: BrandResult = { kind: 'unreachable' };
 
@@ -33,7 +34,7 @@ export function useSavePicture(kind: PictureKind, onSaved: (brand: BrandView) =>
     if (body) {
       await send(body);
     } else {
-      setProblem(COPY.unreadable);
+      setProblem(COPY[await whyNot(file)]);
     }
     setBusy(false);
   };

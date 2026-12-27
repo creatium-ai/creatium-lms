@@ -39,7 +39,7 @@ async function send(unitId: string, userId: string, change: MemberChange) {
   try {
     return await changeMemberAction(unitId, userId, change);
   } catch {
-    return { kind: 'not_sent' } as const;
+    return { kind: 'unreachable' } as const;
   }
 }
 
@@ -47,7 +47,7 @@ function outcomeOf(result: ShownMemberResult): MemberOutcome {
   if (memberChangeDone(result) || result.kind === 'gone') {
     return 'read_again';
   }
-  return result.kind === 'not_sent' || result.kind === 'not_placed' ? 'try_again' : 'ended';
+  return result.kind === 'not_placed' ? 'try_again' : 'ended';
 }
 
 /**

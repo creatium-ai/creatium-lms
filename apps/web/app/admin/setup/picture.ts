@@ -22,8 +22,8 @@ export const PHOTOS = {
 } as const;
 
 /**
- * The theme's own photo, for the small picture of the LMS. Paper is only a texture, which would
- * look like a missing photo there, so it has none.
+ * The theme's own photo, for the small picture of the LMS. On a light ground it is only paper, which
+ * would look like a missing photo there, so Paper and Atlas have none.
  */
-export const photoOfTheme = ({ id, picture }: Pick<LearnerTheme, 'id' | 'picture'>) =>
-  id === 'paper' ? null : picture;
+export const photoOfTheme = ({ ground, picture }: Pick<LearnerTheme, 'ground' | 'picture'>) =>
+  ground === 'light' ? null : picture;

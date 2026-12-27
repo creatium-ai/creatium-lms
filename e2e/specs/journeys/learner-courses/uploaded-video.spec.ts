@@ -52,6 +52,34 @@ test.describe('a course that plays an uploaded video', () => {
     });
   });
 
+  test('has its captions in the player, off until the learner turns them on', async ({
+    page,
+    signInAs,
+  }) => {
+    const learner = new LearnerPage(page);
+    await signInAs('video-learner');
+    await learner.openCourse(COURSE);
+    await learner.button('Play video').click();
+    await expect.poll(() => learner.position()).toBeGreaterThan(0);
+    const tracks = () =>
+      page.locator('video').evaluate((video: HTMLVideoElement) =>
+        [...video.textTracks].map(({ label, language, mode, cues }) => ({
+          label,
+          language,
+          isShown: mode === 'showing',
+          cues: cues?.length ?? 0,
+        })),
+      );
+    await expect.poll(tracks).toEqual([
+      { label: 'Deutsch', language: 'de', isShown: false, cues: 0 },
+      { label: 'English', language: 'en', isShown: false, cues: 0 },
+    ]);
+    await page.locator('video').evaluate((video: HTMLVideoElement) => {
+      video.textTracks[1].mode = 'showing';
+    });
+    await expect.poll(async () => (await tracks())[1].cues).toBe(2);
+  });
+
   test('shows a frame of the file before the press, which starts and counts nothing', async ({
     page,
     request,
@@ -133,6 +161,40 @@ test.describe('a course that plays an uploaded video', () => {
     await expect
       .poll(async () => (await stored(request, token, COURSE)).attempt?.positionSeconds)
       .toBeLessThan(10);
+  });
+
+  test('counts nothing of a file that was replaced in the new one', async ({
+    page,
+    request,
+    signInAs,
+  }) => {
+    const learner = new LearnerPage(page);
+    const token = await signInAs('video-learner');
+    const held = async () => (await stored(request, token, COURSE)).attempt;
+    const spent = async () => (await held())?.timeSpentSeconds ?? 0;
+    await change(request, token, { action: 'short-playback', count: 8 });
+    await learner.openCourse(COURSE);
+    await learner.button('Play video').click();
+    await learner.seekTo(30);
+    await expect.poll(spent, { timeout: 15_000 }).toBeGreaterThan(4);
+    await change(request, token, { action: 'replace-file', courseId: COURSE });
+    await expect.poll(() => learner.position(), { timeout: 15_000 }).toBeLessThan(20);
+    const before = (await held())?.progress ?? 0;
+    const atMove = await spent();
+
+    await test.step('the first moments of the new one, over and over', async () => {
+      await expect(async () => {
+        await learner.seekTo(0);
+        await page.waitForTimeout(1200);
+        expect(await spent()).toBeGreaterThan(atMove + 12);
+      }).toPass({ intervals: [0], timeout: 40_000 });
+    });
+    await learner.pause();
+    const after = await held();
+    expect(Math.max(...(after?.seen ?? []).flat())).toBeLessThan(20);
+    expect(after?.progress).toBe(before);
+    const shown = String(Math.floor(before * 100));
+    await expect(learner.progressBar).toHaveAttribute('aria-valuenow', shown);
   });
 
   test('stops with the reason once the learner may no longer watch', async ({

@@ -1,4 +1,5 @@
 import { expect, test } from '../../../fixtures/test';
+import { atEverySize } from '../../../helpers/every-size';
 import { controlPeople } from '../../../helpers/people-api';
 import { expectSound } from '../../../helpers/sound';
 import { expectTouchTarget } from '../../../helpers/targets';
@@ -27,39 +28,25 @@ test.describe('an invite that is out', () => {
     await expectSound(page);
   });
 
-  test('is sent again from its row, and not twice within a minute', async ({
+  test('is sent again from the page its row opens, and not twice within a minute', async ({
     page,
     signInAs,
-    isMobile,
   }) => {
     const people = new PeoplePage(page);
     const invite = new InvitePage(page);
     await signInAs('it-admin');
     await people.openList(WAITING);
+    await people.person(SENT.name).click();
+    await expect(people.heading(SENT.name)).toBeVisible();
 
-    await test.step('the row menu offers to send it again or cancel it', async () => {
-      if (isMobile) {
-        await expectTouchTarget(invite.menu(SENT.name), 'invite actions');
-      }
-      await invite.menu(SENT.name).click();
-      await expect(invite.menuItem('Resend invite')).toBeVisible();
-      await expect(invite.menuItem('Cancel invite')).toBeVisible();
-      await expect(invite.menuItem('Send invite')).toHaveCount(0);
-      await expectSound(page);
-    });
-
-    await test.step('Resend says it went, and the row shows the new time', async () => {
-      await invite.menuItem('Resend invite').click();
+    await test.step('Resend says it went', async () => {
+      await invite.cardButton('Resend invite').click();
       await expect(invite.said).toHaveText(`Invite sent again to ${SENT.email}.`);
-      await people.search.fill(SENT.email);
-      await expect(page).toHaveURL(/q=/);
-      await expect(people.results).toContainText('Invited just now');
       await expectSound(page);
     });
 
     await test.step('a second one straight after is held back, with the time to wait until', async () => {
-      await invite.menu(SENT.name).click();
-      await invite.menuItem('Resend invite').click();
+      await invite.cardButton('Resend invite').click();
       await expect(invite.refused).toContainText('An invite was sent less than a minute ago.');
       await expectSound(page);
     });
@@ -74,9 +61,8 @@ test.describe('an invite that is out', () => {
     const invite = new InvitePage(page);
     const token = await signInAs('it-admin');
     await controlPeople(request, token, { op: 'mail', mode: 'failed' });
-    await people.openList(WAITING);
-    await invite.menu(MAIL_FAILED.name).click();
-    await invite.menuItem('Resend invite').click();
+    await people.openPerson(INVITE_FIXTURES.mailFailed);
+    await invite.cardButton('Resend invite').click();
     await expect(invite.linkDialog).toContainText('The email could not be sent.');
     await expect(invite.linkDialog).toContainText(MAIL_FAILED.email);
     await expect(invite.linkDialog.getByText(LINK)).toBeVisible();
@@ -84,9 +70,8 @@ test.describe('an invite that is out', () => {
     await invite.linkDialog.getByRole('button', { name: 'Done' }).click();
     await expect(invite.linkDialog).toHaveCount(0);
 
-    await test.step('and can be sent again at once from their page, with no minute to wait', async () => {
-      await people.openPerson(INVITE_FIXTURES.mailFailed);
-      await invite.card.getByRole('button', { name: 'Resend invite' }).click();
+    await test.step('and can be sent again at once, with no minute to wait', async () => {
+      await invite.cardButton('Resend invite').click();
       await expect(invite.linkDialog.getByText(LINK)).toBeVisible();
       await expect(page.getByText(/less than a minute ago/)).toHaveCount(0);
     });
@@ -121,13 +106,12 @@ test.describe('an invite that is out', () => {
     const people = new PeoplePage(page);
     const invite = new InvitePage(page);
     await signInAs('it-admin');
-    await people.openList(WAITING);
+    await people.openPerson(INVITE_FIXTURES.linkOnly);
     const keep = invite.question.getByRole('button', { name: 'Keep invite' });
     const cancel = invite.question.getByRole('button', { name: 'Cancel invite' });
 
     await test.step('the question says what cancelling does', async () => {
-      await invite.menu(LINK_ONLY.name).click();
-      await invite.menuItem('Cancel invite').click();
+      await invite.cardButton('Cancel invite').click();
       await expect(invite.question).toContainText(`Cancel the invite for ${LINK_ONLY.name}?`);
       await expect(invite.question).toContainText('their account is deactivated');
       await expectSound(page);
@@ -136,38 +120,23 @@ test.describe('an invite that is out', () => {
     await test.step('"Keep invite" changes nothing', async () => {
       await keep.click();
       await expect(invite.question).toHaveCount(0);
-      await expect(invite.menu(LINK_ONLY.name)).toBeVisible();
+      await expect(invite.cardButton('Cancel invite')).toBeFocused();
     });
 
-    await test.step('"Cancel invite" takes them off the waiting list and says so', async () => {
-      await invite.menu(LINK_ONLY.name).click();
-      await invite.menuItem('Cancel invite').click();
+    await test.step('"Cancel invite" says so, and the list does not wait for them', async () => {
+      await invite.cardButton('Cancel invite').click();
       await cancel.click();
-      await expect(invite.said).toHaveText(`Invite for ${LINK_ONLY.email} cancelled.`);
-      await expect(invite.menu(LINK_ONLY.name)).toHaveCount(0);
+      await expect(invite.said).toHaveText(`Invite for ${LINK_ONLY.email} canceled.`);
       await expectSound(page);
+      await people.openList(WAITING);
+      await expect(people.person(NEVER_INVITED.name)).toBeVisible();
+      await expect(people.person(LINK_ONLY.name)).toHaveCount(0);
     });
-  });
-
-  test('is first sent from the row of a person who was added by hand', async ({
-    page,
-    signInAs,
-  }) => {
-    const people = new PeoplePage(page);
-    const invite = new InvitePage(page);
-    await signInAs('it-admin');
-    await people.openList(WAITING);
-    await invite.menu(NEVER_INVITED.name).click();
-    await expect(invite.menuItem('Send invite')).toBeVisible();
-    await expect(invite.menuItem('Cancel invite')).toHaveCount(0);
-    await invite.menuItem('Send invite').click();
-    await expect(invite.said).toHaveText(`Invite sent to ${NEVER_INVITED.email}.`);
-    await expectSound(page);
   });
 });
 
 test.describe('the keyboard focus after an invite action', () => {
-  test('goes back to the row menu when the link dialog is closed with Escape', async ({
+  test('goes back to the button when the link dialog is closed with Escape', async ({
     page,
     signInAs,
     request,
@@ -176,38 +145,12 @@ test.describe('the keyboard focus after an invite action', () => {
     const invite = new InvitePage(page);
     const token = await signInAs('it-admin');
     await controlPeople(request, token, { op: 'mail', mode: 'not_configured' });
-    await people.openList(WAITING);
-    await invite.menu(LINK_ONLY.name).click();
-    await invite.menuItem('Resend invite').click();
+    await people.openPerson(INVITE_FIXTURES.linkOnly);
+    await invite.cardButton('Resend invite').click();
     await expect(invite.linkDialog.getByText(LINK)).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(invite.linkDialog).toHaveCount(0);
-    await expect(invite.menu(LINK_ONLY.name)).toBeFocused();
-  });
-
-  test('goes back to the row menu on "Keep invite", and to what was said once it is cancelled', async ({
-    page,
-    signInAs,
-  }) => {
-    const people = new PeoplePage(page);
-    const invite = new InvitePage(page);
-    await signInAs('it-admin');
-    await people.openList(WAITING);
-
-    await invite.menu(SENT.name).click();
-    await invite.menuItem('Cancel invite').click();
-    await invite.question.getByRole('button', { name: 'Keep invite' }).click();
-    await expect(invite.question).toHaveCount(0);
-    await expect(invite.menu(SENT.name)).toBeFocused();
-
-    await invite.menu(SENT.name).click();
-    await invite.menuItem('Cancel invite').click();
-    await invite.question.getByRole('button', { name: 'Cancel invite' }).click();
-    await expect(invite.said).toHaveText(`Invite for ${SENT.email} cancelled.`);
-    await expect(invite.question).toHaveCount(0);
-    await expect(invite.menu(SENT.name)).toHaveCount(0);
-    await expect(invite.saidBox).toBeFocused();
-    await expectSound(page);
+    await expect(invite.cardButton('Resend invite')).toBeFocused();
   });
 
   test('stays on the page, at what was said, once an invite is cancelled from the person’s page', async ({
@@ -220,7 +163,7 @@ test.describe('the keyboard focus after an invite action', () => {
     await people.openPerson(INVITE_FIXTURES.sent);
     await invite.card.getByRole('button', { name: 'Cancel invite' }).click();
     await invite.question.getByRole('button', { name: 'Cancel invite' }).click();
-    await expect(invite.said).toHaveText(`Invite for ${SENT.email} cancelled.`);
+    await expect(invite.said).toHaveText(`Invite for ${SENT.email} canceled.`);
     await expect(invite.question).toHaveCount(0);
     await expect(invite.card).toHaveCount(0);
     await expect(invite.saidBox).toBeFocused();
@@ -249,6 +192,24 @@ test.describe('the invite on a person’s page', () => {
     await resend.click();
     await expect(invite.said).toHaveText(`Invite sent again to ${SENT.email}.`);
     await expectSound(page);
+  });
+
+  test('a role ends the invite, and what was said of it goes too', async ({ page, signInAs }) => {
+    const people = new PeoplePage(page);
+    const invite = new InvitePage(page);
+    await signInAs('it-admin');
+    await people.openPerson(INVITE_FIXTURES.sent);
+    await invite.card.getByRole('button', { name: 'Resend invite' }).click();
+    await expect(invite.said).toHaveText(`Invite sent again to ${SENT.email}.`);
+    await people.openRoles();
+    await people.role('Manager').click();
+    await people.dialogButton('Give role').click();
+    await people.rolesDialog.getByRole('button', { name: 'Done' }).click();
+    await expect(people.rolesDialog).toHaveCount(0);
+    await atEverySize(page, async () => {
+      await expect(invite.card).toContainText('This person has no invite.');
+      await expect(invite.said).toHaveCount(0);
+    });
   });
 
   test('says in words when no email went out, or the link ran out', async ({ page, signInAs }) => {

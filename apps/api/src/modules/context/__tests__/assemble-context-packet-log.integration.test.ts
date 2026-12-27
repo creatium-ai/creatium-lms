@@ -1,7 +1,7 @@
 import { recordConsent, schema } from '@open-lms/db';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '@open-lms/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { DEAL, DOC, RESULT_URL } from '../../../__tests__/logged-app.js';
+import { fetchRecords, RESULT_URL } from '../../../__tests__/logged-app.js';
 import { type Log, type LogEntry } from '../../../http/request-context.js';
 import { seedAccountExecutive, type SeededLearner } from '../../profile/__tests__/seed-learner.js';
 import { assembleContextPacket, type AssembleInput } from '../assemble-context-packet.js';
@@ -24,7 +24,7 @@ function launch(entries: LogEntry[], overrides: Partial<AssembleInput> = {}): As
     item: { id: ITEM, kind: 'coach' },
     attemptId: '9a8b7c6d-5e4f-4a3b-9c2d-1e0f2a3b4c03',
     resultUrl: RESULT_URL,
-    records: { deals: [DEAL], docs: [DOC] },
+    fetchRecords,
     now: new Date('2026-12-21T10:00:00Z'),
     installMode: 'connected',
     log,

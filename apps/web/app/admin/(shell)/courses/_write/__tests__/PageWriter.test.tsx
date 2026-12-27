@@ -1,0 +1,241 @@
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderInTheme } from '../../../../../../test/render';
+import PageWriter, { type PageWriterProps } from '../PageWriter';
+import { STATE_TEXT, WRITE_COPY as C } from '../write-copy';
+
+const ONE = '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a01';
+const calls = vi.hoisted(() => ({ read: vi.fn(), add: vi.fn(), save: vi.fn() }));
+vi.mock('../pages-client', async () => ({
+  ...(await vi.importActual<Record<string, unknown>>('../pages-client')),
+  PAGE_CALLS: calls,
+}));
+
+const doc = {
+  type: 'doc',
+  content: [{ type: 'paragraph', content: [{ type: 'text', text: 'As it was' }] }],
+};
+const told = { onWritten: vi.fn(), onClose: vi.fn(), onLeave: vi.fn() };
+const show = (props: Partial<PageWriterProps> = {}) =>
+  renderInTheme(<PageWriter title="" pageId={null} {...told} {...props} />);
+const body = () => screen.findByRole('textbox', { name: C.body });
+const press = (name: string) => userEvent.click(screen.getByRole('button', { name }));
+/** Puts one of the choices of the add menu on the page. */
+const add = async (name: string) => {
+  await press(C.plus);
+  await userEvent.click(screen.getByRole('option', { name }));
+};
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  // The editor asks where its words are on the screen, and this page has no layout.
+  Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+  Range.prototype.getBoundingClientRect = () => new DOMRect();
+  document.elementFromPoint = () => null;
+  calls.add.mockResolvedValue({ ok: true, data: { id: ONE, revision: 1 } });
+  calls.save.mockResolvedValue({ ok: true, data: { id: ONE, revision: 4 } });
+  calls.read.mockResolvedValue({ ok: true, data: { id: ONE, revision: 3, doc } });
+});
+afterEach(cleanup);
+
+describe('the writing screen', () => {
+  it('keeps a title on its own as a lesson, and closes', async () => {
+    show();
+    await body();
+    await userEvent.type(screen.getByRole('textbox', { name: C.title }), 'Safety first');
+    await press(C.done);
+    await waitFor(() => expect(told.onClose).toHaveBeenCalled());
+    expect(told.onWritten).toHaveBeenCalledWith({ title: 'Safety first', pageId: ONE });
+  });
+
+  it('moves between matches with Enter in either field', async () => {
+    show({ title: 'Kept', pageId: ONE });
+    const page = await body();
+    await press(C.more);
+    await press(C.find);
+    const input = screen.getByRole('textbox', { name: C.find });
+    await userEvent.type(input, 's');
+    expect(screen.getByText('1 of 2')).toBeTruthy();
+    await userEvent.keyboard('{Enter}');
+    expect(screen.getByText('2 of 2')).toBeTruthy();
+    await userEvent.click(screen.getByRole('textbox', { name: C.replaceWith }));
+    await userEvent.keyboard('{Enter}');
+    expect(screen.getByText('1 of 2')).toBeTruthy();
+    fireEvent.keyDown(page, { key: 'h', ctrlKey: true });
+    expect(document.activeElement).toBe(input);
+  });
+
+  it('replaces words from its own panel, and says how many', async () => {
+    show({ title: 'Kept', pageId: ONE });
+    await body();
+    await press(C.more);
+    expect(screen.getByText('3 words')).toBeTruthy();
+    await press(C.find);
+    await userEvent.type(screen.getByRole('textbox', { name: C.find }), 'was');
+    expect(screen.getByText('1 of 1')).toBeTruthy();
+    await userEvent.type(screen.getByRole('textbox', { name: C.replaceWith }), 'is');
+    await press(C.replaceAll);
+    expect(screen.getByText('1 replaced')).toBeTruthy();
+    expect((await body()).textContent).toBe('As it is');
+  });
+
+  it('puts an equation among the words', async () => {
+    show();
+    const page = await body();
+    await add(C.math);
+    await userEvent.type(screen.getByRole('textbox', { name: C.mathTyped }), 'a+b');
+    await press(C.add);
+    const typed = () => calls.add.mock.lastCall?.[0].content[0].content;
+    await waitFor(() => expect(typed()).toEqual([{ type: 'math', attrs: { tex: 'a+b' } }]), {
+      timeout: 5000,
+    });
+    expect(page.querySelector('[data-part]')).toBeTruthy();
+  });
+
+  it('lists the headings as they are written', async () => {
+    const heading = {
+      type: 'heading',
+      attrs: { level: 2 },
+      content: [{ type: 'text', text: 'Why' }],
+    };
+    const content = [{ type: 'contents' }, heading];
+    calls.read.mockResolvedValue({
+      ok: true,
+      data: { id: ONE, revision: 3, doc: { ...doc, content } },
+    });
+    show({ title: 'Kept', pageId: ONE });
+    await body();
+    expect(await screen.findByRole('link', { name: 'Why', hidden: true })).toBeTruthy();
+  });
+
+  it('starts an empty page from a template, and offers none on a page with words', async () => {
+    show();
+    const page = await body();
+    await press('Step by step');
+    expect(page.textContent).toContain('Before you start');
+    expect(screen.queryByRole('group', { name: C.startFrom })).toBeNull();
+    await waitFor(() => expect(calls.add).toHaveBeenCalled(), { timeout: 5000 });
+  });
+
+  const blank = { type: 'paragraph' };
+  it.each([
+    { type: 'note', content: [blank] },
+    {
+      type: 'table',
+      content: [{ type: 'tableRow', content: [{ type: 'tableCell', content: [blank] }] }],
+    },
+    {
+      type: 'details',
+      content: [{ type: 'detailsSummary' }, { type: 'detailsContent', content: [blank] }],
+    },
+    { type: 'heading', attrs: { level: 2 } },
+  ])('never replaces a blank $type with a template', async (block) => {
+    calls.read.mockResolvedValue({
+      ok: true,
+      data: { id: ONE, revision: 3, doc: { ...doc, content: [block] } },
+    });
+    show({ title: 'Kept', pageId: ONE });
+    await body();
+    expect(screen.queryByRole('group', { name: C.startFrom })).toBeNull();
+    expect(calls.save).not.toHaveBeenCalled();
+  });
+
+  it('makes nothing when nothing was written', async () => {
+    show();
+    const line = (await body()).querySelector('p');
+    expect(line?.dataset.placeholder).toBe(C.placeholder);
+    await press(C.done);
+    await waitFor(() => expect(told.onClose).toHaveBeenCalled());
+    expect(calls.add).not.toHaveBeenCalled();
+    expect(told.onWritten).not.toHaveBeenCalled();
+  });
+
+  it('opens a page as it was kept, and saves nothing by itself', async () => {
+    show({ title: 'Kept', pageId: ONE });
+    expect((await body()).textContent).toBe('As it was');
+    await press(C.done);
+    await waitFor(() => expect(told.onClose).toHaveBeenCalled());
+    expect(calls.save).not.toHaveBeenCalled();
+  });
+
+  it('adds a video by its address, and says it is saved', async () => {
+    show();
+    await body();
+    await add(C.video);
+    const address = () => screen.getByRole('textbox', { name: C.videoAddress });
+    await userEvent.type(address(), 'not a video');
+    await press(C.add);
+    expect(screen.getByRole('alert').textContent).toBe(C.videoBad);
+    await userEvent.clear(address());
+    await userEvent.type(address(), 'youtu.be/abc123DEF45');
+    await press(C.add);
+    await screen.findByText(STATE_TEXT.saved, {}, { timeout: 5000 });
+    const [sent] = calls.add.mock.calls[0] as [{ content: unknown[] }];
+    expect(sent.content).toContainEqual({
+      type: 'video',
+      attrs: { url: 'https://youtu.be/abc123DEF45' },
+    });
+  });
+
+  it('says that pictures in a paste are left out, until the next key', async () => {
+    show();
+    const page = await body();
+    const html = '<p>From a document</p><p><img src="https://docs.example.org/a.png"></p>';
+    const clipboardData = {
+      files: [],
+      getData: (kind: string) => (kind === 'text/html' ? html : ''),
+    };
+    fireEvent.paste(page, { clipboardData });
+    expect(screen.getByText(C.leftOut)).toBeTruthy();
+    expect(page.textContent).toContain('From a document');
+    fireEvent.keyDown(page, { key: 'a' });
+    expect(screen.queryByText(C.leftOut)).toBeNull();
+  });
+
+  it('keeps the last words when the page is left right after typing', async () => {
+    const { unmount } = show();
+    await body();
+    await add(C.line);
+    unmount();
+    await waitFor(() => expect(told.onWritten).toHaveBeenCalledOnce());
+    expect(calls.add).toHaveBeenCalledOnce();
+  });
+
+  it('asks before Back when the last words could not be kept', async () => {
+    const navigation = new EventTarget();
+    vi.stubGlobal('navigation', navigation);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const back = () => {
+      const event = new Event('navigate', { cancelable: true });
+      navigation.dispatchEvent(Object.assign(event, { navigationType: 'traverse' }));
+      return event.defaultPrevented;
+    };
+    calls.add.mockResolvedValue({ ok: false, code: 'offline', passes: true });
+    show();
+    await body();
+    expect(back()).toBe(false);
+    await add(C.line);
+    await press(C.done);
+    await screen.findByRole('button', { name: C.leave });
+    expect(back()).toBe(true);
+    expect(confirm).toHaveBeenCalledExactlyOnceWith(C.leaveAsk);
+    // Leaving without saving is what was asked for, so nothing more is sent.
+    await press(C.leave);
+    calls.add.mockClear();
+    cleanup();
+    expect(calls.add).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it('offers to leave when nothing could be kept', async () => {
+    calls.add.mockResolvedValue({ ok: false, code: 'offline', passes: true });
+    show();
+    await body();
+    await userEvent.type(screen.getByRole('textbox', { name: C.title }), 'Safety');
+    await press(C.done);
+    await userEvent.click(await screen.findByRole('button', { name: C.leave }));
+    expect(told.onLeave).toHaveBeenCalled();
+    expect(told.onClose).not.toHaveBeenCalled();
+  });
+});

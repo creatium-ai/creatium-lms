@@ -3,6 +3,8 @@ import { type Transaction } from '../audit.js';
 import { holdOpenCompany } from '../company-access.js';
 import { signedLaunches } from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { stillOpen } from './access.js';
+import { type LearningEvent } from './events.js';
 import { changeAttempt, RETURNING_ATTEMPT } from './attempt-state.js';
 import { type CourseKindName } from './content-values.js';
 import { holdAttempt } from './items/total.js';
@@ -27,10 +29,15 @@ export interface SignedResultReport {
   isFrom: (played: PlayedContent) => boolean;
 }
 
-export type SignedResultRefusal = 'not_found' | 'not_enrolled' | 'not_published' | 'deactivated';
+export type SignedResultRefusal =
+  | 'not_found'
+  | 'not_enrolled'
+  | 'not_published'
+  | 'access_ended'
+  | 'deactivated';
 
 export type SignedResultOutcome =
-  | { status: 'recorded'; organisationId: string; courseId: string }
+  | { status: 'recorded'; organisationId: string; courseId: string; events?: LearningEvent[] }
   | { status: SignedResultRefusal };
 
 interface Reported extends PlayedContent {
@@ -39,6 +46,7 @@ interface Reported extends PlayedContent {
   removed: boolean;
   published: boolean;
   active: boolean;
+  open: boolean;
 }
 
 /** Remembers a launch handed to a site that may sign results. Written with the launch itself. */
@@ -66,7 +74,7 @@ async function launchOf(
     tx,
     sql`select e.organisation_id::text as "organisationId", c.id::text as "courseId",
                e.removed_at is not null as "removed", c.published as "published",
-               u.status = 'active' as "active",
+               u.status = 'active' as "active", ${stillOpen()} as "open",
                case when a.item_id is null then c.kind else i.kind end as "kind",
                s.content_url as "contentUrl", s.launch_target_id as "launchTargetId"
         from signed_launches s
@@ -80,7 +88,8 @@ async function launchOf(
           and s.content_url = case when a.item_id is null then c.content_url
             else i.content_url end
           and s.launch_target_id is not distinct from
-            case when a.item_id is null then c.launch_target_id else i.launch_target_id end`,
+            case when a.item_id is null then c.launch_target_id else i.launch_target_id end
+        for no key update of e`,
   );
   return found;
 }
@@ -88,6 +97,9 @@ async function launchOf(
 function refusalOf(found: Reported): SignedResultRefusal | undefined {
   if (found.removed) {
     return 'not_enrolled';
+  }
+  if (!found.open) {
+    return 'access_ended';
   }
   if (!found.active) {
     return 'deactivated';
@@ -145,7 +157,7 @@ export function recordSignedResult(
     }
     const { organisationId, courseId } = found;
     await keepScore(tx, report);
-    await complete(tx, report.attemptId);
-    return { status: 'recorded', organisationId, courseId };
+    const attempt = await complete(tx, report.attemptId);
+    return { status: 'recorded', organisationId, courseId, events: attempt?.events };
   });
 }

@@ -38,6 +38,7 @@ export const salesforceProvider = (): PersonalProvider =>
   catalogProvider({
     id: 'salesforce',
     name: 'Salesforce',
+    kinds: ['account', 'deal'],
     package: salesforce({}),
     oauth: {
       // Salesforce has no read-only scope. Only the catalog's read endpoints are ever called.

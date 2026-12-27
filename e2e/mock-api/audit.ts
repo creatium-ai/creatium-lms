@@ -21,6 +21,8 @@ const STATUS: Partial<Record<ErrorCode, number>> = {
 };
 /** A search that starts before this is one the mock stops, as the real API stops a slow one. */
 const TOO_FAR_BACK = Date.UTC(2001, 0, 1);
+/** One that starts before this is answered but not counted, as when counting takes too long. */
+const TOO_LONG_TO_COUNT = Date.UTC(2003, 0, 1);
 
 const EXPORT_PATH = '/audit-events/export';
 
@@ -59,8 +61,9 @@ function checksOf(query: AuditExportQuery): Check[] {
 
 const CURSOR = /^after-(\d+)$/;
 
-const tooFarBack = ({ from }: AuditExportQuery): boolean =>
-  from !== undefined && Date.parse(from) < TOO_FAR_BACK;
+const startsBefore = (moment: number, { from }: AuditExportQuery): boolean =>
+  from !== undefined && Date.parse(from) < moment;
+const tooFarBack = (query: AuditExportQuery): boolean => startsBefore(TOO_FAR_BACK, query);
 
 function found(query: AuditExportQuery): AuditEvent[] {
   const checks = checksOf(query);
@@ -106,7 +109,9 @@ function list(params: URLSearchParams): Answer {
   const events = found(read.data);
   const end = Number(start) + limit;
   const nextCursor = end < events.length ? `after-${end}` : null;
-  return { status: 200, body: { items: events.slice(Number(start), end), nextCursor } };
+  const isCounted = read.data.total && !startsBefore(TOO_LONG_TO_COUNT, read.data);
+  const total = isCounted ? events.length : undefined;
+  return { status: 200, body: { items: events.slice(Number(start), end), nextCursor, total } };
 }
 
 function answerFor(req: IncomingMessage, url: URL): Answer {

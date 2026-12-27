@@ -1,7 +1,7 @@
 import type { ReactNode, RefObject } from 'react';
 import type { OverlayCloseReason } from '../shared/useOverlayLayer';
 
-export type DialogSize = 'sm' | 'md' | 'lg' | 'xl';
+export type DialogSize = 'sm' | 'md' | 'form' | 'lg' | 'xl';
 /** `full` to fill in, `sheet` to answer a question. */
 export type DialogPhone = 'full' | 'sheet';
 export type DialogCloseReason = OverlayCloseReason;
@@ -21,7 +21,7 @@ export interface DialogProps {
   headerActions?: ReactNode;
   /** Caps the panel's height in px (it still fits the viewport); the body scrolls inside. */
   maxHeight?: number;
-  /** Width: sm 400, md 480 (default), lg 720, xl 1100 (side-by-side panes). See `phone` for small screens. */
+  /** Width: sm 400, md 480 (default), form 560 (fields with lists to choose from), lg 720, xl 1100 (side-by-side panes). See `phone` for small screens. */
   size?: DialogSize;
   /**
    * On a phone: `full` (default) takes the whole screen, for a dialog with something to fill in;

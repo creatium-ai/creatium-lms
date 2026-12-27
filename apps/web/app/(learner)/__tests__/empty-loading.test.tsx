@@ -6,7 +6,7 @@ import { myCourse } from '../../../test/learning';
 import { signedInAs } from '../../../test/me';
 import { renderInTheme } from '../../../test/render';
 import { listMyConnections } from '../../_api/connections';
-import { listMyCourses, readMyCourse, readMyProfile } from '../../_api/learning';
+import { listMyCourses, readMyCourse, readMyProfile, readMySummary } from '../../_api/learning';
 import { loadMe } from '../../_api/me';
 import { listMyPaths, readMyPath } from '../../_api/my-paths';
 import HomePage from '../learner/page';
@@ -25,10 +25,14 @@ vi.mock('next/headers', async () => (await import('../../../test/next-headers'))
 vi.mock('../../_api/brand', () => ({ loadBrand: vi.fn() }));
 vi.mock('../../_api/me', () => ({ loadMe: vi.fn() }));
 vi.mock('../../_api/connections', () => ({ listMyConnections: vi.fn() }));
+vi.mock('../../_api/calendar-link', () => ({
+  readCalendarLink: vi.fn(async () => ({ ok: true, data: undefined })),
+}));
 vi.mock('../../_api/learning', () => ({
   listMyCourses: vi.fn(),
   readMyCourse: vi.fn(),
   readMyProfile: vi.fn(),
+  readMySummary: vi.fn(),
 }));
 vi.mock('../../_api/my-paths', () => ({ listMyPaths: vi.fn(), readMyPath: vi.fn() }));
 
@@ -53,7 +57,10 @@ type Page = keyof typeof PAGES;
 /** Opens the page and leaves it; true when it said that there is no course. */
 async function visit(name: Page): Promise<boolean> {
   renderInTheme((await PAGES[name]({ searchParams: Promise.resolve({}) })) as ReactNode);
-  const isCard = page.queryByRole('heading', { name: /^(No courses yet|Welcome)$/ }) !== null;
+  const isCard =
+    page.queryByRole('heading', {
+      name: /^(No courses yet|No courses are open right now\.|Welcome)$/,
+    }) !== null;
   cleanup();
   return isCard;
 }
@@ -103,6 +110,7 @@ async function visitAll(theme: LearnerTheme): Promise<void> {
   vi.mocked(loadMe).mockResolvedValue(signedInAs());
   // With no skills, Home shows the courses.
   vi.mocked(readMyProfile).mockResolvedValue({ ok: true, data: NO_SKILLS });
+  vi.mocked(readMySummary).mockResolvedValue(DOWN);
   hasCourses(myCourse());
   hasConnectors(connection());
   vi.mocked(listMyPaths).mockResolvedValue({ ok: true, data: { items: [], nextCursor: null } });

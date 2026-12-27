@@ -245,17 +245,28 @@ describe('a report on an item', () => {
     expect(await finishedAt(t.db, who.id)).toBeNull();
   });
 
-  it('is refused once the item is taken out or the course unpublished', async () => {
+  it('is refused once the item is taken out or the course unpublished, and says which', async () => {
     const who = await links(2);
     const { attempt } = await open(who, who.items[0]);
     const confirm = () => confirmCompletion(t.db, { ...who, attemptId: attempt.id });
     await hideItem(t.db, who.items[0]);
-    expect((await confirm()).status).toBe('not_published');
+    expect((await confirm()).status).toBe('item_not_found');
 
     const second = await open(who, who.items[1]);
     await t.db.update(courses).set({ published: false }).where(eq(courses.id, who.courseId));
     const result = await confirmCompletion(t.db, { ...who, attemptId: second.attempt.id });
     expect(result.status).toBe('not_published');
+    // The course comes first: without it there is no saying what is in it.
+    expect((await confirm()).status).toBe('not_published');
+  });
+
+  it('that was taken out says so too when it is a video that still plays', async () => {
+    const who = await seedInModules(t.db, org, [VIDEO_ITEM]);
+    const { attempt, launchId } = await open(who, who.items[0]);
+    await hideItem(t.db, who.items[0]);
+    const report = { launchId, watchedSeconds: 5, positionSeconds: 5 };
+    const result = await reportProgress(t.db, { ...who, ...report, attemptId: attempt.id });
+    expect(result.status).toBe('item_not_found');
   });
 
   it("is refused for the course's own row, and for an item completed another way", async () => {

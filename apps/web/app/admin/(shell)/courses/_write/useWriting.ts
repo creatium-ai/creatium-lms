@@ -1,0 +1,128 @@
+'use client';
+
+import type { LessonPage, PageDoc } from '@open-lms/contracts';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { PAGE_CALLS } from './pages-client';
+import { Saver } from './saver';
+import { WRITE_COPY, type SaveState } from './write-copy';
+import { firstHeading } from './clean-doc';
+
+const MAX_TITLE = 200;
+const EMPTY_DOC: PageDoc = { type: 'doc', content: [] };
+
+/** What is written, as what holds the lesson needs it. */
+export interface Written {
+  title: string;
+  pageId: string;
+}
+
+export interface WritingOptions {
+  title: string;
+  /** The page as it is now. Null: the first words make one. */
+  page: LessonPage | null;
+  /** The page is that of something else, such as the library: a change goes into a new one. */
+  isCopy: boolean;
+  onWritten: (written: Written) => void;
+}
+
+const titleOf = (typed: string, doc: PageDoc): string =>
+  (typed.trim() || firstHeading(doc).trim() || WRITE_COPY.untitled).slice(0, MAX_TITLE);
+
+/** Part of the browser's Navigation API, which not every browser has. */
+interface Leaving extends Event {
+  navigationType: 'push' | 'reload' | 'replace' | 'traverse';
+}
+const navigationOf = (from: Window): EventTarget | undefined =>
+  (from as Window & { navigation?: EventTarget }).navigation;
+
+/**
+ * A browser asks before it closes a tab with words that are not kept yet. Back asks only when they
+ * could not be kept: otherwise they are saved on the way out.
+ */
+function useLeaveWarning(saver: Saver): void {
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => (saver.isDue ? event.preventDefault() : undefined);
+    const save = () => (document.visibilityState === 'hidden' ? void saver.flush() : undefined);
+    const ask = (event: Event) => {
+      const isBack = (event as Leaving).navigationType === 'traverse' && event.cancelable;
+      if (isBack && saver.isStuck && !window.confirm(WRITE_COPY.leaveAsk)) {
+        event.preventDefault();
+      }
+    };
+    const navigation = navigationOf(window);
+    navigation?.addEventListener('navigate', ask);
+    window.addEventListener('beforeunload', warn);
+    document.addEventListener('visibilitychange', save);
+    return () => {
+      window.removeEventListener('beforeunload', warn);
+      document.removeEventListener('visibilitychange', save);
+      navigation?.removeEventListener('navigate', ask);
+      saver.leave();
+    };
+  }, [saver]);
+}
+
+/** What is written now, and telling what holds the lesson of it, once for each change. */
+function useTelling(options: WritingOptions, title: string) {
+  const { page } = options;
+  const now = useRef({ title, doc: page?.doc ?? EMPTY_DOC, pageId: page?.id ?? null, options });
+  useEffect(() => {
+    now.current = { ...now.current, title, options };
+  });
+  const told = useRef<Written | null>(null);
+  const tell = useCallback(() => {
+    const { pageId, doc, title: typed, options: latest } = now.current;
+    const written = pageId === null ? null : { title: titleOf(typed, doc), pageId };
+    if (written && JSON.stringify(written) !== JSON.stringify(told.current)) {
+      told.current = written;
+      latest.onWritten(written);
+    }
+  }, []);
+  return { now, tell };
+}
+
+/** The title and the words while they are written, and keeping them. */
+export function useWriting(options: WritingOptions) {
+  const [title, setTitle] = useState(options.title);
+  const [state, setState] = useState<SaveState>('quiet');
+  const { page, isCopy } = options;
+  const { now, tell } = useTelling(options, title);
+  const [saver] = useState(
+    () =>
+      new Saver({
+        page: isCopy ? null : page,
+        calls: PAGE_CALLS,
+        onState: setState,
+        onSaved: (pageId) => {
+          now.current.pageId = pageId;
+          tell();
+        },
+      }),
+  );
+  useLeaveWarning(saver);
+  const write = useCallback(
+    (doc: PageDoc) => {
+      const { doc: before, pageId } = now.current;
+      now.current.doc = doc;
+      const isBlank = pageId === null && doc.content.length === 0 && !saver.isDue;
+      if (!isBlank && JSON.stringify(doc) !== JSON.stringify(before)) {
+        saver.write(doc);
+      }
+    },
+    [saver, now],
+  );
+  /** Keeps everything. False when something could not be: then the screen stays. */
+  const finish = useCallback(async () => {
+    const { doc, title: typed, pageId } = now.current;
+    // Only a title so far is a lesson too.
+    if (pageId === null && !saver.isDue && typed.trim() !== '') {
+      saver.write(doc);
+    }
+    const isKept = await saver.flush();
+    tell();
+    return isKept;
+  }, [saver, now, tell]);
+  return { title, setTitle, state, saver, write, finish, start: page?.doc ?? EMPTY_DOC };
+}
+
+export type Writing = ReturnType<typeof useWriting>;

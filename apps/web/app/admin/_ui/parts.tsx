@@ -52,6 +52,7 @@ export const ActionLink = styled(ShellLink)(({ theme }) => ({
   color: theme.maker.border.focused,
   textDecoration: 'underline',
   textUnderlineOffset: 3,
+  '& svg': { flex: 'none' },
   '&:hover': { textDecorationThickness: 2 },
   '&:focus-visible': { outline: `2px solid ${theme.maker.border.focused}`, outlineOffset: 2 },
 }));

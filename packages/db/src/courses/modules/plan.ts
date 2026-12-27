@@ -65,9 +65,11 @@ const ITEM_FIELDS = [
   'completionPercent',
   'durationSeconds',
   'launchTargetId',
+  'ltiToolId',
   'activity',
   'openIn',
   'mayRecord',
+  'pageId',
 ] as const;
 
 const itemValues = ({ id: _id, ...values }: StoredItem | (ItemValues & { id?: string })) => values;

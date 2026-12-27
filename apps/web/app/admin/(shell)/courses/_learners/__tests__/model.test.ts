@@ -24,7 +24,7 @@ describe('a learner in the report', () => {
       status: 'not_started',
       progress: 'Not started',
       share: 0,
-      watched: 'None',
+      watched: null,
       lastActiveAt: null,
     });
   });
@@ -56,7 +56,7 @@ describe('a learner in the report', () => {
     expect(toRow(aLearner({ attempt: opened }))).toMatchObject({
       status: 'in_progress',
       progress: 'Started',
-      watched: 'None',
+      watched: null,
     });
   });
 
@@ -75,7 +75,7 @@ describe('a learner in the report', () => {
     expect(toRow(aLearner())).toMatchObject({ due: null, own: { due: { kind: 'none' } } });
     const row = toRow(aLearner({ ownDueAt: own, dueAt, overdue: true }));
     expect(row).toMatchObject({
-      due: 'Due 12 Jan 2027',
+      due: '12 Jan 2027',
       overdue: true,
       own: { due: { kind: 'fixed', at: own }, note: expect.stringContaining('12 Jan 2027') },
     });
@@ -94,5 +94,23 @@ describe('a learner in the report', () => {
     const nameless = { displayName: null, email: 'ben.carter@example.org' };
     expect(toRow(aLearner(nameless)).name).toBe('ben.carter@example.org');
     expect(toRow(aLearner({ displayName: null })).name).toBe('Name not given');
+  });
+});
+
+describe('when access ends, in the report', () => {
+  const ends = (endsAt: string | null | undefined) => toRow(aLearner({ endsAt })).end;
+
+  it('says whether the day is still to come', () => {
+    const ahead = '2999-01-14T23:59:59.000Z';
+    const past = '2020-01-14T23:59:59.000Z';
+    expect(ends(ahead)).toEqual({ at: ahead, ended: false });
+    expect(ends(past)).toEqual({ at: past, ended: true });
+    expect(ends(null)).toEqual({ at: null, ended: false });
+  });
+
+  it('is not asked about a removed person, or of a server without it', () => {
+    expect(ends(undefined)).toBeUndefined();
+    const removed = aLearner({ endsAt: null, removedAt: '2026-11-04T00:00:00.000Z' });
+    expect(toRow(removed).end).toBeUndefined();
   });
 });

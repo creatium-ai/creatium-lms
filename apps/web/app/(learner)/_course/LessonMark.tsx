@@ -12,6 +12,7 @@ import type { Playable } from './use-course';
 
 const LESSON_ICONS: Readonly<Record<MyCourseKind | LinkActivity, typeof BookIcon>> = {
   link: FileIcon,
+  page: FileIcon,
   video: PlayIcon,
   coach: ChatIcon,
   roleplay: UsersIcon,

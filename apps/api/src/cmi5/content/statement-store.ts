@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import {
   type Cmi5Changes,
+  findCmi5CourseToJudge,
   findXapiStatements,
   hasRoomForXapiStatements,
   type NewXapiStatement,
@@ -11,6 +12,7 @@ import { ApiError } from '../../errors.js';
 import { resultOf } from '../outcome.js';
 import { statementRecord } from '../records.js';
 import { type Caller, GRACE_SECONDS } from './caller.js';
+import { isTooDeep, TOO_DEEP } from './nesting.js';
 
 const CODES = { 400: 'validation_failed', 403: 'forbidden', 413: 'payload_too_large' } as const;
 
@@ -32,6 +34,9 @@ const at = (index: number): string => `statements[${index}]`;
 
 /** Checks statements as xAPI, before anything of the launch is held for them. */
 export function readStatements(body: unknown): xapi.Statement[] {
+  if (isTooDeep(body)) {
+    throw new StatementsRefused(400, [{ code: 'too-deep', path: '', message: TOO_DEEP }]);
+  }
   const checked = xapi.validateXapiStatements(body);
   if (!checked.ok) {
     throw new StatementsRefused(400, checked.problems);
@@ -112,6 +117,19 @@ async function checkRoom(
   }
 }
 
+/** The course, when these can complete a part of it. Others are taken without a look at it. */
+async function courseFor(
+  tx: Transaction,
+  { session, registration }: Caller,
+  given: readonly xapi.Statement[],
+): Promise<cmi5.Cmi5CourseOutline | undefined> {
+  const isDefined = (one: xapi.Statement) =>
+    cmi5.classifyCmi5Statement(one, registration) === 'defined';
+  return given.some(isDefined)
+    ? ((await findCmi5CourseToJudge(tx, session.packageId)) as cmi5.Cmi5CourseOutline)
+    : undefined;
+}
+
 /** Runs new statements through the cmi5 rules. Gives what to store, or nothing when none is new. */
 export async function changesOf(
   tx: Transaction,
@@ -123,8 +141,9 @@ export async function changesOf(
   if (fresh.length === 0) {
     return {};
   }
-  const { registration, course, now } = caller;
+  const { registration, now } = caller;
   const given = fresh.map(({ statement }) => statement);
+  const course = await courseFor(tx, caller, given);
   const checked = cmi5.checkCmi5Statements(registration, course, given, {
     now,
     graceSeconds: GRACE_SECONDS,

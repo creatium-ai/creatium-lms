@@ -27,21 +27,24 @@ afterEach(cleanup);
 describe('what one coach may read', () => {
   it('shows a switch for each thing a launch sends, on only where allowed', () => {
     show();
-    expect(names()).toHaveLength(3);
-    expect([isOn('Job role'), isOn('Teams'), isOn('Skills to work on')]).toEqual([
-      true,
+    expect(names()).toHaveLength(7);
+    const on = ['Job role', 'Teams', 'Skills to work on'].map(isOn);
+    expect(on).toEqual([true, false, false]);
+  });
+
+  it('keeps what comes from connected tools off until it is turned on', async () => {
+    show({ allowed: [] });
+    expect(['Accounts', 'Deals', 'Documents', 'Tickets'].map(isOn)).toEqual([
+      false,
+      false,
       false,
       false,
     ]);
-  });
-
-  it('shows a field from a connected tool only when it is already allowed', async () => {
-    show({ allowed: ['deals'] });
-    expect(isOn('Deals')).toBe(true);
-    expect(names()).toHaveLength(4);
-    vi.mocked(changeFieldAction).mockResolvedValue({ kind: 'saved', allowed: [] });
+    expect(screen.getByText(/Only if the learner agrees/)).toBeTruthy();
+    vi.mocked(changeFieldAction).mockResolvedValue({ kind: 'saved', allowed: ['deals'] });
     await userEvent.click(toggle('Deals'));
-    expect(isOn('Deals')).toBe(false);
+    expect(changeFieldAction).toHaveBeenCalledWith({ itemId: 'c1', field: 'deals', allow: true });
+    expect(isOn('Deals')).toBe(true);
   });
 
   it('saves a switch as it is used, and shows what is stored now', async () => {
@@ -81,6 +84,18 @@ describe('a change that was not saved', () => {
     expect(screen.getByRole('alert').textContent).toMatch(words);
     expect(isOn('Teams')).toBe(false);
     expect(router.refresh).toHaveBeenCalledTimes(result.kind === 'signed_out' ? 1 : 0);
+  });
+
+  it.each<[ChangeResult, number]>([
+    [{ kind: 'unsure' }, 1],
+    [{ kind: 'saved', allowed: ['role', 'team'] }, 0],
+  ])('drops the pages kept for Back on leaving after %j: %i', async (result, times) => {
+    vi.mocked(changeFieldAction).mockResolvedValue(result);
+    show();
+    await userEvent.click(toggle('Teams'));
+    expect(router.refresh).not.toHaveBeenCalled();
+    cleanup();
+    expect(router.refresh).toHaveBeenCalledTimes(times);
   });
 
   it('offers to look again when no answer came', async () => {

@@ -19,7 +19,7 @@ const CONFIG = {
     {
       type: 'oauthbearertoken',
       name: 'Bearer token',
-      description: 'Use the SCIM bearer token issued by your organisation.',
+      description: 'Use the SCIM bearer token issued by your organization.',
       specUri: 'https://www.rfc-editor.org/rfc/rfc6750',
       primary: true,
     },
@@ -49,11 +49,11 @@ const externalId = {
 const USER = {
   name: 'User',
   id: USER_SCHEMA,
-  description: 'A person in the organisation.',
+  description: 'A person in the organization.',
   attributes: [
     externalId,
     {
-      ...attribute('userName', 'Unique username within this organisation.'),
+      ...attribute('userName', 'Unique username within this organization.'),
       required: true,
       uniqueness: 'server',
     },
@@ -84,11 +84,11 @@ const USER = {
 const GROUP = {
   name: 'Group',
   id: GROUP_SCHEMA,
-  description: 'A named set of people in the organisation.',
+  description: 'A named set of people in the organization.',
   attributes: [
     externalId,
     {
-      ...attribute('displayName', 'Unique group name within this organisation.'),
+      ...attribute('displayName', 'Unique group name within this organization.'),
       required: true,
       uniqueness: 'server',
     },

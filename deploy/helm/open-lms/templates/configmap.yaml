@@ -10,3 +10,14 @@ metadata:
 data:
   {{- include "open-lms.config" $ctx | nindent 2 }}
 {{- end }}
+{{- with include "open-lms.sampleCourses" . }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "open-lms.fullname" $ }}-sample-courses
+  labels:
+    {{- include "open-lms.labels" (dict "root" $ "component" "api") | nindent 4 }}
+data:
+  sample-courses.json: {{ . | quote }}
+{{- end }}

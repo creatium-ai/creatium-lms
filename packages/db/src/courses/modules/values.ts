@@ -13,16 +13,21 @@ export type CourseModuleRow = typeof schema.courseModules.$inferSelect;
 export type CourseItemRow = typeof schema.courseItems.$inferSelect;
 export type CourseItemKindName = CourseItemRow['kind'];
 
-/** What an item plays. An LTI tool and an uploaded video are still for whole courses only. */
-export type ItemContentValues = Omit<PlacedContent, 'kind' | 'ltiToolId'> &
+/** What an item plays. An uploaded video is still for whole courses only. */
+export type ItemContentValues = Omit<PlacedContent, 'kind'> &
   LinkShown & {
     kind: CourseItemKindName;
+    /** Only a page has one, and no address. */
+    pageId?: string | null;
   };
 
-export function itemColumns({ kind, ...content }: ItemContentValues) {
-  const { ltiToolId: _tool, videoId: _file, ...columns } = placedColumns({ kind, ...content });
-  return { ...columns, ...linkColumns(content), kind };
+export function itemColumns({ kind, pageId = null, ...content }: ItemContentValues) {
+  const { videoId: _file, ...columns } = placedColumns({ kind, ...content });
+  return { ...columns, ...linkColumns(content), kind, pageId };
 }
+
+/** What is not at an address of its own: it was uploaded, or written here. */
+const WITHOUT_ADDRESS: readonly CourseKindName[] = ['scorm', 'cmi5', 'page'];
 
 interface Playing {
   kind: CourseKindName;
@@ -35,21 +40,24 @@ export function canBeItem<T extends Playing>(
 ): content is T & { kind: CourseItemKindName } {
   const { kind, contentUrl } = content;
   const known = (schema.ITEM_KINDS as readonly CourseKindName[]).includes(kind);
-  return known && (contentUrl !== null || kind === 'scorm' || kind === 'cmi5');
+  return known && (contentUrl !== null || WITHOUT_ADDRESS.includes(kind));
 }
 
 /**
  * The kinds a learner can open as an item. A coach or roleplay opens only as a whole course yet,
  * so with one as an item nobody could finish the course.
  */
-export const OPENED_ITEM_KINDS = ['link', 'video', 'scorm', 'cmi5'] as const;
+export const OPENED_ITEM_KINDS = ['link', 'video', 'scorm', 'cmi5', 'page', 'lti'] as const;
 
 const canBeOpened = ({ kind }: { kind: CourseKindName }): boolean =>
   (OPENED_ITEM_KINDS as readonly CourseKindName[]).includes(kind);
 
-/** Whether a course that was never divided can become one with what it plays as its first item. */
+/**
+ * Whether a course that was never divided can become one with what it plays as its first item. A
+ * course that is a tool stays one: its scores are kept for the whole course.
+ */
 export const canBeFirstItem = (content: Playing): boolean =>
-  canBeItem(content) && canBeOpened(content);
+  canBeItem(content) && canBeOpened(content) && content.kind !== 'lti';
 
 /** An item as an author knows it. */
 export interface NamedItem {
@@ -70,7 +78,7 @@ export interface ItemValues {
   kind: CourseItemKindName;
   title: string;
   description: string | null;
-  /** Null for an uploaded package. */
+  /** Null for an uploaded package and a page. */
   contentUrl: string | null;
   completionRule: CourseItemRow['completionRule'];
   completionPercent: number | null;
@@ -78,12 +86,16 @@ export interface ItemValues {
   durationSeconds: number | null;
   /** Only a coach or roleplay has one: the id its own server knows it by. */
   launchTargetId: string | null;
+  /** Only a tool has one: the tool its address belongs to. */
+  ltiToolId: string | null;
   /** Only a link has one: what someone does there. */
   activity: LinkActivityName | null;
   /** Only a link can open in a frame. */
   openIn: LinkOpeningName;
   /** Only a framed roleplay, coach or simulation can. */
   mayRecord: boolean;
+  /** Only a page has one: what is written in it. */
+  pageId: string | null;
 }
 
 export interface StoredItem extends ItemValues {

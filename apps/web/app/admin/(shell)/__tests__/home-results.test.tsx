@@ -1,6 +1,6 @@
 import { act, cleanup, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { personWith } from '../../../../test/me';
+import { managerOfATeam, personWith } from '../../../../test/me';
 import { resetRequest } from '../../../../test/next-headers';
 import { resetNavigation } from '../../../../test/next-navigation';
 import { renderInTheme } from '../../../../test/render';
@@ -21,16 +21,17 @@ vi.mock('../../../_api/courses', async () => ({
 }));
 
 const RESULTS = 'How learning is going';
-const TEAM_MANAGER: Me = {
-  ...personWith(),
-  unitRoles: [
-    {
-      orgUnitId: 'aaaaaaaa-0000-4000-8000-000000000005',
-      role: 'manager',
-      permissions: ['people.read', 'progress.read'],
-    },
-  ],
+const COURSE = {
+  id: 'bbbbbbbb-0000-4000-8000-000000000001',
+  title: 'Price talk',
+  published: true,
+  coverPhoto: null,
+  coverVersion: null,
+  learners: 4,
+  completed: 3,
 };
+const answerWith = (...items: (typeof COURSE)[]) =>
+  vi.mocked(fetchReportCourses).mockResolvedValue({ ok: true, data: { items, nextCursor: null } });
 
 async function open(me: Me): Promise<void> {
   vi.mocked(loadMe).mockResolvedValue({ kind: 'ok', me });
@@ -60,11 +61,30 @@ describe('how learning is going, on Home', () => {
     expect(screen.getByRole('region', { name: RESULTS })).toBeTruthy();
   });
 
-  it('is left out for a manager of one team, whose courses the API does not list', async () => {
-    await open(TEAM_MANAGER);
+  it('has the courses of their people for a manager of one team', async () => {
+    answerWith(COURSE);
+    await open(managerOfATeam());
     expect(analytics()).toBeTruthy();
+    const results = within(screen.getByRole('region', { name: RESULTS }));
+    const course = results.getByRole('link', { name: /^Price talk .*4\slearners • 75%\sdone$/ });
+    expect(course.getAttribute('href')).toBe(`/admin/analytics/${COURSE.id}?course=Price+talk`);
+    expect(results.getByRole('link', { name: 'See all' }).getAttribute('href')).toBe(
+      '/admin/analytics?show=courses',
+    );
+  });
+
+  it('tells a manager of one team what fills it while none of their people are enrolled', async () => {
+    answerWith();
+    await open(managerOfATeam());
+    expect(
+      screen.getByText('Courses show here once someone in your teams is enrolled.'),
+    ).toBeTruthy();
+  });
+
+  it('is left out for a person who may not read how learning is going', async () => {
+    const [held] = managerOfATeam().unitRoles!;
+    await open({ ...managerOfATeam(), unitRoles: [{ ...held!, permissions: ['people.read'] }] });
     expect(screen.queryByRole('region', { name: RESULTS })).toBeNull();
-    expect(screen.queryByText('No courses yet')).toBeNull();
     expect(fetchReportCourses).not.toHaveBeenCalled();
   });
 });

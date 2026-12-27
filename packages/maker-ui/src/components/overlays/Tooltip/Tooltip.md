@@ -20,6 +20,7 @@ import { IconButton, Tooltip } from '@open-lms/maker-ui';
 | `children`  | `ReactElement`      | required   | one focusable element; its handlers still run |
 | `placement` | `'bottom' \| 'top'` | `'bottom'` | flips when there is no room                   |
 | `delay`     | `number`            | 400        | hover delay (`motion.delay.tooltip`)          |
+| `hover`     | `boolean`           | `true`     | `false`: keyboard focus alone opens it        |
 | `disabled`  | `boolean`           | `false`    | renders only the child                        |
 
 ## Behaviour

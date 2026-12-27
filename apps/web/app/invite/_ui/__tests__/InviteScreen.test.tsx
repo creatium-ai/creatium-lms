@@ -48,6 +48,14 @@ describe('the page behind an invite link that works', () => {
     expect(hidden('email')).toBe('ana@example.com');
   });
 
+  it('says whose invite it is, so that the sign-in pages keep that look', () => {
+    show({ kind: 'open', invite: { ...OPEN.invite, company: 'northwind' } });
+    expect(hidden('company')).toBe('northwind');
+    cleanup();
+    show(OPEN);
+    expect(hidden('company')).toBeUndefined();
+  });
+
   it('lands a learner on their own page', () => {
     show({ kind: 'open', invite: { ...OPEN.invite, landing: '/' } });
     expect(hidden('returnTo')).toBe('/learner');
@@ -126,14 +134,10 @@ describe('whose page it is', () => {
     ['does not work', { kind: 'invalid' }],
     ['was used', { kind: 'joined' }],
     ['could not be checked', { kind: 'unavailable' }],
-  ] as const)(
-    "shows the company's own logo, name and photo for a link that %s",
-    (_what, opened) => {
-      const photo = '/learner-api/companies/harbour/sign-in?v=1';
-      show(opened, { name: 'Harbour', picture: '/logo.png', showName: true, photo });
-      expect(screen.getByRole('img', { name: 'Harbour' }).getAttribute('src')).toBe('/logo.png');
-      expect(screen.getByText('Harbour')).toBeTruthy();
-      expect(screen.getByRole('main').getAttribute('style')).toContain(photo);
-    },
-  );
+  ] as const)("shows the company's own logo and photo for a link that %s", (_what, opened) => {
+    const photo = '/learner-api/companies/harbour/sign-in?v=1';
+    show(opened, { name: 'Harbour', picture: '/logo.png', photo });
+    expect(screen.getByRole('img', { name: 'Harbour' }).getAttribute('src')).toBe('/logo.png');
+    expect(screen.getByRole('main').getAttribute('style')).toContain(photo);
+  });
 });

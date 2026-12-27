@@ -1,3 +1,5 @@
+import { LEARNERS_FILE_ROWS } from '@open-lms/contracts';
+import type { FileProblem } from '../../../_ui/useFileExport';
 import type { PeriodDays } from './address';
 import { LOW_PERCENT, NOT_CURRENT } from './numbers';
 
@@ -20,6 +22,19 @@ export const CHOSEN_TEAM = 'Chosen team';
 export const TEAM_SEARCH = 'Search teams';
 export const TEAMS_FAILED = 'The teams could not be loaded. Try again.';
 export const EXPORT = 'Export';
+export const EXPORTING = 'Exporting';
+export const totalsOf = (days: PeriodDays): string => `Totals, last ${days} days`;
+/** Whom the file of people is of, when no team is chosen. */
+export const EVERYONE = 'Everyone';
+export const YOUR_TEAMS = 'Your teams';
+// The period stands in the same row, and does not count here.
+export const peopleOf = (whom: string): string => `${whom}, in every course, as of today`;
+export const PEOPLE_PROBLEMS = {
+  too_broad: `One file holds up to ${LEARNERS_FILE_ROWS.toLocaleString('en-US')} lines, one for each person and course. Choose one team, or only Overdue, then export again.`,
+  refused: 'You can no longer export these people. Reload the page to see why.',
+  gone: 'There is no file: that team is gone, or you cannot see it. Reload the page.',
+  failed: 'The file could not be made just now. Try again.',
+} as const satisfies Record<FileProblem, string>;
 
 export const NOTICES = {
   teamGone: 'That team is gone, or you cannot see it, so every team you can see is shown.',
@@ -27,9 +42,11 @@ export const NOTICES = {
 } as const;
 
 export const FIGURES = 'Learning in numbers';
+export const WHAT_COUNTS_TITLE = 'What is counted';
 /** Why the two can differ: what happened in the period, beside what is there now. */
-export const WHAT_COUNTS = `Enrolled and Completed include enrollments removed since. Completion rate leaves out ${NOT_CURRENT}.`;
-export const LOW_NOTE = `Gold is under ${LOW_PERCENT}%`;
+export const WHAT_COUNTS = `Enrolled and Completed also count enrollments removed, people deactivated and courses unpublished since. Active learners include people deactivated since. Completion rate leaves out ${NOT_CURRENT}.`;
+/** Not the name of a color: the bars have the company's own. */
+export const LOW_NOTE = `Lighter bars are under ${LOW_PERCENT}%`;
 
 export const ACTIVITY = {
   title: 'Learning activity',
@@ -37,7 +54,7 @@ export const ACTIVITY = {
   daysEnd: (time: string) => `Days end at ${time} UTC`,
   series: [
     { key: 'completed', label: 'Completed' },
-    { key: 'enrolled', label: 'Enrolled' },
+    { key: 'enrolled', label: 'Enrolled', muted: true },
   ],
   none: 'No one enrolled or finished a course in these days.',
 } as const;

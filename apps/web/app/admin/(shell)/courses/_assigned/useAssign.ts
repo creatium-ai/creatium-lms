@@ -4,22 +4,29 @@ import type { DueDate } from '@open-lms/contracts';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { assignCourseAction, countAssignmentAction } from '../_actions/actions';
-import type { AssignResult, Audience, CountResult } from '../_actions/assign';
+import type { AssignResult, Audience, CountResult, Finishers } from '../_actions/assign';
 import { useDue } from '../_due/useDue';
 import { targetOf } from './model';
 
 const UNREACHABLE = { kind: 'unreachable' } as const;
 
+/**
+ * One course for a group, a team or whoever finishes another course. One side is where the dialog
+ * was opened, one is chosen.
+ */
 export interface Choice {
-  audience: Audience;
+  courseId: string;
+  audience: Audience | Finishers;
   includeBelow: boolean;
+  /** The name of the side that was chosen, for the dialog and the message. */
+  picked: string;
 }
 
 /** `count` is null while people are being counted. Only the answer for the latest choice is kept. */
-function useCount(courseId: string) {
+function useCount() {
   const [count, setCount] = useState<CountResult | null>(null);
   const turn = useRef(0);
-  const ask = async ({ audience, includeBelow }: Choice): Promise<void> => {
+  const ask = async ({ courseId, audience, includeBelow }: Choice): Promise<void> => {
     turn.current += 1;
     const mine = turn.current;
     setCount(null);
@@ -29,32 +36,47 @@ function useCount(courseId: string) {
       setCount(result);
     }
   };
-  return { count, ask };
+  /** An answer that is still on its way belongs to a choice that is no longer made. */
+  const forget = (): void => {
+    turn.current += 1;
+    setCount(null);
+  };
+  return { count, ask, forget };
+}
+
+/** What is chosen, with its count. `onChange` runs before another choice is counted. */
+function useChoice(onChange: () => void) {
+  const { count, ask, forget } = useCount();
+  const [choice, setChoice] = useState<Choice | null>(null);
+  const choose = (next: Choice): void => {
+    setChoice(next);
+    onChange();
+    void ask(next);
+  };
+  const clear = (): void => {
+    setChoice(null);
+    onChange();
+    forget();
+  };
+  return { choice, count, choose, clear };
 }
 
 type Refused = Exclude<AssignResult, { kind: 'assigned' }>;
 
-export type OnAssigned = (name: string, created: boolean) => void;
+export type OnAssigned = (choice: Choice, created: boolean) => void;
 
-const send = (courseId: string, { audience, includeBelow }: Choice, due: DueDate) =>
+const send = ({ courseId, audience, includeBelow }: Choice, due: DueDate) =>
   assignCourseAction(courseId, targetOf(audience, includeBelow), due).catch(() => UNREACHABLE);
 
-/** Choosing who gets the course: every choice is counted first, and can be saved only then. */
-export function useAssign(courseId: string, onAssigned: OnAssigned) {
+/** Choosing who gets which course: every choice is counted first, and can be saved only then. */
+export function useAssign(onAssigned: OnAssigned) {
   const router = useRouter();
-  const { count, ask } = useCount(courseId);
-  const [choice, setChoice] = useState<Choice | null>(null);
   const due = useDue();
   const [failure, setFailure] = useState<Refused | null>(null);
+  const { choice, count, choose, clear } = useChoice(() => setFailure(null));
   const [saving, setSaving] = useState(false);
   const sending = useRef(false);
   const unsure = useRef(false);
-
-  const choose = (next: Choice): void => {
-    setChoice(next);
-    setFailure(null);
-    void ask(next);
-  };
 
   const save = async (): Promise<void> => {
     const by = due.read();
@@ -64,12 +86,12 @@ export function useAssign(courseId: string, onAssigned: OnAssigned) {
     sending.current = true;
     setSaving(true);
     setFailure(null);
-    const result = await send(courseId, choice, by);
+    const result = await send(choice, by);
     sending.current = false;
     setSaving(false);
     if (result.kind === 'assigned') {
       router.refresh();
-      onAssigned(choice.audience.name, result.created);
+      onAssigned(choice, result.created);
     } else {
       unsure.current ||= result.kind === 'unreachable';
       setFailure(result);
@@ -86,7 +108,7 @@ export function useAssign(courseId: string, onAssigned: OnAssigned) {
     }
   };
 
-  return { choice, count, due, failure, saving, choose, save, leave };
+  return { choice, count, due, failure, saving, choose, clear, save, leave };
 }
 
 export type Assign = ReturnType<typeof useAssign>;

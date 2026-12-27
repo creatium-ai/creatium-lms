@@ -1,5 +1,7 @@
 import {
+  ActiveCourse,
   AttemptProgress,
+  type CaptionLanguage,
   ConnectorSignIn,
   ContextLaunchResponse,
   FinishedSignIn,
@@ -14,6 +16,8 @@ import {
   type ProgressReportBody,
 } from '@open-lms/contracts';
 import { z, type ZodType } from 'zod';
+import { pageLms } from '../../_lms/page-lms';
+import { forLms } from '../../_lms/page-param';
 import { MyCourse, MyCourseList } from '../../_api/my-course';
 import { MyOutline } from '../../_api/my-outline';
 
@@ -81,7 +85,8 @@ function send(call: ClientCall<unknown>): Promise<Response> {
   });
 }
 
-async function callLearnerApi<T>(call: ClientCall<T>): Promise<ClientResult<T>> {
+/** For the calls that have a file of their own. */
+export async function callLearnerApi<T>(call: ClientCall<T>): Promise<ClientResult<T>> {
   let response: Response;
   try {
     response = await send(call);
@@ -138,6 +143,10 @@ export const sendProgress = (
 /** Where this site passes an uploaded video on from. */
 export const mediaAddress = (playback: Playback): string => `${ROOT}${playback.url}`;
 
+/** Where the player loads captions. It sends no header of ours, so the address names the LMS. */
+export const captionsAddress = (videoId: string, language: CaptionLanguage): string =>
+  forLms(`${ROOT}/me/videos/${videoId}/captions/${language}`, pageLms());
+
 /** A new address for the uploaded video of the player with this launch. */
 export const renewPlayback = (
   attemptId: string,
@@ -178,10 +187,14 @@ export const sendLaunchResult = (
     keepalive: true,
   });
 
-export const startSignIn = (provider: string): Promise<ClientResult<ConnectorSignIn>> =>
+/** `coachesNotice` is the version of the line about coaches that the person saw beside Connect. */
+export const startSignIn = (
+  provider: string,
+  coachesNotice?: string,
+): Promise<ClientResult<ConnectorSignIn>> =>
   callLearnerApi({
     method: 'POST',
-    path: `/me/connectors/${encodeURIComponent(provider)}/sign-in`,
+    path: `/me/connectors/${encodeURIComponent(provider)}/sign-in${coachesNotice ? `?coachesNotice=${coachesNotice}` : ''}`,
     // The browser goes to this address, so it has to be a web page and nothing else.
     shape: ConnectorSignIn.extend({ url: z.url({ protocol: /^https?$/ }) }),
   });
@@ -199,6 +212,25 @@ export const disconnect = (provider: string): Promise<ClientResult<null>> =>
     method: 'DELETE',
     path: `/me/connectors/${encodeURIComponent(provider)}`,
     shape: z.null(),
+  });
+
+/** Whether coaches and roleplays may use what is read from this account. */
+export const letCoachesUse = (provider: string, allowed: boolean): Promise<ClientResult<null>> =>
+  callLearnerApi({
+    method: 'POST',
+    path: `/me/connectors/${encodeURIComponent(provider)}/coaches`,
+    body: { allowed },
+    shape: z.null(),
+  });
+
+/** The course the person made the active one. It still arrives when the page is being left. */
+export const saveActiveCourse = (courseId: string): Promise<ClientResult<ActiveCourse>> =>
+  callLearnerApi({
+    method: 'POST',
+    path: '/me/active-course',
+    body: { courseId },
+    shape: ActiveCourse,
+    keepalive: true,
   });
 
 export const saveMyName = (displayName: string): Promise<ClientResult<MyName>> =>

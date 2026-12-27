@@ -2,14 +2,22 @@ import 'server-only';
 import {
   CourseProgress,
   DeletedCourse,
+  EnrolledByHand,
   Enrolment,
+  RenamedCategory,
   ReportCourseList,
+  type CourseContentInput,
   type CreateCourseBody,
+  type ChangeEnrolmentBody,
+  type LearnersFileQuery,
   type OwnDueDate,
+  type RenameCategoryBody,
   type UpdateCourseBody,
 } from '@open-lms/contracts';
 import { cache } from 'react';
-import { callAdminApi, type ApiResult, type ApiSession } from './admin-call';
+import { callAdminApi, telling, type ApiResult, type ApiSession, type Told } from './admin-call';
+import type { ApiResult as AnswerOf } from './call';
+import { callApiFile } from './call-file';
 import { CategoryPage, Course, CoursePage } from './course-shape';
 
 const COURSES = '/courses';
@@ -33,6 +41,16 @@ export const loadCourseCategories = cache(
   },
 );
 
+/** Another name for a category on all its courses. A 409 says that it is in use, without `merge`. */
+export const renameCourseCategory = (
+  body: RenameCategoryBody,
+  session?: ApiSession,
+): Promise<ApiResult<RenamedCategory>> =>
+  callAdminApi(
+    { method: 'PATCH', path: '/course-categories', body, shape: RenamedCategory },
+    session,
+  );
+
 /** The names in use, to offer them in the course form. */
 export const loadCategoryNames = async (): Promise<string[]> =>
   ((await loadCourseCategories()) ?? []).flatMap(({ category }) => category ?? []);
@@ -53,12 +71,48 @@ export const createCourse = (
 export const addSample = (session?: ApiSession): Promise<ApiResult<Course>> =>
   callAdminApi({ method: 'POST', path: `${COURSES}/sample`, shape: Course }, session);
 
+/**
+ * A draft with all that is in the course, and nothing of its learners.
+ * Asked again with the same `key`, the API answers with the copy it already made.
+ */
+export const copyCourse = (
+  id: string,
+  key?: string,
+  session?: ApiSession,
+): Promise<ApiResult<Course>> => {
+  const body = key === undefined ? undefined : { key };
+  return callAdminApi({ method: 'POST', path: `${one(id)}/copy`, body, shape: Course }, session);
+};
+
 export const updateCourse = (
   id: string,
   changes: UpdateCourseBody,
   session?: ApiSession,
 ): Promise<ApiResult<Course>> =>
   callAdminApi({ method: 'PATCH', path: one(id), body: changes, shape: Course }, session);
+
+/** `tools_off`: this server opens no outside tools, so nothing was saved. */
+type ToolSaved = Promise<Told<Course, 'tools_off'>>;
+const LTI_OFF = 'lti_unavailable';
+
+/** Adds a course that is an outside tool as a whole. */
+export const createToolCourse = (body: CreateCourseBody, session?: ApiSession): ToolSaved =>
+  telling({ method: 'POST', path: COURSES, body, shape: Course }, LTI_OFF, 'tools_off', session);
+
+/** Lets a course open another outside tool, or another link in it. */
+export const changeCourseTool = (
+  id: string,
+  content: CourseContentInput,
+  session?: ApiSession,
+): ToolSaved => {
+  const body = { content };
+  return telling(
+    { method: 'PATCH', path: one(id), body, shape: Course },
+    LTI_OFF,
+    'tools_off',
+    session,
+  );
+};
 
 export const setCoursePublished = (
   id: string,
@@ -83,28 +137,43 @@ export const enrolPerson = (
   userId: string,
   due?: OwnDueDate,
   session?: ApiSession,
-): Promise<ApiResult<Enrolment>> =>
+): Promise<ApiResult<EnrolledByHand>> =>
   callAdminApi(
     {
       method: 'PUT',
       path: enrolmentOf(courseId, userId),
-      shape: Enrolment,
+      shape: EnrolledByHand,
       ...(due ? { body: { due } } : {}),
     },
     session,
   );
 
-/** Another due date, or none, for one person who was enrolled by hand. */
+/** Another due date or day access ends, or none, for one person. */
+export const changeEnrolment = (
+  courseId: string,
+  userId: string,
+  body: ChangeEnrolmentBody,
+  session?: ApiSession,
+): Promise<ApiResult<Enrolment>> =>
+  callAdminApi(
+    { method: 'PATCH', path: enrolmentOf(courseId, userId), body, shape: Enrolment },
+    session,
+  );
+
+/** Another due date, or none, for one person enrolled by hand. Refused if `was` is not theirs now. */
 export const changeOwnDue = (
   courseId: string,
   userId: string,
   due: OwnDueDate,
+  was: OwnDueDate,
   session?: ApiSession,
-): Promise<ApiResult<Enrolment>> =>
-  callAdminApi(
-    { method: 'PATCH', path: enrolmentOf(courseId, userId), body: { due }, shape: Enrolment },
+): Promise<ApiResult<Enrolment>> => {
+  const body = { due, dueWas: was };
+  return callAdminApi(
+    { method: 'PATCH', path: enrolmentOf(courseId, userId), body, shape: Enrolment },
     session,
   );
+};
 
 /** Takes the course away from one person. What they did stays recorded. */
 export const removeEnrolment = (
@@ -131,3 +200,10 @@ export const fetchCourseLearners = (
   session?: ApiSession,
 ): Promise<ApiResult<CourseProgress>> =>
   callAdminApi({ path: `/progress${one(id)}/learners?${query}`, shape: CourseProgress }, session);
+
+/** The same people as a CSV file, narrowed by the list's own filters. */
+export const fetchLearnersCsv = (
+  id: string,
+  query: LearnersFileQuery,
+): Promise<AnswerOf<ArrayBuffer>> =>
+  callApiFile({ method: 'GET', path: `/progress${one(id)}/learners/export`, query });

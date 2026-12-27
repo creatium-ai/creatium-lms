@@ -8,6 +8,9 @@ import { TEAL } from './tones';
 /** Above the player: the way back, quiet beside the lesson itself. */
 export const Back = styled(ActionLink)({
   justifySelf: 'start',
+  // One line, however long the name is: the arrow keeps its size and the name ends in "...".
+  maxWidth: '100%',
+  '& svg': { flexShrink: 0 },
   color: TEAL,
   textDecoration: 'none',
   '&:hover': { textDecoration: 'underline' },
@@ -81,14 +84,12 @@ export const Title = styled('div')(({ theme }) => ({
     fontSize: 26,
     fontWeight: 500,
     lineHeight: 1.2,
-    letterSpacing: '-0.04em',
+    letterSpacing: 'var(--title-spacing, -0.04em)',
     color: TEAL,
     [theme.breakpoints.up('md')]: { fontSize: 30 },
   },
   '& p': { ...theme.typography.body, margin: '6px 0 0', color: theme.maker.text.secondary },
-  '& p b': { fontWeight: 500, color: TEAL },
-  // On a phone the way back above the player already names the course.
-  '@media (width < 700px)': { '& [data-wide]': { display: 'none' } },
+  '& p strong': { fontWeight: 600, color: TEAL },
 }));
 
 export const DoneBanner = styled('div')(({ theme }) => ({
@@ -114,6 +115,17 @@ export const Outcome = styled('div')(({ theme }) => ({
 }));
 
 /** Words of any length inside a row, such as a title in a link. */
-export const AnyLength = styled('span')({ minWidth: 0, overflowWrap: 'anywhere' });
+export const AnyLength = styled('span')(({ theme }) => ({
+  // The button type it may stand in is set for one line.
+  lineHeight: theme.typography.bodySm.lineHeight,
+  minWidth: 0,
+  overflowWrap: 'anywhere',
+}));
+
+export const OneLine = styled(AnyLength)({
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+});
 
 export const MidwayRoot = styled('div')({ '&:focus': { outline: 'none' } });

@@ -169,7 +169,8 @@ function apply(draft: Draft, op: Op, path: string, value: unknown) {
       draft.displayName = remove ? null : attributeValue('displayName', Text, value);
       return;
     case 'active':
-      draft.active = remove ? true : attributeValue('active', Active, value);
+      // Taking the flag away says neither on nor off, so it turns nobody on or off.
+      draft.active = remove ? draft.active : attributeValue('active', Active, value);
       return;
     default:
       setName(draft, key, op, value);

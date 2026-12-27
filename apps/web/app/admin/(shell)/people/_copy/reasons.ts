@@ -42,8 +42,6 @@ export const REASON_COPY: Readonly<Record<Reason, string>> = {
 
 export const EMAIL_FIXED_HINT =
   'Fixed after the first sign-in, because sign-in is matched on this address.';
-export const NOT_SENT =
-  'The change could not be sent. Check your connection, reload the page and try again.';
 export const UNREACHABLE =
   'We did not get a clear answer from the server, so this change may or may not have been saved. Reload to see.';
 export const FAILED = 'Something went wrong and the change was not saved. Try again.';

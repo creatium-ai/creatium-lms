@@ -2,13 +2,18 @@
 import { revalidatePath } from 'next/cache';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { aLibraryItem, LIBRARY_ITEM_ID as ID } from '../../../../../../../test/library';
-import { changeLibraryItem, setLibraryItemArchived } from '../../../../../../_api/library';
+import {
+  changeLibraryItem,
+  fetchLibraryItem,
+  setLibraryItemArchived,
+} from '../../../../../../_api/library';
 import { ITEM_ERRORS } from '../../copy';
 import { archiveItem, changeItem } from '../change-item';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('../../../../../../_api/library', () => ({
   changeLibraryItem: vi.fn(),
+  fetchLibraryItem: vi.fn(),
   setLibraryItemArchived: vi.fn(),
 }));
 
@@ -26,6 +31,23 @@ describe('changing an item of the library', () => {
     expect(await changeItem(ID, { title: 'Prices' })).toEqual({ kind: 'changed', title: 'Prices' });
     expect(changeLibraryItem).toHaveBeenCalledWith(ID, { title: 'Prices' });
     expect(revalidatePath).toHaveBeenCalledWith('/admin/courses/library');
+  });
+
+  it('reads the item again when someone else had changed it, and draws the library', async () => {
+    vi.mocked(changeLibraryItem).mockResolvedValue({ ok: false, kind: 'conflict' });
+    vi.mocked(fetchLibraryItem).mockResolvedValue(saved);
+    expect(await changeItem(ID, { title: 'Mine' })).toMatchObject({
+      kind: 'changed_elsewhere',
+      latest: { id: ID, title: 'Prices', updatedAt: saved.data.updatedAt },
+    });
+    expect(fetchLibraryItem).toHaveBeenCalledWith(ID);
+    expect(revalidatePath).toHaveBeenCalledWith('/admin/courses/library');
+  });
+
+  it('only says it was changed when the item cannot be read again', async () => {
+    vi.mocked(changeLibraryItem).mockResolvedValue({ ok: false, kind: 'conflict' });
+    vi.mocked(fetchLibraryItem).mockResolvedValue({ ok: false, kind: 'error', requestId: null });
+    expect(await changeItem(ID, { title: 'Mine' })).toEqual({ kind: 'conflict' });
   });
 
   it.each([

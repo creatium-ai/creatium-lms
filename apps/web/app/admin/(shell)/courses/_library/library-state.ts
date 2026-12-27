@@ -58,6 +58,10 @@ export function libraryHref({ q, type, after, all, archived }: LibraryState): st
   return asked === '' ? LIBRARY_PATH : `${LIBRARY_PATH}?${asked}`;
 }
 
+/** The first items of one type, or of any, with only this search on. */
+export const kindHref = (asked: Pick<LibraryState, 'type' | 'q'>): string =>
+  libraryHref({ ...asked, after: null, all: false, archived: false });
+
 /** The query the API is asked with: the same state, one page. */
 export const libraryApiQuery = ({ q, type, after, all, archived }: LibraryState): string =>
   query([

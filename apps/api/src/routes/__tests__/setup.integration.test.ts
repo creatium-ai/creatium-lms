@@ -149,6 +149,15 @@ describe('organisation setup', () => {
     await save({ name: 'North', version: 0 }).expect(409);
   });
 
+  it('refuses the second of two tabs that rename before setup is finished', async () => {
+    const { name: previousName, version } = await read();
+    const rename = { previousName, version, finish: false };
+    await save({ ...rename, name: 'North' }).expect(200);
+    const late = await save({ ...rename, name: 'West' }).expect(409);
+    expect(ErrorBody.parse(late.body).error.code).toBe('conflict');
+    expect(await read()).toEqual({ ...unfinished, name: 'North' });
+  });
+
   it('rejects extra, missing or invalid fields before writing anything', async () => {
     const before = await read();
     for (const changes of [

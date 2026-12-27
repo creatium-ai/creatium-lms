@@ -1,6 +1,7 @@
 import {
   ADMIN_ROLES,
   ANY_ADMIN,
+  ANY_MANAGER,
   NewPersonBody,
   NO_ROLE,
   PeoplePage,
@@ -13,6 +14,7 @@ import {
 import { createPerson, findPerson, listPeople, updatePerson, type Database } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { overUnits, type Api } from '../http/route.js';
+import { learningFor } from '../people/learning.js';
 import { listedPeople } from '../people/listed.js';
 import { inviteSetup } from '../invites/setup.js';
 import { shownPeople, shownPerson } from '../invites/shown.js';
@@ -22,19 +24,26 @@ import { peoplePolicy } from '../people/policy.js';
 import { type CodeSetup } from '../people/sign-in-code.js';
 import { registerPeopleAccessRoutes } from './people-access.js';
 import { registerPeopleImportRoutes } from './people-import.js';
+import { findPeopleTool, personTool } from './people-tools.js';
 
 const PERSON_PATH = '/people/:id';
 const MANAGE_PEOPLE = 'people.manage';
 // Someone who holds it over a unit reads the people in it and below it, and nobody else.
 const READ_PEOPLE = overUnits('people.read');
 
-// Two values of the filter are not a role anyone holds: no role at all, and any of the admin roles.
-function roleFilter(role: PeopleQuery['role']): {
+interface RoleFilter {
   role?: Role | readonly Role[];
+  overUnits?: boolean;
   noRole?: boolean;
-} {
+}
+
+// Three values of the filter are not a role anyone holds.
+function roleFilter(role: PeopleQuery['role']): RoleFilter {
   if (role === NO_ROLE) {
     return { noRole: true };
+  }
+  if (role === ANY_MANAGER) {
+    return { role: 'manager', overUnits: true };
   }
   return { role: role === ANY_ADMIN ? ADMIN_ROLES : role };
 }
@@ -46,6 +55,7 @@ function registerReading(api: Api, db: () => Database): void {
     access: READ_PEOPLE,
     query: PeopleQuery,
     response: PeoplePage,
+    mcp: findPeopleTool,
     handler: async ({ principal, scope, query }) => {
       const page = await listPeople(db(), scope, {
         search: query.q,
@@ -67,13 +77,15 @@ function registerReading(api: Api, db: () => Database): void {
     access: READ_PEOPLE,
     params: PersonParams,
     response: Person,
+    mcp: personTool,
     handler: async ({ principal, scope, params }) => {
       const person = await findPerson(db(), scope, params.id);
       if (!person) {
         throw new ApiError('not_found', NO_SUCH_PERSON);
       }
       const [shown] = await shownPeople(db(), principal.organisationId, [person]);
-      return shown;
+      const learningBy = await learningFor(db(), principal, [person.id]);
+      return { ...shown, learning: learningBy(person.id) };
     },
   });
 }

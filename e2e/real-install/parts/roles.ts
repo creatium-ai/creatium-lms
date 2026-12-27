@@ -51,6 +51,7 @@ const openRoles = (page: Page, query: string): Promise<void> =>
 export async function giveRoleOnRolesPage(page: Page, who: Someone): Promise<void> {
   const main = page.getByRole('main');
   await openRoles(page, 'manager');
+  await main.getByRole('button', { name: 'Give this role' }).click();
   await main.getByRole('button', { name: /^Give the Manager role/ }).click();
   await page.getByRole('combobox', { name: 'Find a person' }).fill(who.first);
   await page.getByRole('option', { name: new RegExp(nameOf(who)) }).click();
@@ -62,6 +63,7 @@ export async function removeCreator(page: Page, who: Someone): Promise<void> {
   const main = page.getByRole('main');
   await openRoles(page, 'author');
   await main.getByRole('button', { name: `Remove the Creator role from ${nameOf(who)}` }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Remove role' }).click();
   await expect(main.getByText(`${nameOf(who)} no longer has the Creator role.`)).toBeVisible();
 }
 

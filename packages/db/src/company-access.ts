@@ -1,6 +1,6 @@
-import { eq, sql, type SQLWrapper } from 'drizzle-orm';
+import { and, eq, inArray, sql, type SQLWrapper } from 'drizzle-orm';
 import { type Transaction } from './audit.js';
-import { organisations, users } from './schema.js';
+import { companyArrivals, organisations, users } from './schema.js';
 import { type Database } from './sign-in.js';
 
 /** For credentials and work queues that do not go through an LMS sign-in. */
@@ -24,19 +24,58 @@ export async function requireOpenCompany(db: Database, organisationId: string): 
   }
 }
 
-/** Order the final write against closure. Use a stronger lock when counting a limited resource. */
-export async function holdOpenCompany(
-  tx: Transaction,
-  organisationId: string,
-  lock: 'share' | 'no key update',
-): Promise<void> {
+type CompanyLock = 'share' | 'no key update';
+
+// Closing takes `no key update` of the same row, so it waits for either lock, and either for it.
+async function holdCompany(tx: Transaction, organisationId: string, lock: CompanyLock) {
   const [row] = await tx
     .select({ closedAt: organisations.closedAt })
     .from(organisations)
     .where(eq(organisations.id, organisationId))
     .for(lock);
-  if (row?.closedAt) {
+  return row as typeof row | undefined;
+}
+
+/** Order the final write against closure. Use a stronger lock when counting a limited resource. */
+export async function holdOpenCompany(
+  tx: Transaction,
+  organisationId: string,
+  lock: CompanyLock,
+): Promise<void> {
+  if ((await holdCompany(tx, organisationId, lock))?.closedAt) {
     throw new CompanyClosedError();
+  }
+}
+
+/** The same for a clean-up, which passes over a company that closed: it stays as it is. */
+export const isHeldOpen = async (tx: Transaction, organisationId: string): Promise<boolean> =>
+  (await holdCompany(tx, organisationId, 'share'))?.closedAt === null;
+
+/** The company of another LMS is about to open here, and this empty one goes then. */
+export class MoveFinishingError extends Error {
+  /** `waits`: for the old LMS, which may not come back, so trying again in a minute is no use. */
+  constructor(readonly waits: boolean) {
+    super('A move to this LMS is finishing');
+  }
+}
+
+/** Whatever is added while the old LMS closes for good would go with the empty company. */
+export async function requireNoMoveFinishing(
+  db: Database | Transaction,
+  organisationId: string,
+): Promise<void> {
+  const [row] = await db
+    .select({ step: companyArrivals.step, trouble: companyArrivals.trouble })
+    .from(companyArrivals)
+    .where(
+      and(
+        eq(companyArrivals.organisationId, organisationId),
+        inArray(companyArrivals.step, ['finishing', 'opening']),
+      ),
+    );
+  if (row?.step) {
+    // The old LMS is closed for good by the time of `opening`: only this server is needed then.
+    throw new MoveFinishingError(row.step === 'finishing' && row.trouble !== null);
   }
 }
 

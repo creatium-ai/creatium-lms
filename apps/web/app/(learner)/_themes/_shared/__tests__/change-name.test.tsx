@@ -17,7 +17,7 @@ vi.mock('../../../_client/learner-api', async (original) => ({
 }));
 
 describe.each(THEMES)('$name', ({ id, Shell }) => {
-  const link = id === 'paper' ? 'Settings' : 'Analytics';
+  const link = id === 'studio' ? 'Analytics' : 'Settings';
   const EMAIL = 'li.wei@example.org';
   const BRAND = { logo: 'Example', picture: null, owner: 'Example' };
   const user = userEvent.setup();

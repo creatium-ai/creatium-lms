@@ -6,9 +6,11 @@ import {
   type LaunchRefusal,
 } from '@open-lms/db';
 import { type Log } from '../../http/request-context.js';
+import { afterLearning, giveNextIn } from '../../next-courses/give.js';
 import { assembleContextPacket } from './assemble-context-packet.js';
 import { installModeOf } from './install-mode.js';
 import { type LaunchKey } from './launch-keys.js';
+import { ownRecordsOf } from './launch-records.js';
 import { signLaunchPacket } from './launch-signing.js';
 import { CONTEXT_KINDS, launchTargetOf, type LaunchTarget } from './launch-target.js';
 import { type ResultSenders } from './result-senders.js';
@@ -82,6 +84,7 @@ async function signedContext(
       now,
       installMode: settings.installMode,
       log,
+      fetchRecords: ownRecordsOf(db, { organisationId, userId }),
     });
     if (!built.ok) {
       return UNSIGNED;
@@ -136,6 +139,7 @@ export async function issueContextLaunch(
   if (launched.status !== 'launched') {
     return refuse(launched.status);
   }
+  await afterLearning(log, launched.attempt.events, giveNextIn(db));
   const target = launchTargetOf(launched.course);
   if (!target) {
     throw new Error('a launched coach or roleplay course has no launch target');

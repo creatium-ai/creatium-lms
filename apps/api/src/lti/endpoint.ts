@@ -1,9 +1,10 @@
 import { Router, type ErrorRequestHandler, type Express } from 'express';
-import { ApiError } from '../errors.js';
+import { ApiError, framesOf, reasonOf } from '../errors.js';
+import { requestLog } from '../http/request-context.js';
 import { type LtiContext } from './context.js';
 import { registerGradeEndpoints } from './ags-endpoints.js';
-import { AGAIN, registerLaunchEndpoints } from './launch-endpoints.js';
-import { answerOAuthError, answerPage, isBodyFault } from './http.js';
+import { AGAIN, NOT_NOW, registerLaunchEndpoints } from './launch-endpoints.js';
+import { answerOAuthError, answerPage, isBodyFault, launchIdOf } from './http.js';
 import { registerTokenEndpoint } from './token-endpoint.js';
 
 const BROWSER_PATHS = new Set(['/start', '/auth']);
@@ -27,6 +28,28 @@ const bodyFaults =
     }
   };
 
+// A launch is opened by the learner's browser, which shows them whatever comes back.
+const launchFaults =
+  (ctx: () => LtiContext): ErrorRequestHandler =>
+  (err: unknown, req, res, next) => {
+    if (!BROWSER_PATHS.has(req.path) || err instanceof ApiError || res.headersSent) {
+      next(err);
+      return;
+    }
+    const { log, settings } = ctx();
+    requestLog(
+      log,
+      res,
+    )({
+      level: 'error',
+      msg: 'lti launch failed',
+      launchId: launchIdOf(req),
+      error: reasonOf(err),
+      stack: framesOf(err),
+    });
+    answerPage(res, 500, NOT_NOW, settings.frameAncestors);
+  };
+
 /**
  * LTI 1.3 has its own wire formats (form posts, OAuth, the grade services' media types), so,
  * like SCIM, it is served beside the JSON API: see docs/architecture/lti.md.
@@ -40,6 +63,6 @@ export function mountLti(app: Express, ctx: () => LtiContext): void {
   registerLaunchEndpoints(router, ctx);
   registerTokenEndpoint(router, ctx);
   registerGradeEndpoints(router, ctx);
-  router.use(bodyFaults(ctx));
+  router.use(bodyFaults(ctx), launchFaults(ctx));
   app.use('/lti', router);
 }

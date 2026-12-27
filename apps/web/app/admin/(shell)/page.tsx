@@ -1,4 +1,6 @@
 import { loadBrand } from '../../_api/brand';
+import type { Me } from '../../_api/me';
+import { learnersLink } from '../../_lms/learners-link';
 import { adminPage, adminTitle } from '../_guard/admin-page';
 import { needsSetup, openSetupFirst } from '../_guard/open-setup';
 import { recentActivityFor } from '../_guard/recent-activity';
@@ -9,18 +11,26 @@ import { PackagesStatus } from './courses/_package/PackagesStatus';
 
 export const generateMetadata = adminTitle('overview');
 
+const READ_PROGRESS = 'progress.read';
+const MANAGE_COURSES = 'courses.manage';
+
+const readsTeams = ({ unitRoles = [] }: Me): boolean =>
+  unitRoles.some((held) => held.permissions.includes(READ_PROGRESS));
+
+/** Those who bring people in or make their courses give them the link. */
+const givesTheLink = ({ permissions }: Me): boolean =>
+  permissions.includes('people.manage') || permissions.includes(MANAGE_COURSES);
+
 /**
  * Courses to manage, or only their results; undefined for a person who may see neither. A manager
- * of some teams is one of those: the API lists courses only for the whole organisation.
+ * of some teams gets the courses their people have, with how far those people are.
  */
-async function coursesFor(
-  permissions: readonly string[],
-): Promise<HomeCourse[] | null | undefined> {
-  const readsProgress = permissions.includes('progress.read');
-  if (permissions.includes('courses.manage')) {
+async function coursesFor(me: Me): Promise<HomeCourse[] | null | undefined> {
+  const readsProgress = me.permissions.includes(READ_PROGRESS);
+  if (me.permissions.includes(MANAGE_COURSES)) {
     return loadHomeCourses(readsProgress);
   }
-  return readsProgress ? loadHomeResults() : undefined;
+  return readsProgress || readsTeams(me) ? loadHomeResults() : undefined;
 }
 
 export default adminPage('overview', async ({ me, name }) => {
@@ -29,18 +39,21 @@ export default adminPage('overview', async ({ me, name }) => {
   const activity = recentActivityFor(me);
   // Like recent activity, an optional notice must never hold up the rest of Home.
   const setup = me.permissions.includes('platform.manage') ? { needed: needsSetup() } : null;
-  const [courses, { adminHome }, takesPackages] = await Promise.all([
-    coursesFor(me.permissions),
+  const [courses, { adminHome }, takesPackages, link] = await Promise.all([
+    coursesFor(me),
     loadBrand(),
-    me.permissions.includes('courses.manage') ? loadTakesPackages() : true,
+    me.permissions.includes(MANAGE_COURSES) ? loadTakesPackages() : true,
+    givesTheLink(me) ? learnersLink() : null,
   ]);
   return (
     <PackagesStatus takesPackages={takesPackages}>
       <HomeInShell
         name={name}
         courses={courses}
+        ofTeams={!me.permissions.includes(READ_PROGRESS)}
         activity={activity}
         setup={setup}
+        learnersLink={link}
         photo={adminHome}
         canChangePhoto={me.permissions.includes('org.manage')}
       />

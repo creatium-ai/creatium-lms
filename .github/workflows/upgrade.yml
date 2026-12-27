@@ -6,35 +6,6 @@ on:
     - cron: '17 3 * * *'
   workflow_call:
   workflow_dispatch:
-  pull_request:
-    branches: [main, fix/keycloak-pin-and-data]
-    paths:
-      - 'packages/db/**'
-      # How the API starts.
-      - 'apps/api/src/index.ts'
-      - 'apps/api/src/instrument.ts'
-      - 'apps/api/src/config.ts'
-      - 'apps/api/src/migrate.ts'
-      - 'apps/api/src/first-admin.ts'
-      - 'apps/api/src/readiness.ts'
-      - 'apps/api/src/storage/**'
-      - 'apps/api/src/**/start.ts'
-      - 'apps/api/src/**/settings.ts'
-      # What the health checks ask.
-      - 'apps/api/src/routes/status.ts'
-      - 'deploy/compose/**'
-      - 'deploy/docker/**'
-      - 'deploy/keycloak/**'
-      - 'scripts/upgrade*'
-      - 'scripts/__tests__/upgrade*'
-      - 'scripts/__tests__/keycloak_sign_in.py'
-      - 'scripts/__tests__/admin-otp-test.py'
-      - 'scripts/backup*'
-      - 'scripts/__tests__/backup*'
-      - 'scripts/restore.sh'
-      - '.github/workflows/upgrade.yml'
-      - '.env.example'
-      - '.dockerignore'
 permissions:
   contents: read
   actions: read
@@ -143,6 +114,11 @@ jobs:
           # Remove the new database dependency and its interpolation guard from the fixture.
           yq -i 'del(.services.keycloak-db, .services.keycloak.depends_on, .services.keycloak.environment.KC_DB)' \
             ../main/deploy/compose/docker-compose.yml
+          # An install from then asks for a one-time code, whatever main's realm file does by now.
+          jq 'del(.attributes["lms.authenticator-step"])
+            | (.authenticationFlows[].authenticationExecutions[] | select(.requirement == "DISABLED")
+              | .requirement) = "CONDITIONAL"' ../main/deploy/keycloak/lms-realm.json > "$RUNNER_TEMP/realm.json"
+          cat "$RUNNER_TEMP/realm.json" > ../main/deploy/keycloak/lms-realm.json
           cat > "$RUNNER_TEMP/legacy.yml" <<'YAML'
           services:
             keycloak:

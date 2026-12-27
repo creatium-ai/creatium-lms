@@ -16,7 +16,7 @@ export function adminMfaRequired(env: Env): boolean {
 export const adminMfaLine = (env: Env): string =>
   adminMfaRequired(env)
     ? 'Admins and auditors must use a one-time code, because REQUIRE_ADMIN_MFA is on.'
-    : 'Admins and auditors choose two-step sign-in for themselves. REQUIRE_ADMIN_MFA is off.';
+    : 'Nobody is asked for a one-time code, because REQUIRE_ADMIN_MFA is off.';
 
 export interface VerifierSettings {
   assistant?: boolean;

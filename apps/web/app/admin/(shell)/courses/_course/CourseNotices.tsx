@@ -50,7 +50,7 @@ function Standing({ course, state, counts }: CourseNoticesProps): JSX.Element | 
 export function CourseNotices(props: CourseNoticesProps): JSX.Element {
   const { state, refused, children } = props;
   return (
-    <S.Messages>
+    <S.TopMessages>
       <Standing {...props} />
       {state === 'published' && refused ? (
         <div role="alert">
@@ -58,6 +58,6 @@ export function CourseNotices(props: CourseNoticesProps): JSX.Element {
         </div>
       ) : null}
       {children}
-    </S.Messages>
+    </S.TopMessages>
   );
 }

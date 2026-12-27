@@ -22,7 +22,10 @@ export const ERROR_CODES = [
   'payload_too_large',
   'query_too_broad',
   'conflict',
+  /** The rule would lead back to its own course. `details` names the courses in order. */
+  'course_circle',
   'modules_changed',
+  'page_changed',
   'module_full',
   'course_full',
   'item_not_openable',
@@ -30,10 +33,18 @@ export const ERROR_CODES = [
   'notice_outdated',
   'not_enrolled',
   'course_not_published',
+  /** Its lessons open in order, and one before this lesson is not completed yet. */
+  'opens_after',
+  /** The day the person's access to the course ends has passed. Nothing of it opens or saves. */
+  'access_ended',
   'launch_superseded',
   'precondition_failed',
   'package_refused',
   'content_unavailable',
+  /** The company of another LMS is about to take the place of this empty one. */
+  'move_finishing',
+  /** The same, but the old LMS has not answered for a while, or somebody has to look at the move. */
+  'move_waiting',
   /** Storage does not have a file of the company, or not all of it. Asking again is no use. */
   'file_missing',
   'too_many_requests',
@@ -50,6 +61,13 @@ export const ERROR_CODES = [
 export const ErrorCode = z.enum(ERROR_CODES);
 export type ErrorCode = z.infer<typeof ErrorCode>;
 
+export const MOVE_FINISHING_MESSAGE = 'A move is finishing. Try again in a minute.';
+export const MOVE_WAITING_MESSAGE =
+  'A move is waiting for the old LMS to answer. If that is gone for good, whoever runs this server can open your LMS here.';
+
+/** In the message about a full storage. The admin pages have the way to those courses after it. */
+export const DELETED_COURSES_COUNT = 'Deleted courses count until they are gone for good.';
+
 export function companyLimitMessage(
   kind: 'people' | 'storage',
   limit: number,
@@ -58,7 +76,11 @@ export function companyLimitMessage(
   const size =
     kind === 'people' ? `${limit} ${limit === 1 ? 'person' : 'people'}` : `${limit} MB of storage`;
   const count = refused ? ` ${refused} ${refused === 1 ? 'person' : 'people'} did not fit.` : '';
-  return `This LMS has a limit of ${size}.${count} Ask the person who runs this LMS.`;
+  const next =
+    kind === 'people'
+      ? 'Ask the person who runs this LMS.'
+      : `${DELETED_COURSES_COUNT} For more space, ask the person who runs this LMS.`;
+  return `This LMS has a limit of ${size}.${count} ${next}`;
 }
 
 export const ErrorDetail = z.object({ path: z.string(), message: z.string() });
@@ -102,6 +124,12 @@ export const MeResponse = z.object({
    * prove one: `school` for a sign-in through a school's or company's own page, else `local`.
    */
   adminNeedsCode: AdminNeedsCode.optional(),
+  /**
+   * Only for an AI assistant. Set when a role from a sign-in group is left out of `roles` and
+   * `unitRoles`: the person did not sign in and open this LMS in a browser in the last 24 hours, or
+   * nobody can tell.
+   */
+  rolesNeedSignIn: z.literal(true).optional(),
   /** Set when the account has, or may make, more than this one LMS. The menu then shows them. */
   manyLms: z.literal(true).optional(),
 });

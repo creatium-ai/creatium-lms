@@ -42,6 +42,7 @@ export const linearProvider = (): PersonalProvider =>
   catalogProvider({
     id: 'linear',
     name: 'Linear',
+    kinds: ['ticket'],
     package: linear({}),
     oauth: { scopes: ['read'], revokeUrl: 'https://api.linear.app/oauth/revoke' },
     records,

@@ -1,20 +1,14 @@
 # Two-step sign-in
 
-A one-time code from an authenticator app, after the password or the emailed code. Nobody has to use it until you require it.
+A one-time code from an authenticator app, after the password or the emailed code. Nobody is asked for one until you require it.
 
-## Turn it on for yourself
-
-1. Open the menu under your picture, choose **Your account**, and turn on two-step sign-in. The LMS asks you to sign in again first.
-2. Scan the QR code with any authenticator app and enter the code it shows.
-
-You can turn it off in the same place. We recommend it for every admin: without it, whoever can read an admin's email can get into the admin pages.
-
-It needs an account whose password or emailed code is in Keycloak. When a school or company looks after the account, the second step is theirs.
+Without it, whoever can read an admin's email can get into the admin pages.
 
 ## Require it of every admin
 
 1. Set `REQUIRE_ADMIN_MFA=true`, best before the first admin account is made. It is off by default on every kind of install.
-2. Restart. On Render, Railway and CapRover, set it on `auth` as well as on `api`.
+2. Restart. On Render, Railway and CapRover, set it on `auth` as well as on `api`. With a Keycloak of your own, set it there too.
+3. If that Keycloak doesn't run our image, also run `apply-authenticator-step.sh` once. The official image doesn't read the setting, so admins would not be asked for a code and could not open the admin pages. See [how to run it](https://github.com/creatium-ai/creatium-lms/blob/main/docs/deploy.md#require-it-of-every-admin).
 
 **Never set it on `api` alone.** The first admin could then not open the admin pages.
 
@@ -45,4 +39,8 @@ If they sign in through a school or company, remove their `lms-admin` role befor
 
 ## Forgotten passwords
 
-With [email](email.md) set up, the sign-in page has a **Forgot password?** link. It works once, for 30 minutes. It never replaces a one-time code.
+With [email](email.md) set up, the sign-in page has a **Forgot password?** link. It works once, for 30 minutes. Where you require a one-time code, it never replaces that.
+
+## Stop requiring it
+
+Set `REQUIRE_ADMIN_MFA=false` in the same places and restart. Nobody is asked for a code from then on. An admin who no longer needs their authenticator can turn it off under **Your account**, in the menu under their picture.

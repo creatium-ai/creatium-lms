@@ -1,5 +1,5 @@
 import { globSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { configDefaults } from 'vitest/config';
 
 const REPLACES_A_MODULE = /\b(vi|vitest)\s*\.\s*(mock|doMock|unmock|doUnmock|resetModules)\b/;
@@ -14,9 +14,10 @@ const REPLACES_A_MODULE = /\b(vi|vitest)\s*\.\s*(mock|doMock|unmock|doUnmock|res
  */
 export function sharedProcess(root) {
   const { include, exclude } = configDefaults;
-  const replacing = globSync(include, { cwd: root, exclude }).filter((file) =>
-    REPLACES_A_MODULE.test(readFileSync(join(root, file), 'utf8')),
-  );
+  const replacing = globSync(include, { cwd: root, exclude })
+    .filter((file) => REPLACES_A_MODULE.test(readFileSync(join(root, file), 'utf8')))
+    // Vitest reads these as patterns, where Windows' backslash does not part folders.
+    .map((file) => file.split(sep).join('/'));
   if (replacing.length === 0) {
     return { isolate: false };
   }

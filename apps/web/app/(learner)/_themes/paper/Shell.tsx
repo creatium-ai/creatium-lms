@@ -2,6 +2,8 @@
 
 import { usePathname } from 'next/navigation';
 import type { CSSProperties, JSX } from 'react';
+import { CoverLight } from '../../../_brand/CoverLight';
+import { hasCompanyLook } from '../../../_brand/palette';
 import { learnerStyle } from '../../../_brand/learner-colors';
 import { ShellLink } from '../../../admin/_ui/parts';
 import { SkipLink, useFocusMainOnNavigate } from '../../_ui/main-focus';
@@ -47,6 +49,46 @@ function Logo({ brand }: Pick<ShellProps, 'brand'>): JSX.Element {
 const pictureStyle = (address: string | null): CSSProperties =>
   address === null ? {} : ({ '--picture': `url(${JSON.stringify(address)})` } as CSSProperties);
 
+export interface PaperShellProps extends ShellProps {
+  /** The home shows the coach in the page, so the bar has no second way to it there. */
+  homeHasCoach?: boolean;
+  /** Sets the corners of the menu and the color of the initials, for a theme with its own. */
+  frameClass?: string;
+}
+
+/** Without a course every home has the coach in its welcome: `onHome` then hides this one. */
+function BarCoach({ homeHasCoach }: { homeHasCoach: boolean }): JSX.Element | null {
+  const isHome = usePathname() === LEARNER_HOME;
+  if (!isHome) {
+    return <AskCoach />;
+  }
+  return homeHasCoach ? null : (
+    <div className={styles.onHome}>
+      <AskCoach />
+    </div>
+  );
+}
+
+function PaperHeader({
+  person,
+  brand,
+  signOutPath,
+  homeHasCoach,
+}: Pick<PaperShellProps, 'person' | 'brand' | 'signOutPath'> & {
+  homeHasCoach: boolean;
+}): JSX.Element {
+  return (
+    <header className={styles.header}>
+      <div className={styles.bar}>
+        <Logo brand={brand} />
+        {person === null ? null : <Navigation />}
+      </div>
+      <BarCoach homeHasCoach={homeHasCoach} />
+      {person === null ? null : <AccountMenu person={person} signOutPath={signOutPath} />}
+    </header>
+  );
+}
+
 /** A bar at the top on wide screens. On a phone the menu moves to the bottom, near the thumb. */
 export function Shell({
   person,
@@ -55,28 +97,28 @@ export function Shell({
   background,
   signOutPath,
   coach = null,
+  homeHasCoach = true,
+  frameClass = '',
   children,
-}: ShellProps): JSX.Element {
+}: PaperShellProps): JSX.Element {
   useFocusMainOnNavigate();
-  // The home has the coach in the page itself.
-  const isHome = usePathname() === LEARNER_HOME;
   return (
     <div
-      className={styles.shell}
+      className={`${styles.shell} ${frameClass}`.trim()}
       data-menu={person === null ? 'off' : 'on'}
+      data-company-look={hasCompanyLook(look) || undefined}
       data-picture={background === null ? undefined : 'own'}
       style={{ ...learnerStyle(look), ...pictureStyle(background) }}
     >
+      <CoverLight look={look} />
       <CoachTalk coach={coach}>
         <SkipLink className={styles.skip} />
-        <header className={styles.header}>
-          <div className={styles.bar}>
-            <Logo brand={brand} />
-            {person === null ? null : <Navigation />}
-          </div>
-          {isHome ? null : <AskCoach />}
-          {person === null ? null : <AccountMenu person={person} signOutPath={signOutPath} />}
-        </header>
+        <PaperHeader
+          person={person}
+          brand={brand}
+          signOutPath={signOutPath}
+          homeHasCoach={homeHasCoach}
+        />
         <main id={MAIN_ID} tabIndex={-1} className={styles.main}>
           <MakerColors>{children}</MakerColors>
         </main>

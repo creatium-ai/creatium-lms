@@ -19,7 +19,7 @@ export interface ItemMenuProps {
 /** The actions of an item. A type newer than this build has no form here, but can be put away. */
 export function ItemMenu({ item, archived, onAsk }: ItemMenuProps): JSX.Element {
   const asks: ItemAsk[] = [
-    ...(item.content ? (['edit'] as const) : []),
+    ...(item.content || item.pageId ? (['edit'] as const) : []),
     archived ? 'restore' : 'archive',
   ];
   return (

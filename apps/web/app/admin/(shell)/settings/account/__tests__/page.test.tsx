@@ -1,4 +1,4 @@
-import type { MySignIn } from '@open-lms/contracts';
+import { CHANGE_CUT_OFF, type MySignIn } from '@open-lms/contracts';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -7,7 +7,12 @@ import { resetNavigation } from '../../../../../../test/next-navigation';
 import { renderInTheme } from '../../../../../../test/render';
 import type { ApiFailure } from '../../../../../_api/call';
 import { loadMe } from '../../../../../_api/me';
-import { deleteMyTwoStep, putMyPassword, readMySignIn } from '../../../../../_api/my-sign-in';
+import {
+  deleteMyGoogle,
+  deleteMyTwoStep,
+  putMyPassword,
+  readMySignIn,
+} from '../../../../../_api/my-sign-in';
 import { loadLmsRows } from '../../../../../_lms/rows';
 import { addressesOf } from '../addresses';
 import AccountPage from '../page';
@@ -23,9 +28,11 @@ vi.mock('../../../../../_api/my-sign-in', () => ({
   readMySignIn: vi.fn(),
   putMyPassword: vi.fn(),
   deleteMyTwoStep: vi.fn(),
+  deleteMyGoogle: vi.fn(),
 }));
 
 const TYPED = ['Cloud', 'Grove', '47'].join(' ');
+const SHORTEST = 'Use at least 8 characters.';
 const PATH = '/admin/settings/account';
 const START: MySignIn = {
   password: { set: false, canChange: true },
@@ -37,9 +44,9 @@ const ON: MySignIn = {
   password: { set: true, canChange: true },
   twoStep: { on: true, canTurnOn: false, canTurnOff: true },
 };
-const refused = (code: ApiFailure['code']) => ({
+const refused = (code: ApiFailure['code'], status = 400) => ({
   ok: false as const,
-  failure: { code, status: 400, requestId: null },
+  failure: { code, status, requestId: null },
 });
 const open = async (signIn: MySignIn, query: Record<string, string> = {}) => {
   vi.mocked(readMySignIn).mockResolvedValue({ ok: true, data: signIn });
@@ -66,6 +73,8 @@ it('makes a first password from one field, for anyone who may open the admin are
   await userEvent.type(field(), 'short');
   await click('Save password');
   expect(field()).toBe(document.activeElement);
+  // Once, and as the error.
+  expect(screen.getByText(SHORTEST).getAttribute('role')).toBe('alert');
   expect(putMyPassword).not.toHaveBeenCalled();
   await userEvent.clear(field());
   await userEvent.type(field(), TYPED);
@@ -81,6 +90,7 @@ it.each([
   ['conflict', /cannot be changed here/],
   ['too_many_requests', /Wait a minute/],
   ['internal', /could not be saved/],
+  ['auth_unavailable', /could not be saved/],
 ] as const)('keeps the form open and says what to do after %s', async (code, words) => {
   vi.mocked(putMyPassword).mockResolvedValue(refused(code));
   await open(ON);
@@ -96,6 +106,51 @@ it.each([
     ).toMatch(words),
   );
   expect(field().value).toBe(TYPED);
+});
+
+const LOST = { ok: false, failure: { code: 'unreachable', status: 0, requestId: null } } as const;
+const UNREADABLE = {
+  ok: false,
+  failure: { code: 'unexpected', status: 200, requestId: null },
+} as const;
+
+const DOWN = refused('auth_unavailable', 503);
+const CUT_OFF = { ...DOWN, failure: { ...DOWN.failure, paths: [CHANGE_CUT_OFF] } };
+
+it.each([
+  ['no answer came', () => Promise.resolve(LOST)],
+  ['the sign-in server went silent during the change', () => Promise.resolve(CUT_OFF)],
+  ['the answer could not be read', () => Promise.resolve(UNREADABLE)],
+  ['the browser got none', () => Promise.reject(new Error('private'))],
+])('says that the new password may already work when %s', async (_why, answer) => {
+  vi.mocked(putMyPassword).mockImplementation(answer);
+  await open(ON);
+  await click('Change password');
+  await userEvent.type(field(), TYPED);
+  await click('Save password');
+  expect(
+    await screen.findByText(
+      'No answer came, so your new password may already be the one that works. Save it again to be sure.',
+    ),
+  ).toBeTruthy();
+  expect(field().value).toBe(TYPED);
+  expect({ ...sessionStorage, ...localStorage }).toEqual({});
+});
+
+it.each([
+  ['no answer came', LOST],
+  ['the sign-in server went silent during the change', CUT_OFF],
+])('says that two-step sign-in may be off already when %s', async (_why, answer) => {
+  vi.mocked(deleteMyTwoStep).mockResolvedValue(answer);
+  await open(ON);
+  await click('Turn off');
+  const asked = within(screen.getByRole('alertdialog'));
+  await userEvent.click(asked.getByRole('button', { name: 'Turn off' }));
+  expect(
+    await screen.findByText(
+      'No answer came, so two-step sign-in may already be off. Reload the page to see.',
+    ),
+  ).toBeTruthy();
 });
 
 it('asks to sign in again when the last sign-in is too long ago', async () => {
@@ -120,6 +175,28 @@ it('opens the form after signing in again, and only then', async () => {
   expect(screen.queryByRole('dialog')).toBeNull();
 });
 
+it.each(['Escape', 'Cancel', 'Save password'])(
+  'gives the focus to its button when the form that opened by itself ends with %s',
+  async (way) => {
+    vi.mocked(putMyPassword).mockResolvedValue({ ok: true, data: ON });
+    await open(ON, { password: '1' });
+    await userEvent.type(field(), TYPED);
+    await (way === 'Escape' ? userEvent.keyboard('{Escape}') : click(way));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Change password' }));
+  },
+);
+
+it.each([true, false])(
+  'leaves an address that does not open it again, signed in just now: %s',
+  async (fresh) => {
+    window.history.replaceState(null, '', `${PATH}?password=1`);
+    await open({ ...START, fresh }, { password: '1' });
+    expect(window.location.pathname + window.location.search).toBe(PATH);
+    expect(screen.queryByRole('dialog') !== null).toBe(fresh);
+  },
+);
+
 it('turns two-step sign-in off after one question', async () => {
   vi.mocked(deleteMyTwoStep).mockResolvedValue({ ok: true, data: START });
   await open(ON);
@@ -129,7 +206,7 @@ it('turns two-step sign-in off after one question', async () => {
   const asked = within(screen.getByRole('alertdialog'));
   await userEvent.click(asked.getByRole('button', { name: 'Turn off' }));
   await waitFor(() => expect(screen.getByText('Two-step sign-in is off.')).toBeTruthy());
-  expect(screen.getByRole('button', { name: 'Turn on' })).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Turn on' }));
 });
 
 it('offers nothing that someone else decides', async () => {
@@ -141,6 +218,28 @@ it('offers nothing that someone else decides', async () => {
   for (const name of ['Change password', 'Turn on', 'Turn off']) {
     expect(screen.queryByRole('button', { name })).toBeNull();
   }
+});
+
+it('drops the row once an authenticator is off where the install asks nobody for one', async () => {
+  const none: MySignIn = { password: ON.password, fresh: true };
+  vi.mocked(deleteMyTwoStep).mockResolvedValue({ ok: true, data: none });
+  const twoStep = { on: true, canTurnOn: false, canTurnOff: true, asked: false } as const;
+  await open({ ...ON, twoStep });
+  expect(screen.getByText('Set up, but not asked for')).toBeTruthy();
+  expect(screen.queryByText('On')).toBeNull();
+  await click('Turn off');
+  const asked = within(screen.getByRole('alertdialog'));
+  await userEvent.click(asked.getByRole('button', { name: 'Turn off' }));
+  const said = await screen.findByText('Two-step sign-in is off.');
+  expect(screen.queryByRole('button', { name: /Turn o/ })).toBeNull();
+  // Its button went with the row, so the focus is on what was said.
+  expect(document.activeElement?.contains(said)).toBe(true);
+  expect(document.activeElement).not.toBe(document.body);
+  cleanup();
+  await open(none);
+  expect(screen.getByRole('button', { name: 'Change password' })).toBeTruthy();
+  expect(screen.queryByText('Two-step sign-in')).toBeNull();
+  expect(screen.queryByRole('button', { name: /Turn o/ })).toBeNull();
 });
 
 it('does not say "off" of what it cannot know', async () => {
@@ -159,6 +258,28 @@ it('offers a retry when it could not be read', async () => {
   renderInTheme(await AccountPage({ searchParams: Promise.resolve({}) }));
   expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
   expect(screen.queryByText('Two-step sign-in')).toBeNull();
+});
+
+it('goes on saying that the password is saved when it cannot be read again after that', async () => {
+  vi.mocked(putMyPassword).mockResolvedValue({ ok: true, data: ON });
+  vi.mocked(readMySignIn).mockResolvedValue({ ok: true, data: START });
+  const props = { searchParams: Promise.resolve({}) };
+  const { rerender } = renderInTheme(await AccountPage(props));
+  await click('Create password');
+  await userEvent.type(field(), TYPED);
+  await click('Save password');
+  await screen.findByText('Your password is saved.');
+
+  vi.mocked(readMySignIn).mockResolvedValue(refused('auth_unavailable', 503));
+  rerender(await AccountPage(props));
+
+  expect(screen.getByText('Your password is saved.')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Change password' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+
+  vi.mocked(readMySignIn).mockResolvedValue(refused('unauthenticated', 401));
+  rerender(await AccountPage(props));
+  expect(screen.queryByText('Your password is saved.')).toBeNull();
 });
 
 it('lists the LMSs of the account, for someone who has more than this one', async () => {
@@ -182,4 +303,27 @@ it('comes back to this page from every way to sign in', () => {
   expect(read(to.again)).toEqual({ again: '1', returnTo: PATH });
   expect(read(to.passwordAgain)).toEqual({ again: '1', returnTo: `${PATH}?password=1` });
   expect(read(to.turnOn)).toEqual({ setup: 'two-step', returnTo: PATH });
+});
+
+it('shows that Google opens the account, and ends that after a question', async () => {
+  await open(START);
+  expect(screen.queryByText('Google')).toBeNull();
+  cleanup();
+  await open({ ...START, google: { since: '2026-01-05T10:00:00.000Z' } });
+  expect(screen.getByText('Connected')).toBeTruthy();
+
+  vi.mocked(deleteMyGoogle).mockResolvedValueOnce(refused('internal'));
+  await click('Disconnect Google');
+  expect(
+    await screen.findByText(/“Continue with Google” reconnects your Google account/),
+  ).toBeTruthy();
+  await click('Disconnect');
+  await waitFor(() => expect(screen.getByText(/did not work this time/)).toBeTruthy());
+
+  vi.mocked(deleteMyGoogle).mockResolvedValueOnce({ ok: true, data: START });
+  await click('Disconnect Google');
+  await click('Disconnect');
+  await waitFor(() => expect(screen.getByText('Not connected')).toBeTruthy());
+  expect(document.activeElement).toBe(screen.getByText('Not connected'));
+  expect(screen.queryByRole('button', { name: 'Disconnect Google' })).toBeNull();
 });

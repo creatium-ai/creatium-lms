@@ -69,14 +69,20 @@ test('an admin removes a learner and enrols them again, with their progress kept
   await courses.openCourse(COURSES.watched);
   await courses.openTab('People');
   await expect(courses.learners.getByText('Grace Mbeki')).toBeVisible();
-  await courses.learners.getByRole('button', { name: 'Actions for Grace Mbeki' }).click();
-  await page.getByRole('menuitem', { name: 'Remove' }).click();
+  await courses.openLearner('Grace Mbeki');
+  await expectSound(page);
+  await courses.dialogButton('Remove from course').click();
   await expectSound(page);
   await courses.confirm('Remove').click();
-  await expect(courses.main.getByText(/Grace Mbeki was removed/)).toBeVisible();
-  await courses.learners.getByRole('button', { name: 'Enroll again: Grace Mbeki' }).click();
+  const said = courses.main.getByRole('status').filter({ hasText: 'Grace Mbeki was removed' });
+  await expect(said).toBeVisible();
+  const [message, list] = [await said.boundingBox(), await courses.learners.boundingBox()];
+  expect(list!.y - (message!.y + message!.height), 'room under the message').toBeGreaterThan(11);
+  await expect(courses.learners.getByText('Removed')).toBeVisible();
+  await courses.openLearner('Grace Mbeki');
+  await courses.dialogButton('Enroll again').click();
   await expect(courses.main.getByText(/Grace Mbeki is enrolled again/)).toBeVisible();
-  await expect(courses.learners).toContainText('34% done');
+  await expect(courses.learners).toContainText('34%');
 });
 
 test('a manager reads the report but cannot change anything', async ({ page, signInAs }) => {
@@ -92,6 +98,14 @@ test('a manager reads the report but cannot change anything', async ({ page, sig
   await expect(courses.main.getByText('50 learners on this page')).toBeVisible();
   await expect(courses.main.getByRole('button', { name: /^(Remove|Enrol)/ })).toHaveCount(0);
   await expectSound(page);
+
+  await courses.learnerNames.first().click();
+  await expect(courses.dialog.getByText('Enrolled')).toBeVisible();
+  await expect(courses.dialogButton('Close')).toBeVisible();
+  await expect(courses.dialog.getByRole('button', { name: /^(Remove|Enroll|Change)/ })).toHaveCount(
+    0,
+  );
+  await courses.dialogButton('Close').click();
 
   await courses.button('Next').click();
   await expect(page).toHaveURL(/after=/);

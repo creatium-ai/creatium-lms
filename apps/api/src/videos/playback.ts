@@ -6,6 +6,8 @@ import {
   type PlaybackRequest,
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
+import { type Log } from '../http/request-context.js';
+import { logLearned } from '../learning/log-events.js';
 
 export const MEDIA_PATH = '/media/videos';
 
@@ -15,22 +17,29 @@ const REFUSED: Record<PlaybackRefusal, () => ApiError> = {
   not_published: () =>
     new ApiError('course_not_published', 'This course is not available right now'),
   deactivated: () => new ApiError('deactivated', 'This account is deactivated'),
+  access_ended: () => new ApiError('access_ended', 'Your access to this course has ended'),
   superseded: () =>
     new ApiError('launch_superseded', 'This course was opened again, so this player stops here'),
   no_file: () => new ApiError('conflict', 'This course does not play an uploaded file'),
 };
 
 /** A fresh address for the learner's player. */
-export async function playbackFor(db: Database, request: PlaybackRequest): Promise<Playback> {
+export async function playbackFor(
+  db: Database,
+  request: PlaybackRequest,
+  log: Log,
+): Promise<Playback> {
   const granted = await grantPlayback(db, request);
   if (granted.status !== 'granted') {
     throw REFUSED[granted.status]();
   }
+  logLearned(log, granted.events);
   return {
     url: `${MEDIA_PATH}/${granted.token}`,
     expiresAt: granted.expiresAt.toISOString(),
     expiresInSeconds: granted.expiresInSeconds,
     videoId: granted.videoId,
     contentType: granted.contentType as Playback['contentType'],
+    ...(granted.captions.length > 0 && { captions: granted.captions as Playback['captions'] }),
   };
 }

@@ -1,6 +1,7 @@
 import { CourseParams } from '@open-lms/contracts';
 import { adminPage, adminTitle } from '../../../_guard/admin-page';
 import { abilitiesOf } from '../../courses/_course/abilities';
+import { amongOf } from '../../courses/_learners/learner-filter';
 import { loadLearners } from '../../courses/_learners/load';
 import type { AddressParams } from '../../courses/_list/list-state';
 import { loadReportTitle } from '../../courses/_report/load';
@@ -26,7 +27,7 @@ export default adminPage('analytics', async ({ me }, props: PageProps | undefine
   const id = course.data.courseId;
   const [title, view] = await Promise.all([
     loadReportTitle(id, query?.course),
-    loadLearners(id, query?.after),
+    loadLearners(id, query?.after, query?.status, amongOf(query ?? {})),
   ]);
   return <ReportScreen report={{ id, title, view }} {...viewer} />;
 });

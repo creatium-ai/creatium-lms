@@ -11,9 +11,15 @@ export interface ChartSeries {
   label: string;
   /** Override the Maker palette colour. */
   color?: string;
+  /** What the others are compared with: grey with any brand colour, and dashed as a line. */
+  muted?: boolean;
 }
 
-export type ColouredSeries = ChartSeries & { color: string };
+export type ColouredSeries = ChartSeries & {
+  color: string;
+  /** The dashes of its line, as in SVG's `stroke-dasharray`. Left out: a whole line. */
+  dash?: string;
+};
 
 /** The data as a table, for assistive tech and the "Show data" view. */
 export interface ChartTableData {

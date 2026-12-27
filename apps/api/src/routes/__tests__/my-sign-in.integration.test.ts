@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
-import { ErrorBody, MySignIn } from '@open-lms/contracts';
+import { CHANGE_CUT_OFF, ErrorBody, MySignIn } from '@open-lms/contracts';
+import { linkGoogle } from '@open-lms/db';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '@open-lms/db/testing';
 import { loggedApp } from '../../__tests__/logged-app.js';
 import { auditAbout } from '../../__tests__/people.js';
@@ -11,12 +12,14 @@ import {
   type FakeKeycloak,
   type FakeUser,
 } from '../../sign-in-accounts/__tests__/fake-server.js';
-import { fetchHttp } from '../../sign-in-accounts/http.js';
+import { AccountsFault } from '../../sign-in-accounts/fault.js';
+import { fetchHttp, type HttpRequest } from '../../sign-in-accounts/http.js';
 import { keycloakAccounts } from '../../sign-in-accounts/keycloak.js';
 
 const MARK = 'lms-signs-in-by-code';
 const PASSWORD = 'a sample passphrase';
 const OLD = { type: 'password', value: 'the old one', temporary: false };
+const CUT_OFF_MESSAGE = 'The change was cut off. It may have been made.';
 const LONG_AGO = Date.now() - 30 * 86_400_000;
 const otp = (createdDate = LONG_AGO) => ({
   type: 'otp',
@@ -53,8 +56,8 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllEnvs());
 
-function appWith(own = true) {
-  const accounts = keycloakAccounts(keycloak.settings, { http: fetchHttp(), log: () => undefined });
+function appWith(own = true, http = fetchHttp()) {
+  const accounts = keycloakAccounts(keycloak.settings, { http, log: () => undefined });
   return loggedApp({
     db: t.db,
     authenticate: signIn.authenticate,
@@ -62,9 +65,38 @@ function appWith(own = true) {
   });
 }
 
+/** The sign-in server does this one thing, and answers nothing useful from then on. */
+function failsAfter(isLast: (asked: HttpRequest) => boolean) {
+  const send = fetchHttp();
+  return appWith(true, async (asked) => {
+    const answer = await send(asked);
+    if (isLast(asked)) {
+      keycloak.failing = { status: 500 };
+    }
+    return answer;
+  });
+}
+
+const isPasswordSave = ({ url }: HttpRequest) => url.endsWith('/reset-password');
+
+/** The sign-in server does this one thing, and its answer never arrives. */
+function cutOffAt(isLast: (asked: HttpRequest) => boolean) {
+  const send = fetchHttp();
+  return appWith(true, async (asked) => {
+    const answer = await send(asked);
+    if (isLast(asked)) {
+      throw new AccountsFault('timeout');
+    }
+    return answer;
+  });
+}
+
 /** Someone who signed in `ago` seconds ago, with an account at the sign-in server. */
-async function someone(facts: Partial<FakeUser> = {}, { ago = 10, amr = ['pwd'] } = {}) {
-  const { userId } = await signIn.caller(org, 'it_admin');
+async function someone(
+  facts: Partial<FakeUser> = {},
+  { ago = 10, amr = ['pwd'], role = 'it_admin' } = {},
+) {
+  const { userId } = await signIn.caller(org, role);
   const id = `subject-${userId}`;
   const account: FakeUser = {
     id,
@@ -90,6 +122,7 @@ const save = (token: string, password: unknown = PASSWORD) =>
   ask('put', '/me/password', token).send({ password });
 const turnOff = (token: string) => ask('delete', '/me/two-step', token);
 const codeOf = (body: unknown) => ErrorBody.parse(body).error.code;
+const detailsOf = (body: unknown) => ErrorBody.parse(body).error.details;
 const actions = async (userId: string) => (await auditAbout(t, userId)).map((row) => row.action);
 const subjects = () => mailer.sent.map((mail) => mail.subject);
 
@@ -191,6 +224,71 @@ describe('a person’s own password', () => {
     expect(await actions(me.userId)).toEqual([]);
   });
 
+  it.each([
+    ['created', { credentials: [], roles: [MARK] }],
+    ['changed', {}],
+  ])('is saved when it was %s and the sign-in server fails after that', async (done, facts) => {
+    world = failsAfter(isPasswordSave);
+    const me = await someone(facts);
+
+    const res = await save(me.token);
+
+    expect([res.status, res.body]).toEqual([
+      200,
+      { password: { set: true, canChange: true }, fresh: true },
+    ]);
+    expect(me.account.credentials).toEqual([{ ...OLD, value: PASSWORD }]);
+    expect(await actions(me.userId)).toEqual([`person.password_${done}`]);
+    expect(mailer.sent).toHaveLength(1);
+  });
+
+  it('says it was cut off, and no more, when the save got no answer', async () => {
+    world = cutOffAt(isPasswordSave);
+    const me = await someone();
+
+    const res = await save(me.token);
+
+    expect([res.status, codeOf(res.body)]).toEqual([503, 'auth_unavailable']);
+    expect(detailsOf(res.body)).toEqual([{ path: CHANGE_CUT_OFF, message: CUT_OFF_MESSAGE }]);
+    expect(me.account.credentials).toEqual([{ ...OLD, value: PASSWORD }]);
+    expect(world.lines()).toContainEqual(expect.objectContaining({ cutOff: true }));
+    const written = JSON.stringify([res.body, world.lines()]);
+    for (const secret of [PASSWORD, me.account.email, me.account.id]) {
+      expect(written).not.toContain(secret);
+    }
+  });
+
+  it('answers the same whoever is cut off', async () => {
+    world = cutOffAt(isPasswordSave);
+    const answers = [];
+    for (const facts of [{}, { credentials: [], roles: [MARK] }]) {
+      const { body } = await save((await someone(facts)).token);
+      answers.push({ ...ErrorBody.parse(body).error, requestId: '' });
+    }
+    expect(answers[1]).toEqual(answers[0]);
+  });
+
+  it.each([
+    [500, true],
+    [404, false],
+  ])('after a %i to the save itself, says it was cut off: %s', async (status, isCutOff) => {
+    const send = fetchHttp();
+    world = appWith(true, (asked) =>
+      isPasswordSave(asked) ? Promise.resolve({ status, body: undefined }) : send(asked),
+    );
+    const { body } = await save((await someone()).token);
+    expect([codeOf(body), detailsOf(body) !== undefined]).toEqual(['auth_unavailable', isCutOff]);
+  });
+
+  it.each([
+    ['a server that was silent before it', undefined, 503],
+    ['someone who is not signed in', '', 401],
+  ])('does not speak of a change to %s', async (_who, noToken, status) => {
+    world = cutOffAt(({ method }) => method === 'GET');
+    const { body, status: answered } = await save(noToken ?? (await someone()).token);
+    expect([answered, detailsOf(body)]).toEqual([status, undefined]);
+  });
+
   it('needs a sign-in, and takes nobody else’s id', async () => {
     expect((await request(world.app).put('/me/password').send({ password: PASSWORD })).status).toBe(
       401,
@@ -206,15 +304,63 @@ describe('a person’s own password', () => {
   it('offers nothing where accounts are kept elsewhere', async () => {
     world = appWith(false);
     const me = await someone();
-    expect(await read(me.token)).toMatchObject({
-      password: { set: null, canChange: false },
-      twoStep: { on: null, canTurnOn: false, canTurnOff: false },
+    expect((await read(me.token)).password).toEqual({ set: null, canChange: false });
+    vi.stubEnv('REQUIRE_ADMIN_MFA', 'true');
+    expect((await read(me.token)).twoStep).toEqual({
+      on: null,
+      canTurnOn: false,
+      canTurnOff: false,
     });
     expect((await save(me.token)).status).toBe(409);
   });
 });
 
-describe('two-step sign-in', () => {
+describe('an install that asks nobody for a code', () => {
+  const NOTHING_ON = { password: { set: true, canChange: true }, fresh: true };
+
+  it.each([undefined, '', 'false'])('offers no authenticator with %j', async (value) => {
+    vi.stubEnv('REQUIRE_ADMIN_MFA', value);
+    const me = await someone({ roles: ['lms-admin'] });
+    expect(await read(me.token)).toEqual(NOTHING_ON);
+    expect((await turnOff(me.token)).status).toBe(409);
+    expect((await ask('put', '/me/two-step', me.token)).status).toBe(409);
+  });
+
+  it('lets an admin take one from before off, and says nothing until then', async () => {
+    const credentials = [OLD, otp(Date.now() - 60_000)];
+    const me = await someone({ credentials, roles: ['lms-admin'] });
+    expect((await read(me.token)).twoStep).toEqual({
+      on: true,
+      canTurnOn: false,
+      canTurnOff: true,
+      asked: false,
+    });
+    expect((await ask('put', '/me/two-step', me.token)).status).toBe(409);
+    expect(me.account).toMatchObject({ credentials, roles: ['lms-admin'] });
+    expect(mailer.sent).toEqual([]);
+
+    const res = await turnOff(me.token);
+
+    expect([res.status, res.body]).toEqual([200, NOTHING_ON]);
+    expect(me.account).toMatchObject({ credentials: [OLD], roles: [] });
+    expect(await actions(me.userId)).toEqual(['person.two_step_off']);
+    expect(subjects()).toEqual(['Two-step sign-in is off']);
+  });
+
+  it('asks for a fresh sign-in first, and leaves an account kept elsewhere alone', async () => {
+    const credentials = [OLD, otp()];
+    const late = await someone({ credentials }, { ago: 600 });
+    expect(codeOf((await turnOff(late.token)).body)).toBe('sign_in_again');
+    const school = await someone({ credentials, links: [{ identityProvider: 'school' }] });
+    expect(await read(school.token)).not.toHaveProperty('twoStep');
+    expect((await turnOff(school.token)).status).toBe(409);
+    expect(school.account.credentials).toHaveLength(2);
+  });
+});
+
+describe('two-step sign-in, where the install requires it of every admin', () => {
+  beforeEach(() => vi.stubEnv('REQUIRE_ADMIN_MFA', 'true'));
+
   it('is off, and can be turned on, until the person sets it up', async () => {
     const me = await someone();
     expect((await read(me.token)).twoStep).toEqual({
@@ -228,7 +374,7 @@ describe('two-step sign-in', () => {
   it('is recorded and mailed once when a new authenticator is first seen', async () => {
     const me = await someone({ credentials: [OLD, otp(Date.now() - 60_000)] });
     const all = await Promise.all([read(me.token), read(me.token), read(me.token)]);
-    expect(all.map((state) => state.twoStep.on)).toEqual([true, true, true]);
+    expect(all.map((state) => state.twoStep?.on)).toEqual([true, true, true]);
     await read(me.token);
     expect(await actions(me.userId)).toEqual(['person.two_step_on']);
     expect(subjects()).toEqual(['Two-step sign-in is on']);
@@ -236,13 +382,16 @@ describe('two-step sign-in', () => {
 
   it('says nothing about one that was there long before', async () => {
     const me = await someone({ credentials: [OLD, otp()] });
-    expect((await read(me.token)).twoStep.on).toBe(true);
+    expect((await read(me.token)).twoStep?.on).toBe(true);
     expect(await actions(me.userId)).toEqual([]);
     expect(mailer.sent).toEqual([]);
   });
 
   it('is turned off by its owner soon after signing in, with a record and a mail', async () => {
-    const me = await someone({ credentials: [OLD, otp()], roles: ['lms-admin'] });
+    const me = await someone(
+      { credentials: [OLD, otp()], roles: ['lms-admin'] },
+      { role: 'manager' },
+    );
     const res = await turnOff(me.token);
     expect(res.status).toBe(200);
     expect(res.body.twoStep).toEqual({ on: false, canTurnOn: true, canTurnOff: false });
@@ -251,14 +400,35 @@ describe('two-step sign-in', () => {
     expect(subjects()).toEqual(['Two-step sign-in is off']);
   });
 
+  it('is off when the sign-in server fails after the authenticator went', async () => {
+    world = failsAfter(({ method, url }) => method === 'DELETE' && url.includes('/credentials/'));
+    const me = await someone({ credentials: [OLD, otp()] }, { role: 'manager' });
+
+    const res = await turnOff(me.token);
+
+    expect([res.status, res.body.twoStep]).toEqual([
+      200,
+      { on: false, canTurnOn: true, canTurnOff: false },
+    ]);
+    expect(me.account.credentials).toEqual([OLD]);
+    expect(await actions(me.userId)).toEqual(['person.two_step_off']);
+  });
+
+  it('may be off when the answer to turning it off never came', async () => {
+    world = cutOffAt(({ method, url }) => method === 'DELETE' && url.includes('/credentials/'));
+    const me = await someone({ credentials: [OLD, otp()] }, { role: 'manager' });
+    const { body } = await turnOff(me.token);
+    expect(detailsOf(body)?.map(({ path }) => path)).toEqual([CHANGE_CUT_OFF]);
+    expect(me.account.credentials).toEqual([OLD]);
+  });
+
   it('stays on with an old sign-in', async () => {
-    const me = await someone({ credentials: [OLD, otp()] }, { ago: 600 });
+    const me = await someone({ credentials: [OLD, otp()] }, { ago: 600, role: 'manager' });
     expect(codeOf((await turnOff(me.token)).body)).toBe('sign_in_again');
     expect(me.account.credentials).toHaveLength(2);
   });
 
-  it('cannot be turned off by an admin where the install requires it', async () => {
-    vi.stubEnv('REQUIRE_ADMIN_MFA', 'true');
+  it('cannot be turned off by an admin', async () => {
     const facts = { credentials: [OLD, otp()], roles: ['lms-admin'] };
     const withCode = await someone(facts, { amr: ['pwd', 'otp'] });
     expect((await read(withCode.token)).twoStep).toMatchObject({ on: true, canTurnOff: false });
@@ -269,5 +439,89 @@ describe('two-step sign-in', () => {
     expect((await read(without.token)).fresh).toBe(false);
     expect(codeOf((await save(without.token)).body)).toBe('sign_in_again');
     expect(without.account.credentials).toHaveLength(2);
+  });
+});
+
+describe('a Google account that opens it', () => {
+  const connected = async (facts: Partial<FakeUser> = {}, ago = 10) => {
+    const me = await someone(facts, { ago });
+    const { id: subject, email } = me.account;
+    await linkGoogle(t.db, { googleId: `google-${subject}`, subject, email });
+    return me;
+  };
+  const disconnect = (token: string) => ask('delete', '/me/google', token);
+
+  it('is still shown after turning off two-step sign-in', async () => {
+    const me = await someone({ credentials: [OLD, otp()] }, { role: 'manager' });
+    const { id: subject, email } = me.account;
+    await linkGoogle(t.db, { googleId: `google-${subject}`, subject, email });
+    const before = (await read(me.token)).google;
+    expect(before?.since).toBeTruthy();
+    const res = await turnOff(me.token);
+    expect(res.status).toBe(200);
+    expect(MySignIn.parse(res.body).google).toEqual(before);
+  });
+
+  it('is left out of the response after saving a new password', async () => {
+    const me = await connected({ credentials: [OLD] });
+    expect((await read(me.token)).google?.since).toBeTruthy();
+    const res = await save(me.token);
+    expect(res.status).toBe(200);
+    expect(MySignIn.parse(res.body).google).toBeUndefined();
+  });
+
+  it('is shown, and disconnected by the person, with an older sign-in too', async () => {
+    const me = await connected({}, 7 * 3600);
+    expect((await read(me.token)).google?.since).toBeTruthy();
+    const res = await disconnect(me.token);
+    expect([res.status, MySignIn.parse(res.body).google]).toEqual([200, undefined]);
+    expect((await disconnect(me.token)).status).toBe(200);
+    expect((await actions(me.userId)).sort()).toEqual([
+      'person.google_linked',
+      'person.google_unlinked',
+    ]);
+    expect(subjects()).toEqual(['Google was disconnected from your account']);
+    for (const content of [mailer.sent[0].text, mailer.sent[0].html]) {
+      expect(content).toContain('“Continue with Google” reconnects your Google account');
+    }
+  });
+
+  it('returns the other sign-in settings unchanged after disconnecting', async () => {
+    const me = await connected({ credentials: [OLD, otp()] });
+    const before = await read(me.token);
+    expect(before.google).toBeDefined();
+    const res = await disconnect(me.token);
+    expect(res.status).toBe(200);
+    expect(MySignIn.parse(res.body)).toEqual({ ...before, google: undefined });
+  });
+
+  it('confirms a disconnect when the sign-in server is unavailable', async () => {
+    const me = await connected();
+    keycloak.failing = { status: 500 };
+    const res = await disconnect(me.token);
+    expect(res.status).toBe(200);
+    const state = MySignIn.parse(res.body);
+    expect(state.google).toBeUndefined();
+    expect(state.password).toEqual({ set: null, canChange: false });
+    keycloak.failing = {};
+    expect((await read(me.token)).google).toBeUndefined();
+    expect((await disconnect(me.token)).status).toBe(200);
+    expect(subjects()).toEqual(['Google was disconnected from your account']);
+    expect((await actions(me.userId)).sort()).toEqual([
+      'person.google_linked',
+      'person.google_unlinked',
+    ]);
+  });
+
+  it('is only ever the caller’s own', async () => {
+    const [me, other] = [await connected(), await connected()];
+    await disconnect(me.token);
+    expect((await read(other.token)).google).toBeDefined();
+  });
+
+  it('is over with a newer password', async () => {
+    const me = await connected();
+    me.account.credentials = [{ ...OLD, createdDate: Date.now() + 1000 }];
+    expect((await read(me.token)).google).toBeUndefined();
   });
 });

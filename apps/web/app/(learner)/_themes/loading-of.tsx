@@ -14,5 +14,6 @@ export const loadingOf = (screen: LoadingScreen) =>
       const { Loading } = themeFrom(id);
       return <Loading screen={screen} hasCoach />;
     };
-    return <InFrameTheme drawings={{ paper: draw('paper'), studio: draw('studio') }} />;
+    const drawings = { atlas: draw('atlas'), paper: draw('paper'), studio: draw('studio') };
+    return <InFrameTheme drawings={drawings} />;
   };

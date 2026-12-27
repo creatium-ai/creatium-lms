@@ -27,6 +27,9 @@ The page says so in a line under the numbers, which a phone leaves out, and the 
 column. Someone enrolled in two courses counts twice in both. The list of courses also has drafts,
 with the enrollments they keep, so its rows can add up to more than the completion rate counts.
 
+- **Marked by hand:** a course that somebody marked as completed for a person counts like any other,
+  on the day it was marked for. Undoing the completion takes it out of the numbers again, unless the
+  person has completed the course themselves.
 - **Days:** a day is the 24 hours before the moment the page was read, not a calendar day, so time
   zones do not move the numbers. The page and the file say at what time a day ends, in UTC. Two files
   made at different times cut the days at different times, so their days can differ.
@@ -53,9 +56,29 @@ own page under **People**. When the content reported a score for somebody on the
 
 Only SCORM and cmi5 packages and LTI tools report scores. A video, a page or a PDF has none.
 
+The menu above the list shows all of them, or only who is done, overdue or not done. Someone is
+overdue while the due date is past and the course is not done, so a person whose score says
+`Failed` can be among them. Only "All learners" has the people who were removed.
+
+The search beside it narrows the list to one team or one group. Type part of a name to find it. A
+team includes the teams under it. The address of the page keeps both choices, so a link opens the
+same people. Someone who manages some teams finds those teams only, and no groups, and never sees
+anyone from another team. An address that does not name exactly one team or group, such as one with
+an empty `team`, shows nobody, and no file is made for it.
+
+**Export CSV** saves everyone the two choices leave, not only the page on screen: name, team,
+status, enrolled, due, late, finished and score. Someone who manages some teams gets the people of
+those teams, and no other team's name. Days are in UTC. An email stands only in place of a name that
+is missing. Somebody whose account is deactivated has the status "Deactivated", also when they
+finished; the numbers of a course leave them out. The name of the file says both choices. One file
+holds up to 10,000 people; with more, no file is made and the page says so. Each export is in the
+audit log, with the course, the status, the team or group and how many people the file holds.
+
 ## Export
 
-**Export** saves the chosen team and period as a CSV file, with every course and every team at that
+**Export** opens a menu with two kinds of CSV file.
+
+**Totals** saves the chosen team and period, with every course and every team at that
 level, not only the ones on the page. The first column says what a row counts: the period, the
 period before, now, by team, by course or by day. The teams are
 those at the top, or those right under the chosen one.
@@ -64,13 +87,42 @@ Names that a spreadsheet would run as a formula (they start with `=`, `+`, `-` o
 text, with a `'` in front. If any part cannot be read, or there are more than 10,000 teams or
 courses, no file is made and the page says so.
 
+**The people in every course** answers "who is late, in anything?" in one file: All learners, Done,
+Overdue or Not done, with one line for each person and course. It has the columns of the file of one
+course, and the course after the team. It holds the people of the chosen team and the teams below
+it, or else everyone the reader may see. Someone who manages some teams gets only the people of
+those teams, and no other team's name.
+
+The period does not count here: the file says how people stand at the moment it is made. One file
+holds up to 10,000 lines. With more, no file is made, and the page asks to choose one team or only
+Overdue. Each export is in the audit log, with the filter, the team and how many lines the file holds.
+
 ## API
 
-| Route                                     | Gives                                              |
-| ----------------------------------------- | -------------------------------------------------- |
-| `GET /progress/summary?days=30&unit=<id>` | The figures, each day, and the period before       |
-| `GET /progress/units?parentId=<id>&q=`    | Teams, with enrollments and how many are completed |
-| `GET /progress/courses?unit=<id>`         | Courses, with learners and how many have completed |
+| Route                                                    | Gives                                                                 |
+| -------------------------------------------------------- | --------------------------------------------------------------------- |
+| `GET /progress/summary?days=30&unit=<id>`                | The figures, each day, and the period before                          |
+| `GET /progress/units?parentId=<id>&q=`                   | Teams, with enrollments and how many are completed                    |
+| `GET /progress/courses?unit=<id>`                        | Courses, with learners and how many have completed                    |
+| `GET /progress/courses/<id>/learners?status=late`        | The learners of a course: `all`, `finished`, `late` or `not_finished` |
+| `GET /progress/courses/<id>/learners/export?status=late` | The same people as a CSV file                                         |
+| `GET /progress/learners/export?status=late&unit=<id>`    | The people of every course as a CSV file                              |
+
+The two addresses for the learners of one course also take `unitId=<id>`, for one team with the
+teams under it, or `groupId=<id>`, for one group. Both at once are refused with a 400. A team the
+caller may not see is a 404, like one that does not exist, and so is a group for anyone who may not
+see all people.
+
+`PUT /courses/<id>/enrolments/<user>/completion` marks a course as completed for one person, with
+`{ "day": "2026-12-01", "reason": "Attended the class" }`, and `DELETE` undoes the completion. Both need
+`enrolments.manage`. Neither touches what the person completed themselves. The lists of learners and
+of a person's courses then have `completionMark`, with the day, the reason and who marked it. Show that
+`day`: `completedAt` is a time near it, which can be on the date before.
+
+Both take `was`, the mark the sender saw: `{ "day": "2026-12-01", "reason": "Attended the class" }`, or
+`null` for a new mark where there was none. If the course is marked otherwise by then, the answer is
+409 `conflict` with `body.was` in `details`, and nothing is saved or written to the audit log. Sending
+a change that is saved already is no conflict. Without `was`, whatever stands is written over or undone.
 
 Someone with `progress.read` over some teams only gets the courses the people in those teams have,
 and counts of those people alone. The lists of the learners of a course and of a learning path give an
@@ -86,11 +138,12 @@ person's id, so nobody can ask for someone else's. It covers the courses their l
 can open, and those they completed that are unpublished now. An enrollment taken away does not count.
 Their Analytics page shows these figures.
 
-| Field              | What it holds                                                                    |
-| ------------------ | -------------------------------------------------------------------------------- |
-| `courses`          | How many are not started, in progress and completed, and the total.              |
-| `timeSpentSeconds` | Time in videos and packages. A link or a tool records no time.                   |
-| `months`           | Courses completed in each of the last six months, this one last. Months are UTC. |
-| `recent`           | The four courses they were in last, with how far they are.                       |
+| Field              | What it holds                                                                                 |
+| ------------------ | --------------------------------------------------------------------------------------------- |
+| `courses`          | How many are not started, in progress and completed, and the total.                           |
+| `reopened`         | How many of the completed ones have lessons added since. The pages count them as in progress. |
+| `timeSpentSeconds` | Time in videos and packages. A link or a tool records no time.                                |
+| `months`           | Courses completed in each of the last six months, this one last. Months are UTC.              |
+| `recent`           | The four courses they were in last, with how far they are.                                    |
 
 Scores are not in it yet.

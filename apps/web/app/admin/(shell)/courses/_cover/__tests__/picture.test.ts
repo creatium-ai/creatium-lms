@@ -1,11 +1,18 @@
 import { describe, expect, it, vi } from 'vitest';
-import { choicesOf, defaultPhotoOf, defaultPictureOf, pictureOf, withPhoto } from '../picture';
+import {
+  choicesOf,
+  defaultPhotoOf,
+  defaultPictureOf,
+  framed,
+  pictureOf,
+  withPhoto,
+} from '../picture';
 
 vi.mock('../defaults', () => ({
   DEFAULT_PICTURES: [
     { name: 'two-people-plans', src: '/one.webp', shows: 'Photo one' },
     { name: 'desk-forest', src: '/two.webp', shows: 'Photo two' },
-    { name: 'notebook-window', src: '/three.webp', shows: 'Photo three' },
+    { name: 'notebook-window', src: '/three.webp', shows: 'Photo three', at: '80% 40%' },
     { name: 'team-table', src: '/four.webp', shows: 'Photo four' },
     { name: 'two-people-notes', src: '/five.webp', shows: 'Photo five' },
   ],
@@ -118,4 +125,25 @@ describe('the photos to choose from', () => {
     expect(withPhoto({ coverPhoto: 'team-table' }, NAME).coverPhoto).toBe('team-table');
     expect(withPhoto({ coverPhoto: '' }, NAME).coverPhoto).toBe(defaultPhotoOf(NAME)?.name);
   });
+});
+
+describe('the part of a photo that stays in view', () => {
+  it('is where the person is, when that is not the middle', () => {
+    expect(framed('/three.webp')).toEqual({
+      src: '/three.webp',
+      'data-shared-cover': true,
+      style: { objectPosition: '80% 40%' },
+    });
+  });
+
+  it('marks only built-in pictures for the company tint', () => {
+    expect(framed('/one.webp')).toEqual({ src: '/one.webp', 'data-shared-cover': true });
+  });
+
+  it.each([OWN, '/learner-api/me/courses/a/picture?v=2', '/admin-api/courses/a/picture?v=1'])(
+    'is left alone for %s',
+    (src) => {
+      expect(framed(src)).toEqual({ src });
+    },
+  );
 });

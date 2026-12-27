@@ -41,6 +41,11 @@ const describedSwitch = (name: string, saying: string) =>
     description: (described) => described.includes(saying),
   });
 
+const sayYes = () =>
+  userEvent.click(
+    within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove role' }),
+  );
+
 beforeEach(() => action.mockReset());
 afterEach(cleanup);
 
@@ -105,6 +110,7 @@ describe('the switch of the auditor role, which nobody is newly given', () => {
     const { rerender } = show(aPerson({ roles: [held('auditor')] }), ADMIN);
 
     await userEvent.click(roleSwitch('Auditor'));
+    await sayYes();
     rerender(screenOf(person, ADMIN));
 
     expect(roleSwitch('Auditor').getAttribute('aria-checked')).toBe('false');
@@ -138,6 +144,7 @@ describe('the role switches of a deactivated person', () => {
     show(gone, ADMIN);
 
     await userEvent.click(roleSwitch('Creator'));
+    await sayYes();
 
     expect(action).toHaveBeenCalledWith(PERSON_ID, { kind: 'remove_role', role: 'author' });
   });
@@ -153,6 +160,19 @@ describe('the role switches of a deactivated person', () => {
 
     expect((await roles().findByRole('alert')).textContent).toBe(BLOCK_COPY.deactivated);
   });
+});
+
+it('asks before a role is switched off, and keeps it after Cancel', async () => {
+  show(aPerson({ displayName: 'Grace Mbeki', roles: [held('admin')] }), viewerWith('admin'));
+
+  await userEvent.click(roleSwitch('Admin'));
+
+  const dialog = screen.getByRole('alertdialog', { name: 'Take the Admin role from Grace Mbeki?' });
+  expect(dialog.textContent).toContain('can no longer run the LMS');
+  expect(action).not.toHaveBeenCalled();
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  expect(action).not.toHaveBeenCalled();
+  expect(roleSwitch('Admin').getAttribute('aria-checked')).toBe('true');
 });
 
 it('says before giving a role that the open invite of the person ends', async () => {

@@ -2,6 +2,7 @@
 
 import { Lozenge, RowList, Table, type TableColumn } from '@open-lms/maker-ui';
 import type { JSX, Ref } from 'react';
+import { LocalDate } from '../../../../(learner)/_courses/LocalDate';
 import { ShellLink } from '../../../_ui/parts';
 import type { CourseCard } from '../_course/model';
 import { LIST_COPY, metaText, STATE_COPY, typeLabel } from '../_copy/courses';
@@ -15,6 +16,9 @@ export interface CourseTableProps {
   hrefOf: (course: CourseCard) => string;
   ref?: Ref<HTMLDivElement>;
 }
+
+/** So that every column fits on a tablet beside the menu. */
+const TABLE_MIN_WIDTH = 560;
 
 const columnsFor = (hrefOf: CourseTableProps['hrefOf']): TableColumn<CourseCard>[] => [
   {
@@ -44,7 +48,11 @@ const columnsFor = (hrefOf: CourseTableProps['hrefOf']): TableColumn<CourseCard>
 
 const LIBRARY_COLUMNS: readonly TableColumn<CourseCard>[] = [
   { key: 'type', header: 'Type', cell: typeLabel },
-  { key: 'changed', header: 'Changed', cell: (course) => course.changed },
+  {
+    key: 'changed',
+    header: 'Changed',
+    cell: ({ changed }) => (changed === null ? null : <LocalDate iso={changed} brief />),
+  },
 ];
 
 /** The same courses as rows: a table where there is room, a list on a phone. */
@@ -60,6 +68,7 @@ export function CourseTable({ courses, busy, hrefOf, ref }: CourseTableProps): J
           rows={courses}
           getRowId={(course) => course.id}
           busy={busy}
+          minWidth={TABLE_MIN_WIDTH}
         />
       </S.WideRows>
       <S.NarrowRows aria-busy={busy || undefined}>

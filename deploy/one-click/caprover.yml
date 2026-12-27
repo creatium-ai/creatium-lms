@@ -64,6 +64,9 @@ services:
       CONNECTOR_SECRETS_KEY: $$cap_install_key
       # Set to connected to let the LMS call an AI provider.
       CONTEXT_INSTALL_MODE: ''
+      # Set both for "Continue with Google" (docs/deploy.md).
+      GOOGLE_CLIENT_ID: ''
+      GOOGLE_CLIENT_SECRET: ''
     caproverExtra:
       notExposeAsWebApp: true
 

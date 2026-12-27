@@ -67,7 +67,7 @@ test('an admin decides what a coach and a roleplay may read', async ({
   await test.step('one switch at a time, saved as it is used', async () => {
     await change(page).click();
     await expect(heading(page, HEADING)).toBeVisible();
-    await expect(main(page).getByRole('switch')).toHaveCount(3);
+    await expect(main(page).getByRole('switch')).toHaveCount(7);
     if (isMobile) {
       await expectTouchTarget(toggle(page, 'Job role'), 'a switch');
     }

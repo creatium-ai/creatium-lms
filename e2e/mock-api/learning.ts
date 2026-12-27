@@ -1,15 +1,16 @@
 // The learner's course routes, answered the way the real API answers them: the same refusals in
 // the same order, and the same rule for how much play time one report can add.
 import { randomUUID } from 'node:crypto';
-import type {
-  CourseCover,
-  AttemptProgress,
-  CourseContent,
-  LaunchResponse,
-  MyCourse,
-  MyCourseList,
-  ProgressReportBody,
+import {
+  type CourseCover,
+  type AttemptProgress,
+  type CourseContent,
+  type LaunchResponse,
+  type MyCourse,
+  type MyCourseList,
+  type ProgressReportBody,
 } from '@open-lms/contracts';
+import { shownChoice } from './choice.ts';
 import {
   isKnownCourse,
   itemsOf,
@@ -18,10 +19,13 @@ import {
   type MockCourse,
   type MockEnrolment,
 } from './courses.ts';
+import { pathDayOf } from './my-paths.ts';
 import { isPackage, openPackage } from './packages.ts';
 import { playbackOf } from './playback.ts';
 import type { MockFailure } from './personas.ts';
 import type { Session } from './sessions.ts';
+import { openTool } from './tool-launch.ts';
+import { countedOf } from './video-credit.ts';
 
 export type Answer = { ok: true; body: unknown } | { ok: false; failure: MockFailure };
 
@@ -39,6 +43,7 @@ export const refuse = (status: number, code: string): Answer => ({
 });
 export const NOT_FOUND = refuse(404, 'not_found');
 const NOT_ENROLLED = refuse(403, 'not_enrolled');
+const ACCESS_ENDED = refuse(403, 'access_ended');
 const NOT_PUBLISHED = refuse(409, 'course_not_published');
 const CONFLICT = refuse(409, 'conflict');
 const SUPERSEDED = refuse(409, 'launch_superseded');
@@ -138,6 +143,12 @@ export const coverOf = ({ coverPhoto }: MockCourse): CourseCover => ({
   coverVersion: null,
 });
 
+/** Which figure counts it: one that closed before it was completed is `ended`, whatever its state. */
+export const countedAs = (enrolment: MockEnrolment): NonNullable<MyCourse['countedAs']> => {
+  const state = stateOf(enrolment);
+  return state !== 'completed' && accessOf(enrolment).ended ? 'ended' : state;
+};
+
 function toMyCourse(enrolment: MockEnrolment): MyCourse {
   const { course } = enrolment;
   const { content } = course;
@@ -150,7 +161,8 @@ function toMyCourse(enrolment: MockEnrolment): MyCourse {
     completedAt: enrolment.completedAt,
     dueAt: enrolment.dueAt,
     state,
-    available: course.published,
+    countedAs: countedAs(enrolment),
+    ...accessOf(enrolment),
     course: {
       id: course.id,
       title: course.title,
@@ -210,6 +222,7 @@ export function listCourses(session: Session, url: URL): Answer {
   const page: MyCourseList = {
     items: mine.slice(start, end).map(toMyCourse),
     nextCursor: end < mine.length ? encodeCursor(end) : null,
+    ...(start === 0 ? shownChoice(session) : {}),
   };
   return ok(page);
 }
@@ -239,17 +252,26 @@ export function readCourse(session: Session, courseId: string): Answer {
     return NOT_ENROLLED;
   }
   return found.course.published || found.completedAt !== null
-    ? ok(toMyCourse(found))
+    ? ok({ ...toMyCourse(found), ...pathDayOf(session, found) })
     : NOT_PUBLISHED;
 }
 
 // Enrolment is looked at before the course's state, as the real API does.
+/** As the API says it: nothing is available once the end has passed. */
+export function accessOf({ endsAt, course }: MockEnrolment) {
+  const ended = !!endsAt && Date.parse(endsAt) <= Date.now();
+  return { available: course.published && !ended, ...(endsAt ? { endsAt, ended } : {}) };
+}
+
 export function courseRefusal(found: MockEnrolment | undefined, courseId = ''): Answer | null {
   if (!found) {
     return isKnownCourse(courseId) ? NOT_ENROLLED : NOT_FOUND;
   }
   if (found.removed) {
     return NOT_ENROLLED;
+  }
+  if (accessOf(found).ended) {
+    return ACCESS_ENDED;
   }
   return found.course.published ? null : NOT_PUBLISHED;
 }
@@ -294,7 +316,7 @@ export function startLaunch(found: MockEnrolment, launchId: string): MockAttempt
 
 // This launch plays these kinds. The real API refuses any other kind, and writes nothing.
 const isPlayedHere = (content: CourseContent): boolean =>
-  content.kind === 'link' || content.kind === 'video' || isPackage(content);
+  ['link', 'video', 'lti'].includes(content.kind) || isPackage(content);
 
 type Opened = { refused: Answer } | { found: MockEnrolment; content: CourseContent };
 
@@ -349,6 +371,7 @@ export function launchFound(session: Session, found: MockEnrolment): Answer {
     reportEverySeconds: session.reportEverySeconds,
     playback,
     ...openPackage(found.course, launchId, session.launchLastsSeconds),
+    ...openTool(content, launchId),
   };
   return ok(body);
 }
@@ -360,7 +383,7 @@ export function launchCourse(session: Session, courseId: string): Answer {
   return refused || !found ? (refused ?? NOT_FOUND) : launchFound(session, found);
 }
 
-const REPORT_KEYS = new Set(['launchId', 'positionSeconds', 'watchedSeconds']);
+const REPORT_KEYS = new Set(['launchId', 'positionSeconds', 'watchedSeconds', 'seen']);
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const isSeconds = (value: unknown): value is number =>
@@ -374,7 +397,11 @@ function isReport(body: unknown): body is ProgressReportBody {
   const onlyThese = Object.keys(report).every((key) => REPORT_KEYS.has(key));
   const named = typeof report.launchId === 'string' && GUID.test(report.launchId);
   return (
-    onlyThese && named && isSeconds(report.positionSeconds) && isSeconds(report.watchedSeconds)
+    onlyThese &&
+    named &&
+    isSeconds(report.positionSeconds) &&
+    isSeconds(report.watchedSeconds) &&
+    (report.seen === undefined || Array.isArray(report.seen))
   );
 }
 
@@ -383,24 +410,25 @@ type Video = Extract<CourseContent, { kind: 'video' }>;
 // The real rule: no more than was claimed, than has really passed since the last report, or
 // than the cap. The body can claim play time, never progress or completion.
 function credit(enrolment: MockEnrolment, attempt: MockAttempt, report: ProgressReportBody): void {
-  const { durationSeconds, completionPercent } = enrolment.course.content as Video;
+  const { durationSeconds, completionPercent, file } = enrolment.course.content as Video;
   const duration = durationSeconds ?? Number.POSITIVE_INFINITY;
   const now = Date.now();
   const passed = Math.max(0, (now - Date.parse(attempt.lastActivityAt)) / 1000);
   const claimed = Math.max(0, report.watchedSeconds - attempt.timeSpentSeconds);
   const credited = attempt.timeSpentSeconds + Math.min(claimed, passed, MAX_CREDIT_SECONDS);
+  const counted = countedOf(attempt, { report, duration, credited, file });
   // Credit is counted from this clock: a report that adds nothing leaves it.
   if (credited > attempt.timeSpentSeconds) {
     attempt.lastActivityAt = new Date(now).toISOString();
   }
   attempt.timeSpentSeconds = credited;
-  attempt.progress = Math.max(attempt.progress, Math.min(1, credited / duration));
+  attempt.progress = Math.max(attempt.progress, Math.min(1, counted / duration));
   if (report.watchedSeconds >= (attempt.claimedSeconds ?? 0)) {
     attempt.positionSeconds = Math.min(report.positionSeconds, duration);
     attempt.claimedSeconds = report.watchedSeconds;
   }
   const share = (duration * completionPercent) / 100;
-  if (credited >= Math.max(share - GRACE_SECONDS, share / 2)) {
+  if (counted >= Math.max(share - GRACE_SECONDS, share / 2)) {
     complete(enrolment, attempt, new Date(now).toISOString());
   }
 }

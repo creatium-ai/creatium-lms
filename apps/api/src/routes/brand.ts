@@ -7,7 +7,7 @@ import {
   LearnerThemeChoice,
   type BrandPictureKind,
   type Permission,
-  UNNAMED_ORGANISATION,
+  isUnnamedOrganisation,
 } from '@open-lms/contracts';
 import {
   findBrand,
@@ -29,7 +29,7 @@ const CHANGE: Permission = 'org.manage';
 /** Neither the first name of an install nor that of the sample data is a company's own. */
 async function brandOf(db: Database, organisationId: string): Promise<Brand> {
   const brand = await findBrand(db, organisationId);
-  const isNamed = organisationId !== SAMPLE_ORGANISATION_ID && brand.name !== UNNAMED_ORGANISATION;
+  const isNamed = organisationId !== SAMPLE_ORGANISATION_ID && !isUnnamedOrganisation(brand.name);
   return { ...brand, name: isNamed ? brand.name : null };
 }
 
@@ -54,7 +54,7 @@ function registerReadRoutes(api: Api, db: () => Database): void {
       handler: async ({ principal }) => {
         const row = await findBrandPicture(db(), principal.organisationId, kind);
         if (!row) {
-          throw new ApiError('not_found', 'This organisation has no picture of its own');
+          throw new ApiError('not_found', 'This organization has no picture of its own');
         }
         const { version, contentType, bytes } = row;
         return { version, contentType, data: bytes.toString('base64') };

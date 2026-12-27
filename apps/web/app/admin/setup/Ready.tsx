@@ -3,17 +3,20 @@
 import { CopyButton } from '@open-lms/maker-ui';
 import type { JSX, RefObject } from 'react';
 import { ADD_PATH, COURSES_PATH } from '../(shell)/courses/_list/list-state';
-import type { BrandDraft } from '../(shell)/brand/_screen/use-brand';
 import { ADMIN_HOME } from '../_menu/menu';
 import { READY as C } from './copy';
 import { LmsPreview, type LmsPreviewProps } from './LmsPreview';
+import { NotSaved } from './NotSaved';
 import * as R from './ready-styles';
 import { Title } from './setup-styles';
 import type { Kept } from './steps';
+import type { NameDraft } from './useName';
+import type { SetupBrand } from './useSetupBrand';
 
 export interface ReadyProps {
   heading: RefObject<HTMLHeadingElement | null>;
-  brand: BrandDraft;
+  name: NameDraft;
+  brand: SetupBrand;
   preview: Pick<LmsPreviewProps, 'company' | 'person' | 'firstName'>;
   standard: string | null;
   address: string | null;
@@ -34,7 +37,7 @@ function waysOn({ start, course }: Kept) {
 
 /** The company's own LMS, its address and the way in. */
 export function Ready(props: ReadyProps): JSX.Element {
-  const { heading, brand, preview, standard, address, kept } = props;
+  const { heading, name, brand, preview, standard, address, kept } = props;
   const { main, other } = waysOn(kept);
   const { logo, background } = brand.pictures;
   return (
@@ -52,6 +55,7 @@ export function Ready(props: ReadyProps): JSX.Element {
         <Title ref={heading} tabIndex={-1}>
           {C.title}
         </Title>
+        <NotSaved name={name} brand={brand} heading={heading} />
         {address ? (
           <R.Address>
             <span>{address.replace(/^https?:\/\//, '')}</span>

@@ -69,6 +69,7 @@ const connector = (id: string, name: string, text: string, connected = false): C
   detail: null,
   reconnect: false,
   reading: false,
+  coachesMayUse: null,
 });
 
 export const SAMPLE_CONNECTORS: readonly Connector[] = [

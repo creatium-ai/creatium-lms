@@ -34,18 +34,15 @@ function registerRenewal(api: Api, { db, store }: VideoOptions): void {
       'not_found',
       'not_enrolled',
       'course_not_published',
+      'access_ended',
       'launch_superseded',
       'conflict',
       'storage_unavailable',
     ],
-    handler: ({ principal, params, body }) => {
+    handler: ({ principal, params, body, log }) => {
       store();
-      return playbackFor(db(), {
-        organisationId: principal.organisationId,
-        userId: principal.id,
-        attemptId: params.attemptId,
-        launchId: body.launchId,
-      });
+      const { organisationId, id: userId } = principal;
+      return playbackFor(db(), { organisationId, userId, ...params, ...body }, log);
     },
   });
 }

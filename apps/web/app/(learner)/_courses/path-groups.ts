@@ -1,3 +1,4 @@
+import { soonestDueAt } from '@open-lms/contracts';
 import type { MyCourse } from '../../_api/my-course';
 import type { LearnerPath } from '../_learning/paths';
 import { coursePath } from '../_ui/routes';
@@ -84,18 +85,34 @@ export function reopenedIn(groups: readonly PathGroup[]): CourseRow[] {
   return [...new Set(rows)];
 }
 
-/** The course's own date. A finished course is never late, also when a lesson was added since. */
-function ownDue({ dueAt, state, added }: CourseRow): PathDue[] {
-  if (dueAt === null || state === 'completed' || added > 0) {
-    return [];
-  }
-  return [{ at: dueAt, overdue: Date.parse(dueAt) < Date.now() }];
-}
+const soonest = (dues: readonly PathDue[]): PathDue | undefined =>
+  dues.toSorted((one, other) => one.at.localeCompare(other.at))[0];
+
+/** A course's own date. A finished course is never late, also when a lesson was added since. */
+export const ownDue = (dueAt: string | null, isFinished: boolean): PathDue | null =>
+  dueAt === null || isFinished ? null : { at: dueAt, overdue: Date.parse(dueAt) < Date.now() };
+
+/** The same for a course read by itself, which says what its learning paths ask for too. */
+export const dueOfCourse = (
+  { ended, ...days }: Pick<MyCourse, 'dueAt' | 'pathDueAt' | 'ended'>,
+  isFinished: boolean,
+): PathDue | null =>
+  // Nothing can be done in a course that has closed, so nothing in it is due.
+  ended ? null : ownDue(soonestDueAt(days), isFinished);
 
 /** When the course has to be done: its own date or that of a path that holds it, the soonest. */
-export const dueOfRow = (groups: readonly PathGroup[], row: CourseRow): PathDue | undefined =>
-  groups
-    .filter((group) => group.steps.some((step) => step.row?.key === row.key))
-    .flatMap(({ isDone, due }) => (isDone || due === null ? [] : [due]))
-    .concat(ownDue(row))
-    .sort((one, other) => one.at.localeCompare(other.at))[0];
+export function dueOfRow(groups: readonly PathGroup[], row: CourseRow): PathDue | undefined {
+  if (row.access?.ended) {
+    return undefined;
+  }
+  return soonest(
+    groups
+      .filter((group) => group.steps.some((step) => step.row?.key === row.key))
+      .flatMap(({ isDone, due }) => (isDone || due === null ? [] : [due]))
+      .concat(ownDue(row.dueAt, row.state === 'completed' || row.added > 0) ?? []),
+  );
+}
+
+/** Whether the home can be opened on it: something left to do, and a way in. */
+export const canPick = ({ state, href, access }: CourseRow): boolean =>
+  state !== 'completed' && href !== null && !access?.ended;

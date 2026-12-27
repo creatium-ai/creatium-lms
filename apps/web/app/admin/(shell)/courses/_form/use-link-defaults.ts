@@ -1,23 +1,12 @@
-import { ContentUrl, type LibraryKind } from '@open-lms/contracts';
+import type { LibraryKind } from '@open-lms/contracts';
 import { useState } from 'react';
-import { playsInFrame } from '../../../../_ui/embed-address';
 import type { LinkValues } from './link-shown';
+import { isVideo } from './video-page';
 
 type Typed = LinkValues & { kind: LibraryKind; url: string };
 
 /** What the author chose for a link, which no address changes. */
 type Chosen = Readonly<Record<'activity' | 'openIn', boolean>>;
-
-/** Whether an address is a video that a course page of this LMS can play. */
-function isVideo(typed: string): boolean {
-  const url = ContentUrl.safeParse(typed.trim()).data;
-  return (
-    url !== undefined &&
-    url.startsWith('https:') &&
-    new URL(url).hostname !== window.location.hostname &&
-    playsInFrame(url)
-  );
-}
 
 function withDefaults<T extends Typed>(values: T, chosen: Chosen): T {
   if (values.kind !== 'link' || !isVideo(values.url)) {

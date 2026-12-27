@@ -3,10 +3,14 @@ import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../../test/render';
+import { UNSURE_MESSAGE } from '../../../../../_ui/state-copy';
 import { mailAction } from '../actions';
 import { EmailScreen } from '../EmailScreen';
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('../actions', () => ({ mailAction: vi.fn() }));
+vi.mock('../../_course-emails/actions', () => ({ changeCourseEmailsAction: vi.fn() }));
+vi.mock('../../_reminders/actions', () => ({ changeRemindersAction: vi.fn() }));
 const action = vi.mocked(mailAction);
 const email = 'courses@example.org';
 const fields = {
@@ -21,8 +25,15 @@ const saved = (changes = {}): MailSettings => ({
   source: 'saved',
   settings: { ...fields, hasPassword: true, ...changes },
 });
+const NOTHING = { enabled: false, problem: null, notSent: 0, unsure: 0 };
 const show = (settings: MailSettings | null = { source: 'none' }) =>
-  renderInTheme(<EmailScreen settings={settings} />);
+  renderInTheme(
+    <EmailScreen
+      settings={settings}
+      courseEmails={NOTHING}
+      reminders={{ ...NOTHING, daysBefore: [7, 1], daysAfter: [1, 7] }}
+    />,
+  );
 const pick = (name: string) => userEvent.click(screen.getByRole('radio', { name }));
 const field = (label: string) => screen.getByLabelText<HTMLInputElement>(label);
 const type = (label: string, value: string) =>
@@ -71,6 +82,7 @@ describe('setting up email', () => {
       await press(testEmail);
       expect(action).toHaveBeenCalledWith({
         do: 'test',
+        savedAt: 'none',
         body: { ...fields, host, port, secure, password: 'for the test' },
       });
       expect(screen.getByRole('status').textContent).toMatch(/sent/i);
@@ -108,6 +120,7 @@ describe('setting up email', () => {
     await press('Save');
     expect(action).toHaveBeenCalledWith({
       do: 'save',
+      savedAt: 'none',
       body: { ...fields, host: 'smtp.example.org', username: 'teacher', password: 'replacement' },
     });
     expect(field('Password').value).toBe('');
@@ -178,6 +191,7 @@ describe('a server with or without a login', () => {
     await press(testEmail);
     expect(action).toHaveBeenCalledWith({
       do: 'test',
+      savedAt: 'none',
       body: {
         host: 'relay.example.org',
         port: 587,
@@ -257,12 +271,14 @@ describe('clear feedback', () => {
   it('keeps Remove, and only that way out, for an account the install has no key for', async () => {
     action.mockResolvedValue({ kind: 'saved', settings: { source: 'none', needsKey: true } });
     show({ ...saved(), needsKey: true });
-    expect(screen.getByText(/CONNECTOR_SECRETS_KEY/)).toBeTruthy();
+    expect(screen.getByText(/whoever runs your server to finish setting it up/)).toBeTruthy();
     await press('Remove');
     await userEvent.click(
       within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove' }),
     );
-    expect(await screen.findByText(/CONNECTOR_SECRETS_KEY/)).toBeTruthy();
+    expect(
+      await screen.findByText(/whoever runs your server to finish setting it up/),
+    ).toBeTruthy();
     expect(screen.queryByRole('radio')).toBeNull();
   });
 
@@ -289,6 +305,19 @@ describe('clear feedback', () => {
     expect(field('Sender name').readOnly).toBe(false);
   });
 
+  it('says that a save may have worked when no answer came, and keeps the password to try again', async () => {
+    action.mockRejectedValue(new Error('no answer'));
+    show(saved());
+    type('App password', 'for the test');
+    await press('Save');
+    expect((await screen.findByRole('alert')).textContent).toBe(UNSURE_MESSAGE);
+    expect(field('App password').value).toBe('for the test');
+    await press(testEmail);
+    expect((await screen.findByRole('alert')).textContent).toMatch(
+      /test email may have been sent\. Check your inbox/,
+    );
+  });
+
   it.each([
     ['sign_in_refused', /password/i],
     ['sender_refused', /sender address/i],
@@ -303,7 +332,7 @@ describe('clear feedback', () => {
 
   it.each([
     ['too_many', /15 minutes/i],
-    ['install_key', /CONNECTOR_SECRETS_KEY/],
+    ['install_key', /whoever runs your server to finish setting it up/],
   ] as const)('explains %s', async (kind, message) => {
     action.mockResolvedValue({ kind });
     show(saved());
@@ -314,7 +343,7 @@ describe('clear feedback', () => {
   it.each([
     [{ source: 'server' }, /set up on the server/i],
     [null, /could not be read/i],
-    [{ source: 'none', needsKey: true }, /CONNECTOR_SECRETS_KEY/],
+    [{ source: 'none', needsKey: true }, /whoever runs your server to finish setting it up/],
   ] as const)('offers no changes when settings are %s', (settings, message) => {
     show(settings);
     expect(screen.getByText(message)).toBeTruthy();

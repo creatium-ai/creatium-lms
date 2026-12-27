@@ -3,7 +3,7 @@
   gap: 28px;
 }
 
-/* The picture fades into the cream, so the words never lie on it. */
+/* The picture fades into the card, so the words never lie on it. */
 .hero {
   position: relative;
   isolation: isolate;
@@ -11,7 +11,8 @@
   align-items: center;
   min-height: 148px;
   overflow: hidden;
-  background: var(--cream);
+  container-type: inline-size;
+  background: var(--surface);
   border-radius: var(--corner);
 }
 
@@ -47,7 +48,7 @@
   gap: 4px;
   align-items: center;
   min-height: 44px;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 500;
   color: var(--teal);
   cursor: pointer;
@@ -72,7 +73,7 @@
 
 .about p {
   padding-bottom: 10px;
-  font-size: 15px;
+  font-size: 16px;
   line-height: 22px;
   color: var(--ink-soft);
   overflow-wrap: anywhere;
@@ -94,6 +95,17 @@
   font-size: 14px;
   line-height: 20px;
   color: var(--ink-soft);
+}
+
+/* On a phone what is said about access stops where the picture begins. */
+.facts li:has(> [data-access]) {
+  max-width: calc(52cqi - 20px);
+  text-wrap: balance;
+}
+
+.facts strong {
+  font-weight: 600;
+  color: var(--ink);
 }
 
 .finished {
@@ -144,8 +156,9 @@
 .go > a,
 .go > [data-go] {
   min-width: 0;
-  min-height: 44px;
-  padding: 0 26px;
+  min-height: 48px;
+  padding: 0 24px;
+  border-radius: var(--button-large);
   font-size: 15px;
 }
 
@@ -180,6 +193,10 @@
     display: revert;
   }
 
+  .facts li:has(> [data-access]) {
+    max-width: none;
+  }
+
   .about {
     display: none;
   }
@@ -187,14 +204,14 @@
   .facts {
     gap: 6px 26px;
     margin-top: 18px;
-    font-size: 15px;
+    font-size: 16px;
     color: var(--ink);
   }
 
   .finished,
   .progress {
     margin-top: 14px;
-    font-size: 15px;
+    font-size: 16px;
   }
 
   .go {
@@ -203,7 +220,7 @@
 
   .go > a,
   .go > [data-go] {
-    padding: 0 30px;
+    padding: 0 28px;
   }
 }
 
@@ -225,7 +242,7 @@
   }
 
   .words h1 {
-    font-size: 21px;
-    line-height: 26px;
+    font-size: 24px;
+    line-height: 30px;
   }
 }

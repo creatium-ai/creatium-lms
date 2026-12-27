@@ -142,6 +142,21 @@ test('the first step is back after the browser goes Back and Forward', async ({
   });
 });
 
+test('its address opened again opens the step it was left on', async ({ page, signInAs }) => {
+  const courses = new CoursesPage(page);
+  const notice = courses.main.getByRole('status').filter({ hasText: RESTORED });
+  await signInAs('author');
+  await courses.startCourse(NAME);
+  await courses.addPage(PAGE);
+  await courses.toPreview(NAME);
+
+  page.once('dialog', (dialog) => void dialog.accept());
+  await page.goto('/admin/courses/new');
+  await expect(notice).toBeVisible();
+  await expect(courses.button(/^Save (as )?draft$/)).toBeVisible();
+  await expect(page).toHaveURL(/step=preview$/);
+});
+
 test('the next person to sign in in the same tab starts from an empty form', async ({
   page,
   signInAs,

@@ -78,6 +78,20 @@ capabilities:
   drop: ["ALL"]
 {{- end -}}
 
+{{/*
+The ready-made courses, exactly as they were given. A mistake in the JSON stops the release here,
+as the API would only write it to its log. The API checks the courses themselves.
+*/}}
+{{- define "open-lms.sampleCourses" -}}
+{{- with trim .Values.sampleCourses -}}
+{{- $file := fromJson . -}}
+{{- if not (and (kindIs "slice" $file.courses) $file.courses) -}}
+{{- fail "sampleCourses must be the text of a JSON file with a list of courses. See docs/deploy.md, \"Ready-made courses for every company\"" -}}
+{{- end -}}
+{{- . -}}
+{{- end -}}
+{{- end -}}
+
 {{/* The public web address: webUrl, else the first web host of the ingress. */}}
 {{- define "open-lms.webUrl" -}}
 {{- if .Values.webUrl -}}
@@ -106,6 +120,9 @@ LMS_NAME: {{ .root.Values.learner.name | quote }}
 {{- if and (get $config "SMTP_HOST") (not (get $config "LMS_WEB_URL")) }}
 {{- fail "Mail settings under config need the web address: set webUrl, a host in ingress.web.hosts, or config.LMS_WEB_URL" }}
 {{- end }}
+{{- if include "open-lms.sampleCourses" .root }}
+LMS_SAMPLE_COURSE_FILE: /run/config/sample-courses.json
+{{- end }}
 {{ toYaml $config }}
 {{- else }}
 PORT: "3000"
@@ -119,6 +136,7 @@ LMS_LOGO_ON_LIGHT: {{ .root.Values.learner.logoOnLight | quote }}
 LMS_FRONT_PAGE: {{ .root.Values.learner.frontPage.enabled | quote }}
 LMS_FRONT_PAGE_MARK: {{ .root.Values.learner.frontPage.mark | quote }}
 LMS_FRONT_PAGE_LINK: {{ .root.Values.learner.frontPage.link | quote }}
+LMS_HOSTED_PRICE: {{ .root.Values.learner.frontPage.hostedPrice | quote }}
 LMS_SIGN_IN_TITLE: {{ .root.Values.learner.signInTitle | quote }}
 LMS_SIGN_IN_TEXT: {{ .root.Values.learner.signInText | quote }}
 LMS_COACH_URL: {{ .root.Values.learner.coach.url | quote }}

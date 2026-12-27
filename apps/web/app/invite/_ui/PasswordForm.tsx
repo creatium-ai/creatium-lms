@@ -3,6 +3,8 @@
 import { Button, TextField } from '@open-lms/maker-ui';
 import { useEffect, useRef, type JSX } from 'react';
 import { NewPassword } from '../../_ui/NewPassword';
+import { useIsClient } from '../../_ui/useIsClient';
+import { useTypedEarly } from '../../_ui/useTypedEarly';
 import * as C from './copy';
 import { Action, Fields, FormFoot, Problem } from './styles';
 import type { PasswordForm as Form } from './usePasswordForm';
@@ -14,6 +16,8 @@ import type { PasswordForm as Form } from './usePasswordForm';
  */
 function Foot({ form }: { form: Form }): JSX.Element {
   const foot = useRef<HTMLDivElement>(null);
+  // Before the page's scripts run, a press would only load the page again.
+  const isReady = useIsClient();
   useEffect(() => {
     if (form.problem) {
       // Not returned: some browsers answer a scroll with a promise, which is no clean-up.
@@ -34,7 +38,13 @@ function Foot({ form }: { form: Form }): JSX.Element {
         </Problem>
       ) : null}
       <Action>
-        <Button type="submit" size="lg" loading={form.sending} busyLabel={C.CREATING}>
+        <Button
+          type="submit"
+          size="lg"
+          loading={form.sending}
+          busyLabel={C.CREATING}
+          disabled={!isReady}
+        >
           {C.CREATE}
         </Button>
       </Action>
@@ -69,6 +79,13 @@ export interface PasswordFormProps {
  */
 export function PasswordForm({ form, email }: PasswordFormProps): JSX.Element {
   const { asksName, passwordOptional } = form.asks;
+  useTypedEarly(
+    (['name', 'password'] as const).map((field) => ({
+      input: form.inputs[field],
+      value: form.typed[field],
+      keep: (typed) => form.type(field, typed),
+    })),
+  );
   return (
     <Fields method="post" onSubmit={form.submit} noValidate>
       {asksName ? <Name form={form} /> : null}

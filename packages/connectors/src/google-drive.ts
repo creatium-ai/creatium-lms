@@ -43,6 +43,7 @@ export const googleDriveProvider = (): PersonalProvider =>
   catalogProvider({
     id: 'google_drive',
     name: 'Google Drive',
+    kinds: ['doc'],
     package: googledrive({}),
     oauth: {
       // Names and links only: with this scope Google refuses to hand over what is in a file.

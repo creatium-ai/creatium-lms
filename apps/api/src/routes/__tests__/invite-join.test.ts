@@ -22,6 +22,7 @@ import {
 import { loadPrincipal } from '../../auth/principal.js';
 import { type LogEntry } from '../../http/request-context.js';
 import { type SignInAccounts } from '../../invites/accounts.js';
+import { accountsOfOneCompany } from '../../my-lms/shared-accounts.js';
 import {
   startFakeKeycloak,
   type FakeKeycloak,
@@ -31,6 +32,7 @@ import { keycloakAccounts } from '../../sign-in-accounts/keycloak.js';
 
 const PASSWORD = 'correct horse battery';
 const BY_CODE = 'lms-signs-in-by-code';
+const INVITED = 'lms-invited';
 const READY = [{ path: 'account', message: 'ready' }];
 
 let w: InviteWorld;
@@ -43,10 +45,12 @@ const secrets: string[] = [];
 beforeAll(async () => {
   w = await openInviteWorld();
   server = await startFakeKeycloak();
-  accounts = keycloakAccounts(server.settings, {
+  const all = keycloakAccounts(server.settings, {
     http: fetchHttp(),
     log: (entry) => w.logged.push(entry),
   });
+  // As the app does: it decides there whether an emailed code works before the invite is opened.
+  accounts = accountsOfOneCompany(() => w.t.db, all);
 });
 
 beforeEach(() => {
@@ -150,6 +154,72 @@ describe('joining through an invite link, in one step', () => {
     expect(errorOf(res.body).details?.[0].path).toBe('body.password');
     expect(first.account.roles).not.toContain(BY_CODE);
     expect((await join(first.token, { password: PASSWORD })).status).toBe(200);
+  });
+});
+
+describe('an invited person who goes to the sign-in page first', () => {
+  it('may use an emailed code at once, and their invite still works', async () => {
+    const first = await invited();
+    expect(first.account.roles).toContain(INVITED);
+    expect(first.account.roles).not.toContain(BY_CODE);
+    expect((await open(first.token)).account).toBe('needs_password');
+    expect((await join(first.token, { password: PASSWORD })).status).toBe(200);
+  });
+
+  it('keeps the account they came into: the link sets no password on it any more', async () => {
+    const first = await invited();
+    // What the sign-in server does once the emailed code was right.
+    first.account.roles = ['default-roles-lms', BY_CODE];
+
+    expect((await open(first.token)).account).toBe('ready');
+    const res = await join(first.token, { password: PASSWORD });
+
+    expect(res.status).toBe(409);
+    expect(first.account.credentials).toEqual([]);
+  });
+
+  it('gets the invite all the same when the sign-in server lacks the role', async () => {
+    const all = server.roles;
+    server.roles = all.filter((role) => role.name !== INVITED);
+    const first = await invited();
+    server.roles = all;
+
+    expect(first.account.roles).not.toContain(INVITED);
+    expect(w.logged.map((line) => line.msg)).toContain('invite account code failed');
+    expect((await join(first.token, { password: PASSWORD })).status).toBe(200);
+  });
+});
+
+describe('the mail to someone who can sign in already', () => {
+  const START = 'Add your name and you can start.';
+
+  it('has no account to make in it, and the inviter is not told', async () => {
+    const first = await invited();
+    expect(mailTo(w, first.email)?.text).toContain(START);
+    await join(first.token, { password: PASSWORD });
+    await changeInvite(w, first.personId, { lastSentAt: new Date(Date.now() - 3_600_000) });
+
+    const res = await as(w, w.itAdmin, { accounts }).post(
+      `/people/${first.personId}/invite/resend`,
+    );
+
+    expect(res.status).toBe(200);
+    const mail = mailTo(w, first.email)?.text;
+    expect(mail).not.toContain(START);
+    expect(mail).toContain('Open the LMS:');
+    secrets.push(tokenIn(mailTo(w, first.email)));
+    expect(JSON.stringify([res.body, w.logged])).not.toMatch(/hasAccount|\bready\b/);
+  });
+
+  it('is the usual one when the sign-in server cannot say', async () => {
+    const first = await invited();
+    await join(first.token, { password: PASSWORD });
+    await changeInvite(w, first.personId, { lastSentAt: new Date(Date.now() - 3_600_000) });
+    server.failing = { status: 500 };
+
+    await as(w, w.itAdmin, { accounts }).post(`/people/${first.personId}/invite/resend`);
+
+    expect(mailTo(w, first.email)?.text).toContain(START);
   });
 });
 
@@ -265,6 +335,8 @@ describe('joining where admins need two-step sign-in', () => {
     server.failing = { roleStatus: 500 };
     const first = await invited('admin');
     expect(first.account.roles).not.toContain('lms-admin');
+    // By email alone they would come in without the second step.
+    expect(first.account.roles).not.toContain(INVITED);
 
     const down = await join(first.token, body);
 

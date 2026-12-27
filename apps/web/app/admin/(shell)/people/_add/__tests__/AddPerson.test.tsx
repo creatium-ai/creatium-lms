@@ -201,10 +201,10 @@ describe('what the API answers', () => {
     expect(await alertText()).toContain(text);
   });
 
-  it('says the form could not be sent when the call itself fails, without the error text', async () => {
+  it('says it may have been saved when no answer comes back, without the error text', async () => {
     action.mockRejectedValue(new Error('secret-detail'));
     await add();
-    expect(await alertText()).toContain('could not be sent');
+    expect(await alertText()).toContain('may or may not have been added. Search for them');
     expect(document.body.textContent).not.toContain('secret-detail');
   });
 

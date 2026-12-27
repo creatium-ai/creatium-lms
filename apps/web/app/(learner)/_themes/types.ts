@@ -1,4 +1,4 @@
-import type { BrandLook, LearnerThemeId } from '@open-lms/contracts';
+import type { BrandLook, CalendarLink, LearnerThemeId } from '@open-lms/contracts';
 import type { LmsRow } from '../../_lms/row';
 import type { ComponentType, ReactNode } from 'react';
 import type { MyCourse, MyCourseList } from '../../_api/my-course';
@@ -83,8 +83,12 @@ export interface SettingsProps {
   connectors: readonly Connector[];
   /** The name of the account the person just came back from connecting. */
   justConnected?: string;
+  /** Google opens their account. */
+  google?: boolean;
   /** Their account's LMSs, once there are two or more. */
   lms?: readonly LmsRow[];
+  /** Left out with an API that has no calendar links yet, and `failed` when it could not be read. */
+  calendar?: CalendarLink | 'failed';
 }
 
 /**
@@ -101,6 +105,10 @@ export interface LearnerTheme {
   picture: string | null;
   /** Which logo reads on its header. */
   ground: Ground;
+  /** Its home shows what all their courses add up to. Left out: the page does not ask for it. */
+  showsTotals?: true;
+  /** With nothing started, the home opens on the course due soonest: its cards start there too. */
+  opensOnSoonest?: true;
   /**
    * The frame around every screen: background, menu and account. It also colors the parts the
    * course player and the messages are built from, which every theme shares. A frame that keeps

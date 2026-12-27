@@ -10,7 +10,7 @@ vi.mock(
   async () => (await import('../../../../../test/next-navigation')).navigationMock,
 );
 
-describe.each(THEMES)('$name', ({ Home, Shell }) => {
+describe.each(THEMES)('$name', ({ id, Home, Shell }) => {
   const COACH: Coach = {
     name: 'Ada',
     image: 'https://images.example.org/ada.png',
@@ -71,9 +71,11 @@ describe.each(THEMES)('$name', ({ Home, Shell }) => {
       expect(document.activeElement).toBe(ask());
     });
 
-    it('opens from the home too, which has no second button in the bar', () => {
+    it('opens from the home too, which shows no second button in the bar', () => {
       open('/learner', COACH);
-      expect(screen.queryByRole('button', { name: 'Ask your coach' })).toBeNull();
+      // Atlas keeps the one in the bar. Its style sheet hides it beside this welcome.
+      const inBar = screen.queryAllByRole('button', { name: 'Ask your coach' });
+      expect(inBar).toHaveLength(id === 'atlas' ? 1 : 0);
       fireEvent.click(screen.getByRole('button', { name: 'Talk to your coach' }));
       expect(sheet()).toBeTruthy();
     });

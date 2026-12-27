@@ -51,7 +51,7 @@ function run(t, { clients = [], answer = JSON.stringify(clients, null, 2), ...se
       KC_CLI_PASSWORD: 'admin-password',
       SIGN_IN_ACCOUNTS_CLIENT_ID: 'lms-accounts',
       SIGN_IN_ACCOUNTS_CLIENT_SECRET: SECRET,
-      ROLES: '[ {\n  "name" : "lms-signs-in-by-code"\n} ]',
+      ROLES: '[ {\n  "name" : "lms-signs-in-by-code"\n}, {\n  "name" : "lms-invited"\n} ]',
       ...settings,
     },
   });
@@ -114,13 +114,15 @@ test('takes on a client made by hand with the guide, which has the secret that i
   assert.match(calls[1], /^update clients\/client-1 -s attributes\."lms\.invite-client"=true /);
 });
 
-test('adds the mark for accounts without a password to a realm that lacks it, and only then', (t) => {
+test('adds the marks for accounts without a password to a realm that lacks them, and only then', (t) => {
   const roles = (calls) => calls.filter((call) => /^\w+ roles /.test(call));
-  const [get, create, ...rest] = roles(run(t, { clients: [OURS], ROLES: '[ ]' }).calls);
-  assert.match(get, /^get roles -q search=lms-signs-in-by-code /);
-  assert.match(create, /^create roles -s name=lms-signs-in-by-code /);
-  assert.deepEqual(rest, []);
-  assert.equal(roles(run(t, { clients: [OURS] }).calls).length, 1);
+  const asked = roles(run(t, { clients: [OURS], ROLES: '[ ]' }).calls);
+  for (const mark of ['lms-signs-in-by-code', 'lms-invited']) {
+    assert.ok(asked.shift().startsWith(`get roles -q search=${mark} `));
+    assert.ok(asked.shift().startsWith(`create roles -s name=${mark} `));
+  }
+  assert.deepEqual(asked, []);
+  assert.equal(roles(run(t, { clients: [OURS] }).calls).length, 2);
 });
 
 // The same shape as ours: the reader of a SCIM bridge, for example (docs/scim.md).

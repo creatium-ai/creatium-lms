@@ -1,6 +1,7 @@
 import {
   accessWith,
   finishSignIn,
+  refusesApp,
   revokeToken,
   signInUrl,
   type Access,
@@ -12,6 +13,7 @@ import {
   ConnectorError,
   type ConnectorFailure,
   type PersonalProvider,
+  type RecordKind,
   type SourceRecord,
 } from './types.js';
 
@@ -35,6 +37,7 @@ export type Read = (endpoint: string, input: Record<string, unknown>) => Promise
 export interface CatalogSource {
   id: string;
   name: string;
+  kinds: readonly RecordKind[];
   package: CatalogPackage;
   /** The narrowest scopes that work. The package's own ones are never used: they can write. */
   oauth: Omit<OAuthSettings, 'authorizeUrl' | 'tokenUrl'>;
@@ -173,8 +176,10 @@ export function catalogProvider(source: CatalogSource): PersonalProvider {
   return {
     id: source.id,
     name: source.name,
+    kinds: source.kinds,
     signInUrl: (ask) => signInUrl(settings, ask),
     finish: (app, answer, signal) => finishSignIn(settings, app, answer, signal),
+    refusesApp: (app, returnUrl, signal) => refusesApp(settings, app, returnUrl, signal),
     open: (app, token, renewed) => ({
       check: async (signal) => {
         const access = await accessWith(settings, app, token, { signal, renewed });

@@ -1,4 +1,4 @@
-// Runs the real password reset script against a stand-in for Keycloak's admin CLI.
+// Runs the real start scripts for a realm against a stand-in for Keycloak's admin CLI.
 import { strict as assert } from 'node:assert';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -6,7 +6,6 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import process from 'node:process';
 
-const SCRIPT = resolve('deploy/keycloak/apply-password-reset.sh');
 const FAKE = resolve('scripts/__tests__/fake-keycloak.mjs');
 const slashes = (path) => path.replaceAll('\\', '/');
 
@@ -24,7 +23,10 @@ export const oldRealm = (realm = {}) => ({
 });
 
 /** One start with these settings. `state` is what Keycloak holds before, and `after` once done. */
-export function applyReset(t, state, settings = {}) {
+export const applyReset = (t, state, settings) =>
+  applyScript(t, 'apply-password-reset.sh', state, settings);
+
+export function applyScript(t, script, state, settings = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'password-reset-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   writeFileSync(join(dir, 'realm.json'), JSON.stringify(state));
@@ -34,7 +36,7 @@ export function applyReset(t, state, settings = {}) {
     { mode: 0o700 },
   );
   const { PATH, SYSTEMROOT } = process.env;
-  const done = spawnSync('bash', ['-x', SCRIPT], {
+  const done = spawnSync('bash', ['-x', resolve('deploy/keycloak', script)], {
     encoding: 'utf8',
     env: {
       SYSTEMROOT,

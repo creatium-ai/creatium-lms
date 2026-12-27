@@ -13,6 +13,7 @@ import {
   type NotOffered,
   type ReadModules,
   saveCourseModules,
+  type SaveModulesResult,
   type SaveRefusal,
   type SentCopy,
   type SentItem,
@@ -23,9 +24,14 @@ import {
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
+import { logFinished } from '../learning/log-events.js';
+import { type LtiContext } from '../lti/context.js';
+import { mayOpenAt, toolsAreOff } from '../lti/opens-at.js';
 import { actorOf } from '../people/answer.js';
 import { noSuchCourse, notOpenable, toContent, toContentValues } from './course-shapes.js';
+import { toPageValues } from './page-values.js';
 import { linkShown } from './link-shown.js';
+import { openedOverHttp, openedWhileOff, toolGone } from './tool-lesson-refusals.js';
 
 const ACCESS = 'courses.manage';
 const PATH = '/courses/:courseId/modules';
@@ -40,6 +46,7 @@ const REFUSALS: Record<SaveRefusal, () => ApiError> = {
   not_an_item: conflict('What this course plays cannot be part of a course with modules yet'),
   unknown: () => new ApiError('not_found', 'A module or an item is not in this course'),
   kind_in_use: conflict('People have started this item, so its kind cannot change'),
+  no_such_page: () => new ApiError('not_found', 'There is no such page'),
   not_launchable: conflict('A published course needs an item, and every video needs its length'),
 };
 
@@ -85,12 +92,14 @@ export async function toCourseModules(
 // The database writes ids in lower case, and here they are compared as text.
 const known = (id: string | undefined) => (id === undefined ? {} : { id: id.toLowerCase() });
 
-const toItemContent = (content: ItemContentInput): ItemContentValues => ({
-  ...toContentValues(content),
-  ...linkShown(content),
-  kind: content.kind,
-  contentUrl: content.url,
-});
+function toItemContent(content: ItemContentInput): ItemContentValues {
+  if (content.kind === 'page') {
+    return toPageValues(content);
+  }
+  const { kind, url } = content;
+  // A tool without an address takes that of the tool.
+  return { ...toContentValues(content), ...linkShown(content), kind, contentUrl: url ?? '' };
+}
 
 const toSentItem = ({ id, title = '', description, content }: SavedItem): SentItem => ({
   ...known(id),
@@ -131,7 +140,26 @@ function registerRead(api: Api, db: () => Database): void {
   });
 }
 
-function registerSave(api: Api, db: () => Database): void {
+function refusalOf(
+  result: Exclude<SaveModulesResult, { status: 'saved' }>,
+  sent: readonly SavedModule[],
+  lti: () => LtiContext,
+): ApiError {
+  switch (result.status) {
+    case 'not_openable':
+      return notOpenable(result.item);
+    case 'not_offered':
+      return notOffered(result.at);
+    case 'no_such_tool':
+      return toolGone(result.at);
+    case 'tool_not_openable':
+      return (toolsAreOff(lti) ? openedWhileOff : openedOverHttp)(sent, result.at);
+    default:
+      return REFUSALS[result.status]();
+  }
+}
+
+function registerSave(api: Api, db: () => Database, lti: () => LtiContext): void {
   api.route({
     method: 'put',
     path: PATH,
@@ -145,25 +173,22 @@ function registerSave(api: Api, db: () => Database): void {
       'modules_changed',
       'item_not_openable',
       'library_item_unavailable',
+      'lti_unavailable',
     ],
     handler: async ({ principal, params, body, log, requestId }) => {
       const result = await saveCourseModules(db(), actorOf(principal, requestId), {
         courseId: params.courseId,
         revision: body.revision,
         modules: body.modules.map(toSentModule),
+        mayOpenAt: mayOpenAt(lti),
       });
-      if (result.status === 'not_openable') {
-        throw notOpenable(result.item);
-      }
-      if (result.status === 'not_offered') {
-        throw notOffered(result.at);
-      }
       if (result.status !== 'saved') {
-        throw REFUSALS[result.status]();
+        throw refusalOf(result, body.modules, lti);
       }
       if (result.counts) {
         const { courseId, revision } = result.course;
         log({ level: 'info', msg: 'course modules changed', courseId, revision, ...result.counts });
+        logFinished(log, principal.organisationId, courseId, result.finished);
       }
       return toCourseModules(db(), principal.organisationId, result.course);
     },
@@ -171,7 +196,11 @@ function registerSave(api: Api, db: () => Database): void {
 }
 
 /** The modules of a course with the items in them, read and saved as one list. */
-export function registerCourseModuleRoutes(api: Api, db: () => Database): void {
+export function registerCourseModuleRoutes(
+  api: Api,
+  db: () => Database,
+  lti: () => LtiContext,
+): void {
   registerRead(api, db);
-  registerSave(api, db);
+  registerSave(api, db, lti);
 }

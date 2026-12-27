@@ -9,10 +9,16 @@ import {
   CompanySlug,
   ConfirmCompanySignUpBody,
   ConfirmCompanySignUpResponse,
+  GoogleCompanyBody,
 } from '@open-lms/contracts';
 import { cookies } from 'next/headers';
+import { z } from 'zod';
 import { askSignUp } from '../_api/company-sign-up';
+import { askGoogleCompany } from '../_api/google-sign-in';
+import { forgetGoogleCompany, googleCompanyIn } from '../_lms/google-company';
 import { keepWanted } from '../_lms/wanted-lms';
+import { problemOf, type Problem } from './problems';
+import { forgetProof, keepProof, proofOf } from './proof';
 
 const invalid = (path: PropertyKey | undefined) => ({
   ok: false as const,
@@ -55,12 +61,57 @@ export async function checkCode(value: unknown, company: unknown) {
   if (answer.ok && 'existing' in answer.data && wanted.success) {
     keepWanted(await cookies(), wanted.data);
   }
+  if (answer.ok && 'proof' in answer.data) {
+    keepProof(await cookies(), body.data.id, answer.data.proof);
+  }
   return answer;
 }
 
+const Confirming = z.looseObject({ id: z.string(), proof: z.string().optional() });
+
+/** After a reload the page has no proof any more, so the one kept for the same request is used. */
+async function withKeptProof(value: unknown): Promise<unknown> {
+  const asked = Confirming.safeParse(value).data;
+  if (!asked || asked.proof !== undefined) {
+    return value;
+  }
+  const proof = proofOf(await cookies(), asked.id);
+  return proof ? { ...asked, proof } : value;
+}
+
+/** After these the person starts again from an earlier step, with a new code. */
+const STARTS_AGAIN: readonly Problem[] = ['code', 'taken', 'name', 'slug', 'email'];
+
 export async function confirmCompany(value: unknown) {
-  const body = ConfirmCompanySignUpBody.safeParse(value);
-  return body.success
-    ? askSignUp('/confirm', ConfirmCompanySignUpResponse, body.data)
-    : invalid(body.error.issues[0]?.path[0]);
+  const body = ConfirmCompanySignUpBody.safeParse(await withKeptProof(value));
+  if (!body.success) {
+    return invalid(body.error.issues[0]?.path[0]);
+  }
+  const answer = await askSignUp('/confirm', ConfirmCompanySignUpResponse, body.data);
+  if (answer.ok || STARTS_AGAIN.includes(problemOf(answer.failure))) {
+    forgetProof(await cookies(), body.data.id);
+  }
+  return answer;
+}
+
+/** Another email was asked for, so the proof of the one before is not needed any more. */
+export async function forgetSignUpProof(id: unknown): Promise<void> {
+  if (typeof id === 'string') {
+    forgetProof(await cookies(), id);
+  }
+}
+
+/** For someone Google has proved the address of. The ticket comes from the cookie, never the page. */
+export async function makeGoogleCompany(value: unknown) {
+  const jar = await cookies();
+  const { ticket } = googleCompanyIn(jar) ?? {};
+  const body = GoogleCompanyBody.safeParse({ ...Object(value), ticket });
+  if (!body.success) {
+    return invalid(body.error.issues[0]?.path[0]);
+  }
+  const answer = await askGoogleCompany(body.data);
+  if (answer.ok) {
+    forgetGoogleCompany(jar);
+  }
+  return answer;
 }

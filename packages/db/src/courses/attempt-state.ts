@@ -1,5 +1,6 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { type Database } from '../sign-in.js';
+import { type ChangeSeen, type LearningEvent, learningEvents } from './events.js';
 import { addUpEnrolment, FIRST_COMPLETION } from './items/total.js';
 import { rowsOf, timeText } from './raw.js';
 
@@ -12,6 +13,8 @@ export interface AttemptState {
   startedAt: Date;
   lastActivityAt: Date;
   completedAt: Date | null;
+  /** What the change that returned this did for the first time. Left out when that is nothing. */
+  events?: LearningEvent[];
 }
 
 export interface AttemptRow {
@@ -54,7 +57,7 @@ export const ACTIVITY_EVERY = sql`interval '1 hour'`;
 // would lock the row on every progress report.
 const NOTE_ACTIVITY = sql`
   learner_of_change as (
-    select e.user_id, e.organisation_id from changed join enrolments e on e.id = changed.enrolment_id
+    select e.user_id, e.organisation_id, e.course_id from changed join enrolments e on e.id = changed.enrolment_id
   ),
   first_activity as (
     insert into learner_activity (user_id, organisation_id, last_active_at)
@@ -70,10 +73,29 @@ const NOTE_ACTIVITY = sql`
     returning learner_activity.user_id
   )`;
 
-interface ChangedRow extends AttemptRow {
+interface ChangedRow extends AttemptRow, ChangeSeen {
   enrolmentId: string;
-  ofItem: boolean;
+  finished: boolean;
 }
+
+// `earlier` is the row as it was before this statement. An item's attempt is held by then, so that
+// is what the last change left. A course's first launch may wait here for another one, and then
+// only `is_new` tells which of the two made the row.
+const WHAT_CHANGED = sql`
+  select changed."id", changed."progress", changed."timeSpentSeconds", changed."positionSeconds",
+         changed."startedAt", changed."lastActivityAt", changed."completedAt",
+         changed.enrolment_id::text as "enrolmentId", changed.item_id::text as "itemId",
+         l.organisation_id::text as "organisationId", l.user_id::text as "userId",
+         l.course_id::text as "courseId",
+         changed.is_new and earlier.id is null as "began",
+         earlier.id is not null
+           and changed.video_id is distinct from earlier.state->>'videoId' as "replaced",
+         changed.item_id is not null and changed.completed_at is not null
+           and earlier.completed_at is null as "itemDone",
+         exists (select 1 from first_completion) as "finished"
+  from changed
+  cross join learner_of_change l
+  left join attempts earlier on earlier.id = changed."id"::uuid`;
 
 /**
  * Changes one attempt, copies a first completion to the enrolment and notes that the person was
@@ -86,16 +108,17 @@ export async function changeAttempt(db: Database, change: SQL): Promise<AttemptS
     sql`with changed as (${change}),
         ${FIRST_COMPLETION},
         ${NOTE_ACTIVITY}
-        select "id", "progress", "timeSpentSeconds", "positionSeconds",
-               "startedAt", "lastActivityAt", "completedAt",
-               enrolment_id::text as "enrolmentId", item_id is not null as "ofItem"
-        from changed`,
+        ${WHAT_CHANGED}`,
   );
-  if (row?.ofItem) {
-    await addUpEnrolment(db, row.enrolmentId);
+  if (!row) {
+    return undefined;
   }
-  return row && toAttemptState(row);
+  const ofCourse = row.finished ? row.id : undefined;
+  const finished = row.itemId === null ? ofCourse : await addUpEnrolment(db, row.enrolmentId);
+  const events = learningEvents(row, finished);
+  return { ...toAttemptState(row), ...(events.length > 0 && { events }) };
 }
 
 export const RETURNING_ATTEMPT: SQL = sql`returning ${ATTEMPT_COLUMNS},
-  attempts.enrolment_id, attempts.item_id, attempts.completed_at`;
+  attempts.enrolment_id, attempts.item_id, attempts.completed_at, attempts.xmax = 0 as is_new,
+  attempts.state->>'videoId' as video_id`;

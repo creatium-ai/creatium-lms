@@ -1,4 +1,4 @@
-import { act, cleanup, screen } from '@testing-library/react';
+import { act, cleanup, createEvent, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { signedInAs } from '../../../../test/me';
 import { resetNavigation } from '../../../../test/next-navigation';
@@ -88,6 +88,26 @@ describe('the admin sign-in page', () => {
       returnTo: '/admin/people',
       email: 'asha@example.com',
     });
+  });
+
+  it('says it under the field when what was typed is no email, and sends nothing', async () => {
+    await openSignIn({ kind: 'known', password: true, providers: [] });
+    const email = screen.getByLabelText<HTMLInputElement>('Work email');
+    const form = email.form!;
+    const goesOn = (): boolean => {
+      const submit = createEvent.submit(form);
+      fireEvent(form, submit);
+      return !submit.defaultPrevented;
+    };
+    // The browser's own message would lie over the button.
+    expect(form.noValidate).toBe(true);
+    fireEvent.change(email, { target: { value: 'not-an-email' } });
+    expect(goesOn()).toBe(false);
+    expect(screen.getByRole('alert').textContent).toMatch(/not an email address/);
+    expect(document.activeElement).toBe(email);
+    fireEvent.change(email, { target: { value: 'asha@example.com' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(goesOn()).toBe(true);
   });
 
   it('goes straight to Google or the company sign-in, and leaves a typed email out', async () => {

@@ -1,11 +1,13 @@
 import { type ItemKind } from '@open-lms/contracts';
 import { type Database } from '@open-lms/db';
+import { reasonOf } from '../../errors.js';
 import { silentLog, type Log, type LogEntry } from '../../http/request-context.js';
 import { getLearnerProfile } from '../profile/profile.service.js';
 import { buildContextPacket, type ContextPacketResult } from './build-context-packet.js';
 import { findGrantedSources } from './consent.queries.js';
 import { installModeOf } from './install-mode.js';
-import { type ContextRecords } from './packet-rules.js';
+import { recordsFor, type FetchRecords } from './launch-records.js';
+import { recordFieldsOf, type ContextRecords, type RecordField } from './packet-rules.js';
 import { findPolicy } from './policy.queries.js';
 
 export interface AssembleInput {
@@ -15,8 +17,8 @@ export interface AssembleInput {
   attemptId: string;
   resultUrl: string;
   locale?: string;
-  /** Fetched by connectors for this launch. */
-  records?: ContextRecords;
+  /** Asked only for the fields that the admin and the learner both allow. */
+  fetchRecords?: FetchRecords;
   now: Date;
   /** Usually `contextInstallMode(process.env)`; unset or unknown is `internal-only`. */
   installMode?: string;
@@ -50,14 +52,31 @@ export async function assembleContextPacket(
   db: Database,
   input: AssembleInput,
 ): Promise<AssembledPacket> {
-  const { log = silentLog, ...rest } = input;
-  const result = await assemble(db, rest);
+  const { log = silentLog } = input;
+  const result = await assemble(db, input, log);
   log(outcomeOf(input.item, result));
   return result;
 }
 
-async function assemble(db: Database, input: Omit<AssembleInput, 'log'>): Promise<AssembledPacket> {
-  const { organisationId, userId, installMode, ...launch } = input;
+// Records are an extra: when they cannot be read, the packet goes without them.
+async function readRecords(
+  { fetchRecords, item }: AssembleInput,
+  fields: readonly RecordField[],
+  log: Log,
+): Promise<ContextRecords> {
+  if (!fetchRecords || fields.length === 0) {
+    return {};
+  }
+  try {
+    return await recordsFor(fields, fetchRecords);
+  } catch (err) {
+    log({ level: 'error', msg: 'context records failed', itemId: item.id, error: reasonOf(err) });
+    return {};
+  }
+}
+
+async function assemble(db: Database, input: AssembleInput, log: Log): Promise<AssembledPacket> {
+  const { organisationId, userId, installMode, item, attemptId, resultUrl, locale, now } = input;
   // Nothing about the learner is even read on an install that may send nothing.
   const mode = installModeOf(installMode);
   if (mode === 'internal-only') {
@@ -68,14 +87,22 @@ async function assemble(db: Database, input: Omit<AssembleInput, 'log'>): Promis
     return { ok: false, reason: 'not-found' };
   }
   const [policy, granted] = await Promise.all([
-    findPolicy(db, { organisationId, itemId: launch.item.id }),
+    findPolicy(db, { organisationId, itemId: item.id }),
     findGrantedSources(db, { organisationId, userId }),
   ]);
+  const allowed = policy?.allowedFields ?? [];
+  const consents = new Set(granted);
+  const records = await readRecords(input, recordFieldsOf(new Set(allowed), consents), log);
   return buildContextPacket({
-    ...launch,
+    item,
+    attemptId,
+    resultUrl,
+    locale,
+    now,
     profile,
-    policy: policy?.allowedFields ?? [],
-    consents: new Set(granted),
+    policy: allowed,
+    consents,
+    records,
     installMode: mode,
   });
 }

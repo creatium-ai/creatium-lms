@@ -7,8 +7,7 @@ import { changePersonAction } from '../_actions/actions';
 import type { ChangeResult } from '../_actions/change';
 import { changedBehindYou, type PersonAction } from './rules';
 
-/** The call never reached the web server, or the page is older than the server's code. */
-export type SentResult = ChangeResult | { kind: 'not_sent' };
+export type SentResult = ChangeResult;
 
 export interface Outcome {
   action: PersonAction;
@@ -40,12 +39,16 @@ async function send(id: string, action: PersonAction): Promise<SentResult> {
   try {
     return await changePersonAction(id, action);
   } catch {
-    return { kind: 'not_sent' };
+    // The request may have arrived and been carried out: only its answer is known to be lost.
+    return { kind: 'unreachable' };
   }
 }
 
-/** Sends one change at a time for one person and keeps how it ended. */
-export function usePersonChanges(person: Person): PersonChanges {
+/**
+ * Sends one change at a time for one person and keeps how it ended. `onStart` runs as each one goes
+ * out, for what the page says that the change can make untrue.
+ */
+export function usePersonChanges(person: Person, onStart?: () => void): PersonChanges {
   const router = useRouter();
   const busy = useRef(false);
   const [pending, setPending] = useState<PersonAction | null>(null);
@@ -60,6 +63,7 @@ export function usePersonChanges(person: Person): PersonChanges {
       busy.current = true;
       setPending(action);
       setOutcome(null);
+      onStart?.();
       const result = await send(person.id, action);
       busy.current = false;
       setPending(null);
@@ -70,7 +74,7 @@ export function usePersonChanges(person: Person): PersonChanges {
       }
       return result;
     },
-    [person, router],
+    [person, router, onStart],
   );
   const clear = useCallback(() => setOutcome(null), []);
   return { pending, outcome, stale, run, clear };

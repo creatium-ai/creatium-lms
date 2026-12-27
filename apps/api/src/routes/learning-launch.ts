@@ -7,7 +7,6 @@ import {
 } from '@open-lms/contracts';
 import {
   type Alongside,
-  type CourseKindName,
   type Database,
   keepSignedLaunch,
   launchCourse,
@@ -17,7 +16,9 @@ import {
   OPENED_ITEM_KINDS,
 } from '@open-lms/db';
 import { cmi5Launch } from '../cmi5/launch.js';
+import { type Log } from '../http/request-context.js';
 import { type Api } from '../http/route.js';
+import { afterLearning, giveNextIn } from '../next-courses/give.js';
 import { type LtiContext } from '../lti/context.js';
 import { startLti } from '../lti/open-launch.js';
 import { isScoredLink, scoredLink, type Scoring } from '../modules/context/scored-link.js';
@@ -27,7 +28,10 @@ import { launchAnswer } from './launch-answer.js';
 import { REFUSED } from './learning-refusals.js';
 
 // A coach or roleplay opens through its own launch, which hands it the learner's context.
-const PLAYED_KINDS: readonly CourseKindName[] = [...OPENED_ITEM_KINDS, 'lti'];
+const PLAYED_KINDS = OPENED_ITEM_KINDS;
+
+const isTool = ({ course, item }: Pick<Launched, 'course' | 'item'>): boolean =>
+  (item ?? course).kind === 'lti';
 
 /** What the kinds of content need to be opened, beside the database. */
 export interface Players {
@@ -39,12 +43,13 @@ export interface Players {
 
 interface Servers extends Players {
   db: () => Database;
+  log: Log;
 }
 
 type Launched = Extract<LaunchResult, { status: 'launched' }>;
 
 async function answerOf(servers: Servers, request: LaunchRequest, launched: Launched) {
-  const answer = await launchAnswer(servers.db(), request, launched);
+  const answer = await launchAnswer(servers.db(), request, launched, servers.log);
   if (!answer) {
     throw REFUSED.changed();
   }
@@ -66,7 +71,7 @@ async function launched(
   const cmi5 = cmi5Launch(servers.scorm, request.userId);
   const result = await launch(async (tx, started) => {
     // Refused before anything is kept: without the LTI settings the course must not count as begun.
-    if (started.course.kind === 'lti') {
+    if (isTool(started)) {
       servers.lti();
     }
     await scorm.open(tx, started);
@@ -78,10 +83,10 @@ async function launched(
   if (result.status !== 'launched') {
     throw result.status === 'not_found' ? noSuchCourse() : REFUSED[result.status]();
   }
+  await afterLearning(servers.log, result.attempt.events, giveNextIn(servers.db()));
   const answer = await answerOf(servers, request, result);
   const learner = { organisationId: request.organisationId, id: request.userId };
-  const start =
-    result.course.kind === 'lti' ? await startLti(servers.lti(), learner, result) : undefined;
+  const start = isTool(result) ? await startLti(servers.lti(), learner, result) : undefined;
   return {
     ...(start && { lti: start }),
     ...answer,
@@ -100,10 +105,10 @@ export function registerLaunch(api: Api, db: () => Database, players: Players): 
     access: 'signed-in',
     params: CourseParams,
     response: LaunchResponse,
-    handler: async ({ principal, params }) => {
+    handler: async ({ principal, params, log }) => {
       const { organisationId, id: userId } = principal;
       const request = { organisationId, userId, ...params, kinds: PLAYED_KINDS };
-      const { item: _item, ...answer } = await launched(servers, request, (alongside) =>
+      const { item: _item, ...answer } = await launched({ ...servers, log }, request, (alongside) =>
         launchCourse(db(), request, alongside),
       );
       return answer;
@@ -118,10 +123,12 @@ export function registerLaunch(api: Api, db: () => Database, players: Players): 
     params: ItemParams,
     query: ItemLaunchQuery,
     response: ItemLaunchResponse,
-    handler: ({ principal, params, query }) => {
+    handler: ({ principal, params, query, log }) => {
       const { organisationId, id: userId } = principal;
       const request = { organisationId, userId, ...params, ...query, kinds: PLAYED_KINDS };
-      return launched(servers, request, (alongside) => launchItem(db(), request, alongside));
+      return launched({ ...servers, log }, request, (alongside) =>
+        launchItem(db(), request, alongside),
+      );
     },
   });
 }

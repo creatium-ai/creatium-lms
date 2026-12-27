@@ -1,8 +1,10 @@
-import { and, asc, eq, ilike, notExists, sql } from 'drizzle-orm';
+import { and, asc, eq, notExists, sql } from 'drizzle-orm';
+import { hasText } from '../search-text.js';
 import { recordAudit, type Transaction } from '../audit.js';
 import { faultOf, FOREIGN_KEY_VIOLATION } from '../db-fault.js';
 import { coverColumns } from '../courses/cover.js';
-import { likePattern, toPage, type Page } from '../courses/paging.js';
+import { notDeleted } from '../courses/not-deleted.js';
+import { toPage, type Page } from '../courses/paging.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import {
@@ -41,7 +43,7 @@ export function coursesOf(db: Database, pathId: string) {
     })
     .from(learningPathCourses)
     .innerJoin(courses, eq(courses.id, learningPathCourses.courseId))
-    .where(eq(learningPathCourses.pathId, pathId))
+    .where(and(eq(learningPathCourses.pathId, pathId), notDeleted))
     .orderBy(asc(learningPathCourses.position), asc(courses.id));
 }
 
@@ -80,7 +82,7 @@ export async function listPaths(
     .where(
       and(
         eq(learningPaths.organisationId, organisationId),
-        search ? ilike(learningPaths.title, likePattern(search)) : undefined,
+        search ? hasText(learningPaths.title, search) : undefined,
         after
           ? sql`(${sortTitle}, ${learningPaths.id}) > (${after.title}, ${after.id})`
           : undefined,

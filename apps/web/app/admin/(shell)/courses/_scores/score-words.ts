@@ -1,4 +1,4 @@
-import type { ReportedScore } from '@open-lms/contracts';
+import { scorePercent, type ReportedScore } from '@open-lms/contracts';
 
 /** What content reported about how well someone did, ready to be read. */
 export interface Score {
@@ -13,20 +13,13 @@ export interface Score {
 }
 
 const VERDICT = { passed: 'Passed', failed: 'Failed' } as const;
-const WHOLE = 100;
-/** Digits a fraction is good for: 0.29 * 100 is 28.999999999999996. */
-const SURE_DIGITS = 12;
-
-/** Rounded down, so 100% is only said of all of it. It may be under 0% or over 100%. */
-const percentText = (share: number): string =>
-  `${Math.floor(Number((share * WHOLE).toPrecision(SURE_DIGITS)))}%`;
 
 const pointsText = (points: number): string =>
   `${points.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${points === 1 ? 'point' : 'points'}`;
 
 function amountOf({ scaled, raw }: ReportedScore): string | null {
   if (scaled !== null) {
-    return percentText(scaled);
+    return `${scorePercent(scaled)}%`;
   }
   // Nobody knows out of how many, so that is not said.
   return raw === null ? null : pointsText(raw);
@@ -62,8 +55,9 @@ export function scoreText(score: Score): string {
     : (amount ?? verdict ?? '');
 }
 
-/** The same in a line that says other things too. */
-export const scoreNote = (score: Score): string => `Score: ${scoreText(score)}`;
+/** The same in a line that says other things too, with the lesson it is from. */
+export const scoreNote = (score: Score): string =>
+  `Score${score.lesson === null ? '' : ` in ${score.lesson}`}: ${scoreText(score)}`;
 
 export const SCORES_COPY = { lesson: 'Lesson', score: 'Score' } as const;
 export const scoresCount = (count: number): string => `${count} scores`;

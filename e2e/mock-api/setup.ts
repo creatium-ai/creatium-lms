@@ -21,6 +21,9 @@ const setupFor = (token: string): Setup => {
   return setups.get(token) ?? (token.startsWith('new-admin') ? fresh : finished);
 };
 
+const isStale = (current: Setup, { version, previousName = current.name }: CompleteSetup) =>
+  version !== current.version || previousName !== current.name;
+
 export async function answerSetup(req: IncomingMessage, res: ServerResponse): Promise<void> {
   const token = tokenOf(req);
   if (!permissionsNow(token).includes('platform.manage')) {
@@ -32,9 +35,10 @@ export async function answerSetup(req: IncomingMessage, res: ServerResponse): Pr
   if (req.method !== 'PUT') {
     return send(res, failure('not_found'));
   }
-  const { name, choices, finish, version } = (await readJson(req)) as CompleteSetup;
+  const body = (await readJson(req)) as CompleteSetup;
+  const { name, choices, finish, version } = body;
   const current = setupFor(token);
-  if (version !== current.version) {
+  if (isStale(current, body)) {
     return send(res, failure('conflict'));
   }
   const next: Setup = { ...current, name, choices: choices ?? current.choices };

@@ -425,8 +425,183 @@
     {
       "idx": 60,
       "version": "7",
-      "when": 1798161881440,
-      "tag": "0060_signed_launches",
+      "when": 1798160739866,
+      "tag": "0060_lesson_pages",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1798176996542,
+      "tag": "0061_record_position",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1798181411790,
+      "tag": "0062_company_arrivals",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1798185426399,
+      "tag": "0063_coaches_may_use",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1798185918243,
+      "tag": "0064_ready_made_apps",
+      "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1798195757355,
+      "tag": "0065_search_without_accents",
+      "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1798207753641,
+      "tag": "0066_active_course",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1798214902735,
+      "tag": "0067_google_accounts",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1798216750220,
+      "tag": "0068_search_in_lessons",
+      "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1798242614406,
+      "tag": "0069_rule_coverage_check",
+      "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1798252938604,
+      "tag": "0070_access_ends",
+      "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1798258946828,
+      "tag": "0071_video_captions",
+      "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1798260663203,
+      "tag": "0072_mcp_tool_groups",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1798265516721,
+      "tag": "0073_mail_queue",
+      "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1798266019743,
+      "tag": "0074_course_emails",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1798282144308,
+      "tag": "0075_tool_lessons",
+      "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1798282173000,
+      "tag": "0076_lessons_open_in_order",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1798287930924,
+      "tag": "0077_search_checklists",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1798293329689,
+      "tag": "0078_assistant_group_roles",
+      "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1798296074127,
+      "tag": "0079_deleted_courses",
+      "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1798297359448,
+      "tag": "0080_calendar_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1798313165992,
+      "tag": "0081_page_of_gone_course",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1798316325419,
+      "tag": "0082_course_after_a_course",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1798316541594,
+      "tag": "0083_completion_marks",
+      "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1798326968410,
+      "tag": "0084_due_reminders",
+      "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1798400317764,
+      "tag": "0090_signed_launches",
       "breakpoints": true
     }
   ]

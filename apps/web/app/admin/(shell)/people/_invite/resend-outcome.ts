@@ -13,10 +13,8 @@ export type Resent =
 
 const said = (text: string, reload = false): Resent => ({ kind: 'said', text, reload });
 
-export function resentOf(result: ResendResult | { kind: 'not_sent' }): Resent {
+export function resentOf(result: ResendResult): Resent {
   switch (result.kind) {
-    case 'not_sent':
-      return said(C.NOT_SENT);
     case 'wait':
       return said(C.waitCopy(result.until === null ? null : clockTime(result.until)));
     case 'refused':
@@ -35,11 +33,11 @@ export function resentOf(result: ResendResult | { kind: 'not_sent' }): Resent {
     : { kind: 'link', link: result.link, because: result.mail };
 }
 
-/** Asks for a new invite for one person. A request that never left is an answer too. */
+/** Asks for a new invite for one person. No answer at all is an answer too. */
 export async function askResend(personId: string): Promise<Resent> {
   try {
     return resentOf(await resendInviteAction(personId));
   } catch {
-    return resentOf({ kind: 'not_sent' });
+    return said(C.INVITE_REFUSED.unreachable);
   }
 }

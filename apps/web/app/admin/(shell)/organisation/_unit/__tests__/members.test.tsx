@@ -127,14 +127,8 @@ describe('adding people to a unit', () => {
     expect(screen.getAllByRole('alert')).toHaveLength(1);
   });
 
-  it.each([
-    ['was not placed', () => answer({ kind: 'not_placed' })],
-    [
-      'could not be sent',
-      () => vi.mocked(changeMemberAction).mockRejectedValue(new TypeError('no connection')),
-    ],
-  ])('keeps the person who %s, to try again without a new search', async (_, fail) => {
-    fail();
+  it('keeps the person who was not placed, to try again without a new search', async () => {
+    answer({ kind: 'not_placed' });
     const shown = open([]);
     await pick(shown);
     await shown.user.click(add());
@@ -162,12 +156,14 @@ describe('adding people to a unit', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('says so when the change could not be sent', async () => {
+  it('says the change may have been saved when no answer comes back, and offers to look', async () => {
     vi.mocked(changeMemberAction).mockRejectedValue(new TypeError('no connection'));
     const shown = open([]);
     await pick(shown);
     await shown.user.click(add());
-    expect((await screen.findByRole('alert')).textContent).toContain('could not be sent');
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('may or may not have been saved');
+    expect(within(alert).getByRole('button', { name: 'Reload' })).toBeTruthy();
   });
 });
 

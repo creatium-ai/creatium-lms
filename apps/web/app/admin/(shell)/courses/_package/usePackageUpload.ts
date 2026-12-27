@@ -11,6 +11,8 @@ export interface PackageUpload extends PackageState {
   /** For a screen reader: what just happened, when nothing else on the page says it. */
   said: string;
   choose: (file: File) => void;
+  /** Sends the same file again, from its start. */
+  retry: () => void;
   cancel: () => void;
   /** From what was added back to choosing. */
   again: () => void;
@@ -21,6 +23,7 @@ export function usePackageUpload(use: PackageUse): PackageUpload {
   const [state, setState] = useState(START);
   const [said, setSaid] = useState('');
   const current = useRef<AbortController | null>(null);
+  const chosen = useRef<File | null>(null);
   // Leaving the page ends the sending.
   useEffect(() => () => current.current?.abort(), []);
 
@@ -28,6 +31,7 @@ export function usePackageUpload(use: PackageUse): PackageUpload {
     current.current?.abort();
     const mine = new AbortController();
     current.current = mine;
+    chosen.current = file;
     setSaid('');
     void runPackage({
       ...use,
@@ -38,6 +42,11 @@ export function usePackageUpload(use: PackageUse): PackageUpload {
       onChange: setState,
     });
   };
+  const retry = () => {
+    if (chosen.current) {
+      choose(chosen.current);
+    }
+  };
   const cancel = () => {
     current.current?.abort();
     setState(START);
@@ -47,5 +56,5 @@ export function usePackageUpload(use: PackageUse): PackageUpload {
     setState(START);
     setSaid(C.next);
   };
-  return { ...state, said, choose, cancel, again };
+  return { ...state, said, choose, retry, cancel, again };
 }

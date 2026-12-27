@@ -1,21 +1,8 @@
-import {
-  NewPersonBody,
-  ROLES,
-  type ImportOutcome,
-  type ImportReason,
-  type Role,
-} from '@open-lms/contracts';
-import { type ImportedPerson } from '@open-lms/db';
+import { type ImportOutcome, type ImportReason } from '@open-lms/contracts';
+import { type ImportedChange, type ImportedPerson, type PersonHere } from '@open-lms/db';
+import { readCells, type Known } from './cells.js';
+import { judgeHere } from './judge-here.js';
 import { type ImportLine } from './lines.js';
-import { type FindTeam } from './teams.js';
-
-/** What the lines are held against. */
-export interface Known {
-  /** Emails someone in the organisation has already. */
-  taken: ReadonlySet<string>;
-  findTeam: FindTeam;
-  mayGive: (role: Role) => boolean;
-}
 
 export interface Judged {
   line: ImportLine;
@@ -23,68 +10,53 @@ export interface Judged {
   reason?: ImportReason;
   /** Whom to add, for `new` only. */
   person?: ImportedPerson;
+  /** What to change, for `changed` only. */
+  change?: ImportedChange;
 }
 
-const DisplayName = NewPersonBody.shape.displayName;
-const NO_ROLE = ['', 'learner'];
-// The names the API uses, and those the admin pages show for them.
-const ROLE_NAMES: ReadonlyMap<string, Role> = new Map<string, Role>([
-  ...ROLES.map((role) => [role, role] as const),
-  ['it admin', 'it_admin'],
-  ['creator', 'author'],
-]);
-
-type Read<T> = { is: T } | ImportReason;
-
-function readName(typed: string): Read<string | null> {
-  if (typed === '') {
-    return { is: null };
+function judgeKnown(line: ImportLine, here: PersonHere, known: Known): Judged {
+  const found = judgeHere(line, here, known);
+  if (found === undefined) {
+    return { line, outcome: 'existing' };
   }
-  const name = DisplayName.safeParse(typed);
-  return name.success ? { is: name.data } : 'invalid_name';
+  return typeof found === 'string'
+    ? { line, outcome: 'refused', reason: found }
+    : { line, outcome: 'changed', change: found };
 }
 
-function readRole(typed: string, { mayGive }: Known): Read<Role | undefined> {
-  const name = typed.toLowerCase();
-  if (NO_ROLE.includes(name)) {
-    return { is: undefined };
-  }
-  const role = ROLE_NAMES.get(name);
-  if (!role) {
-    return 'unknown_role';
-  }
-  return mayGive(role) ? { is: role } : 'role_not_allowed';
+const DUPLICATE = { outcome: 'refused', reason: 'duplicate' } as const;
+
+/** What becomes of each line. Without `updateExisting`, no more is read of someone who is here. */
+export function judgeAll(
+  lines: readonly ImportLine[],
+  known: Known,
+  updateExisting: boolean,
+): Judged[] {
+  // Someone can be named twice without the same email twice: once by their name in a sync.
+  const seen = new Set<string>();
+  return lines.map((line) => {
+    const id = updateExisting && line.email && known.here.get(line.email)?.id;
+    if (id && seen.has(id)) {
+      return { line, ...DUPLICATE };
+    }
+    if (id) {
+      seen.add(id);
+    }
+    return judge(line, known, updateExisting);
+  });
 }
 
-function readTeam(typed: string, { findTeam }: Known): Read<string | undefined> {
-  if (typed === '') {
-    return { is: undefined };
-  }
-  const team = findTeam(typed);
-  return typeof team === 'string' ? team : { is: team.id };
-}
-
-/** What becomes of one line. Someone who is here already stays as they are, whatever else it says. */
-export function judge(line: ImportLine, known: Known): Judged {
-  const { email, problem, cells } = line;
+function judge(line: ImportLine, known: Known, updateExisting: boolean): Judged {
+  const { email, problem } = line;
   if (email === undefined) {
     return { line, outcome: 'refused', reason: problem };
   }
-  if (known.taken.has(email)) {
-    return { line, outcome: 'existing' };
+  const here = known.here.get(email);
+  if (here) {
+    return updateExisting ? judgeKnown(line, here, known) : { line, outcome: 'existing' };
   }
-  const name = readName(cells.name);
-  const role = readRole(cells.role, known);
-  const unit = readTeam(cells.team, known);
-  if (typeof name === 'string') {
-    return { line, outcome: 'refused', reason: name };
-  }
-  if (typeof role === 'string') {
-    return { line, outcome: 'refused', reason: role };
-  }
-  if (typeof unit === 'string') {
-    return { line, outcome: 'refused', reason: unit };
-  }
-  const person = { email, displayName: name.is, role: role.is, unitId: unit.is };
-  return { line, outcome: 'new', person };
+  const cells = readCells(line, known);
+  return typeof cells === 'string'
+    ? { line, outcome: 'refused', reason: cells }
+    : { line, outcome: 'new', person: { email, ...cells } };
 }

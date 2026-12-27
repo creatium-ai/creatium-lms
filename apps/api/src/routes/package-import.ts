@@ -5,7 +5,7 @@ import {
   checkCompanyStorage,
   type AuditActor,
   type Database,
-  type PlaceRefusal,
+  type LessonsRefusal,
 } from '@open-lms/db';
 import { ApiError, reasonOf } from '../errors.js';
 import { type Log } from '../http/request-context.js';
@@ -13,6 +13,7 @@ import { type RawBody } from '../http/raw-body.js';
 import { companiesSignUp } from '../my-lms/settings.js';
 import { collisionKey } from '../scorm/package/entry-name.js';
 import {
+  type FoundPackage,
   type ImportedPackage,
   importPackage,
   type Launchable,
@@ -22,11 +23,12 @@ import {
 import { DEFAULT_LIMITS } from '../scorm/package/limits.js';
 import { PackageRefused } from '../scorm/package/problems.js';
 import { MAX_UPLOADS_OF_ONE, receiveUpload, type UploadRules } from '../scorm/package/receive.js';
+import { type StoredFile } from '../scorm/package/store-files.js';
 import { type ObjectStore } from '../storage/object-store.js';
-import { type Place, refusedPlace } from './package-place.js';
+import { type AskedPlace, type Place, refusedPlace } from './package-place.js';
 
 /** What the record of every package holds, of whichever kind. */
-export interface StoredPackage extends Place {
+export interface StoredPackage extends AskedPlace {
   id: string;
   totalBytes: number;
   storagePrefix: string;
@@ -40,11 +42,18 @@ export interface PackageRow {
   fileCount: number;
 }
 
-type Added<R> = { status: 'added'; package: R } | { status: PlaceRefusal };
+/** What an upload became. `itemIds` is there when it holds several lessons, one for each. */
+export interface Taken<R> {
+  package: R;
+  itemIds?: string[];
+}
+
+type Added<R> = ({ status: 'added' } & Taken<R>) | { status: LessonsRefusal };
 
 /** The answer to an upload into a course made of modules. */
 export interface UploadedItem<S> {
   itemId: string;
+  itemIds?: string[];
   package: S;
   course: CourseModules;
 }
@@ -55,19 +64,21 @@ export interface PackageUpload<L extends Launchable, R extends PackageRow, S> {
   /** What people call the kind. */
   label: string;
   manifest: PackageManifest<L>;
+  /** Refuses a package that cannot go there, before any of it is stored. */
+  check?: (found: FoundPackage<L>, place: Place) => void;
   add: (db: Database, actor: AuditActor, stored: StoredPackage, launch: L) => Promise<Added<R>>;
   shape: ZodType<S, S>;
   itemShape: ZodType<UploadedItem<S>, UploadedItem<S>>;
   toShape: (row: R) => NoInfer<S>;
 }
 
-interface Target extends Place {
+interface Target extends AskedPlace {
   store: ObjectStore;
   actor: AuditActor;
   log: Log;
 }
 
-const refusal = ({ code, problems }: PackageRefused): ApiError =>
+export const refusal = ({ code, problems }: PackageRefused): ApiError =>
   new ApiError(
     code === 'too_large' ? 'payload_too_large' : 'package_refused',
     problems[0].message,
@@ -85,22 +96,26 @@ const leftover =
       error: reasonOf(err),
     });
 
-const storedAs = (
-  ids: Pick<StoredPackage, 'id' | 'courseId' | 'target' | 'storagePrefix'>,
-  { files, totalBytes }: ImportedPackage<Launchable>,
-): StoredPackage => ({
-  ...ids,
-  totalBytes,
-  files: files.map(({ name, size, contentType }) => ({
+/** The files of a package as its record lists them. */
+export const listedFiles = (files: readonly StoredFile[]): StoredPackage['files'] =>
+  files.map(({ name, size, contentType }) => ({
     path: name,
     pathKey: collisionKey(name),
     size,
     contentType,
-  })),
+  }));
+
+const storedAs = (
+  ids: Pick<StoredPackage, 'id' | 'courseId' | 'deletionSeen' | 'target' | 'storagePrefix'>,
+  { files, totalBytes }: ImportedPackage<Launchable>,
+): StoredPackage => ({
+  ...ids,
+  totalBytes,
+  files: listedFiles(files),
 });
 
 /** Where companies sign themselves up, no single one may take every place there is. */
-const uploadRules = (owner: string): UploadRules => ({
+export const uploadRules = (owner: string): UploadRules => ({
   maxBytes: DEFAULT_LIMITS.maxUploadBytes,
   owner,
   ...(companiesSignUp(process.env) ? { mostOfOwner: MAX_UPLOADS_OF_ONE } : {}),
@@ -112,8 +127,8 @@ async function addPackage<L extends Launchable, R extends PackageRow, S>(
   db: Database,
   into: Target,
   body: RawBody,
-): Promise<R> {
-  const { actor, courseId, store } = into;
+): Promise<Taken<R>> {
+  const { actor, courseId, deletionSeen, store, target } = into;
   const id = randomUUID();
   const prefix = packagePrefix(upload.kind, actor.organisationId, courseId, id);
   const onLeftover = leftover(upload.kind, into, id);
@@ -123,21 +138,24 @@ async function addPackage<L extends Launchable, R extends PackageRow, S>(
   const imported = await importPackage({
     zipPath: received.path,
     manifest: upload.manifest,
-    beforeStore: roomFor,
+    beforeStore: (found) => {
+      upload.check?.(found, into);
+      return roomFor(found.totalBytes);
+    },
     store,
     prefix,
     onLeftover,
   }).finally(() => received.discard());
   let kept = false;
   try {
-    const { target } = into;
-    const stored = storedAs({ id, courseId, target, storagePrefix: prefix }, imported);
+    const ids = { id, courseId, deletionSeen, target, storagePrefix: prefix };
+    const stored = storedAs(ids, imported);
     const result = await upload.add(db, actor, stored, imported.launch);
     if (result.status !== 'added') {
       throw refusedPlace(result.status);
     }
     kept = true;
-    return result.package;
+    return result;
   } finally {
     if (!kept) {
       await store.deletePrefix(prefix).catch(onLeftover);
@@ -151,15 +169,16 @@ export async function takeIn<L extends Launchable, R extends PackageRow, S>(
   db: Database,
   target: Target,
   body: RawBody,
-): Promise<R> {
+): Promise<Taken<R>> {
   const { log, courseId } = target;
   try {
-    const row = await addPackage(upload, db, target, body);
-    const { id: packageId, itemId, version, fileCount } = row;
+    const taken = await addPackage(upload, db, target, body);
+    const { id: packageId, itemId, version, fileCount } = taken.package;
     const msg = `${upload.kind} package added`;
     const item = itemId === null ? {} : { itemId };
-    log({ level: 'info', msg, courseId, ...item, packageId, version, fileCount });
-    return row;
+    const lessons = taken.itemIds ? { lessons: taken.itemIds.length } : {};
+    log({ level: 'info', msg, courseId, ...item, ...lessons, packageId, version, fileCount });
+    return taken;
   } catch (err) {
     throw told(upload.kind, target, err);
   }

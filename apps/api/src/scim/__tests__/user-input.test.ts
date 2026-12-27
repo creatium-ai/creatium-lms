@@ -17,6 +17,15 @@ it('keeps a disabled account disabled on an unrelated PATCH', () => {
   expect(userPatch(start, { Operations })).toMatchObject({ active: false, displayName: 'Ada' });
 });
 
+it('takes the removal of active for neither on nor off, also beside an operation that sets it', () => {
+  const start = userInput({ userName: 'login@example.test' });
+  const Operations = [
+    { op: 'replace', path: 'active', value: false },
+    { op: 'remove', path: 'active' },
+  ];
+  expect(userPatch(start, { Operations }).active).toBe(false);
+});
+
 it('accepts up to 20 emails in a User or a PATCH value', () => {
   const userName = 'login@example.test';
   const emails = Array.from({ length: 20 }, (_, i) => ({ value: `user${i}@example.test` }));

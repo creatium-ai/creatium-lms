@@ -26,13 +26,24 @@ test('the web app finds the marks it looks for in the page that emails a code', 
 
 test('the web app and the add-on mean the same when the password is asked for first', () => {
   const java = read('deploy/keycloak/email-code/java/openlms/signin/ByPassword.java');
-  const web = ['auth/sign-in/route.ts', '_auth/sign-in-ways.ts'].map((path) =>
+  const web = ['_auth/begin.ts', '_auth/sign-in-ways.ts'].map((path) =>
     read(`apps/web/app/${path}`),
   );
   for (const [at, name] of ['lms_use_password', 'X-LMS-Use-Password'].entries()) {
     assert.ok(java.includes(name), name);
     assert.ok(web[at].includes(name), name);
   }
+});
+
+test("the web app, the page and its script mean the same by a company's look", () => {
+  const theme = 'deploy/keycloak/themes/open-lms/login';
+  const script = read(`${theme}/resources/js/company-look.js`);
+  assert.ok(script.includes("'lms_company'"));
+  assert.match(read('apps/web/app/_auth/oidc.ts'), /COMPANY_PARAM = 'lms_company'/);
+  assert.ok(script.includes("getElementById('lms-web')"));
+  assert.match(read(`${theme}/footer.ftl`), /<div id="lms-web" hidden data-url=/);
+  // Without the brackets FreeMarker compares the empty text, not the client.
+  assert.ok(read(`${theme}/footer.ftl`).includes('((client.clientId)!"") == "lms-web"'));
 });
 
 test('every message a page or mail uses exists, and none is left over', () => {

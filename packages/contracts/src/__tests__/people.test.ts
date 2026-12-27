@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import {
   ListedPerson,
   NewPersonBody,
@@ -190,19 +191,49 @@ describe('Person', () => {
   });
 
   it('pages as a list and the cursor of the next page, if any', () => {
-    const listed = { ...person, teams: { items: [], total: 0 }, learning: null };
+    const listed = { ...person, teams: { items: [], total: 0 }, unitRoles: [], learning: null };
     expect(ok(PeoplePage, { items: [listed], nextCursor: null })).toBe(true);
     expect(ok(PeoplePage, { items: [listed] })).toBe(false);
   });
 
-  it('lists a person with their teams and how far they are', () => {
+  it('lists a person with their teams, the teams they manage and how far they are', () => {
     const listed = {
       ...person,
       teams: { items: [{ id: ID, name: 'Sales' }], total: 4 },
+      unitRoles: [{ role: 'manager', items: [{ id: ID, name: 'Sales' }], total: 1 }],
       learning: { given: 6, done: 5, lastActiveAt: '2026-12-01T10:00:00.000Z' },
     };
     expect(ListedPerson.parse(listed)).toEqual(listed);
     expect(ok(ListedPerson, person)).toBe(false);
     expect(ok(ListedPerson, { ...listed, learning: { given: 6, done: 5 } })).toBe(false);
+  });
+});
+
+describe('hidden direction characters in a name', () => {
+  const OVERRIDES = '\u202A\u202B\u202C\u202D\u202E\u2066\u2067\u2068\u2069';
+  const nameOf = (displayName: string) =>
+    NewPersonBody.safeParse({ email: 'ana@example.org', displayName }).data?.displayName;
+
+  it('are taken out of a new name and of a changed one', () => {
+    expect(nameOf(`Ana ${OVERRIDES}Lima`)).toBe('Ana Lima');
+    expect(PersonChangesBody.parse({ displayName: '\u202Egnp.exe' }).displayName).toBe('gnp.exe');
+  });
+
+  it('leave the length limits where the API document reads them', () => {
+    const { properties } = z.toJSONSchema(NewPersonBody, { io: 'input' });
+    expect(properties?.displayName).toMatchObject({ type: 'string', minLength: 1, maxLength: 200 });
+  });
+
+  it('leave no name when there is nothing else', () => {
+    expect(nameOf(` ${OVERRIDES} `)).toBeUndefined();
+  });
+
+  it.each([
+    ['a Persian joiner', 'علی\u200Cرضا'],
+    ['a joined emoji', 'Sam 👩\u200D💻'],
+    ['direction marks', 'דנה\u200F Cohen\u200E'],
+    ['an Arabic letter mark', 'سارة\u061C'],
+  ])('keep %s', (_what, name) => {
+    expect(nameOf(name)).toBe(name);
   });
 });

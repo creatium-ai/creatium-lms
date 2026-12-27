@@ -1,18 +1,10 @@
 import { useRef, useState, type RefObject } from 'react';
 import { parseEmails } from '../(shell)/people/_invite/parse-emails';
 import { PEOPLE as C } from './copy';
+import type { TypedEmail, TypedEmails, useTypedEmails } from './useTypedEmails';
 
-export interface TypedEmail {
-  text: string;
-  /** Whether it is an address. */
-  ok: boolean;
-}
-
-export interface EmailList {
+export interface EmailList extends TypedEmails {
   field: RefObject<HTMLTextAreaElement | null>;
-  emails: readonly TypedEmail[];
-  /** What is typed and is no chip yet. */
-  draft: string;
   /** For a screen reader: what just became a chip. */
   said: string;
   type: (text: string) => void;
@@ -33,10 +25,12 @@ function added(emails: readonly TypedEmail[], text: string): readonly TypedEmail
 }
 
 /** `onChange` runs when an address was added or removed, so an old complaint can go. */
-export function useEmails(onChange: () => void): EmailList {
+export function useEmails(
+  typed: ReturnType<typeof useTypedEmails>,
+  onChange: () => void,
+): EmailList {
   const field = useRef<HTMLTextAreaElement>(null);
-  const [emails, setEmails] = useState<readonly TypedEmail[]>([]);
-  const [draft, setDraft] = useState('');
+  const { emails, draft, change } = typed;
   const [said, setSaid] = useState('');
   const focus = () => field.current?.focus();
   return {
@@ -44,11 +38,10 @@ export function useEmails(onChange: () => void): EmailList {
     emails,
     draft,
     said,
-    type: setDraft,
+    type: (text) => change({ draft: text }),
     take: (text) => {
       const next = added(emails, text);
-      setDraft('');
-      setEmails(next);
+      change({ emails: next, draft: '' });
       if (next !== emails) {
         onChange();
         const wrong = next.slice(emails.length).find((one) => !one.ok);
@@ -58,7 +51,7 @@ export function useEmails(onChange: () => void): EmailList {
     },
     remove: (index) => {
       onChange();
-      setEmails(emails.filter((_, at) => at !== index));
+      change({ emails: emails.filter((_, at) => at !== index) });
       // The button that was pressed is gone.
       focus();
     },

@@ -1,5 +1,7 @@
 import { expect, test } from '../../../fixtures/test';
+import { expectClearOfTabs } from '../../../helpers/clear-of-tabs';
 import { controlCourses, courseRequests } from '../../../helpers/courses-api';
+import { expectEvenSpace } from '../../../helpers/layout';
 import { noMockApi } from '../../../helpers/mock-api';
 import { controlPeople } from '../../../helpers/people-api';
 import { expectSound } from '../../../helpers/sound';
@@ -14,6 +16,10 @@ test('an admin unpublishes a course after being asked', async ({ page, signInAs 
   await signInAs('admin');
   await courses.openCourse(COURSES.link);
   await courses.openTab('Details');
+  // The place for a message is always there, and takes no room until it has one.
+  const place = courses.details.locator('> :last-child');
+  await expect(place).toHaveCSS('height', '0px');
+  await expect(place).toHaveCSS('margin-bottom', '0px');
   await courses.button('Unpublish').click();
   await expectSound(page);
   await courses.confirm('Unpublish').click();
@@ -22,6 +28,26 @@ test('an admin unpublishes a course after being asked', async ({ page, signInAs 
   ).toBeVisible();
   await expect(courses.button('Next: review')).toBeVisible();
 });
+
+for (const [name, height] of Object.entries({ usual: 844, short: 640 })) {
+  test(`that a course is unpublished is brought into view: ${name} height`, async ({
+    page,
+    signInAs,
+    isMobile,
+  }) => {
+    const courses = new CoursesPage(page);
+    await page.setViewportSize({ width: isMobile ? 390 : 1440, height });
+    await signInAs('admin');
+    await courses.openCourse(COURSES.link);
+    await courses.openTab('Details');
+    await courses.button('Unpublish').click();
+    await courses.confirm('Unpublish').click();
+    await expect(courses.confirm('Unpublish')).toHaveCount(0);
+    await expect(courses.details.getByText('Published', { exact: true })).toHaveCount(0);
+    await expectClearOfTabs(courses.details.getByRole('status').filter({ hasText: 'Unpublished' }));
+    await expectSound(page);
+  });
+}
 
 test('the link for learners is copied from the page of a published course only', async ({
   page,
@@ -74,6 +100,9 @@ test('a coach course is renamed without touching what it opens', async ({ page, 
   await courses.button('Save changes').click();
   await expect(courses.heading('Feedback with a coach')).toBeVisible();
   await expect(result).toBeVisible();
+  const trail = courses.main.getByRole('navigation', { name: 'Breadcrumb' });
+  const top = trail.locator('..');
+  await expectEvenSpace(trail, trail.locator('+ div > *'), top.locator('+ *'));
 });
 
 test('the type of a course people have started is kept', async ({ page, signInAs }) => {

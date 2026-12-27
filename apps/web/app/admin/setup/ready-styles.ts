@@ -26,12 +26,23 @@ export const Card = styled('div')(({ theme }) => ({
   borderRadius: 28,
   textAlign: 'center',
   '& h1': { marginTop: 38, fontSize: 38 },
-  [PHONE]: { padding: '10px 10px 28px', '& h1': { marginTop: 28, fontSize: 27 } },
+  [PHONE]: { padding: '10px 10px 28px', '& h1': { marginTop: 28, fontSize: 28 } },
 }));
 
 export const Frame = styled('div')({
   height: 'clamp(230px, 100dvh - 470px, 366px)',
   [PHONE]: { height: 'clamp(300px, 100dvh - 330px, 392px)' },
+});
+
+export const NotSaved = styled('div')({
+  display: 'grid',
+  gap: 10,
+  maxWidth: 520,
+  margin: '18px auto 0',
+  textAlign: 'start',
+  // Not hidden, or a screen reader would miss the words that come into it.
+  '&:empty': { position: 'absolute', margin: 0 },
+  [PHONE]: { maxWidth: 'none', '&:not(:empty)': { margin: '16px 14px 0' } },
 });
 
 export const Address = styled('div')(({ theme }) => ({
@@ -41,7 +52,7 @@ export const Address = styled('div')(({ theme }) => ({
   alignItems: 'center',
   gap: '2px 14px',
   marginTop: 14,
-  fontSize: 15,
+  fontSize: 16,
   lineHeight: 1.55,
   color: SOFT,
   '& > span': { minWidth: 0, overflowWrap: 'anywhere' },
@@ -55,14 +66,14 @@ export const Address = styled('div')(({ theme }) => ({
     borderRadius: 4,
     fontSize: 14,
     lineHeight: 1.55,
-    fontWeight: 400,
+    fontWeight: 450,
     letterSpacing: 0,
     color: theme.maker.surface.action,
     textDecoration: 'underline',
     ...QUIET_LINE,
     '& svg': { display: 'none' },
   },
-  [PHONE]: { gap: '2px 10px', marginTop: 10, fontSize: 13, '&& > button': { fontSize: 13 } },
+  [PHONE]: { gap: '2px 10px', marginTop: 10, fontSize: 15, '&& > button': { fontSize: 14 } },
 }));
 
 export const Ways = styled('div')({
@@ -80,10 +91,10 @@ export const Open = styled(ShellLink)(({ theme: { maker, typography } }) => ({
   alignItems: 'center',
   justifyContent: 'center',
   boxSizing: BOX,
-  minHeight: 46,
+  minHeight: 48,
   letterSpacing: 0,
   padding: '0 31px',
-  borderRadius: 999,
+  borderRadius: 12,
   background: maker.surface.action,
   color: maker.scale.paper.white,
   textDecoration: 'none',
@@ -97,9 +108,9 @@ export const Other = styled(ShellLink)(({ theme: { maker, typography } }) => ({
   alignItems: 'center',
   ...reach(6),
   padding: '6px 2px',
-  fontSize: 13.5,
+  fontSize: 14,
   lineHeight: 1.55,
-  fontWeight: 400,
+  fontWeight: 450,
   letterSpacing: 0,
   color: maker.surface.action,
   ...QUIET_LINE,

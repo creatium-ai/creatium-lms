@@ -42,7 +42,7 @@ describe('what is said once a change of who is in a unit has an answer', () => {
   it('uses the tree’s own words where the reason is the same', () => {
     expect(memberResultCopy({ kind: 'refused' }, 'Ada')).toContain('no longer have permission');
     expect(memberResultCopy({ kind: 'failed', requestId: 'req-7' }, 'Ada')).toContain('req-7');
-    expect(memberResultCopy({ kind: 'not_sent' }, 'Ada')).toContain('could not be sent');
+    expect(memberResultCopy({ kind: 'unreachable' }, 'Ada')).toContain('may or may not have been');
   });
 
   it('counts only a change that was made as done', () => {

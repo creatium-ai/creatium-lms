@@ -22,10 +22,8 @@ test('a web page is called that in the list, the filter and the course, where it
   const courses = new CoursesPage(page);
   await signInAs('author');
   await courses.open(`${OWN_PATH}?q=price`);
-  await courses.openView();
   await courses.filter('Type').click();
   await courses.option('Web page').click();
-  await courses.dialogButton('Done').click();
   await expect(page).toHaveURL(/type=link/);
   await expect(courses.course('Handling price objections')).toContainText('Web page');
 

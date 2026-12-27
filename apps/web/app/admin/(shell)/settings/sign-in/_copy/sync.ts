@@ -6,7 +6,7 @@ export const ADDRESS = {
   label: 'SCIM address',
   copy: 'Copy address',
   unknown:
-    'This install has not been told its sync address. It is the public address of the LMS API followed by /scim/v2. Whoever runs your install knows it, and can set SCIM_BASE_URL on the web app to show it here.',
+    'This install has not been told its sync address. It is the public address of the LMS API followed by /scim/v2. Whoever runs your server knows it, and can make it show here.',
 } as const;
 
 export const TOKENS = 'Tokens';
@@ -61,6 +61,9 @@ export const DONE = { revoked: 'The token was revoked.' } as const;
 
 /** A token by the name it was given, or said to have none. */
 export const nameOf = (label: string | null): string => label ?? NO_NAME;
+/** In a sentence, where one with no name needs the time it was made to be told from another. */
+export const calledBy = (label: string | null, made: string): string =>
+  label ?? `with no name, created ${made}`;
 export const revokeLabel = (name: string): string => `Revoke the token ${name}`;
 export const revokeTitle = (name: string): string => `Revoke the token ${name}?`;
 export const REVOKE_TEXT =

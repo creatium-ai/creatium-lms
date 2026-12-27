@@ -49,7 +49,9 @@ jobs:
       - name: Make room on the disk
         run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
       - name: Install the LMS
-        run: docker compose up -d --build --wait --wait-timeout 900
+        run: |
+          docker compose up -d --build --wait --wait-timeout 900
+          bash scripts/__tests__/wait-for-code-step.sh 'turned on' "$(docker compose ps -q keycloak)"
       - name: The API stays up while the database restarts
         timeout-minutes: 4
         run: |
@@ -103,6 +105,33 @@ jobs:
           nohup python3 -m http.server 5005 --directory "$site" > /dev/null 2>&1 &
           curl -fsS --retry 10 --retry-connrefused --retry-delay 1 -o /dev/null http://localhost:5005/tour.webm
       - run: pnpm --filter @open-lms/e2e test:e2e:real-install ${{ inputs.only == 'packages in every browser' && 'other-browsers' || '' }}
+      - name: Turn on emailed sign-in codes
+        if: inputs.only != 'packages in every browser'
+        timeout-minutes: 7
+        run: |
+          # The mail catcher shares the API's network.
+          for setting in LMS_EMAIL_CODE=true SMTP_HOST=api SMTP_PORT=1025 MAIL_FROM=no-reply@example.test; do
+            export "${setting?}"
+            echo "$setting" >> "$GITHUB_ENV"
+          done
+          docker compose up -d --no-deps --wait --wait-timeout 300 keycloak
+          page='http://localhost:8080/realms/lms/protocol/openid-connect/auth?client_id=lms-web&response_type=code&scope=openid'
+          page+="&code_challenge_method=S256&code_challenge=$(printf 'a%.0s' {1..43})"
+          page+='&redirect_uri=http%3A%2F%2Flocalhost%3A3000%2Fauth%2Fcallback'
+          offered() { curl -s -m 10 -o /dev/null -D - "$page" | grep -qi '^x-lms-code-sign-in: 1'; }
+          for _ in {1..60}; do
+            if offered; then break; fi
+            sleep 3
+          done
+          offered
+          # Keycloak asks any other host for an encrypted connection, and the catcher has none.
+          docker compose exec -T -e KC_CLI_PASSWORD="$KEYCLOAK_ADMIN_PASSWORD" keycloak \
+            /opt/keycloak/bin/kcadm.sh update realms/lms -s 'smtpServer.starttls="false"' \
+            --no-config --server http://localhost:8080 --realm master --user admin
+          # The web app and the API keep what the sign-in page offers for a minute.
+          sleep 65
+      - run: pnpm --filter @open-lms/e2e test:e2e:real-install emailed-codes
+        if: inputs.only != 'packages in every browser'
       # Docker restarts everything at once and ignores `depends_on`, just as after a reboot.
       - name: Everything comes back after a restart of Docker
         timeout-minutes: 8

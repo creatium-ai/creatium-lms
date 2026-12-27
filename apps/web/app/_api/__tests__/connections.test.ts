@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { connection } from '../../../test/connections';
 import type { ApiCallContext } from '../call';
 import {
+  answerCoaches,
   finishConnection,
   listMyConnections,
   removeConnection,
@@ -36,7 +37,7 @@ describe('my connections, as the web server asks for them', () => {
   it('starts a sign-in, finishes it and disconnects', async () => {
     const url = 'https://accounts.example.test/sign-in';
     const start = api({ url });
-    expect(await startConnection('google_drive', start.context)).toEqual({
+    expect(await startConnection({ provider: 'google_drive' }, start.context)).toEqual({
       ok: true,
       data: { url },
     });
@@ -56,9 +57,30 @@ describe('my connections, as the web server asks for them', () => {
     expect(remove.sent()[0]).toBe('DELETE');
   });
 
+  it('says which line about coaches the person saw, and sends their later answer', async () => {
+    const start = api({ url: 'https://accounts.example.test/sign-in' });
+    await startConnection({ provider: 'linear', coachesNotice: 'v1' }, start.context);
+    expect(start.sent()[1]).toBe(`${BASE}/me/connectors/linear/sign-in?coachesNotice=v1`);
+    const answer = api(null, 204);
+    expect(await answerCoaches('linear', { allowed: false }, answer.context)).toMatchObject({
+      ok: true,
+    });
+    expect(answer.sent()).toEqual([
+      'PUT',
+      `${BASE}/me/connectors/linear/coaches`,
+      '{"allowed":false}',
+    ]);
+    const wrong = api(null, 204);
+    expect(await answerCoaches('linear', {}, wrong.context)).toMatchObject({ ok: false });
+    expect(await answerCoaches('../x', { allowed: true }, wrong.context)).toMatchObject({
+      ok: false,
+    });
+    expect(wrong.send).not.toHaveBeenCalled();
+  });
+
   it.each(['../courses', 'a/b', '', 'Google'])('never puts %j in an address', async (provider) => {
     const { context, send } = api(refusal, 404);
-    expect(await startConnection(provider, context)).toMatchObject({ ok: false });
+    expect(await startConnection({ provider }, context)).toMatchObject({ ok: false });
     expect(await removeConnection(provider, context)).toMatchObject({ ok: false });
     expect(send).not.toHaveBeenCalled();
   });

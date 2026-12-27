@@ -16,6 +16,14 @@ vi.mock('../../_actions/actions', () => ({
 }));
 
 const SECRET = 'scim_secret-value';
+const OTHER_ID = '5f0c9c55-3c1b-4a0e-9a55-0f5a1c6d7e02';
+const SHOWN = {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+} as const;
 const card = (items: ScimToken[]) => (
   <SyncCard view={{ address: null, tokens: { kind: 'list', items } }} />
 );
@@ -116,7 +124,7 @@ describe('making a token', () => {
     expect(document.body.innerHTML).not.toContain(SECRET);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.getAllByText('The token was made.').length).toBeGreaterThan(0);
-    expect(document.activeElement).toBe(button('Create token'));
+    await waitFor(() => expect(document.activeElement).toBe(button('Create token')));
     await actor.click(button('Create token'));
     expect(dialog().getByRole<HTMLInputElement>('textbox', { name: 'Name' }).value).toBe('');
     expect(document.body.innerHTML).not.toContain(SECRET);
@@ -127,7 +135,9 @@ describe('making a token', () => {
     show();
     await make('Okta');
     expect(await dialog().findByText(/^Keep the name to 200 characters/)).toBeTruthy();
-    expect(document.activeElement).toBe(dialog().getByRole('textbox', { name: 'Name' }));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(dialog().getByRole('textbox', { name: 'Name' })),
+    );
   });
 
   it('says why no token was made, and stays open', async () => {
@@ -150,6 +160,17 @@ describe('revoking a token', () => {
     expect(confirmation().getByText(/refused from its next request/)).toBeTruthy();
     await user().click(confirmation().getByRole('button', { name: 'Cancel' }));
     expect(revokeTokenAction).not.toHaveBeenCalled();
+  });
+
+  it('tells tokens with no name apart by when they were made', async () => {
+    const ONE = aToken({ label: null, createdAt: '2025-03-04T10:05:00.000Z' });
+    const OTHER = aToken({ id: OTHER_ID, label: null, createdAt: '2025-06-07T11:20:00.000Z' });
+    show([OTHER, ONE]);
+    const made = (moment: string) =>
+      `Revoke the token with no name, created ${new Date(moment).toLocaleString('en-GB', SHOWN)}`;
+    expect(button(made(OTHER.createdAt))).toBeTruthy();
+    await user().click(button(made(ONE.createdAt)));
+    expect(screen.getByRole('alertdialog', { name: `${made(ONE.createdAt)}?` })).toBeTruthy();
   });
 
   it('revokes it and says so once the row shows it', async () => {

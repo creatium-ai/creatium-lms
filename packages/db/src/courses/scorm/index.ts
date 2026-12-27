@@ -1,5 +1,6 @@
 export * from './commit.js';
 export * from './launch.js';
+export * from './lessons.js';
 export * from './packages.js';
 export { openScormPage } from './page.js';
 export {

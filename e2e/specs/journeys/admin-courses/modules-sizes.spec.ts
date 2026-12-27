@@ -56,11 +56,14 @@ test('the content page and its dialogs fit every size', async ({ page, signInAs,
   await atEverySize(page, () => expect(modules.next).toBeInViewport());
 
   await modules.addItemTo('Practice').click();
+  await atEverySize(page, () => expect(courses.dialogButton('Close')).toBeInViewport());
+  await courses.tile('From the library').click();
   await expect(courses.dialog.getByRole('listitem').first()).toBeVisible();
   await atEverySize(page, () => expect(courses.dialogButton('Cancel')).toBeInViewport());
   await courses.dialogButton('Cancel').click();
 
-  await courses.startItem('Practice');
-  await courses.dialog.getByRole('radio', { name: 'A video' }).check();
-  await atEverySize(page, () => expect(courses.dialogButton('Add')).toBeInViewport());
+  await courses.startItem('Practice', 'Video');
+  await courses.dialogField('Link').fill('https://media.example.org/tour.mp4');
+  await courses.dialogButton('Change').click();
+  await atEverySize(page, () => expect(courses.dialogButton('Add video')).toBeInViewport());
 });
