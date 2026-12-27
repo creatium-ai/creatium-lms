@@ -208,13 +208,15 @@ describe('an assignment', () => {
 
 it('logs each change by its ids only, and nothing when nothing changed', async () => {
   const learner = toPerson((await w.actor()).id);
-  const path = await to.path([], 'Private title');
+  const course = await to.course('Safety');
+  const path = await to.path([course], 'Private title');
   const before = w.logLines().length;
   const given = await to.give(path, learner);
   await to.assign(path, learner);
   await admin.call('patch', assignments(path, `/${given}`), { due: { kind: 'relative', days: 9 } });
   await admin.call('delete', assignments(path, `/${given}`));
   await admin.call('delete', assignments(path, `/${given}`));
+  await admin.call('put', `/learning-paths/${path}/courses`, { courseIds: [] });
   await admin.call('put', `/learning-paths/${path}/courses`, { courseIds: [] });
 
   const lines = w.logLines().slice(before);
