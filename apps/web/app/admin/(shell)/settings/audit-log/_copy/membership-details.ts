@@ -22,6 +22,7 @@ export const MEMBERSHIP_DETAILS: Readonly<Record<string, (value: string[]) => st
   added: ([count = '']) => `${counted(count, 'person', 'people')} added`,
   updated: ([count = '']) => `${counted(count, 'person', 'people')} changed`,
   people: ([count = '']) => counted(count, 'person', 'people'),
+  disconnected: ([count = '']) => `${counted(count, 'person', 'people')} disconnected`,
   members: ([count = '']) => `Had ${counted(count, 'person', 'people')} in it`,
   filter: ([filter = '']) => FILE_OF[filter] ?? `Only: ${filter}`,
   rows: ([count = '']) => `${counted(count, 'person', 'people')} in the file`,
@@ -35,5 +36,6 @@ export const PEOPLE_COUNTS: readonly string[] = [
   'updated',
   'existing',
   'people',
+  'disconnected',
   'members',
 ];

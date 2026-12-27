@@ -36,6 +36,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'person.two_step_off': ['person', {}],
   'person.google_linked': ['person', {}],
   'person.google_unlinked': ['person', {}],
+  'person.account_disconnected': ['person', { provider: 'google_drive' }],
   'person.calendar_link_made': ['person', {}],
   'person.calendar_link_renewed': ['person', {}],
   'person.calendar_link_ended': ['person', {}],
@@ -163,7 +164,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'connector.own_connected': ['connector', { provider: 'google_drive' }],
   'connector.own_disconnected': ['connector', { provider: 'google_drive' }],
   'connector_app.saved': ['connector_app', { provider: 'google_drive' }],
-  'connector_app.removed': ['connector_app', { provider: 'google_drive' }],
+  'connector_app.removed': ['connector_app', { provider: 'google_drive', disconnected: '3' }],
   'ai_provider.saved': [
     'ai_provider',
     { provider: 'azure_openai', changed: ['key', 'model', 'endpoint'] },
