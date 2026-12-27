@@ -8,9 +8,10 @@ import { coursePath, publishedPath, publishPath } from '../_course/model';
 import type { FieldErrors } from '../_form/course-form';
 import type { Problem } from '../_form/useCourseForm';
 import { editOf, isChanged, isStored, type Edit } from '../_modules/edit';
-import { EDITOR_COPY as E } from '../_modules/editor-copy';
+import { packageNote } from '../_modules/package-note';
 import { readStored } from '../_modules/read-stored';
 import { useIsLeft } from '../_modules/useIsLeft';
+import { useLive } from '../_modules/useLive';
 import type { PackageHost } from '../_modules/usePackageItem';
 import { NEW_COPY } from './new-copy';
 import { saveCourse, type CourseEnd } from './save-course';
@@ -68,7 +69,7 @@ function useSaving(course: NewCourseState) {
   const [saving, setSaving] = useState<Saving | null>(null);
   const [failed, setFailed] = useState<{ why: SaveProblem; at: number } | null>(null);
   const sending = useRef(false);
-  const isLive = useRef(false);
+  const { isLive, learn } = useLive(false);
   const over = () => {
     sending.current = false;
     setSaving(null);
@@ -84,13 +85,12 @@ function useSaving(course: NewCourseState) {
     const hasContent = how === 'package' || isChanged(course.edit) || course.edit.sent.length > 0;
     // Before a package only the draft is needed: the picture goes with the last save.
     const picture = how === 'package' ? null : course.picture;
-    const end = await saveCourse({ ...course, picture, isLive: isLive.current }, hasContent);
+    const end = await saveCourse({ ...course, picture, isLive }, hasContent);
     if (end.kind === 'saved') {
       return { ok: true, end };
     }
     over();
-    // It was said, so the next save is on purpose.
-    isLive.current ||= end.kind === 'refused' && end.failure.kind === 'published_meanwhile';
+    learn(end);
     if (end.kind === 'invalid' && isAboutDetails(end.errors)) {
       return { ok: false, tell: () => course.refuseDetails(end.errors) };
     }
@@ -98,21 +98,17 @@ function useSaving(course: NewCourseState) {
   };
   // What went wrong is about what was sent: once that changes, it no longer holds.
   const holds = failed?.why.kind === 'merged' || failed?.at === course.changes;
-  return { run, over, saving, failed: holds ? (failed?.why ?? null) : null };
+  return { run, over, saving, isLive, failed: holds ? (failed?.why ?? null) : null };
 }
 
-function noteOf({ courseId, edit }: NewCourseState): string | null {
-  if (courseId === null) {
-    return NEW_COPY.draftFirst;
-  }
-  return isStored(edit) ? null : E.packageSaves;
-}
+const noteOf = ({ courseId, edit }: NewCourseState, isLive: boolean): string | null =>
+  courseId === null ? NEW_COPY.draftFirst : packageNote(isStored(edit), isLive);
 
 /** Lets a package go in: the course is saved as a draft first, with the module it goes to. */
-function packagesOf(course: NewCourseState, { run, over }: ReturnType<typeof useSaving>) {
+function packagesOf(course: NewCourseState, { run, over, isLive }: ReturnType<typeof useSaving>) {
   const { courseId, edit } = course;
   const packages: PackageHost = {
-    note: noteOf(course),
+    note: noteOf(course, isLive),
     ready: async () => {
       if (courseId !== null && isStored(edit)) {
         return { ok: true, courseId, saved: null };

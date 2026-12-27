@@ -6,12 +6,11 @@ import type { CourseModules } from '../../../../_api/course-shape';
 import { readModulesAction, saveModulesAction } from '../_actions/actions';
 import type { Failure } from '../_actions/outcome';
 import { coursePath } from '../_course/model';
-import { PACKAGE_COPY } from '../_package/package-copy';
 import type { Change } from './changes';
-import { EDITOR_COPY as E } from './editor-copy';
 import { editOf, isChanged, isStored, reconcile, withChange, type Edit } from './edit';
 import { forgetEdit, keepEdit, readKeptEdit } from './kept-edit';
 import type { Clashes } from './merge';
+import { packageNote } from './package-note';
 import { readStored } from './read-stored';
 import { saveEdit, type SaveEnd } from './save-edit';
 import { useIsLeft } from './useIsLeft';
@@ -163,14 +162,6 @@ function useSaving({ courseId, isLive: wasLive }: ContentOptions, kept: Kept) {
   return { isLive, isSaving, isLeft, save, over, leave };
 }
 
-/** What a package does besides going in. It never waits for "Save changes". */
-function packageNote(isReady: boolean, isLive: boolean): string | null {
-  if (!isReady) {
-    return E[isLive ? 'packageSavesLive' : 'packageSaves'];
-  }
-  return isLive ? PACKAGE_COPY.published : null;
-}
-
 /** Lets a package go in: the place for it is saved first. */
 function usePackages(options: ContentOptions, kept: Kept, saving: ReturnType<typeof useSaving>) {
   const { courseId, modules } = options;
@@ -178,8 +169,10 @@ function usePackages(options: ContentOptions, kept: Kept, saving: ReturnType<typ
   // A course that was never divided has no module to upload to before it is saved with one.
   const [isDivided, setDivided] = useState(modules.modules.every(({ title }) => title !== null));
   const isReady = isDivided && isStored(kept.edit);
+  // With nothing to save first nothing asks, so the last thing known is said.
+  const isLive = saving.isLive || (isReady && options.isLive);
   const packages: PackageHost = {
-    note: packageNote(isReady, saving.isLive),
+    note: packageNote(isReady, isLive),
     ready: async () => {
       if (isReady) {
         return { ok: true, courseId, saved: null };
