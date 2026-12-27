@@ -15,8 +15,11 @@ export function fullSuite(files) {
 const boundary =
   /permission|sign[-_ ]?in|login|auth|session|access|cross[-_ ]?(org|company|tenant)|another (org|company|tenant)|other (org|company|tenant)|wrong (org|company|tenant)|isolation|tenant|forbidden|unauthori[sz]ed|not allowed|denied|role|(?:401|403)\b/i;
 
+// These tests inspect files outside the import graph, including newly added routes.
+const readsSource = /\b(?:readFile|readdir|glob)(?:Sync)?\b|import\.meta\.glob/;
+
 export function requiredTest(file, text) {
-  return boundary.test(file) || boundary.test(text);
+  return boundary.test(file) || boundary.test(text) || readsSource.test(text);
 }
 
 export function modeFor(dir, files, affected) {

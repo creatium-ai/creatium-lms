@@ -1,6 +1,17 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { modeFor, requiredTest } from '../ci-test-plan.mjs';
+
+test('source guards still run when a new route has no importers', () => {
+  const route = 'apps/web/app/learner-api/me/x/route.ts';
+  const guard = 'apps/web/app/learner-api/__tests__/routes.test.ts';
+  assert.equal(modeFor('apps/web', [route], true), 'changed');
+  assert.ok(requiredTest(guard, readFileSync(guard, 'utf8')));
+  for (const reader of ['readFileSync', 'readdirSync', 'import.meta.glob', 'readFile', 'readdir']) {
+    assert.ok(requiredTest('guard.test.ts', reader), reader);
+  }
+});
 
 test('main and changes outside the static import graph force full suites', () => {
   assert.equal(modeFor('apps/web', null, false), 'all');
