@@ -31,6 +31,15 @@ async function verify() {
   const page = launcher.webContents;
   await once(page, 'did-finish-load');
   const address = 'http://127.0.0.1:' + server.address().port + '/';
+  // An error document can still have a preload. Check the actual launcher.
+  step = 17;
+  const ready = await page.executeJavaScript(`
+    document.querySelector('h1')?.textContent === 'Open your LMS' &&
+    document.querySelector('input')?.offsetWidth > 0 &&
+    document.getElementById('open')?.offsetWidth > 0 &&
+    document.styleSheets.length > 0
+  `);
+  assert.equal(ready, true);
   step = 15;
   assert.equal(await page.executeJavaScript('typeof window.desktop'), 'object');
   step = 11;

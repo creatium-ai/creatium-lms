@@ -66,7 +66,9 @@ const config = {
     enableNodeCliInspectArguments: false,
     enableEmbeddedAsarIntegrityValidation: true,
     onlyLoadAppFromAsar: true,
-    grantFileProtocolExtraPrivileges: false,
+    // The three sandboxed local windows load HTML and CSS from the app archive.
+    // Chromium's regular file loader cannot resolve files inside an ASAR.
+    grantFileProtocolExtraPrivileges: true,
   },
   win: {
     target: ['nsis', 'portable'],
