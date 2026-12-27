@@ -1,0 +1,52 @@
+// Exercise the installed Test binary without opening a debugging port or accepting
+// an external site, script, path or credential from the command line.
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { join } from 'node:path';
+import { setTimeout } from 'node:timers';
+import { app, BrowserWindow } from 'electron';
+
+const folder = join(import.meta.dirname, '../../web/public/entry');
+const lesson = await readFile(join(folder, 'sample.html'));
+const image = await readFile(join(folder, 'sample.webp'));
+const server = createServer((req, res) => {
+  if (req.url === '/entry/sample.webp') {
+    res.writeHead(200, { 'Content-Type': 'image/webp' }).end(image);
+  } else if (req.url === '/') {
+    res.writeHead(200, { 'Content-Type': 'text/html' }).end(lesson);
+  } else {
+    res.writeHead(404).end();
+  }
+});
+server.listen(0, '127.0.0.1');
+await once(server, 'listening');
+
+async function verify() {
+  const [, launcher] = await once(app, 'browser-window-created');
+  const page = launcher.webContents;
+  await once(page, 'did-finish-load');
+  const address = 'http://127.0.0.1:' + server.address().port + '/';
+  const error = await page.executeJavaScript(
+    'window.desktop.connect(' + JSON.stringify(address) + ')',
+  );
+  assert.equal(error, null);
+  const site = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL() === address);
+  assert.ok(site);
+  assert.notEqual(site.webContents.session, page.session);
+  assert.equal(
+    await site.webContents.executeJavaScript(
+      "document.querySelector('h1').textContent === 'Welcome to your LMS' && document.images[0].naturalWidth > 0 && typeof require === 'undefined' && !window.desktop",
+    ),
+    true,
+  );
+  server.close();
+  app.quit();
+}
+
+setTimeout(() => app.exit(2), 45000).unref();
+verify().catch((error) => {
+  console.error(error);
+  app.exit(1);
+});
