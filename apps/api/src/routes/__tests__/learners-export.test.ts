@@ -13,7 +13,7 @@ import {
 } from '../../__tests__/org-tree-world.js';
 
 const HEADER =
-  '\ufeff"Name","Team","Status","Enrolled (UTC)","Due (UTC)","Late","Finished (UTC)","Score"';
+  '\ufeff"Name","Team","Status","Enrolled (UTC)","Due (UTC)","Late","Finished (UTC)","Score","Completed by hand"';
 const PAST = new Date('2026-01-10T00:00:00Z');
 const FAR = new Date('2099-01-10T00:00:00Z');
 const JOINED = new Date('2025-12-01T09:30:00Z');
@@ -94,8 +94,8 @@ describe('the learners of a course as a CSV file', () => {
     });
     expect(linesOf(res.text).slice(0, 3)).toEqual([
       HEADER,
-      '"Ada","Leeds; Support","Not started","2025-12-01","2026-01-10","Yes","",""',
-      '"Bo","Leeds; Sales South","Finished","2025-12-01","2099-01-10","No","2026-01-10",""',
+      '"Ada","Leeds; Support","Not started","2025-12-01","2026-01-10","Yes","","","No"',
+      '"Bo","Leeds; Sales South","Finished","2025-12-01","2099-01-10","No","2026-01-10","","No"',
     ]);
   });
 
@@ -158,8 +158,8 @@ describe('people whose account is deactivated', () => {
     await enrolled('Gone and done', PAST);
     const lines = linesOf((await take({ status: 'all' }, admin, left)).text).slice(1);
     expect(lines.sort()).toEqual([
-      '"Gone and done","","Deactivated","2025-12-01","2026-01-10","No","2026-01-10",""',
-      '"Gone","","Deactivated","2025-12-01","2026-01-10","No","",""',
+      '"Gone and done","","Deactivated","2025-12-01","2026-01-10","No","2026-01-10","","No"',
+      '"Gone","","Deactivated","2025-12-01","2026-01-10","No","","","No"',
     ]);
   });
 });
@@ -168,9 +168,9 @@ describe('the file of a manager of some teams', () => {
   it('holds only people in those teams, and only the teams they manage', async () => {
     const { text } = await take({ status: 'all' }, manager);
     expect(linesOf(text).slice(1)).toEqual([
-      '"Ada","Leeds","Not started","2025-12-01","2026-01-10","Yes","",""',
-      '"Bo","Leeds; Sales South","Finished","2025-12-01","2099-01-10","No","2026-01-10",""',
-      `"'+Cy","Sales South","Removed","2025-12-01","","No","",""`,
+      '"Ada","Leeds","Not started","2025-12-01","2026-01-10","Yes","","","No"',
+      '"Bo","Leeds; Sales South","Finished","2025-12-01","2099-01-10","No","2026-01-10","","No"',
+      `"'+Cy","Sales South","Removed","2025-12-01","","No","","","No"`,
     ]);
     expect(text).not.toContain('Support');
   });

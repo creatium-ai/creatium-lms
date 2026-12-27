@@ -3,6 +3,7 @@ import { type ReportedScore } from '@open-lms/contracts';
 import { learnersCsv, type LearnerOfFile } from '../learners-csv.js';
 
 const ID = '11111111-1111-4111-8111-111111111111';
+const LATER = '2026-03-03T00:00:00.000Z';
 const GONE = { status: 'deactivated' } as const;
 const learner = (is: Partial<LearnerOfFile> = {}): LearnerOfFile => ({
   enrolmentId: ID,
@@ -35,7 +36,9 @@ const cellsOf = (is: Partial<LearnerOfFile>): string[] =>
     .split('\r\n')[1]
     .slice(1, -1)
     .split('","');
-const [NAME, TEAM, STATUS, FINISHED, SCORE] = [0, 1, 2, 6, 7];
+const [NAME, TEAM, STATUS, FINISHED, SCORE, BY_HAND] = [0, 1, 2, 6, 7, 8];
+const COMPLETED = { completedAt: '2026-03-02T00:00:00.000Z' };
+const MARK = { byName: 'Robin', reason: 'Attended the class', day: '2026-03-01' };
 
 describe('one learner of the file', () => {
   it.each([
@@ -61,6 +64,22 @@ describe('one learner of the file', () => {
       completionMark: { byName: 'Robin', reason: 'Attended the class', day: '2026-12-26' },
     });
     expect([cells[STATUS], cells[FINISHED]]).toEqual(['Finished', '2026-12-26']);
+  });
+
+  it.each([
+    ['Yes', 'was marked by hand', { ...COMPLETED, completionMark: MARK }],
+    ['Yes', 'was marked and is removed', { ...COMPLETED, completionMark: MARK, removedAt: LATER }],
+    ['No', 'finished the course', COMPLETED],
+    ['No', 'has not finished', {}],
+  ])('says "%s" at the end for somebody who %s', (said, _who, is) => {
+    const cells = cellsOf(is);
+    expect(cells).toHaveLength(BY_HAND + 1);
+    expect(cells[BY_HAND]).toBe(said);
+  });
+
+  it('keeps who marked it, and why, out of the file', () => {
+    const file = learnersCsv([learner({ ...COMPLETED, completionMark: MARK })]);
+    expect(file).not.toMatch(/Robin|Attended/);
   });
 
   it('has a name, else an email, else says that there is none', () => {
