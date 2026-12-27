@@ -172,6 +172,20 @@ describe('an assignment', () => {
     expect((await change({ due: NO_DUE, dueWas: due })).status).toBe(200);
   });
 
+  it('says in the log that a due date changed only when it is another one', async () => {
+    const path = await to.path();
+    const id = await to.give(path, toPerson((await w.actor()).id));
+    const save = async (due: object) =>
+      (await admin.call('patch', assignments(path, `/${id}`), { due })).status;
+    const before = w.logLines().length;
+
+    const due = { kind: 'relative', days: 9 };
+    expect([await save(due), await save(due), await save(NO_DUE)]).toEqual([200, 200, 200]);
+
+    const said = w.logLines().slice(before);
+    expect(said.filter(({ msg }) => msg === 'learning path due date changed')).toHaveLength(2);
+  });
+
   it('takes the path away with it, and what was completed counts when it is given again', async () => {
     const learner = await w.actor();
     const course = await to.course('Safety');

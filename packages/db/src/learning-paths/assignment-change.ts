@@ -22,8 +22,9 @@ const lockRules = (tx: Transaction, organisationId: string) =>
 const ofPath = (organisationId: string, { pathId, assignmentId }: AssignmentOfPath) =>
   and(eq(a.id, assignmentId), eq(a.pathId, pathId), eq(a.organisationId, organisationId));
 
+/** `unchanged`: the due date was that one already. */
 export type RedateResult =
-  | { status: 'changed'; assignment: AssignmentRecord }
+  | { status: 'changed'; assignment: AssignmentRecord; unchanged?: true }
   | { status: 'not_found' | 'due_passed' | 'due_moved' };
 
 /** Whether it changed anything. The same date again still finds people an apply had missed. */
@@ -67,7 +68,11 @@ export function changeAssignmentDue(
       });
     }
     const assignment = await findAssignment(tx, actor.organisationId, current.id);
-    return { status: 'changed', assignment: assignment as AssignmentRecord };
+    return {
+      status: 'changed',
+      assignment: assignment as AssignmentRecord,
+      ...(sameDue(dueOf(current), change.due) && { unchanged: true }),
+    };
   });
 }
 

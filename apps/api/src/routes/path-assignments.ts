@@ -132,7 +132,9 @@ export function registerPathAssignmentRoutes(api: Api, db: () => Database): void
       if (result.status !== 'changed') {
         throw NOT_CHANGED[result.status]();
       }
-      log({ level: 'info', msg: 'learning path due date changed', ...params });
+      if (!result.unchanged) {
+        log({ level: 'info', msg: 'learning path due date changed', ...params });
+      }
       return toAssignment(result.assignment);
     },
   });

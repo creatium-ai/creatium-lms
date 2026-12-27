@@ -78,7 +78,8 @@ describe.skipIf(!url)('two people who save the same at once', { timeout: 120_000
         userId: admins[0].id,
       });
       const change = { pathId: about, assignmentId, due: WEEK };
-      return { about, save: (by) => changeAssignmentDue(db, by, change) };
+      const save = async (by: PeopleActor) => (await changeAssignmentDue(db, by, change)).status;
+      return { about, save };
     }));
 
   it('leave one record of a rule’s new due date', () =>
