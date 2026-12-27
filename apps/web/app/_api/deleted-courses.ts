@@ -16,9 +16,21 @@ export const fetchDeletedCourses = (
 ): Promise<ApiResult<RestorableCourseList>> =>
   callAdminApi({ path: `${DELETED}?${query}`, shape: RestorableCourseList }, session);
 
-/** It comes back as a draft, with everything that was in it. */
-export const restoreCourse = (id: string, session?: ApiSession): Promise<ApiResult<Restored>> =>
-  callAdminApi({ method: 'POST', path: `${one(id)}/restore`, shape: Restored }, session);
+const seen = (deletion: string): string => new URLSearchParams({ deletion }).toString();
+
+/**
+ * It comes back as a draft, with everything that was in it. `deletion` is the one that was on the
+ * screen: the API refuses (409) with the path `query.deletion` when it was deleted again since.
+ */
+export const restoreCourse = (
+  id: string,
+  deletion: string,
+  session?: ApiSession,
+): Promise<ApiResult<Restored>> =>
+  callAdminApi(
+    { method: 'POST', path: `${one(id)}/restore?${seen(deletion)}`, shape: Restored },
+    session,
+  );
 
 /**
  * For good. `deletion` is the one that was on the screen. The API refuses (409) when someone was
@@ -32,7 +44,7 @@ export const deleteCourseForGood = (
   callAdminApi(
     {
       method: 'DELETE',
-      path: `${one(id)}?${new URLSearchParams({ deletion }).toString()}`,
+      path: `${one(id)}?${seen(deletion)}`,
       shape: DeletedCourse,
     },
     session,
