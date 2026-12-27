@@ -14,7 +14,7 @@ export interface CaptionsAsked {
 
 /** When the captions in each language of a video were last saved. */
 export async function captionsSavedAt(
-  db: Database,
+  db: Database | Transaction,
   videoId: string,
 ): Promise<Partial<Record<string, Date>>> {
   const { language, updatedAt } = videoCaptions;

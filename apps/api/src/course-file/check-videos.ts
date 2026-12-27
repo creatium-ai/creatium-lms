@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { type Captions, readCaptions } from './check-written.js';
+import { type Captions, checkCaptions } from './check-written.js';
 import { type Files } from './files.js';
 import { type ContentInFile, type CourseFile, lessonsOf } from './format.js';
 import { refusedFile } from './refused.js';
@@ -49,8 +49,8 @@ function eachOnce(course: CourseFile): UploadedVideo[] {
 
 async function readVideo(files: Files, content: UploadedVideo): Promise<CheckedVideo> {
   const size = files.sizeOf(content.file);
-  const captions = await readCaptions(files, content);
-  const totalBytes = captions.reduce((sum, { vtt }) => sum + Buffer.byteLength(vtt), size);
+  const captions = await checkCaptions(files, content);
+  const totalBytes = captions.reduce((sum, { bytes }) => sum + bytes, size);
   return { content, size, captions, totalBytes };
 }
 

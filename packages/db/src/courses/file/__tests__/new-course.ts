@@ -30,7 +30,7 @@ export function videoFile(organisationId: string): NewVideoFile {
     ...{ id, storageKey: `videos/${organisationId}/${id}`, fileName: 'video.mp4' },
     ...{ byteSize: 50, partSize: PART },
     ...{ contentType: 'video/mp4', codecs: 'avc1.64001f', durationSeconds: 7 },
-    captions: [{ language: 'en', vtt: 'WEBVTT\n' }],
+    captions: [{ language: 'en', read: () => Promise.resolve('WEBVTT\n') }],
   };
 }
 

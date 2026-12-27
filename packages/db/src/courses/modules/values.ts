@@ -126,6 +126,8 @@ export interface ItemValues {
 
 export interface StoredItem extends ItemValues {
   id: string;
+  /** The place it is stored at. Left out for the one item of a course that was never divided. */
+  position?: number;
 }
 
 /** A module as it is kept, with its items in order. */

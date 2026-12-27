@@ -235,6 +235,8 @@ kubectl -n lms rollout status deployment/open-lms-api
 
 Run one upgrade per database at a time. Keep migrations compatible with the running version.
 Helm rollback cannot undo database changes.
+The old and the new API run side by side for a moment. See
+[More than one API](../../docs/upgrade.md#more-than-one-api) for what not to edit until then.
 
 1. Back up PostgreSQL.
 2. [Build and push both images](#2-build-the-images) with a new tag.

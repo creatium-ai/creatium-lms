@@ -1,12 +1,19 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import * as schema from '../schema.js';
+import { type Database } from '../sign-in.js';
 import { type RealPostgres } from './real-postgres.js';
 import { type TestDb } from './test-db.js';
 
 export type Change = (other: TestDb) => Promise<unknown>;
 
 const POLL_MS = 20;
+
+/** What has a transaction of its own, as part of the one that is open. */
+export const within = (open: TestDb): Database =>
+  Object.assign(Object.create(open) as Database, {
+    transaction: (run: (tx: TestDb) => unknown) => run(open),
+  });
 
 async function isWaiting({ pool }: RealPostgres): Promise<boolean> {
   const { rows } = await pool.query(`select 1 from pg_stat_activity

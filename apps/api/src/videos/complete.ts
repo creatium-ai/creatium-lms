@@ -37,7 +37,8 @@ class PlaceGone extends Error {
 
 const gone = (message: string) => new PlaceGone(new ApiError('not_found', message));
 const itemChanged = () => {
-  const why = 'This item was given other content after the upload began, so nothing was replaced';
+  const why =
+    'This item was given other content or captions after the upload began, so nothing was replaced';
   return new PlaceGone(new ApiError('item_changed', why), 'item_changed');
 };
 const courseGone = () => gone('The course of this upload is no longer there');

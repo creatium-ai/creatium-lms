@@ -6,7 +6,7 @@ import { PAGE_ITEM, pageDoc, seedPage } from '../../__tests__/page-seeds.js';
 import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
 import { seedOrganisation, seedPerson, type TestDb } from '../../__tests__/test-db.js';
 import { PART } from '../../__tests__/video-seeds.js';
-import { whileChanging } from '../../__tests__/while-changing.js';
+import { whileChanging, within } from '../../__tests__/while-changing.js';
 import { type AuditActor } from '../../audit.js';
 import { savePage } from '../../lesson-pages/change.js';
 import * as schema from '../../schema.js';
@@ -29,12 +29,6 @@ interface Lesson {
   pageId: string;
   videoId: string;
 }
-
-/** What has a transaction of its own, as part of the one that is open. */
-const within = (open: TestDb): Database =>
-  Object.assign(Object.create(open) as Database, {
-    transaction: (run: (tx: TestDb) => unknown) => run(open),
-  });
 
 describe.skipIf(!url)(
   'a page that is saved at the moment a video in its place is completed, on real Postgres',

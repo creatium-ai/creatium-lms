@@ -30,10 +30,12 @@ import { savePage } from '../../lesson-pages/change.js';
 import * as schema from '../../schema.js';
 import { attachVideo, type ProbedVideo } from '../attach.js';
 import { findAttachedItem } from '../attached.js';
+import { removeCaptions, saveCaptions } from '../captions.js';
 import { claimVideoGarbage } from '../sweep.js';
 import { claimCompletion, endVideoUpload, listVideoUploads, startVideoUpload } from '../uploads.js';
 
-const { attempts, auditEvents, courseItems, courseModules, courses, lessonPages, videos } = schema;
+const { attempts, auditEvents, courseItems, courseModules, courses, lessonPages } = schema;
+const { videoCaptions, videos } = schema;
 const { MAX_COURSE_ITEMS, MAX_MODULE_ITEMS } = schema;
 
 const EMPTY = { published: false, kind: null, contentUrl: null, completionRule: null } as const;
@@ -364,6 +366,72 @@ describe('an item that was given other content while an upload for it came in', 
     // One that began after that knows the text it replaces.
     const late = await completing(courseId, target);
     expect(await attach(late.id)).toMatchObject({ status: 'attached' });
+  });
+
+  const VTT = 'WEBVTT\n\n00:00.000 --> 00:01.000\nCorrected\n';
+  const write = (videoId: string, vtt = VTT) =>
+    saveCaptions(t.db, unnamed(org), { videoId, language: 'en', vtt }, 10);
+  const captionsOf = (videoId: string) =>
+    t.db.select().from(videoCaptions).where(eq(videoCaptions.videoId, videoId));
+  /** A lesson with an uploaded video that has captions. */
+  async function captioned() {
+    const { courseId, module, ids } = await aModule([VIDEO_ITEM]);
+    const { video } = await attached(courseId, { itemId: ids[0] });
+    await write(video.id, 'WEBVTT\n');
+    return { courseId, module, itemId: ids[0], videoId: video.id };
+  }
+
+  it.each<[string, (videoId: string) => Promise<unknown>, number]>([
+    ['new captions', (videoId) => write(videoId), 1],
+    [
+      'captions in one more language',
+      (videoId) => saveCaptions(t.db, unnamed(org), { videoId, language: 'de', vtt: VTT }, 10),
+      2,
+    ],
+    [
+      'fewer captions',
+      (videoId) => removeCaptions(t.db, unnamed(org), { videoId, language: 'en' }),
+      0,
+    ],
+  ])('keeps its video when that has %s since', async (_, change, left) => {
+    const { courseId, itemId, videoId } = await captioned();
+    const upload = await completing(courseId, { itemId });
+    await change(videoId);
+    expect(await attach(upload.id)).toEqual({ status: 'item_changed' });
+    expect(await itemRow(itemId)).toMatchObject({ videoId });
+
+    await t.db
+      .update(videos)
+      .set({ readyAt: new Date(0) })
+      .where(eq(videos.id, videoId));
+    expect((await claimVideoGarbage(t.db, 100)).map(({ id }) => id)).not.toContain(videoId);
+    expect(await captionsOf(videoId)).toHaveLength(left);
+    // One that began after that knows the captions it replaces.
+    const late = await completing(courseId, { itemId });
+    expect(await attach(late.id)).toMatchObject({ status: 'attached', replacedVideoId: videoId });
+  });
+
+  it('is replaced when another lesson plays its video on, with the new captions', async () => {
+    const { courseId, module, itemId, videoId } = await captioned();
+    const other = await seedItem(t.db, module, 1, fileItem(videoId));
+    const [first, last] = [
+      await completing(courseId, { itemId }),
+      await completing(courseId, { itemId: other }),
+    ];
+    await write(videoId);
+    expect(await attach(first.id)).toMatchObject({ status: 'attached' });
+    expect(await captionsOf(videoId)).toMatchObject([{ vtt: VTT }]);
+    // Now nothing else plays it, so its captions would go with it.
+    expect(await attach(last.id)).toEqual({ status: 'item_changed' });
+  });
+
+  it('is not replaced when only a deleted course plays its video on', async () => {
+    const { courseId, itemId, videoId } = await captioned();
+    const gone = await aModule([fileItem(videoId)]);
+    await t.db.update(courses).set({ deletedAt: new Date() }).where(eq(courses.id, gone.courseId));
+    const upload = await completing(courseId, { itemId });
+    await write(videoId);
+    expect(await attach(upload.id)).toEqual({ status: 'item_changed' });
   });
 
   it('keeps a newer version of the package it had', async () => {

@@ -124,6 +124,18 @@ docker compose -f deploy/compose/docker-compose.yml -f deploy/compose/images.yml
   up -d --no-build --wait --wait-timeout 600
 ```
 
+## More than one API
+
+Compose and `scripts/upgrade.sh` run one API, so no older one is left once the new one is up. On
+Kubernetes the old and the new API run side by side for a moment. **Don't edit the modules of a course
+until no older API is running.**
+
+An older API does not know uploaded videos as lessons. Its course editor leaves them out. When it saves
+the modules, it can leave such a lesson where it was, even if its author took it out, and put another
+lesson at the same place. If that happened, open the course once only new APIs run, take out what should
+not be there, and save its modules. Saving puts every lesson at a place of its own again. Before you save,
+people may be let past one of the two lessons in a course that is taken in order.
+
 ## Manual realm changes by release
 
 Keycloak skips existing realms on import. Edits to `lms-realm.json` only reach new realms.

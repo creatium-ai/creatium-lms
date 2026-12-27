@@ -32,7 +32,8 @@ const MEANING: Partial<Record<ErrorCode, string>> = {
   storage_unavailable: 'files cannot be stored or read right now.',
   course_circle: 'finishing the courses would lead back to the first, and `details` names them.',
   modules_changed: 'someone else changed the modules, so nothing was saved.',
-  item_changed: 'the item was given other content after the upload began, so nothing was replaced.',
+  item_changed:
+    'the item was given other content or captions after the upload began, so nothing was replaced.',
   module_full: 'the module holds as many items as it can.',
   course_full: 'the course holds as many items as it can.',
   item_not_openable: 'learners cannot open an item yet, and `details` names it.',

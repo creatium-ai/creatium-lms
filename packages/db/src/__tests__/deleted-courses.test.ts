@@ -31,6 +31,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'lesson-pages/copy.ts copyPage',
     'videos/attach.ts attachToCourse',
     'videos/held.ts contentHeld',
+    'videos/held.ts holdVideoOf',
     'videos/held.ts newestPackage',
     'videos/held.ts pageAsWritten',
   ],

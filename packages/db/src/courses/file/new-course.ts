@@ -40,7 +40,7 @@ export interface NewVideoFile extends ProbedVideo {
   fileName: string;
   byteSize: number;
   partSize: number;
-  captions: { language: string; vtt: string }[];
+  captions: { language: string; read: () => Promise<string> }[];
 }
 
 export interface NewCourseItem {

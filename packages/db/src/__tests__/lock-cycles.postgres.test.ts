@@ -111,6 +111,34 @@ describe.skipIf(!url)('two changes that want the same locks', { timeout: 60_000 
     expect([attached.status, added.ok]).toEqual(['attached', true]);
   });
 
+  it.each(rounds)('a video for a module, a picture of its course, and a person (%i)', async () => {
+    vi.stubEnv('COMPANY_MAX_STORAGE_MB', '1000');
+    vi.stubEnv('COMPANY_MAX_PEOPLE', '1000');
+    const admin = await seedActor(db, org, 'admin');
+    const { courseId, attach } = await uploadForModule();
+    const letGo = await hold('select id from organisations where id = $1 for update', org);
+    // Next in line for the company, and then it wants the rules, which the video has by then.
+    const adding = createPerson(db, admin, RULES.people, aPerson());
+    await untilWaiting(1);
+    const picture = { contentType: 'image/png', bytes: Buffer.from('x') } as const;
+    const saving = saveCoursePicture(db, unnamed(org), courseId, picture);
+    await untilWaiting(2);
+    const attaching = attach();
+    await untilWaiting(3);
+    await letGo();
+    const [added, saved, attached] = await Promise.all([adding, saving, attaching]);
+    expect([added.ok, saved?.id, attached.status]).toEqual([true, courseId, 'attached']);
+  });
+
+  it('a video for a module waits for a course that is busy for long', async () => {
+    const { courseId, attach } = await uploadForModule();
+    const letGo = await hold('select id from courses where id = $1 for update', courseId);
+    const attaching = attach();
+    await sleep(6000);
+    await letGo();
+    expect(await attaching).toMatchObject({ status: 'attached' });
+  });
+
   it.each<[string, (courseId: string) => Promise<unknown>]>([
     ['a package', (courseId) => addScormPackage(db, unnamed(org), newPackage(courseId))],
     [

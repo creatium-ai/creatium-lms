@@ -71,6 +71,29 @@ describe('saving an item that plays an uploaded file', () => {
     expect(result).toMatchObject({ status: 'saved', counts: null });
   });
 
+  // An API from before uploaded videos could be lessons does not see one when it saves: it leaves it
+  // where it was, and puts whatever comes there on the same place.
+  it('puts two items that an older API left at one place one after the other', async () => {
+    const { courseId, module, id } = await withFile();
+    await seedItem(t.db, module, 0, { ...VIDEO_ITEM, title: 'Also first' });
+    await seedItem(t.db, module, 1, { ...VIDEO_ITEM, title: 'After them' });
+    const places = async () =>
+      (await itemsOf(courseId)).map(({ position }) => position).sort((one, other) => one - other);
+    expect(await places()).toEqual([0, 0, 1]);
+
+    const shown = (await findCourseModules(t.db, org, courseId))?.modules[0].items ?? [];
+    expect(shown.map((item) => item.id)).toContain(id);
+    const same = shown.map(({ id, title, description }) => ({ id, title, description }));
+    const again = (revision: number) =>
+      saveCourseModules(t.db, unnamed(org), {
+        ...{ courseId, revision },
+        modules: [{ id: module.id, title: 'Module 1', items: same }],
+      });
+    expect(await again(0)).toMatchObject({ status: 'saved', counts: { itemsRemoved: 0 } });
+    expect(await places()).toEqual([0, 1, 2]);
+    expect(await again(1)).toMatchObject({ status: 'saved', counts: null });
+  });
+
   it('lets the file go for an address, or with the item, and says so in the record', async () => {
     const { courseId, id, video, sent } = await withFile();
     await save(courseId, [{ ...sent, content: ADDRESS }]);
