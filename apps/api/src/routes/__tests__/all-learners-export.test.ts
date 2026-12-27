@@ -73,7 +73,11 @@ const take = (query: Record<string, string> = {}, caller = admin) =>
   w.as(caller).get(FILE).query(query);
 const linesOf = (text: string): string[] => text.trimEnd().split('\r\n').slice(1);
 const records = () =>
-  w.db.select().from(schema.auditEvents).where(eq(schema.auditEvents.action, 'enrolment.exported'));
+  w.db
+    .select()
+    .from(schema.auditEvents)
+    .where(eq(schema.auditEvents.action, 'enrolment.exported'))
+    .orderBy(schema.auditEvents.createdAt);
 
 describe('the learners of every course as a CSV file', () => {
   it('has a line for each person and course, with the course beside the teams', async () => {

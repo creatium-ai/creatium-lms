@@ -81,7 +81,8 @@ const records = () =>
   w.db
     .select()
     .from(schema.auditEvents)
-    .where(eq(schema.auditEvents.action, 'course.learners_exported'));
+    .where(eq(schema.auditEvents.action, 'course.learners_exported'))
+    .orderBy(schema.auditEvents.createdAt);
 
 describe('the learners of a course as a CSV file', () => {
   it('says of each person what the list does, with their teams', async () => {

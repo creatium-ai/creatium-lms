@@ -47,7 +47,8 @@ const records = () =>
   t.db
     .select()
     .from(schema.auditEvents)
-    .where(eq(schema.auditEvents.action, 'person.data_exported'));
+    .where(eq(schema.auditEvents.action, 'person.data_exported'))
+    .orderBy(schema.auditEvents.createdAt);
 
 describe("one person's data", () => {
   it('has rows of every table in the list', async () => {

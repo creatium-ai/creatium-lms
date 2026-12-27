@@ -69,7 +69,11 @@ describe('the captions an author adds', () => {
     expect((await put(SRT, at('de'))).status).toBe(200);
     expect((await admin.call('delete', at('de'))).body).toMatchObject({ languages: ['en'] });
     expect(answered(await admin.call('delete', at('de')))).toEqual([404, 'not_found']);
-    const kept = await w.db.select().from(auditEvents).where(eq(auditEvents.targetId, videoId));
+    const kept = await w.db
+      .select()
+      .from(auditEvents)
+      .where(eq(auditEvents.targetId, videoId))
+      .orderBy(auditEvents.createdAt);
     expect(kept.map(({ action, details }) => [action, details])).toEqual([
       ['video_captions.added', { language: 'de' }],
       ['video_captions.added', { language: 'en' }],
@@ -181,7 +185,11 @@ describe('captions that a colleague added or changed since the sender looked', (
     const seen = await savedAt();
     const remove = () => admin.call('delete', as(seen));
     expect([(await remove()).status, (await remove()).status]).toEqual([200, 200]);
-    const kept = await w.db.select().from(auditEvents).where(eq(auditEvents.targetId, videoId));
+    const kept = await w.db
+      .select()
+      .from(auditEvents)
+      .where(eq(auditEvents.targetId, videoId))
+      .orderBy(auditEvents.createdAt);
     expect(kept.map(({ action }) => action)).toEqual([
       'video_captions.added',
       'video_captions.removed',
