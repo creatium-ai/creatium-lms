@@ -102,8 +102,14 @@ export function cleanStatement(row: PersonRow, email: string): PersonRow {
 
 const isId = (value: unknown): boolean => typeof value === 'string' && UUID.test(value);
 
+/** Notes the staff wrote for each other, by the action that keeps them. */
+const FOR_STAFF: Readonly<Record<string, string>> = { 'enrolment.marked_complete': 'reason' };
+
 /** A record's details by the rules of its action, without ids: what they name has its own field. */
 export function cleanLogRecord(row: PersonRow): PersonRow {
-  const details = Object.entries(storedDetails(String(row.action), row.details));
-  return { ...row, details: Object.fromEntries(details.filter(([, value]) => !isId(value))) };
+  const action = String(row.action);
+  const details = Object.entries(storedDetails(action, row.details)).filter(
+    ([name, value]) => !isId(value) && name !== FOR_STAFF[action],
+  );
+  return { ...row, details: Object.fromEntries(details) };
 }

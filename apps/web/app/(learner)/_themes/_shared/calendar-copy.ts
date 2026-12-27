@@ -16,6 +16,9 @@ export const CALENDAR_COPY = {
   made: 'Your calendar link is ready.',
   ended: 'Calendar link turned off.',
   lost: 'A link was made, but it did not reach this page. Make a new one to use it.',
+  notLoaded: 'Your calendar link could not be loaded.',
+  reading: 'Loading…',
+  again: 'Try again',
   notCopied: 'Your browser did not copy it. Select the link and copy it yourself.',
 } as const;
 

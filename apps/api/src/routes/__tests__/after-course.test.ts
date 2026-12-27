@@ -141,6 +141,23 @@ describe('a course that comes after another', () => {
     ]);
   });
 
+  it('is given when the first one is marked as completed by hand, and goes with the mark', async () => {
+    await save();
+    const learner = await w.actor();
+    await enrol(learner.id);
+    const mark = `/courses/${basics}/enrolments/${learner.id}/completion`;
+
+    const marked = await admin.call('put', mark, { day: '2026-03-02', reason: 'Was in the class' });
+    expect(marked.status).toBe(200);
+    expect(await mine(learner)).toContain(next);
+    const msg = 'course marked as completed by hand';
+    const line = w.logLines().find((one) => one.msg === msg && one.courseId === basics);
+    expect(line).toMatchObject({ personId: learner.id, nextCoursesGiven: 1 });
+
+    expect((await admin.call('delete', mark, {})).status).toBe(200);
+    expect(await mine(learner)).toEqual([basics]);
+  });
+
   it('is not for a learning path', async () => {
     const path = await admin.call('post', '/learning-paths', { title: 'New starters' });
     const { id } = path.body as { id: string };

@@ -250,6 +250,12 @@ const requests: Record<string, With | With[]> = {
       (a) => ({ content: { kind: 'lti', toolId: a.ltiTool } }),
     ),
   ],
+  'GET /courses/:courseId/export': at((a) => `/courses/${a.course}/export`),
+  'POST /courses/import': at(
+    () => '/courses/import',
+    () => FILE,
+    'application/zip',
+  ),
   'POST /courses/:courseId/copy': at((a) => `/courses/${a.course}/copy`),
   'POST /courses/:courseId/publish': at((a) => `/courses/${a.course}/publish`),
   'POST /courses/:courseId/unpublish': at((a) => `/courses/${a.course}/unpublish`),
@@ -387,6 +393,13 @@ const requests: Record<string, With | With[]> = {
   ),
   'DELETE /courses/:courseId/enrolments/:userId': at(
     (a) => `/courses/${a.course}/enrolments/${a.person}`,
+  ),
+  'PUT /courses/:courseId/enrolments/:userId/completion': at(
+    (a) => `/courses/${a.course}/enrolments/${a.person}/completion`,
+    () => ({ day: '2026-01-05', reason: 'Attended the class' }),
+  ),
+  'DELETE /courses/:courseId/enrolments/:userId/completion': at(
+    (a) => `/courses/${a.course}/enrolments/${a.person}/completion`,
   ),
   'GET /courses/:courseId/enrolment-rules': at((a) => `/courses/${a.course}/enrolment-rules`),
   'POST /courses/:courseId/enrolment-rules/dry-run': [
