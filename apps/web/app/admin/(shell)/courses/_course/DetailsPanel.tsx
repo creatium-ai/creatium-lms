@@ -65,8 +65,9 @@ function Facts({
 export function DetailsPanel(props: DetailsPanelProps): JSX.Element {
   const { course, state, content, publishing, mayRead, assigned } = props;
   const deleting = useDeleteCourse(course, props.onLeaving);
-  const changing = useChangeTool(course, props.learners);
-  const copying = useCopyCourse(course, changing.step !== null);
+  const copying = useCopyCourse(course);
+  // Not for publishing: a copy is a draft either way.
+  const changing = useChangeTool(course, props.learners, copying.startAnew);
   const tool = toolNameOf(course, props.tools);
   return (
     <S.Columns data-both={Boolean(assigned) || undefined}>
