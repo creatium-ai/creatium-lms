@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Role, ROLES } from './access.js';
 import { NO_INVISIBLE_CHARACTERS } from './groups.js';
+import { canBeSeen, NOT_SEEN } from './seen-name.js';
 import { PersonInvite } from './invites.js';
 import { searchText } from './search-text.js';
 
@@ -41,7 +42,10 @@ export type PersonParams = z.infer<typeof PersonParams>;
 export const PersonRoleParams = z.object({ id: PersonId, role: Role });
 export type PersonRoleParams = z.infer<typeof PersonRoleParams>;
 
-export const NewPersonBody = z.strictObject({ email: Email, displayName: DisplayName });
+export const NewPersonBody = z.strictObject({
+  email: Email,
+  displayName: DisplayName.refine(canBeSeen, NOT_SEEN),
+});
 export type NewPersonBody = z.infer<typeof NewPersonBody>;
 
 export const PersonChangesBody = z

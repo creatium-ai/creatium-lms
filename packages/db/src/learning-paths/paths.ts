@@ -7,6 +7,7 @@ import { coverColumns } from '../courses/cover.js';
 import { notDeleted } from '../courses/not-deleted.js';
 import { toPage, type Page } from '../courses/paging.js';
 import * as schema from '../schema.js';
+import { requireSeen } from '../seen-name.js';
 import { type Database } from '../sign-in.js';
 import {
   type PathActor,
@@ -136,15 +137,21 @@ const changedFields = (changes: PathChanges) =>
 
 export function updatePath(db: Database, actor: PathActor, id: string, changes: PathChanges) {
   return db.transaction(async (tx) => {
-    const changed = changedFields(changes);
-    const [updated] = await tx
-      .update(learningPaths)
-      .set({ ...changes, updatedAt: sql`now()` })
-      .where(pathIn(actor.organisationId, id))
-      .returning({ id: learningPaths.id });
-    if (!updated) {
+    const mine = pathIn(actor.organisationId, id);
+    const [before] = await tx
+      .select({ title: learningPaths.title })
+      .from(learningPaths)
+      .where(mine)
+      .for('no key update');
+    if (!before) {
       return undefined;
     }
+    requireSeen('title', changes.title, before.title);
+    const changed = changedFields(changes);
+    await tx
+      .update(learningPaths)
+      .set({ ...changes, updatedAt: sql`now()` })
+      .where(mine);
     const details = { changed };
     await recordAudit(tx, actor, { action: 'learning_path.updated', targetId: id, details });
     return findPath(tx, actor.organisationId, id);

@@ -1,5 +1,12 @@
 import { z } from 'zod';
-import { Description, MAX_SEARCH_LENGTH, NO_CONTROL, oneLine, Title } from '../courses/course.js';
+import {
+  Description,
+  MAX_SEARCH_LENGTH,
+  NewTitle,
+  NO_CONTROL,
+  oneLine,
+  Title,
+} from '../courses/course.js';
 import { CourseCover } from '../courses/cover.js';
 import { pageOf, PageQuery } from '../courses/paging.js';
 
@@ -13,7 +20,7 @@ export const PathParams = z.object({ pathId: Id });
 export type PathParams = z.infer<typeof PathParams>;
 
 export const CreatePathBody = z.strictObject({
-  title: Title,
+  title: NewTitle,
   description: Description.optional(),
   /** Made by the caller for one path. Sent again, nothing is made twice. */
   key: z.guid().toLowerCase().optional(),

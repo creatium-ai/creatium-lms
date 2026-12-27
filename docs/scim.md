@@ -168,6 +168,9 @@ A `PATCH` to `name` leaves `displayName` unchanged. Removing `displayName` clear
 `name` is present. Removing the required work email returns `400 mutability`. To change the
 address before first sign-in, replace it in one operation.
 
+A name of a person with no character that can be seen, such as a zero-width space, counts as one that
+was not sent. The person is still added.
+
 Setting `active` to `false` leaves a user discoverable. For example, Entra can disable an
 account with this pathless `PATCH /Users/{id}` request body.
 

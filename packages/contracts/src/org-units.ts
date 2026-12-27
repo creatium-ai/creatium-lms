@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Role, UnitRole } from './access.js';
 import { PersonLearning } from './people.js';
+import { canBeSeen, NOT_SEEN } from './seen-name.js';
 
 export const ORG_UNIT_KINDS = ['division', 'team'] as const;
 export const OrgUnitKind = z.enum(ORG_UNIT_KINDS);
@@ -79,7 +80,7 @@ export const ListOrgUnitsQuery = z.strictObject({
 export type ListOrgUnitsQuery = z.infer<typeof ListOrgUnitsQuery>;
 
 export const CreateOrgUnitBody = z.strictObject({
-  name: OrgUnitName,
+  name: OrgUnitName.refine(canBeSeen, NOT_SEEN),
   kind: OrgUnitKind,
   /** Left out or null: at the top. */
   parentId: Id.nullish(),

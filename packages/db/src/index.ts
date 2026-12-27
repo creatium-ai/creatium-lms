@@ -50,6 +50,7 @@ export * from './google-accounts.js';
 export * from './groups/index.js';
 export * from './group-role-mappings.js';
 export * from './scim-tokens.js';
+export * from './seen-name.js';
 export * from './setup.js';
 export * from './org-tree-change.js';
 // A role over a unit is changed from outside only through people/unit-role-changes, which first

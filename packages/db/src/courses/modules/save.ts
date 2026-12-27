@@ -17,6 +17,7 @@ import { haveAllPages } from '../../lesson-pages/read.js';
 import { withOwnPages } from './own-pages.js';
 import { type MayOpenAt, overHttps, withLiveTools } from './tools.js';
 import { nextRevision } from './revision.js';
+import { requireSeenTitles } from './seen-titles.js';
 import {
   canBeFirstItem,
   canBeItem,
@@ -124,12 +125,13 @@ const pagesOf = ({ items }: ModulePlan): string[] =>
 function refusalBefore(
   course: CourseRow,
   { canChange, modules }: ReadModules,
-  revision: number,
+  { revision, modules: sent }: SavedModules,
 ): SaveRefusal | undefined {
   if (revision !== course.modulesRevision) {
     return 'modules_changed';
   }
   if (canChange) {
+    requireSeenTitles(sent, modules);
     return undefined;
   }
   return modules.every(({ items }) => items.every(canBeFirstItem)) ? 'started' : 'not_an_item';
@@ -185,7 +187,7 @@ async function saveInto(
   saved: SavedModules,
 ): Promise<SaveModulesResult> {
   const current = await readModules(tx, course);
-  const refused = refusalBefore(course, current, saved.revision);
+  const refused = refusalBefore(course, current, saved);
   if (refused) {
     return { status: refused };
   }

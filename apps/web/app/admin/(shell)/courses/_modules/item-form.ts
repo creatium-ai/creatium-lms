@@ -1,4 +1,5 @@
 import {
+  canBeSeen,
   cutText,
   MAX_ITEM_DESCRIPTION_LENGTH,
   MAX_TITLE_LENGTH,
@@ -50,14 +51,20 @@ export const hasAddress = ({ content }: DraftItem): boolean =>
   content.kind === 'link' || (content.kind === 'video' && content.url !== null);
 
 /** Its title, or its address where none is given and it has one. */
-function titleOf({ title, url }: FormValues, isFixed: boolean): string {
+function titleOf({ title, url }: FormValues, hasNone: boolean): string {
   const typed = oneLine(title);
-  if (typed || isFixed) {
+  if (typed || hasNone) {
     return typed;
   }
   // Without an address there is no title either, and only the address is to be asked for.
   return cutText(addressName(url), MAX_TITLE_LENGTH) || '-';
 }
+
+const isFixed = (was: DraftItem | null): boolean => was !== null && !hasAddress(was);
+
+/** One from before may stay as it is, as in the API. */
+const isUnseen = (title: string, was: DraftItem | null): boolean =>
+  !canBeSeen(title) && title !== was?.title;
 
 /** What is wrong with it, said about an item instead of a course. */
 function errorsOf(checked: FormCheck, values: ItemValues, was: DraftItem | null): FieldErrors {
@@ -65,7 +72,9 @@ function errorsOf(checked: FormCheck, values: ItemValues, was: DraftItem | null)
   const description = oneLine(values.description);
   return {
     ...found,
-    ...(found.title ? { title: ITEM_ERRORS.title } : {}),
+    ...(found.title || isUnseen(titleOf(values, isFixed(was)), was)
+      ? { title: ITEM_ERRORS.title }
+      : {}),
     ...(values.kind === 'link' && isFramedHttp(values) ? { url: LINK_COPY.needsHttps } : {}),
     ...(description.length > MAX_ITEM_DESCRIPTION_LENGTH
       ? { description: ITEM_ERRORS.description }
@@ -86,12 +95,11 @@ function typedIn({ content }: CreateCourseBody, values: ItemValues): ShownConten
 
 /** An item as typed: a new one, or what an item becomes. */
 export function checkItem(values: ItemValues, was: DraftItem | null, key: string): ItemCheck {
-  const isFixed = was !== null && !hasAddress(was);
   const description = oneLine(values.description);
-  const title = titleOf(values, isFixed);
+  const title = titleOf(values, isFixed(was));
   const { activity: _activity, openIn: _openIn, mayRecord: _mayRecord, ...form } = values;
   const course = { ...form, title, description: '', objectives: '', category: '' };
-  const checked = checkForm(course, { contentFixed: isFixed });
+  const checked = checkForm(course, { contentFixed: isFixed(was) });
   const errors = errorsOf(checked, values, was);
   const content = checked.ok ? (typedIn(checked.body, values) ?? was?.content) : null;
   if (!content || Object.keys(errors).length > 0) {
