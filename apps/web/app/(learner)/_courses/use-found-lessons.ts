@@ -35,6 +35,10 @@ function wordsOf({ shown, query }: CourseFilter): string {
 
 type Page = Awaited<ReturnType<typeof findLessons>>;
 
+/** The lesson to go on from has another place now, so only the first page can be asked for. */
+const hasMoved = (cursor: string | null, page: Page): boolean =>
+  cursor !== null && !page.ok && page.failure.code === 'validation_failed';
+
 /** `before` are the lessons this page comes after. */
 function withPage(now: Found, words: string, before: readonly FoundLesson[], page: Page): Found {
   if (!page.ok) {
@@ -59,7 +63,12 @@ export function useFoundLessons(filter: CourseFilter): LessonsFound {
     const requested = generation.current;
     const page = await findLessons(words, cursor);
     // They typed on, or left: this answer is to a question nobody asks any more.
-    if (requested === generation.current) {
+    if (requested !== generation.current) {
+      return;
+    }
+    if (hasMoved(cursor, page)) {
+      await ask(null);
+    } else {
       setFound((now) => withPage(now, words, cursor === null ? [] : now.items, page));
     }
   };
