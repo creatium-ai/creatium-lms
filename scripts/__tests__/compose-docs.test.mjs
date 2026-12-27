@@ -28,7 +28,9 @@ const commands = (text) =>
 /** Whether a command can make a container of the web app or the API. */
 function makesTheApps(command) {
   const rest = /docker-compose\.yml.* (?:up|run) (.*)$/.exec(command)?.[1];
-  if (rest === undefined) return false;
+  if (rest === undefined) {
+    return false;
+  }
   const others = rest.includes('--no-deps') && !/ (api|web)\b/.test(` ${rest}`);
   return !others;
 }
@@ -50,7 +52,9 @@ function runLines(file, title, { env = {}, has = [] }) {
   const dir = mkdtempSync(path.join(tmpdir(), 'compose-docs-'));
   writeFileSync(path.join(dir, 'docker'), '#!/bin/bash\necho "$*"\n');
   chmodSync(path.join(dir, 'docker'), 0o755);
-  for (const name of has) writeFileSync(path.join(dir, name), '');
+  for (const name of has) {
+    writeFileSync(path.join(dir, name), '');
+  }
   const r = spawnSync('bash', ['-euc', `PATH="$PWD:$PATH"\n${lines}`], {
     cwd: dir,
     encoding: 'utf8',

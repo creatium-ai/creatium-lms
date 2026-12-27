@@ -3,6 +3,7 @@ import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
+import { URL } from 'node:url';
 
 // Reuse the YAML parser from the web app's deployment test.
 const { parse } = createRequire(new URL('../../apps/web/package.json', import.meta.url))('yaml');

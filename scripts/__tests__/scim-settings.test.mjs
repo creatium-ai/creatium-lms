@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
+import { URL } from 'node:url';
 import { settings } from '../../deploy/one-container/start.mjs';
 
 // Reuse the YAML parser from the web app's deployment test.
