@@ -12,7 +12,7 @@ import {
   aVideo,
   COURSE_ID,
 } from '../../../../../../test/courses';
-import { anItem, moduleId, theModules } from '../../../../../../test/modules';
+import { anItem, aPage, moduleId, theModules } from '../../../../../../test/modules';
 import { renderInTheme } from '../../../../../../test/render';
 import { publishCourseAction, removeLearnerAction } from '../../_actions/actions';
 import { PUBLISH_COPY } from '../../_copy/courses';
@@ -510,6 +510,22 @@ describe('a course made of modules', () => {
     openTab(/^Details/);
     const details = within(screen.getByRole('group', { name: 'Course details' }));
     expect(details.getByText('Lessons').nextSibling?.textContent).toBe('2');
+  });
+
+  it('shows a course of one part as its modules were read, and what is known of it when not', () => {
+    const view = { kind: 'course', course: aCourse({ content: aPage('before') }) } as const;
+    const items = [anItem(1, 'Safety', { content: aPage('now') })];
+    const modules = theModules({ modules: [{ id: COURSE_ID, title: null, items }] });
+    showDivided({ view, content: { kind: 'modules', modules } });
+    expect(screen.getByRole('link', { name: /example\.org\/now/ })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /example\.org\/before/ })).toBeNull();
+    cleanup();
+    showDivided({
+      view,
+      content: { kind: 'problem', problem: { kind: 'error', requestId: null } },
+    });
+    expect(screen.getByRole('link', { name: /example\.org\/before/ })).toBeTruthy();
+    expect(button('Try again')).toBeTruthy();
   });
 
   it('leads an empty course to its content, and back to an upload that was not finished', () => {
