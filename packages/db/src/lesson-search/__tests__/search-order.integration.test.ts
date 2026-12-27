@@ -24,7 +24,7 @@ afterAll(() => t.close());
 type Who = { organisationId: string; userId: string };
 
 const search = async ({ organisationId, userId }: Who, typed: string) =>
-  (await searchMyLessons(t.db, { organisationId, userId, typed, skip: 0, limit: 50 })).items;
+  (await searchMyLessons(t.db, { organisationId, userId, typed, limit: 50 }))?.items ?? [];
 
 /** A lesson that is a page, found by its title, its description or a word in the page only. */
 const lessonOf = async (index: number) => ({

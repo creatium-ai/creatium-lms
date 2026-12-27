@@ -56,6 +56,7 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'courses/items/outline.ts modulesOf',
     'courses/my-course.ts itemCounts',
     'lesson-pages/pictures.ts findMyLessonPicture',
+    'lesson-search/place.ts isStillThere',
     'lesson-search/search.ts found',
   ],
   'only published courses, and the database lets no deleted one be published': [

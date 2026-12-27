@@ -6,7 +6,7 @@ import { bringBack, removedMomentOf } from './removed-lessons.js';
 /** What somebody else does to a list while a person goes through its pages. */
 export interface Changes {
   /** Gives a row another place: before all others, or after them. */
-  move?: (id: string, to: 'first' | 'last') => SQL;
+  move?: (id: string, to: 'first' | 'last', company: ListedCompany) => SQL;
   /** Its cursor ends with 400 once the last one shown was moved, instead of going on. */
   startsAgain?: true;
   remove?: (id: string, company: ListedCompany) => SQL;
@@ -72,7 +72,16 @@ const ENROLMENTS = { remove: removeFrom('enrolments') };
 
 const DUE = { first: '2020-01-01T00:00:00Z', last: null } as const;
 
-/** By route. A list left out here counts its rows from the first one, and cannot promise this. */
+const ENROLLED = { first: '2100-01-01T00:00:00Z', last: '2000-01-01T00:00:00Z' } as const;
+const MINE = ({ learner }: ListedCompany) => sql`user_id = ${learner.id}`;
+
+/** One more course with the same words, given to the learner before or after all others. */
+const oneMoreCourse = (company: ListedCompany, at: string) => sql`
+  with made as (${copyOf('courses', sql`${company.course}`, {})} returning id)
+  insert into enrolments (organisation_id, user_id, course_id, created_at)
+  select ${company.organisationId}, ${company.learner.id}, id, ${at}::timestamptz from made`;
+
+/** By route. */
 export const CHANGES: Readonly<Record<string, Changes>> = {
   // Nothing in the log is ever changed or removed.
   '/audit-events': addTimed('audit_events'),
@@ -119,6 +128,14 @@ export const CHANGES: Readonly<Record<string, Changes>> = {
     move: (id, to) =>
       sql`update learning_path_learners set due_at = ${DUE[to]} where path_id = ${id}`,
     remove: removePath,
+  },
+  '/me/lesson-search': {
+    move: (id, to, company) =>
+      sql`update enrolments set created_at = ${ENROLLED[to]} where course_id = ${id}
+        and ${MINE(company)}`,
+    remove: (id, company) =>
+      sql`delete from enrolments where course_id = ${id} and ${MINE(company)}`,
+    add: (company) => Object.values(ENROLLED).map((at) => oneMoreCourse(company, at)),
   },
   '/org-units': UNITS,
   '/org-units/:id/members': {

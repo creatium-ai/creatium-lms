@@ -1,0 +1,144 @@
+import { eq } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { hideItem, seedInModules, type InModules } from '../../__tests__/course-item-seeds.js';
+import { LINK_CONTENT, seedCourse, seedEnrolment } from '../../__tests__/course-seeds.js';
+import { LINK_ITEM, seedItem } from '../../__tests__/module-seeds.js';
+import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
+import * as schema from '../../schema.js';
+import { type LessonPlace } from '../place.js';
+import { searchMyLessons } from '../search.js';
+
+const { courseItems, courses, enrolments } = schema;
+
+let t: OpenTestDb;
+let org: string;
+
+beforeAll(async () => {
+  t = await openTestDb();
+  org = await seedOrganisation(t.db);
+});
+afterAll(() => t.close());
+
+type Learner = Pick<InModules, 'organisationId' | 'userId'>;
+
+const search = ({ organisationId, userId }: Learner, after?: LessonPlace, limit = 2) =>
+  searchMyLessons(t.db, { organisationId, userId, typed: 'guide', after, limit });
+const titlesOf = (page: Awaited<ReturnType<typeof search>>) =>
+  page && page.items.map(({ title }) => title);
+
+/** Five lessons in one course, of which a page shows the first two. */
+async function afterTwo() {
+  const lessons = ['1', '2', '3', '4', '5'].map((n) => ({ ...LINK_ITEM, title: `Guide ${n}` }));
+  const who = await seedInModules(t.db, org, lessons);
+  const { next } = (await search(who))!;
+  return { who, next: next! };
+}
+const setItem = (id: string, values: Partial<typeof courseItems.$inferInsert>) =>
+  t.db.update(courseItems).set(values).where(eq(courseItems.id, id));
+/** What a save does to the lessons behind one that comes or goes. */
+const count = async (ids: string[], from: number) => {
+  for (const [index, id] of ids.entries()) {
+    await setItem(id, { position: from + index });
+  }
+};
+
+describe('the next page of the lessons found', () => {
+  it('has the rest, whatever is found first: titles, descriptions or pages', async () => {
+    const who = await seedInModules(t.db, org, [
+      { ...LINK_ITEM, title: 'One', description: 'A guide' },
+      { ...LINK_ITEM, title: 'Guide two' },
+      { ...LINK_ITEM, title: 'Three', description: 'The guide' },
+      { ...LINK_ITEM, title: 'Guide four' },
+    ]);
+    const plain = { ...LINK_CONTENT, title: 'Plain', description: 'Guide of its own' };
+    const courseId = await seedCourse(t.db, org, plain);
+    const createdAt = new Date('2020-01-01T00:00:00Z');
+    const mine = { organisationId: org, userId: who.userId, courseId, createdAt };
+    await t.db.insert(enrolments).values(mine);
+    const seen: (string | null)[] = [];
+    let after: LessonPlace | null | undefined;
+    while (after !== null) {
+      const page = await search(who, after, 1);
+      seen.push(...(titlesOf(page) ?? ['moved']));
+      after = page?.next ?? null;
+    }
+    expect(seen).toEqual(['Guide two', 'Guide four', 'One', 'Three', 'Plain']);
+  });
+
+  it('says nothing of the words, or of what is written, in its place', async () => {
+    const { who, next } = await afterTwo();
+    expect(next).toEqual({
+      tier: 0,
+      at: expect.stringMatching(/^\d{4}-.*\.\d{6}Z$/),
+      courseId: who.courseId,
+      module: 0,
+      item: 1,
+      itemId: who.items[1],
+    });
+  });
+
+  it('goes on when the last lesson shown has another title, or its course was taken back', async () => {
+    const renamed = await afterTwo();
+    await setItem(renamed.who.items[1], { title: 'Other words' });
+    expect(titlesOf(await search(renamed.who, renamed.next))).toEqual(['Guide 3', 'Guide 4']);
+
+    const goes = await afterTwo();
+    const courseId = await seedCourse(t.db, org, { ...LINK_CONTENT, description: 'Guide' });
+    const createdAt = new Date('2020-01-01T00:00:00Z');
+    const { userId } = goes.who;
+    await t.db.insert(enrolments).values({ organisationId: org, userId, courseId, createdAt });
+    await t.db.delete(enrolments).where(eq(enrolments.id, goes.who.id));
+    expect((await search(goes.who, goes.next))?.items).toMatchObject([{ courseId }]);
+  });
+
+  it.each<[string, (who: InModules) => Promise<unknown>]>([
+    [
+      'a lesson came before it',
+      async ({ items, module }) => {
+        await count(items, 1);
+        await seedItem(t.db, module, 0, { ...LINK_ITEM, title: 'Guide 0' });
+      },
+    ],
+    [
+      'a lesson before it went',
+      async ({ items: [first, ...others] }) => {
+        await hideItem(t.db, first);
+        await count(others, 0);
+      },
+    ],
+    [
+      'it went itself',
+      async ({ items: [first, last, ...others] }) => {
+        await hideItem(t.db, last);
+        await count([first, ...others], 0);
+      },
+    ],
+    [
+      'it is the last of its course now',
+      async ({ items: [first, last, ...others] }) => count([first, ...others, last], 0),
+    ],
+  ])('has to start again when %s, as another would be left out or come twice', async (_, save) => {
+    const { who, next } = await afterTwo();
+    await save(who);
+    expect(await search(who, next)).toBeNull();
+    expect(titlesOf(await search(who))).toHaveLength(2);
+  });
+
+  it('has to start again when a course that was one lesson has modules now', async () => {
+    const who = await seedEnrolment(t.db, org, { ...LINK_CONTENT, description: 'Guide' });
+    const place = { tier: 1, at: '2100-01-01T00:00:00.000000Z', module: 0, item: 0, itemId: null };
+    const next = { ...place, courseId: who.courseId };
+    expect(await search(who, next)).toMatchObject({ items: [{}] });
+    const divided = { hasModules: true, kind: null, contentUrl: null, completionRule: null };
+    await t.db.update(courses).set(divided).where(eq(courses.id, who.courseId));
+    expect(await search(who, next)).toBeNull();
+  });
+
+  it('is not told apart for a lesson of another company and one that is not there', async () => {
+    const { who, next } = await afterTwo();
+    const other = await seedInModules(t.db, await seedOrganisation(t.db), [LINK_ITEM, LINK_ITEM]);
+    const theirs = { courseId: other.courseId, itemId: other.items[1] };
+    expect(await search(who, { ...next, ...theirs })).toBeNull();
+    expect(await search(who, { ...next, itemId: crypto.randomUUID() })).toBeNull();
+  });
+});
