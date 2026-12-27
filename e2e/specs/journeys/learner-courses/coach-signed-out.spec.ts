@@ -125,7 +125,9 @@ test.describe('a coaching result whose sign-in ended', () => {
     await expect(learner.main.getByText(/has closed for you/)).toBeVisible();
     await expect(learner.button(SAVE_AGAIN)).toHaveCount(0);
     await learner.button('Close').click();
-    await expect(learner.heading('You are no longer enrolled in this course')).toBeVisible();
+    // Said by this page, or by the one the server draws anew: whichever comes last stays.
+    const notEnrolled = { level: 1, name: /^You are (no longer|not) enrolled in this course$/ };
+    await expect(learner.main.getByRole('heading', notEnrolled)).toBeVisible();
   });
 
   test('is asked about before the page is closed', async ({ pageExpecting, request, signInAs }) => {
