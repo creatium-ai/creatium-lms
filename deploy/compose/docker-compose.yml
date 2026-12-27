@@ -142,6 +142,8 @@ services:
 
   api:
     restart: unless-stopped
+    # What it has begun may end, such as a list of invites. Nothing to do: it stops at once.
+    stop_grace_period: 60s
     build: { context: ../.., dockerfile: deploy/docker/api.Dockerfile }
     environment:
       DATABASE_URL: postgres://lms:${POSTGRES_PASSWORD}@postgres:5432/lms
@@ -265,6 +267,7 @@ services:
 
   web:
     restart: unless-stopped
+    stop_grace_period: 60s
     build: { context: ../.., dockerfile: deploy/docker/next.Dockerfile, args: { APP: web } }
     environment:
       # Next's standalone server reads HOSTNAME. Listen on loopback as well as the container IP.

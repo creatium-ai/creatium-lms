@@ -38,6 +38,7 @@ spec:
     spec:
       serviceAccountName: {{ include "open-lms.serviceAccountName" $ | quote }}
       {{- include "open-lms.podSettings" $ | nindent 6 }}
+      terminationGracePeriodSeconds: {{ $.Values.terminationGracePeriodSeconds }}
       {{- with $.Values.topologySpreadConstraints }}
       topologySpreadConstraints:
         {{- range . }}
@@ -66,6 +67,12 @@ spec:
             {{- end }}
             - configMapRef:
                 name: {{ $name }}
+          # A pod refuses new connections once it is told to stop, but the Service sends it some
+          # for a moment longer.
+          lifecycle:
+            preStop:
+              exec:
+                command: ['sleep', '5']
           {{- range $type, $probe := $app.probes }}
           {{ $type }}Probe:
             httpGet:

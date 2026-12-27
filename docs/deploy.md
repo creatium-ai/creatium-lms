@@ -1971,6 +1971,31 @@ The [smoke override](../deploy/compose/smoke.yml) keeps the API's second-factor 
 The separate [admin OTP workflow](../.github/workflows/admin-otp.yml) tests both the default and
 an install that requires it, including HTTP 403 after enrolment and 200 with a fresh code.
 
+## When a server stops
+
+An upgrade, a changed setting or a restart stops the API and the web app. From then on they take
+nothing new, and they end what they have begun: a page, an upload, a list of invites. A server with
+nothing to do stops within a second or two.
+
+| Install       | How long they may take                                                          | Set by                                       |
+| ------------- | ------------------------------------------------------------------------------- | -------------------------------------------- |
+| Compose       | 60 seconds                                                                      | `stop_grace_period` of `api` and `web`       |
+| Helm          | 65 seconds. For the first 5 a pod still answers, until no new requests reach it | `terminationGracePeriodSeconds`              |
+| One container | 55 seconds, or what your host gives if that is less. Docker gives 10            | Your host, or `docker run --stop-timeout 60` |
+
+What is not done by then is cut off. A list of invites takes 38 seconds at most, so it ends. These can
+take longer:
+
+- **An upload** may take one hour. The person sees an error and sends the file again.
+- **An answer from an AI provider** may take two minutes. The person asks again.
+
+So upgrade when few people upload. To let every upload end, set the time to 3700 seconds. An upgrade
+then waits for up to an hour whenever somebody is uploading.
+
+In one container the file store and sign-in stop last, but after 7 seconds at the latest, so that they
+can close properly when the host gives only 10. An upload that is still running then fails,
+and so do sign-in accounts that a list of invites has yet to make.
+
 ## Two-step sign-in for admins
 
 **Nobody is asked for a code from an authenticator app unless you

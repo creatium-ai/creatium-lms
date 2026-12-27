@@ -113,6 +113,10 @@ learner:
     image: '' # The https address of its picture. Empty shows the first letter of the name.
   theme: '' # The look of the learner pages until an admin picks one: atlas, paper or studio. Empty is atlas. See docs/learner-themes.md.
 
+# Seconds an API or web pod may take to end. It goes on answering for the first 5, until no new
+# requests reach it, and then ends what it has begun. See docs/deploy.md#when-a-server-stops.
+terminationGracePeriodSeconds: 65
+
 # Shared scheduling rules. Each selector is scoped to its own release and app.
 # Use [] to disable spreading or DoNotSchedule for hard placement requirements.
 topologySpreadConstraints:

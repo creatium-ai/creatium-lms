@@ -249,7 +249,9 @@ Helm rollback cannot undo database changes.
 
 5. If you changed `keycloakSession`, [apply the session limits](../../docs/deploy.md#apply-changes)
    using the command from `helm get notes open-lms -n lms` **after** the upgrade.
-6. Repeat the [installation checks](../../docs/deploy.md#check-the-installation).
+6. An old pod may still be there for up to a minute, while it
+   [ends what it has begun](../../docs/deploy.md#when-a-server-stops).
+7. Repeat the [installation checks](../../docs/deploy.md#check-the-installation).
 
 ## Email (invites)
 

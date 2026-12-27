@@ -265,6 +265,7 @@
         }
       }
     },
+    "terminationGracePeriodSeconds": { "type": "integer", "minimum": 10 },
     "topologySpreadConstraints": {
       "type": "array",
       "items": {
