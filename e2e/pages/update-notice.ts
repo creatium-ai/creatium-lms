@@ -2,8 +2,8 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 const C = {
   title: 'The LMS was updated',
-  body: 'What you just did was not saved. What you typed is still on this page. Copy what you need, then reload.',
-  bar: 'The LMS was updated, and your last step was not saved. Reload this page before you go on.',
+  body: 'Your last step did not go through. What you typed is still on this page. Copy what you need, then reload.',
+  bar: 'The LMS was updated, and a step you took did not go through. Reload this page before you go on.',
 };
 
 /** What a page from before an update says: a question first, and a bar once that is closed. */

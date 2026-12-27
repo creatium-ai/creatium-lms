@@ -6,13 +6,14 @@ import { useContext, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode
 import { reloadPage } from '../_lms/leave';
 import { watchOwnCalls } from '../_lms/page-lms';
 import { UPDATE_COPY as C } from './copy';
-import { closeNotice, isPageOld, markOld, useOldPage } from './old-page';
+import { closeNotice, isPageOld, useOldPage } from './old-page';
 import { Bar } from './OldPage.styles';
 import { watchFiles } from './watch';
 
 /**
  * Reading an old page again would load all of it anew, and what is typed there would be gone. Some
- * screens do so by themselves after a change, so the notice opens instead: it asks first.
+ * screens do so by themselves after a change. Nothing happens then: the bar offers the reload, and the
+ * change itself may have worked, so there is nothing to say of it.
  */
 function useKeptRouter() {
   const router = useContext(AppRouterContext);
@@ -20,7 +21,7 @@ function useKeptRouter() {
     () =>
       router && {
         ...router,
-        refresh: () => (isPageOld() ? markOld() : router.refresh()),
+        refresh: () => (isPageOld() ? undefined : router.refresh()),
       },
     [router],
   );
