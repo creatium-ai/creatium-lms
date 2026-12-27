@@ -6,7 +6,10 @@ import { type Database } from '../sign-in.js';
 import { endUploadsOf } from '../videos/end-uploads.js';
 import { holdForItems } from './modules/publish.js';
 
-export type CourseDeleteResult = 'deleted' | 'not_found' | 'has_enrolments' | 'published_meanwhile';
+export type CourseDeleteResult = 'deleted' | 'not_found' | 'has_enrolments';
+
+/** `published_meanwhile`: it was a draft when the caller saw it. */
+export type DeleteSeenResult = CourseDeleteResult | 'published_meanwhile';
 
 /** What the caller saw before it deleted a course. Left out: it does not say. */
 export interface CourseSeenToDelete {
@@ -53,7 +56,7 @@ export const deleteCourse = (
   actor: AuditActor,
   id: string,
   { wasPublished }: CourseSeenToDelete = {},
-): Promise<CourseDeleteResult> =>
+): Promise<DeleteSeenResult> =>
   db.transaction(async (tx) => {
     // An enrolment asks for a share of the course, so none is written between this and the end.
     const course = await holdForItems(tx, actor.organisationId, id);

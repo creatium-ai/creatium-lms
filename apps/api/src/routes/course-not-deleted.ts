@@ -1,9 +1,9 @@
-import { type CourseDeleteResult } from '@open-lms/db';
+import { type DeleteSeenResult } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { noSuchCourse } from './course-shapes.js';
 
 /** Why a course was not deleted. */
-export function notDeleted(result: Exclude<CourseDeleteResult, 'deleted'>): ApiError {
+export function notDeleted(result: Exclude<DeleteSeenResult, 'deleted'>): ApiError {
   if (result === 'not_found') {
     return noSuchCourse();
   }
