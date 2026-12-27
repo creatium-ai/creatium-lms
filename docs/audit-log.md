@@ -21,6 +21,7 @@ admins and auditors can read it. Nobody can change or delete a record from the L
 - Courses: created or copied, changed, published, unpublished, deleted, restored, and deleted for good.
   A deleted course is deleted for good after 30 days, and then no one is named. The record of a deletion
   lists the ids of the enrollment rules and learning paths the course was in
+- What a course asks for as feedback after it. The answers are not in the audit log
 - People enrolled in a course by hand, and enrollments taken back by hand
 - A course marked as completed for somebody by hand, and that completion undone
 - Course packages (SCORM and cmi5), changes to a course's modules, and enrollment rules

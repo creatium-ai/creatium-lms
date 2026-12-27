@@ -61,6 +61,7 @@ export const AUDIT_ACTIONS = [
   'course.exported',
   'course.learners_exported',
   'course.category_renamed',
+  'course.survey_changed',
   'enrolment.added',
   'enrolment.removed',
   'enrolment.due_changed',
