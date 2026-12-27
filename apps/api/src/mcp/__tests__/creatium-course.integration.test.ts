@@ -616,6 +616,16 @@ describe('starting from a course that Creatium made', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it('neither starts from a course that was deleted since, nor lists it', async () => {
+    const { first, remix, use, send } = await withCourse();
+    await t.db.update(courses).set({ deletedAt: new Date() }).where(eq(courses.id, first.id));
+    send.mockClear();
+    expect((await remix()).isError).toBe(true);
+    expect(send).not.toHaveBeenCalled();
+    const { items } = JSON.parse((await use('list_creatium_courses', { whose: 'everyone' })).text);
+    expect(items).toEqual([]);
+  });
+
   it('can start from what a colleague made, and never lists another organization', async () => {
     const { first, use } = await withCourse();
     await withCourse();
