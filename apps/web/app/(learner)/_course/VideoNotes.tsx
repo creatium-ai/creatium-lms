@@ -11,6 +11,8 @@ import { useWords } from './words';
 const NOT_COUNTED = 'Time watched there is not counted.';
 const ENDED_TOO_SOON =
   'The video has ended, but not enough of it has played to complete the course. Play the parts you skipped.';
+const STILL_COUNTING =
+  'The video has ended. Your time is still being counted. Keep this page open until that is done.';
 const FASTER = 'Faster than normal speed counts as real time, so the course takes just as long.';
 
 export function CannotPlay({ url }: { url: string }): JSX.Element {
@@ -80,8 +82,8 @@ interface NotesProps {
   flags: SessionFlags;
   /** The author's address for the video; null for an uploaded one. */
   url: string | null;
-  /** The course is already completed, so an ended video needs no explaining. */
-  done: boolean;
+  /** What the server says of a video that ended without completing the course. */
+  ending: 'counting' | 'too_soon' | null;
   onReload: () => void;
 }
 
@@ -94,13 +96,14 @@ function Interrupted({ onReload }: { onReload: () => void }): JSX.Element {
 }
 
 /** What the learner should know about the video right now; nothing while all is well. */
-export function Notes({ flags, url, done, onReload }: NotesProps): JSX.Element {
+export function Notes({ flags, url, ending, onReload }: NotesProps): JSX.Element {
   const say = useWords();
   return (
     <>
       {flags.broken === 'interrupted' ? <Interrupted onReload={onReload} /> : null}
       {flags.slow ? <StillLoading url={url} onReload={onReload} /> : null}
-      {flags.ended && !done ? <Notice tone="info">{say(ENDED_TOO_SOON)}</Notice> : null}
+      {ending === 'counting' ? <Notice tone="info">{STILL_COUNTING}</Notice> : null}
+      {ending === 'too_soon' ? <Notice tone="info">{say(ENDED_TOO_SOON)}</Notice> : null}
       {flags.fast ? <Quiet>{say(FASTER)}</Quiet> : null}
     </>
   );
