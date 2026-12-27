@@ -124,6 +124,7 @@ describe('callAdminApi: a refusal', () => {
     [403, 'deactivated', { kind: 'account', state: 'deactivated' }],
     [404, 'not_found', { kind: 'not_found' }],
     [409, 'conflict', { kind: 'conflict' }],
+    [409, 'item_not_openable', { kind: 'conflict' }],
     [400, 'query_too_broad', { kind: 'too_broad' }],
     [503, 'auth_unavailable', { kind: 'unavailable', reason: 'auth' }],
   ])('turns %i %s into its own kind', async (status, code, expected) => {
@@ -138,6 +139,22 @@ describe('callAdminApi: a refusal', () => {
     const waiting = await ask(answering(409, failure('move_waiting')));
     expect(waiting).toMatchObject({
       companyLimit: { message: expect.stringContaining('waiting for the old LMS') },
+    });
+  });
+
+  it('names the courses of a circle, in order, and nothing else of the answer', async () => {
+    const details = [
+      { path: 'c2', message: 'Sales basics' },
+      { path: 'c1', message: 'Objections' },
+      { path: 'c2', message: 'Sales basics' },
+    ];
+    const result = await ask(answering(409, failure('course_circle', details)));
+    const circle = ['Sales basics', 'Objections', 'Sales basics'];
+    expect(result).toEqual({ ok: false, kind: 'conflict', circle });
+    expect(await ask(answering(409, failure('course_circle')))).toEqual({
+      ok: false,
+      kind: 'conflict',
+      circle: [],
     });
   });
 

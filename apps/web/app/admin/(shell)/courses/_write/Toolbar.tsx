@@ -13,7 +13,16 @@ import * as S from './tool-styles';
 
 /** What a tool asks for under the toolbar. */
 export type Panel =
-  'link' | 'video' | 'embed' | 'button' | 'color' | 'highlight' | 'find' | 'symbol';
+  | 'link'
+  | 'video'
+  | 'embed'
+  | 'button'
+  | 'color'
+  | 'highlight'
+  | 'find'
+  | 'symbol'
+  | 'math'
+  | 'footnote';
 
 const STYLES = [
   { value: 'text', label: C.text },
@@ -113,6 +122,7 @@ function RestTools({ editor, panel, onPanel, on, rest }: RestToolsProps): JSX.El
         <Tool name="numbers" isOn={on.numbers} onClick={() => go().toggleOrderedList().run()} />
         <Tool name="checks" isOn={on.checks} onClick={() => go().toggleTaskList().run()} />
         <Tool name="link" isOn={on.link || panel === 'link'} onClick={() => onPanel('link')} />
+        <Tool name="embed" isOn={panel === 'embed'} onClick={() => onPanel('embed')} />
       </Group>
       <Group rest={rest}>
         <Tool name="undo" disabled={!on.canUndo} onClick={() => go().undo().run()} />

@@ -1,4 +1,5 @@
 import {
+  PICTURE_SIDES,
   ContentUrl,
   EMBED_HEIGHTS,
   MAX_BUTTON_LENGTH,
@@ -18,6 +19,8 @@ export const textOf = (value: unknown, most: number): string =>
 /** The size and the words under it are only kept when they are not what a picture has anyway. */
 function pictureOf(attrs: Record<string, unknown>): PagePicture[] {
   const { pictureId, size } = attrs;
+  const isSized = size === 'small' || size === 'medium';
+  const side = isSized ? PICTURE_SIDES.find((one) => one === attrs.side) : undefined;
   const caption = textOf(attrs.caption, MAX_PICTURE_TEXT_LENGTH);
   return typeof pictureId === 'string'
     ? [
@@ -26,7 +29,8 @@ function pictureOf(attrs: Record<string, unknown>): PagePicture[] {
           attrs: {
             pictureId,
             alt: textOf(attrs.alt, MAX_PICTURE_TEXT_LENGTH),
-            ...(size === 'small' || size === 'medium' ? { size } : {}),
+            ...(isSized && { size }),
+            ...(side && { side }),
             ...(caption.trim() ? { caption } : {}),
           },
         },
@@ -53,6 +57,7 @@ function embedOf({ url, height, ...attrs }: Record<string, unknown>): PageBlock[
 export function mediaOf({ type, attrs = {} }: EditorNode): PageBlock[] {
   switch (type) {
     case 'horizontalRule':
+    case 'contents':
       return [{ type }];
     case 'image':
       return pictureOf(attrs);

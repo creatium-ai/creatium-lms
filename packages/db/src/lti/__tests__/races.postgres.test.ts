@@ -3,21 +3,27 @@ import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { unnamed } from '../../__tests__/course-seeds.js';
+import { seedCourse, unnamed } from '../../__tests__/course-seeds.js';
+import { seedLibraryItem } from '../../__tests__/library-seeds.js';
 import { ltiPolicy, seedLtiTool } from '../../__tests__/lti-seeds.js';
+import { toolItem } from '../../__tests__/module-seeds.js';
 import { seedActor } from '../../__tests__/people.js';
 import { MIGRATIONS_FOLDER, seedOrganisation, type TestDb } from '../../__tests__/test-db.js';
 import { createCourse } from '../../courses/authoring.js';
+import { saveCourseModules } from '../../courses/modules/index.js';
+import { setLibraryItemArchived } from '../../library/index.js';
 import * as schema from '../../schema.js';
 import { rotatePlatformKey, storeFirstPlatformKey } from '../platform-keys.js';
 import { removeLtiTool } from '../tools.js';
 
-const { courses, ltiPlatformKeys } = schema;
+const { courseItems, courses, ltiPlatformKeys } = schema;
 
 // The in-process database has one connection. These need TEST_POSTGRES_URL, as CI sets it.
 const url = process.env.TEST_POSTGRES_URL;
 const AT_ONCE = 8;
 const ROUNDS = 20;
+const USED_ONCE = { courses: 1, libraryItems: 0 };
+const NO_CONTENT = { published: false, kind: null, contentUrl: null, completionRule: null };
 
 const newKey = () => {
   const kid = crypto.randomUUID();
@@ -86,13 +92,58 @@ describe.skipIf(!url)('LTI at the same moment, on real Postgres', { timeout: 120
       ]);
       expect([
         ['removed', false],
-        ['in_use', true],
+        [USED_ONCE, true],
       ]).toContainEqual([removed, course !== undefined]);
       const using = await db
         .select({ id: courses.id })
         .from(courses)
         .where(eq(courses.ltiToolId, tool.id));
-      expect(using).toHaveLength(removed === 'in_use' ? 1 : 0);
+      expect(using).toHaveLength(removed === 'removed' ? 0 : 1);
+    }
+  });
+
+  it('a tool removed while a lesson is saved with it never ends up on the lesson', async () => {
+    const org = await seedOrganisation(seeds);
+    const actor = await seedActor(seeds, org, 'it_admin');
+    for (let round = 0; round < ROUNDS; round += 1) {
+      const tool = await seedLtiTool(seeds, org);
+      const courseId = await seedCourse(seeds, org, NO_CONTENT);
+      const { title, ltiToolId, ...content } = toolItem(tool.id);
+      const items = [{ title, description: null, content: { ...content, ltiToolId } }];
+      const [removed, saved] = await Promise.all([
+        removeLtiTool(db, actor, ltiPolicy, tool.id),
+        saveCourseModules(db, unnamed(org), {
+          courseId,
+          revision: 0,
+          modules: [{ title: 'One', items }],
+        }),
+      ]);
+      expect([
+        ['removed', 'no_such_tool'],
+        [USED_ONCE, 'saved'],
+      ]).toContainEqual([removed, saved.status]);
+      const using = await db.select().from(courseItems).where(eq(courseItems.ltiToolId, tool.id));
+      expect(using).toHaveLength(removed === 'removed' ? 0 : 1);
+    }
+  });
+
+  it('a library item is not offered again while its tool is being removed', async () => {
+    const org = await seedOrganisation(seeds);
+    const actor = await seedActor(seeds, org, 'it_admin');
+    for (let round = 0; round < ROUNDS; round += 1) {
+      const tool = await seedLtiTool(seeds, org);
+      const id = await seedLibraryItem(seeds, org, {
+        ...toolItem(tool.id),
+        archivedAt: new Date(),
+      });
+      const [removed, item] = await Promise.all([
+        removeLtiTool(db, actor, ltiPolicy, tool.id),
+        setLibraryItemArchived(db, unnamed(org), id, false),
+      ]);
+      expect([
+        ['removed', 'no_such_tool'],
+        [{ courses: 0, libraryItems: 1 }, expect.objectContaining({ id, archivedAt: null })],
+      ]).toContainEqual([removed, item]);
     }
   });
 });

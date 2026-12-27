@@ -6,13 +6,17 @@ export interface Abilities {
   enrol: boolean;
   /** Take the course from a person, a group or a team, and see which groups and teams have it. */
   remove: boolean;
+  /** Find groups by name. A manager of some teams cannot. */
+  readGroups: boolean;
 }
 
 export function abilitiesOf(permissions: readonly string[]): Abilities {
+  const readPeople = permissions.includes('people.read');
   const manage = permissions.includes('enrolments.manage');
   return {
     readProgress: permissions.includes('progress.read'),
-    enrol: manage && permissions.includes('people.read'),
+    enrol: manage && readPeople,
     remove: manage,
+    readGroups: readPeople,
   };
 }

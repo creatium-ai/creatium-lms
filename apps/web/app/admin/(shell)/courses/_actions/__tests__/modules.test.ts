@@ -6,7 +6,7 @@ import { theModules } from '../../../../../../test/modules';
 import type { Course } from '../../../../../_api/course-shape';
 import { saveModules } from '../../../../../_api/course-modules';
 import { fetchCourses } from '../../../../../_api/courses';
-import { notInLibrary } from '../../_copy/reasons';
+import { notInLibrary, toolRefused, toolsOff } from '../../_copy/reasons';
 import { findUnanswered, saveCourseModules } from '../modules';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
@@ -44,6 +44,37 @@ describe('saving the modules', () => {
     const result = await saveCourseModules(COURSE_ID, sent);
     expect(result).toEqual({ kind: 'not_in_library', title: 'Old talk' });
     expect(notInLibrary('Old talk')).toContain('“Old talk” is no longer in the library');
+  });
+
+  it.each([
+    ['content.toolId', { content: { kind: 'lti', toolId: COURSE_ID } }],
+    ['content.url', { content: { kind: 'lti', toolId: COURSE_ID, url: 'http://t.example/' } }],
+    ['libraryItemId', { libraryItemId: COURSE_ID }],
+  ] as const)('names the lesson whose tool was refused at %s', async (field, opens) => {
+    const paths = [`modules.0.items.1.${field}`];
+    vi.mocked(saveModules).mockResolvedValue({ ok: false, kind: 'invalid', paths });
+    const items = [
+      { title: 'Guide', libraryItemId: COURSE_ID },
+      { title: 'First call', ...opens },
+    ];
+    const result = await saveCourseModules(COURSE_ID, {
+      revision: 4,
+      modules: [{ title: 'One', items }],
+    });
+    expect(result).toEqual({ kind: 'tool_refused', title: 'First call' });
+    expect(toolRefused('First call')).toContain('“First call”');
+  });
+
+  it('names the lesson that opens a tool while tools are off', async () => {
+    const path = 'modules.0.items.0.content.toolId';
+    vi.mocked(saveModules).mockResolvedValue({ ok: false, kind: 'tools_off', path });
+    const items = [{ title: 'First call', content: { kind: 'lti', toolId: COURSE_ID } }];
+    const sent = { revision: 4, modules: [{ title: 'One', items }] };
+    expect(await saveCourseModules(COURSE_ID, sent)).toEqual({
+      kind: 'tools_off',
+      title: 'First call',
+    });
+    expect(toolsOff('First call')).toContain('“First call”');
   });
 
   it('passes on that someone else was first, and drops nothing', async () => {

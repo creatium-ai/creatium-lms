@@ -17,17 +17,21 @@ export interface ConnectStep {
   copy?: { value: (facts: ConnectFacts) => string; button: string; failed: string };
 }
 
+/** The button that copies the link, wherever the link stands. */
+export const LINK_TO_COPY = {
+  button: 'Copy link',
+  failed: 'Select the link and copy it manually.',
+} as const;
+
+const ADD_LINK: ConnectStep = {
+  title: 'Copy the link',
+  detail: ({ assistants }) =>
+    `Add it once under custom connectors in your ${namesOf(assistants.toReversed())} account.`,
+};
+
+/** The whole way, for a page that has nothing else to say about it. */
 export const CONNECT_STEPS: readonly ConnectStep[] = [
-  {
-    title: 'Copy the link',
-    detail: ({ assistants }) =>
-      `Add it once under custom connectors in your ${namesOf(assistants.toReversed())} account.`,
-    copy: {
-      value: ({ url }) => url,
-      button: 'Copy link',
-      failed: 'Select the link and copy it manually.',
-    },
-  },
+  { ...ADD_LINK, copy: { value: ({ url }) => url, ...LINK_TO_COPY } },
   {
     title: 'Sign in with your own account',
     detail: () => 'It can do only what you may do here.',
@@ -42,3 +46,10 @@ export const CONNECT_STEPS: readonly ConnectStep[] = [
     },
   },
 ];
+
+/** The same in few words, under a link that has its own button. */
+export const CARD_STEPS: readonly ConnectStep[] = [
+  ADD_LINK,
+  { title: 'Sign in', detail: () => 'With your own account.' },
+];
+export const CARD_ASK: ConnectStep = { title: 'Ask', detail: ({ example }) => `“${example}”` };

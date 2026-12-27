@@ -28,9 +28,10 @@ export interface PlayerWorld extends World {
 export async function openPlayerWorld(
   settings = SETTINGS,
   lti?: AppOptions['lti'],
+  options: Pick<AppOptions, 'launchKey' | 'contextInstallMode'> = {},
 ): Promise<PlayerWorld> {
   const store = memoryStore();
-  const world = await openWorld({ scorm: { store, settings }, lti });
+  const world = await openWorld({ scorm: { store, settings }, lti, ...options });
   const contentLog: LogEntry[] = [];
   const content = createContentApp({
     db: world.db,

@@ -5,11 +5,13 @@ import {
   LinkCompletionRule,
   LtiToolParams,
   PictureBody,
+  type UpdateCourseBody,
 } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import {
   createCourse,
+  createToolCourse,
   fetchCourse,
   setCoursePublished,
   updateCourse,
@@ -21,15 +23,18 @@ import {
   checkForm,
   errorsOfPaths,
   FORM_KINDS,
-  rulesOf,
   type FieldErrors,
   type FormValues,
 } from '../_form/course-form';
 import { COURSES_PATH } from '../_list/list-state';
+import { categoryToSave } from './category-to-save';
+import { changesToSave, contentRefused, openedWith, refusalOf } from './changes-to-save';
 import { failureOf, type Failure } from './outcome';
 
 export type SaveResult =
-  { kind: 'saved'; id: string } | { kind: 'invalid'; errors: FieldErrors } | Failure;
+  | { kind: 'saved'; id: string; updatedAt?: string }
+  | { kind: 'invalid'; errors: FieldErrors }
+  | Failure;
 
 export type PublishResult = { kind: 'done'; state: CourseState } | Failure;
 
@@ -47,6 +52,7 @@ const Values = z.strictObject({
   minutes: Text,
   seconds: Text,
   percent: Text,
+  inOrder: z.boolean().optional(),
 });
 const Rules = z.strictObject({
   needsLength: z.boolean().optional(),
@@ -58,8 +64,17 @@ const SaveInput = z.strictObject({
   values: Values,
   rules: Rules,
   shownPhoto: CoverPhoto.optional(),
+  shownCategory: Text.optional(),
+  /** Set when an earlier save of another category got no answer. */
+  unansweredSince: Text.optional(),
+  /** What the form knows of the course. Left out, its other details are saved whole. */
+  opened: openedWith(Values).optional(),
 });
 const BROKEN = { kind: 'failed', requestId: null } as const;
+
+/** The fields that were refused. An older API that does not know `was` refuses the body as a whole. */
+const refusedFor = (paths: readonly string[]): SaveResult =>
+  paths.includes('body') ? BROKEN : { kind: 'invalid', errors: errorsOfPaths(paths) };
 
 /**
  * The photo a new course starts with, also when nobody chose one: stored, so that a new name does
@@ -72,10 +87,10 @@ function photoFor({ coverPhoto, title }: z.infer<typeof Values>) {
       { coverPhoto: defaultPhotoOf(title)?.name, coverIsDefault: true };
 }
 
-function done(id: string): SaveResult {
+function done(id: string, updatedAt?: string): SaveResult {
   revalidatePath(COURSES_PATH);
   revalidatePath(coursePath(id));
-  return { kind: 'saved', id };
+  return { kind: 'saved', id, updatedAt };
 }
 
 /** Creates a course from the form, as a draft. It may have nothing to open yet. */
@@ -92,9 +107,7 @@ export async function addCourse(input: unknown): Promise<SaveResult> {
   if (answer.ok) {
     return done(answer.data.id);
   }
-  return answer.kind === 'invalid'
-    ? { kind: 'invalid', errors: errorsOfPaths(answer.paths) }
-    : failureOf(answer);
+  return answer.kind === 'invalid' ? refusedFor(answer.paths) : failureOf(answer);
 }
 
 /** Creates a course that opens an outside tool, as a draft. A tool that is gone is a `conflict`. */
@@ -109,7 +122,7 @@ export async function addToolCourse(input: unknown, tool: unknown): Promise<Save
     return { kind: 'invalid', errors: checked.errors };
   }
   const content = { kind: 'lti', toolId: params.data.toolId } as const;
-  const answer = await createCourse({
+  const answer = await createToolCourse({
     ...checked.body,
     content,
     ...photoFor(values.data),
@@ -117,24 +130,15 @@ export async function addToolCourse(input: unknown, tool: unknown): Promise<Save
   if (answer.ok) {
     return done(answer.data.id);
   }
+  if (answer.kind === 'tools_off') {
+    return { kind: answer.kind, title: null };
+  }
   if (answer.kind !== 'invalid') {
     return failureOf(answer);
   }
   return answer.paths.some((path) => path.includes('content'))
     ? { kind: 'conflict' }
-    : { kind: 'invalid', errors: errorsOfPaths(answer.paths) };
-}
-
-/**
- * Why content must not be sent. A form that was opened before the course became a coach or got
- * a package still holds a link, and saving that would replace what the course opens now.
- */
-async function contentRefused(id: string): Promise<Failure | null> {
-  const now = await fetchCourse(id);
-  if (!now.ok) {
-    return failureOf(now);
-  }
-  return rulesOf(now.data).contentFixed ? { kind: 'conflict' } : null;
+    : refusedFor(answer.paths);
 }
 
 /**
@@ -155,6 +159,27 @@ async function photoToSave(
 }
 
 /**
+ * Saves what is new in `body`, if anything is. When an earlier save had stored all of it, the form
+ * learns when: it would take that change for someone else's otherwise.
+ */
+async function send(
+  courseId: string,
+  body: UpdateCourseBody,
+  given: z.infer<typeof SaveInput>,
+  readAt?: string,
+): Promise<SaveResult> {
+  const asked = await changesToSave(courseId, body, given);
+  if (!asked.ok) {
+    return asked.refusal;
+  }
+  const answer = asked.changes && (await updateCourse(courseId, asked.changes));
+  if (answer === null || answer.ok) {
+    return done(courseId, answer?.data.updatedAt ?? asked.readAt ?? readAt);
+  }
+  return answer.kind === 'invalid' ? refusedFor(answer.paths) : refusalOf(courseId, answer);
+}
+
+/**
  * Changes a course's details and content. A refusal (409) means people started it, so
  * its kind is fixed, or that it was published meanwhile and now needs its video's length.
  */
@@ -168,25 +193,19 @@ export async function changeCourse(id: unknown, input: unknown): Promise<SaveRes
   if (!checked.ok) {
     return { kind: 'invalid', errors: checked.errors };
   }
-  const { title, description, objectives, category, content } = checked.body;
-  const refused = content === undefined ? null : await contentRefused(params.data.courseId);
+  const { title, description, objectives, content, inOrder } = checked.body;
+  const { courseId } = params.data;
+  const refused = content === undefined ? null : await contentRefused(courseId);
   if (refused) {
     return refused;
   }
-  const answer = await updateCourse(params.data.courseId, {
-    title,
-    description,
-    objectives,
-    category,
-    content,
-    coverPhoto: await photoToSave(params.data.courseId, given.data),
-  });
-  if (answer.ok) {
-    return done(answer.data.id);
+  const category = await categoryToSave(courseId, given.data);
+  if (!category.ok) {
+    return category.failure;
   }
-  return answer.kind === 'invalid'
-    ? { kind: 'invalid', errors: errorsOfPaths(answer.paths) }
-    : failureOf(answer);
+  const coverPhoto = await photoToSave(courseId, given.data);
+  const details = { title, description, objectives, category: category.category, inOrder };
+  return send(courseId, { ...details, content, coverPhoto }, given.data, category.readAt);
 }
 
 /** Sets the person's own picture for a course that is there. */

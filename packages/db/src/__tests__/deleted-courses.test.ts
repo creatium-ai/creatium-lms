@@ -1,0 +1,108 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { findingsIn, sourcesIn } from './course-reads.js';
+
+// A deleted course is kept for a month, and nobody may find it. So every statement that reads or
+// changes courses, or what hangs from them, has `notDeleted`, or goes through an enrolment, which
+// a deleted course never has. The others are here, each with the reason why it needs neither.
+const NEEDS_NEITHER: Record<string, string[]> = {
+  'the caller holds the course, and found it with the condition': [
+    'courses/copy/contents.ts itemsIn',
+    'courses/copy/contents.ts modulesIn',
+    'courses/copy/contents.ts packageNow',
+    'courses/cover.ts dropPicture',
+    'courses/cover.ts removeCoursePicture',
+    'courses/delete.ts deleteCourse',
+    'courses/modules/lessons.ts addModules',
+    'courses/modules/lessons.ts noRoom',
+    'courses/modules/lessons.ts placeLessons',
+    'courses/modules/packages.ts addItem',
+    'courses/modules/packages.ts changeItem',
+    'courses/modules/publish.ts publishModules',
+    'courses/modules/revision.ts nextRevision',
+    'courses/modules/write.ts divide',
+    'courses/modules/write.ts removeItems',
+    'courses/modules/write.ts writePlan',
+    'courses/cmi5/packages.ts nextVersion',
+    'courses/scorm/insert.ts nextVersion',
+    'lesson-pages/change.ts savePage',
+    'lesson-pages/copy.ts copyPage',
+  ],
+  'part of a launch, which holds the course and needs an enrolment': [
+    'courses/attempt-content.ts AN_ITEM',
+    'courses/attempt-content.ts THE_COURSE',
+    // A package by its id, from the launch or from a session that is open.
+    'courses/cmi5/course.ts reading',
+    'courses/cmi5/launch.ts begun',
+    'courses/cmi5/launch.ts newestPackage',
+    'courses/items/launch.ts findItem',
+    'courses/items/launch.ts writeAttempt',
+    'courses/scorm/launch.ts keptData',
+    'courses/scorm/launch.ts newestPackage',
+    'lti/launches.ts spendLtiStart',
+  ],
+  'part of a read of an enrolment, or after one': [
+    'courses/due.ts dueOfEnrolment',
+    'courses/items/outline.ts modulesOf',
+    'courses/my-course.ts itemCounts',
+    'lesson-pages/pictures.ts findMyLessonPicture',
+    'lesson-search/search.ts found',
+  ],
+  'only published courses, and the database lets no deleted one be published': [
+    'due-reminders/letter.ts readRows',
+    'learning-paths/mine.ts NEXT_COURSE',
+    'learning-paths/mine.ts findMyPath',
+    'learning-paths/standing.ts PROGRESS',
+    'lesson-pages/change.ts isLive',
+    'mail-queue/sendable.ts mayBeTold',
+  ],
+  'only courses that a rule names, and a deleted one took its rules along': [
+    'enrolment-rules/circle.ts circleOf',
+    'enrolment-rules/read.ts namedRules',
+  ],
+  'files are kept, and counted, for as long as the course can come back': [
+    'company-storage.ts companyStorageBytes',
+    'company-storage.ts packageBytes',
+    'courses/package-leftovers.ts packageLeftoversOf',
+    'company-storage.ts replacedBytes',
+    'company-storage.ts videoBytes',
+    'lesson-pages/copy.ts isPageTaken',
+    'lesson-pages/sweep.ts sweepPages',
+    'videos/sweep.ts claimVideoGarbage',
+  ],
+  'it is the condition for pages and pictures itself': [
+    'lesson-pages/findable.ts isInCourse',
+    'lesson-pages/findable.ts isOnPage',
+  ],
+  'its callers leave deleted courses out with SQL of their own': ['move/ready-made.ts touched'],
+  'it is about deleted courses, too': [
+    // Its files must stay when it was made and deleted before anyone heard of it.
+    'courses/file/once.ts courseAfterFailure',
+    'courses/import-drafts.ts importAll',
+    'courses/delete-for-good.ts removeHeld',
+    'videos/captions.ts isPlayedBy',
+    // One can come back, and be published, before the page of it is written.
+    'lesson-pages/change.ts holdCourseOf',
+    // They move to another LMS with the rest, and can be brought back there.
+    'move/course-tables.ts COURSE_TABLES',
+    'move/files.ts packageFiles',
+    'move/files.ts titleOfMovedFile',
+    // What happened to a person keeps its name in the file of their data.
+    'person-data/names.ts courseTitle',
+    'person-data/names.ts itemTitle',
+  ],
+};
+
+const SOURCE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const open = sourcesIn(SOURCE)
+  .flatMap(({ name, source }) => findingsIn(name, source))
+  .filter(({ isSafe }) => !isSafe);
+
+describe('a statement that could find a deleted course', () => {
+  it('has `notDeleted`, or a reason why not', () => {
+    const known = Object.values(NEEDS_NEITHER).flat();
+    const found = [...new Set(open.map(({ where }) => where))];
+    expect(found.toSorted()).toEqual(known.toSorted());
+  });
+});

@@ -2,7 +2,14 @@ import type { AuditEvent, AuditParty } from '@open-lms/contracts';
 import { placeName } from '../../../../_ui/place-name';
 import { providerDetail } from '../../../../_ui/providers';
 import { roleLabel } from '../../../people/_copy/roles';
-import { counted, MEMBERSHIP_DETAILS, PEOPLE_COUNTS } from './membership-details';
+import { CATEGORY_DETAILS } from './category-details';
+import { coversText } from './covers';
+import { EMAIL_DETAILS } from './email-details';
+import { languageName } from './language-name';
+import { MEMBERSHIP_DETAILS, PEOPLE_COUNTS } from './membership-details';
+import { MODULE_COUNTS, moduleLines } from './module-details';
+import { TOOL_FIELDS } from './tool-fields';
+import { TOOL_GROUP_DETAILS } from './tool-group-details';
 
 const FIELDS: Readonly<Record<string, string>> = {
   displayName: 'name',
@@ -24,6 +31,7 @@ const COURSE_FIELDS: Readonly<Record<string, string>> = {
   category: 'category',
   thumbnailUrl: 'picture',
   content: 'content',
+  inOrder: 'lesson order',
 };
 const GROUP_FIELDS: Readonly<Record<string, string>> = { name: 'name', externalId: 'directory id' };
 const LIBRARY_FIELDS: Readonly<Record<string, string>> = { title: 'name', thumbnail: 'picture' };
@@ -35,20 +43,11 @@ const ORGANISATION_FIELDS: Readonly<Record<string, string>> = {
   enabled: 'access for the organization',
   chatgpt: 'ChatGPT',
   claude: 'Claude',
+  tools: 'what assistants can do',
   coachOn: 'on or off',
   coachName: 'name',
   coachLink: 'link',
   coachPicture: 'picture',
-};
-const TOOL_FIELDS: Readonly<Record<string, string>> = {
-  name: 'name',
-  loginUrl: 'sign-in address',
-  redirectUris: 'return addresses',
-  jwksUrl: 'key address',
-  publicJwk: 'public key',
-  targetLinkUri: 'launch address',
-  custom: 'custom settings',
-  allowedFields: 'what it may know about learners',
 };
 const FIELDS_OF: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   unit: UNIT_FIELDS,
@@ -59,13 +58,6 @@ const FIELDS_OF: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   lti_tool: TOOL_FIELDS,
   organisation: ORGANISATION_FIELDS,
   ai_provider: { endpoint: 'address' },
-};
-/** Who an enrolment rule or the assignment of a learning path is for. */
-const COVERS: Readonly<Record<string, string>> = {
-  person: 'a person',
-  group: 'a group',
-  unit: 'a team or division',
-  organisation: 'everyone',
 };
 const LEARNER_FIELDS: Readonly<Record<string, string>> = {
   role: 'job role',
@@ -82,6 +74,7 @@ const learnerFields = (fields: string[]): string =>
 const UNSAID: readonly string[] = [
   'name',
   'ruleId',
+  'afterCourseId',
   'assignmentId',
   'videoId',
   'replacedVideoId',
@@ -116,7 +109,12 @@ const unitText = ([unit = '']: string[], units: UnitNames): string => {
 const roleNames = (roles: string[]): string => roles.map(roleLabel).join(', ');
 const list = (value: string | string[]): string[] => (Array.isArray(value) ? value : [value]);
 
-/** One line per detail. They are names only: which field, role or status, never a value. */
+const DAY = { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' } as const;
+/** The day access ends, as recorded: a UTC day, or `none`. */
+const endDay = (day: string): string =>
+  day === 'none' ? 'no end' : new Intl.DateTimeFormat('en-GB', DAY).format(new Date(day));
+
+/** One line per detail. They are names only: which field, role or status, and for an end its days. */
 const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => string>> = {
   role: (roles) => `Role: ${roleNames(roles)}`,
   unitId: (unit, units) => `Where: ${unitText(unit, units)}`,
@@ -133,38 +131,25 @@ const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => st
   allowedFields: (fields) => `May read: ${learnerFields(fields)}`,
   previousAllowedFields: (fields) => `Could read before: ${learnerFields(fields)}`,
   due: ([due = '']) => DUE[due] ?? `Due: ${due}`,
+  language: ([language = '']) => `Language: ${languageName(language)}`,
+  from: ([day = '']) => `Before: ${endDay(day)}`,
+  to: ([day = '']) => `Access ends: ${endDay(day)}`,
   reason: ([reason = '']) => `Why: ${VIDEO_REFUSED[reason] ?? reason}`,
   version: ([version]) => `Package version ${version}`,
   scormVersion: ([version]) => `SCORM ${version}`,
   account: ([account = '']) => `Sign-in account ${account}`,
   itemId: () => 'For one item of the course',
+  ruleIds: (rules) => `Enrollment rules removed: ${rules.join(', ')}`,
+  pathIds: (paths) => `Taken out of learning paths: ${paths.join(', ')}`,
+  ...CATEGORY_DETAILS,
+  ...EMAIL_DETAILS,
   asked: ([asked]) => (asked === 'new_course' ? 'Made for a new course' : 'Asked for by hand'),
   pictures: ([pictures]) => `Pictures for new courses: ${pictures}`,
   ...MEMBERSHIP_DETAILS,
+  ...TOOL_GROUP_DETAILS,
 };
 
-const MODULE_CHANGES = [
-  ['modulesAdded', 'itemsAdded', 'added'],
-  ['modulesChanged', 'itemsChanged', 'changed'],
-  ['modulesRemoved', 'itemsRemoved', 'removed'],
-] as const;
-const MODULE_COUNTS: ReadonlySet<string> = new Set(
-  MODULE_CHANGES.flatMap(([modules, items]) => [modules, items]),
-);
 const NONE = '0';
-
-/** "1 module and 2 items added", a line for each way the modules changed. */
-function moduleLines(details: AuditEvent['details']): string[] {
-  const said = (key: string, one: string, many: string): string[] => {
-    const [count = NONE] = list(details[key] ?? NONE);
-    return count === NONE ? [] : [counted(count, one, many)];
-  };
-  return MODULE_CHANGES.flatMap(([modules, items, how]) => {
-    const parts = [...said(modules, 'module', 'modules'), ...said(items, 'item', 'items')];
-    return parts.length > 0 ? [`${parts.join(' and ')} ${how}`] : [];
-  });
-}
-
 const BEFORE = /^previous([A-Z])/;
 /** `previousRole` and `role` are both sent even when only something else changed. */
 function isUnchanged(details: AuditEvent['details'], key: string): boolean {
@@ -177,17 +162,15 @@ function changedText(fields: string[], subject: AuditParty): string {
   return `Changed: ${fields.map((field) => words[field] ?? field).join(', ')}`;
 }
 
-function coversText([kind = '']: string[], subject: AuditParty): string {
-  const what = subject.type === 'learning_path' ? 'Assigned to' : 'Enrolls';
-  return `${what}: ${COVERS[kind] ?? kind}`;
-}
+const TAKEN_ALONG: readonly string[] = ['ruleIds', 'pathIds'];
 
 // A count of nobody and nothing says nothing.
 const isSaid = (details: AuditEvent['details'], key: string): boolean =>
   !UNSAID.includes(key) &&
   !MODULE_COUNTS.has(key) &&
   !isUnchanged(details, key) &&
-  !(PEOPLE_COUNTS.includes(key) && details[key] === NONE);
+  !(PEOPLE_COUNTS.includes(key) && details[key] === NONE) &&
+  !(TAKEN_ALONG.includes(key) && details[key]?.length === 0);
 
 export function detailLines(
   { details, subject, within }: Pick<AuditEvent, 'details' | 'subject' | 'within'>,
@@ -209,6 +192,10 @@ export function detailLines(
     }
     if (key === 'groupId') {
       return `Group: ${placeName('group', within)}`;
+    }
+    // Somebody's own words, not one of the codes a video is refused with.
+    if (key === 'reason' && subject.type === 'person') {
+      return `Why: ${list(value).join(', ')}`;
     }
     const say = Object.hasOwn(DETAILS, key) ? DETAILS[key] : undefined;
     return say ? say(list(value), units) : `${key}: ${list(value).join(', ')}`;

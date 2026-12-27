@@ -1,9 +1,12 @@
+import { McpToolGroup } from '@open-lms/contracts';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
 import { Controls } from '../Controls';
 import { saveMcp } from '../actions';
+import { reloadPage } from '../../../../../_lms/leave';
 vi.mock('../actions', () => ({ saveMcp: vi.fn() }));
+vi.mock('../../../../../_lms/leave', () => ({ reloadPage: vi.fn() }));
 const initial = {
   enabled: true,
   chatgpt: true,
@@ -27,7 +30,7 @@ it('says who can turn assistants on, and shows no switch that cannot be used, wh
   expect(screen.getByText('Assistants are off on this server')).toBeTruthy();
   expect(screen.getByText(/Ask the person who runs it to turn them on/)).toBeTruthy();
   expect(screen.queryAllByRole('switch')).toEqual([]);
-  expect(screen.queryByText('Connection link')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull();
 });
 it('says so too when the answer to a change tells that the server has them off now', async () => {
   vi.mocked(saveMcp).mockResolvedValue({
@@ -84,18 +87,30 @@ it.each([
     expect(screen.getByRole('alertdialog').textContent).toContain(expected + ' will regain access');
   },
 );
-it('keeps the link in a closed row that opens to copy it', () => {
+it('has the link open, with the steps for the assistants that are on', () => {
   renderInTheme(<Controls settings={initial} />);
-  const row = screen.getByRole('button', { name: 'Connection link' });
-  expect(row.getAttribute('aria-expanded')).toBe('false');
-  expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull();
-  fireEvent.click(row);
-  expect(row.getAttribute('aria-expanded')).toBe('true');
+  expect(screen.getByRole('heading', { name: 'Connect ChatGPT' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Copy link' })).toBeTruthy();
+  expect(screen.getByText('Sign in')).toBeTruthy();
 });
-it('says beside the link that assistants cannot change anything', () => {
-  renderInTheme(<Controls settings={initial} />);
-  expect(screen.getByText(/can read their learning, never change it/)).toBeTruthy();
+it('suggests no question while every group is off', () => {
+  const groups = McpToolGroup.options.map((id) => ({ id, tools: [], on: false }));
+  renderInTheme(<Controls settings={{ ...initial, groups }} />);
+  expect(screen.getByRole('button', { name: 'Copy link' })).toBeTruthy();
+  expect(screen.queryByText(/“/)).toBeNull();
+});
+it('suggests a question for the groups that are on', () => {
+  const groups = [
+    { id: 'learning' as const, tools: [], on: true },
+    { id: 'courses' as const, tools: [], on: true },
+    { id: 'progress' as const, tools: [], on: false },
+  ];
+  renderInTheme(<Controls settings={{ ...initial, groups }} />);
+  expect(screen.getByText('“Which courses are still drafts?”')).toBeTruthy();
+});
+it('has no link while neither assistant is on, as nobody can connect one', () => {
+  renderInTheme(<Controls settings={{ ...initial, chatgpt: false }} />);
+  expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull();
 });
 it.each(['refused', 'conflict', 'failed'] as const)('hides a stale URL after %s', async (kind) => {
   vi.mocked(saveMcp).mockResolvedValue({ kind });
@@ -105,6 +120,14 @@ it.each(['refused', 'conflict', 'failed'] as const)('hides a stale URL after %s'
   await screen.findByText('Reload');
   expect(screen.queryByText(initial.url)).toBeNull();
   expect(screen.queryByRole('button', { name: 'Copy link', hidden: true })).toBeNull();
+});
+it('offers to load the page again when a change is not confirmed', async () => {
+  vi.mocked(saveMcp).mockResolvedValue({ kind: 'failed' });
+  renderInTheme(<Controls settings={initial} />);
+  change('Claude');
+  fireEvent.click(await screen.findByRole('button', { name: 'Reload' }));
+  expect(screen.getByRole('alert').textContent).toContain('We could not confirm the change.');
+  expect(reloadPage).toHaveBeenCalledOnce();
 });
 it('shows a version conflict without showing unsaved access', async () => {
   vi.mocked(saveMcp).mockResolvedValue({ kind: 'conflict' });

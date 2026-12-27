@@ -4,9 +4,10 @@ import { abilitiesOf } from '../../_course/abilities';
 import { CourseScreen } from '../../_course/CourseScreen';
 import { loadCourseView } from '../../_course/load';
 import { courseName } from '../../_course/title';
-import { rulesOf, valuesOf } from '../../_form/course-form';
 import { loadMaking } from '../../_cover/load-making';
 import { CourseForm } from '../../_form/CourseForm';
+import { seenFormOf } from '../../_form/seen-form';
+import { loadSilentTools } from '../../_tool/silent';
 
 interface PageProps {
   params?: Promise<{ id?: string }>;
@@ -20,20 +21,16 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
     const abilities = abilitiesOf(me.permissions);
     return <CourseScreen view={view} learners={null} abilities={abilities} mark={null} />;
   }
-  const { course } = view;
-  const [categories, madePicture] = await Promise.all([loadCategoryNames(), loadMaking(course.id)]);
+  const [categories, silentTools, madePicture] = await Promise.all([
+    loadCategoryNames(),
+    loadSilentTools(view.course),
+    loadMaking(view.course.id),
+  ]);
   return (
     <CourseForm
-      course={{
-        id: course.id,
-        title: course.title,
-        thumbnailUrl: course.thumbnailUrl,
-        coverPhoto: course.coverPhoto,
-        coverVersion: course.coverVersion,
-      }}
-      rules={rulesOf(course)}
-      initial={valuesOf(course)}
+      {...seenFormOf(view.course)}
       categories={categories}
+      silentTools={silentTools}
       madePicture={madePicture}
     />
   );

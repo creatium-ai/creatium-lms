@@ -16,10 +16,13 @@ export const Chosen = styled('div')({
 export const Sizes = styled('div')(({ theme }) => ({
   ...glass(theme),
   display: 'flex',
+  flexWrap: 'wrap',
+  maxWidth: '100%',
   gap: 2,
   padding: 3,
   '& button': {
     ...theme.typography.label,
+    whiteSpace: 'nowrap',
     minHeight: 32,
     paddingInline: 12,
     border: 0,
@@ -34,6 +37,14 @@ export const Sizes = styled('div')(({ theme }) => ({
     ...ring(theme),
     [COARSE]: { minHeight: TOUCH },
   },
+}));
+
+export const Empty = styled('div')(({ theme }) => ({
+  ...glass(theme),
+  ...theme.typography.bodySm,
+  padding: 20,
+  textAlign: 'center',
+  color: theme.maker.text.secondary,
 }));
 
 export const TableBar = styled('div')(({ theme }) => ({

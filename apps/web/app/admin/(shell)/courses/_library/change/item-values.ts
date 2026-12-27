@@ -1,5 +1,5 @@
 import type { UpdateLibraryItemBody } from '@open-lms/contracts';
-import { typedLength } from '../../_form/course-form';
+import { typedLength } from '../../_form/length';
 import { linkValuesOf, ruleOf } from '../../_form/link-shown';
 import type { LinkedContent } from '../copy';
 import { checkItem, EMPTY_ITEM, type ItemErrors, type ItemValues } from '../item-form';

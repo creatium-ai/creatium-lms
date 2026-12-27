@@ -86,6 +86,26 @@ describe('one person', () => {
     expect(email.innerHTML).toBe('grace.mbeki@<wbr>example.org');
   });
 
+  it('has a heading as small as a long email needs, which goes on after a dot at most', () => {
+    const headed = (email: string) => {
+      show(aPerson({ email, displayName: null }));
+      const heading = screen.getByRole('heading', { level: 1 });
+      expect(heading.textContent).toBe(email);
+      const shown = [heading.dataset.size, heading.innerHTML];
+      cleanup();
+      return shown;
+    };
+    expect(headed('grace.mbeki@example.org')).toEqual([undefined, 'grace.mbeki@<wbr>example.org']);
+    expect(headed('sam@northwindtraders.example')).toEqual([
+      'long',
+      'sam@<wbr>northwindtraders.example',
+    ]);
+    expect(headed('sam@learning.northwindtraders.example')).toEqual([
+      'long',
+      'sam@<wbr>learning.<wbr>northwindtraders.<wbr>example',
+    ]);
+  });
+
   it('is headed by their email when they have no name', () => {
     show(aPerson({ displayName: null }));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('farid.haddad@example.org');
@@ -174,6 +194,52 @@ describe('editing the details', () => {
     await save();
     expect(action).not.toHaveBeenCalled();
     expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull();
+  });
+
+  it('sends the old name again after a save without an answer, which may have stored another', async () => {
+    const { rerender } = show();
+    await edit();
+    const name = field('Name').value;
+    await retype('Name', 'Farid Wrong');
+    answer({ kind: 'unreachable' });
+    await save();
+    await waitFor(() => expect(button('Save')).toBeTruthy());
+    const stored = aPerson({ displayName: 'Farid Wrong' });
+    const view: PersonView = { kind: 'person', person: stored };
+    rerender(<PersonScreen view={view} viewer={ADMIN} added={false} />);
+    await retype('Name', name);
+    answer(done(aPerson()));
+    await save();
+    expect(action).toHaveBeenLastCalledWith(PERSON_ID, {
+      kind: 'edit',
+      changes: { displayName: name },
+    });
+    expect(action).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['spaces around the name', { displayName: ' Farid Haddad\u00a0' }, 'Email', 'new@example.com'],
+    ['capitals in the email', { email: 'Farid@Example.com' }, 'Name', 'Farid New'],
+  ])('sends only what was changed of a person stored with %s', async (_, stored, label, typed) => {
+    show(aPerson({ hasSignedIn: false, ...stored }));
+    answer(done(aPerson()));
+    await edit();
+    await retype(label, typed);
+    await save();
+    const field = label === 'Name' ? 'displayName' : 'email';
+    expect(action).toHaveBeenCalledWith(PERSON_ID, { kind: 'edit', changes: { [field]: typed } });
+  });
+
+  it('sends nothing after a save that was refused, when all is as it was again', async () => {
+    show();
+    await edit();
+    const name = field('Name').value;
+    await retype('Name', 'Farid Wrong');
+    answer({ kind: 'failed', requestId: null });
+    await save();
+    await retype('Name', name);
+    await save();
+    expect(action).toHaveBeenCalledTimes(1);
   });
 
   it('lets the email of a person who never signed in be changed', async () => {
@@ -276,7 +342,7 @@ describe('editing the details', () => {
     await retype('Name', 'Farid H');
     await save();
     await waitFor(() => expect(document.activeElement).toBe(button('Edit details')));
-    expect(screen.getByRole('status').textContent).toBe('Saved.');
+    expect(screen.getByText('Saved.').closest('[role="status"]')).not.toBeNull();
   });
 
   it('keeps what was typed when the save is refused', async () => {
@@ -289,6 +355,38 @@ describe('editing the details', () => {
     expect(field('Name').value).toBe('Farid H');
   });
 
+  it("does not send back a colleague's new name that came while the form was open", async () => {
+    const invited = aPerson({ status: 'invited', hasSignedIn: false });
+    answer(done({ ...invited, displayName: 'New name', email: 'new@example.org' }));
+    const { rerender } = show(invited);
+    await edit();
+    await retype('Email', 'new@example.org');
+    const view: PersonView = { kind: 'person', person: { ...invited, displayName: 'New name' } };
+    rerender(<PersonScreen view={view} viewer={ADMIN} added={false} />);
+    await save();
+    expect(action).toHaveBeenCalledWith(PERSON_ID, {
+      kind: 'edit',
+      changes: { email: 'new@example.org' },
+    });
+  });
+
+  it('sends no email once the person signed in while the form was open', async () => {
+    const invited = aPerson({ status: 'invited', hasSignedIn: false });
+    answer(done(aPerson({ displayName: 'Farid H' })));
+    const { rerender } = show(invited);
+    await edit();
+    await retype('Email', 'new@example.org');
+    await retype('Name', 'Farid H');
+    rerender(
+      <PersonScreen view={{ kind: 'person', person: aPerson() }} viewer={ADMIN} added={false} />,
+    );
+    await save();
+    expect(action).toHaveBeenCalledWith(PERSON_ID, {
+      kind: 'edit',
+      changes: { displayName: 'Farid H' },
+    });
+  });
+
   it('can be cancelled without sending anything', async () => {
     show();
     await edit();
@@ -299,13 +397,41 @@ describe('editing the details', () => {
   });
 });
 
+describe('the file of their data', () => {
+  const download = () => section('Status').queryByRole('button', { name: 'Download their data' });
+
+  it.each(['active', 'invited', 'deactivated'] as const)('is there for one who is %s', (status) => {
+    show(aPerson({ status }));
+    expect(download()).not.toBeNull();
+  });
+
+  it('is not offered to who may only look, nor of a person who may do more', () => {
+    show(aPerson(), MANAGER);
+    expect(download()).toBeNull();
+    cleanup();
+    show(aPerson({ roles: [held('admin')] }), LESSER);
+    expect(download()).toBeNull();
+  });
+
+  it('is asked for by their id, and says when it could not be made', async () => {
+    const send = vi.fn(async () => new Response('{}', { status: 429 }));
+    vi.stubGlobal('fetch', send);
+    show();
+    const status = section('Status').getByRole('status', { name: 'Download' });
+    await click(button('Download their data'));
+    expect(status.textContent).toMatch(/Too many downloads/);
+    expect(send.mock.calls).toEqual([[`/admin-api/people/${PERSON_ID}/data-export`]]);
+    vi.unstubAllGlobals();
+  });
+});
+
 describe('deactivating and reactivating', () => {
   it('is a box of its own that says what it does', async () => {
     show();
     const box = section('Turn off this account');
     expect(box.getByText('They can no longer sign in. Their progress is kept.')).toBeTruthy();
     expect(box.getByRole('button', { name: 'Deactivate' })).toBeTruthy();
-    expect(section('Status').queryByRole('button')).toBeNull();
+    expect(section('Status').queryByRole('button', { name: 'Deactivate' })).toBeNull();
   });
 
   it('says how to turn the account of a deactivated person on again', () => {

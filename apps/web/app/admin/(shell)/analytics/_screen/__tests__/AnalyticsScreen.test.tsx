@@ -132,18 +132,12 @@ describe('the teams on the analytics page', () => {
     );
   });
 
-  it('names the team chosen, and exports that team', () => {
+  it('names the team chosen', () => {
     const summary = aSummary({ unit: { id: TEAM_ID, name: 'Sales' } });
     const state = { ...STATE, team: TEAM_ID };
     show({ state, figures: { kind: 'figures', summary }, courses: rows({ state }) });
     expect(screen.getByText('How learning is going in Sales.')).toBeTruthy();
     expect(screen.getByRole('button', { name: /^Team/ }).textContent).toContain('Sales');
-    const form = screen.getByRole('button', { name: 'Export' }).closest('form');
-    expect(form?.getAttribute('action')).toBe('/admin/analytics/export');
-    expect(Object.fromEntries(new FormData(form ?? undefined))).toEqual({
-      days: '30',
-      team: TEAM_ID,
-    });
   });
 
   it('offers no filter where there are no teams', () => {

@@ -2,29 +2,37 @@
 
 import type { MadePicture } from '@open-lms/contracts';
 import { Breadcrumbs, Button, Notice, PageHeader } from '@open-lms/maker-ui';
-import type { FormEvent, JSX } from 'react';
+import type { FormEvent, JSX, ReactNode } from 'react';
+import { BroughtIntoView } from '../../../_ui/BroughtIntoView';
 import { ActionLink, Fact, ShellLink } from '../../../_ui/parts';
 import { CONFLICTS, failureText } from '../_copy/reasons';
+import type { SaveResult } from '../_actions/change';
+import { StorageText } from '../_deleted/StorageText';
 import { coursePath } from '../_course/model';
 import { CoverPicker } from '../_cover/CoverPicker';
 import { useMaking, type Making } from '../_cover/useMaking';
 import { useReading, type Reading } from '../_cover/useReading';
 import { LeaveUnsaved } from '../_leave/LeaveQuestion';
 import { COURSES_PATH } from '../_list/list-state';
-import type { FormRules, FormValues } from './course-form';
+import { ChangedMeanwhile } from './ChangedMeanwhile';
+import type { FormValues } from './course-form';
 import { CourseFields } from './CourseFields';
+import type { SeenForm } from './seen-form';
 import * as S from './styles';
-import { SUBMIT_ID, useCourseForm } from './useCourseForm';
-import { useSavedCover, type SavedCourse } from './useSavedCover';
+import type { TheirChanges } from './their-changes';
+import { SUBMIT_ID, useCourseForm, type Problem as FormProblem } from './useCourseForm';
+import { useSavedCover } from './useSavedCover';
+import { useSeenForm } from './useSeenForm';
 
-export interface CourseFormProps {
-  course: SavedCourse;
-  rules: FormRules;
-  initial: FormValues;
+export interface CourseFormProps extends SeenForm {
   categories?: readonly string[];
   /** Whether a picture can be made for it. Null or left out: not known, so it is not offered. */
   madePicture?: MadePicture | null;
+  /** Tools in its lessons that never sent a result, by name. */
+  silentTools?: readonly string[];
 }
+
+type CourseFormState = ReturnType<typeof useCourseForm>;
 
 function FormHeader({ course }: Pick<CourseFormProps, 'course'>): JSX.Element {
   const trail = [
@@ -43,9 +51,21 @@ function FormHeader({ course }: Pick<CourseFormProps, 'course'>): JSX.Element {
   );
 }
 
+interface ProblemProps {
+  text: ReactNode;
+  /** What was answered: each new one is brought into view. */
+  answer?: object | null;
+}
+
 // Always in the page, so a screen reader hears the text when it arrives.
-export function Problem({ text }: { text: string | null }): JSX.Element {
-  return <div role="alert">{text ? <Notice tone="warning">{text}</Notice> : null}</div>;
+export function Problem({ text, answer }: ProblemProps): JSX.Element {
+  const words = typeof text === 'string' && text ? <StorageText>{text}</StorageText> : text;
+  const notice = words ? <Notice tone="warning">{words}</Notice> : null;
+  return (
+    <div role="alert">
+      {answer ? <BroughtIntoView message={answer}>{notice}</BroughtIntoView> : notice}
+    </div>
+  );
 }
 
 interface SavedCoverProps {
@@ -54,7 +74,7 @@ interface SavedCoverProps {
   cover: ReturnType<typeof useSavedCover>;
   reading: Reading;
   making: Making | null;
-  form: Pick<ReturnType<typeof useCourseForm>, 'values' | 'busy' | 'set'>;
+  form: Pick<CourseFormState, 'values' | 'busy' | 'set'>;
 }
 
 function SavedCover({ title, cover, reading, making, form }: SavedCoverProps): JSX.Element {
@@ -72,14 +92,37 @@ function SavedCover({ title, cover, reading, making, form }: SavedCoverProps): J
   );
 }
 
+interface WhyNotProps {
+  problem: FormProblem;
+  theirs: TheirChanges | null;
+}
+
+const WhyNot = ({ problem, theirs }: WhyNotProps): JSX.Element =>
+  problem.kind === 'changed_meanwhile' ? (
+    <ChangedMeanwhile theirs={theirs} />
+  ) : (
+    <StorageText>{failureText(problem, CONFLICTS.change)}</StorageText>
+  );
+
 /** The form, its picture, and a file on its way to being that picture. */
-function useFormWithCover({ course, rules, initial, madePicture = null }: CourseFormProps) {
-  const cover = useSavedCover(course, rules, initial);
-  const { save, hasUpload } = cover;
-  const form = useCourseForm({ initial, rules, hasMore: hasUpload, save });
+function useFormWithCover(opened: CourseFormProps) {
+  const { seen, theirs, asked, hear } = useSeenForm(opened);
+  const { rules, initial } = seen;
+  const cover = useSavedCover(seen, asked);
+  const save = async (values: FormValues): Promise<SaveResult> => {
+    const result = await cover.save(values);
+    form.set(hear(values, result) ?? {});
+    return result;
+  };
+  const form: CourseFormState = useCourseForm({
+    initial,
+    rules,
+    hasMore: cover.hasUpload,
+    save,
+  });
   const making = useMaking(
-    course.id,
-    madePicture,
+    seen.course.id,
+    opened.madePicture ?? null,
     (version) => {
       cover.showMade(version);
       form.set({ coverPhoto: '' });
@@ -101,13 +144,13 @@ function useFormWithCover({ course, rules, initial, madePicture = null }: Course
       void form.submit();
     }
   };
-  return { cover, form, reading, making, submit };
+  return { ...seen, theirs, cover, form, reading, making, submit };
 }
 
 /** The form that changes a course. */
 export function CourseForm(props: CourseFormProps): JSX.Element {
-  const { course, rules, categories } = props;
-  const { cover, form, reading, making, submit } = useFormWithCover(props);
+  const { categories, silentTools } = props;
+  const { course, rules, theirs, cover, form, reading, making, submit } = useFormWithCover(props);
   const { isReading } = reading;
   return (
     <S.Page>
@@ -120,10 +163,14 @@ export function CourseForm(props: CourseFormProps): JSX.Element {
             set={form.set}
             disabled={form.busy}
             categories={categories}
+            silentTools={silentTools}
             rules={rules}
           />
           <SavedCover title={course.title} {...{ cover, reading, making, form }} />
-          <Problem text={form.problem ? failureText(form.problem, CONFLICTS.change) : null} />
+          <Problem
+            answer={form.problem}
+            text={form.problem && <WhyNot problem={form.problem} theirs={theirs} />}
+          />
           <S.Buttons>
             <ActionLink href={coursePath(course.id)}>Cancel</ActionLink>
             <Button id={SUBMIT_ID} type="submit" size="lg" loading={form.busy || isReading}>

@@ -13,6 +13,7 @@ import {
   updateCourse,
   type CourseChangeResult,
   type CourseRow,
+  type CourseUpdateResult,
   type Database,
   type PublishResult,
 } from '@open-lms/db';
@@ -22,12 +23,24 @@ import { type Api } from '../http/route.js';
 import { logPublished } from '../learning/log-events.js';
 import { type LtiContext } from '../lti/context.js';
 import { describeCourse } from './course-answers.js';
-import { changesOf, logThumbnail, noSuchTool, valuesOf } from './course-content.js';
+import {
+  changedMeanwhile,
+  changesOf,
+  hasDefaultPicture,
+  logChanged,
+  logCreated,
+  noSuchTool,
+  seenOf,
+  valuesOf,
+} from './course-content.js';
 import { registerCourseCopyRoute } from './course-copy.js';
 import { registerCourseLists } from './course-lists.js';
-import { noSuchCourse, notOpenable } from './course-shapes.js';
-
+import { registerCourseSpreadsheet } from './course-spreadsheet.js';
+import { noSuchCourse, notOpenable, toolRemoved } from './course-shapes.js';
+import { registerDeletedCourses } from './deleted-courses.js';
 import { type OnNewCourse } from './made-pictures.js';
+
+type GetDb = () => Database;
 
 const ACCESS = 'courses.manage';
 const ONE = '/courses/:courseId';
@@ -48,27 +61,23 @@ export function refusedChange(status: Exclude<CourseChangeResult['status'], 'upd
   return status === 'not_found' ? noSuchCourse() : new ApiError('conflict', REFUSED[status]);
 }
 
-function changed(result: PublishResult): CourseRow {
+function changed(result: PublishResult | CourseUpdateResult): CourseRow {
   if (result.status === 'updated') {
     return result.course;
   }
   if (result.status === 'not_openable') {
     throw notOpenable(result.item);
   }
+  if (result.status === 'tool_removed') {
+    throw toolRemoved(result.item);
+  }
+  if (result.status === 'changed_meanwhile') {
+    throw changedMeanwhile(result.fields);
+  }
   throw refusedChange(result.status);
 }
 
-type Given = Pick<CreateCourseBody, 'thumbnailUrl' | 'coverPhoto' | 'coverIsDefault'>;
-
-const hasDefaultPicture = ({ thumbnailUrl, coverPhoto, coverIsDefault }: Given): boolean =>
-  !thumbnailUrl && (!coverPhoto || coverIsDefault === true);
-
-function registerCreate(
-  api: Api,
-  db: () => Database,
-  lti: () => LtiContext,
-  onNew: OnNewCourse | undefined,
-): void {
+function registerCreate(api: Api, db: GetDb, lti: () => LtiContext, onNew?: OnNewCourse): void {
   api.route({
     method: 'post',
     path: '/courses',
@@ -76,6 +85,7 @@ function registerCreate(
     body: CreateCourseBody,
     response: Course,
     status: 201,
+    errors: ['lti_unavailable'],
     handler: async ({ principal, requestId, body, log }) => {
       if (body.content?.kind === 'video' && body.content.url === undefined) {
         throw new ApiError('conflict', REFUSED.no_file);
@@ -88,20 +98,19 @@ function registerCreate(
         content: body.content ? await valuesOf(db, principal, body.content, lti) : null,
         thumbnailUrl: body.thumbnailUrl,
         coverPhoto: body.coverPhoto,
+        inOrder: body.inOrder,
       });
       if (!course) {
         throw noSuchTool();
       }
-      if (course.thumbnailUrl !== null) {
-        logThumbnail(log, course);
-      }
+      logCreated(log, course);
       onNew?.(course, { principal, requestId, log, isDefault: hasDefaultPicture(body) });
       return describeCourse(db(), course);
     },
   });
 }
 
-function registerRead(api: Api, db: () => Database): void {
+function registerRead(api: Api, db: GetDb): void {
   api.route({
     method: 'get',
     path: ONE,
@@ -118,7 +127,7 @@ function registerRead(api: Api, db: () => Database): void {
   });
 }
 
-function registerChange(api: Api, db: () => Database, lti: () => LtiContext): void {
+function registerChange(api: Api, db: GetDb, lti: () => LtiContext): void {
   api.route({
     method: 'patch',
     path: ONE,
@@ -126,23 +135,24 @@ function registerChange(api: Api, db: () => Database, lti: () => LtiContext): vo
     params: CourseParams,
     body: UpdateCourseBody,
     response: Course,
+    errors: ['lti_unavailable'],
     handler: async ({ principal, requestId, params, body, log }) => {
-      const { content } = body;
+      const { content, was } = body;
       const changes = {
         ...changesOf(body),
         ...(content === undefined ? {} : { content: await valuesOf(db, principal, content, lti) }),
       };
       const actor = actorOf(principal, requestId);
-      const course = changed(await updateCourse(db(), actor, params.courseId, changes));
-      if (body.thumbnailUrl !== undefined) {
-        logThumbnail(log, course);
-      }
+      const course = changed(
+        await updateCourse(db(), actor, params.courseId, changes, was && seenOf(was)),
+      );
+      logChanged(log, course, body);
       return describeCourse(db(), course);
     },
   });
 }
 
-function registerPublishAndDelete(api: Api, db: () => Database): void {
+function registerPublishAndDelete(api: Api, db: GetDb): void {
   for (const [action, published] of [
     ['publish', true],
     ['unpublish', false],
@@ -185,15 +195,17 @@ function registerPublishAndDelete(api: Api, db: () => Database): void {
 
 export function registerCourseRoutes(
   api: Api,
-  db: () => Database,
+  db: GetDb,
   lti: () => LtiContext,
   webOrigin: string | undefined,
   onNew?: OnNewCourse,
 ): void {
   registerCreate(api, db, lti, onNew);
+  registerCourseSpreadsheet(api, db);
   registerCourseLists(api, db, webOrigin);
   registerCourseCopyRoute(api, db);
   registerRead(api, db);
   registerChange(api, db, lti);
   registerPublishAndDelete(api, db);
+  registerDeletedCourses(api, db);
 }

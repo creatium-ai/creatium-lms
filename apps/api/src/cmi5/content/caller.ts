@@ -11,7 +11,7 @@ import {
 import { cmi5 } from '@open-lms/standards';
 import { ApiError } from '../../errors.js';
 import { type Log, requestLog } from '../../http/request-context.js';
-import { logLearned } from '../../learning/log-events.js';
+import { afterLearning, giveNextIn } from '../../next-courses/give.js';
 import { type AtOnce } from '../../scorm/content/at-once.js';
 
 /** How long after its last statement a session still takes what was already on its way. */
@@ -21,7 +21,6 @@ export const GRACE_SECONDS = 60;
 export interface Caller {
   session: Cmi5LaunchSession;
   registration: cmi5.Cmi5Registration;
-  course: cmi5.Cmi5Course;
   grant: cmi5.Cmi5FetchGrant;
   now: number;
 }
@@ -31,6 +30,7 @@ const REFUSED: Record<Cmi5Refusal, () => ApiError> = {
   not_published: () =>
     new ApiError('course_not_published', 'This course is not available right now'),
   deactivated: () => new ApiError('deactivated', 'This account is deactivated'),
+  access_ended: () => new ApiError('access_ended', 'Your access to this course has ended'),
 };
 
 /** Whether the launch is still its registration's newest, and its content has not finished. */
@@ -62,7 +62,6 @@ async function permit(
   return {
     session,
     registration: session.record as cmi5.Cmi5Registration,
-    course: session.structure as cmi5.Cmi5Course,
     grant: checked.grant,
     now,
   };
@@ -101,7 +100,7 @@ export function letIn(db: Database, turns: AtOnce, log: Log): RequestHandler {
             db,
             grantId,
             async (session, tx) => decide(await permit(session, authorization), tx),
-            (events) => logLearned(requestLog(log, res), events),
+            (events) => afterLearning(requestLog(log, res), events, giveNextIn(db)),
           ),
         ),
     };

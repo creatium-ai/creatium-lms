@@ -2,6 +2,7 @@
 
 import { useState, type JSX } from 'react';
 import { ITEM_KIND_LABEL } from '../../_courses/course-row';
+import { AndAccess } from '../../_courses/AccessLine';
 import { AndDueDay } from '../../_courses/DueDay';
 import { LocalDate } from '../../_courses/LocalDate';
 import { progressOf, type Course as CourseData } from '../../_learning/model';
@@ -33,7 +34,7 @@ const rowsOf = (course: CourseData): RowData[] =>
     .flatMap(({ items, title, opensAfter }) =>
       items.map((item, index) => ({ item, opensAfter, module: index === 0 ? title : null })),
     )
-    .map((row, index) => ({ ...row, number: index + 1 }));
+    .map((row, index) => ({ ...row, number: index + 1, isClosed: course.access?.ended }));
 
 /** Completed is completed: what was added since then is there to open, not to catch up on. */
 function Standing({ course }: { course: CourseData }): JSX.Element {
@@ -44,6 +45,7 @@ function Standing({ course }: { course: CourseData }): JSX.Element {
       <p>
         Completed on <LocalDate iso={course.finishedOn} />
         {done === total ? null : ` · ${count}`}
+        <AndAccess access={course.access ?? null} />
       </p>
     );
   }
@@ -52,6 +54,7 @@ function Standing({ course }: { course: CourseData }): JSX.Element {
     <p>
       {count}
       <AndDueDay due={due === null ? null : { at: due, overdue }} />
+      <AndAccess access={course.access ?? null} />
     </p>
   );
 }

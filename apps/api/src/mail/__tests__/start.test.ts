@@ -40,12 +40,12 @@ afterEach(() => {
 });
 
 describe('live mail settings', () => {
-  it('uses only the server configuration, even after an attempted replacement', async () => {
+  it('uses only the server configuration, even when asked to read the saved one', async () => {
     const { sent, closed } = pools();
     const mailer = startMail(SERVER);
     const read = vi.fn(async () => SAVED);
     await mailer.start(read, silentLog);
-    mailer.replace(undefined);
+    await mailer.refresh();
     await vi.advanceTimersByTimeAsync(60_000);
     expect(mailer.server).toBe(true);
     expect(read).not.toHaveBeenCalled();
@@ -58,16 +58,21 @@ describe('live mail settings', () => {
   it('uses the saved settings on startup and switches immediately on save and removal', async () => {
     const { sent, closed } = pools();
     const mailer = startMail({});
-    await mailer.start(async () => SAVED, silentLog);
+    const edited = { ...SAVED, from: 'updated@example.com' };
+    const read = vi
+      .fn<() => Promise<SmtpSettings | undefined>>()
+      .mockResolvedValueOnce(SAVED)
+      .mockResolvedValueOnce(edited)
+      .mockResolvedValue(undefined);
+    await mailer.start(read, silentLog);
     expect(mailer.server).toBe(false);
     expect(mailer.configured).toBe(true);
     await mailer.send(MESSAGE);
-    const edited = { ...SAVED, from: 'updated@example.com' };
-    mailer.replace(edited);
+    await mailer.refresh();
     await mailer.send(MESSAGE);
     expect(sent).toEqual([SAVED, edited]);
     expect(closed).toEqual([SAVED]);
-    mailer.replace(undefined);
+    await mailer.refresh();
     expect(closed).toEqual([SAVED, edited]);
     expect(mailer.configured).toBe(false);
     expect(await mailer.send(MESSAGE)).toEqual({ outcome: 'not_configured' });
@@ -120,18 +125,26 @@ describe('live mail settings', () => {
     mailer.close();
   });
 
-  it('never overlaps reads or lets a slow read undo a local change', async () => {
+  it('never overlaps reads, and a change is only done once a read that began after it is', async () => {
     const { sent } = pools();
     const pending = Promise.withResolvers<SmtpSettings>();
-    const read = vi.fn().mockResolvedValueOnce(undefined).mockReturnValue(pending.promise);
+    const edited = { ...SAVED, host: 'updated.example.com' };
+    const read = vi
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockReturnValueOnce(pending.promise)
+      .mockResolvedValue(edited);
     const mailer = startMail({});
     await mailer.start(read, silentLog);
-    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.advanceTimersByTimeAsync(30_000);
+    const done = vi.fn();
+    const changes = [mailer.refresh(), mailer.refresh()].map((change) => change.then(done));
+    await vi.advanceTimersByTimeAsync(30_000);
     expect(read).toHaveBeenCalledTimes(2);
-    const edited = { ...SAVED, host: 'updated.example.com' };
-    mailer.replace(edited);
+    expect(done).not.toHaveBeenCalled();
     pending.resolve(SAVED);
-    await vi.advanceTimersByTimeAsync(0);
+    await Promise.all(changes);
+    expect(read).toHaveBeenCalledTimes(3);
     await mailer.send(MESSAGE);
     expect(sent).toEqual([edited]);
     mailer.close();

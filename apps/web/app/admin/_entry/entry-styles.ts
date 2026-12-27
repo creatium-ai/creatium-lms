@@ -74,7 +74,7 @@ export const Card = styled('section')(({ theme }) => {
     padding: '30px 26px 24px',
     borderRadius: 28,
     border: `1px solid color-mix(in srgb, ${maker.scale.paper.white} 80%, transparent)`,
-    background: `linear-gradient(145deg, color-mix(in srgb, ${maker.scale.paper.white} 72%, transparent), color-mix(in srgb, ${maker.scale.paper.white} 40%, transparent))`,
+    background: `linear-gradient(145deg, color-mix(in srgb, ${maker.scale.paper.white} 86%, transparent), color-mix(in srgb, ${maker.scale.paper.white} 61%, transparent))`,
     backdropFilter: 'blur(26px) saturate(1.35)',
     '& form': { display: 'grid', gap: 20 },
     '& form[hidden]': { display: 'none' },
@@ -87,6 +87,8 @@ export const Card = styled('section')(({ theme }) => {
       },
     },
     '& p': { ...typography.bodySm, margin: 0, color: SOFT },
+    // What is wrong with a field, as on every other page.
+    '& p[id$="-error"]': { ...typography.caption, color: maker.input.color.messageError },
     '& button[data-variant="primary"]': { color: maker.scale.paper.white },
     // What is said under a field.
     '& p[id$="-hint"]': { marginTop: 2, fontSize: 14, lineHeight: 1.5, fontWeight: 450 },

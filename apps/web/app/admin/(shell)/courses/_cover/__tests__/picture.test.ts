@@ -131,11 +131,19 @@ describe('the part of a photo that stays in view', () => {
   it('is where the person is, when that is not the middle', () => {
     expect(framed('/three.webp')).toEqual({
       src: '/three.webp',
+      'data-shared-cover': true,
       style: { objectPosition: '80% 40%' },
     });
   });
 
-  it.each(['/one.webp', OWN, '/admin-api/courses/a/picture?v=1'])('is left alone for %s', (src) => {
-    expect(framed(src)).toEqual({ src });
+  it('marks only built-in pictures for the company tint', () => {
+    expect(framed('/one.webp')).toEqual({ src: '/one.webp', 'data-shared-cover': true });
   });
+
+  it.each([OWN, '/learner-api/me/courses/a/picture?v=2', '/admin-api/courses/a/picture?v=1'])(
+    'is left alone for %s',
+    (src) => {
+      expect(framed(src)).toEqual({ src });
+    },
+  );
 });

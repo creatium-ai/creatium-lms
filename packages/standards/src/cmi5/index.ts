@@ -6,6 +6,7 @@ export type {
   Cmi5Block,
   Cmi5Course,
   Cmi5CourseErrorCode,
+  Cmi5CourseOutline,
   Cmi5CourseProblem,
   Cmi5CourseResult,
   Cmi5CourseWarningCode,

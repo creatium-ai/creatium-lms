@@ -22,6 +22,7 @@ const ERRORS: readonly ErrorCode[] = [
   'not_found',
   'not_enrolled',
   'course_not_published',
+  'access_ended',
   'conflict',
   'launch_unavailable',
 ];

@@ -22,6 +22,21 @@ function leaveBox(editor: Editor): void {
   }
 }
 
+// A fold-out title accepts text only. Keep its title and answer together.
+export function keepSelectedBlock(editor: Editor): void {
+  const { selection } = editor.state;
+  const { $from, $to } = selection;
+  const math = editor.schema.nodes.math;
+  const takesMath = (pos: typeof $from) => math && pos.parent.type.contentMatch.matchType(math);
+  if (
+    (selection instanceof NodeSelection && selection.node.isBlock) ||
+    !takesMath($from) ||
+    !takesMath($to)
+  ) {
+    leaveBox(editor);
+  }
+}
+
 /** A picture or another part that is one thing. */
 export function putPart(editor: Editor, part: Parameters<typeof putBlock>[1]): void {
   leaveBox(editor);

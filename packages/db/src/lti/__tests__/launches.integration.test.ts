@@ -1,3 +1,4 @@
+import { ENDED, OPEN, setEnd } from '../../__tests__/access-end.js';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { deactivate } from '../../__tests__/course-seeds.js';
@@ -222,5 +223,20 @@ describe('a launch that no longer stands', () => {
         t.db.update(ltiTools).set({ removedAt: new Date() }).where(eq(ltiTools.id, l.toolId)),
       ),
     ).toBeUndefined();
+  });
+});
+
+describe('a launch of someone whose access ends', () => {
+  const started = async (minutes: number) => {
+    const { learner, launch, start } = await opened();
+    const bind = digest(secret());
+    await spendLtiStart(t.db, launch.launchId, digest(start), bind);
+    await setEnd(t.db, learner, minutes);
+    return spendLtiAuth(t.db, launch.launchId, bind, TOOL_VALUES.redirectUris[0]);
+  };
+
+  it('signs in a minute before the end, and not a minute after', async () => {
+    expect(await started(OPEN)).toBeDefined();
+    expect(await started(ENDED)).toBeUndefined();
   });
 });

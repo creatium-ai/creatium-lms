@@ -188,6 +188,14 @@ describe('a file that was replaced', () => {
     expect(lastPosition()).toBe(0);
   });
 
+  it('is told to the page, which then has the captions of the new one', async () => {
+    answers(next('second', { videoId: OTHER_FILE, captions: ['de'] }));
+    const { play, breaks, flags } = await open();
+    await play(200);
+    await breaks();
+    expect(flags.replacedBy).toMatchObject({ videoId: OTHER_FILE, captions: ['de'] });
+  });
+
   it('is told of only by the parts of the new one, with all the time that was spent', async () => {
     answers(next('second', { videoId: OTHER_FILE }));
     const { play, breaks, loaded, session } = await open();
