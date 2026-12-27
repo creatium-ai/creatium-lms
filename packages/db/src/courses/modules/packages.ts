@@ -95,16 +95,21 @@ async function changeItem(
   itemId: string,
 ): Promise<string> {
   const mine = and(itemsWhere(courseId), eq(courseItems.id, itemId));
-  const [item] = await tx.select({ kind: courseItems.kind }).from(courseItems).where(mine);
-  if (!item) {
+  const [item] = await tx
+    .select({ kind: courseItems.kind, pageId: courseItems.pageId })
+    .from(courseItems)
+    .where(mine);
+  if (!item || (item.pageId !== null && kind !== 'scorm')) {
     return 'no_place';
   }
   if (item.kind !== kind && (await tx.$count(attempts, eq(attempts.itemId, itemId))) > 0) {
     return 'kind_in_use';
   }
+  // What is written there stays, with the package in it.
+  const pageId = item.pageId;
   await tx
     .update(courseItems)
-    .set({ ...uploaded(kind), libraryItemId: null })
+    .set({ ...uploaded(kind), pageId, libraryItemId: null })
     .where(mine);
   return itemId;
 }

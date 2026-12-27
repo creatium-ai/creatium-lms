@@ -3,7 +3,7 @@
 import { Button, Dialog } from '@open-lms/maker-ui';
 import type { JSX, RefObject } from 'react';
 import { PACKAGE_COPY as P } from '../_package/package-copy';
-import type { DraftItem } from './draft';
+import { pageOf, type DraftItem } from './draft';
 import { EDITOR_COPY as C } from './editor-copy';
 import { PackagePart, useClosing } from './PackagePart';
 import { atItem, usePackageItem, type PackageHost } from './usePackageItem';
@@ -22,6 +22,7 @@ export function ReplaceDialog(props: ReplaceDialogProps): JSX.Element {
   const upload = usePackageItem({
     host: packages,
     has: item.content.kind,
+    only: pageOf(item.content) ? 'scorm' : undefined,
     place: atItem(item),
     onAdded: onReplaced,
     onClose,

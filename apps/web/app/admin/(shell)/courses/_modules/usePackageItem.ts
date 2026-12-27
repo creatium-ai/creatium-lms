@@ -24,7 +24,7 @@ export interface PackageHost {
   read: (courseId: string) => Promise<CourseModules | null>;
 }
 
-interface Place {
+export interface Place {
   kind: 'module' | 'item';
   idIn: (saved: CourseModules | null) => string | null;
 }
@@ -33,17 +33,19 @@ interface Options {
   host: PackageHost;
   has: PackageUse['has'];
   place: Place;
+  only?: PackageUse['only'];
   /** The place has an id of its own from here on. */
-  onPlaced?: (id: string) => void;
+  onPlaced?: (id: string, saved: CourseModules) => void;
   onAdded: (stored: StoredItem) => void;
   onClose: () => void;
 }
 
 /** Uploads a package into a place of the course, after saving what was changed. */
-export function usePackageItem({ host, has, place, onPlaced, onAdded, onClose }: Options) {
+export function usePackageItem({ host, has, place, only, onPlaced, onAdded, onClose }: Options) {
   const course = useRef('');
   return usePackageUpload({
     has,
+    only,
     into: place.kind,
     target: async () => {
       const ready = await host.ready();
@@ -57,7 +59,7 @@ export function usePackageItem({ host, has, place, onPlaced, onAdded, onClose }:
       course.current = courseId;
       if (saved) {
         host.take(saved);
-        onPlaced?.(id);
+        onPlaced?.(id, saved);
       }
       return { courseId, place: { kind: place.kind, id } };
     },
@@ -78,6 +80,16 @@ export function usePackageItem({ host, has, place, onPlaced, onAdded, onClose }:
 export const inModule = (draft: Draft, module: DraftModule): Place => {
   const at = draft.findIndex(({ key }) => key === module.key);
   return { kind: 'module', idIn: (saved) => (saved ? saved.modules[at]?.id : module.id) ?? null };
+};
+
+/** The same for an item, which may have no id before the save. */
+export const inPlaceOf = (draft: Draft, item: DraftItem): Place => {
+  const at = draft.findIndex(({ items }) => items.includes(item));
+  const index = draft[at]?.items.indexOf(item) ?? -1;
+  return {
+    kind: 'item',
+    idIn: (saved) => (saved ? saved.modules[at]?.items[index]?.id : item.id) ?? null,
+  };
 };
 
 export const atItem = ({ id }: DraftItem): Place => ({ kind: 'item', idIn: () => id });
