@@ -47,6 +47,7 @@ export {
 export * from './launch-result.js';
 export * from './learners-file.js';
 export * from './learners-of-all.js';
+export * from './lesson-report.js';
 export { type LearnerStatus } from './learner-status.js';
 export * from './lists.js';
 export { type CompletionMark } from './mark-read.js';
