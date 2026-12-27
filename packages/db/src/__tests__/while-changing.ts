@@ -40,10 +40,13 @@ export const untilOneWaits = (real: RealPostgres): Promise<void> => untilWaiting
  * For a change that has a transaction of its own: its commit would end the one around it, and
  * nothing would be held. This way it is saved only when the change around it is.
  */
-export const partOf = (other: TestDb): TestDb =>
-  Object.assign(Object.create(other) as TestDb, {
-    transaction: (work: (tx: TestDb) => unknown) => work(other),
+export const partOf = (other: TestDb): TestDb => {
+  // Given on as it is, so that a transaction inside this one does not save it either.
+  const part: TestDb = Object.assign(Object.create(other) as TestDb, {
+    transaction: (work: (tx: TestDb) => unknown) => work(part),
   });
+  return part;
+};
 
 /** The transaction that is open on this connection, if it wrote something or was asked for its id. */
 async function openOn(client: PoolClient): Promise<string | null> {
