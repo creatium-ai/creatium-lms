@@ -114,6 +114,29 @@ test('one that was deleted again since is not deleted for good before someone lo
   await expect(deleted.row(FIRE)).toBeVisible();
 });
 
+test('one that was deleted again since comes back only as it is now', async ({
+  page,
+  signInAs,
+  request,
+}) => {
+  const deleted = new DeletedCoursesPage(page);
+  const token = await signInAs('admin');
+  const id = await deletedCourse(request, token, FORKLIFT);
+  await deleted.open();
+  const edited = `${FORKLIFT}, edited`;
+  await controlCourses(request, token, { op: 'deleted', id, daysAgo: 0, title: edited });
+  await deleted.restore(FORKLIFT).click();
+  const said = deleted.courses.main.getByRole('alert');
+  await expect(said).toContainText(`“${FORKLIFT}” was not restored.`);
+  await expect(deleted.row(edited)).toBeVisible();
+  await expect(deleted.restore(edited)).toBeFocused();
+  await expectSound(page);
+
+  await deleted.restore(edited).click();
+  await expect(deleted.said(`“${edited}” is back as a draft`)).toBeVisible();
+  await expect(deleted.row(edited)).toHaveCount(0);
+});
+
 test('one that went for good meanwhile is not restored, and the page says so', async ({
   page,
   signInAs,
