@@ -1,7 +1,6 @@
 name: Desktop Test files
 on:
-  push:
-    branches: [test/desktop-installers-d3]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
