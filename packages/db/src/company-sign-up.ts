@@ -1,5 +1,6 @@
 import { and, eq, gt, isNull, lt, lte, ne, or, sql, type SQLWrapper } from 'drizzle-orm';
-import { nobodyIn, type Transaction } from './audit.js';
+import { nobodyIn } from './audit-actor.js';
+import { type Transaction } from './audit.js';
 import { closedCompanyEmail, openOrganisation } from './company-access.js';
 import { takePlace } from './company-count.js';
 import { countWrongCode, forgetOldWrongCodes, guessedTooOften } from './company-sign-up-guesses.js';

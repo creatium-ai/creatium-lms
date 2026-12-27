@@ -1,5 +1,6 @@
 import { asc, eq } from 'drizzle-orm';
-import { nobodyIn, recordAudit, type Transaction } from './audit.js';
+import { nobodyIn } from './audit-actor.js';
+import { recordAudit, type Transaction } from './audit.js';
 import { organisations, signInServices } from './schema.js';
 import { type Database } from './sign-in.js';
 

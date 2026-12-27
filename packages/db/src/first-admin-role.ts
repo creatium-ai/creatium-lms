@@ -1,5 +1,6 @@
 import { and, eq, inArray, isNull, ne } from 'drizzle-orm';
-import { nobodyIn, recordAudit, type Transaction } from './audit.js';
+import { nobodyIn } from './audit-actor.js';
+import { recordAudit, type Transaction } from './audit.js';
 import { insertRole } from './people/roles.js';
 import { organisations, roleAssignments, users } from './schema.js';
 
