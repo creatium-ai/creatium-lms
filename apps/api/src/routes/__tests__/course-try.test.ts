@@ -14,14 +14,27 @@ afterAll(() => w.close());
 
 const send = (body: object) => author.call('post', '/courses', body);
 
-it('makes one course of a try sent again, with the name sent last', async () => {
+it('answers a try sent again with the course as it is, and writes nothing', async () => {
   const key = randomUUID();
   const first = Course.parse((await send({ title: 'Safety', key })).body);
 
   const again = await send({ title: 'Safety again', key: key.toUpperCase() });
 
   expect(again.status).toBe(201);
-  expect(Course.parse(again.body)).toMatchObject({ id: first.id, title: 'Safety again' });
+  expect(Course.parse(again.body)).toEqual(first);
+});
+
+it('leaves a published course as its author changed it, when the first request comes back', async () => {
+  const link = (url: string) => ({ kind: 'link', url, completionRule: 'on_open' });
+  const first = { title: 'Old', content: link('https://example.com/old'), key: randomUUID() };
+  const { id } = Course.parse((await send(first)).body);
+  const later = { title: 'New', content: link('https://example.com/new') };
+  await author.call('patch', `/courses/${id}`, later);
+  await author.call('post', `/courses/${id}/publish`);
+
+  const again = await send(first);
+
+  expect(Course.parse(again.body)).toMatchObject({ id, published: true, ...later });
 });
 
 it('answers 409 for the key of a course that was deleted, and makes nothing', async () => {

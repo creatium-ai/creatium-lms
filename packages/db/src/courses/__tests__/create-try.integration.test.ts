@@ -3,10 +3,9 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedActor } from '../../__tests__/people.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
-import { seedVideo } from '../../__tests__/video-seeds.js';
 import { type PeopleActor } from '../../people/types.js';
 import * as schema from '../../schema.js';
-import { updateCourse, type NewCourse } from '../authoring.js';
+import { setPublished, updateCourse, type NewCourse } from '../authoring.js';
 import { createCourseOnce } from '../create-try.js';
 import { deleteCourse } from '../delete.js';
 
@@ -40,58 +39,51 @@ const made = async (key: string, sent: NewCourse) =>
   (await send(key, sent)) as Exclude<Awaited<ReturnType<typeof send>>, string | undefined>;
 
 describe('a course sent again with the same key', () => {
-  it('is made once, and takes the name, category, picture and order sent last', async () => {
-    const key = randomUUID();
-    const first = await made(key, course('Safety', { coverPhoto: 'desk-sunset' }));
-
-    const again = await made(
-      key,
-      course('Safety again', {
-        category: 'Sales',
-        thumbnailUrl: 'https://example.com/p.png',
-        inOrder: true,
-      }),
-    );
-
-    expect([first.isNew, again.isNew, again.id]).toEqual([true, false, first.id]);
-    expect(again).toMatchObject({
-      title: 'Safety again',
-      category: 'Sales',
-      thumbnailUrl: 'https://example.com/p.png',
-      coverPhoto: null,
-      inOrder: true,
-    });
-  });
-
-  it('is left as it is once a colleague has changed it', async () => {
-    const key = randomUUID();
-    const { id } = await made(key, course('Mine'));
-    await updateCourse(t.db, colleague, id, { title: 'Theirs' });
-
-    expect(await send(key, course('Mine, longer'))).toMatchObject({ id, title: 'Theirs' });
-  });
+  const link = (contentUrl: string) =>
+    ({ kind: 'link', contentUrl, completionRule: 'on_open' }) as const;
+  const first = course('Safety', { content: link('https://example.com/old') });
+  const later = { title: 'Safety, second edition', content: link('https://example.com/new') };
+  const found = async (id: string) =>
+    (await t.db.select().from(schema.courses).where(eq(schema.courses.id, id)))[0];
 
   it.each([
-    ['an upload has begun', (id: string) => seedVideo(t.db, org, id)],
-    [
-      'it has lessons',
-      (id: string) =>
-        t.db.update(schema.courses).set({ hasModules: true }).where(eq(schema.courses.id, id)),
-    ],
-    [
-      'it has content',
-      (id: string) =>
-        updateCourse(t.db, me, id, {
-          content: { kind: 'link', contentUrl: 'https://example.com/a', completionRule: 'on_open' },
-        }),
-    ],
-  ])('is left as it is once %s', async (_, happen) => {
+    ['its author, on a published course', () => me, true],
+    ['its author, on a draft', () => me, false],
+    ['a colleague, on a published course', () => colleague, true],
+    ['a colleague, on a draft', () => colleague, false],
+  ])('writes nothing when the first request arrives again after a change by %s', async (...run) => {
+    const [, by, published] = run;
     const key = randomUUID();
-    const { id } = await made(key, course('Kept'));
-    await happen(id);
+    const { id } = await made(key, first);
+    await updateCourse(t.db, by(), id, later);
+    if (published) {
+      await setPublished(t.db, by(), id, true);
+    }
+    const before = await found(id);
 
-    expect(await send(key, course('Kept, renamed'))).toMatchObject({ id, title: 'Kept' });
+    const again = await send(key, first);
+
+    expect(again).toMatchObject({ id, title: later.title, isNew: false, published });
+    expect(await found(id)).toEqual(before);
   });
+
+  it.each([true, false])(
+    'writes nothing when the first request arrives last (published: %s)',
+    async (published) => {
+      const key = randomUUID();
+      // The second try got through and made the course. The first one was still on its way.
+      const { id } = await made(key, { ...first, ...later, category: 'Sales', inOrder: true });
+      if (published) {
+        await setPublished(t.db, me, id, true);
+      }
+      const before = await found(id);
+
+      const late = await send(key, { ...first, coverPhoto: 'desk-sunset' });
+
+      expect(late).toMatchObject({ id, title: later.title, isNew: false, published });
+      expect(await found(id)).toEqual(before);
+    },
+  );
 
   it('is not made again after it was deleted, also deleted for good', async () => {
     const key = randomUUID();

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { recordAudit, type AuditActor, type AuditEvent } from '../audit.js';
-import { findCourse, updateCourse } from '../courses/authoring.js';
+import { findCourse, setPublished, updateCourse } from '../courses/authoring.js';
 import { createCourseOnce } from '../courses/create-try.js';
 import { createPath, findPath } from '../learning-paths/paths.js';
 import { addLibraryItem } from '../library/add.js';
@@ -167,6 +167,26 @@ describe.skipIf(!url)('a try sent again while a colleague changes what it made',
     await whileChanging(pg, theirs, () => addCourse(key));
 
     expect(await findCourse(db, org, made.id)).toMatchObject({ title: 'Theirs' });
+  });
+
+  it('waits for the publish of a course, and then writes nothing over it', async () => {
+    const content = {
+      kind: 'link' as const,
+      contentUrl: 'https://example.com/old',
+      completionRule: 'on_open' as const,
+    };
+    const send = () => createCourseOnce(db, sender, { ...course, content }, key);
+    const key = randomUUID();
+    const { course: made } = (await send()) as { course: { id: string } };
+    const publishes: Change = async (other) => {
+      await updateCourse(other, sender, made.id, { title: 'Renamed' });
+      await setPublished(other, sender, made.id, true);
+    };
+
+    const answer = await whileChanging(pg, publishes, send);
+
+    expect(answer).toMatchObject({ course: { title: 'Renamed', published: true }, isNew: false });
+    expect(await findCourse(db, org, made.id)).toMatchObject({ title: 'Renamed', published: true });
   });
 
   /** Enough tries and rounds for two inserts to meet, which one of each does not. */
