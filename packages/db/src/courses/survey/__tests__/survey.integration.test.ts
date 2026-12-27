@@ -161,6 +161,20 @@ describe('the survey of a learner', () => {
     expect(await t.db.$count(surveyAnswers, eq(surveyAnswers.courseId, course.courseId))).toBe(0);
   });
 
+  it('cannot be read, skipped or answered after access ends', async () => {
+    const course = await asking();
+    const one = await finisher(course.courseId);
+    expect(await findMySurvey(t.db, one)).toMatchObject({ survey: { withNames: false } });
+    await t.db
+      .update(enrolments)
+      .set({ endsAt: new Date(Date.now() - 60000) })
+      .where(eq(enrolments.userId, one.userId));
+    expect(await findMySurvey(t.db, one)).toEqual({ status: 'not_enrolled' });
+    expect(await finishMySurvey(t.db, one)).toBe('not_enrolled');
+    expect(await finishMySurvey(t.db, one, sent(course, 'Late'))).toBe('not_enrolled');
+    expect(await t.db.$count(surveyAnswers, eq(surveyAnswers.courseId, course.courseId))).toBe(0);
+  });
+
   it('is nobody’s who is not enrolled, or in another company', async () => {
     const { courseId } = await asking();
     const userId = await seedPerson(t.db, org);

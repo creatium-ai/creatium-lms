@@ -1,4 +1,4 @@
-import { and, count, eq, isNull } from 'drizzle-orm';
+import { and, count, eq, isNull, sql } from 'drizzle-orm';
 import { type Transaction } from '../../audit.js';
 import {
   courses,
@@ -10,6 +10,7 @@ import {
   type SurveyQuestionJson,
 } from '../../schema.js';
 import { type Database } from '../../sign-in.js';
+import { holdAccess, stillOpen } from '../access.js';
 import { notDeleted } from '../not-deleted.js';
 import { type SurveySettings } from './settings.js';
 
@@ -50,6 +51,7 @@ async function findAsked(db: Database | Transaction, key: MySurveyKey) {
         eq(enrolments.courseId, courses.id),
         eq(enrolments.userId, key.userId),
         isNull(enrolments.removedAt),
+        stillOpen(sql`${enrolments}`),
       ),
     )
     .leftJoin(surveyAsked, eq(surveyAsked.enrolmentId, enrolments.id))
@@ -159,6 +161,9 @@ export const finishMySurvey = (
         sent.answers.every((answer) => fits(survey.questions, answer)));
     if (!isAsShown) {
       return 'changed';
+    }
+    if (!(await holdAccess(tx, sql`${enrolmentId}`))) {
+      return 'not_enrolled';
     }
     await tx.insert(surveyAsked).values({
       enrolmentId,
