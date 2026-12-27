@@ -48,6 +48,20 @@ describe.skipIf(!url)('a change that is kept open while something else writes', 
     expect(await nameNow()).toBe('Second');
   });
 
+  it('may have one inside its own too, with two calls of it', async () => {
+    const twice: Change = (on) =>
+      on.transaction(async (tx) => {
+        await inItsOwn(named('One'))(tx as unknown as TestDb);
+        await inItsOwn(named('First'))(tx as unknown as TestDb);
+      });
+    await whileChanging(
+      pg,
+      (other) => twice(partOf(other)),
+      () => named('Second')(db),
+    );
+    expect(await nameNow()).toBe('Second');
+  });
+
   const again: Change = async (other) => {
     await inItsOwn(named('First'))(other);
     await other.execute(sql`begin`);
