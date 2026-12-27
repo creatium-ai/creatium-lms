@@ -26,6 +26,13 @@ const azure = (changes: Partial<AiProviderState> = {}): AiProviderSettings => ({
     },
   ],
 });
+const withOther = (changes: Partial<AiProviderState> = {}): AiProviderSettings => ({
+  ...azure(),
+  providers: [
+    ...azure(changes).providers,
+    { provider: 'openai', model: 'other', endpoint: null, key: null },
+  ],
+});
 const noKey = azure({ model: '', endpoint: null, key: null });
 const replaced = azure({
   model: 'second',
@@ -36,6 +43,7 @@ const CHANGED = /^What is saved here was changed after you opened this page\. It
 
 const show = (view: AiProviderSettings) => renderInTheme(<ProviderSection view={view} />);
 const press = (name: string) => userEvent.click(screen.getByRole('button', { name }));
+const pick = (name: string) => userEvent.click(screen.getByRole('radio', { name }));
 const value = (label: string) => screen.getByLabelText<HTMLInputElement>(label).value;
 const type = async (label: string, text: string) => {
   await userEvent.clear(screen.getByLabelText(label));
@@ -164,16 +172,36 @@ describe('an old value typed back after a save without an answer', () => {
     expect(value('Deployment name')).toBe('theirs');
   });
 
+  it('is still in the form after another provider was looked at, so a new key does not undo it', async () => {
+    lostOnce();
+    action.mockResolvedValueOnce({ kind: 'saved', settings: withOther({ model: 'mine' }) });
+    show(withOther());
+    await type('Deployment name', 'mine');
+    await press('Save');
+    await pick('OpenAI');
+    expect(value('Model')).toBe('other');
+    await pick('Azure OpenAI');
+    expect(value('Deployment name')).toBe('mine');
+    await press('Replace');
+    await type('New API key', MINE);
+    await press('Save');
+    expect(action).toHaveBeenLastCalledWith({
+      ...{ do: 'save', provider: 'azure_openai' },
+      body: expect.objectContaining({ model: 'mine', key: MINE }),
+    });
+    await pick('OpenAI');
+    await pick('Azure OpenAI');
+    expect(value('Deployment name')).toBe('mine');
+  });
+
   it('is only what was typed since the provider was picked', async () => {
     lostOnce();
     movedTo({ model: 'theirs' });
-    const other = { provider: 'openai', model: 'other', endpoint: null, key: null } as const;
-    const opened = azure();
-    show({ ...opened, providers: [...opened.providers, other] });
+    show(withOther());
     await type('Deployment name', 'mine');
     await press('Save');
-    await userEvent.click(screen.getByRole('radio', { name: 'OpenAI' }));
-    await userEvent.click(screen.getByRole('radio', { name: 'Azure OpenAI' }));
+    await pick('OpenAI');
+    await pick('Azure OpenAI');
     await press('Save');
     expect((await screen.findByRole('alert')).textContent).toMatch(CHANGED);
     expect(value('Deployment name')).toBe('theirs');
