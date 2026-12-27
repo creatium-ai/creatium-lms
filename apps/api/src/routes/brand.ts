@@ -4,6 +4,7 @@ import {
   BRAND_PICTURES,
   BrandLook,
   BrandPicture,
+  DesktopChoice,
   LearnerThemeChoice,
   type BrandPictureKind,
   type Permission,
@@ -16,6 +17,7 @@ import {
   saveBrandLook,
   saveBrandPicture,
   SAMPLE_ORGANISATION_ID,
+  showDesktopApp,
   saveLearnerTheme,
   type Database,
 } from '@open-lms/db';
@@ -112,6 +114,18 @@ function registerThemeRoute(api: Api, db: () => Database): void {
 export function registerBrandRoutes(api: Api, db: () => Database): void {
   registerReadRoutes(api, db);
   registerThemeRoute(api, db);
+  api.route({
+    method: 'put',
+    path: '/admin/desktop-app',
+    access: 'platform.manage',
+    body: DesktopChoice,
+    response: Brand,
+    handler: async ({ principal, requestId, body }) => {
+      await showDesktopApp(db(), actorOf(principal, requestId), body.visible);
+      return brandOf(db(), principal.organisationId);
+    },
+  });
+
   BRAND_PICTURE_KINDS.forEach((kind) => registerPictureRoutes(api, db, kind));
 
   /** Sets the theme, colors and font. */

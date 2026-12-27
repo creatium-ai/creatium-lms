@@ -80,6 +80,7 @@ export interface LoadingProps {
 }
 
 export interface SettingsProps {
+  desktopApp?: boolean;
   connectors: readonly Connector[];
   /** The name of the account the person just came back from connecting. */
   justConnected?: string;

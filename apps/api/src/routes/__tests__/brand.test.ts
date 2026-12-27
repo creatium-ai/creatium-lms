@@ -215,6 +215,24 @@ describe('the colors', () => {
   });
 });
 
+describe('desktop downloads', () => {
+  it('requires an admin, validates the choice and changes only the current LMS', async () => {
+    const path = '/admin/desktop-app';
+    expect((await brandOf(learner)).desktopApp).toBeUndefined();
+    expect((await as(learner).put(path).send({ visible: true })).status).toBe(403);
+    expect((await as(admin).put(path).send({ visible: 'false' })).status).toBe(400);
+    expect((await as(admin).put(path).send({ visible: true })).status).toBe(200);
+    expect((await brandOf(learner)).desktopApp).toBe(true);
+    expect((await brandOf(otherAdmin)).desktopApp).toBeUndefined();
+    await as(admin).put(path).send({ visible: false });
+    expect((await brandOf(learner)).desktopApp).toBeUndefined();
+    expect((await auditAbout(t, org)).at(-1)).toMatchObject({
+      action: 'brand.desktop_changed',
+      actorId: admin.id,
+    });
+  });
+});
+
 describe('the learner theme', () => {
   const putTheme = (principal: Principal, theme: unknown) =>
     as(principal).put('/admin/brand/theme').send({ theme });

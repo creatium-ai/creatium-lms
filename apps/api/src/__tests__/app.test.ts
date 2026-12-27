@@ -260,6 +260,7 @@ describe('the routes', () => {
       'get /me/brand/sign-in': 'signed-in',
       'get /me/brand/admin-home': 'signed-in',
       'put /admin/brand/look': 'org.manage',
+      'put /admin/desktop-app': 'platform.manage',
       'put /admin/brand/theme': 'org.manage',
       'post /admin/brand/website': 'org.manage',
       'post /admin/brand/website/pictures': 'org.manage',

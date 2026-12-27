@@ -51,7 +51,10 @@ export type LearnerThemeChoice = z.infer<typeof LearnerThemeChoice>;
 const PictureVersion = z.object({ version: z.uuid() });
 
 /** How the organisation looks. `version` is new each time a picture changes. */
+export const DesktopChoice = z.strictObject({ visible: z.boolean() });
+
 export const Brand = z.object({
+  desktopApp: z.literal(true).optional(),
   /** Null: nobody has named it yet. */
   name: z.string().nullable().default(null),
   /** Null: never chosen, so the standard look. */

@@ -13,6 +13,9 @@ const chosenElsewhere = (request: NextRequest): boolean =>
 
 /** The course a link names, or the item in it. */
 const learningAt = (asked: URLSearchParams): string | null => {
+  if (asked.get('desktop') === '1') {
+    return '/settings/desktop';
+  }
   const [course, item] = ['course', 'item'].map((name) =>
     encodeURIComponent(asked.get(name) ?? ''),
   );

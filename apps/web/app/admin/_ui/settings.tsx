@@ -77,9 +77,31 @@ const Value = ({ state }: { state: Promise<string | null> }): JSX.Element | null
   return value === null ? null : <S.RowValue>{value}</S.RowValue>;
 };
 
-/** The pages of one tab, each a row that says how it stands and opens it. */
-export function SettingsRows({ tab, states }: { tab: SettingsTabKey; states: RowStates }) {
+function useTabPages(tab: SettingsTabKey, desktopApp?: boolean) {
   const pages = useSettingsPages().filter((page) => page.tab === tab);
+  if (desktopApp) {
+    pages.push({
+      key: 'desktop',
+      label: 'Desktop app',
+      path: '/admin/settings/desktop',
+      icon: 'openOut',
+      summary: 'Download for Windows or Mac.',
+    });
+  }
+  return pages;
+}
+
+/** The pages of one tab, each a row that says how it stands and opens it. */
+export function SettingsRows({
+  tab,
+  states,
+  desktopApp,
+}: {
+  tab: SettingsTabKey;
+  states: RowStates;
+  desktopApp?: boolean;
+}) {
+  const pages = useTabPages(tab, desktopApp);
   return (
     <S.Rows component="ul">
       {pages.map(({ key, label, rowLabel, path, icon }) => {

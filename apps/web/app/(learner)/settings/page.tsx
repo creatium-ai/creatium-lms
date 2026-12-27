@@ -1,3 +1,4 @@
+import { desktopVisible } from '../../_desktop/access';
 import { readMySignIn } from '../../_api/my-sign-in';
 import { offersGoogle } from '../../_auth/google';
 import { loadLmsRows } from '../../_lms/rows';
@@ -37,6 +38,7 @@ export default learnerPage<Props>(async ({ me }, { searchParams }) => {
   const fresh = own.data.find(({ id, connected }) => connected && id === provider);
   return (
     <Settings
+      desktopApp={await desktopVisible()}
       connectors={own.data}
       justConnected={fresh?.name}
       google={google}

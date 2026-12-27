@@ -46,6 +46,7 @@ export type LearnerThemeRow = (typeof organisations.$inferSelect)['learnerTheme'
 export type BrandRow = {
   name: string;
   look: BrandLookRow | null;
+  desktopApp?: true;
   theme: LearnerThemeRow;
 } & Record<BrandPictureKind, { version: string } | null>;
 
@@ -90,7 +91,11 @@ export async function findBrand(db: Database, organisationId: string): Promise<B
       .from(brandLooks)
       .where(eq(brandLooks.organisationId, organisationId)),
     db
-      .select({ name: organisations.name, theme: organisations.learnerTheme })
+      .select({
+        name: organisations.name,
+        theme: organisations.learnerTheme,
+        desktopApp: organisations.desktopApp,
+      })
       .from(organisations)
       .where(eq(organisations.id, organisationId)),
     versionOf('logo'),
@@ -99,7 +104,16 @@ export async function findBrand(db: Database, organisationId: string): Promise<B
     versionOf('adminHome'),
   ]);
   const { name, theme } = organisation;
-  return { name, look: look ?? null, theme, logo, background, signIn, adminHome };
+  return {
+    name,
+    ...(organisation.desktopApp ? { desktopApp: true as const } : {}),
+    look: look ?? null,
+    theme,
+    logo,
+    background,
+    signIn,
+    adminHome,
+  };
 }
 
 export async function findBrandPicture(

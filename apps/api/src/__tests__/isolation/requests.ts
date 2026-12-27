@@ -194,6 +194,10 @@ const requests: Record<string, With | With[]> = {
     () => '/admin/brand/look',
     () => ({ mainColor: '#123456', accentColor: '#654321' }),
   ),
+  'PUT /admin/desktop-app': at(
+    () => '/admin/desktop-app',
+    () => ({ visible: true }),
+  ),
   'PUT /admin/brand/theme': at(
     () => '/admin/brand/theme',
     () => ({ theme: 'paper' }),

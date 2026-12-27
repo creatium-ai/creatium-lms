@@ -1,0 +1,15 @@
+# Desktop downloads
+
+Settings → Desktop app is hidden by default. There is no built-in download server. Configure the **web server** at runtime after obtaining an approved signed release. Restart the web server after changing the settings.
+
+| Variable                | Value                                                                                                       |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `DESKTOP_DOWNLOADS_URL` | HTTPS directory serving the exact signed files. Omit it or set it to `off` to hide downloads.               |
+| `DESKTOP_PUBLIC_KEY`    | Trusted publisher's Ed25519 verification key in base64 DER SPKI form, obtained independently of the mirror. |
+| `DESKTOP_RELEASE`       | Contents of the signed release.json envelope from that publisher.                                           |
+
+The envelope contains `payload`, base64 UTF-8 JSON, and `signature`, a base64 Ed25519 signature of those decoded bytes. The manifest can set an optional display name in `name` (default Your LMS). It contains a stable three-part `version` and three file objects named `windows`, `apple` and `intel`. Each contains a distinct file name in `name`, its positive size in `bytes` and its lowercase hexadecimal SHA-256 in `sha256`. Only simple names ending in .exe or .dmg are accepted. A missing file entry, invalid signature or bad setting hides the links.
+
+Operators may mirror the three files without changing their names or contents. Verify the publisher's operating system signatures and compare the checksums before making the mirror available. The page verifies the signed metadata. It does not fetch installers on behalf of visitors. Do not point it at Test builds. Changing this page does not change the installed app's update source.
+
+An admin with company settings access can turn on **Show to learners** for their LMS. It starts off. The learner page checks that setting on every request. Hiding the page does not revoke access to a file someone already has or make a public mirror private.

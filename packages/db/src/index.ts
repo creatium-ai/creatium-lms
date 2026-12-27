@@ -16,6 +16,7 @@ export * from './mail-settings.js';
 export * from './mcp-settings.js';
 export * from './audit-log/index.js';
 export * from './ai-coach.js';
+export * from './desktop-app.js';
 export * from './brand.js';
 export * from './calendar-links.js';
 export * from './connectors/index.js';
