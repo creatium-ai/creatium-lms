@@ -59,9 +59,8 @@ function whyNone(view: ToolChoicesView): string | null {
 }
 
 function Form({ view, changing }: ChangeToolProps): JSX.Element {
-  const { step, busy, submit } = changing;
+  const { step, busy, close, submit } = changing;
   const none = whyNone(view);
-  const close = () => changing.setStep(null);
   return (
     <Dialog
       open={step === 'form'}
