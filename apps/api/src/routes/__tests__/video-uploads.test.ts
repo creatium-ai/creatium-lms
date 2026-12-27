@@ -1,6 +1,8 @@
-import { request as httpRequest, type Server } from 'node:http';
+import { once } from 'node:events';
+import { Agent, request as httpRequest, type IncomingMessage, type Server } from 'node:http';
 import { type AddressInfo } from 'node:net';
 import { Readable } from 'node:stream';
+import { json } from 'node:stream/consumers';
 import { finished } from 'node:stream/promises';
 import { S3ServiceException } from '@aws-sdk/client-s3';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -190,13 +192,6 @@ describe('uploading a video', () => {
     expect((body as { receivedParts: number[] }).receivedParts).toEqual([]);
   });
 
-  it('answers the refusal of a large part on a connection that still works', async () => {
-    const page = Buffer.alloc(PART, '<p>');
-    const uploadId = await started(page.length);
-    const res = await part(uploadId, 1, page);
-    expect([res.status, codeOf(res)]).toEqual([415, 'unsupported_video']);
-  });
-
   it('refuses a file browsers cannot play, leaves the course alone, and ends the upload', async () => {
     const uploadId = await uploaded(mp4({ tracks: [pictures('hvc1')] }));
     const res = await complete(uploadId);
@@ -327,7 +322,7 @@ describe('a part over a real connection', () => {
   });
   afterAll(() => new Promise((resolve) => server.close(resolve)));
 
-  const sending = (uploadId: string, extra: Record<string, string>) => {
+  const sending = (uploadId: string, extra: Record<string, string>, agent?: Agent) => {
     const headers = {
       authorization: `Bearer ${author.token}`,
       'content-type': OCTETS,
@@ -338,8 +333,26 @@ describe('a part over a real connection', () => {
       path: `/video-uploads/${uploadId}/parts/1`,
       method: 'PUT',
       headers,
+      agent,
     });
   };
+
+  // Kept, as the web app keeps its connections to the API. The test client asks for an end after
+  // each answer, and the server then ends it with the rest of the part still on its way.
+  it('answers the refusal of a large part on a connection that still works', async () => {
+    const page = Buffer.alloc(PART, '<p>');
+    const uploadId = await started(page.length);
+    const agent = new Agent({ keepAlive: true, maxSockets: 1 });
+    const refusal = async () => {
+      const req = sending(uploadId, { 'content-length': String(page.length) }, agent);
+      req.end(page);
+      const [res] = (await once(req, 'response')) as [IncomingMessage];
+      return [res.statusCode, codeOf({ body: await json(res) }), req.reusedSocket];
+    };
+    expect(await refusal()).toEqual([415, 'unsupported_video', false]);
+    expect(await refusal()).toEqual([415, 'unsupported_video', true]);
+    agent.destroy();
+  });
 
   it('is not kept when the sender goes away half way', async () => {
     const uploadId = await started(PART);
