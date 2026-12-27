@@ -61,7 +61,45 @@ async function open(app, launcher, address) {
   return page;
 }
 
-async function checkReminder(handle) {
+async function checkTimes(app, page, handle, send) {
+  courseReads.push(send);
+  const panel = await openTool(app, page, 'today-and-next');
+  const session = await panel.context().newCDPSession(panel);
+  const alarms = () => handle.evaluate((monitor) => monitor.site.alarms);
+  for (const [timezoneId, spring, fall] of [
+    ['America/New_York', '2026-03-08T06:30:15.123Z', '2026-11-01T05:30:15.123Z'],
+    ['Europe/Berlin', '2026-03-29T00:30:15.123Z', '2026-10-25T00:30:15.123Z'],
+  ]) {
+    await session.send('Emulation.setTimezoneOverride', { timezoneId });
+    for (const instant of [spring, fall]) {
+      const now = Date.parse(instant);
+      await handle.evaluate((monitor, time) => {
+        monitor.clock = () => time;
+      }, now);
+      await panel.evaluate((time) => {
+        Date.now = () => time;
+      }, now);
+      await panel.locator('.remind').click();
+      if (instant === spring) {
+        await panel.locator('#when').fill(spring.slice(0, 10) + 'T02:30');
+        await panel.locator('#save').click();
+        await expect(panel.getByRole('alert')).toContainText('That time does not exist.');
+        assert.deepEqual(await alarms(), []);
+      }
+      courseReads.push(send, send);
+      await panel.getByText('In 1 hour').click();
+      await expect(panel.locator('.remind')).toHaveText('Change');
+      assert.deepEqual(await alarms(), [{ key: secondId, at: now + 3600000 }]);
+      courseReads.push(send);
+      await panel.locator('.remind').click();
+      await panel.locator('#remove').click();
+      await expect(panel.locator('.remind')).toHaveText('Remind me');
+    }
+  }
+  await panel.close();
+}
+
+async function checkReminder(app, page, handle) {
   const now = Date.now();
   const row = {
     enrolmentId: secondId,
@@ -74,6 +112,7 @@ async function checkReminder(handle) {
     response
       .writeHead(200, { 'Content-Type': 'application/json' })
       .end(JSON.stringify({ items: [row] }));
+  await checkTimes(app, page, handle, send);
   courseReads.push(send);
   const saved = await handle.evaluate(
     async (monitor, { now, key }) => {
@@ -198,7 +237,7 @@ try {
     );
     const first = await open(app, launcher, one.address);
     const firstMonitor = await app.evaluateHandle(({ app }) => app.activeMonitor());
-    await checkReminder(firstMonitor);
+    await checkReminder(app, first, firstMonitor);
     await first.evaluate(() => localStorage.setItem('test', 'first'));
     const second = await open(app, launcher, two.address);
     assert.equal(await second.evaluate(() => localStorage.getItem('test')), null);

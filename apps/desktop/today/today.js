@@ -47,7 +47,6 @@ function edit(row) {
   selected = row;
   node('course').textContent = row.title;
   node('error').textContent = '';
-  node('when').step = '60';
   node('when').min = localInput(Date.now() + 60000);
   node('when').value = localInput(row.reminder || Date.now() + 3600000);
   node('remove').hidden = !row.reminder;
@@ -154,9 +153,8 @@ async function refresh() {
   render(data.rows, data.highlight);
 }
 
-async function update(remove) {
+async function update(remove, when) {
   const error = node('error');
-  const when = new Date(node('when').value).getTime();
   node('remove').disabled = node('cancel').disabled = node('save').disabled = true;
   try {
     if (remove) {
@@ -182,9 +180,16 @@ dialog.addEventListener('cancel', (event) => {
   }
 });
 node('remove').addEventListener('click', () => update(true));
+dialog.addEventListener('preset', (event) => update(false, event.detail));
 document.querySelector('form').addEventListener('submit', (event) => {
   event.preventDefault();
-  update(false);
+  const value = node('when').value;
+  const when = new Date(value).getTime();
+  if (!Number.isFinite(when) || localInput(when) !== value) {
+    node('error').textContent = 'That time does not exist. Pick another time.';
+    return;
+  }
+  update(false, when);
 });
 window.today.onRefresh(refresh);
 refresh();

@@ -1,10 +1,8 @@
-/* global document */
+/* global document, CustomEvent */
 import { choices } from './times.mjs';
 
 const dialog = document.querySelector('dialog');
 const menu = document.querySelector('#choices');
-const field = document.querySelector('#when');
-const form = dialog.querySelector('form');
 
 function button(label, time) {
   const choice = document.createElement('button');
@@ -30,11 +28,8 @@ function button(label, time) {
       populate();
       return;
     }
-    field.step = '1';
-    field.value = new Date(when - new Date(when).getTimezoneOffset() * 60000)
-      .toISOString()
-      .slice(0, 19);
-    form.requestSubmit();
+    // A local clock time can occur twice when the clocks go back.
+    dialog.dispatchEvent(new CustomEvent('preset', { detail: when }));
   };
   return line;
 }

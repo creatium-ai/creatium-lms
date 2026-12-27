@@ -316,6 +316,21 @@ test('a pause crossing the due date keeps one reminder, even across a restart', 
   assert.equal(h.notices.length, 1);
 });
 
+test('restarting after both upcoming windows and the deadline gives one reminder', async () => {
+  const h = setup(Date.UTC(2026, 2, 4, 12));
+  h.items[0].dueAt = new Date(h.now + 7 * day - minute).toISOString();
+  await h.monitor.save({ ...DEFAULTS, enabled: true, assigned: false, quiet: false });
+  assert.deepEqual(h.notices, []);
+
+  h.now += 7 * day;
+  h.restart();
+  await h.advance(5 * minute);
+  assert.deepEqual(h.notices.map(({ title }) => title), ['Course reminder']);
+  h.restart();
+  await h.advance(day);
+  assert.equal(h.notices.length, 1);
+});
+
 test('a deadline missed while asleep is delivered once with current wording', async () => {
   const h = setup();
   h.items[0].dueAt = new Date(h.now + 4 * day).toISOString();

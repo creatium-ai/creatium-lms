@@ -2,6 +2,7 @@ import { available, DEFAULTS, isQuiet, summarize, upcoming } from '../reminders/
 
 export const minute = 60000;
 const day = 1440 * minute;
+const reminderTitle = 'Course reminder';
 
 export function nextCheck(now, { battery, offline, failures = 0 }, random = Math.random) {
   const interval = Math.max(battery ? 30 : 15, offline ? 60 : 0, 15 * 2 ** Math.min(failures, 3));
@@ -87,8 +88,8 @@ function deadlines(site, items, now) {
 }
 
 function missed(item, options, checked, now, due) {
-  if (due <= now) {
-    if (options.overdue && due > checked && now - due >= day) {
+  if (due <= now && options.overdue) {
+    if (due > checked && now - due >= day) {
       return upcoming([item], options, due, due)[0];
     }
     return;
@@ -98,7 +99,7 @@ function missed(item, options, checked, now, due) {
     const at = start - days * day;
     if (options.upcoming && at > checked && now >= at + day) {
       const event = upcoming([item], options, at, at)[0];
-      return { ...event, title: 'A course is due soon' };
+      return { ...event, title: due <= now ? reminderTitle : 'A course is due soon' };
     }
   }
 }
@@ -110,7 +111,7 @@ function personal(site, items, now) {
     .filter((row) => due.has(row.enrolmentId))
     .map((row) => ({
       courseId: row.course.id,
-      title: 'Course reminder',
+      title: reminderTitle,
     }));
 }
 
@@ -131,7 +132,7 @@ function pending(site, items, now, seen) {
     const [id, reason, due] = key.split('/');
     const row = byId.get(id);
     if (!events.has(key) && eligible(site.options, row, reason, due)) {
-      events.set(key, { key, courseId: row.course.id, title: 'Course reminder' });
+      events.set(key, { key, courseId: row.course.id, title: reminderTitle });
     }
   }
   return [...events.values()].filter(({ key }) => !seen.has(key));
