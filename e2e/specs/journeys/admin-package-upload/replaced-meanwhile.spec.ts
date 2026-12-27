@@ -6,6 +6,7 @@ import { noMockApi } from '../../../helpers/mock-api';
 import { controlPackages, packagesSeen } from '../../../helpers/packages-api';
 import { expectSound } from '../../../helpers/sound';
 import { expectTouchTarget } from '../../../helpers/targets';
+import { addWrittenLesson } from '../../../helpers/written-page';
 import { aZip, SCORM } from '../../../helpers/zip-files';
 import { COURSES } from '../../../mock-api/courses-data';
 import { DIVIDED as D, LAB_ID } from '../../../mock-api/modules-data';
@@ -127,4 +128,35 @@ test('a course that is one part: nothing can be sent while its package is not kn
   await upload.choose(await mine(testInfo));
   await expect(upload.refused('mine.zip')).toBeFocused();
   expect(await packagesSeen(request, token), 'the file was not taken in').toEqual([]);
+});
+
+test('a written page: a package that someone else put into it is not replaced unseen', async ({
+  pageExpecting,
+  request,
+  signInAs,
+}, testInfo) => {
+  test.slow();
+  const page = await pageExpecting(CHANGED);
+  const token = await signInAs('author');
+  const written = { token, courseId: COURSES.divided, title: 'Before you climb' };
+  const { title, packBehind } = await addWrittenLesson(page, request, written);
+  const modules = new ModulesPage(page);
+  await modules.open(COURSES.divided);
+  await modules.choose(modules.itemMenu(title), 'Change');
+  await page.getByRole('button', { name: 'Add to the page' }).click();
+  await page.getByRole('option', { name: 'SCORM package' }).click();
+  const id = await packBehind();
+  await controlPackages(request, token, { op: 'replace', id, title: THEIRS });
+
+  const upload = new PackageUploadPage(page, 'dialog');
+  await upload.choose(await mine(testInfo));
+  await expect(upload.refused('mine.zip')).toBeFocused();
+  expect(await packagesSeen(request, token), 'the file was not taken in').toEqual([]);
+  await upload.lookAgain.click();
+  await expect(upload.thereNow).toBeFocused();
+  await expect(upload.text(new RegExp(`“${THEIRS}”, added on`))).toBeVisible();
+  await atEverySize(page, () => expect(upload.replaceAnyway).toBeVisible());
+  await upload.replaceAnyway.click();
+  await expect(upload.done).toBeFocused();
+  expect(await packagesSeen(request, token)).toHaveLength(1);
 });
