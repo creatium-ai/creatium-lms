@@ -9,6 +9,7 @@ import { and, eq } from 'drizzle-orm';
 import { loggedApp } from '../../__tests__/logged-app.js';
 import { startSignIn, type Caller, type SignIn } from '../../__tests__/sign-in.js';
 import { logTo } from '../../http/request-context.js';
+import { CONSENT_NOTICES } from '../../modules/context/consent-notices.js';
 import { secretBox } from '../../modules/connectors/secret-box.js';
 import { type Connectors } from '../../modules/connectors/settings.js';
 import { syncDue } from '../../modules/connectors/sync.js';
@@ -143,6 +144,28 @@ describe('connecting beside the line about coaches', () => {
     expect(await agreed()).toEqual([]);
     expect(await shown()).toMatchObject({ google_calendar: null });
     await answer('google_calendar', true).expect(404);
+  });
+});
+
+describe('a no to the source while the person is at the provider', () => {
+  it('stands when they come back: the account is connected, and coaches get nothing', async () => {
+    const path = `${MINE}/linear/sign-in`;
+    const asked = request(server.app)
+      .post(path)
+      .set(as(ada))
+      .query({ coachesNotice: COACHES_NOTICE });
+    const state = new URL((await asked.expect(200)).body.url).searchParams.get('state');
+    const no = { granted: false, noticeVersion: CONSENT_NOTICES.tickets };
+    await request(server.app).put('/me/consents/tickets').set(as(ada)).send(no).expect(200);
+
+    const back = request(server.app).post(`${MINE}/finish`).set(as(ada));
+    await back.send({ state, code: 'c' }).expect(200);
+
+    expect(await agreed()).toEqual([]);
+    expect(await shown()).toMatchObject({ linear: false });
+    expect(await usable()).toEqual([]);
+    await answer('linear', true).expect(204);
+    expect(await usable()).toEqual(['linear ticket']);
   });
 });
 

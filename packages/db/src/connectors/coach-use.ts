@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { recordConsent, type ConsentAnswer, type ConsentEvent } from '../consents.js';
 import { lockPeople, openScene } from '../people/change.js';
@@ -47,6 +47,31 @@ async function isStillUsed(tx: Transaction, person: Person, providers: readonly 
     )
     .limit(1);
   return used !== undefined;
+}
+
+/** What a person said yes to, and when. */
+export interface CoachYes {
+  to: readonly CoachSource[];
+  at: Date;
+}
+
+/** Whether a yes still stands. A no to any of its sources that was given after it ends it. */
+export async function stillStands(tx: Transaction, person: Person, yes: CoachYes) {
+  const sources = yes.to.map(({ source }) => source);
+  const [no] = await tx
+    .select({ id: consentEvents.id })
+    .from(consentEvents)
+    .where(
+      and(
+        eq(consentEvents.organisationId, person.organisationId),
+        eq(consentEvents.userId, person.userId),
+        inArray(consentEvents.source, sources),
+        gt(consentEvents.recordedAt, yes.at),
+        eq(consentEvents.granted, false),
+      ),
+    )
+    .limit(1);
+  return no === undefined;
 }
 
 /**
