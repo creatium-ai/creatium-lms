@@ -87,7 +87,7 @@ async function sendOne(queue: MailQueue, email: TakenEmail): Promise<void> {
     await dropEmail(db, email);
     return;
   }
-  await finish(queue, email, await mailer.send(message));
+  await finish(queue, email, await mailer.send({ ...message, automatic: true }));
 }
 
 /** Sends what waits, one after the other, until the round is full or `stopping` says so. */
