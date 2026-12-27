@@ -3,6 +3,7 @@
 import type { Person } from '@open-lms/contracts';
 import { useRouter } from 'next/navigation';
 import { useCallback, useRef, useState } from 'react';
+import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
 import { changePersonAction } from '../_actions/actions';
 import type { ChangeResult } from '../_actions/change';
 import { changedBehindYou, type PersonAction } from './rules';
@@ -50,6 +51,7 @@ async function send(id: string, action: PersonAction): Promise<SentResult> {
  */
 export function usePersonChanges(person: Person, onStart?: () => void): PersonChanges {
   const router = useRouter();
+  const leaveStale = useFreshAfterLeaving();
   const busy = useRef(false);
   const [pending, setPending] = useState<PersonAction | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -71,10 +73,12 @@ export function usePersonChanges(person: Person, onStart?: () => void): PersonCh
       setStale(isStale(person, action, result));
       if (result.kind === 'signed_out') {
         router.refresh();
+      } else if (result.kind === 'unreachable') {
+        leaveStale();
       }
       return result;
     },
-    [person, router, onStart],
+    [person, router, onStart, leaveStale],
   );
   const clear = useCallback(() => setOutcome(null), []);
   return { pending, outcome, stale, run, clear };

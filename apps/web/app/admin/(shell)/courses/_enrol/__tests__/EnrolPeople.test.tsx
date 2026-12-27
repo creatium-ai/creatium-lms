@@ -145,6 +145,20 @@ describe('enrolling people', () => {
     expect(searchPeopleAction).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'sales' }));
   });
 
+  it('shows a person once who comes again after they were renamed between two pages', async () => {
+    vi.mocked(searchPeopleAction)
+      .mockResolvedValueOnce({ kind: 'people', people: FIRST, next: 'p2' })
+      .mockResolvedValueOnce({
+        kind: 'people',
+        people: [person('p9', 'Zoe Park'), person('p1', 'Grace Zulu')],
+        next: null,
+      });
+    const dialog = await open();
+    fireEvent.click(dialog.getByRole('button', { name: 'Show more people' }));
+    await dialog.findByRole('checkbox', { name: /Zoe Park/ });
+    expect(dialog.getAllByRole('checkbox', { name: /Grace/ })).toHaveLength(1);
+  });
+
   it('keeps who was chosen while the search changes', async () => {
     const dialog = await open();
     fireEvent.click(dialog.getByRole('checkbox', { name: /Grace Mbeki/ }));

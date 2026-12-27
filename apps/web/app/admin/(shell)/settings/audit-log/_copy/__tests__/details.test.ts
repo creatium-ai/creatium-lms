@@ -113,6 +113,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'course.deleted_for_good': ['course', { name: 'Field sales' }],
   'course.scorm_package_added': ['course', { version: '1', scormVersion: '1.2', itemId: ID }],
   'course.cmi5_package_added': ['course', { version: '1', itemId: ID }],
+  'course.survey_changed': ['course', { changed: ['enabled', 'withNames', 'questions'] }],
   'course.modules_changed': [
     'course',
     {
@@ -191,6 +192,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
       previousAllowedFields: [],
     },
   ],
+  'organisation.created': ['organisation', {}],
   'organisation.closed': ['organisation', {}],
   'organisation.reopened': ['organisation', {}],
   'organisation.renamed': ['organisation', {}],
@@ -200,6 +202,8 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'organisation.move_finished': ['organisation', {}],
   'organisation.move_canceled': ['organisation', {}],
   'organisation.moved_here': ['organisation', {}],
+  'organisation.sign_in_service_set': ['organisation', {}],
+  'organisation.sign_in_service_removed': ['organisation', {}],
   'organisation.account_released': ['organisation', { account: ID }],
   'organisation.setup_completed': [
     'organisation',

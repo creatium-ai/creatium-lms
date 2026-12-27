@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { notYetIn } from '../../../../_ui/not-yet-in';
 import { searchPeopleAction } from '../_actions/actions';
 import type { Candidate, SearchResult } from '../_actions/enrol';
 import type { Failure } from '../_actions/outcome';
@@ -21,7 +22,14 @@ interface Found {
   next: string | null;
 }
 
+const idOf = ({ id }: Candidate): string => id;
+
 const NOBODY: Found = { people: [], next: null };
+
+const withPage = ({ people }: Found, page: Found): Found => ({
+  people: [...people, ...notYetIn(people, page.people, idOf)],
+  next: page.next,
+});
 
 const questionOf = (q: string, after: string | null) => ({
   ...(q === '' ? {} : { q }),
@@ -56,10 +64,7 @@ export function useCandidates(): Candidates {
       }
       return;
     }
-    setFound((before) => ({
-      people: after === null ? result.people : [...before.people, ...result.people],
-      next: result.next,
-    }));
+    setFound((before) => withPage(after === null ? NOBODY : before, result));
   }, []);
 
   useEffect(() => {
