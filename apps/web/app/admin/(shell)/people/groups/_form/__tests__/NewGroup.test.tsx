@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GROUP_ID } from '../../../../../../../test/groups';
 import { renderInTheme } from '../../../../../../../test/render';
+import { MAYBE_YOURS } from '../../../../../../_ui/lost-answer';
 import { NewGroup } from '../NewGroup';
 
 const router = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() };
@@ -51,6 +52,20 @@ describe('making a group', () => {
     await make();
     expect(await screen.findByText(text)).toBeTruthy();
     expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('says that the name may be from a try without an answer', async () => {
+    const taken = { kind: 'refused', reason: 'name_taken', requestId: null };
+    actions.makeGroupAction.mockRejectedValueOnce(new Error('lost')).mockResolvedValue(taken);
+    await userEvent.type(name(), 'Field sales');
+    await make();
+    await screen.findByText(/do not know whether this was saved/);
+    await make();
+    expect(await screen.findByText(MAYBE_YOURS)).toBeTruthy();
+    expect(document.activeElement).toBe(name());
+    await userEvent.type(name(), ' west');
+    await make();
+    expect(await screen.findByText(/Another group already has this name/)).toBeTruthy();
   });
 
   it('asks who is signed in again after a sign-out', async () => {

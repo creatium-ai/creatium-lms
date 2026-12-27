@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aCoach, aCourse, COURSE_ID } from '../../../../../../test/courses';
 import { renderInTheme } from '../../../../../../test/render';
@@ -73,6 +73,15 @@ describe('copying a course from its page', () => {
     await waitFor(() => expect(router.push).toHaveBeenCalled());
   }
 
+  /** The page is left, opened again, and its button brings the person to a copy. */
+  async function leaveAndPressAgain(course = COURSE): Promise<void> {
+    cleanup();
+    router.push.mockReset();
+    show(null, course);
+    fireEvent.click(copyButton());
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+  }
+
   it('asks with the same key again while no answer has come', async () => {
     await pressTwice(new Error('lost'), /could not be reached/);
     expect(keys()[1]).toBe(keys()[0]);
@@ -111,6 +120,37 @@ describe('copying a course from its page', () => {
     fireEvent.click(copyButton());
     await waitFor(() => expect(copyCourseAction).toHaveBeenCalledTimes(2));
     expect(keys()[1]).not.toBe(keys()[0]);
+  });
+
+  it('asks with the same key on a page that is opened again after no answer', async () => {
+    vi.mocked(copyCourseAction).mockRejectedValueOnce(new Error('lost'));
+    show();
+    fireEvent.click(copyButton());
+    await screen.findByText(/could not be reached/);
+    await leaveAndPressAgain();
+    expect(keys()[1]).toBe(keys()[0]);
+  });
+
+  it('opens the copy that was made after the person had left, and makes no second one', async () => {
+    let answer: (result: CopyResult) => void = () => undefined;
+    vi.mocked(copyCourseAction).mockReturnValueOnce(new Promise((done) => (answer = done)));
+    show();
+    fireEvent.click(copyButton());
+    cleanup();
+    await act(async () => answer({ kind: 'copied', id: COPY_ID }));
+    expect(router.push).not.toHaveBeenCalled();
+    await leaveAndPressAgain();
+    expect(keys()[1]).toBe(keys()[0]);
+  });
+
+  it('keeps the key of one course apart from that of another', async () => {
+    vi.mocked(copyCourseAction).mockRejectedValueOnce(new Error('lost'));
+    show();
+    fireEvent.click(copyButton());
+    await screen.findByText(/could not be reached/);
+    await leaveAndPressAgain({ ...COURSE, id: COPY_ID });
+    expect(keys()[1]).not.toBe(keys()[0]);
+    await leaveAndPressAgain();
   });
 
   it.each<[CopyResult, RegExp]>([

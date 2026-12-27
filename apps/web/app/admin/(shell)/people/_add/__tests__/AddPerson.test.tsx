@@ -5,6 +5,7 @@ import { PERSON_ID } from '../../../../../../test/people';
 import { renderInTheme } from '../../../../../../test/render';
 import { addPersonAction } from '../../_actions/actions';
 import type { AddResult } from '../../_actions/change';
+import { MAYBE_YOURS } from '../../../../../_ui/lost-answer';
 import { AddPerson } from '../AddPerson';
 
 const router = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() };
@@ -170,6 +171,20 @@ describe('what the API answers', () => {
     expect(
       screen.getByRole('link', { name: 'Find the person with this email' }).getAttribute('href'),
     ).toBe('/admin/people?q=ben.carter%40example.org');
+  });
+
+  it('does not blame another person when the email may be from a try without an answer', async () => {
+    action.mockRejectedValueOnce(new Error('lost'));
+    await add();
+    await screen.findByText(/may or may not have been added/);
+    answer({ kind: 'email_taken' });
+    await userEvent.click(submit());
+    expect(await screen.findByText(MAYBE_YOURS)).toBeTruthy();
+    expect(screen.queryByText(/Another person/)).toBeNull();
+    expect(screen.getByRole('link', { name: 'Find the person with this email' })).toBeTruthy();
+    await userEvent.type(field('Email'), '.uk');
+    await userEvent.click(submit());
+    expect(await screen.findByText('Another person already uses this email.')).toBeTruthy();
   });
 
   it('keeps what was typed after a refusal', async () => {
