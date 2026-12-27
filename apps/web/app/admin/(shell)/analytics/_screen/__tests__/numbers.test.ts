@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { percentDone } from '../../../../_ui/percent';
 import { aReportCourse, aSummary, aTeam, FIGURES } from '../../../../../../test/progress';
 import { barOf, changeText, figuresOf, percentOf, teamBarOf } from '../numbers';
 
@@ -12,6 +13,17 @@ describe('a share in whole percent', () => {
     [10, 10, 100],
   ])('%i of %i is %s', (part, all, percent) => {
     expect(percentOf(part, all)).toBe(percent);
+  });
+
+  // Home and the cards of the courses say it with `percentDone`.
+  it.each([
+    [2, 3, 66],
+    [5, 8, 62],
+    [199, 200, 99],
+    [1, 400, 1],
+  ])('%i of %i is %i percent here and on the card of the course', (completed, learners, percent) => {
+    expect(barOf(aReportCourse({ learners, completed })).percent).toBe(percent);
+    expect(percentDone(completed, learners)).toBe(percent);
   });
 });
 
