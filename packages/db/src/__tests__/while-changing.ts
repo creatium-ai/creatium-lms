@@ -33,11 +33,7 @@ export async function untilWaiting(real: RealPostgres, count: number): Promise<v
 }
 
 /** Until somebody waits for a lock that someone else holds. */
-export async function untilOneWaits(real: RealPostgres): Promise<void> {
-  while (!(await isWaiting(real))) {
-    await sleep(POLL_MS);
-  }
-}
+export const untilOneWaits = (real: RealPostgres): Promise<void> => untilWaiting(real, 1);
 
 /**
  * For a change that has a transaction of its own: its commit would end the one around it, and
