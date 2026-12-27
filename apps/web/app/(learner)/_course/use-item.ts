@@ -35,12 +35,12 @@ function itemOf(result: ClientResult<MyOutline>, itemId: string): ClientResult<P
 
 /** One item of it, for a player: what the server says of the item goes into the outline too. */
 export function useItem(live: Live<MyOutline>, item: MyItem): LivePlayable {
-  const { now, change, refresh, fail } = live;
+  const { now, change, launched, refresh, fail } = live;
   const { courseId } = now;
   const itemId = item.id;
   const launch = useCallback(
-    (openIn?: LinkOpening) => launchItem(courseId, itemId, openIn),
-    [courseId, itemId],
+    async (openIn?: LinkOpening) => launched(await launchItem(courseId, itemId, openIn)),
+    [courseId, itemId, launched],
   );
   const read = useCallback(
     async () => itemOf(await readOutline(courseId), itemId),

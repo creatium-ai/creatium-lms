@@ -67,8 +67,8 @@ const stateOf = (course: MyCourse): string => course.state;
 export function useCourse(source: MyCourse): LiveCourse {
   const at = source.course.id;
   const read = useCallback(() => readCourse(at), [at]);
-  const start = useCallback(() => launch(at), [at]);
-  const { now, midway, change, refresh, fail } = useLive(source, read, stateOf);
+  const { now, midway, change, launched, refresh, fail } = useLive(source, read, stateOf);
+  const start = useCallback(async () => launched(await launch(at)), [at, launched]);
   const took = useCallback(
     (attempt: AttemptProgress) => change((course) => withAttempt(course, attempt)),
     [change],

@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import type { LaunchResultResponse, MyCourse } from '@open-lms/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { attemptProgress, COURSE_ID, LAUNCH_ID, launchedCourse } from '../../../../test/learning';
-import { resetNavigation } from '../../../../test/next-navigation';
+import { navigation, resetNavigation } from '../../../../test/next-navigation';
 import { renderInTheme } from '../../../../test/render';
 import {
   launchPractice,
@@ -211,6 +211,31 @@ describe('a coach that is open', () => {
     await press('Close');
     expect(frame()).toBeNull();
     expect(screen.getByRole('button', { name: START })).toBeTruthy();
+  });
+});
+
+describe('a coach that was left', () => {
+  it('drops the pages kept for Back, which show it as not started', async () => {
+    const { unmount } = show();
+    await press(START);
+    expect(navigation.refresh).not.toHaveBeenCalled();
+    unmount();
+    expect(navigation.refresh).toHaveBeenCalled();
+  });
+
+  it.each([
+    ['is saved', saved(null)],
+    ['gets no answer', refused('offline', 0)],
+  ])('drops them again once its result %s', async (_name, result) => {
+    let answer: (result: ClientResult<LaunchResultResponse>) => void = () => undefined;
+    vi.mocked(sendLaunchResult).mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    const { unmount } = show();
+    await press(START);
+    await says(ENDED);
+    unmount();
+    navigation.refresh.mockClear();
+    await act(async () => answer(result));
+    expect(navigation.refresh).toHaveBeenCalled();
   });
 });
 
