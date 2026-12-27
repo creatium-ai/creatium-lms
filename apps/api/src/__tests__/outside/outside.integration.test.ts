@@ -31,7 +31,11 @@ it.each(Object.entries(CALLERS))('has answers of its own: %s', (who, { reads, ..
   const own = [...last.get(who as Name)!];
   const without = own.filter(([, { status }]) => status !== 200).map(([label]) => label);
   expect(own.map(([label]) => label)).toContain(reads);
-  expect(without).toEqual('notFound' in rest ? rest.notFound : []);
+  const notFound = 'notFound' in rest ? rest.notFound : [];
+  expect(without).toEqual(notFound);
+  for (const label of notFound) {
+    expect(last.get(who as Name)!.get(label)?.status, label).toBe(404);
+  }
 });
 
 it.each(Object.entries(EVENTS))('only an admin is told that %s', async (_event, event) => {

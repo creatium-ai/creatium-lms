@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 
 /**
  * For a change that may have been saved without an answer. The browser keeps the page as it was
@@ -24,10 +24,10 @@ export function useFreshAfterLeaving(): () => void {
       }
     };
   }, [router]);
-  return () => {
+  return useCallback(() => {
     isStale.current = true;
     if (hasLeft.current) {
       router.refresh();
     }
-  };
+  }, [router]);
 }
