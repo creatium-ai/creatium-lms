@@ -112,6 +112,8 @@ function PersonDates({ courseId, view, actions }: PersonDatesProps): JSX.Element
 }
 
 export interface LearnersSectionProps {
+  /** A report for the people selected by the filters above it. */
+  children?: ReactNode;
   course: { id: string; title: string };
   view: Exclude<LearnersView, { kind: 'missing' }>;
   /** The page's own address, without the filter and the position in the list. */
@@ -157,6 +159,7 @@ export function LearnersSection(props: LearnersSectionProps): JSX.Element {
           <EnrolPeople course={course} startOpen={enrolNow} onSaid={actions.say} />
         ) : null}
       </Top>
+      {props.children}
       <ChangeMessage message={list.refused ?? actions.message} />
       {view.kind === 'problem' ? (
         <SectionProblem text={learnersProblem(view.problem)} />
