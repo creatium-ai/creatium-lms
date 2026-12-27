@@ -105,7 +105,7 @@ export type CoursesControl =
   | { op: 'score' }
   /** The next enrolment asked for fails, once. */
   | { op: 'refuse_enrolment' }
-  /** The next read of what a course is made of fails, once. */
+  /** The next time a course says what it is made of fails, once. */
   | { op: 'refuse_modules' }
   /** The next import of a file is saved, and its answer never comes. */
   | { op: 'lose_import' }
@@ -378,11 +378,11 @@ const rowOf = ({ state }: Call, course: Course, userId: string | undefined) =>
 const shown = (call: Call, row: Enrolled): Enrolled =>
   withDue(bookOf(call), call.state.courses, row);
 
-function refusedOnce(state: State): Answer | null {
-  if (!state.refuseNext) {
+function refusedOnce(state: State, what: 'refuseNext' | 'refuseModules'): Answer | null {
+  if (!state[what]) {
     return null;
   }
-  state.refuseNext = false;
+  state[what] = false;
   return failure(FAILED.broken);
 }
 
@@ -740,13 +740,13 @@ const ROUTES: readonly Route[] = [
     pattern: at(`${ONE}\\/modules`),
     access: MANAGE,
     run: (call, [id]) =>
-      withCourse(call, id, (course) => {
-        const isRefused = call.state.refuseModules;
-        call.state.refuseModules = false;
-        return isRefused
-          ? failure(FAILED.broken)
-          : ok(readModules(call.token, course, isStarted(call, course)));
-      }),
+      withCourse(
+        call,
+        id,
+        (course) =>
+          refusedOnce(call.state, 'refuseModules') ??
+          ok(readModules(call.token, course, isStarted(call, course))),
+      ),
   },
   {
     method: 'PUT',
@@ -775,7 +775,8 @@ const ROUTES: readonly Route[] = [
     pattern: at(`${ONE}\\/enrolments\\/([^/]+)`),
     access: ENROL,
     run: (call, [id, userId]) =>
-      refusedOnce(call.state) ?? withCourse(call, id, (course) => enrol(call, course, userId)),
+      refusedOnce(call.state, 'refuseNext') ??
+      withCourse(call, id, (course) => enrol(call, course, userId)),
   },
   {
     method: 'PATCH',

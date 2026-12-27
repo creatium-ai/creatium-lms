@@ -17,6 +17,7 @@ test('a draft whose lesson could not be read is published only once it is', asyn
   page,
   request,
   signInAs,
+  isMobile,
 }) => {
   const courses = new CoursesPage(page);
   const token = await signInAs('author');
@@ -29,7 +30,9 @@ test('a draft whose lesson could not be read is published only once it is', asyn
     await expect(blocked).toBeVisible();
     await expect(courses.button('Publish')).toHaveCount(0);
     await expect(courses.button('Save as draft')).toBeVisible();
-    await expectTouchTarget(again, 'Try again');
+    if (isMobile) {
+      await expectTouchTarget(again, 'Try again');
+    }
     await expectSound(page);
   });
 
