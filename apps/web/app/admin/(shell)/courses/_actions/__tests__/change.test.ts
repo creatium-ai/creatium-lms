@@ -22,7 +22,8 @@ import { saveCoursePicture } from '../../../../../_api/course-pictures';
 import { defaultPhotoOf } from '../../_cover/picture';
 import { EMPTY_FORM } from '../../_form/course-form';
 import { FIELD_ERRORS } from '../../_form/form-copy';
-import { addCourse, addToolCourse, changeCourse, publishCourse, sendPicture } from '../change';
+import { addCourse, addToolCourse, changeCourse, sendPicture } from '../change';
+import { publishCourse } from '../publish';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('../../../../../_api/courses', () => ({

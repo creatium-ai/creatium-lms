@@ -93,12 +93,7 @@ function Notices({ isLive, problem, undo, ...kept }: NoticesProps): JSX.Element 
 type EditingProps = Omit<ContentScreenProps, 'view'> & { modules: CourseModules };
 
 function Editing({ course: drawn, owner, modules }: EditingProps): JSX.Element {
-  const content = useContent({
-    courseId: drawn.id,
-    owner,
-    modules,
-    isLive: drawn.published,
-  });
+  const content = useContent({ courseId: drawn.id, owner, modules, isLive: drawn.published });
   const { edit, isDirty, isSaving, isLive } = content;
   // Someone else can publish it while it is being changed here.
   const course = { ...drawn, published: isLive };

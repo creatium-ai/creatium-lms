@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { publishCourseAction } from '../_actions/actions';
-import type { PublishResult } from '../_actions/change';
+import type { PublishResult } from '../_actions/publish';
 import { coursePath, publishedPath, publishPath } from '../_course/model';
 import type { FieldErrors } from '../_form/course-form';
 import type { Problem } from '../_form/useCourseForm';

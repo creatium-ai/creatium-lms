@@ -15,6 +15,7 @@ import type { Clashes } from './merge';
 import { readStored } from './read-stored';
 import { saveEdit, type SaveEnd } from './save-edit';
 import { useIsLeft } from './useIsLeft';
+import { useLive } from './useLive';
 import type { PackageHost } from './usePackageItem';
 
 export type ContentProblem =
@@ -114,23 +115,13 @@ function useKeptEdit(options: ContentOptions) {
 type Kept = ReturnType<typeof useKeptEdit>;
 
 const NOTHING = () => undefined;
+const CALLS = { read: readModulesAction, save: saveModulesAction };
 type Saved = { ok: true; modules: CourseModules } | { ok: false; tell: () => void };
 
-/** Whether learners see what is saved right away: from the start, or as a refused save told. */
-function useLive(atFirst: boolean) {
-  const [isFound, setFound] = useState(false);
-  const learn = (end: SaveEnd) => {
-    if (end.kind === 'refused' && end.failure.kind === 'published_meanwhile') {
-      setFound(true);
-    }
-  };
-  return { isLive: atFirst || isFound, learn };
-}
-
 /** Saves the modules, one save at a time. */
-function useSaving(options: ContentOptions, kept: Kept) {
+function useSaving({ courseId, isLive: wasLive }: ContentOptions, kept: Kept) {
   const { edit, mark, forget, setProblem } = kept;
-  const { isLive, learn } = useLive(options.isLive);
+  const { isLive, learn } = useLive(wasLive);
   const [isSaving, setSaving] = useState(false);
   const sending = useRef(false);
   const isLeft = useIsLeft();
@@ -166,9 +157,7 @@ function useSaving(options: ContentOptions, kept: Kept) {
     sending.current = true;
     setSaving(true);
     setProblem(null);
-    const { courseId } = options;
-    const calls = { read: readModulesAction, save: saveModulesAction };
-    const end = await saveEdit({ courseId, edit, isLive, onSend: mark, ...calls });
+    const end = await saveEdit({ courseId, edit, isLive, onSend: mark, ...CALLS });
     return end.kind === 'saved' ? { ok: true, modules: end.modules } : refusedBy(end);
   };
   return { isLive, isSaving, isLeft, save, over, leave };
@@ -214,7 +203,6 @@ export type ContentState = ReturnType<typeof useContent>;
 
 /** The modules of a saved course: changing them, saving them, and uploading into them. */
 export function useContent(options: ContentOptions) {
-  const { courseId } = options;
   const router = useRouter();
   const kept = useKeptEdit(options);
   const saving = useSaving(options, kept);
@@ -242,7 +230,7 @@ export function useContent(options: ContentOptions) {
     isUncertain: edit.sent.length > 0,
     /** Goes to a page of this course, with what is not saved yet saved first. */
     go: (path: string) => (isStored(edit) ? router.push(path) : saveThen(path)),
-    save: () => saveThen(`${coursePath(courseId)}?changed=1`),
+    save: () => saveThen(`${coursePath(options.courseId)}?changed=1`),
     packages,
   };
 }

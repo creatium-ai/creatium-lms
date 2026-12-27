@@ -171,18 +171,13 @@ export async function changeCourse(
 const PUBLISHED = 'course.published';
 const UNPUBLISHED = 'course.unpublished';
 
-interface Turn {
-  published: boolean;
-  /** The revision of the modules that was looked at, for a course that is published. */
-  seen?: number;
-}
-
 /** Undefined when it was so already, or may not be. */
 const turn = (
   db: Database,
   actor: AuditActor,
   id: string,
-  { published, seen }: Turn,
+  published: boolean,
+  seen: number | undefined,
 ): Promise<CourseRow | undefined> =>
   db.transaction(async (tx) => {
     const mine = inOrganisation(actor.organisationId, id);
@@ -200,6 +195,14 @@ const turn = (
     return course;
   });
 
+/** What a course of one part answers without a change: it is another than was seen, or so already. */
+function asItIs(found: CourseRow, published: boolean, seen?: number): PublishResult | undefined {
+  if (published && isUnseen(found, seen)) {
+    return { status: 'modules_changed' };
+  }
+  return found.published === published ? { status: 'updated', course: found } : undefined;
+}
+
 /** `seen` is the revision of the modules that whoever publishes looked at. Left out: not known. */
 export async function setPublished(
   db: Database,
@@ -208,24 +211,22 @@ export async function setPublished(
   published: boolean,
   seen?: number,
 ): Promise<PublishResult> {
-  const course = await turn(db, actor, id, { published, seen });
+  const course = await turn(db, actor, id, published, seen);
   if (course) {
     return { status: 'updated', course };
   }
   const found = await findCourse(db, actor.organisationId, id);
-  if (published && found?.hasModules) {
+  if (!found) {
+    return { status: 'not_found' };
+  }
+  if (published && found.hasModules) {
     return publishModules(db, actor, id, seen);
   }
-  if (published && found && isUnseen(found, seen)) {
-    return { status: 'modules_changed' };
-  }
-  if (found?.published === published) {
-    return { status: 'updated', course: found };
+  const known = asItIs(found, published, seen);
+  if (known) {
+    return known;
   }
   // It can be back, or changed, since the first look: what is in its way is asked of it as it is.
-  const late = found && (await turn(db, actor, id, { published, seen }));
-  if (late) {
-    return { status: 'updated', course: late };
-  }
-  return { status: found ? 'not_launchable' : 'not_found' };
+  const late = await turn(db, actor, id, published, seen);
+  return late ? { status: 'updated', course: late } : { status: 'not_launchable' };
 }

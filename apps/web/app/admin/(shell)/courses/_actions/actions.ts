@@ -14,9 +14,7 @@ import {
   addCourse,
   addToolCourse,
   changeCourse,
-  publishCourse,
   sendPicture,
-  type PublishResult,
   type SaveResult,
 } from './change';
 import { makeCopy, type CopyResult } from './copy';
@@ -38,6 +36,7 @@ import {
   type FoundResult,
   type ModulesAnswer,
 } from './modules';
+import { publishCourse, type PublishResult } from './publish';
 import { changeTool, type ChangeToolResult } from './tool';
 import type { Found } from '../../people/_pick/find';
 import type { Enrolled } from '../_enrol/rounds';

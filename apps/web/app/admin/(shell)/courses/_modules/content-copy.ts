@@ -49,6 +49,11 @@ export const CONTENT_COPY = {
   back: 'Back to the course',
 } as const;
 
+const conflictText = (isLive: boolean): string =>
+  isLive
+    ? 'This was refused. A published course needs something to open, and each video in it needs its length. Put that right, then save again.'
+    : 'This was refused. Check the modules and lessons, then save again.';
+
 /** Why the modules were not saved. Nothing here asks for a reload: what was changed stays. */
 export function contentFailure(failure: Failure, isLive: boolean): string {
   switch (failure.kind) {
@@ -59,9 +64,7 @@ export function contentFailure(failure: Failure, isLive: boolean): string {
     case 'gone':
       return 'This course is no longer there. Someone may have deleted it.';
     case 'conflict':
-      return isLive
-        ? 'This was refused. A published course needs something to open, and each video in it needs its length. Put that right, then save again.'
-        : 'This was refused. Check the modules and lessons, then save again.';
+      return conflictText(isLive);
     case 'published_meanwhile':
       return PUBLISHED_MEANWHILE;
     case 'not_in_library':

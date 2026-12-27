@@ -5,7 +5,6 @@ import {
   LinkCompletionRule,
   LtiToolParams,
   PictureBody,
-  PublishCourseBody,
   type UpdateCourseBody,
 } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
@@ -14,11 +13,10 @@ import {
   createCourse,
   createToolCourse,
   fetchCourse,
-  setCoursePublished,
   updateCourse,
 } from '../../../../_api/courses';
 import { saveCoursePicture } from '../../../../_api/course-pictures';
-import { coursePath, stateOf, type CourseState } from '../_course/model';
+import { coursePath } from '../_course/model';
 import { defaultPhotoOf, loadedPictureOf } from '../_cover/picture';
 import {
   checkForm,
@@ -35,12 +33,6 @@ import { failureOf, type Failure } from './outcome';
 export type SaveResult =
   | { kind: 'saved'; id: string; updatedAt?: string }
   | { kind: 'invalid'; errors: FieldErrors }
-  | Failure;
-
-export type PublishResult =
-  | { kind: 'done'; state: CourseState }
-  /** The lessons are not the ones that were looked at. Nothing was published. */
-  | { kind: 'modules_changed' }
   | Failure;
 
 const Text = z.string().max(20_000);
@@ -75,7 +67,7 @@ const SaveInput = z.strictObject({
   /** What the form knows of the course. Left out, its other details are saved whole. */
   opened: openedWith(Values).optional(),
 });
-const BROKEN = { kind: 'failed', requestId: null } as const;
+export const BROKEN = { kind: 'failed', requestId: null } as const;
 
 /** The fields that were refused. An older API that does not know `was` refuses the body as a whole. */
 const refusedFor = (paths: readonly string[]): SaveResult =>
@@ -88,7 +80,8 @@ const refusedFor = (paths: readonly string[]): SaveResult =>
 const photoFor = ({ coverPhoto, title }: z.infer<typeof Values>): CoverPhoto | undefined =>
   coverPhoto || defaultPhotoOf(title)?.name;
 
-function done(id: string, updatedAt?: string): SaveResult {
+/** The course is stored, so the pages that show it are drawn anew. */
+export function done(id: string, updatedAt?: string): SaveResult {
   revalidatePath(COURSES_PATH);
   revalidatePath(coursePath(id));
   return { kind: 'saved', id, updatedAt };
@@ -221,26 +214,4 @@ export async function sendPicture(id: unknown, input: unknown): Promise<SaveResu
     return { kind: 'no_picture', why: answer.companyLimit.message };
   }
   return answer.ok ? done(answer.data.id) : failureOf(answer);
-}
-
-/**
- * Publishes what was `seen`, as the revision of its modules, or unpublishes. Unpublishing keeps
- * what learners did.
- */
-export async function publishCourse(
-  id: unknown,
-  published: unknown,
-  seen?: unknown,
-): Promise<PublishResult> {
-  const params = CourseParams.safeParse({ courseId: id });
-  const body = PublishCourseBody.safeParse({ revision: seen });
-  if (!params.success || !body.success || typeof published !== 'boolean') {
-    return BROKEN;
-  }
-  const answer = await setCoursePublished(params.data.courseId, published, body.data.revision);
-  if (!answer.ok) {
-    return answer.kind === 'modules_changed' ? { kind: answer.kind } : failureOf(answer);
-  }
-  done(answer.data.id);
-  return { kind: 'done', state: stateOf(answer.data) };
 }
