@@ -1,4 +1,8 @@
-import { type CompleteVideoUploadQuery, type Course } from '@open-lms/contracts';
+import {
+  type CompleteVideoUploadQuery,
+  type Course,
+  type VideoUploadParams,
+} from '@open-lms/contracts';
 import {
   attachVideo,
   claimCompletion,
@@ -129,7 +133,7 @@ async function removeIfForgotten({ db, store, log }: UploadContext, video: Video
  */
 export async function completeUpload(
   context: UploadContext,
-  uploadId: string,
+  { uploadId }: VideoUploadParams,
   seen: CompleteVideoUploadQuery,
 ): Promise<Course> {
   const { db, store, actor } = context;

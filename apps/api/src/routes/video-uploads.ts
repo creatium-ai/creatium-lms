@@ -109,8 +109,7 @@ function registerForUpload(api: Api, options: VideoOptions): void {
     query: CompleteVideoUploadQuery,
     response: Course,
     errors: [...FILE_ERRORS, 'conflict', 'video_unreadable'],
-    handler: (input) =>
-      completeUpload(contextOf(options, input), input.params.uploadId, input.query),
+    handler: (input) => completeUpload(contextOf(options, input), input.params, input.query),
   });
 
   api.route({

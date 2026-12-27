@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { beforeEach, expect, it, vi } from 'vitest';
 import { aVideo } from '../../../../../../test/courses';
+import { request, resetRequest } from '../../../../../../test/next-headers';
 import { POST } from '../route';
 
 vi.mock(
@@ -13,6 +14,8 @@ const uploadId = '5f0c2a52-8f0e-4d5e-9a57-2f1f8f0c0a11';
 const upstream = vi.fn<(url: string) => Promise<Response>>();
 
 beforeEach(() => {
+  resetRequest();
+  request.cookies = { lms_access_token: 'test' };
   upstream.mockReset().mockImplementation(async () => Response.json(aVideo()));
   vi.stubEnv('API_BASE_URL', API);
   vi.stubGlobal('fetch', upstream);
