@@ -77,7 +77,9 @@ export const COURSE_FIELDS = [
   'inOrder',
 ] as const;
 export type CourseField = (typeof COURSE_FIELDS)[number];
-type CourseChange = { changed: CourseField[] };
+// A certificate policy is on its own row, outside the editable course columns.
+const AUDITED_COURSE_FIELDS = [...COURSE_FIELDS, 'certificates'] as const;
+type CourseChange = { changed: (typeof AUDITED_COURSE_FIELDS)[number][] };
 
 /** The rules and paths it was taken out of, so an admin finds in the log what they were. */
 export type CourseDeleted = Deleted & { ruleIds?: string[]; pathIds?: string[] };
@@ -137,7 +139,7 @@ const enrolmentTaken = ({ courseId, keptBy }: EnrolmentTaken): EnrolmentTaken =>
 
 const none = (): Record<string, never> => ({});
 const courseChange = ({ changed }: CourseChange): CourseChange => ({
-  changed: changed.map((field) => oneOf(COURSE_FIELDS, field, 'a changed field')),
+  changed: changed.map((field) => oneOf(AUDITED_COURSE_FIELDS, field, 'a changed field')),
 });
 
 export interface CourseAudit {
