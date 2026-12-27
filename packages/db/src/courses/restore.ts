@@ -17,9 +17,13 @@ export interface NotRestored {
   learningPaths: number;
 }
 
-/** `lost` is left out when the audit log no longer says. */
+/**
+ * `lost` is left out when the audit log no longer says. `toolRemoved`: the course was an LTI tool
+ * that is not there any more, so it has no content.
+ */
 export type CourseRestoreResult =
-  { status: 'restored'; course: CourseRow; lost?: NotRestored } | { status: 'not_found' };
+  | { status: 'restored'; course: CourseRow; lost?: NotRestored; toolRemoved: boolean }
+  | { status: 'not_found' };
 
 /** `deletion` tells this deletion from an earlier one: its time as text, as a Date loses digits. */
 type DeletedCourse = CourseRow & { deletion: string };
@@ -71,7 +75,8 @@ export const restoreCourse = (
       .where(eq(courses.id, id))
       .returning();
     await recordAudit(tx, actor, { action: 'course.restored', targetId: id, details: {} });
-    return { status: 'restored', course, lost: await lostWith(tx, course) };
+    const toolRemoved = held.ltiToolId !== null && course.ltiToolId === null;
+    return { status: 'restored', course, lost: await lostWith(tx, course), toolRemoved };
   });
 
 /**

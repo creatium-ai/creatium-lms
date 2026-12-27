@@ -3,6 +3,7 @@ import { expect, test } from '../../../fixtures/test';
 import { courseRequests } from '../../../helpers/courses-api';
 import { expectClearOfTabs } from '../../../helpers/clear-of-tabs';
 import { atEverySize } from '../../../helpers/every-size';
+import { loseAnswers } from '../../../helpers/lose-answers';
 import { noMockApi } from '../../../helpers/mock-api';
 import { expectSound } from '../../../helpers/sound';
 import { expectTouchTarget } from '../../../helpers/targets';
@@ -122,6 +123,30 @@ test('nothing is asked for a draft without people, or for another link in the sa
   await courses.button(CHANGE).click();
   await expect(tool(page)).toContainText(OLD);
   await expect(link(page)).toHaveValue('https://quiz.example.org/part-2');
+});
+
+test('a copy made without an answer is not opened as the copy of what the course is by now', async ({
+  page,
+  signInAs,
+  request,
+}) => {
+  const token = await signInAs('it-admin');
+  const { courses } = await opened({ page, request, token });
+  const opens = courses.details.locator('dt:text-is("Outside tool") + dd');
+  const answerAgain = await loseAnswers(page, new URL(page.url()).pathname);
+  await courses.button('Copy course').click();
+  await expect(courses.main.getByText(/could not be reached/)).toBeVisible();
+  await answerAgain();
+
+  await courses.button(CHANGE).click();
+  await chooseNew(page);
+  await save(page).click();
+  await expect(opens).toHaveText(NEW);
+  await courses.button('Copy course').click();
+  await expect(courses.heading('Copy of Practice call')).toBeVisible();
+  await expect(courses.main.getByText(/This is your copy/)).toBeVisible();
+  await courses.openTab('Details');
+  await expect(opens).toHaveText(NEW);
 });
 
 test('a course that opens something else has no tool to change', async ({ page, signInAs }) => {

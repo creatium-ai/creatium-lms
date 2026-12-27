@@ -20,6 +20,7 @@ import { actorOf, refusalOf } from '../people/answer.js';
 import { peoplePolicy } from '../people/policy.js';
 import { type InviteSetup } from '../invites/setup.js';
 import { registerCourseEmailRoutes } from './course-emails.js';
+import { registerReminderRoutes } from './reminders.js';
 import { registerMailTest } from './mail-test.js';
 
 const PATH = '/admin/mail';
@@ -114,4 +115,5 @@ export function registerMailRoutes(
   registerChanges(api, db, mail);
   registerMailTest(api, db, mail, beforeBody);
   registerCourseEmailRoutes(api, db, invites);
+  registerReminderRoutes(api, db, invites);
 }

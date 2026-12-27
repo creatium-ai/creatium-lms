@@ -2,6 +2,9 @@ import { z } from 'zod';
 import { Course, CourseListQuery } from './course.js';
 import { pageOf, PageQuery } from './paging.js';
 
+/** How long a deleted course is kept. The database has the same number, and a test holds them equal. */
+export const DELETED_COURSE_DAYS = 30;
+
 /**
  * Which deletion of a course it is, down to the millionth of a second. It goes back as it came: a
  * Date would lose the last digits.
@@ -42,5 +45,7 @@ export const RestoredCourse = z.object({
   course: Course,
   /** What it had and does not have again. Left out when the audit log no longer says. */
   lost: z.object({ enrolmentRules: z.int().min(0), learningPaths: z.int().min(0) }).optional(),
+  /** It was an outside tool that was removed meanwhile, so it has no content now. */
+  toolRemoved: z.boolean().optional(),
 });
 export type RestoredCourse = z.infer<typeof RestoredCourse>;
