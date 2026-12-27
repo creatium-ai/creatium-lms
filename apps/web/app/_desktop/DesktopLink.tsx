@@ -1,3 +1,5 @@
+'use client';
+
 import { DownloadIcon } from '@open-lms/maker-ui';
 import Link from 'next/link';
 import s from './desktop.module.css';
