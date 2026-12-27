@@ -28,6 +28,7 @@ import {
   stored,
 } from './admin-modules.ts';
 import { failure, type Answer, type SentCode } from './answers.ts';
+import { categoriesToFill, categoryRefused } from './category-limit.ts';
 import { changedMeanwhile, type SeenBefore } from './changed-meanwhile.ts';
 import { mark, takeBack } from './completion-mark.ts';
 import {
@@ -97,6 +98,8 @@ export type CoursesControl =
   | ({ op: 'deleted'; id: string } & DeletedChange)
   /** More people are in every course than one file holds. */
   | { op: 'too_many' }
+  /** There are as many course categories as there can be. */
+  | { op: 'fill_categories' }
   /** Someone else adds a module to a course. */
   | { op: 'add_module'; id: string; title: string }
   /** Someone else uploads another file in place of a course's video. */
@@ -313,7 +316,9 @@ function savePicture({ token, state, body }: Call, course: Course): Answer {
 }
 
 function change(call: Call, course: Course): Answer {
-  const refused = changedMeanwhile(course, call.body);
+  const refused =
+    changedMeanwhile(course, call.body) ??
+    categoryRefused(call.state.courses, call.body.category, course);
   if (refused) {
     return refused;
   }
@@ -463,7 +468,8 @@ function draftIn(state: State, body: Call['body']): Course {
   return course;
 }
 
-const create = ({ state, body }: Call): Answer => ok(draftIn(state, body), CREATED);
+const create = ({ state, body }: Call): Answer =>
+  categoryRefused(state.courses, body.category) ?? ok(draftIn(state, body), CREATED);
 
 /** A draft of a company, made from outside of these routes. */
 export const draftNow = (token: string, body: Partial<Course>): Course =>
@@ -1002,6 +1008,19 @@ const isSwitch = (
   command: CoursesControl,
 ): command is Extract<CoursesControl, { op: keyof typeof SWITCHES }> => command.op in SWITCHES;
 
+/** The commands that file courses under categories. */
+const FILINGS = {
+  file: fileCourses,
+  fill_categories: (courses: Course[]): void => {
+    const filling = categoriesToFill(courses);
+    courses.push(...filling.map((category) => newCourse({ title: category, category })));
+  },
+} as const;
+
+const isFiling = (
+  command: CoursesControl,
+): command is Extract<CoursesControl, { op: keyof typeof FILINGS }> => command.op in FILINGS;
+
 type CourseCommand = Extract<CoursesControl, { op: 'add_module' | 'replace_file' }>;
 
 /** Someone else changes one course. */
@@ -1030,8 +1049,8 @@ async function answerControl(req: IncomingMessage, url: URL): Promise<Answer> {
     state.failure = command.mode;
   } else if (isSwitch(command)) {
     state[SWITCHES[command.op]] = true;
-  } else if (command.op === 'file') {
-    fileCourses(state.courses);
+  } else if (isFiling(command)) {
+    FILINGS[command.op](state.courses);
   } else if (command.op === 'draft') {
     state.courses.push({ ...newCourse({ title: command.title }), id: command.id });
   } else if (command.op === 'score') {
