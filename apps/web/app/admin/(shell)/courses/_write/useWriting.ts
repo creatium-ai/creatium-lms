@@ -1,6 +1,6 @@
 'use client';
 
-import type { LessonPage, PageDoc } from '@open-lms/contracts';
+import { cutText, type LessonPage, type PageDoc } from '@open-lms/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PAGE_CALLS } from './pages-client';
 import { Saver } from './saver';
@@ -26,7 +26,7 @@ export interface WritingOptions {
 }
 
 const titleOf = (typed: string, doc: PageDoc): string =>
-  (typed.trim() || firstHeading(doc).trim() || WRITE_COPY.untitled).slice(0, MAX_TITLE);
+  cutText(typed.trim() || firstHeading(doc).trim() || WRITE_COPY.untitled, MAX_TITLE);
 
 /** Part of the browser's Navigation API, which not every browser has. */
 interface Leaving extends Event {

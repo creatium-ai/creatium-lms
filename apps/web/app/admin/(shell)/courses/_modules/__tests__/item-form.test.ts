@@ -38,6 +38,8 @@ describe('an item as typed', () => {
     };
     expect(named(PAGE)).toBe('learn.example.org/price-talk');
     expect(named(`${PAGE}${'price-'.repeat(60)}`)).toHaveLength(200);
+    const cut = `a.example/${'x'.repeat(189)}`;
+    expect(named(`https://${cut}🧗`)).toBe(cut);
   });
 
   it('asks only for the address when that is missing', () => {
@@ -67,6 +69,20 @@ describe('an item as typed', () => {
       ok: false,
       errors: { title: ITEM_ERRORS.title },
     });
+  });
+
+  it('needs a title that can be seen, unless it has the one from before', () => {
+    const unseen = { title: '\u200b' };
+    const errors = { title: ITEM_ERRORS.title };
+    const typed = { ...EMPTY_ITEM, url: PAGE, ...unseen };
+    expect(checkItem(typed, null, 'new-2')).toEqual({ ok: false, errors });
+    expect(checkItem({ ...itemValues(GAME), ...unseen }, GAME, 'g')).toEqual({
+      ok: false,
+      errors,
+    });
+    const old = { ...GAME, ...unseen };
+    const changed = { ...itemValues(old), description: 'New' };
+    expect(checkItem(changed, old, 'g')).toMatchObject({ ok: true, item: unseen });
   });
 
   it('shows a saved item as it was typed', () => {

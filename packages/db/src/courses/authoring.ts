@@ -1,6 +1,7 @@
 import { and, eq, ne, sql } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
 import * as schema from '../schema.js';
+import { requireSeen } from '../seen-name.js';
 import { type Database } from '../sign-in.js';
 import { holdCategories } from './category-lock.js';
 import { recordChange, recordDetached } from './change-records.js';
@@ -91,6 +92,7 @@ export const updateCourse = (
     if (refused) {
       return refused;
     }
+    requireSeen('title', changes.title, before.title);
     const result = await changeCourse(tx, actor.organisationId, id, changes, actor);
     if (result.status === 'updated') {
       await recordChange(tx, actor, before, result.course);

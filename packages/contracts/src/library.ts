@@ -7,7 +7,7 @@ import {
   LtiInput,
   PageInput,
 } from './courses/content.js';
-import { CourseListQuery, Title } from './courses/course.js';
+import { CourseListQuery, NewTitle, Title } from './courses/course.js';
 import { CourseCover } from './courses/cover.js';
 import { ItemDescription } from './courses/modules.js';
 import { pageOf } from './courses/paging.js';
@@ -76,7 +76,7 @@ export type LibraryItemParams = z.infer<typeof LibraryItemParams>;
 const Thumbnail = ContentUrl.nullable();
 
 export const AddLibraryItemBody = z.strictObject({
-  title: Title,
+  title: NewTitle,
   description: ItemDescription.default(null),
   content: LibraryContentInput,
   thumbnailUrl: Thumbnail.default(null),

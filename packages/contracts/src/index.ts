@@ -42,6 +42,8 @@ export * from './enrolment-rules.js';
 export * from './learning-paths/index.js';
 export * from './scim-tokens.js';
 export * from './setup.js';
+export * from './whole-characters.js';
+export * from './seen-name.js';
 
 export const HealthResponse = z.object({
   status: z.literal('ok'),

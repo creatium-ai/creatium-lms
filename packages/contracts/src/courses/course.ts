@@ -4,6 +4,7 @@ import { ContentUrl, CourseContent, CourseContentInput, CourseKind } from './con
 import { CourseWas } from './course-was.js';
 import { CourseCover, CoverPhoto } from './cover.js';
 import { pageOf, PageQuery } from './paging.js';
+import { canBeSeen, NOT_SEEN } from '../seen-name.js';
 
 export const MAX_TITLE_LENGTH = 200;
 export const MAX_DESCRIPTION_LENGTH = 5000;
@@ -32,6 +33,8 @@ export const manyLines = (value: string): boolean => !hasControl(value, true);
 export const NO_CONTROL = 'Control characters are not allowed';
 
 export const Title = z.string().trim().min(1).max(MAX_TITLE_LENGTH).refine(oneLine, NO_CONTROL);
+/** For what is made. A change is held against the title there is, see `requireSeen`. */
+export const NewTitle = Title.refine(canBeSeen, NOT_SEEN);
 export const Description = z
   .string()
   .trim()
@@ -63,7 +66,7 @@ const ONE_COVER = 'A course has one picture: a photo or an address';
 /** A course can be created with a title alone; it cannot be published until it has content. */
 export const CreateCourseBody = z
   .strictObject({
-    title: Title,
+    title: NewTitle,
     description: Description.optional(),
     objectives: Objectives.optional(),
     category: Category.nullable().optional(),

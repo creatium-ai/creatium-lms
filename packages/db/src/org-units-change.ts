@@ -3,6 +3,7 @@ import { recordAudit, type AuditActor, type Transaction, type UnitField } from '
 import { changeTree, type UnitRefusal } from './org-tree-change.js';
 import { findUnit, type UnitRow } from './org-units-read.js';
 import { orgUnits } from './schema.js';
+import { requireSeen } from './seen-name.js';
 import { type Database } from './sign-in.js';
 import { wholeOrganisation } from './unit-scope.js';
 
@@ -112,6 +113,7 @@ async function patchRefusal(
   current: Stored,
   target: Placement & { id: string },
 ): Promise<UnitRefusal | undefined> {
+  requireSeen('name', target.name, current.name);
   if (target.parentId === target.id) {
     return { refused: 'inside_itself' };
   }

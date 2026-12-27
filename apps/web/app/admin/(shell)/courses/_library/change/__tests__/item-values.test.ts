@@ -28,6 +28,12 @@ const edited = (content: LinkedContent, change: Partial<ReturnType<typeof itemVa
   return changesOf(was, { ...itemValuesOf(was), ...change });
 };
 
+it('can be changed while it has a name from before that nobody can see', () => {
+  const was = { ...item(COACH), title: '\u200b' };
+  const typed = { ...itemValuesOf(was), description: 'New' };
+  expect(changesOf(was, typed)).toMatchObject({ ok: true, body: { description: 'New' } });
+});
+
 describe('an item as the form shows it', () => {
   it.each([
     [LINK, { kind: 'link', url: LINK.url, activity: 'coach', openIn: 'tab' }],

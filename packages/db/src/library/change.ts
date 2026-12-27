@@ -4,6 +4,7 @@ import { type LibraryField } from '../audit-library.js';
 import { linkColumns, placedColumns, withLiveTool } from '../courses/content-values.js';
 import { holdLiveLtiTool } from '../lti/tools.js';
 import { libraryItems } from '../schema.js';
+import { requireSeen } from '../seen-name.js';
 import { type Database } from '../sign-in.js';
 import { findLibraryItem, inLibrary } from './read.js';
 import {
@@ -103,6 +104,7 @@ export const updateLibraryItem = (
       if (isStale(item, seenUpdatedAt)) {
         return 'changed_elsewhere';
       }
+      requireSeen('title', changes.title, item.title);
       await writeChanges(tx, actor, id, changes, changed);
     }
     return findLibraryItem(tx, actor.organisationId, id);

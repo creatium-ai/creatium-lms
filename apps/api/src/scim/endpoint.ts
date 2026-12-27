@@ -16,7 +16,7 @@ import { clientAddress } from '../http/client-address.js';
 import { authenticateScim, claimedScimToken } from './auth.js';
 import { registerDiscovery } from './discovery.js';
 import { registerGroups } from './groups.js';
-import { invalidValues } from './invalid-values.js';
+import { checkCharacters, invalidValues } from './invalid-values.js';
 import { scimLimits, ScimTooMany, type ScimLimits } from './limits.js';
 import { registerUsers } from './users.js';
 import { ScimError, type ScimApi } from './protocol.js';
@@ -132,6 +132,7 @@ export function mountScim(
       router[method](path, async (req, res) => {
         const body =
           method === 'get' || method === 'delete' ? undefined : await readBody(req, res, 'scim');
+        checkCharacters(body);
         const result = await handler({
           db: db(),
           actor: res.locals.actor as ScimActor,

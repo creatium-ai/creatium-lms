@@ -27,6 +27,10 @@ describe('MarkCompleteBody', () => {
     expect(takes(body)).toBe(false);
   });
 
+  it('takes a reason with a whole emoji', () => {
+    expect(takes({ day: '2026-12-01', reason: 'Attended \u{1f44d}' })).toBe(true);
+  });
+
   it('takes the longest reason', () => {
     expect(takes({ day: '2000-01-01', reason: 'a'.repeat(MAX_MARK_REASON) })).toBe(true);
   });

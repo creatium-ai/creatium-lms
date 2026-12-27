@@ -134,7 +134,8 @@ many seconds to wait. Nothing was changed, so the directory can send the request
 Each API instance counts for itself.
 
 A `400 invalidValue` for a value the LMS cannot take names the attribute, for example
-`emails.value`. The answer never repeats the value.
+`emails.value`. The answer never repeats the value. A text cut through the middle of an emoji is such
+a value, in any attribute.
 
 Supply one equality expression in the URL-encoded `filter` query parameter. Only `externalId`
 is case-sensitive. An unsupported expression returns `400 invalidFilter`.
@@ -166,6 +167,9 @@ written: send the same request again.
 A `PATCH` to `name` leaves `displayName` unchanged. Removing `displayName` clears it even when
 `name` is present. Removing the required work email returns `400 mutability`. To change the
 address before first sign-in, replace it in one operation.
+
+A name of a person with no character that can be seen, such as a zero-width space, counts as one that
+was not sent. The person is still added.
 
 Setting `active` to `false` leaves a user discoverable. For example, Entra can disable an
 account with this pathless `PATCH /Users/{id}` request body.
