@@ -23,13 +23,21 @@ function useWelcome(): string {
   return first === '' || first.includes('@') ? 'Welcome' : `Welcome, ${first}`;
 }
 
+function useAdminAction(hasHistory?: boolean): { href: string; label: string } | null {
+  const self = useSelf();
+  if (!self?.hasAdminAccess) {
+    return null;
+  }
+  return !hasHistory && self.canAssignCourses
+    ? { href: '/admin/courses', label: 'Add a course' }
+    : { href: ADMIN_HOME, label: 'Open the admin area' };
+}
+
 /** What a person with no course can do from here: talk to a connected coach, or give out courses. */
 function Actions({ coach, hasHistory }: NoCoursesProps): JSX.Element | null {
-  const self = useSelf();
-  const isAdmin = self?.hasAdminAccess === true;
-  const assign = !hasHistory && self?.canAssignCourses;
+  const admin = useAdminAction(hasHistory);
   const talks = coach !== null && coach.href !== null;
-  if (!hasHistory && !talks && !isAdmin) {
+  if (!hasHistory && !talks && !admin) {
     return null;
   }
   return (
@@ -40,9 +48,9 @@ function Actions({ coach, hasHistory }: NoCoursesProps): JSX.Element | null {
         </ShellLink>
       ) : null}
       {talks ? <TalkButton coach={coach} className={ui.button} /> : null}
-      {isAdmin ? (
-        <ShellLink href={assign ? '/admin/courses' : ADMIN_HOME} className={ui.button}>
-          {assign ? 'Add a course' : 'Open the admin area'}
+      {admin ? (
+        <ShellLink href={admin.href} className={ui.button}>
+          {admin.label}
         </ShellLink>
       ) : null}
     </div>
