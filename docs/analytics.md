@@ -69,12 +69,18 @@ anyone from another team. An address that does not name exactly one team or grou
 an empty `team`, shows nobody, and no file is made for it.
 
 **Export CSV** saves everyone the two choices leave, not only the page on screen: name, team,
-status, enrolled, due, late, finished and score. Someone who manages some teams gets the people of
-those teams, and no other team's name. Days are in UTC. An email stands only in place of a name that
-is missing. Somebody whose account is deactivated has the status "Deactivated", also when they
-finished; the numbers of a course leave them out. The name of the file says both choices. One file
-holds up to 10,000 people; with more, no file is made and the page says so. Each export is in the
-audit log, with the course, the status, the team or group and how many people the file holds.
+status, enrolled, due, late, finished, score and, last, completed by hand. Someone who manages some
+teams gets the people of those teams, and no other team's name. Days are in UTC. An email stands
+only in place of a name that is missing. Somebody whose account is deactivated has the status
+"Deactivated", also when they finished; the numbers of a course leave them out. The name of the file
+says both choices. One file holds up to 10,000 people; with more, no file is made and the page says
+so. Each export is in the audit log, with the course, the status, the team or group and how many
+people the file holds.
+
+**Completed by hand** is "Yes" where somebody marked the course as completed for the person, as the
+page says it, and "No" for everyone else. **Finished** is then the day that was chosen for the mark.
+Both stay so when the person later does every lesson themselves, until the mark is undone. Who marked
+it and why is on the page and in the audit log, not in the file.
 
 ## Export
 

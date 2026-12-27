@@ -59,6 +59,8 @@ const HOW_FAR: Column<LearnerOfFile>[] = [
   ['Late', ({ overdue }) => (overdue ? 'Yes' : 'No')],
   ['Finished (UTC)', finishedOn],
   ['Score', ({ scores }) => scores.map(scoreOf).join('; ')],
+  // Scripts of others read these files by the place of a column: a new one goes at the end.
+  ['Completed by hand', ({ completionMark }) => (completionMark ? 'Yes' : 'No')],
 ];
 
 const fileOf = <T>(columns: readonly Column<T>[], learners: readonly T[]): string =>
