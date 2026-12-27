@@ -337,3 +337,57 @@
     padding: 16px;
   }
 }
+
+/* Room's Settings puts the heading and content on one sheet of dark glass. Its
+   frame supplies the ink, glass tint and the company's button colours. */
+[data-learner-theme='studio'] .page {
+  --action: var(--ink);
+  --line: inherit;
+  color: var(--ink);
+  background: var(--panel);
+  border-radius: var(--corner);
+  backdrop-filter: blur(50px);
+  padding: 16px;
+}
+
+[data-learner-theme='studio'] .page h1 {
+  font-size: 24px;
+  font-weight: 300;
+  line-height: 30px;
+  letter-spacing: -0.03em;
+}
+
+[data-learner-theme='studio'] .page :is(.grid, .features, .address, .picture) {
+  background: var(--row);
+}
+
+[data-learner-theme='studio'] .page :is(p, small, .meta, .others) {
+  color: var(--ink-soft);
+}
+
+[data-learner-theme='studio'] .page .primary {
+  background: var(--solid, var(--ink));
+  color: var(--on-solid, var(--night));
+}
+
+[data-learner-theme='studio'] .page .primary:hover {
+  background: color-mix(in srgb, var(--solid, var(--ink)) 88%, transparent);
+}
+
+[data-learner-theme='studio'] .copy input {
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--edge);
+}
+
+@media (width >= 700px) {
+  [data-learner-theme='studio'] .page {
+    max-width: 1125px;
+    padding: var(--pad);
+  }
+  [data-learner-theme='studio'] .page h1 {
+    font-size: 32px;
+    line-height: 38px;
+    letter-spacing: -0.01em;
+  }
+}

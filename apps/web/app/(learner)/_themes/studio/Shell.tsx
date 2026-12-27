@@ -65,6 +65,7 @@ export function Shell({
   return (
     <div
       className={styles.shell}
+      data-learner-theme="studio"
       data-menu={person === null ? 'off' : 'on'}
       data-picture={background === null ? undefined : 'own'}
       style={{ ...roomStyle(look), ...pictureStyle(background) }}
