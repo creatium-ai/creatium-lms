@@ -11,13 +11,7 @@ import {
   type UnassignResult,
 } from './assign';
 import { addCourse, addToolCourse } from './add-course';
-import {
-  changeCourse,
-  publishCourse,
-  sendPicture,
-  type PublishResult,
-  type SaveResult,
-} from './change';
+import { changeCourse, sendPicture, type SaveResult } from './change';
 import { makeCopy, type CopyResult } from './copy';
 import { removeCourse, type DeleteResult } from './delete';
 import { setDates, type DatesResult } from './dates';
@@ -32,6 +26,7 @@ import {
 } from './enrol';
 import { findCourses, type CoursePick } from './find-courses';
 import { readCourseModules, saveCourseModules, type ModulesAnswer } from './modules';
+import { publishCourse, type PublishResult } from './publish';
 import { changeTool, type ChangeToolResult } from './tool';
 import type { Found } from '../../people/_pick/find';
 import type { Enrolled } from '../_enrol/rounds';
@@ -62,8 +57,12 @@ export async function sendPictureAction(id: string, picture: unknown): Promise<S
   return sendPicture(id, picture);
 }
 
-export async function publishCourseAction(id: string, published: boolean): Promise<PublishResult> {
-  return publishCourse(id, published);
+export async function publishCourseAction(
+  id: string,
+  published: boolean,
+  seen?: number,
+): Promise<PublishResult> {
+  return publishCourse(id, published, seen);
 }
 
 export async function copyCourseAction(

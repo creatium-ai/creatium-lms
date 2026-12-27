@@ -117,10 +117,19 @@ export const changeCourseTool = (
 export const setCoursePublished = (
   id: string,
   published: boolean,
+  /** The revision of the modules that was looked at. Publishing another one is refused. */
+  revision?: number,
   session?: ApiSession,
-): Promise<ApiResult<Course>> =>
-  callAdminApi(
-    { method: 'POST', path: `${one(id)}/${published ? 'publish' : 'unpublish'}`, shape: Course },
+): Promise<Told<Course, 'modules_changed'>> =>
+  telling(
+    {
+      method: 'POST',
+      path: `${one(id)}/${published ? 'publish' : 'unpublish'}`,
+      body: published && revision !== undefined ? { revision } : undefined,
+      shape: Course,
+    },
+    'modules_changed',
+    'modules_changed',
     session,
   );
 

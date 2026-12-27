@@ -22,6 +22,7 @@ import {
   copyModules,
   counted,
   isDivided,
+  publishedUnseen,
   readModules,
   restoreItem,
   saveModules,
@@ -352,7 +353,11 @@ function deleteCourse({ token, state }: Call, course: Course): Answer {
   return ok({ id });
 }
 
-function setPublished({ token }: Call, course: Course, published: boolean): Answer {
+function setPublished({ token, body }: Call, course: Course, published: boolean): Answer {
+  const unseen = published ? publishedUnseen(token, course, body) : null;
+  if (unseen) {
+    return unseen;
+  }
   return published && !canOpen(token, course)
     ? failure('conflict')
     : ok(counted(token, Object.assign(course, { published })));

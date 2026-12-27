@@ -12,14 +12,20 @@ import { canBePublished, closedItem, type NamedItem } from './values.js';
 const { courses } = schema;
 
 /**
- * `not_openable`: learners could not open this item, so nobody could finish the course.
+ * `modules_changed`: they are not the ones that were seen. `not_openable`: learners could not open
+ * this item, so nobody could finish the course.
  * `tool_removed`: the same, as the tool of this item is gone. `finished` is how many people
  * publishing finished, left out when nobody.
  */
 export type PublishResult =
   | { status: 'updated'; course: CourseRow; finished?: number }
   | Exclude<CourseChangeResult, { status: 'updated' }>
+  | { status: 'modules_changed' }
   | { status: 'not_openable' | 'tool_removed'; item: NamedItem };
+
+/** Whether the course is made of something else than what was seen. Not known: no. */
+export const isUnseen = ({ modulesRevision }: CourseRow, seen: number | undefined): boolean =>
+  seen !== undefined && seen !== modulesRevision;
 
 /**
  * Holds a course whose items may change, to the end. The enrolment rules lock comes first, as
@@ -39,7 +45,14 @@ export async function holdForItems(
   return course;
 }
 
-async function refusalOf(tx: Transaction, course: CourseRow): Promise<PublishResult | undefined> {
+async function refusalOf(
+  tx: Transaction,
+  course: CourseRow,
+  seen: number | undefined,
+): Promise<PublishResult | undefined> {
+  if (isUnseen(course, seen)) {
+    return { status: 'modules_changed' };
+  }
   const { modules } = await readModules(tx, course);
   const closed = course.hasModules && closedItem(modules);
   if (closed) {
@@ -52,18 +65,19 @@ async function refusalOf(tx: Transaction, course: CourseRow): Promise<PublishRes
   return item && { status: 'tool_removed', item };
 }
 
-/** Publishes a course made of modules, once every item in it can be opened. */
+/** Publishes a course made of modules, as it was `seen`, once every item in it can be opened. */
 export const publishModules = (
   db: Database,
   actor: AuditActor,
   courseId: string,
+  seen?: number,
 ): Promise<PublishResult> =>
   db.transaction(async (tx) => {
     const held = await holdForItems(tx, actor.organisationId, courseId);
     if (!held) {
       return { status: 'not_found' };
     }
-    const refused = await refusalOf(tx, held);
+    const refused = await refusalOf(tx, held, seen);
     if (refused) {
       return refused;
     }

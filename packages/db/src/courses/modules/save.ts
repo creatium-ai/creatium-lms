@@ -35,18 +35,22 @@ export interface SavedModules {
   /** The one the author started from. */
   revision: number;
   modules: SentModule[];
+  /** Whether the author saw a published course. Left out: not known, so nothing is refused. */
+  wasPublished?: boolean;
   /** The addresses this install opens a tool at. Left out: only https. */
   mayOpenAt?: MayOpenAt;
 }
 
 /**
- * `modules_changed`: someone saved after the author read them. `started`: the course was never
- * divided, and now cannot be. `not_an_item`: it plays something that is not an item yet.
- * `unknown`: an id is not one of this course's. `no_such_page`: a page is not the company's.
+ * `modules_changed`: someone saved after the author read them. `published_meanwhile`: the author
+ * saw a draft, and learners would get this at once. `started`: the course was never divided, and
+ * now cannot be. `not_an_item`: it plays something that is not an item yet. `unknown`: an id is not
+ * one of this course's. `no_such_page`: a page is not the company's.
  */
 export type SaveRefusal =
   | 'not_found'
   | 'modules_changed'
+  | 'published_meanwhile'
   | 'started'
   | 'not_an_item'
   | 'unknown'
@@ -125,10 +129,13 @@ const pagesOf = ({ items }: ModulePlan): string[] =>
 function refusalBefore(
   course: CourseRow,
   { canChange, modules }: ReadModules,
-  { revision, modules: sent }: SavedModules,
+  { revision, wasPublished, modules: sent }: SavedModules,
 ): SaveRefusal | undefined {
   if (revision !== course.modulesRevision) {
     return 'modules_changed';
+  }
+  if (wasPublished === false && course.published) {
+    return 'published_meanwhile';
   }
   if (canChange) {
     requireSeenTitles(sent, modules);

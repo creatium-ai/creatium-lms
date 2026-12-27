@@ -38,8 +38,14 @@ const PATH = '/courses/:courseId/modules';
 
 const conflict = (message: string) => () => new ApiError('conflict', message);
 
+const publishedMeanwhile = () =>
+  new ApiError('conflict', 'This course was published meanwhile, so nothing was saved', [
+    { path: 'wasPublished', message: 'Learners get what is saved now. Send true to save it' },
+  ]);
+
 const REFUSALS: Record<SaveRefusal, () => ApiError> = {
   not_found: noSuchCourse,
+  published_meanwhile: publishedMeanwhile,
   modules_changed: () =>
     new ApiError('modules_changed', 'Someone else changed this course, so nothing was saved'),
   started: conflict('People have started this course, so it cannot be divided into modules'),
@@ -179,6 +185,7 @@ function registerSave(api: Api, db: () => Database, lti: () => LtiContext): void
       const result = await saveCourseModules(db(), actorOf(principal, requestId), {
         courseId: params.courseId,
         revision: body.revision,
+        wasPublished: body.wasPublished,
         modules: body.modules.map(toSentModule),
         mayOpenAt: mayOpenAt(lti),
       });

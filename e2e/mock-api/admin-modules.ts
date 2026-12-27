@@ -1,6 +1,7 @@
 // The modules of a course in the mock API: read, save and upload into, with the real one's rules.
 import { randomUUID } from 'node:crypto';
 import {
+  PublishCourseBody,
   SaveModulesBody,
   type Course,
   type CourseContent,
@@ -204,6 +205,9 @@ export function saveModules(
   if (read.data.revision !== now.revision) {
     return failure('modules_changed');
   }
+  if (read.data.wasPublished === false && course.published) {
+    return failure('conflict', [{ path: 'wasPublished', message: 'mock: published meanwhile' }]);
+  }
   const path = notInLibrary(token, read.data.modules);
   if (path) {
     return failure('library_item_unavailable', [{ path, message: 'mock: not offered' }]);
@@ -219,6 +223,14 @@ export function saveModules(
   return isRefused(course, now, next)
     ? failure('conflict')
     : keep(token, course, { revision: now.revision + 1, modules: next });
+}
+
+/** Refuses to publish other modules than the ones that were seen. */
+export function publishedUnseen(token: string, course: Course, given: unknown): Answer | null {
+  const { data } = PublishCourseBody.safeParse(given ?? {});
+  const { revision } = readModules(token, course, false);
+  const isUnseen = data?.revision !== undefined && data.revision !== revision;
+  return isUnseen ? failure('modules_changed') : null;
 }
 
 function keep(token: string, course: Course, divided: Divided): Answer {
