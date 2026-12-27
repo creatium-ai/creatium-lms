@@ -178,10 +178,9 @@ function usePackages(options: ContentOptions, kept: Kept, saving: ReturnType<typ
   // A course that was never divided has no module to upload to before it is saved with one.
   const [isDivided, setDivided] = useState(modules.modules.every(({ title }) => title !== null));
   const isReady = isDivided && isStored(kept.edit);
-  // With nothing to save first nothing asks, so the last thing known is said.
-  const isLive = saving.isLive || (isReady && options.isLive);
   const packages: PackageHost = {
-    note: packageNote(isReady, isLive),
+    // With nothing to save first nothing asks, so the last thing known is said.
+    note: packageNote(isReady, saving.isLive || (isReady && options.isLive)),
     ready: async () => {
       if (isReady) {
         return { ok: true, courseId, saved: null };
