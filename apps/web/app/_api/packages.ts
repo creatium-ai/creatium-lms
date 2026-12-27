@@ -17,7 +17,7 @@ import { contextOfStream } from './stream-context';
 
 const WHOLE = /^\d{1,15}$/;
 /** As long as the API itself waits for an upload. */
-const HOUR_MS = 60 * 60 * 1000;
+export const HOUR_MS = 60 * 60 * 1000;
 const SHAPES = { scorm: ScormPackage, cmi5: Cmi5Package } as const;
 /** The page goes on from the course in the answer, so items of a newer type stay in it. */
 const COURSE = { course: CourseModules } as const;
@@ -93,10 +93,10 @@ const headersOf = (token: string, length: number, company: ApiCallContext['compa
 });
 
 /**
- * Passes a package on to the API as it arrives, and waits while the API unpacks it. A browser
+ * Passes a zip on to the API as it arrives, and waits while the API unpacks it. A browser
  * that goes away before the last byte ends the call to the API too.
  */
-async function forward<T>(
+export async function forwardZip<T>(
   request: Request,
   { path, method }: Target,
   shape: z.ZodType<T>,
@@ -141,7 +141,7 @@ export async function forwardPackage(
     return REFUSED;
   }
   const to = { ...target, path: `${target.path}/${kind}-package` };
-  return forward<AddedPackage>(request, to, SHAPES[kind], context);
+  return forwardZip<AddedPackage>(request, to, SHAPES[kind], context);
 }
 
 /** A package for a place in a course: a module gets a new item, an item a new version. */
@@ -156,5 +156,5 @@ export async function forwardItemPackage(
     return REFUSED;
   }
   const to = { ...target, path: `${target.path}/${kind}-package` };
-  return forward<AddedItem>(request, to, PLACED_SHAPES[kind], context);
+  return forwardZip<AddedItem>(request, to, PLACED_SHAPES[kind], context);
 }

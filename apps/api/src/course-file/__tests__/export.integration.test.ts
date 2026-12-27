@@ -45,7 +45,7 @@ describe('downloading a course', () => {
     expect(res.status).toBe(200);
     expect(res.headers).toMatchObject({
       'content-type': 'application/zip',
-      'content-disposition': 'attachment; filename=course.zip',
+      'content-disposition': `attachment; filename="Br?nde l?schen.zip"; filename*=UTF-8''Br%C3%A4nde%20l%C3%B6schen.zip`,
       'cache-control': 'no-store',
     });
     expect(await records(id)).toEqual([

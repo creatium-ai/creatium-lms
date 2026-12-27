@@ -432,6 +432,13 @@ function sentAgain(state: State, id: string): Answer {
   return course ? ok(course, CREATED) : failure('conflict');
 }
 
+function draftIn(state: State, body: Call['body']): Course {
+  const course = newCourse(body);
+  state.courses.push(course);
+  state.made.add(course.id);
+  return course;
+}
+
 function create({ token, state, body }: Call): Answer {
   const { key } = body as { key?: string };
   const asked = key && `${token} ${key}`;
@@ -439,14 +446,16 @@ function create({ token, state, body }: Call): Answer {
   if (before) {
     return sentAgain(state, before);
   }
-  const course = newCourse(body);
-  state.courses.push(course);
-  state.made.add(course.id);
+  const course = draftIn(state, body);
   if (asked) {
     coursesMade.set(asked, course.id);
   }
   return ok(course, CREATED);
 }
+
+/** A draft of a company, made from outside of these routes. */
+export const draftNow = (token: string, body: Partial<Course>): Course =>
+  draftIn(stateFor(token), body);
 
 // The copy each key made, so that asking again with it makes no second one.
 const copiesMade = new Map<string, Course>();

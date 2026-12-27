@@ -132,17 +132,20 @@ const IN_PLACE: Readonly<Record<Into, Readonly<Record<string, string>>>> = {
 const known = (texts: Readonly<Record<string, string>>, code: string): string | undefined =>
   Object.hasOwn(texts, code) ? texts[code] : undefined;
 
+/** What an answer says that means the same for every file that is sent. */
+export const answerOf = (code: string, limit?: number): string =>
+  code === 'company_storage_limit' && limit
+    ? companyLimitMessage('storage', limit)
+    : (known(ANSWERS, code) ?? UNKNOWN);
+
 function answerText({ code, limit, changesType, allSent, into }: Refusal): string {
-  if (code === 'company_storage_limit' && limit) {
-    return companyLimitMessage('storage', limit);
-  }
   if (code === 'conflict') {
     return changesType ? CONFLICT[into] : BUSY;
   }
   if (allSent && (code === 'unreachable' || code === 'unexpected')) {
     return LOST_AFTER;
   }
-  return known(IN_PLACE[into], code) ?? known(ANSWERS, code) ?? UNKNOWN;
+  return known(IN_PLACE[into], code) ?? answerOf(code, limit);
 }
 
 /** Why a package was not added, each reason once, in words of our own. */

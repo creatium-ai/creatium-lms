@@ -133,6 +133,11 @@ export const contentPath = (id: string): string => `${coursePath(id)}/content`;
 export const mayReadPath = (id: string): string => `${coursePath(id)}/may-read`;
 
 export const coursePath = (id: string): string => `/admin/courses/${encodeURIComponent(id)}`;
+/** The course as a file. No page: the browser saves it. */
+export const filePath = (id: string): string => `/admin-api/courses/${encodeURIComponent(id)}/file`;
+/** Back on the page of the course, with the reason why there is no file. */
+export const notDownloadedPath = (id: string, code: string): string =>
+  `${coursePath(id)}?download=${encodeURIComponent(code)}`;
 
 /**
  * The page learners open the course on. Where a company has its own address, the link has it too,
