@@ -27,8 +27,8 @@ function stateOf(result: Invalid | Refused): FormState {
   if (result.kind === 'invalid') {
     return { errors: errorsFor(result.fields), problem: null };
   }
-  return result.reason === 'name_taken'
-    ? { errors: { name: GROUP_REASONS.name_taken }, problem: null }
+  return result.reason === 'name_taken' || result.reason === 'maybe_yours'
+    ? { errors: { name: GROUP_REASONS[result.reason] }, problem: null }
     : { errors: {}, problem: reasonText(result.reason, result.requestId) };
 }
 
