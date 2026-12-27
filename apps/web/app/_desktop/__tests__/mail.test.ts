@@ -35,8 +35,8 @@ it('selects only the requested permission and falls back to copying on API failu
 it('sends only the page choice and reports actual delivery, failure or throttling', async () => {
   call.mockResolvedValueOnce({ ok: true, data: { sent: true } });
   expect(await sendDesktopLink(false)).toBe('sent');
-  expect(call.mock.calls[0][0]).toMatchObject({ path: '/me/desktop-link', method: 'POST' });
-  expect(call.mock.calls[0][0].body).toEqual({ admin: false });
+  expect(call.mock.calls[0]?.[0]).toMatchObject({ path: '/me/desktop-link', method: 'POST' });
+  expect(call.mock.calls[0]?.[0].body).toEqual({ admin: false });
   call.mockResolvedValueOnce({ ok: true, data: { sent: false } });
   expect(await sendDesktopLink(true)).toBe('failed');
   call.mockResolvedValueOnce({
