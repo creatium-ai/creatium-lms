@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { rowsOf } from '../courses/raw.js';
+import { holdPages } from './hold.js';
 
 /** The same words under a new id. The pictures are the organisation's, so both show the same ones. */
 export async function copyPage(tx: Transaction, pageId: string): Promise<string> {
@@ -13,17 +14,45 @@ export async function copyPage(tx: Transaction, pageId: string): Promise<string>
   return copy.id;
 }
 
-/** Whether another lesson of a course, or an item of the library, has this page. */
-export async function isPageTaken(
+/** Whether another lesson of a course, or another item of the library, has this page. */
+async function isPageTaken(
   tx: Transaction,
   pageId: string,
-  itemId: string,
+  itemId: string | null,
 ): Promise<boolean> {
   const [row] = await rowsOf<{ taken: boolean }>(
     tx,
-    sql`select exists (select from library_items where page_id = ${pageId})
-          or exists (select from course_items where page_id = ${pageId} and id <> ${itemId})
+    sql`select exists (select from library_items
+          where page_id = ${pageId} and id is distinct from ${itemId})
+          or exists (select from course_items
+          where page_id = ${pageId} and id is distinct from ${itemId})
           as "taken"`,
   );
   return row.taken;
+}
+
+/** A page that a lesson or an item of the library is to have. `itemId` is null for a new one. */
+export interface PageWanted {
+  pageId: string;
+  itemId: string | null;
+}
+
+/**
+ * The page each of these gets, in the same order: the one it names, or a copy of it when something
+ * else has that one, as writing on in one place must not change the other.
+ */
+export async function ownPages(tx: Transaction, wanted: readonly PageWanted[]): Promise<string[]> {
+  // Someone else may be giving one of them to something right now: then this finds it taken.
+  await holdPages(
+    tx,
+    wanted.map(({ pageId }) => pageId),
+  );
+  const given = new Set<string>();
+  const own: string[] = [];
+  for (const { pageId, itemId } of wanted) {
+    const isShared = given.has(pageId) || (await isPageTaken(tx, pageId, itemId));
+    own.push(isShared ? await copyPage(tx, pageId) : pageId);
+    given.add(pageId);
+  }
+  return own;
 }

@@ -86,6 +86,10 @@ services:
       LMS_PUBLIC_URL: ${SERVICE_URL_WEB}
       LTI_KEY_ENCRYPTION_KEY: ${LTI_KEY_ENCRYPTION_KEY:?}
       CONTEXT_INSTALL_MODE: connected
+  web:
+    environment:
+      # Settings > Sign-in shows it to copy into a directory.
+      SCIM_BASE_URL: ${SERVICE_URL_WEB}/scim/v2
   auth:
     environment:
       BOOTSTRAP_ADMIN_EMAIL: ''

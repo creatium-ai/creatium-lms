@@ -23,7 +23,7 @@ export class PackageUploadPage {
   async choose(path: string): Promise<void> {
     await expect(async () => {
       const picker = this.page.waitForEvent('filechooser', { timeout: 1000 });
-      await this.page.getByRole('button', { name: 'Choose a file' }).click();
+      await this.chooseFile.click();
       await (await picker).setFiles(path);
     }).toPass();
   }
@@ -60,6 +60,32 @@ export class PackageUploadPage {
   /** What is said about a file that was not taken. */
   refused(fileName: string): Locator {
     return this.part(`${fileName} was not added`);
+  }
+
+  /** Someone else replaced the package first. */
+  get lookAgain(): Locator {
+    return this.place.getByRole('button', { name: 'Look again' });
+  }
+
+  get thereNow(): Locator {
+    return this.part('What is there now');
+  }
+
+  get replaceAnyway(): Locator {
+    return this.place.getByRole('button', { name: 'Replace it anyway' });
+  }
+
+  /** What the course has could not be read, so nothing can be chosen. */
+  get unread(): Locator {
+    return this.text('This course could not be read');
+  }
+
+  get chooseFile(): Locator {
+    return this.page.getByRole('button', { name: 'Choose a file' });
+  }
+
+  get tryAgain(): Locator {
+    return this.place.getByRole('button', { name: 'Try again' });
   }
 
   get question(): Locator {

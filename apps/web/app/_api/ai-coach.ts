@@ -9,12 +9,15 @@ const PICTURE_PATH = '/admin/ai-coach/picture';
 /** The organisation's coach, with an address a browser can load its picture from. */
 export interface AiCoachView extends Omit<AiCoach, 'picture'> {
   picture: string | null;
+  /** Of the picture. Null: it has none of its own. */
+  version: string | null;
 }
 
 // A new version is a new address, so no browser keeps showing the old picture.
 export const coachViewOf = ({ picture, ...coach }: AiCoach): AiCoachView => ({
   ...coach,
   picture: picture && `/learner-api/me/coach-picture?v=${encodeURIComponent(picture.version)}`,
+  version: picture && picture.version,
 });
 
 export const readAiCoach = (context?: ApiCallContext): Promise<ApiResult<AiCoach>> =>
@@ -33,11 +36,19 @@ export const saveAiCoach = (
 ): Promise<AdminResult<AiCoach>> =>
   callAdminApi({ method: 'PUT', path: PATH, body, shape: AiCoach }, session);
 
+/** `seen` is the version that the page showed. The API saves over anything when it is not told. */
+const picturePath = (seen: string | null | undefined): string =>
+  seen === undefined ? PICTURE_PATH : `${PICTURE_PATH}?seenPicture=${seen ?? 'none'}`;
+
 export const saveAiCoachPicture = (
   body: PictureBody,
+  seen?: string | null,
   session?: ApiSession,
 ): Promise<AdminResult<AiCoach>> =>
-  callAdminApi({ method: 'PUT', path: PICTURE_PATH, body, shape: AiCoach }, session);
+  callAdminApi({ method: 'PUT', path: picturePath(seen), body, shape: AiCoach }, session);
 
-export const removeAiCoachPicture = (session?: ApiSession): Promise<AdminResult<AiCoach>> =>
-  callAdminApi({ method: 'DELETE', path: PICTURE_PATH, shape: AiCoach }, session);
+export const removeAiCoachPicture = (
+  seen?: string | null,
+  session?: ApiSession,
+): Promise<AdminResult<AiCoach>> =>
+  callAdminApi({ method: 'DELETE', path: picturePath(seen), shape: AiCoach }, session);
