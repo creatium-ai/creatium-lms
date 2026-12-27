@@ -1,8 +1,8 @@
 import 'server-only';
 import {
+  AddLtiToolBody,
   LtiField,
   LtiToolChange,
-  LtiToolInput,
   LtiToolParams,
   type LtiTool,
   type LtiToolCheck,
@@ -15,13 +15,19 @@ import {
   testLtiTool,
 } from '../../../../../_api/lti-tools';
 import type { ApiFailure, ApiResult } from '../../../../../_api/admin-call';
+import { isAsSent } from '../_state/as-sent';
 import { fieldsOf, type ToolField } from '../_state/form';
 import { toOutsideTool, type OutsideTool } from '../_state/tool';
 import { changed, reasonOf, refused, type Refused } from './outcome';
 import { changeWithMyTicks } from './personal-fields';
 
 export type Invalid = { kind: 'invalid'; fields: ToolField[] };
-export type AddResult = { kind: 'added'; tool: OutsideTool } | Invalid | Refused;
+/** `moved`: it is there since an earlier try, and is not as sent now. */
+export type AddResult =
+  | { kind: 'added'; tool: OutsideTool }
+  | { kind: 'moved'; tool: OutsideTool; isOtherKey: boolean }
+  | Invalid
+  | Refused;
 export type ChangeResult = { kind: 'changed' } | Invalid | Refused;
 export type RemoveResult = { kind: 'removed' } | Refused;
 export type TestResult = { kind: 'tested'; check: LtiToolCheck } | Refused;
@@ -39,8 +45,9 @@ function notSaved(failure: ApiFailure): Invalid | Refused {
   return fields.length > 0 ? { kind: 'invalid', fields } : reasonOf(failure);
 }
 
-export async function addTool(input: unknown): Promise<AddResult> {
-  const body = LtiToolInput.safeParse(input);
+/** `otherKey`: an earlier try pasted another key, and two keys cannot be compared. */
+export async function addTool(input: unknown, otherKey?: unknown): Promise<AddResult> {
+  const body = AddLtiToolBody.safeParse(input);
   if (!body.success) {
     return FAILED;
   }
@@ -49,7 +56,11 @@ export async function addTool(input: unknown): Promise<AddResult> {
     return notSaved(answer);
   }
   changed('added', answer.data.id);
-  return { kind: 'added', tool: toOutsideTool(answer.data) };
+  const tool = toOutsideTool(answer.data);
+  const isOtherKey = otherKey === true;
+  return isAsSent(answer.data, body.data) && !isOtherKey
+    ? { kind: 'added', tool }
+    : { kind: 'moved', tool, isOtherKey };
 }
 
 /** Sends the change, with my ticks on the personal fields as they are now. */

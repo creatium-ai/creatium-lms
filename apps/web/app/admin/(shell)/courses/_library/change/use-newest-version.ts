@@ -16,9 +16,9 @@ const isEditable = (card: LibraryCard): card is LibraryCard & OpenedItem =>
  * The item the form changes. When someone else saved it first, the form takes the item as it now
  * is around what was typed, and nothing is saved until the person presses Save again.
  */
-export function useNewestVersion(opened: OpenedItem) {
+export function useNewestVersion(opened: OpenedItem, found: Clash[] | null = null) {
   const [seen, setSeen] = useState(opened);
-  const [clashes, setClashes] = useState<Clash[] | null>(null);
+  const [clashes, setClashes] = useState<Clash[] | null>(found);
 
   const send = async (
     values: ItemValues,

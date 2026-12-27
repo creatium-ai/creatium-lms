@@ -38,8 +38,14 @@ function registerCreateAndList(api: Api, db: () => Database): void {
     body: CreatePathBody,
     response: LearningPath,
     status: 201,
-    handler: async ({ principal, requestId, body }) =>
-      toPath(await createPath(db(), actorOf(principal, requestId), body)),
+    errors: ['conflict'],
+    handler: async ({ principal, requestId, body }) => {
+      const path = await createPath(db(), actorOf(principal, requestId), body);
+      if (path === 'deleted') {
+        throw new ApiError('conflict', 'The path that was made with this key has been deleted');
+      }
+      return toPath(path);
+    },
   });
 
   /** Every path of the organisation, by title. */

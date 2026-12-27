@@ -7,7 +7,8 @@ import { findCourse } from './authoring.js';
 import { type CourseRow, type linkColumns } from './content-values.js';
 import { contentOf, type LinkedCourse, type LinkedItem, rowsOf } from './linked-modules.js';
 import { bringBack } from './restore.js';
-import { addPublished, sameId } from './sample.js';
+import { sameId } from '../same-id.js';
+import { addPublished } from './sample.js';
 
 export type ReadyItem = LinkedItem;
 

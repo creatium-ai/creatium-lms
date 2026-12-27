@@ -17,12 +17,12 @@ import { createCourse, updateCourse } from '../../courses/authoring.js';
 import { grantLtiAccessToken } from '../access-tokens.js';
 import {
   changeLtiTool,
-  createLtiTool,
   findLtiTool,
   findLtiToolByClientId,
   listLtiTools,
   removeLtiTool,
 } from '../tools.js';
+import { createLtiTool } from '../add-tool.js';
 
 let t: OpenTestDb;
 let org: string;

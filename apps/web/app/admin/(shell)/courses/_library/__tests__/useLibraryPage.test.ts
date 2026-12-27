@@ -6,7 +6,11 @@ import type { LibraryItem } from '../../../../../_api/library';
 import { toLibraryCard } from '../load';
 import { useLibraryPage } from '../useLibraryPage';
 
-const api = vi.hoisted(() => ({ addLibraryItem: vi.fn(), changeLibraryItem: vi.fn() }));
+const api = vi.hoisted(() => ({
+  addLibraryItem: vi.fn(),
+  changeLibraryItem: vi.fn(),
+  fetchLibraryItem: vi.fn(),
+}));
 vi.mock('../../../../../_api/library', () => api);
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 // The real action, without the server around it.
@@ -112,6 +116,7 @@ describe('writing a new page of the library', () => {
     expect(api.addLibraryItem.mock.calls).toEqual([
       [
         {
+          key: expect.any(String) as unknown,
           title: 'Our plan',
           description: null,
           content: { kind: 'page', pageId: PAGE },
@@ -120,5 +125,170 @@ describe('writing a new page of the library', () => {
       ],
     ]);
     expect(sent()).toEqual([{ title: 'Our new plan' }]);
+  });
+});
+
+describe('a new page whose first answer was lost', () => {
+  const keys = () => api.addLibraryItem.mock.calls.map(([body]) => (body as { key?: string }).key);
+
+  it('is sent again under the key it had, and the next new page under another', async () => {
+    api.addLibraryItem.mockResolvedValueOnce(LOST).mockResolvedValue({ ok: true, data: stored });
+    const shown = show();
+    act(() => shown.current.write());
+    await write(shown, 'Our plan', NEW_PAGE);
+    await close(shown);
+    act(() => shown.current.write());
+    await write(shown, 'Another', NEW_PAGE);
+
+    const [first, again, next] = keys();
+    expect(first).toMatch(/^[\da-f-]{36}$/);
+    expect(again).toBe(first);
+    expect(next).not.toBe(first);
+  });
+});
+
+describe('a new page that someone else changed after its first answer was lost', () => {
+  const theirs = () => pageItem('Theirs now');
+
+  /** The first try arrives without an answer, and the item is renamed before the second. */
+  async function retried() {
+    api.addLibraryItem.mockResolvedValueOnce(LOST).mockImplementation(async () => {
+      stored = theirs();
+      return { ok: true, data: stored };
+    });
+    const added = vi.fn();
+    const shown = renderHook(() => useLibraryPage(added, vi.fn())).result;
+    act(() => shown.current.write());
+    await write(shown, 'Our plan');
+    await write(shown, 'Our plan', NEW_PAGE);
+    return { shown, added };
+  }
+
+  it('stays open, says what it is called now, and overwrites nothing', async () => {
+    const { shown, added } = await retried();
+
+    expect(shown.current.open).not.toBeNull();
+    expect(shown.current.meanwhile).toMatch(/was changed after you opened this page.*“Theirs now”/);
+    expect(shown.current.meanwhile).toMatch(/Its words there are not these.*Done again/);
+    await write(shown, 'Our plan for spring', NEW_PAGE);
+    expect(sent()).toEqual([]);
+    expect(added).not.toHaveBeenCalled();
+  });
+
+  it('gives it what was written here once Done is chosen again', async () => {
+    const { shown, added } = await retried();
+    await close(shown);
+
+    expect(sent()).toEqual([{ title: 'Our plan', content: { kind: 'page', pageId: NEW_PAGE } }]);
+    expect(stored).toMatchObject({ title: 'Our plan', content: { pageId: NEW_PAGE } });
+    expect(shown.current.open).toBeNull();
+    expect(added).toHaveBeenCalledWith('Our plan');
+  });
+
+  it('does not send it by the Done that found the change', async () => {
+    api.addLibraryItem.mockResolvedValueOnce(LOST).mockImplementation(async () => {
+      stored = theirs();
+      return { ok: true, data: stored };
+    });
+    const shown = show();
+    act(() => shown.current.write());
+    await write(shown, 'Our plan');
+    await close(shown);
+
+    expect(shown.current.open).not.toBeNull();
+    expect(sent()).toEqual([]);
+  });
+});
+
+describe('a new page renamed here after its first answer was lost', () => {
+  /** The first try arrives without an answer, and the writer renames the page before the next. */
+  async function renamed() {
+    api.addLibraryItem.mockResolvedValueOnce(LOST).mockImplementation(async () => ({
+      ok: true,
+      data: stored,
+    }));
+    const shown = show();
+    act(() => shown.current.write());
+    await write(shown, 'Our plan');
+    await write(shown, 'Our plan for spring');
+    return shown;
+  }
+
+  it('saves the new name as a change of what the first try added', async () => {
+    const shown = await renamed();
+
+    expect(shown.current.meanwhile).toBeNull();
+    expect(sent()).toEqual([{ title: 'Our plan for spring', seenUpdatedAt: stored.updatedAt }]);
+    expect(stored.title).toBe('Our plan for spring');
+  });
+
+  it('stays open when the item was changed before that save landed', async () => {
+    api.changeLibraryItem.mockImplementation(async () => {
+      stored = pageItem('Theirs now');
+      return { ok: false, kind: 'conflict' };
+    });
+    api.fetchLibraryItem.mockImplementation(async () => ({ ok: true, data: stored }));
+
+    const shown = await renamed();
+
+    expect(shown.current.open).not.toBeNull();
+    expect(shown.current.meanwhile).toMatch(/was changed after you opened this page/);
+  });
+});
+
+describe('the change that follows a new page renamed here, when its answer is lost', () => {
+  const LATER = '2026-12-02T09:00:00.000Z';
+
+  /** As the API: a change of what was seen before is refused. */
+  const checked = async (id: string, body: UpdateLibraryItemBody) => {
+    const { seenUpdatedAt, ...changes } = body;
+    const isStale = seenUpdatedAt !== undefined && seenUpdatedAt !== stored.updatedAt;
+    if (isStale && changes.title !== stored.title) {
+      return { ok: false, kind: 'conflict' };
+    }
+    await change(id, changes);
+    stored = { ...stored, updatedAt: LATER };
+    return { ok: true, data: stored };
+  };
+
+  /** The first add and the change after it get no answer; `lands` says if that change arrived. */
+  async function lost(lands: boolean) {
+    api.addLibraryItem.mockResolvedValueOnce(LOST).mockImplementation(async () => ({
+      ok: true,
+      data: stored,
+    }));
+    api.fetchLibraryItem.mockImplementation(async () => ({ ok: true, data: stored }));
+    api.changeLibraryItem
+      .mockImplementationOnce(async (id: string, body: UpdateLibraryItemBody) => {
+        if (lands) {
+          await checked(id, body);
+        }
+        return LOST;
+      })
+      .mockImplementation(checked);
+    const shown = show();
+    act(() => shown.current.write());
+    await write(shown, 'Our plan');
+    await write(shown, 'Our plan for spring');
+    return shown;
+  }
+
+  it('is still checked, so what was saved there meanwhile stays', async () => {
+    const shown = await lost(false);
+    stored = { ...pageItem('Theirs now'), updatedAt: LATER };
+
+    await write(shown, 'Our plan for summer');
+
+    expect(stored.title).toBe('Theirs now');
+    expect(shown.current.meanwhile).toMatch(/was changed after you opened this page.*Theirs now/);
+  });
+
+  it('is followed by the next words when it did arrive', async () => {
+    const shown = await lost(true);
+
+    await write(shown, 'Our plan for summer');
+
+    expect(shown.current.meanwhile).toBeNull();
+    expect(stored.title).toBe('Our plan for summer');
   });
 });

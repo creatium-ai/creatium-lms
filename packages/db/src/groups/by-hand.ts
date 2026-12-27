@@ -1,6 +1,6 @@
 import { type AuditActor, type AuditEvent, recordAudit, type Transaction } from '../audit.js';
 import { type GroupField } from '../audit-groups.js';
-import { inSmallLetters, sameId } from '../courses/sample.js';
+import { inSmallLetters, sameId } from '../same-id.js';
 import { groups } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { createGroup, deleteGroup, updateGroup } from './change.js';

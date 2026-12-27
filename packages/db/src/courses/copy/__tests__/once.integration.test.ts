@@ -8,7 +8,7 @@ import { auditEvents, courses } from '../../../schema.js';
 import { deleteCourse } from '../../delete.js';
 import { deleteCourseForGood } from '../../delete-for-good.js';
 import { restoreCourse } from '../../restore.js';
-import { sameId } from '../../sample.js';
+import { sameId } from '../../../same-id.js';
 import { copyCourse } from '../index.js';
 import { copyIdOf, madeBefore } from '../once.js';
 import { pausedBeforeSecondRead } from './paused-read.js';

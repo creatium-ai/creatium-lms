@@ -30,8 +30,8 @@ async function lessonPage() {
   return page;
 }
 
-async function added(pageId: string) {
-  const item = { title, description: null, thumbnailUrl: null, content: { ...PAGE, pageId } };
+async function added(pageId: string, key?: string) {
+  const item = { key, title, description: null, thumbnailUrl: null, content: { ...PAGE, pageId } };
   const stored = await addLibraryItem(t.db, unnamed(org), item);
   if (typeof stored === 'string') {
     throw new Error('it was refused');
@@ -91,8 +91,20 @@ describe('a page of the library', () => {
   });
 });
 
+const pages = () => t.db.$count(lessonPages);
+
+it('a try that arrives again leaves no copy of a page behind', async () => {
+  const { pageId } = await lessonPage();
+  const key = randomUUID();
+  const first = await added(pageId, key);
+  expect(first.pageId).not.toBe(pageId);
+  const before = await pages();
+
+  expect(await added(pageId, key)).toMatchObject({ id: first.id, pageId: first.pageId });
+  expect(await pages()).toBe(before);
+});
+
 describe('a change that is refused leaves no copy of a page behind', () => {
-  const pages = () => t.db.$count(lessonPages);
   const EARLIER = new Date('2026-01-01T00:00:00Z');
 
   it('when someone else changed the library item meanwhile', async () => {

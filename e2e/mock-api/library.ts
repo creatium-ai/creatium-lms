@@ -10,6 +10,7 @@ import type {
 } from '@open-lms/contracts';
 import { failure, type Answer } from './answers.ts';
 import { LIBRARY_ITEMS, manyLinks } from './library-data.ts';
+import { madeOnce } from './made-once.ts';
 import { withAddress } from './lti-tools.ts';
 import { permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
 
@@ -112,18 +113,21 @@ function stored(content: NewContent): LibraryItem['content'] {
   return content.kind === 'video' ? { ...content, file: null } : content;
 }
 
-function add({ items }: State, body: AddLibraryItemBody): Answer {
-  const now = new Date().toISOString();
-  const item: LibraryItem = {
-    ...body,
-    content: stored(body.content),
-    id: randomUUID(),
-    usedInCourses: 0,
-    archivedAt: null,
-    createdAt: now,
-    updatedAt: now,
-  };
-  items.unshift(item);
+function add(state: State, token: string, { key, ...body }: AddLibraryItemBody): Answer {
+  const item = madeOnce(state.items, key && `${token} ${key}`, () => {
+    const now = new Date().toISOString();
+    const made: LibraryItem = {
+      ...body,
+      content: stored(body.content),
+      id: randomUUID(),
+      usedInCourses: 0,
+      archivedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    state.items.unshift(made);
+    return made;
+  });
   return { status: CREATED, body: item };
 }
 
@@ -180,7 +184,7 @@ async function answer(req: IncomingMessage, url: URL): Promise<Answer> {
     return change(state, req, url.pathname);
   }
   return req.method === 'POST'
-    ? add(state, (await readJson(req)) as AddLibraryItemBody)
+    ? add(state, caller.token, (await readJson(req)) as AddLibraryItemBody)
     : list(state, caller.token, url.searchParams);
 }
 

@@ -12,7 +12,10 @@ interface SaveNoteProps extends WritingScreenProps {
   isStuck: boolean;
 }
 
-function statusOf({ writing: { state }, pictures, isStuck }: SaveNoteProps) {
+function statusOf({ writing: { state }, pictures, isStuck, meanwhile }: SaveNoteProps) {
+  if (meanwhile) {
+    return { text: meanwhile };
+  }
   const hint = pictures.isAdding ? C.adding : pictures.problem;
   if (isStuck) {
     return { text: state === 'saved' ? C.notKept : STATE_TEXT[state] };

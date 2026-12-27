@@ -112,6 +112,7 @@ describe('adding a tool', () => {
     await press('Add tool');
     expect(addToolAction).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'Practice coach', allowedFields: ['roles'] }),
+      false,
     );
     expect(await screen.findByRole('dialog', { name: 'Practice coach is added' })).toBeTruthy();
     const addresses = dialog().getByRole('group', { name: 'Our addresses for Practice coach' });
@@ -246,6 +247,7 @@ describe('the custom parameters of a tool', () => {
     await press('Add tool');
     expect(addToolAction).toHaveBeenCalledWith(
       expect.objectContaining({ custom: { level: 'beginner', courseId: '7' } }),
+      false,
     );
   });
 
@@ -349,5 +351,24 @@ describe('the rest of the menu', () => {
     expect((await screen.findByRole('alert')).textContent).toMatch(
       /because a course or the library opens it/,
     );
+  });
+});
+
+describe('adding a tool after an answer that was lost', () => {
+  it('sends it again under the same key', async () => {
+    vi.mocked(addToolAction)
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue({ kind: 'added', tool: aTool() });
+    list([]);
+    await fill();
+    await press('Add tool');
+    await press('Add tool');
+
+    const keys = vi
+      .mocked(addToolAction)
+      .mock.calls.map(([body]) => (body as { addKey?: string }).addKey);
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toMatch(/^[\da-f-]{36}$/);
+    expect(keys[1]).toBe(keys[0]);
   });
 });

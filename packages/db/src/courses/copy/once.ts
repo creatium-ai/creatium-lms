@@ -1,7 +1,7 @@
 import { type AuditActor, type Transaction } from '../../audit.js';
 import { type CourseRow } from '../content-values.js';
 import { madeBefore as courseMadeBefore } from '../made-once.js';
-import { inSmallLetters, sameId } from '../sample.js';
+import { inSmallLetters, sameId } from '../../same-id.js';
 
 /**
  * The id the copy of one press has: the same person asking again for the same course with the same
