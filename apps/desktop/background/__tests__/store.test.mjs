@@ -59,13 +59,16 @@ test('paused reminders survive restart without showing courses before verificati
 
 test('each damaged file is kept intact and the next start reads the repaired settings', (t) => {
   const { file, backups } = fixture(t);
-  const originals = ['{"sites":[', 'null', '[]', '{"sites":true}', '{"sites":[null,3]}'];
+  const originals = ['', '{"sites":[', 'null', '[]', '{"sites":true}', '{"sites":[null,3]}'];
+  assert.equal(openStore(file).recovered, false);
   for (const text of originals) {
     writeFileSync(file, text);
     const store = openStore(file);
     assert.deepEqual(store.data, { sites: [] });
-    store.commit();
-    assert.deepEqual(openStore(file).data, store.data);
+    assert.equal(store.recovered, true);
+    const next = openStore(file);
+    assert.equal(next.recovered, false);
+    assert.deepEqual(next.data, store.data);
   }
   assert.deepEqual(backups().sort(), originals.sort());
 });

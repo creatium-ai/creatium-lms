@@ -164,8 +164,15 @@ export async function lookup({ origin, words, selection }, scope) {
   }
 }
 
+function savedHome(data) {
+  return data?.id && !data.signedOut ? { rows: [{ title: 'Open' }] } : null;
+}
+
 export async function search(site, words, selection) {
-  if (!site || site.win.isDestroyed()) {
+  if (!site?.win) {
+    return savedHome(site?.saved?.data);
+  }
+  if (site.win.isDestroyed()) {
     return null;
   }
   const { win, origin } = site;

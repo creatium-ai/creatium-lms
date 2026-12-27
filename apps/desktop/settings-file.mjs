@@ -50,13 +50,15 @@ export function openSettings(file, clean) {
     const parsed = parse(previous);
     data = clean(parsed);
     let saved = JSON.stringify(data);
-    if (previous && !isDeepStrictEqual(parsed, data)) {
+    const recovered = Boolean(previous && !isDeepStrictEqual(parsed, data));
+    if (recovered) {
       // Keep the original bytes before publishing the recovered settings.
       writeFileSync(file + '.damaged-' + randomUUID(), previous, create);
       previous = replace(file, saved, previous);
     }
     return {
       data,
+      recovered,
       save(value) {
         const json = JSON.stringify(value);
         if (json !== saved || !previous) {

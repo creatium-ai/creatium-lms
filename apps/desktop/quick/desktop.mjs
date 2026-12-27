@@ -9,7 +9,7 @@ import { bindShortcut, configure, file, local } from './settings.mjs';
 
 const sites = new Set();
 const latest = new Latest();
-let panel, active, selected, choose;
+let panel, active, selected, background;
 let quitting = false;
 let requested = false;
 
@@ -27,8 +27,8 @@ function dismiss() {
 function signIn() {
   const site = selected;
   dismiss();
-  if (!site || site.win.isDestroyed()) {
-    return choose();
+  if (!site?.win || site.win.isDestroyed()) {
+    return background.select();
   }
   reveal(site.win);
   void site.win.loadURL(site.origin + '/auth/sign-in').catch(() => {});
@@ -44,7 +44,11 @@ async function visit(index) {
   if (!hit || !selected) {
     return;
   }
-  const { win, origin } = selected;
+  const { win, origin, saved } = selected;
+  if (saved) {
+    dismiss();
+    return background.open(saved);
+  }
   const access = await search(selected, '', { ...hit, id: answer.id });
   if (answer !== latest.answer) {
     return;
@@ -108,7 +112,7 @@ function prepare() {
 }
 
 function reset() {
-  const page = selected?.win.webContents;
+  const page = selected?.win?.webContents;
   const name = page && siteName(page.getTitle(), page.getURL(), selected.origin);
   panel.webContents.send('reset', name || 'Your LMS');
 }
@@ -118,7 +122,7 @@ function show() {
   if (!panel) {
     prepare();
   }
-  selected = active;
+  selected = active ?? { saved: background.active() };
   latest.clear();
   const { workArea: area } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
   const width = Math.min(650, area.width - 16);
@@ -135,8 +139,8 @@ function show() {
   reveal(panel);
 }
 
-export function dismissQuick(win) {
-  if (selected && selected.win === win) {
+export function dismissQuick(target) {
+  if (target && (selected?.win ?? selected?.saved) === target) {
     dismiss();
   }
 }
@@ -181,17 +185,14 @@ export const quickMenu = [
 ];
 
 function closeIfAlone() {
-  if (
-    panel &&
-    !panel.isDestroyed() &&
-    BrowserWindow.getAllWindows().every((win) => win === panel)
-  ) {
+  const alone = BrowserWindow.getAllWindows().every((win) => win === panel);
+  if (panel && !panel.isDestroyed() && alone) {
     panel.destroy();
   }
 }
 
-export function registerQuick(selectSite, chooser) {
-  choose = selectSite;
+export function registerQuick(appBackground, chooser) {
+  background = appBackground;
   app.on('before-quit', () => {
     quitting = true;
   });

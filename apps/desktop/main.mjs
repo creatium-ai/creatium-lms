@@ -1,7 +1,7 @@
 import path from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
-import { app, ipcMain, Menu } from 'electron';
+import { app, dialog, ipcMain, Menu } from 'electron';
 import { checkUpdates } from './updates/desktop.mjs';
 import { attachQuick, quickMenu, registerQuick } from './quick/desktop.mjs';
 import { siteAddress } from './address.mjs';
@@ -131,6 +131,11 @@ if (!app.requestSingleInstanceLock()) {
     fromLauncher('connect', connect);
     fromLauncher('addresses', () => background.labels());
     background.start();
-    registerQuick(selectSite, chooser);
+    registerQuick(background, chooser);
+    if (background.store.recovered) {
+      void dialog.showMessageBox({
+        message: 'Some LMS settings were damaged. We saved a copy and restored what we could.',
+      });
+    }
   });
 }

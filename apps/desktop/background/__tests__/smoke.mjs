@@ -45,7 +45,9 @@ const server = createServer((request, response) => {
 });
 
 async function launch(text, check) {
-  await writeFile(join(profile, 'background.json'), text);
+  if (text !== undefined) {
+    await writeFile(join(profile, 'background.json'), text);
+  }
   const app = await electron.launch({
     executablePath,
     args: [join(import.meta.dirname, 'profile.mjs'), '--hidden', '--user-data-dir=' + profile],
@@ -229,6 +231,30 @@ async function checkReminder(app, page, handle) {
   }
 }
 
+async function checkSavedHome(app, launcher, site) {
+  requests.length = 0;
+  const quick = await openTool(app, launcher, 'quick-open');
+  const option = quick.getByRole('option');
+  await expect(option.locator('strong')).toHaveText('Open');
+  await quick.getByRole('combobox').fill('notes');
+  await expect(option.locator('strong')).toHaveText('Open');
+  assert.deepEqual(requests, []);
+  const opened = app.waitForEvent('window', { timeout: 15000 });
+  await option.click();
+  const home = await opened;
+  await expect(home).toHaveURL(site.address);
+  await expect(home.getByRole('heading')).toHaveText('Course list');
+  assert.equal(await home.evaluate(() => 'quick' in window), false);
+  const win = await app.browserWindow(home);
+  assert.ok(
+    await app.evaluate(
+      ({ session }, { win, partition }) => win.webContents.session === session.fromPartition(partition),
+      { win, partition: 'lms-' + site.partition },
+    ),
+  );
+  assert.ok(!requests.some((url) => url.startsWith('/learner-api/')));
+}
+
 async function checkQuickOpen(app, firstMonitor, second) {
   const send = (response) => {
     const items = [{ available: true, course: { id: firstId, title: 'Field notes' } }];
@@ -260,10 +286,6 @@ async function checkQuickOpen(app, firstMonitor, second) {
 async function checkLinks(app, page, address, origin) {
   await app.evaluate(({ dialog }) => {
     dialog.messages = [];
-    dialog.showMessageBox = async (...args) => {
-      dialog.messages.push(args.at(-1).message);
-      return { response: 0 };
-    };
   });
   const follow = (route) =>
     app.evaluate(
@@ -296,12 +318,20 @@ try {
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const origin = 'http://127.0.0.1:' + server.address().port;
-  await launch('{"sites":[', async (_app, launcher) => {
-    assert.deepEqual(await launcher.evaluate(() => window.desktop.addresses()), []);
-  });
+  const notice = 'Some LMS settings were damaged. We saved a copy and restored what we could.';
+  for (const text of ['', '{"sites":[', undefined]) {
+    await launch(text, async (app, launcher) => {
+      assert.deepEqual(await launcher.evaluate(() => window.desktop.addresses()), []);
+      const messages = await app.evaluate(({ dialog }) => dialog.messages);
+      assert.deepEqual(messages, text === undefined ? [] : [notice]);
+    });
+  }
   await launch('{"sites":[]}', (app, launcher) => checkCourseLists(app, launcher, origin));
   const one = { ...newSite(origin + '/one'), id: firstId };
   const two = { ...newSite(origin + '/two'), id: secondId };
+  await launch(JSON.stringify({ sites: [one, two], active: two.address }), (app, launcher) =>
+    checkSavedHome(app, launcher, two),
+  );
   const sites = [{ ...one, rows: true }, { ...one, address: origin + '/other' }, two];
   await launch(JSON.stringify({ sites }), async (app, launcher) => {
     const saved = await launcher.evaluate(() => window.desktop.addresses());

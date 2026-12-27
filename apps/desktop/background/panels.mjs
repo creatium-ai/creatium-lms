@@ -72,7 +72,7 @@ export function notifications(site) {
 }
 
 export function closePanels(site) {
-  dismissQuick(site.window);
+  dismissQuick(site.window ?? site);
   site.today?.destroy();
   site.editor?.destroy();
 }

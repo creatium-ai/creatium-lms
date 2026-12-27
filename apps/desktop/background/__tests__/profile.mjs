@@ -1,6 +1,12 @@
 import { join } from 'node:path';
-import { app } from 'electron';
+import { app, dialog } from 'electron';
 import { Background } from '../desktop.mjs';
+
+dialog.messages = [];
+dialog.showMessageBox = async (...args) => {
+  dialog.messages.push(args.at(-1).message);
+  return { response: 0 };
+};
 
 // Load the fixture profile while keeping hidden windows and temporary sessions.
 const start = Background.prototype.start;

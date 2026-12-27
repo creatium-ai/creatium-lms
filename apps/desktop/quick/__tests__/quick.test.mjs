@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { URL } from 'node:url';
 import { DEFAULT, Latest, Shortcut } from '../shortcut.mjs';
-import { lookup } from '../search.mjs';
+import { lookup, search } from '../search.mjs';
 import { company, courseId, data, itemId, other } from './fixture.mjs';
 
 test('a conflict never releases the previous shortcut and disabling removes only ours', () => {
@@ -76,6 +76,15 @@ function setup(status) {
   };
 }
 const words = 'Safety';
+test('Quick open offers the saved home only for a signed-in LMS without a window', async () => {
+  const saved = { data: { id: company } };
+  assert.deepEqual(await search({ saved }, words), { rows: [{ title: 'Open' }] });
+  saved.data.signedOut = true;
+  assert.equal(await search({ saved }, words), null);
+  assert.equal(await search({ saved: { data: {} } }, words), null);
+  assert.equal(await search(undefined, words), null);
+});
+
 test('Quick open stops before requesting a course cursor twice', async () => {
   setup(200);
   const cursors = ['one', 'two', 'one'];
