@@ -83,7 +83,7 @@ function registerCreate(api: Api, db: () => Database, lti: () => LtiContext): vo
     body: CreateCourseBody,
     response: Course,
     status: 201,
-    errors: ['lti_unavailable'],
+    errors: ['lti_unavailable', 'company_categories_limit'],
     handler: async ({ principal, requestId, body, log }) => {
       if (body.content?.kind === 'video' && body.content.url === undefined) {
         throw new ApiError('conflict', REFUSED.no_file);
@@ -132,7 +132,7 @@ function registerChange(api: Api, db: () => Database, lti: () => LtiContext): vo
     params: CourseParams,
     body: UpdateCourseBody,
     response: Course,
-    errors: ['lti_unavailable'],
+    errors: ['lti_unavailable', 'company_categories_limit'],
     handler: async ({ principal, requestId, params, body, log }) => {
       const { content, was } = body;
       const changes = {
