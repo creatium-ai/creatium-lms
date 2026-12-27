@@ -83,7 +83,7 @@ function useTabPages(tab: SettingsTabKey, desktopApp?: boolean) {
     pages.push({
       key: 'desktop',
       label: 'Desktop app',
-      path: '/admin/settings/desktop',
+      path: '/admin/settings/general/desktop',
       icon: 'openOut',
       summary: 'Download for Windows or Mac.',
     });

@@ -11,6 +11,7 @@ import s from './desktop.module.css';
 
 interface Props {
   files: Release;
+  initial?: Device;
   address: string;
   link: string;
   admin: boolean;
@@ -71,7 +72,7 @@ function Admin({ initial, link, phone }: { initial: boolean; link: string; phone
   );
 }
 
-function WindowBar({ platform, name }: { name: string; platform: Device | undefined }) {
+function WindowBar({ platform, name }: { name: string; platform: Device }) {
   const mac = platform === 'apple' || platform === 'intel';
   return (
     <div className={s.bar}>
@@ -111,11 +112,7 @@ function Features() {
   );
 }
 
-function Actions({
-  files,
-  link,
-  platform,
-}: Pick<Props, 'files' | 'link'> & { platform: Device | undefined }) {
+function Actions({ files, link, platform }: Pick<Props, 'files' | 'link'> & { platform: Device }) {
   const phone = platform === 'phone';
   return (
     <div className={s.actions}>
@@ -123,14 +120,13 @@ function Actions({
         <h2>{files.name ?? 'Your LMS'} for your computer</h2>
         <p>Your courses, reminders and due dates in one app.</p>
       </div>
-      {!platform ? <span role="status">Loading…</span> : null}
       {phone ? (
         <div className={s.phone}>
           <strong>Open this page on your computer</strong>
           <Copy text={link} label="Copy link" />
         </div>
       ) : null}
-      {platform && platform !== 'phone' ? <Files files={files} platform={platform} /> : null}
+      {platform !== 'phone' ? <Files files={files} platform={platform} /> : null}
     </div>
   );
 }
@@ -160,8 +156,9 @@ function Controls({
   );
 }
 
-export function Download({ files, address, admin, children, visible, link }: Props) {
-  const [platform, set] = useState<Device>();
+export function Download(props: Props) {
+  const { files, address, admin, children, visible, link } = props;
+  const [platform, set] = useState<Device>(props.initial ?? 'other');
   useEffect(() => {
     void device().then(set);
   }, []);
@@ -184,9 +181,7 @@ export function Download({ files, address, admin, children, visible, link }: Pro
         <Actions files={files} link={link} platform={platform} />
       </div>
       <Features />
-      {platform ? (
-        <Controls admin={admin} visible={visible} address={address} link={link} phone={phone} />
-      ) : null}
+      <Controls admin={admin} visible={visible} address={address} link={link} phone={phone} />
     </section>
   );
 }

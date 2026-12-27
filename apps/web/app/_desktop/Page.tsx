@@ -1,3 +1,4 @@
+import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { currentTheme } from '../(learner)/_themes/current';
 import { loadBrand } from '../_api/brand';
@@ -5,6 +6,7 @@ import { companyAddresses } from '../_api/company';
 import { STANDARD_LOOK } from '../_brand/palette';
 import { learnersLink } from '../_lms/learners-link';
 import { Preview } from '../admin/(shell)/brand/_screen/Preview';
+import { classify } from './device';
 import { Download } from './Download';
 import { release } from './release';
 
@@ -21,6 +23,7 @@ export async function desktopPage(admin: boolean) {
   if (!address || brand.isUnread) {
     return <p role="alert">Couldn’t load your LMS. Refresh to try again.</p>;
   }
+  const agent = (await headers()).get('user-agent') ?? '';
   const site = new URL(address);
   const link = new URL('/settings/desktop', site);
   if (companyAddresses()) {
@@ -28,6 +31,7 @@ export async function desktopPage(admin: boolean) {
   }
   return (
     <Download
+      initial={classify(agent, 0)}
       files={files}
       address={address}
       link={link.href}

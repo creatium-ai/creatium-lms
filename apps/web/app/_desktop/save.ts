@@ -20,6 +20,6 @@ export async function changeVisibility(visible: boolean) {
     return false;
   }
   revalidatePath('/settings', 'layout');
-  revalidatePath('/admin/settings/desktop');
+  revalidatePath('/admin/settings/general/desktop');
   return true;
 }

@@ -73,3 +73,17 @@ it('gives phones a link and keeps a failed admin choice unchanged', async () => 
   await screen.findByRole('switch', { checked: true });
   expect(changeVisibility).toHaveBeenCalledWith(true);
 });
+
+it('shows the server choice immediately and refines a Mac choice after hydration', async () => {
+  vi.mocked(device).mockResolvedValue('intel');
+  const props = { files, address, link, admin: false, visible: false };
+  render(
+    <Download {...props} initial="apple">
+      Preview
+    </Download>,
+  );
+  const button = screen.getByRole('link', { name: 'Download for Mac' });
+  expect(button.getAttribute('href')).toBe(base + files.apple.name);
+  await screen.findByText('Mac with Apple chip');
+  expect(button.getAttribute('href')).toBe(base + files.intel.name);
+});
