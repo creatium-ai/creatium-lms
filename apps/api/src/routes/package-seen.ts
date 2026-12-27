@@ -7,6 +7,7 @@ import {
   type PackageSeen as WasSeen,
   packagesPlayed,
   type PackageTarget,
+  type ReadModules,
   type ShownItem,
   type ShownPackages,
 } from '@open-lms/db';
@@ -23,6 +24,17 @@ interface Shown extends WasSeen {
   target?: PackageTarget;
 }
 
+/** What the lesson, or the whole course, opens now. Undefined: the upload is refused at its end. */
+function openedAt({ modules }: ReadModules, itemId: string | undefined) {
+  const isDivided = modules.some(({ title }) => title !== null);
+  if (isDivided && itemId === undefined) {
+    return undefined;
+  }
+  const items = modules.flatMap((module) => module.items);
+  const item = itemId === undefined ? items[0] : items.find(({ id }) => id === itemId);
+  return { itemId: isDivided && item ? item.id : null, kind: item?.kind ?? null };
+}
+
 /** Asked before the file is read. It is asked again when the package takes its place. */
 export async function assertNotReplaced(
   db: Database,
@@ -33,16 +45,8 @@ export async function assertNotReplaced(
     return;
   }
   const course = await findCourseModules(db, actor.organisationId, courseId);
-  const modules = course?.modules ?? [];
-  const isDivided = modules.some(({ title }) => title !== null);
-  if (isDivided && !target) {
-    // Refused at the end for having modules, whatever is in them.
-    return;
-  }
-  const items = modules.flatMap((module) => module.items);
-  const item = target ? items.find(({ id }) => id === target.itemId) : items[0];
-  const place = { courseId, itemId: isDivided && item ? item.id : null, kind: item?.kind ?? null };
-  if (await isPackageReplaced(db, { ...place, packageSeen, actor })) {
+  const opened = course && openedAt(course, target?.itemId);
+  if (opened && (await isPackageReplaced(db, { courseId, ...opened, packageSeen, actor }))) {
     throw packageChanged();
   }
 }

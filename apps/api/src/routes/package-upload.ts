@@ -55,6 +55,16 @@ function receiver<L extends Launchable, R extends PackageRow, S>(
 // The database writes ids in lower case, and here they are compared as text.
 const lower = (id: string): string => id.toLowerCase();
 
+const inModule = ({ courseId, moduleId }: ModuleParams): Place => ({
+  courseId: lower(courseId),
+  target: { moduleId: lower(moduleId) },
+});
+const atItem = ({ courseId, itemId }: ItemParams, seen: PackageSeen): Place => ({
+  courseId: lower(courseId),
+  target: { itemId: lower(itemId) },
+  packageSeen: seenOf(seen),
+});
+
 interface ItemRoute<P, Q> {
   method: 'post' | 'put';
   path: string;
@@ -118,10 +128,7 @@ export function registerPackageUpload<L extends Launchable, R extends PackageRow
     path: '/courses/:courseId/modules/:moduleId',
     params: ModuleParams,
     errors: [...ERRORS, 'module_full', 'course_full'],
-    placeOf: ({ courseId, moduleId }) => ({
-      courseId: lower(courseId),
-      target: { moduleId: lower(moduleId) },
-    }),
+    placeOf: inModule,
   });
   registerItemUpload(api, db, upload, receive, {
     method: 'put',
@@ -129,10 +136,6 @@ export function registerPackageUpload<L extends Launchable, R extends PackageRow
     params: ItemParams,
     query: PackageSeen,
     errors: ERRORS,
-    placeOf: ({ courseId, itemId }, seen) => ({
-      courseId: lower(courseId),
-      target: { itemId: lower(itemId) },
-      packageSeen: seenOf(seen),
-    }),
+    placeOf: atItem,
   });
 }
