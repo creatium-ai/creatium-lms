@@ -49,6 +49,14 @@ describe('the writing screen', () => {
     expect(told.onWritten).toHaveBeenCalledWith({ title: 'Safety first', pageId: ONE });
   });
 
+  it('cuts a long title between two characters', async () => {
+    show({ title: `${'a'.repeat(199)}🧗`, pageId: ONE });
+    await body();
+    await press(C.done);
+    const title = 'a'.repeat(199);
+    await waitFor(() => expect(told.onWritten).toHaveBeenCalledWith({ title, pageId: ONE }));
+  });
+
   it('moves between matches with Enter in either field', async () => {
     show({ title: 'Kept', pageId: ONE });
     const page = await body();

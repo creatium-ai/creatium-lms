@@ -20,6 +20,8 @@ export const MAX_COMMENT = 4000;
 // Postgres text cannot hold a NUL, so one is refused here instead of failing when it is stored.
 const storable = (text: string): boolean => !text.includes('\0');
 const NUL_REFUSED = 'must not contain a NUL character';
+// What a cut through the middle of an emoji leaves.
+const HALF_A_CHARACTER = /[\uD800-\uDBFF]$/;
 
 // The format allows times Postgres refuses: a year 0, an offset past any real one (14 hours is the
 // furthest in use), or endless fractions of a second.
@@ -38,7 +40,7 @@ export const Score = z
     comment: z
       .string()
       .refine(storable, NUL_REFUSED)
-      .transform((text) => text.slice(0, MAX_COMMENT))
+      .transform((text) => text.slice(0, MAX_COMMENT).replace(HALF_A_CHARACTER, ''))
       .optional(),
     timestamp: z.iso.datetime({ offset: true }).max(MAX_TIMESTAMP).regex(STORABLE_TIME),
     activityProgress: z.enum(ACTIVITY_PROGRESS),

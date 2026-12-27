@@ -1,3 +1,4 @@
+import { cutText } from '@open-lms/contracts';
 import { LIBRARY_COPY } from '../_library/copy';
 import { coursePath, type CourseCard } from '../_course/model';
 import {
@@ -32,7 +33,7 @@ export interface Area {
 
 /** The report's address. `course` helps the page find the title, which the API lists by search. */
 export const reportPath = ({ id, title }: Pick<CourseCard, 'id' | 'title'>): string =>
-  `${PROGRESS_PATH}/${encodeURIComponent(id)}?${new URLSearchParams({ course: title.slice(0, 100) })}`;
+  `${PROGRESS_PATH}/${encodeURIComponent(id)}?${new URLSearchParams({ course: cutText(title, 100) })}`;
 
 export const AREAS: Readonly<Record<AreaName, Area>> = {
   library: {
