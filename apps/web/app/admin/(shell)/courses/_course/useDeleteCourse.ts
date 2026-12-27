@@ -20,13 +20,24 @@ export interface Deleting {
   confirm: () => Promise<void>;
 }
 
+/** Whether the course is published: as the page has it, or as a refusal told before that. */
+function usePublished({ published }: Course) {
+  const [isTold, setIsTold] = useState(false);
+  if (published && isTold) {
+    // The page has caught up. From here on it says so itself, also when that changes again.
+    setIsTold(false);
+  }
+  return { published: published || isTold, learn: () => setIsTold(true) };
+}
+
 /**
  * Deletes one course, then goes back to its list. `onLeaving` is told from the moment the delete is
  * sent: the page may then find no course before it leaves.
  */
 export function useDeleteCourse(course: Course, onLeaving: (leaving: boolean) => void): Deleting {
   const router = useRouter();
-  const { id, published } = course;
+  const { id } = course;
+  const { published, learn } = usePublished(course);
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<{ text: string; published: boolean } | null>(null);
   const sending = useRef(false);
@@ -38,7 +49,7 @@ export function useDeleteCourse(course: Course, onLeaving: (leaving: boolean) =>
     setBusy(true);
     setRefusal(null);
     onLeaving(true);
-    const result = await deleteCourseAction(id).catch((): DeleteResult => ({
+    const result = await deleteCourseAction(id, published).catch((): DeleteResult => ({
       kind: 'unreachable',
     }));
     if (result.kind === 'deleted') {
@@ -49,6 +60,11 @@ export function useDeleteCourse(course: Course, onLeaving: (leaving: boolean) =>
     sending.current = false;
     setBusy(false);
     onLeaving(false);
+    if (result.kind === 'published_meanwhile') {
+      learn();
+      setRefusal({ text: C.published, published: true });
+      return;
+    }
     const conflict = published ? C.keptPublished : C.keptDraft;
     setRefusal({ text: failureText(result, conflict), published });
   };
