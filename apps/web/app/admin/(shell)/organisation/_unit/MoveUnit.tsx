@@ -11,9 +11,10 @@ import { placeOf } from '../_copy/org-tree';
 import { ChangeDialog } from '../_parts/ChangeDialog';
 import { groupKeyOf } from '../_tree/tree-state';
 import { useOrgTree } from '../_tree/TreeProvider';
+import { heardOf } from './changed-by-others';
 import { TO_TOP, type Place } from './move-options';
 import { PlacePicker } from './PlacePicker';
-import { heardOf, useUnitChange } from './useUnitChange';
+import { useUnitChange } from './useUnitChange';
 
 interface Placed {
   parentId: string | null;

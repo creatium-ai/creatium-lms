@@ -9,8 +9,9 @@ import { useSeen } from '../../../_form/useSeen';
 import { DONE_COPY } from '../_copy/changes';
 import { ChangeDialog } from '../_parts/ChangeDialog';
 import { useOrgTree } from '../_tree/TreeProvider';
+import { heardOf } from './changed-by-others';
 import { useName } from './useName';
-import { heardOf, useUnitChange } from './useUnitChange';
+import { useUnitChange } from './useUnitChange';
 
 interface Named {
   name: string;
