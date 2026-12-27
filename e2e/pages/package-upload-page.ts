@@ -77,7 +77,7 @@ export class PackageUploadPage {
 
   /** What the course has could not be read, so nothing can be chosen. */
   get unread(): Locator {
-    return this.part('This course could not be read');
+    return this.text('This course could not be read');
   }
 
   get chooseFile(): Locator {
