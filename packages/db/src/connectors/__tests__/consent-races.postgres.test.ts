@@ -136,6 +136,17 @@ describe.skipIf(!url)('a no to a source at the same moment as', { timeout: 60_00
     expect(await allowed()).toEqual([]);
   });
 
+  it('a yes that was asked for later and saved sooner still counts', async () => {
+    await db.transaction(async (tx) => {
+      // Its transaction is open before the yes begins, and holds nothing yet.
+      await tx.select().from(consents).where(eq(consents.userId, me.id));
+      await allow('linear');
+      await refuse(TICKETS, tx);
+    });
+
+    expect(await allowed()).toEqual([]);
+  });
+
   it('their account being closed to them still counts', async () => {
     await allow('linear');
     const { id } = me;
