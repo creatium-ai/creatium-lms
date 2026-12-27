@@ -1,4 +1,5 @@
 import { styled } from '@mui/material/styles';
+import { WINDOW_TOP } from '../../../theme/tokens/additive/breakpoints';
 import { focusRing, quick, resetButton } from '../../internal';
 import { railRoom, railSpace } from './railRoom';
 import { skin } from '../../internal/skin';
@@ -19,7 +20,7 @@ export const SidebarPanel = styled('div')(({ theme }) => {
   const { frame } = additive.shell;
   return {
     position: 'sticky',
-    top: frame,
+    top: `calc(${WINDOW_TOP} + ${frame}px)`,
     display: 'flex',
     flexDirection: 'column',
     height: `calc(${SHELL_HEIGHT} - ${frame * 2}px)`,

@@ -1,5 +1,5 @@
 import type { CSSObject, Theme } from '@mui/material/styles';
-import { SHORT_SCREEN, type MakerSkin } from '@open-lms/maker-ui';
+import { SHORT_SCREEN, WINDOW_TOP, type MakerSkin } from '@open-lms/maker-ui';
 import { firstMain, firstShell } from './first-paint';
 import { companyGround, companyPhoto, paperGround } from './ground';
 
@@ -67,9 +67,9 @@ const shellMain = (theme: Theme): CSSObject => {
  */
 const clearOfTopBar = ({ maker }: Theme): CSSObject => ({
   'html:has(&[data-layout="phone"]:not([data-chrome="none"]))': {
-    scrollPaddingTop: `calc(${maker.additive.shell.phoneBarHeight}px + env(safe-area-inset-top, 0px))`,
+    scrollPaddingTop: `calc(${maker.additive.shell.phoneBarHeight}px + ${WINDOW_TOP} + env(safe-area-inset-top, 0px))`,
     // On its side the bar scrolls away with the page.
-    [SHORT_SCREEN]: { scrollPaddingTop: 0 },
+    [SHORT_SCREEN]: { scrollPaddingTop: WINDOW_TOP },
   },
 });
 

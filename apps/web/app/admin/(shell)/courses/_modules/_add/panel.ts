@@ -1,7 +1,7 @@
 'use client';
 
 import { alpha, styled, type CSSObject, type Theme } from '@mui/material/styles';
-import { Dialog, SHORT_SCREEN } from '@open-lms/maker-ui';
+import { Dialog, SHORT_SCREEN, WINDOW_HEIGHT } from '@open-lms/maker-ui';
 
 const part = (name: string): string => `& [data-overlay="${name}"]`;
 
@@ -35,8 +35,8 @@ const sections = (theme: Theme): CSSObject => ({
 /** A phone keeps a strip of the page above it, so it reads as something over that page. */
 const phone: CSSObject = {
   alignSelf: 'end',
-  height: 'calc(100dvh - 24px)',
-  maxHeight: 'calc(100dvh - 24px)',
+  height: `calc(${WINDOW_HEIGHT} - 24px)`,
+  maxHeight: `calc(${WINDOW_HEIGHT} - 24px)`,
   borderRadius: '28px 28px 0 0',
   [part('title')]: { fontSize: 23 },
   '&[data-dividers] > *': { paddingInline: 20 },
@@ -55,8 +55,8 @@ const side = (name: 'left' | 'right'): string => `max(20px, env(safe-area-inset-
 
 /** A phone on its side: the way back, the title and the buttons are in one row. */
 const onItsSide: CSSObject = {
-  height: '100dvh',
-  maxHeight: '100dvh',
+  height: WINDOW_HEIGHT,
+  maxHeight: WINDOW_HEIGHT,
   borderRadius: 0,
   gridTemplate: `
     "tools title close foot" minmax(56px, auto)

@@ -1,7 +1,7 @@
 'use client';
 
 import { styled, type CSSObject, type Theme } from '@mui/material/styles';
-import { SHORT_SCREEN } from '@open-lms/maker-ui';
+import { SHORT_SCREEN, WINDOW_TOP } from '@open-lms/maker-ui';
 import { companyGround, companyPhoto, paperGround } from '../../../_look/ground';
 import { desk } from '../_outline/desk';
 
@@ -116,7 +116,7 @@ export const Frame = styled('div')(({ theme }) => {
 const shortCell = (area: string, background: string): CSSObject => ({
   gridArea: area,
   position: 'sticky',
-  top: 0,
+  top: WINDOW_TOP,
   zIndex: 1,
   display: 'grid',
   alignItems: 'center',
@@ -170,7 +170,7 @@ export const Buttons = styled('div')(({ theme }) => ({
 export const Exit = styled('button')(({ theme }) => ({
   position: 'fixed',
   zIndex: 2,
-  top: 16,
+  top: `calc(${WINDOW_TOP} + 16px)`,
   right: 'max(24px, env(safe-area-inset-right))',
   display: 'grid',
   placeItems: 'center',
@@ -184,7 +184,7 @@ export const Exit = styled('button')(({ theme }) => ({
   cursor: 'pointer',
   '&:hover': { background: theme.maker.surface.overlay },
   '&:focus-visible': { outline: `2px solid ${theme.maker.border.focused}`, outlineOffset: 2 },
-  [theme.breakpoints.down('md')]: { top: 12, right: 16 },
+  [theme.breakpoints.down('md')]: { top: `calc(${WINDOW_TOP} + 12px)`, right: 16 },
   // Over a phone's one column it would lie on the fields, so it stays with the steps at the top.
   [theme.breakpoints.down('sm')]: { position: 'absolute' },
   // Back and Cancel share the only row there is.

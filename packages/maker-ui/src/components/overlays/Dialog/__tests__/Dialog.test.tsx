@@ -144,7 +144,7 @@ describe('Dialog', () => {
   it('caps its height when given a maxHeight, and still fits the viewport', async () => {
     await openDialog({ maxHeight: 800 });
     expect(screen.getByRole('dialog')).toHaveStyle({
-      maxHeight: 'min(800px, calc(100dvh - 32px))',
+      maxHeight: 'min(800px, calc(100dvh - var(--maker-window-top, 0px) - 32px))',
     });
   });
 
