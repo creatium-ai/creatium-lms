@@ -128,11 +128,11 @@ it('refuses one whose tool was removed, while the course is published, and says 
 });
 
 it('knows only what was taken out of this course', async () => {
-  expect((await restore(lessons.guide)).status).toBe(404);
+  expect((await author.call('post', at(lessons.guide))).status).toBe(404);
   expect((await author.call('post', at(randomUUID()))).status).toBe(404);
   courseId = randomUUID();
   expect((await author.call('get', at())).status).toBe(404);
-  expect((await restore(lessons.guide)).status).toBe(404);
+  expect((await author.call('post', at(lessons.guide))).status).toBe(404);
 });
 
 it('is not for people who cannot manage courses', async () => {
