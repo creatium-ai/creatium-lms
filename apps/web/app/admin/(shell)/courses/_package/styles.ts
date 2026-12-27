@@ -22,7 +22,11 @@ export const RefusedTitle = styled('h2')(({ theme }) => ({
   '&:focus': { outline: 'none' },
 }));
 
-export const Reason = styled('p')(({ theme }) => ({ margin: 0, marginTop: theme.maker.space.xxs }));
+export const Reason = styled('p')(({ theme }) => ({
+  margin: 0,
+  marginTop: theme.maker.space.xxs,
+  overflowWrap: 'anywhere',
+}));
 
 export const Waiting = styled('div')(({ theme }) => ({
   display: 'grid',

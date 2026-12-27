@@ -28,7 +28,6 @@ const FORMAT = 'creatium-lms-course';
 /** One more with each change that an older LMS could not read. */
 const VERSION = 1;
 
-const MAX_LAUNCH = 4096;
 const inFolder = (pattern: RegExp) => z.string().regex(pattern, 'Not a file of a course file');
 
 const PageFile = inFolder(/^pages\/[1-9]\d{0,3}\.json$/);
@@ -44,7 +43,7 @@ const Scorm = z.strictObject({
   kind: z.literal('scorm'),
   package: PackageFolder,
   /** Which lesson of the package it is, as its manifest has it: a package can have several. */
-  launch: z.string().min(1).max(MAX_LAUNCH),
+  launch: z.string().min(1),
   /** Its item in the manifest: two lessons can have one address. Without it, their order says it. */
   identifier: z.string().min(1).max(MAX_IDENTIFIER).optional(),
 });

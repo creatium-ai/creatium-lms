@@ -5,19 +5,23 @@ import { useEffect, useRef, type JSX } from 'react';
 import { StorageText } from '../_deleted/StorageText';
 import { percentOf } from '../_upload/amounts';
 import { PACKAGE_COPY as C } from './package-copy';
-import type { PackageState, Stage } from './run';
+import type { UploadState } from './follow';
 import * as S from './styles';
 
 const ACCEPT = '.zip,application/zip,application/x-zip-compressed';
 
 /** Why the last file was not added. Focus comes here, since what had it is gone. */
-export function Refused({ fileName, reasons }: NonNullable<PackageState['refused']>): JSX.Element {
+export function Refused({
+  fileName,
+  reasons,
+  title: words = C.refused(fileName),
+}: NonNullable<UploadState<never>['refused']>): JSX.Element {
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => title.current?.focus(), []);
   return (
     <Notice tone="warning">
       <S.RefusedTitle ref={title} tabIndex={-1}>
-        {C.refused(fileName)}
+        {words}
       </S.RefusedTitle>
       {reasons.length === 1 ? (
         <S.Reason>
@@ -38,13 +42,17 @@ export function Refused({ fileName, reasons }: NonNullable<PackageState['refused
 
 interface ChoosingProps {
   onChoose: (file: File) => void;
+  label?: string;
   hint?: string;
+  /** For a file of another kind. */
+  notZip?: (fileName: string) => string;
   /** The button that had focus went with the upload that was cancelled. */
   takeFocus: boolean;
 }
 
 /** Where a zip is dropped or chosen. */
-export function Choosing({ onChoose, hint = C.hint, takeFocus }: ChoosingProps): JSX.Element {
+export function Choosing(props: ChoosingProps): JSX.Element {
+  const { onChoose, label = C.file, hint = C.hint, notZip = C.notZip, takeFocus } = props;
   const area = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (takeFocus) {
@@ -54,12 +62,12 @@ export function Choosing({ onChoose, hint = C.hint, takeFocus }: ChoosingProps):
   return (
     <S.Area ref={area} tabIndex={-1}>
       <FileDrop
-        label={C.file}
+        label={label}
         hint={hint}
         dropText={C.drop}
         buttonLabel={C.choose}
         accept={ACCEPT}
-        messages={{ type: (file) => C.notZip(file.name) }}
+        messages={{ type: (file) => notZip(file.name) }}
         value={null}
         onChange={(file) => (file ? onChoose(file) : undefined)}
       />
@@ -69,7 +77,11 @@ export function Choosing({ onChoose, hint = C.hint, takeFocus }: ChoosingProps):
 
 const TENTH = 10;
 /** What a screen reader hears: each tenth of the way, and every change of state. Not each percent. */
-export function saidOf(stage: Stage, said: string): string {
+export function saidOf(
+  stage: UploadState<{ kind: 'done' }>['stage'],
+  said: string,
+  checking: string = C.checkingTitle,
+): string {
   switch (stage.kind) {
     case 'looking':
       return C.looking;
@@ -83,7 +95,7 @@ export function saidOf(stage: Stage, said: string): string {
       return `${percent - (percent % TENTH)}% sent`;
     }
     case 'checking':
-      return C.checkingTitle;
+      return checking;
     default:
       return said;
   }

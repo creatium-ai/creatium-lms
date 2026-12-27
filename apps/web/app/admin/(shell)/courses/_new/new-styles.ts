@@ -71,6 +71,16 @@ export const DetailsHead = styled('div')(({ theme }) => ({
   minWidth: 0,
 }));
 
+/** Ways to start that need nothing typed. */
+export const OtherWays = styled('div')(({ theme }) => ({
+  display: 'flex',
+  flexWrap: 'wrap',
+  columnGap: theme.maker.space.lg,
+  // A link is taller than its words, so the space under them is there already. Without this the
+  // first step is too high for a window of 900px on a touch screen.
+  marginBottom: -theme.maker.space.sm,
+}));
+
 /** The name of the course, which can be one long word. */
 export const Head = styled('div')({ minWidth: 0 });
 

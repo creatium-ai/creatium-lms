@@ -13,13 +13,19 @@ import { DETAILS_COPY, factsOf } from '../_outline/DetailsCard';
 import { EditLink, Rows } from '../_outline/details-styles';
 import { CopyCourse, CopyMessage } from './CopyCourse';
 import { DeleteCourse, DeleteMessage } from './DeleteCourse';
+import {
+  DownloadCourse,
+  type Downloading,
+  DownloadMessage,
+  useDownloadCourse,
+} from './DownloadCourse';
 import { editPath, type CourseState } from './model';
 import * as S from './panel-styles';
 import { PublishControl, PublishMessage } from './PublishControl';
 import { partsOf } from './SavedOutline';
 import { Messages } from './styles';
-import { useCopyCourse } from './useCopyCourse';
-import { useDeleteCourse } from './useDeleteCourse';
+import { useCopyCourse, type Copying } from './useCopyCourse';
+import { useDeleteCourse, type Deleting } from './useDeleteCourse';
 import type { Publishing } from './usePublish';
 
 export interface DetailsPanelProps {
@@ -61,10 +67,26 @@ function Facts({
   );
 }
 
+interface OutcomeProps {
+  copying: Copying;
+  downloading: Downloading;
+  deleting: Deleting;
+}
+
+/** What came of a button that is there in every state of the course. */
+const Outcome = ({ copying, downloading, deleting }: OutcomeProps): JSX.Element => (
+  <>
+    <CopyMessage refused={copying.refused} />
+    <DownloadMessage started={downloading.started} />
+    <DeleteMessage refused={deleting.refused} />
+  </>
+);
+
 /** The facts about a course with the ways to change them, and who gets it. */
 export function DetailsPanel(props: DetailsPanelProps): JSX.Element {
   const { course, state, content, publishing, mayRead, assigned } = props;
   const copying = useCopyCourse(course);
+  const downloading = useDownloadCourse(course.id);
   const deleting = useDeleteCourse(course, props.onLeaving);
   const changing = useChangeTool(course, props.learners);
   const tool = toolNameOf(course, props.tools);
@@ -80,6 +102,7 @@ export function DetailsPanel(props: DetailsPanelProps): JSX.Element {
           <S.Changes>
             <EditLink href={editPath(course.id)}>Edit details</EditLink>
             <CopyCourse copying={copying} />
+            <DownloadCourse course={course} downloading={downloading} />
             {props.tools ? <ChangeTool view={props.tools} changing={changing} /> : null}
             {state === 'published' ? (
               <PublishControl id={course.id} state={state} publishing={publishing} />
@@ -90,8 +113,7 @@ export function DetailsPanel(props: DetailsPanelProps): JSX.Element {
           <Messages>
             <PublishMessage outcome={publishing.outcome} state={state} />
             {props.tools ? <ToolChanged isDone={changing.isDone} tool={tool} /> : null}
-            <CopyMessage refused={copying.refused} />
-            <DeleteMessage refused={deleting.refused} />
+            <Outcome {...{ copying, downloading, deleting }} />
           </Messages>
         </S.PanelCard>
         {mayRead}

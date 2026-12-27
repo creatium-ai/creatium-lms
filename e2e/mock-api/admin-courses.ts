@@ -456,12 +456,18 @@ function newCourse(body: Call['body']): Course {
   };
 }
 
-function create({ state, body }: Call): Answer {
+function draftIn(state: State, body: Call['body']): Course {
   const course = newCourse(body);
   state.courses.push(course);
   state.made.add(course.id);
-  return ok(course, CREATED);
+  return course;
 }
+
+const create = ({ state, body }: Call): Answer => ok(draftIn(state, body), CREATED);
+
+/** A draft of a company, made from outside of these routes. */
+export const draftNow = (token: string, body: Partial<Course>): Course =>
+  draftIn(stateFor(token), body);
 
 // The copy each key made, so that asking again with it makes no second one.
 const copiesMade = new Map<string, Course>();
