@@ -3,13 +3,15 @@ import { sql } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { findBrandFont, FONT_LIMIT } from '@open-lms/db';
+import { findBrandFont, FONT_LIMIT, movedTableNames, readMovedPage } from '@open-lms/db';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '@open-lms/db/testing';
 import { auditAbout, seedPrincipal } from '../../__tests__/people.js';
+import { asBytes, readZip } from '../../__tests__/read-zip.js';
 import { signedInAs, testApp } from '../../__tests__/test-app.js';
 import { type Principal } from '../../auth/principal.js';
 import { ApiError } from '../../errors.js';
 import { registerBrandRoutes } from '../brand.js';
+import { registerDataExportRoutes } from '../data-export.js';
 
 const inter = readFileSync(
   new URL('../../../../web/public/assets/site/fonts/inter.woff2', import.meta.url),
@@ -148,6 +150,46 @@ describe('private company fonts', () => {
     expect(records.filter(({ action }) => action === 'brand.font_removed')).toMatchObject([
       { actorId: admin.id, details: { fontSlot: '1', fontVersion: next } },
     ]);
+  });
+
+  it('keeps licensed files out of company moves and personal ZIPs', async () => {
+    const org = await seedOrganisation(t.db);
+    const owner = await seedPrincipal(t, org, 'admin');
+    const member = await seedPrincipal(t, org);
+    await put(owner, 1).expect(200);
+    expect((await findBrandFont(t.db, org, 1))?.bytes).toEqual(inter);
+
+    const signature = inter.subarray(0, 24);
+    const excludesFile = (text: string) => {
+      for (const marker of [
+        'wOF2',
+        'font/woff2',
+        signature.toString('base64'),
+        signature.toString('hex'),
+      ]) {
+        expect(text).not.toContain(marker);
+      }
+    };
+    expect(movedTableNames()).not.toContain('brand_fonts');
+    await expect(readMovedPage(t.db, org, 'brand_fonts')).rejects.toThrow('not a table that moves');
+    for (const table of movedTableNames()) {
+      for (let after: string[] | null | undefined; after !== null;) {
+        const page = await readMovedPage(t.db, org, table, after);
+        excludesFile(JSON.stringify(page.rows));
+        after = page.next;
+      }
+    }
+    for (const who of [owner, member]) {
+      const { app } = testApp((api) => registerDataExportRoutes(api, () => t.db), signedInAs(who));
+      const response = await request(app)
+        .get('/me/data-export')
+        .buffer(true)
+        .parse(asBytes)
+        .expect(200);
+      const files = await readZip(response.body as Buffer);
+      expect(files['person.json']).toContain(who.email);
+      excludesFile(JSON.stringify(files));
+    }
   });
 
   it('refuses a bad file, a ninth slot and an upload above 2 MiB', async () => {
