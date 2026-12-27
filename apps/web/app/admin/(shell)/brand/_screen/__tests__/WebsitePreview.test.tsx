@@ -65,6 +65,7 @@ describe('a website on the Brand page', () => {
   it('keeps lookup controls out of the closed panel and retains the address when reopened', async () => {
     await show();
     const toggle = screen.getByText('Use your company website');
+    expect(toggle.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
     await userEvent.click(toggle);
     await waitFor(() => expect(screen.queryByLabelText('Company website')).toBeNull());
     await userEvent.click(toggle);
@@ -95,7 +96,10 @@ describe('a website on the Brand page', () => {
     await show();
     await click('Find colors');
     expect(suggestPictures).not.toHaveBeenCalled();
-    await click('#123456');
+    const swatch = await screen.findByRole('button', { name: '#123456' });
+    expect(screen.getByText('1 color found.').getAttribute('role')).toBe('status');
+    expect(swatch.textContent).toBe('');
+    await userEvent.click(swatch);
     expect(screen.getByRole('button', { name: '#123456' }).getAttribute('aria-pressed')).toBe(
       'true',
     );
@@ -106,6 +110,7 @@ describe('a website on the Brand page', () => {
     await show();
     await click('Find pictures');
     await click('Learner home');
+    expect(screen.getByText('1 picture found.').getAttribute('role')).toBe('status');
     expect(screen.queryByRole('button', { name: 'Sign-in page' })).toBeNull();
     await click('Use photo 1 for Learner home');
     expect(shrinkFor).toHaveBeenCalledWith('background', expect.any(File));

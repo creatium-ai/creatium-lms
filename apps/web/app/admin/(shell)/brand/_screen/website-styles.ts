@@ -10,7 +10,19 @@ export const Panel = styled('details')(({ theme }) => ({
   borderRadius: theme.maker.corner.controlLg,
   padding: '0 18px',
   minWidth: 0,
-  '& summary': { cursor: 'pointer', padding: '15px 0', fontWeight: 600 },
+  '& summary': {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    cursor: 'pointer',
+    padding: '15px 0',
+    fontWeight: 600,
+    listStyle: 'none',
+  },
+  '& summary::-webkit-details-marker': { display: 'none' },
+  '& summary svg': { flexShrink: 0, width: 20, height: 20 },
+  '&[open] summary svg': { transform: 'rotate(180deg)' },
   '&[open]': { paddingBottom: 18 },
   '& p': { margin: 0 },
 }));
@@ -53,7 +65,11 @@ export const Choices = styled('div')(({ theme }) => ({
   },
   '& img[data-logo]': { objectFit: 'contain', background: theme.maker.rail.bg },
   '& img[data-on-light]': { background: theme.maker.additive.shell.onRail },
-  '& i': { height: 34, boxShadow: 'inset 0 0 0 1px ' + theme.maker.border.input },
+  '& i': {
+    forcedColorAdjust: 'none',
+    height: 34,
+    boxShadow: 'inset 0 0 0 1px ' + theme.maker.border.input,
+  },
 }));
 
 export const Rows = styled('div')({ display: 'grid', gap: 18, minWidth: 0 });
