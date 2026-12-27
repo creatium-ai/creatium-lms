@@ -1,7 +1,7 @@
 import { createRemoteJWKSet, customFetch, type JWTVerifyGetKey } from 'jose';
 import { type LtiToolRow } from '@open-lms/db';
 import { lti } from '@open-lms/standards';
-import { type Fetch } from './tool-fetch.js';
+import { askedBy, type Fetch } from './tool-fetch.js';
 
 // A key set is a few keys; anything bigger is a mistake or an attack on memory.
 const MAX_JWKS_BYTES = 64 * 1024;
@@ -38,7 +38,8 @@ export const cappedFetch =
     return new Response(await cappedBody(response), { status: 200 });
   };
 
-export type ToolKeys = (tool: Pick<LtiToolRow, 'id' | 'jwksUrl' | 'publicJwk'>) => JWTVerifyGetKey;
+type KeysOf = Pick<LtiToolRow, 'id' | 'organisationId' | 'jwksUrl' | 'publicJwk'>;
+export type ToolKeys = (tool: KeysOf) => JWTVerifyGetKey;
 
 /**
  * The keys a tool signs its assertions with: the one an admin pasted, or the tool's key set,
@@ -63,7 +64,7 @@ export function toolKeys(fetchFn: Fetch): ToolKeys {
         timeoutDuration: TIMEOUT_MS,
         cooldownDuration: COOLDOWN_MS,
         cacheMaxAge: CACHE_MAX_AGE_MS,
-        [customFetch]: cappedFetch(fetchFn),
+        [customFetch]: cappedFetch(askedBy(tool.organisationId, fetchFn)),
       });
       remote.set(id, keys);
     }

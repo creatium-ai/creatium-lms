@@ -1,5 +1,6 @@
-import { connect, isIP } from 'node:net';
+import { connect, isIP, type LookupFunction } from 'node:net';
 import { type SMTPTransportOptions } from 'nodemailer';
+import { typedNameLookup } from '../http/typed-name-lookup.js';
 import { checkedLookup, mayCall, type AddressRules } from '../lti/tool-address.js';
 
 type GetSocket = NonNullable<SMTPTransportOptions['getSocket']>;
@@ -18,7 +19,7 @@ export function mayBeMailServer(host: string, rules = RULES): boolean {
  * learning tools: never this machine, and never where a cloud hands a server its passwords.
  * The name is checked by the lookup of the connection itself, so it cannot change in between.
  */
-export function guardedSocket(rules = RULES, lookup = checkedLookup(rules)): GetSocket {
+export function guardedSocket(rules = RULES, given?: LookupFunction): GetSocket {
   return ({ host = '', port, connectionTimeout = 0 }, done) => {
     // One reason for every failure: a refused address must not look different from a silent one.
     const failed = () => Object.assign(new Error('No connection'), { code: 'ESOCKET' });
@@ -27,9 +28,13 @@ export function guardedSocket(rules = RULES, lookup = checkedLookup(rules)): Get
       done(failed(), false);
       return;
     }
+    const gone = new AbortController();
+    const asker = { who: 'mail', signal: gone.signal };
+    const lookup = given ?? checkedLookup(rules, typedNameLookup(asker));
     const connection = connect({ host: name, port: Number(port), lookup });
     const fail = () => {
       connection.destroy();
+      gone.abort();
       done(failed(), false);
     };
     connection.once('error', fail);

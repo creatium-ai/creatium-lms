@@ -1,5 +1,5 @@
-import { lookup } from 'node:dns';
 import { BlockList, isIP, type LookupFunction } from 'node:net';
+import { typedNameLookup, type Resolve } from '../http/typed-name-lookup.js';
 
 /** The address leads to this server, or to a place no tool can be. */
 export class AddressNotAllowed extends Error {
@@ -85,7 +85,7 @@ export function mayCall(
  * connection itself, so a name cannot answer one thing when checked and another when called.
  */
 export const checkedLookup =
-  (rules: AddressRules, resolve: typeof lookup = lookup): LookupFunction =>
+  (rules: AddressRules, resolve: Resolve = typedNameLookup()): LookupFunction =>
   (hostname, options, callback) => {
     resolve(hostname, { ...options, all: true }, (error, found) => {
       if (error) {

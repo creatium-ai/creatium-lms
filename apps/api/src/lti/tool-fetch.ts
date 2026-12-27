@@ -2,9 +2,18 @@ import { request as requestHttp, type IncomingMessage } from 'node:http';
 import { request as requestHttps } from 'node:https';
 import { isIP } from 'node:net';
 import { Readable } from 'node:stream';
+import { typedNameLookup } from '../http/typed-name-lookup.js';
 import { AddressNotAllowed, checkedLookup, mayCall, type AddressRules } from './tool-address.js';
 
-export type Fetch = typeof fetch;
+/** `who` asks: they take turns with others when the name of the address is looked up. */
+type Init = RequestInit & { who?: string };
+export type Fetch = (input: string | URL | Request, init?: Init) => Promise<Response>;
+
+/** The same `fetch`, for one company. */
+export const askedBy =
+  (who: string, fetchFn: Fetch): Fetch =>
+  (input, init) =>
+    fetchFn(input, { ...init, who });
 
 const NO_BODY = new Set([204, 205, 304]);
 /** The only headers of an answer that anyone here reads. */
@@ -37,7 +46,6 @@ function answerOf(message: IncomingMessage): Response {
  * asks for one is handed back.
  */
 export function toolFetch(rules: AddressRules): Fetch {
-  const lookup = checkedLookup(rules);
   // A connection that is kept open was checked by the rules of whoever opened it, and those may
   // allow a private network. So the strict rules never share one.
   const agent = rules.publicOnly ? false : undefined;
@@ -48,6 +56,8 @@ export function toolFetch(rules: AddressRules): Fetch {
     if (isIP(host) && !mayCall(host, rules)) {
       return Promise.reject(new AddressNotAllowed());
     }
+    const signal = init.signal ?? undefined;
+    const lookup = checkedLookup(rules, typedNameLookup({ who: init.who, signal }));
     const send = url.protocol === 'https:' ? requestHttps : requestHttp;
     const headers = {
       ...Object.fromEntries(new Headers(init.headers)),
@@ -55,7 +65,7 @@ export function toolFetch(rules: AddressRules): Fetch {
       'accept-encoding': 'identity',
     };
     return new Promise((resolve, reject) => {
-      send(url, { agent, headers, lookup, signal: init.signal ?? undefined })
+      send(url, { agent, headers, lookup, signal })
         .on('response', (message) => {
           // A status such as 999 is no answer a Response can hold. Thrown from a listener it would
           // end the whole process, so here it only fails this call.

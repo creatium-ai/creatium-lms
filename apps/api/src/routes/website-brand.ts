@@ -3,7 +3,7 @@ import { type Principal } from '../auth/principal.js';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { attemptCap } from '../invites/attempts.js';
-import { toolFetch, type Fetch } from '../lti/tool-fetch.js';
+import { askedBy, toolFetch, type Fetch } from '../lti/tool-fetch.js';
 import { websiteOf } from '../website-brand/address.js';
 import { readBrand } from '../website-brand/read-brand.js';
 import { readPictures } from '../website-brand/read-pictures.js';
@@ -77,7 +77,7 @@ export function registerWebsiteBrandRoutes(api: Api, fetch: Fetch = onTheInterne
     const website = requireWebsite(body.address);
     const work = () => {
       limit(principal.organisationId);
-      return read(fetch, website, undefined, deadline(gone));
+      return read(askedBy(principal.organisationId, fetch), website, undefined, deadline(gone));
     };
     return inTurn(principal.organisationId, work, gone).catch(askLater);
   };
