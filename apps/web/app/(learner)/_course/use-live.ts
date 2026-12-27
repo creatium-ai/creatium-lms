@@ -1,9 +1,19 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useEffectEvent, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from 'react';
 import { requestStateFocus } from '../../admin/_ui/state-focus';
+import { useFreshAfterLeaving } from '../../_ui/useFreshAfterLeaving';
+import { useHasLeft } from '../../_ui/useHasLeft';
 import { isTransient, type ClientFailure, type ClientResult } from '../_client/learner-api';
+import { answerOrder, type AnswerOrder } from '../_player/answer-order';
 import type { MessageKind } from '../_ui/state-copy';
 
 export interface Midway {
@@ -19,6 +29,8 @@ export interface Live<T> {
   /** Set once it can no longer be shown: the page becomes this message. */
   midway: Midway | null;
   change(next: (now: T) => T): void;
+  /** Hands on the answer to a launch. One that got lost may have started it all the same. */
+  launched<R>(answer: ClientResult<R>): ClientResult<R>;
   /** Reads it again. */
   refresh(): Promise<void>;
   /** A call was refused for good. */
@@ -66,6 +78,37 @@ function useStalePages(moved: boolean): void {
   }, [moved]);
 }
 
+/** Puts an answer on screen, or drops the pages kept for Back when the learner has left. */
+function useChange<T>(setState: Dispatch<SetStateAction<State<T>>>, order: AnswerOrder) {
+  const router = useRouter();
+  const hasLeft = useHasLeft();
+  return useCallback(
+    (next: (now: T) => T) => {
+      if (hasLeft.current) {
+        router.refresh();
+        return;
+      }
+      // What was asked before this came is older.
+      order.ask()();
+      setState((held) => ({ ...held, now: next(held.now) }));
+    },
+    [router, hasLeft, order, setState],
+  );
+}
+
+function useLaunched() {
+  const leaveStale = useFreshAfterLeaving();
+  return useCallback(
+    <R>(answer: ClientResult<R>): ClientResult<R> => {
+      if (!answer.ok && isTransient(answer.failure)) {
+        leaveStale();
+      }
+      return answer;
+    },
+    [leaveStale],
+  );
+}
+
 /**
  * Something of the learner's on screen. All it shows comes from the server's answers. `stateOf`
  * says what other pages show of it too: when that changes, the pages kept for Back are dropped.
@@ -82,9 +125,9 @@ export function useLive<T>(
   }
   const { now, midway } = state;
   useStalePages(stateOf(now) !== stateOf(source));
-  const change = useCallback((next: (now: T) => T) => {
-    setState((held) => ({ ...held, now: next(held.now) }));
-  }, []);
+  const [order] = useState(answerOrder);
+  const change = useChange(setState, order);
+  const launched = useLaunched();
   const fail = useCallback(
     (failure: Refusal) => {
       if (FOR_THE_GUARD.has(failure.code)) {
@@ -97,12 +140,16 @@ export function useLive<T>(
     [router],
   );
   const refresh = useCallback(async () => {
+    const isNews = order.ask();
     const result = await read();
+    if (!isNews()) {
+      return;
+    }
     if (result.ok) {
       change(() => result.data);
     } else if (!isTransient(result.failure)) {
       fail(result.failure);
     }
-  }, [read, change, fail]);
-  return { now, midway, change, refresh, fail };
+  }, [read, change, fail, order]);
+  return { now, midway, change, launched, refresh, fail };
 }
