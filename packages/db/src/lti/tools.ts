@@ -6,6 +6,7 @@ import { recordAudit, type Transaction } from '../audit.js';
 import { openScene } from '../people/change.js';
 import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
 import * as schema from '../schema.js';
+import { requireSeen } from '../seen-name.js';
 import { type Database } from '../sign-in.js';
 import { changedMeanwhile, type LtiToolChangedMeanwhile, type LtiToolSeen } from './tool-seen.js';
 import { ltiToolUse, type LtiToolUse } from './tool-use.js';
@@ -157,6 +158,7 @@ export function changeLtiTool(
     if (clash) {
       return clash;
     }
+    requireSeen('name', changes.name, before.name);
     const changed = changedFields(before, changes);
     if (changed.length === 0) {
       return { status: 'changed', tool: before };

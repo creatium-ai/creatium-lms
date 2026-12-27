@@ -5,6 +5,7 @@ import { CompanyLimitError } from '../company-limits.js';
 import { lockedPeopleCapacity } from './capacity.js';
 import { expireLiveInvite } from '../invites/end.js';
 import * as schema from '../schema.js';
+import { requireSeen } from '../seen-name.js';
 import { type Database } from '../sign-in.js';
 import { changePerson, openScene, refused, type AccountScene, type Step } from './change.js';
 import { type ScimAttributes } from './scim-read.js';
@@ -118,6 +119,7 @@ function directoryChanges(
 // The email decides who gets the account at first sign-in. After it the sign-in provider owns it.
 export function editStep(given: PersonChanges | ScimAttributes): Step<AccountScene> {
   return async ({ tx }, { row }) => {
+    requireSeen('displayName', given.displayName, row.displayName);
     const changed: PersonField[] = [];
     const email = given.email?.toLowerCase();
     if (given.displayName !== undefined && given.displayName !== row.displayName) {
