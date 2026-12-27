@@ -14,12 +14,14 @@ import {
   type LearnersExported,
   learnersExported,
 } from './audit-course-files.js';
+import { countsToRecord, type ModulesChanged, modulesChanged } from './audit-module-counts.js';
 import { type Deleted, deleted } from './audit-names.js';
 import { count as countOf } from './audit-people.js';
 import { id, oneOf } from './audit-roles.js';
 import { type DueKind, dueKind, type RuleOnCourse, ruleOnCourse } from './audit-rules.js';
-import { type ModuleCounts } from './courses/modules/plan.js';
 import { SCORM_VERSIONS } from './schema.js';
+
+export { countsToRecord, type ModulesChanged, modulesChanged };
 
 /** `itemId` is there when the package went to an item of a course made of modules. */
 export type Cmi5Package = { version: string; itemId?: string };
@@ -41,30 +43,6 @@ export const scormPackage = (given: ScormPackage): ScormPackage => ({
   ...cmi5Package(given),
   scormVersion: oneOf(SCORM_VERSIONS, given.scormVersion, 'a SCORM version'),
 });
-
-const MODULE_COUNTS = [
-  'modulesAdded',
-  'modulesChanged',
-  'modulesRemoved',
-  'itemsAdded',
-  'itemsChanged',
-  'itemsRemoved',
-] as const satisfies (keyof ModuleCounts)[];
-
-export type ModulesChanged = Record<(typeof MODULE_COUNTS)[number], string>;
-
-function count(value: unknown): string {
-  if (typeof value !== 'string' || !/^\d{1,4}$/.test(value)) {
-    throw new Error('audit: a change of modules is recorded by its counts only');
-  }
-  return value;
-}
-
-export const modulesChanged = (given: ModulesChanged): ModulesChanged =>
-  Object.fromEntries(MODULE_COUNTS.map((name) => [name, count(given[name])])) as ModulesChanged;
-
-export const countsToRecord = (counts: ModuleCounts): ModulesChanged =>
-  Object.fromEntries(MODULE_COUNTS.map((name) => [name, String(counts[name])])) as ModulesChanged;
 
 /** `content` is all that a course without modules plays: its kind, address and completion rule. */
 export const COURSE_FIELDS = [
