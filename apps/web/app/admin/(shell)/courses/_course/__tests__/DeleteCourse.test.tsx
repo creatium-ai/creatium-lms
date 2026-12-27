@@ -111,6 +111,14 @@ describe('a draft that someone else published meanwhile', () => {
     expect(details().getByRole('button', { name: 'Unpublish' })).toBeTruthy();
   });
 
+  it('is brought into view again, as the page gets a button above it', async () => {
+    const { rerender } = await tryIt();
+    expect(reveal).toHaveBeenCalledTimes(1);
+    rerender(published());
+    expect(reveal).toHaveBeenCalledTimes(2);
+    expect(reveal.mock.contexts.at(-1)).toBe(told()?.closest(ALERT));
+  });
+
   it.each(['has read it again', 'still shows a draft'])(
     'is deleted when that is agreed to once more, on a page that %s',
     async (page) => {
