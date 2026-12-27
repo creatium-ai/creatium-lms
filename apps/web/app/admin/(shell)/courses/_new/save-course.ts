@@ -78,7 +78,8 @@ async function makeCourse(course: CourseToSave): Promise<Made> {
 
 /** The name and the description may have changed since the course was made. */
 async function saveDetails(id: string, course: CourseToSave): Promise<CourseEnd | null> {
-  const input = { values: withPhoto(course.values, course.values.title), rules: RULES };
+  const values = withPhoto(course.values, course.values.title);
+  const input = { values, rules: RULES, wasPublished: course.isLive };
   const result = await changeCourseAction(id, input).catch((): SaveResult => LOST);
   if (result.kind === 'saved') {
     return null;

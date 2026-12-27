@@ -79,7 +79,7 @@ function contentFailed(failed: NotSaved): string {
     case 'tools_off':
       return `The course is saved as a draft, but not what is in it. ${toolsOff(failed.problem.title)} Go back, take it out, then try again.`;
     case 'published_meanwhile':
-      return 'Someone else published this course in the meantime, so what is in it is not saved yet. What you changed is still here. Save again, and learners get it at once.';
+      return 'Someone else published this course in the meantime, so what you changed is not saved yet. It is still here. Save again, and learners get it at once.';
     case 'no_picture':
       return `The course is saved as a draft, but not its picture. ${failed.problem.why ?? 'Try again, or choose another picture under Details.'}`;
     default:

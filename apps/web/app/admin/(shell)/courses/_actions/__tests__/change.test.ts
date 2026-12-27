@@ -351,6 +351,21 @@ describe('changing a course', () => {
     });
   });
 
+  it('says that a draft was published meanwhile, and passes on that the page knows', async () => {
+    const refused = { ok: false, kind: 'conflict', paths: ['wasPublished'] } as const;
+    vi.mocked(updateCourse).mockResolvedValueOnce(refused);
+    const input = { values: VALUES, rules: {} };
+    expect(await changeCourse(COURSE_ID, { ...input, wasPublished: false })).toEqual({
+      kind: 'published_meanwhile',
+    });
+    vi.mocked(updateCourse).mockResolvedValue({ ok: true, data: aCourse() });
+    expect(await changeCourse(COURSE_ID, { ...input, wasPublished: true })).toMatchObject({
+      kind: 'saved',
+    });
+    const sent = vi.mocked(updateCourse).mock.calls.map(([, body]) => body.wasPublished);
+    expect(sent).toEqual([false, true]);
+  });
+
   it('refuses an id that is not one', async () => {
     expect(await changeCourse('../x', { values: VALUES, rules: {} })).toMatchObject({
       kind: 'failed',

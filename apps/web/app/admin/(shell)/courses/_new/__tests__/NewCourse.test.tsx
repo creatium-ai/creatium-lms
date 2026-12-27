@@ -456,6 +456,22 @@ describe('saving a new course', () => {
     expect(router.push).toHaveBeenCalledTimes(1);
   });
 
+  it('says so before the details of the draft that is there go live, too', async () => {
+    vi.mocked(saveModulesAction).mockResolvedValueOnce({ kind: 'forbidden' });
+    vi.mocked(changeCourseAction).mockResolvedValueOnce({ kind: 'published_meanwhile' });
+    await toContent();
+    await addPage();
+    await press(NEW_COPY.toPreview);
+    await press(/^Save/);
+    await press(/^Save/);
+    expect(screen.getByRole('alert').textContent).toMatch(/published this course in the meantime/);
+    expect(saveModulesAction).toHaveBeenCalledTimes(1);
+    await press(/^Save/);
+    const sent = vi.mocked(changeCourseAction).mock.calls.map(([, input]) => input);
+    expect(sent).toMatchObject([{ wasPublished: false }, { wasPublished: true }]);
+    expect(router.push).toHaveBeenCalledTimes(1);
+  });
+
   it('says why it was not saved, and can be tried again', async () => {
     vi.mocked(addCourseAction).mockResolvedValueOnce({ kind: 'forbidden' });
     await toContent();

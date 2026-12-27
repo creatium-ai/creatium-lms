@@ -18,7 +18,7 @@ export type ModulesResult =
 
 const CONFLICT = 409;
 /** Where the API says that a draft is published by now. */
-const WAS_PUBLISHED = 'wasPublished' satisfies keyof SaveModulesBody;
+export const WAS_PUBLISHED = 'wasPublished' satisfies keyof SaveModulesBody;
 const pathOf = (courseId: string): string => `/courses/${encodeURIComponent(courseId)}/modules`;
 
 type OwnRefusal = Exclude<ModulesResult, { ok: true } | ({ ok: false } & ApiFailure)>;

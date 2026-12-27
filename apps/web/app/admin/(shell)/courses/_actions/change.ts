@@ -28,7 +28,7 @@ import {
 import { COURSES_PATH } from '../_list/list-state';
 import { categoryToSave } from './category-to-save';
 import { changesToSave, contentRefused, openedWith, refusalOf } from './changes-to-save';
-import { failureOf, type Failure } from './outcome';
+import { failureOf, isPublishedMeanwhile, type Failure } from './outcome';
 
 export type SaveResult =
   | { kind: 'saved'; id: string; updatedAt?: string }
@@ -66,6 +66,8 @@ const SaveInput = z.strictObject({
   unansweredSince: Text.optional(),
   /** What the form knows of the course. Left out, its other details are saved whole. */
   opened: openedWith(Values).optional(),
+  /** Whether the page knows that learners get what is saved at once. */
+  wasPublished: z.boolean().optional(),
 });
 export const BROKEN = { kind: 'failed', requestId: null } as const;
 
@@ -166,9 +168,14 @@ async function send(
   if (!asked.ok) {
     return asked.refusal;
   }
-  const answer = asked.changes && (await updateCourse(courseId, asked.changes));
+  const { wasPublished } = given;
+  const answer =
+    asked.changes && (await updateCourse(courseId, { ...asked.changes, wasPublished }));
   if (answer === null || answer.ok) {
     return done(courseId, answer?.data.updatedAt ?? asked.readAt ?? readAt);
+  }
+  if (isPublishedMeanwhile(answer)) {
+    return { kind: 'published_meanwhile' };
   }
   return answer.kind === 'invalid' ? refusedFor(answer.paths) : refusalOf(courseId, answer);
 }
