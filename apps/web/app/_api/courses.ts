@@ -1,6 +1,7 @@
 import 'server-only';
 import {
   CourseProgress,
+  LessonReport,
   DeletedCourse,
   EnrolledByHand,
   Enrolment,
@@ -209,6 +210,18 @@ export const fetchCourseLearners = (
   session?: ApiSession,
 ): Promise<ApiResult<CourseProgress>> =>
   callAdminApi({ path: `/progress${one(id)}/learners?${query}`, shape: CourseProgress }, session);
+
+/** The same filters as the people list, across all pages. */
+export async function fetchLessonReport(
+  id: string,
+  filters: LearnersFileQuery,
+  session?: ApiSession,
+): Promise<LessonReport | null> {
+  const query = new URLSearchParams({ ...filters });
+  const path = `/progress${one(id)}/lessons?${query}`;
+  const answer = await callAdminApi({ path, shape: LessonReport }, session);
+  return answer.ok ? answer.data : null;
+}
 
 /** The same people as a CSV file, narrowed by the list's own filters. */
 export const fetchLearnersCsv = (

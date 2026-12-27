@@ -90,6 +90,8 @@ export const AUDIT_ACTIONS = [
   ...CONNECTOR_ACTIONS,
   'ai_coach.changed',
   'brand.look_changed',
+  'brand.font_licensed',
+  'brand.font_removed',
   'brand.logo_changed',
   'brand.logo_removed',
   'brand.background_changed',

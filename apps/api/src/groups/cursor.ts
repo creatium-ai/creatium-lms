@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { memberListPosition, type Database, type GroupListPosition } from '@open-lms/db';
 import { ApiError } from '../errors.js';
@@ -22,11 +23,18 @@ export function encodeCursor(position: GroupListPosition | null): string | null 
 }
 
 // A member list sorts by name or email. Its cursor holds only the id of the last person shown,
-// so no name or email ends up in an address, and no name is too long for a cursor.
-const MemberPosition = z.tuple([z.guid()]);
+// so no name or email ends up in an address, and no name is too long for a cursor. The mark tells
+// whether that person still stands where they stood: from another place, people would be left out
+// or come twice.
+const MemberPosition = z.tuple([z.guid(), z.string().regex(/^[0-9a-f]{16}$/)]);
+
+const markOf = ({ sortName, id }: GroupListPosition): string =>
+  createHash('sha256').update(`${id} ${sortName}`).digest('hex').slice(0, 16);
 
 export function encodeMemberCursor(position: GroupListPosition | null): string | null {
-  return position && Buffer.from(JSON.stringify([position.id])).toString('base64url');
+  return (
+    position && Buffer.from(JSON.stringify([position.id, markOf(position)])).toString('base64url')
+  );
 }
 
 function parse(cursor: string): unknown {
@@ -55,8 +63,10 @@ export function decodeCursor(cursor: string | undefined): GroupListPosition | un
   return { sortName, id };
 }
 
-/** The id of the person a member list is continued after. */
-export function decodeMemberCursor(cursor: string | undefined): string | undefined {
+/** The person a member list is continued after, and the mark of where they stood. */
+export function decodeMemberCursor(
+  cursor: string | undefined,
+): { personId: string; mark: string } | undefined {
   if (cursor === undefined) {
     return undefined;
   }
@@ -64,24 +74,26 @@ export function decodeMemberCursor(cursor: string | undefined): string | undefin
   if (!position.success) {
     throw refused(NOT_HANDED_OUT);
   }
-  return position.data[0];
+  const [personId, mark] = position.data;
+  return { personId, mark };
 }
 
 /**
  * Where the list goes on: the place of the cursor's person in the caller's organisation. A person
- * who was deleted, or who is in another organisation, has no place, and the list starts again.
+ * who was deleted or renamed, or who is in another organisation, is not there, and the list starts
+ * again.
  */
 export async function memberPositionOf(
   db: Database,
   organisationId: string,
   cursor: string | undefined,
 ): Promise<GroupListPosition | undefined> {
-  const personId = decodeMemberCursor(cursor);
-  if (personId === undefined) {
+  const last = decodeMemberCursor(cursor);
+  if (last === undefined) {
     return undefined;
   }
-  const position = await memberListPosition(db, organisationId, personId);
-  if (!position) {
+  const position = await memberListPosition(db, organisationId, last.personId);
+  if (!position || markOf(position) !== last.mark) {
     throw refused('This cursor no longer points into the list');
   }
   return position;

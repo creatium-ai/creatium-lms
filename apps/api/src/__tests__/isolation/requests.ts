@@ -496,6 +496,9 @@ const requests: Record<string, With | With[]> = {
   'GET /me/courses/:courseId/outline': at((a) => `/me/courses/${a.course}/outline`),
   'GET /me/lesson-search': at(() => '/me/lesson-search?q=real'),
   'POST /me/courses/:courseId/launch': at((a) => `/me/courses/${a.course}/launch`),
+  'GET /me/courses/:courseId/items/:itemId/page': at(
+    (a) => `/me/courses/${a.dividedCourse}/items/${a.pageItem}/page`,
+  ),
   'GET /me/courses/:courseId/items/:itemId/pictures/:pictureId': at(
     (a) => `/me/courses/${a.dividedCourse}/items/${a.pageItem}/pictures/${a.itemPicture}`,
   ),
@@ -557,6 +560,11 @@ const requests: Record<string, With | With[]> = {
   'GET /progress/courses': [
     at(() => '/progress/courses'),
     at((a) => `/progress/courses?unit=${a.unit}`),
+  ],
+  'GET /progress/courses/:courseId/lessons': [
+    at((a) => `/progress/courses/${a.course}/lessons`),
+    at((a) => `/progress/courses/${a.course}/lessons?unitId=${a.unit}`),
+    at((a) => `/progress/courses/${a.course}/lessons?groupId=${a.group}`),
   ],
   'GET /progress/courses/:courseId/learners': [
     at((a) => `/progress/courses/${a.course}/learners`),

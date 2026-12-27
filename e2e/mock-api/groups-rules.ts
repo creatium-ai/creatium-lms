@@ -201,7 +201,7 @@ const memberPosition = (person: Pick<Person, 'id' | 'displayName' | 'email'>): P
   id: person.id,
 });
 
-// Only the id, as in the real API, so no name or email ends up in an address.
+// No name or email ends up in an address, as in the real API, which adds a mark of the name.
 const encodeMember = (id: string): string =>
   Buffer.from(JSON.stringify([id])).toString('base64url');
 

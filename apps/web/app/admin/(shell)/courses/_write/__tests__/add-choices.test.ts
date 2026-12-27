@@ -1,12 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { ADD_NAMES, choicesFor, stepTo } from '../add-choices';
+import { ADD_NAMES, choicesFor, namesHere, stepTo } from '../add-choices';
 
 describe('the choices of the add menu', () => {
   it('are those with a word that starts with what is typed', () => {
-    expect(choicesFor('')).toEqual(ADD_NAMES);
-    expect(choicesFor('VI')).toEqual(['video']);
-    expect(choicesFor('em')).toEqual(['embed']);
-    expect(choicesFor('ideo')).toEqual([]);
+    const typed = (text: string) => choicesFor(text, ADD_NAMES);
+    expect(typed('')).toEqual(ADD_NAMES);
+    expect(typed('VI')).toEqual(['video']);
+    expect(typed('em')).toEqual(['embed']);
+    expect(typed('scorm')).toEqual(['package']);
+    expect(typed('ideo')).toEqual([]);
+  });
+
+  it('have a package only where the page can take one', () => {
+    expect(namesHere(true)).toEqual(ADD_NAMES);
+    expect(namesHere(false)).not.toContain('package');
   });
 
   it('go left and right around, and up and down by a row', () => {

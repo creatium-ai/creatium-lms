@@ -65,7 +65,7 @@ export type CourseModules = z.infer<typeof CourseModules>;
 
 /**
  * With `id`, an item the course has; without, a new one. `content` is needed for a new item, and
- * left out it stays as it is. An uploaded package is always left out: it changes by an upload.
+ * left out it stays as it is. An uploaded package changes by an upload: only its page is sent.
  */
 export const SavedItem = z
   .strictObject({
