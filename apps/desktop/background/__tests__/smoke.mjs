@@ -295,7 +295,8 @@ async function checkSavedHome(app, launcher, site) {
   const win = await app.browserWindow(home);
   assert.ok(
     await app.evaluate(
-      ({ session }, { win, partition }) => win.webContents.session === session.fromPartition(partition),
+      ({ session }, { win, partition }) =>
+        win.webContents.session === session.fromPartition(partition),
       { win, partition: 'lms-' + site.partition },
     ),
   );
