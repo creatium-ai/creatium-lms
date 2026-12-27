@@ -23,10 +23,16 @@ const Values = z.strictObject({
   activity: LinkActivity.or(z.literal('page')),
   openIn: LinkOpening,
   mayRecord: z.boolean(),
+  key: z.guid().optional(),
 });
 
 const PageTitle = z.string().max(MAX_TITLE_LENGTH);
-const NewPage = z.strictObject({ id: z.null(), title: PageTitle, pageId: z.guid() });
+const NewPage = z.strictObject({
+  id: z.null(),
+  key: z.guid().optional(),
+  title: PageTitle,
+  pageId: z.guid(),
+});
 /** Only what was changed of it: the rest may be newer in the library than on the screen. */
 const ChangedPage = z.strictObject({
   id: z.guid(),
@@ -40,8 +46,9 @@ const contentOf = (pageId: string) => ({ kind: 'page', pageId }) as const;
 
 function sendPage(written: z.infer<typeof WrittenPage>) {
   if (written.id === null) {
-    const { title, pageId } = written;
+    const { key, title, pageId } = written;
     return addLibraryItem({
+      key,
       title,
       description: null,
       content: contentOf(pageId),
@@ -76,7 +83,7 @@ export async function addItem(input: unknown): Promise<AddItemResult> {
   if (!checked.ok) {
     return { kind: 'invalid', errors: checked.errors };
   }
-  const answer = await addLibraryItem(checked.body);
+  const answer = await addLibraryItem({ ...checked.body, key: values.data.key });
   if (answer.ok) {
     revalidatePath(LIBRARY_PATH);
     return { kind: 'added', title: answer.data.title };

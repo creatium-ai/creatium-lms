@@ -5,7 +5,7 @@ import {
   LtiToolChoices,
   LtiToolList,
   type LtiToolChange,
-  type LtiToolInput,
+  type AddLtiToolBody,
 } from '@open-lms/contracts';
 import { z } from 'zod';
 import { callAdminApi, telling, type ApiResult, type ApiSession, type Told } from './admin-call';
@@ -22,7 +22,7 @@ export const fetchToolChoices = (session?: ApiSession): Promise<ApiResult<LtiToo
   callAdminApi({ method: 'GET', path: '/lti-tools', shape: LtiToolChoices }, session);
 
 export const createLtiTool = (
-  body: LtiToolInput,
+  body: AddLtiToolBody,
   session?: ApiSession,
 ): Promise<ApiResult<LtiTool>> =>
   callAdminApi({ method: 'POST', path: TOOLS, body, shape: LtiTool }, session);

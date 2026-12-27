@@ -351,3 +351,22 @@ describe('the rest of the menu', () => {
     );
   });
 });
+
+describe('adding a tool after an answer that was lost', () => {
+  it('sends it again under the same key', async () => {
+    vi.mocked(addToolAction)
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue({ kind: 'added', tool: aTool() });
+    list([]);
+    await fill();
+    await press('Add tool');
+    await press('Add tool');
+
+    const keys = vi
+      .mocked(addToolAction)
+      .mock.calls.map(([body]) => (body as { addKey?: string }).addKey);
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toMatch(/^[\da-f-]{36}$/);
+    expect(keys[1]).toBe(keys[0]);
+  });
+});

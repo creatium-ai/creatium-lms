@@ -112,6 +112,7 @@ describe('writing a new page of the library', () => {
     expect(api.addLibraryItem.mock.calls).toEqual([
       [
         {
+          key: expect.any(String) as unknown,
           title: 'Our plan',
           description: null,
           content: { kind: 'page', pageId: PAGE },
@@ -120,5 +121,24 @@ describe('writing a new page of the library', () => {
       ],
     ]);
     expect(sent()).toEqual([{ title: 'Our new plan' }]);
+  });
+});
+
+describe('a new page whose first answer was lost', () => {
+  const keys = () => api.addLibraryItem.mock.calls.map(([body]) => (body as { key?: string }).key);
+
+  it('is sent again under the key it had, and the next new page under another', async () => {
+    api.addLibraryItem.mockResolvedValueOnce(LOST).mockResolvedValue({ ok: true, data: stored });
+    const shown = show();
+    act(() => shown.current.write());
+    await write(shown, 'Our plan', NEW_PAGE);
+    await close(shown);
+    act(() => shown.current.write());
+    await write(shown, 'Another', NEW_PAGE);
+
+    const [first, again, next] = keys();
+    expect(first).toMatch(/^[\da-f-]{36}$/);
+    expect(again).toBe(first);
+    expect(next).not.toBe(first);
   });
 });

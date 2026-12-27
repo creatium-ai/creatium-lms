@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { newId } from '../../../../_ui/new-id';
 import type { Written } from '../_write/useWriting';
 import { keepPageAction } from './actions';
 import type { KeepPageResult } from './add-item';
@@ -14,7 +15,8 @@ export interface OpenPage {
 }
 
 const NEW_PAGE: OpenPage = { id: null, title: '', pageId: null };
-const send = (item: { id: string | null } & Partial<Written>): Promise<KeepPageResult> =>
+type Sent = { id: string | null; key?: string } & Partial<Written>;
+const send = (item: Sent): Promise<KeepPageResult> =>
   keepPageAction(item).catch((): KeepPageResult => ({ kind: 'unreachable' }));
 
 /** What the library has of the page. Null: nothing yet, or nobody knows after a lost answer. */
@@ -24,6 +26,8 @@ type InLibrary = Record<'title' | 'pageId', string | null>;
 class Keeper {
   private last = Promise.resolve();
   private inLibrary: InLibrary;
+  /** Of a new page: the same for every try to add it, so it is added once. */
+  private readonly key = newId();
 
   constructor(private now: OpenPage) {
     this.inLibrary = { title: now.title, pageId: now.pageId };
@@ -60,7 +64,8 @@ class Keeper {
     if (changes === null) {
       return;
     }
-    const result = await send({ id: this.now.id, ...changes });
+    const { id } = this.now;
+    const result = await send({ id, ...(id === null && { key: this.key }), ...changes });
     if (result.kind === 'kept') {
       this.now = { ...this.now, id: result.id };
       this.inLibrary = { ...this.inLibrary, ...changes };

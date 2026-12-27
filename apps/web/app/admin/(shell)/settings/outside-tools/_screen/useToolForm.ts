@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import type { Changes } from '../../sign-in/_screen/useChanges';
+import { newId } from '../../../../../_ui/new-id';
 import { addToolAction, changeToolAction } from '../_actions/actions';
 import type { AddResult, ChangeResult } from '../_actions/tools';
 import { reasonText } from '../_copy/reasons';
@@ -47,13 +48,17 @@ function useFocusOnWrong(wrong: readonly ToolField[], base: string): void {
 export function useToolForm({ tool, changes, onChanged }: ToolFormOptions): ToolForm {
   const base = useId();
   const seen = useSeenTool(tool);
+  // Of a tool that is being added: the same for every try, so it is registered once.
+  const [addKey] = useState(newId);
   const [values, setValues] = useState(() => valuesOf(tool));
   const [state, setState] = useState<FormState>(CLEAN);
   const [added, setAdded] = useState<OutsideTool | null>(null);
   useFocusOnWrong(state.wrong, base);
   const send = async (body: unknown): Promise<void> => {
     const result = await changes.run<AddResult | ChangeResult>(() =>
-      tool ? changeToolAction(tool.id, body, seen.allowedBefore(values)) : addToolAction(body),
+      tool
+        ? changeToolAction(tool.id, body, seen.allowedBefore(values))
+        : addToolAction({ ...(body as object), addKey }),
     );
     if (result?.kind === 'added') {
       setAdded(result.tool);

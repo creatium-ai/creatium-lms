@@ -1,8 +1,8 @@
 import 'server-only';
 import {
+  AddLtiToolBody,
   LtiField,
   LtiToolChange,
-  LtiToolInput,
   LtiToolParams,
   type LtiTool,
   type LtiToolCheck,
@@ -40,7 +40,7 @@ function notSaved(failure: ApiFailure): Invalid | Refused {
 }
 
 export async function addTool(input: unknown): Promise<AddResult> {
-  const body = LtiToolInput.safeParse(input);
+  const body = AddLtiToolBody.safeParse(input);
   if (!body.success) {
     return FAILED;
   }

@@ -37,7 +37,7 @@ const LOST = { kind: 'unreachable' } as const;
 /** The course has its name and description here. What it opens is in its modules. */
 const RULES = { contentOptional: true, contentFixed: true } as const;
 
-const isRefusal = ({ kind }: SaveResult): boolean =>
+export const isRefusal = ({ kind }: SaveResult): boolean =>
   ['invalid', 'conflict', 'forbidden', 'signed_out'].includes(kind);
 
 type Made = { id: string; isNew: boolean } | Exclude<SaveResult, { kind: 'saved' }>;

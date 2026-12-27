@@ -319,3 +319,24 @@ describe('adding an item', () => {
     );
   });
 });
+
+describe('the form for something new, after an answer that was lost', () => {
+  it('sends it again under the same key', async () => {
+    actions.addItemAction
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue({ kind: 'added', title: 'Price talk' });
+    show(rows());
+    await openForm();
+    await type(/^Link/, 'https://learn.example.org/p');
+    await type(/^Title/, 'Price talk');
+    await send();
+    await send();
+
+    const keys = actions.addItemAction.mock.calls.map(
+      ([values]) => (values as { key?: string }).key,
+    );
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toMatch(/^[\da-f-]{36}$/);
+    expect(keys[1]).toBe(keys[0]);
+  });
+});

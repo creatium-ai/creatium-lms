@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { newId } from '../../../../_ui/new-id';
 import type { Failure } from '../_actions/outcome';
 import { filledIn, type Filled } from '../_form/link-shown';
 import { useLinkDefaults } from '../_form/use-link-defaults';
@@ -97,10 +98,13 @@ export function useItemForm({ initial, isNew = false, send, onSaved }: ItemFormO
 
 export type ItemForm = ReturnType<typeof useItemForm>;
 
-export const useAddItem = (kind: LinkedKind, onAdded: (title: string) => void): ItemForm =>
-  useItemForm({
+export function useAddItem(kind: LinkedKind, onAdded: (title: string) => void): ItemForm {
+  // Of the item that is being added: the same for every try, so it is added once.
+  const [key] = useState(newId);
+  return useItemForm({
     initial: { ...EMPTY_ITEM, kind },
     isNew: true,
-    send: addItemAction,
+    send: (values) => addItemAction({ ...values, key }),
     onSaved: onAdded,
   });
+}
