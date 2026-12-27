@@ -153,6 +153,7 @@ describe('the file of a course is refused, and nothing of it stays', () => {
       lesson(0, 2, (c) => (c.page = '../pages/1.json')),
       `${COURSE}.modules.0.lessons.2.content.page`,
     ],
+    ['has a name that is cut in half', said((c) => (c.title = 'Spring \ud83d')), COURSE],
     ['misses a page', without(PAGE), PAGE],
     ['has a page that is not JSON', put(PAGE, 'words'), PAGE],
     ['has a page without its words', said((p) => delete p.content, PAGE), `${PAGE}.content`],
