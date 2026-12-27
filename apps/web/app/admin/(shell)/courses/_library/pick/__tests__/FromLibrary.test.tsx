@@ -1,22 +1,19 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PAGE_CALLS } from '../../../_write/pages-client';
 import { renderInTheme } from '../../../../../../../test/render';
 import type { FindResult, LibraryPick } from '../find-items';
-import { FromLibrary } from '../FromLibrary';
+import { FromLibrary, type FromLibraryProps } from '../FromLibrary';
 
 const actions = vi.hoisted(() => ({ findItemsAction: vi.fn() }));
 vi.mock('../actions', () => actions);
-vi.mock('../../../_cover/defaults', () => ({
-  DEFAULT_PICTURES: [{ name: 'desk-forest', src: '/one.webp', shows: 'Photo' }],
-}));
 
 const pick = (id: string, title: string): LibraryPick => ({
   id,
   title,
   description: null,
   content: { kind: 'link', url: `https://example.org/${id}`, completionRule: 'on_confirm' },
-  thumbnailUrl: null,
 });
 const SALES = pick('1', 'Sales guide');
 const MANAGER = pick('2', 'Manager guide');
@@ -27,11 +24,12 @@ const found = (items: LibraryPick[], next: string | null = null): FindResult => 
 });
 const answers = (...results: FindResult[]) =>
   results.forEach((result) => actions.findItemsAction.mockResolvedValueOnce(result));
-const show = () => {
-  const onAdd = vi.fn();
-  renderInTheme(<FromLibrary onAdd={onAdd} />);
-  return onAdd;
+const show = (props: Partial<FromLibraryProps> = {}) => {
+  const onToggle = vi.fn();
+  renderInTheme(<FromLibrary chosen={[]} onToggle={onToggle} {...props} />);
+  return onToggle;
 };
+const tile = (name: string) => screen.findByRole<HTMLButtonElement>('button', { name });
 const list = () => screen.findByRole('list', { name: 'Library items' });
 const rows = async () =>
   within(await list())
@@ -42,15 +40,118 @@ const type = (text: string) =>
   userEvent.type(screen.getByRole('searchbox', { name: 'Search the library' }), text);
 
 beforeEach(() => void actions.findItemsAction.mockReset());
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
-describe('the From library tab', () => {
+describe('the library in the Add lesson popup', () => {
+  it('reads the first local image of a page only after its card is visible', async () => {
+    const pageId = '33333333-3333-4333-8333-333333333319';
+    const pictureId = '33333333-3333-4333-8333-333333333320';
+    const read = vi.spyOn(PAGE_CALLS, 'read').mockResolvedValue({
+      ok: true,
+      data: {
+        id: pageId,
+        revision: 1,
+        doc: { type: 'doc', content: [{ type: 'image', attrs: { pictureId, alt: 'Demo' } }] },
+      },
+    });
+    const observed = vi.fn();
+    let reveal!: () => void;
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+          reveal = () => callback([{ isIntersecting: true }]);
+        }
+        observe = observed;
+        disconnect() {}
+      },
+    );
+    answers(found([{ ...SALES, content: { kind: 'page', pageId } }]));
+    show();
+    await waitFor(() => expect(observed).toHaveBeenCalled());
+    const button = screen.getByRole('button', { name: /Sales guide/ });
+    expect(read).not.toHaveBeenCalled();
+    await act(async () => reveal());
+    expect(button.querySelector('img')?.getAttribute('src')).toContain(
+      '/admin-api/lesson-pictures/' + pictureId,
+    );
+    expect(read).toHaveBeenCalledExactlyOnceWith(pageId);
+  });
+
+  it('keeps the original local thumbnail visible when chosen and falls back on error', async () => {
+    const poster = { ...SALES, thumbnailUrl: '/assets/sales.webp' };
+    answers(found([poster, MANAGER]));
+    show({ chosen: [poster] });
+    const button = await tile('Sales guide Web page');
+    const picture = button.querySelector('img');
+    expect(button.getAttribute('aria-pressed')).toBe('true');
+    expect(picture?.getAttribute('src')).toBe(
+      new URL('/assets/sales.webp', window.location.origin).href,
+    );
+    expect(picture?.getAttribute('loading')).toBe('lazy');
+    expect(picture?.getAttribute('width')).toBe('320');
+    expect(document.querySelectorAll('img')).toHaveLength(1);
+    if (picture) {
+      fireEvent.error(picture);
+    }
+    expect(button.querySelector('img')).toBeNull();
+    expect(button.querySelector('svg')).toBeTruthy();
+  });
+
+  it.each([
+    'https://other.example.org/a.jpg',
+    '//other.example.org/b.png',
+    'data:image/png,invalid',
+    'https://[',
+  ])('does not load %s', async (thumbnailUrl) => {
+    answers(found([{ ...SALES, thumbnailUrl }]));
+    show();
+    const button = await tile('Sales guide Web page');
+    expect(button.querySelector('img')).toBeNull();
+    expect(button.querySelector('svg')).toBeTruthy();
+  });
+
   it('shows the library and hands the chosen item to the popup', async () => {
     answers(found([SALES, MANAGER]));
-    const onAdd = show();
-    expect(await rows()).toEqual(['Sales guideWeb pageAdd', 'Manager guideWeb pageAdd']);
-    await press('Add Manager guide');
-    expect(onAdd).toHaveBeenCalledExactlyOnceWith(MANAGER);
+    const onToggle = show();
+    expect(await rows()).toEqual(['Sales guide Web page', 'Manager guide Web page']);
+    await press('Manager guide Web page');
+    expect(onToggle).toHaveBeenCalledExactlyOnceWith(MANAGER);
+  });
+
+  it('shows an icon and no picture, what is chosen, and what went in already', async () => {
+    answers(found([SALES, MANAGER]));
+    show({ chosen: [SALES], added: [MANAGER.id] });
+    expect((await tile('Sales guide Web page')).getAttribute('aria-pressed')).toBe('true');
+    const other = await tile('Manager guide Web page, added');
+    expect(other.getAttribute('aria-pressed')).toBe('false');
+    expect(document.querySelectorAll('img')).toHaveLength(0);
+    expect(other.querySelector('svg')).toBeTruthy();
+  });
+
+  it('takes no more than fits, and lets go of what is chosen', async () => {
+    answers(found([SALES, MANAGER]));
+    show({ chosen: [SALES], isFull: true });
+    expect((await tile('Sales guide Web page')).disabled).toBe(false);
+    expect((await tile('Manager guide Web page')).disabled).toBe(true);
+  });
+
+  it('shows one type only, and keeps to it for a search', async () => {
+    answers(found([SALES]), found([]), found([]));
+    show();
+    await list();
+    await userEvent.click(screen.getByRole('combobox', { name: 'Type' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Videos' }));
+    expect(actions.findItemsAction).toHaveBeenLastCalledWith({ kind: 'video' });
+    expect(await screen.findByText(/Nothing found/)).toBeTruthy();
+    await type('sales');
+    await waitFor(() =>
+      expect(actions.findItemsAction).toHaveBeenLastCalledWith({ kind: 'video', search: 'sales' }),
+    );
   });
 
   it('says that it is loading, for everyone to see', async () => {
