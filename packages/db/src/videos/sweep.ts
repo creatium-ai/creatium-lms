@@ -1,4 +1,5 @@
 import { openOrganisation } from '../company-access.js';
+import { NEVER_BEGUN } from './begun.js';
 import { and, eq, inArray, lt, sql } from 'drizzle-orm';
 import { rowsOf } from '../courses/raw.js';
 import * as schema from '../schema.js';
@@ -29,6 +30,7 @@ export function claimVideoGarbage(db: Database, limit = 50): Promise<VideoGarbag
           select id from videos
           where exists (select 1 from organisations o where o.id = videos.organisation_id and o.closed_at is null)
           and ((state in ('uploading', 'completing') and expires_at < now())
+             or ${NEVER_BEGUN}
              or (state = 'ready' and ready_at < now() - interval '5 minutes'
                and not exists (select 1 from courses where video_id = videos.id))
              or (state = 'deleting' and expires_at <= now() + ${UPLOAD_IDLE}))
