@@ -8,6 +8,8 @@ Settings → Desktop app is hidden by default. There is no built-in download ser
 | `DESKTOP_PUBLIC_KEY`    | Trusted publisher's Ed25519 verification key in base64 DER SPKI form, obtained independently of the mirror. |
 | `DESKTOP_RELEASE`       | Contents of the signed release.json envelope from that publisher.                                           |
 
+For Compose, set all three variables in `.env` and recreate the web container. Put the JSON envelope on one line inside single quotes to preserve its double quotes. For Helm, set the same three names under `config` in your values file. Use a quoted string or a YAML block scalar for the envelope. Never put a signing key in these files.
+
 The envelope contains `payload`, base64 UTF-8 JSON, and `signature`, a base64 Ed25519 signature of those decoded bytes. The manifest can set an optional display name in `name` (default Your LMS). It contains a stable three-part `version` and three file objects named `windows`, `apple` and `intel`. Each contains a distinct file name in `name`, its positive size in `bytes` and its lowercase hexadecimal SHA-256 in `sha256`. Only simple names ending in .exe or .dmg are accepted. A missing file entry, invalid signature or bad setting hides the links.
 
 Operators may mirror the three files without changing their names or contents. Verify the publisher's operating system signatures and compare the checksums before making the mirror available. The page verifies the signed metadata. It does not fetch installers on behalf of visitors. Do not point it at Test builds. Changing this page does not change the installed app's update source.

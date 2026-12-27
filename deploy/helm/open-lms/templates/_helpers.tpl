@@ -143,6 +143,15 @@ LMS_COACH_URL: {{ .root.Values.learner.coach.url | quote }}
 LMS_COACH_NAME: {{ .root.Values.learner.coach.name | quote }}
 LMS_COACH_IMAGE: {{ .root.Values.learner.coach.image | quote }}
 LEARNER_THEME: {{ .root.Values.learner.theme | quote }}
+{{- with .root.Values.config.DESKTOP_DOWNLOADS_URL }}
+DESKTOP_DOWNLOADS_URL: {{ . | quote }}
+{{- end }}
+{{- with .root.Values.config.DESKTOP_RELEASE }}
+DESKTOP_RELEASE: {{ . | quote }}
+{{- end }}
+{{- with .root.Values.config.DESKTOP_PUBLIC_KEY }}
+DESKTOP_PUBLIC_KEY: {{ . | quote }}
+{{- end }}
 OIDC_ISSUER: {{ .root.Values.config.OIDC_ISSUER | quote }}
 OIDC_INTERNAL_ISSUER: {{ .root.Values.webInternalIssuer | quote }}
 LMS_WEB_URL: {{ include "open-lms.webUrl" .root | quote }}

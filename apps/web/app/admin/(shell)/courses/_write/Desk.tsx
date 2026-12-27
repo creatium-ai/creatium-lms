@@ -2,8 +2,10 @@
 
 import type { Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
+import { hasPackage } from '@open-lms/contracts';
 import { useEffect, useRef, useState, type JSX } from 'react';
-import type { AddName } from './add-choices';
+import { namesHere, type AddName } from './add-choices';
+import { cleanDoc } from './clean-doc';
 import { ColorPanel } from './ColorPanel';
 import { AddressPanel } from './AddressPanel';
 import { FindPanel } from './FindPanel';
@@ -20,9 +22,11 @@ import * as S from './write-styles';
 interface DeskOptions {
   editor: Editor;
   pictures: Pictures;
+  /** Asks for a package. Null where the page can have none. */
+  onPackage: (() => void) | null;
 }
 
-function usePicturePicker({ editor, pictures }: DeskOptions) {
+function usePicturePicker({ editor, pictures }: Omit<DeskOptions, 'onPackage'>) {
   const input = useRef<HTMLInputElement>(null);
   const picker = (
     <input
@@ -40,6 +44,9 @@ function usePicturePicker({ editor, pictures }: DeskOptions) {
   return { picker, pick: () => input.current?.click() };
 }
 
+const readPacked = ({ editor }: { editor: Editor }): boolean =>
+  hasPackage(cleanDoc(editor.getJSON()));
+
 // Add beside a selected equation or footnote instead of reopening its edit panel.
 function leaveSelectedPart(editor: Editor, name: AddName): void {
   if ((name === 'math' || name === 'footnote') && chosenPart(editor)) {
@@ -48,12 +55,15 @@ function leaveSelectedPart(editor: Editor, name: AddName): void {
 }
 
 /** What the toolbar and the menu over the page can both ask for. */
-export function useDesk({ editor, pictures }: DeskOptions) {
+export function useDesk({ editor, pictures, onPackage }: DeskOptions) {
   const [panel, setPanel] = useState<Panel | null>(null);
   const { picker, pick } = usePicturePicker({ editor, pictures });
   useFindKey(editor, () => setPanel('find'));
   const put = (name: AddName): void => {
     switch (name) {
+      case 'package':
+        onPackage?.();
+        break;
       case 'picture':
         pick();
         break;
@@ -80,7 +90,8 @@ export function useDesk({ editor, pictures }: DeskOptions) {
         setPanel(name);
     }
   };
-  const menu = useAddMenu(editor, put);
+  const isPacked = useEditorState({ editor, selector: readPacked });
+  const menu = useAddMenu(editor, namesHere(onPackage !== null && !isPacked), put);
   return { editor, panel, setPanel, picker, menu, isAdding: pictures.isAdding };
 }
 type DeskState = ReturnType<typeof useDesk>;
