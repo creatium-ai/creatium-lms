@@ -77,9 +77,9 @@ test('someone who leaves while a course is published stays where they went', asy
   await expect(courses.button('Unpublish')).toBeVisible();
   await expect(page).toHaveURL(course);
 
+  // Read again, the last step has nothing left to publish and says so.
   await page.goForward();
-  await courses.heading('Review and publish').waitFor();
-  await expect(courses.button(/^Publish/)).toHaveCount(0);
+  await expect(courses.heading('Your course is live')).toBeVisible();
 });
 
 for (const [name, height] of Object.entries({ usual: 844, short: 640 })) {
