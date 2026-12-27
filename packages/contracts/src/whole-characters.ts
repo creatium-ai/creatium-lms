@@ -7,3 +7,6 @@ const HALF_A_CHARACTER = /\p{Cs}/u;
  */
 export const wholeCharacters = (text: string): boolean => !HALF_A_CHARACTER.test(text);
 export const NO_HALF_CHARACTER = 'A character is cut in half';
+
+/** The text without them, for one that is cut to a length, or that nobody is there to put right. */
+export const withoutHalfCharacters = (text: string): string => text.replace(/\p{Cs}/gu, '');

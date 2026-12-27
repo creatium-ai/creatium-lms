@@ -6,6 +6,7 @@ import { ApiError } from '../errors.js';
 import { answer } from './answer.js';
 import { whoMayCall, type Access, type Authenticate, type Reach } from './access.js';
 import { checkMediaType, readBody } from './body.js';
+import { refuseHalfCharacters } from './half-characters.js';
 import { clientAddress } from './client-address.js';
 import { checkCacheControl } from './cache-control.js';
 import { checkMcpFlag, type McpFlag } from './mcp-flag.js';
@@ -156,6 +157,7 @@ async function readInput<P, Q, B>(
     return undefined as T;
   };
   const body = spec.body ? await readBody(req, res) : undefined;
+  refuseHalfCharacters(body);
   const input = {
     params: read('params', spec.params, sources.params),
     query: read('query', spec.query, sources.query),
