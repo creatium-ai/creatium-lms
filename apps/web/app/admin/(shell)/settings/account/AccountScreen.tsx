@@ -87,7 +87,7 @@ function Settings(props: SettingsProps): JSX.Element {
         ) : null}
       </Setting>
       {twoStep ? <TwoStep {...{ twoStep, turnOnHref, buttons, onAsk }} /> : null}
-      {signIn.google ? <GoogleSetting /> : null}
+      <GoogleSetting linked={signIn.google !== undefined} />
     </Rows>
   );
 }
