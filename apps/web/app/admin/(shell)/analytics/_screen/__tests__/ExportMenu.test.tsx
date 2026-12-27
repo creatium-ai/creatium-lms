@@ -80,6 +80,7 @@ describe('what Export offers', () => {
       'Done',
       'Overdue',
       'Not done',
+      'Not started',
     ]);
   });
 
@@ -95,7 +96,7 @@ describe('what Export offers', () => {
       const people = screen.getByRole('group', {
         name: `${whom}, in every course, as of today`,
       });
-      expect(within(people).getAllByRole('menuitem')).toHaveLength(4);
+      expect(within(people).getAllByRole('menuitem')).toHaveLength(5);
     },
   );
 
