@@ -1,5 +1,5 @@
 import type { Page, TestInfo } from '@playwright/test';
-import { expect, test } from '../../../fixtures/test';
+import { expect, test } from '../../../fixtures/learner';
 import { atEverySize } from '../../../helpers/every-size';
 import { noMockApi } from '../../../helpers/mock-api';
 import { controlPackages, packagesSeen } from '../../../helpers/packages-api';
@@ -32,6 +32,7 @@ test('a lesson: the second admin is told, looks, and replaces the new one on pur
   pageExpecting,
   request,
   signInAs,
+  isMobile,
 }, testInfo) => {
   const page = await pageExpecting(CHANGED);
   const token = await signInAs('author');
@@ -44,13 +45,17 @@ test('a lesson: the second admin is told, looks, and replaces the new one on pur
   expect(await packagesSeen(request, token), 'the file was not taken in').toEqual([]);
   await expectSound(page);
 
-  await expectTouchTarget(upload.lookAgain);
+  if (isMobile) {
+    await expectTouchTarget(upload.lookAgain, 'Look again');
+  }
   await upload.lookAgain.click();
   await expect(upload.thereNow).toBeFocused();
   await expect(upload.text(new RegExp(`“${THEIRS}”, added on`))).toBeVisible();
   await expectSound(page);
 
-  await expectTouchTarget(upload.replaceAnyway);
+  if (isMobile) {
+    await expectTouchTarget(upload.replaceAnyway, 'Replace it anyway');
+  }
   await upload.replaceAnyway.click();
   await expect(upload.done).toBeFocused();
   await modules.courses.dialogButton('Done').click();

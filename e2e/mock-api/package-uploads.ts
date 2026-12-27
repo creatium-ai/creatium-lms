@@ -156,17 +156,31 @@ function putIn(state: State, token: string, course: Course, { kind, place }: Upl
     return whole;
   }
   const isPacked = place.kind === 'modules' && kind === 'scorm' && state.groups.length > 0;
-  const put = isPacked
+  const put: { itemId: string; itemIds?: string[] } = isPacked
     ? putLessons(token, course, place.id, state.groups)
     : putPackage(token, course, place, { content: { kind }, title: TITLE });
-  const { itemIds = [put.itemId] }: { itemIds?: string[] } = put;
   const uploaded = added(state, course.id, kind, put.itemId);
-  itemIds.forEach((id) => putPlayed(token, id, uploaded));
+  for (const id of put.itemIds ?? [put.itemId]) {
+    putPlayed(token, id, uploaded);
+  }
   return { ...put, package: uploaded, course: readModules(token, course, false) };
 }
 
+/** Why a package cannot go there now. */
+function refusalAt(token: string, course: Course, { kind, place, seen }: Upload): Answer | null {
+  const refusal = place && placeRefusal(token, course, place, kind);
+  if (refusal) {
+    return no(refusal);
+  }
+  const isNew = place?.kind === 'modules';
+  const now = readModules(token, course, false);
+  return !isNew && isReplaced(token, now, place?.id ?? course.id, seen)
+    ? no('conflict', ['package'])
+    : null;
+}
+
 async function take(req: IncomingMessage, token: string, upload: Upload): Promise<Answer | null> {
-  const { courseId, kind, place, seen } = upload;
+  const { courseId, kind } = upload;
   const state = stateFor(token);
   const course = courseNow(token, courseId);
   if (!permissionsNow(token).includes('courses.manage')) {
@@ -175,15 +189,9 @@ async function take(req: IncomingMessage, token: string, upload: Upload): Promis
   if (!course) {
     return no('not_found');
   }
-  const refusal = place && placeRefusal(token, course, place, kind);
+  const refusal = refusalAt(token, course, upload);
   if (refusal) {
-    return no(refusal);
-  }
-  const isLate = () =>
-    place?.kind !== 'modules' &&
-    isReplaced(token, readModules(token, course, false), place?.id ?? courseId, seen);
-  if (isLate()) {
-    return no('conflict', ['package']);
+    return refusal;
   }
   if (!(await released(req, state, 'sending'))) {
     return null;
@@ -200,9 +208,12 @@ async function take(req: IncomingMessage, token: string, upload: Upload): Promis
     return no('package_refused', ['no_manifest']);
   }
   // It was asked before the file came, and that takes a while.
-  return isLate()
-    ? no('conflict', ['package'])
-    : { status: CREATED, body: putIn(state, token, course, upload) };
+  return (
+    refusalAt(token, course, upload) ?? {
+      status: CREATED,
+      body: putIn(state, token, course, upload),
+    }
+  );
 }
 
 function statusFor(token: string): Answer {
