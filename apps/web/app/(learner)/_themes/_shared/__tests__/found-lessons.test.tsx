@@ -165,6 +165,22 @@ describe('the lessons found', () => {
     expect(screen.getByText('2 lessons found.')).toBeTruthy();
   });
 
+  it('come once when one shown earlier is found by its description now', async () => {
+    const [last, next] = ['4', '5'].map((n) =>
+      lesson({ itemId: COURSE.replace(/1$/, n), title: `Box ${n}` }),
+    );
+    const words = { text: 'About a box', marks: [[8, 11]] as [number, number][] };
+    const again = lesson({ title: 'Lifting', piece: words });
+    answers(page([lesson(), last], 'next'), page([next, again]));
+    show();
+    type('box');
+    await wait();
+    await press('Show more lessons');
+    const links = screen.getAllByRole('link').map((link) => link.getAttribute('href'));
+    expect(links.filter((href) => href?.endsWith(ITEM))).toHaveLength(1);
+    expect(screen.getByText('3 lessons found.')).toBeTruthy();
+  });
+
   it('can be looked for again after it failed', async () => {
     answers(FAILED, page([lesson()]));
     show();
