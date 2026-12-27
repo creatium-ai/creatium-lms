@@ -173,7 +173,7 @@ test('a tab for a file that was replaced shows the lesson as it is now', async (
   signInAs,
   isMobile,
 }) => {
-  const page = await pageExpecting([VIEWER, /409/]);
+  const page = await pageExpecting([VIEWER, LEFT_EARLY, /409/]);
   const learner = new LearnerModulesPage(page);
   const token = await signInAs('files-learner');
   await learner.open(at(1));
