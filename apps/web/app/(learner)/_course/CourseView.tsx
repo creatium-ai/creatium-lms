@@ -109,6 +109,12 @@ function Page({ course, due, objectives, children }: PageProps): JSX.Element {
   );
 }
 
+/** A course completed before it had content can show an award without a player. */
+function playerFor(course: Playable) {
+  const { kind } = course.course;
+  return course.available && kind !== null ? PLAYERS[kind] : null;
+}
+
 /** One course: what it is, how far the learner is, and the player for its kind. */
 export function CourseView({
   course: source,
@@ -123,9 +129,7 @@ export function CourseView({
   }
   const { course } = live;
   const due = dueOfCourse(source, course.state === 'completed');
-  // Only a course with content can be launched; one completed before it had any is shown as done.
-  const { kind } = course.course;
-  const Player = course.available && kind !== null ? PLAYERS[kind] : null;
+  const Player = playerFor(course);
   const player = (
     <>
       {openFailed && course === source && canTryAgain(course) ? <OpenFailed /> : null}
