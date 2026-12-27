@@ -106,6 +106,7 @@ async function connect(launcher) {
   const editor = await openTool(app, home, 'course-notifications');
   await expect(editor.locator('#enabled')).toBeEnabled();
   await editor.locator('#enabled').check();
+  await capture(editor, 'notifications');
   await editor.locator('#quiet').uncheck();
   await editor.locator('#upcoming').uncheck();
   await clickAndClose(editor, editor.getByText('Save changes'));
@@ -151,6 +152,9 @@ async function clickReminder(title = 'Course reminder', restored) {
   const destination = await opened;
   await expect(destination).toHaveURL(course);
   await expect(destination.locator('h1')).toHaveText('Welcome to your LMS');
+  if (restored) {
+    await capture(destination, 'sample-lesson');
+  }
   assert.ok(requests.every(Boolean));
   info('Clicked the reminder and reached the expected course.');
   return destination;

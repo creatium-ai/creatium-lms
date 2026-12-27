@@ -38,7 +38,7 @@ export function overlay(count) {
     if (col % 4 !== 3 && Number(bits) & (4 >> (col % 4))) {
       return 0xffffffff;
     }
-    return 0xffa43726;
+    return 0xffa4361f;
   }
   for (let y = 0; y < 64; y++) {
     for (let x = 0; x < 64; x++) {

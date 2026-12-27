@@ -53,6 +53,6 @@ startup.onchange = async () => {
   }
   await refresh();
 };
-find('#add').onclick = () => api.add();
+find('#connectSite').onclick = () => api.add();
 window.addEventListener('focus', refresh);
 refresh();

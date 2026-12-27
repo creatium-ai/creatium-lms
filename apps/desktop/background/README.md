@@ -21,6 +21,12 @@ Encode the exact saved home as `site` and the learner path as `path`. Supported 
 
 The installer needs to include this folder and register the `yourlms` scheme, including the URL type in the Mac app bundle. Development runs do not change the default protocol handler.
 
+## Packaging and design
+
+The packaged app takes its name from the build's product name. For a custom tray icon, include `tray-dark.png` and `tray-light.png` as extra resources alongside the app archive. Use a monochrome silhouette for the dark image, which also serves as the macOS template. Missing images fall back to the bundled book.
+
+The panels use the shared Today and notification scripts and sandbox preloads. Regenerate the local stylesheet after changing Maker tokens with `node background/__tests__/tokens.test.mjs --write` from the desktop folder.
+
 ## Check on Windows
 
 From the repository root, run the desktop unit tests and both Electron checks after installing the runtime as described in the desktop README.

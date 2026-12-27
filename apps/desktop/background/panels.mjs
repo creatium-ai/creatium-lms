@@ -26,14 +26,14 @@ export function localAction(channel, file, handler) {
   });
 }
 
-export function panel(site, name, title, file, { inactive = false, ...size }) {
+export function panel(site, name, title, file, { inactive = false, preload = file, ...size }) {
   if (site[name]) {
     reveal(site[name]);
     return site[name];
   }
   const win = localWindow(
     title,
-    file + '.cjs',
+    preload + '.cjs',
     { minWidth: 350, minHeight: 320, ...size },
     inactive,
   );
@@ -43,30 +43,31 @@ export function panel(site, name, title, file, { inactive = false, ...size }) {
   win.once('closed', () => {
     site[name] = undefined;
   });
-  // The original panels describe window-scoped reminders. Omit those two hints
-  // when the same bundled pages are used with a persistent monitor.
-  if (file === editor || file === schedule) {
-    win.webContents.on('dom-ready', () => {
-      void win.webContents.insertCSS('.master small, #when + p {display:none}');
-    });
-  }
   void win.loadFile(file + '.html');
   return win;
 }
 
-const schedule = path.resolve(import.meta.dirname, '../today/today');
-const editor = path.resolve(import.meta.dirname, '../reminders/settings');
+const schedule = path.join(import.meta.dirname, 'schedule');
+const editor = path.join(import.meta.dirname, 'notifications');
 
 export function today(site, bounds) {
   site.today?.webContents.send('refresh-today');
-  const win = panel(site, 'today', 'Today and next', schedule, { width: 490, height: 590 });
+  const win = panel(site, 'today', 'Today and next', schedule, {
+    width: 490,
+    height: 590,
+    preload: path.resolve(import.meta.dirname, '../today/today'),
+  });
   if (bounds) {
     place(win, bounds);
   }
 }
 
 export function notifications(site) {
-  panel(site, 'editor', 'Course notifications', editor, { width: 610, height: 740 });
+  panel(site, 'editor', 'Notifications', editor, {
+    width: 500,
+    height: 740,
+    preload: path.resolve(import.meta.dirname, '../reminders/settings'),
+  });
 }
 
 export function closePanels(site) {
