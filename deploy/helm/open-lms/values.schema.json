@@ -20,6 +20,18 @@
     "networkPolicy"
   ],
   "properties": {
+    "desktopTest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "LMS_DEPLOYMENT_TIER": { "type": "string" },
+        "DESKTOP_TEST_ORIGIN": { "type": "string" },
+        "DESKTOP_TEST_ENABLED": { "type": "string" },
+        "DESKTOP_TEST_FILE": { "type": "string" },
+        "DESKTOP_TEST_NAME": { "type": "string" },
+        "DESKTOP_TEST_VERSION": { "type": "string" }
+      }
+    },
     "imagePullSecrets": {
       "type": "array",
       "items": {

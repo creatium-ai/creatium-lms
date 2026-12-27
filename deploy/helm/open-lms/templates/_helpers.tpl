@@ -152,6 +152,9 @@ COMPANY_ADDRESSES: {{ . | quote }}
 {{- with .root.Values.config.COMPANY_SIGN_UP }}
 COMPANY_SIGN_UP: {{ . | quote }}
 {{- end }}
+{{- range $key, $value := .root.Values.desktopTest }}
+{{ $key }}: {{ $value | quote }}
+{{- end }}
 {{- with .root.Values.config.SCIM_BASE_URL }}
 SCIM_BASE_URL: {{ . | quote }}
 {{- end }}

@@ -1,6 +1,6 @@
 # Desktop downloads
 
-Settings → Desktop app is hidden by default. There is no built-in download server. Configure the **web server** at runtime after obtaining an approved signed release. Restart the web server after changing the settings.
+Admins with settings access always see Settings → Desktop app. Learners see it only when the company enables a signed release. There is no built-in download server. Configure the **web server** at runtime after obtaining an approved signed release. Restart the web server after changing the settings.
 
 | Variable                | Value                                                                                                       |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------- |

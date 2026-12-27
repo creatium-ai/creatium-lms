@@ -98,7 +98,7 @@ export function NotConfigured() {
   return (
     <section className={s.page}>
       <Header admin />
-      <div className={s.empty}>No desktop app has been set up yet.</div>
+      <div className={s.empty}>No desktop download is available right now.</div>
     </section>
   );
 }

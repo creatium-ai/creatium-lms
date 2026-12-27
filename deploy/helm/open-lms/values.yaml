@@ -42,6 +42,14 @@ keycloakSession:
 # redirect address of the lms-web client. Empty uses the first ingress.web host. Set it when
 # TLS ends in front of the ingress. Without either, the web app has no sign-in.
 webUrl: ''
+# Staging web only. See docs/desktop-test-download.md.
+desktopTest:
+  LMS_DEPLOYMENT_TIER: ''
+  DESKTOP_TEST_ORIGIN: ''
+  DESKTOP_TEST_ENABLED: 'false'
+  DESKTOP_TEST_FILE: ''
+  DESKTOP_TEST_NAME: ''
+  DESKTOP_TEST_VERSION: ''
 # Private realm URL for the web app's token requests. Empty uses config.OIDC_ISSUER.
 webInternalIssuer: ''
 

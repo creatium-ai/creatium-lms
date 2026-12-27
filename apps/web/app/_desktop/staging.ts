@@ -18,11 +18,11 @@ function staging() {
     LMS_DEPLOYMENT_TIER: tier,
     DESKTOP_TEST_ENABLED: enabled,
     LMS_WEB_URL: web,
+    DESKTOP_TEST_ORIGIN: origin,
   } = process.env;
-  if (tier !== 'staging' || enabled !== 'true' || !web || !URL.canParse(web)) {
+  if (tier !== 'staging' || enabled !== 'true' || !origin || !web || !URL.canParse(web)) {
     return false;
   }
-  const origin = 'https://staging.lms.creatium.com';
   const url = new URL(web);
   return url.protocol === 'https:' && url.origin === origin && url.href === origin + '/';
 }

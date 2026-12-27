@@ -57,7 +57,7 @@ export function Phone({ link, admin, email }: { link: string; admin: boolean; em
       {state === 'sent' ? <strong role="status">Check your email for the link.</strong> : null}
       {state === 'limited' ? <p role="alert">Email limit reached. Copy the link instead.</p> : null}
       {state === 'failed' ? (
-        <p role="alert">Couldn’t send the email. Copy the link instead.</p>
+        <p role="alert">We couldn’t confirm delivery. Copy the link instead.</p>
       ) : null}
       {fallback ? <Copy text={link} label="Copy link" primary /> : null}
       {!fallback && state !== 'sent' ? (

@@ -158,6 +158,9 @@ services:
       # With a real LMS_WEB_URL this must be set too, or SCORM courses stay off (docs/deploy.md).
       SCORM_CONTENT_ORIGIN: ${SCORM_CONTENT_ORIGIN:-http://127.0.0.1:4000}
       LMS_WEB_URL: ${LMS_WEB_URL:-http://localhost:3000}
+      DESKTOP_DOWNLOADS_URL: ${DESKTOP_DOWNLOADS_URL:-}
+      DESKTOP_RELEASE: ${DESKTOP_RELEASE:-}
+      DESKTOP_PUBLIC_KEY: ${DESKTOP_PUBLIC_KEY:-}
       SCORM_MAX_DATA_MB: ${SCORM_MAX_DATA_MB:-10}
       # The issuer is the address in tokens (KC_HOSTNAME above); the keys are fetched privately.
       OIDC_ISSUER: ${KC_HOSTNAME:-http://localhost:8080}/realms/lms
@@ -291,6 +294,12 @@ services:
       OIDC_ISSUER: ${KC_HOSTNAME:-http://localhost:8080}/realms/lms
       OIDC_INTERNAL_ISSUER: http://keycloak:8080/realms/lms
       LMS_WEB_URL: ${LMS_WEB_URL:-http://localhost:3000}
+      LMS_DEPLOYMENT_TIER: ${LMS_DEPLOYMENT_TIER:-}
+      DESKTOP_TEST_ORIGIN: ${DESKTOP_TEST_ORIGIN:-}
+      DESKTOP_TEST_ENABLED: ${DESKTOP_TEST_ENABLED:-}
+      DESKTOP_TEST_FILE: ${DESKTOP_TEST_FILE:-}
+      DESKTOP_TEST_NAME: ${DESKTOP_TEST_NAME:-}
+      DESKTOP_TEST_VERSION: ${DESKTOP_TEST_VERSION:-}
       # Shown under Settings > Sign-in, for the directory that syncs accounts.
       SCIM_BASE_URL: ${SCIM_BASE_URL:-}
     depends_on:

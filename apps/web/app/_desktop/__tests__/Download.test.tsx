@@ -133,7 +133,7 @@ it('keeps the setup state free of any release, visibility or email controls', ()
       <NotConfigured />
     </MakerProvider>,
   );
-  expect(screen.getByText('No desktop app has been set up yet.')).toBeTruthy();
+  expect(screen.getByText('No desktop download is available right now.')).toBeTruthy();
   expect(screen.queryByRole('switch')).toBeNull();
   expect(screen.queryByRole('button')).toBeNull();
 });

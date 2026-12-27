@@ -20,8 +20,9 @@ vi.mock('node:fs/promises', () => ({
 }));
 
 function enable() {
-  vi.stubEnv('LMS_WEB_URL', 'https://staging.lms.creatium.com');
+  vi.stubEnv('LMS_WEB_URL', 'https://staging.example.org');
   vi.stubEnv('LMS_DEPLOYMENT_TIER', 'staging');
+  vi.stubEnv('DESKTOP_TEST_ORIGIN', 'https://staging.example.org');
   vi.stubEnv('DESKTOP_TEST_ENABLED', 'true');
 
   vi.stubEnv('DESKTOP_TEST_FILE', '/srv/lms/private/sample.exe');
@@ -35,9 +36,13 @@ afterEach(() => {
 
 it.each([
   ['DESKTOP_TEST_ENABLED', ''],
+  ['DESKTOP_TEST_ORIGIN', ''],
+  ['DESKTOP_TEST_ORIGIN', 'https://another.example.org'],
+  ['DESKTOP_TEST_ORIGIN', 'https://staging.example.org/path'],
+  ['LMS_WEB_URL', 'https://user@staging.example.org'],
   ['LMS_DEPLOYMENT_TIER', 'production'],
   ['LMS_WEB_URL', 'https://learn.example.org'],
-  ['LMS_WEB_URL', 'https://staging.lms.creatium.com.other.example'],
+  ['LMS_WEB_URL', 'https://staging.example.org.other.example'],
   ['DESKTOP_TEST_FILE', 'sample.exe'],
   ['DESKTOP_TEST_VERSION', 'broken'],
 ])('hides the preview and blocks direct reads if %s is not set for staging', async (key, value) => {
@@ -49,9 +54,7 @@ it.each([
 
 it('rejects unsigned and unprivileged sessions at the download route', async () => {
   enable();
-  const request = new Request(
-    'https://staging.lms.creatium.com/admin/settings/general/desktop/test',
-  );
+  const request = new Request('https://staging.example.org/admin/settings/general/desktop/test');
   vi.mocked(loadMe)
     .mockResolvedValueOnce({ kind: 'signed_out' })
     .mockResolvedValueOnce(signedInAs('author'));
@@ -75,7 +78,7 @@ it('keeps the server path private and serves the administrator file as an attach
   expect(await testApp()).toEqual({ test: true, name: 'Sample', version: '0.1.0', bytes: 4 });
   vi.mocked(loadMe).mockResolvedValueOnce(signedInAs('admin'));
   const response = await GET(
-    new Request('https://staging.lms.creatium.com/admin/settings/general/desktop/test'),
+    new Request('https://staging.example.org/admin/settings/general/desktop/test'),
   );
   expect(response.headers.get('Cache-Control')).toContain('no-store');
   expect(response.headers.get('Content-Disposition')).toContain('attachment');
