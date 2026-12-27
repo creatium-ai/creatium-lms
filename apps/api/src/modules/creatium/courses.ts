@@ -1,5 +1,6 @@
 import { type CreatiumCourseBody, type CreatiumCourseProblem } from '@open-lms/contracts';
 import {
+  changeCreatiumCourse,
   creatiumTookCourse,
   failCreatiumCourse,
   lookAgainAtCreatiumCourse,
@@ -9,11 +10,12 @@ import {
 import { z } from 'zod';
 import { type Log } from '../../http/request-context.js';
 import { CreatiumError, sendToCreatium, type CreatiumCall } from './call.js';
-import { creatiumKeyOf, type Creatium } from './settings.js';
+import { creatiumKeyOf, type Creatium, type OpenedKey } from './settings.js';
 
 /** How long until Creatium is asked again how a course is coming along. */
 export const LOOK_AGAIN_SECONDS = 30;
 const SEND_MS = 30_000;
+export const NO_KEY = 'no Creatium key that opens';
 
 /**
  * What Creatium is asked for. A package can only be made of a published lesson, and publishing
@@ -69,10 +71,10 @@ export async function creatiumCall(
   creatium: Creatium,
   organisationId: string,
   timeoutMs: number,
-): Promise<CreatiumCall | undefined> {
-  const key = await creatiumKeyOf(db, creatium, organisationId);
+): Promise<(CreatiumCall & OpenedKey) | undefined> {
+  const opened = await creatiumKeyOf(db, creatium, organisationId);
   const { address, fetch } = creatium;
-  return key === undefined ? undefined : { address, key, timeoutMs, fetch };
+  return opened && { address, ...opened, timeoutMs, fetch };
 }
 
 export async function giveUp(
@@ -87,22 +89,49 @@ export async function giveUp(
 }
 
 /**
- * Sends a course to Creatium. It goes under its own id, so when no answer comes it can be sent
- * again without being made, or paid for, twice.
+ * Notes which key it is about to be sent with. Undefined when it was sent with another one before,
+ * which may be another account that would make, and be charged for, the course once more.
+ */
+async function withItsKey(db: Database, course: CreatiumCourseRow, { keyChangedAt }: OpenedKey) {
+  if (!course.keyChangedAt) {
+    return changeCreatiumCourse(db, course, { keyChangedAt });
+  }
+  return course.keyChangedAt.getTime() === keyChangedAt.getTime() ? course : undefined;
+}
+
+/**
+ * Sends a course to Creatium. It goes under its own id and only ever with one key, so when no
+ * answer comes it can be sent again without being made, or paid for, twice.
  */
 export async function sendCourse(
   db: Database,
   creatium: Creatium,
   course: CreatiumCourseRow,
   log: Log,
-  again = false,
 ): Promise<CreatiumCourseRow> {
+  const again = course.keyChangedAt !== null;
   const call = await creatiumCall(db, creatium, course.organisationId, SEND_MS);
+  if (!call && again) {
+    // Creatium may be making it already, so this says no more than that there is no answer yet.
+    throw new Error(NO_KEY);
+  }
   if (!call || !course.request) {
     return giveUp(db, course, 'key_missing', log);
   }
+  if (!(await withItsKey(db, course, call))) {
+    return giveUp(db, course, 'lost', log);
+  }
+  return post(db, course, { body: course.request, call, again }, log);
+}
+
+async function post(
+  db: Database,
+  course: CreatiumCourseRow,
+  { body, call, again }: { body: Record<string, unknown>; call: CreatiumCall; again: boolean },
+  log: Log,
+): Promise<CreatiumCourseRow> {
   try {
-    const sent = { body: course.request, idempotencyKey: course.id };
+    const sent = { body, idempotencyKey: course.id };
     const { jobId } = Accepted.parse(await sendToCreatium('/lessons', sent, call));
     log({ level: 'info', msg: 'creatium course sent', creatiumCourseId: course.id });
     return (await creatiumTookCourse(db, course, jobId, LOOK_AGAIN_SECONDS)) ?? course;

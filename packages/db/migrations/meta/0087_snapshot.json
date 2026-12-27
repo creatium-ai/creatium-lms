@@ -1,5 +1,5 @@
 {
-  "id": "57820e31-1179-4751-9267-70546427d279",
+  "id": "88e0dab9-da25-4f18-9a2f-2ffcf343e9e4",
   "prevId": "1f02e7a4-6982-4b27-ad0f-03ae10f11b72",
   "version": "7",
   "dialect": "postgresql",
@@ -11180,6 +11180,12 @@
         "problem": {
           "name": "problem",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "key_changed_at": {
+          "name": "key_changed_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },

@@ -2,7 +2,6 @@ import { type CreatiumCourseProblem } from '@open-lms/contracts';
 import {
   claimCreatiumCourse,
   creatiumCourseActor,
-  creatiumKeySummary,
   creatiumMadeLesson,
   draftForCreatiumCourse,
   fillCreatiumDraft,
@@ -20,7 +19,14 @@ import { takeIn } from '../../routes/package-import.js';
 import { SCORM_UPLOAD } from '../../routes/scorm-packages.js';
 import { type ObjectStore } from '../../storage/object-store.js';
 import { CreatiumError, fetchFromCreatium, readCreatium, type CreatiumCall } from './call.js';
-import { creatiumCall, CreatiumId, giveUp, LOOK_AGAIN_SECONDS, sendCourse } from './courses.js';
+import {
+  creatiumCall,
+  CreatiumId,
+  giveUp,
+  LOOK_AGAIN_SECONDS,
+  NO_KEY,
+  sendCourse,
+} from './courses.js';
 import { type Creatium } from './settings.js';
 
 const LOOK_EVERY_MS = 15_000;
@@ -30,7 +36,6 @@ const READ_MS = 15_000;
 // Ends well before the lease does, so two servers never bring in the same course.
 const FETCH_MS = 10 * 60_000;
 const RETRY_SECONDS = 120;
-const NO_KEY = 'no Creatium key that opens';
 const HOUR_MS = 3_600_000;
 const MOST_MS = 11 * HOUR_MS;
 /** Creatium knows a request for an hour after it is done. Sent again later, it would be made twice. */
@@ -111,29 +116,12 @@ async function bringIn(
   log({ level: 'info', msg: 'creatium course ready', creatiumCourseId: course.id, courseId });
 }
 
-/** Another key may be another account, which would make, and pay for, the course once more. */
-async function keyChangedSince({ organisationId, createdAt }: CreatiumCourseRow, db: Database) {
-  const key = await creatiumKeySummary(db, organisationId);
-  return key !== undefined && key.changedAt > createdAt;
-}
-
-async function sendAgain(db: Database, course: CreatiumCourseRow, work: CourseWork) {
-  if (await keyChangedSince(course, db)) {
-    throw new Stopped('lost');
-  }
-  if (!(await creatiumCall(db, work.creatium, course.organisationId, READ_MS))) {
-    // Creatium may be making it already, so this says no more than that there is no answer yet.
-    throw new Error(NO_KEY);
-  }
-  await sendCourse(db, work.creatium, course, work.log, true);
-}
-
 async function step(db: Database, course: CreatiumCourseRow, work: CourseWork): Promise<void> {
   if (Date.now() - course.createdAt.getTime() > (course.jobId ? MOST_MS : SEND_AGAIN_MS)) {
     throw new Stopped('timed_out');
   }
   if (!course.jobId) {
-    await sendAgain(db, course, work);
+    await sendCourse(db, work.creatium, course, work.log);
     return;
   }
   const call = await creatiumCall(db, work.creatium, course.organisationId, READ_MS);

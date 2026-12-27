@@ -39,6 +39,8 @@ export const creatiumCourses = pgTable(
     requestDigest: text('request_digest').notNull(),
     status: text('status', { enum: STATUSES }).notNull().default('making'),
     problem: text('problem', { enum: PROBLEMS }),
+    /** Which saved key it was sent with. Another may be another account, so it is never sent with one. */
+    keyChangedAt: timestamp('key_changed_at', { withTimezone: true }),
     jobId: text('job_id'),
     lessonId: text('lesson_id'),
     courseId: uuid('course_id').references(() => courses.id, { onDelete: 'set null' }),

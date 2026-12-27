@@ -9,6 +9,7 @@ CREATE TABLE "creatium_courses" (
 	"request_digest" text NOT NULL,
 	"status" text DEFAULT 'making' NOT NULL,
 	"problem" text,
+	"key_changed_at" timestamp with time zone,
 	"job_id" text,
 	"lesson_id" text,
 	"course_id" uuid,

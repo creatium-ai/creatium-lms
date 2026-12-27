@@ -252,6 +252,25 @@ describe('asking for a course', () => {
     expect(await rows()).toMatchObject([{ status: 'failed', problem: 'lost' }]);
   });
 
+  it.each([
+    // The clock of the server that saved it may be behind.
+    ['saved with an earlier time', new Date(Date.now() - 60_000)],
+    ['saved while the first request was on its way', new Date()],
+  ])('is not sent again with a key %s', async (_what, changedAt) => {
+    const { org, answers, use, sent, work, rows } = await world();
+    const mine = eq(schema.creatiumKeys.organisationId, org);
+    let replaced: Promise<unknown> = Promise.resolve();
+    answers['/lessons'] = () => {
+      replaced = t.db.update(schema.creatiumKeys).set({ changedAt }).where(mine).execute();
+      return refused(503)();
+    };
+    await use('create_creatium_course', ASKED);
+    await replaced;
+    await work();
+    expect(sent('/lessons')).toHaveLength(1);
+    expect(await rows()).toMatchObject([{ status: 'failed', problem: 'lost' }]);
+  });
+
   it('says to look in Creatium first when the key was removed before any answer came', async () => {
     const { org, answers, use, sent, work, age, rows, status } = await world();
     answers['/lessons'] = refused(503);

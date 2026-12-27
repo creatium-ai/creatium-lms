@@ -79,17 +79,27 @@ export async function creatiumSettings(
   return { status, key };
 }
 
+/** Both from one read, so that a key replaced meanwhile is never taken for the one before. */
+export interface OpenedKey {
+  key: string;
+  keyChangedAt: Date;
+}
+
 /** The organisation's key, to call Creatium with. Undefined when none is saved or it cannot be opened. */
 export async function creatiumKeyOf(
   db: Database,
   { status, box }: Creatium,
   organisationId: string,
-): Promise<string | undefined> {
+): Promise<OpenedKey | undefined> {
   if (status !== 'ready' || !box) {
     return undefined;
   }
   const saved = await findCreatiumKey(db, organisationId);
-  return saved && box.open(saved, creatiumOwner(organisationId));
+  if (!saved) {
+    return undefined;
+  }
+  const key = box.open(saved, creatiumOwner(organisationId));
+  return key === undefined ? undefined : { key, keyChangedAt: saved.changedAt };
 }
 
 async function resealAll(db: Database, box: SecretBox) {
