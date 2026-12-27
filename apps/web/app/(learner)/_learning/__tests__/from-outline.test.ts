@@ -74,6 +74,23 @@ describe('a course of the API on the course screen', () => {
     expect(percentAt(3)).toMatchObject({ percent: 75, finishedOn: finished.completedAt });
   });
 
+  it('is all of it once somebody marked it as completed, whatever was not opened', () => {
+    const finishedOn = '2026-12-08T09:00:00.000Z';
+    const marked = { state: 'completed', completedByHand: true, completedAt: finishedOn } as const;
+    const itemCounts = { total: 4, completed: 1 };
+    expect(toCourse(outline({ ...marked, itemCounts }), null)).toMatchObject({
+      percent: 100,
+      finishedOn,
+      marked: true,
+    });
+  });
+
+  it('has the day somebody marked, not the date of the time that was kept for it', () => {
+    const marked = { completedAt: '2026-12-25T20:00:00.000Z', completedDay: '2026-12-26' };
+    const course = toCourse(outline({ ...marked, state: 'completed' }), null);
+    expect(course.finishedOn).toBe('2026-12-26');
+  });
+
   it('carries on with an item already begun before one that is not', () => {
     const begun = changed(outline(), (item) =>
       item.id === ITEMS.game ? { ...item, state: 'in_progress' } : item,

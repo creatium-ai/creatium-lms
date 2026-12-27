@@ -1,6 +1,8 @@
 import { NewPersonBody, PEOPLE_LIMITS } from '@open-lms/contracts';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent, type RefObject } from 'react';
+import { MAYBE_YOURS } from '../../../../_ui/lost-answer';
+import { useLostTries } from '../../../../_ui/useLostTries';
 import { addPersonAction } from '../_actions/actions';
 import type { AddResult } from '../_actions/change';
 import { FIELDS, type Field } from '../_actions/fields';
@@ -35,7 +37,7 @@ const errorsFor = (fields: readonly string[]): Errors =>
     FIELDS.filter((field) => fields.includes(field)).map((f) => [f, FIELD_COPY[f]]),
   );
 
-function stateOf(result: Refused, email: string): FormState {
+function stateOf(result: Refused, email: string, isMine: boolean): FormState {
   if (result.kind === 'company_limit') {
     return { ...CLEAN, problem: result.message };
   }
@@ -43,7 +45,8 @@ function stateOf(result: Refused, email: string): FormState {
     return { ...CLEAN, errors: errorsFor(result.fields) };
   }
   if (result.kind === 'email_taken') {
-    return { ...CLEAN, errors: { email: REASON_COPY.email_taken }, taken: email };
+    const why = isMine ? MAYBE_YOURS : REASON_COPY.email_taken;
+    return { ...CLEAN, errors: { email: why }, taken: email };
   }
   const reference =
     result.kind === 'failed' && result.requestId ? ` Reference: ${result.requestId}` : '';
@@ -71,22 +74,37 @@ function check(name: string, email: string): { body: NewPersonBody } | { errors:
     : { errors: errorsFor(checked.error.issues.map((issue) => String(issue.path[0]))) };
 }
 
+/** What the form says, with the focus on the first field that is wrong. */
+function useFormState(inputs: Inputs) {
+  const [state, setState] = useState<FormState>(CLEAN);
+  const { hear, mayBeMine } = useLostTries();
+  const show = (next: FormState): void => {
+    setState(next);
+    const [first] = FIELDS.filter((field) => next.errors[field] !== undefined);
+    inputs[first ?? 'displayName'].current?.focus();
+  };
+  return {
+    state,
+    clear: () => setState(CLEAN),
+    showErrors: (errors: Errors) => show({ ...CLEAN, errors }),
+    showRefusal: (result: Refused, email: string) => {
+      hear(email, result.kind);
+      show(stateOf(result, email, mayBeMine(email)));
+    },
+  };
+}
+
 export function useAddForm(inputs: Inputs) {
   const router = useRouter();
   const busy = useRef(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [sending, setSending] = useState(false);
-  const [state, setState] = useState<FormState>(CLEAN);
-  const show = (next: FormState): void => {
-    setState(next);
-    const [first] = FIELDS.filter((field) => next.errors[field] !== undefined);
-    inputs[first ?? 'displayName'].current?.focus();
-  };
+  const { state, clear, showErrors, showRefusal } = useFormState(inputs);
   const add = async (body: NewPersonBody): Promise<void> => {
     busy.current = true;
     setSending(true);
-    setState(CLEAN);
+    clear();
     const result = await send(body);
     if (result.kind === 'added') {
       // Busy until their page is shown, so a second Enter cannot add them twice.
@@ -98,14 +116,14 @@ export function useAddForm(inputs: Inputs) {
     if (result.kind === 'signed_out') {
       router.refresh();
     } else {
-      show(stateOf(result, body.email));
+      showRefusal(result, body.email);
     }
   };
   const submit = (event: FormEvent): void => {
     event.preventDefault();
     const checked = check(name, email);
     if ('errors' in checked) {
-      show({ ...CLEAN, errors: checked.errors });
+      showErrors(checked.errors);
     } else if (!busy.current) {
       // A second Enter or click lands before the first render that shows the button as busy.
       void add(checked.body);

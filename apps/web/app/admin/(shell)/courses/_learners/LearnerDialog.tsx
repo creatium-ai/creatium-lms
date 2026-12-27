@@ -6,6 +6,7 @@ import { LocalDate } from '../../../../(learner)/_courses/LocalDate';
 import { readableDate } from '../_course/model';
 import { DUE_COPY } from '../_due/due-copy';
 import { scoreText } from '../_scores/score-words';
+import { MARK_COPY } from '../_mark/mark-copy';
 import * as S from './dialog-styles';
 import { DATES_COPY } from './dates-copy';
 import { LEARNERS_COPY as C } from './learners-copy';
@@ -70,6 +71,15 @@ function WholeScore({ row }: { row: LearnerRow }): JSX.Element | null {
   ) : null;
 }
 
+/** Who marked it as completed, and why. */
+const Marked = ({ row: { mark } }: { row: LearnerRow }): JSX.Element | null =>
+  mark && (
+    <>
+      <Fact name={MARK_COPY.markedBy}>{mark.byName ?? MARK_COPY.nobody}</Fact>
+      <Fact name={MARK_COPY.why}>{mark.reason}</Fact>
+    </>
+  );
+
 function Facts({ row }: { row: LearnerRow }): JSX.Element {
   const { due, overdue, lastActiveAt } = row;
   return (
@@ -80,6 +90,7 @@ function Facts({ row }: { row: LearnerRow }): JSX.Element {
         </Fact>
       ) : null}
       <WholeScore row={row} />
+      <Marked row={row} />
       <Fact name={C.due} bad={overdue}>
         {due !== null && overdue ? `${due}, ${C.overdue}` : due}
       </Fact>
@@ -97,6 +108,30 @@ function Facts({ row }: { row: LearnerRow }): JSX.Element {
   );
 }
 
+type LeaveTo = (next: (row: LearnerRow) => void) => () => void;
+
+interface MarkButtonProps {
+  row: LearnerRow;
+  marks: LearnerActions['marks'];
+  leaveTo: LeaveTo;
+}
+
+/** None for someone who completed it themselves: nobody changes that. */
+function MarkButton({ row, marks, leaveTo }: MarkButtonProps): JSX.Element | null {
+  if (row.mark) {
+    return (
+      <Button variant="secondary" onClick={leaveTo(marks.undo)}>
+        {MARK_COPY.undo}
+      </Button>
+    );
+  }
+  return row.status === 'completed' ? null : (
+    <Button variant="secondary" onClick={leaveTo(marks.mark)}>
+      {MARK_COPY.mark}
+    </Button>
+  );
+}
+
 function changeWords({ own, end }: LearnerRow): string {
   if (own === undefined) {
     return DATES_COPY.changeEnd;
@@ -107,7 +142,7 @@ function changeWords({ own, end }: LearnerRow): string {
 /** Each closes the dialog first: a question, a form or a message on the page comes next. */
 function Changes(props: Required<LearnerDialogProps>): JSX.Element {
   const { row, actions, onClose } = props;
-  const leaveTo = (next: (row: LearnerRow) => void) => () => {
+  const leaveTo: LeaveTo = (next) => () => {
     onClose();
     next(row);
   };
@@ -120,11 +155,14 @@ function Changes(props: Required<LearnerDialogProps>): JSX.Element {
   }
   return (
     <S.Changes>
-      {row.own || row.end ? (
-        <Button variant="secondary" onClick={leaveTo(actions.changeDue)}>
-          {changeWords(row)}
-        </Button>
-      ) : null}
+      <S.Group>
+        {row.own || row.end ? (
+          <Button variant="secondary" onClick={leaveTo(actions.changeDue)}>
+            {changeWords(row)}
+          </Button>
+        ) : null}
+        <MarkButton row={row} marks={actions.marks} leaveTo={leaveTo} />
+      </S.Group>
       <S.RemoveButton variant="tertiary" onClick={leaveTo(actions.start)}>
         {C.removeFromCourse}
       </S.RemoveButton>

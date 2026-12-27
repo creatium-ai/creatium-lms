@@ -8,8 +8,12 @@ import { TouchButton } from '../../../_ui/TouchButton';
 import { Setting } from './Setting';
 
 /** Shows that Google opens this account, and ends that. Only there while it does. */
-export function GoogleSetting(): JSX.Element {
+export function GoogleSetting({ linked }: { linked: boolean }): JSX.Element | null {
   const link = useGoogleLink();
+  // Once it is disconnected and the page was read again, what was said and the focus stay.
+  if (!linked && link.connected) {
+    return null;
+  }
   const words = link.connected ? C.connected : C.notConnected;
   return (
     <Setting
@@ -17,7 +21,7 @@ export function GoogleSetting(): JSX.Element {
       name={C.name}
       state={
         <span ref={link.status} tabIndex={-1}>
-          {link.failed ? C.failed : words}
+          {link.problem ?? words}
         </span>
       }
       live

@@ -28,6 +28,7 @@ import {
 } from './admin-modules.ts';
 import { failure, type Answer, type SentCode } from './answers.ts';
 import { changedMeanwhile, type SeenBefore } from './changed-meanwhile.ts';
+import { mark, takeBack } from './completion-mark.ts';
 import {
   changeDates,
   changeRuleDue,
@@ -360,6 +361,7 @@ const enrolmentOf = ({
   email: _email,
   dueAt: _dueAt,
   overdue: _overdue,
+  completionMark: _mark,
   ...row
 }: Enrolled) => ({ id: enrolmentId, ...row }) satisfies Enrolment;
 
@@ -421,6 +423,18 @@ function redate(call: Call, course: Course, userId: string | undefined): Answer 
   const refused = changeDates(bookOf(call), row, call.body);
   return refused || !row ? (refused ?? failure('not_found')) : ok(enrolmentOf(shown(call, row)));
 }
+
+/** A change of the mark on one enrolment, and the enrolment after it. */
+const marking =
+  <Sent>(change: (row: Enrolled | undefined, body: Sent) => Answer | null) =>
+  (call: Call, [id, userId]: string[]): Answer =>
+    withCourse(call, id, (course) => {
+      const row = rowOf(call, course, userId);
+      const refused = change(row, call.body as unknown as Sent);
+      return refused || !row
+        ? (refused ?? failure('not_found'))
+        : ok(enrolmentOf(shown(call, row)));
+    });
 
 function newCourse(body: Call['body']): Course {
   const now = new Date().toISOString();
@@ -535,6 +549,7 @@ function byCategory(call: Call): Answer {
 
 const ONE = String.raw`\/courses\/([^/]+)`;
 const RULES = String.raw`${ONE}\/enrolment-rules`;
+const MARK = String.raw`${ONE}\/enrolments\/([^/]+)\/completion`;
 const at = (path: string): RegExp => new RegExp(`^${path}$`);
 const MANAGE: Permission = 'courses.manage';
 const ENROL: Permission = 'enrolments.manage';
@@ -776,6 +791,8 @@ const ROUTES: readonly Route[] = [
     access: ENROL,
     run: (call, [id, userId]) => withCourse(call, id, (course) => remove(call, course, userId)),
   },
+  { method: 'PUT', pattern: at(MARK), access: ENROL, run: marking(mark) },
+  { method: 'DELETE', pattern: at(MARK), access: ENROL, run: marking(takeBack) },
   {
     method: 'GET',
     pattern: at(RULES),

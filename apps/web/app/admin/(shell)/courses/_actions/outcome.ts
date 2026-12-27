@@ -54,9 +54,10 @@ export function failureOf(failure: ApiFailure): Exclude<
     case 'conflict':
       return { kind: 'conflict' };
     case 'unavailable':
+    case 'unreadable':
+      // After a yes that cannot be read, the change may have been made too.
       return { kind: 'unreachable' };
     case 'error':
-    case 'unreadable':
       return { kind: 'failed', requestId: failure.requestId };
     default:
       return { kind: 'failed', requestId: null };

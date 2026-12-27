@@ -39,7 +39,7 @@ export type Control =
         | 'slow-answers';
       count: number;
     }
-  | { action: 'unpublish' | 'remove' | 'replace-file'; courseId: string }
+  | { action: 'unpublish' | 'remove' | 'replace-file' | 'mark-complete'; courseId: string }
   | { action: 'set-due'; courseId: string; dueAt: string }
   | { action: 'set-end'; courseId: string; endsAt: string | null }
   | { action: 'remove-item'; courseId: string; itemId: string };

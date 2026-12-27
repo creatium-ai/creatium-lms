@@ -2,6 +2,9 @@
 
 import type { OrgUnit } from '@open-lms/contracts';
 import { useRef, useState } from 'react';
+import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
+import { MAYBE_YOURS } from '../../../../_ui/lost-answer';
+import { useLostTries } from '../../../../_ui/useLostTries';
 import { changeUnitAction } from '../_actions/actions';
 import type { UnitAction, UnitReason } from '../_actions/rules';
 import { resultCopy, type ShownResult } from '../_copy/changes';
@@ -25,6 +28,21 @@ async function send(action: UnitAction): Promise<ShownResult> {
   }
 }
 
+/** Sends a change, and says why it was not made: null when it was. */
+function useAsk() {
+  const { hear, mayBeMine } = useLostTries();
+  return async (action: UnitAction): Promise<{ result: ShownResult; problem: string | null }> => {
+    const result = await send(action);
+    if (action.kind !== 'create') {
+      return { result, problem: resultCopy(result) };
+    }
+    const place = `${action.parentId}/${action.name}`;
+    hear(place, result.kind);
+    const isTaken = result.kind === 'refused' && result.refusal.reason === 'name_taken';
+    return { result, problem: isTaken && mayBeMine(place) ? MAYBE_YOURS : resultCopy(result) };
+  };
+}
+
 /**
  * Sends one change at a time. `onDone` gets the unit after it, or null after a delete. When the
  * unit is gone there is nothing left to change, so the dialog is closed.
@@ -38,6 +56,8 @@ export function useUnitChange(
   const [error, setError] = useState<string | null>(null);
   const [refused, setRefused] = useState<UnitReason | null>(null);
   const sending = useRef(false);
+  const leaveStale = useFreshAfterLeaving();
+  const ask = useAsk();
 
   const run = async (action: UnitAction): Promise<void> => {
     if (sending.current) {
@@ -46,10 +66,9 @@ export function useUnitChange(
     sending.current = true;
     setBusy(true);
     setError(null);
-    const result = await send(action);
+    const { result, problem } = await ask(action);
     sending.current = false;
     setBusy(false);
-    const problem = resultCopy(result);
     setError(problem);
     setRefused(result.kind === 'refused' ? result.refusal.reason : null);
     if (result.kind === 'done') {
@@ -59,6 +78,8 @@ export function useUnitChange(
       tree.dispatch({ type: 'deleted', id: action.id });
       tree.announce(problem ?? '');
       tree.focusTree();
+    } else if (result.kind === 'unreachable') {
+      leaveStale();
     }
   };
   const clear = (): void => {

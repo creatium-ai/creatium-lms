@@ -1,5 +1,5 @@
 import { companyLimitMessage } from '@open-lms/contracts';
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aCoach, aCourse, COURSE_ID } from '../../../../../../test/courses';
 import { renderInTheme } from '../../../../../../test/render';
@@ -111,6 +111,24 @@ describe('copying a course from its page', () => {
     show();
     fireEvent.click(copyButton());
     await waitFor(() => expect(copyCourseAction).toHaveBeenCalledTimes(2));
+    expect(keys()[1]).not.toBe(keys()[0]);
+  });
+
+  // By then the course, or the copy that the first press made, can be another than it was.
+  it.each<[string, (answer: (result: CopyResult | Promise<never>) => void) => void]>([
+    ['had no answer', (answer) => answer(Promise.reject(new Error('lost')))],
+    ['had its answer after the person left', (answer) => answer({ kind: 'copied', id: COPY_ID })],
+  ])('asks for a new copy of a course changed since a press that %s', async (_how, comes) => {
+    let answer: (result: CopyResult | Promise<never>) => void = () => undefined;
+    vi.mocked(copyCourseAction).mockReturnValueOnce(new Promise((done) => (answer = done)));
+    show();
+    fireEvent.click(copyButton());
+    cleanup();
+    await act(async () => comes(answer));
+    expect(router.push).not.toHaveBeenCalled();
+    show(null, { ...COURSE, title: 'Joining the team, second edition' });
+    fireEvent.click(copyButton());
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
     expect(keys()[1]).not.toBe(keys()[0]);
   });
 

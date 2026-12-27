@@ -3,6 +3,7 @@
 import { CoachUrl, type AiCoachBody, type PictureBody } from '@open-lms/contracts';
 import { useState } from 'react';
 import type { AiCoachView } from '../../../../../_api/ai-coach';
+import { useFreshAfterLeaving } from '../../../../../_ui/useFreshAfterLeaving';
 import type { Message } from '../../../brand/_screen/Outcome';
 import { shrink } from '../../../brand/_screen/shrink';
 import { whyNot } from '../../../brand/_screen/why-not';
@@ -52,18 +53,24 @@ interface Part {
   onLost: () => void;
 }
 
+interface Heard {
+  onSaved: (coach: AiCoachView) => void;
+  onLost: () => void;
+}
+
 /** Stops at the first part that fails. Saving again then sends only what is not saved yet. */
-async function sendAll(parts: readonly Part[], onSaved: (coach: AiCoachView) => void) {
+async function sendAll(parts: readonly Part[], heard: Heard) {
   for (const { send, onLost } of parts) {
     // A call that never left throws; the person needs the same words as for no answer.
     const result = await send().catch((): AiCoachResult => ({ kind: 'unreachable' }));
     if (result.kind === 'unreachable') {
       onLost();
+      heard.onLost();
     }
     if (result.kind !== 'done') {
       return result.kind === 'company_limit' ? result.message : failureOf(result.kind);
     }
-    onSaved(result.coach);
+    heard.onSaved(result.coach);
   }
   return null;
 }
@@ -133,12 +140,13 @@ export function useAiCoach(current: AiCoachView) {
   const { saved, draft, setDraft, take, parts: settings } = useDraft(current);
   const picture = usePicture(saved.picture);
   const { busy, message, setMessage, run } = useSaving();
+  const leaveStale = useFreshAfterLeaving();
   const url = draft.url.trim();
   const isBadLink = url !== '' && !CoachUrl.safeParse(url).success;
   const parts = [...settings, ...picture.parts];
   const save = () =>
     run(async () => {
-      const failure = await sendAll(parts, take);
+      const failure = await sendAll(parts, { onSaved: take, onLost: leaveStale });
       if (failure === null) {
         picture.settle();
       }
