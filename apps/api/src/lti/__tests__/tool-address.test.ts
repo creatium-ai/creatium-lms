@@ -46,6 +46,12 @@ describe('an address a tool may have', () => {
     'fd00:ec2::254',
     'fd00:ec2::23',
     'fd20:ce::254',
+    '64:ff9b:1::a9fe:a9fe',
+    '64:ff9b:1::cb00:7107',
+    '2002:a9fe:a9fe::1',
+    '2002:7f00:1::1',
+    '::169.254.169.254',
+    '::127.0.0.1',
   ])('is never where a server keeps its own secrets, or nowhere: %s', (address) => {
     expect(mayCall(address, DEVELOPMENT)).toBe(false);
   });
