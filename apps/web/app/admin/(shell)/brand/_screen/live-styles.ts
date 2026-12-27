@@ -1,7 +1,7 @@
 'use client';
 
 import { styled, type CSSObject, type Theme } from '@mui/material/styles';
-import { Notice, SHORT_SCREEN } from '@open-lms/maker-ui';
+import { Notice, SHORT_SCREEN, WINDOW_TOP } from '@open-lms/maker-ui';
 
 /** The bar's own height, in one row or in two. Its place is as high before it comes, so nothing jumps. */
 const ONE_ROW = 72;
@@ -15,6 +15,8 @@ const TINY = '@container live (max-width: 299.95px)';
 /** As high as the mark beside a title. */
 const MARK = 26;
 const ON_PHONE = '[data-layout="phone"] &';
+
+const underWindowTop = (px: number): string => `calc(${WINDOW_TOP} + ${px}px)`;
 
 /** How far from the top the bar stands while the page scrolls. */
 const topsOf = (theme: Theme) => ({
@@ -30,7 +32,9 @@ const topsOf = (theme: Theme) => ({
  */
 function scrollRoom(theme: Theme): CSSObject {
   const { wide, phone, short } = topsOf(theme);
-  const room = (top: number) => ({ scrollPaddingTop: top + TWO_ROWS + theme.maker.space.sm });
+  const room = (top: number) => ({
+    scrollPaddingTop: underWindowTop(top + TWO_ROWS + theme.maker.space.sm),
+  });
   return {
     'html:has(&[data-stays])': room(wide),
     'html:has([data-layout="phone"] &[data-live-state][data-stays])': {
@@ -49,9 +53,12 @@ export const Place = styled('div')(({ theme }) => ({
   marginBottom: `calc(${theme.maker.space.lg}px - var(--maker-page-gap, ${theme.maker.space.lg}px))`,
   '&[data-stays]': {
     position: 'sticky',
-    top: topsOf(theme).wide,
+    top: underWindowTop(topsOf(theme).wide),
     zIndex: theme.zIndex.appBar - 2,
-    [ON_PHONE]: { top: topsOf(theme).phone, [SHORT_SCREEN]: { top: topsOf(theme).short } },
+    [ON_PHONE]: {
+      top: underWindowTop(topsOf(theme).phone),
+      [SHORT_SCREEN]: { top: underWindowTop(topsOf(theme).short) },
+    },
   },
 }));
 

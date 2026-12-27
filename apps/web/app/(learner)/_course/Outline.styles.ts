@@ -1,6 +1,7 @@
 'use client';
 
 import { keyframes, styled, type Theme } from '@mui/material/styles';
+import { WINDOW_TOP } from '@open-lms/maker-ui';
 import { BUTTON_CORNER, GLASS_EDGE } from './tones';
 
 /** Its lessons are one line each. On a short screen the player needs all of the width. */
@@ -58,8 +59,8 @@ export const besidePlayer = (theme: Theme) => ({
     position: 'sticky' as const,
     // Level with the player, below the way back.
     marginTop: BACK + theme.maker.space.md,
-    top: theme.maker.space.md,
-    maxHeight: `calc(100svh - ${theme.maker.space.md * 2}px)`,
+    top: `calc(${WINDOW_TOP} + ${theme.maker.space.md}px)`,
+    maxHeight: `calc(100svh - ${WINDOW_TOP} - ${theme.maker.space.md * 2}px)`,
     overflowY: 'auto' as const,
     overscrollBehavior: 'contain',
     scrollbarWidth: 'thin' as const,

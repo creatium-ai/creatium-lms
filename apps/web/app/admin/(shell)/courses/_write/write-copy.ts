@@ -163,4 +163,12 @@ export const STATE_TEXT: Readonly<Record<SaveState, string>> = {
 
 export const renamedText = (theirs: string): string =>
   `Someone else renamed this page to “${theirs}”.`;
+
+/** For the screen itself, when its script does not come. */
+export const WRITER_COPY = {
+  title: 'The page editor did not open',
+  body: 'Your course is as you left it. Check your connection, then try again.',
+  again: 'Try again',
+  back: 'Go back',
+} as const;
 export const CHANGED_COPY = { theirs: 'Show theirs', mine: 'Keep mine' } as const;

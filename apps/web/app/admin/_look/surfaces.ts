@@ -1,4 +1,4 @@
-import type { MakerSkin } from '@open-lms/maker-ui';
+import { WINDOW_HEIGHT, type MakerSkin } from '@open-lms/maker-ui';
 
 /** Lists, pop-ups and messages. */
 export const surfaceSkin: MakerSkin = {
@@ -66,7 +66,7 @@ export const surfaceSkin: MakerSkin = {
       '[data-phone="full"] > &': {
         alignSelf: 'end',
         height: 'auto',
-        maxHeight: 'calc(100dvh - 32px)',
+        maxHeight: `calc(${WINDOW_HEIGHT} - 32px)`,
         '&[data-dividers] > :first-child': { paddingTop: 30 },
       },
       '[data-phone] > &': {

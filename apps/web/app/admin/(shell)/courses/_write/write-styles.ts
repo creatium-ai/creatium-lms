@@ -1,6 +1,7 @@
 'use client';
 
 import { styled, type CSSObject, type Theme } from '@mui/material/styles';
+import { WINDOW_TOP } from '@open-lms/maker-ui';
 import { paperGround } from '../../../_look/ground';
 import makerGround from '../../../_ui/maker-ground.webp';
 
@@ -19,7 +20,7 @@ const ground = (theme: Theme): string =>
 /** Over everything, on the admin area's own ground. */
 export const Screen = styled('div')(({ theme }) => ({
   position: 'absolute',
-  inset: 0,
+  inset: `${WINDOW_TOP} 0 0`,
   overflowY: 'auto',
   background: ground(theme),
   outline: 0,
