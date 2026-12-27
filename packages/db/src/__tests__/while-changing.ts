@@ -15,8 +15,17 @@ async function isWaiting({ pool }: RealPostgres): Promise<boolean> {
 }
 
 /**
+ * For a change that has a transaction of its own: its commit would end the one around it, and
+ * nothing would be held. This way it is saved only when the change around it is.
+ */
+export const partOf = (other: TestDb): TestDb =>
+  Object.assign(Object.create(other) as TestDb, {
+    transaction: (work: (tx: TestDb) => unknown) => work(other),
+  });
+
+/**
  * Makes a change and keeps it uncommitted until the write is waiting for it. What `meanwhile`
- * does then is part of the change.
+ * does then is part of the change. One with a transaction of its own needs `partOf`.
  */
 export async function whileChanging<T>(
   real: RealPostgres,
