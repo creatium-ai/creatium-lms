@@ -8,7 +8,8 @@ import { shareSoFar } from '../../admin/_ui/percent';
 import { launch, readCourse, type ClientResult } from '../_client/learner-api';
 import { coverOf } from '../_courses/cover';
 import { movedOn } from './moved-on';
-import { useLive, type Midway, type Refusal } from './use-live';
+import type { Midway, Refusal } from './midway';
+import { useLive } from './use-live';
 
 /** What a player plays: a whole course, or one item of a course made of several. */
 export type Playable = Pick<
