@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
-import { recordAudit, type AuditActor, type Transaction } from '../audit.js';
+import { recordAudit, type AuditActor } from '../audit.js';
 import { holdOpenCompany, openOrganisation } from '../company-access.js';
-import { checkCompanyStorage } from '../company-storage.js';
+import { holdCompanyStorage, localCompanyFonts } from '../company-storage.js';
 import { type Database } from '../sign-in.js';
 import { brandFonts as fonts } from './table.js';
 
@@ -20,27 +20,15 @@ export async function findBrandFont(db: Database, organisationId: string, slot: 
   return font;
 }
 
-/** Serialize the size check and the write. Count only the incoming version of a replaced file. */
-async function reserve(tx: Transaction, organisationId: string, upload: Upload) {
-  await holdOpenCompany(tx, organisationId, 'no key update');
-  const sizes = await tx
-    .select({ slot: fonts.slot, size: sql<number>`octet_length(${fonts.bytes})`.mapWith(Number) })
-    .from(fonts)
-    .where(eq(fonts.organisationId, organisationId));
-  const previous = sizes.find(({ slot }) => slot === upload.slot)?.size ?? 0;
-  if (upload.bytes.length > previous) {
-    // This table is still isolated from the general storage sum until the migration lands.
-    const total = sizes.reduce((sum, row) => sum + row.size, 0);
-    await checkCompanyStorage(tx, organisationId, total - previous + upload.bytes.length);
-  }
-}
-
 export async function saveBrandFont(db: Database, actor: AuditActor, upload: Upload) {
+  if (!localCompanyFonts()) {
+    throw new Error('Company font storage is not enabled.');
+  }
   const { organisationId } = actor;
   const version = randomUUID();
   const { bytes, slot, contentType } = upload;
   return db.transaction(async (tx) => {
-    await reserve(tx, organisationId, upload);
+    await holdCompanyStorage(tx, organisationId, bytes.length, { fontSlot: slot });
     await tx
       .insert(fonts)
       .values({ organisationId, slot, bytes, contentType, version })

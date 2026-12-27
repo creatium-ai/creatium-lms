@@ -10,15 +10,15 @@ export const Stack = styled('div')(({ theme }) => ({
   gap: theme.maker.space.md,
 }));
 
-export const Row = styled('div')({
+export const Row = styled('div')(({ theme }) => ({
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',
   flexWrap: 'wrap',
-  gap: 8,
+  gap: theme.maker.space.xs,
   overflowWrap: 'anywhere',
   '& > div': { minWidth: 0 },
-});
+}));
 
 export const Help = styled('div')(({ theme }) => ({
   ...theme.typography.bodySm,
@@ -39,32 +39,42 @@ export const Intro = styled('div')(({ theme }) => ({
 export const Sample = styled('div')(({ theme }) => ({
   display: 'flex',
   alignItems: 'center',
-  background: theme.maker.surface.inset,
+  background: theme.maker.scale.teal['50'],
+  fontFamily: 'inherit',
   borderRadius: theme.maker.corner.controlLg,
-  padding: '24px 28px',
-  gap: 24,
+  padding: theme.maker.space.lg,
+  gap: theme.maker.space.lg,
   overflowWrap: 'anywhere',
   '& > span': {
-    fontSize: 52,
-    lineHeight: 1.2,
-    letterSpacing: '-0.04em',
-    paddingRight: 24,
-    borderRight: `1px solid ${theme.maker.border.default}`,
+    ...theme.typography.display,
+    fontFamily: 'inherit',
+    paddingRight: theme.maker.space.lg,
+    borderRight: `${theme.maker.borderWidth.default}px solid ${theme.maker.border.default}`,
   },
-  '& strong': { display: 'block', fontSize: 22, fontWeight: 700, marginBottom: 6, lineHeight: 1.3 },
+  '& strong': {
+    ...theme.typography.sectionTitle,
+    fontFamily: 'inherit',
+    fontWeight: theme.typography.fontWeightBold,
+    display: 'block',
+    marginBottom: theme.maker.space.xxs,
+  },
   [theme.breakpoints.down('sm')]: {
-    padding: 16,
+    padding: theme.maker.space.md,
     '& > span': { display: 'none' },
-    '& strong': { fontSize: 19 },
+    '& strong': {
+      ...theme.typography.sectionHeader,
+      fontFamily: 'inherit',
+      fontWeight: theme.typography.fontWeightBold,
+    },
   },
 }));
 
 export const Files = styled(Stack)(({ theme }) => ({
   gap: 0,
   '& > div': {
-    borderTop: `1px solid ${theme.maker.border.default}`,
-    paddingBlock: 10,
-    '& > div:first-child': { flex: '1 1 112px' },
+    borderTop: `${theme.maker.borderWidth.default}px solid ${theme.maker.border.default}`,
+    paddingBlock: theme.maker.space.sm,
+    '& > div:first-child': { flex: '1 1 auto' },
   },
   '& > div:last-child': { paddingBottom: 0 },
 }));

@@ -1,6 +1,12 @@
 # Private company fonts
 
-The Brand page preview stays local. This draft exercises the storage routes against an isolated test database. The running LMS does not register them. No production schema or feature switch changes.
+The local integration uses an isolated database. Both the API and web server require `LMS_COMPANY_FONT_LOCAL=true` and an explicit development or test environment. A production build cannot enable it. The separate `LMS_FONT_PREVIEW` card still keeps files on the device when storage is disabled.
+
+## Local Brand workflow
+
+Select the license checkbox, choose a regular face, inspect the sample and select **Save font**. Cancel discards the preview. Bold and italic choices appear after the regular file has loaded. Each save replaces only the chosen style and uses a separate request from the other Brand changes. Positions 1, 2 and 3 correspond to Regular, Bold and Italic. The remaining storage positions have no web control.
+
+The signed-in admin and learner layouts fetch the file through same-origin handlers. The tab sends its company identifier and the API verifies membership. Files are kept in page memory only. When the company changes, pending reads are canceled and previously registered faces are released. A page uses Inter until the company font has loaded. An open page in another tab picks up a change on reload.
 
 ## What a company administrator needs to know
 
@@ -21,6 +27,6 @@ A move to another installation should leave the font files behind. Ask the admin
 ## Before enabling uploads
 
 1. Coordinate a migration number and generate the schema migration. The SQL fixture under `packages/db/src/brand-fonts/__tests__` is for the isolated tests only.
-2. Include the stored bytes in the shared company total and credit the replaced slot in the same transaction. Replace the draft writer's separate sum at that point to avoid counting twice. Test other uploads against the combined limit.
+2. Switch the local-only quota calculation to the migrated schema. The operator view and all upload checks must continue to count font bytes once and credit only the replaced slot. The isolated tests cover shared space with the company logo.
 3. Verify the move and export policies with a populated font slot. Check isolation, quota, rollback and concurrent replacements against the migrated database.
-4. Register the routes and verify the authenticated web proxy preserves same-origin access, private caching and content types. Connect the existing preview only after these checks. Keep anonymous pages on Inter.
+4. Verify the complete browser, proxy and API path together before any deployment. Check automatic sign-out, changes between companies, expired sessions, fallback metrics and private caching. Keep anonymous pages on Inter. The local UI supports replacement. It does not expose the storage removal endpoint.
