@@ -90,6 +90,8 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
     { changed: ['coachOn', 'coachName', 'coachLink', 'coachPicture'] },
   ],
   'brand.look_changed': ['organisation', {}],
+  'brand.font_licensed': ['organisation', { fontSlot: '1', fontVersion: ID }],
+  'brand.font_removed': ['organisation', { fontSlot: '1', fontVersion: ID }],
   'brand.logo_changed': ['organisation', {}],
   'brand.logo_removed': ['organisation', {}],
   'brand.background_changed': ['organisation', {}],
