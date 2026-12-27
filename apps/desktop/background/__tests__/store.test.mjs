@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { DEFAULTS } from '../../reminders/policy.mjs';
 import { countOverdue } from '../overdue.mjs';
-import { collect, signOut, snapshot } from '../planner.mjs';
+import { collect, signOut, snapshot, updateCourses } from '../planner.mjs';
 import { newSite, openStore } from '../store.mjs';
 
 const address = 'https://learn.example/one';
@@ -39,6 +39,22 @@ test('the saved home keeps its company when the reminder account changes', (t) =
   signOut(site);
   writeFileSync(file, JSON.stringify({ sites: [site] }));
   assert.equal(openStore(file).data.sites[0].homeId, id);
+});
+
+test('paused reminders survive restart without showing courses before verification', (t) => {
+  const { file, backups } = fixture(t);
+  const store = openStore(file);
+  const site = { ...newSite(address), id, rows: [row], alarms: [alarm], options: DEFAULTS };
+  store.data.sites.push(site);
+  signOut(site, true);
+  store.commit();
+  const [restored] = openStore(file).data.sites;
+  assert.deepEqual(backups(), []);
+  assert.equal(countOverdue([restored], now), 0);
+  restored.id = id;
+  updateCourses(restored, [row], now);
+  assert.deepEqual(restored.alarms, [alarm]);
+  assert.equal(countOverdue([restored], now), 1);
 });
 
 test('each damaged file is kept intact and the next start reads the repaired settings', (t) => {

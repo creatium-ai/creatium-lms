@@ -1,4 +1,5 @@
 import { URL } from 'node:url';
+import { endSession } from './account.mjs';
 import { available, DEFAULTS, isQuiet, summarize, upcoming } from '../reminders/policy.mjs';
 
 export const minute = 60000;
@@ -41,7 +42,15 @@ export function activeRows(site, now) {
 }
 
 export function updateCourses(site, items, now) {
-  const previous = new Map(site.rows?.map((row) => [row.enrolmentId, row.dueAt]));
+  const rows = site.paused?.rows ?? site.rows;
+  const previous = new Map(rows?.map((row) => [row.enrolmentId, row.dueAt]));
+  // Only a shared enrollment in the same LMS confirms the returning learner.
+  if (site.paused) {
+    if (site.paused.id !== site.id || !items.some((item) => previous.has(item.enrolmentId))) {
+      clearReminders(site);
+    }
+    delete site.paused;
+  }
   site.rows = snapshot(items, now);
   const unchanged = site.rows.filter(
     (row) => row.dueAt && row.dueAt === previous.get(row.enrolmentId),
@@ -148,13 +157,13 @@ function hold(site, fresh, now, quiet) {
 }
 
 // The caller commits the changed ledger before handing a notification to the OS.
-export function collect(site, now, pausedUntil = 0, verified, sites = []) {
+export function collect(site, now, pausedUntil = 0, verified, sites) {
   const quiet = now < pausedUntil || isQuiet(site.options ?? DEFAULTS, now);
   if (site.signInNeeded && !quiet) {
     site.signInNeeded = false;
     return { title: 'Sign in to your LMS to resume updates', signIn: true };
   }
-  if (!site.id) {
+  if (!site.id || site.paused) {
     return;
   }
   const items = activeRows(site, now);
@@ -186,7 +195,7 @@ function undelivered(site, sites, events) {
   return [...pending.values()];
 }
 
-function release(site, items, now, fresh, sites) {
+function release(site, items, now, fresh, sites = []) {
   const events = [...personal(site, items, now), ...fresh];
   if (events.length || now - site.checked >= day) {
     site.checked = now;
@@ -201,22 +210,18 @@ function release(site, items, now, fresh, sites) {
   }
 }
 
-export function signOut(site) {
-  if (site.id) {
-    // A saved address keeps its original company across changes to the reminder account.
-    site.homeId ??= site.id;
-    site.signInNeeded = true;
+export function signOut(site, expired = false) {
+  endSession(site, expired);
+  if (!site.paused) {
+    clearReminders(site);
   }
-  site.signedOut = true;
-  delete site.id;
-  site.rows = [];
+}
+
+function clearReminders(site) {
   site.alarms = [];
   site.seen = [];
   site.held = [];
-  site.options = { ...(site.options ?? DEFAULTS), enabled: false };
+  site.options = DEFAULTS;
   site.since = undefined;
   site.checked = undefined;
-  site.next = undefined;
-  site.retryAt = undefined;
-  site.failures = 0;
 }

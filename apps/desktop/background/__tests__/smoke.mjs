@@ -6,6 +6,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { URL } from 'node:url';
 import { _electron as electron, expect } from '@playwright/test';
 import executablePath from 'electron';
 import { openTool } from '../../__tests__/settings.mjs';
@@ -22,6 +23,12 @@ const server = createServer((request, response) => {
   if (request.url.startsWith('/learner-api/me/courses?')) {
     const send = courseReads.shift();
     return send ? send(response) : response.writeHead(401).end();
+  }
+  if (request.url === '/again') {
+    response.setHeader(
+      'Set-Cookie',
+      'lms_refresh_token=' + randomUUID() + '; HttpOnly; SameSite=Lax; Path=/',
+    );
   }
   if (request.url === course) {
     response.writeHead(307, { Location: '/account/lms/open?address=two&course=' + firstId }).end();
@@ -196,6 +203,30 @@ async function checkReminder(app, page, handle) {
   assert.equal(courseReads.length, 0);
   assert.equal(checked.alarms, 0);
   assert.deepEqual(checked.shown, []);
+
+  row.state = 'in_progress';
+  for (const sameLearner of [true, false]) {
+    courseReads.push(send, send);
+    const saved = await handle.evaluate(async (monitor, key) => {
+      await monitor.save({ ...monitor.preferences(), enabled: true, upcoming: false });
+      return monitor.choose(key, monitor.clock() + 60000);
+    }, secondId);
+    assert.equal(saved, true);
+    courseReads.push((response) => response.writeHead(401).end());
+    const paused = await tick(sameLearner ? 125 : 127);
+    assert.equal(paused.alarms, 1);
+    assert.match(paused.shown.at(-1), /Sign in/);
+    assert.deepEqual(await tick(sameLearner ? 126 : 128), paused);
+    if (!sameLearner) {
+      row.enrolmentId = randomUUID();
+    }
+    courseReads.push(send);
+    await page.goto(new URL('/again', page.url()).href);
+    await expect.poll(() => handle.evaluate((monitor) => monitor.site.rows.length)).toBe(1);
+    assert.equal(await handle.evaluate((monitor) => monitor.preferences().enabled), sameLearner);
+    const shown = await handle.evaluate((monitor) => monitor.shown);
+    assert.equal(shown.filter((title) => title === 'Course reminder').length, 1);
+  }
 }
 
 async function checkQuickOpen(app, firstMonitor, second) {

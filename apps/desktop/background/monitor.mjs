@@ -1,5 +1,6 @@
 import { beginPoll, defer, firstCheck, readForMonitor } from './poll.mjs';
 import { DEFAULTS, validOptions } from '../reminders/policy.mjs';
+import { wantsReminders } from './account.mjs';
 import {
   activeRows,
   collect,
@@ -34,12 +35,12 @@ export class Monitor {
     this.#firstCheck = firstCheck(this.clock(), this.actions.random);
   }
 
-  reset(remove = false) {
+  reset(remove = false, expired = false) {
     this.#generation += 1;
     this.#removed = remove;
     this.#poll = undefined;
     this.dismiss();
-    signOut(this.site);
+    signOut(this.site, expired);
     this.actions.close();
     if (!remove) {
       this.deliver();
@@ -104,7 +105,7 @@ export class Monitor {
       return null;
     }
     if (!result || (this.site.id && this.site.id !== result.id)) {
-      this.reset();
+      this.reset(false, !result);
       return null;
     }
     this.site.signedOut = false;
@@ -125,7 +126,7 @@ export class Monitor {
     }
     const { site } = this;
     const due = this.deliver();
-    const power = beginPoll(this, this.#firstCheck, due);
+    const power = wantsReminders(site) && beginPoll(this, this.#firstCheck, due);
     if (!power) {
       return;
     }

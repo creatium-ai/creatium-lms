@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
+import { setImmediate } from 'node:timers/promises';
 import test from 'node:test';
 import { DEFAULTS } from '../../reminders/policy.mjs';
+import { watchAccount, watchWindow } from '../account.mjs';
+import { backgroundCourses } from '../reader.mjs';
 import { Monitor } from '../monitor.mjs';
+import { countOverdue } from '../overdue.mjs';
 import { minute, nextCheck } from '../planner.mjs';
 
 const day = minute * 1440;
@@ -34,7 +38,10 @@ function setup(start = new Date(2026, 5, 1, 12).getTime()) {
       if (h.failure) {
         throw Object.assign(new Error('Unavailable'), { retryAfter: h.retryAfter });
       }
-      return h.signedOut ? null : { id: h.id ?? id, items: h.items };
+      if (h.signedOut) {
+        return backgroundCourses(async () => ({ status: 401 }), 'https://learn.example', id);
+      }
+      return { id: h.id ?? id, items: h.items };
     },
     power: () => h.power,
     commit: () => {
@@ -293,7 +300,7 @@ test('overdue checks spread across five minutes after startup and resume', async
   for (let i = 0; i < 5000; i++) {
     const h = setup();
     h.random = (i + 0.5) / 5000;
-    h.disk = JSON.stringify({ id, next: h.now - minute });
+    h.disk = JSON.stringify({ id, options: enabled, next: h.now - minute });
     h.restart();
     if (i % 2) {
       h.now += day;
@@ -328,7 +335,7 @@ test('background floor, jitter, battery, offline, failure backoff and no restart
     60 * minute,
   );
   const h = setup();
-  await h.monitor.refresh();
+  await h.monitor.save(enabled);
   h.restart();
   await h.advance(15 * minute - 1);
   assert.equal(h.calls, 1);
@@ -339,14 +346,122 @@ test('background floor, jitter, battery, offline, failure backoff and no restart
   assert.equal(h.calls, 2);
 });
 
-test('sign out warns only once, clears alarms and stops asking even after restart', async () => {
+test('two hours with reminders off and no personal times make no background requests', async () => {
+  const h = setup();
+  await h.monitor.save(enabled);
+  await h.monitor.save(DEFAULTS);
+  h.restart();
+  for (let tick = 0; tick < 480; tick++) {
+    await h.advance(minute / 4);
+  }
+  assert.equal(h.calls, 1);
+  assert.equal((await h.monitor.list()).length, 1);
+  assert.equal(h.calls, 2);
+});
+
+test('an expired session pauses reminders until the same learner returns', async () => {
+  const h = setup();
+  await h.monitor.save(enabled);
+  const at = h.now + 30 * minute;
+  await h.monitor.choose(enrolmentId, at);
+  h.signedOut = true;
+  await h.advance(20 * minute);
+  assert.deepEqual(h.state.options, enabled);
+  assert.deepEqual(h.state.alarms, [{ key: enrolmentId, at }]);
+  assert.equal(countOverdue([h.state], h.now + day), 0);
+  assert.equal(await h.monitor.list(), null);
+  h.restart();
+  await h.advance(20 * minute);
+  assert.equal(h.calls, 4);
+  assert.deepEqual(
+    h.notices.map(({ title }) => title),
+    ['A course is due tomorrow', 'Sign in to your LMS to resume updates'],
+  );
+  h.signedOut = false;
+  await h.monitor.refresh();
+  assert.deepEqual(h.monitor.preferences(), enabled);
+  assert.deepEqual(h.state.alarms, []);
+  assert.equal(h.notices.at(-1).title, 'Course reminder');
+  await h.advance(20 * minute);
+  assert.equal(h.notices.length, 3);
+});
+
+test('a different or unknown learner at the same LMS starts with no reminders', async () => {
+  for (const unknown of [false, true]) {
+    const h = setup();
+    await h.monitor.save(enabled);
+    await h.monitor.choose(enrolmentId, h.now + day);
+    h.signedOut = true;
+    await h.advance(20 * minute);
+    h.signedOut = false;
+    h.items = unknown ? [] : [{ ...h.items[0], enrolmentId: id }];
+    await h.monitor.refresh();
+    assert.deepEqual(h.monitor.preferences(), DEFAULTS);
+    assert.deepEqual(h.state.alarms, []);
+    assert.deepEqual(h.state.seen, []);
+    assert.equal(h.notices.length, 2);
+  }
+});
+
+test('cookie expiry and a new sign-in both require a fresh learner check', async () => {
+  for (const expired of [true, false]) {
+    const h = setup();
+    const cookies = new EventEmitter();
+    const webContents = new EventEmitter();
+    const window = { webContents, isDestroyed: () => false };
+    h.state.address = 'https://learn.example/learner';
+    await h.monitor.save(enabled);
+    const at = h.now + day;
+    await h.monitor.choose(enrolmentId, at);
+    const site = { data: h.state, monitor: h.monitor, session: { cookies }, window };
+    const stop = watchAccount(site);
+    watchWindow(site);
+    const cookie = { name: 'lms_refresh_token', domain: 'learn.example', path: '/' };
+    if (expired) {
+      cookies.emit('changed', {}, cookie, 'expired', true);
+    } else {
+      webContents.emit('did-start-navigation', {
+        isMainFrame: true,
+        url: 'https://learn.example/auth/sign-in',
+      });
+      h.items[0].enrolmentId = id;
+    }
+    assert.deepEqual(h.state.rows, []);
+    cookies.get = async () => [{ value: id }];
+    cookies.emit('changed', {}, cookie, 'explicit', false);
+    await setImmediate();
+    stop();
+    assert.equal(h.state.rows.length, 1);
+    assert.equal(h.monitor.preferences().enabled, expired);
+    assert.deepEqual(h.state.alarms, expired ? [{ key: enrolmentId, at }] : []);
+  }
+});
+
+test('explicit sign-out clears settings and times even during a pause', async () => {
+  for (const expired of [false, true]) {
+    const h = setup();
+    await h.monitor.save(enabled);
+    await h.monitor.choose(enrolmentId, h.now + day);
+    if (expired) {
+      h.signedOut = true;
+      await h.advance(20 * minute);
+    }
+    h.monitor.reset();
+    h.signedOut = false;
+    h.restart();
+    assert.equal((await h.monitor.list())[0].reminder, null);
+    assert.deepEqual(h.monitor.preferences(), DEFAULTS);
+  }
+});
+
+test('session expiry warns once and stops asking even after restart', async () => {
   const h = setup();
   await h.monitor.choose(enrolmentId, h.now + day);
   h.signedOut = true;
   await h.advance(20 * minute);
   assert.equal(h.notices.length, 1);
   assert.match(h.notices[0].title, /Sign in/);
-  assert.deepEqual(h.state.alarms, []);
+  assert.equal(h.state.alarms.length, 1);
   h.restart();
   await h.advance(day);
   assert.equal(h.calls, 2);

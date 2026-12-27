@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { siteAddress } from '../address.mjs';
 import { DEFAULTS, validOptions } from '../reminders/policy.mjs';
 import { openSettings } from '../settings-file.mjs';
-import { snapshot } from './planner.mjs';
+import { signOut, snapshot } from './planner.mjs';
 import { validId } from './reader.mjs';
 
 export function newSite(address) {
@@ -61,14 +61,26 @@ function reminders(site, saved) {
       }
     }
   }
-  if (Array.isArray(saved.rows)) {
-    // Loading a snapshot must not discard courses that ended while the app was closed.
-    site.rows = snapshot(saved.rows.filter(validDates), -Infinity);
-  }
   for (const key of ['seen', 'held']) {
     if (Array.isArray(saved[key])) {
       site[key] = saved[key].filter(noticeKey);
     }
+  }
+}
+
+function restoreCourses(site, saved) {
+  // Loading a snapshot must not discard courses that ended while the app was closed.
+  const rows = saved.paused === undefined ? saved.rows : saved.paused?.rows;
+  if (Array.isArray(rows)) {
+    site.rows = snapshot(rows.filter(validDates), -Infinity);
+  }
+  if (saved.paused !== undefined || site.signedOut) {
+    if (!validId(saved.paused?.id) || !site.rows?.length) {
+      signOut(site);
+      return;
+    }
+    site.paused = { id: saved.paused.id, rows: site.rows };
+    site.rows = [];
   }
 }
 
@@ -95,6 +107,7 @@ function restoreSite(saved) {
     );
   }
   reminders(site, saved);
+  restoreCourses(site, saved);
   return site;
 }
 

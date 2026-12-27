@@ -1,6 +1,31 @@
 import { URL } from 'node:url';
 import { validId } from './reader.mjs';
 
+export function endSession(site, expired) {
+  if (site.id) {
+    // A saved address keeps its original company across changes to the reminder account.
+    site.homeId ??= site.id;
+    if (!site.paused) {
+      site.signInNeeded = wantsReminders(site);
+    }
+  }
+  if (!expired) {
+    delete site.paused;
+  } else if (site.id && site.rows?.length && wantsReminders(site)) {
+    site.paused = { id: site.id, rows: site.rows };
+  }
+  site.signedOut = true;
+  delete site.id;
+  site.rows = [];
+  site.next = undefined;
+  site.retryAt = undefined;
+  site.failures = 0;
+}
+
+export function wantsReminders(site) {
+  return site.options?.enabled || site.alarms?.length > 0;
+}
+
 async function identify(site) {
   const { data, window } = site;
   if (data.id || data.signedOut || !window || window.isDestroyed()) {
@@ -18,8 +43,15 @@ export function watchWindow(site) {
   const page = site.window.webContents;
   page.on('did-finish-load', () => identify(site));
   page.on('did-start-navigation', (event) => {
-    if (event.isMainFrame && /\/(sign-out|logout)(\/|$)/.test(new URL(event.url).pathname)) {
+    if (!event.isMainFrame) {
+      return;
+    }
+    const target = new URL(event.url);
+    if (/\/(sign-out|logout)(\/|$)/.test(target.pathname)) {
       site.monitor.reset();
+    } else if (target.pathname === '/auth/sign-in' && site.data.id) {
+      // Sign-in can start before the next course check notices an expired session.
+      site.monitor.reset(false, true);
     }
   });
   void identify(site);
@@ -30,7 +62,8 @@ function belongs(cookie, hostname) {
 }
 
 function changedCompany(data, cookie) {
-  return data.id && cookie.value !== data.id;
+  const id = data.id ?? data.paused?.id;
+  return id && cookie.value !== id;
 }
 
 export function watchAccount(site) {
@@ -46,7 +79,7 @@ export function watchAccount(site) {
     }
     if (removed) {
       if (cause !== 'overwrite') {
-        site.monitor.reset();
+        site.monitor.reset(false, cause === 'expired');
       }
       return;
     }
