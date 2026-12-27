@@ -154,7 +154,7 @@ function Details(
   const isKnown = assigned && assigned.kind !== 'missing';
   return (
     <DetailsPanel
-      {...{ course, state, content, publishing, onLeaving, tools: props.tools }}
+      {...{ course, state, content, publishing, onLeaving, abilities, tools: props.tools }}
       learners={numberOf(props)}
       mayRead={<MayReadSection courseId={course.id} view={props.mayRead} />}
       assigned={

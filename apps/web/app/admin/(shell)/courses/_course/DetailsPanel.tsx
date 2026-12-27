@@ -2,6 +2,7 @@
 
 import type { JSX, ReactNode } from 'react';
 import type { Course } from '../../../../_api/course-shape';
+import { auditHref, NO_FILTERS } from '../../settings/audit-log/_state/address';
 import { STATE_COPY } from '../_copy/courses';
 import type { ModulesView } from '../_modules/load';
 import { ChangeTool, ToolChanged } from '../_tool/ChangeTool';
@@ -11,6 +12,7 @@ import { toolNameOf } from '../_tool/tool-name';
 import { useChangeTool, type Learners } from '../_tool/useChangeTool';
 import { DETAILS_COPY, factsOf } from '../_outline/DetailsCard';
 import { EditLink, Rows } from '../_outline/details-styles';
+import type { Abilities } from './abilities';
 import { CopyCourse, CopyMessage } from './CopyCourse';
 import { DeleteCourse, DeleteMessage } from './DeleteCourse';
 import { editPath, type CourseState } from './model';
@@ -27,6 +29,7 @@ export interface DetailsPanelProps {
   state: CourseState;
   content: ModulesView;
   publishing: Publishing;
+  abilities: Pick<Abilities, 'readAudit'>;
   /** Told that the course is being deleted, and when it was not. */
   onLeaving: (leaving: boolean) => void;
   /** What the course may read about a learner. */
@@ -68,12 +71,14 @@ export function DetailsPanel(props: DetailsPanelProps): JSX.Element {
   const deleting = useDeleteCourse(course, props.onLeaving);
   const changing = useChangeTool(course, props.learners);
   const tool = toolNameOf(course, props.tools);
+  const audit = props.abilities.readAudit ? auditHref({ ...NO_FILTERS, course: course.id }) : null;
   return (
     <S.Columns data-both={Boolean(assigned) || undefined}>
       <S.Stack>
         <S.PanelCard role="group" aria-label={DETAILS_COPY.label}>
           <S.Head>
             <S.CardTitle>{DETAILS_COPY.label}</S.CardTitle>
+            {audit ? <EditLink href={audit}>Audit log</EditLink> : null}
           </S.Head>
           <S.About>{course.description?.trim() || DETAILS_COPY.none}</S.About>
           <Facts {...{ course, state, content, tool }} />
