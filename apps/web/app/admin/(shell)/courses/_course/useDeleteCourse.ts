@@ -36,15 +36,25 @@ function useToldPublished(shown: Course) {
   return { course, learn: () => setIsTold(true) };
 }
 
+/** Opens the list the course was in, unless the person went elsewhere meanwhile. */
+function useBackToList(course: Course): () => void {
+  const router = useRouter();
+  const hasLeft = useHasLeft();
+  return () => {
+    if (!hasLeft.current) {
+      router.push(`${listOf(course)}?deleted=1`);
+    }
+  };
+}
+
 /**
  * Deletes one course, then goes back to its list. `onLeaving` is told from the moment the delete is
  * sent: the page may then find no course before it leaves.
  */
 export function useDeleteCourse(shown: Course, onLeaving: (leaving: boolean) => void): Deleting {
   const { course, learn } = useToldPublished(shown);
-  const router = useRouter();
+  const goBackToList = useBackToList(course);
   const leaveStale = useFreshAfterLeaving();
-  const hasLeft = useHasLeft();
   const { id, published } = course;
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<{ text: string; published: boolean } | null>(null);
@@ -62,9 +72,7 @@ export function useDeleteCourse(shown: Course, onLeaving: (leaving: boolean) => 
     }));
     if (result.kind === 'deleted') {
       // Busy until the list is there.
-      if (!hasLeft.current) {
-        router.push(`${listOf(course)}?deleted=1`);
-      }
+      goBackToList();
       return;
     }
     sending.current = false;
