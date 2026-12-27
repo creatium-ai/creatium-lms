@@ -127,6 +127,19 @@ describe('editing an item', () => {
     await waitFor(() => expect(document.activeElement).toBe(menu()));
   });
 
+  it('moves focus to the items when its new title takes it out of the search', async () => {
+    actions.changeItemAction.mockResolvedValue({ kind: 'changed', title: 'Our pricing page!' });
+    const { rerender } = renderInTheme(<LibraryScreen view={view([PAGE])} />);
+    await choose('Edit');
+    await userEvent.type(title(), '!');
+    await save();
+    expect(await screen.findByText('Our pricing page! is saved.')).toBeTruthy();
+    rerender(<LibraryScreen view={view([UPLOAD])} />);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Library items' })),
+    );
+  });
+
   it('sends nothing when nothing changed', async () => {
     renderInTheme(<LibraryScreen view={view([PAGE])} />);
     await choose('Edit');
