@@ -8,7 +8,8 @@ import { URL } from 'node:url';
 // Reuse the YAML parser from the web app's deployment test.
 const { parse } = createRequire(new URL('../../apps/web/package.json', import.meta.url))('yaml');
 const CHART = 'deploy/helm/open-lms';
-const read = (file) => readFileSync(file, 'utf8');
+// A checkout on Windows can have CRLF at the ends of lines.
+const read = (file) => readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
 const composeText = read('deploy/compose/docker-compose.yml');
 const { services } = parse(composeText, { merge: true });
 

@@ -9,7 +9,8 @@ import process from 'node:process';
 import { test } from 'node:test';
 
 const GUIDES = 'apps/web/app/_site/docs/guides';
-const read = (file) => readFileSync(file, 'utf8');
+// A checkout on Windows can have CRLF at the ends of lines.
+const read = (file) => readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
 const files = [
   'README.md',
   ...['docs', GUIDES].flatMap((dir) =>
