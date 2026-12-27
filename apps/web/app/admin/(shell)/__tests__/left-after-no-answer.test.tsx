@@ -2,6 +2,7 @@ import type { OrgUnit, Person } from '@open-lms/contracts';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aPerson } from '../../../../test/people';
+import { useAssign, type Choice } from '../courses/_assigned/useAssign';
 import { useUnassign } from '../courses/_assigned/useUnassign';
 import { usePublish } from '../courses/_course/usePublish';
 import { useItemChanges } from '../courses/_library/change/useItemChanges';
@@ -19,7 +20,10 @@ import { useChanges as useSignInChanges } from '../settings/sign-in/_screen/useC
 const answer = vi.hoisted(() => vi.fn<() => Promise<unknown>>());
 const router = { refresh: vi.fn(), push: vi.fn() };
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
+const COUNTS = vi.hoisted(() => ({ people: 3, alreadyEnrolled: 0, wouldEnrol: 3 }));
 vi.mock('../courses/_actions/actions', () => ({
+  assignCourseAction: answer,
+  countAssignmentAction: () => Promise.resolve({ kind: 'counted', ...COUNTS }),
   publishCourseAction: answer,
   unassignCourseAction: answer,
 }));
@@ -37,7 +41,7 @@ vi.mock('../settings/mcp/actions', () => ({ saveMcp: answer }));
 
 interface Screen {
   name: string;
-  open: () => { press: () => Promise<unknown>; leave: () => void };
+  open: () => Promise<{ press: () => Promise<unknown>; leave: () => void }>;
   /** What the action says when the LMS gave it no answer. */
   unsure: { kind: string; reason?: string };
   /** What it says when nothing was changed. */
@@ -62,15 +66,18 @@ const screenOf = <T,>(
   name,
   unsure,
   refused,
-  open: () => {
+  open: async () => {
     const { result, unmount } = renderHook(use);
-    act(() => ask?.(result.current));
+    // What is asked may itself need an answer first, as the count before assigning does.
+    await act(async () => ask?.(result.current));
     return { press: () => press(result.current), leave: unmount };
   },
 });
 
 const PERSON: Person = aPerson();
 const ROW = { id: 'r1', name: 'Sales', caption: 'Group', due: { kind: 'none' } } as const;
+const GROUP = { kind: 'group', id: 'g1', name: 'Sales', memberCount: 3 } as const;
+const CHOICE: Choice = { courseId: 'c1', audience: GROUP, includeBelow: true, picked: 'Sales' };
 const ITEM = { id: 'i1', title: 'Our pricing page' } as LibraryCard;
 const REASONS = { unsure: because('unreachable'), refused: because('not_allowed') };
 const MCP = {
@@ -90,6 +97,12 @@ const SCREENS: Screen[] = [
     () => useItemChanges({} as LibraryView, vi.fn()),
     (now) => now.archive(ITEM),
     { refused: { kind: 'forbidden' } },
+  ),
+  screenOf(
+    'giving a course to a group',
+    () => useAssign(vi.fn()),
+    (now) => now.save(),
+    { refused: { kind: 'forbidden' }, ask: (now) => now.choose(CHOICE) },
   ),
   screenOf(
     'taking a course from a group',
@@ -157,7 +170,7 @@ describe.each(SCREENS)('after no answer to a change, Back does not show $name as
     ['the LMS gave none', () => Promise.resolve(one.unsure)],
   ])('when %s: the pages go when the person leaves', async (_how, comes) => {
     answer.mockImplementation(comes);
-    const { press, leave } = one.open();
+    const { press, leave } = await one.open();
     await act(press);
     // Drawn anew now, a page would lose the message about it while the LMS is down.
     expect(router.refresh).not.toHaveBeenCalled();
@@ -168,7 +181,7 @@ describe.each(SCREENS)('after no answer to a change, Back does not show $name as
   it('when the person left before that was known: they go as soon as it is', async () => {
     let lose = (): void => undefined;
     answer.mockReturnValue(new Promise((_, reject) => (lose = () => reject(new Error('lost')))));
-    const { press, leave } = one.open();
+    const { press, leave } = await one.open();
     let pressed: Promise<unknown> = Promise.resolve();
     act(() => void (pressed = press()));
     leave();
@@ -180,7 +193,7 @@ describe.each(SCREENS)('after no answer to a change, Back does not show $name as
 
   it('but they stay when nothing was changed', async () => {
     answer.mockResolvedValue(one.refused);
-    const { press, leave } = one.open();
+    const { press, leave } = await one.open();
     await act(press);
     leave();
     expect(router.refresh).not.toHaveBeenCalled();
