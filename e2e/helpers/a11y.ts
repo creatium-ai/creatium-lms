@@ -5,8 +5,8 @@ import { cutByBar, isBehindBar, isFreeOnceScrolled, type Edges } from './under-b
 /** WCAG 2.2 level AA, including the A and AA rules carried over from 2.0 and 2.1. */
 export const WCAG_22_AA_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
-/** Until nothing is fading in or out: text halfway through a fade has no real contrast. */
-async function untilStill(page: Page): Promise<void> {
+/** Until nothing moves or fades: text halfway through a fade has no real contrast. */
+export async function untilStill(page: Page): Promise<void> {
   await page.evaluate(async () => {
     // One that follows the scrolling, not the time, never ends either.
     const ending = document

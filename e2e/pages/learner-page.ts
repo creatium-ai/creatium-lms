@@ -37,9 +37,9 @@ export class LearnerPage {
     return this.main.locator('[data-course][aria-current="true"]');
   }
 
-  /** Only the completed courses. */
+  /** Only the completed courses. Each theme has its own word for them. */
   showFinished(): Promise<void> {
-    return this.main.getByRole('button', { name: 'Done', exact: true }).click();
+    return this.main.getByRole('button', { name: /^(Done|Completed|Finished)$/ }).click();
   }
 
   row(title: string): Locator {

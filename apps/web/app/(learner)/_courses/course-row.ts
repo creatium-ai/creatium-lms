@@ -4,6 +4,7 @@ import { percentOfAll, percentSoFar } from '../../admin/_ui/percent';
 import { accessOf, type Access } from './access';
 import { coverOf } from './cover';
 import { coursePath } from '../_ui/routes';
+import { completedOn } from './completed-on';
 
 export type CourseState = MyCourse['state'];
 
@@ -92,9 +93,14 @@ export function clockText(seconds: number): string {
 export const percentOf = (share: number): number =>
   share >= 1 ? FULL : Math.max(0, percentSoFar(share));
 
-/** What a finished course has that its learner has not done: the API keeps such a course completed. */
-const addedTo = ({ state, available, itemCounts }: MyCourse): number =>
-  state === 'completed' && available && itemCounts ? itemCounts.total - itemCounts.completed : 0;
+/**
+ * What a finished course has that its learner has not done: the API keeps such a course completed.
+ * One that was marked as completed by hand has nothing new.
+ */
+const addedTo = ({ state, available, completedByHand, itemCounts }: MyCourse): number =>
+  state === 'completed' && available && !completedByHand && itemCounts
+    ? itemCounts.total - itemCounts.completed
+    : 0;
 
 export const addedText = (added: number): string =>
   added === 1 ? '1 new lesson' : `${added} new lessons`;
@@ -115,7 +121,7 @@ type Standing = Pick<CourseRow, 'state' | 'percent' | 'completedAt' | 'added'>;
 function stateOf(item: MyCourse): Standing {
   const { state, itemCounts } = item;
   const started = state === 'in_progress';
-  const completedAt = started ? null : (item.completedAt ?? item.attempt?.completedAt ?? null);
+  const completedAt = started ? null : (completedOn(item) ?? item.attempt?.completedAt ?? null);
   const added = addedTo(item);
   if (itemCounts && added > 0) {
     const percent = percentOfAll(itemCounts.completed, itemCounts.total);

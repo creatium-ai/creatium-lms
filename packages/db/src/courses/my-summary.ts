@@ -105,12 +105,13 @@ function monthsOf(rows: readonly Row[], { asOf, months }: MySummaryRequest): MyS
 }
 
 /**
- * Nothing for a course not started, nor for one left unfinished whose access ended: there is
- * nothing to carry on with. One completed without being opened was last seen then.
+ * Nothing for a course not started, for one only marked as completed by hand, nor for one left
+ * unfinished whose access ended: there is nothing to carry on with. One completed without being
+ * opened was last seen then.
  */
 function recentlyIn(row: Row): RecentlyIn[] {
   const { courseId, title, completedAt } = row;
-  const lastActivityAt = row.lastActivityAt ?? completedAt;
+  const lastActivityAt = row.lastActivityAt ?? (row.onlyMarked ? null : completedAt);
   if (!lastActivityAt || (!completedAt && hasEnded(row))) {
     return [];
   }

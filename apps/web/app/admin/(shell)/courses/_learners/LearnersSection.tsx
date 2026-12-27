@@ -8,6 +8,7 @@ import { changeDatesAction, changeOwnDueAction } from '../_actions/actions';
 import { ChangeDue } from '../_due/ChangeDue';
 import { dueChanged } from '../_due/due-copy';
 import { EnrolPeople } from '../_enrol/EnrolPeople';
+import { MarkDialogs } from '../_mark/MarkDialogs';
 import { Card } from '../../../_ui/parts';
 import { Pager } from '../_list/Pager';
 import { LEARNERS_COPY as C, learnersCount, learnersProblem, removeTitle } from './learners-copy';
@@ -164,6 +165,7 @@ export function LearnersSection(props: LearnersSectionProps): JSX.Element {
         <Learners {...{ view, list }} actions={abilities.remove ? actions : undefined} />
       )}
       <PersonDates courseId={course.id} view={view} actions={actions} />
+      <MarkDialogs marks={actions.marks} rows={view.kind === 'learners' ? view.rows : []} />
       <ConfirmDialog
         open={actions.asking !== null}
         onClose={actions.cancel}
