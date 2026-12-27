@@ -53,14 +53,20 @@ export function teamFinder(units: readonly UnitName[]): FindTeam {
         steps.every((step, at) => at < line.length && sameText(line[at]) === sameText(step)),
       );
 
+  /** Of those that look the same, the ones spelled as typed. None is told apart: all of them. */
+  const meant = (steps: readonly string[]): readonly Team[] => {
+    const found = named(steps);
+    const spelled = spelledAs(found, steps);
+    return spelled.length > 0 ? spelled : found;
+  };
+
   return (typed) => {
-    const whole = named([typed]);
-    const steps = whole.length > 0 ? [typed] : typed.split(STEP).reverse();
-    const found = whole.length > 0 ? whole : named(steps);
-    if (found.length === 0) {
+    const steps = typed.split(STEP).reverse();
+    // A name can hold the sign itself, so both readings count.
+    const [team, another] = [...meant([typed]), ...(steps.length > 1 ? meant(steps) : [])];
+    if (!team) {
       return 'unknown_team';
     }
-    const [team, another] = found.length === 1 ? found : spelledAs(found, steps);
-    return team && !another ? { id: team.id } : 'ambiguous_team';
+    return another ? 'ambiguous_team' : { id: team.id };
   };
 }

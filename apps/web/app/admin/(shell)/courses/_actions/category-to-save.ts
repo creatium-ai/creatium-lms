@@ -1,8 +1,7 @@
 import 'server-only';
-import { oneSpelling } from '@open-lms/contracts';
 import type { Course } from '../../../../_api/course-shape';
 import { fetchCourse } from '../../../../_api/courses';
-import { looksTheSame } from '../_category/same-category';
+import { looksTheSame, sameCategory } from '../_category/same-category';
 import { hasLostPicture, type MaybePictured } from './lost-picture';
 import { failureOf, type Failure } from './outcome';
 
@@ -32,6 +31,13 @@ const isUntouched = (now: Course, { unansweredSince, shownCategory, opened }: As
   (opened !== undefined && hasLostPicture(now, opened) && (now.category ?? '') === shownCategory);
 
 /**
+ * The API files a course under the category in use that looks the same, in its spelling. Two of
+ * them can look the same: one that the form had shown says nothing about the other that was sent.
+ */
+const hasArrived = (stored: string, wanted: string, { shownCategory }: AskedCategory): boolean =>
+  sameCategory(stored, wanted) || (looksTheSame(stored, wanted) && stored !== shownCategory);
+
+/**
  * The category, only when it is not the one the form opened with: somebody may have renamed that
  * since, and sending it would bring the old name back. A save that got no answer may have been
  * stored, and its category renamed since. So the course is read first, and it is sent again only
@@ -49,14 +55,13 @@ export async function categoryToSave(id: string, asked: AskedCategory): Promise<
   }
   const stored = now.data.category ?? '';
   const saved = { ok: true, category: undefined, readAt: now.data.updatedAt } as const;
-  if (oneSpelling(stored) === oneSpelling(wanted)) {
+  if (stored === wanted) {
     return saved;
   }
   if (isUntouched(now.data, asked)) {
     return { ok: true, category: chosen };
   }
-  // The API files a course under the category in use that reads the same, in its letter case.
-  return looksTheSame(stored, wanted)
+  return hasArrived(stored, wanted, asked)
     ? saved
     : { ok: false, failure: { kind: 'category_moved', category: stored } };
 }
