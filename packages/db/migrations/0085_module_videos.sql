@@ -1,3 +1,6 @@
+-- Reads of a course and of a video queue behind this change while it waits, so it gives up after
+-- five seconds.
+SET LOCAL lock_timeout = '5s';--> statement-breakpoint
 ALTER TABLE "course_items" DROP CONSTRAINT "course_items_rule_fits_kind";--> statement-breakpoint
 ALTER TABLE "videos" ADD COLUMN "module_id" uuid;--> statement-breakpoint
 ALTER TABLE "videos" ADD COLUMN "item_id" uuid;--> statement-breakpoint
@@ -32,4 +35,5 @@ BEGIN
 	RETURN NEW;
 END;
 $$;--> statement-breakpoint
-CREATE TRIGGER "videos_keep_of_items" BEFORE UPDATE OF "state" ON "videos" FOR EACH ROW WHEN (NEW."state" = 'deleting') EXECUTE FUNCTION "videos_keep_of_items"();
+CREATE TRIGGER "videos_keep_of_items" BEFORE UPDATE OF "state" ON "videos" FOR EACH ROW WHEN (NEW."state" = 'deleting') EXECUTE FUNCTION "videos_keep_of_items"();--> statement-breakpoint
+SET LOCAL lock_timeout TO DEFAULT;
