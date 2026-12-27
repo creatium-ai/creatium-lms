@@ -60,7 +60,8 @@ strong {
   font: var(--cardTitle);
   overflow-wrap: anywhere;
 }
-li small {
+li small,
+.devices {
   margin-bottom: var(--space-sm);
 }
 li button {

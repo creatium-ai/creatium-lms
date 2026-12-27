@@ -100,6 +100,10 @@ const config = {
   },
   portable: { artifactName: 'Your-LMS-Test-Portable-${version}-${arch}.${ext}' },
   mac: {
+    extendInfo: {
+      NSMicrophoneUsageDescription: 'Use your microphone for spoken lessons.',
+      NSCameraUsageDescription: 'Use your camera for video lessons.',
+    },
     target: 'dmg',
     identity: null,
     notarize: false,

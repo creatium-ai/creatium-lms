@@ -1,6 +1,7 @@
 import path from 'node:path';
 import process from 'node:process';
-import { app } from 'electron';
+import { app, dialog } from 'electron';
+import { deviceQuestion, saveAnswer } from '../permissions.mjs';
 import { startupControl } from './startup.mjs';
 import { localAction, notifications, panel } from './panels.mjs';
 
@@ -12,8 +13,21 @@ export function preferences(actions) {
   handle('preferences', () => ({
     startup: startup.read(),
     supported: startup.supported,
-    addresses: actions.labels(),
+    addresses: actions.labels().map((label) => ({
+      ...label,
+      devices: actions.find(label.address).data.devices,
+    })),
   }));
+  handle('device', async (host, address, device) => {
+    const site = actions.find(address);
+    if (site) {
+      const question = deviceQuestion(address, device, true);
+      const { response } = await dialog.showMessageBox(host.settings, question);
+      if (site === actions.find(address)) {
+        saveAnswer(site.data, device, response, actions.commit);
+      }
+    }
+  });
   handle('startup', (_host, value) => startup.set(value));
   handle('add', () => actions.add());
   handle('remove', (_host, address) => actions.remove(address));

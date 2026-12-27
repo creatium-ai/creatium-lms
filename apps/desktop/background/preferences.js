@@ -6,10 +6,24 @@ const error = find('#error');
 const dialog = find('dialog');
 let selected;
 
-function row({ address, name }) {
+function row({ address, name, devices }) {
   const item = find('template').content.firstElementChild.cloneNode(true);
   item.querySelector('strong').textContent = name;
   item.querySelector('small').textContent = address;
+  for (const button of item.querySelectorAll('[data-device]')) {
+    const device = button.dataset.device;
+    const state = { true: 'Allowed', false: 'Blocked' }[devices?.[device]] ?? 'Ask';
+    button.textContent += ' (' + state + ')';
+    button.onclick = async () => {
+      error.textContent = '';
+      try {
+        await api.device(address, device);
+      } catch {
+        error.textContent = 'Could not save this choice. Try again.';
+      }
+      await refresh();
+    };
+  }
   item.querySelector('.notify').onclick = () => api.notifications(address);
   item.querySelector('.remove').onclick = () => {
     selected = address;

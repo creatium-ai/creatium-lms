@@ -45,7 +45,7 @@ async function connect(value) {
   }
   let win = sites.get(address);
   if (!win) {
-    win = createWindow(app.name, undefined, {}, background.partition(address));
+    win = createWindow(app.name, undefined, {}, background.prepare(address));
     pending = win;
     const success = await loadSite(win, address);
     pending = undefined;

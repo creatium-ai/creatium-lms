@@ -45,6 +45,7 @@ The smoke test uses an isolated loopback site, a stub notification sink and the 
 ## Scope of this draft
 
 - Only the bundled chooser and settings pages have preload scripts. Each page gets its own named actions. The main process checks the sender and frame. Remote windows and lesson frames have no native bridge or Node integration.
-- Each site uses a sandboxed, isolated session. Downloads and permission requests are disabled. Outside sign-in and sign-out, redirects stay on the site. Other web destinations require confirmation before opening in the default browser. Same-site popups reuse the current window.
+- Each site uses a sandboxed, isolated session. Outside sign-in and sign-out, redirects stay on the site. Other web destinations require confirmation before opening in the default browser. Same-site popups reuse the current window.
+- Your LMS and the lesson frames it allows can ask for microphone or camera access. Change each choice in **Settings** beside the saved address. Click a lesson control to enter full screen and press Esc to leave. Downloads and other permission requests stay disabled.
 - Hosted sign-in and sign-out stay in the same window for up to ten minutes. The title shows the sign-in host until you return to the LMS. For Google, choose another sign-in method.
 - Feedback and newly unlocked lessons need a shared event feed. No calendar access, auto-start or updates. Keep distribution and download links disabled until signed releases are available for the supported systems. The [Test packaging guide](../../docs/desktop-builds.md) covers local installers, portable Windows builds and Mac disk images. The packages include the launcher font and picture.

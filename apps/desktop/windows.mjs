@@ -2,14 +2,31 @@ import { randomUUID } from 'node:crypto';
 import process from 'node:process';
 import { clearTimeout, setTimeout } from 'node:timers';
 import { URL } from 'node:url';
-import { BrowserWindow, dialog, shell } from 'electron';
+import { BrowserWindow, dialog, shell, systemPreferences } from 'electron';
 import { destination } from './address.mjs';
 import { HostedAuth } from './auth.mjs';
 import { handleNewWindows } from './lessons.mjs';
+import { lessonPermissions } from './permissions.mjs';
 
 const secured = new WeakSet();
 
-export function createWindow(title, preload, size = {}, partition) {
+function permissions(win, site) {
+  const page = win.webContents;
+  if (!site) {
+    page.session.setPermissionRequestHandler((_page, _permission, respond) => respond(false));
+    page.session.setPermissionCheckHandler(() => false);
+    return;
+  }
+  const mac = process.platform === 'darwin';
+  lessonPermissions(page, site.data, {
+    ask: (options) => dialog.showMessageBox(win, options),
+    commit: site.commit,
+    granted: (device) => !mac || systemPreferences.getMediaAccessStatus(device) === 'granted',
+    system: (device) => !mac || systemPreferences.askForMediaAccess(device),
+  });
+}
+
+export function createWindow(title, preload, size = {}, site) {
   const win = new BrowserWindow({
     title,
     width: 1180,
@@ -20,7 +37,7 @@ export function createWindow(title, preload, size = {}, partition) {
     show: false,
     backgroundColor: '#fdfbf7',
     webPreferences: {
-      partition: partition ?? 'lms-' + randomUUID(),
+      partition: site?.partition ?? 'lms-' + randomUUID(),
       preload,
       nodeIntegration: false,
       contextIsolation: true,
@@ -30,8 +47,7 @@ export function createWindow(title, preload, size = {}, partition) {
     },
   });
   const { session } = win.webContents;
-  session.setPermissionRequestHandler((_page, _permission, respond) => respond(false));
-  session.setPermissionCheckHandler(() => false);
+  permissions(win, site);
   if (!secured.has(session)) {
     session.on('will-download', (event) => event.preventDefault());
     secured.add(session);

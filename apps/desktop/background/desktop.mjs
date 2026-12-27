@@ -49,6 +49,7 @@ export class Background {
     }
     this.settings = preferences({
       add: this.select,
+      commit: this.store.commit,
       find: (address) => this.#sites.get(address),
       labels: () => this.labels(),
       remove: (address) => this.remove(address),
@@ -127,10 +128,10 @@ export class Background {
     return openSaved(this.#sites, site, route, this.connect, this.select);
   }
 
-  partition(address) {
+  prepare(address) {
     const data = this.#sites.get(address)?.data ?? newSite(address);
     this.#pending.set(address, data);
-    return partition(data);
+    return { partition: partition(data), data, commit: this.store.commit };
   }
 
   failed(address) {
