@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0, persist-credentials: false }
       # The gitleaks CLI is MIT-licensed; the GitHub Action needs a paid key for organisations.
       # Without --log-opts gitleaks runs `git log --all`, so one unmerged branch fails every run.
@@ -46,7 +46,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0, persist-credentials: false }
       - uses: ./.github/actions/ci-setup
       - id: scope
@@ -57,7 +57,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0, persist-credentials: false }
       - uses: ./.github/actions/ci-setup
       - id: scope
@@ -101,7 +101,7 @@ jobs:
       TEST_POSTGRES_URL: postgres://lms:lms@localhost:5432/lms
       TEST_S3_ENDPOINT: http://localhost:8333
     steps: &tests
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0, persist-credentials: false }
       - uses: ./.github/actions/ci-setup
       # The file store Compose runs. A step, because a service container takes no command.

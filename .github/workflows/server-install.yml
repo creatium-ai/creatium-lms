@@ -19,6 +19,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install on this machine as on a new server, with a private certificate authority
         run: sudo bash scripts/__tests__/server-install-test.sh
