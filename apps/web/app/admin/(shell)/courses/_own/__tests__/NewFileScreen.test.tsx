@@ -76,3 +76,18 @@ it('makes no second course when the first answer was lost, and takes the newest 
     rules: { contentFixed: true },
   });
 });
+
+it('makes a new course when the one of the lost try has been deleted since', async () => {
+  vi.mocked(addCourseAction).mockRejectedValueOnce(new Error('offline'));
+  vi.mocked(findUnansweredAction).mockResolvedValue({ kind: 'found', id: 'c1' });
+  vi.mocked(changeCourseAction).mockResolvedValue({ kind: 'gone' });
+  show('video');
+  await userEvent.type(name(), 'Working at height');
+  await next();
+  await next();
+  await next();
+
+  await waitFor(() => expect(navigation.push).toHaveBeenCalledWith('/admin/courses/c1/video'));
+  expect(addCourseAction).toHaveBeenCalledTimes(2);
+  expect(changeCourseAction).toHaveBeenCalledTimes(1);
+});

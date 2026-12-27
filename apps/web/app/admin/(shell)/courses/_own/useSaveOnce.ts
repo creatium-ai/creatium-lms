@@ -39,7 +39,12 @@ export function useSaveOnce(): (values: FormValues) => Promise<SaveResult> {
     if (sent && typeof before === 'string') {
       sent.id = before;
       const input = { values: withPhoto(values, values.title), rules: NEW_FILE_RULES };
-      return changeCourseAction(before, input);
+      const changed = await changeCourseAction(before, input);
+      // Deleted since: nothing is there to take, so the next press makes a new one.
+      if (changed.kind === 'gone') {
+        earlier.current = null;
+      }
+      return changed;
     }
     if (before) {
       return before as SaveResult;
