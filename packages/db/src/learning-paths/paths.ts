@@ -2,6 +2,7 @@ import { and, asc, eq, notExists, sql } from 'drizzle-orm';
 import { hasText } from '../search-text.js';
 import { recordAudit, type Transaction } from '../audit.js';
 import { faultOf, FOREIGN_KEY_VIOLATION } from '../db-fault.js';
+import { idOfTry, recordOfTry } from '../made-by-try.js';
 import { coverColumns } from '../courses/cover.js';
 import { notDeleted } from '../courses/not-deleted.js';
 import { toPage, type Page } from '../courses/paging.js';
@@ -99,12 +100,28 @@ export interface NewPath {
   description?: string | null;
 }
 
-export function createPath(db: Database, actor: PathActor, given: NewPath) {
+/**
+ * With a `key`, sending it again makes nothing and answers the path as it is by now. `deleted`: the
+ * path of this key was made, and deleted since.
+ */
+export function createPath(
+  db: Database,
+  actor: PathActor,
+  { key, ...given }: NewPath & { key?: string },
+): Promise<PathWithCourses | 'deleted'> {
+  const id = key === undefined ? undefined : idOfTry('learning-path', actor, key);
   return db.transaction(async (tx) => {
-    const [made] = await tx
-      .insert(learningPaths)
-      .values({ organisationId: actor.organisationId, ...given })
-      .returning({ id: learningPaths.id });
+    const before = id !== undefined && (await recordOfTry(tx, actor, 'learning_path', id)).made;
+    const [made] = before
+      ? []
+      : await tx
+          .insert(learningPaths)
+          .values({ id, organisationId: actor.organisationId, ...given })
+          .onConflictDoNothing({ target: learningPaths.id })
+          .returning({ id: learningPaths.id });
+    if (!made) {
+      return (await findPath(tx, actor.organisationId, id as string)) ?? 'deleted';
+    }
     await recordAudit(tx, actor, {
       action: 'learning_path.created',
       targetId: made.id,

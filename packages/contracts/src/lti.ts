@@ -51,6 +51,12 @@ export const LtiToolInput = z.strictObject({
 });
 export type LtiToolInput = z.infer<typeof LtiToolInput>;
 
+export const AddLtiToolBody = LtiToolInput.extend({
+  /** Made by the page for one tool. Sent again, no second tool is registered. */
+  addKey: z.guid().toLowerCase().optional(),
+});
+export type AddLtiToolBody = z.infer<typeof AddLtiToolBody>;
+
 export const LtiToolChange = z
   .strictObject({
     ...toolFields,

@@ -12,7 +12,12 @@ const Timestamp = z.iso.datetime();
 export const PathParams = z.object({ pathId: Id });
 export type PathParams = z.infer<typeof PathParams>;
 
-export const CreatePathBody = z.strictObject({ title: Title, description: Description.optional() });
+export const CreatePathBody = z.strictObject({
+  title: Title,
+  description: Description.optional(),
+  /** Made by the caller for one path. Sent again, nothing is made twice. */
+  key: z.guid().toLowerCase().optional(),
+});
 export type CreatePathBody = z.infer<typeof CreatePathBody>;
 
 /** Only the fields sent change. */

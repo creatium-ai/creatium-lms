@@ -10,7 +10,7 @@ import { holdAnyCategory } from './category-lock.js';
 import { type LinkedCourse, rowsOf } from './linked-modules.js';
 import { notDeleted } from './not-deleted.js';
 import { sameText } from './same-text.js';
-import { inSmallLetters, sameId } from './sample.js';
+import { inSmallLetters, sameId } from '../same-id.js';
 
 /** A title of the file that courses of the company have already, and how many of them do. */
 export interface TitleHere {

@@ -95,25 +95,6 @@ export async function findLtiToolByClientId(
   return tool;
 }
 
-export function createLtiTool(
-  db: Database,
-  actor: PeopleActor,
-  policy: PeoplePolicy,
-  values: LtiToolValues,
-): Promise<LtiToolRow | undefined> {
-  return db.transaction(async (tx) => {
-    if (!(await openScene(tx, actor, policy))) {
-      return undefined;
-    }
-    const [tool] = await tx
-      .insert(ltiTools)
-      .values({ ...values, organisationId: actor.organisationId })
-      .returning();
-    await recordAudit(tx, actor, { action: 'lti_tool.registered', targetId: tool.id, details: {} });
-    return tool;
-  });
-}
-
 function changedFields(before: LtiToolRow, changes: Partial<LtiToolValues>): LtiToolField[] {
   return FIELDS.filter(
     (field) => field in changes && !isDeepStrictEqual(changes[field], before[field]),

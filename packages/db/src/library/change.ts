@@ -11,46 +11,17 @@ import {
   type LibraryItemChanges,
   type LibraryItemRecord,
   type LibraryItemRow,
-  type NewLibraryItem,
 } from './types.js';
 
-function columnsOf(content: LibraryContentValues) {
+export function columnsOf(content: LibraryContentValues) {
   // The library has no uploaded videos, and its table has no column for one.
   const { videoId: _file, ...columns } = placedColumns(content);
   const { kind, contentUrl, pageId = null } = content;
   return { ...columns, ...linkColumns(content), kind, contentUrl, pageId };
 }
 
-/** `no_such_tool`: it opens a tool that is not registered, or was removed. */
-export const addLibraryItem = (
-  db: Database,
-  actor: AuditActor,
-  { content: sent, ...values }: NewLibraryItem,
-): Promise<LibraryItemRecord | 'no_such_tool'> =>
-  db.transaction(async (tx) => {
-    const content = await withLiveTool(tx, actor.organisationId, sent);
-    if (!content) {
-      return 'no_such_tool';
-    }
-    const [item] = await tx
-      .insert(libraryItems)
-      .values({
-        ...values,
-        ...columnsOf(content),
-        organisationId: actor.organisationId,
-        addedBy: actor.type === 'scim_token' ? null : actor.id,
-      })
-      .returning();
-    await recordAudit(tx, actor, {
-      action: 'library_item.created',
-      targetId: item.id,
-      details: {},
-    });
-    return { ...item, usedInCourses: 0 };
-  });
-
 /** The item as it is, held until the transaction ends. */
-async function held(tx: Transaction, actor: AuditActor, id: string) {
+export async function held(tx: Transaction, actor: AuditActor, id: string) {
   const [item] = await tx
     .select()
     .from(libraryItems)
@@ -104,6 +75,19 @@ async function writeChanges(
     targetId: id,
     details: { changed },
   });
+}
+
+/** Writes what differs from the item as it is held. */
+export async function writeNewest(
+  tx: Transaction,
+  actor: AuditActor,
+  item: LibraryItemRow,
+  changes: LibraryItemChanges,
+): Promise<void> {
+  const changed = changedFields(item, changes);
+  if (changed.length > 0) {
+    await writeChanges(tx, actor, item.id, changes, changed);
+  }
 }
 
 /**

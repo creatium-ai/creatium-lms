@@ -3,7 +3,7 @@ import { type AuditActor } from '../../audit.js';
 import { courses, packageLeftovers } from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { type CourseRow } from '../content-values.js';
-import { sameId } from '../sample.js';
+import { sameId } from '../../same-id.js';
 
 /**
  * The id that the course of one press has. The company and the person are part of it, so a key sent
