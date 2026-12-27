@@ -147,6 +147,7 @@ describe('a server that refuses', () => {
 
 describe('content that keeps more than is stored', () => {
   const TOO_LARGE = { event: 'stopped', reason: 'too_large' };
+  const SAVED_IN_PART = { event: 'saved', unsaved: true };
 
   it('still has what it committed before sent, and the rest once a commit fits', async () => {
     const p = player(['unreachable']);
@@ -162,7 +163,7 @@ describe('content that keeps more than is stored', () => {
     await settled();
     expect(p.sent.at(-1)).toMatchObject({ from: 1 });
     expect(p.sent.map(valuesOf).at(-1)).toEqual(['large', 'small']);
-    expect(p.events).toEqual([TOO_LARGE, WAITING, { event: 'saved' }, { event: 'saved' }]);
+    expect(p.events).toEqual([TOO_LARGE, WAITING, SAVED_IN_PART, { event: 'saved' }]);
   });
 
   it('loses nothing it committed when the server refuses what it set after that', async () => {
@@ -173,7 +174,29 @@ describe('content that keeps more than is stored', () => {
     await settled();
     await p.sender.flush();
     expect(p.sent.map(valuesOf)).toEqual([['a'], ['a', 'large'], ['a']]);
-    expect(p.events).toEqual([WAITING, TOO_LARGE, { event: 'saved' }]);
+    expect(p.events).toEqual([WAITING, TOO_LARGE, SAVED_IN_PART]);
+  });
+
+  it('does not end as if all were saved when only the end of its session is taken', async () => {
+    const p = player([{ status: 413, code: 'payload_too_large' }]);
+    p.add('a');
+    p.sender.commit(true);
+    await settled();
+    expect(p.sent.map((s) => [valuesOf(s), s.end])).toEqual([
+      [['a'], 'finish'],
+      [[], 'finish'],
+    ]);
+    expect(p.events).toEqual([TOO_LARGE, { event: 'finished', unsaved: true }]);
+  });
+
+  it('is not said of ordinary content that has set more and not committed it yet', async () => {
+    const p = player();
+    p.add('a');
+    p.sender.commit(false);
+    p.add('b');
+    await settled();
+    expect(p.events[0]).toEqual({ event: 'saved' });
+    expect(p.events.every((event) => !('unsaved' in event))).toBe(true);
   });
 
   it('is asked for no more than once when even that is too much, and can go on', async () => {

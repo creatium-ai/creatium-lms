@@ -27,7 +27,7 @@ export type AtRisk = 'waiting' | 'too_large';
 
 /** Null while closing the content loses nothing. Without a network its last save goes nowhere. */
 export function atRiskOf({ trouble, finished, unsaved }: Said, online: boolean): AtRisk | null {
-  if (finished || (online && !unsaved)) {
+  if (!unsaved && (finished || online)) {
     return null;
   }
   return trouble === 'too_large' ? 'too_large' : 'waiting';
@@ -48,12 +48,11 @@ function heard(now: Said, message: ScormPlayerMessage): Said {
     }
     case 'ready':
       return { ...now, trouble: null };
-    default:
-      return {
-        trouble: null,
-        finished: now.finished || message.event === 'finished',
-        unsaved: false,
-      };
+    default: {
+      const finished = now.finished || message.event === 'finished';
+      const unsaved = message.unsaved === true;
+      return { trouble: unsaved ? 'too_large' : null, finished, unsaved };
+    }
   }
 }
 

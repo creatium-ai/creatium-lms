@@ -3,7 +3,9 @@ export type StopReason =
   'superseded' | 'ended' | 'not_allowed' | 'refused' | 'offline' | 'too_large';
 
 export type PlayerEvent =
-  | { event: 'ready' | 'saved' | 'finished' }
+  | { event: 'ready' }
+  /** `unsaved`: only the earlier part is saved, and what was too much is held back. */
+  | { event: 'saved' | 'finished'; unsaved?: true }
   /** Work could not be sent and will be tried again; `saved` or `stopped` ends it. */
   | { event: 'waiting' }
   /** `unsaved`: work was refused, so the latest of it is not saved. */

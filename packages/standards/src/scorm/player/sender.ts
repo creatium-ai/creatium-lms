@@ -175,6 +175,7 @@ export class Sender {
     this.failures = 0;
     this.queue.confirm(applied);
     this.finished = finished === true;
-    this.options.notify({ event: this.finished ? 'finished' : 'saved' });
+    const event = this.finished ? 'finished' : 'saved';
+    this.options.notify({ event, ...(this.queue.isHolding && { unsaved: true }) });
   }
 }

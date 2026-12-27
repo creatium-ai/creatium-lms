@@ -60,6 +60,11 @@ export class CallQueue {
     return Math.min(this.calls.length, Math.max(0, this.sendable - this.confirmed));
   }
 
+  /** Whether some calls are left out because they were too much. Never so without a refusal. */
+  get isHolding(): boolean {
+    return this.calls.length > this.size;
+  }
+
   /** As many of the oldest calls as fit in `maxBytes`. */
   next(maxBytes: number): Chunk {
     let bytes = 0;

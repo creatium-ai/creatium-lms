@@ -339,6 +339,34 @@ describe('content whose latest work has not reached the server', () => {
     expect(within(question() as HTMLElement).getByText(CLOSE_QUESTION.too_large)).toBeTruthy();
   });
 
+  it.each(['saved', 'finished'] as const)(
+    'is still asked about when only what came before it is %s',
+    async (event) => {
+      show();
+      await start();
+      await says({ event: 'stopped', reason: 'too_large' });
+      await says({ event: 'stopped', reason: 'offline' });
+      await says({ event, unsaved: true });
+      expect(screen.getByText(STAGE_NOTE.too_large)).toBeTruthy();
+      expect(screen.queryByText(STAGE_NOTE.finished)).toBeNull();
+      fireEvent.click(button(CLOSE));
+      expect(within(question() as HTMLElement).getByText(CLOSE_QUESTION.too_large)).toBeTruthy();
+      answer('Close anyway');
+      await pass(CLOSING);
+      expect(screen.getByText(MAYBE_LOST).textContent).toContain(COVER_NOTE.closed.text);
+    },
+  );
+
+  it('is not called saved without a network either, once the content has finished', async () => {
+    show();
+    await start();
+    await says({ event: 'stopped', reason: 'too_large' });
+    await says({ event: 'finished', unsaved: true });
+    online(false);
+    expect(screen.queryByText(STAGE_NOTE.finished)).toBeNull();
+    expect(screen.getByText(STAGE_NOTE.too_large)).toBeTruthy();
+  });
+
   it('is asked about when the browser is offline, before a save was even tried', async () => {
     show();
     await start();

@@ -50,7 +50,13 @@ const FROM_PLAYER = z.literal('open-lms-scorm');
  * never a result: the page must check that `event.source` is its own frame.
  */
 export const ScormPlayerMessage = z.discriminatedUnion('event', [
-  z.object({ source: FROM_PLAYER, event: z.enum(['ready', 'saved', 'finished']) }),
+  z.object({ source: FROM_PLAYER, event: z.literal('ready') }),
+  z.object({
+    source: FROM_PLAYER,
+    event: z.enum(['saved', 'finished']),
+    /** Only the earlier part is saved: what came after it was too much and is held back. */
+    unsaved: z.literal(true).optional(),
+  }),
   // Work could not be sent and will be tried again; `saved` or `stopped` ends it.
   z.object({ source: FROM_PLAYER, event: z.literal('waiting') }),
   z.object({

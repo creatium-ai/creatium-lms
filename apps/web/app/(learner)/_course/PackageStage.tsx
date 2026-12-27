@@ -49,15 +49,14 @@ function noteOf(
   { trouble, wait, finished }: FrameState,
   { online, reports }: { online: boolean; reports: boolean },
 ): string | null {
+  if (finished) {
+    return trouble === 'too_large' ? STAGE_NOTE.too_large : STAGE_NOTE.finished;
+  }
   if (!online || trouble === 'offline') {
-    const offline = reports ? STAGE_NOTE.offline : STAGE_NOTE.offline_untold;
-    return finished ? STAGE_NOTE.finished : offline;
+    return reports ? STAGE_NOTE.offline : STAGE_NOTE.offline_untold;
   }
   if (trouble !== null) {
     return STAGE_NOTE[trouble];
-  }
-  if (finished) {
-    return STAGE_NOTE.finished;
   }
   return wait === 'slow' ? STAGE_NOTE.slow : null;
 }
