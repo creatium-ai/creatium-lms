@@ -5,6 +5,7 @@ import {
   type RestorableCourse,
   RestorableCourseList,
   RestorableCoursesQuery,
+  RestoreCourseQuery,
   RestoredCourse,
 } from '@open-lms/contracts';
 import {
@@ -30,7 +31,7 @@ const ONE = `${DELETED}/:courseId`;
 const noSuchDeletedCourse = (): ApiError =>
   new ApiError('not_found', 'There is no such deleted course. It may be back, or gone for good.');
 
-const NOT_DELETED: Record<Exclude<ForGoodResult, 'deleted'>, () => ApiError> = {
+const REFUSED: Record<Exclude<ForGoodResult, 'deleted'>, () => ApiError> = {
   not_found: noSuchDeletedCourse,
   has_enrolments: () =>
     new ApiError('conflict', 'People are enrolled in this course. Restore it instead.'),
@@ -73,12 +74,14 @@ function registerRestore(api: Api, db: () => Database): void {
     path: `${ONE}/restore`,
     access: ACCESS,
     params: CourseParams,
+    query: RestoreCourseQuery,
     response: RestoredCourse,
-    errors: ['not_found'],
-    handler: async ({ principal, params, requestId, log }) => {
-      const result = await restoreCourse(db(), actorOf(principal, requestId), params.courseId);
-      if (result.status === 'not_found') {
-        throw noSuchDeletedCourse();
+    errors: ['not_found', 'conflict'],
+    handler: async ({ principal, params: { courseId }, query, requestId, log }) => {
+      const actor = actorOf(principal, requestId);
+      const result = await restoreCourse(db(), actor, courseId, query.deletion);
+      if (result.status !== 'restored') {
+        throw REFUSED[result.status]();
       }
       const { course, lost, toolRemoved } = result;
       log({ level: 'info', msg: 'deleted course restored', courseId: course.id });
@@ -105,7 +108,7 @@ export function registerDeletedCourses(api: Api, db: () => Database): void {
       const actor = actorOf(principal, requestId);
       const result = await deleteCourseForGood(db(), actor, courseId, query.deletion);
       if (result !== 'deleted') {
-        throw NOT_DELETED[result]();
+        throw REFUSED[result]();
       }
       log({ level: 'info', msg: 'deleted course removed for good', courseId });
       return { id: courseId };
