@@ -4,6 +4,7 @@ import { clearTimeout, setTimeout } from 'node:timers';
 import { URL } from 'node:url';
 import { BrowserWindow, dialog, shell } from 'electron';
 import { destination } from './address.mjs';
+import { HostedAuth } from './auth.mjs';
 
 const secured = new WeakSet();
 
@@ -92,25 +93,75 @@ function browserPrompt(win) {
   };
 }
 
-// Only explicit links can prompt to open the browser. Redirects never leave this origin.
-export function restrictNavigation(win, origin) {
+function trackAuth(win, origin, address) {
+  const page = win.webContents;
+  const title = win.getTitle();
+  const auth = new HostedAuth(origin, () => void page.loadURL(address).catch(() => {}));
+  const { webRequest } = page.session;
+  const filter = { urls: ['<all_urls>'], types: ['mainFrame'] };
+  webRequest.onBeforeRequest(filter, (request, respond) => {
+    respond({ cancel: request.webContentsId === page.id && !auth.request(request) });
+  });
+  page.on('did-navigate', (_event, url, status) => {
+    auth.committed(url, status);
+    const target = new URL(url);
+    win.setTitle(target.origin === origin ? title : target.host);
+  });
+  page.once('destroyed', () => {
+    auth.reset();
+    webRequest.onBeforeRequest(null);
+  });
+  return auth;
+}
+
+function googlePrompt(win, origin, address) {
+  let active = false;
+  return async () => {
+    if (active) {
+      return;
+    }
+    active = true;
+    try {
+      await dialog.showMessageBox(win, {
+        type: 'info',
+        message: 'Google sign-in is unavailable in this app.',
+        buttons: ['Choose another way to sign in'],
+      });
+      if (!win.isDestroyed() && destination(origin, win.webContents.getURL()) !== 'inside') {
+        await win.loadURL(address).catch(() => {});
+      }
+    } finally {
+      active = false;
+    }
+  };
+}
+
+export function restrictNavigation(win, origin, address) {
   const page = win.webContents;
   const prompt = browserPrompt(win);
-  page.on('will-navigate', (event) => {
-    const action = destination(origin, event.url);
+  const google = googlePrompt(win, origin, address);
+  const auth = trackAuth(win, origin, address);
+  function navigate(event, redirect) {
+    const action = auth.navigation(event.url, redirect);
     if (action !== 'inside') {
       event.preventDefault();
     }
-    if (action === 'browser') {
+    if (action === 'google') {
+      void google();
+    } else if (!redirect && action === 'browser') {
       void prompt(event.url);
     }
-  });
+  }
+  page.on('will-navigate', (event) => navigate(event, false));
   page.on('will-redirect', (event) => {
-    if (event.isMainFrame && destination(origin, event.url) !== 'inside') {
-      event.preventDefault();
+    if (event.isMainFrame) {
+      navigate(event, true);
     }
   });
   page.setWindowOpenHandler(({ url }) => {
+    if (destination(origin, page.getURL()) !== 'inside') {
+      return { action: 'deny' };
+    }
     const action = destination(origin, url);
     if (action === 'browser') {
       void prompt(url);
@@ -126,7 +177,7 @@ export function restrictNavigation(win, origin) {
 export async function loadSite(win, address) {
   const page = win.webContents;
   const origin = new URL(address).origin;
-  restrictNavigation(win, origin);
+  restrictNavigation(win, origin, address);
   let status = 0;
   page.once('did-navigate', (_event, _url, code) => {
     status = code;
