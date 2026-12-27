@@ -112,19 +112,28 @@ interface CoverProps {
   start: ReturnType<typeof usePracticeStart>;
 }
 
-function PracticePlayer({ kind, live }: { kind: PracticeKind; live: LivePlayable }): JSX.Element {
+interface PracticePlayerProps extends PlayerProps {
+  kind: PracticeKind;
+}
+
+function PracticePlayer({ kind, live, paths }: PracticePlayerProps): JSX.Element {
   const start = usePracticeStart(live);
   const { open, close } = start;
   return open === null ? (
     <Cover kind={kind} course={live.course} start={start} />
   ) : (
-    <PracticeStage key={open.launch.launchId} kind={kind} live={live} onClose={close} {...open} />
+    <PracticeStage
+      key={open.launch.launchId}
+      {...{ kind, live, ...open }}
+      signInPath={paths.signInPath}
+      onClose={close}
+    />
   );
 }
 
-export const CoachPlayer = ({ live }: PlayerProps): JSX.Element => (
-  <PracticePlayer kind="coach" live={live} />
+export const CoachPlayer = (props: PlayerProps): JSX.Element => (
+  <PracticePlayer kind="coach" {...props} />
 );
-export const RoleplayPlayer = ({ live }: PlayerProps): JSX.Element => (
-  <PracticePlayer kind="roleplay" live={live} />
+export const RoleplayPlayer = (props: PlayerProps): JSX.Element => (
+  <PracticePlayer kind="roleplay" {...props} />
 );

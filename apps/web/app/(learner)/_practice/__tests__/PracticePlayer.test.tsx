@@ -195,10 +195,10 @@ describe('a coach that is open', () => {
     expect(screen.getByText(/opened again somewhere else/)).toBeTruthy();
   });
 
-  it('gives way to the message when the enrolment has gone', async () => {
-    vi.mocked(sendLaunchResult).mockResolvedValue(refused('not_enrolled', 403));
+  it('gives way to the page guard when the account was turned off', async () => {
+    vi.mocked(sendLaunchResult).mockResolvedValue(refused('deactivated', 403));
     await says(ENDED);
-    expect(frame()).toBeNull();
+    expect(navigation.refresh).toHaveBeenCalled();
   });
 
   it('saves nothing when the session broke', async () => {
