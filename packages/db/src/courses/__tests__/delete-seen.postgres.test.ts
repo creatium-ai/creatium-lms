@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seedCourse, unnamed } from '../../__tests__/course-seeds.js';
 import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
 import { seedOrganisation, type TestDb } from '../../__tests__/test-db.js';
-import { whileChanging } from '../../__tests__/while-changing.js';
+import { partOf, whileChanging } from '../../__tests__/while-changing.js';
 import { type AuditActor } from '../../audit.js';
 import { findCourse, setPublished } from '../authoring.js';
 import { deleteCourse } from '../delete.js';
@@ -32,7 +32,7 @@ describe.skipIf(!url)(
 
       const result = await whileChanging(
         pg,
-        (other) => setPublished(other, actor, id, true),
+        (other) => setPublished(partOf(other), actor, id, true),
         () => deleteCourse(db, actor, id, { wasPublished: false }),
       );
 
