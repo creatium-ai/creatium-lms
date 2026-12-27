@@ -28,7 +28,7 @@ import { CourseTabs, type CourseTab } from './CourseTabs';
 import { DetailsPanel, type DetailsPanelProps } from './DetailsPanel';
 import type { CourseView } from './load';
 import { coursePath, stateOf, type LearnerCounts } from './model';
-import { contentsOf, WHOLE } from './SavedOutline';
+import { contentsOf, knownOf } from './SavedOutline';
 import * as S from './styles';
 import { useCopyLink } from './useCopyLink';
 import { usePublish } from './usePublish';
@@ -167,7 +167,8 @@ function Details(
 }
 
 function OneCourse(props: OneCourseProps): JSX.Element {
-  const { course, content = WHOLE, counts, abilities, mark } = props;
+  const { course, counts, abilities, mark } = props;
+  const content = knownOf(course, props.content);
   useMarkOnce(mark);
   const publishing = usePublish(course.id);
   const { copying, refused } = useCopyLink(course.id, props.address);

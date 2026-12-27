@@ -67,6 +67,8 @@ describe('the last step of a draft of one part', () => {
       await open();
       expect(publish()).toBeNull();
       expect(screen.getByText(UNREAD)).toBeTruthy();
+      expect(link('link-a')).toBeNull();
+      expect(screen.getByText('Lessons').nextSibling?.textContent).toBe('1');
       expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
       expect(screen.getByRole('button', { name: /^Save/ })).toBeTruthy();
     },

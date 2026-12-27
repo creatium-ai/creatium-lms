@@ -13,6 +13,13 @@ import { contentPath, editPath, stateOf } from './model';
 
 export const WHOLE = { kind: 'whole' } as const;
 
+/**
+ * For a page that publishes nothing: a course that was never divided says itself what it opens, so
+ * that is shown when its modules could not be read.
+ */
+export const knownOf = ({ moduleCounts }: Course, content: ModulesView = WHOLE): ModulesView =>
+  content.kind === 'problem' && moduleCounts === undefined ? WHOLE : content;
+
 /** Everything in it that opens, when that is known. */
 export const contentsOf = (content: ModulesView): ShownContent[] | undefined =>
   content.kind === 'modules'

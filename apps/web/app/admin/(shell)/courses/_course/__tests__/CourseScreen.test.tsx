@@ -525,7 +525,7 @@ describe('a course made of modules', () => {
       content: { kind: 'problem', problem: { kind: 'error', requestId: null } },
     });
     expect(screen.getByRole('link', { name: /example\.org\/before/ })).toBeTruthy();
-    expect(button('Try again')).toBeTruthy();
+    expect(button('Try again')).toBeNull();
   });
 
   it('leads an empty course to its content, and back to an upload that was not finished', () => {
