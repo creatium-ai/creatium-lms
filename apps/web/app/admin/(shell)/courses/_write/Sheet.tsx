@@ -17,6 +17,7 @@ interface SheetProps {
   writing: Writing;
   menu: AddMenuState;
   heading?: ReactNode;
+  zoom?: number;
 }
 
 type TitleProps = Pick<SheetProps, 'editor' | 'writing'> & { inputRef?: Ref<HTMLTextAreaElement> };
@@ -45,7 +46,7 @@ export function WriterTitle({ editor, writing, inputRef }: TitleProps): JSX.Elem
 }
 
 /** The page as the learner sees it, with a single editable title. */
-export function Sheet({ editor, writing, menu, heading }: SheetProps): JSX.Element {
+export function Sheet({ editor, writing, menu, heading, zoom = 1 }: SheetProps): JSX.Element {
   return (
     <S.Sheet
       // Under the last words there is only more of the page to write on.
@@ -57,7 +58,7 @@ export function Sheet({ editor, writing, menu, heading }: SheetProps): JSX.Eleme
       <Words onKeyDownCapture={menu.onTyping}>
         <EditorContent editor={editor} />
         {menu.way === null ? <StartFrom editor={editor} /> : null}
-        <AddMenu editor={editor} menu={menu} />
+        <AddMenu editor={editor} menu={menu} zoom={zoom} />
       </Words>
     </S.Sheet>
   );

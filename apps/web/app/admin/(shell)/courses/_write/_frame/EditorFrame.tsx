@@ -90,6 +90,7 @@ export function EditorFrame({ desk, writing, note, out }: Props): JSX.Element {
             editor={editor}
             writing={writing}
             menu={menu}
+            zoom={view.zoom / 100}
             heading={<Heading view={view} title={writing.title} />}
           />
         </S.Paper>
