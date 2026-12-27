@@ -11,5 +11,7 @@ export const ORGANISATION_DID: Readonly<Record<string, string>> = {
   'organisation.move_finished': 'finished the move of',
   'organisation.move_canceled': 'canceled the move of',
   'organisation.moved_here': 'finished moving',
+  'organisation.sign_in_service_set': 'set a sign-in service for',
+  'organisation.sign_in_service_removed': 'removed a sign-in service of',
   'organisation.account_released': 'released a sign-in account of',
 };

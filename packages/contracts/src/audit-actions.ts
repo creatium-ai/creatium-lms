@@ -112,6 +112,8 @@ export const AUDIT_ACTIONS = [
   'organisation.move_finished',
   'organisation.move_canceled',
   'organisation.moved_here',
+  'organisation.sign_in_service_set',
+  'organisation.sign_in_service_removed',
   'organisation.account_released',
   'ai_provider.saved',
   'ai_provider.removed',

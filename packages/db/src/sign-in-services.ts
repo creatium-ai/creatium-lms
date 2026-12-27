@@ -1,4 +1,5 @@
 import { asc, eq } from 'drizzle-orm';
+import { nobodyIn, recordAudit, type Transaction } from './audit.js';
 import { organisations, signInServices } from './schema.js';
 import { type Database } from './sign-in.js';
 
@@ -36,30 +37,46 @@ export function listServices(db: Database) {
     .orderBy(asc(signInServices.alias));
 }
 
+type ServiceChange = 'organisation.sign_in_service_set' | 'organisation.sign_in_service_removed';
+
+const recordChange = (tx: Transaction, organisationId: string, action: ServiceChange) =>
+  recordAudit(tx, nobodyIn(organisationId), { action, targetId: organisationId, details: {} });
+
 /** Never moves a service that is another organisation's: that has to be taken off it first. */
-export async function setService(
+export function setService(
   db: Database,
   alias: string,
   slug: string,
 ): Promise<'set' | 'missing' | 'taken'> {
-  const [company] = await db
-    .select({ id: organisations.id })
-    .from(organisations)
-    .where(eq(organisations.slug, slug));
-  if (!company) {
-    return 'missing';
-  }
-  await db
-    .insert(signInServices)
-    .values({ alias, organisationId: company.id })
-    .onConflictDoNothing();
-  return (await organisationOfService(db, alias)) === company.id ? 'set' : 'taken';
+  return db.transaction(async (tx) => {
+    const [company] = await tx
+      .select({ id: organisations.id })
+      .from(organisations)
+      .where(eq(organisations.slug, slug));
+    if (!company) {
+      return 'missing';
+    }
+    const added = await tx
+      .insert(signInServices)
+      .values({ alias, organisationId: company.id })
+      .onConflictDoNothing()
+      .returning({ alias: signInServices.alias });
+    if (added.length > 0) {
+      await recordChange(tx, company.id, 'organisation.sign_in_service_set');
+    }
+    return (await organisationOfService(tx, alias)) === company.id ? 'set' : 'taken';
+  });
 }
 
-export async function removeService(db: Database, alias: string): Promise<boolean> {
-  const gone = await db
-    .delete(signInServices)
-    .where(eq(signInServices.alias, alias))
-    .returning({ alias: signInServices.alias });
-  return gone.length > 0;
+export function removeService(db: Database, alias: string): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const [gone] = await tx
+      .delete(signInServices)
+      .where(eq(signInServices.alias, alias))
+      .returning({ organisationId: signInServices.organisationId });
+    if (gone) {
+      await recordChange(tx, gone.organisationId, 'organisation.sign_in_service_removed');
+    }
+    return gone !== undefined;
+  });
 }
