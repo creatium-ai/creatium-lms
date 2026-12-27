@@ -1,0 +1,109 @@
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderInTheme } from '../../../../../../../test/render';
+import PageWriter from '../../PageWriter';
+import { WRITE_COPY as C } from '../../write-copy';
+
+const ONE = '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a01';
+const calls = vi.hoisted(() => ({ read: vi.fn(), save: vi.fn(), add: vi.fn() }));
+vi.mock('../../pages-client', async () => ({
+  ...(await vi.importActual<Record<string, unknown>>('../../pages-client')),
+  PAGE_CALLS: calls,
+}));
+const text = (value: string) => [{ type: 'text', text: value }];
+const doc = {
+  type: 'doc',
+  content: [
+    { type: 'heading', attrs: { level: 2 }, content: text('A first heading') },
+    { type: 'paragraph', content: text('Keep these words.') },
+    { type: 'heading', attrs: { level: 3 }, content: text('A second heading') },
+  ],
+};
+const button = (name: string) => screen.getByRole('button', { name });
+const choose = async (menu: string, command: string) => {
+  await userEvent.click(button(menu));
+  await userEvent.click(await screen.findByRole('menuitem', { name: command }));
+};
+
+async function show(enabled = true) {
+  vi.stubEnv('NEXT_PUBLIC_LMS_EDITOR_FRAME', String(enabled));
+  const onWritten = vi.fn();
+  const onClose = vi.fn();
+  renderInTheme(
+    <PageWriter
+      title="Before"
+      pageId={ONE}
+      onWritten={onWritten}
+      onClose={onClose}
+      onLeave={vi.fn()}
+    />,
+  );
+  const body = await screen.findByRole('textbox', { name: C.body });
+  return { body, onWritten, onClose };
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+  Range.prototype.getBoundingClientRect = () => new DOMRect();
+  document.elementFromPoint = () => null;
+  calls.read.mockResolvedValue({ ok: true, data: { id: ONE, revision: 1, doc } });
+  calls.save.mockResolvedValue({ ok: true, data: { id: ONE, revision: 2 } });
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllEnvs();
+});
+
+describe('optional lesson editor frame', () => {
+  it('closes a menu with Escape and returns focus to its button', async () => {
+    await show();
+    const insert = button('Insert');
+    await userEvent.click(insert);
+    await screen.findByRole('menu');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    expect(document.activeElement).toBe(insert);
+  });
+  it('keeps the existing writer when switched off', async () => {
+    await show(false);
+    expect(screen.queryByRole('navigation', { name: 'Lesson menus' })).toBeNull();
+    expect(screen.getAllByRole('textbox', { name: C.title })).toHaveLength(1);
+  });
+
+  it('keeps one title, preserves the page body and uses the same Done action', async () => {
+    const { body, onWritten, onClose } = await show();
+    const title = screen.getByRole('textbox', { name: C.title });
+    await choose('File', 'Rename lesson');
+    expect(document.activeElement).toBe(title);
+    await userEvent.clear(title);
+    await userEvent.type(title, 'After{Enter}');
+    await waitFor(() => expect(document.activeElement).toBe(body));
+    expect(body.textContent).toContain('Keep these words.');
+    await userEvent.click(button(C.done));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(onWritten).toHaveBeenCalledWith({ title: 'After', pageId: ONE });
+  });
+
+  it('opens and closes a live outline without writing content', async () => {
+    await show();
+    await choose('View', 'Show outline');
+    const outline = screen.getByRole('navigation', { name: 'Lesson outline' });
+    expect(within(outline).getByRole('button', { name: 'A first heading' })).toBeTruthy();
+    await userEvent.click(within(outline).getByRole('button', { name: 'A second heading' }));
+    await userEvent.click(button('Hide outline'));
+    expect(screen.queryByRole('navigation', { name: 'Lesson outline' })).toBeNull();
+    expect(calls.save).not.toHaveBeenCalled();
+  });
+
+  it('reuses insert and search controls with no changes until the author acts', async () => {
+    const { body } = await show();
+    await choose('Insert', C.embed);
+    expect(screen.getByRole('textbox', { name: C.embedAddress })).toBeTruthy();
+    await choose('Edit', C.find);
+    expect(screen.getByRole('textbox', { name: C.find })).toBeTruthy();
+    expect(body.textContent).toContain('Keep these words.');
+    expect(calls.save).not.toHaveBeenCalled();
+  });
+});

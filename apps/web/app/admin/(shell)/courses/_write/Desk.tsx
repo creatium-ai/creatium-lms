@@ -2,7 +2,7 @@
 
 import type { Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
-import { useEffect, useRef, useState, type JSX } from 'react';
+import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
 import type { AddName } from './add-choices';
 import { ColorPanel } from './ColorPanel';
 import { AddressPanel } from './AddressPanel';
@@ -81,7 +81,7 @@ export function useDesk({ editor, pictures }: DeskOptions) {
     }
   };
   const menu = useAddMenu(editor, put);
-  return { editor, panel, setPanel, picker, menu, isAdding: pictures.isAdding };
+  return { editor, panel, setPanel, picker, menu, put, isAdding: pictures.isAdding };
 }
 type DeskState = ReturnType<typeof useDesk>;
 
@@ -139,17 +139,27 @@ function useFindKey(editor: Editor, open: () => void): void {
 }
 
 /** The toolbar, and what one of its tools asks for. */
-export function Desk({ editor, panel, setPanel, picker, menu, isAdding }: DeskState): JSX.Element {
+export function Desk({
+  editor,
+  panel,
+  setPanel,
+  picker,
+  menu,
+  isAdding,
+  children,
+}: DeskState & { children?: ReactNode }): JSX.Element {
   const chosen = useEditorState({ editor, selector: () => chosenPart(editor) });
   return (
     <S.Desk>
-      <Toolbar
-        editor={editor}
-        panel={panel}
-        onPanel={(next) => setPanel(panel === next ? null : next)}
-        menu={menu}
-        isAdding={isAdding}
-      />
+      {children ?? (
+        <Toolbar
+          editor={editor}
+          panel={panel}
+          onPanel={(next) => setPanel(panel === next ? null : next)}
+          menu={menu}
+          isAdding={isAdding}
+        />
+      )}
       <Asked
         // Another one that is chosen is asked about anew.
         key={chosen?.at}

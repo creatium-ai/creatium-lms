@@ -4,6 +4,8 @@ import type { Editor } from '@tiptap/core';
 import { Button } from '@open-lms/maker-ui';
 import { useState, type JSX, type ReactNode } from 'react';
 import { Desk, useDesk } from './Desk';
+import { EditorFrame } from './_frame/EditorFrame';
+import { frameEnabled } from './_frame/enabled';
 import { SaveNote } from './SaveNote';
 import { Sheet } from './Sheet';
 import { usePageEditor, type Pictures } from './usePageEditor';
@@ -64,6 +66,9 @@ interface PageProps {
 
 function Page({ editor, pictures, writing, note, out }: PageProps): JSX.Element {
   const desk = useDesk({ editor, pictures });
+  if (frameEnabled()) {
+    return <EditorFrame desk={desk} writing={writing} note={note} out={out} />;
+  }
   return (
     <>
       <S.Bar>
