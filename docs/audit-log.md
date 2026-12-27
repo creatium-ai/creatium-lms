@@ -28,6 +28,7 @@ admins and auditors can read it. Nobody can change or delete a record from the L
 - Captions of a video: added, replaced and removed
 - Learning paths: their courses, and who they are assigned to
 - Items in the content library
+- Someone's own account at a connector, when it ends because they left or because the server has had no app for it for a week
 - What a coach or roleplay may read about a learner
 - LTI tools and keys, directory sync tokens, Claude and ChatGPT settings, and the first setup
 - The brand: its look, logo, pictures and learner theme
@@ -56,6 +57,8 @@ There are four exceptions:
 
 ## What is not recorded
 
+- Saving something that is as it was. Saving a due date again is recorded only if it reached someone who
+  was missed before
 - Which people the directory sync puts in a group or takes out: only how many
 - Who an enrollment rule or a learning path enrolls. The rule or the path itself is recorded
 - The text of a lesson page. Which lessons a course has, and changes to a published course, are recorded
