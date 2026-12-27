@@ -1,3 +1,4 @@
+import type { LtiTool, LtiToolChange } from '@open-lms/contracts';
 import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -5,7 +6,11 @@ import { anLtiTool } from '../../../../../../../test/outside-tools';
 import { renderInTheme } from '../../../../../../../test/render';
 import { ToolFormDialog } from '../ToolFormDialog';
 
-const api = vi.hoisted(() => ({ createLtiTool: vi.fn(), changeLtiTool: vi.fn() }));
+const api = vi.hoisted(() => ({
+  createLtiTool: vi.fn(),
+  changeLtiTool: vi.fn(),
+  fetchLtiTools: vi.fn(),
+}));
 vi.mock('../../../../../../_api/lti-tools', () => api);
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 // The real actions, without the server around them.
@@ -35,13 +40,16 @@ const changes = {
 
 const dialog = () => within(screen.getByRole('dialog'));
 const field = (name: string) => dialog().getByRole<HTMLInputElement>('textbox', { name });
+const box = (name: RegExp) => dialog().getByRole<HTMLInputElement>('checkbox', { name });
 const press = (name: string) => userEvent.click(dialog().getByRole('button', { name }));
 
 /** The first try gets no answer; the second finds the tool as someone else has left it. */
-async function retried(): Promise<void> {
+async function retried(found = theirs, tick: readonly RegExp[] = []): Promise<void> {
   api.createLtiTool
     .mockResolvedValueOnce({ ok: false, kind: 'unavailable', reason: 'network' })
-    .mockResolvedValue({ ok: true, data: theirs });
+    .mockResolvedValue({ ok: true, data: found });
+  // A change of the ticks reads them again first.
+  api.fetchLtiTools.mockResolvedValue({ ok: true, data: { items: [found] } });
   renderInTheme(
     <ToolFormDialog open tool={null} sharesPersonData changes={changes} onClose={vi.fn()} />,
   );
@@ -49,6 +57,9 @@ async function retried(): Promise<void> {
   await userEvent.type(field('Login address'), typed.loginUrl);
   await userEvent.type(field('Launch address'), typed.targetLinkUri);
   await userEvent.type(field('Key address'), 'https://tool.example.org/jwks');
+  for (const name of tick) {
+    await userEvent.click(box(name));
+  }
   await press('Add tool');
   await press('Add tool');
 }
@@ -77,5 +88,50 @@ describe('a tool that someone else changed after the answer to adding it was los
     await press('Save');
 
     expect(api.changeLtiTool.mock.calls).toEqual([[theirs.id, { name: typed.name }]]);
+  });
+});
+
+describe('the ticks for personal data of a tool that someone else changed', () => {
+  const EMAIL = /^Email address/;
+  const ROLE = /^Role/;
+  const stored = (allowedFields: LtiTool['allowedFields']) => ({
+    ...theirs,
+    name: typed.name,
+    allowedFields,
+  });
+  const sentChange = () => api.changeLtiTool.mock.calls.map(([, body]) => body as LtiToolChange);
+
+  beforeEach(() => api.changeLtiTool.mockResolvedValue({ ok: true, data: theirs }));
+
+  it('leaves a tick they took away unticked, says so, and does not send it back', async () => {
+    await retried(stored([]), [EMAIL]);
+
+    expect(box(EMAIL).checked).toBe(false);
+    expect(dialog().getByRole('alert').textContent).toMatch(
+      /ticks for personal data.*as they are now/,
+    );
+    await press('Save');
+    expect(sentChange().filter((change) => change.allowedFields)).toEqual([]);
+  });
+
+  it('keeps a tick they added', async () => {
+    await retried(stored(['email', 'roles']), [EMAIL]);
+
+    expect(box(ROLE).checked).toBe(true);
+    expect(box(EMAIL).checked).toBe(true);
+    expect(dialog().getByRole('alert').textContent).toMatch(/ticks for personal data/);
+  });
+
+  it('sends a tick only when it is made again, and names none that were as typed', async () => {
+    await retried(stored([]), [EMAIL]);
+    await userEvent.click(box(EMAIL));
+    await press('Save');
+    expect(sentChange()).toEqual([expect.objectContaining({ allowedFields: ['email'] })]);
+  });
+
+  it('says nothing of the ticks when they are as they were typed', async () => {
+    await retried({ ...theirs, allowedFields: ['email'] }, [EMAIL]);
+
+    expect(dialog().getByRole('alert').textContent).not.toMatch(/ticks/);
   });
 });

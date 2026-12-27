@@ -10,7 +10,10 @@ const SAID: readonly [PlainField | 'custom', string][] = [
   ['custom', 'Custom parameters'],
 ];
 
-/** What was typed stays, and what was left empty is as the tool is now. */
+/**
+ * What was typed stays, and what was left empty is as the tool is now. The ticks for personal data
+ * are always as they are now: one that somebody took away must be made again, to be seen.
+ */
 function keptOver(now: ToolValues, typed: ToolValues): ToolValues {
   const empty = valuesOf(null);
   const mine = Object.fromEntries(
@@ -19,13 +22,27 @@ function keptOver(now: ToolValues, typed: ToolValues): ToolValues {
     ),
   );
   const keyKind = typed.keyUrl || typed.keyText ? typed.keyKind : now.keyKind;
-  return { ...now, ...mine, keyKind };
+  return { ...now, ...mine, keyKind, allowedFields: now.allowedFields };
 }
+
+/** What both set, and set otherwise. Theirs can be empty: they may have taken it out. */
+function bothChanged(now: ToolValues, values: ToolValues): string {
+  const lines = SAID.filter(([field]) => values[field].trim() !== now[field]).map(
+    ([field, label]) => `${label} (theirs: ${now[field] || 'empty'})`,
+  );
+  const kind = C.KEY_KINDS.find(({ value }) => value === now.keyKind)?.label;
+  return [
+    ...lines,
+    ...(values.keyKind === now.keyKind ? [] : [`${C.KEY_KIND} (theirs: ${kind})`]),
+  ].join(', ');
+}
+
+const isOtherTicks = (one: ToolValues, other: ToolValues): boolean =>
+  String([...one.allowedFields].sort()) !== String([...other.allowedFields].sort());
 
 export function movedTool(tool: OutsideTool, typed: ToolValues) {
   const now = valuesOf(tool);
   const values = keptOver(now, typed);
-  const both = SAID.filter(([field]) => now[field] !== '' && values[field].trim() !== now[field]);
-  const theirs = both.map(([field, label]) => `${label} (theirs: ${now[field]})`).join(', ');
-  return { values, problem: C.movedText(theirs) };
+  const problem = C.movedText(bothChanged(now, values), isOtherTicks(now, typed));
+  return { values, problem };
 }
