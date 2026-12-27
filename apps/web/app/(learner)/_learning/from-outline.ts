@@ -7,6 +7,7 @@ import { durationText, itemLabel } from '../_courses/course-row';
 import { dueOfCourse } from '../_courses/path-groups';
 import { itemPath } from '../_ui/routes';
 import type { Course, CourseItem } from './model';
+import { completedOn } from '../_courses/completed-on';
 
 const FULL = 100;
 
@@ -39,18 +40,21 @@ function totalOf(items: readonly MyItem[]): string | null {
   return lengths.includes(0) ? null : durationText(lengths.reduce((sum, one) => sum + one, 0));
 }
 
-/** How far. A finished course counts its lessons, as some can have been added since. */
-function percentOf({ state, itemCounts, attempt }: MyOutline): number {
+/**
+ * How far. A finished course counts its lessons, as some can have been added since. One that was
+ * marked as completed by hand is done, whatever was opened.
+ */
+function percentOf({ state, completedByHand, itemCounts, attempt }: MyOutline): number {
   if (state !== 'completed') {
     return percentSoFar(attempt?.progress ?? 0);
   }
   const { completed, total } = itemCounts;
-  return total === 0 ? FULL : percentOfAll(completed, total);
+  return completedByHand || total === 0 ? FULL : percentOfAll(completed, total);
 }
 
 /** A course made of modules, as the API tells it, for the theme's course screen. */
 export function toCourse(outline: MyOutline, summary: string | null): Course {
-  const { courseId, title, completedAt, dueAt, modules } = outline;
+  const { courseId, title, dueAt, modules } = outline;
   const due = dueOfCourse(outline, outline.state === 'completed');
   return {
     id: courseId,
@@ -63,7 +67,8 @@ export function toCourse(outline: MyOutline, summary: string | null): Course {
     access: accessOf(outline),
     overdue: due?.overdue,
     certificateAt: null,
-    finishedOn: completedAt,
+    finishedOn: completedOn(outline),
+    marked: outline.completedByHand,
     percent: percentOf(outline),
     // Where there is an order it is the lessons that wait, never a whole module.
     modules: visibleModules(modules).map(({ id, title: name, items }) => ({

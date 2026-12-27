@@ -50,7 +50,7 @@ export function GoogleSignIn({ linked }: { linked: boolean }): JSX.Element | nul
         </li>
       </ul>
       <p role="alert" className={settings.note}>
-        {link.failed ? C.failed : null}
+        {link.problem}
       </p>
       <DisconnectGoogle link={link} />
     </section>
