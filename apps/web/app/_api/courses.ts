@@ -215,7 +215,7 @@ export const fetchCourseLearners = (
 /** The same filters as the people list, across all pages. */
 export async function fetchLessonReport(
   id: string,
-  filters: LearnersFileQuery,
+  filters: Omit<LearnersFileQuery, 'fields'>,
   session?: ApiSession,
 ): Promise<LessonReport | null> {
   const query = new URLSearchParams({ ...filters });
