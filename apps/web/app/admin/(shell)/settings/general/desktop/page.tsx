@@ -3,7 +3,7 @@ import { desktopPage } from '../../../../../_desktop/Page';
 import { openAddress } from '../../../../../_lms/address';
 import { adminPage, adminTitle } from '../../../../_guard/admin-page';
 
-export const generateMetadata = adminTitle('general', { name: async () => 'Desktop app' });
+export const generateMetadata = adminTitle('general', { name: 'Desktop app' });
 
 interface Props {
   searchParams: Promise<{ address?: string }>;
