@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { allAiKeys } from '../ai-provider.js';
-import { claimDueConnection, removeEndedConnection, saveSync } from '../connectors/index.js';
+import { claimDueConnection, endConnections, saveSync, takeEndedKey } from '../connectors/index.js';
 import { setPublished } from '../courses/authoring.js';
 import { findCmi5File, findCmi5Session } from '../courses/cmi5/session.js';
 import { launchCourse } from '../courses/launch.js';
@@ -130,8 +130,9 @@ it('skips connector work and key rotation, including the result of a sync alread
     .values({ organisationId: first, provider: 'calendar', sealedWith: 'test', sealedKey: 'test' });
   await close(first);
   expect(await saveSync(db, running!, [])).toBe(false);
-  expect((await removeEndedConnection(db))?.organisationId).toBe(second);
-  expect(await removeEndedConnection(db)).toBeUndefined();
+  await endConnections(db);
+  expect((await takeEndedKey(db))?.organisationId).toBe(second);
+  expect(await takeEndedKey(db)).toBeUndefined();
   expect((await allAiKeys(db)).map((r) => r.organisationId)).toEqual([second]);
   expect((await claimDueConnection(db))?.organisationId).toBe(second);
   expect(await claimDueConnection(db)).toBeUndefined();

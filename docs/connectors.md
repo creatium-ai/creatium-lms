@@ -176,8 +176,17 @@ the app disconnects everyone; delete the app at the provider too.
 The sign-in uses a one-time state and PKCE. It works for ten minutes, once, and only for the person
 who started it. Disconnecting deletes the token and the titles here, and asks the provider to forget
 the token where it can. It does not do that at OneDrive, Outlook, Notion, Jira and GitHub, or for any
-ready-made app, so there people can also remove the app in their own account settings. The same is done within a minute for
-someone who is deactivated or removed; if they come back, they connect again.
+ready-made app, so there people can also remove the app in their own account settings.
+
+The same is done within a minute for someone who is deactivated or removed. All of them are
+disconnected at once, then their providers are asked one after the other:
+
+- If they come back meanwhile, they connect again. Only the old token is forgotten.
+- A provider that refuses or does not answer within 5 seconds is asked once. The log says so with
+  `revoked: false`.
+- When the server stops halfway, the token is tried again after 5 minutes, so a provider can be asked
+  twice. After three tries it is deleted, and the log says that it was never revoked.
+- While a company is closed, its tokens wait until it is open again.
 
 To move to another account at a provider, disconnect first. Connecting over the old one replaces it
 here, but the first account keeps the app in its own list of connected apps.
@@ -246,7 +255,8 @@ or returned.
    restart every API server.
 2. Each connection is encrypted with the new key at its next read, within the hour. One that needs
    reconnecting is not read, so connect it again. While only some servers have the new key, one can
-   show as needing it for a while; it recovers by itself within the hour.
+   show as needing it for a while; it recovers by itself within the hour. The token of someone who
+   left is gone within minutes. Those of a closed company still need the old key.
 3. The secret of a provider's app is encrypted with the new key only when it is used: when someone
    connects an account, or when an account connected through it is read. **An app that nobody used
    since step 1 still needs the old key.** Before you remove that key, start connecting an account

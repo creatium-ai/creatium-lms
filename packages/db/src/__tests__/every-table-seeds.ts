@@ -191,6 +191,9 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await db
     .insert(schema.connectorApps)
     .values({ organisationId: org, clientId: 'client', ...sealed });
+  await db
+    .insert(schema.endedConnectorKeys)
+    .values({ id: randomUUID(), organisationId: org, userId: lead, ...sealed });
   await db.insert(schema.connectorSignIns).values({
     organisationId: org,
     userId: lead,

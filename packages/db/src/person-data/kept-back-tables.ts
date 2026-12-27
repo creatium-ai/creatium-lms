@@ -19,6 +19,11 @@ export const KEPT_BACK_TABLES: readonly KeptBackTable[] = [
   { table: schema.videoPlaybackGrants, is: 'short_lived', why: OPENS },
   { table: schema.mailTestAttempts, is: 'short_lived', why: 'counts test emails of a few minutes' },
   {
+    table: schema.endedConnectorKeys,
+    is: 'services',
+    why: 'the key of a service that was disconnected, until the service was told',
+  },
+  {
     table: schema.connectorRecords,
     is: 'services',
     why: "titles of a service's own records, with the email of everyone who may read them",

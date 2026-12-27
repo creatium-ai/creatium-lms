@@ -17,6 +17,7 @@ export const LEFT_TABLES: readonly LeftTable[] = [
   { table: schema.mailQueueTurn, is: 'stays', why: 'whose turn it is on this server' },
   { table: schema.mailQueueLook, is: 'stays', why: 'when this server last sent emails' },
   { table: schema.connectorConnections, is: 'stays', why: SEALED },
+  { table: schema.endedConnectorKeys, is: 'stays', why: SEALED },
   { table: schema.connectorApps, is: 'stays', why: SEALED },
   { table: schema.connectorSignIns, is: 'stays', why: SEALED },
   { table: schema.connectorRecords, is: 'stays', why: 'comes back once the tool is connected' },
