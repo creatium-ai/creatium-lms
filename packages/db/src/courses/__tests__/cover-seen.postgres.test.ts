@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seedCourse, stored, unnamed } from '../../__tests__/course-seeds.js';
 import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
 import { seedOrganisation, type TestDb } from '../../__tests__/test-db.js';
-import { whileChanging } from '../../__tests__/while-changing.js';
+import { partOf, whileChanging } from '../../__tests__/while-changing.js';
 import { type AuditActor } from '../../audit.js';
 import { updateCourse } from '../authoring.js';
 import { findCoursePicture, saveCoursePicture } from '../cover.js';
@@ -33,7 +33,7 @@ describe.skipIf(!url)(
 
       const result = await whileChanging(
         pg,
-        (other) => saveCoursePicture(other, actor, id, THEIRS),
+        (other) => saveCoursePicture(partOf(other), actor, id, THEIRS),
         () => updateCourse(db, actor, id, { coverPhoto: 'desk-forest' }, { coverVersion: null }),
       );
 
@@ -49,7 +49,7 @@ describe.skipIf(!url)(
 
       const result = await whileChanging(
         pg,
-        (other) => file('Sales')(other as unknown as TestDb),
+        (other) => file('Sales')(partOf(other)),
         () => file('Safety')(db),
       );
 
