@@ -66,6 +66,18 @@ export async function launchElsewhere(
   expect(response.ok(), 'mock API launched the course').toBe(true);
 }
 
+/** The same for a coach, which has a launch of its own. */
+export async function launchCoachElsewhere(
+  request: APIRequestContext,
+  token: string,
+  courseId: string,
+): Promise<void> {
+  const response = await request.post(`${MOCK_API_URL}/me/courses/${courseId}/context-launch`, {
+    headers: { authorization: `Bearer ${token}` },
+  });
+  expect(response.ok(), 'mock API launched the coach').toBe(true);
+}
+
 export interface Stored {
   calls: Record<CallName, number>;
   attempt: MockAttempt | null;
