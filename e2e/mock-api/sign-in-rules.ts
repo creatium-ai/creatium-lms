@@ -35,8 +35,8 @@ const sameGrant = (one: Grant, other: Grant): boolean =>
 type NameOf = (unitId: string) => string | undefined;
 
 export function listMappings({ mappings }: SignInState, nameOf: NameOf): Answer {
-  const items = mappings
-    .toSorted((a, b) => a.groupPath.localeCompare(b.groupPath) || a.role.localeCompare(b.role))
+  const items = [...mappings]
+    .sort((a, b) => a.groupPath.localeCompare(b.groupPath) || a.role.localeCompare(b.role))
     .map((mapping) => ({ ...mapping, orgUnitName: nameOf(mapping.orgUnitId ?? '') }));
   return ok({ items });
 }
