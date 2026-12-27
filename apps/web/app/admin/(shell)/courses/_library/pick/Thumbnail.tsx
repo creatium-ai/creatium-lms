@@ -7,7 +7,9 @@ import * as S from './styles';
 
 /** Never turn a pasted link or a third-party image into a request from every author. */
 function localPicture(source?: string | null): string | null {
-  if (!source || typeof window === 'undefined') {return null;}
+  if (!source || typeof window === 'undefined') {
+    return null;
+  }
   let url: URL;
   try {
     url = new URL(source, window.location.origin);
@@ -19,8 +21,9 @@ function localPicture(source?: string | null): string | null {
     !['https:', 'http:'].includes(url.protocol) ||
     url.username ||
     url.password
-  )
-    {return null;}
+  ) {
+    return null;
+  }
   return url.href;
 }
 
@@ -30,15 +33,23 @@ function usePagePicture(id?: string) {
   const [loaded, setLoaded] = useState<{ id: string; url: string } | null>(null);
   useEffect(() => {
     const node = frame.current;
-    if (!id || !node || typeof IntersectionObserver === 'undefined') {return undefined;}
+    if (!id || !node || typeof IntersectionObserver === 'undefined') {
+      return undefined;
+    }
     let active = true;
     const observer = new IntersectionObserver((entries) => {
-      if (!entries.some((entry) => entry.isIntersecting)) {return;}
+      if (!entries.some((entry) => entry.isIntersecting)) {
+        return;
+      }
       observer.disconnect();
       void PAGE_CALLS.read(id).then((page) => {
-        if (!active || !page.ok) {return;}
+        if (!active || !page.ok) {
+          return;
+        }
         const [first] = pagePictures(page.data.doc);
-        if (first) {setLoaded({ id, url: pictureAt(first) });}
+        if (first) {
+          setLoaded({ id, url: pictureAt(first) });
+        }
       });
     });
     observer.observe(node);

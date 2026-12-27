@@ -55,49 +55,59 @@ export const Items = styled('ul')(({ theme }) => ({
   [theme.breakpoints.down('sm')]: { gridTemplateColumns: 'minmax(0, 1fr)', gap: 8 },
 }));
 
-function tileStates({maker}:Theme):CSSObject{
-  const {surface,border,borderWidth,ring}=maker;
+function tileStates({ maker }: Theme): CSSObject {
+  const { surface, border, borderWidth, ring } = maker;
   return {
-    borderColor:border.default,
-    '&:focus-visible':{outline:borderWidth.focused+'px solid '+border.focused,boxShadow:ring.focused},
-    '&:hover':{borderColor:border.input,background:surface.actionSecondaryHover},
+    borderColor: border.default,
+    '&:focus-visible': {
+      outline: borderWidth.focused + 'px solid ' + border.focused,
+      boxShadow: ring.focused,
+    },
+    '&:hover': { borderColor: border.input, background: surface.actionSecondaryHover },
     '&:disabled': { opacity: 0.55, cursor: 'default' },
     '&[aria-pressed="true"], &[aria-pressed="true"]:hover': {
-      borderColor:border.selected,
-      outline:borderWidth.default+'px solid '+border.selected,
-      outlineOffset:0,
-      '&:focus-visible':{outlineOffset:borderWidth.focused,boxShadow:ring.focused},
-      background:surface.actionSecondary,
+      borderColor: border.selected,
+      outline: borderWidth.default + 'px solid ' + border.selected,
+      outlineOffset: 0,
+      '&:focus-visible': { outlineOffset: borderWidth.focused, boxShadow: ring.focused },
+      background: surface.actionSecondary,
     },
-    '&[data-preview]':{cursor:'default',height:'auto','&:hover':{background:surface.actionSecondary}},
+    '&[data-preview]': {
+      cursor: 'default',
+      height: 'auto',
+      '&:hover': { background: surface.actionSecondary },
+    },
   };
 }
 
-export const Tile = styled(PlainTile)(({theme})=>{
-  const {surface,corner,space,controlHeight}=theme.maker;
-  const row=controlHeight.input+space.lg;
+export const Tile = styled(PlainTile)(({ theme }) => {
+  const { surface, corner, space, controlHeight } = theme.maker;
+  const row = controlHeight.input + space.lg;
   return {
     ...tileStates(theme),
-    position:'relative',
-    alignItems:'stretch',
-    '&[data-choice] > :first-child': { height: controlHeight.lg + controlHeight.input, aspectRatio:'auto' },
-    justifyContent:'flex-start',
-    minHeight:0,
-    overflow:'hidden',
-    gap:0,
-    padding:0,
-    borderRadius:corner.controlLg,
-    background:surface.actionSecondary,
-    textAlign:'start',
+    position: 'relative',
+    alignItems: 'stretch',
+    '&[data-choice] > :first-child': {
+      height: controlHeight.lg + controlHeight.input,
+      aspectRatio: 'auto',
+    },
+    justifyContent: 'flex-start',
+    minHeight: 0,
+    overflow: 'hidden',
+    gap: 0,
+    padding: 0,
+    borderRadius: corner.controlLg,
+    background: surface.actionSecondary,
+    textAlign: 'start',
     [theme.breakpoints.down('sm')]: {
-      alignItems:'center',
-      gap:space.sm,
-      minHeight:row,
-      padding:0,
-      paddingRight:space.xs,
-      '&[data-choice] > :first-child': { height:'100%',minHeight:row,width:row },
-      '&[aria-pressed=true]':{paddingRight:controlHeight.lg},
-      borderRadius:corner.controlLg,
+      alignItems: 'center',
+      gap: space.sm,
+      minHeight: row,
+      padding: 0,
+      paddingRight: space.xs,
+      '&[data-choice] > :first-child': { height: '100%', minHeight: row, width: row },
+      '&[aria-pressed=true]': { paddingRight: controlHeight.lg },
+      borderRadius: corner.controlLg,
     },
   };
 });
@@ -132,7 +142,7 @@ export const Drawing = styled('span')({
 
 export const PreviewTitle = styled('span')(({ theme }) => ({
   ...theme.typography.label,
-  fontSize:theme.typography.fieldValue.fontSize,
+  fontSize: theme.typography.fieldValue.fontSize,
   display: 'block',
   marginBottom: 8,
 }));
@@ -164,7 +174,7 @@ export const Words = styled('span')(({ theme }) => ({
 
 export const Name = styled('span')(({ theme }) => ({
   ...theme.typography.label,
-  fontSize:theme.typography.fieldValue.fontSize,
+  fontSize: theme.typography.fieldValue.fontSize,
   display: '-webkit-box',
   overflow: 'hidden',
   color: theme.maker.text.primary,
@@ -176,7 +186,7 @@ export const Name = styled('span')(({ theme }) => ({
 export const Quiet = styled('span')(({ theme }) => ({
   ...theme.typography.bodySm,
   color: theme.maker.text.secondary,
-  fontSize:theme.typography.caption.fontSize,
+  fontSize: theme.typography.caption.fontSize,
   fontWeight: 400,
 }));
 

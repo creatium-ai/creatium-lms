@@ -6,10 +6,10 @@ import { Dialog, SHORT_SCREEN } from '@open-lms/maker-ui';
 const part = (name: string): string => `& [data-overlay="${name}"]`;
 
 /** The way back is before the title. In the page it comes after it, as all of a dialog's tools do. */
-const head = (theme: Theme):CSSObject => ({
-  [part('head')]: { alignItems:'center',gap:theme.maker.space.sm },
+const head = (theme: Theme): CSSObject => ({
+  [part('head')]: { alignItems: 'center', gap: theme.maker.space.sm },
   [part('tools')]: { order: -1, '&:empty': { display: 'none' } },
-  [part('title')]:{...theme.typography.sectionTitle,color:theme.maker.surface.action},
+  [part('title')]: { ...theme.typography.sectionTitle, color: theme.maker.surface.action },
 });
 
 const sections = (theme: Theme): CSSObject => ({
@@ -18,11 +18,11 @@ const sections = (theme: Theme): CSSObject => ({
   '&[data-dividers] > :nth-child(2)': { paddingBlock: '8px 20px' },
   '&[data-dividers] > :nth-child(3)': {
     padding: '12px 24px 12px 28px',
-    borderColor:theme.maker.border.default,
+    borderColor: theme.maker.border.default,
     background: theme.maker.surface.actionSecondary,
-    borderRadius:'inherit',
-    borderTopLeftRadius:0,
-    borderTopRightRadius:0,
+    borderRadius: 'inherit',
+    borderTopLeftRadius: 0,
+    borderTopRightRadius: 0,
   },
 });
 
@@ -32,7 +32,7 @@ const phone: CSSObject = {
   height: '100dvh',
   maxHeight: '100dvh',
   borderRadius: 0,
-  [part('title')]: { fontSize:'1.3125rem' },
+  [part('title')]: { fontSize: '1.3125rem' },
   '&[data-dividers] > *': { paddingInline: 16 },
   '&[data-dividers] > :first-child': { padding: '16px 12px 8px 16px' },
   '&[data-dividers] > :nth-child(2)': { paddingBlock: '4px 16px' },
@@ -77,8 +77,8 @@ export const AddPanel = styled(Dialog)(({ theme }) => ({
   [theme.breakpoints.down('sm')]: {
     ...phone,
     '&:has([data-paste])': { height: '100dvh' },
-    '@media (min-height:500px)':{
-      '& [data-overlay="foot"]:has([data-initial])':{display:'none'},
+    '@media (min-height:500px)': {
+      '& [data-overlay="foot"]:has([data-initial])': { display: 'none' },
     },
   },
   '&:has([data-library]:not([hidden]))': {

@@ -87,7 +87,9 @@ export function Actions(props: ActionsProps): JSX.Element {
   return (
     <S.Foot
       data-start={props.choice === null ? '' : undefined}
-      data-initial={props.choice===null && !props.direct.review && !form.added.length ? '' : undefined}
+      data-initial={
+        props.choice === null && !props.direct.review && !form.added.length ? '' : undefined
+      }
       data-library-foot={props.choice === 'library' ? '' : undefined}
     >
       <Receipt {...props} />

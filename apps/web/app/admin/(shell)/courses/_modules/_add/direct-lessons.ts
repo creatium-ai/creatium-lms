@@ -20,7 +20,9 @@ export interface Entry {
 }
 
 function infer(url: URL): LinkedKind {
-  if (isVideoFile(url.href) || isVideo(url.href)) {return 'video';}
+  if (isVideoFile(url.href) || isVideo(url.href)) {
+    return 'video';
+  }
   const segments = [...url.hostname.split('.'), ...url.pathname.split('/')];
   return (
     TO_PRACTICE.find((kind) => segments.includes(kind) || segments.includes(kind + 's')) ?? 'link'
@@ -30,18 +32,24 @@ function infer(url: URL): LinkedKind {
 /** Give the author a starting name without requesting the web page or copying its query string. */
 function nameOf(url: URL): string {
   const part = url.pathname.split('/').filter(Boolean).at(-1);
-  if (!part || /^[0-9]+$/.test(part)) {return url.hostname;}
+  if (!part || /^[0-9]+$/.test(part)) {
+    return url.hostname;
+  }
   const words = part
     .replace(/\.(mp4|webm|pdf|html?)$/i, '')
     .replace(/[-_]+/g, ' ')
     .trim();
-  if (!words || words.includes('%')) {return url.hostname;}
+  if (!words || words.includes('%')) {
+    return url.hostname;
+  }
   return (words.charAt(0).toUpperCase() + words.slice(1)).slice(0, MAX_TITLE_LENGTH);
 }
 
 function describe(raw: string): Entry {
   const address = ContentUrl.safeParse(isEmbedCode(raw) ? embedAddress(raw) : raw).data;
-  if (!address) {return { raw, title: '', kind: 'link' };}
+  if (!address) {
+    return { raw, title: '', kind: 'link' };
+  }
   const url = new URL(address);
   return { raw, title: nameOf(url), kind: infer(url) };
 }
@@ -55,7 +63,9 @@ export function readEntries(text: string, before: readonly Entry[]): Entry[] {
   // Pasting one iframe can take several lines. Never split its attributes into lessons.
   const oneEmbed = isEmbedCode(text.trim()) && /^<iframe\b[^>]*>\s*<\/iframe>$/i.test(text.trim());
   const rows = oneEmbed ? [text.trim()] : lines;
-  if (rows.length > MAX_MODULE_ITEMS) {return [];}
+  if (rows.length > MAX_MODULE_ITEMS) {
+    return [];
+  }
   return rows.map((raw, i) => {
     const previous = before[i];
     return previous?.raw === raw ? previous : { ...describe(raw), line: i + 1 };

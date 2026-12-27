@@ -19,10 +19,14 @@ const failed =
 
 /** Only a reviewed, explicitly opted-in link can make an independent library item. */
 async function copyToLibrary({ title, content }: DraftItem): Promise<string | null> {
-  if (content.kind !== 'link') {return 'Add a video with its length in the library first.';}
+  if (content.kind !== 'link') {
+    return 'Add a video with its length in the library first.';
+  }
   const values = { ...EMPTY_ITEM, ...linkValuesOf(content), title, url: content.url };
   const validation = checkItem(values);
-  if (!validation.ok) {return Object.values(validation.errors)[0] ?? failed;}
+  if (!validation.ok) {
+    return Object.values(validation.errors)[0] ?? failed;
+  }
   try {
     const answer = await addItemAction(values);
     return answer.kind === 'added' ? null : failed;
@@ -41,7 +45,9 @@ function useCopy() {
     setKeep(value);
   };
   const copy = async (item: DraftItem) => {
-    if (inFlight.current) {return false;}
+    if (inFlight.current) {
+      return false;
+    }
     inFlight.current = true;
     setBusy(true);
     const message = await copyToLibrary(item);
@@ -81,10 +87,14 @@ export function useDirectLessons({ draft, room, save, report }: Props) {
     }
   };
   const add = async () => {
-    if (disabled) {return;}
+    if (disabled) {
+      return;
+    }
     const { accepted, remaining } = checkedEntries(rows, draft, room);
     const [one] = accepted;
-    if (review && library.keep && one && !(await library.copy(one))) {return;}
+    if (review && library.keep && one && !(await library.copy(one))) {
+      return;
+    }
     if (accepted.length) {
       accepted.forEach(save);
       report(accepted.map((item) => item.title));

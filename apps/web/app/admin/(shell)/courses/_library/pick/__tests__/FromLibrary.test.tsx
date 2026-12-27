@@ -95,7 +95,9 @@ describe('the library in the Add lesson popup', () => {
     expect(picture?.getAttribute('loading')).toBe('lazy');
     expect(picture?.getAttribute('width')).toBe('320');
     expect(document.querySelectorAll('img')).toHaveLength(1);
-    if (picture) {fireEvent.error(picture);}
+    if (picture) {
+      fireEvent.error(picture);
+    }
     expect(button.querySelector('img')).toBeNull();
     expect(button.querySelector('svg')).toBeTruthy();
   });

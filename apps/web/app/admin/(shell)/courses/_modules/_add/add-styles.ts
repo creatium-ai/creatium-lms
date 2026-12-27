@@ -63,7 +63,7 @@ export const Formats = styled(ToggleGroup)(({ theme }) => {
       border: 0,
       borderRadius: 9,
       background: 'none',
-      fontSize:theme.typography.fieldValue.fontSize,
+      fontSize: theme.typography.fieldValue.fontSize,
     },
     '& > button[aria-pressed="true"], & > button[aria-pressed="true"]:hover': {
       background: surface.card,
@@ -106,10 +106,7 @@ export const Two = styled('div')(({ theme }) => ({
   [theme.breakpoints.down('sm')]: { gridAutoFlow: 'row', gap: 20 },
 }));
 
-export const Summary = styled('p')(({ theme }) => ({
-  ...theme.typography.bodySm,
-  margin: 0,
-  color: theme.maker.text.secondary,
+export const Summary = styled(Note)(({ theme }) => ({
   '& button': { marginInlineStart: 4 },
   // Beside the line, so it is not alone and indented on a second one.
   [theme.breakpoints.down('sm')]: {
@@ -125,7 +122,7 @@ export const TextButton = styled('button')(({ theme }) => ({
   ...theme.typography.bodySm,
   padding: '4px',
   border: 0,
-  borderRadius:theme.maker.corner.controlXs,
+  borderRadius: theme.maker.corner.controlXs,
   background: 'none',
   color: theme.maker.scale.teal['700'],
   fontWeight: 600,
@@ -142,7 +139,11 @@ export const Foot = styled('div')(({ theme }) => ({
   gap: 8,
   width: '100%',
   minWidth: 0,
-  '&& > button':{borderRadius:theme.maker.corner.controlMd,paddingInline:theme.maker.controlPaddingX.md+theme.maker.space.xxs,minHeight:theme.maker.controlHeight.md},
+  '&& > button': {
+    borderRadius: theme.maker.corner.controlMd,
+    paddingInline: theme.maker.controlPaddingX.md + theme.maker.space.xxs,
+    minHeight: theme.maker.controlHeight.md,
+  },
   '&[data-start] > button': { border: '1px solid ' + theme.maker.border.default },
   '&[data-library-foot]': {
     [theme.breakpoints.down('sm')]: {
@@ -155,7 +156,7 @@ export const Foot = styled('div')(({ theme }) => ({
   // The way out is a button too, as in the other dialogs.
   '& > button:first-of-type:not(:last-of-type)': {
     border: `1px solid ${theme.maker.border.default}`,
-    background:theme.maker.surface.actionSecondary,
+    background: theme.maker.surface.actionSecondary,
   },
   [theme.breakpoints.down('sm')]: {
     flexWrap: 'wrap',
@@ -180,8 +181,8 @@ export const Receipt = styled('div')(({ theme }) => ({
 export const What = styled('b')(({ theme }) => ({
   ...theme.typography.label,
   display: 'block',
-  fontSize:theme.typography.fieldValue.fontSize,
-  fontWeight:theme.typography.label.fontWeight,
+  fontSize: theme.typography.fieldValue.fontSize,
+  fontWeight: theme.typography.label.fontWeight,
 }));
 
 export const Where = styled('span')(({ theme }) => ({
@@ -189,7 +190,7 @@ export const Where = styled('span')(({ theme }) => ({
   display: 'block',
   overflow: 'hidden',
   color: theme.maker.text.secondary,
-  fontSize:theme.typography.caption.fontSize,
+  fontSize: theme.typography.caption.fontSize,
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
 }));
@@ -203,25 +204,26 @@ export const WithPreview = styled('div')(({ theme }) => ({
   [theme.breakpoints.down('md')]: { gridTemplateColumns: 'minmax(0, 1fr)', gap: 18 },
 }));
 
-export const Chooser = styled('div')(({theme})=>({
-  display:'grid',gap:12,
-  [theme.breakpoints.down('sm')]:{
-    gridTemplateColumns:'repeat(2,minmax(0,1fr))',
-    '& > ul, & > p, & > div > span':{gridColumn:'1/-1'},
+export const Chooser = styled('div')(({ theme }) => ({
+  display: 'grid',
+  gap: 12,
+  [theme.breakpoints.down('sm')]: {
+    gridTemplateColumns: 'repeat(2,minmax(0,1fr))',
+    '& > ul, & > p, & > div > span': { gridColumn: '1/-1' },
   },
 }));
 export const MoreChoices = styled('div')(({ theme }) => ({
   display: 'flex',
   alignItems: 'center',
   flexWrap: 'wrap',
-  columnGap:theme.maker.space.md,
+  columnGap: theme.maker.space.md,
   rowGap: 6,
   ...theme.typography.label,
   fontSize: 15,
   '& > span': { marginRight: 'auto' },
   '& > button': { fontSize: theme.typography.caption.fontSize },
   [theme.breakpoints.down('sm')]: {
-    display:'contents',
-    '& > button':{order:3,minHeight:theme.maker.controlHeight.input},
+    display: 'contents',
+    '& > button': { order: 3, minHeight: theme.maker.controlHeight.input },
   },
 }));

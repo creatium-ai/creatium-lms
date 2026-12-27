@@ -56,25 +56,27 @@ function Fields({
   );
 }
 
-function submitLine(event:KeyboardEvent<HTMLTextAreaElement>, state: DirectState):void{
-  if(event.key==='Enter' && !event.shiftKey && !event.nativeEvent.isComposing){
+function submitLine(event: KeyboardEvent<HTMLTextAreaElement>, state: DirectState): void {
+  if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
     event.preventDefault();
     void state.add();
   }
 }
 
-function pasteError({overflow,rows}:DirectState): string | undefined {
-  if(overflow){return 'Paste up to '+MAX_MODULE_ITEMS+' links at once.';}
-  const [row]=rows;
-  return rows.length===1 && row?.issue ? 'Link '+(row.line ?? 1)+': '+row.issue:undefined;
+function pasteError({ overflow, rows }: DirectState): string | undefined {
+  if (overflow) {
+    return 'Paste up to ' + MAX_MODULE_ITEMS + ' links at once.';
+  }
+  const [row] = rows;
+  return rows.length === 1 && row?.issue ? 'Link ' + (row.line ?? 1) + ': ' + row.issue : undefined;
 }
 
 function Paste({ state }: { state: DirectState }): JSX.Element {
   const { text, rows, type, advance, disabled } = state;
-  const small=useMediaQuery('(max-width: 560px)');
-  const field=useRef<HTMLTextAreaElement>(null);
-  const empty=!text.trim();
-  const next=()=>empty ? field.current?.focus() : advance();
+  const small = useMediaQuery('(max-width: 560px)');
+  const field = useRef<HTMLTextAreaElement>(null);
+  const empty = !text.trim();
+  const next = () => (empty ? field.current?.focus() : advance());
   return (
     <S.Paste data-paste>
       <S.LinkBox>
@@ -83,12 +85,12 @@ function Paste({ state }: { state: DirectState }): JSX.Element {
           ref={field}
           label={linkLabel}
           resize="none"
-          placeholder={small?'https://':'https://  One per line for several lessons'}
+          placeholder={small ? 'https://' : 'https://  One per line for several lessons'}
           rows={Math.min(4, Math.max(1, rows.length))}
           value={text}
           onChange={(event) => type(event.target.value)}
           error={pasteError(state)}
-          onKeyDown={event=>submitLine(event,state)}
+          onKeyDown={(event) => submitLine(event, state)}
         />
       </S.LinkBox>
       <Button type="button" onClick={next} disabled={!empty && disabled}>
