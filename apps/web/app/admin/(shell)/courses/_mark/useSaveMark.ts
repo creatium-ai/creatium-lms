@@ -3,6 +3,7 @@
 import type { CompletionMark } from '@open-lms/contracts';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
+import { useFreshAfterLeaving } from '../../../../_ui/useFreshAfterLeaving';
 import type { MarkResult } from '../_actions/mark';
 import { markFailed, markMoved } from './mark-copy';
 import { sameMark, seenOf, type Mark } from './model';
@@ -25,6 +26,7 @@ type Refused = Exclude<MarkResult, { kind: 'done' }>;
  */
 export function useSaveMark({ name, now, send, onMarked }: SaveMarkProps) {
   const router = useRouter();
+  const leaveStale = useFreshAfterLeaving();
   const [was, setWas] = useState(now);
   const [sending, setSending] = useState(false);
   const [refreshing, startRefresh] = useTransition();
@@ -46,6 +48,9 @@ export function useSaveMark({ name, now, send, onMarked }: SaveMarkProps) {
     setRefused(result);
     if (result.kind === 'moved') {
       startRefresh(() => router.refresh());
+    } else if (result.kind !== 'to_come') {
+      // Kept perhaps, or refused for something that the list behind does not show yet.
+      leaveStale();
     }
   };
 

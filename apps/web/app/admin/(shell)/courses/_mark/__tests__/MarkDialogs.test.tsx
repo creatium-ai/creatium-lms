@@ -8,8 +8,9 @@ import { LearnersSection } from '../../_learners/LearnersSection';
 import { toRow } from '../../_learners/model';
 
 const refresh = vi.fn();
+const router = { push: vi.fn(), replace: vi.fn(), refresh };
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh }),
+  useRouter: () => router,
   usePathname: () => '/admin/courses/c1',
 }));
 vi.mock('../../_actions/actions', () => ({
