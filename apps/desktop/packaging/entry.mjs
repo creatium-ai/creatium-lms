@@ -1,4 +1,7 @@
 import { app } from 'electron';
+import { realpathSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import process from 'node:process';
 
 for (const option of [
@@ -18,4 +21,8 @@ if (process.platform === 'win32') {
 if (process.argv.includes('--sample-lesson')) {
   await import('./sample.mjs');
 }
-await import('../main.mjs');
+// Windows can give the portable launcher an 8.3 TEMP path. Chromium expands
+// it for file URLs. Use the same canonical directory for every trusted page
+// and its preload, keeping the strict IPC sender checks unchanged.
+const resources = realpathSync.native(process.resourcesPath);
+await import(pathToFileURL(join(resources, 'app.asar', 'desktop', 'main.mjs')).href);

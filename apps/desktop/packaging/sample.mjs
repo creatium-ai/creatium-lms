@@ -31,6 +31,8 @@ async function verify() {
   const page = launcher.webContents;
   await once(page, 'did-finish-load');
   const address = 'http://127.0.0.1:' + server.address().port + '/';
+  step = 15;
+  assert.equal(await page.executeJavaScript('typeof window.desktop'), 'object');
   step = 11;
   const error = await page.executeJavaScript(
     'window.desktop.connect(' + JSON.stringify(address) + ')',
@@ -55,5 +57,5 @@ async function verify() {
 setTimeout(() => app.exit(2), 45000).unref();
 verify().catch((error) => {
   console.error(error);
-  app.exit(step);
+  app.exit(error.message.includes('Only the site selector') ? 16 : step);
 });
