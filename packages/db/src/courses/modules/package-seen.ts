@@ -1,6 +1,6 @@
 import { and, desc, eq } from 'drizzle-orm';
 import { type AuditActor, type Transaction } from '../../audit.js';
-import * as schema from '../../schema.js';
+import type * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { isPackageKind, type PackageKind, packageNow, PACKAGES } from '../copy/contents.js';
 
