@@ -50,9 +50,15 @@ export type LearnerThemeChoice = z.infer<typeof LearnerThemeChoice>;
 
 const PictureVersion = z.object({ version: z.uuid() });
 
-/** How the organisation looks. `version` is new each time a picture changes. */
+/** Whether learners may see the desktop downloads page. */
 export const DesktopChoice = z.strictObject({ visible: z.boolean() });
 
+/** The only choice is which settings page to open. The API supplies both addresses. */
+export const DesktopLinkChoice = z.strictObject({ admin: z.boolean() });
+export const DesktopLinkAccess = z.object({ admin: z.boolean(), learner: z.boolean() });
+export const DesktopLinkResult = z.object({ sent: z.boolean() });
+
+/** How the organisation looks. `version` is new each time a picture changes. */
 export const Brand = z.object({
   desktopApp: z.literal(true).optional(),
   /** Null: nobody has named it yet. */

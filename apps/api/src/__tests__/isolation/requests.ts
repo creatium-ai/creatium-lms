@@ -52,6 +52,11 @@ const requests: Record<string, With | With[]> = {
     () => ({ displayName: 'New name' }),
   ),
   'GET /me/calendar-link': at(() => '/me/calendar-link'),
+  'GET /me/desktop-link': at(() => '/me/desktop-link'),
+  'POST /me/desktop-link': at(
+    () => '/me/desktop-link',
+    () => ({ admin: false }),
+  ),
   'POST /me/calendar-link': at(() => '/me/calendar-link'),
   'DELETE /me/calendar-link': at(() => '/me/calendar-link'),
   'GET /me/sign-in': at(() => '/me/sign-in'),

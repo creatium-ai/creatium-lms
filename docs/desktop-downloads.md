@@ -13,3 +13,9 @@ The envelope contains `payload`, base64 UTF-8 JSON, and `signature`, a base64 Ed
 Operators may mirror the three files without changing their names or contents. Verify the publisher's operating system signatures and compare the checksums before making the mirror available. The page verifies the signed metadata. It does not fetch installers on behalf of visitors. Do not point it at Test builds. Changing this page does not change the installed app's update source.
 
 An admin with company settings access can turn on **Show to learners** for their LMS. It starts off. The learner page checks that setting on every request. Hiding the page does not revoke access to a file someone already has or make a public mirror private.
+
+## Emailing the page from a phone
+
+For **Send me the link**, give the API the same three signed-release settings as the web server, configure its outgoing mail and set `LMS_WEB_URL` to the public web origin. Use the same `COMPANY_ADDRESSES` setting on both servers. Missing settings or an unverified account leave **Copy link** available.
+
+The API rechecks page access and sends only the settings page address to the signed-in person's verified email. The message contains no installer or sign-in token. The two pages share a limit of three attempts per sign-in account per hour on each API process, including failed sends. A process restart resets that counter.

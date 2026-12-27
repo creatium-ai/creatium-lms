@@ -412,6 +412,8 @@ describe('the routes', () => {
       'get /media/videos/:token': 'public',
       'get /calendar/:key': 'public',
       'get /me/calendar-link': 'signed-in',
+      'get /me/desktop-link': 'signed-in',
+      'post /me/desktop-link': 'signed-in',
       'post /me/calendar-link': 'signed-in',
       'delete /me/calendar-link': 'signed-in',
       'get /progress/courses': { permission: 'progress.read', over: 'unit' },

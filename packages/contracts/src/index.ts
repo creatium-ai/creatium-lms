@@ -9,6 +9,7 @@ export * from './wiki.js';
 export * from './audit.js';
 export * from './ai-coach.js';
 export * from './brand.js';
+export * from './desktop-release.js';
 export * from './website-brand.js';
 export * from './company-sign-in.js';
 export * from './company-sign-up.js';
