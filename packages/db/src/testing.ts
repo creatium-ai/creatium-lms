@@ -1,5 +1,6 @@
 /** An in-process Postgres with every migration applied, for tests in other packages. */
 export * from './__tests__/test-db.js';
+export { openCertificateTestDb } from './__tests__/certificate-preview.js';
 export { seedEvent, seedToken, type SeededEvent } from './__tests__/audit-log.js';
 export * from './__tests__/course-seeds.js';
 export {
