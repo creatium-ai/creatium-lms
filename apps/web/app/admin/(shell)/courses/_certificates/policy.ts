@@ -9,34 +9,40 @@ export type SavePolicy = (
 
 export interface Draft {
   enabled: boolean;
-  months: string;
-  expires: boolean;
+  term: number | null;
+}
+
+export const periods = [
+  { value: 'never', label: 'No end date' },
+  { value: '12', label: '1 year' },
+  { value: '24', label: '2 years' },
+  { value: '36', label: '3 years' },
+];
+
+/** Preserve a previously saved month term until the author actually replaces it. */
+export function choicesFor(term: number | null) {
+  if (term === null || periods.some((choice) => choice.value === String(term))) {
+    return periods;
+  }
+  return [
+    ...periods,
+    { value: String(term), label: term === 1 ? '1 month' : `${term} months`, disabled: true },
+  ];
 }
 
 export function draftOf(settings: CourseCertificateSettings): Draft {
-  const term = settings.enabled ? settings.validForMonths : null;
-  return { enabled: settings.enabled, months: String(term ?? 12), expires: term !== null };
+  return { enabled: settings.enabled, term: settings.enabled ? settings.validForMonths : null };
 }
 
-export function policyOf(draft: Draft): CourseCertificateSettings | null {
-  if (!draft.enabled) {
-    return { enabled: false };
-  }
-  if (!draft.expires) {
-    return { enabled: true, validForMonths: null };
-  }
-  const term = Number(draft.months);
-  return /^[0-9]+$/.test(draft.months) && term >= 1 && term <= 120
-    ? { enabled: true, validForMonths: term }
-    : null;
+export function policyOf(draft: Draft): CourseCertificateSettings {
+  return draft.enabled ? { enabled: true, validForMonths: draft.term } : { enabled: false };
 }
 
 export function different(
   saved: CourseCertificateSettings,
-  next: CourseCertificateSettings | null,
+  next: CourseCertificateSettings,
 ): boolean {
   return (
-    next === null ||
     saved.enabled !== next.enabled ||
     (saved.enabled && next.enabled && saved.validForMonths !== next.validForMonths)
   );

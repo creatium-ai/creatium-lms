@@ -18,13 +18,15 @@ const path = `/courses/${COURSE_ID}/certificate-settings`;
 const toggle = () => screen.getByRole('switch', { name: 'Issue certificates' });
 const save = () => screen.getByRole('button', { name: 'Save changes' });
 const cancel = () => screen.getByRole('button', { name: 'Cancel' });
-const monthField = () => screen.getByRole('textbox', { name: 'Months' });
-const chooseMonths = () => fireEvent.click(screen.getByRole('radio', { name: /Expires after/ }));
-const enter = (value: string) => fireEvent.change(monthField(), { target: { value } });
-
+const details = { course: 'Presenting to a team', company: 'Northwind' };
+const terms = () => screen.getByRole('combobox', { name: /Valid for/ });
+async function choose(name: string) {
+  fireEvent.click(terms());
+  fireEvent.click(await screen.findByRole('option', { name }));
+}
 async function show(settings: object = off) {
   api.mockResolvedValueOnce({ ok: true, data: settings });
-  renderInTheme(await loadCertificateCard(COURSE_ID));
+  renderInTheme(await loadCertificateCard(COURSE_ID, details));
 }
 
 beforeEach(() => {
@@ -37,12 +39,10 @@ describe('course details certificate settings', () => {
   it('starts off and only saves a lifetime policy after the author confirms', async () => {
     await show();
     expect(toggle().getAttribute('aria-checked')).toBe('false');
-    expect(screen.queryByRole('radio')).toBeNull();
+    expect(screen.queryByRole('combobox')).toBeNull();
     expect(api).toHaveBeenCalledWith(expect.objectContaining({ path }));
     fireEvent.click(toggle());
-    expect(screen.getByRole('radio', { name: 'Never expires' }).getAttribute('aria-checked')).toBe(
-      'true',
-    );
+    expect(terms().textContent).toContain('No end date');
     expect(api).toHaveBeenCalledTimes(1);
     api.mockResolvedValueOnce({ ok: true, data: never });
     fireEvent.click(save());
@@ -53,24 +53,30 @@ describe('course details certificate settings', () => {
     expect(revalidatePath).toHaveBeenCalledOnce();
   });
 
-  it('shows months only when selected, refuses invalid input and allows cancellation', async () => {
+  it('previews the selected term without issuing or saving', async () => {
     await show(never);
-    chooseMonths();
-    for (const value of ['0', '', '1.2', '121', '1e2']) {
-      enter(value);
-      expect((save() as HTMLButtonElement).disabled).toBe(true);
-    }
-    enter('120');
-    expect((save() as HTMLButtonElement).disabled).toBe(false);
+    await choose('2 years');
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    expect(await screen.findByRole('dialog', { name: 'Certificate preview' })).toBeTruthy();
+    expect(screen.getByText(details.course)).toBeTruthy();
+    expect(screen.getByText(details.company)).toBeTruthy();
+    expect(screen.getByText('12 March 2028')).toBeTruthy();
+    expect(api).toHaveBeenCalledTimes(1);
+  });
+
+  it('preserves a previously saved custom term when an edit is cancelled', async () => {
+    await show({ enabled: true, validForMonths: 18 });
+    expect(terms().textContent).toContain('18 months');
+    await choose('3 years');
     fireEvent.click(cancel());
-    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(terms().textContent).toContain('18 months');
     expect(api).toHaveBeenCalledTimes(1);
   });
 
   it('saves a term then turns off only after a separate save', async () => {
     await show();
     fireEvent.click(toggle());
-    chooseMonths();
+    await choose('1 year');
     api.mockResolvedValueOnce({ ok: true, data: yearly });
     fireEvent.click(save());
     await screen.findByRole('status');
@@ -88,17 +94,17 @@ describe('course details certificate settings', () => {
 
   it('keeps the author’s value when someone else changed the policy', async () => {
     await show(yearly);
-    enter('6');
+    await choose('3 years');
     api.mockResolvedValueOnce({ ok: false, kind: 'conflict' });
     fireEvent.click(save());
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Reload'));
-    expect((monthField() as HTMLInputElement).value).toBe('6');
+    expect(terms().textContent).toContain('3 years');
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
   it('hides the control when the policy could not be read', async () => {
     api.mockResolvedValueOnce({ ok: false, kind: 'forbidden' });
-    expect(await loadCertificateCard(COURSE_ID)).toBeNull();
+    expect(await loadCertificateCard(COURSE_ID, details)).toBeNull();
   });
 
   it('checks the course and term again in the server action', async () => {

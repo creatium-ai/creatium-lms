@@ -2,29 +2,43 @@
 
 import { styled } from '@mui/material/styles';
 import type { CourseCertificateSettings } from '@open-lms/contracts';
-import { Button, RadioGroup, Switch, TextField } from '@open-lms/maker-ui';
+import { Button, Select, Switch } from '@open-lms/maker-ui';
 import { useId, useState, type JSX } from 'react';
-import { PanelCard, CardTitle, Head, About } from '../_course/panel-styles';
-import { different, draftOf, policyOf, type Draft, type SavePolicy } from './policy';
+import { PanelCard } from '../_course/panel-styles';
+import { AwardPreview, type PreviewDetails } from './AwardPreview';
+import { choicesFor, different, draftOf, policyOf, type Draft, type SavePolicy } from './policy';
 
-const Body = styled('form')(({ theme }) => ({
-  display: 'grid',
-  gap: 18,
-  '& p': { margin: 0 },
-  '& [role="alert"]': { ...theme.typography.body, color: theme.palette.error.main },
-  '& [role="status"]': { ...theme.typography.body, color: theme.maker.text.secondary },
+const Body = styled(PanelCard)(({ theme }) => ({
+  '&&': {
+    borderRadius: theme.maker.corner.container,
+    boxShadow: 'none',
+    padding: theme.maker.space.lg,
+    display: 'grid',
+    gap: theme.maker.space.md,
+    [theme.breakpoints.down('sm')]: { padding: theme.maker.space.md },
+  },
+  '& h2': { ...theme.typography.cardTitle, color: theme.maker.text.primary, margin: 0 },
+  '& p': { ...theme.typography.bodySm, color: theme.maker.text.secondary, margin: 0 },
+  '& [role="alert"]': { color: theme.maker.status.error.fg },
 }));
 
-const Buttons = styled('div')({ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' });
-const Term = styled('div')({ maxWidth: 220, minWidth: 0 });
-const OPTIONS = [
-  { value: 'never', label: 'Never expires' },
-  { value: 'months', label: 'Expires after a set number of months' },
-];
+const Line = styled('div')(({ theme }) => ({
+  display: 'flex',
+  alignItems: 'center',
+  flexWrap: 'wrap',
+  gap: theme.maker.space.sm,
+  '& h2': { marginInlineEnd: 'auto' },
+}));
+const Choices = styled(Line)(({ theme }) => ({
+  alignItems: 'flex-end',
+  '& > :first-child': { flex: '1 1 auto', minWidth: 0 },
+  [theme.breakpoints.down('sm')]: { '& > :first-child': { flexBasis: '100%' } },
+}));
 
 interface Props {
   courseId: string;
   initial: CourseCertificateSettings;
+  details: PreviewDetails;
   save: SavePolicy;
 }
 
@@ -42,41 +56,6 @@ function response(outcome: Outcome) {
   return outcome === 'saved' ? <p role="status">Certificate settings saved.</p> : null;
 }
 
-function Expiry({
-  draft,
-  edit,
-  saving,
-}: {
-  draft: Draft;
-  edit: (change: Partial<Draft>) => void;
-  saving: boolean;
-}) {
-  return (
-    <>
-      <RadioGroup
-        label="Expiry"
-        options={OPTIONS}
-        disabled={saving}
-        value={draft.expires ? 'months' : 'never'}
-        onChange={(choice) => edit({ expires: choice === 'months' })}
-      />
-      {draft.expires ? (
-        <Term>
-          <TextField
-            label="Months"
-            inputMode="numeric"
-            type="text"
-            disabled={saving}
-            value={draft.months}
-            onChange={(e) => edit({ months: e.target.value })}
-            error={policyOf(draft) === null ? 'Enter a whole number from 1 to 120.' : undefined}
-          />
-        </Term>
-      ) : null}
-    </>
-  );
-}
-
 function useCertificatePolicy({ courseId, initial, save }: Props) {
   const [saved, setSaved] = useState(initial);
   const [draft, setDraft] = useState(() => draftOf(initial));
@@ -88,7 +67,7 @@ function useCertificatePolicy({ courseId, initial, save }: Props) {
     setDraft({ ...draft, ...change });
   }
   async function submit() {
-    if (saving || !next || !different(saved, next)) {
+    if (saving || !different(saved, next)) {
       return;
     }
     setOutcome('saving');
@@ -110,7 +89,7 @@ function useCertificatePolicy({ courseId, initial, save }: Props) {
     submit,
     outcome,
     saving,
-    invalid: !next,
+
     changed: different(saved, next),
     cancel: () => edit(draftOf(saved)),
   };
@@ -118,48 +97,56 @@ function useCertificatePolicy({ courseId, initial, save }: Props) {
 
 type State = ReturnType<typeof useCertificatePolicy>;
 
-function SaveChanges({ saving, invalid, cancel }: State) {
+function SaveChanges({ saving, cancel, submit }: State) {
   return (
     <>
-      <About>Changes apply to future completions. Existing certificates stay the same.</About>
-      <Buttons>
-        <Button type="submit" loading={saving} busyLabel="Saving…" disabled={invalid}>
+      <p>Changes apply only to future completions.</p>
+      <Line>
+        <Button type="button" onClick={() => void submit()} loading={saving} busyLabel="Saving…">
           Save changes
         </Button>
         <Button type="button" variant="tertiary" disabled={saving} onClick={cancel}>
           Cancel
         </Button>
-      </Buttons>
+      </Line>
     </>
+  );
+}
+
+function Term({ state, details }: { state: State; details: PreviewDetails }) {
+  const { draft, edit, saving } = state;
+  return (
+    <Choices>
+      <Select
+        label="Valid for"
+        options={choicesFor(draft.term)}
+        value={String(draft.term ?? 'never')}
+        disabled={saving}
+        onChange={(value) => edit({ term: value === 'never' ? null : Number(value) })}
+      />
+      <AwardPreview term={draft.term} details={details} />
+    </Choices>
   );
 }
 
 export function CertificateSettings(props: Props): JSX.Element {
   const title = useId();
   const state = useCertificatePolicy(props);
-  const { draft, edit, saving, changed, outcome, submit } = state;
+  const { draft, edit, saving, changed, outcome } = state;
   return (
-    <PanelCard role="group" aria-labelledby={title}>
-      <Head>
-        <CardTitle id={title}>Certificates</CardTitle>
+    <Body role="group" aria-labelledby={title}>
+      <Line>
+        <h2 id={title}>Certificate</h2>
         <Switch
           aria-label="Issue certificates"
           disabled={saving}
           checked={draft.enabled}
           onChange={(enabled) => edit({ enabled })}
         />
-      </Head>
-      <Body
-        onSubmit={(event) => {
-          event.preventDefault();
-          void submit();
-        }}
-      >
-        <About>Give learners a certificate when they finish this course.</About>
-        {draft.enabled ? <Expiry draft={draft} edit={edit} saving={saving} /> : null}
-        {changed ? <SaveChanges {...state} /> : null}
-        {response(outcome)}
-      </Body>
-    </PanelCard>
+      </Line>
+      {draft.enabled ? <Term state={state} details={props.details} /> : null}
+      {changed ? <SaveChanges {...state} /> : null}
+      {response(outcome)}
+    </Body>
   );
 }
