@@ -112,6 +112,7 @@ describe('adding a tool', () => {
     await press('Add tool');
     expect(addToolAction).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'Practice coach', allowedFields: ['roles'] }),
+      false,
     );
     expect(await screen.findByRole('dialog', { name: 'Practice coach is added' })).toBeTruthy();
     const addresses = dialog().getByRole('group', { name: 'Our addresses for Practice coach' });
@@ -246,6 +247,7 @@ describe('the custom parameters of a tool', () => {
     await press('Add tool');
     expect(addToolAction).toHaveBeenCalledWith(
       expect.objectContaining({ custom: { level: 'beginner', courseId: '7' } }),
+      false,
     );
   });
 

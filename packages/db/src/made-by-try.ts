@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { type AuditActor, type Transaction } from './audit.js';
 import { inSmallLetters, sameId } from './same-id.js';
 import { auditEvents } from './schema.js';
@@ -10,21 +10,15 @@ import { auditEvents } from './schema.js';
 export const idOfTry = (kind: string, actor: AuditActor, key: string): string =>
   sameId(kind, actor.organisationId, actor.id ?? '', inSmallLetters(key));
 
-/**
- * What the record says of an id. The record outlives what it is about, so `made` holds after a
- * deletion too. `others`: somebody else has done something with it since it was made.
- */
-export async function recordOfTry(
+/** Whether the record knows the id. The record outlives what it is about, so also after deletion. */
+export async function wasMade(
   tx: Transaction,
-  { organisationId, id }: AuditActor,
+  { organisationId }: AuditActor,
   targetType: string,
   targetId: string,
-): Promise<{ made: boolean; others: boolean }> {
+): Promise<boolean> {
   const [row] = await tx
-    .select({
-      records: sql<number>`count(*)::int`,
-      others: sql<number>`count(*) filter (where ${auditEvents.actorId} is distinct from ${id})::int`,
-    })
+    .select({ id: auditEvents.id })
     .from(auditEvents)
     .where(
       and(
@@ -32,6 +26,7 @@ export async function recordOfTry(
         eq(auditEvents.targetType, targetType),
         eq(auditEvents.targetId, targetId),
       ),
-    );
-  return { made: row.records > 0, others: row.others > 0 };
+    )
+    .limit(1);
+  return row !== undefined;
 }

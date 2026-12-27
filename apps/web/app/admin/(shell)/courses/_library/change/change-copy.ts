@@ -38,6 +38,17 @@ const changedElsewhere = (clashes: readonly Clash[] | null): string =>
     ? `${CHANGED_ELSEWHERE} ${NOT_READ}`
     : `${CHANGED_ELSEWHERE} ${AROUND}${bothChanged(clashes)} Look it over and save again.`;
 
+/** Said of an item that an earlier try had added, before anything is saved over it. */
+export const notAsAdded = (clashes: readonly Clash[]): string => {
+  const differs = clashes.map(({ label, theirs }) => `${label} (now: ${theirs})`).join(', ');
+  return [
+    'This item was added before and is not as in your form, so nothing was saved.',
+    'The form shows what is there now, with what you typed.',
+    ...(differs ? [`Not as in your form: ${differs}.`] : []),
+    'Look it over and save again.',
+  ].join(' ');
+};
+
 export const notChanged = (failure: Failure, clashes: readonly Clash[] | null = null): string =>
   failure.kind === 'gone'
     ? 'This item is no longer in the library. Reload the page to see what is.'

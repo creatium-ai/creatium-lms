@@ -65,11 +65,15 @@ export const FIELDS: Readonly<Record<PlainField, FieldCopy>> = {
   },
 };
 /** A tool that is there since an earlier try, and that somebody else has changed. */
-export const movedText = (both: string, isOtherTicks: boolean): string =>
+/** Said of a tool that an earlier try had added, before anything is saved over it. */
+export const movedText = (differs: string, isOtherTicks: boolean, isOtherKey: boolean): string =>
   [
-    'This tool was changed since you added it, so your changes were not saved.',
+    'This tool was added before and is not as in your form, so nothing was saved.',
     'The form shows what is there now, with what you typed.',
-    ...(both ? [`You both changed ${both}.`] : []),
+    ...(differs ? [`Not as in your form: ${differs}.`] : []),
+    ...(isOtherKey
+      ? ['A pasted key cannot be compared, so the one saved may be one you sent before.']
+      : []),
     ...(isOtherTicks
       ? ['The ticks for personal data are as they are now, not as you made them.']
       : []),
