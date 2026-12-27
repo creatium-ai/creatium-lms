@@ -185,6 +185,8 @@ export const Exit = styled('button')(({ theme }) => ({
   '&:hover': { background: theme.maker.surface.overlay },
   '&:focus-visible': { outline: `2px solid ${theme.maker.border.focused}`, outlineOffset: 2 },
   [theme.breakpoints.down('md')]: { top: `calc(${WINDOW_TOP} + 12px)`, right: 16 },
+  // There the page is a container, so "fixed" counts from the page, and that is under the bar.
+  '[data-layout="phone"] &': { '--maker-window-top': '0px' },
   // Over a phone's one column it would lie on the fields, so it stays with the steps at the top.
   [theme.breakpoints.down('sm')]: { position: 'absolute' },
   // Back and Cancel share the only row there is.
