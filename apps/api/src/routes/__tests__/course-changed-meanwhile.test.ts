@@ -60,7 +60,10 @@ describe('PATCH /courses/:courseId with what the course was', () => {
     });
     const { coverVersion } = Course.parse(uploaded.body);
     const choose = (seen: string | null | undefined) =>
-      author.call('patch', `/courses/${id}`, { coverPhoto: 'desk-forest', was: { coverVersion: seen } });
+      author.call('patch', `/courses/${id}`, {
+        coverPhoto: 'desk-forest',
+        was: { coverVersion: seen },
+      });
 
     const refused = await choose(null);
     expect(refused.status).toBe(409);

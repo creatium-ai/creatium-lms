@@ -24,5 +24,8 @@ test('a chosen picture does not take the place of an uploaded one that was not s
   assert.deepEqual(refused(course, { ...photo, was: { coverVersion: VERSION } }), []);
   assert.deepEqual(refused(course, photo), []);
   assert.deepEqual(refused(course, { title: 'Mine', was: { coverVersion: null } }), []);
-  assert.deepEqual(refused({ coverVersion: null }, { ...photo, was: { coverVersion: VERSION } }), []);
+  assert.deepEqual(
+    refused({ coverVersion: null }, { ...photo, was: { coverVersion: VERSION } }),
+    [],
+  );
 });
