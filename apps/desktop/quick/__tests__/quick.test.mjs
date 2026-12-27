@@ -1,0 +1,105 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { URL } from 'node:url';
+import { DEFAULT, Latest, Shortcut } from '../shortcut.mjs';
+import { lookup } from '../search.mjs';
+import { company, courseId, data, itemId, other } from './fixture.mjs';
+
+test('a conflict never releases the previous shortcut and disabling removes only ours', () => {
+  const actions = [];
+  const api = {
+    register: (key) => {
+      actions.push(key);
+      return key === DEFAULT;
+    },
+    unregister: (key) => actions.push('release ' + key),
+  };
+  const keys = new Shortcut(
+    api,
+    () => {},
+    (key) => actions.push(key),
+  );
+  assert.match(keys.set('CommandOrControl+Alt+Z'), /in use/);
+  assert.equal(keys.key, null);
+  assert.equal(keys.set(DEFAULT, false), '');
+  assert.match(keys.set('CommandOrControl+Shift+X'), /in use/);
+  assert.equal(keys.key, DEFAULT);
+  assert.equal(keys.set(null), '');
+  assert.deepEqual(actions, [
+    'CommandOrControl+Alt+Z',
+    DEFAULT,
+    'CommandOrControl+Shift+X',
+    null,
+    'release ' + DEFAULT,
+  ]);
+  assert.ok(keys.set('Tab'));
+});
+test('saving failed: roll back registration', () => {
+  const released = [];
+  const keys = new Shortcut(
+    { register: () => true, unregister: (key) => released.push(key) },
+    () => {},
+    () => {
+      throw new Error();
+    },
+  );
+  assert.ok(keys.set(DEFAULT));
+  assert.deepEqual(released, [DEFAULT]);
+  assert.equal(keys.key, null);
+});
+test('an old answer loses to later input and dismissal', async () => {
+  const latest = new Latest();
+  for (const dismiss of [false, true]) {
+    const { promise, resolve } = Promise.withResolvers();
+    const old = latest.run(() => promise);
+    if (dismiss) {
+      latest.clear();
+    } else {
+      await latest.run(() => ['current']);
+    }
+    resolve(['old']);
+    assert.equal(await old, undefined);
+    assert.deepEqual(latest.answer, dismiss ? null : ['current']);
+  }
+});
+const origin = 'https://example.org';
+function setup(status) {
+  globalThis.location = { origin };
+  globalThis.localStorage = { getItem: () => company };
+  globalThis.fetch = async (path, options) => {
+    assert.equal(options.redirect, 'error');
+    assert.equal(options.mode, 'same-origin');
+    const url = new URL(path, origin);
+    assert.equal(url.searchParams.get('lms'), company);
+    const body = data(url.pathname.slice('/learner-api/me/'.length));
+    return { ok: status === 200, status, json: async () => body };
+  };
+}
+const words = 'Safety';
+test('only open lessons from this learner and no expired courses', async () => {
+  setup(200);
+  const result = await lookup({ origin, words }, {});
+  assert.deepEqual(
+    result.rows.map((hit) => hit.itemId),
+    [itemId, null, other],
+  );
+  assert.equal(result.rows[0].kind, 'Continue');
+  const selection = { id: company, courseId, itemId };
+  assert.equal((await lookup({ origin, selection }, {})).rows, true);
+  assert.equal(
+    (await lookup({ origin, selection: { ...selection, itemId: other } }, {})).rows,
+    false,
+  );
+  assert.equal(await lookup({ origin, selection: { ...selection, id: other } }, {}), null);
+});
+test('sign-out, server failure, and session change while loading', async () => {
+  setup(401);
+  assert.equal(await lookup({ origin, words }, {}), null);
+  setup(503);
+  assert.deepEqual(await lookup({ origin, words }, {}), { offline: true });
+  setup(200);
+  const answer = lookup({ origin, words }, {});
+  globalThis.localStorage.getItem = () => null;
+  assert.equal(await answer, null);
+  assert.equal(await lookup({ origin, words }, {}), null);
+});

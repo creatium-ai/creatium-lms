@@ -3,6 +3,7 @@ import process from 'node:process';
 import { pathToFileURL, URL } from 'node:url';
 import { app, ipcMain, Menu } from 'electron';
 import { checkUpdates } from './updates/desktop.mjs';
+import { attachQuick, quickMenu, registerQuick } from './quick/desktop.mjs';
 import { siteAddress } from './address.mjs';
 import { createWindow, loadSite, localWindow, reveal } from './windows.mjs';
 import { Background } from './background/desktop.mjs';
@@ -60,6 +61,7 @@ async function connect(value) {
       return 'Couldn’t open this LMS. Check the address and your connection, then try again.';
     }
     sites.set(address, win);
+    attachQuick(win, address);
     background.attach(win, address);
     win.once('closed', () => sites.delete(address));
   }
@@ -95,6 +97,7 @@ function makeMenu() {
       label: 'File',
       submenu: [
         { label: 'Open or switch LMS…', accelerator: 'CmdOrCtrl+L', click: selectSite },
+        ...quickMenu,
         todayMenu,
         notificationMenu,
         { label: 'Settings…', click: () => background.settings() },
@@ -129,5 +132,6 @@ if (!app.requestSingleInstanceLock()) {
     fromLauncher('connect', connect);
     fromLauncher('addresses', () => background.addresses());
     background.start();
+    registerQuick(selectSite, chooser);
   });
 }

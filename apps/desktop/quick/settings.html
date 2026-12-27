@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Shortcut settings</title>
+    <link rel="stylesheet" href="quick.css" />
+    <script defer src="settings.js"></script>
+  </head>
+  <body>
+    <form>
+      <h1>Quick open</h1>
+      <label><input type="checkbox" id="enabled" /> Use a shortcut from any app</label>
+      <div class="keys">
+        <span id="modifier"></span> +
+        <select id="mode" aria-label="Second modifier">
+          <option>Shift</option>
+          <option>Alt</option>
+        </select>
+        +
+        <select id="key" aria-label="Key"></select>
+      </div>
+      <p id="issue" role="alert"></p>
+      <footer>
+        <button type="button" id="cancel">Cancel</button><button type="submit">Save changes</button>
+      </footer>
+    </form>
+  </body>
+</html>
