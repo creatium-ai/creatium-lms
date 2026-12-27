@@ -56,7 +56,7 @@ export async function desktopPage(admin: boolean) {
       canEmail={email}
     >
       <Image
-        src="/desktop/today.png"
+        src="/assets/desktop-today.png"
         width={714}
         height={906}
         alt="Today and next in the desktop app"

@@ -8,7 +8,7 @@ export const generateMetadata = adminTitle('general', { name: async () => 'Deskt
 interface Props {
   searchParams: Promise<{ address?: string }>;
 }
-export default adminPage<Props>('general', async (_, props) => {
+export default adminPage('general', async (_, props: Props | undefined) => {
   const address = (await props?.searchParams)?.address;
   if (
     typeof address === 'string' &&
