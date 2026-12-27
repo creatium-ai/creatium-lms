@@ -3,7 +3,7 @@ import { seedCourse, stored, unnamed } from '../../../__tests__/course-seeds.js'
 import { seedItem, seedModule } from '../../../__tests__/module-seeds.js';
 import { openRealPostgres, type RealPostgres } from '../../../__tests__/real-postgres.js';
 import { seedOrganisation, type TestDb } from '../../../__tests__/test-db.js';
-import { whileChanging } from '../../../__tests__/while-changing.js';
+import { partOf, whileChanging } from '../../../__tests__/while-changing.js';
 import { type AuditActor } from '../../../audit.js';
 import { type Database } from '../../../sign-in.js';
 import { setPublished, updateCourse } from '../../authoring.js';
@@ -64,7 +64,7 @@ describe.skipIf(!url)(
 
       const saved = await whileChanging(
         pg,
-        (other) => publish(other, courseId, 0),
+        (other) => publish(partOf(other), courseId, 0),
         () => save(db),
       );
 
@@ -76,7 +76,11 @@ describe.skipIf(!url)(
     it('a publish that waited for a save is refused, and the course stays a draft', async () => {
       const { courseId, save, titles } = await open();
 
-      const published = await whileChanging(pg, save, () => publish(db, courseId, 0));
+      const published = await whileChanging(
+        pg,
+        (other) => save(partOf(other)),
+        () => publish(db, courseId, 0),
+      );
 
       expect(published).toEqual({ status: 'modules_changed' });
       expect((await stored.course(db, courseId)).published).toBe(false);
@@ -88,7 +92,7 @@ describe.skipIf(!url)(
 
       const published = await whileChanging(
         pg,
-        (other) => updateCourse(other, actor, courseId, { content: OTHER }),
+        (other) => updateCourse(partOf(other), actor, courseId, { content: OTHER }),
         () => publish(db, courseId, 0),
       );
 
