@@ -82,6 +82,8 @@ export const AUDIT_ACTIONS = [
   'library_item.updated',
   'library_item.archived',
   'library_item.restored',
+  'skill.created',
+  'skill.renamed',
   'unit.created',
   'unit.updated',
   'unit.deleted',

@@ -154,6 +154,8 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   ],
   'library_item.archived': ['library_item', {}],
   'library_item.restored': ['library_item', {}],
+  'skill.created': ['skill', {}],
+  'skill.renamed': ['skill', {}],
   'unit.created': ['unit', {}],
   'unit.updated': ['unit', { changed: ['name', 'kind', 'parentId'] }],
   'unit.deleted': ['unit', { name: 'Field sales' }],

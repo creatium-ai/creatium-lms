@@ -17,6 +17,7 @@ export const AUDIT_SUBJECT_TYPES = [
   'lti_tool',
   'lti_platform_key',
   'learning_path',
+  'skill',
   'unit',
   'connector',
   'connector_app',

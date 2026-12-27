@@ -7,8 +7,10 @@ type SetupChange = { changed: (typeof SETUP_FIELDS)[number][] };
 type Released = { account?: string };
 const UUID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
 
-/** What happened to the company itself. Its names are not kept in the record. */
+/** Changes to the company and its skills. Its names are not kept in the record. */
 export interface OrganisationAudit {
+  'skill.created': Record<string, never>;
+  'skill.renamed': Record<string, never>;
   'organisation.closed': Record<string, never>;
   'organisation.reopened': Record<string, never>;
   'organisation.renamed': Record<string, never>;
@@ -26,6 +28,8 @@ export interface OrganisationAudit {
 const none = (): Record<string, never> => ({});
 
 export const ORGANISATION_DETAILS = {
+  'skill.created': none,
+  'skill.renamed': none,
   'organisation.closed': none,
   'organisation.reopened': none,
   'organisation.renamed': none,
@@ -44,6 +48,8 @@ export const ORGANISATION_DETAILS = {
 };
 
 export const ORGANISATION_TARGETS = {
+  'skill.created': 'skill',
+  'skill.renamed': 'skill',
   'organisation.closed': 'organisation',
   'organisation.reopened': 'organisation',
   'organisation.renamed': 'organisation',

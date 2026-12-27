@@ -69,6 +69,7 @@ export * from './org-unit-people.js';
 export * from './org-units-change.js';
 export * from './org-units-delete.js';
 export * from './org-units-read.js';
+export * from './skills.js';
 export * from './unit-scope.js';
 
 export type Db = ReturnType<typeof createDb>;

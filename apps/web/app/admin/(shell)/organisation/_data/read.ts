@@ -1,13 +1,14 @@
 import 'server-only';
 import {
   ListOrgUnitsQuery,
+  SkillList,
   type OrgUnit,
   type OrgUnitList,
   type OrgUnitMemberList,
   type UnitRoleHolderList,
 } from '@open-lms/contracts';
 import { z } from 'zod';
-import type { ApiResult } from '../../../../_api/admin-call';
+import { callAdminApi, type ApiResult } from '../../../../_api/admin-call';
 import type { Me } from '../../../../_api/me';
 import { fetchManagers, fetchMembers, fetchUnit, fetchUnits } from '../../../../_api/org-units';
 import { answerOf, type Answer } from './answer';
@@ -33,11 +34,13 @@ const Query = z.discriminatedUnion('view', [
     q: Search,
     cursor: Cursor,
   }),
+  z.strictObject({ view: z.literal('skills'), cursor: Cursor }),
   z.strictObject({ view: z.literal('managers'), id: Id, cursor: Cursor }),
 ]);
 type Query = z.infer<typeof Query>;
 
-export type DataOf = OrgUnitList | UnitPage | OrgUnit | OrgUnitMemberList | UnitRoleHolderList;
+export type DataOf =
+  OrgUnitList | UnitPage | OrgUnit | OrgUnitMemberList | UnitRoleHolderList | SkillList;
 
 function askUnits(query: Extract<Query, { view: 'units' }>, me: Me): Promise<ApiResult<UnitPage>> {
   const page = { parentId: query.parent, cursor: query.cursor };
@@ -46,6 +49,13 @@ function askUnits(query: Extract<Query, { view: 'units' }>, me: Me): Promise<Api
 
 function ask(query: Query, me: Me): Promise<ApiResult<DataOf>> {
   switch (query.view) {
+    case 'skills': {
+      if (!me.permissions.includes('org.manage')) {
+        return Promise.resolve({ ok: false, kind: 'forbidden' });
+      }
+      const suffix = query.cursor ? `?cursor=${encodeURIComponent(query.cursor)}` : '';
+      return callAdminApi({ path: `/skills${suffix}`, shape: SkillList });
+    }
     case 'units':
       return askUnits(query, me);
     case 'unit':
@@ -61,7 +71,7 @@ function ask(query: Query, me: Me): Promise<ApiResult<DataOf>> {
   }
 }
 
-/** One read the browser asks for while the page is open: units, one unit, people or managers. */
+/** One read the browser asks for while the page is open: units, people, managers or skills. */
 export async function readData(params: URLSearchParams, me: Me): Promise<Answer<DataOf>> {
   const query = Query.safeParse(Object.fromEntries(params));
   if (!query.success) {
