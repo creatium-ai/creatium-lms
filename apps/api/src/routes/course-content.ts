@@ -107,8 +107,9 @@ const contentSeen = (content: NonNullable<CourseWas['content']>) => ({
 });
 
 /** What the caller saw before, in the shape of the changes it is compared with. */
-export const seenOf = ({ content, ...texts }: CourseWas): CourseSeen => ({
+export const seenOf = ({ content, coverVersion, ...texts }: CourseWas): CourseSeen => ({
   ...changesOf(texts),
+  coverVersion,
   ...(content === undefined ? {} : { content: content && contentSeen(content) }),
 });
 

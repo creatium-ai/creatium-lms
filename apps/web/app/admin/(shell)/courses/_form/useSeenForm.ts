@@ -3,6 +3,7 @@ import type { SaveResult } from '../_actions/change';
 import type { FormValues } from './course-form';
 import { fileIn, MOST_UNANSWERED, type SeenForm } from './seen-form';
 import { withTheirs, type TheirChanges } from './their-changes';
+import { pictureClash } from './their-picture';
 
 export const isUncertain = ({ kind }: SaveResult): boolean =>
   kind === 'unreachable' || kind === 'failed';
@@ -28,7 +29,8 @@ export function useSeenForm(opened: SeenForm) {
     if (result.kind === 'changed_meanwhile' && result.now) {
       const kept = withTheirs(seen, typed, result.now, unanswered);
       const { category } = seen.initial;
-      know({ ...result.now, initial: { ...result.now.initial, category } }, kept);
+      const clashes = [...kept.clashes, ...pictureClash(seen.course, typed, result.now.course)];
+      know({ ...result.now, initial: { ...result.now.initial, category } }, { ...kept, clashes });
       return kept.values;
     }
     setTheirs(null);

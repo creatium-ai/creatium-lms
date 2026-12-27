@@ -22,6 +22,10 @@ function shownPhoto(course: SavedCourse, values: FormValues): string | undefined
   return hasOne || values.title === course.title ? undefined : defaultPhotoOf(course.title)?.name;
 }
 
+/** Once an upload of its own may be stored, the form cannot tell whose picture is there. */
+const pictureSeen = ({ coverVersion = null }: SavedCourse, isPictureLost: boolean) =>
+  isPictureLost ? { coverBefore: coverVersion } : { coverVersion };
+
 /** The picture of a saved course while it is changed, and saving it with the rest. */
 export function useSavedCover(
   { course, rules, initial }: SeenForm,
@@ -31,7 +35,7 @@ export function useSavedCover(
   const category = useShownCategory(initial.category, knownAt);
   const [upload, setUpload] = useState<PictureBody | null>(null);
   const [isPictureLost, setIsPictureLost] = useState(false);
-  const asked = isPictureLost ? { ...opened, coverBefore: course.coverVersion ?? null } : opened;
+  const asked = { ...opened, ...pictureSeen(course, isPictureLost) };
   const own = addressOf(upload) ?? loadedPictureOf(course);
   /** What is chosen now: here, or before. */
   const photoOf = ({ coverPhoto }: FormValues): string =>
