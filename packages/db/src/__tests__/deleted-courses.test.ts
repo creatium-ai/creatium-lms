@@ -31,6 +31,9 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'lesson-pages/change.ts savePage',
     'lesson-pages/copy.ts copyPage',
   ],
+  'it reads nothing, and its callers looked for the pages before': [
+    'lesson-pages/hold.ts holdPages',
+  ],
   'part of a launch, which holds the course and needs an enrolment': [
     'courses/attempt-content.ts AN_ITEM',
     'courses/attempt-content.ts THE_COURSE',
@@ -74,6 +77,10 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'lesson-pages/copy.ts isPageTaken',
     'lesson-pages/sweep.ts sweepPages',
     'videos/sweep.ts claimVideoGarbage',
+  ],
+  'a category is counted for as long as a course of it can come back': [
+    'courses/category-limit.ts countNew',
+    'courses/category-limit.ts requireRoom',
   ],
   'it is the condition for pages and pictures itself': [
     'lesson-pages/findable.ts isInCourse',

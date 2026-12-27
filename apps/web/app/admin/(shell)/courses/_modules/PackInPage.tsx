@@ -2,11 +2,13 @@
 
 import { Button, Dialog } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
+import { shownId } from '../_package/found';
 import type { PackageAsk } from '../_write/packing';
 import { WRITE_COPY as W } from '../_write/write-copy';
-import type { Draft, DraftItem } from './draft';
+import { isPackage, type Draft, type DraftItem } from './draft';
 import { EDITOR_COPY as C } from './editor-copy';
-import { PackagePart, useClosing } from './PackagePart';
+import { useClosing } from './PackagePart';
+import { ReplacingPart } from './ReplacingPart';
 import type { Editor } from './useEditor';
 import { inPlaceOf, usePackageItem, type PackageHost } from './usePackageItem';
 
@@ -29,6 +31,12 @@ const telling = (packages: PackageHost, onRefused: () => void): PackageHost => (
   },
 });
 
+/** The package it plays once it is saved. One that was taken out of the page goes with the save. */
+function shownIn(item: DraftItem): string | null | undefined {
+  const id = shownId(item);
+  return id === undefined || isPackage(item.content) ? id : null;
+}
+
 function useUpload(props: PackInPageProps) {
   const { draft, item, editor, packages, onAdded, onRefused, onClose } = props;
   return usePackageItem({
@@ -36,6 +44,7 @@ function useUpload(props: PackInPageProps) {
     has: item.content.kind,
     only: 'scorm',
     place: inPlaceOf(draft, item),
+    shown: shownIn(item),
     onPlaced: (id, saved) => {
       const home = saved.modules.find(({ items }) => items.some((one) => one.id === id));
       if (home) {
@@ -68,7 +77,7 @@ export function PackInPage(props: PackInPageProps): JSX.Element {
         onClose={close}
         actions={isIdle ? button : undefined}
       >
-        <PackagePart
+        <ReplacingPart
           upload={upload}
           lead={W.packageLead}
           note={packages.note}

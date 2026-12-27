@@ -6,7 +6,7 @@ import { openScene } from '../people/change.js';
 import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
 import { courseItems, courseModules, courses } from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { holdAnyCategory } from './category-lock.js';
+import { holdCategories, requireRoom } from './category-limit.js';
 import { type LinkedCourse, rowsOf } from './linked-modules.js';
 import { notDeleted } from './not-deleted.js';
 import { sameText } from './same-text.js';
@@ -88,7 +88,8 @@ async function importAll(
   const { organisationId } = actor;
   // The order of the locks: the categories, who asks, the company, then the rows of courses. A
   // rename of a category waits for this, and finds the courses made here.
-  await holdAnyCategory(tx, organisationId);
+  const categories = asked.map(({ category }) => category);
+  await holdCategories(tx, organisationId, categories);
   if (!(await openScene(tx, actor, policy))) {
     return { status: 'not_allowed' };
   }
@@ -110,6 +111,7 @@ async function importAll(
   if (!isSeen(await titlesHere(tx, organisationId, titles))) {
     return { status: 'changed_since' };
   }
+  await requireRoom(tx, organisationId, categories);
   await write(tx, actor, drafts);
   return { status: 'made', ids };
 }

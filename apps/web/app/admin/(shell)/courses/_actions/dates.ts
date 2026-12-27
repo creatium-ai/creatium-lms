@@ -1,7 +1,10 @@
 import 'server-only';
-import { ChangeEnrolmentBody, EnrolmentParams } from '@open-lms/contracts';
+import { ChangeEnrolmentBody, EnrolmentParams, OwnDueDate } from '@open-lms/contracts';
+import { z } from 'zod';
 import type { ApiFailure } from '../../../../_api/admin-call';
 import { changeEnrolment } from '../../../../_api/courses';
+import { ROUND_SIZE } from '../_enrol/rounds';
+import { LEARNERS_PAGE_SIZE } from '../_learners/load';
 import { isMoved, type DueResult } from './due';
 import { failureOf } from './outcome';
 
@@ -43,4 +46,39 @@ export async function setDates(
   }
   const answer = await changeEnrolment(params.data.courseId, params.data.userId, body.data);
   return answer.ok ? { kind: 'done' } : refusalOf(answer, body.data);
+}
+
+const Person = z.strictObject({ userId: EnrolmentParams.shape.userId, dueWas: OwnDueDate });
+const BulkDue = z.strictObject({
+  courseId: EnrolmentParams.shape.courseId,
+  due: OwnDueDate,
+  people: z.array(Person).min(1).max(LEARNERS_PAGE_SIZE),
+});
+
+export interface DueAnswer {
+  userId: string;
+  result: DatesResult;
+}
+
+/** Validate the whole page first. Each person then has an independent check and result. */
+export async function setBulkDue(input: unknown): Promise<DueAnswer[]> {
+  const parsed = BulkDue.safeParse(input);
+  if (!parsed.success) {
+    return [];
+  }
+  const { courseId, due, people } = parsed.data;
+  if (new Set(people.map(({ userId }) => userId.toLowerCase())).size !== people.length) {
+    return [];
+  }
+  const save = async ({ userId, dueWas }: z.infer<typeof Person>): Promise<DueAnswer> => {
+    const result = await setDates(courseId, userId, { due, dueWas }).catch(
+      () => ({ kind: 'unreachable' }) as const,
+    );
+    return { userId, result };
+  };
+  const answers: DueAnswer[] = [];
+  for (let i = 0; i < people.length; i += ROUND_SIZE) {
+    answers.push(...(await Promise.all(people.slice(i, i + ROUND_SIZE).map(save))));
+  }
+  return answers;
 }

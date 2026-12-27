@@ -127,7 +127,8 @@ async function knownAs(scene: Scene, email: string, row: Holder): Promise<Invite
 
 /**
  * Someone has the address. A person still waiting to sign in gets their invite, or a new link
- * for it; anyone else, or one the inviter may not change or invited a moment ago, is left alone.
+ * for it, unless they got one a moment ago; anyone else, or one the inviter may not change, is left
+ * alone.
  */
 async function inviteKnown(scene: Scene, invite: NewInvite): Promise<InvitedRow> {
   const { tx, actor, rules } = scene;
@@ -139,7 +140,9 @@ async function inviteKnown(scene: Scene, invite: NewInvite): Promise<InvitedRow>
   }
   const sent = await replaceInviteLink(tx, actor, rules.people, row.id, linkOf(scene, invite));
   if (!sent.ok) {
-    return known;
+    return sent.refused === 'too_soon'
+      ? { email, outcome: 'just_invited', personId: row.id }
+      : known;
   }
   const { inviteId } = sent.invite;
   await giveWhatGoesWith(scene, row.id, inviteId);

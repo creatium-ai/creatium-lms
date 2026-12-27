@@ -76,10 +76,11 @@ describe('inviting people', () => {
     const results = [
       { ...invited, mail: 'not_configured', link: LINK },
       { email: 'ben@example.com', outcome: 'already_member', personId: PERSON_ID },
+      { email: 'cy@example.com', outcome: 'just_invited', personId: PERSON_ID },
     ];
     api.sendInvites.mockResolvedValue(ok({ results }));
     await invitePeople(asked({ emails: [ANA, 'ben@example.com'] }));
-    expect(logged()).toContain('invited 1, already members 1, not valid 0');
+    expect(logged()).toContain('invited 1, invited a moment ago 1, already members 1, not valid 0');
     expect(logged()).not.toContain(ANA);
     expect(logged()).not.toContain('ben@');
     expect(logged()).not.toContain(LINK);

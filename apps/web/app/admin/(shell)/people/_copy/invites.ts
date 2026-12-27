@@ -72,10 +72,13 @@ export const ROW_COPY: Readonly<Record<RowStatus, { label: string; tone: Tone }>
   sent: { label: 'Invite sent', tone: 'success' },
   link: { label: 'Link to copy', tone: 'info' },
   failed: { label: 'Email failed', tone: 'error' },
+  recent: { label: 'Invited a moment ago', tone: 'neutral' },
   member: { label: 'Already a member', tone: 'neutral' },
   deactivated: { label: 'Deactivated', tone: 'warning' },
   invalid: { label: 'Not a valid address', tone: 'warning' },
 };
+/** What the "Invited a moment ago" tag alone leaves unsaid: their role and team are as before. */
+export const JUST_INVITED = 'Nothing was changed. You can invite them again in a minute.';
 /** What the "Deactivated" tag alone leaves unsaid: the way back, for the one who is asking. */
 export const WAY_BACK: Readonly<Record<WayBack, string>> = {
   reactivate_then_invite:

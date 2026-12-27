@@ -128,9 +128,8 @@ function issue(scene: InviteScene, person: Person): string {
 const withinReach = (scene: InviteScene, known: Person): boolean =>
   change(scene, known.id, () => undefined).ok;
 
-function mayInvite(scene: InviteScene, known: Person): boolean {
-  return isWaiting(known) && withinReach(scene, known) && waitOf(scene, known) === undefined;
-}
+const mayInvite = (scene: InviteScene, known: Person): boolean =>
+  isWaiting(known) && withinReach(scene, known);
 
 // Left as they are. A deactivated person is told apart, with what decides their way back.
 function knownAs(scene: InviteScene, email: string, known: Person): InviteResult {
@@ -146,6 +145,9 @@ function inviteOne(scene: InviteScene, email: string, role: Role | undefined): I
   const known = scene.people.find((person) => person.email === email);
   if (known && !mayInvite(scene, known)) {
     return knownAs(scene, email, known);
+  }
+  if (known && waitOf(scene, known) !== undefined) {
+    return { email, outcome: 'just_invited', personId: known.id };
   }
   const made = known ?? createPerson(scene, { email, displayName: null });
   const madeId = 'id' in made ? made.id : made.ok && made.person.id;
