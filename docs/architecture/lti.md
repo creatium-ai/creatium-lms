@@ -167,7 +167,9 @@ time has no end (a unique index), and rotations take turns under an advisory loc
   verified, so nobody else can spend a tool's allowance. Counted per API process.
 - **Line items.** One per tool and course, or per tool and lesson, made at the first launch:
   `GET /lti/line-items/:id`, and `GET /lti/contexts/:courseId/line-items`, the course's own
-  container named in the id_token, where `resource_link_id` asks for those of one lesson. Every
+  container named in the id_token, where `resource_link_id` asks for those of one lesson. A list
+  has 100 or as many as `limit` says, up to 1,000, and names the next page in a `Link` header with
+  `rel="next"`, which the tool uses as it is. Every
   query is held to the token's tool and organisation, and to courses and lessons that still launch
   that tool.
 - **Scores.** `POST /lti/line-items/:id/scores` (`application/vnd.ims.lis.v1.score+json`).
