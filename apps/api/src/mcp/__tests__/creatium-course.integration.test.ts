@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { schema } from '@open-lms/db';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '@open-lms/db/testing';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   startIdentityProvider,
@@ -115,7 +115,11 @@ async function world({ role = 'admin', writes = true, connected = true, playable
   };
   const age = (hours: number) =>
     t.db.update(creatiumCourses).set({ createdAt: new Date(Date.now() - hours * 3_600_000) });
-  const drafts = () => t.db.select().from(courses).where(eq(courses.organisationId, org));
+  const drafts = () =>
+    t.db
+      .select()
+      .from(courses)
+      .where(and(eq(courses.organisationId, org), isNull(courses.deletedAt)));
   const rows = () =>
     t.db.select().from(creatiumCourses).where(eq(creatiumCourses.organisationId, org));
   const status = async () => JSON.parse((await use('list_creatium_courses')).text).items[0];
@@ -423,6 +427,16 @@ describe('following a course', () => {
       expect(all.find(({ id }) => id === row.courseId)).toMatchObject({ kind: 'scorm' });
     });
 
+    it('brings the lesson in as a new draft when they deleted it between two tries', async () => {
+      const { work, drafts, rows, draft, edit } = await waiting();
+      await edit({ deletedAt: new Date() });
+      await work();
+      const [row] = await rows();
+      expect(row.status).toBe('ready');
+      expect(row.courseId).not.toBe(draft.id);
+      expect(await drafts()).toMatchObject([{ id: row.courseId, kind: 'scorm' }]);
+    });
+
     it('keeps the title they gave it when the lesson arrives', async () => {
       const { work, drafts, edit } = await waiting();
       await edit({ title: 'Ladders at work' });
@@ -502,6 +516,19 @@ describe('who can use it', () => {
     expect((await tools()).filter((name) => TOOLS.includes(name))).toEqual([]);
     expect((await use('create_creatium_course', ASKED)).isError).toBe(true);
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it('names no course that was deleted since', async () => {
+    const { org, use, work, status } = await world();
+    await use('create_creatium_course', ASKED);
+    await work();
+    expect(await status()).toMatchObject({ status: 'ready', courseId: expect.any(String) });
+    await t.db
+      .update(courses)
+      .set({ deletedAt: new Date() })
+      .where(eq(courses.organisationId, org));
+    const message = expect.stringContaining('deleted since');
+    expect(await status()).toMatchObject({ status: 'ready', courseId: null, message });
   });
 
   it('lists only what the caller asked for', async () => {

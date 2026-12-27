@@ -163,7 +163,7 @@ function registerDataRoutes(
   registerLtiToolRoutes(api, db, lti);
   registerLibraryRoutes(api, db, lti);
   registerAiProviderRoutes(api, db, options.aiProviders ?? NO_AI_PROVIDERS);
-  registerCreatiumRoutes(api, db, options.creatium ?? NO_CREATIUM, scorm !== undefined);
+  registerCreatiumRoutes(api, db, options.creatium ?? NO_CREATIUM, options.scorm !== undefined);
   registerMailRoutes(api, db, options.mail, invites);
 }
 

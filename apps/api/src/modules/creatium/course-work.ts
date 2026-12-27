@@ -6,6 +6,7 @@ import {
   creatiumMadeLesson,
   draftForCreatiumCourse,
   fillCreatiumDraft,
+  lastDeletionOf,
   lookAgainAtCreatiumCourse,
   requireNoMoveFinishing,
   requireOpenCompany,
@@ -93,7 +94,9 @@ async function bringIn(
   if (courseId === undefined) {
     return;
   }
-  const target = { courseId, store, log, actor: creatiumCourseActor(course) };
+  const { organisationId } = course;
+  const deletionSeen = await lastDeletionOf(db, { organisationId, courseId });
+  const target = { courseId, deletionSeen, store, log, actor: creatiumCourseActor(course) };
   const lesson: typeof SCORM_UPLOAD = {
     ...SCORM_UPLOAD,
     add: (_db, actor, stored, launch) =>

@@ -2,6 +2,7 @@ import { and, eq, isNull } from 'drizzle-orm';
 import { type AuditActor, type Transaction } from './audit.js';
 import { createCourse } from './courses/authoring.js';
 import { deleteCourse } from './courses/delete.js';
+import { notDeleted } from './courses/not-deleted.js';
 import { changeCreatiumCourse, type CreatiumCourseRow } from './creatium-courses.js';
 import { type CreatiumCourseFault, courses, creatiumCourses } from './schema.js';
 import { type Database } from './sign-in.js';
@@ -14,10 +15,11 @@ export const creatiumCourseActor = (course: CreatiumCourseRow): AuditActor => ({
   ...(course.via && { via: course.via }),
 });
 
-/** Nobody put anything in it, or showed it to learners. */
+/** Nobody put anything in it, showed it to learners or deleted it. */
 const empty = (courseId: string) =>
   and(
     eq(courses.id, courseId),
+    notDeleted,
     isNull(courses.kind),
     eq(courses.hasModules, false),
     eq(courses.published, false),

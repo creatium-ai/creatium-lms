@@ -1,9 +1,10 @@
-import { and, asc, count, desc, eq, lte, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, getTableColumns, lte, sql } from 'drizzle-orm';
 import { type PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import { recordAudit, type Transaction } from './audit.js';
 import { openOrganisation } from './company-access.js';
+import { notDeleted } from './courses/not-deleted.js';
 import { type PeopleActor } from './people/types.js';
-import { creatiumCourses, organisations } from './schema.js';
+import { courses, creatiumCourses, organisations } from './schema.js';
 import { type Database } from './sign-in.js';
 
 export type CreatiumCourseRow = typeof creatiumCourses.$inferSelect;
@@ -165,15 +166,16 @@ export const lookAgainAtCreatiumCourse = (
   seconds: number,
 ) => changeCreatiumCourse(db, course, { claim: null, nextLookAt: inSeconds(seconds) });
 
-/** What one person asked for, newest first. */
+/** What one person asked for, newest first. A course that was deleted since is left out of its row. */
 export const listCreatiumCourses = (
   db: Database,
   organisationId: string,
   askedBy: string,
 ): Promise<CreatiumCourseRow[]> =>
   db
-    .select()
+    .select({ ...getTableColumns(creatiumCourses), courseId: courses.id })
     .from(creatiumCourses)
+    .leftJoin(courses, and(eq(courses.id, creatiumCourses.courseId), notDeleted))
     .where(
       and(eq(creatiumCourses.organisationId, organisationId), eq(creatiumCourses.askedBy, askedBy)),
     )

@@ -62,8 +62,14 @@ const GOING = {
     'It arrived under Courses as a draft. If nobody has published it yet, a person has to check it and do that.',
 };
 
-const messageOf = ({ status, problem }: CreatiumCourseRow): string =>
-  status === 'failed' ? FAILED[problem ?? 'not_made'] : GOING[status];
+const DELETED = 'It arrived under Courses, and the course has been deleted since.';
+
+function messageOf({ status, problem, courseId }: CreatiumCourseRow): string {
+  if (status === 'failed') {
+    return FAILED[problem ?? 'not_made'];
+  }
+  return status === 'ready' && courseId === null ? DELETED : GOING[status];
+}
 
 const toCourse = (row: CreatiumCourseRow): CreatiumCourse => ({
   id: row.id,
