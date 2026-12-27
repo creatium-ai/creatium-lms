@@ -59,7 +59,8 @@ sending, reads what is true then, and answers nothing when there is nothing left
 
 All that waits for one person, and is of one kind, goes into one email. Only what failed before waits
 for its own next try. The writer first calls `putBackEmails`, which puts back what may not be sent any
-more since the email was taken, as its course is not published now. Then it finds the rest by `claim`.
+more since the email was taken, as its course is not published now. Then it finds the rest by `claim`,
+in the same transaction at repeatable read, as `readCourseLetter` does. So nothing changes in between.
 
 A row that is over stays for 90 days, so the table is mostly those. Read it through the index of what
 can be sent (`ended_at is null and not held`), and look up what else a row needs by its key, as `sendable` does. A

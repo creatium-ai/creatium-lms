@@ -1,12 +1,14 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, sql, type SQL } from 'drizzle-orm';
+import { type PgColumn } from 'drizzle-orm/pg-core';
 import { recordAudit, type AuditActor, type Transaction } from '../audit.js';
 import { holdCompanyStorage } from '../company-storage.js';
+import { isDeleted, notDeleted } from '../courses/not-deleted.js';
 import { rowsOf } from '../courses/raw.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { WATCHABLE } from './watchable.js';
 
-const { videoCaptions, videos } = schema;
+const { courses, videoCaptions, videos } = schema;
 export const { MAX_STORED_CAPTIONS } = schema;
 
 /** One video of one organisation. */
@@ -24,8 +26,20 @@ export interface NewCaptions {
 /** `too_many`: it has captions in as many languages as it can. */
 export type SaveCaptionsResult = 'saved' | 'not_found' | 'too_many';
 
+const isPlayedBy = (video: PgColumn, which: SQL) =>
+  sql`exists (select 1 from ${courses} where ${courses.videoId} = ${video} and ${which})`;
+
+/** A copy plays the same file, so the captions are out of reach only when each of them is deleted. */
+const canBeFound = (video: PgColumn) =>
+  sql`(${isPlayedBy(video, notDeleted)} or not ${isPlayedBy(video, isDeleted)})`;
+
 const readyVideo = ({ organisationId, videoId }: VideoOf) =>
-  and(eq(videos.id, videoId), eq(videos.organisationId, organisationId), eq(videos.state, 'ready'));
+  and(
+    eq(videos.id, videoId),
+    eq(videos.organisationId, organisationId),
+    eq(videos.state, 'ready'),
+    canBeFound(videos.id),
+  );
 
 async function languagesOf(db: Database | Transaction, videoId: string): Promise<string[]> {
   const { language } = videoCaptions;
@@ -101,6 +115,7 @@ export function removeCaptions(
           eq(videoCaptions.videoId, videoId),
           eq(videoCaptions.organisationId, actor.organisationId),
           eq(videoCaptions.language, language),
+          canBeFound(videoCaptions.videoId),
         ),
       )
       .returning({ language: videoCaptions.language });

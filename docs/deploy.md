@@ -961,6 +961,8 @@ positive whole number, or the API names the setting and stops before migrating.
 
 The same limits apply separately to every company, including companies without an address.
 Lowering a limit keeps existing people and files. It blocks additions until there is room.
+The files of a deleted course count until it is deleted for good: after 30 days, or when an admin
+does it sooner.
 An invitation reserves a place, so opening its link and signing in use that same place.
 Reactivating someone needs a free place. A bulk invitation that would exceed the limit
 adds nobody. A CSV preview shows how many new people will not fit. If any rows are
@@ -1388,6 +1390,21 @@ uploaded file, so they move and are deleted with it, and a new file in its place
 
 Leave room on the storage disk for the videos: the 10 GB disk of a Render trial fills quickly.
 
+## Due dates in a calendar
+
+A person can give their calendar app a link to their due dates, under **Settings**. The app reads
+`/learner-api/calendar/<key>.ics` on the web app without signing in, so that address is a key: only its
+digest is stored, and it works until the person turns it off or is deactivated. There is nothing to set
+up besides `LMS_WEB_URL`, but:
+
+- Keep that path out of your proxy's access log and error log, and out of any cache. The HTTPS proxy of
+  the Compose file does this with a `log` of its own, so `CADDY_GLOBAL_OPTIONS` must not hold another
+  unnamed one: the proxy may not start with two. The API leaves the key out of its logs and traces.
+- Do not put a sign-in of your own in front of it, or the calendar app gets a page in place of the file.
+- One link may be read 60 times an hour. An address that asks for 300 links that open nothing is
+  refused further ones for up to 15 minutes; a link that works opens for it all the while. Each API
+  replica counts for itself.
+
 ## SCORM and cmi5 courses
 
 An uploaded SCORM or cmi5 package is someone else's web page with scripts in it. It plays from a host
@@ -1522,7 +1539,11 @@ stop once the old one is gone.
 
 Learners can ask Claude or ChatGPT about their own courses. The assistant can only read, and only
 what the learner who signed in and agreed can see: their profile, skills, courses and progress.
-People who make courses can also have it read the courses of your company, drafts too.
+People who make courses can also have it read the courses of your company, drafts too. People
+who can view others, such as admins, managers and auditors, can have it find people, groups and
+teams, with names and emails, and read their progress and scores: a manager of a team only of their
+own. The tools for people and those for progress start off: an admin turns them on under
+**Settings → Connections → Claude and ChatGPT**.
 That data goes to the assistant's provider, so this is off until you turn it on. Leave it off
 where data must not leave your network. [How it works](architecture/mcp-server.md).
 
@@ -1566,11 +1587,10 @@ where data must not leave your network. [How it works](architecture/mcp-server.m
    URL alone it tries to register itself, which Keycloak refuses.
    If you registered them with an earlier version,
    [update the consent text](architecture/mcp-server.md#update-the-consent-text), so that people who
-   manage courses read what they share.
-4. **Choose what your organisation allows.** An admin opens **Settings → Connections → MCP** in the LMS. Once the
-   server allows MCP, **Assistants**, **ChatGPT** and **Claude** all start on. Switch off
-   what you don't want. The address to enter in the assistant is on the same page, under
-   **Connection link**.
+   manage courses or can view other people read what they share.
+4. **Choose what your organisation allows.** An admin opens **Settings → Connections → Claude and ChatGPT**
+   in the LMS. Once the server allows them, **Assistants**, **ChatGPT** and **Claude** all start on. Switch off
+   what you don't want. The link for the assistant and the steps to connect it are on the same page.
 
 After that each learner connects and agrees on their own. The learner app does not show the
 address or the steps, so pass them on yourself.
@@ -1608,6 +1628,8 @@ clear those variables on the API and restart it. Any settings saved in the LMS a
 **Forgot password?** and [emailed sign-in codes](#sign-in-with-an-emailed-code) come from
 Keycloak. They still need `SMTP_*` and `MAIL_FROM` on the `auth` service. See
 [Forgotten passwords](#forgotten-passwords).
+
+With email set up, an admin can also [email learners about new courses](course-emails.md).
 
 An invite gives a person their place in the LMS. It makes their sign-in account too only when
 [that is set up](#accounts-made-by-an-invite). Otherwise, unless your organisation's own sign-in

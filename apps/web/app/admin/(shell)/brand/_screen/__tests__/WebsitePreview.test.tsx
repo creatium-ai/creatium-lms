@@ -2,12 +2,18 @@ import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
+import { useIsOnLight } from '../../../../../_brand/logo-ground';
 import { changeLookAction, changePictureAction } from '../actions';
 import { BrandScreen } from '../BrandScreen';
 import { COPY } from '../copy';
 import { shrinkFor } from '../shrink';
 import { suggestBrand, suggestPictures } from '../website';
 
+vi.mock(
+  'next/navigation',
+  async () => (await import('../../../../../../test/next-navigation')).navigationMock,
+);
+vi.mock('../../../../../_brand/logo-ground', () => ({ useIsOnLight: vi.fn() }));
 vi.mock('../actions', () => ({
   changeLookAction: vi.fn(),
   changePictureAction: vi.fn(),
@@ -104,10 +110,32 @@ describe('a website on the Brand page', () => {
     await click('Use photo 1 for Learner home');
     expect(shrinkFor).toHaveBeenCalledWith('background', expect.any(File));
     expect(changePictureAction).not.toHaveBeenCalled();
+    // Publishing an earlier choice must still work while another search is pending.
+    vi.mocked(suggestBrand).mockReturnValueOnce(new Promise(() => {}));
+    await click('Find colors');
+    expect(suggestBrand).toHaveBeenCalledTimes(1);
     await click(COPY.publish);
     await waitFor(() =>
       expect(changePictureAction).toHaveBeenCalledExactlyOnceWith('background', saved),
     );
+  });
+  it('puts a pale logo on the menu color and keeps keyboard focus while choosing it', async () => {
+    vi.mocked(useIsOnLight).mockReturnValue(false);
+    vi.mocked(suggestPictures).mockResolvedValue({
+      kind: 'ready',
+      value: { logos: [photo], photos: [] },
+    });
+    vi.mocked(shrinkFor).mockReturnValueOnce(new Promise(() => {}));
+    await show();
+    await click('Find pictures');
+    const button = await screen.findByRole('button', { name: 'Use logo 1' });
+    expect(useIsOnLight).toHaveBeenCalledWith('data:image/png;base64,AHg=');
+    expect(button.querySelector('img[data-logo]:not([data-on-light])')).toBeTruthy();
+    button.focus();
+    await userEvent.keyboard('{Enter}{Enter}');
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(document.activeElement).toBe(button);
+    expect(shrinkFor).toHaveBeenCalledTimes(1);
   });
   it('offers the sign-in picture only on a company address', async () => {
     await show(true);

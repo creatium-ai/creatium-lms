@@ -3,6 +3,7 @@ import type { Editor } from '@tiptap/core';
 import type { Node } from '@tiptap/pm/model';
 import { Selection } from '@tiptap/pm/state';
 import { isInTable, selectedRect } from '@tiptap/pm/tables';
+import { amountsIn } from './table-amounts';
 
 export const MIN_COLUMN_WIDTH = 64;
 const STEP = 32;
@@ -27,10 +28,6 @@ const isHead = (row: Node): boolean => {
   return cells.length > 0 && cells.every(({ type }) => type.name === 'tableHeader');
 };
 
-// Only interpret a whole number or decimal, with optional sign and grouped thousands.
-const NUMERAL = /^[+-]?(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)$/;
-const valueOfCell = (text: string) => (NUMERAL.test(text) ? Number(text.replaceAll(',', '')) : NaN);
-
 /** Removing a selection spanning the whole table is a separate button. */
 export function canRemove({ state }: Editor) {
   if (!isInTable(state)) {
@@ -44,16 +41,17 @@ export function canRemove({ state }: Editor) {
 }
 
 /** What is said where the reader reads, with numbers as numbers. Empty ones come last. */
-function inOrder(column: number, way: 1 | -1) {
+function inOrder(rows: readonly Node[], column: number, way: 1 | -1) {
   const { compare } = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
   const said = (row: Node): string => row.maybeChild(column)?.textContent.trim() ?? '';
+  const valueOf = amountsIn(rows.map(said));
   return (one: Node, other: Node): number => {
     const [a, b] = [said(one), said(other)];
     if (!a || !b) {
       return Number(!a) - Number(!b);
     }
-    const x = valueOfCell(a);
-    const y = valueOfCell(b);
+    const x = valueOf(a);
+    const y = valueOf(b);
     if (Number.isFinite(x) && Number.isFinite(y)) {
       return way * (x - y);
     }
@@ -71,7 +69,7 @@ export function sortRows(editor: Editor, way: 1 | -1): void {
       const { table, tableStart, left } = selectedRect(state);
       const rows = [...table.children];
       const head = rows[0] && isHead(rows[0]) ? rows.splice(0, 1) : [];
-      const sorted = [...head, ...rows.sort(inOrder(left, way))];
+      const sorted = [...head, ...rows.sort(inOrder(rows, left, way))];
       // Without headings, the new first row may have different cell sizes.
       const first = sorted[0];
       if (!first) {

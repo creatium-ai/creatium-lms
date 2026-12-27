@@ -3,8 +3,14 @@ export { detailsRevision } from './details-revision.js';
 export { type AttemptState } from './attempt-state.js';
 export { type LearningEvent, type OnLearned } from './events.js';
 export * from './authoring.js';
+export { type CourseSeen } from './changed-meanwhile.js';
 export { copyCourse } from './copy/index.js';
-export * from './delete.js';
+export { deleteCourse, type CourseDeleteResult } from './delete.js';
+export { type DueCourse } from './due-courses.js';
+export * from './delete-for-good.js';
+export * from './deleted-list.js';
+export { lastDeletionOf } from './last-deletion.js';
+export { restoreCourse, type CourseRestoreResult, type NotRestored } from './restore.js';
 export * from './categories.js';
 export * from './rename-category.js';
 export * from './cmi5/index.js';
@@ -17,8 +23,10 @@ export {
   type CoursePictureRow,
   type NewCoursePicture,
 } from './cover.js';
+export { type Among } from './course-scope.js';
 export { type EnrolmentKey, type EnrolmentProgress, type MyCoursesKey } from './enrolment-page.js';
 export * from './enrolments.js';
+export { type AskedDays } from './access-end.js';
 export * from './enrol-by-hand.js';
 export { launchItem, type ItemLaunchRequest } from './items/launch.js';
 export { findActiveCourse, pickActiveCourse } from './active-course.js';
@@ -34,6 +42,9 @@ export {
   type LaunchResult,
 } from './launch.js';
 export * from './launch-result.js';
+export * from './learners-file.js';
+export * from './learners-of-all.js';
+export { type LearnerStatus } from './learner-status.js';
 export * from './lists.js';
 export * from './modules/index.js';
 export { findMyCourse, type MyCourse, type MyCourseResult } from './my-course.js';
@@ -47,7 +58,12 @@ export { type AddSeen } from './seen.js';
 export { type KeptResult, listKeptResults } from './scores.js';
 export * from './give-ready-courses.js';
 export { addReadyCourses, type ReadyCourse } from './ready-courses.js';
-export { type DraftImportResult, importDrafts, titlesHere } from './import-drafts.js';
+export {
+  type DraftImportResult,
+  importDrafts,
+  type TitleHere,
+  titlesHere,
+} from './import-drafts.js';
 export { sameText } from './same-text.js';
 export { addSampleCourse, sampleCourseId } from './sample.js';
 export * from './scorm/index.js';

@@ -1,13 +1,24 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebsiteBrandAnswer, WebsitePictures } from '@open-lms/contracts';
 import { callApi } from '../../../../../_api/call';
+import { POST as colors } from '../../../../../admin-api/website-brand/route';
+import { POST as pictures } from '../../../../../admin-api/website-pictures/route';
 import { suggestBrand, suggestPictures } from '../website';
 
 vi.mock('../../../../../_api/call', () => ({ callApi: vi.fn() }));
 const address = 'sample.example';
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.stubGlobal('fetch', async (path: string, options: RequestInit) => {
+    const route = path === '/admin-api/website-brand' ? colors : pictures;
+    const request = new Request(new URL(path, 'https://lms.example'), options);
+    request.headers.set('sec-fetch-site', 'same-origin');
+    return route(request, { params: Promise.resolve({}) });
+  });
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 describe('company website suggestions', () => {
@@ -34,6 +45,26 @@ describe('company website suggestions', () => {
       timeoutMs: 25_000,
     });
   });
+  it('refuses cross-site searches before contacting the API', async () => {
+    const request = new Request('https://lms.example/admin-api/website-pictures', {
+      method: 'POST',
+      headers: { 'sec-fetch-site': 'cross-site', 'content-type': 'application/json' },
+      body: JSON.stringify({ address }),
+    });
+    const response = await pictures(request, { params: Promise.resolve({}) });
+    expect(response.status).toBe(403);
+    expect(callApi).not.toHaveBeenCalled();
+  });
+  it.each(['company_changed', 'company_closed', 'deactivated'] as const)(
+    'preserves the account state %s instead of blaming the website',
+    async (code) => {
+      vi.mocked(callApi).mockResolvedValue({
+        ok: false,
+        failure: { code, status: code === 'company_changed' ? 409 : 403, requestId: 'fixture' },
+      });
+      expect(await suggestPictures({ address })).toEqual({ kind: code });
+    },
+  );
   it('only reads pictures on request', async () => {
     const value = { logos: [], photos: [] };
     vi.mocked(callApi).mockResolvedValue({ ok: true, data: value });
@@ -56,7 +87,7 @@ describe('company website suggestions', () => {
   ] as const)('turns status %i into a safe reply', async (status, kind) => {
     vi.mocked(callApi).mockResolvedValue({
       ok: false,
-      failure: { status, code: 'unexpected', requestId: 'fixture' },
+      failure: { status, code: 'validation_failed', requestId: 'fixture' },
     });
     expect(await suggestBrand({ address })).toEqual({ kind });
   });

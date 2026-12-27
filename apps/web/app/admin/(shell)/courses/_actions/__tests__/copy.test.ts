@@ -23,7 +23,7 @@ beforeEach(() => {
 describe('copying a course', () => {
   it('puts the copy on both lists of courses', async () => {
     expect(await makeCopy(COURSE_ID, undefined)).toEqual({ kind: 'copied', id: COPY_ID });
-    expect(copyCourse).toHaveBeenCalledWith(COURSE_ID);
+    expect(copyCourse).toHaveBeenCalledWith(COURSE_ID, undefined);
     expect(updateCourse).not.toHaveBeenCalled();
     expect(vi.mocked(revalidatePath).mock.calls).toEqual([
       ['/admin/courses'],
@@ -51,6 +51,22 @@ describe('copying a course', () => {
     vi.mocked(copyCourse).mockResolvedValue({ ok: false, kind: 'conflict', companyLimit });
     expect(await makeCopy(COURSE_ID, PHOTO)).toEqual({ kind: 'no_room', why: 'No room is left.' });
     expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it('sends the key of the press on to the API', async () => {
+    await makeCopy(COURSE_ID, undefined, COPY_ID);
+    expect(copyCourse).toHaveBeenCalledWith(COURSE_ID, COPY_ID);
+  });
+
+  it('tells a copy that was deleted since from any other refusal', async () => {
+    const gone = { ok: false as const, kind: 'conflict' as const, paths: ['body.key'] };
+    vi.mocked(copyCourse).mockResolvedValue(gone);
+    expect(await makeCopy(COURSE_ID, undefined, COPY_ID)).toEqual({ kind: 'copy_deleted' });
+  });
+
+  it('asks nothing of the API with a key that is not one', async () => {
+    expect(await makeCopy(COURSE_ID, undefined, 'once')).toMatchObject({ kind: 'failed' });
+    expect(copyCourse).not.toHaveBeenCalled();
   });
 
   it('says why when the course is gone', async () => {

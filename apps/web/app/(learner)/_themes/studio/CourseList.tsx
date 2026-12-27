@@ -25,7 +25,7 @@ function Summary({ row, due }: Omit<RowProps, 'onMakeActive'>): JSX.Element {
 }
 
 export function MakeActive({ row, onMakeActive }: Omit<RowProps, 'due'>): JSX.Element | null {
-  return row.state === 'completed' ? null : (
+  return row.state === 'completed' || row.access?.ended ? null : (
     <button
       type="button"
       className={`${ui.button} ${styles.pick}`}

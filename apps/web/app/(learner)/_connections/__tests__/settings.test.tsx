@@ -66,6 +66,15 @@ describe.each(THEMES)('Settings in $name', ({ Settings }) => {
     expect(screen.queryByText(/never what is in them|names kept/)).toBeNull();
   });
 
+  it('says once that an account was just connected: the address does not repeat it', () => {
+    window.history.replaceState(null, '', '/settings?connected=google_drive');
+    const { rerender } = show(connected(), 'Google Drive');
+    expect(window.location.pathname + window.location.search).toBe('/settings');
+    // The page reads itself again while a first read is running, by its new address.
+    rerender(<Settings connectors={[connectorOf(connected())]} />);
+    expect(screen.getByText('Google Drive is connected.').getAttribute('role')).toBe('status');
+  });
+
   it('says what is read, and sends the browser to the provider', async () => {
     vi.mocked(startSignIn).mockResolvedValue({ ok: true, data: { url: URL_ } });
     show(connection());
@@ -98,7 +107,7 @@ describe.each(THEMES)('Settings in $name', ({ Settings }) => {
 
   it('says which account was just connected', () => {
     show(connected(), 'Google Drive');
-    expect(screen.getByRole('status').textContent).toBe('Google Drive is connected.');
+    expect(screen.getByText('Google Drive is connected.').getAttribute('role')).toBe('status');
   });
 
   it.each<[ConnectorState['status'], ConnectorState['problem'], string, RegExp]>([

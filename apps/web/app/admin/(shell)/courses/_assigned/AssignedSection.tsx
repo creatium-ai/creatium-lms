@@ -50,7 +50,7 @@ const RowDue = ({ courseId, row, say, onClose }: RowDueProps): JSX.Element => (
     withDays
     name={row.name}
     due={row.due}
-    send={(due) => changeRuleDueAction(courseId, row.id, due)}
+    send={(due, was) => changeRuleDueAction(courseId, row.id, due, was)}
     onSaved={() => {
       say(dueChanged(row.name));
       onClose();
@@ -86,10 +86,13 @@ interface AssignedProps {
 }
 
 function Assigned({ courseId, view, canAssign }: AssignedProps): JSX.Element {
-  const unassign = useUnassign(courseId, view.kind === 'assigned' ? view.rows : NO_ROWS);
+  const rows = view.kind === 'assigned' ? view.rows : NO_ROWS;
+  const unassign = useUnassign(courseId, rows);
   const [open, setOpen] = useState<'assign' | AssignedRow | null>(null);
   const close = (): void => setOpen(null);
   const titleId = useId();
+  // As the list has it now, or else as it was when this was opened.
+  const dating = open === 'assign' ? null : (rows.find(({ id }) => id === open?.id) ?? open);
   const assigned = (name: string, created: boolean): void => {
     close();
     unassign.say(assignedText(name, created));
@@ -115,8 +118,8 @@ function Assigned({ courseId, view, canAssign }: AssignedProps): JSX.Element {
       {open === 'assign' ? (
         <AssignDialog courseId={courseId} onAssigned={assigned} onClose={close} />
       ) : null}
-      {open !== null && open !== 'assign' ? (
-        <RowDue courseId={courseId} row={open} say={unassign.say} onClose={close} />
+      {dating ? (
+        <RowDue courseId={courseId} row={dating} say={unassign.say} onClose={close} />
       ) : null}
       <RemoveQuestion unassign={unassign} />
     </S.Section>

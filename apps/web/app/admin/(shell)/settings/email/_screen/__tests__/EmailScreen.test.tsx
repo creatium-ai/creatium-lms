@@ -8,6 +8,7 @@ import { mailAction } from '../actions';
 import { EmailScreen } from '../EmailScreen';
 
 vi.mock('../actions', () => ({ mailAction: vi.fn() }));
+vi.mock('../../_course-emails/actions', () => ({ changeCourseEmailsAction: vi.fn() }));
 const action = vi.mocked(mailAction);
 const email = 'courses@example.org';
 const fields = {
@@ -23,7 +24,12 @@ const saved = (changes = {}): MailSettings => ({
   settings: { ...fields, hasPassword: true, ...changes },
 });
 const show = (settings: MailSettings | null = { source: 'none' }) =>
-  renderInTheme(<EmailScreen settings={settings} />);
+  renderInTheme(
+    <EmailScreen
+      settings={settings}
+      courseEmails={{ enabled: false, problem: null, notSent: 0, unsure: 0 }}
+    />,
+  );
 const pick = (name: string) => userEvent.click(screen.getByRole('radio', { name }));
 const field = (label: string) => screen.getByLabelText<HTMLInputElement>(label);
 const type = (label: string, value: string) =>
@@ -72,6 +78,7 @@ describe('setting up email', () => {
       await press(testEmail);
       expect(action).toHaveBeenCalledWith({
         do: 'test',
+        savedAt: 'none',
         body: { ...fields, host, port, secure, password: 'for the test' },
       });
       expect(screen.getByRole('status').textContent).toMatch(/sent/i);
@@ -109,6 +116,7 @@ describe('setting up email', () => {
     await press('Save');
     expect(action).toHaveBeenCalledWith({
       do: 'save',
+      savedAt: 'none',
       body: { ...fields, host: 'smtp.example.org', username: 'teacher', password: 'replacement' },
     });
     expect(field('Password').value).toBe('');
@@ -179,6 +187,7 @@ describe('a server with or without a login', () => {
     await press(testEmail);
     expect(action).toHaveBeenCalledWith({
       do: 'test',
+      savedAt: 'none',
       body: {
         host: 'relay.example.org',
         port: 587,

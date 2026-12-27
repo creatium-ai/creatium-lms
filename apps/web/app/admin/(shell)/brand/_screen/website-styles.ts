@@ -43,7 +43,7 @@ export const Choices = styled('div')(({ theme }) => ({
     outlineOffset: 1,
   },
   '& button:hover': { borderColor: theme.maker.border.focused },
-  '& button:disabled': { cursor: 'default', opacity: 0.65 },
+  '& button:disabled, & button[aria-disabled="true"]': { cursor: 'default', opacity: 0.65 },
   '& img, & i': {
     display: 'block',
     width: '100%',
@@ -51,7 +51,8 @@ export const Choices = styled('div')(({ theme }) => ({
     borderRadius: 6,
     objectFit: 'cover',
   },
-  '& img[data-logo]': { objectFit: 'contain' },
+  '& img[data-logo]': { objectFit: 'contain', background: theme.maker.rail.bg },
+  '& img[data-on-light]': { background: theme.maker.additive.shell.onRail },
   '& i': { height: 34, boxShadow: 'inset 0 0 0 1px ' + theme.maker.border.input },
 }));
 

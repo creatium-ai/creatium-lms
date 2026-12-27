@@ -2,7 +2,7 @@
 
 import { styled } from '@mui/material/styles';
 
-/** The switches, then how to connect. The first card's switch stays beside its title. */
+/** The cards of the page. The first one's switch stays beside its title. */
 export const Access = styled('div')({
   display: 'grid',
   gap: 20,
@@ -41,10 +41,4 @@ export const Name = styled('span')(({ theme }) => ({
   minWidth: 0,
   color: theme.maker.text.primary,
   overflowWrap: 'anywhere',
-}));
-
-export const Small = styled('p')(({ theme }) => ({
-  ...theme.typography.bodySm,
-  margin: `${theme.maker.space.xxs}px 0 0`,
-  color: theme.maker.text.secondary,
 }));

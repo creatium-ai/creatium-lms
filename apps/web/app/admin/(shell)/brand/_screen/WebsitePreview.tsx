@@ -3,6 +3,7 @@
 import type { WebsiteBrandAnswer } from '@open-lms/contracts';
 import { Button, TextField } from '@open-lms/maker-ui';
 import { useState, type JSX } from 'react';
+import { failureOf } from './copy';
 import { websiteColors } from './site-choice';
 import type { BrandDraft } from './use-brand';
 import { useWebsite } from './use-website';
@@ -17,6 +18,9 @@ interface Props {
 const problems = {
   idle: '',
   loading: 'Reading the website…',
+  company_closed: failureOf('company_closed'),
+  company_changed: failureOf('company_changed'),
+  deactivated: failureOf('deactivated'),
   invalid: 'Check the website address and try again.',
   busy: 'Please wait a moment before trying again.',
   refused: 'Ask an administrator for permission to read website suggestions.',

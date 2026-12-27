@@ -2,11 +2,9 @@
 
 import { useRef, useState } from 'react';
 import type { WebsiteBrandAnswer, WebsitePictures } from '@open-lms/contracts';
-import { suggestBrand, suggestPictures } from './website';
+import { suggestBrand, suggestPictures, type Proposal } from './website';
 
-type Search<T> =
-  | { kind: 'idle' | 'loading' | 'invalid' | 'busy' | 'refused' | 'signed_out' | 'failed' }
-  | { kind: 'ready'; value: T };
+type Search<T> = { kind: 'idle' | 'loading' } | Proposal<T>;
 
 function useSuggestion<T>(request: (input: { address: string }) => Promise<Search<T>>) {
   const [result, setResult] = useState<Search<T>>({ kind: 'idle' });

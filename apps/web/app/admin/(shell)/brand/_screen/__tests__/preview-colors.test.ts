@@ -7,11 +7,15 @@ import { STANDARD_LOOK } from '../../../../../_brand/palette';
 import { recolorFor, type Matrix, type Zone } from '../preview-colors';
 
 const COLORS = ['#7A1F2B', '#E0A63A', '#1447C8', '#F5E9C8', '#0A0A14', '#8A8F94'];
-const ZONES: Zone[] = ['page', 'card', 'main', 'gold', 'glass'];
+const ZONES: Zone[] = ['page', 'main', 'gold', 'glass'];
 const [WHITE, GRAY, BLACK] = ['#FFFFFF', '#808080', '#000000'] as const;
-/** The paper is not the same everywhere. */
-const PAPERS = ['#FCF6ED', '#FAF5EC', '#FDF3EA', '#FEFAF0'];
-const [TEAL, LIGHT_TEAL, GOLD, CREAM] = ['#10454B', '#1C6469', '#F3D084', '#F8EBD0'] as const;
+/** The paper is not the same everywhere: a sketch shows through it. */
+const PAPERS = ['#FDFAF4', '#FEFAF4', '#FEF9F3', '#FFFBF7'];
+/** A warm card on it, and the edge of one. */
+const [CARD, EDGE] = ['#FDF6E8', '#F6E8CD'] as const;
+const [TEAL, LIGHT_TEAL, GOLD] = ['#10454B', '#1C6469', '#F3D084'] as const;
+/** What nobody can tell from the color beside it. */
+const NEAR = 5;
 
 const lookIn = (mainColor: string): BrandLook => ({ ...STANDARD_LOOK, mainColor });
 
@@ -35,15 +39,7 @@ describe.each(COLORS)('the sample pictures in %s', (color) => {
   const own = (name: string) => hexToRgb(style[name] ?? '');
 
   it.each<{ zone: Zone; becomes: [string, string][]; stay: string[] }>([
-    { zone: 'page', becomes: [[TEAL, '--teal']], stay: [WHITE, GRAY, BLACK, GOLD, ...PAPERS] },
-    {
-      zone: 'card',
-      becomes: [
-        [TEAL, '--teal'],
-        [CREAM, '--surface'],
-      ],
-      stay: [WHITE, GRAY, BLACK],
-    },
+    { zone: 'page', becomes: [[TEAL, '--teal']], stay: [WHITE, BLACK] },
     {
       zone: 'main',
       becomes: [
@@ -68,6 +64,20 @@ describe.each(COLORS)('the sample pictures in %s', (color) => {
     }
     for (const kept of stay) {
       expect(drawn(kept, matrix)).toEqual([...hexToRgb(kept)]);
+    }
+  });
+
+  it('have no warm paper left, as on the learner pages', () => {
+    const matrix = recolorFor('page', look) ?? [];
+    for (const paper of PAPERS) {
+      expect(Math.min(...drawn(paper, matrix)), paper).toBeGreaterThanOrEqual(255 - 2);
+    }
+    for (const part of drawn(CARD, matrix)) {
+      expect(part).toBeGreaterThanOrEqual(255 - NEAR);
+    }
+    expect(Math.max(...drawn(EDGE, matrix)), 'the edge of a card is seen').toBeLessThan(252);
+    for (const part of drawn(GRAY, matrix)) {
+      expect(Math.abs(part - 128), 'gray words stay gray').toBeLessThanOrEqual(NEAR);
     }
   });
 

@@ -15,7 +15,7 @@ export async function checkCourses(
   const { encoding, ignoredColumns, courses, faults } = readCourses(bytes);
   const titles = courses.map(({ title }) => title);
   const here = await titlesHere(db, organisationId, titles);
-  const exists = new Set(here);
+  const exists = new Set(here.map(({ title }) => title));
   const shown = faults.slice(0, SPREADSHEET_LIMITS.faultsShown);
   return {
     encoding,

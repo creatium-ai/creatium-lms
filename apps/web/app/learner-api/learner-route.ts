@@ -2,6 +2,7 @@ import 'server-only';
 import { MY_COURSES_PATH } from '../(learner)/_ui/routes';
 import type { BrandPicture, Captions } from '@open-lms/contracts';
 import type { ApiFailure, ApiResult } from '../_api/call';
+import { jsonBody } from './json-body';
 
 /**
  * The browser's way to the learner API calls: same-origin route handlers that run the call on the
@@ -18,6 +19,7 @@ const ANSWER_HEADERS = {
 };
 const SERVER_ERROR = 500;
 const FIRST_FAILURE_STATUS = 400;
+const TOO_LARGE = 413;
 
 function hostOf(origin: string | null): string | null {
   return origin !== null && URL.canParse(origin) ? new URL(origin).host : null;
@@ -64,17 +66,6 @@ function statusOf({ code, status }: ApiFailure): number {
   return isRefusal && code !== 'unexpected' && code !== 'unreachable' ? status : SERVER_ERROR;
 }
 
-async function jsonBody(request: Request): Promise<{ value: unknown } | null> {
-  if (!request.headers.get('content-type')?.toLowerCase().startsWith('application/json')) {
-    return null;
-  }
-  try {
-    return { value: await request.json() };
-  } catch {
-    return null;
-  }
-}
-
 export interface LearnerRouteInput<P> {
   params: P;
   /** The parsed JSON body; undefined for a route that takes none. */
@@ -105,8 +96,8 @@ export function learnerRoute<T, P = object>(run: Run<T, P>, options: RouteOption
       return refuse(403, 'forbidden');
     }
     const body = options.body ? await jsonBody(request) : { value: undefined };
-    if (body === null) {
-      return refuse(FIRST_FAILURE_STATUS, 'validation_failed');
+    if (typeof body === 'string') {
+      return refuse(body === 'payload_too_large' ? TOO_LARGE : FIRST_FAILURE_STATUS, body);
     }
     try {
       const result = await run({ params: await context.params, body: body.value }, request);
@@ -185,6 +176,18 @@ export const learnerPicture = <P = object>(
 /** Declares a learner route that answers captions as the browser's player loads them. */
 export const learnerCaptions = <P = object>(read: Reading<Captions, P>) =>
   fileRoute(read, ({ vtt }) => ({ type: 'text/vtt; charset=utf-8', body: vtt }));
+
+/** Declares a learner route that answers a ZIP to save. */
+export function learnerZip<P = object>(read: Reading<ArrayBuffer, P>) {
+  const get = fileRoute(read, (body) => ({ type: 'application/zip', body }));
+  return async (request: Request, context: { params: Promise<P> }) => {
+    // Next sends HEAD to GET too. Asking for the file would put it in the audit log.
+    if (request.method === 'HEAD') {
+      return new Response(null, { status: 405, headers: { allow: 'GET' } });
+    }
+    return get(request, context);
+  };
+}
 
 const SEE_OTHER = 303;
 

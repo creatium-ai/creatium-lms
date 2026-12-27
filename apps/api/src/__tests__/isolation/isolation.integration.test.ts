@@ -4,6 +4,7 @@ import { asks, leftOut, mailRequests } from './requests.js';
 import { expectNothingFound } from './expect.js';
 import {
   isRead,
+  writesRows,
   openTwoOrganisations,
   type Reply,
   type TwoOrganisations,
@@ -16,7 +17,7 @@ import {
 const FREE_ID = 'PUT /admin/items/:itemId/context-policy';
 
 const reads = asks.filter(isRead);
-const writes = asks.filter((one) => !isRead(one));
+const writes = asks.filter(writesRows);
 
 let two: TwoOrganisations;
 /** What each read answered while the caller's organisation was the only one. */
@@ -49,7 +50,7 @@ it.each(mailRequests)('refuses $route on a shared install', async (one) => {
   expect(reply.status).toBe(403);
   // The isolation harness strips request ids from the text before comparing answers.
   expect(reply.text).toContain('"code":"forbidden"');
-  if (!isRead(one)) {
+  if (writesRows(one)) {
     expect(theirs).toEqual(two.theirRows);
   }
 });

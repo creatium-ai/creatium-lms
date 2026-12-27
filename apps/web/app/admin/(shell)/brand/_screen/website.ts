@@ -1,26 +1,21 @@
-'use server';
+'use client';
 
-import { WebsiteBrandAnswer, WebsiteBrandBody, WebsitePictures } from '@open-lms/contracts';
-import { callApi, type ApiCall } from '../../../../_api/call';
+import { WebsiteBrandAnswer, WebsitePictures } from '@open-lms/contracts';
+import { z, type ZodType } from 'zod';
 
-type Proposal<T> =
-  { kind: 'ready'; value: T } | { kind: 'invalid' | 'busy' | 'refused' | 'signed_out' | 'failed' };
+const accountIssue = z.enum(['company_changed', 'company_closed', 'deactivated']);
+const accountReply = z.object({ error: z.object({ code: accountIssue }) });
+type SearchIssue = z.infer<typeof accountIssue>;
+export type Proposal<T> =
+  | { kind: 'ready'; value: T }
+  | { kind: 'invalid' | 'busy' | 'refused' | 'signed_out' | 'failed' | SearchIssue };
 
-// Read through the existing organisation-scoped API. No website address becomes a fetch target here.
-async function propose<T>(
-  input: unknown,
-  path: string,
-  shape: ApiCall<T>['shape'],
-): Promise<Proposal<T>> {
-  const body = WebsiteBrandBody.safeParse(input);
-  if (!body.success) {
-    return { kind: 'invalid' };
+function refusal(status: number, reply: unknown): Proposal<never> {
+  const account = accountReply.safeParse(reply);
+  if (account.success) {
+    return { kind: account.data.error.code };
   }
-  const answer = await callApi({ method: 'POST', path, body: body.data, shape, timeoutMs: 25_000 });
-  if (answer.ok) {
-    return { kind: 'ready', value: answer.data };
-  }
-  switch (answer.failure.status) {
+  switch (status) {
     case 400:
     case 422:
       return { kind: 'invalid' };
@@ -35,10 +30,31 @@ async function propose<T>(
   }
 }
 
-export async function suggestBrand(input: unknown): Promise<Proposal<WebsiteBrandAnswer>> {
-  return propose(input, '/admin/brand/website', WebsiteBrandAnswer);
+// Searches run outside the server action queue so Publish never waits for a slow website.
+async function propose<T>(input: unknown, path: string, shape: ZodType<T>): Promise<Proposal<T>> {
+  try {
+    const answer = await fetch(path, {
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(input),
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!answer.ok) {
+      return refusal(answer.status, await answer.json().catch(() => null));
+    }
+    const value = shape.safeParse(await answer.json());
+    return value.success ? { kind: 'ready', value: value.data } : { kind: 'failed' };
+  } catch {
+    return { kind: 'failed' };
+  }
 }
 
-export async function suggestPictures(input: unknown): Promise<Proposal<WebsitePictures>> {
-  return propose(input, '/admin/brand/website/pictures', WebsitePictures);
+export function suggestBrand(input: unknown): Promise<Proposal<WebsiteBrandAnswer>> {
+  return propose(input, '/admin-api/website-brand', WebsiteBrandAnswer);
+}
+
+export function suggestPictures(input: unknown): Promise<Proposal<WebsitePictures>> {
+  return propose(input, '/admin-api/website-pictures', WebsitePictures);
 }

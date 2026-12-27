@@ -1,4 +1,4 @@
-import { MailSettings, MailSettingsBody } from '@open-lms/contracts';
+import { MailSettings, MailSettingsBody, MailSettingsSeen } from '@open-lms/contracts';
 import {
   findMailSettings,
   removeMailSettings,
@@ -7,11 +7,19 @@ import {
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
-import { boxOf, settingsFor } from '../modules/mail-settings/input.js';
+import { seenOf } from '../http/seen.js';
+import { boxOf, changedMeanwhile, settingsFor } from '../modules/mail-settings/input.js';
 import { mayUseOwnMail } from '../modules/mail-settings/install.js';
-import { describeMail, toStore, type MailAdmin } from '../modules/mail-settings/settings.js';
+import {
+  describeMail,
+  isSavedBy,
+  toStore,
+  type MailAdmin,
+} from '../modules/mail-settings/settings.js';
 import { actorOf, refusalOf } from '../people/answer.js';
 import { peoplePolicy } from '../people/policy.js';
+import { type InviteSetup } from '../invites/setup.js';
+import { registerCourseEmailRoutes } from './course-emails.js';
 import { registerMailTest } from './mail-test.js';
 
 const PATH = '/admin/mail';
@@ -20,6 +28,7 @@ const policy = peoplePolicy(ACCESS);
 const changes = {
   path: PATH,
   access: ACCESS,
+  query: MailSettingsSeen,
   response: MailSettings,
   errors: ['conflict'],
 } as const;
@@ -39,6 +48,17 @@ async function checkChange(db: GetDb, mail: MailAdmin): Promise<void> {
   }
 }
 
+/** What a change came to, or the refusal it was answered with. */
+function done<T>(result: T | 'not_allowed' | 'changed_meanwhile'): T {
+  if (result === 'changed_meanwhile') {
+    throw changedMeanwhile();
+  }
+  if (result === 'not_allowed') {
+    throw refusalOf('not_allowed');
+  }
+  return result as T;
+}
+
 function registerChanges(api: Api, db: GetDb, mail: MailAdmin): void {
   const beforeBody = () => checkChange(db, mail);
   const common = { ...changes, beforeBody };
@@ -46,38 +66,39 @@ function registerChanges(api: Api, db: GetDb, mail: MailAdmin): void {
     ...common,
     method: 'put',
     body: MailSettingsBody,
-    handler: async ({ principal, requestId, body }) => {
+    handler: async ({ principal, requestId, query, body }) => {
       const box = boxOf(mail);
-      const { settings, previous } = await settingsFor(db(), mail, body);
+      const edit = { seen: seenOf(query), isSaved: isSavedBy(principal.id, body, box) };
+      const { settings, previous } = await settingsFor(db(), mail, { body, ...edit });
       const input = toStore(body, settings.password, box);
       const actor = actorOf(principal, requestId);
-      const saved = await saveMailSettings(db(), actor, policy, input, previous);
-      if (saved === 'password_changed') {
-        throw new ApiError('conflict', 'The mail password changed. Reload the page and try again.');
-      }
-      if (saved === 'not_allowed') {
-        throw refusalOf('not_allowed');
-      }
-      mail.mailer.replace(settings);
+      const saved = done(await saveMailSettings(db(), actor, policy, input, { ...edit, previous }));
+      await mail.mailer.refresh();
       return describeMail(saved, box);
     },
   });
   api.route({
     ...common,
     method: 'delete',
-    handler: async ({ principal, requestId }) => {
-      const removed = await removeMailSettings(db(), actorOf(principal, requestId), policy);
-      if (removed === 'not_allowed') {
-        throw refusalOf('not_allowed');
-      }
-      mail.mailer.replace(undefined);
+    handler: async ({ principal, requestId, query }) => {
+      const actor = actorOf(principal, requestId);
+      done(await removeMailSettings(db(), actor, policy, seenOf(query)));
+      await mail.mailer.refresh();
       return describeMail(undefined, mail.box);
     },
   });
 }
 
-/** A single organisation's admin can manage the install's mail server. */
-export function registerMailRoutes(api: Api, db: GetDb, mail: MailAdmin): void {
+/**
+ * A single organisation's admin can manage the install's mail server. Every organisation has its own
+ * switch for the emails about new courses.
+ */
+export function registerMailRoutes(
+  api: Api,
+  db: GetDb,
+  mail: MailAdmin,
+  invites: InviteSetup,
+): void {
   const beforeBody = () => checkInstall(db);
   api.route({
     method: 'get',
@@ -92,4 +113,5 @@ export function registerMailRoutes(api: Api, db: GetDb, mail: MailAdmin): void {
   });
   registerChanges(api, db, mail);
   registerMailTest(api, db, mail, beforeBody);
+  registerCourseEmailRoutes(api, db, invites);
 }

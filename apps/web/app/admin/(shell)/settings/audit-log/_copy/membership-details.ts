@@ -6,6 +6,13 @@ const KEPT_BY: Readonly<Record<string, string>> = {
 export const counted = (count: string, one: string, many: string): string =>
   `${count} ${count === '1' ? one : many}`;
 
+const FILE_OF: Readonly<Record<string, string>> = {
+  all: 'Everyone, now or before',
+  finished: 'Only people who are done',
+  late: 'Only people who are overdue',
+  not_finished: 'Only people who are not done',
+};
+
 /** The lines about enrolling people and about the people in a group. */
 export const MEMBERSHIP_DETAILS: Readonly<Record<string, (value: string[]) => string>> = {
   keptBy: ([keeper = '']) => `Still enrolled by ${KEPT_BY[keeper] ?? keeper}`,
@@ -13,6 +20,9 @@ export const MEMBERSHIP_DETAILS: Readonly<Record<string, (value: string[]) => st
   updated: ([count = '']) => `${counted(count, 'person', 'people')} changed`,
   people: ([count = '']) => counted(count, 'person', 'people'),
   members: ([count = '']) => `Had ${counted(count, 'person', 'people')} in it`,
+  filter: ([filter = '']) => FILE_OF[filter] ?? `Only: ${filter}`,
+  rows: ([count = '']) => `${counted(count, 'person', 'people')} in the file`,
+  lines: ([count = '']) => `${counted(count, 'line', 'lines')} in the file`,
   existing: ([count = '']) => `${counted(count, 'person was', 'people were')} already here`,
 };
 

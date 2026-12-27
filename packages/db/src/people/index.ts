@@ -18,6 +18,7 @@ export {
   type ScimAttributes,
 } from './scim-read.js';
 export { learningOf, teamsOf, type LearningOfPerson, type TeamsOfPerson } from './summary.js';
+export { teamNamesOf } from './team-names.js';
 export {
   importPeople,
   listUnitNames,
