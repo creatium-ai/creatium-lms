@@ -25,6 +25,7 @@ section {
 .choices,
 section,
 li {
+  background: var(--surface-actionSecondary);
   border: var(--borderWidth-default) solid var(--border-default);
   border-radius: var(--corner-container);
 }
@@ -58,6 +59,8 @@ strong {
   display: block;
   font: var(--cardTitle);
   overflow-wrap: anywhere;
+}
+li small {
   margin-bottom: var(--space-sm);
 }
 li button {

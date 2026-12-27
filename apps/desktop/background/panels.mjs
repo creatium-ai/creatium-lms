@@ -54,7 +54,7 @@ export function today(site, bounds) {
   site.today?.webContents.send('refresh-today');
   const win = panel(site, 'today', 'Today and next', schedule, {
     width: 490,
-    height: 590,
+    height: 640,
     preload: path.resolve(import.meta.dirname, '../today/today'),
   });
   if (bounds) {
@@ -105,15 +105,15 @@ export function registerPanels() {
   });
   const scheduleAction = (name, handler) =>
     localAction('today-' + name, schedule + '.html', handler);
-  scheduleAction('list', async ({ data, monitor }) => ({
-    address: data.address,
-    rows: await monitor.list(),
+  scheduleAction('list', async (site) => ({
+    rows: await site.monitor.list(),
+    name: site.label || 'Your LMS',
   }));
   scheduleAction('open', ({ monitor }, key) => monitor.choose(key));
   scheduleAction('remind', ({ monitor }, key, at) => monitor.choose(key, at));
   scheduleAction('remove', ({ monitor }, key) => monitor.cancel(key));
-  localAction('get-reminders', editor + '.html', ({ data, monitor }) => ({
-    address: data.address,
+  localAction('get-reminders', editor + '.html', ({ label, monitor }) => ({
+    name: label || 'Your LMS',
     options: monitor.preferences(),
   }));
   localAction('save-reminders', editor + '.html', ({ monitor }, options) => monitor.save(options));

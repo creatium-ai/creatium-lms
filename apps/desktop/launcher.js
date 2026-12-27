@@ -45,11 +45,11 @@ async function connect(address) {
 async function refresh() {
   const addresses = await window.desktop.addresses();
   list.replaceChildren();
-  for (const address of addresses) {
+  for (const { address, name } of addresses) {
     const item = document.createElement('li');
     const link = document.createElement('button');
     link.type = 'button';
-    link.textContent = address;
+    link.textContent = name;
     link.addEventListener('click', () => connect(address));
     item.append(link);
     list.append(item);

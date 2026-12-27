@@ -2,6 +2,7 @@ import process from 'node:process';
 import { URL } from 'node:url';
 import { app, BrowserWindow, screen } from 'electron';
 import { createWindow, reveal } from '../windows.mjs';
+import { siteName } from '../site-name.mjs';
 import { Latest } from './shortcut.mjs';
 import { search } from './search.mjs';
 import { bindShortcut, configure, file, local } from './settings.mjs';
@@ -80,7 +81,7 @@ function prepare() {
     skipTaskbar: true,
     resizable: false,
     alwaysOnTop: true,
-    backgroundColor: '#ffffff',
+    backgroundColor: '#fdfbf7',
   });
   panel = win;
   win.on('close', (event) => {
@@ -107,9 +108,9 @@ function prepare() {
 }
 
 function reset() {
-  const title = selected?.win.webContents.getTitle() ?? '';
-  const name = title.includes(' · ') ? title.split(' · ').at(-1).slice(0, 80) : selected?.label;
-  panel.webContents.send('reset', name || app.name);
+  const page = selected?.win.webContents;
+  const name = page && siteName(page.getTitle(), page.getURL(), selected.origin);
+  panel.webContents.send('reset', name || 'Your LMS');
 }
 
 function show() {
@@ -135,8 +136,8 @@ function show() {
 }
 
 export function attachQuick(win, address) {
-  const { origin, host, pathname } = new URL(address);
-  const site = { win, origin, label: host + (pathname === '/' ? '' : pathname) };
+  const { origin } = new URL(address);
+  const site = { win, origin };
   sites.add(site);
   active = site;
   win.on('focus', () => {

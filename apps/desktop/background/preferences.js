@@ -6,9 +6,10 @@ const error = find('#error');
 const dialog = find('dialog');
 let selected;
 
-function row(address) {
+function row({ address, name }) {
   const item = find('template').content.firstElementChild.cloneNode(true);
-  item.querySelector('strong').textContent = address;
+  item.querySelector('strong').textContent = name;
+  item.querySelector('small').textContent = address;
   item.querySelector('.notify').onclick = () => api.notifications(address);
   item.querySelector('.remove').onclick = () => {
     selected = address;

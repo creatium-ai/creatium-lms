@@ -12,7 +12,7 @@ export function preferences(actions) {
   handle('preferences', () => ({
     startup: startup.read(),
     supported: startup.supported,
-    addresses: actions.addresses(),
+    addresses: actions.labels(),
   }));
   handle('startup', (_host, value) => startup.set(value));
   handle('add', () => actions.add());

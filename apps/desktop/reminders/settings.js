@@ -14,7 +14,7 @@ function refresh() {
 
 async function setup() {
   const saved = await window.reminders.read();
-  field('address').textContent = saved.address;
+  field('address').textContent = saved.name || 'Your LMS';
   for (const key of options) {
     field(key).checked = saved.options[key];
   }

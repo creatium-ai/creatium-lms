@@ -1,6 +1,6 @@
 import path from 'node:path';
 import process from 'node:process';
-import { pathToFileURL, URL } from 'node:url';
+import { pathToFileURL } from 'node:url';
 import { app, ipcMain, Menu } from 'electron';
 import { checkUpdates } from './updates/desktop.mjs';
 import { attachQuick, quickMenu, registerQuick } from './quick/desktop.mjs';
@@ -45,12 +45,7 @@ async function connect(value) {
   }
   let win = sites.get(address);
   if (!win) {
-    win = createWindow(
-      new URL(address).host + ' — ' + app.name,
-      undefined,
-      {},
-      background.partition(address),
-    );
+    win = createWindow(app.name, undefined, {}, background.partition(address));
     pending = win;
     const success = await loadSite(win, address);
     pending = undefined;
@@ -134,7 +129,7 @@ if (!app.requestSingleInstanceLock()) {
     registerCalendar(sites);
     fromLauncher('app-name', () => app.name);
     fromLauncher('connect', connect);
-    fromLauncher('addresses', () => background.addresses());
+    fromLauncher('addresses', () => background.labels());
     background.start();
     registerQuick(selectSite, chooser);
   });

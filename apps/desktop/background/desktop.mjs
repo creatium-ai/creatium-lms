@@ -1,8 +1,8 @@
 import path from 'node:path';
 import process from 'node:process';
-import { URL } from 'node:url';
 import { setInterval } from 'node:timers';
 import { app, net, powerMonitor, session } from 'electron';
+import { watchName } from '../site-name.mjs';
 import { openSaved } from './open.mjs';
 import { createTray } from './tray.mjs';
 import { closePanels, owner, registerPanels, today } from './panels.mjs';
@@ -50,7 +50,7 @@ export class Background {
     this.settings = preferences({
       add: this.select,
       find: (address) => this.#sites.get(address),
-      addresses: () => this.addresses(),
+      labels: () => this.labels(),
       remove: (address) => this.remove(address),
     });
     if (!temporary) {
@@ -112,6 +112,13 @@ export class Background {
     return [...this.#sites.keys()];
   }
 
+  labels() {
+    return [...this.#sites].map(([address, site], index) => ({
+      address,
+      name: site.label || 'Your LMS' + (this.#sites.size > 1 ? ' ' + (index + 1) : ''),
+    }));
+  }
+
   active() {
     return this.#sites.get(this.data.active) ?? this.#sites.values().next().value;
   }
@@ -143,6 +150,7 @@ export class Background {
     }
     const site = this.#sites.get(address);
     site.window = win;
+    watchName(win, site);
     owner(win, site);
     const focus = () => {
       this.data.active = address;
@@ -172,9 +180,12 @@ export class Background {
         this.badge();
       },
       pause: () => this.data.pause,
-      close: () => closePanels(site),
+      close: () => {
+        site.label = undefined;
+        closePanels(site);
+      },
       open: (route) => this.open(site, route),
-      show: (title, click) => notify(title, new URL(data.address).host, click),
+      show: (title, click) => notify(title, site.label || 'Your LMS', click),
     });
     site.unsubscribe = watchAccount(site);
   }
