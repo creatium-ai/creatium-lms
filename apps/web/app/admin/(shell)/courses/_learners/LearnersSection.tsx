@@ -26,12 +26,13 @@ import { useLearnerList } from './useLearnerList';
 type LearnerList = ReturnType<typeof useLearnerList>;
 
 interface LearnersProps {
+  courseId: string;
   view: Listed;
   list: LearnerList;
   actions?: LearnerActions;
 }
 
-function Learners({ view, list, actions }: LearnersProps): JSX.Element {
+function Learners({ courseId, view, list, actions }: LearnersProps): JSX.Element {
   const { pending, list: rows, go } = list.pages;
   const none = view.rows.length === 0;
   const [seen, setSeen] = useState<string | null>(null);
@@ -46,7 +47,14 @@ function Learners({ view, list, actions }: LearnersProps): JSX.Element {
       ) : (
         <LearnersList rows={view.rows} busy={pending} onOpen={({ key }) => setSeen(key)} />
       )}
-      {open ? <LearnerDialog row={open} actions={actions} onClose={() => setSeen(null)} /> : null}
+      {open ? (
+        <LearnerDialog
+          courseId={courseId}
+          row={open}
+          actions={actions}
+          onClose={() => setSeen(null)}
+        />
+      ) : null}
       {view.after === null && view.next === null ? null : (
         <Pager
           label={C.pages}
@@ -161,7 +169,11 @@ export function LearnersSection(props: LearnersSectionProps): JSX.Element {
       {view.kind === 'problem' ? (
         <SectionProblem text={learnersProblem(view.problem)} />
       ) : (
-        <Learners {...{ view, list }} actions={abilities.remove ? actions : undefined} />
+        <Learners
+          courseId={course.id}
+          {...{ view, list }}
+          actions={abilities.remove ? actions : undefined}
+        />
       )}
       <PersonDates courseId={course.id} view={view} actions={actions} />
       <ConfirmDialog

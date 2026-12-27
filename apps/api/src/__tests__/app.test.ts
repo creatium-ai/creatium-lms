@@ -415,6 +415,10 @@ describe('the routes', () => {
       'delete /me/calendar-link': 'signed-in',
       'get /progress/courses': { permission: 'progress.read', over: 'unit' },
       'get /progress/courses/:courseId/learners': { permission: 'progress.read', over: 'unit' },
+      'get /progress/courses/:courseId/learners/:userId/lessons': {
+        permission: 'progress.read',
+        over: 'unit',
+      },
       'get /progress/courses/:courseId/learners/export': {
         permission: 'progress.read',
         over: 'unit',

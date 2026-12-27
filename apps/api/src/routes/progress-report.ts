@@ -30,6 +30,7 @@ import { learnersPage, progressPage } from '../progress/learners-page.js';
 import { mustSee, mustSeeAmong } from '../progress/must-see.js';
 import { coursePage } from './course-page.js';
 import { EnrolmentListKey } from './course-shapes.js';
+import { registerLessonHistory } from './lesson-history.js';
 import { courseLearnersTool, courseProgressTool, personProgressTool } from './progress-tools.js';
 
 // Someone who holds it over a unit reads about the people in it and below it, and nobody else:
@@ -162,6 +163,7 @@ function registerPersonReport(api: Api, db: () => Database): void {
 
 export function registerProgressReportRoutes(api: Api, db: () => Database): void {
   registerCourseReports(api, db);
+  registerLessonHistory(api, db);
   registerLearnersFile(api, db);
   registerAllLearnersFile(api, db);
   registerPersonReport(api, db);
