@@ -3,7 +3,7 @@ import type { Course, ErrorBody } from '@open-lms/contracts';
 import { type Answer } from './answers.ts';
 import { BROKEN_REQUEST_ID } from './personas.ts';
 
-const LIMIT = 500;
+const LIMIT = 200;
 const FULL: ErrorBody = {
   error: {
     code: 'company_categories_limit',

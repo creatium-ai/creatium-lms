@@ -17,9 +17,9 @@ it.each([
   ],
   [
     'categories',
-    500,
+    200,
     undefined,
-    'This LMS has a limit of 500 course categories. Deleted courses count until they are gone for good. Choose a category that is there.',
+    'This LMS has a limit of 200 course categories. Deleted courses count until they are gone for good. Choose a category that is there.',
   ],
 ] as const)('says the limit of %s (%i, %s refused)', (kind, limit, refused, message) => {
   expect(companyLimitMessage(kind, limit, refused)).toBe(message);

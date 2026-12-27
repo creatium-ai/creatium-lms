@@ -145,13 +145,13 @@ describe('callAdminApi: a refusal', () => {
 
   it('has the words for too many course categories, and says that it is about those', async () => {
     const { error } = failure('company_categories_limit');
-    const result = await ask(answering(409, { error: { ...error, limit: 500 } }));
+    const result = await ask(answering(409, { error: { ...error, limit: 200 } }));
     expect(result).toEqual({
       ok: false,
       kind: 'conflict',
       companyLimit: {
         kind: 'company_limit',
-        message: companyLimitMessage('categories', 500),
+        message: companyLimitMessage('categories', 200),
         of: 'categories',
       },
     });

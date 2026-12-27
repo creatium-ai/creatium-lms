@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { openWorld, type Actor, type World } from '../../__tests__/world.js';
 
-const LIMIT = 500;
+const LIMIT = 200;
 const FILE = [
   'course,description,category,module,lesson,kind,address',
   'Water,,One too many,,Three,,https://example.org/a',
@@ -33,7 +33,7 @@ async function sendFile() {
   return send(`/courses/spreadsheet?send=${checked?.send}&seen=${checked?.seen}`);
 }
 
-describe('a company with 500 categories', () => {
+describe('a company with 200 categories', () => {
   const WAYS = {
     'a new course': () =>
       author.call('post', '/courses', { title: 'New', category: 'One too many' }),
@@ -51,7 +51,7 @@ describe('a company with 500 categories', () => {
       code: 'company_categories_limit',
       limit: LIMIT,
       message:
-        'This LMS has a limit of 500 course categories. Deleted courses count until they are gone for good. Choose a category that is there.',
+        'This LMS has a limit of 200 course categories. Deleted courses count until they are gone for good. Choose a category that is there.',
     });
   });
 

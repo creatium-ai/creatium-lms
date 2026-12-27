@@ -5,7 +5,7 @@ import { courses } from '../schema.js';
 import { holdAnyCategory, holdCategoriesAlone } from './category-lock.js';
 
 /** How many a company can have. The lists and the picker show all of them at once. */
-export const MAX_COURSE_CATEGORIES = 500;
+export const MAX_COURSE_CATEGORIES = 200;
 
 type Names = readonly (string | null | undefined)[];
 

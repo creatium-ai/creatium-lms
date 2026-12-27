@@ -204,11 +204,11 @@ describe('importing', () => {
 
   it('says that nothing was saved when the categories of the file are too many', async () => {
     await checked();
-    const tooMany = { ...refusal('company_categories_limit'), limit: 500 };
+    const tooMany = { ...refusal('company_categories_limit'), limit: 200 };
     vi.mocked(sendImport).mockResolvedValue(tooMany);
     save();
     const said = (await screen.findByRole('alert')).textContent;
-    expect(said).toContain('Nothing was saved. This LMS has a limit of 500 course categories.');
+    expect(said).toContain('Nothing was saved. This LMS has a limit of 200 course categories.');
   });
 
   it('holds the page back while courses are being saved', async () => {
@@ -285,10 +285,10 @@ describe('when the answer is lost', () => {
   });
 
   it('says the same when it settles on too many categories: the file is looked for first', async () => {
-    await importWith([lost, { ...refusal('company_categories_limit'), limit: 500 }]);
+    await importWith([lost, { ...refusal('company_categories_limit'), limit: 200 }]);
     await act(() => vi.advanceTimersByTimeAsync(10_000));
     const said = screen.getByRole('alert').textContent;
-    expect(said).toContain('Nothing was saved. This LMS has a limit of 500 course categories.');
+    expect(said).toContain('Nothing was saved. This LMS has a limit of 200 course categories.');
     expect(said).not.toContain(C.UNSURE);
   });
 
