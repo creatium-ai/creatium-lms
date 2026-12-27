@@ -45,7 +45,9 @@ test('a deleted course is found under Status and comes back as a draft', async (
     .poll(() => page.evaluate(() => document.activeElement?.textContent))
     .toContain('is back as a draft');
   await expectSound(page);
-  expect(await courseRequests(request, token)).toContain(`POST /deleted-courses/${id}/restore`);
+  expect((await courseRequests(request, token)).join()).toContain(
+    `POST /deleted-courses/${id}/restore?deletion=`,
+  );
 
   await deleted.courses.link('Open the course').click();
   await expect(deleted.courses.heading(FORKLIFT)).toBeVisible();
