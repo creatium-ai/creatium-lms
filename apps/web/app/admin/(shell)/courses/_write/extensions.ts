@@ -11,6 +11,7 @@ import { FindWords } from './find';
 import { PageFootnoteNode, PageMathNode } from './inline-parts';
 import { LineMark } from './line-here';
 import { itemKeys, LineLooks } from './line-look';
+import { PagePackageNode } from './package-node';
 import { PageButtonNode, PageNoteNode, PagePicture, PageVideoNode } from './nodes';
 import { WORD_MARKS } from './word-marks';
 import { WRITE_COPY } from './write-copy';
@@ -46,6 +47,7 @@ export const EXTENSIONS = [
   PagePicture,
   PageVideoNode,
   PageEmbedNode,
+  PagePackageNode,
   PageButtonNode,
   PageNoteNode,
   PageMathNode,

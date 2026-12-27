@@ -65,9 +65,8 @@ function registerCourseReports(api: Api, db: () => Database): void {
   });
 
   /**
-   * The people of a course and how far they are: everyone ever enrolled, or only those who
-   * finished, did not, or are late, and only those of one team or one group. Reports and
-   * certificates read it.
+   * Reports and certificates use this list of everyone ever enrolled in the course.
+   * Readers can filter by progress, team or group.
    */
   api.route({
     method: 'get',
