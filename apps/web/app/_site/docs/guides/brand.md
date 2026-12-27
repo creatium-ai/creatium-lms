@@ -32,12 +32,12 @@ Keycloak draws this page. Open the `lms` realm's settings in its console and set
 
 ## A coach on the home page
 
-Learners see a coach with a **Talk to your coach** button. It opens your coach in a new tab.
+Learners see a coach with a **Talk to your coach** button. It opens your coach beside the page.
 
-| Setting           | What it is                                                     |
-| ----------------- | -------------------------------------------------------------- |
-| `LMS_COACH_URL`   | The https address the button opens. Without it, no coach shows |
-| `LMS_COACH_NAME`  | The coach's name                                               |
-| `LMS_COACH_IMAGE` | The https address of the coach's picture                       |
+| Setting           | What it is                                                                                  |
+| ----------------- | ------------------------------------------------------------------------------------------- |
+| `LMS_COACH_URL`   | The https address the button opens. Without it, the coach says that it is not connected yet |
+| `LMS_COACH_NAME`  | The coach's name                                                                            |
+| `LMS_COACH_IMAGE` | The https address of the coach's picture                                                    |
 
 On Kubernetes, these are `learner.name`, `learner.logo`, `learner.logoOnLight` and `learner.coach` in the chart.

@@ -1,6 +1,6 @@
 # Settings
 
-Every setting is a line in one file, `.env`. The full list, with a comment on each, is `.env.example` in the repo.
+On your own server, every setting is a line in one file, `.env`. The full list, with a comment on each, is `.env.example` in the repo.
 
 ## Needed
 
