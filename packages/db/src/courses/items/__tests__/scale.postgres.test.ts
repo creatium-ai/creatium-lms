@@ -147,13 +147,13 @@ describe.skipIf(!url)(`${ITEMS} items and ${PEOPLE} people`, { timeout: 180_000 
        group by e.user_id having count(*) = $3 limit 1`,
       [who.courseId, who.id, DONE],
     );
-    const request = { ...who, userId: rows[0].user_id, typed: 'guide', skip: 0, limit: 10 };
+    const request = { ...who, userId: rows[0].user_id, typed: 'guide', limit: 10 };
     for (const inOrder of [false, true]) {
       await db.update(courses).set({ inOrder }).where(eq(courses.id, who.courseId));
       const each: number[] = [];
       for (let round = 0; round < 21; round += 1) {
         const started = performance.now();
-        expect((await searchMyLessons(db, request)).items).toHaveLength(10);
+        expect((await searchMyLessons(db, request))?.items).toHaveLength(10);
         each.push(performance.now() - started);
       }
       each.sort((a, b) => a - b);

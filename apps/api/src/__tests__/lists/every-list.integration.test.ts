@@ -133,15 +133,7 @@ describe('a cursor in another place', () => {
   });
 });
 
-const changing = LISTS.filter(({ route }) => route in CHANGES);
-
-it('changes every list but the one whose pages are counted from the first row', () => {
-  // A lesson that goes moves the ones after it up, so the first of the next page is left out.
-  const left = LISTS.filter((list) => !changing.includes(list)).map(({ route }) => route);
-  expect(left).toEqual(['/me/lesson-search']);
-});
-
-describe.each(changing)('$route, changed between two pages', (list) => {
+describe.each(LISTS)('$route, changed between two pages', (list) => {
   const { move, startsAgain, remove, add } = CHANGES[list.route];
 
   // Each case finds the company as it was made, whatever a case before it moved or removed. The log
@@ -185,7 +177,7 @@ describe.each(changing)('$route, changed between two pages', (list) => {
     async (to) => {
       await expectTheOthersOnce(async (page) => {
         const last = page.slice(-1);
-        await run(move!(last[0], to));
+        await run(move!(last[0], to, company));
         return last;
       });
     },
@@ -193,7 +185,7 @@ describe.each(changing)('$route, changed between two pages', (list) => {
 
   it.runIf(startsAgain)('says so when it cannot go on after the last one shown', async () => {
     const { ids, next } = await pageOf(company, list, PAGE);
-    await run(move!(ids.at(-1)!, 'last'));
+    await run(move!(ids.at(-1)!, 'last', company));
     const res = await answerOf(company, list, { ...PAGE, cursor: next });
     expect(res.status).toBe(400);
     expect(ErrorBody.parse(res.body).error.details).toMatchObject([{ path: 'query.cursor' }]);
