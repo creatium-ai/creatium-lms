@@ -236,6 +236,18 @@ it('offers only to turn them off while they are on and no email can go out', () 
   }
 });
 
+it('keeps the days apart from a note above them, and moves nothing without one', () => {
+  const space = () => {
+    const days = screen.getByRole('group', { name: /^Before/ }).parentElement!;
+    return getComputedStyle(days).marginTop || '0px';
+  };
+  show();
+  expect(space()).toBe('0px');
+  cleanup();
+  show({ problem: 'no_email' });
+  expect(space()).toBe('20px');
+});
+
 it('says when reminders did not go out', () => {
   show({ notSent: 3 });
   expect(screen.getByText(/An email to 3 people has not gone out/)).toBeTruthy();
