@@ -285,6 +285,24 @@ describe('changing a course', () => {
       ['it never arrived', 'Safety', { category: 'Sales', updatedAt: OPENED_AT }, 'Safety'],
       ['it had arrived', 'Safety', { category: 'Safety', updatedAt: LATER }, undefined],
       [
+        'it had arrived and is stored with one space',
+        'Fire  safety',
+        { category: 'Fire safety', updatedAt: LATER },
+        undefined,
+      ],
+      [
+        'it had arrived in a category that reads the same',
+        'fire safety',
+        { category: 'Fire  Safety', updatedAt: LATER },
+        undefined,
+      ],
+      [
+        'it never arrived and changes only a capital',
+        'sales',
+        { category: 'Sales', updatedAt: OPENED_AT },
+        'sales',
+      ],
+      [
         'it never arrived and was put back',
         'Sales',
         { category: 'Sales', updatedAt: OPENED_AT },
