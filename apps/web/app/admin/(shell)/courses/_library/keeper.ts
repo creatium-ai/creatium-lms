@@ -97,6 +97,14 @@ export class Keeper {
     }
     const about = id === null ? { key: this.key } : seenUpdatedAt && { seenUpdatedAt };
     const result = await send({ id, ...about, ...changes });
+    await this.answered(changes, result, seenUpdatedAt);
+  }
+
+  private async answered(
+    changes: Partial<Written>,
+    result: KeepPageResult,
+    seenUpdatedAt?: string,
+  ): Promise<void> {
     // Without an answer it may not have arrived, so the next one is checked the same way.
     if (result.kind !== 'unreachable') {
       this.seenUpdatedAt = undefined;
