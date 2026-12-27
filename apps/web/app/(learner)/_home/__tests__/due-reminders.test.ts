@@ -53,7 +53,7 @@ describe('reminders on Home', () => {
       null,
     );
     expect(remindersFor(four, today).map(({ id }) => id)).toEqual(['1', '2', '3']);
-    expect(remindersFor(four, today)[2].description).toBe('Due in 3 days, January 3');
+    expect(remindersFor(four, today)[2]?.description).toBe('Due in 3 days, January 3');
   });
   it('sends the active course to the next lesson and another to its own course', () => {
     const active: HomeCourse = {
@@ -81,7 +81,7 @@ describe('reminders on Home', () => {
     const now = Date.parse('2026-12-31T23:59:59.999Z');
     expect(nextMidnight(now)).toBe(1);
     const row = dueCourses([card('A', late)], null);
-    expect(remindersFor(row, utcDay(now + 1))[0].description).toBe(
+    expect(remindersFor(row, utcDay(now + 1))[0]?.description).toBe(
       '2 days late, was due December 30',
     );
   });

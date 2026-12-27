@@ -35,7 +35,9 @@ it('shows each course only once and takes the learner to the selected course', (
     <HomeReminders courses={[second, first, first]} today={utcDay(now)} />,
   );
   expect(page.getAllByRole('listitem')).toHaveLength(2);
-  expect(page.getAllByRole('listitem')[0].textContent).toContain('1 day late, was due December 26');
+  expect(page.getAllByRole('listitem')[0]?.textContent).toContain(
+    '1 day late, was due December 26',
+  );
   expect(page.getByText('Due tomorrow, December 28')).toBeTruthy();
   fireEvent.click(page.getByRole('button', { name: 'Continue Code of conduct' }));
   expect(push).toHaveBeenCalledWith(first.href);
