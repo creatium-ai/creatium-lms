@@ -4,6 +4,7 @@ import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { type CourseKindName, type CourseRow } from '../authoring.js';
 import { linkColumns } from '../content-values.js';
+import { notDeleted } from '../not-deleted.js';
 import { isCourseStarted } from '../started.js';
 import { canBeFirstItem, type StoredItem } from './values.js';
 
@@ -114,7 +115,9 @@ export const findCourseModules = (
       const [course] = await tx
         .select()
         .from(courses)
-        .where(and(eq(courses.id, courseId), eq(courses.organisationId, organisationId)));
+        .where(
+          and(eq(courses.id, courseId), eq(courses.organisationId, organisationId), notDeleted),
+        );
       return course && readModules(tx, course);
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' },

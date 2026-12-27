@@ -1,6 +1,7 @@
 import { and, desc, eq, isNotNull, sql } from 'drizzle-orm';
 import { hasText } from '../search-text.js';
 import { type CourseRow } from '../courses/authoring.js';
+import { notDeleted, notDeletedIn } from '../courses/not-deleted.js';
 import { toPage, type Page } from '../courses/paging.js';
 import { timeText } from '../courses/raw.js';
 import { courses, videos } from '../schema.js';
@@ -19,10 +20,12 @@ export interface UploadedVideo {
 
 // By hand, as the library's own count. Both read the courses of one organisation.
 const usedInCourses = sql<number>`(select count(*)::int from (
-  select other.id from courses other
-  where other.organisation_id = courses.organisation_id and other.video_id = courses.video_id
-    and other.id <> courses.id
-  union select used.course_id from course_items used where used.video_id = courses.video_id
+  select c.id from courses c
+  where c.organisation_id = courses.organisation_id and c.video_id = courses.video_id
+    and c.id <> courses.id and ${notDeletedIn('c')}
+  union select used.course_id from course_items used
+  join courses c on c.id = used.course_id and ${notDeletedIn('c')}
+  where used.video_id = courses.video_id
 ) others)`;
 
 /** One more than the limit, newest first, with how many fit the search over all pages. */
@@ -31,6 +34,7 @@ async function uploadRows(db: Database, filter: LibraryFilter) {
   const fits = and(
     eq(courses.organisationId, filter.organisationId),
     isNotNull(courses.videoId),
+    notDeleted,
     filter.search ? hasText(courses.title, filter.search) : undefined,
   );
   const further = after

@@ -159,7 +159,7 @@ describe('uploading a video for a module', () => {
     expect((await author.call('delete', `/courses/${courseId}`)).status).toBe(200);
     const gone = await complete(orphan);
     expect(seen(gone)).toEqual([404, 'not_found']);
-    expect(said(gone)).toBe('The course of this upload is no longer there');
+    expect(said(gone)).toMatch(/given up/);
     expect([await stateOf(toItem), await stateOf(orphan)]).toEqual(['deleting', 'deleting']);
   });
 

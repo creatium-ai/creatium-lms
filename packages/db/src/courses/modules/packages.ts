@@ -4,18 +4,19 @@ import * as schema from '../../schema.js';
 import { changeCourse, type CourseChangeResult, type CourseRow } from '../authoring.js';
 import { recordDetached } from '../change-records.js';
 import { settleCourse } from '../items/total.js';
+import { type DeletionSeen, isDeletedSince } from '../last-deletion.js';
+import { notDeleted } from '../not-deleted.js';
 import { holdForItems } from './publish.js';
 import { nextRevision } from './revision.js';
 import { type CourseItemRow, itemColumns } from './values.js';
 
-const { attempts, courseItems, courseModules, MAX_COURSE_ITEMS, MAX_MODULE_ITEMS } = schema;
+const { attempts, courseItems, courses, courseModules, MAX_COURSE_ITEMS, MAX_MODULE_ITEMS } =
+  schema;
 
 /** Where an upload goes in a course made of modules: a new item at the end, or an item's place. */
 export type PackageTarget = { moduleId: string } | { itemId: string };
 
-export interface PackagePlace {
-  organisationId: string;
-  courseId: string;
+export interface PackagePlace extends DeletionSeen {
   kind: 'scorm' | 'cmi5';
   /** What the package calls itself: a new item is called that. */
   title: string;
@@ -189,6 +190,21 @@ async function placeInItem(
 /** The content of a course without modules, which is also the item under the course's own id. */
 async function placeInCourse(tx: Transaction, place: PackagePlace): Promise<PlacedPackage> {
   const { organisationId, courseId, kind, actor } = place;
+  // `changeCourse` asks for the same row, which is ours by then.
+  // No key update, as there: a rule that enrols someone in it holds the company, asked for next.
+  const theCourse = and(
+    eq(courses.id, courseId),
+    eq(courses.organisationId, organisationId),
+    notDeleted,
+  );
+  const [held] = await tx
+    .select({ id: courses.id })
+    .from(courses)
+    .where(theCourse)
+    .for('no key update');
+  if (!held || (await isDeletedSince(tx, place))) {
+    return { status: 'not_found' };
+  }
   const content = { kind, contentUrl: null, completionRule: 'content_reports' } as const;
   const changed = await changeCourse(tx, organisationId, courseId, { content }, actor);
   return changed.status === 'updated'
@@ -206,7 +222,7 @@ export async function placePackage(tx: Transaction, place: PackagePlace): Promis
     return placeInCourse(tx, place);
   }
   const course = await holdForItems(tx, organisationId, courseId);
-  if (!course) {
+  if (!course || (await isDeletedSince(tx, place))) {
     return { status: 'not_found' };
   }
   if (course.hasModules) {

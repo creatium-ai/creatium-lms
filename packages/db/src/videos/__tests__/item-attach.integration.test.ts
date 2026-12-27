@@ -25,7 +25,8 @@ import { reportProgress } from '../../courses/progress.js';
 import { addScormPackage } from '../../courses/scorm/index.js';
 import { newPackage } from '../../__tests__/scorm-seeds.js';
 import * as schema from '../../schema.js';
-import { attachVideo, findAttachedItem, type ProbedVideo } from '../attach.js';
+import { attachVideo, type ProbedVideo } from '../attach.js';
+import { findAttachedItem } from '../attached.js';
 import { claimVideoGarbage } from '../sweep.js';
 import { claimCompletion, endVideoUpload, listVideoUploads, startVideoUpload } from '../uploads.js';
 

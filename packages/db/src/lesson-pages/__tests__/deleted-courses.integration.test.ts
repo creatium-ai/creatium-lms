@@ -1,0 +1,115 @@
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { seedCourse, unnamed } from '../../__tests__/course-seeds.js';
+import { seedItem, seedModule } from '../../__tests__/module-seeds.js';
+import { PAGE_ITEM, pageDoc, seedPage, seedPicture } from '../../__tests__/page-seeds.js';
+import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
+import { deleteCourse } from '../../courses/delete.js';
+import { restoreCourse } from '../../courses/restore.js';
+import * as schema from '../../schema.js';
+import {
+  addPage,
+  findLessonPicture,
+  findPage,
+  haveAllPages,
+  pageRevisions,
+  savePage,
+} from '../index.js';
+
+let t: OpenTestDb;
+let org: string;
+beforeAll(async () => {
+  t = await openTestDb();
+  org = await seedOrganisation(t.db);
+});
+afterAll(() => t.close());
+
+type Seeded = Awaited<ReturnType<typeof seedPage>>;
+
+async function courseWith(pageId: string): Promise<string> {
+  const draft = { published: false, kind: null, contentUrl: null, completionRule: null } as const;
+  const courseId = await seedCourse(t.db, org, draft);
+  const module = await seedModule(t.db, { organisationId: org, courseId });
+  await seedItem(t.db, module, 0, { ...PAGE_ITEM, pageId });
+  return courseId;
+}
+async function inDeletedCourse() {
+  const page = await seedPage(t.db, org);
+  const courseId = await courseWith(page.pageId);
+  expect(await deleteCourse(t.db, unnamed(org), courseId)).toBe('deleted');
+  return { ...page, courseId };
+}
+
+const written = (pictureIds: string[] = []) => ({ doc: pageDoc('New', pictureIds), pictureIds });
+const save = async (id: string, pictureIds?: string[]) =>
+  (await savePage(t.db, org, { id, revision: 1 }, written(pictureIds))).status;
+const add = async (pictureId: string) => (await addPage(t.db, org, written([pictureId]))).status;
+
+/** Every way to come to a page, and to the picture in it. */
+const reached = async ({ pageId, pictureId }: Seeded) => ({
+  read: (await findPage(t.db, org, pageId)) !== undefined,
+  named: await haveAllPages(t.db, org, [pageId]),
+  revision: (await pageRevisions(t.db, org, [pageId])).has(pageId),
+  picture: (await findLessonPicture(t.db, org, pictureId)) !== undefined,
+  pictureUsed: (await add(pictureId)) === 'saved',
+  saved: (await save(pageId)) === 'saved',
+});
+const every = (is: boolean) => ({
+  read: is,
+  named: is,
+  revision: is,
+  picture: is,
+  pictureUsed: is,
+  saved: is,
+});
+
+describe('the page of a deleted course', () => {
+  it('is out of reach, and so is its picture', async () => {
+    expect(await reached(await inDeletedCourse())).toEqual(every(false));
+  });
+
+  it('is answered as a page that nobody has', async () => {
+    const { pageId } = await inDeletedCourse();
+    expect(await save(pageId)).toBe('not_found');
+    expect(await save(randomUUID())).toBe('not_found');
+  });
+
+  it('is back with the course, with the words it had', async () => {
+    const page = await inDeletedCourse();
+    expect(await save(page.pageId)).toBe('not_found');
+    await restoreCourse(t.db, unnamed(org), page.courseId);
+    const { doc } = (await findPage(t.db, org, page.pageId)) ?? {};
+    expect(doc).toEqual(pageDoc('Real words', [page.pictureId]));
+    expect(await reached(page)).toEqual(every(true));
+  });
+
+  it('can be read for as long as the library has it, too', async () => {
+    const page = await inDeletedCourse();
+    const item = { ...PAGE_ITEM, organisationId: org, pageId: page.pageId };
+    await t.db.insert(schema.libraryItems).values(item);
+    expect(await reached(page)).toEqual(every(true));
+  });
+});
+
+describe('a page and a picture that no deleted course has', () => {
+  it('are found before a lesson names them', async () => {
+    expect(await reached(await seedPage(t.db, org))).toEqual(every(true));
+    const pictureId = await seedPicture(t.db, org);
+    expect(await findLessonPicture(t.db, org, pictureId)).toBeDefined();
+    expect(await add(pictureId)).toBe('saved');
+  });
+
+  it('are found in a course that is there', async () => {
+    const page = await seedPage(t.db, org);
+    await courseWith(page.pageId);
+    expect(await reached(page)).toEqual(every(true));
+  });
+});
+
+it('shows a picture that a page elsewhere has as well', async () => {
+  const { pictureId } = await inDeletedCourse();
+  const copy = { organisationId: org, doc: pageDoc('Copy', [pictureId]), pictureIds: [pictureId] };
+  await t.db.insert(schema.lessonPages).values(copy);
+  expect(await findLessonPicture(t.db, org, pictureId)).toBeDefined();
+  expect(await add(pictureId)).toBe('saved');
+});

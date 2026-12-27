@@ -177,7 +177,7 @@ async function send(server: Server, ask: Ask, things: Things): Promise<Reply> {
 }
 
 /** The ids a request names, found by watching which ones it reads. */
-function namesIn(ask: Ask, things: Things): (keyof Things)[] {
+export function namesIn(ask: Ask, things: Things): (keyof Things)[] {
   const read = new Set<keyof Things>();
   const watched = new Proxy(things, {
     get: (all, name: keyof Things) => {
@@ -192,10 +192,15 @@ function namesIn(ask: Ask, things: Things): (keyof Things)[] {
 /**
  * Two organisations with a row in every table, and an app whose caller is an admin of the first.
  * Every request is undone, so each one meets the same rows. `whileAlone` runs before the second
- * organisation is there.
+ * organisation is there, with what the first one has.
  */
 export async function openTwoOrganisations(
-  whileAlone: (ask: (one: Ask) => Promise<Reply>, db: Db, org: string) => Promise<void>,
+  whileAlone: (
+    ask: (one: Ask) => Promise<Reply>,
+    db: Db,
+    org: string,
+    mine: Things,
+  ) => Promise<void>,
 ) {
   const t = await openTestDb();
   let current: Db = t.db;
@@ -231,7 +236,7 @@ export async function openTwoOrganisations(
       });
     return seen!;
   }
-  await whileAlone((one) => undone(before, one, mine, (reply) => reply), t.db, mineOrg);
+  await whileAlone((one) => undone(before, one, mine, (reply) => reply), t.db, mineOrg, mine);
 
   // A new one, because the API keeps some answers for a while.
   const server = await start();
@@ -255,9 +260,15 @@ export async function openTwoOrganisations(
       return { reply, mine: await rows(mineOrg), theirs: await rows(theirOrg) };
     });
 
+  /** Sends it with other ids of some things. An id in an answer is `it`. */
+  async function askNaming(one: Ask, ids: Partial<Things>): Promise<Outcome> {
+    const got = await ask(one, { ...mine, ...ids });
+    const text = Object.values(ids).reduce((all, id) => all.replaceAll(id, 'it'), got.reply.text);
+    return { ...got, reply: { ...got.reply, text } };
+  }
+
   /**
-   * Sends it again for each id it names, with that one id swapped, and then with all of them. An
-   * id in an answer is `it`.
+   * Sends it again for each id it names, with that one id swapped, and then with all of them.
    */
   async function swapEach(one: Ask): Promise<Swapped[]> {
     const swapped: Swapped[] = [];
@@ -267,12 +278,8 @@ export async function openTwoOrganisations(
       sets.push(names);
     }
     for (const some of sets) {
-      const naming = async (idOf: (name: keyof Things) => string) => {
-        const ids = some.map((name) => [name, idOf(name)] as const);
-        const got = await ask(one, { ...mine, ...Object.fromEntries(ids) });
-        const text = ids.reduce((all, [, id]) => all.replaceAll(id, 'it'), got.reply.text);
-        return { ...got, reply: { ...got.reply, text } };
-      };
+      const naming = (idOf: (name: keyof Things) => string) =>
+        askNaming(one, Object.fromEntries(some.map((name) => [name, idOf(name)])));
       swapped.push({
         name: some.join(' and '),
         own: await naming((name) => mine[name]),
@@ -286,6 +293,7 @@ export async function openTwoOrganisations(
   return {
     server,
     ask,
+    askNaming,
     swapEach,
     theirRows,
     /** The caller's rows that hold an id only the other organisation has. */

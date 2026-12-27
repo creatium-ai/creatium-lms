@@ -14,6 +14,8 @@ export type Cmi5PackageRow = typeof cmi5Packages.$inferSelect;
 export interface NewCmi5Package {
   id: string;
   courseId: string;
+  /** What `lastDeletionOf` gave before the upload was read. */
+  deletionSeen?: string | null;
   /** Its place in a course made of modules. */
   target?: PackageTarget;
   title: string;
@@ -51,7 +53,7 @@ export async function addCmi5Package(
   actor: AuditActor,
   added: NewCmi5Package,
 ): Promise<AddCmi5PackageResult> {
-  const { files, target: _target, ...values } = added;
+  const { files, target: _target, deletionSeen: _seen, ...values } = added;
   return db.transaction(async (tx) => {
     const { organisationId } = actor;
     const placed = await placePackage(tx, { ...added, organisationId, actor, kind: 'cmi5' });

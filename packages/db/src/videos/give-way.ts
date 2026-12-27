@@ -3,6 +3,7 @@ import { type Transaction } from '../audit.js';
 import { isBusy } from '../change-by-hand.js';
 import { holdCompanyStorage } from '../company-storage.js';
 import { type CourseRow } from '../courses/authoring.js';
+import { notDeleted } from '../courses/not-deleted.js';
 import { courses } from '../schema.js';
 import { type Database } from '../sign-in.js';
 
@@ -21,7 +22,7 @@ export async function holdCourseOfUpload(
   const [course] = await tx
     .select()
     .from(courses)
-    .where(and(eq(courses.id, courseId), eq(courses.organisationId, organisationId)))
+    .where(and(eq(courses.id, courseId), eq(courses.organisationId, organisationId), notDeleted))
     .for('no key update');
   return course;
 }

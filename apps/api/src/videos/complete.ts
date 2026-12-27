@@ -6,6 +6,7 @@ import {
   findAttachedCourse,
   findAttachedItem,
   findVideoUpload,
+  isVideoKnown,
   partBytes,
   partCountOf,
   reopenUpload,
@@ -14,8 +15,9 @@ import {
   type CourseRow,
   type Database,
   type ProbedVideo,
+  type VideoRow,
 } from '@open-lms/db';
-import { ApiError } from '../errors.js';
+import { ApiError, reasonOf } from '../errors.js';
 import { describeCourse } from '../routes/course-answers.js';
 import { modulesNow } from '../routes/package-place.js';
 import { type MediaStore } from '../storage/media-store.js';
@@ -144,6 +146,35 @@ async function alreadyDone({ db, actor }: UploadContext, uploadId: string): Prom
   return { course, itemId: null };
 }
 
+/** Ends or reopens an upload that was not completed, unless its course was deleted meanwhile. */
+async function letGo({ db, actor }: UploadContext, uploadId: string, err: unknown) {
+  if (!(err instanceof Refused || err instanceof PlaceGone)) {
+    await reopenUpload(db, uploadId);
+    return err;
+  }
+  const wasOpen = await endVideoUpload(db, actor, uploadId, { refused: err.reason });
+  if (!wasOpen) {
+    return noSuchUpload();
+  }
+  return err instanceof PlaceGone ? err.answer : new ApiError('video_unreadable', err.message);
+}
+
+/** When this took so long that the sweep was there first, it left what storage wrote after it. */
+async function removeIfForgotten({ db, store, log }: UploadContext, video: VideoRow) {
+  const { id: videoId, storageKey, storageUploadId } = video;
+  try {
+    if (await isVideoKnown(db, videoId)) {
+      return;
+    }
+    if (storageUploadId) {
+      await store.abort(storageKey, storageUploadId);
+    }
+    await store.deletePrefix(storageKey);
+  } catch (err) {
+    log({ level: 'error', msg: 'video file left behind', videoId, error: reasonOf(err) });
+  }
+}
+
 /**
  * Checks the whole stored file and makes it the video of its course or item. A file that is not a video we
  * play ends the upload, and so does a place that can never take it; any other failure leaves it open, to be
@@ -170,15 +201,8 @@ export async function completeUpload(
     }
     return await toAnswer(db, result);
   } catch (err) {
-    if (err instanceof Refused) {
-      await endVideoUpload(db, actor, uploadId, { refused: err.reason });
-      throw new ApiError('video_unreadable', err.message);
-    }
-    if (err instanceof PlaceGone) {
-      await endVideoUpload(db, actor, uploadId, { refused: err.reason });
-      throw err.answer;
-    }
-    await reopenUpload(db, uploadId);
-    throw err;
+    const answer = await letGo(context, uploadId, err);
+    await removeIfForgotten(context, claimed);
+    throw answer;
   }
 }

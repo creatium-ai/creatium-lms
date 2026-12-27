@@ -64,6 +64,15 @@ describe('copying a course', () => {
     ]);
   });
 
+  it('answers 404 for a deleted course, and copies it once it is restored', async () => {
+    const author = await w.actor(['author']);
+    const id = await divided();
+    expect((await author.call('delete', `/courses/${id}`)).status).toBe(200);
+    expect((await author.call('post', `/courses/${id}/copy`)).status).toBe(404);
+    expect((await author.call('post', `/deleted-courses/${id}/restore`)).status).toBe(200);
+    expect((await author.call('post', `/courses/${id}/copy`)).status).toBe(201);
+  });
+
   it('answers 404 for a course of another organisation, and makes nothing', async () => {
     const outsider = await w.actor(['admin'], w.otherOrg);
     const id = await divided();
