@@ -132,7 +132,10 @@ describe('the document of the real app', () => {
     const inQuery = (operation.parameters ?? []).filter((p: Json) => p.in === 'query');
 
     expect(inPath.map((p: Json) => p.name)).toEqual(describePath(route.path).parameters);
-    expect(inQuery.length > 0).toBe(shapes?.query !== undefined);
+    // A strict empty object rejects every query key and exposes no parameters.
+    const query = shapes?.query;
+    const empty = query instanceof z.ZodObject && Object.keys(query.shape).length === 0;
+    expect(inQuery.length > 0).toBe(query !== undefined && !empty);
     const read = shapes?.body ? JSON_TYPE : shapes?.rawBody;
     expect(Object.keys(operation.requestBody?.content ?? {})).toEqual(read ? [read] : []);
   });
