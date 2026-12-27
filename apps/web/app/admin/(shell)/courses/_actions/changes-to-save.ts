@@ -153,23 +153,27 @@ export async function changesToSave(
   return { ok: true, changes: isNothing(changes) ? null : changes, readAt: known.readAt };
 }
 
+/** What someone else's change to those fields comes to, from the course as it is now. */
+function changedTo(now: Course, paths: readonly string[]): Failure {
+  if (paths.includes('content') && rulesOf(now).contentFixed) {
+    // It became a package or a tool by now, which this form does not replace.
+    return { kind: 'conflict' };
+  }
+  return paths.every((path) => path === 'category')
+    ? { kind: 'category_moved', category: now.category ?? '' }
+    : { kind: 'changed_meanwhile', now: seenFormOf(now) };
+}
+
 /** A refusal that names fields is about someone else's change to them. */
 export async function refusalOf(id: string, failure: ApiFailure): Promise<Failure> {
   if (failure.kind !== 'conflict' || !failure.paths) {
     return failureOf(failure);
   }
   const now = await fetchCourse(id);
-  if (!now.ok && now.kind === 'not_found') {
-    return failureOf(now);
+  if (now.ok) {
+    return changedTo(now.data, failure.paths);
   }
-  if (now.ok && failure.paths.includes('content') && rulesOf(now.data).contentFixed) {
-    // It became a package or a tool by now, which this form does not replace.
-    return { kind: 'conflict' };
-  }
-  if (now.ok && failure.paths.every((path) => path === 'category')) {
-    return { kind: 'category_moved', category: now.data.category ?? '' };
-  }
-  return { kind: 'changed_meanwhile', now: now.ok ? seenFormOf(now.data) : null };
+  return now.kind === 'not_found' ? failureOf(now) : { kind: 'changed_meanwhile', now: null };
 }
 
 /**
