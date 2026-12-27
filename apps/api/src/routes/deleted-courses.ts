@@ -80,9 +80,9 @@ function registerRestore(api: Api, db: () => Database): void {
       if (result.status === 'not_found') {
         throw noSuchDeletedCourse();
       }
-      const { course, lost } = result;
+      const { course, lost, toolRemoved } = result;
       log({ level: 'info', msg: 'deleted course restored', courseId: course.id });
-      return { course: await describeCourse(db(), course), lost };
+      return { course: await describeCourse(db(), course), lost, toolRemoved };
     },
   });
 }
