@@ -6,6 +6,7 @@ import { siteAddress } from './address.mjs';
 import { createWindow, loadSite, localWindow, reveal } from './windows.mjs';
 import { attachReminders, notificationMenu, registerSettings } from './reminders/desktop.mjs';
 import { registerToday, todayMenu } from './today/desktop.mjs';
+import { calendarMenu, registerCalendar } from './calendar/desktop.mjs';
 
 app.enableSandbox();
 app.setName('Your LMS');
@@ -89,6 +90,7 @@ function makeMenu() {
         { label: 'Open or switch LMS…', accelerator: 'CmdOrCtrl+L', click: selectSite },
         todayMenu,
         notificationMenu,
+        calendarMenu,
         { type: 'separator' },
         { role: 'close' },
         ...(!mac ? [{ role: 'quit' }] : []),
@@ -122,6 +124,7 @@ app.whenReady().then(() => {
   Menu.setApplicationMenu(makeMenu());
   registerSettings();
   registerToday();
+  registerCalendar(sites);
   fromLauncher('connect', connect);
   fromLauncher('addresses', () => [...sites.keys()]);
   app.on('activate', () => {

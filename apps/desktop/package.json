@@ -8,8 +8,8 @@
   "main": "main.mjs",
   "scripts": {
     "start": "electron .",
-    "test": "node --test __tests__/*.test.mjs",
-    "test:desktop": "node __tests__/smoke.mjs",
+    "test": "node --test \"**/__tests__/*.test.mjs\"",
+    "test:desktop": "node --test --test-concurrency=1 \"**/__tests__/smoke.mjs\"",
     "lint": "eslint ."
   },
   "devDependencies": {
