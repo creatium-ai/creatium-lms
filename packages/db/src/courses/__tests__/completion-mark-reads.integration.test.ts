@@ -159,6 +159,15 @@ describe('a course marked as completed, for its learner', () => {
     expect(await days()).toEqual([DAY, DAY, DAY]);
   });
 
+  it('is not among the courses they were last in, unless they opened it', async () => {
+    const unopened = await seedInModules(t.db, org, [{}]);
+    await mark(unopened);
+    expect(await summaryOf(unopened)).toMatchObject({ courses: { completed: 1 }, recent: [] });
+    const opened = await begun();
+    await mark(opened);
+    expect((await summaryOf(opened)).recent).toMatchObject([{ courseId: opened.courseId }]);
+  });
+
   it('never tells them who marked it or why', async () => {
     const who = await begun();
     await mark(who);
