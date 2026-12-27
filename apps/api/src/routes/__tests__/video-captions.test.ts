@@ -89,6 +89,18 @@ describe('the captions an author adds', () => {
     expect((await learner.call('get', `/me${at()}`)).body).toEqual({ language: 'en', vtt: VTT });
   });
 
+  it.each([
+    ['ends before it starts', '00:00:05,000 --> 00:00:02,000'],
+    ['ends as it starts', '00:00:05,000 --> 00:00:05,000'],
+  ])('say what is wrong with the times of a caption that %s', async (_what, times) => {
+    const res = await put(Buffer.from(`1\n${times}\nHi`));
+    const message = 'A caption has to end after it starts';
+    expect(res.status).toBe(400);
+    expect(res.body).toMatchObject({
+      error: { code: 'validation_failed', message, details: [{ path: 'body.line.2', message }] },
+    });
+  });
+
   it('are refused for a file over the limit, and for one that grows past it', async () => {
     expect(answered(await put(Buffer.alloc(CAPTIONS_MAX_BYTES + 1, 'a')))).toEqual([
       413,

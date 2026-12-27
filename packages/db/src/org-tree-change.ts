@@ -14,6 +14,8 @@ export type UnitRefusalReason =
   | 'inside_itself'
   | 'too_deep'
   | 'in_use'
+  /** Someone else renamed or moved it since the sender saw it. */
+  | 'changed_meanwhile'
   | 'busy';
 
 export interface UnitInUse {
@@ -31,6 +33,8 @@ export interface UnitRefusal {
   source?: string;
   /** With `in_use`: what still hangs on the unit. */
   inUse?: UnitInUse;
+  /** With `changed_meanwhile`: what is another by now. */
+  fields?: ('name' | 'parentId')[];
 }
 
 const BY_CONSTRAINT = new Map<string, UnitRefusalReason>([

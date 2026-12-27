@@ -148,6 +148,8 @@ test.describe('the sign-in settings', () => {
     await open(page);
     await unfold(page, GROUPS, SYNC);
     await expect(mappings(page)).toHaveCount(4);
+    const leads = mappings(page).filter({ hasText: '/Engineering/Leads' });
+    await expect(leads).toContainText('Manager over Engineering');
     await main(page).getByRole('button', { name: 'Add a mapping' }).click();
     const dialog = page.getByRole('dialog', { name: 'Add a mapping' });
     await dialog.getByRole('combobox', { name: 'Role' }).click();

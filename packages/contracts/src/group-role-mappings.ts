@@ -64,10 +64,15 @@ export const GroupRoleMappingChangesBody = input
   .refine(validScope, scopeError);
 export type GroupRoleMappingChangesBody = z.infer<typeof GroupRoleMappingChangesBody>;
 
-export const GroupRoleMapping = z
-  .object({ id: z.guid(), ...fields, createdAt: z.iso.datetime() })
-  .refine(validScope, scopeError);
+const mapping = z.object({ id: z.guid(), ...fields, createdAt: z.iso.datetime() });
+export const GroupRoleMapping = mapping.refine(validScope, scopeError);
 export type GroupRoleMapping = z.infer<typeof GroupRoleMapping>;
 
-export const GroupRoleMappingList = z.object({ items: z.array(GroupRoleMapping) });
+/** `orgUnitName`: what the unit is called now. Left out without a unit, and by an older API. */
+export const ListedGroupRoleMapping = mapping
+  .extend({ orgUnitName: z.string().optional() })
+  .refine(validScope, scopeError);
+export type ListedGroupRoleMapping = z.infer<typeof ListedGroupRoleMapping>;
+
+export const GroupRoleMappingList = z.object({ items: z.array(ListedGroupRoleMapping) });
 export type GroupRoleMappingList = z.infer<typeof GroupRoleMappingList>;

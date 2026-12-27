@@ -47,6 +47,11 @@
   margin-top: 14px;
 }
 
+/* It stands between other lines, such as a name's own email. */
+.again {
+  margin: 10px 0;
+}
+
 .press {
   min-height: 44px;
   padding: 0 18px;
