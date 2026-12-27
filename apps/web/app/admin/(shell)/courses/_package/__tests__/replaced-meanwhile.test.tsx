@@ -36,11 +36,24 @@ const onePart = (): CourseModules => {
 };
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const title = (name: string) => screen.findByRole('heading', { name });
+/** Focus follows right after the words are there. */
+const focused = async (name: string) => {
+  const heading = await title(name);
+  await waitFor(() => expect(heading).toBe(document.activeElement));
+};
 const sent = () => vi.mocked(sendPackage).mock.calls.map(([what]) => [what.file, what.seen]);
 
-function choose(known: { shown?: string | null } = { shown: FIRST }): HTMLInputElement {
+type Known = { shown?: string | null };
+const screenOn = (known: Known) => {
   const course = { id: COURSE_ID, title: 'Data safety', published: false, has: 'scorm' } as const;
-  const { container } = renderInTheme(<PackageScreen course={{ ...course, ...known }} />);
+  return <PackageScreen course={{ ...course, ...known }} />;
+};
+
+function choose(known: Known = { shown: FIRST }, refreshedTo?: Known): HTMLInputElement {
+  const { container, rerender } = renderInTheme(screenOn(known));
+  if (refreshedTo) {
+    rerender(screenOn(refreshedTo));
+  }
   const picker = container.querySelector('input[type="file"]') as HTMLInputElement;
   fireEvent.change(picker, { target: { files: [FILE] } });
   return picker;
@@ -56,10 +69,10 @@ afterEach(cleanup);
 
 it('says so, shows theirs, and replaces it with the chosen file only when asked to', async () => {
   choose();
-  expect(await title(C.refused('mine.zip'))).toBe(document.activeElement);
+  await focused(C.refused('mine.zip'));
   expect(screen.getByText(new RegExp(W.changed))).toBeTruthy();
   press(W.look);
-  expect(await title(W.nowTitle)).toBe(document.activeElement);
+  await focused(W.nowTitle);
   expect(screen.getByText(/“Height, second edition”, added on 22 Dec 2026/)).toBeTruthy();
   expect(sent()).toEqual([[FILE, FIRST]]);
 
@@ -135,4 +148,11 @@ it('forgets a look that is still on its way once another file is chosen', async 
   await act(async () => answer(onePart()));
   expect(screen.queryByRole('heading', { name: W.nowTitle })).toBeNull();
   expect(sent()[1]).toEqual([FILE, FIRST]);
+});
+
+it('names what the page showed on arrival, also when it is refreshed before a file is chosen', async () => {
+  vi.mocked(sendPackage).mockReset().mockResolvedValue(ADDED);
+  choose({ shown: FIRST }, { shown: THEIRS.id });
+  await title(C.doneTitle);
+  expect(sent()).toEqual([[FILE, FIRST]]);
 });

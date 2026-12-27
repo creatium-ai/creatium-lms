@@ -118,3 +118,23 @@ it('shows the package that someone else put into the page, and replaces it on pu
   await title(P.doneTitle);
   expect(seen()).toEqual([null, THEIRS.id]);
 });
+
+it('names what it opened on, also when the course is read again behind it', async () => {
+  const host = { note: null, take: vi.fn(), read };
+  const packages: PackageHost = {
+    ...host,
+    ready: async () => ({ ok: true, courseId: COURSE_ID, saved: null }),
+  };
+  const dialogOn = (played: Played) => {
+    const item = written(stored(played), played ? true : undefined);
+    const draft = [{ key: moduleId(1), id: moduleId(1), title: 'One', items: [item] }];
+    const about = { onAdded: vi.fn(), onRefused: vi.fn(), onClose: vi.fn() };
+    const editor = { writeOn: vi.fn() } as unknown as Editor;
+    return <PackInPage {...{ draft, item, editor, packages }} {...about} />;
+  };
+  const { rerender } = renderInTheme(dialogOn(MINE));
+  rerender(dialogOn(THEIRS));
+  choose();
+  await title(P.doneTitle);
+  expect(seen()).toEqual([MINE.id]);
+});

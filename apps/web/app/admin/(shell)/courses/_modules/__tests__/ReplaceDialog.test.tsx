@@ -54,6 +54,11 @@ function Page() {
 
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const title = (name: string) => screen.findByRole('heading', { name });
+/** Focus follows right after the words are there. */
+const focused = async (name: string) => {
+  const heading = await title(name);
+  await waitFor(() => expect(heading).toBe(document.activeElement));
+};
 const seen = () => vi.mocked(sendPackage).mock.calls.map(([what]) => what.seen);
 function choose(): void {
   const picker = document.querySelector('input[type="file"]') as HTMLInputElement;
@@ -71,7 +76,7 @@ afterEach(cleanup);
 it('shows what someone else put there, and replaces that one with the same file', async () => {
   renderInTheme(<Page />);
   choose();
-  expect(await title(P.refused('mine.zip'))).toBe(document.activeElement);
+  await focused(P.refused('mine.zip'));
   expect(took).not.toHaveBeenCalled();
   press(W.look);
   await title(W.nowTitle);
@@ -105,4 +110,24 @@ it('says so when the lesson is gone, and leaves the page behind it alone', async
   press(W.look);
   await screen.findByText(W.goneLesson);
   expect(took).not.toHaveBeenCalled();
+});
+
+it('names what it opened on, also when the course is read again before a file is chosen', async () => {
+  vi.mocked(sendPackage).mockReset().mockResolvedValue(ADDED);
+  const packages: PackageHost = {
+    note: null,
+    ready: async () => ({ ok: true, courseId: COURSE_ID, saved: null }),
+    take: vi.fn(),
+    read,
+  };
+  const dialogOn = (now: typeof FIRST) => {
+    const item = itemAt(draftOf(courseWith(now)), itemId(2)) as DraftItem;
+    const about = { onReplaced: vi.fn(), onClose: vi.fn(), returnFocus: { current: null } };
+    return <ReplaceDialog {...{ item, packages }} {...about} />;
+  };
+  const { rerender } = renderInTheme(dialogOn(FIRST));
+  rerender(dialogOn(THEIRS));
+  choose();
+  await title(P.doneTitle);
+  expect(seen()).toEqual([FIRST.id]);
 });
