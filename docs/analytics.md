@@ -124,6 +124,9 @@ Both take `was`, the mark the sender saw: `{ "day": "2026-12-01", "reason": "Att
 409 `conflict` with `body.was` in `details`, and nothing is saved or written to the audit log. Sending
 a change that is saved already is no conflict. Without `was`, whatever stands is written over or undone.
 
+Once the person is off the course, both answer 404. A mark still stands then, and so does a course it
+gave them. To undo it, enroll them again, undo the completion, and take them off the course again.
+
 Someone with `progress.read` over some teams only gets the courses the people in those teams have,
 and counts of those people alone. The lists of the learners of a course and of a learning path give an
 email only for someone without a name, so that two invited people can be told apart. See
