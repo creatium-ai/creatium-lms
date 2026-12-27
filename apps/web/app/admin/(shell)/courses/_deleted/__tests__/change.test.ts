@@ -26,12 +26,12 @@ beforeEach(() => {
 
 describe('a deleted course', () => {
   it('is restored, says what it lost, and every list is drawn again', async () => {
-    expect(await restoreDeleted(ID)).toEqual({
+    expect(await restoreDeleted(ID, DELETION)).toEqual({
       kind: 'restored',
       lost: LOST,
       toolRemoved: true,
     });
-    expect(restoreCourse).toHaveBeenCalledWith(ID);
+    expect(restoreCourse).toHaveBeenCalledWith(ID, DELETION);
     expect(drawnAgain()).toEqual(EVERY_LIST);
   });
 
@@ -56,18 +56,23 @@ describe('a deleted course', () => {
     expect(drawnAgain()).toEqual([]);
   });
 
-  it('that was deleted again since it was seen stays, and every list is drawn again', async () => {
+  it.each([
+    ['restored', restoreDeleted, restoreCourse],
+    ['deleted for good', deleteForGood, deleteCourseForGood],
+  ])('that was deleted again since it was seen is not %s', async (_, change, call) => {
     const paths = ['query.deletion'];
-    vi.mocked(deleteCourseForGood).mockResolvedValue({ ok: false, kind: 'conflict', paths });
-    expect(await deleteForGood(ID, DELETION)).toEqual({ kind: 'deleted_again' });
+    vi.mocked(call).mockResolvedValue({ ok: false, kind: 'conflict', paths });
+    expect(await change(ID, DELETION)).toEqual({ kind: 'deleted_again' });
     expect(drawnAgain()).toEqual(EVERY_LIST);
   });
 
   it.each([undefined, '', '2026-03-01T10:00:00Z', { $gt: '' }])(
-    'is not deleted for good without the deletion that was seen (%j)',
+    'is not changed without the deletion that was seen (%j)',
     async (deletion) => {
       expect(await deleteForGood(ID, deletion)).toEqual({ kind: 'failed', requestId: null });
+      expect(await restoreDeleted(ID, deletion)).toEqual({ kind: 'failed', requestId: null });
       expect(deleteCourseForGood).not.toHaveBeenCalled();
+      expect(restoreCourse).not.toHaveBeenCalled();
     },
   );
 

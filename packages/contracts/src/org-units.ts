@@ -92,10 +92,13 @@ export const UpdateOrgUnitBody = z
     name: OrgUnitName.optional(),
     kind: OrgUnitKind.optional(),
     parentId: Id.nullable().optional(),
+    /** What the sender saw. A field sent with it is refused (409) when someone else changed it. */
+    was: z.strictObject({ name: z.string(), parentId: Id.nullable() }).partial().optional(),
   })
-  .refine((body) => Object.values(body).some((value) => value !== undefined), {
-    message: 'Send at least one of name, kind or parentId',
-  });
+  .refine(
+    ({ was: _was, ...changes }) => Object.values(changes).some((value) => value !== undefined),
+    { message: 'Send at least one of name, kind or parentId' },
+  );
 export type UpdateOrgUnitBody = z.infer<typeof UpdateOrgUnitBody>;
 
 const PersonSummary = {

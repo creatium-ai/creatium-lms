@@ -77,9 +77,18 @@ describe('the library in the Add lesson popup', () => {
     expect(read).not.toHaveBeenCalled();
     await act(async () => reveal());
     expect(button.querySelector('img')?.getAttribute('src')).toContain(
-      '/admin-api/lesson-pictures/' + pictureId,
+      '/admin-api/lesson-pictures/' + pictureId + '/thumbnail',
     );
     expect(read).toHaveBeenCalledExactlyOnceWith(pageId);
+  });
+
+  it('uses the current LMS for a local picture stored with another LMS in its address', async () => {
+    const id = '33333333-3333-4333-8333-333333333320';
+    const address = '/admin-api/lesson-pictures/' + id;
+    answers(found([{ ...SALES, thumbnailUrl: address + '?lms=old' }]));
+    show();
+    const button = await tile('Sales guide Web page');
+    expect(button.querySelector('img')?.getAttribute('src')).toBe(address + '/thumbnail');
   });
 
   it('keeps the original local thumbnail visible when chosen and falls back on error', async () => {
@@ -106,6 +115,7 @@ describe('the library in the Add lesson popup', () => {
     'https://other.example.org/a.jpg',
     '//other.example.org/b.png',
     'data:image/png,invalid',
+    '/admin-api/lesson-pictures/not-an-id',
     'https://[',
   ])('does not load %s', async (thumbnailUrl) => {
     answers(found([{ ...SALES, thumbnailUrl }]));

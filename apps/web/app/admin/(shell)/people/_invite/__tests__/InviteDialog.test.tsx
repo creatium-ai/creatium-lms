@@ -453,6 +453,19 @@ describe('the results', () => {
     expect(line('gus@example.com').getAllByText(/This person is deactivated/)).toHaveLength(1);
   });
 
+  it('does not call someone a member who was invited a moment ago', async () => {
+    const recent = { email: 'dee@example.com', outcome: 'just_invited' as const };
+    await show(sent({ ...recent, personId: PERSON_ID }));
+    expect(results().getByRole('heading', { name: '1 invited a moment ago' })).toBeTruthy();
+    const about = line('dee@example.com');
+    expect(about.getByText('Invited a moment ago')).toBeTruthy();
+    expect(
+      about.getByText('Nothing was changed. You can invite them again in a minute.'),
+    ).toBeTruthy();
+    expect(about.queryByRole('button')).toBeNull();
+    expect(results().queryByText(/member|sign-in account/)).toBeNull();
+  });
+
   it('says nothing about sign-in accounts when the install has just made them', async () => {
     await show({ kind: 'sent', results: [invited('ana@example.com')], makesAccounts: true });
     expect(results().getByText('ana@example.com')).toBeTruthy();
