@@ -5,6 +5,7 @@ import {
   type MyLearningSummary,
   type MyPathDetail,
 } from '@open-lms/contracts';
+import { COURSE_DUE, queueReminders, schema } from '@open-lms/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ask } from '../mcp/__tests__/ask.js';
 import { type Company, MARKED_DAY, openCompany } from './same-counts/company.js';
@@ -21,6 +22,8 @@ import {
 } from './same-counts/truth.js';
 
 // The company of `every-place-counts-the-same`, as its learners are told of it.
+
+const LONG_AGO_MS = 20 * 86_400_000;
 
 let c: Company;
 
@@ -131,6 +134,30 @@ describe('a learning path', () => {
       completedCourses: 1,
       nextCourse: null,
     });
+  });
+});
+
+/** With the usual days: 7 and 1 before the due date, 1 and 7 after it. Last looked at long ago. */
+async function remindedNow(): Promise<string[]> {
+  await c.db.insert(schema.dueReminderSettings).values({
+    organisationId: c.org,
+    enabled: true,
+    daysBefore: [7, 1],
+    daysAfter: [1, 7],
+    lookedAt: new Date(Date.now() - LONG_AGO_MS),
+  });
+  await queueReminders(c.db, c.org);
+  const queued = await c.db.select().from(schema.mailQueue);
+  const names = new Map(EVERYONE.map((who) => [c.people[who].id, who]));
+  return queued
+    .filter(({ kind }) => kind === COURSE_DUE)
+    .map(({ userId }) => names.get(userId) ?? userId);
+}
+
+describe('a reminder of a due date', () => {
+  it('goes to whom the admin sees as late, or due soon, while their access lasts', async () => {
+    const right = TRUTH.filter(({ late, soon, own }) => (late || soon) && own !== 'ended');
+    expect((await remindedNow()).sort()).toEqual(right.map(({ who }) => who).sort());
   });
 });
 
