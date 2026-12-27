@@ -40,6 +40,8 @@ test('a new name for a draft that someone else published is saved on purpose', a
   const message = courses.main.getByRole('alert').filter({ hasText: 'Someone else published' });
   await test.step('saving another name says so, and learners still have the old one', async () => {
     await courses.button('Back').click();
+    // As a person does. A press soon after the last one, with none between, is a double tap.
+    await courses.field('Course name').click();
     await courses.field('Course name').fill(NEW_NAME);
     await courses.button('Next: add content').click();
     await courses.toPreview(NEW_NAME);
