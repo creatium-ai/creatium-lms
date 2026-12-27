@@ -262,16 +262,17 @@ describe('changing a course', () => {
       category: string,
       stored: { category: string | null; updatedAt: string; coverVersion?: string },
       coverBefore?: string,
+      shownCategory = 'Sales',
     ) => {
       vi.mocked(updateCourse).mockResolvedValue({ ok: true, data: aCourse() });
       vi.mocked(fetchCourse).mockResolvedValue({ ok: true, data: { ...aCourse(), ...stored } });
       const result = await changeCourse(COURSE_ID, {
         values: { ...VALUES, category },
         rules: { contentFixed: true },
-        shownCategory: 'Sales',
+        shownCategory,
         unansweredSince: OPENED_AT,
         opened: {
-          values: { ...VALUES, title: 'Before', category: 'Sales' },
+          values: { ...VALUES, title: 'Before', category: shownCategory },
           videoId: null,
           updatedAt: OPENED_AT,
           unanswered: [],
@@ -333,6 +334,29 @@ describe('changing a course', () => {
         expect(sent).toBeUndefined();
       },
     );
+
+    describe('and the other category looks the same as the one it had', () => {
+      it('sends it when nothing was saved since', async () => {
+        const stored = { category: 'Sales EU', updatedAt: OPENED_AT };
+        const { result, sent } = await again('Sales  EU', stored, undefined, 'Sales EU');
+        expect(result).toMatchObject({ kind: 'saved' });
+        expect(sent?.category).toBe('Sales  EU');
+      });
+
+      it('asks when somebody changed the course since', async () => {
+        const stored = { category: 'Sales EU', updatedAt: LATER };
+        const { result, sent } = await again('Sales  EU', stored, undefined, 'Sales EU');
+        expect(result).toEqual({ kind: 'category_moved', category: 'Sales EU' });
+        expect(sent).toBeUndefined();
+      });
+
+      it('knows it when it is there', async () => {
+        const stored = { category: 'Sales  EU', updatedAt: LATER };
+        const { result, sent } = await again('Sales  EU', stored, undefined, 'Sales EU');
+        expect(result).toMatchObject({ kind: 'saved' });
+        expect(sent?.category).toBeUndefined();
+      });
+    });
 
     describe('and one of a picture that got none either', () => {
       it('sends it when that picture is all that was stored since', async () => {
