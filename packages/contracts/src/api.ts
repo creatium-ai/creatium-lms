@@ -78,7 +78,8 @@ const LIMITS = {
   },
   categories: {
     size: (limit: number) => `${limit} course categories`,
-    next: `${DELETED_COURSES_COUNT} Choose a category that is there.`,
+    // In its own words: what counts for storage is not only courses.
+    next: 'Deleted courses count until they are gone for good. Choose a category that is there.',
   },
 } as const;
 export type CompanyLimitKind = keyof typeof LIMITS;
