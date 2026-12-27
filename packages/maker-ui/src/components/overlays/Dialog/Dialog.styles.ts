@@ -1,7 +1,11 @@
 import { styled } from '@mui/material/styles';
 import type { CSSObject, Theme } from '@mui/material/styles';
 import { phoneAction } from '../../internal';
-import { SHORT_SCREEN, WINDOW_HEIGHT, WINDOW_TOP } from '../../../theme/tokens/additive/breakpoints';
+import {
+  SHORT_SCREEN,
+  WINDOW_HEIGHT,
+  WINDOW_TOP,
+} from '../../../theme/tokens/additive/breakpoints';
 import { OverlayFoot, OverlayRoot, overlayMotion, panelSurface } from '../shared/overlay.styles';
 import type { DialogPhone, DialogSize } from './Dialog.types';
 import { skin } from '../../internal/skin';
