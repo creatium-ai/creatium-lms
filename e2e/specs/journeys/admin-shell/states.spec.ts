@@ -75,7 +75,10 @@ test('"Try again" asks the API again', async ({ page, request, signInAs, isMobil
   const before = await meCalls(request, token);
   await retry.click();
   await expect.poll(() => meCalls(request, token)).toBeGreaterThan(before);
-  await expect(page.getByRole('status')).toHaveText('That did not work. You can try again.');
+  const said = page
+    .getByRole('status')
+    .filter({ hasText: 'That did not work. You can try again.' });
+  await expect(said).toHaveCount(1);
   await expect(shell.heading('The sign-in server is not answering')).toBeVisible();
 });
 

@@ -124,7 +124,7 @@ test('a company without email can set it up on the way, or skip it', async ({
   await page.getByLabel('Email address', { exact: true }).fill('courses@example.org');
   await page.getByLabel('App password', { exact: true }).fill('only for the mock');
   await page.getByRole('button', { name: 'Send me a test email' }).click();
-  await expect(page.getByRole('status')).toContainText('Test email sent');
+  await expect(page.getByRole('status').filter({ hasText: 'Test email sent' })).toBeVisible();
   await press(page, 'Continue', 'Invite your team');
   await expect(page.getByText('They get an email with a link to join.')).toBeVisible();
 });
