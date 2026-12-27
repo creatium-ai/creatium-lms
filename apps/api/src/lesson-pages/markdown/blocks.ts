@@ -83,7 +83,8 @@ const picture: Write = ({ attrs: { pictureId, alt } }) =>
 const video: Write = ({ attrs: { url } }) =>
   isWebAddress(url) ? `@[video](${addressOf(url)})` : undefined;
 
-const LINE_ATTRS = ['align', 'spacing', 'indent'];
+/** Not said in the Markdown: `from-markdown/looks.ts` keeps them when a line is written anew. */
+export const LINE_ATTRS = ['align', 'spacing', 'indent'];
 const bullets = (checks = false) =>
   list(
     () => '- ',
