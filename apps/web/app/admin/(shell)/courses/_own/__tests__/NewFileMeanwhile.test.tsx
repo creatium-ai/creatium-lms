@@ -107,7 +107,7 @@ it('saves words typed after a lost answer as a checked change of what was added'
       COURSE_ID,
       expect.objectContaining({
         title: 'Working at height, part two',
-        was: { title: 'Working at height' },
+        was: { title: 'Working at height', coverVersion: null },
       }),
     ],
   ]);
