@@ -67,17 +67,19 @@ test('nor is it after the page was left and opened again', async ({ page, signIn
   await courses.button(COPY).click();
   await expect(courses.main.getByText(/could not be reached/)).toBeVisible();
   await answerAgain();
-  const links = (name: string) => courses.main.getByRole('link', { name: new RegExp(`^${name}`) });
+  const copies = courses.main.getByRole('link', { name: new RegExp(`^${COPIED}`) });
   const toCourses = () => page.locator('a[href="/admin/courses"]:visible').first().click();
 
+  // Without a load, which would start the tab afresh.
   await toCourses();
-  await expect(links(COPIED)).toHaveCount(1);
-  await links('Joining the team').click();
+  await expect(copies).toHaveCount(1);
+  await page.goBack();
+  await expect(courses.heading('Joining the team')).toBeVisible();
   await courses.openTab('Details');
   await courses.button(COPY).click();
   await expect(courses.heading(COPIED)).toBeVisible();
   await toCourses();
-  await expect(links(COPIED)).toHaveCount(1);
+  await expect(copies).toHaveCount(1);
 });
 
 test('the ways to change a course fit every size, with this one', async ({
