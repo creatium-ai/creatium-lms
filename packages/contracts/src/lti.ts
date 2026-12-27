@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ContentUrl } from './courses/content.js';
 import { manyLines, NO_CONTROL, oneLine } from './courses/course.js';
+import { canBeSeen, NOT_SEEN } from './seen-name.js';
 
 const Timestamp = z.iso.datetime();
 
@@ -46,6 +47,7 @@ const toolFields = {
 
 export const LtiToolInput = z.strictObject({
   ...toolFields,
+  name: toolFields.name.refine(canBeSeen, NOT_SEEN),
   custom: toolFields.custom.default({}),
   allowedFields: toolFields.allowedFields.default([]),
 });

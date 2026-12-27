@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { canBeSeen, NOT_SEEN } from './seen-name.js';
 
 /** What an IT admin sends to make an account sync (SCIM) token. */
 export const NewScimTokenBody = z.strictObject({
@@ -8,6 +9,7 @@ export const NewScimTokenBody = z.strictObject({
     .min(1)
     .max(200)
     .regex(/^[^\p{Cc}]*$/u)
+    .refine(canBeSeen, NOT_SEEN)
     .optional(),
 });
 export type NewScimTokenBody = z.infer<typeof NewScimTokenBody>;

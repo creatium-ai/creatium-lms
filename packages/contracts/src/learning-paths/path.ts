@@ -1,5 +1,12 @@
 import { z } from 'zod';
-import { Description, MAX_SEARCH_LENGTH, NO_CONTROL, oneLine, Title } from '../courses/course.js';
+import {
+  Description,
+  MAX_SEARCH_LENGTH,
+  NewTitle,
+  NO_CONTROL,
+  oneLine,
+  Title,
+} from '../courses/course.js';
 import { CourseCover } from '../courses/cover.js';
 import { pageOf, PageQuery } from '../courses/paging.js';
 
@@ -12,7 +19,10 @@ const Timestamp = z.iso.datetime();
 export const PathParams = z.object({ pathId: Id });
 export type PathParams = z.infer<typeof PathParams>;
 
-export const CreatePathBody = z.strictObject({ title: Title, description: Description.optional() });
+export const CreatePathBody = z.strictObject({
+  title: NewTitle,
+  description: Description.optional(),
+});
 export type CreatePathBody = z.infer<typeof CreatePathBody>;
 
 /** Only the fields sent change. */
