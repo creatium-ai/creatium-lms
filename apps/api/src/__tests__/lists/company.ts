@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { schema } from '@open-lms/db';
 import { LINK_CONTENT } from '@open-lms/db/testing';
 import { openWorld, type Actor, type World } from '../world.js';
-import { ALIKE, KEPT, momentOf, nameOf, ROWS, uniqueNameOf } from './alike.js';
+import { ALIKE, idOf, KEPT, momentOf, nameOf, ROWS, uniqueNameOf } from './alike.js';
 
 const s = schema;
 type Db = World['db'];
@@ -51,7 +51,12 @@ async function seedUnits(db: Db, organisationId: string) {
 }
 
 async function seedGroups(db: Db, organisationId: string, everyone: string[], learner: string) {
-  const rows = each((i) => ({ organisationId, name: uniqueNameOf(i), createdAt: at(i) }));
+  const rows = each((i) => ({
+    id: idOf(i),
+    organisationId,
+    name: uniqueNameOf(i),
+    createdAt: at(i),
+  }));
   const groups = idsOf(await db.insert(s.groups).values(rows).returning({ id: s.groups.id }));
   const mine = groups.map((groupId) => ({ organisationId, groupId, userId: learner }));
   const others = everyone.map((userId) => ({ organisationId, groupId: groups[KEPT], userId }));
@@ -68,7 +73,10 @@ async function seedCourses(db: Db, organisationId: string) {
     published: true,
     createdAt: at(i),
   });
-  const kept = await db.insert(s.courses).values(each(row)).returning({ id: s.courses.id });
+  const kept = await db
+    .insert(s.courses)
+    .values(each((i) => ({ id: idOf(i), ...row(i) })))
+    .returning({ id: s.courses.id });
   const deleted = each((i) => ({ ...row(i), published: false, deletedAt: at(i) }));
   await db.insert(s.courses).values(deleted);
   return idsOf(kept);
@@ -90,7 +98,12 @@ async function enrol(db: Db, organisationId: string, courses: string[], people: 
 }
 
 async function seedPaths(db: Db, organisationId: string, courseId: string) {
-  const rows = each((i) => ({ organisationId, title: nameOf(i), createdAt: at(i) }));
+  const rows = each((i) => ({
+    id: idOf(i),
+    organisationId,
+    title: nameOf(i),
+    createdAt: at(i),
+  }));
   const paths = await db.insert(s.learningPaths).values(rows).returning({ id: s.learningPaths.id });
   const lessons = paths.map(({ id }) => ({ organisationId, pathId: id, courseId, position: 0 }));
   await db.insert(s.learningPathCourses).values(lessons);

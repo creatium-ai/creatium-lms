@@ -1,10 +1,11 @@
 import { ErrorBody, type ReportCourseList } from '@open-lms/contracts';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type Actor } from '../world.js';
 import { ROWS } from './alike.js';
 import { CHANGES, type Changes } from './changes.js';
 import { openListedCompany, type ListedCompany } from './company.js';
 import { answerOf, LISTS, pagedRoutes, pageOf, restOf, rowsOf, type List } from './table.js';
+import { openCase } from './undo.js';
 
 const PAGE = { limit: 17 };
 const SMALL = { limit: 5 };
@@ -88,11 +89,15 @@ describe('a number beside a list', () => {
 
   it('of a course is its learners, finished or not', async () => {
     const list = listAt('/progress/courses/:courseId/learners');
-    const { body } = await answerOf(company, listAt('/progress/courses'), { limit: 100 });
-    const courses = [...(body as ReportCourseList).items];
-    const { nextCursor: cursor } = body as ReportCourseList;
-    const next = await answerOf(company, listAt('/progress/courses'), { limit: 100, cursor });
-    courses.push(...(next.body as ReportCourseList).items);
+    const courses: ReportCourseList['items'] = [];
+    let cursor: string | null = null;
+    do {
+      const asked = { limit: 100, cursor };
+      const { body } = await answerOf(company, listAt('/progress/courses'), asked);
+      const page = body as ReportCourseList;
+      courses.push(...page.items);
+      cursor = page.nextCursor;
+    } while (cursor !== null);
     const finished = await restOf(company, list, { ...PAGE, status: 'finished' });
     const others = await restOf(company, list, { ...PAGE, status: 'not_finished' });
     expect(courses.find(({ id }) => id === company.course)).toMatchObject({
@@ -139,11 +144,29 @@ it('changes every list but the one whose pages are counted from the first row', 
 describe.each(changing)('$route, changed between two pages', (list) => {
   const { move, startsAgain, remove, add } = CHANGES[list.route];
 
+  // Each case finds the company as it was made, whatever a case before it moved or removed. The log
+  // is read in a transaction of its own, which cannot be undone. It only gets more records.
+  let undo: (() => Promise<void>) | undefined;
+  beforeEach(async () => {
+    undo = move || remove ? await openCase(company.world.db) : undefined;
+  });
+  afterEach(() => undo?.());
+
   const run = async (...statements: ReturnType<NonNullable<Changes['remove']>>[]) => {
     for (const statement of statements) {
       await company.world.db.execute(statement);
     }
   };
+
+  /** Without the person who asks, or what the list is of, there would be nothing to read on. */
+  async function takeAway(ids: string[]) {
+    const needed = [company[list.who].id, list.of?.(company)];
+    const wrong = ids.find((id) => needed.includes(id));
+    if (wrong !== undefined) {
+      throw new Error(`${list.route} cannot be read any more without ${wrong}`);
+    }
+    await run(...ids.map((id) => remove!(id, company)));
+  }
 
   /** Reads a page, lets something happen, reads on, and compares the rows it did not happen to. */
   async function expectTheOthersOnce(
@@ -179,7 +202,7 @@ describe.each(changing)('$route, changed between two pages', (list) => {
   it.skipIf(!remove)('gives the others once when rows go, the last one shown too', async () => {
     await expectTheOthersOnce(async (page, later) => {
       const gone = [page[3], ...page.slice(-1), later[0], later[40]];
-      await run(...gone.map((id) => remove!(id, company)));
+      await takeAway(gone);
       return gone;
     });
   });
@@ -198,7 +221,7 @@ describe.each(changing)('$route, changed between two pages', (list) => {
       cursor = page.next;
       page = await pageOf(company, list, { ...PAGE, cursor });
     }
-    await run(...page.ids.map((id) => remove!(id, company)));
+    await takeAway(page.ids);
     expect(await pageOf(company, list, { ...PAGE, cursor })).toMatchObject({ ids: [], next: null });
   });
 });

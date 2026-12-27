@@ -1,8 +1,13 @@
 /** Rows to a list: more than two of the largest pages. */
 export const ROWS = 240;
 
-/** The row that others hang on. By name, time or due day it is in the middle, where no test takes one out. */
-export const KEPT = 134;
+/**
+ * The course, path and group that other lists hang on. By name, time and due day it is among the
+ * last, and its id puts it behind all that are like it: at the end that tests take away.
+ */
+export const KEPT = 237;
+const LAST_ID = 'ffffffff-ffff-4fff-bfff-ffffffffffff';
+export const idOf = (index: number): string => (index === KEPT ? LAST_ID : crypto.randomUUID());
 
 /** One name in other cases, with accents, in other scripts, and as long as a name can be. */
 const NAMES = [
