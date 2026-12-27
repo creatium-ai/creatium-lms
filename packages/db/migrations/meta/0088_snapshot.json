@@ -1,6 +1,6 @@
 {
-  "id": "28e20eff-c36b-4a2e-901b-456af0538604",
-  "prevId": "57820e31-1179-4751-9267-70546427d279",
+  "id": "71c84407-3e67-4a7b-b6a4-421b780ae6ef",
+  "prevId": "88e0dab9-da25-4f18-9a2f-2ffcf343e9e4",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -11187,6 +11187,12 @@
         "problem": {
           "name": "problem",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "key_changed_at": {
+          "name": "key_changed_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },

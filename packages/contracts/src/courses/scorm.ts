@@ -28,8 +28,11 @@ export const ScormLaunch = z.object({
   scormVersion: ScormVersion,
   /** On the content origin. It carries this launch's secret, so it is for the frame only. */
   playerUrl: z.url(),
-  /** Its frame may use the microphone, for the spoken practice in a lesson that Creatium made. */
-  mayRecord: z.boolean(),
+  /**
+   * Its frame may use the microphone, for the spoken practice in a lesson that Creatium made. Left
+   * out by an older API.
+   */
+  mayRecord: z.boolean().default(false),
   /** After this the address answers nothing: launch again. */
   expiresAt: z.iso.datetime(),
 });
