@@ -38,8 +38,8 @@ const isUntouched = (now: Course, { unansweredSince, shownCategory, opened }: As
  * when nothing but its own picture was changed in between. Otherwise the author decides.
  */
 export async function categoryToSave(id: string, asked: AskedCategory): Promise<CategoryToSave> {
-  const wanted = asked.values.category.trim() || null;
-  const chosen = asked.values.category === asked.shownCategory ? undefined : wanted;
+  const wanted = asked.values.category.trim();
+  const chosen = asked.values.category === asked.shownCategory ? undefined : wanted || null;
   if (asked.unansweredSince === undefined) {
     return { ok: true, category: chosen };
   }
@@ -49,14 +49,14 @@ export async function categoryToSave(id: string, asked: AskedCategory): Promise<
   }
   const stored = now.data.category ?? '';
   const saved = { ok: true, category: undefined, readAt: now.data.updatedAt } as const;
-  if (oneSpelling(stored) === oneSpelling(wanted ?? '')) {
+  if (oneSpelling(stored) === oneSpelling(wanted)) {
     return saved;
   }
   if (isUntouched(now.data, asked)) {
     return { ok: true, category: chosen };
   }
   // The API files a course under the category in use that reads the same, in its letter case.
-  return looksTheSame(stored, wanted ?? '')
+  return looksTheSame(stored, wanted)
     ? saved
     : { ok: false, failure: { kind: 'category_moved', category: stored } };
 }
