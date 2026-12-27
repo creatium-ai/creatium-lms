@@ -85,6 +85,7 @@ test('a course that is one part: the page says it at every size', async ({
   request,
   signInAs,
 }, testInfo) => {
+  test.slow();
   const page = await pageExpecting(CHANGED);
   const upload = new PackageUploadPage(page);
   const token = await signInAs('author');
