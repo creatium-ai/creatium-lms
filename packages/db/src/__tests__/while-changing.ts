@@ -80,6 +80,57 @@ async function doneOrWaiting(real: RealPostgres, answer: Promise<unknown>): Prom
   }
 }
 
+/** Until somebody waits for a lock that someone else holds. */
+export async function untilOneWaits(real: RealPostgres): Promise<void> {
+  while (!(await isWaiting(real))) {
+    await sleep(POLL_MS);
+  }
+}
+
+/**
+ * For a change that has a transaction of its own: its commit would end the one around it, and
+ * nothing would be held. This way it is saved only when the change around it is.
+ */
+export const partOf = (other: TestDb): TestDb => {
+  // Given on as it is, so that a transaction inside this one does not save it either.
+  const part: TestDb = Object.assign(Object.create(other) as TestDb, {
+    transaction: (work: (tx: TestDb) => unknown) => work(part),
+  });
+  return part;
+};
+
+/** The transaction that is open on this connection, if it wrote something or was asked for its id. */
+async function openOn(client: PoolClient): Promise<string | null> {
+  const { rows } = await client.query<{ id: string | null }>(
+    'select pg_current_xact_id_if_assigned()::text as "id"',
+  );
+  return rows[0].id;
+}
+
+/** Begins one, and gives the look whether it is still the one that is open. */
+async function begin(client: PoolClient): Promise<() => Promise<void>> {
+  await client.query('begin');
+  await client.query('select pg_current_xact_id()');
+  const begun = await openOn(client);
+  return async () => {
+    if ((await openOn(client)) !== begun) {
+      throw new Error(
+        'The change has ended the transaction around it, so nothing is held. Give it partOf(other).',
+      );
+    }
+  };
+}
+
+/** Until the write is done, or waits for a lock that someone else holds. */
+async function doneOrWaiting(real: RealPostgres, answer: Promise<unknown>): Promise<void> {
+  let done = false;
+  const end = () => (done = true);
+  answer.then(end, end);
+  while (!done && !(await isWaiting(real))) {
+    await sleep(POLL_MS);
+  }
+}
+
 /**
  * Makes a change and keeps it uncommitted until the write is waiting for it. What `meanwhile`
  * does then is part of the change. One with a transaction of its own needs `partOf`: without it
