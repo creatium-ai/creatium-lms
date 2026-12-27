@@ -23,6 +23,12 @@
   mask-image: linear-gradient(transparent, rgb(0 0 0 / 30%) 22%, #000 58%);
 }
 
+@media (max-width: 599px) {
+  .page:has(.places) .top:has(.actions) .picture {
+    height: clamp(164px, 27dvh, 238px);
+  }
+}
+
 .words {
   position: relative;
   grid-row: 1;

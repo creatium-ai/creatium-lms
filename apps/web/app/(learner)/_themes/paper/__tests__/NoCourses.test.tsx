@@ -95,6 +95,7 @@ describe.each(['/learner', '/courses'] as const)('%s with no courses', (path) =>
 
   it('leads an admin to the admin area', () => {
     show(COACH, true);
+    expect(screen.queryByText(/Add one to see your dashboard/)).toBeNull();
     expect(talk()).toBeTruthy();
     expect(toAdmin()?.getAttribute('href')).toBe('/admin');
   });

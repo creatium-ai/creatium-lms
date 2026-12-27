@@ -75,10 +75,11 @@ export function NoCourses({
   hasHistory = hasFinishedAll,
 }: NoCoursesProps): JSX.Element {
   const welcome = useWelcome();
-  const isAdmin = useSelf()?.hasAdminAccess === true;
-  const empty = isAdmin
-    ? "You don't have any courses yet. Add one to see your dashboard."
-    : "You don't have any courses yet.";
+  const self = useSelf();
+  const empty =
+    self?.hasAdminAccess && self.canAssignCourses
+      ? "You don't have any courses yet. Add one to see your dashboard."
+      : "You don't have any courses yet.";
   return (
     <div className={styles.page} data-shows-picture>
       <section className={styles.top}>
