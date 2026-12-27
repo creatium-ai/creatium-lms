@@ -1,7 +1,8 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState, type RefObject } from 'react';
+import { useFocusKept } from '../../../_ui/useFocusKept';
 import { enrolRoundAction, removeLearnerAction } from '../_actions/actions';
 import { failureText } from '../_copy/reasons';
 import { outcomeText } from '../_enrol/enrol-copy';
@@ -40,11 +41,37 @@ async function enrolledAgain(courseId: string, row: LearnerRow): Promise<Learner
     : { ok: false, text: `${row.name} was not enrolled: ${outcomeText(outcome)}` };
 }
 
-/** Removing a learner (asked first) and enrolling them again, one change at a time. */
-export function useLearnerActions(courseId: string) {
-  const router = useRouter();
+export interface LearnersShown {
+  /** The learners the page has now. */
+  view: unknown;
+  /** Where they are listed. */
+  list: RefObject<HTMLElement | null>;
+}
+
+/** Who is asked about, and whose dates are open. Once either is done the row may leave the list. */
+function useOpened({ view, list }: LearnersShown) {
   const [asking, setAsking] = useState<LearnerRow | null>(null);
   const [dating, setDating] = useState<LearnerRow | null>(null);
+  const rowMayLeave = useFocusKept({
+    shown: view,
+    asking: asking !== null || dating !== null,
+    list: useCallback(() => list.current, [list]),
+  });
+  const answered = () => {
+    rowMayLeave();
+    setAsking(null);
+  };
+  const datesSaved = () => {
+    rowMayLeave();
+    setDating(null);
+  };
+  return { asking, setAsking, answered, dating, setDating, datesSaved };
+}
+
+/** Removing a learner (asked first) and enrolling them again, one change at a time. */
+export function useLearnerActions(courseId: string, shown: LearnersShown) {
+  const router = useRouter();
+  const { asking, setAsking, answered, dating, setDating, datesSaved } = useOpened(shown);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<LearnerMessage | null>(null);
   const sending = useRef(false);
@@ -60,7 +87,7 @@ export function useLearnerActions(courseId: string) {
     setMessage(await change(courseId, row).catch(() => UNREACHABLE));
     sending.current = false;
     setBusy(false);
-    setAsking(null);
+    answered();
     router.refresh();
   };
 
@@ -69,6 +96,7 @@ export function useLearnerActions(courseId: string) {
     /** Whose due date is being changed. */
     dating,
     changeDue: setDating,
+    datesSaved,
     marks,
     say: (text: string) => setMessage({ ok: true, text }),
     busy,

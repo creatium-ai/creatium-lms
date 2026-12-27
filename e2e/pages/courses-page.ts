@@ -270,6 +270,11 @@ export class CoursesPage {
       .or(this.main.getByRole('list', { name: 'Learners of this course' }));
   }
 
+  /** Where they are listed, also when nobody is left. It has the focus once a row has gone. */
+  get learnerList(): Locator {
+    return this.main.getByRole('group', { name: 'Learners of this course' });
+  }
+
   /** Everyone in that list. Each opens what else there is to say of them. */
   get learnerNames(): Locator {
     return this.learners.getByRole('button');
