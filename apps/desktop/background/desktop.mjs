@@ -12,6 +12,7 @@ import { Monitor } from './monitor.mjs';
 import { watchAccount, watchWindow } from './account.mjs';
 import { read } from './reader.mjs';
 import { courseRequest } from './request.mjs';
+import { watchBadge } from './badge.mjs';
 import { notify } from './notice.mjs';
 
 const temporary = process.argv.includes('--hidden');
@@ -38,6 +39,8 @@ export class Background {
       temporary ? null : path.join(app.getPath('userData'), 'background.json'),
     );
     this.data = this.store.data;
+    this.badge = watchBadge(this.data.sites);
+    this.badge();
     registerPanels();
     for (const data of this.data.sites) {
       this.track(data);
@@ -160,6 +163,7 @@ export class Background {
       read: (automatic) => read(site, automatic, courseRequest),
       commit: () => {
         this.store.commit();
+        this.badge();
       },
       pause: () => this.data.pause,
       close: () => closePanels(site),
@@ -179,6 +183,7 @@ export class Background {
     this.#sites.delete(address);
     site.window?.destroy();
     this.data.sites.splice(this.data.sites.indexOf(site.data), 1);
+    this.badge();
     if (this.data.active === address) {
       delete this.data.active;
     }
