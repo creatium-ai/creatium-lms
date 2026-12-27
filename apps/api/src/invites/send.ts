@@ -1,5 +1,5 @@
 import { INVITE_LIMITS, type MailOutcome } from '@open-lms/contracts';
-import { requireOpenCompany, recordInviteMail, type Database } from '@open-lms/db';
+import { findOpenInvite, recordInviteMail, requireOpenCompany, type Database } from '@open-lms/db';
 import { type Log } from '../http/request-context.js';
 import { inviteMessage } from '../mail/invite-message.js';
 import { type MailResult } from '../mail/mailer.js';
@@ -76,6 +76,8 @@ async function mailInvite(deps: InviteDeps, from: Sender, item: ToSend): Promise
   return result;
 }
 
+// Canceled, or given another link or address, since this link was made: it opens nothing.
+const GONE: MailResult = { outcome: 'failed', reason: 'NO_INVITE' };
 const LATE: MailResult = { outcome: 'failed', reason: 'DEADLINE' };
 
 /**
@@ -92,6 +94,10 @@ async function mailWithin(
   // A company closed while provisioning accounts must receive neither a mail nor a fallback link.
   await requireOpenCompany(deps.db, from.organisationId);
   const { personId, inviteId } = item;
+  if (!(await findOpenInvite(deps.db, item.secret.hash, new Date()))) {
+    deps.log({ level: 'info', msg: 'invite mail left out', personId, inviteId });
+    return GONE;
+  }
   let timer: NodeJS.Timeout | undefined;
   const late = new Promise<MailResult>((resolve) => {
     timer = setTimeout(() => {
@@ -115,7 +121,11 @@ async function mailWithin(
   }
 }
 
-function toSent({ setup }: InviteDeps, from: Sender, item: ToSend, { outcome }: MailResult): Sent {
+function toSent({ setup }: InviteDeps, from: Sender, item: ToSend, result: MailResult): Sent {
+  const { outcome } = result;
+  if (result === GONE) {
+    return { mail: outcome };
+  }
   const byHand = outcome !== 'sent' && !(setup.mailer.configured && companiesSignUp(process.env));
   const link = () => inviteUrl(setup.webOrigin, item.secret, from.company?.slug);
   return { mail: outcome, ...(byHand ? { link: link() } : {}) };
@@ -136,7 +146,7 @@ const AT_ONCE = 5;
 // and the next mail would meet the same.
 const ABOUT_THE_MAIL = /^(EENVELOPE|EMESSAGE)\b/;
 const stopsTheRest = (result: MailResult): boolean =>
-  result.outcome === 'failed' && !ABOUT_THE_MAIL.test(result.reason);
+  result.outcome === 'failed' && result !== GONE && !ABOUT_THE_MAIL.test(result.reason);
 
 // Not tried: the time was up, or the mail server could not be reached for an earlier one.
 async function skip(deps: InviteDeps, item: ToSend): Promise<MailResult> {
