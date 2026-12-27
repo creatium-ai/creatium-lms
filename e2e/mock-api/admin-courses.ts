@@ -38,7 +38,6 @@ import {
   removeOwn,
   withDue,
 } from './course-due.ts';
-import { goesLiveUnseen, publishedMeanwhile } from './published-meanwhile.ts';
 import { checkSpreadsheet, importSpreadsheet, type GivenCourse } from './course-spreadsheet.ts';
 import {
   COURSES,
@@ -85,6 +84,7 @@ import {
 import { learningIn, readLearningWith } from './person-learning.ts';
 import { UNREACHABLE } from './personas.ts';
 import { progressReach } from './progress-reach.ts';
+import { goesLiveUnseen, publishedMeanwhile } from './published-meanwhile.ts';
 import { renameCategory } from './rename-category.ts';
 import { scoredClasses } from './scored-class.ts';
 import { teamClasses } from './team-classes.ts';
