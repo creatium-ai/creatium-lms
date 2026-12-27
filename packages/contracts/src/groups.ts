@@ -34,7 +34,8 @@ const GroupName = z
       .min(1, 'Give the group a name')
       .max(GROUP_LIMITS.name)
       .regex(NO_CONTROL_CHARACTERS, CONTROL_MESSAGE)
-      .regex(NO_INVISIBLE_CHARACTERS, 'Invisible characters are not allowed'),
+      .regex(NO_INVISIBLE_CHARACTERS, 'Invisible characters are not allowed')
+      .regex(/\P{Default_Ignorable_Code_Point}/u, 'Use at least one character that can be seen'),
   );
 
 // Line breaks are kept. Nothing, or only white space, means no description.
