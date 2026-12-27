@@ -1,3 +1,4 @@
+import { jsonWithin, textWithin, type AnswerLimits } from '@open-lms/connectors/read-answer';
 import { type AiCheckResult, type AiProviderId } from '@open-lms/contracts';
 import { TEXT_PROVIDERS, type ProviderCall, type TextRequest } from './providers.js';
 
@@ -41,13 +42,16 @@ const SAID: readonly (readonly [string, CallProblem])[] = [
   ['"billing_hard_limit_reached"', 'limit_reached'],
 ];
 
-async function problemOf(response: Response): Promise<CallProblem> {
+/** The longest text that is asked for, 16,000 tokens, is about 100 KB. */
+const MOST_BYTES = 4 * 1024 * 1024;
+
+async function problemOf(response: Response, limits: AnswerLimits): Promise<CallProblem> {
   const known = REASONS[response.status];
   if (known) {
     return known;
   }
   if (response.status === 400) {
-    const said = await response.text().catch(() => '');
+    const said = await textWithin(response, limits).catch(() => '');
     return SAID.find(([words]) => said.includes(words))?.[1] ?? 'not_accepted';
   }
   return response.status < 500 ? 'not_accepted' : 'unreachable';
@@ -55,14 +59,16 @@ async function problemOf(response: Response): Promise<CallProblem> {
 
 interface CallOptions {
   timeoutMs: number;
+  maxAnswerBytes?: number;
   fetch?: typeof fetch;
 }
 
 /** One request to a provider: no retry, no redirect, and an end to the wait. */
 export async function postToProvider(
   { url, headers, body }: ProviderCall,
-  { timeoutMs, fetch: send = fetch }: CallOptions,
+  { timeoutMs, maxAnswerBytes = MOST_BYTES, fetch: send = fetch }: CallOptions,
 ): Promise<unknown> {
+  const signal = AbortSignal.timeout(timeoutMs);
   let response: Response;
   try {
     response = await send(url, {
@@ -71,15 +77,16 @@ export async function postToProvider(
       body: JSON.stringify(body),
       // A redirect would carry the key to an address nobody chose.
       redirect: 'error',
-      signal: AbortSignal.timeout(timeoutMs),
+      signal,
     });
   } catch {
     throw new AiProviderError('unreachable');
   }
+  const limits = { most: MOST_BYTES, signal };
   if (!response.ok) {
-    throw new AiProviderError(await problemOf(response), response.status);
+    throw new AiProviderError(await problemOf(response, limits), response.status);
   }
-  return response.json().catch(() => {
+  return jsonWithin(response, { most: maxAnswerBytes, signal }).catch(() => {
     throw new AiProviderError('unreachable', response.status);
   });
 }

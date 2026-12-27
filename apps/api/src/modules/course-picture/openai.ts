@@ -29,7 +29,7 @@ export async function openAiPicture(
       headers: { authorization: `Bearer ${key}` },
       body,
     },
-    { timeoutMs: PICTURE_TIMEOUT_MS, fetch: ai.fetch },
+    { timeoutMs: PICTURE_TIMEOUT_MS, maxAnswerBytes: MOST_BASE64 + 65536, fetch: ai.fetch },
   );
   const { data } = Answer.safeParse(answer);
   if (!data) {
