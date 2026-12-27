@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Quick open</title>
+    <link rel="stylesheet" href="quick.css" />
+    <script defer src="quick.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="10" cy="10" r="7" />
+          <path d="m15 15 6 6" />
+        </svg>
+        <input
+          id="query"
+          role="combobox"
+          aria-label="Search courses and lessons"
+          aria-controls="choices"
+          aria-autocomplete="list"
+          aria-expanded="false"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="Search courses and lessons"
+          maxlength="100"
+          autofocus
+        />
+        <span id="name"></span><button id="close" aria-label="Close (Escape)">Esc</button>
+      </header>
+      <div id="choices" role="listbox" aria-label="Courses and lessons"></div>
+      <p id="status" role="status"></p>
+    </main>
+    <template id="choice"
+      ><div role="option">
+        <img alt="" />
+        <div><strong></strong><small></small></div>
+        <kbd>Enter</kbd><span aria-hidden="true">›</span>
+      </div></template
+    >
+  </body>
+</html>

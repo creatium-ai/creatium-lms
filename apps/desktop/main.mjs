@@ -2,6 +2,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { pathToFileURL, URL } from 'node:url';
 import { app, ipcMain, Menu } from 'electron';
+import { attachQuick, quickMenu, registerQuick } from './quick/desktop.mjs';
 import { siteAddress } from './address.mjs';
 import { createWindow, loadSite, localWindow, reveal } from './windows.mjs';
 import { attachReminders, notificationMenu, registerSettings } from './reminders/desktop.mjs';
@@ -51,6 +52,7 @@ async function connect(value) {
       return 'Couldn’t open this LMS. Check the address and your connection, then try again.';
     }
     sites.set(address, win);
+    attachQuick(win, address);
     attachReminders(win, address);
     win.once('closed', () => {
       sites.delete(address);
@@ -87,6 +89,7 @@ function makeMenu() {
       label: 'File',
       submenu: [
         { label: 'Open or switch LMS…', accelerator: 'CmdOrCtrl+L', click: selectSite },
+        ...quickMenu,
         todayMenu,
         notificationMenu,
         { type: 'separator' },
@@ -130,4 +133,5 @@ app.whenReady().then(() => {
     }
   });
   selectSite();
+  registerQuick(selectSite, chooser);
 });
