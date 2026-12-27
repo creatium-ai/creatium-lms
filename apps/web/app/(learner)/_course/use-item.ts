@@ -5,9 +5,10 @@ import { useCallback } from 'react';
 import type { MyItem, MyOutline } from '../../_api/my-outline';
 import { launchItem, readOutline, type ClientResult } from '../_client/learner-api';
 import { coverOf } from '../_courses/cover';
+import type { Refusal } from './midway';
 import { itemsOf, placeOf, playableOf, withAttemptAt } from './outline-model';
 import type { LivePlayable, Playable } from './use-course';
-import { useLive, type Live, type Refusal } from './use-live';
+import { useLive, type Live } from './use-live';
 
 const NOT_FOUND = 'not_found';
 const GONE = 'item_not_found';

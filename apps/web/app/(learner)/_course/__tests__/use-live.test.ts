@@ -22,8 +22,9 @@ interface Lessons {
 const BEGUN: Lessons = { first: 'started', next: 'locked', seconds: 0 };
 const DONE: Lessons = { first: 'completed', next: 'open', seconds: 0 };
 const read = vi.fn<() => Promise<ClientResult<Lessons>>>();
+const stateOf = ({ first, next }: Lessons) => `${first} ${next}`;
 const rendered = () =>
-  renderHook(() => useLive(BEGUN, read, ({ first, next }) => `${first} ${next}`));
+  renderHook(({ source }) => useLive(source, read, stateOf), { initialProps: { source: BEGUN } });
 const live = () => rendered().result;
 const ok = (data: Lessons): ClientResult<Lessons> => ({ ok: true, data });
 /** What the answer to a finish or to a save says: of the first lesson only. */
@@ -88,6 +89,85 @@ describe('what is on screen, when answers cross', () => {
     act(() => result.current.change(savedAt(5)));
     await come(ended);
     expect(result.current.midway?.kind).toBe('access_ended');
+  });
+});
+
+describe('a page that the server draws anew, while something is under way', () => {
+  it('is not undone by a read that was asked for before it', async () => {
+    const { result, rerender } = rendered();
+    const come = await askedNow(result);
+    rerender({ source: DONE });
+    read.mockResolvedValue(ok(DONE));
+    await come(ok(BEGUN));
+    expect(result.current.now).toEqual(DONE);
+  });
+
+  it('nor by the refusal of such a read, which is asked for again', async () => {
+    const { result, rerender } = rendered();
+    const come = await askedNow(result);
+    rerender({ source: DONE });
+    read.mockResolvedValue(ok({ ...DONE, seconds: 7 }));
+    await come(ended);
+    expect(result.current.midway).toBeNull();
+    expect(result.current.now.seconds).toBe(7);
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps a finish that came after it was asked for, and is drawn once more', () => {
+    const { result, rerender } = rendered();
+    // This asks for the page anew.
+    act(() => result.current.change((now) => ({ ...now, next: 'open' })));
+    act(() => result.current.change(finished));
+    expect(navigation.refresh).toHaveBeenCalledTimes(1);
+
+    rerender({ source: { ...BEGUN, next: 'open' } });
+    expect(result.current.now).toEqual(DONE);
+    expect(navigation.refresh).toHaveBeenCalledTimes(2);
+
+    rerender({ source: { ...DONE } });
+    expect(result.current.now).toEqual(DONE);
+    expect(navigation.refresh).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows a finish that was taken back, once it was asked for after it', () => {
+    const { result, rerender } = rendered();
+    act(() => result.current.change((now) => ({ ...now, next: 'open' })));
+    act(() => result.current.change(finished));
+    rerender({ source: { ...BEGUN, next: 'open' } });
+    rerender({ source: { ...BEGUN } });
+    expect(result.current.now).toEqual(BEGUN);
+    expect(navigation.refresh).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows at once what was taken back when nothing came meanwhile', () => {
+    const { result, rerender } = rendered();
+    act(() => result.current.change(finished));
+    rerender({ source: { ...BEGUN, first: 'completed' } });
+    rerender({ source: { ...BEGUN } });
+    expect(result.current.now).toEqual(BEGUN);
+    expect(navigation.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for no other page while saves come that change no state', () => {
+    const { result, rerender } = rendered();
+    act(() => result.current.change(finished));
+    for (const seconds of [5, 10, 15]) {
+      act(() => result.current.change(savedAt(seconds)));
+      rerender({ source: { ...BEGUN, first: 'completed', seconds } });
+    }
+    expect(navigation.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps an access that ended after it was asked for', async () => {
+    const { result, rerender } = rendered();
+    act(() => result.current.change(finished));
+    read.mockResolvedValue(ended);
+    await act(() => result.current.refresh());
+    rerender({ source: { ...BEGUN, first: 'completed' } });
+    expect(result.current.midway?.kind).toBe('access_ended');
+    // "Try again" draws the page anew.
+    rerender({ source: { ...BEGUN, first: 'completed' } });
+    expect(result.current.midway).toBeNull();
   });
 });
 
