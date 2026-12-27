@@ -3,6 +3,7 @@ import { enrolments } from '../schema.js';
 import { type AttemptState } from './attempt-state.js';
 import { isLate, toDue, type CourseDue, type DueJson } from './due.js';
 import { type EnrolmentRow } from './enrolments.js';
+import { toMark, type CompletionMark } from './mark-read.js';
 import { attemptStateOf } from './my-course.js';
 import { timeText } from './raw.js';
 
@@ -37,6 +38,8 @@ export interface EnrolmentProgress extends CourseDue {
   completedAt: Date | null;
   /** When access ends. Null for no end, and for a removed enrolment. */
   endsAt: Date | null;
+  /** Left out unless somebody marked it as completed by hand. */
+  completionMark?: CompletionMark;
   attempt: AttemptState | null;
 }
 
@@ -44,18 +47,21 @@ interface EnrolmentWithAttempt {
   enrolment: EnrolmentRow;
   attempt: Parameters<typeof attemptStateOf>[0];
   due: DueJson;
+  markedByName: string | null;
 }
 
 export const progressOf = ({
   enrolment,
   attempt,
   due,
+  markedByName,
 }: EnrolmentWithAttempt): EnrolmentProgress => ({
   enrolmentId: enrolment.id,
   enrolledAt: enrolment.createdAt,
   removedAt: enrolment.removedAt,
   completedAt: enrolment.completedAt,
   endsAt: enrolment.removedAt ? null : enrolment.endsAt,
+  ...toMark(enrolment, markedByName),
   attempt: attemptStateOf(attempt),
   ...toDue(due),
 });
