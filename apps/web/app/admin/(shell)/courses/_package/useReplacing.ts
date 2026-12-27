@@ -61,6 +61,9 @@ export function useReplacing(use: PackageUse, place: Place): Replacing {
     ...use,
     target: async () => {
       const target = await use.target();
+      if (seen.current === undefined) {
+        seen.current = target?.seen;
+      }
       return target && { ...target, seen: seen.current };
     },
     onReplaced: changed,

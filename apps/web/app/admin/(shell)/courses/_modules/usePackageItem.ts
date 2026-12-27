@@ -2,7 +2,7 @@
 
 import { useRef } from 'react';
 import type { CourseModules } from '../../../../_api/course-shape';
-import { foundIn, type Found } from '../_package/found';
+import { foundIn, itemWith, shownId, type Found } from '../_package/found';
 import type { PackageUse } from '../_package/run';
 import type { StoredItem } from '../_package/send';
 import { useReplacing } from '../_package/useReplacing';
@@ -39,16 +39,18 @@ interface Options {
   only?: PackageUse['only'];
   /** The place has an id of its own from here on. */
   onPlaced?: (id: string, saved: CourseModules) => void;
+  /** Hears what a look found, to show it behind the dialog. Not called when the item is gone. */
+  onFound?: (stored: CourseModules) => void;
   onAdded: (stored: StoredItem) => void;
   onClose: () => void;
 }
 
-/** What the item has now. The page behind shows it, too, unless the item is gone. */
-async function lookAt(host: PackageHost, courseId: string, place: Place): Promise<Found> {
+/** What the item has now. */
+async function lookAt({ host, place, onFound }: Options, courseId: string): Promise<Found> {
   const stored = await host.read(courseId);
   const found = foundIn(stored, 'item', place.idIn(stored) ?? '');
   if (stored && found.kind === 'now') {
-    host.take(stored);
+    onFound?.(stored);
   }
   return found;
 }
@@ -75,7 +77,8 @@ export function usePackageItem(options: Options) {
         host.take(saved);
         onPlaced?.(id, saved);
       }
-      return { courseId, place: { kind: place.kind, id } };
+      // One that the save has just made is known from here on.
+      return { courseId, place: { kind: place.kind, id }, seen: shownId(itemWith(saved, id)) };
     },
     onStored: (stored) => {
       host.take(stored.course);
@@ -88,7 +91,7 @@ export function usePackageItem(options: Options) {
       }
     },
   };
-  const look = () => lookAt(host, course.current, place);
+  const look = () => lookAt(options, course.current);
   return useReplacing(use, { shown, look });
 }
 
@@ -104,7 +107,7 @@ export const inPlaceOf = (draft: Draft, item: DraftItem): Place => {
   const index = draft[at]?.items.indexOf(item) ?? -1;
   return {
     kind: 'item',
-    idIn: (saved) => (saved ? saved.modules[at]?.items[index]?.id : item.id) ?? null,
+    idIn: (saved) => item.id ?? saved?.modules[at]?.items[index]?.id ?? null,
   };
 };
 

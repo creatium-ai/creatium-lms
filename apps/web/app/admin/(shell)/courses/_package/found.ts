@@ -18,12 +18,16 @@ export const shownId = (item?: { package?: ItemPackage | null }): string | null 
 const isDivided = ({ modules }: CourseModules): boolean =>
   modules.some(({ title }) => title !== null);
 
+/** The lesson of a course with this id. */
+export const itemWith = (course: CourseModules | null, id: string) =>
+  course?.modules.flatMap(({ items }) => items).find((one) => one.id === id);
+
 /** `into`: a lesson, or a course that is one part, which has its lesson under its own id. */
 export function foundIn(course: CourseModules | null, into: 'course' | 'item', id: string): Found {
   if (!course) {
     return { kind: 'unread' };
   }
-  const item = course.modules.flatMap(({ items }) => items).find((one) => one.id === id);
+  const item = itemWith(course, id);
   const isGone = into === 'course' ? isDivided(course) : !item;
   return isGone ? { kind: 'gone' } : { kind: 'now', package: item?.package ?? null };
 }
