@@ -445,6 +445,15 @@ describe('whether the server has said its last word', () => {
     expect(player.view()?.waiting).toBe(false);
   });
 
+  it('has not in a tab nobody is looking at, where the rest is asked for only on return', async () => {
+    const player = await playedFor(EVERY);
+    await player.pass(10);
+    player.video.visible = false;
+    player.pause();
+    await player.answer(ok({ timeSpentSeconds: EVERY + 4 }));
+    expect(player.view()?.waiting).toBe(true);
+  });
+
   it('has once two answers in a row added nothing', async () => {
     const player = await playedFor(EVERY);
     await player.pass(10);

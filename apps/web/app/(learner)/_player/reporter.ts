@@ -2,6 +2,7 @@ import type { AttemptProgress } from '@open-lms/contracts';
 import { isTransient, type ClientFailure, type ClientResult } from '../_client/learner-api';
 import {
   clamp,
+  figuresOf,
   furtherAlong,
   retrySeconds,
   same,
@@ -144,12 +145,7 @@ class ProgressReporter implements Reporter {
     if (this.quiet()) {
       return;
     }
-    const reading = this.world.reading();
-    const body = {
-      positionSeconds: clamp(reading.positionSeconds),
-      watchedSeconds: clamp(reading.watchedSeconds),
-      seen: reading.seen,
-    };
+    const body = figuresOf(this.world.reading());
     // Saying the same again adds nothing; one in flight is followed up once it is answered.
     const repeat = same(body, this.lastSent) && this.failures === 0;
     if (urgent ? repeat : this.inFlight > 0) {
@@ -225,15 +221,23 @@ class ProgressReporter implements Reporter {
       this.after(this.everySeconds);
       return;
     }
-    const behind = clamp(reading.watchedSeconds) - this.server.timeSpentSeconds;
-    if (behind > EPSILON && reading.visible && this.stalled < MAX_STALLED) {
-      this.after(Math.min(this.everySeconds, Math.max(1, behind)));
+    if (reading.visible && this.isBehind()) {
+      this.after(Math.min(this.everySeconds, Math.max(1, this.uncredited())));
     }
+  }
+
+  private uncredited(): number {
+    return clamp(this.world.reading().watchedSeconds) - this.server.timeSpentSeconds;
+  }
+
+  /** The server has not counted all that played, and may yet. */
+  private isBehind(): boolean {
+    return this.uncredited() > EPSILON && this.stalled < MAX_STALLED;
   }
 
   private show(): void {
     const { server, stopped } = this;
-    const waiting = !this.quiet() && (this.inFlight > 0 || this.cancel !== null);
+    const waiting = !this.quiet() && (this.inFlight > 0 || this.cancel !== null || this.isBehind());
     this.toldWaiting = waiting;
     this.world.show({ server, stopped, waiting, retrying: stopped === null && this.failures > 0 });
   }

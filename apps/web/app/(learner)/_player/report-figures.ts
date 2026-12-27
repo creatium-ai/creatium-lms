@@ -18,6 +18,12 @@ const MAX_SECONDS = 86_400;
 
 export const clamp = (seconds: number): number => Math.min(MAX_SECONDS, Math.max(0, seconds));
 
+export const figuresOf = (reading: PlayerReading): ReportFigures => ({
+  positionSeconds: clamp(reading.positionSeconds),
+  watchedSeconds: clamp(reading.watchedSeconds),
+  seen: reading.seen,
+});
+
 /** Whether two reports say the same. */
 export const same = (a: ReportFigures, b: ReportFigures | null): boolean =>
   JSON.stringify(a) === JSON.stringify(b);
